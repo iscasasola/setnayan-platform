@@ -51,6 +51,9 @@ export const EVENT_HELD_PAGE_WORDS: Readonly<Record<string, string>> = {
   // The page's own masthead / route word.
   sponsors: 'Sponsors',
   manpower: 'Manpower',
+  // Suppliers' own pages (2 Dec 2026: the rail's Suppliers › Chats · Contracts — the words the sub-rows wear).
+  messages: 'Chats',
+  contracts: 'Contracts',
 };
 
 /**

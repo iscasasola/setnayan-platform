@@ -20,7 +20,10 @@ import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { getURLFromRedirectError } from 'next/dist/client/components/redirect';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { AdminAreaRefusal, requireAdminCan } from '@/lib/admin/can.server';
 import { CATEGORIES_PATH } from './_components/back';
+import { approveAllIds } from './_components/model';
+import { formatCount } from '@/lib/format-number';
 import {
   addCategoryCore,
   addGroupCore,
@@ -128,7 +131,16 @@ export async function mapWrite(op: MapOp): Promise<WriteResult> {
     case 'renamePart':
       return asAdmin((a) => renamePartCore(admin, a, str(op.slotKey), str(op.label)));
     case 'hidePart':
-      return asAdmin((a) => setPartHiddenCore(admin, a, str(op.slotKey), op.hidden === true));
+      // A8·L-8: hiding a part for everyone is Catalogue · Escalated.
+      return asAdmin(async (a) => {
+        try {
+          await requireAdminCan('catalogue', 'escalated');
+        } catch (err) {
+          if (err instanceof AdminAreaRefusal) return { ok: false, error: err.message };
+          throw err;
+        }
+        return setPartHiddenCore(admin, a, str(op.slotKey), op.hidden === true);
+      });
     case 'onePerEvent':
       return asAdmin((a) => setOnePerEventCore(admin, a, str(op.categoryId), op.on === true));
     case 'defaultChapter':
@@ -209,9 +221,28 @@ async function answerOf(run: () => Promise<unknown>): Promise<WriteResult> {
  * redirect-back form of the drawer, answered in place (`SHIPPED_FORMS` above).
  */
 export async function mapWriteForm(
-  kind: 'part-services' | 'coarse' | 'rename-part' | 'info-text' | 'availability' | 'category-availability' | ShippedFormKind,
+  kind: 'part-services' | 'coarse' | 'rename-part' | 'info-text' | 'availability' | 'category-availability' | 'word-approve-all' | ShippedFormKind,
   formData: FormData,
 ): Promise<WriteResult> {
+  if (kind === 'word-approve-all') {
+    // Approve all (owner 3 Dec 2026, "add the approve all button") — +0 exported actions: one more kind on this door.
+    // It approves exactly the waiting words the list showed, and only ones still waiting: a word somebody else
+    // decided meanwhile is never re-stamped. Each word can still be removed one by one on its service's panel.
+    const ids = approveAllIds(str(formData.get('ids')));
+    if (ids.length === 0) return { ok: false, error: 'No words to approve.' };
+    return asAdmin(async (actor) => {
+      const now = new Date().toISOString();
+      const { data, error } = await createAdminClient()
+        .from('canonical_service_aliases')
+        .update({ reviewed_at: now, reviewed_by: actor, updated_at: now })
+        .in('id', ids)
+        .is('reviewed_at', null)
+        .select('id');
+      if (error) return { ok: false, error: 'Couldn’t approve the words — nothing changed. Try again.' };
+      const n = data?.length ?? 0;
+      return { ok: true, message: n === 1 ? 'Approved 1 word.' : `Approved ${formatCount(n)} words.` };
+    });
+  }
   if (kind === 'availability') {
     // Availability ▾ on a service (plan step 2) — +0 exported actions: one more kind on this door.
     const admin = createAdminClient();

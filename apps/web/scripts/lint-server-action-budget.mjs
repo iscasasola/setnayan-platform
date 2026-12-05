@@ -151,7 +151,10 @@ import { fileURLToPath } from 'node:url';
 // so it is not a route at all. An unimported-export sweep of all 390 'use server' files found none to retire. No fresh
 // `vercel build` count for this +2 — the SUM is gated by check-vercel-route-count.mjs on this PR's production build;
 // read that job before merging.
-export const CEILING = 1251;
+// 1251 → 1252 (2026-12-04, Admin › Papic storage › move a seat's misfiled shots, owner 3 Dec): ONE dispatcher (`moveShots` in
+// admin/papic-storage/move-shots-actions.ts, op=check|move) instead of the two exports it would have been. No fresh `vercel build`
+// count for this +1 — the SUM is gated by check-vercel-route-count.mjs on this PR's production build; read that job before merging.
+export const CEILING = 1252;
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOTS = ['app', 'lib'].map((r) => join(WEB, r));

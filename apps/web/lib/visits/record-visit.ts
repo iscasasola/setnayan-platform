@@ -21,7 +21,8 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { backgroundWritesAllowed } from '@/lib/background-writes';
 import { STORE_SHELL_CLIENT_TYPE_COOKIE } from '@/lib/store-shell';
-import { hasSessionCookie, shouldCount, visitFacts, visitorKey } from '@/lib/visits/visit-capture';
+import { adOfVisit, hasSessionCookie, shouldCount, visitFacts, visitorKey } from '@/lib/visits/visit-capture';
+import { FIRST_TOUCH_COOKIE } from '@/lib/signup-source';
 import { isHubViewPath } from '@/lib/hub-view-key';
 import { isShopViewPath } from '@/lib/shop-view';
 
@@ -108,6 +109,8 @@ export async function recordSiteVisit(request: NextRequest, response: NextRespon
       p_country: facts.country,
       p_signed_in: facts.signedIn,
       p_key: await visitorKey(request.headers),
+      // Which ad brought this visitor (first touch, 7 days) — migration 20271374749851. '' for every other visit.
+      p_ad: adOfVisit(request.nextUrl.searchParams, request.cookies.get(FIRST_TOUCH_COOKIE)?.value),
     };
     await fetch(`${url}/rest/v1/rpc/record_site_visit`, {
       method: 'POST',

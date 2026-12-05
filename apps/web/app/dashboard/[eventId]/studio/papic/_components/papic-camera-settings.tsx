@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { PAPIC_STYLES } from '@/lib/papic-photo-styles';
-import { PAPIC_UNTIL_WORDS } from '@/lib/papic-glance';
+import { PAPIC_UNTIL_WORDS, SEAT_CAMERAS_WHO } from '@/lib/papic-glance';
 import { papicDayWords, papicSpanWords } from '@/lib/papic-home-card';
 import { GuestContributionsCard } from './guest-contributions-card';
 import type { ReactNode } from 'react';
@@ -96,7 +96,9 @@ export async function PapicCameraSettings({
     if (!on) return papicWaitsForTheDayWords(ev as Record<string, unknown>);
     if (windowState === 'closed') return 'Closed · your day has passed';
     const from = win.startDate ? papicDayWords(`${win.startDate}T00:00:00+08:00`) : on;
-    return `${windowState === 'not_started' ? `Papic turns on ${on}` : `On from ${from}`} · ${PAPIC_UNTIL_WORDS}`;
+    /* 👥 WHOSE CAMERAS (walkthrough 4, 1 Dec 2026): this is the seat window — the couple's and their suppliers' cameras.
+       Bare, "On from Sun, Sep 13" read as the guests' cameras, which open on the event day (the Papic head line). */
+    return `${windowState === 'not_started' ? `${SEAT_CAMERAS_WHO} turn on ${on}` : `${SEAT_CAMERAS_WHO} on from ${from}`} · ${PAPIC_UNTIL_WORDS}`;
   })();
   // The dates as the controller says them — "Sat, Dec 12 → Sun, Dec 13, 12 noon" (the venue's clock).
   const spanWords = win.startDate ? papicSpanWords(`${win.startDate}T00:00:00+08:00`, win.endIso) : null;
@@ -117,7 +119,7 @@ export async function PapicCameraSettings({
           2026-10-24 "make it match"): "Papic ⓘ" and its switch (no second "Papic" beside it) · the dates in words ·
           the framed counter (Remaining in green) · the meter · the window's line · the filled Add more · what guests
           chipped in. The house fonts throughout — no mono on this card. */}
-      <section className="flex flex-col gap-3" data-papic-top-line="" data-tour="papic-coverage">
+      <section className="flex flex-col gap-3" data-papic-top-line="">
         {win.startDate && spanWords ? (
           <div className="flex items-center gap-2" data-papic-dates="">
             <SettingRow label={spanWords} value="" sheetTitle="Change dates" bare>
@@ -177,7 +179,7 @@ export async function PapicCameraSettings({
       </section>
 
       {/* (3) SETTINGS — his five, flat: every control on its line, every explanation in its ⓘ. */}
-      <section className="flex flex-col gap-3" data-papic-settings="" data-tour="papic-settings">
+      <section className="flex flex-col gap-3" data-papic-settings="">
         <h2 className="flex items-center gap-3 pt-2 text-[12px] font-medium uppercase tracking-[0.18em] text-ink/70 before:h-px before:flex-1 before:bg-ink/10 after:h-px after:flex-1 after:bg-ink/10">Settings</h2>
         {/* 🎨 THE FILTER — the approved controller's Filter A (`style-picker.tsx` variant="strip"): five looks across
             one row, the current one marked, one tap saves. Not the 2×3 cards (they made Home's card a screen and a half

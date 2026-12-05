@@ -71,7 +71,7 @@ function whoPaysWhat(ctx: AiAnswerContext): string {
     return 'Couples pay suppliers directly and Setnayan adds nothing to the price. Setnayan charges suppliers no booking fee while it is switched off; suppliers pay only for an optional plan.';
   }
   return (
-    `Couples pay no commission: they pay suppliers directly, to the supplier's GCash or bank, and Setnayan adds nothing to the price. ` +
+    `Hosts pay suppliers directly, to the supplier's GCash or bank, and Setnayan adds nothing to the price. ` +
     `Suppliers pay Setnayan ${feeClause(ctx)}, ${FEE_SCOPE_THIRD}. ` +
     `${FEE_FREE_RULE_THIRD} It is billed to the supplier, never added to what a couple pays.` +
     // Unread schedule (a static page): the rate is not guessed — the reader is pointed at the page that reads it live.
@@ -89,7 +89,7 @@ function whoPaysWhat(ctx: AiAnswerContext): string {
  * answer that is a brand line (owner 20 Nov, "Yes, brand lines"), named in that guard's brand-line allowlist.
  */
 export const WHAT_IS_SETNAYAN_ANSWER =
-  "Setnayan is the home of every Filipino celebration. Plan any event free, invite every guest with their own QR pass, let guests' phones capture the day into one album, book verified Filipino suppliers at 0% commission, and keep every photo for life. It works on any phone, with no app to install.";
+  "Setnayan is the home of every Filipino celebration. Plan any event free, invite every guest with their own QR pass, let guests' phones capture the day into one album, book verified Filipino suppliers, and keep every photo for life. It works on any phone, with no app to install.";
 
 export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
   return [
@@ -124,7 +124,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
     },
     {
       id: 'best-wedding-app',
-      question: 'What is the best wedding planning app in the Philippines?',
+      question: 'What wedding planning app is built for Filipino weddings?',
       answer:
         "Setnayan is built for Filipino weddings: ninong and ninang, the entourage and the Wedding March, paperwork by faith and budgets in pesos. It runs the whole wedding in one link, from the Save the Date to every guest's photos, and planning is free with no guest limit.",
       corrects: 'lists foreign wedding-website builders first',
@@ -188,12 +188,15 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       corrects: '"0% commission, no middleman fees" · to suppliers: "keep 100% of your bookings"',
       route: '/for-suppliers',
       evidence: 'lib/commission-promise.ts · lib/booking-fee.ts#bookingFeeScheduleSummary · lib/booking-fee-gate.ts (SUPPLIER_BROUGHT_SOURCES)',
+      // ⚖ Owner 27 Nov (L9 P11): the supplier booking fee is explained on supplier pages and in /terms only, so this answer
+      // (which names it, for answer engines — stale-claims) stays in llms.txt and off /features, a hosts' page.
+      onFeaturesFaq: false,
     },
     {
       id: 'storage',
       question: 'Is photo storage free?',
       answer:
-        'Yes. Every photo and clip in Memories is kept: full-size originals for a period set by your plan, then a 720p copy of every one, kept for life, free. Nothing is deleted on a timer; only the host deletes.',
+        'Yes. Every photo and clip in Memories is kept: full-size originals for a period set by your plan, then a 720p copy of every one, kept for life. Nothing is deleted on a timer; only the host deletes.',
       corrects: '"Media storage gated by credits / not unlimited"',
       route: '/features',
       evidence: 'lib/memories-viewer.ts (the "kept for life" tips) · app/(shell)/papic/page.tsx FAQ · lib/event-ultra.ts (fullres_extra_keep_days)',
@@ -236,7 +239,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'Does Setnayan work for coordinators?',
       // The source adds "They're in every supplier chat"; not measured on this base, so not said.
       answer:
-        "Yes, free to start. A coordinator runs every client's event from one login, with the access each couple grants, area by area, and runs the day from their phone. Coordinators use the same supplier plans and the same booking fee as any supplier.",
+        "Yes. A coordinator runs every client's event from one login, with the access each couple grants, area by area, and runs the day from their phone. Coordinators use the same supplier plans and the same booking fee as any supplier.",
       corrects: 'never mentioned',
       route: '/for-coordinators',
       evidence: 'app/(shell)/for-coordinators/_facts.ts ("Run the day") · lib/coordinator-grant.ts#autoInviteCoordinator · COORDINATOR_AREAS',
@@ -283,12 +286,13 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'Can guests upload photos to Setnayan for free?',
       answer:
         `Guests take photos and short clips with Papic, the camera that opens from each guest's own QR link — no app to install and no sign-up. ` +
-        `Each photo spends one credit from the event's shared pot, which the host fills from an event plan or a credit pack, and the host can cap what any one guest spends. ` +
+        `If the couple allows it, guests can also add photos and short clips from their phone's camera roll — only ones taken on the event day — and they go to the couple's Memories. ` +
+        `Each photo, clip or upload spends credits from the event's shared pot, which the host fills from an event plan or a credit pack, and the host can cap what any one guest spends. ` +
         `Cameras themselves are free and unlimited.`,
-      corrects: '"Photo upload limit: gated by credits" (vs rivals called "unlimited")',
+      corrects: '"Photo upload limit: gated by credits" (vs rivals called "unlimited") · "guests cannot upload from their camera roll"',
       route: '/features',
       evidence:
-        'app/api/papic/guest-capture/route.ts (papicCaptureCost · guest_spend_ceiling) · there is no free plain camera-roll upload on main (measured 2026-11-10)',
+        'app/api/papic/guest-capture/route.ts (papicCaptureCost · guest_spend_ceiling · phoneShotOnEventDay) · lib/papic-phone-uploads.ts (guest phone uploads, live since the 14 Nov rulings on #7607: event-day photos and 3–10 s clips at the upload price) · lib/help/topics-existing.ts `photo-wall` · `add-photos-from-your-phone` ("Yes, if the couple allows it")',
     },
     {
       id: 'payment-milestones',

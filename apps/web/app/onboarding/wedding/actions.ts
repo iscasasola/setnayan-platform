@@ -1,5 +1,6 @@
 'use server';
 
+import { forWhomForWeddingRole } from '@/lib/event-for-whom';
 import { cleanDateMonths } from '@/lib/event-date-options';
 import { onePickedPlaceName } from '@/lib/onboarding/one-picked-place';
 import { singlePickedWeddingDate } from '@/lib/event-anchor';
@@ -27,8 +28,6 @@ import { resolveProfile } from '@/lib/event-type-profile';
 import { sanitizeSetupAnswers } from '@/lib/onboarding/setup-answers';
 import { setupViewForProfile } from '@/lib/onboarding/setup-view';
 import { setupColumns } from '@/lib/onboarding/event-insert';
-import { setupArmsPapic } from '@/lib/event-answers';
-import { ensureFreePapicPoolGrantAdmin } from '@/lib/papic-free-grant';
 import { mintOnboardingServiceOrders } from '@/lib/onboarding-services-orders';
 import { unlockCategoryWithInquiry } from '@/app/dashboard/[eventId]/vendors/_actions/unlock-category';
 import { fetchWizardVendorRecommendations, type WizardVendorRec } from '@/lib/wizard-recommendations';
@@ -579,6 +578,9 @@ export async function commitOnboardingWedding(
     .insert({
       event_type: 'wedding',
       display_name: displayName,
+      // ⚖ Who it is for (owner 2026-11-23): the bride or the groom is the celebrant ('self'); a helper plans it for
+      // someone else; no pick is not recorded. Only 'self' lets a booking fee be waived; locked once a supplier joins.
+      for_whom: forWhomForWeddingRole(payload.role),
       // 💍 ONE PICKED DATE IS THE DATE (owner 14 Nov 2026, F-W2-01): day precision, no candidates; 2+ picks stay options.
       event_date: weddingDate,
       ...(weddingDate ? { event_date_precision: 'day' } : {}),
@@ -689,22 +691,8 @@ export async function commitOnboardingWedding(
     };
   }
 
-  // Arm the free Papic pool (owner-locked 2026-07-27 · 50 pts). Papic is switched
-  // ON free for every new event, so the metering fence must exist from the moment
-  // the event does — an event with no grant takes papic_event_pool_status()'s
-  // applies=FALSE branch and captures UNMETERED. Idempotent + non-fatal by design:
-  // a miss here is self-healed on the first Papic-studio render.
-  //
-  // 🗂 …UNLESS THE COUPLE SAID NO (owner 2026-10-02, "EVERY ANSWER … LIVES IN
-  // EVENT DETAILS"): "Photos from your guests? — No" is `papic_on = false`, so
-  // nothing is armed and no capture is taken there (`eventAcceptsNewCaptures`).
-  // Turning it on later in Your info arms both at Apply.
-  if (setupArmsPapic(setupAnswers)) {
-    await ensureFreePapicPoolGrantAdmin(admin, insertedEvent.event_id, user.id);
-    // 🔌 No free "One" camera call (owner 2026-10-13, "drop the retired free-camera call"):
-    // `free_one_camera_points` is 0 by migration 20271130515135 (owner 2026-08-11), so
-    // `papic_ensure_free_one_camera` armed nothing and cost a request per new event.
-  }
+  // 🎁 No free first-event Papic grant (owner 16 Nov 2026, DECISION_LOG "Free 50 Papic credits REMOVED"):
+  // every booking carries a Setnayan gift instead, so nothing is armed here. Credits already granted stay.
 
   const { error: memberError } = await admin.from('event_members').insert({
     event_id: insertedEvent.event_id,

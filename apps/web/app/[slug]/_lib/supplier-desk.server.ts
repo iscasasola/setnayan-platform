@@ -1,3 +1,4 @@
+import { publicEventPath } from '@/lib/public-event-url';
 import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
@@ -95,6 +96,8 @@ export type SupplierDeskModel = {
   /** Every running-order line this supplier may see, private ones included and
    *  flagged. Never filtered here — the marking is the whole point. */
   blocks: RunOfShowBlock[];
+  /** 🔌 A4-22: the running order could not be read — `blocks: []` is then not "no timeline yet". */
+  blocksUnread: boolean;
   /** Their own tools that live at an address of their own. */
   tools: DeskTool[];
   /**
@@ -267,7 +270,7 @@ export async function loadSupplierDesk(
             // The room is at the celebration's own address. Without a public
             // address there is no room to step into, so the link falls back to
             // the booking — never to a URL that would 404.
-            href: r.slug ? `/${r.slug}` : `/vendor-dashboard/clients/${r.event_id}`,
+            href: r.slug ? `${publicEventPath(r.slug)}` : `/vendor-dashboard/clients/${r.event_id}`,
           })))
       : [];
 
@@ -291,6 +294,7 @@ export async function loadSupplierDesk(
       bookedCategories,
       vendorRoster,
       blocks: blocks ?? [],
+      blocksUnread: blocks === null,
       tools: deskTools(modules, capability.vendorEventId),
       alsoToday,
       threadId: (thread.data as { thread_id?: string } | null)?.thread_id ?? null,

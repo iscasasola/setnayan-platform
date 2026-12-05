@@ -13,6 +13,8 @@
  * this predicate with `isMarketplaceVendorBookable` + `collectBookingFeeAtLock`.
  */
 
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+
 /**
  * Confirmed/booked statuses — a row here is ALREADY booked, so a chat lock must
  * NOT rewrite it (its fee is frozen; a rewrite would diverge the displayed total
@@ -21,12 +23,7 @@
  * `v_confirmed` array (migration 20270927437859). Kept local so this pure module
  * stays free of the DB-heavy events.ts.
  */
-export const CONFIRMED_LOCK_STATUSES: ReadonlySet<string> = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+export const CONFIRMED_LOCK_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export type ChatLockAction =
   // No marketplace `event_vendors` link (off-platform / not-yet-added): the

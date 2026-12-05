@@ -49,17 +49,17 @@ test('normalizeBuildTitle caps length at MAX_BUILD_TITLE_LEN', () => {
 
 // ── displayBuildTitle / autoBuildTitle ───────────────────────────────────────
 
-test('legacy A/B/C row shows "Plan X" when untitled', () => {
+test('legacy A/B/C row shows "Set X" when untitled', () => {
   const row: NamedBuildRow = { build_id: 'b1', label: 'B', title: null };
-  assert.equal(autoBuildTitle(row, 0), 'Plan B');
-  assert.equal(displayBuildTitle(row, 0), 'Plan B');
+  assert.equal(autoBuildTitle(row, 0), 'Set B');
+  assert.equal(displayBuildTitle(row, 0), 'Set B');
 });
 
 test('named (null-label) untitled row shows "Build {n}"', () => {
   const row: NamedBuildRow = { build_id: 'b1', label: null, title: null };
-  assert.equal(autoBuildTitle(row, 0), 'Build 1');
-  assert.equal(autoBuildTitle(row, 2), 'Build 3');
-  assert.equal(displayBuildTitle(row, 2), 'Build 3');
+  assert.equal(autoBuildTitle(row, 0), 'Set A');
+  assert.equal(autoBuildTitle(row, 2), 'Set C');
+  assert.equal(displayBuildTitle(row, 2), 'Set C');
 });
 
 test('a stored title always wins over the auto fallback', () => {
@@ -206,8 +206,8 @@ test('planSaveAs blank name → create with null title (caller uses auto title)'
 test('§7a blank name round-trip: save → null title → auto name, for BOTH create and overwrite', () => {
   const created = planSaveAs({ rawName: '', overwriteBuildId: null, existing: EXISTING });
   assert.deepEqual(created, { mode: 'create', title: null });
-  // The row that lands has title null → the surface names it "Build {n}".
-  assert.equal(displayBuildTitle({ build_id: 'new', label: null, title: null }, 3), 'Build 4');
+  // The row that lands has title null → the surface names it "Set {letter}".
+  assert.equal(displayBuildTitle({ build_id: 'new', label: null, title: null }, 3), 'Set D');
 
   const overwritten = planSaveAs({
     rawName: '   \n\t ',
@@ -237,4 +237,14 @@ test('§7a plan names get NO content gate — only trim + cap (dates, @handles, 
   // …and the cap is still the only thing that ever shortens a name.
   const long = 'x'.repeat(MAX_BUILD_TITLE_LEN + 40);
   assert.equal(normalizeBuildTitle(long)?.length, MAX_BUILD_TITLE_LEN);
+});
+
+test('setLetterOf runs A…Z then AA, AB — never blank, never repeats', async () => {
+  const { setLetterOf } = await import('./named-builds');
+  assert.equal(setLetterOf(0), 'A');
+  assert.equal(setLetterOf(25), 'Z');
+  assert.equal(setLetterOf(26), 'AA');
+  assert.equal(setLetterOf(27), 'AB');
+  const seen = new Set(Array.from({ length: 800 }, (_, i) => setLetterOf(i)));
+  assert.equal(seen.size, 800);
 });

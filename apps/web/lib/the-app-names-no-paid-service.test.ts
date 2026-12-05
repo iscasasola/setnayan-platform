@@ -145,7 +145,6 @@ const OWN_MECHANISM = [
 
 /** Hits that are not an app user being shown a paid service, each with its reason. A stale entry fails. */
 const NOT_SHOWN = new Map<string, string>([
-  ['app/dashboard/[eventId]/_components/home-cards/home-planner-card.tsx', 'Setnayan AI\'s Home card (2026-10-24) — drawn only through `paidCard`, which runs only where `serviceCards` (`couple && !storeShell && !appleFacts`, page.tsx) — never in the app'],
   ['app/dashboard/[eventId]/monogram/page.tsx', 'the page\'s <title> metadata (the free monogram design page shares the word), and the Logo & QR checkout name, built only under `!ownsAnimated && !storeShell` (2026-10-22)'],
   ['app/dashboard/[eventId]/monogram/animated-monogram-upgrade.tsx', 'the Logo & QR part\'s checkout names (2026-10-22); the component is mounted only by monogram/page.tsx as `!storeShell && ownsAnimated ? <AnimatedMonogramUpgrade …/> : null` — never in the app'],
   ['app/dashboard/[eventId]/vendors/_components/merkado-guard-banner.tsx', 'mounted only when `aiActive`, which is `storeShellAllowsPaidFeature`-gated (the owner\'s free-feature rule)'],
@@ -161,11 +160,10 @@ const NOT_SHOWN = new Map<string, string>([
   ['app/dashboard/[eventId]/_components/papic-ready-nudge.tsx', 'mounted only `&& !storeShell` (app/dashboard/[eventId]/page.tsx)'],
   ['app/dashboard/[eventId]/guests/_components/guest-papic-bulk.tsx', 'the Select › Set… › Papic sheet: its options are offered only while `papic === \'on\'`, which the Guests page hands as `viewer.isCouple && !storeShell ? eventPapic : null` (2026-10-23)'],
   ['app/dashboard/[eventId]/_components/setnayan-ai-comeback-offer.tsx', 'mounted only `aiOffer && aiOfferSettings && !storeShell` (app/dashboard/[eventId]/page.tsx)'],
-  ['app/dashboard/[eventId]/_components/reveal-preview-card.tsx', 'used by Save the Date only, after an Event Pro opening is picked — see StdBuilderClient'],
+  ['app/dashboard/[eventId]/_components/reveal-preview-card.tsx', '`RevealPreviewCard` is mounted nowhere since Add 18 (25 Nov: Save the Date links to the Event Hub\'s one reveal picker); the only import left is `ColorRow`, which names no paid service'],
   ['app/dashboard/[eventId]/website/photo-moments/config.ts', 'the Papic-only hint is drawn only by photo-moments-editor.tsx, which shows app words under `data-app-only`'],
   ['app/dashboard/[eventId]/_components/event-dashboard.tsx', '"Setnayan AI · The Watch" is drawn only when `aiActive`, which is `storeShellAllowsPaidFeature`-gated (the owner\'s free-feature rule: off in the app while the paywall is on)'],
   ['app/dashboard/[eventId]/studio/save-the-date/page.tsx', 'the "part of Event Pro" upsell is the last arm of `) : storeShell ? null : sellable ? (…) : (…)` — a chained ternary this scan does not follow'],
-  ['app/dashboard/(account)/profile/concierge/page.tsx', '`notFound()` while CONCIERGE_ENABLED, which lib/concierge.ts holds permanently false'],
   ['app/dashboard/(account)/profile/page.tsx', 'the Setnayan AI rows sit under CONCIERGE_ENABLED (permanently false); the face-profile line under NEXT_PUBLIC_ACCOUNT_FACE_PROFILE_ENABLED (off) — OPEN if either flips'],
 ]);
 

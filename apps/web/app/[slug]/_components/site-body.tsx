@@ -1,3 +1,4 @@
+import { publicEventPath } from '@/lib/public-event-url';
 import { Fragment, isValidElement } from 'react';
 import type { SetnayanMark } from '@/lib/setnayan-mark-by-plan';
 import { effectiveRoleOf, standingInWords, standsInForYouWords } from '@/lib/guest-proxy';
@@ -146,6 +147,10 @@ import { GuestColumnCard } from './guest-column-card';
 import { WRITE_A_COLUMN_SHOWN_IN_APP } from '@/lib/hidden-guest-extras';
 import { resolveHubTheme } from '../_lib/hub-look';
 import { sanitizeRolePalette } from '@/lib/mood-board';
+import { resolveDisplayPalette } from '@/lib/room-palette';
+import { fetchSeatLooks, seatLookOf, seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
+import { SEAT_MANNEQUIN_READY } from '@/lib/seat-plan-look';
+import { ChooseYourLook } from './choose-your-look';
 import { stdAccentFromPalette, paletteSwatches } from '@/lib/site-palette';
 import { RED_GOLD_PALETTE } from '@/lib/feel-palettes';
 import { fallbackSeedFromPublicId } from '@/lib/wax-seal/types';
@@ -246,7 +251,7 @@ import { EDITOR_CANVAS_HIDES_APP_CHROME, canvasOnlyCss, type CanvasOnlyScene, ty
 import { withStylePreview } from '../_lib/style-preview';
 import { PreviewWayBack } from './preview-way-back';
 import { coverSceneLayer, signCoverSceneMedia } from '../_lib/cover-scene-layer';
-import { COVER_RSVP_PART, coverRsvpOf } from '@/lib/cover-rsvp';
+import { COVER_RSVP_PART, coverRsvpOf, hostHasOwnReply } from '@/lib/cover-rsvp';
 import { coverEntranceIsStill, resolveCoverEntrance } from '@/lib/cover-entrance';
 import { PahinaMasthead } from './pahina-masthead';
 import { artKitView, sceneAccentsFromPreferences } from '@/lib/art-kits';
@@ -573,6 +578,10 @@ type SiteBodyProps = {
    *  (`held-pass-line.tsx`, owner bug 2026-10-19). Drawn under the cover on the host's / a signed-in stranger's page;
    *  the guest tree draws it in Me (page.tsx). Null for everyone else. */
   heldPassSlot?: React.ReactNode;
+  /** 🚪 "Leave this event" (owner 3 Dec 2026) — the third pill at the foot of Me, after "Sign out of this invitation".
+   *  page.tsx draws it only for a signed-in member holding this seat who is not a host, before the day
+   *  (`leaveIsOffered`). Null for everyone else. */
+  leaveSlot?: React.ReactNode;
   /** 🚪 A SIGNED-IN guest on this list (their account holds this seat): their first name, for "Not [name]? Switch
    *  account" under the cover's button (owner 2026-11-03, `NotYouSwitch account`). Null for everyone else. */
   switchAccountName?: string | null;
@@ -689,6 +698,7 @@ export async function SiteBody({
   makerWayBack = null,
   ownerCapability = null,
   heldPassSlot = null,
+  leaveSlot = null,
   switchAccountName = null,
   hostOwnGuestId = null,
   hostOwnRsvp = null,
@@ -786,7 +796,12 @@ export async function SiteBody({
   // 🏷 THE COUPLE'S WORDS FOR ROLES (owner 2026-09-30 — Bridesmaid → "Bride's
   // Crew"). Read once per request (cached loader), graceful: an unreadable
   // value is the usual words. Handed to every widget that names a reader's role.
+  // 🪑👗 …and, for a guest, their own saved seat look (`guests.seat_look`) for Me's "Choose your look" — read beside the
+  // role names (started first, so the two run together). Its own query (`fetchSeatLooks`): a refusal only means their role's default look.
+  const seatLooksRead =
+    SEAT_MANNEQUIN_READY && identity.kind === 'guest' ? fetchSeatLooks(createAdminClient(), event.event_id, identity.guest.guest_id) : null;
   const roleNames = await loadEventRoleNames(createAdminClient(), event.event_id);
+  const savedSeatLooks = seatLooksRead ? await seatLooksRead : null;
   // 🔤 THE EVENT'S NAME STYLE (owner 2026-09-30) — the Place card prints the
   // guest's name in it. Read only where a guest's own page is drawn (the one
   // tree with a Place card); graceful: unreadable is Full.
@@ -1548,6 +1563,8 @@ export async function SiteBody({
   const phasedBody = (
     normalBody: () => React.ReactNode,
     memento: React.ReactNode = null,
+    /** ⏳ The page's own Countdown scene is already drawn (the guest's Save the Date, owner 1 Dec 2026). */
+    sceneCountdownDrawn = false,
   ): React.ReactNode =>
     plan.body === 'editorial' ? (
       // AFTER THE WEDDING: the editorial cover leads, then the site persists
@@ -1662,7 +1679,7 @@ export async function SiteBody({
          (film → names → …), never the full-screen takeover: the takeover, the
          opening and the hand-over belong to "Preview the whole stage". */
       <StdFilmHandoff
-        film={stdFilmView()}
+        film={stdFilmView(sceneCountdownDrawn)}
         marker={makerMark('f:film')}
         asSlide={isMakerCanvas}
         autoplay={!isMakerCanvas}
@@ -1684,7 +1701,7 @@ export async function SiteBody({
 
   /** The Save-the-Date view, factored so the open-browse and flag-off branches
    *  above render the IDENTICAL film rather than two drifting copies. */
-  const stdFilmView = () => (
+  const stdFilmView = (sceneCountdownDrawn = false) => (
       <SaveTheDateView
         displayName={event.display_name}
         dateIso={event.event_date}
@@ -1693,7 +1710,10 @@ export async function SiteBody({
         publicId={event.public_id}
         loveStory={storyOffHere ? null : event.love_story}
         // 👁 The film's stand-in draws a countdown of its own: off when the couple hid it on this stage.
-        countdown={!hiddenOnStage(widgets, 'countdown', lifecyclePhase, phasesEnabled)}
+        // ⏳ ONE COUNTDOWN ON THE GUEST'S SAVE THE DATE (owner 1 Dec 2026, walkthrough 5 · item 1): the guest's page
+        // draws its Countdown scene right under the cover, with "Your invitation and RSVP come here" — the plain
+        // stand-in's own countdown further down was the same clock a second time. The film itself keeps its beats.
+        countdown={!hiddenOnStage(widgets, 'countdown', lifecyclePhase, phasesEnabled) && !(sceneCountdownDrawn && !stdFilm)}
         // Anonymous with no hero media: the STD view carries the text hero
         // (that tree has no monogram hero fallback). Guest: the monogram hero
         // already renders above, so never here. (plan.stdShowTextHero)
@@ -2021,8 +2041,8 @@ export async function SiteBody({
           // send an unrecognised visitor BACK TO THIS INVITATION instead
           // of to Setnayan's homepage — which was the only way off it.
           camera: hostCameraOpen ? `/papic/guest?from=${event.slug}` : null,
-          watch: `/${event.slug}?tab=live`,
-          join: `/${event.slug}/invite`,
+          watch: `${publicEventPath(event.slug)}?tab=live`,
+          join: `${publicEventPath(event.slug)}/invite`,
         },
         stageSlots: STAGE_BAR[pageStage].slots,
         // 🏠 The day's Welcome, when this reader has one (the reminders, E-Gifts,
@@ -2155,9 +2175,14 @@ export async function SiteBody({
        reads that row's real answer ("You're coming · 1 seat · Change my reply" for a groom already attending). A host
        with no row of their own keeps the card (the cover always has a way on — `the-cover-always-has-a-way-on`), and
        the reply page TELLS them they are not on the list (`NoReplyHere`) — never a sample.
-       🛡 `the-reply-is-sent-as-who-the-hub-says.test.ts`. */
+       🛡 `the-reply-is-sent-as-who-the-hub-says.test.ts`.
+       🙅 …AND A HOST WITH NO ROW OF THEIR OWN IS NEVER ASKED TO CONFIRM (owner walk 2026-11-27, MASTER-PLAN L3: a host
+       on `/maria-and-jose` pressed "Confirm attendance" and met "You're not on this event's guest list"). The couple and
+       the hosts do not get the guest's Confirm: the card and the cover's button are drawn only for a host who IS a
+       guest here (`hostHasOwnReply`, a live row of their own). Without one, the cover's foot keeps its "Swipe up" hint.
+       🛡 `app/[slug]/a-host-is-not-asked-to-confirm.test.ts`. */
     const hostReplyCard =
-      viewerIsHost && pageStage === 'rsvp' && plan.rsvpShouldRender && !isEditorCanvas
+      viewerIsHost && hostHasOwnReply(hostOwnRsvp) && pageStage === 'rsvp' && plan.rsvpShouldRender && !isEditorCanvas
         ? replyCardOf({
             action: resolveArrivalAction({
               slug: event.slug ?? '',
@@ -2383,7 +2408,7 @@ export async function SiteBody({
             {group(stagesPages ? 'home' : readerAt('f:find_your_seat', 'home'), <>{insideAllowed && !storyLeads && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished ? (
             <div className="mt-8 text-center">
               <Link
-                href={`/${event.slug}/find-seat`}
+                href={`${publicEventPath(event.slug)}/find-seat`}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-ink/15 bg-cream px-5 py-2.5 text-sm font-medium text-ink/75 shadow-sm hover:border-terracotta hover:text-terracotta-700"
               >
                 <MapPin aria-hidden className="h-4 w-4" strokeWidth={1.75} />
@@ -2658,7 +2683,10 @@ export async function SiteBody({
                 list" — it should not "see other [list]", it should extend as
                 needed). Everyone shows inline; `/[slug]/everyone` keeps
                 working for old links, it just isn't linked from here. */}
-            {group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} /> : null}</>)}
+            {/* 📏 A4-B05 (c), approved drawing § 01: 24 px between the block above (the venue) and "The entourage" eyebrow —
+                it sat flush. On the section itself (`gapAbove`; `group()` drops its own wrapper when the tabs are off), so
+                nothing is drawn when the entourage is empty; the guest tree's own wrapper already pads it, so this tree only. */}
+            {group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove /> : null}</>)}
             {stagesPages ? scenesByPage(stagesAround.after, 'mt-8') : detailsAround.after.length > 0 ? group(scenesTab, <div className="sn-hub-cards mt-8 space-y-4">{sceneNodes(detailsAround.after)}</div>) : null}
 
             {makerDayStandIns('last')}
@@ -2884,6 +2912,31 @@ export async function SiteBody({
     /* 💌 THE HOSTS' NOTE TO THIS GUEST (owner 2026-10-20, `guestMeNoteShown`): under Your role on Me, by the same gate
        as the four parts — and read from THIS reader's own row (`loadGuestOwnRow`), so it is only ever theirs. Never on
        the Maker's canvas (no real guest is reading it there). */
+    /* 🪑👗 CHOOSE YOUR LOOK (seat plan step E, approved drawing v8) — this guest's look in the 3D seat plan, on Me
+       under What to wear, by the same gate as the four parts (a guest on the list, List only · Guests reply; never the
+       Maker's canvas). Its role and dress code come from the one place the room and the save read
+       (`seatLookPlaceOfGuest`), from this guest's own row, so what they pick here is what the room draws. A stand-in
+       picks within the role they stand in for (`dressRole`), as the save does. */
+    // ⏸ Not drawn while the mannequin is not ready (`SEAT_MANNEQUIN_READY`, owner 2026-12-03): the sheet previews it.
+    const seatLookPlace =
+      SEAT_MANNEQUIN_READY && pageStage === 'rsvp' && tabsOn && !isMakerCanvas &&
+      readGuestsGetIn(event.rsvp_ask_config) === 'list' &&
+      readerIsListed({ kind: 'guest', entrySource: (guest as { entry_source?: string | null }).entry_source ?? null })
+        ? seatLookPlaceOfGuest({
+            role: dressRole,
+            dressCodeConfig: event.dress_code_config ?? null,
+            palette: resolveDisplayPalette(sanitizeRolePalette(event.role_palette)),
+            person: { ...guestNamePartsOf(guest), attire: guestAttireOf(guest) },
+          })
+        : null;
+    const lookDoor = seatLookPlace ? (
+      <ChooseYourLook
+        eventId={event.event_id}
+        look={seatLookOf(seatLookPlace, savedSeatLooks?.byGuest.get(guest.guest_id))}
+        code={seatLookPlace.code}
+        codeLabel={seatLookPlace.codeLabel}
+      />
+    ) : null;
     const meNote =
       pageStage === 'rsvp' && tabsOn && !isMakerCanvas
         ? guestMeNoteShown({
@@ -3113,8 +3166,8 @@ export async function SiteBody({
         // Same reason as the anonymous tree: the address carries the event so a
         // refusal can hand them back their invitation (`guestCameraHref`).
         camera: guestCameraHref,
-        watch: `/${event.slug}?tab=live`,
-        join: `/${event.slug}/invite`,
+        watch: `${publicEventPath(event.slug)}?tab=live`,
+        join: `${publicEventPath(event.slug)}/invite`,
       },
     });
     const tabs = pageTabsFor(guestBar);
@@ -3142,7 +3195,74 @@ export async function SiteBody({
             ? coverRsvpOf({ card: null, visitorHref: replyDoor })
             : null
           : coverRsvpOf({ card: replyCard });
+    /* 🏛 THE GUEST'S EVENT HUB OPENS ON THE COVER ON THE SAVE THE DATE TOO (owner 1 Dec 2026, "Build all" on
+       walkthrough 5 · item 1: *"The cover comes first, as it does for everyone else: monogram, names, date and the
+       event stage"*). The guest's cover was drawn on the ordinary body only — a leftover from when the Save the Date
+       film WAS the page — so an invited guest who had seen the film once met their own selfies and a countdown, and
+       no names, while a stranger with the same link got the cover. Now the same cover on both bodies; never on the
+       editorial (the after-the-day cover leads that page), and never in the Maker's canvas, where the Save the Date is
+       laid out as its own slides (film → names → …) and stays as it was. `the-guests-save-the-date-opens-on-the-cover.test.ts`. */
+    const guestCoverDrawn = (plan.body === 'normal' || (plan.body === 'save_the_date' && !isMakerCanvas)) && plan.heroShouldRender;
+    /** The event stage, said on the cover (drawing: a quiet "Save the date" pill) — the Save the Date only: the
+     *  Invitation's cover carries the RSVP button, and the day has its own banner. */
+    const guestStageBadge =
+      plan.body === 'save_the_date' ? (
+        <p data-cover-stage="" className="mx-auto inline-flex w-fit rounded-full bg-ink/5 px-3 py-1 text-xs font-medium text-ink/70">
+          Save the date
+        </p>
+      ) : null;
     const { group } = tabs;
+    /** 🖼 The guest's gallery block — Photos of you, Your shots, the supplier notice — as ONE mount, drawn in one of
+     *  two places (on the day: where it always stood; before the day: after the stage's scenes). A function, so it is
+     *  built where it is drawn, in the page's order. */
+    const galleryPart = () => (group('gallery', <>{(isLive || isPost) && !partsOff.has('photosofyou') ? (
+                <>
+                {blockMark('photos_of_you')}
+                <PhotosOfYouGallery
+                  gallery={guestLiveGallery}
+                  eventId={event.event_id}
+                  isLive={isLive}
+                  isPost={isPost}
+                  showClaimAccountCta={showClaimAccountCta}
+                  occasion={clientWords.occasion}
+                  eventWord={clientWords.eventWord}
+                  timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
+                  sceneStyle={fixedStyle('photos_of_you')}
+                  selfieLine={guest.photo_source === 'selfie' ? SELFIE_LIFETIME_LINE : null}
+                />
+                </>
+              ) : null}
+              {/* 📸 YOUR SHOTS + EVERYONE'S (ONLY IF SHARED) — owner 2026-10-01,
+                  DECISION_LOG "THE EVENT HUB IS FULL SCREEN WITH ONE EXIT…":
+                  the Gallery is the guest's own shots + the photos they are
+                  tagged in (above); everyone's only when the couple's shipped
+                  "Shared gallery" switch is on (`events.pool_gallery_open`). */}
+              {isLive || isPost ? (
+                <YourShotsGallery
+                  shots={guestOwnShots}
+                  qrToken={guest.qr_token || null}
+                  cameraOn={Boolean(papicGuest)}
+                  everyoneHref={poolGalleryOpen && guest.qr_token ? `/papic/me/${encodeURIComponent(guest.qr_token)}/session?next=pool` : null}
+                />
+              ) : earlyOwnShots ? (
+                /* 🖼 BEFORE THE DAY, EARLY SHOOTING ON (owner 2026-10-14, "Only their own
+                   shots"): THEIR shots and nothing else — no "Photos of you", no door to
+                   everyone's, no public chapter. No shots yet → the line and the Camera. */
+                <YourShotsGallery
+                  shots={guestOwnShots}
+                  qrToken={guest.qr_token || null}
+                  cameraOn
+                  everyoneHref={null}
+                  cameraHref={guestCameraHref}
+                  strip
+                />
+              ) : null}
+              {/* 📣 THE 7-DAY GUEST NOTICE (owner 2026-10-03): a supplier at this event will show photos from it on its
+                  own page — one quiet line per supplier, "See them", each photo with Remove. Not gated on the day: a
+                  supplier may put a photo up months later, and the notice must reach the guest whenever it does. */}
+              {supplierPageNotices && supplierPageNotices.length > 0 ? (
+                <SupplierPageNoticeLine eventId={event.event_id} groups={supplierPageNotices} />
+              ) : null}</>, { chapters: true, className: 'space-y-12', id: tabs.on ? SITE_MENU_ANCHORS.gallery : undefined }));
     /* ⚖ THE SCAN-TRAIL OPT-OUT — ONE SMALL LINE, WITH THE GUEST'S OWN THINGS (RA 10173: it may move, never
        vanish). Owner 2026-09-30 moved it off the page body into the "Your details" sheet; the sheet is no longer
        drawn for a guest (owner 2026-10-11, one reply form), so it now stands directly above "Sign out of this
@@ -3158,7 +3278,7 @@ export async function SiteBody({
       /* 🔘 ON ME (owner 2026-10-24, the Me redraw): a small icon-and-word pill beside "Stop keeping a record" — still
          asking first (`SignOutOfInvitation`). Me's own hairline sits above the two. */
       <SignOutOfInvitation
-        action={`/${event.slug}/sign-out`}
+        action={`${publicEventPath(event.slug)}/sign-out`}
         pill
         erases={
           guest.photo_source === 'selfie' ? (
@@ -3174,7 +3294,7 @@ export async function SiteBody({
          44px press, and the first press asks (`SignOutOfInvitation`). */
       <section className="border-t border-ink/10 pt-6 text-center text-sm text-ink/70">
         <SignOutOfInvitation
-          action={`/${event.slug}/sign-out`}
+          action={`${publicEventPath(event.slug)}/sign-out`}
           /* 🧽 Said BEFORE the tap (owner 2026-09-30): the sign-out route
              erases the face-tagging selfie; tags stay. */
           erases={
@@ -3236,7 +3356,7 @@ export async function SiteBody({
             {isEditorCanvas || !seatPassActive ? null : (
               <p className="mt-2 text-center">
                 <Link
-                  href={`/${event.slug}/find-my-table`}
+                  href={`${publicEventPath(event.slug)}/find-my-table`}
                   className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-ink/80 underline decoration-ink/30 underline-offset-4 hover:text-ink"
                 >
                   See the venue map
@@ -3293,6 +3413,10 @@ export async function SiteBody({
       artKit={artKit}
       ownClipPlays={isMakerCanvas}
       guestView={!isMakerCanvas}
+      /* 🔜 THE SAVE THE DATE SAYS WHAT COMES NEXT (owner 1 Dec 2026, walkthrough 5 · item 1): under the countdown, one
+         line — nothing on this stage asks for a reply, so the guest is told where it will come. The guest's page
+         only: a stranger holds no invitation. */
+      countdownFoot={pageStage === 'save_the_date' ? 'Your invitation and RSVP come here' : null}
       event={event}
       roleNames={roleNames}
       guest={guest}
@@ -3410,16 +3534,17 @@ export async function SiteBody({
               by the real page's fixture render — its guards (2) and (6); the file may not be named in the app).
               `GUEST_COVER_BOXES`: what the three boxes must say so the wrapped page is still the page. */}
           <HubCoverHold
-            leaves={coverStoredToLeave && plan.body === 'normal' && plan.heroShouldRender}
+            leaves={coverStoredToLeave && plan.body === 'normal' && guestCoverDrawn}
             boxes={GUEST_COVER_BOXES}
             cover={
-          plan.body === 'normal' && plan.heroShouldRender && hasHeroMedia ? (
+          guestCoverDrawn && hasHeroMedia ? (
             /* Pahina masthead (wave A PR-2) — typographic hero + cover plate
                (STRUCTURAL: was text-over-scrim). HeroMonogram mount unchanged. */
             <PahinaMasthead
               eyebrow={mastheadEyebrow(clientWords)}
               displayName={event.display_name}
               {...heroElements}
+              badgeSlot={guestStageBadge}
               rsvp={guestRsvp}
               switchLine={switchAccountName !== null && event.slug && !isEditorCanvas ? <NotYouSwitch slug={event.slug} account={{ firstName: switchAccountName }} /> : null}
               kitSlot={kitCover}
@@ -3438,11 +3563,12 @@ export async function SiteBody({
               mediaSlot={<HeroBackgroundMedia videoUrl={heroVideoUrl} photoUrl={heroPhotoUrl} />}
               mediaCaption={venueLine}
             />
-          ) : plan.body === 'normal' && plan.heroShouldRender ? (
+          ) : guestCoverDrawn ? (
             <PahinaMasthead
               eyebrow={mastheadEyebrow(clientWords)}
               displayName={event.display_name}
               {...heroElements}
+              badgeSlot={guestStageBadge}
               rsvp={guestRsvp}
               switchLine={switchAccountName !== null && event.slug && !isEditorCanvas ? <NotYouSwitch slug={event.slug} account={{ firstName: switchAccountName }} /> : null}
               kitSlot={kitCover}
@@ -3735,6 +3861,7 @@ export async function SiteBody({
                   eventId={event.event_id}
                   uploadOwner={papicGuest.uploadOwner}
                   initialRemaining={papicGuest.initialRemaining}
+                  remainingUnread={papicGuest.remainingUnread === true}
                   total={papicGuest.total}
                   termsAccepted={papicGuest.termsAccepted}
                   needsFaceEnroll={needsFaceEnroll}
@@ -3785,53 +3912,9 @@ export async function SiteBody({
                   and is served only when a motion is kept. */}
               {/* 👁 …and not on a stage the couple hid Photos of you on (`partsOff`): withholding the gallery would read as
                   "the read failed", so the section itself stands down. */}
-              {group('gallery', <>{(isLive || isPost) && !partsOff.has('photosofyou') ? (
-                <>
-                {blockMark('photos_of_you')}
-                <PhotosOfYouGallery
-                  gallery={guestLiveGallery}
-                  eventId={event.event_id}
-                  isLive={isLive}
-                  isPost={isPost}
-                  showClaimAccountCta={showClaimAccountCta}
-                  occasion={clientWords.occasion}
-                  eventWord={clientWords.eventWord}
-                  timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
-                  sceneStyle={fixedStyle('photos_of_you')}
-                  selfieLine={guest.photo_source === 'selfie' ? SELFIE_LIFETIME_LINE : null}
-                />
-                </>
-              ) : null}
-              {/* 📸 YOUR SHOTS + EVERYONE'S (ONLY IF SHARED) — owner 2026-10-01,
-                  DECISION_LOG "THE EVENT HUB IS FULL SCREEN WITH ONE EXIT…":
-                  the Gallery is the guest's own shots + the photos they are
-                  tagged in (above); everyone's only when the couple's shipped
-                  "Shared gallery" switch is on (`events.pool_gallery_open`). */}
-              {isLive || isPost ? (
-                <YourShotsGallery
-                  shots={guestOwnShots}
-                  qrToken={guest.qr_token || null}
-                  cameraOn={Boolean(papicGuest)}
-                  everyoneHref={poolGalleryOpen && guest.qr_token ? `/papic/me/${encodeURIComponent(guest.qr_token)}/session?next=pool` : null}
-                />
-              ) : earlyOwnShots ? (
-                /* 🖼 BEFORE THE DAY, EARLY SHOOTING ON (owner 2026-10-14, "Only their own
-                   shots"): THEIR shots and nothing else — no "Photos of you", no door to
-                   everyone's, no public chapter. No shots yet → the line and the Camera. */
-                <YourShotsGallery
-                  shots={guestOwnShots}
-                  qrToken={guest.qr_token || null}
-                  cameraOn
-                  everyoneHref={null}
-                  cameraHref={guestCameraHref}
-                />
-              ) : null}
-              {/* 📣 THE 7-DAY GUEST NOTICE (owner 2026-10-03): a supplier at this event will show photos from it on its
-                  own page — one quiet line per supplier, "See them", each photo with Remove. Not gated on the day: a
-                  supplier may put a photo up months later, and the notice must reach the guest whenever it does. */}
-              {supplierPageNotices && supplierPageNotices.length > 0 ? (
-                <SupplierPageNoticeLine eventId={event.event_id} groups={supplierPageNotices} />
-              ) : null}</>, { chapters: true, className: 'space-y-12', id: tabs.on ? SITE_MENU_ANCHORS.gallery : undefined })}
+              {/* 📸 THE GALLERY'S ONE MOUNT (`galleryPart`, below the guest's cover): here on the day and after it; before
+                  the day it is drawn under the stage's own scenes instead (owner 1 Dec 2026). */}
+              {isLive || isPost ? galleryPart() : null}
 
               {/* (The "Keep this event for good" note that stood here folded into the
                   one account card near the top, which says the same thing while
@@ -4133,6 +4216,11 @@ export async function SiteBody({
                 </div>
               ) : null}
               </>, { chapters: true, className: 'space-y-12', id: pageStage === 'event' || detailsMarkOnLead ? undefined : SITE_MENU_ANCHORS.details })}
+              {/* 📸 BEFORE THE DAY THE GUEST'S SHOTS COME AFTER THE STAGE'S SCENES (owner 1 Dec 2026, walkthrough 5 · item 1:
+                  *"Then the countdown … The guest's shots become one row of four … under the countdown"*). On the Save
+                  the Date the countdown is one of these scenes, and the gallery's mount above it put fourteen selfies
+                  first. The same one mount (`galleryPart`), drawn here instead — never both. */}
+              {isLive || isPost ? null : galleryPart()}
               {/* 📱 The scenes whose page is another tab of this guest's bar (the day's venue on Welcome), and
                   the walking order when its tab is not this one. */}
               {scenesOnTabs(awayScenes)}
@@ -4209,7 +4297,7 @@ export async function SiteBody({
               eventEndDate={(event as { event_end_date?: string | null }).event_end_date ?? null}
             />
           ) : null}
-          </>) : null)}
+          </>) : null, [...leadScenes, ...hereScenes].some((w) => w.widget_type === 'countdown'))}
 
           {/* Menu-shell "Me" anchor (PR6) — used to be an EMPTY div, so a guest
               who tapped Me scrolled to nothing and the real affordance (their
@@ -4227,6 +4315,13 @@ export async function SiteBody({
             <div data-guest-foot="" className={plan.fullBleed ? `${PAGE_COLUMN} space-y-6` : 'space-y-6'}>
               {scanTrail}
               {signOut}
+            </div>
+          )}
+          {/* 🚪 "Leave this event" sits after the foot, OUTSIDE it: the opt-out and the sign-out above render for every
+              guest, unconditionally (a-guest-can-decline-the-scan-trail); only this pill is conditional. */}
+          {tabs.on || !leaveSlot ? null : (
+            <div className={plan.fullBleed ? `${PAGE_COLUMN} mt-6 text-center` : 'mt-6 text-center'} data-guest-leave="">
+              {leaveSlot}
             </div>
           )}
         </article>
@@ -4267,9 +4362,10 @@ export async function SiteBody({
                 line. Its one place: `GuestMe plain` draws no Save of its own. */}
             {meSave ? <div data-me-save-slot="">{meSave}</div> : null}
             {/* 👤 Your place · A note from the couple · What to wear · Arrive by · Coming with you. */}
-            {meParts.length > 0 || meNote ? (
+            {meParts.length > 0 || meNote || lookDoor ? (
               <GuestMeParts
                 note={meNote}
+                lookDoor={lookDoor}
                 partLooks={meLooks}
                 parts={meParts}
                 words={clientWords}
@@ -4304,10 +4400,11 @@ export async function SiteBody({
             {meReplyCard ? (
               <MeReply ask={greetingAskOf(meReplyCard)!} landed={Boolean(rsvpFlash && rsvpFlash.tone !== 'error')} kit={artKit ? <KitSlot kit={artKit} slot="reply" /> : null} />
             ) : null}
-            {scanTrail || signOut ? (
+            {scanTrail || signOut || leaveSlot ? (
               <div data-me-foot="">
                 {scanTrail}
                 {signOut}
+                {leaveSlot}
               </div>
             ) : null}
           </div>

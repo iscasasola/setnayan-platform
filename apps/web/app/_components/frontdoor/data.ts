@@ -208,6 +208,8 @@ export type FrontDoorStory = {
 
 export type FrontDoorShop = {
   href: string;
+  /** `vendor_profiles.vendor_profile_id` — Discover leaves the viewer's own shops out by it (`lib/discover-not-yours.ts`). */
+  vendorProfileId: string;
   name: string;
   /**
    * The shop's group from Admin › Categories — the LIVE taxonomy (`getTaxonomy`), never the `TAXONOMY_MAP` constant
@@ -417,6 +419,7 @@ async function toFrontDoorShop(
   return {
     // The bare-root address is canonical; /v/[slug] is legacy.
     href: `/${slug}`,
+    vendorProfileId: id,
     logoUrl,
     name: row.business_name as string,
     folderLabel: folderLabelOf(services, tax),
@@ -500,7 +503,7 @@ export async function searchLiveShops(
  * Returns `null` as the COUNT on a failed read so the caller can say
  * "couldn't load" instead of quietly claiming the marketplace is empty.
  */
-async function loadLiveShops(
+export async function loadLiveShops(
   limit: number,
 ): Promise<{ shops: FrontDoorShop[]; count: number | null; realCount: number | null }> {
   /*

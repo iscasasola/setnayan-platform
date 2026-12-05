@@ -755,6 +755,32 @@ async function grantPapicPassPoints(ctx: ActivationContext): Promise<void> {
   if (!ctx.eventId) return;
   const eventId = ctx.eventId;
   try {
+    // 🙋 A GUEST'S OWN CREDITS (owner, 1 Dec 2026: *"what they buy is only for
+    // their own credits"*). A guest buys from this SAME PAPIC_GUEST ladder, and
+    // the service_key alone cannot say whose credits they are — the guest's
+    // choice lives on `papic_guest_orders.purchase_kind`. A "Just me" order
+    // (`one_reload`) carries a `papic_one_orders` row aimed at the guest's own
+    // camera, so it is granted to THAT camera by the camera engine, never into
+    // the shared pool. Reversal needs no twin: `reversePapicPassPoints` deletes
+    // every grant of the order whatever its source.
+    //
+    // ⚠ FAILS CLOSED. If this read errors we grant NOTHING and report it — an
+    // admin can re-run a paid order with no points, but a guest's own money
+    // granted into the room cannot be taken back out of other people's shots.
+    const { data: guestOrder, error: guestOrderErr } = await ctx.admin
+      .from('papic_guest_orders')
+      .select('purchase_kind')
+      .eq('order_id', ctx.orderId)
+      .maybeSingle();
+    if (guestOrderErr) {
+      reportActivationFault('activate:papic_guest_order_read', ctx, guestOrderErr);
+      return;
+    }
+    if ((guestOrder as { purchase_kind?: string | null } | null)?.purchase_kind === 'one_reload') {
+      await grantPapicCameraPoints(ctx);
+      return;
+    }
+
     // A rung retired after this order was paid still grants what it sold (papicPointsBoughtBySku).
     const points = await papicPointsBoughtBySku(ctx.admin, ctx.serviceKey);
     if (points === null || points <= 0) return;
@@ -1462,12 +1488,14 @@ async function deactivateSpecializedToolsOrder(ctx: ActivationContext): Promise<
 }
 
 /**
- * Deep Search (vendor-facing) — on approval of a ₱500 apply-then-pay order, RUN
+ * Deep Search (vendor-facing) — on approval of an apply-then-pay order, RUN
  * the web-research deep search on the paying vendor's OWN business and record it
- * (owner 2026-07-22). Pay-then-run: there is no pre-paid credit ledger to draw
- * from, so the paid run happens HERE, at approval, reusing the same engine +
- * store as the free-search run action (runAndRecordVendorDeepSearch, was_free=
- * false). The resulting dossier is what the vendor's Deep Search surface renders.
+ * (owner 2026-07-22). ⚖ Since 2026-11-22 (DECISION_LOG ✂️ "DEEP SEARCH IS
+ * RETIRED") nothing new is sold: the paid plans include monthly searches, run by
+ * the run action. This hook stays ONLY so an order somebody paid for before the
+ * retirement still runs its one search, reusing the same engine + store
+ * (runAndRecordVendorDeepSearch, was_free=false). The resulting dossier is what
+ * the vendor's Deep Search surface renders.
  *
  * Reads the paying vendor + user off the order, snapshots their current profile
  * facts, and runs. IDEMPOTENT two ways: a prior 'service_activated' ledger row
@@ -1653,9 +1681,9 @@ const EXACT_HOOKS: Readonly<Record<string, ActivationHook>> = Object.freeze({
   // activatePhotoChallengeSponsorship.
   [VENDOR_PHOTO_CHALLENGE_SKU_CODE]: activatePhotoChallengeSponsorship,
 
-  // 'vendor_deep_search' → paid (₱500) vendor Deep Search. Runs the research on
-  // approval + records was_free=false (pay-then-run). See
-  // activateVendorDeepSearchOrder.
+  // 'vendor_deep_search' → a Deep Search bought before the sale retired
+  // (2026-11-22). Runs the research on approval + records was_free=false
+  // (pay-then-run). Nothing new carries this key. See activateVendorDeepSearchOrder.
   [VENDOR_DEEP_SEARCH_SKU_CODE]: activateVendorDeepSearchOrder,
 
   // 'vendor_papic_portfolio_pack' → VENDOR_PAPIC_PORTFOLIO_PACK_CREDITS Papic

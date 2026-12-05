@@ -5,10 +5,9 @@ import { TIER_LABEL } from '@/lib/vendor-tier-caps';
 import type { ReactNode } from 'react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { GuestSpotlight } from '@/app/_components/guest-spotlight';
-import { PAPIC_FREE_CREDIT_CONDITION } from '@/lib/papic-free-credit-promise';
-import { fetchV2VendorCatalog, formatPeso, type BuildStatus } from '@/lib/v2-catalog';
-import { COMMISSION_PCT, supplierCommissionShort } from '@/lib/commission-promise';
-import { getLiveBookingFeeSchedule } from '@/lib/booking-fee-settings.server';
+import { PAPIC_BOOKING_GIFT_LINE } from '@/lib/setnayan-gift';
+import { fetchV2VendorCatalog, type BuildStatus } from '@/lib/v2-catalog';
+import { formatPhp } from '@/lib/php';
 import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { PASS_CARD_DESIGNS } from '@/lib/pass-card';
 import { PRO_THEMES } from '@/lib/invite-themes';
@@ -18,8 +17,8 @@ import { coupleMediaCapBytes, formatMakerMediaMB } from '@/lib/maker-media-limit
 import { readOurPrices, papicRungWords } from './_pricing-reads';
 // The client pieces — Event Pro's one dropdown, and the included group's "See all included ↓". Figures arrive formatted.
 import { HubProWays, IncludedGroup, PriceRowShell, type IncludedRow } from './_pricing-pickers';
-import { FEE_SCOPE_THIRD } from '@/lib/booking-fee-who-words';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
+import { MAKER_PAGE_STAGES, makerStageLabel } from '@/app/dashboard/[eventId]/launch/_components/maker-bar';
 
 /**
  * /pricing — OURS ONLY, QUALITY-LED (owner 2026-10-25, verbatim: "Yes, build this pricing page and the questionnaire
@@ -37,20 +36,20 @@ import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
  *
  * ⚠ `dynamic` IS DECLARED ONCE, ON `app/(shell)/layout.tsx`, NOT HERE (a layout's `dynamic` covers its children).
  *
- * ⚖ THE AUDIENCE RULE (owner 2026-09-22, R7; audit 2026-10-12 E4). The share lines are read by couples AND suppliers:
- * "0% commission" is a couple's unqualified truth; a supplier also pays a booking fee on couples we introduce, so every
- * share line names it.
+ * ⚖ THE AUDIENCE RULE (owner 28 Nov 2026, superseding 27 Nov L9 P11). /pricing is the HOSTS' page: hosts own the event,
+ * so it says no commission figure at all — not "0% commission" either. The share lines say only that hosts pay their
+ * suppliers directly; the booking fee is explained on the supplier pages and in /terms.
  */
 export const metadata = {
   title: 'Pricing',
   description:
-    `The best place to build your event — beautifully made, for you and the people you know. Paid once, for the event and everyone on it, in Philippine peso. ${COMMISSION_PCT}% commission on supplier bookings — couples pay suppliers directly. Suppliers pay Setnayan a booking fee, ${FEE_SCOPE_THIRD}.`,
+    `Build your whole event in one place — beautifully made, for you and the people you know. Paid once, for the event and everyone on it, in Philippine peso. You pay your suppliers directly.`,
   alternates: { canonical: '/pricing' },
   openGraph: {
     images: BRAND_OG_IMAGES,
     title: 'Pricing · Setnayan',
     description:
-      `Crafted for every event — everything to plan is included, and what you add is paid once for the event. Couples pay suppliers directly — ${COMMISSION_PCT}% commission. Suppliers pay a booking fee, ${FEE_SCOPE_THIRD}.`,
+      `Crafted for every event — everything to plan is included, and what you add is paid once for the event. You pay your suppliers directly.`,
     url: '/pricing',
     type: 'website',
     siteName: 'Setnayan',
@@ -59,7 +58,7 @@ export const metadata = {
     images: BRAND_TWITTER_IMAGES,
     card: 'summary_large_image',
     title: 'Pricing · Setnayan',
-    description: `The best place to build your event · paid once per event · ${COMMISSION_PCT}% commission · suppliers pay a booking fee, ${FEE_SCOPE_THIRD}.`,
+    description: `Build your whole event in one place · paid once per event · you pay your suppliers directly`,
   },
 };
 
@@ -153,7 +152,7 @@ function Moment({ children }: { children: ReactNode }) {
 function Figure({ php, from = false, suffix }: { php: number; from?: boolean; suffix?: string }) {
   return (
     <>
-      {from ? <small className="mr-1 font-sans text-xs text-ink/65">from</small> : null}₱{formatPeso(php)}
+      {from ? <small className="mr-1 font-sans text-xs text-ink/65">from</small> : null}{formatPhp(php)}
       {suffix ? <small className="ml-1 font-sans text-xs text-ink/65">{suffix}</small> : null}
     </>
   );
@@ -161,24 +160,24 @@ function Figure({ php, from = false, suffix }: { php: number; from?: boolean; su
 
 export default async function PricingPage() {
   // Reads in parallel · each degrades to no rows, so the page renders with no figure rather than 500'ing.
-  const [{ prices, customerSkus }, vendorSkus, feeSchedule] = await Promise.all([
+  const [{ prices, customerSkus, pricesRead }, vendorSkus] = await Promise.all([
     readOurPrices(),
-    // The supplier plans and the LIVE booking-fee schedule, for the structured data only (never the code default —
-    // audit 2026-10-12, item 5).
+    // The supplier plans, for the supplier strip and the structured data.
     fetchV2VendorCatalog(),
-    getLiveBookingFeeSchedule(),
   ]);
 
-  const peso = (n: number) => `₱${formatPeso(n)}`;
+  const peso = (n: number) => formatPhp(n);
   // 💳 The four supplier plans (2026-11-14, drawing § 4) — names from TIER_LABEL, prices from the supplier catalogue's
-  // monthly rows, what each adds from the gates (specialized tools, the chatbot). Never a typed figure. ⚖ This page's own
-  // rule (pricing-ours-only.test.ts) holds here too: the entry plan reads "No fee", never a zero or the giveaway word.
+  // monthly rows, what each adds from the gates (specialized tools, the chatbot). Never a typed figure. ⚖ Owner 27 Nov
+  // (L9 P25): the entry plan's price reads "₱0 a month" — formatted by `lib/php.ts`, never "No fee" (a Free shop still
+  // pays the booking fee on clients Setnayan brings, and that is explained on /for-suppliers). ⚖ Owner 28 Nov: the
+  // specialized tools are paid, each with a free 30-day trial, so no plan row here says it includes them.
   const vendorPrice = (sku: string): number | null => vendorSkus.find((r) => r.sku_code === sku)?.price_php ?? null;
   const supplierPlans: { key: string; name: string; php: number | null; what: string }[] = [
-    { key: 'entry', name: TIER_LABEL.free, php: null, what: 'Your page, portfolio and the starter tools; the AI chatbot once Verified' },
-    { key: 'plus', name: TIER_LABEL.solo, php: vendorPrice('solo_vendor_monthly'), what: 'All specialized tools' },
-    { key: 'pro', name: TIER_LABEL.pro, php: vendorPrice('pro_vendor_monthly'), what: 'Adds the smarter AI chatbot' },
-    { key: 'ultra', name: TIER_LABEL.enterprise, php: vendorPrice('enterprise_vendor_monthly'), what: 'The highest limits and the smarter AI chatbot' },
+    { key: 'entry', name: TIER_LABEL.free, php: 0, what: 'Your page, portfolio and the starter tools; the AI chatbot once Verified' },
+    { key: 'plus', name: TIER_LABEL.solo, php: vendorPrice('solo_vendor_monthly'), what: 'More live cards, more storage and team seats' },
+    { key: 'pro', name: TIER_LABEL.pro, php: vendorPrice('pro_vendor_monthly'), what: 'Adds the smarter AI chatbot.' },
+    { key: 'ultra', name: TIER_LABEL.enterprise, php: vendorPrice('enterprise_vendor_monthly'), what: 'The highest limits and the smarter AI chatbot.' },
   ];
   const papicFrom = prices.papicRungs[0] ?? null;
   const papicCheaperAtSetup = prices.papicRungs.some((r) => r.signup != null);
@@ -197,8 +196,10 @@ export default async function PricingPage() {
   const included: IncludedRow[] = [
     {
       name: 'The Event Hub',
-      tip: 'A complete design written from your details, all five stages — Save-the-Date, RSVP, the day, Memories, Post Event. Yours with every event; Pro changes only how it looks.',
-      what: 'A complete design, your details in it, all five stages.',
+      // ⚖ The stages are the Maker's own list (`MAKER_PAGE_STAGES`: Save the Date · RSVP · Invitation · The Day ·
+      // Post Event), read, never typed. The typed line named "Memories", which is not a stage, and left out the Invitation.
+      tip: `A complete design written from your details, all ${MAKER_PAGE_STAGES.length} stages: ${MAKER_PAGE_STAGES.map(makerStageLabel).join(', ')}. Yours with every event; Pro changes only how it looks.`,
+      what: `A complete design, your details in it, all ${MAKER_PAGE_STAGES.length} stages.`,
     },
     { name: 'Guest list & RSVPs', tip: 'No limit on guests; each replies by link, without an account.', what: 'No limit; guests reply by link.' },
     {
@@ -213,8 +214,8 @@ export default async function PricingPage() {
     },
     {
       name: 'Suppliers',
-      tip: `Find, compare and book verified suppliers; you pay them directly and Setnayan takes ${COMMISSION_PCT}% commission.`,
-      what: `Find, compare, book — ${COMMISSION_PCT}% commission.`,
+      tip: 'Find, compare and book verified suppliers; you pay them directly.',
+      what: 'Find, compare, book.',
     },
     {
       name: 'Door check-in by QR',
@@ -237,14 +238,9 @@ export default async function PricingPage() {
       what: 'One camera, live to everyone who can’t be there.',
     },
     { name: 'Memories', tip: 'Every photo from the event in one place, for you and your guests.', what: 'Every photo, in one place.' },
-    {
-      name: 'Papic credits, first event',
-      tip: 'Your first event comes with credits for every guest’s camera; top-ups are below.',
-      what: `Credits for every guest’s camera, ${PAPIC_FREE_CREDIT_CONDITION}.`,
-    },
   ];
 
-  const onTheDay = Boolean(papicFrom || prices.liveWatch || prices.patiktok);
+  const onTheDay = Boolean(papicFrom || prices.liveWatch);
   const after = Boolean(prices.thankYou || prices.musicMaker);
 
   /*
@@ -293,8 +289,8 @@ export default async function PricingPage() {
           '@type': 'Service',
           '@id': `${SITE_URL}/pricing#vendor-${s.sku_code}`,
           name: s.title,
-          // A supplier plan, read by suppliers: the zero owes its second sentence, at the LIVE rate (audit 2026-10-12, items 5 + 6).
-          description: `${s.title} · Setnayan supplier subscription ${cadence.shortLabel}. ${supplierCommissionShort(feeSchedule)}.`,
+          // ⚖ Owner 27 Nov: /pricing is a host page — the booking fee is explained on /for-suppliers and in /terms only.
+          description: `${s.title} · Setnayan supplier subscription ${cadence.shortLabel}.`,
           provider: ORGANIZATION_REF,
           category: 'Wedding supplier subscription',
           offers: {
@@ -330,7 +326,7 @@ export default async function PricingPage() {
         <div className={WRAP}>
           <p className={KICK}>Set na &apos;yan · Pricing</p>
           <h1 className="m-0 mt-3 font-pahina text-[40px] font-normal leading-[1.04] tracking-[-0.015em] lg:mt-4">
-            The best place to build your event.
+            Build your whole event in one place.
           </h1>
           <p className={LINE}>Beautifully made, for you and the people you know — everything to plan is included.</p>
           <div className="mt-6 flex flex-wrap items-center gap-[18px]">
@@ -365,7 +361,7 @@ export default async function PricingPage() {
               shot={<WhyShot src="/feature-shots/papic-0.jpg" y="11%" zoom={1.15} />}
               title="Every guest’s phone, a camera"
               line="Papic: point at a code and shoot — nothing to install."
-              tip={`Every shot lands in your Memories as it is taken. Your first event’s credits are included${papicFrom ? `; top-ups from ${peso(papicFrom.php)}` : ''}.`}
+              tip={`Every shot lands in your Memories as it is taken. ${PAPIC_BOOKING_GIFT_LINE}${papicFrom ? ` Credits from ${peso(papicFrom.php)}.` : ''}`}
             />
             <WhyPoint
               shot={<LockTile />}
@@ -446,6 +442,12 @@ export default async function PricingPage() {
           <div className="mt-2.5" data-tour="pricing-prices">
             <IncludedGroup rows={included} />
 
+            {pricesRead ? null : (
+              <p className="m-0 pt-5 text-sn-md text-ink/75" role="status" data-prices-unread="">
+                Couldn&rsquo;t read the prices of the paid extras. Refresh the page to try again.
+              </p>
+            )}
+
             {prices.pro ? (
               <>
                 <Moment>Make it yours</Moment>
@@ -515,7 +517,7 @@ export default async function PricingPage() {
                   {papicFrom ? (
                     <PriceRowShell
                       name="Papic credits"
-                      tip={`One pot every guest’s camera spends from: ${papicRungWords(prices.papicRungs, formatPeso)}.${papicCheaperAtSetup ? ' Cheaper while you set up your event.' : ''}`}
+                      tip={`One pot every guest’s camera spends from: ${papicRungWords(prices.papicRungs)}.${papicCheaperAtSetup ? ' Cheaper while you set up your event.' : ''}`}
                       what="Top up the pot every guest’s camera spends from."
                       figure={<Figure php={papicFrom.php} from />}
                     />
@@ -526,14 +528,6 @@ export default async function PricingPage() {
                       tip="A directed Main Stage plus switchable guest cameras, phones joining by the event QR. One unlock, no day limit; the one-camera stream is included."
                       what="Every camera live, for everyone who can’t be there."
                       figure={<Figure php={prices.liveWatch} />}
-                    />
-                  ) : null}
-                  {prices.patiktok ? (
-                    <PriceRowShell
-                      name="Patiktok"
-                      tip={`Pick the moments, the length and a song; the reel renders in your browser.${prices.patiktok.perDay ? ' Paid per day of your event.' : ''}`}
-                      what="Your guests’ moments, cut into short vertical reels."
-                      figure={<Figure php={prices.patiktok.php} suffix={prices.patiktok.perDay ? 'a day' : undefined} />}
                     />
                   ) : null}
                 </ul>
@@ -567,14 +561,15 @@ export default async function PricingPage() {
             {/* ⚖ Owner 2026-11-04 (final price sheet): Setnayan AI is no longer sold on its own. 🎟 18 Nov re-cut: it
                 comes inside Event Pro and Event Ultra, no longer Event Plus (Plus works for events with no suppliers).
                 `prices.ai` is empty once SETNAYAN_AI is off sale (`_pricing-reads.ts`), so the AI row below stops
-                drawing; Event Plus, read from its own row, is the smaller paid plan. */}
+                drawing; Event Plus, read from its own row, is the smaller paid plan. (Owner 23 Nov put SETNAYAN_AI back
+                on sale as a single — that page is another build; this row is left as it was.) */}
             {prices.plus != null ? (
               <>
                 <Moment>A nicer, bigger event</Moment>
                 <ul className="m-0 list-none p-0">
                   <PriceRowShell
                     name="Event Plus"
-                    tip={`${prices.planCredits.plus != null ? `${formatCount(prices.planCredits.plus)} Papic credits` : 'Papic credits'} for your guests’ cameras and the whole Event Hub — every ready-made theme and every part to design: your own photos, video and music, the reveal, your logo and QR, prints in your look — a cinematic opening for your Save-the-Date, ${formatMakerMediaMB(coupleMediaCapBytes('plus'))} of uploads, and one small “Made with Setnayan” mark instead of the watermark. Works for an event with no suppliers. Setnayan AI comes with Event Pro, which includes everything in Event Plus.`}
+                    tip={`${prices.planCredits.plus != null ? `${formatCount(prices.planCredits.plus)} Papic credits` : 'Papic credits'} for your guests’ cameras and the whole Event Hub — every ready-made theme and every part to design: your own photos, video and music, the reveal, your logo and QR, prints in your look — a cinematic opening for your Save-the-Date, ${formatMakerMediaMB(coupleMediaCapBytes('plus'))} of uploads, and one small “Made with Setnayan” mark instead of the watermark. Works for an event with no suppliers. Setnayan AI comes with Event Pro and Event Ultra; Event Pro includes everything in Event Plus.`}
                     what="Papic credits and the whole Event Hub, for this event."
                     figure={<Figure php={prices.plus} />}
                     action={<PlanBuyCta plan="plus" />}
@@ -600,6 +595,7 @@ export default async function PricingPage() {
                 </ul>
               </>
             ) : null}
+
           </div>
         </div>
       </section>
@@ -640,7 +636,7 @@ export default async function PricingPage() {
                     <span className="text-[16.5px] font-semibold tracking-[-0.005em]">{sp.name}</span>
                   </span>
                   <span className="whitespace-nowrap font-pahina text-xl text-terracotta-700">
-                    {sp.key === 'entry' ? 'No fee' : sp.php === null ? '—' : peso(sp.php)}
+                    {sp.php === null ? '—' : peso(sp.php)}
                     {sp.php !== null ? <small className="ml-1 font-sans text-xs text-ink/65">{PLAN_PERIOD.slash}</small> : null}
                   </span>
                   <p className="col-start-1 m-0 text-[13.5px] leading-snug text-ink/65">{sp.what}</p>

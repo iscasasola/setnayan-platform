@@ -34,9 +34,10 @@ import type { CatalogueRow } from '@/lib/feature-pages/price';
 import { FEE_SCOPE } from '@/lib/booking-fee-who-words';
 import { formatCount } from '@/lib/format-number';
 import { coupleMediaCapBytes, formatMakerMediaMB } from '@/lib/maker-media-limits';
+import { TIER_CAPS, TIER_LABEL, type VendorTier } from '@/lib/vendor-tier-caps';
 
 export type RowStatus = 'live' | 'coming';
-export type RowPrice = 'free' | 'free-plus' | 'paid' | 'credits' | 'per-day';
+export type RowPrice = 'free' | 'free-plus' | 'paid' | 'credits' | 'per-day' | 'in-plans';
 export type RowIcon =
   | 'budget' | 'list' | 'seat' | 'cube' | 'cal' | 'palette' | 'grid' | 'store' | 'spark' | 'hub' | 'shirt' | 'gift'
   | 'print' | 'mono' | 'music' | 'crown' | 'camera' | 'live' | 'reel' | 'mem' | 'book' | 'qr' | 'reply' | 'wall'
@@ -86,7 +87,7 @@ export const FEATURE_ROWS = {
   a27: F({ icon: 'seat', name: 'Seat Plan', line: 'Tables, meal counts, the 3D lab, an export for the caterer.', price: 'free', status: 'live', reg: ['A27'], page: 'seat-plan', problem: 'Tables planned on paper, changed ten times, meal counts wrong.', solution: 'Interactive tables with Auto Arrange and keep-apart rules; the caterer gets exact counts.', why: 'Guests find their seat.' }),
   a51: F({ icon: 'cube', name: '3D plan and walkthrough', line: 'Walk your reception before it is built.', price: 'free', status: 'live', reg: ['A51'], page: '3d-plan', problem: 'Tight aisles and blocked views are discovered on the day.', solution: 'Your Seat Plan becomes a 3D room you can walk in the browser; each guest’s path to their seat.', why: 'Fixed while it is still free to fix.' }),
   a49: F({ icon: 'mono', name: 'Event QR and Logo Maker', line: 'Your mark in layers; the animated logo deploys everywhere.', price: 'free-plus', status: 'live', reg: ['A49'], page: 'logo-maker', problem: 'The event has no mark of its own; the link opens to a plain page.', solution: 'Build the mark from text, image and frame layers. Free to design; the animated logo goes to QR, Event Hub, video and LED.', why: 'One mark everywhere, without a designer.' }),
-  a39: F({ icon: 'hub', name: 'Event Hub', line: 'One public address, four stages, built for speed; RSVP shows when guests reply.', price: 'free-plus', status: 'live', reg: ['A39', 'A40'], page: 'event-hub', problem: 'A Filipino event runs on five to eight apps.', solution: 'One link: Save the Date → Invitation → The Day → After. The live stage follows the date; you can pin one.', why: 'Guests never hunt for the right page.' }),
+  a39: F({ icon: 'hub', name: 'Event Hub', line: 'One public address, five stages; RSVP shows when guests reply.', price: 'free-plus', status: 'live', reg: ['A39', 'A40'], page: 'event-hub', problem: 'A Filipino event runs on five to eight apps.', solution: 'One link: Save the Date → Invitation → The Day → After. The live stage follows the date; you can pin one.', why: 'Guests never hunt for the right page.' }),
   a41: F({ icon: 'hub', name: 'Event Hub Maker', line: 'Look, motion and your own content; Apply publishes.', price: 'free-plus', status: 'live', reg: ['A41'], problem: 'Editing a page on a phone is fiddly and publishes by accident.', solution: 'Full-width editing with a realtime preview; nothing goes live until Apply.', why: 'Calm editing, safe publishing.' }),
   a42: F({ icon: 'hub', name: 'Event Hub Maker scenes', line: 'Tap a scene to edit it; a history list; Studio pages live inside.', price: 'free-plus', status: 'coming', reg: ['A42'], plan: 'Build 6 · Lane F', problem: 'Logo, palette and love story were edited on separate pages away from the page they change.', solution: 'Tapping a scene rises it full screen with what to edit on that scene; ↺ becomes a history list.', why: 'You edit where you look.' }),
   a43: F({ icon: 'hub', name: 'Veil reveal', line: 'Tap or swipe to unveil; the music starts.', price: 'free', status: 'live', reg: ['A43'], problem: 'A link opens to a plain page; no moment.', solution: 'Nothing behind the veil plays until it opens; unveiling starts the music.', why: 'The invitation feels like an event.' }),
@@ -109,7 +110,7 @@ export const FEATURE_ROWS = {
   a52: F({ icon: 'camera', name: 'Papic', line: 'Guest phones become the camera crew; pay only for credits.', price: 'credits', status: 'live', reg: ['A52'], page: 'papic', problem: 'The paid photographer misses the candid moments; guests’ photos never reach you.', solution: 'Guests shoot with just a code, no app. Every photo finds its people, and you keep them all.', why: '150 angles of the day.' }),
   a53: F({ icon: 'camera', name: 'Papic Crew and crew poster', line: 'Designated friends with unlimited shots.', price: 'credits', status: 'live', reg: ['A53'], problem: 'Your best photographer friend runs out of shots.', solution: 'Name a crew; they shoot without limits, and a poster tells guests how to join.', why: 'Coverage from the people who know you.' }),
   a54: F({ icon: 'camera', name: 'Papic moderation, challenges, run of show, recap', line: 'Keep the album clean; set challenges; recap at the end.', price: 'credits', status: 'live', reg: ['A54'], problem: 'An open album fills with blur and strangers.', solution: 'Moderate, run photo challenges on the schedule, and get a recap.', why: 'An album you are proud of.' }),
-  a55: F({ icon: 'shield', name: 'FaceBlock', line: 'Opted-out guests are blurred everywhere. Always free.', price: 'free', status: 'live', reg: ['A55'], problem: 'Some guests do not want their face shared.', solution: 'One opt-out, applied to every photo, wall and reel.', why: 'Privacy respected; never sold.' }),
+  a55: F({ icon: 'shield', name: 'FaceBlock', line: 'Opted-out guests are blurred everywhere.', price: 'free', status: 'live', reg: ['A55'], problem: 'Some guests do not want their face shared.', solution: 'One opt-out, applied to every photo, wall and reel.', why: 'Privacy respected; never sold.' }),
   a56: F({ icon: 'grid', name: 'Smart Photo Sorting', line: 'Each photo finds the guests in it.', price: 'free', status: 'live', reg: ['A56'], problem: 'A shared pile nobody can search.', solution: 'AI and QR route each photo to the people in it.', why: 'Everyone finds themselves.' }),
   a61: F({ icon: 'live', name: 'Live Watch', line: 'Livestream on the Event Hub, up to 12 cameras.', price: 'paid', status: 'live', reg: ['A61'], page: 'live-watch', problem: 'Relatives abroad hunt for a stream link.', solution: 'Stream on the event’s own page with multicam switching; guest phones are cameras.', why: 'Lolos and OFWs are part of the day.' }),
   a68: F({ icon: 'wall', name: 'Live Photo Wall (Salamisim)', line: 'Guests’ photos land on the venue screen as they shoot.', price: 'paid', status: 'live', reg: ['A68'], problem: 'Guests’ photos stay on their phones during the party.', solution: 'The wall shows the room to itself, live, from Papic.', why: 'More joy, more photos.' }),
@@ -118,10 +119,9 @@ export const FEATURE_ROWS = {
   a57: F({ icon: 'mem', name: 'Memories', line: 'Everything from the day, download all, say thank you.', price: 'free', status: 'live', reg: ['A57'], page: 'alaala', problem: 'Photos scatter across 150 phones, get deleted, or cost money to keep.', solution: 'Guests’ photos, the broadcast and the page, in one place you can return to.', why: 'The memory outlives the day.' }),
   a58: F({ icon: 'reel', name: 'Thank-You Video', line: 'A longer produced film, after the day.', price: 'paid', status: 'live', reg: ['A58'], problem: 'The thank-you is a text message.', solution: 'A produced film from the day’s photos and clips.', why: 'A thank-you worth keeping.' }),
   a59: F({ icon: 'book', name: 'Photo Notes and the Photo Notes Magazine', line: 'Guests write on a photo; a storybook designs itself.', price: 'free-plus', status: 'live', reg: ['A59'], problem: 'The stories behind the photos are lost.', solution: 'Guests write a short story on a photo; the magazine gathers them. Free digital, print with Pro.', why: 'Words kept with the pictures.' }),
-  a60: F({ icon: 'gift', name: 'Pabuya e-gifts', line: 'Straight to your own GCash, Maya, bank or PayPal.', price: 'free', status: 'live', reg: ['A60'], page: 'e-gifts', problem: 'Cash in envelopes gets lost; guests abroad cannot give.', solution: 'Gifts go straight to your account and follow your wish list. Setnayan never touches the money.', why: 'Safe, traceable, from anywhere.' }),
+  a60: F({ icon: 'gift', name: 'E-Gifts', line: 'Straight to your own GCash, Maya, bank or PayPal.', price: 'free', status: 'live', reg: ['A60'], page: 'e-gifts', problem: 'Cash in envelopes gets lost; guests abroad cannot give.', solution: 'Gifts go straight to your account and follow your wish list. Setnayan never touches the money.', why: 'Traceable, from anywhere.' }),
   a66: F({ icon: 'print', name: 'Photo prints', line: 'Guests order prints, no account needed.', price: 'paid', status: 'live', reg: ['A66'], problem: 'Nobody prints anything any more.', solution: 'Order prints from the album, without an account.', why: 'Something on the wall.' }),
   a45: F({ icon: 'book', name: 'The story, Love Story and Post Event', line: 'Five word-only stories free; the Post Event story writes itself.', price: 'free-plus', status: 'live', reg: ['A45'], problem: 'The invitation link goes dead after the day.', solution: 'The same page becomes the story of the day; Pro adds media and custom scenes.', why: 'One link, for life.' }),
-  a46: F({ icon: 'book', name: 'Real Stories', line: 'Share your event as a story others can read.', price: 'free', status: 'live', reg: ['A46'], page: 'real-stories', problem: 'The next couple starts from zero, asking “who was your supplier?”.', solution: 'If you share it, your day becomes a Real Story with suppliers credited.', why: 'Your day helps the next family.' }),
   a47: F({ icon: 'book', name: 'Editorial and guest columns', line: 'A magazine story of the day, with guests’ columns.', price: 'paid', status: 'live', reg: ['A47'], problem: 'The story of the day is told in captions.', solution: 'An editorial written from the day, with guest columns.', why: 'Told properly.' }),
   a74: F({ icon: 'check', name: 'Clearance, launch, activity, progress, refer', line: 'Close out the day; see what happened; refer a couple.', price: 'free', status: 'live', reg: ['A74'], problem: 'The event never formally ends.', solution: 'Clearance closes the day; activity and progress show the record; refer a couple from the same place.', why: 'A clean ending.' }),
   a01: F({ icon: 'home', name: 'Home: all your events', line: 'Events · People · Shop · Memories · Discover, one bar.', price: 'free', status: 'live', reg: ['A01'], problem: 'A wedding app is used once and deleted.', solution: 'Every event you host or help with, in one list; create the next one from the same place.', why: 'One home for a family’s events.' }),
@@ -133,9 +133,8 @@ export const FEATURE_ROWS = {
   a11: F({ icon: 'crown', name: 'Groups', line: 'Barkada, parish, clan: chat, stories, shared events.', price: 'free', status: 'live', reg: ['A11'], page: 'groups', problem: 'The clan plans in a chat that scrolls away.', solution: 'A shared space for a group, with the events you plan together.', why: 'The people stay.' }),
   a12: F({ icon: 'star', name: 'Creator programme', line: 'Earn by bringing events and suppliers.', price: 'free', status: 'live', reg: ['A12'], problem: 'Word of mouth earns nothing.', solution: 'Creators are credited for the events and shops they bring.', why: 'Rewarded for sharing.' }),
   a13: F({ icon: 'door', name: 'Profile, notifications, billing, search', line: 'Your account, your notices, your receipts.', price: 'free', status: 'live', reg: ['A13'], problem: 'Receipts and settings in different places.', solution: 'One account page for profile, notifications, billing and receipts, and search.', why: 'Found in one place.' }),
-  a75: F({ icon: 'grid', name: 'Honest empty states', line: 'An empty part shows a greyed example of itself.', price: 'free', status: 'live', reg: ['A75'], problem: 'A new event looked broken: blank sections.', solution: 'Every section draws a greyed preview until there is real content.', why: 'You see what will be there.' }),
   a76: F({ icon: 'tag', name: 'Pricing page and plan tables', line: 'Every plan side by side, with what each one unlocks.', price: 'free', status: 'live', reg: ['A76'], problem: 'A plan table can promise more than the plan gives.', solution: 'Each table shows what the plan really unlocks, at the price you pay today.', why: 'The table tells the truth.' }),
-  a77: F({ icon: 'door', name: 'Tour', line: 'A guided public tour of Setnayan.', price: 'free', status: 'live', reg: ['A77'], problem: 'New visitors do not know where to start.', solution: 'A guided tour of the main screens.', why: 'Oriented in minutes.' }),
+  a77: F({ icon: 'door', name: 'Tour', line: 'A guided public tour of Setnayan.', price: 'free', status: 'live', reg: ['A77'], problem: 'New visitors do not know where to start.', solution: 'A guided tour of the main screens.', why: 'Know where to start.' }),
   // ───────── B · GUESTS ─────────
   b01: F({ icon: 'phone', name: 'Open the Event Hub from a link or QR', line: 'No app, no account.', price: 'free', status: 'live', reg: ['B01'], problem: 'Guests are asked to install an app for one evening.', solution: 'The link opens your own page in the browser.', why: 'Everyone can come, including Lola.' }),
   b15: F({ icon: 'door', name: 'Join an event, set a password if you like', line: 'Join from an invite or a crew link.', price: 'free', status: 'live', reg: ['B15'], problem: 'Sign-up before you can even reply.', solution: 'Join from the link; a password is optional.', why: 'Fast in.' }),
@@ -151,7 +150,7 @@ export const FEATURE_ROWS = {
   b06: F({ icon: 'mem', name: 'See everyone’s photos', line: 'The whole album as it fills.', price: 'free', status: 'live', reg: ['B06'], problem: 'You see only what is posted later.', solution: 'Everyone’s photos, live, on the event page.', why: 'The party sees itself.' }),
   b09: F({ icon: 'live', name: 'Watch from abroad (Live Watch)', line: 'The stream plays on the event’s own page.', price: 'free', status: 'live', reg: ['B09'], problem: 'A Facebook Live link forwarded five times.', solution: 'Open the Event Hub; the stream is there.', why: 'Family overseas in the room.' }),
   b10: F({ icon: 'book', name: 'Photo Notes and guest columns', line: 'Write a short story on a photo.', price: 'free', status: 'live', reg: ['B10'], problem: 'Your story about that photo is never told.', solution: 'Write it on the photo; it joins the magazine.', why: 'Words kept with the picture.' }),
-  b07: F({ icon: 'gift', name: 'Send a gift (Pabuya)', line: 'Straight to the host, from anywhere.', price: 'free', status: 'live', reg: ['B07'], problem: 'No envelope from abroad.', solution: 'GCash, Maya, bank or PayPal, straight to the host; follow the wish list.', why: 'Traceable, from anywhere.' }),
+  b07: F({ icon: 'gift', name: 'Send an E-Gift', line: 'Straight to the host, from anywhere.', price: 'free', status: 'live', reg: ['B07'], problem: 'No envelope from abroad.', solution: 'GCash, Maya, bank or PayPal, straight to the host; follow the wish list.', why: 'Traceable, from anywhere.' }),
   b08: F({ icon: 'print', name: 'Order prints without an account', line: 'Pick your photos; prints arrive.', price: 'paid', status: 'live', reg: ['B08'], problem: 'You never print the photos you were in.', solution: 'Order prints from the album, no account.', why: 'Something to keep.' }),
   b11: F({ icon: 'book', name: 'The recap after the day', line: 'The story of the day, with you in it.', price: 'free', status: 'live', reg: ['B11'], problem: 'The link goes dead after the party.', solution: 'The same page becomes the recap.', why: 'You can return to it.' }),
   // ───────── C · SUPPLIERS ─────────
@@ -162,7 +161,7 @@ export const FEATURE_ROWS = {
   c05: F({ icon: 'tag', name: 'The plan sheet', line: 'Going past a limit asks to upgrade; Change plan shows what changes and what you pay.', price: 'free', status: 'live', reg: ['C05'], problem: 'Limits appear as errors; plan changes are a bare dropdown.', solution: 'One sheet: the lowest plan that allows it, what else unlocks, what you pay today.', why: 'Upgrade with your eyes open.' }),
   c06: F({ icon: 'crown', name: 'Supplier plans: Free · Plus · Pro · Ultra', line: 'Operate, grow, scale.', price: 'paid', status: 'live', reg: ['C06'], problem: 'Platforms charge listing fees up front.', solution: 'Free to join; paid plans add seats, reach and insights. Prices from the catalogue.', why: 'Start with nothing.' }),
   c11: F({ icon: 'store', name: 'My Shop', line: 'Profile, photos, cover and logo menu, share, QR, badges.', price: 'free', status: 'live', reg: ['C11'], problem: 'Your business lives on someone else’s page.', solution: 'Your shop with cover, logo, photos, QR codes and badges.', why: 'Your page.' }),
-  c12: F({ icon: 'store', name: 'A public sample shop (SetnaProd)', line: 'See what a full shop looks like.', price: 'free', status: 'coming', reg: ['C12'], plan: 'Build 5 · Lane H', problem: 'A new shop cannot picture the finished look.', solution: 'A public sample shop filled with cards, photos and inspiration.', why: 'Seeing the goal.' }),
+  c12: F({ icon: 'store', name: 'A public sample shop', line: 'See what a full shop looks like.', price: 'free', status: 'coming', reg: ['C12'], plan: 'Build 5 · Lane H', problem: 'A new shop cannot picture the finished look.', solution: 'A public sample shop filled with cards, photos and inspiration.', why: 'Seeing the goal.' }),
   c13: F({ icon: 'door', name: 'Your public shop page', line: 'Dates, booth, guest reviews; written for Google and AI.', price: 'free', status: 'live', reg: ['C13'], problem: 'Nobody finds you from search.', solution: 'A page with your services, dates and reviews that search engines understand.', why: 'Free customers from search.' }),
   c40: F({ icon: 'tag', name: 'The for-suppliers page and plan table', line: 'Free · Plus · Pro · Ultra, side by side.', price: 'free', status: 'live', reg: ['C40'], problem: 'A public plan table can promise more than the plan gives.', solution: 'Each plan shows what it really unlocks for a shop today.', why: 'No surprises after signing up.' }),
   c41: F({ icon: 'grid', name: 'Your category comes from one list', line: 'Group › Category › Service › Part, one source.', price: 'free', status: 'live', reg: ['C41'], problem: 'Categories copied in many places drift apart.', solution: 'One taxonomy; your services, Find and the sheet all read it.', why: 'Couples find the right supplier.' }),
@@ -171,18 +170,18 @@ export const FEATURE_ROWS = {
   cardrow: F({ icon: 'swap', name: 'The service card row: Edit · Share · Online/Offline', line: 'Share posts the card into a client’s chat; open bookings keep a card on.', price: 'free', status: 'coming', reg: [], plan: 'Ruling 11 Nov; Build 6 Lane D', problem: 'Turning a card off while a couple is booked on it breaks their booking.', solution: 'Edit, Share and the Online switch under the card; a card with open bookings cannot be deleted or turned off; swipe left deletes with a warning.', why: 'Nothing breaks under a client.' }),
   c16: F({ icon: 'check', name: 'The booked price stays', line: 'Said on both sides when a price changes.', price: 'free', status: 'live', reg: ['C16'], problem: 'A price change scared couples who had already booked.', solution: 'Couples who booked keep their price; new bookings use the new one; the app says so on both sides.', why: 'Trust survives a price change.' }),
   c17: F({ icon: 'tag', name: 'Shop makers: Offer · Card · Bundle · Menu · Portfolio', line: 'Many offers on a card; only the best shows. Off-season lives in the Offer Maker.', price: 'free', status: 'coming', reg: ['C17'], plan: 'Build 6 · Lane D (Portfolio is on main)', problem: 'Discounts, bundles and menus were scattered or missing.', solution: 'One maker each: % or ₱ off, a lower first payment, a gift; bundles with a pinned price; menus; the best offer wins and never stacks.', why: 'Sell the way the business sells.' }),
-  c18: F({ icon: 'mem', name: 'Portfolio', line: 'Collections like Apple Photos; views counted.', price: 'free', status: 'live', reg: ['C18'], problem: 'Your best work is in a Facebook album from 2019.', solution: 'Events, services and inspiration as collections; the next photo slides in; share into a chat.', why: 'Proof on your page.' }),
+  c18: F({ icon: 'mem', name: 'Portfolio', line: 'Collections by event and service; views counted.', price: 'free', status: 'live', reg: ['C18'], problem: 'Your best work is in a Facebook album from 2019.', solution: 'Events, services and inspiration as collections; the next photo slides in; share into a chat.', why: 'Proof on your page.' }),
   c33: F({ icon: 'palette', name: 'Inspiration library', line: 'Your photos in couples’ mood boards, with your seal.', price: 'free', status: 'live', reg: ['C33'], problem: 'Your photos travel without your name.', solution: 'Inspiration photos carry your seal and link back to you.', why: 'Credit that brings clients.' }),
   c37: F({ icon: 'gift', name: 'Gift a product to a couple', line: 'Papic credits or a plan, at the gift price.', price: 'free', status: 'live', reg: ['C37'], problem: 'A discount is forgotten; a gift is remembered.', solution: 'Give a couple a Setnayan gift from your offer or quote.', why: 'A reason to book you.' }),
   c35: F({ icon: 'music', name: 'Repertoire, lines and program segments', line: 'For performers and hosts: songs, scripts, segments.', price: 'free', status: 'live', reg: ['C35'], problem: 'The emcee’s script is on paper.', solution: 'Repertoire, lines and segments on the event.', why: 'The show runs.' }),
   c43: F({ icon: 'wave', name: 'Specialized tools', line: 'Six free: Scanner + Headcount, Run of show, Emcee script, Song Desk, Floor Command + March, Live Watch. One unlock for the rest.', price: 'free-plus', status: 'coming', reg: ['C43'], plan: 'Build 4; Tools Maker after', problem: 'Day-of tools cost per tool, or do not exist.', solution: 'Six tools free for every supplier; one unlock opens the rest. Papic Challenges and the branded 3D booth come with Pro.', why: 'Run the day from your phone.' }),
   c38: F({ icon: 'badge', name: 'Your seal on every upload', line: 'The approved seal-and-plate, old photos re-marked.', price: 'free', status: 'coming', reg: ['C38'], plan: 'Build 6 · Lane L', problem: 'Your photos are reposted without you.', solution: 'Every upload carries your mark.', why: 'Credit travels with the work.' }),
-  c21: F({ icon: 'chat', name: 'Messages, like Messenger', line: 'One row per event, unread on top.', price: 'free', status: 'live', reg: ['C21'], problem: 'A supplier with many events cannot see who is waiting.', solution: 'One row per event, unread pinned, then most recent.', why: 'Nobody left on “seen”.' }),
+  c21: F({ icon: 'chat', name: 'Messages: one row per event, unread on top', line: 'One row per event, unread on top.', price: 'free', status: 'live', reg: ['C21'], problem: 'A supplier with many events cannot see who is waiting.', solution: 'One row per event, unread pinned, then most recent.', why: 'Nobody left on “seen”.' }),
   c10: F({ icon: 'door', name: 'The client card', line: 'Details · Chat · Schedule · Quotation · Payment · Forms · Files · Hub · Report; every row rises into it.', price: 'free', status: 'live', reg: ['C10'], problem: 'A client is a calendar entry, a chat and a quote in three places.', solution: 'One picked-client card with every tab; a new request opens the same card.', why: 'One place per client.' }),
   c19: F({ icon: 'quote', name: 'Quotes in the chat', line: 'Valid until a date; the fee and the couple’s gift shown.', price: 'free', status: 'live', reg: ['C19'], problem: 'Quotes in chat are messy; fees and perks unclear.', solution: 'A quotation card with a valid-until date, a payment plan that always pays all, and the gift shown.', why: 'Clear, professional.' }),
   c22: F({ icon: 'clock', name: 'Schedule requests', line: 'Confirm your times; receive and send changes; your part opens first.', price: 'free', status: 'live', reg: ['C22'], problem: 'Time changes get lost between host, coordinator and supplier.', solution: 'Your part of the day on the shared schedule; changes are requests both sides see.', why: 'Nobody at the wrong time.' }),
   c20: F({ icon: 'quote', name: 'Contracts', line: 'Your contract on the event, signed in place.', price: 'free', status: 'live', reg: ['C20'], problem: 'Contracts in an inbox.', solution: 'Contracts live with the client card.', why: 'Found when needed.' }),
-  c31: F({ icon: 'spark', name: 'AI replies: the front desk', line: 'Answers price, dates and inclusions from your own cards, labelled AI; hands the rest to you.', price: 'paid', status: 'live', reg: ['C31'], problem: 'The same five questions, forty times a week.', solution: 'A front desk that answers only when sure, from your cards and dates, labelled AI.', why: 'Reply in seconds while you work.' }),
+  c31: F({ icon: 'spark', name: 'AI replies: the front desk', line: 'Answers price, dates and inclusions from your own cards, labelled AI; hands the rest to you.', price: 'paid', status: 'live', reg: ['C31'], problem: 'The same five questions, forty times a week.', solution: 'A front desk that answers only when sure, from your cards and dates, labelled AI.', why: 'Answers the common questions while you work.' }),
   theirevent: F({ icon: 'door', name: '“Their event”', line: 'Open the host’s own screen, cut to the parts you were granted.', price: 'free', status: 'coming', reg: [], plan: 'Queued after Build 6 (ruling 11 Nov)', problem: 'You see your tab, not their day.', solution: 'A “Their event” item in the client card opens the host’s real screen, cut down to the granted parts.', why: 'Context without oversharing.' }),
   c32: F({ icon: 'link', name: 'Demand, recommendations, partnerships, creators', line: 'Where the inquiries are; who to partner with.', price: 'free', status: 'live', reg: ['C32'], problem: 'You guess where demand is.', solution: 'Demand by month and city, recommended add-ons, partnerships and creators.', why: 'Decide with numbers.' }),
   c23: F({ icon: 'wave', name: 'The Day console', line: 'Live view and Papic live, for the crew.', price: 'free', status: 'live', reg: ['C23'], problem: 'On the day, the plan is on paper.', solution: 'One console for the live day and Papic.', why: 'Run it from a phone.' }),
@@ -197,8 +196,9 @@ export const FEATURE_ROWS = {
   c27: F({ icon: 'chart', name: 'My Performance', line: 'Capacity, conversion, benchmark, price position, ROI.', price: 'free', status: 'live', reg: ['C27'], problem: 'Numbers without a next step.', solution: 'Five cards that say how you are doing.', why: 'Know where you stand.' }),
   c28: F({ icon: 'chart', name: 'Analytics that help', line: 'Tap any graph: our recommendation. Five new graphs.', price: 'paid', status: 'live', reg: ['C28'], problem: 'Graphs that do not tell you what to do.', solution: 'Every graph rises larger with one recommendation in the Problem → Solution shape; dates you lost, which card sells, reply speed, slow months, quotes waiting.', why: 'Growth you can act on.' }),
   c29: F({ icon: 'star', name: 'Reviews, track record, Stories', line: 'Land 24 hours after the event; one public reply.', price: 'free', status: 'live', reg: ['C29'], problem: 'Screenshots of thank-you messages as proof.', solution: 'Reviews from completed events; your track record and recaps grow on their own.', why: 'Proof that cannot be faked.' }),
-  c30: F({ icon: 'search', name: 'Deep Search', line: 'Find the couples whose plans match what you sell.', price: 'paid', status: 'live', reg: ['C30'], problem: 'You wait for inquiries.', solution: 'One search across events looking for your category, date and city.', why: 'Go to the client first.' }),
-  c39: F({ icon: 'grid', name: 'Honest empty states', line: 'Today, Clients, Shop, Portfolio and the graphs show greyed examples.', price: 'free', status: 'coming', reg: ['C39'], plan: 'Build 5 · Lane H', problem: 'A new shop looks broken: blank sections.', solution: 'Every empty part draws a greyed preview until there is real content.', why: 'You see what will be there.' }),
+  // 🔎 C30 · Deep Search (owner 2026-11-22: retired as a sale, "Deep Search 1 a month" inside the paid plans). It reads the
+  // web about the shop's OWN business (lib/vendor-deep-search.ts) — never other people's events.
+  c30: F({ icon: 'search', name: 'Deep Search', line: 'We read the web about your business and show what we found.', price: 'in-plans', status: 'live', reg: ['C30'], problem: 'You don’t know what couples find when they look you up.', solution: 'Each month your plan includes a search of the web for your shop: its services, prices, where it shows up, and anything to double-check.', why: 'Fix what couples see before they see it.' }),
   social: F({ icon: 'megaphone', name: 'Your badge gets posted', line: 'A new badge or verification posts to Setnayan’s page; you can opt out.', price: 'free', status: 'coming', reg: [], plan: 'Build 6 · Lane S', problem: 'Your milestones go unseen.', solution: 'When you earn a badge or get verified, Setnayan posts it, public shops only, opt-out any time.', why: 'Free reach.' }),
   // ───────── D · COORDINATORS ─────────
   d01: F({ icon: 'door', name: 'Ask for access; the host approves', line: 'Request the parts you run.', price: 'free', status: 'live', reg: ['D01'], problem: 'A planner cut out of the plan cannot run the day.', solution: 'Request access; the host approves; you work inside their event.', why: 'The full picture.' }),
@@ -206,7 +206,6 @@ export const FEATURE_ROWS = {
   d03: F({ icon: 'budget', name: 'The budget stays with the hosts', line: 'You see “hosts only” until they share it.', price: 'free', status: 'live', reg: ['D03'], problem: 'Not everyone should see the money.', solution: 'Coordinators see no amounts until the hosts set Budget to View.', why: 'Families choose who sees their money.' }),
   d04: F({ icon: 'wave', name: 'Run the day', line: 'Live Wall, the schedule, the day-of desks.', price: 'free', status: 'live', reg: ['D04'], problem: 'The run of show is a printout that is wrong by 3 pm.', solution: 'The schedule moves as the day moves; the wall and the desks from your phone.', why: 'One screen to run the room.' }),
   d05: F({ icon: 'tag', name: 'The for-coordinators page', line: 'The offer, in one page.', price: 'free', status: 'live', reg: ['D05'], problem: 'Coordinators did not know what Setnayan does for them.', solution: 'One page that says it.', why: 'A clear door.' }),
-  d06: F({ icon: 'check', name: 'Front pages checked whole', line: 'Users, suppliers, coordinators and features say the same true things.', price: 'free', status: 'live', reg: ['D06'], problem: 'Front pages claimed things the app no longer did.', solution: 'Every claim checked against the rulings and the catalogue.', why: 'What you read is what you get.' }),
 } as const satisfies Record<string, FeatureRow>;
 
 export type RowId = keyof typeof FEATURE_ROWS;
@@ -254,7 +253,7 @@ export const PERSONAS: readonly Persona[] = [
     key: 'hosts',
     label: 'Hosts and couples',
     heroTitle: 'Every Filipino event, from the first idea to the memories.',
-    heroLine: 'Setnayan plans it, invites them, books your suppliers in writing, runs the day and keeps every photo. Free to start.',
+    heroLine: 'Setnayan plans it, invites them, books your suppliers in writing, runs the day and keeps every photo.',
     chapters: [
       { eye: 'Months before', title: 'It starts with who it is for, a date and a feeling.', line: 'Say who the event is for, pick a date your suppliers are free for, set what you can spend, choose the colours once. Everything after dresses to match.', moment: 'palette',
         groups: [['Start', ['a02', 'a03', 'a04', 'a15']], ['Plan', ['a14', 'a25', 'a50', 'a28', 'a71', 'a72']]] },
@@ -265,9 +264,9 @@ export const PERSONAS: readonly Persona[] = [
       { eye: 'The day', title: 'The Hub turns live. Your guests become the crew.', line: 'From the morning of, the Event Hub switches to the day: the schedule, the tables, the stream for family abroad, and every phone shooting into one album.', moment: 'hub', photo: P.wall,
         groups: [['The door', ['a18']], ['Papic', ['a52', 'a53', 'a54', 'a55', 'a56']], ['The show', ['a61', 'a68', 'a64', 'a65']]] },
       { eye: 'After', title: 'The day ends. The page doesn’t.', line: 'The same link becomes the story of the day: your guests’ photos sorted by face, the family’s words, the thank-yous, and gifts that went straight to you.', moment: 'memories',
-        groups: [['Keep', ['a57', 'a58', 'a59', 'a60', 'a66']], ['Tell', ['a45', 'a46', 'a47', 'a74']]] },
+        groups: [['Keep', ['a57', 'a58', 'a59', 'a60', 'a66']], ['Tell', ['a45', 'a47', 'a74']]] },
       { eye: 'Every event after this one', title: 'A wedding is the way in. The family is why you stay.', line: 'Your people are saved once. The christening, the debut, the 60th and the golden anniversary each start pre-filled, and every memory stays in one library.', moment: 'family', photo: P.christening,
-        groups: [['Your account', ['a01', 'a05', 'a06', 'a07', 'a08', 'a10', 'a11', 'a12', 'a13']], ['The house', ['a75', 'a76', 'a77']]] },
+        groups: [['Your account', ['a01', 'a05', 'a06', 'a07', 'a08', 'a10', 'a11', 'a12', 'a13']], ['The house', ['a76', 'a77']]] },
     ],
   },
   {
@@ -297,7 +296,7 @@ export const PERSONAS: readonly Persona[] = [
       { eye: 'Booked and paid', title: 'Every payment lands where you can see it.', line: 'The plan always pays all. Each payment card posts to the chat and to your earnings. Clients you brought yourself pay nothing.', moment: 'paid',
         groups: [['The day', ['c23', 'c24']], ['Money', ['c25', 'c26']], ['Protected', ['c34', 'c42']]] },
       { eye: 'Grow', title: 'Proof that cannot be faked.', line: 'Reviews land 24 hours after the event. Your track record grows on its own; every graph taps to our recommendation.', moment: 'reviews', photo: P.reunion,
-        groups: [['Every day', ['c07', 'c08', 'c09', 'c39']], ['Grow', ['c27', 'c28', 'c29', 'c30', 'social']]] },
+        groups: [['Every day', ['c07', 'c08', 'c09']], ['Grow', ['c27', 'c28', 'c29', 'c30', 'social']]] },
     ],
   },
   {
@@ -309,7 +308,7 @@ export const PERSONAS: readonly Persona[] = [
       { eye: 'Access', title: 'In every chat that matters.', line: 'Request the parts you run. Once approved, you are in every supplier conversation and cannot be left out of one. The money stays with the hosts until they share it.', moment: 'chat', groups: [['Access', ['d01', 'd02', 'd03']]] },
       { eye: 'The schedule', title: 'Move the day; everything moves with it.', line: 'Every supplier’s moments on one timeline. Real events run late, so nothing is set in stone, and the one date picker keeps meetings to times both sides are free.', moment: 'coord', photo: P.cue, groups: [['The day plan', ['a26', 'c22', 'a33']]] },
       { eye: 'The room', title: 'One screen to run the room.', line: 'Scan guests in at the door, call cues from the run of show, watch the headcount and the wall from your phone. Six tools are free; one unlock opens the rest.', moment: 'hub', photo: P.coord, groups: [['Run it', ['d04', 'a18', 'a68', 'c43']]] },
-      { eye: 'The week', title: 'Five events, one account.', line: 'Every event you were given access to, side by side, with what needs you today on top. Your shop and your plan work the same as any supplier’s.', moment: 'family', groups: [['Across events', ['c10', 'c07', 'd05', 'd06']]] },
+      { eye: 'The week', title: 'Five events, one account.', line: 'Every event you were given access to, side by side, with what needs you today on top. Your shop and your plan work the same as any supplier’s.', moment: 'family', groups: [['Across events', ['c10', 'c07', 'd05']]] },
     ],
   },
 ];
@@ -322,12 +321,16 @@ export const ROLE_OF: Readonly<Record<PersonaKey, 'A' | 'B' | 'C' | 'D'>> = { ho
 /** Register rows deliberately NOT on the page, with the reason (v3 review notes). */
 export const EXCLUDED: readonly (readonly [row: string, why: string])[] = [
   ['A09', 'Your Year — retired as a page (2026-08-21)'],
+  ['D06', 'Front pages checked whole — an editor\'s note, not a feature a reader uses (L9 P16, 27 Nov)'],
   ['A67', 'Camera Bridge — shelved 2026-07-17, no catalogue row'],
   ['A69', 'Pailaw — retired 2026-08-11'],
   ['A70', 'Pabati — retired (migration retire_pabati)'],
   ['A62', 'Patiktok — retired 2026-11-20 (migration retire_patiktok_and_music_maker)'],
   ['A63', 'Music Maker — retired 2026-11-20 (migration retire_patiktok_and_music_maker)'],
+  ['A46', 'Real Stories — retired 2026-11-16 (DECISION_LOG "THE BLOG AND REAL STORIES ARE RETIRED"); /features/real-stories forwards to Discover like /realstories'],
   ['C36', 'Storage packs, 3D booth, photo challenge, tokens — off sale in the catalogue (read 10 Nov)'],
+  ['A75', 'Honest empty states (greyed examples) — retired 2026-11-27, owner R3: no sample shown as if real'],
+  ['C39', 'Honest empty states for suppliers (greyed examples) — retired 2026-11-27, owner R3: no sample shown as if real'],
 ];
 
 /** The words under a row's name for each price kind. Never a figure: the figures are in the Plans compare. */
@@ -337,6 +340,9 @@ export const PRICE_WORDS: Readonly<Record<RowPrice, string>> = {
   paid: 'Paid · see the plans',
   credits: 'Free · Papic credits to add',
   'per-day': 'Paid per day',
+  // 🔎 Inside the paid supplier plans, never sold on its own (owner 2026-11-22, DECISION_LOG "SPECIAL TOOLS STAY INSIDE
+  // THE PLANS" · "DEEP SEARCH IS RETIRED"). The plan names are the plan words a person reads (`TIER_LABEL`).
+  'in-plans': `Included in ${TIER_LABEL.solo} · ${TIER_LABEL.pro} · ${TIER_LABEL.enterprise}`,
 };
 
 /* ─── THE PLANS COMPARE ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -373,12 +379,31 @@ export const EVENT_PLANS: readonly PlanColumn[] = [
   { name: 'Event Ultra', tag: 'Shared live, kept longer.', price: { kind: 'paid', catalogue: 'retail', codes: ['EVENT_ULTRA'] }, lines: ['Everything in Pro, the most Papic credits', 'Live Watch for one day', 'Full-size photos kept 12 months', `${formatMakerMediaMB(coupleMediaCapBytes('ultra'))} of uploads`], credits: { index: 0, said: (n) => `Everything in Pro, ${n} Papic credits` } },
 ];
 
+/*
+  📏 THE SUPPLIER PLAN FACTS ARE READ FROM `TIER_CAPS` (final check A1-110). They were typed by hand and wrong:
+  Verified said "Unlimited live cards" (its cap is 3), Plus said "operate alone" (it allows the owner plus 2), and
+  Ultra sold "branches and a bigger team" that Pro already has. Each line below is built from the one cap.
+*/
+const capWords = (n: number, one: string, many: string): string =>
+  !Number.isFinite(n) ? `No limit on ${many}` : `${formatCount(n)} ${n === 1 ? one : many}`;
+const cardsLine = (tier: VendorTier) => capWords(TIER_CAPS[tier].serviceCardsTotal, 'live card', 'live cards');
+const peopleLine = (tier: VendorTier) => {
+  const n = TIER_CAPS[tier].agentAccounts;
+  return n === 0 ? 'Just you' : !Number.isFinite(n) ? 'No limit on people' : `You plus ${formatCount(n)} ${n === 1 ? 'person' : 'people'}`;
+};
+const branchesLine = (tier: VendorTier) => {
+  const n = TIER_CAPS[tier].branchesIncluded;
+  return !Number.isFinite(n) ? 'Branches, no limit' : n === 0 ? null : `${formatCount(n)} ${n === 1 ? 'branch' : 'branches'}`;
+};
+const capLines = (tier: VendorTier): string[] =>
+  [cardsLine(tier), peopleLine(tier), branchesLine(tier)].filter((l): l is string => l !== null);
+
 export const SUPPLIER_PLANS: readonly PlanColumn[] = [
-  { name: 'Free', tag: 'Open and sell.', price: { kind: 'free' }, lines: ['Shop page, cards, bundles', 'Chat, quotes, payment plans', 'Full basic dashboard'] },
-  { name: 'Verified', tag: 'Trusted.', price: { kind: 'free' }, lines: ['The badge on every card', 'Unlimited live cards', 'AI chatbot included', 'Everything in Free'] },
-  { name: 'Plus', tag: 'One person, no friction.', price: { kind: 'paid', catalogue: 'supplier', codes: ['solo_vendor_monthly'] }, lines: ['Everything in Verified', 'Operate the business alone, smoothly', 'All specialized tools included'] },
-  { name: 'Pro', tag: 'Grow.', price: { kind: 'paid', catalogue: 'supplier', codes: ['pro_vendor_monthly'] }, lines: ['Team seats', 'Performance insights', 'The smarter AI chatbot included'] },
-  { name: 'Ultra', tag: 'Scale.', price: { kind: 'paid', catalogue: 'supplier', codes: ['enterprise_vendor_monthly'] }, lines: ['Branches and a bigger team', 'Everything in Pro'] },
+  { name: 'Free', tag: 'Open and sell.', price: { kind: 'free' }, lines: ['Shop page, cards, bundles', 'Chat, quotes, payment plans', ...capLines('free')] },
+  { name: 'Verified', tag: 'Found in search.', price: { kind: 'free' }, lines: ['The badge on every card', ...capLines('verified'), 'AI chatbot included', 'Everything in Free'] },
+  { name: 'Plus', tag: 'More room to sell.', price: { kind: 'paid', catalogue: 'supplier', codes: ['solo_vendor_monthly'] }, lines: ['Everything in Verified', ...capLines('solo')] },
+  { name: 'Pro', tag: 'Grow.', price: { kind: 'paid', catalogue: 'supplier', codes: ['pro_vendor_monthly'] }, lines: [...capLines('pro'), 'Performance insights', 'The smarter AI chatbot included'] },
+  { name: 'Ultra', tag: 'Scale.', price: { kind: 'paid', catalogue: 'supplier', codes: ['enterprise_vendor_monthly'] }, lines: ['Everything in Pro', ...capLines('enterprise')] },
 ];
 
 /** RW-12 · a plan's lines with its credits line naming the catalogue's count, when the row is read and active. */

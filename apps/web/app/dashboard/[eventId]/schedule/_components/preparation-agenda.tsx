@@ -23,11 +23,13 @@ import {
   AddPreparationItem,
   PrepItemSwipe,
   PlanningFilterFrame,
+  PlanningStepDoor,
   PlanningTick,
   TaskDateButton,
 } from './schedule-lazy';
 import { formatCount } from '@/lib/format-number';
 import { InfoTip } from '@/app/_components/info-tip';
+import { planningStepsOf } from '@/lib/planning-step';
 
 /**
  * PreparationAgendaView — read-only render of the Preparation mode on
@@ -83,7 +85,8 @@ export function PreparationAgendaView({
   /** eventNoun(event_type) — a birthday is not told to set its "wedding date". */
   eventWord?: 'wedding' | 'event';
 }) {
-  const unread = agenda.unread ?? [];
+  // A2-I3: the uncounted sources (paperwork deadlines, meetings) that could not be read are said too, never dropped.
+  const unread = [...(agenda.unread ?? []), ...(agenda.missing ?? [])];
   if (agenda.items.length === 0 && unread.length === 0) {
     return (
       <PreparationEmptyState eventId={eventId} hasEventDate={hasEventDate} eventWord={eventWord} />
@@ -98,7 +101,15 @@ export function PreparationAgendaView({
         /* 🛑 A refused read says so — never an empty "nothing to do" (house rule). */
         <p role="alert" data-planning-unread={unread.join(' ')} className="rounded-xl bg-danger-50 px-3 py-2.5 text-sm text-danger-700">
           We couldn’t load{' '}
-          {unread.includes('task') ? 'your to-do tasks' : unread.includes('manual') ? 'the steps you added' : 'your payment steps'}. They’re safe — pull to
+          {unread.includes('task')
+            ? 'your to-do tasks'
+            : unread.includes('manual')
+              ? 'the steps you added'
+              : unread.includes('payment')
+                ? 'your payment steps'
+                : unread.includes('paperwork')
+                  ? 'your paperwork deadlines'
+                  : 'your meetings'}. They’re safe — pull to
           refresh or try again in a moment.
         </p>
       ) : null}
@@ -117,6 +128,7 @@ export function PreparationAgendaView({
         allCount={agenda.items.length}
         todoCount={progress.total}
         todoOpen={progress.open}
+        steps={planningStepsOf(agenda.items)}
       >
       {agenda.groups.map((group) => {
         const todoHere = group.items.filter(isTodoItem).length;
@@ -149,7 +161,7 @@ export function PreparationAgendaView({
                 id={rowId ? checklistTaskAnchor(rowId) : undefined}
                 data-plan-row={item.source}
                 data-plan-todo={isTodoItem(item) ? (item.done ? 'done' : 'open') : undefined}
-                className={`scroll-mt-24 has-[[data-swipe-gone]]:hidden ${isTodoItem(item) ? '' : 'group-data-[plan-filter=todo]/plan:hidden'}`}
+                className={`scroll-mt-24 rounded-xl has-[[data-swipe-gone]]:hidden lg:has-[[data-plan-step-shown]]:ring-2 lg:has-[[data-plan-step-shown]]:ring-sn-accent/50 ${isTodoItem(item) ? '' : 'group-data-[plan-filter=todo]/plan:hidden'}`}
                 // 💾 A payment due is money — never kept as last-seen data (lib/last-seen).
                 data-money={displaySourceFor(item) === 'payment' || item.amountPhp !== undefined ? '' : undefined}
               >
@@ -269,13 +281,10 @@ function PreparationRow({
           <Icon className="h-4 w-4" strokeWidth={1.75} />
         </span>
       )}
-      {item.href ? (
-        <Link href={item.href} className="flex min-h-11 min-w-0 flex-1 items-center transition hover:opacity-90">
-          {text}
-        </Link>
-      ) : (
-        <div className="flex min-h-11 min-w-0 flex-1 items-center">{text}</div>
-      )}
+      {/* 🗓 A press opens the step beside the list on a desktop (frame 7); on a phone it goes to its own page, as ever. */}
+      <PlanningStepDoor stepId={item.id} href={item.href ?? null}>
+        {text}
+      </PlanningStepDoor>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {/* A task's second line already names its area — no chip repeating it, so the title keeps the width (390). */}
         {item.source === 'task' ? null : (

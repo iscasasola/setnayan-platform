@@ -50,32 +50,25 @@ async function view() {
   });
 }
 
-const parts = (html: string) => ({
-  cover: html.slice(html.indexOf('data-today-cover=""'), html.indexOf('</header>')),
-  pin: html.slice(html.indexOf('data-today-needs-pin=""'), html.indexOf('data-today-needs-rows')),
-});
+// Five tabs (owner 1 Dec 2026): Today has NO ⚙ any more — the cover (and its ⚙) left, Today's settings live in Shop › Settings.
+// "One ⚙, in the header" became "no ⚙ on Today"; what stays held is that the pinned row never held one and nothing rides.
 
-test('1 · exactly one ⚙ on Today, top-right on the header', async () => {
+test('1 · no ⚙ on Today at all — it moved to Shop › Settings', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SupplierTodayScreen } = await import('./supplier-today-screen');
   const v = await view();
-  const html = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: v, outcome: null, shopName: 'SetnaProd', todayIso: TODAY, now: NOW }));
-  const { cover, pin } = parts(html);
-  assert.ok(cover.length > 0 && pin.length > 0, 'anti-vacuity: the cover or the pinned Needs-you row did not render');
-  assert.equal([...html.matchAll(GEAR)].length, 1, 'not exactly one ⚙ on Today');
-  // RE-AIMED ON PURPOSE (owner 19 Nov, on live Today: "remove the photo of that header" · "it was suppose to look like focus"; Today v3 part 1): the header is the mast now, and the ⚙ sits in
-  // the mast's own slot (`data-today-cover-gear`) — still the ONE ⚙ on Today, still top-right.
-  assert.match(cover, /data-today-cover-gear=""[\s\S]*aria-label="Today settings"/, 'the ⚙ is not in the header’s top-right slot');
+  const html = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: v, outcome: null, todayIso: TODAY }));
+  assert.ok(html.includes('data-today-first-screen'), 'anti-vacuity: Today did not render');
+  assert.equal([...html.matchAll(GEAR)].length, 0, 'a ⚙ is on Today again');
+  assert.doesNotMatch(html, /data-today-cover|data-today-cover-gear/, 'the cover (and its ⚙ slot) is back on Today');
 });
 
-test('2 · the pinned Needs-you row never holds a ⚙ — no slot for one', async () => {
+test('2 · there is no pinned Needs-you row, so no second ⚙ and no slot for one', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SupplierTodayScreen } = await import('./supplier-today-screen');
   const v = await view();
-  const html = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: v, outcome: null, shopName: 'SetnaProd', todayIso: TODAY, now: NOW }));
-  const { pin } = parts(html);
-  assert.doesNotMatch(pin, GEAR, 'a ⚙ sits on the pinned Needs-you row (the clean look removes it)');
-  assert.doesNotMatch(pin, /data-today-needs-gear=/, 'the pinned row still has a slot for a second ⚙');
+  const html = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: v, outcome: null, todayIso: TODAY }));
+  assert.doesNotMatch(html, /data-today-needs-pin|data-today-needs-gear/, 'the pinned Needs-you row is back on Today');
   const first = stripComments(readFileSync(join(process.cwd(), 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx'), 'utf8'));
   assert.doesNotMatch(first, /data-today-needs-gear|\bgear\?: ReactNode/, 'the first screen still takes a ⚙ for the pinned row');
 });
@@ -83,17 +76,18 @@ test('2 · the pinned Needs-you row never holds a ⚙ — no slot for one', asyn
 const SUPPLIER = join(process.cwd(), 'app/vendor-dashboard');
 const read = (rel: string) => stripComments(readFileSync(join(SUPPLIER, rel), 'utf8'));
 
-test('3 · Today hands the header its ⚙, and the first screen none — no ride', () => {
+test('3 · Today hands nobody a ⚙: no cover, no gear prop, no ride', () => {
   const src = read('_components/supplier-today-screen.tsx');
-  // The mast sits on the page's own ground, so the ⚙ no longer wears the photo cover's ink (`cover`).
-  assert.match(src, /<TodayCover[\s\S]*?gear=\{setup \? null : <TodaySettings \/>\}/, 'the header no longer gets the ⚙');
+  assert.doesNotMatch(src, /<TodayCover\b|<TodaySettings\b|\bgear=/, 'the screen mounts the cover or a ⚙ again');
   const first = src.slice(src.indexOf('<SupplierTodayFirstScreen'), src.indexOf('/>', src.indexOf('<SupplierTodayFirstScreen')));
   assert.ok(first.length > 0, 'anti-vacuity: Today no longer mounts the first screen');
   assert.doesNotMatch(first, /\bgear=/, 'the first screen is handed a ⚙ again');
   assert.doesNotMatch(src, /TodayGearRide|TodayGearSlot/, 'the ⚙ ride is back');
+  // The ⚙'s own component is kept (the dev lab still mounts it; Shop › Settings is its new home).
+  assert.match(read('_components/today-settings.tsx'), /export function TodaySettings\(/);
 });
 
-test('4 · one mount: the header and the new shop’s setup only', () => {
+test('4 · one mount: no Today file mounts the ⚙', () => {
   const portfolio = read('collections/_components/portfolio-view.tsx');
   // UPDATED ON PURPOSE (owner 2026-11-19, "simple (no header)" · "portfolio simpler approved"): Portfolio has no header, so nothing of
   // its hands off to a pinned row — it no longer uses the pin at all.
@@ -109,9 +103,8 @@ test('4 · one mount: the header and the new shop’s setup only', () => {
     }
   };
   walk(SUPPLIER);
-  assert.deepEqual(seats.sort(), ['_components/supplier-today-screen.tsx', 'page.tsx'], `TodaySettings seats: ${seats.join(', ')}`);
-  const page = read('page.tsx');
-  assert.equal((page.match(/<TodaySettings\b/g) ?? []).length, 1, 'page.tsx mounts more than the new shop’s ⚙');
-  const today = read('_components/supplier-today-screen.tsx');
-  assert.equal((today.match(/<TodaySettings\b/g) ?? []).length, 1, 'Today mounts more than one ⚙');
+  // Five tabs (owner 1 Dec 2026): neither Today's page nor its screen mounts it any more (the setup folds' ⚙ went with them).
+  assert.deepEqual(seats.sort(), [], `TodaySettings seats: ${seats.join(', ')}`);
+  assert.doesNotMatch(read('page.tsx'), /<TodaySettings\b/);
+  assert.doesNotMatch(read('_components/supplier-today-screen.tsx'), /<TodaySettings\b/);
 });

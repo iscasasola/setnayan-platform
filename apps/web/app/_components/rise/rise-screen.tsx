@@ -19,7 +19,8 @@
  *            back on close — the exact reverse. Never drawn with the bars.
  *   REDUCED  a 120 ms cross-fade both ways, no movement.
  *   LAYERS   the pop layer (`--sn-z-pop`, drawn on <body>) — over the thumb row and the bar; a picker or sheet opened
- *            from inside it is at `--sn-z-modal`, above it. ONE LEVEL: sections inside open in place, never a second
+ *            from inside it is at `--sn-z-modal`, above it. Opened from INSIDE a sheet, it rises on `--sn-z-modal` itself,
+ *            over that sheet. ONE LEVEL: sections inside open in place, never a second
  *            full screen on top.
  *
  * The tab you are on, tapped again (`sn:tab-reselect`), still goes to its top: the screen closes at once and the tab's
@@ -30,7 +31,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, X } from 'lucide-react';
+import { ChevronLeft, Info, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { InSheet } from '@/app/_components/sheet';
 import { usePortalHost } from '@/lib/use-portal-host';
@@ -100,6 +101,12 @@ export type RiseScreenProps = {
   actions?: ReactNode;
   /** The one main action, in the thumb zone at the foot. */
   thumb?: ReactNode;
+  /**
+   * ‹ A SECTION OPEN IN PLACE (final check B9, drawing `final-check-area-5_2026-11-25.html` § B9): the head's way out
+   * steps back inside the screen instead of closing it — ‹ in ✕'s place, the same spot and size. Esc and the phone's
+   * Back still close the screen. Absent: ✕, as shipped.
+   */
+  back?: { label: string; onBack: () => void };
   /** The body FILLS the screen (the shop as couples see it): no scroll of its own, the child scrolls itself. */
   fill?: boolean;
   /** Called once the close has played (the caller unmounts the screen). */
@@ -118,8 +125,11 @@ export type RiseScreenProps = {
   children: ReactNode;
 };
 
-export function RiseScreen({ title, line, info, labelledById, actions, thumb, fill = false, onClose, busy = false, data, kind = 'grow', children }: RiseScreenProps) {
+export function RiseScreen({ title, line, info, labelledById, actions, thumb, fill = false, onClose, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
   const host = usePortalHost();
+  // Opened from inside a Sheet (a hall's floor plan, from its Spaces sheet): the sheet is on the modal layer, so the
+  // full screen rises on that layer too — drawn on <body> after the sheet, it stands over the sheet that opened it.
+  const overSheet = useContext(InSheet);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const originRef = useRef<HTMLElement | null>(null);
   const closingRef = useRef(false);
@@ -218,12 +228,18 @@ export function RiseScreen({ title, line, info, labelledById, actions, thumb, fi
       // Stack lands on the Spring: for a few frames it stands ~5 % ABOVE its place. The same cream runs on below it, so
       // the page behind never shows through at the foot (a shadow paints; it is not animated).
       style={kind === 'stack' ? { boxShadow: '0 12vh 0 0 rgb(var(--color-cream))' } : undefined}
+      // Opened from a sheet: globals.css lifts it to `--sn-z-modal` (`[data-rise-screen][data-rise-over-sheet]`).
+      data-rise-over-sheet={overSheet ? '' : undefined}
     >
       {/* 📌 The head: ✕ · the title over its one line · the screen's own action · ⓘ (settings prototype `.fs-head`). */}
       <div className="shrink-0 border-b border-ink/10 bg-cream pt-[env(safe-area-inset-top)]" data-rise-head="">
         <div className="mx-auto flex min-h-[60px] w-full max-w-3xl items-center gap-2.5 px-4 py-2">
           <span className="inline-flex shrink-0" data-rise-close="">
-            <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={close} />
+            {back ? (
+              <ActionButton tone="neutral" iconOnly icon={ChevronLeft} label={back.label} onClick={back.onBack} />
+            ) : (
+              <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={close} />
+            )}
           </span>
           <span className="min-w-0 flex-1" data-rise-title="">
             {title ? (

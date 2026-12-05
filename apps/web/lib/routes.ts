@@ -23,6 +23,10 @@ import { papicCardHref } from '@/lib/papic-home-href';
  * Paths here are the CURRENT, behavior-preserving URLs — renames land as a separate,
  * reviewed step. Builders take their dynamic segments as ordered string params.
  */
+/** `?cal=month` on Clients opens its calendar on the whole month (`routes.vendorDashboard.customersWholeMonth`). */
+export const CLIENTS_WHOLE_MONTH_PARAM = 'cal';
+export const CLIENTS_WHOLE_MONTH_VALUE = 'month';
+
 export const routes = {
   index: () => `/`,
   about: () => `/about`,
@@ -37,7 +41,6 @@ export const routes = {
     approvals: () => `/admin/approvals`,
     brain: () => `/admin/ugat?tab=brain`,
     budgetPlanner: () => `/admin/budget-planner`,
-    conciergeAbuse: () => `/admin/concierge-abuse`,
     connectionLogs: () => `/admin/app-performance?tab=connection-logs`,
     demoVendors: {
       index: () => `/admin/demo-vendors`,
@@ -249,6 +252,10 @@ export const routes = {
       claim: () => `/api/wall/claim`,
       feed: (eventId: string) => `/api/wall/${eventId}/feed`,
     },
+    // 💳 Where Maya sends a supplier back after its 3DS page for a saved card (owner 2026-12-01, 723109bc).
+    mayaVault: {
+      return: () => `/api/maya-vault/return`,
+    },
     webhooks: {
       persona: () => `/api/webhooks/persona`,
       veriff: () => `/api/webhooks/veriff`,
@@ -338,9 +345,8 @@ export const routes = {
       photoDelivery: (eventId: string) => `/dashboard/${eventId}/studio/photo-delivery`,
       playlist: (eventId: string) => `/dashboard/${eventId}/studio/playlist`,
       saveTheDate: (eventId: string) => `/dashboard/${eventId}/studio/save-the-date`,
-      setnayanAi: (eventId: string) => `/dashboard/${eventId}/studio/setnayan-ai`,
+      // `setnayanAi` removed (final check R2, 25 Nov): the buy page is retired; doors use `eventServices`.
     },
-    apiKeys: () => `/dashboard/api-keys`,
     budget: (eventId: string) => `/dashboard/${eventId}/budget`,
     /** The Hub (the Maker) — the hosts' "Hub" tab. */
     launch: (eventId: string) => `/dashboard/${eventId}/launch`,
@@ -364,7 +370,6 @@ export const routes = {
       detail: (eventId: string, guestId: string) => `/dashboard/${eventId}/guests/${guestId}`,
       'import': (eventId: string) => `/dashboard/${eventId}/guests/import`,
       new: (eventId: string) => `/dashboard/${eventId}/guests/new`,
-      quick: (eventId: string) => `/dashboard/${eventId}/guests/quick`,
     },
     hosts: (eventId: string) => `/dashboard/${eventId}/hosts`,
     invitation: {
@@ -377,8 +382,15 @@ export const routes = {
       index: (eventId: string) => `/dashboard/${eventId}/messages`,
       detail: (eventId: string, threadId: string) => `/dashboard/${eventId}/messages/${threadId}`,
     },
+    /** The event's Memories — its photos and videos (the album is Memories; the Papic page is gone). */
+    memories: (eventId: string) => `/dashboard/${eventId}/memories`,
     monogram: (eventId: string) => `/dashboard/${eventId}/monogram`,
     more: (eventId: string) => `/dashboard/${eventId}/more`,
+    /**
+     * The Story maker. `step` opens one of its steps by the hash it already reads (`STORY_STEPS` in
+     * `story/_components/story-rail.tsx`): `'publish'` is the publish step, where the clear desk and the consent tick live.
+     */
+    story: (eventId: string, step?: 'publish') => `/dashboard/${eventId}/story${step ? `#${step}` : ''}`,
     notifications: () => `/dashboard/notifications`,
     orders: {
       index: (eventId: string) => `/dashboard/${eventId}/orders`,
@@ -390,7 +402,6 @@ export const routes = {
     accessRequests: (eventId: string) => `/dashboard/${eventId}/access-requests`,
     profile: {
       index: () => `/dashboard/profile`,
-      concierge: () => `/dashboard/profile/concierge`,
     },
     schedule: (eventId: string) => `/dashboard/${eventId}/schedule`,
     seating: {
@@ -405,6 +416,11 @@ export const routes = {
     sponsors: (eventId: string) => `/dashboard/${eventId}/sponsors`,
     vendors: {
       index: (eventId: string) => `/dashboard/${eventId}/vendors`,
+      /** Find with ONE category open — where its thumb-row ＋ adds a supplier of your own (owner 2026-10-13). */
+      findCategory: (eventId: string, tile: string) =>
+        `/dashboard/${eventId}/vendors?tab=shortlist&open=${encodeURIComponent(tile)}`,
+      /** My list with one category's Compare open (S8) — the service card's "Compare with N others" door (S6). */
+      compareInList: (eventId: string, tile: string) => `/dashboard/${eventId}/vendors?tab=budget&compare=${encodeURIComponent(tile)}`,
       categories: (eventId: string) => `/dashboard/${eventId}/vendors/categories`,
       packages: {
         detail: (eventId: string, bookingId: string) => `/dashboard/${eventId}/vendors/packages/${bookingId}`,
@@ -432,6 +448,8 @@ export const routes = {
   features: () => `/features`,
   forVendors: () => `/for-suppliers`,
   forgotPassword: () => `/forgot-password`,
+  /** The public Live Watch page — where "Try the control room with two phones" opens a fresh demo (A1-032). */
+  liveWatch: () => `/panood`,
   guest: {
     findMyTable: (slug: string) => `/${slug}/find-my-table`,
     findSeat: (slug: string) => `/${slug}/find-seat`,
@@ -472,6 +490,12 @@ export const routes = {
     wedding: () => `/onboarding/wedding`,
   },
   ourStory: () => `/our-story`,
+  /**
+   * 🚪 THE PUBLIC START DOOR: "What kind of event are you planning?" — every type goes to its own onboarding, and the
+   * account is asked for at save. Every host "Start planning" button opens this (final check A1-031, A1-050, A1-112),
+   * never `/signup` first and never the wedding flow for a debut.
+   */
+  start: () => `/start`,
   papic: {
     claim: {
       detail: (token: string) => `/papic/claim/${token}`,
@@ -481,6 +505,11 @@ export const routes = {
       detail: (token: string) => `/papic/seat/${token}`,
     },
   },
+  /** The public 3D Plan demo, and its share-link twin where fresh demo codes are made. */
+  pa3d: {
+    index: () => `/pa3d`,
+    try: () => `/pa3d/try`,
+  },
   pricing: () => `/pricing`,
   privacy: () => `/privacy`,
   proposals: {
@@ -488,9 +517,15 @@ export const routes = {
   },
   receipts: {
     detail: (receiptId: string) => `/receipts/${receiptId}`,
+    /** A Setnayan purchase's slip (it forwards to the receipt once one is issued) — Budget's "receipt" door. */
+    order: (orderId: string) => `/receipts/order/${orderId}`,
+    /** The receipt of a payment to a supplier on Setnayan — Budget's "Receipt ›" in a supplier's pane. */
+    payment: (paymentId: string) => `/receipts/payment/${paymentId}`,
   },
   resetPassword: () => `/reset-password`,
   signup: () => `/signup`,
+  /** The public supplier search (hosts browse suppliers here). `/vendors` redirects to the supplier SALES page, never this. */
+  suppliers: () => `/suppliers`,
   siteEditor: {
     // Unified Website Editor (2026-07-25) — the legacy /site-editor is retired to
     // a redirect; point callers straight at the one editor.
@@ -521,7 +556,6 @@ export const routes = {
     attributes: () => `/vendor-dashboard/attributes`,
     bookings: () => `/vendor-dashboard/bookings`,
     branches: () => `/vendor-dashboard/branches`,
-    calendar: () => `/vendor-dashboard/calendar`,
     clients: {
       index: () => `/vendor-dashboard/clients`,
       calendarIcs: (eventId: string) => `/vendor-dashboard/clients/${eventId}/calendar.ics`,
@@ -530,11 +564,22 @@ export const routes = {
       productionSheet: (eventId: string) => `/vendor-dashboard/clients/${eventId}/production-sheet`,
       seatPlan: (eventId: string) => `/vendor-dashboard/clients/${eventId}/seat-plan`,
     },
+    // 👥 Clients (the customers hub). Its views and sheets are query words — `{ seg: 'dates' }`, `{ gear: '1' }`,
+    // `{ door: 'asking' }` — in the order given, so no caller types `?gear=1` by hand (A6-38).
+    customers: (q?: Readonly<Record<string, string>>) => {
+      const qs = q ? new URLSearchParams(q).toString() : '';
+      return `/vendor-dashboard/customers${qs ? `?${qs}` : ''}`;
+    },
+    // 📅 "All dates" (checker S7, owner ruling 29 Nov 2026): the Clients calendar opened on the WHOLE MONTH, scrolled to it
+    // (`#calendar`). Every other way in rests on the week strip (DECISION_LOG "SUPPLIER CLIENTS, CLEANER", 19 Nov).
+    customersWholeMonth: () => `/vendor-dashboard/customers?${CLIENTS_WHOLE_MONTH_PARAM}=${CLIENTS_WHOLE_MONTH_VALUE}#calendar`,
     contracts: {
       index: () => `/vendor-dashboard/contracts`,
       detail: (contractId: string) => `/vendor-dashboard/contracts/${contractId}`,
       new: () => `/vendor-dashboard/contracts/new`,
     },
+    // 🔎 Deep Search: the shop's included searches and their results (owner 2026-11-22, "Deep Search 1 a month").
+    deepSearch: () => `/vendor-dashboard/deep-search`,
     earnings: () => `/vendor-dashboard/earnings`,
     manpower: () => `/vendor-dashboard/manpower`,
     messages: {
@@ -551,18 +596,33 @@ export const routes = {
     proposals: () => `/vendor-dashboard/proposals`,
     recaps: () => `/vendor-dashboard/recaps`,
     repertoire: () => `/vendor-dashboard/repertoire`,
-    reviews: () => `/vendor-dashboard/reviews`,
+    recommendations: () => `/vendor-dashboard/recommendations`,
+    trackRecord: () => `/vendor-dashboard/track-record`,
+    // 🏪 S10 (27 Nov walk): `/vendor-dashboard/reviews` is a middleware forward, not a page — the builder names where
+    // the old address lands, so no door pays the hop.
+    reviews: () => `/vendor-dashboard/website#reviews`,
+    /** 🏷 The Service cards tab (five tabs, owner 1 Dec 2026): the shop's cards + Add, a page of its own again. */
     services: () => `/vendor-dashboard/services`,
+    /** One service card's editor (`app/vendor-dashboard/services/[serviceId]`). */
+    serviceCard: (serviceId: string) => `/vendor-dashboard/services/${encodeURIComponent(serviceId)}`,
     performance: () => `/vendor-dashboard/performance`,
     shop: {
       index: () => `/vendor-dashboard/shop`,
       // 🏅 Every badge, its seven steps and what is left (owner 23 Nov 2026).
       badges: () => `/vendor-dashboard/shop/badges`,
+      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates. */
+      maker: (maker: 'forms' | 'offers' | 'templates') => `/vendor-dashboard/shop?maker=${maker}`,
+      // 📊 Analytics + Track record, the Shop's Business tile (five tabs, owner 1 Dec 2026).
+      business: () => `/vendor-dashboard/shop/business`,
+      // 📣 My QRs · prints · gifts, the Shop's Promote tile.
+      promote: () => `/vendor-dashboard/shop/promote`,
       // 🛍 The Store — Tools · Graphs · Badges (owner 23 Nov 2026). A shelf opens filtered; an item opens its detail.
+      // The Toolkit. A shelf is one of `STORE_SHELVES` (lib/supplier-store.ts, spelt here since that file reads this one);
+      // an item is a widget (`tools`), a graph, a QR design (`qr`) or a template (`payment_plans` · `availability`).
       store: {
         index: () => `/vendor-dashboard/shop/store`,
-        shelf: (shelf: 'tools' | 'graphs' | 'badges') => `/vendor-dashboard/shop/store/${shelf}`,
-        item: (shelf: 'tools' | 'graphs' | 'badges', key: string) => `/vendor-dashboard/shop/store/${shelf}/${encodeURIComponent(key)}`,
+        shelf: (shelf: 'tools' | 'yours' | 'chat' | 'present' | 'hub' | 'shop_page' | 'payment_plans' | 'availability' | 'qr' | 'graphs' | 'badges') => `/vendor-dashboard/shop/store/${shelf}`,
+        item: (shelf: 'tools' | 'graphs' | 'qr' | 'badges' | 'payment_plans' | 'availability', key: string) => `/vendor-dashboard/shop/store/${shelf}/${encodeURIComponent(key)}`,
       },
     },
     subscription: () => `/vendor-dashboard/subscription`,

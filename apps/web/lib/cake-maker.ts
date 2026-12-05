@@ -38,10 +38,30 @@ import { formatCentavosPhp } from '@/lib/vendor-packages';
 
 export { CAKE_MAX_TIERS };
 
-/** The cake kinds — the shops whose chat gets "Design a cake", and whose Cake Maker tile is suggested. */
-export const CAKE_KINDS: ReadonlySet<string> = new Set(['wedding_cake', 'cake']);
+/**
+ * The cake kinds — the shops the Cake Maker is suggested for, and whose cards a cake design is priced from
+ * (`shopCakeCardsOf`, the cards Make a quote opens with). Owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES
+ * EACH MAKER IS FOR": the services `wedding_cake` and `dessert_table`. `cake` is NOT a service: it is their category
+ * (tile "Cakes & Desserts") and the Toolkit's "Cake" hub row, which `toolTags` / `toolServedByCards` match on.
+ */
+export const CAKE_KINDS: ReadonlySet<string> = new Set(['wedding_cake', 'dessert_table', 'cake']);
 export function isCakeKind(kind: string | null | undefined): boolean {
   return !!kind && CAKE_KINDS.has(kind);
+}
+
+export type ShopCakeCard = { id: string; name: string; oneCentavos: number | null; usualPrepDays: number | null };
+export type ShopCakeCardRow = { vendor_service_id: string; title: string | null; category: string | null; starting_price_php: number | null; usual_prep_days: number | null };
+
+/** The shop's cake cards out of its live cards: one per card whose service is a cake kind. */
+export function shopCakeCardsOf(rows: readonly ShopCakeCardRow[]): ShopCakeCard[] {
+  return rows
+    .filter((r) => isCakeKind(r.category))
+    .map((r) => ({
+      id: r.vendor_service_id,
+      name: r.title?.trim() || 'Cake',
+      oneCentavos: r.starting_price_php == null ? null : Math.round(Number(r.starting_price_php) * 100),
+      usualPrepDays: r.usual_prep_days,
+    }));
 }
 
 export const CAKE_OPTIONS_VERSION = 3;

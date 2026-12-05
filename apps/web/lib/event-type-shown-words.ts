@@ -5,7 +5,7 @@
  * The admin roster (`event_type_vocab`) labels its generic row `celebration` → "Celebration". Wherever that roster is
  * offered as a choice, only the WORD changes: the key stays `celebration`, so `?event_type=celebration` and every
  * stored row keep working. One rule, used by:
- *   · the supplier door's "Events you serve" (`app/open-shop/_components/event-tiles.tsx` → `supplierEventWords`);
+ *   · (the supplier door's "Events you serve" tiles were retired 2026-12-01 — the two-step door asks no events);
  *   · Discover's Occasion filter (`front-door.tsx` → the shared filter drawer) and its Event stories "Event type" pick.
  *
  * A plain module (no 'use client'): a server page can call it before the roster crosses to the client.

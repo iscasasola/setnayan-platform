@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/admin/require-admin';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ConfirmForm } from '@/app/_components/confirm-form';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -98,6 +99,9 @@ function first(v: string | string[] | undefined): string | undefined {
 }
 
 export default async function VerificationDocsPage({ searchParams }: Props) {
+  // 🔒 A8·L-1: the government-ID shelf is read with the service role, so the page asks for an admin itself
+  // (`lib/admin/require-admin.ts`: a layout is not a safe auth boundary).
+  await requireAdmin();
   const params = await searchParams;
   const errorKey = first(params.error);
   const deleted = first(params.deleted) === '1';
@@ -120,7 +124,7 @@ export default async function VerificationDocsPage({ searchParams }: Props) {
       {/* 📐 ADMIN CLEAN PORT (owner "ok", 19 Nov 2026 — reposition only): template sections and hairline rows. The
           lede moved VERBATIM behind the ⓘ of the one shelf that can delete — these are strangers&apos; government IDs
           and the only control is a permanent delete with no undo, so the sentence survives whole. */}
-      <PageMasthead title="Supplier verification documents" />
+      <PageMasthead title="Verification documents" />
 
       {deleted ? (
         <p role="status" className="mb-2 text-sm text-success-800">
@@ -153,7 +157,8 @@ export default async function VerificationDocsPage({ searchParams }: Props) {
         </TemplateFail>
       ) : null}
 
-      {shelves.map((shelf, i) =>
+      {/* A8·E-11: a storage failure draws only the TemplateFail above — never "Nothing here." under it. */}
+      {report.listingError ? null : shelves.map((shelf, i) =>
         // "Not sure" is hidden when empty; the other two always show, so an
         // empty shelf reads as "nothing here" rather than as a missing section.
         shelf.state === 'unrecognised' && shelf.docs.length === 0 ? null : (

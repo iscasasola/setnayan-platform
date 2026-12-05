@@ -132,24 +132,6 @@ export const PUBLIC_PRICE_LITERALS: readonly PriceLiteral[] = [
       'pricing their OWN booth — never stored or shown as a value.',
   },
   {
-    file: 'app/vendor-dashboard/shop/_components/voice-match-card.tsx',
-    literal: '₱48,000',
-    sku: null,
-    reason: 'Example reply in PREVIEW_ANSWER, a made-up supplier package price — not a Setnayan SKU.',
-  },
-  {
-    file: 'app/vendor-dashboard/shop/_components/voice-match-card.tsx',
-    literal: '₱28,000',
-    sku: null,
-    reason: 'Example reply in PREVIEW_ANSWER, a made-up supplier package price — not a Setnayan SKU.',
-  },
-  {
-    file: 'app/vendor-dashboard/shop/_components/voice-match-card.tsx',
-    literal: '₱85,000',
-    sku: null,
-    reason: 'Example reply in PREVIEW_ANSWER, a made-up supplier package price — not a Setnayan SKU.',
-  },
-  {
     file: 'app/dev/supplier-lab/couple-photos-lab.tsx',
     literal: '₱8,500',
     sku: null,
@@ -246,13 +228,6 @@ export const PUBLIC_PRICE_LITERALS: readonly PriceLiteral[] = [
     sku: null,
     reason:
       'A made-up deal total / first payment on a Booked QR row in the DEV-ONLY Clients lab (404 in production; Build 2 #34) — a supplier’s own price, not a Setnayan SKU.',
-  },
-  {
-    file: 'app/dev/supplier-lab/shop-tab-lab.tsx',
-    literal: '₱128',
-    sku: null,
-    reason:
-      'A made-up Shop wallet balance in the DEV-ONLY Shop tab lab (404 in production; Build 2 B) — a fixture balance, not a Setnayan SKU.',
   },
   {
     file: 'app/dev/_components/lab-picked-chat.tsx',

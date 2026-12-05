@@ -173,20 +173,21 @@ async function render(o: Opts): Promise<string> {
     React.createElement(SupplierTodayScreen, {
       view,
       outcome: o.outcome ?? null,
-      shopName: 'Lumina Studio',
       todayIso: '2026-10-02',
-      now: NOW,
     }),
   );
 }
 
-/** The Needs-you rows, in order, as [key, href]. */
+/**
+ * The list's rows, in order, as [key, href]. Five tabs (owner 1 Dec 2026): Today is ONE list in one frame
+ * (`data-today-needs-rows`), nothing follows it, and the screen without an assembled list marks each row `data-today-row`.
+ */
 function needRows(html: string): Array<[string, string]> {
-  const list = html.slice(html.indexOf('data-today-needs-rows'), html.indexOf('data-today-needs-none'));
+  const list = html.slice(html.indexOf('data-today-needs-rows'));
   return [...list.matchAll(/<a\b[^>]*>/g)]
     .map((m) => m[0])
-    .filter((a) => a.includes('data-today-need='))
-    .map((a) => [a.match(/data-today-need="([^"]+)"/)![1]!, (a.match(/href="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&')]);
+    .filter((a) => a.includes('data-today-row='))
+    .map((a) => [a.match(/data-today-row="([^"]+)"/)![1]!, (a.match(/href="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&')]);
 }
 
 /* ═══ 1 · THE ONE LIST ═════════════════════════════════════════════════════ */
@@ -196,30 +197,32 @@ test('1 · Needs you today lists every ask ONCE, in the Next card’s old order 
   const rows = needRows(html);
   assert.deepEqual(rows.map(([k]) => k), ['dc1', 'm1', 'a1', 'q1'], 'not every ask once, in pickSupplierNext’s order');
   const t = text(html);
-  assert.match(t, /Needs you today 4\b(?! ·)/, 'the heading does not count the list it heads');
-  assert.match(t, /4 tasks today/, 'the cover’s chip is not the list’s length');
+  // Five tabs (owner 1 Dec 2026): ONE title says the count ("4 things to do"); there is no "Needs you today" heading and no cover chip.
+  assert.match(t, /4 things to do/, 'the title is not the list’s length');
+  assert.doesNotMatch(t, /Needs you today|tasks today/, 'the old heading or cover chip is back');
   assert.doesNotMatch(t, /\b\d of \d\b/, 'a "1 of 3" queue number is back — the Next card is retired (v103)');
   assert.doesNotMatch(html, /data-today-next=/, 'the Next card is drawn again');
   // Each row wears its round icon (the prototype draws one on every row).
-  const list = html.slice(html.indexOf('data-today-needs-rows'), html.indexOf('data-today-needs-none'));
+  const list = html.slice(html.indexOf('data-today-needs-rows'));
   assert.equal((list.match(/data-row-icon="/g) ?? []).length, 4);
 });
 
-test('1b · on an event day every ask is still a row, and today’s event is not listed again under Coming up', async () => {
+test('1b · on an event day every ask is still a row, and today’s event is not listed twice', async () => {
   const html = await render({ needsAnswer: [REPLY, BOOKING], upcoming: [today] });
   assert.deepEqual(needRows(html).map(([k]) => k), ['m1', 'a1']);
-  const coming = html.slice(html.indexOf('data-today-coming-up'), html.indexOf('data-today-shop'));
-  assert.doesNotMatch(text(coming), /Cruz wedding/, 'today’s event is listed under Coming up too');
+  // Five tabs (owner 1 Dec 2026): there is no Coming up on Today; the event that is today is ONE row of the assembled list
+  // (`today-is-one-list.test.ts` holds it), and the assembly still keeps it out of the Coming-up rows (Clients').
+  assert.doesNotMatch(html, /data-today-coming-up/, 'Coming up is drawn on Today again');
+  assert.doesNotMatch(text(html), /Cruz wedding/, 'today’s event is drawn by the fallback list');
   assert.match(code('lib/supplier-today-view.ts'), /\.\.\.\(eventToday \? upcoming\.slice\(1\) : upcoming\)\.map\(/);
 });
 
 test('1e · every unpaid booking fee is a row of Needs you today — before Coming up, counted, each with its Pay', async () => {
   const html = await render({ needsAnswer: [REPLY], upcoming: [{ ...today, date: '2026-10-05', inDays: 3 }], bills: true });
-  const needs = html.slice(html.indexOf('data-today-needs='), html.indexOf('data-today-coming-up'));
-  assert.equal((needs.match(/data-testid="booking-fee-bill"/g) ?? []).length, 2, 'not every unpaid fee is drawn in Needs you today');
-  assert.match(text(html), /Needs you today 3\b(?! ·)/, 'the fee rows are not counted');
-  const coming = html.slice(html.indexOf('data-today-coming-up'), html.indexOf('data-today-shop'));
-  assert.doesNotMatch(coming, /booking-fee-bill/, 'a fee row is drawn under Coming up');
+  const needs = html.slice(html.indexOf('data-today-needs='));
+  assert.equal((needs.match(/data-testid="booking-fee-bill"/g) ?? []).length, 2, 'not every unpaid fee is drawn in the list');
+  assert.match(text(html), /3 things to do/, 'the fee rows are not counted');
+  assert.doesNotMatch(html, /data-today-coming-up/, 'Coming up is drawn on Today again');
   assert.doesNotMatch(await render({ needsAnswer: [REPLY] }), /data-today-need-bills/, 'no bill, yet a bills block');
 });
 
@@ -253,7 +256,7 @@ test('2 · no answer is given only on Today any more — the two moved to the cl
 
 test('2b · a row is ONE link to its page — no fold, no form, nothing answered on Today', async () => {
   const html = await render({ needsAnswer: [REPLY, BOOKING, QUOTE, REMOVE, MOVE], credit: true });
-  const needs = html.slice(html.indexOf('data-today-needs='), html.indexOf('data-today-coming-up'));
+  const needs = html.slice(html.indexOf('data-today-needs='));
   assert.doesNotMatch(needs, /<form|data-fold=|<details|<summary/, 'a row opens its answer in place again');
   assert.ok(needRows(html).length >= 6, 'anti-vacuity: the rows were not found');
   for (const [k, href] of needRows(html)) assert.ok(href.startsWith('/'), `${k}: the row goes nowhere`);
@@ -275,7 +278,7 @@ test('2c · the date change and the delete request JUMP to the client’s Detail
 
 /* ═══ 3 · EVERY DELETED BANNER'S MEANING IS STILL ON THE PAGE ══════════════ */
 
-test('3 · each banner taken off Today is a row — and every row goes where the banner went', async () => {
+test('3 · each banner’s meaning is still a row of the assembly with its door — and Today’s own list keeps only its kinds', async () => {
   const page = code('app/vendor-dashboard/page.tsx');
   for (const gone of ['<VendorFirstSteps', '<SpotlightAwardBanner', '<PayoutMethodNudge', '<OngoingTasks', '<UpcomingSchedules', 'id="today-all"', 'Answering couples is free']) {
     assert.ok(!page.includes(gone), `${gone} is back on Today`);
@@ -283,12 +286,14 @@ test('3 · each banner taken off Today is a row — and every row goes where the
   const view = code('lib/supplier-today-view.ts');
   const screen = code('app/vendor-dashboard/_components/supplier-today-screen.tsx');
   assert.match(page, /payoutReadiness,\s*payoutHref: PAYMENT_OPTIONS_HREF,/, 'the payout nudge lost its row');
-  assert.match(page, /hasLockAsk \|\| hasBooking\s*\?\s*readSupplierPayoutReadiness\(/, 'the payout row no longer follows the nudge’s own rule');
+  // Five tabs (owner 1 Dec 2026): the payout read runs only to say a booking ask's Agree is blocked (`hasLockAsk`).
+  assert.match(page, /hasLockAsk\s*\?\s*readSupplierPayoutReadiness\(/, 'the payout read no longer follows the booking ask');
   assert.match(view, /if \(r === 'none'\) return \{ body: PAYOUT_DOOR_WORDS\.body, button: 'Set up' \};/);
   assert.match(view, /input\.shop\.awardWord,\s*input\.shop\.milestoneWord,/, 'the award and the milestone left the Shop row');
   assert.match(view, /bills: allBills,/, 'the fee bills are no longer all on Today');
   assert.match(screen, /<BookingFeeBills today bills=\{view\.bills\} copyFor=\{view\.billCopy\} \/>/, 'the fee bills are no longer drawn on Today');
 
+  // The assembly still gives each door its row (the fallback list draws them) …
   const find = { title: 'Couples can’t find you yet.', body: 'b', cta: { label: 'Ask us', href: '/help#contact' } };
   const rows = new Map(needRows(await render({ needsAnswer: [REPLY], findability: find, credit: true, payout: true })));
   assert.equal(rows.get('door-findable'), '/help#contact');
@@ -296,7 +301,11 @@ test('3 · each banner taken off Today is a row — and every row goes where the
   assert.equal(rows.get('door-payout'), '/vendor-dashboard/profile#pay');
   // The rows say the banners' words.
   const t = text(await render({ needsAnswer: [REPLY], findability: find, credit: true, payout: true }));
-  for (const words of ['Couples can’t find you yet.', 'Credits expiring', 'Where couples pay you']) assert.ok(t.includes(words), `"${words}" is not on Today`);
+  for (const words of ['Couples can’t find you yet.', 'Credits expiring', 'Where couples pay you']) assert.ok(t.includes(words), `"${words}" is not in the assembly`);
+  // … but the page's own list drops them (a shop gap is the Shop tab's, a credit is Settings') and never draws a reply.
+  const { isTodayNeed } = await import('@/lib/supplier-today-v2');
+  for (const k of ['door-findable', 'door-credit', 'door-payout']) assert.equal(isTodayNeed({ key: k }, null), false, `${k} is back on Today`);
+  assert.equal(isTodayNeed({ key: 'm1' }, 'message'), false, 'a reply is a Today row');
 });
 
 /* ═══ 4 · A FAILURE NEVER READS AS A ZERO ═════════════════════════════════ */
@@ -310,7 +319,20 @@ test('4 · an unread desk is a "couldn’t load" row (never "Nothing waiting"); 
   assert.match(t, /Some answers couldn’t load/);
   assert.doesNotMatch(t, /Nothing waiting on you/, 'an unread desk reads as empty');
   assert.match(needRows(html).find(([k]) => k === 'unread')?.[1] ?? '', /^\/vendor-dashboard$/, '"try again" does not reload Today');
-  const money = html.slice(html.indexOf('data-today-stat="money"'), html.indexOf('</a>', html.indexOf('data-today-stat="money"')));
+  // Five tabs (owner 1 Dec 2026): the Money stat left Today (Shop › Business); its own component still says an unread
+  // payday where the money would be, and Today draws no stat.
+  assert.doesNotMatch(html, /data-today-stat=/, 'a stat is drawn on Today again');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { TodayStats } = await import('./today-stats');
+  const { assembleSupplierToday } = await import('@/lib/supplier-today-view');
+  const view = assembleSupplierToday({
+    needsAnswer: [], closed: [], deskIncomplete: true, upcoming: [], schedules: { pools: [], outside: [], complete: true }, firstSteps: null,
+    verified: true, findable: true, findability: null, feeBills: [], feeEnforced: true, earnings: null, credit: null, payoutReadiness: 'unreadable',
+    payoutHref: '/x', shop: { name: 'S', categoryWord: null, details: { done: 6, total: 6, complete: true }, awardWord: null, milestoneWord: null },
+    views: 312, inquiries28: 14, dayFacts: null, todayIso: '2026-10-02', now: NOW, since,
+  });
+  const stats = renderToStaticMarkup(React.createElement(TodayStats, { stats: view.stats }));
+  const money = stats.slice(stats.indexOf('data-today-stat="money"'), stats.indexOf('</a>', stats.indexOf('data-today-stat="money"')));
   assert.match(text(money), /Money couldn’t load/, 'an unread payday is not said on the Money stat');
   assert.doesNotMatch(text(money), /₱/, 'a figure is drawn over an unread payday');
 });
@@ -382,17 +404,18 @@ test('6 · the three outcome notices are the shared TOP toast + a status line �
 
 /* ═══ 7 · THE SHOP ROW ════════════════════════════════════════════════════ */
 
-test('7 · the shop line moved to one row at the bottom — its name, its state, one door', async () => {
+test('7 · the shop line left Today (the Shop tab) — Today draws no Shop row; the assembly still holds its name, state and door', async () => {
   const html = await render({ needsAnswer: [REPLY] });
-  assert.ok(html.indexOf('data-today-shop') > html.indexOf('data-today-coming-up'), 'the Shop row is not at the bottom');
-  const shop = html.slice(html.indexOf('data-today-shop'));
-  assert.match(text(shop), /Shop Open Lumina Studio Photo & video · couples can find you Live/);
-  assert.equal((shop.match(/href="\/vendor-dashboard\/shop"/g) ?? []).length, 2, 'the eyebrow door and the row both open Shop');
-  // 📈 …and "How is business" under it, to Insights, with its two figures.
-  assert.match(text(shop), /How is business 312 looked · 14 asked/);
-  assert.match(shop, /href="\/vendor-dashboard\/shop#analytics"/, 'How is business does not open the Analytics carousel');
-  assert.doesNotMatch(html, /bg-mulberry/, 'the mulberry shop block is back above the Next card');
-  assert.match(shop, /data-badge="ok"[^>]*>Live</, '"Live" is not the shared Badge');
+  // Five tabs (owner 1 Dec 2026): the Shop row and How is business → the Shop tab / Shop › Business.
+  assert.doesNotMatch(html, /data-today-shop|How is business|shop#analytics|bg-mulberry/, 'the Shop row is drawn on Today again');
+  const { assembleSupplierToday } = await import('@/lib/supplier-today-view');
+  const view = assembleSupplierToday({
+    needsAnswer: [], closed: [], deskIncomplete: false, upcoming: [], schedules: { pools: [], outside: [], complete: true }, firstSteps: null,
+    verified: true, findable: true, findability: null, feeBills: [], feeEnforced: true, earnings: null, credit: null, payoutReadiness: 'unreadable',
+    payoutHref: '/x', shop: { name: 'Lumina Studio', categoryWord: 'Photo & video', details: { done: 6, total: 6, complete: true }, awardWord: null, milestoneWord: null },
+    views: 312, inquiries28: 14, dayFacts: null, todayIso: '2026-10-02', now: NOW, since,
+  });
+  assert.deepEqual([view.shop.name, view.shop.line, view.shop.pill, view.business.line], ['Lumina Studio', 'Photo & video · couples can find you', 'Live', '312 looked · 14 asked']);
 });
 
 /* ═══ 8 · THE LOOK (owner 2026-10-12, "APPROVE ALL" look calls 1 · 7 · 8 · 9) ═══════════════════ */
@@ -402,18 +425,28 @@ test('8 · every tap mark is terracotta; states are Badges; no colour written by
   // (a) THE NEXT CARD is retired (v103) — its card component is the event Home's, untouched here.
   // (b) THE MARK THAT SAYS "TAP THIS": every row arrow, the list doors and the mark under each number are the accent.
   const arrows = html.match(/<svg[^>]*lucide-chevron-(?:right|down)[^>]*>/g) ?? [];
-  assert.ok(arrows.length >= 6, `anti-vacuity: only ${arrows.length} arrows`);
+  // Five tabs (owner 1 Dec 2026): the arrows left are the list's rows (Coming up and the Shop row are gone); the stats' own are checked below.
+  assert.ok(arrows.length >= 3, `anti-vacuity: only ${arrows.length} arrows`);
   for (const a of arrows) assert.match(a, /text-sn-accent/, `a tap mark is not terracotta: ${a}`);
   // 📊 THE ONE BUILD A4: the five stats are LINKS (they jump; the counts row that filtered in place is retired).
-  // RE-AIMED ON PURPOSE (Today v3 part 1, owner 19 Nov "Keep them below"): the stats now sit UNDER the list, so the
-  // old slice (stats → needs) is empty. The claim is unchanged and is now read off the five stat tags themselves.
-  const stats = html.match(/<a\b[^>]*data-today-stat="[^>]*>/g) ?? [];
-  // The stats are drawn twice (the phone's block and the computer's side pane), so the five are counted by id.
+  // Five tabs (owner 1 Dec 2026): Today draws no stat; the stats component (Shop › Business' strip) keeps the claim.
+  assert.doesNotMatch(html, /data-today-stat|data-today-stats/, 'the stats are back on Today');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { TodayStats } = await import('./today-stats');
+  const { assembleSupplierToday } = await import('@/lib/supplier-today-view');
+  const sv = assembleSupplierToday({
+    needsAnswer: [], closed: [], deskIncomplete: false, upcoming: [], schedules: { pools: [], outside: [], complete: true }, firstSteps: null,
+    verified: true, findable: true, findability: null, feeBills: [], feeEnforced: true, earnings: null, credit: null, payoutReadiness: 'unreadable',
+    payoutHref: '/x', shop: { name: 'S', categoryWord: null, details: { done: 6, total: 6, complete: true }, awardWord: null, milestoneWord: null },
+    views: 312, inquiries28: 14, dayFacts: null, todayIso: '2026-10-02', now: NOW, since,
+  });
+  const statsHtml = renderToStaticMarkup(React.createElement(TodayStats, { stats: sv.stats }));
+  const stats = statsHtml.match(/<a\b[^>]*data-today-stat="[^>]*>/g) ?? [];
   const ids = new Set(stats.map((a) => /data-today-stat="([^"]*)"/.exec(a)?.[1]));
   assert.equal(ids.size, 5, 'a stat stopped being a link');
-  assert.ok(html.indexOf('data-today-stats') > html.indexOf('data-today-needs='), 'the stats are back above the list');
   for (const a of stats) assert.doesNotMatch(a, /aria-pressed/, 'a stat filters in place again');
-  assert.doesNotMatch(html, /<button\b[^>]*data-today-stat="/, 'a stat is a button that filters in place again');
+  for (const a of statsHtml.match(/<svg[^>]*lucide-chevron-(?:right|down)[^>]*>/g) ?? []) assert.match(a, /text-sn-accent/, `a stat's tap mark is not terracotta: ${a}`);
+  assert.doesNotMatch(statsHtml, /<button\b[^>]*data-today-stat="/, 'a stat is a button that filters in place again');
   const first = code('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
   assert.doesNotMatch(first, /mulberry|text-ink\/45|#[0-9a-fA-F]{3,8}\b/, 'the first screen writes a colour by hand again');
   // (c) A STATE is the shared Badge (soft fill, no border) — this page draws no pill of its own.

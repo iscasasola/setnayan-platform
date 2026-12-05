@@ -3,8 +3,8 @@
  * failure is called, how it is scrubbed, and how identical failures are made
  * to look identical so they group into ONE issue.
  *
- * Pure module: no imports, safe from the server, the browser observer and the
- * tests. The database derives the fingerprint as
+ * Pure module: its one import is the pure chat rule list, so it stays safe from
+ * the server, the browser observer and the tests. The database derives the fingerprint as
  * `md5(kind | action | normalisedMessage)` (record_app_fault, migration
  * 20271260713505), so everything that decides "same problem or not" is here.
  *
@@ -13,6 +13,8 @@
  * email or a couple's names end up ("Maria Santos is already on the list").
  * `scrubText` is that missing half and every write path runs it.
  */
+import { isChatRuleRefusal } from '@/lib/chat-send-refusals';
+import { isFormRefusal } from '@/lib/form-refusal';
 
 /** Every kind of failure the Problems list knows. Mirrors the DB CHECK. */
 export const FAULT_KINDS = [
@@ -169,7 +171,7 @@ export const TOP_LEVEL_SEGMENTS: ReadonlySet<string> = new Set([
   'budget', 'claim', 'cookies', 'creators', 'dashboard', 'demo-capture', 'dev',
   'download', 'explore', 'favicon.ico', 'features', 'for-coordinators', 'for-suppliers',
   'forgot-password', 'guest-list', 'health', 'help', 'host', 'i', 'join', 'live',
-  'llms.txt', 'login', 'marketplace', 'monogram', 'mood-board', 'onboarding',
+  'llms.txt', 'login', 'marketplace', 'mood-board', 'onboarding',
   'open-shop', 'our-story', 'pa3d', 'pakanta', 'palogo', 'panood', 'papic',
   'patiktok', 'pawebsite', 'pay', 'pricing', 'privacy', 'proposals',
   'realstories', 'receipts', 'refunds', 'reset-password', 'samahan', 'sample', 'schedule',
@@ -342,7 +344,20 @@ export function readActionResult(text: string): { failed: boolean; message: stri
   const o = parsed as Record<string, unknown>;
   const failed = o.ok === false || (o.ok === undefined && typeof o.error === 'string' && o.error.length > 0);
   if (!failed) return { failed: false, message: '' };
-  const raw = typeof o.error === 'string' ? o.error : typeof o.message === 'string' ? o.message : 'returned ok:false';
+  // A chat send refused BY RULE (`lib/chat-send-refusals.ts`) is not a problem (owner, 28/29 Nov · D7d): the
+  // person was told why in the bubble, and a Try again cannot change it. Only a known rule is skipped — a
+  // refusal with no rule or an unknown one is still filed.
+  if (isChatRuleRefusal(o.rule)) return { failed: false, message: '' };
+  // A form field the person must fix (`lib/form-refusal.ts`) — told on the form, not a fault.
+  if (isFormRefusal(o.rule)) return { failed: false, message: '' };
+  const raw =
+    typeof o.error === 'string'
+      ? o.error
+      : typeof o.message === 'string'
+        ? o.message
+        : typeof o.reason === 'string' && o.reason
+          ? o.reason
+          : 'returned ok:false';
   return { failed: true, message: raw };
 }
 

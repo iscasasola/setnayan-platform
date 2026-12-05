@@ -1,4 +1,5 @@
 import type { RoomLink } from '../_lib/room-links';
+import { SITE_URL } from '@/lib/feature-pages/seo';
 import { RoomFooter } from '../_components/room-footer';
 import { loadRoomLinks } from '../_lib/room-links.server';
 import { partDoorHidden } from '../_lib/part-door.server';
@@ -14,7 +15,8 @@ import { fetchEntrance } from '@/lib/indoor-blueprint';
 import { readGuestBooths } from '@/lib/booth-card-from-row';
 import { parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import type { Lab3DBooth } from '@/lib/seating-3d';
-import type { EventTableRow } from '@/lib/seating';
+import { fetchPublicTables, type EventTableRow } from '@/lib/seating';
+import { guestTablesWithShownNames } from '@/lib/table-auto-name.server';
 import { renderInvitationQrSvg } from '@/lib/qr';
 import { resolveMonogram } from '@/lib/monogram';
 import { formatEventDate } from '@/lib/events';
@@ -45,6 +47,10 @@ import { ticketName } from '@/lib/name-style';
 import { loadNameStyle } from '@/lib/name-style.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { companionNames, type CompanionSeatRow } from '@/lib/extra-seats';
+import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
+import { wearProfileNames } from '@/lib/formal-name';
+import { roomShapeOf, venueSceneUrl, type YourSeatRoomShape } from '@/lib/your-seat-room';
+import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 
 export const metadata = { title: 'Find your seat' };
 
@@ -86,9 +92,6 @@ type Props = {
    *  carried back so "Back to the invitation" returns to the same stage. */
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
-
-const TABLES_SELECT =
-  'table_id,public_id,event_id,table_label,table_type,capacity,sort_order,x_pos,y_pos';
 
 export default async function FindSeatPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -140,29 +143,27 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   let tables: EventTableRow[] = [];
   const entrance = await fetchEntrance(admin, event.event_id);
   if (published) {
-    const { data, error } = await admin
-      .from('event_tables')
-      .select(TABLES_SELECT)
-      .eq('event_id', event.event_id)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: true });
-    // 🔴 A failed read is not an empty room: an empty list would draw "your
-    // table will appear here" to a seated guest. Throw to the error boundary.
-    if (error) throw new Error(`find-seat: could not read the tables: ${error.message}`);
-    tables = (data ?? []) as EventTableRow[];
+    // 🔌 A4-34: the guest-safe seat-plan reader (`lib/seating.ts` `fetchPublicTables`, no QR tokens). A failed read is not an empty room — it
+    // throws to the error boundary, as before.
+    // 🪑 …under the name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts), the name on its sign.
+    tables = await guestTablesWithShownNames(admin, event.event_id, await fetchPublicTables(admin, event.event_id));
   }
   /* 🪑 How the couple chose guests see their seat (owner 2026-11-01) and 🏪 the booked suppliers' booths — both read only
      once the seat gate opened the room, like the tables. An unread choice is today's (Both); an unread booth list draws
      no booths — neither ever hides the seat itself. */
+  // 🧊 The room's real shape and stage — the map draws it so the 3D room grows out of the same picture (owner, 4 Dec).
+  let roomShape: YourSeatRoomShape | null = null;
+  const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h';
   let seatView: GuestSeatView = 'both';
   let booths: Lab3DBooth[] = [];
   if (published) {
     const [viewRow, boothRows] = await Promise.all([
-      admin.from('event_floor_plan').select('guest_seat_view').eq('event_id', event.event_id).maybeSingle(),
+      admin.from('event_floor_plan').select(SEAT_VIEW_AND_ROOM).eq('event_id', event.event_id).maybeSingle(),
       readGuestBooths(admin, event.event_id).catch(() => [] as Lab3DBooth[]),
     ]);
     if (viewRow.error) console.error('[supabase-error] find-seat: event_floor_plan.guest_seat_view (showing Both)', viewRow.error);
     seatView = parseGuestSeatView((viewRow.data as { guest_seat_view?: unknown } | null)?.guest_seat_view);
+    roomShape = roomShapeOf(viewRow.data as Record<string, unknown> | null);
     booths = boothRows;
   }
 
@@ -198,7 +199,8 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
 
   // ── A · SOMEBODY WE KNOW ─────────────────────────────────────────────────
   const guestId = viewer.session.guest_id;
-  const [{ data: guest, error: guestErr }, { data: assignment, error: assignmentErr }, { data: seatRows, error: seatRowsErr }] = await Promise.all([
+  const linkedAhead = linkedProfileNamesForEvent(admin, event.event_id);
+  const [{ data: guestAsTyped, error: guestErr }, { data: assignment, error: assignmentErr }, { data: seatRowsAsTyped, error: seatRowsErr }] = await Promise.all([
     admin
       .from('guests')
       .select('guest_id, name_prefix, first_name, middle_name, last_name, name_suffix, display_name, qr_token, plus_one_allowed, plus_one_name')
@@ -220,6 +222,10 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       .eq('plus_one_of_guest_id', guestId)
       .is('deleted_at', null),
   ]);
+  // 🪪 A linked seat wears its person's profile name (owner 2026-12-03) — the greeting and the party line alike.
+  const linked = await linkedAhead;
+  const guest = guestAsTyped ? wearProfileNames([guestAsTyped], linked)[0]! : guestAsTyped;
+  const seatRows = seatRowsAsTyped ? wearProfileNames(seatRowsAsTyped, linked) : seatRowsAsTyped;
   // 🔴 A failed read is not "you are not seated" — throw, never draw A4 over it.
   if (guestErr) throw new Error(`find-seat: could not read the guest: ${guestErr.message}`);
   if (assignmentErr) throw new Error(`find-seat: could not read the seat: ${assignmentErr.message}`);
@@ -236,6 +242,8 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     pabuyaViewerAllowed: true,
   });
   const venueHref = roomLinks.find((l) => l.key === 'venue')?.href ?? null;
+  // 🧊 The same room /venue draws, asked by the page when the guest taps 3D (the endpoint /venue already polls).
+  const sceneUrl = venueHref ? venueSceneUrl(slug, guestToken) : null;
 
   const tableId = (assignment?.table_id as string | null) ?? null;
   const mode = findSeatMode({ viewer: viewerKind, published, tableId });
@@ -280,7 +288,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
         .sort((a, b) => Number(b.you) - Number(a.you));
     }
 
-    const [{ data: checkin }, qrSvg] = await Promise.all([
+    const [{ data: checkin, error: checkinErr }, qrSvg] = await Promise.all([
       admin
         .from('guest_checkins')
         .select('checked_in_at')
@@ -288,7 +296,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
         .eq('guest_id', guestId)
         .maybeSingle(),
       renderInvitationQrSvg({
-        appUrl: process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app',
+        appUrl: SITE_URL,
         slug: event.slug ?? slug,
         qrToken: guestToken,
       }),
@@ -312,7 +320,8 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       partyLine: companions.length > 0 ? `party of ${companions.length + 1} · ${companionWords.join(', ')}` : null,
       qrSvg,
       seal: resolveMonogram(event).text,
-      checkedInAt: checkedInClock(checkedIn, venueTz),
+      checkedInAt: checkinErr ? null : checkedInClock(checkedIn, venueTz),
+      checkInUnread: Boolean(checkinErr),
     };
 
     if (dayOf) {
@@ -371,6 +380,9 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           pass={pass}
           seatView={seatView}
           booths={booths}
+          roomShape={roomShape}
+          sceneUrl={sceneUrl}
+          avatarHref={guestAvatarsEnabled() ? `/${slug}/avatar` : null}
         />
       ) : (
         <NotPostedYet slug={slug} backHref={backHref} eventDate={event.event_date as string | null} />

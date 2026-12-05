@@ -1,5 +1,5 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { redirect } from 'next/navigation';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { notFound, redirect } from 'next/navigation';
 import { CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -17,6 +17,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { formatCount } from '@/lib/format-number';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
+import { actionButtonClass } from '@/components/action-button-class';
 
 export const metadata = { title: 'Photos you add' };
 
@@ -47,13 +48,17 @@ export default async function OurPhotosEditorPage({
   const search = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
-  const { data: event } = await supabase
+  const { data: event, error: eventReadError } = await supabase
     .from('events')
     .select('event_id, display_name, slug, our_photos')
     .eq('event_id', eventId)
     .maybeSingle();
+  // E-05 (final check): a refused read used to bounce to Home with no word. It is a failure: the error page says so.
+  if (eventReadError) throw new Error("Couldn't read this event just now.");
 
   if (!event) redirect(`/dashboard/${eventId}`);
 
@@ -72,7 +77,9 @@ export default async function OurPhotosEditorPage({
      asks for Pro ("Unlock Pro and Apply"), screening each new photo again.
      A couple with Pro saves live, as before. The entitlement read failing
      treats the couple as free — the safe side is the draft, never a live write. */
-  const proActive = await eventHubPartActive(await eventEntitlementClient(eventId), eventId, 'photos').catch(() => false);
+  const proActive = await eventEntitlementClient(eventId)
+    .then((ent) => eventHubPartActive(ent, eventId, 'photos'))
+    .catch(() => false);
   let draftedRefs: string[] | null = null;
   if (!proActive) {
     try {
@@ -141,7 +148,7 @@ export default async function OurPhotosEditorPage({
         {error ? (
           <div
             role="alert"
-            className="rounded-md border border-red-300/60 dark:border-[rgb(var(--color-danger)/0.4)] bg-red-50 dark:bg-[rgb(var(--color-danger)/0.14)] px-3 py-2 text-sm text-red-800 dark:text-[rgb(var(--color-danger))]"
+            className="rounded-md border border-danger-300/60 bg-danger-50 px-3 py-2 text-sm text-danger-800"
           >
             {error}
           </div>
@@ -171,7 +178,7 @@ export default async function OurPhotosEditorPage({
           label="Photos you add"
           help={`JPG, PNG, or WebP. Up to 10 MB each · up to ${formatCount(MAX_PHOTOS)} photos. Drag to add more; remove any you don't want before saving.`}
         />
-        <SubmitButton pendingLabel="Saving…" className="button-primary">Save photos</SubmitButton>
+        <SubmitButton pendingLabel="Saving…" className={actionButtonClass('brand', { main: true })}>Save photos</SubmitButton>
       </SafeForm>
     </section>
   );

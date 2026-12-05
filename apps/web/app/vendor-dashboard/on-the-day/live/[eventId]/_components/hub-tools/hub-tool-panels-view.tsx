@@ -4,13 +4,20 @@ import type { ComponentType, ReactNode, SVGProps } from 'react';
 import {
   Armchair,
   BedDouble,
+  CalendarHeart,
+  CarFront,
   Church,
   Clock,
   FileCheck2,
+  Flower2,
+  Footprints,
   HardHat,
   ListOrdered,
+  MapPinned,
   Mic,
+  Music,
   PackageCheck,
+  PartyPopper,
   PenLine,
   Ruler,
   Salad,
@@ -22,6 +29,7 @@ import {
   Trophy,
   Truck,
   UsersRound,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { entryTemplateOf, isScoredTool, type DietaryRead, type EntriesRead } from '@/lib/hub-tool-entries';
 import { HUB_TOOL_LIBRARY } from '@/lib/hub-tools';
@@ -31,7 +39,7 @@ import type { Song } from '@/lib/songs';
 import { PartCard } from '@/app/vendor-dashboard/_components/set-two/parts';
 import { ReadFailedNote } from '@/app/vendor-dashboard/_components/set-two/read-failed';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
-import { ChecklistTool, CounterTool, OrderedListTool, PerPersonTool, type HubToolSave } from './entry-tools';
+import { ChecklistTool, CounterTool, DatedPlanTool, LiveTimelineTool, OrderedListTool, PerPersonTool, type HubToolSave } from './entry-tools';
 import type { EntourageSheetSection } from '@/lib/supplier-march';
 import { DietarySheet } from './dietary-sheet';
 import { EntourageSheet } from './entourage-sheet';
@@ -59,6 +67,9 @@ type Icon = ComponentType<SVGProps<SVGSVGElement> & { strokeWidth?: number | str
  *   Ceremony details · Proofs & approval · Safety permit & cue                     ① Checklist (the couple sees the ticks)
  *   Fittings & measurements · Looks per person · Crew roster · Room list           ② Per-person
  *   Chair schedule · Reservation slots · Brackets & scoring (a score per row)      ⑤ Ordered list, ▲ ▼
+ *   Pick-up times & routes · Itinerary · Serving times · Remembrance schedule ·
+ *   March cue sheet · Rehearsal & cues · Reveal cue                                ③ Live timeline, Next ›
+ *   Wellness plan (dates and plain activity words)                                 ⑥ Plan, dated sessions
  *
  * ONE home (controller, DECISION_LOG 23 Nov 2026): every row above is in `vendor_hub_tool_entries`; the Shot list's
  * couple-read table is the Shot list's alone.
@@ -87,20 +98,75 @@ const MARK: Partial<Record<DayOfModuleId, Icon>> = {
   chair_schedule: Armchair,
   reservation_slots: Clock,
   brackets_and_scoring: Trophy,
+  pick_up_times_and_routes: CarFront,
+  itinerary: MapPinned,
+  serving_times: UtensilsCrossed,
+  remembrance_schedule: Flower2,
+  march_cue_sheet: Music,
+  rehearsal_and_cues: Footprints,
+  reveal_cue: PartyPopper,
+  wellness_plan: CalendarHeart,
 };
 
 /** Each entry tool's words — the add box and the empty line (the drawing's examples). `first` names an ordered list's row. */
 const ENTRY_WORDS: Record<string, { placeholder: string; empty: string; second?: string; first?: string }> = {
+  pick_up_times_and_routes: {
+    first: 'Pick-up',
+    placeholder: '',
+    second: 'Route or note',
+    empty: 'Add each pick-up with its time — who, and from where to where — then press Next as each one leaves.',
+  },
+  itinerary: {
+    first: 'Stop',
+    placeholder: '',
+    second: 'Where or a note',
+    empty: 'Add each stop with its time — a flight, a hotel, a meeting point — then press Next as the day goes.',
+  },
+  serving_times: {
+    first: 'What goes out',
+    placeholder: '',
+    second: 'Station or note',
+    empty: 'Add each course or serving with its time, then press Next as each one goes out.',
+  },
+  remembrance_schedule: {
+    first: 'What happens',
+    placeholder: '',
+    second: 'Where or a note',
+    empty: 'Add the viewing hours, the masses and the interment with their times, then press Next as each begins.',
+  },
+  march_cue_sheet: {
+    first: 'Who walks',
+    placeholder: '',
+    second: 'The song',
+    empty: 'Add each march group in walking order with its time and song, then press Next as each group walks.',
+  },
+  rehearsal_and_cues: {
+    first: 'Cue',
+    placeholder: '',
+    second: 'The cue song or step',
+    empty: 'Add the rehearsal and each cue with its time, then press Next as the run goes.',
+  },
+  reveal_cue: {
+    first: 'Moment',
+    placeholder: '',
+    second: 'Who triggers it',
+    empty: 'Add the lead-up and the reveal with their times — and who triggers it — then press Next on the night.',
+  },
+  wellness_plan: {
+    first: 'Activity',
+    placeholder: '',
+    empty: 'Add each session in the weeks before with its date, and tick it when it’s done.',
+  },
   ceremony_details: {
-    placeholder: 'e.g. Mass at 3:00 PM',
+    placeholder: '',
     empty: 'List what the ceremony needs settled — the time, sponsors, readings, banns — and tick each when it’s set.',
   },
   proofs_and_approval: {
-    placeholder: 'e.g. Invitation proof 2',
+    placeholder: '',
     empty: 'List each proof you send the couple, and tick it when they approve it.',
   },
   safety_permit_and_cue: {
-    placeholder: 'e.g. Fire permit in hand',
+    placeholder: '',
     empty: 'List the permit papers, the safe zone and the go cue, and tick each when it’s cleared.',
   },
   fittings_and_measurements: {
@@ -131,18 +197,18 @@ const ENTRY_WORDS: Record<string, { placeholder: string; empty: string; second?:
   },
   reservation_slots: {
     first: 'Slot',
-    placeholder: 'e.g. 2:00 PM · Santos',
+    placeholder: '',
     second: 'How many, or a note',
     empty: 'List each slot in order — the time and who — and move them as plans change.',
   },
   brackets_and_scoring: {
     first: 'Team or player',
-    placeholder: 'e.g. Team Reyes',
+    placeholder: '',
     second: 'Group or match',
     empty: 'Add each team or player in order, then count their score as the games go.',
   },
   tech_rider: {
-    placeholder: 'e.g. 2× wireless mic',
+    placeholder: '',
     empty: 'List what you need at the venue — mics, power, a sound check — and tick each as it’s ready.',
   },
   personalisation_list: {
@@ -151,23 +217,23 @@ const ENTRY_WORDS: Record<string, { placeholder: string; empty: string; second?:
     empty: 'Add each person and what goes on theirs — spelled the way they want it.',
   },
   quantity_vs_guests: {
-    placeholder: 'e.g. Giveaways',
+    placeholder: '',
     empty: 'Name what you’re counting — cups, giveaways, plates — and tap More as you make or hand them out.',
   },
   paperwork_checklist: {
-    placeholder: 'e.g. Signed forms',
+    placeholder: '',
     empty: 'List the papers for this event — IDs, signed forms, permits — and tick each when it’s in hand.',
   },
   load_in_and_venue_access: {
-    placeholder: 'e.g. Gate pass',
+    placeholder: '',
     empty: 'List how you get in and set up — gate pass, parking, power, load-in time — and tick each when it’s sorted.',
   },
   delivery_and_drop_off: {
-    placeholder: 'e.g. Drop-off spot agreed',
+    placeholder: '',
     empty: 'List what goes where and when — delivery time, drop-off spot, who receives it — and tick each when done.',
   },
   queue_counter: {
-    placeholder: 'e.g. Served',
+    placeholder: '',
     empty: 'Name what you’re counting at the booth — served, refills, prints — and tap More for each one.',
   },
 };
@@ -238,6 +304,35 @@ export function HubToolPanelsView({
         body = <ChecklistTool eventId={eventId} toolKey={key} title={title} icon={icon} initial={read.entries} save={save} placeholder={words.placeholder} empty={words.empty} />;
       } else if (template === 'per_person') {
         body = <PerPersonTool eventId={eventId} toolKey={key} title={title} icon={icon} initial={read.entries} save={save} second={words.second ?? 'Note'} empty={words.empty} />;
+      } else if (template === 'live_timeline') {
+        body = (
+          <LiveTimelineTool
+            eventId={eventId}
+            toolKey={key}
+            title={title}
+            icon={icon}
+            initial={read.entries}
+            save={save}
+            first={words.first ?? 'What happens'}
+            placeholder={words.placeholder}
+            second={words.second ?? 'Note'}
+            empty={words.empty}
+          />
+        );
+      } else if (template === 'plan') {
+        body = (
+          <DatedPlanTool
+            eventId={eventId}
+            toolKey={key}
+            title={title}
+            icon={icon}
+            initial={read.entries}
+            save={save}
+            first={words.first ?? 'Activity'}
+            placeholder={words.placeholder}
+            empty={words.empty}
+          />
+        );
       } else if (template === 'ordered_list') {
         body = (
           <OrderedListTool

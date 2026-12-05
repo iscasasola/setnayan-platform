@@ -78,7 +78,9 @@ export default async function YourCollectionsPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl pb-32" data-portfolio-tab="">
+    /* 🖥 The phone's column below 701; from 701 it takes the whole frame (`tab:max-w-none`), as Customers › Clients and
+       the Hub do (owner v13, "always maximize the screen use") — the albums' row shows more albums, never a 48 rem strip. */
+    <div className="mx-auto w-full max-w-3xl pb-32 tab:max-w-none" data-portfolio-tab="">
       <h1 className="sr-only">Portfolio</h1>
       <PortfolioView
         vendorId={d.vendorId}
@@ -86,9 +88,6 @@ export default async function YourCollectionsPage({
         saved={d.saved}
         showAlbums={showAlbums}
         photos={d.portfolioRefs.length}
-        free={d.portfolioMax}
-        allowanceUnread={d.portfolioAllowanceUnread}
-        walletBalance={d.walletBalance}
         // Instagram's OAuth answer: its presence opens "All albums", where the Instagram editor now lives.
         igFlash={igFlash ? <span hidden data-ig-flash={igFlash.kind} /> : null}
         groups={d.groups}
@@ -103,22 +102,17 @@ export default async function YourCollectionsPage({
         // device's picker in place (owner 11 Nov "c. yes"), priced exactly as the uploader below would.
         albumStats={d.albumStats}
         placesUnread={d.placesUnread}
+        // ✋ Long-press select: each photo's stored ref, the photos filed into a client's files, the groups to move to.
+        select={d.select}
         chats={{ targets: chatsAnswer.status === 'ok' ? chatsAnswer.targets : null, share: offerServiceInterest }}
-        uploadFacts={{
-          vendorProfileId: d.vendorId,
-          storedRefs: d.portfolioRefs,
-          free: d.portfolioMax,
-          allowanceUnread: d.portfolioAllowanceUnread,
-          walletBalance: d.walletBalance,
-        }}
+        uploadFacts={{ vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs }}
         gallery={
           <GalleryMedia
             vendorProfileId={d.vendorId}
             portfolioRefs={d.portfolioRefs}
             portfolioDisplayMap={d.portfolioDisplayMap}
-            portfolioMax={d.portfolioMax}
-            portfolioAllowanceUnread={d.portfolioAllowanceUnread}
-            walletBalance={d.walletBalance}
+            // 🔓 No portfolio count on any plan (owner 2026-11-23) — storage is the only limit.
+            portfolioMax={Infinity}
             galleryVideoLinks={d.galleryVideoLinks}
             videosHere={false}
             igConfigured={d.igConfigured}

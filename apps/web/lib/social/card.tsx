@@ -2,7 +2,7 @@ import 'server-only';
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import satori from 'satori';
+import satori from '@/lib/satori';
 import sharp from 'sharp';
 
 import { splitInitials, resolveMonogramDesign, type MonoStyle } from '@/lib/monogram';
@@ -57,12 +57,13 @@ const INK_FAINT = '#9AA0A6'; // eyebrows / captions
 // bundled opentype.js parser rejects variable fonts (it chokes on the `fvar`
 // table), so a static weight is mandatory for deterministic rendering. We use
 // Cardo (a classical Garamond-cousin serif) for display, Poppins for body
-// sans, and Great Vibes for the script flourish. NOTE: this satori version does
-// NOT synthesize an oblique for `fontStyle: italic` on a family registered only
-// at style:normal — it renders the upright face. So the lockup serif glyphs
-// (bar/duo/infinity) read UPRIGHT on the card, a slight slant-drift vs the
-// chrome's true-italic CSS face. Acceptable; bundling an italic TTF + registering
-// it at style:italic would close the gap (deferred).
+// sans, and Great Vibes for the script flourish. NOTE: since the satori 0.49
+// bump (2026-11-29) satori SYNTHESIZES an oblique for `fontStyle: italic` on a
+// family registered only at style:normal (0.26 drew the upright face). So the
+// italic lines ("Set na 'yan.", the lockup serif glyphs) now slant like the
+// chrome's italic CSS face; it is a slanted roman, not Cardo's true italic.
+// Bundling an italic TTF + registering it at style:italic would close that last
+// gap (deferred).
 const FONT_DIR = path.join(process.cwd(), 'lib', 'social', 'fonts');
 
 function loadFont(file: string): Buffer {

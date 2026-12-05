@@ -474,9 +474,12 @@ test('MUTATION · every predicate fails the audit when removed from either side'
 });
 
 test('the daily-limit count counts exactly lib/events.ts CONFIRMED_VENDOR_STATUSES', () => {
+  // C2 (29 Nov): `CONFIRMED_VENDOR_STATUSES` is the one set in `lib/booked-status.ts`, re-exported by events.ts.
   const events = stripComments(readFileSync(join(WEB, 'lib/events.ts'), 'utf8'));
-  const m = /export const CONFIRMED_VENDOR_STATUSES = \[([^\]]*)\] as const;/.exec(events);
-  assert.ok(m, 'CONFIRMED_VENDOR_STATUSES is gone from lib/events.ts');
+  assert.match(events, /export const CONFIRMED_VENDOR_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;/, 'CONFIRMED_VENDOR_STATUSES is gone from lib/events.ts');
+  const leaf = stripComments(readFileSync(join(WEB, 'lib/booked-status.ts'), 'utf8'));
+  const m = /export const BOOKED_EVENT_VENDOR_STATUSES = \[([^\]]*)\] as const;/.exec(leaf);
+  assert.ok(m, 'BOOKED_EVENT_VENDOR_STATUSES is gone from lib/booked-status.ts');
   const ts = [...m[1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1]).sort();
   const sql = /ev\.status IN \(([^)]*)\)/.exec(count.body);
   assert.ok(sql, `${count.file}: the count names no status list`);

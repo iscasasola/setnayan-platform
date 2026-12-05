@@ -5,7 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canViewSlugEvent } from '@/lib/slug-access';
-import { fetchBooths } from '@/lib/seating';
+import { withBoothShopFacts, withSerpentineSides } from './_lib/venue-scene-joins.server';
 import { GuestVenueLoader } from './_components/guest-venue-loader';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { sanitizeRolePalette } from '@/lib/mood-board';
@@ -13,6 +13,8 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveBoothStudioContent } from '@/lib/booth-studio';
 import type { VenueScene } from './_components/guest-venue-3d';
 import { withDayNote } from '../_lib/day-words';
+import { withYourTableName } from '@/lib/venue-your-table';
+import { readShownTableNames } from '@/lib/table-auto-name.server';
 
 // Guest-facing 3D venue explorer (owner 2026-06-26, Sims-style). Public, no
 // session: a guest opens this from their invite (the `?t=` personal token
@@ -143,12 +145,18 @@ export default async function VenuePage({
     event_type: string | null;
     event_date: string | null;
   };
-  const roomLinks = await loadRoomLinks({
-    event: eventRow,
-    current: 'venue',
-    guestToken: token,
-    pabuyaViewerAllowed: true,
-  });
+  // The guest's own table by its NAME (the RPC sends only the public id), read beside the room links so
+  // the page makes no extra round trip. The live-refresh route makes the same join.
+  const [roomLinks, named] = await Promise.all([
+    loadRoomLinks({
+      event: eventRow,
+      current: 'venue',
+      guestToken: token,
+      pabuyaViewerAllowed: true,
+    }),
+    scene ? withYourTableName(admin, scene, readShownTableNames) : Promise.resolve(scene),
+  ]);
+  scene = named;
 
   // The RPC returns guest photos as RAW stored refs (r2:// or bare URL) — the
   // client can't resolve an r2:// ref, so we do it HERE. Mirrors the 3D-demo
@@ -228,36 +236,11 @@ export default async function VenuePage({
     // boothIsBranded render check requires on top of the Pro/Enterprise tier.
     // Public business info only; fail-soft (a missing event row → no CTA, and
     // boothAddonActive defaults false → the generic unbranded booth).
-    if (eventId) {
-      const boothRows = await fetchBooths(admin, eventId);
-      const profileById = new Map(
-        boothRows.map((b) => [
-          b.booth_id,
-          {
-            slug: b.vendor?.slug ?? null,
-            bookable: b.vendor?.bookable ?? false,
-            boothAddonActive: b.vendor?.boothAddonActive ?? false,
-          },
-        ]),
-      );
-      scene = {
-        ...scene,
-        booths: (scene.booths ?? []).map((b) =>
-          b.vendor
-            ? {
-                ...b,
-                vendor: {
-                  ...b.vendor,
-                  slug: profileById.get(b.id)?.slug ?? null,
-                  bookable: profileById.get(b.id)?.bookable ?? false,
-                  boothAddonActive: profileById.get(b.id)?.boothAddonActive ?? false,
-                },
-              }
-            : b,
-        ),
-      };
-    }
+    // A7-01: the one booth join, shared with the live-refresh route.
+    scene = await withBoothShopFacts(admin, scene, eventId);
   }
+  // 🪑 A serpentine's side(s) — the RPC predates `serpentine_sides`; the same join the live-refresh route makes.
+  if (scene) scene = await withSerpentineSides(admin, scene, eventId);
 
   // Three unrelated causes used to share one plate. The event-does-not-exist
   // case is gone (notFound() above); these are the remaining two, and they need
@@ -272,7 +255,9 @@ export default async function VenuePage({
             Your link is fine — something on our end is having trouble. Give it a
             moment and try again.
           </p>
-          <Link href={`/${slug}/venue`} className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/20">
+          {/* A7-02: Try again keeps the guest's personal token — ONE template (the link scanner reads the door); an empty
+              `t` is read as no token by this page (`(t ?? '').trim() || null`). */}
+          <Link href={`/${slug}/venue?t=${encodeURIComponent(token ?? '')}`} className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/20">
             Try again
           </Link>
         </div>

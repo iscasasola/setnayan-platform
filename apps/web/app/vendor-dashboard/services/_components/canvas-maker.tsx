@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
-import { ChosenRow, FORM_PILL_CLASS, FORM_PILL_WIDTH, FormRow, FormRows, OpensRow, PillWords, TypedRow } from '@/app/_components/form-row';
+import { ChosenRow, FORM_PILL_CLASS, FORM_PILL_WIDTH, FormRow, FormRows, FormRowsReadOnly, OpensRow, PillWords, TypedRow } from '@/app/_components/form-row';
 import { FormCounter } from '@/app/_components/form-counter';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { Fold } from '@/app/_components/fold';
@@ -32,6 +32,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { SWITCH_BUTTON, SWITCH_TRACK, SwitchTrack } from '@/app/_components/switch-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ActionButton } from '@/components/action-button';
+import { ReturnInPlace } from '@/app/_components/chat/chat-back';
 import { SupplierThumbRow } from '@/app/vendor-dashboard/_components/supplier-thumb-row';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { useModalA11y } from '@/lib/use-modal-a11y';
@@ -43,6 +44,7 @@ import {
   readCanvasFormSnapshot,
   type CanvasFormSnapshot,
 } from '@/lib/canvas-form-snapshot';
+import { Sk } from '@/components/skeletons';
 import { readSnapshot, type Snapshot } from '@/lib/service-card-snapshot';
 import { audienceGroups, type AudienceOption } from '@/lib/canvas-audience-groups';
 import type { CanvasInitial } from '@/lib/canvas-initial';
@@ -53,6 +55,7 @@ import { createClient as createBrowserSupabase } from '@/lib/supabase/client';
 import { clipPillLabel } from '@/lib/clip-duration-label';
 import { coverageServesKey } from '@/lib/coverage-serves-key';
 import { PROPOSE_CATEGORY_HREF } from '@/lib/service-picker-anchor';
+import { useTellUs } from '../requests/_components/tell-us-host';
 import { rankTradeMatches, type TradeMatch } from '@/lib/kind-search-trades';
 import { isTradeSearchMiss, collectiblePhraseFor } from '@/lib/collected-trade-phrase';
 import {
@@ -108,6 +111,7 @@ import {
 } from '../coverage-actions';
 import { formatCount } from '@/lib/format-number';
 import { DAILY_CAPACITY_MAX } from '@/lib/vendor-tier-caps';
+import { avReads, type AvTemplate } from '@/lib/toolkit-templates';
 import {
   AVAILABILITY_NOT_SET,
   AVAILABILITY_STYLES,
@@ -242,7 +246,6 @@ const MORE_ANCHOR = 'maker-more-settings';
  * opens with a divider, never a box around the group. Frames only on what you press (the boxes).
  */
 const SMALL = 'text-[12px] font-normal text-ink/50';
-const BOX = 'h-12 w-full rounded-xl border border-ink/15 bg-raised px-4 text-[15px] text-ink outline-none focus:border-sn-accent'; // no-card-ok: the class of a text <input> (a field you type in, not a box)
 const HINT = 'mt-1.5 text-[12px] leading-snug text-ink/55';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -294,6 +297,7 @@ export function CanvasMaker({
   cancelHref,
   bookingsPerDate = null,
   availabilityOf = null,
+  avTemplates = null,
   checkRules = null,
   photoCheck,
   library,
@@ -411,7 +415,8 @@ export function CanvasMaker({
   giftPacks?: ShopGiftPack[] | null;
   /** What this shop can still offer of each gift kind — null = unread (packs listed as unreadable, never as empty). */
   giftFree?: FreeByKind | null;
-  /** Where Cancel goes. Default: Shop for a saved card, Services for a new one. */
+  /** Where Cancel goes when there is nowhere of ours to go back to. Default: the Service cards tab (the cards' home); with
+   *  a page of ours behind it, Cancel goes back there, in place (`ReturnInPlace`, screenshot fixes 2 Dec 2026). */
   cancelHref?: string;
   /**
    * A card's bookings per date, inside the plan (owner 2026-11-06 — Solo 1 · Pro 3 · Ultra 5, plus any bought "+1
@@ -425,6 +430,8 @@ export function CanvasMaker({
    * the read was refused — the Recommended row is then left out, never drawn as "Not set".
    */
   availabilityOf?: Record<string, AvailabilityStyle> | null;
+  /** 🧩 The availability templates the shop installed from the Toolkit — "From a template" (null / absent = none offered). */
+  avTemplates?: readonly AvTemplate[] | null;
   /**
    * 🃏 THE CARD CHECKS — FIX BEFORE CREATE (owner 2026-10-26): the claim words this shop may not use and the live
    * trades with their reviewed aliases (`loadMakerContext` → `lib/service-card-checks.server.ts`). Each problem shows on
@@ -669,6 +676,7 @@ export function CanvasMaker({
       .flatMap((g) => g.options)
       .find((o) => o.value === category)?.label ??
     (category === categoryValue ? categoryLabel : category);
+  const specialtiesLine = category ? `Specialties for ${activeCategoryLabel} open on the card once it is created.` : 'Pick the service first.';
   /**
    * 🗂 THE SERVICES ROW'S SECOND LINE — "Group › Category" (HYBRID, 17 Nov). On the sheet's own list it is the live group
    * and the option's category; a route that fixed the service hands it in (`categoryPath`). Never typed.
@@ -711,6 +719,15 @@ export function CanvasMaker({
   const storedPrep = editing && editing.usualPrepDays.trim() !== '' ? Number(editing.usualPrepDays) : null;
   const [perDay, setPerDay] = useState<number | null>(storedPerDay ?? (editing ? null : 1));
   const [leadDays, setLeadDays] = useState<number | null>(storedLead);
+  /** 🧩 The Toolkit template picked on this card ("From a template"); its numbers start the rows below. null = make your own. */
+  const [fromTemplate, setFromTemplate] = useState<AvTemplate | null>(null);
+  const pickTemplate = (t: AvTemplate | null) => {
+    setFromTemplate(t);
+    if (!t) return;
+    setPickedStyle(t.style);
+    if (t.leadDays != null) setLeadDays(t.leadDays);
+    if (t.perDay != null) setPerDay(t.perDay);
+  };
 
   /** ✍ THE NAME IS WRITTEN FOR THEM — only on a maker they have not typed into, never over an existing name. */
   useEffect(() => {
@@ -743,6 +760,14 @@ export function CanvasMaker({
     giftPickOf({ includes_setnayan_gift: initial?.includesSetnayanGift ?? false, gift_pack_code: initial?.giftPackCode ?? null }),
   );
   const [snap, setSnap] = useState<CanvasFormSnapshot>(EMPTY_CANVAS_SNAPSHOT);
+  /**
+   * 👻 THE FIRST PAINT IS NOT A READ (supplier walk on live, 24 Nov 2026): `snap` is read off the live form, which only
+   * exists after hydration — so the server render and the first paint said "Photos 0 of 5 · still missing: a cover
+   * photo · a price · what's included" on a COMPLETE card, then corrected 1–2 s later. Until the first read lands the
+   * photo count and the status line draw a skeleton, never the empty snapshot as if it were the card.
+   * 🔒 lib/card-editor-first-paint-is-honest.test.ts
+   */
+  const [snapRead, setSnapRead] = useState(false);
   // New photos stop at 5; a card opened with 6 keeps 6 (Decided Q5) — the SAME rule the gallery counts by, fixed at open.
   const [photoLimit] = useState(() =>
     cardPhotoLimit(cardPhotoOrder(editing?.coverKey ?? initial?.coverPhotoR2Key ?? null, initial?.showcasePhotoR2Keys).length),
@@ -811,6 +836,13 @@ export function CanvasMaker({
   // ★ Customization ships behind the SAME flag as the wizard. It is CREATE-ONLY in the save (one run mints one
   // package), so the edit sheet never mounts it — a second mount would mint a second package.
   const customizationEnabled = packageAuthoringEnabled();
+  const copiedOptionsLine = !initial
+    ? ''
+    : initial.customization.status === 'copied'
+      ? `Its ${initial.customization.items.length === 1 ? 'option' : `${initial.customization.items.length} options`} under What’s included came across too — check them before you save.`
+      : initial.customization.status === 'unreadable'
+        ? 'We couldn’t read the options on that card just now, so none came across.'
+        : 'No options are linked to that card, so none came across.';
 
   /**
    * THE LIVE READ — the face must move while the vendor types. `click` is read a tick later (controlled hidden
@@ -833,6 +865,7 @@ export function CanvasMaker({
           lastKey = key;
           setSnap(next);
         }
+        setSnapRead(true);
         const f = readSnapshot(fd);
         const fk = JSON.stringify(f);
         if (fk !== lastFace) {
@@ -994,7 +1027,7 @@ export function CanvasMaker({
 
   const [pending, setPending] = useState(false);
   // A card that is LIVE keeps its price (the gate's own rule for a live card) — Save waits while it is blank.
-  const liveNeedsPrice = isEdit && liveOn && editing?.isActive === true && !snap.hasPrice;
+  const liveNeedsPrice = snapRead && isEdit && liveOn && editing?.isActive === true && !snap.hasPrice;
   /**
    * 🃏 FIX BEFORE CREATE (owner 2026-10-26) — claim words · the card matches its service · one photo = one service
    * card. Each open problem is drawn on its row; Create (Save on an edit) waits until none is left. ./card-checks.tsx
@@ -1010,6 +1043,15 @@ export function CanvasMaker({
   const moveTrade = checks.mismatch ? (tradeOptions.find((t) => t.key === checks.mismatch?.says.key) ?? null) : null;
   /** 🔒 Read-only while a booked client is using the card — or while that could not be checked (fails closed). */
   const editLocked = !!editLock && editLock.state !== 'free';
+  // ‹ "Tell us what you do" opens IN PLACE inside the maker's layer (final check B9): the sheet closes, the maker stays
+  // as it is under the steps. Outside a `TellUsHost` the link simply goes to its address (which forwards here).
+  const tellUs = useTellUs();
+  const tellUsInPlace = (e: React.MouseEvent) => {
+    if (!tellUs) return;
+    e.preventDefault();
+    setSheet(null);
+    tellUs.open();
+  };
   const [lockOpen, setLockOpen] = useState(false);
   const saveBlocked = unread.length > 0 || liveNeedsPrice || checks.open > 0;
   /**
@@ -1093,7 +1135,7 @@ export function CanvasMaker({
     { key: 'custom', label: 'Custom', hint: 'Name your own (per table, per set)' },
   ];
   const basisKey = basis === 'per_unit' && customUnit ? 'custom' : basis;
-  const cancelTo = cancelHref ?? (isEdit ? '/vendor-dashboard/shop' : '/vendor-dashboard/services');
+  const cancelTo = cancelHref ?? '/vendor-dashboard/services';
   /** "Start another from this" for the edit lock's way out — the fold's row is inert while the card is locked. */
   const copyHref = editing ? `/vendor-dashboard/services/new/${category}?from=${editing.serviceId}` : null;
   /** What the couple reads for a shop pack on this card — never a count (lib/gift-pick.ts). */
@@ -1107,7 +1149,7 @@ export function CanvasMaker({
       packLine={packLine}
     />
   ) : (
-    <div aria-hidden className="h-[138px] rounded-2xl border" style={{ borderColor: line }} />
+    <div aria-hidden className="sn-frame h-[138px]" />
   );
 
   return (
@@ -1180,18 +1222,18 @@ export function CanvasMaker({
 
       {/* ── STARTED FROM ANOTHER CARD — said before anything is pressed. ── */}
       {initial && !isEdit ? (
-        <p className="text-[14px] leading-snug text-ink/70" data-maker-copied="">
-          Started from <b className="text-ink">{initial.sourceTitle ?? 'one of your cards'}</b> — a new card; that one
-          keeps its bookings. Its discounts, terms and other settings came across too — they are on the card once it
-          is made.
-          {customizationEnabled
-            ? initial.customization.status === 'copied'
-              ? ` Its ${initial.customization.items.length === 1 ? 'option' : `${initial.customization.items.length} options`} under What’s included came across too — check them before you save.`
-              : initial.customization.status === 'unreadable'
-                ? ' We couldn’t read the options on that card just now, so none came across.'
-                : ' No options are linked to that card, so none came across.'
-            : ''}
-        </p>
+        <div className="space-y-1 text-[14px] leading-snug text-ink/70" data-maker-copied="">
+          <p>
+            Started from <b className="text-ink">{initial.sourceTitle ?? 'one of your cards'}</b> — a new card; that one
+            keeps its bookings.
+          </p>
+          <InfoTip label="Its discounts, terms and other settings came across too." labelAs="p" align="start">
+            They are on the card once it is made.
+          </InfoTip>
+          {customizationEnabled ? (
+            <p>{copiedOptionsLine}</p>
+          ) : null}
+        </div>
       ) : null}
 
       {/* 🗂 CARD MAKER HYBRID (17 Nov, REMOVES 2 · 3): the pinned "What you offer" pill row and its "From your shop ·
@@ -1237,6 +1279,8 @@ export function CanvasMaker({
           inert={editLocked || undefined}
           data-card-edit-lock={editLock?.state ?? 'free'}
         >
+            {/* 🔒 A booked card: every row in it reads as plain words, no pencil (final check B7). */}
+            <FormRowsReadOnly.Provider value={editLocked}>
           <PendingWatch onChange={setPending} />
           <input type="hidden" name="category" value={category} />
           {/* C3 2026-08-28 — set only when the current kind resolved a genuine search miss. */}
@@ -1260,7 +1304,7 @@ export function CanvasMaker({
           {/* ═══ 🗂 CARD MAKER HYBRID — THE FIRST PAGE IN FRAMED WHITE GROUPS (owner-approved 17 Nov; specs
               `prototypes/service_card_maker_HYBRID_2026-11-17_fable.html` @ a2542b3, "Proposed · hybrid", and its map).
               A REPOSITION ONLY: every field keeps its shipped name, read and save. Services · Name → Photos → the status
-              line → Price → What's included → How clients book; then More options opens in place, its folds
+              line → Price → What's included → How clients book; then More settings opens in place, its folds
               now framed groups. Hairlines between rows give way to the frames (REMOVES 8). ═══ */}
           <div className="space-y-3 pt-3" data-maker-first="">
             {aboutOpen ? (
@@ -1274,7 +1318,7 @@ export function CanvasMaker({
                 {!isEdit ? (
                   <span className="block">
                     Specialties, extras, the gift, discounts, the payment schedule, crew and transport, and who it is for
-                    are under More options, below — optional, and kept as you type.
+                    are under More settings, below — optional, and kept as you type.
                   </span>
                 ) : null}
               </div>
@@ -1343,6 +1387,8 @@ export function CanvasMaker({
                       }}
                       data="title"
                       pillAttrs={{ 'data-maker-name': '' }}
+                      // 🔒 A booked card's name reads as plain words from its start — no pencil (final check B7).
+                      readOnly={editLocked}
                     />
                     {/* The kept name, posted under its shipped field name (the live read picks it up on its next tick). */}
                     <input type="hidden" name="title" value={title} />
@@ -1363,13 +1409,14 @@ export function CanvasMaker({
             <MakerGroup
               id="photos"
               label="Photos"
-              aside={`${formatCount((snap.hasCover ? 1 : 0) + snap.photoCount)} of ${formatCount(photoLimit)}`}
+              aside={snapRead ? `${formatCount((snap.hasCover ? 1 : 0) + snap.photoCount)} of ${formatCount(photoLimit)}` : undefined}
               tip={(snap.hasCover ? 1 : 0) + snap.photoCount >= photoLimit ? cardPhotosFullTip(photoLimit) : CARD_PHOTOS_TIP}
             >
               <div data-maker-row="photos">
                 <div className="pt-1" data-maker-gallery="">
                   <CardPhotoGallery
                     vendorProfileId={vendorProfileId}
+                    locked={editLocked}
                     primaryCurrent={editing?.coverKey ?? initial?.coverPhotoR2Key ?? null}
                     showcaseCurrent={initial?.showcasePhotoR2Keys}
                     displayUrls={initial?.mediaDisplayUrls}
@@ -1403,6 +1450,9 @@ export function CanvasMaker({
 
             {/* The status line — on a phone it follows the photos; from 701 up the preview beside it says it. */}
             <div className="tab:hidden">
+              {!snapRead ? (
+                <Sk className="h-11 w-full rounded-2xl" />
+              ) : (
               <p
                 data-maker-status={status.tone}
                 className="flex items-start gap-2.5 rounded-2xl px-3 py-2.5 text-[14px] leading-snug"
@@ -1421,6 +1471,7 @@ export function CanvasMaker({
                   <b className="font-semibold">{status.text}</b>
                 </span>
               </p>
+              )}
               <div className="mt-2">
                 <CardChecksSummary open={checks.open} unread={checks.unread} isEdit={isEdit} />
               </div>
@@ -1541,8 +1592,14 @@ export function CanvasMaker({
                 serviceLabel={activeCategoryLabel}
                 recommended={availabilityOf === null ? null : recommendedStyle}
                 style={cardStyle}
-                onPick={setPickedStyle}
+                onPick={(s) => {
+                  setFromTemplate(null);
+                  setPickedStyle(s);
+                }}
                 reads={availabilityReads(cardStyle, perDay, leadDays)}
+                templates={avTemplates ?? []}
+                fromTemplate={fromTemplate}
+                onTemplate={pickTemplate}
               />
               {cardStyle !== 'order' ? <input type="hidden" name="order_lead_days" value={editing?.orderLeadDays ?? ''} /> : null}
               {cardStyle !== 'order' ? <input type="hidden" name="usual_prep_days" value={editing?.usualPrepDays ?? ''} /> : null}
@@ -1552,10 +1609,10 @@ export function CanvasMaker({
               ) : null}
               <FormRows width="short" data="same-day-rows">
                 {cardIsNeverCounted(cardStyle) ? null : (
-                  <SameDayRow editing={editing} bookingsPerDate={bookingsPerDate} sharedSchedule={sharedSchedule} style={cardStyle} onCount={setPerDay} />
+                  <SameDayRow key={`count-${fromTemplate?.key ?? 'own'}`} editing={editing} bookingsPerDate={bookingsPerDate} sharedSchedule={sharedSchedule} style={cardStyle} onCount={setPerDay} startAt={fromTemplate?.perDay ?? null} />
                 )}
                 {cardStyle === 'order' ? <UsualPrepRow stored={storedPrep} /> : null}
-                {cardStyle === 'order' ? <OrderLeadRow stored={storedLead} onCount={setLeadDays} /> : null}
+                {cardStyle === 'order' ? <OrderLeadRow key={`lead-${fromTemplate?.key ?? 'own'}`} stored={fromTemplate?.leadDays ?? storedLead} onCount={setLeadDays} /> : null}
                 <div data-maker-row="schedule">
                   <ChosenRow
                     name="Schedule"
@@ -1620,7 +1677,7 @@ export function CanvasMaker({
                 // 📌 Its body stops clipping once open and still, so the groups inside pin as slim lines UNDER this one
                 // while you scroll them (owner 2026-11-04; the app-wide 2026-10-29 pin rule). fold.tsx
                 popovers
-                title={isEdit ? 'More settings' : 'More options'}
+                title="More settings"
                 line={isEdit ? `Filled for ${fillWord}` : 'Discounts · crew · payment · who it’s for'}
                 lead={<RowIcon><Settings aria-hidden className="h-5 w-5" strokeWidth={1.75} /></RowIcon>}
               >
@@ -1637,7 +1694,7 @@ export function CanvasMaker({
                                 detailsSlot
                               ) : (
                                 <p className="text-[14px] text-ink/65">
-                                  {category ? `Specialties for ${activeCategoryLabel} open on the card once it is created.` : 'Pick the service first.'}{' '}
+                                  {specialtiesLine}{' '}
                                   <Link href="/vendor-dashboard/attributes" className="font-semibold text-sn-accent">All details ›</Link>
                                 </p>
                               )}
@@ -1697,7 +1754,7 @@ export function CanvasMaker({
                             Customization package (migration 20271320001366), not a tier above it. So the shipped row
                             stays until tiers have a schema. */}
                         <div data-maker-group-row="m-inc">
-                          <OpensRow name="What’s included · details" answer="Every line is included" data="m-inc">
+                          <OpensRow name="What’s included · details" answer="All included" data="m-inc">
                             <div className="pb-3 pt-1">
                               {customizationEnabled ? (
                                 <p className="text-[14px] text-ink/65">
@@ -1775,14 +1832,7 @@ export function CanvasMaker({
                       />
                       {branches.length > 0 ? (
                         <FormRow name="Branch" data="branch">
-                          <select id="branch_id" name="branch_id" defaultValue={editing?.branchId ?? ''} aria-label="Branch" className="input-field !h-11 w-[150px] flex-none cursor-pointer">
-                            <option value="">You (main)</option>
-                            {branches.map((b) => (
-                              <option key={b.id} value={b.id} disabled={b.usable === false}>
-                                {b.label}{b.usable === false ? ' (not active)' : ''}
-                              </option>
-                            ))}
-                          </select>
+                          <CardBranchPick branches={branches} defaultValue={editing?.branchId ?? ''} />
                         </FormRow>
                       ) : null}
                     </FormRows>
@@ -1824,10 +1874,14 @@ export function CanvasMaker({
                         <OpensRow name="Portfolio · collected" about={{ title: 'Portfolio · collected', words: 'Albums from events this card was booked for · read-only.' }} answer={portfolioLine ?? ''} empty="Read-only" data="portfolio">
                           <div className="pb-3 pt-1">
                             {portfolioSlot ?? (
-                              <p className="text-[14px] text-ink/65">
-                                Each booked event’s album lands here and in Their work on your page. Your cover photos are never
-                                shown as proof.
-                              </p>
+                              <InfoTip
+                                label="Each booked event’s album lands here and in Their work on your page."
+                                labelAs="p"
+                                labelClassName="text-[14px] text-ink/65"
+                                align="start"
+                              >
+                                Your cover photos are never shown as proof.
+                              </InfoTip>
                             )}
                           </div>
                         </OpensRow>
@@ -1886,10 +1940,14 @@ export function CanvasMaker({
                           </button>
                         </>
                       ) : (
-                        <p className="py-2 text-[14px] text-ink/65">
-                          Create shows it to couples as soon as it has a cover, a price and what’s included — or saves it,
-                          not shown yet, until it does. Hide, copy or delete it from the card later.
-                        </p>
+                        <InfoTip
+                          label="Create shows it to couples as soon as it has a cover, a price and what’s included."
+                          labelAs="p"
+                          labelClassName="py-2 text-[14px] text-ink/65"
+                          align="start"
+                        >
+                          Or saves it, not shown yet, until it does. Hide, copy or delete it from the card later.
+                        </InfoTip>
                       )}
                     </div>
                   </MakerGroup>
@@ -1900,6 +1958,7 @@ export function CanvasMaker({
           {askResult && askResult.tone === 'ok' ? (
             <p role="status" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-ok))' }}>{askResult.text}</p>
           ) : null}
+            </FormRowsReadOnly.Provider>
         </form>
 
         {/* ═══ AS COUPLES SEE IT — the shipped face, painted from the live form; beside the surface from 701 up ═══ */}
@@ -1910,6 +1969,9 @@ export function CanvasMaker({
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink/45">Live</span>
             </div>
             {cardFace}
+            {!snapRead ? (
+              <Sk className="h-5 w-3/4 rounded-full" />
+            ) : (
             <p
               data-maker-status={status.tone}
               className="flex items-start gap-2.5 text-[14px] leading-snug"
@@ -1925,6 +1987,7 @@ export function CanvasMaker({
                 <b className="font-semibold">{status.text}</b>
               </span>
             </p>
+            )}
             <CardChecksSummary open={checks.open} unread={checks.unread} isEdit={isEdit} />
           </div>
         </aside>
@@ -1932,7 +1995,9 @@ export function CanvasMaker({
 
       {/* ═══ THE THUMB ROW — Cancel (grey) · Create / Save card (the one main, terracotta). The shipped row + buttons. ═══ */}
       <SupplierThumbRow name="maker" label="Card actions">
-        <ActionButton tone="neutral" icon={X} label="Cancel" href={cancelTo} />
+        <ReturnInPlace>
+          <ActionButton tone="neutral" icon={X} label="Cancel" href={cancelTo} />
+        </ReturnInPlace>
         {editLocked ? (
           // 🔒 Save IS the lock while a booked client uses the card — a tap explains, never a dead button.
           <ActionButton tone="neutral" main icon={Lock} label="Locked" onClick={() => setLockOpen(true)} />
@@ -2037,6 +2102,7 @@ export function CanvasMaker({
             ))}
             <Link
               href={PROPOSE_CATEGORY_HREF}
+              onClick={tellUsInPlace}
               className="sn-press flex min-h-[58px] items-center gap-3 py-2"
               data-kind-ask-us=""
             >
@@ -2050,15 +2116,19 @@ export function CanvasMaker({
           </KindGroup>
 
           {kindSearchMissed ? (
-            <p className="text-[14px] text-ink/65">
-              Nothing matches “{kindQuery.trim()}”. Try a plainer word — or Ask us and we will add it. You are not stuck:
-              pick <strong>Miscellaneous</strong> for now and change it once we have your kind.
-            </p>
+            <div className="space-y-1">
+              <p className="text-[14px] text-ink/65">
+                Nothing matches “{kindQuery.trim()}”. Try a plainer word — or Ask us and we will add it.
+              </p>
+              <InfoTip label="You are not stuck: pick Miscellaneous for now." labelAs="p" labelClassName="text-[14px] text-ink/65" align="start">
+                Change it once we have your kind.
+              </InfoTip>
+            </div>
           ) : null}
           {lockedWhy ? (
             <p className="text-[14px] text-ink/65">
               {lockedWhy}{' '}
-              <Link href={PROPOSE_CATEGORY_HREF} className="font-semibold text-sn-accent underline-offset-2 hover:underline">
+              <Link href={PROPOSE_CATEGORY_HREF} onClick={tellUsInPlace} className="font-semibold text-sn-accent underline-offset-2 hover:underline">
                 Tell us what you do
               </Link>{' '}
               and we&rsquo;ll take it from there — this card stays exactly as you left it.
@@ -2149,10 +2219,14 @@ export function CanvasMaker({
         confirmLabel={null}
       >
         {coverages.length === 0 || !coverageId ? (
-          <p className="text-sm" style={{ color: 'var(--m-slate-2)' }}>
-            Pick the coverage this card sits in first (Who it is for › Coverage) — then choose the events and faiths it
-            is found under.
-          </p>
+          <InfoTip
+            label="Pick the coverage this card sits in first (Who it is for › Coverage)."
+            labelAs="p"
+            labelClassName="text-sm text-[color:var(--m-slate-2)]"
+            align="start"
+          >
+            Then choose the events and faiths it is found under.
+          </InfoTip>
         ) : (
           <form action={saveAudience} className="space-y-4">
             <input type="hidden" name="coverage_id" value={coverageId} />
@@ -2191,10 +2265,14 @@ export function CanvasMaker({
               onToggle={(k) => setFaiths((cur) => toggle(cur, k))}
               disabled={!coverageId}
             />
-            <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-              Who-it&rsquo;s-for is saved on your coverage, not on this card — it saves on its own and your card stays
-              exactly as you left it.
-            </p>
+            <InfoTip
+              label="Who-it’s-for is saved on your coverage, not on this card."
+              labelAs="p"
+              labelClassName="text-xs text-[color:var(--m-slate-2)]"
+              align="start"
+            >
+              It saves on its own and your card stays exactly as you left it.
+            </InfoTip>
             <SubmitButton
               className="button-primary min-h-[44px] disabled:opacity-50"
               pendingLabel="Saving…"
@@ -2271,6 +2349,27 @@ function RowIcon({ children }: { children: ReactNode }) {
  * 🗂 A FRAMED WHITE GROUP (Card Maker HYBRID, owner-approved 17 Nov — REMOVES 8 "Hairlines between rows → framed white
  * groups (clean look)"). The app's one frame (`.sn-frame`, every value a frame token), 14 px sides as drawn (corners are the frame token's); its rows lose their hairlines; an optional mono label with its small aside and its ⓘ on the right.
  */
+/**
+ * 📍 THE CARD'S BRANCH — the house dropdown (`PickMenu`) in place of a raw <select>, posting the SAME `branch_id` field
+ * through a hidden input ('' = main). A lapsed branch stays listed, not pickable, so a card filed under it keeps naming it.
+ */
+function CardBranchPick({ branches, defaultValue }: { branches: { id: string; label: string; usable?: boolean }[]; defaultValue: string }) {
+  const MAIN = 'main';
+  const [value, setValue] = useState(defaultValue || MAIN);
+  const options = [
+    { key: MAIN, label: 'You (main)' },
+    ...branches.map((b) =>
+      b.usable === false ? { key: b.id, label: `${b.label} (not active)`, disabledNote: 'Not active' } : { key: b.id, label: b.label },
+    ),
+  ];
+  return (
+    <>
+      <input type="hidden" id="branch_id" name="branch_id" value={value === MAIN ? '' : value} />
+      <PickMenu label="Branch" value={value} options={options} onPick={setValue} dataAttr="data-card-branch" className="!h-11 w-[150px] flex-none" />
+    </>
+  );
+}
+
 function MakerGroup({ id, label, aside, tip, line, children }: { id: string; label?: string; aside?: string; tip?: string; /** The group's one summary line, as its fold read on the shipped page. */ line?: string; children: ReactNode }) {
   return (
     <section
@@ -2280,7 +2379,7 @@ function MakerGroup({ id, label, aside, tip, line, children }: { id: string; lab
     >
       {label ? (
         <div className="flex min-h-[36px] items-center justify-between gap-2 pb-1 pt-2.5" data-maker-group-label="">
-          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink/55">{label}</span>
+          <span className="text-[12px] font-semibold text-ink/55">{label}</span>
           <span className="flex items-center gap-1.5">
             {aside ? <small className="text-[12.5px] text-ink/55">{aside}</small> : null}
             {tip ? (
@@ -2368,6 +2467,7 @@ function SameDayRow({
   sharedSchedule = null,
   style = null,
   onCount,
+  startAt = null,
 }: {
   editing: MakerEditing | null;
   bookingsPerDate: { cap: number | null; help: string | null } | null;
@@ -2377,8 +2477,10 @@ function SameDayRow({
    *  — the SAME `daily_capacity`, renamed. Every other style (and Not set) asks today's question, unchanged. */
   style?: AvailabilityStyle | null;
   onCount?: (n: number) => void;
+  /** 🧩 A Toolkit template's count ("One event a day" = 1) — it starts the counter in place of the stored number. */
+  startAt?: number | null;
 }) {
-  const stored = editing && editing.dailyCapacity.trim() !== '' ? Number(editing.dailyCapacity) : null;
+  const stored = startAt ?? (editing && editing.dailyCapacity.trim() !== '' ? Number(editing.dailyCapacity) : null);
   const cap = bookingsPerDate?.cap != null && Number.isFinite(bookingsPerDate.cap) ? bookingsPerDate.cap : null;
   // Rented by the piece has NO cap above 500 (owner ruling 3, 2026-11-19).
   const max = cardCountHasNoCap(style) ? Number.MAX_SAFE_INTEGER : Math.max(cap ?? DAILY_CAPACITY_MAX, stored ?? 0, 1);
@@ -2433,12 +2535,19 @@ function AvailabilityBlock({
   style,
   onPick,
   reads,
+  templates = [],
+  fromTemplate = null,
+  onTemplate,
 }: {
   serviceLabel: string;
   recommended: AvailabilityStyle | null;
   style: AvailabilityStyle | null;
   onPick: (s: AvailabilityStyle | null) => void;
   reads: string | null;
+  /** 🧩 "From a template" (Toolkit templates drawing frame 3): the shop's installed availability templates. */
+  templates?: readonly AvTemplate[];
+  fromTemplate?: AvTemplate | null;
+  onTemplate?: (t: AvTemplate | null) => void;
 }) {
   const recName = recommended ? availabilityName(recommended) : null;
   const recPickable = recommended !== null && isCardPickableStyle(recommended);
@@ -2459,6 +2568,30 @@ function AvailabilityBlock({
       {/* 🃏 Drawn as the group's own rows (HYBRID: framed group, name left · pill right), like Schedule and Exact
           time slots below it — not a loose label over a bare dropdown. Same PickMenu, same posts. */}
       <FormRows width="short" data="availability-rows">
+        {templates.map((t) => {
+          const on = fromTemplate?.key === t.key;
+          return (
+            <div key={t.key} className="flex min-h-11 items-center justify-between gap-3 py-1" data-maker-availability-template={t.key}>
+              <span className="min-w-0 text-sn-md text-ink/75">
+                <span className="block text-sn-sm font-semibold text-ink/55">From a template</span>
+                <b className="font-semibold text-ink">{t.name}</b> · {availabilityName(t.style)}
+              </span>
+              <ActionButton
+                tone={on ? 'neutral' : 'brand'}
+                quiet={on}
+                icon={Check}
+                label={on ? 'Using it ✓' : 'Use it'}
+                onClick={() => onTemplate?.(on ? null : t)}
+                data-maker-availability-template-use=""
+              />
+            </div>
+          );
+        })}
+        {fromTemplate ? (
+          <p className={HINT} data-maker-availability-template-reads="">
+            {avReads(fromTemplate)}
+          </p>
+        ) : null}
         {recName ? (
           <div className="flex min-h-11 items-center justify-between gap-3 py-1" data-maker-availability-recommended={recommended ?? ''}>
             <span className="min-w-0 text-[14px] text-ink/75">
@@ -2618,7 +2751,7 @@ function SlotRows({ existing }: { existing: VendorServiceTimeSlot[] }) {
       ))}
       {adds.map((k) => (
         <div key={k} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <input name="new_slot_label" maxLength={60} placeholder="e.g. Morning" aria-label="Slot name" className="input-field col-span-2 sm:col-span-1" />
+          <input name="new_slot_label" maxLength={60} aria-label="Slot name" className="input-field col-span-2 sm:col-span-1" />
           <input name="new_slot_start" type="time" step={1800} aria-label="Starts" className="input-field" />
           <input name="new_slot_end" type="time" step={1800} aria-label="Ends" className="input-field" />
           <input name="new_slot_capacity" type="number" min={1} step={1} placeholder="1" aria-label="How many at once" className="input-field" />
@@ -2716,7 +2849,7 @@ function ChipGroup({
   if (options.length === 0) return null;
   return (
     <div className="space-y-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.13em]" style={{ color: 'var(--m-slate-3)' }}>
+      <p className="text-[12px] font-semibold" style={{ color: 'var(--m-slate-3)' }}>
         {heading}
       </p>
       <div className="flex flex-wrap gap-2">

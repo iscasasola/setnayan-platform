@@ -2,11 +2,18 @@ import { sortTables, spreadForDisplay } from '@/lib/table-order';
 import { DEFAULT_FLOOR_PLAN, computeAutoSeat, groupColorFor, type AutoSeatGuest, type EventTableRow, type FloorBoothRow, type VipPlusOneSeating } from '@/lib/seating';
 import type { SeatingGuest } from '@/app/dashboard/[eventId]/seating/_components/seating-editor';
 import { SeatingEditor } from '@/app/dashboard/[eventId]/seating/_components/seating-lazy';
+import { LabSeatingWithDryRun } from './lab-dry-run';
+import { arrangeView, type ArrangeView, type DryRunView } from '@/lib/seat-plan-api';
+import { buildArrangePreview } from '@/lib/seat-plan-preview';
 import { SeatPlanInGuests } from '@/app/dashboard/[eventId]/seating/_components/seat-plan-in-guests';
 import { MarchMaker } from '@/app/dashboard/[eventId]/launch/_components/details-lazy';
 import { labMarchSections } from '@/app/dev/details-lab/march-fixture';
 import { parseSeatView } from '@/lib/guests-views';
 import { LabRoom3D } from './lab-room-3d';
+import { LabSeatFloor } from './lab-seat-floor';
+import { LabSeatJoins } from './lab-seat-joins';
+import { labJoinsRoom } from './lab-seat-joins-room';
+import type { ComponentProps } from 'react';
 
 /**
  * 🗂 R4 · THE LAB'S GUESTS › SEATS AND GUESTS › MARCH — the SHIPPED makers, drawn the way `guests/page.tsx` draws them
@@ -36,7 +43,7 @@ const LAB_TABLES_SMALL: EventTableRow[] = [
   ['Sponsors', 'round_10', 30, 30],
   ['Family', 'round_10', 70, 30],
   ['Barkada', 'round_8', 30, 62],
-  ['Choir', 'round_8', 70, 62],
+  ['Choir', 'square', 70, 62], // ⬛ a Square (4–12, chairs on four sides) — seat plan Tables step
 ].map(([label, type, x, y], i) => ({
   table_id: `lab-t-${i}`,
   public_id: `S89T-LAB000000${i}`,
@@ -138,16 +145,49 @@ function vipLabRoom(mode: VipLab) {
   return { tables, guests, groups };
 }
 
-export function LabSeats({ guests, seat, big = false, cale = null, vip = null }: { guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
+export function LabSeats({ guests, seat, big = false, cale = null, vip = null, floor = null, check = null, kinds = false, arrange = null, couple = false, joins = null }: { /** 🪑 `&joins=1` — a joined set of three tables and a serpentine (`&serpseats=` · `&bend=s` · `&sides=both`), written locally by the engine's own plan (`lab-seat-joins.tsx`). */ joins?: { serpSeats: number; bend: 'curve' | 's'; sides: 'one' | 'both'; room?: { w: number; d: number }; more?: number; few?: boolean } | null; /** 💍 `&couple=1` (with `&check=1&arrange=1`) — a Sweetheart Table with the couple seated at it, and the preview from the REAL builder (`buildArrangePreview`), so Auto arrange's handling of the couple is seen (walkthrough 29 Nov, N2). */ couple?: boolean; /** 🪑 `&arrange=1|slow|fail` (with `&check=1`) — seat plan D's preview on the sample. */ arrange?: 'ok' | 'slow' | 'fail' | null; /** 🪑 `&kinds=1` — table kinds (seat plan § 4.7 · E): the last table Spare, the one before it Elders, and Speakers beside the stage. */ kinds?: boolean; /** ✦ `&check=1` — a sample dry run (seat plan S); `&check=fail` — a dry run that fails. */ check?: 'ok' | 'fail' | null; floor?: 'empty' | null; guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
   const vipRoom = vip ? vipLabRoom(vip) : null;
-  const LAB_TABLES = vipRoom ? vipRoom.tables : cale ? caleShapedTables(cale === 'after') : LAB_TABLES_SMALL;
+  const joinsRoom = joins ? labJoinsRoom(joins) : null;
+  /* 🧪 `&floor=empty` — no tables, eight people coming with no seat, an unsized (20 × 30 m) room: the owner's test event
+     of 20 Nov, on which the floor's first steps are walked with the lab's stand-in writes (`lab-seat-floor.tsx`). */
+  const LAB_TABLES_BASE = floor === 'empty' ? [] : joinsRoom ? joinsRoom.tables : vipRoom ? vipRoom.tables : cale ? caleShapedTables(cale === 'after') : LAB_TABLES_SMALL;
+  const LAB_TABLES_KINDS = kinds
+    ? LAB_TABLES_BASE.map((t, i, all) => (i === all.length - 1 ? { ...t, table_kind: 'spare' as const } : i === all.length - 2 ? { ...t, table_kind: 'elders' as const } : t))
+    : LAB_TABLES_BASE;
+  const SWEETHEART: EventTableRow | null =
+    couple && LAB_TABLES_KINDS[0]
+      ? { ...LAB_TABLES_KINDS[0], table_id: 'lab-sw', public_id: 'S89T-LABSWEET01', table_label: 'Sweetheart Table', table_type: 'sweetheart_2', capacity: 2, sort_order: -1, x_pos: 50, y_pos: 12 }
+      : null;
+  const LAB_TABLES = SWEETHEART ? [SWEETHEART, ...LAB_TABLES_KINDS] : LAB_TABLES_KINDS;
   async function labPolicy(formData: FormData) {
     'use server';
     void formData;
   }
-  const seatingGuests: SeatingGuest[] = vipRoom ? vipRoom.guests : guests.map((g, i) => {
+  const emptyFloorGuests: SeatingGuest[] = ['Ana', 'Ben', 'Cora', 'Dan', 'Ela', 'Fel', 'Gina', 'Hugo'].map((n, i) => ({
+    guest_id: `lab-test-${i}`,
+    name: `Test ${n}`,
+    initials: `T${n[0]}`,
+    photo_url: null,
+    side: 'both',
+    group_id: null,
+    rsvp_status: 'attending',
+    seated_table_id: null,
+    seat_number: null,
+    seat_locked: false,
+    seat_placed_by: null,
+    seat_placed_at: null,
+    role: 'guest',
+    group_category: 'friend',
+    meal_preference: null,
+    dietary_restrictions: null,
+    seating_priority: null,
+  }));
+  const seatingGuests: SeatingGuest[] = floor === 'empty' ? emptyFloorGuests : joinsRoom ? joinsRoom.guests : vipRoom ? vipRoom.guests : guests.map((g, i) => {
     const name = [g.first_name, g.last_name].filter(Boolean).join(' ') || 'Guest';
-    const seated = i % 3 !== 2 ? LAB_TABLES[i % LAB_TABLES.length]! : null;
+    // `&couple=1`: the Sweetheart Table holds only the couple (added below), never the roster.
+    const at = i % 3 !== 2 ? LAB_TABLES_KINDS[i % LAB_TABLES_KINDS.length]! : null;
+    // `&kinds=1`: a Spare table is kept free, so nobody sits there in the sample.
+    const seated = at && at.table_kind === 'spare' ? null : at;
     return {
       guest_id: g.guest_id,
       name,
@@ -169,37 +209,69 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null }:
       seating_priority: null,
     };
   });
+  if (SWEETHEART) {
+    const atSweetheart = (id: string, name: string, role: string, side: SeatingGuest['side']): SeatingGuest => ({
+      ...seatingGuests[0]!,
+      guest_id: id,
+      name,
+      initials: name.slice(0, 2).toUpperCase(),
+      side,
+      rsvp_status: 'attending',
+      seated_table_id: SWEETHEART.table_id,
+      seat_placed_by: 'couple',
+      role,
+    });
+    seatingGuests.unshift(atSweetheart('lab-bride', 'Maria Santos', 'bride', 'bride'), atSweetheart('lab-groom', 'Jose Reyes', 'groom', 'groom'));
+  }
   const totalSeats = LAB_TABLES.reduce((n, t) => n + t.capacity, 0);
   const nonDeclined = seatingGuests.filter((g) => g.rsvp_status !== 'declined').length;
   const reserved = seatingGuests.filter((g) => g.rsvp_status === 'attending');
   const view = parseSeatView(seat);
-  return (
-    <SeatPlanInGuests seat={view}>
-      <SeatingEditor
-        eventId="S89E-LABGUESTS1"
-        roleSetKey="wedding"
-        tables={LAB_TABLES}
-        guests={seatingGuests}
-        groups={vipRoom ? vipRoom.groups : [{ group_id: 'grp-b', label: 'Barkada', color: groupColorFor(0), member_count: 4 }]}
-        floorPlan={{ ...DEFAULT_FLOOR_PLAN, venue_width_m: 24, venue_length_m: 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside' }}
-        booths={LAB_BOOTHS}
-        signs={[]}
-        bookedVendors={[]}
-        constraints={[]}
-        eventDate="2026-12-12"
-        seatDayHasCome={false}
-        genderSeparationNote={null}
-        seatShortfall={Math.max(0, nonDeclined - totalSeats)}
-        nonDeclinedCount={nonDeclined}
-        totalSeats={totalSeats}
-        autoplaceEnabled
-        adjacencyEnabled
-        reservedCount={reserved.length}
-        toSeatReserved={reserved.filter((g) => !g.seated_table_id).length}
-        setSeatingAutoplace={labPolicy}
-        setSeatingGroupAdjacency={labPolicy}
-        initialView={view === 'list' ? 'list' : 'plan'}
-        details={{
+  /* ✦ Seat plan S on synthetic data: the engine's dry run (L11) stood in for — a suggestion for the first table with room,
+     from the people still to seat, and two problems (one Fix, one Review). Plain data; the client wrapper asks it. */
+  const labRun: DryRunView = (() => {
+    const unseated = seatingGuests.filter((g) => !g.seated_table_id && g.rsvp_status !== 'declined');
+    const roomy = LAB_TABLES.find((t) => seatingGuests.filter((g) => g.seated_table_id === t.table_id).length + 2 <= t.capacity) ?? LAB_TABLES[0];
+    if (!roomy) return { status: 'ok', suggestions: [], problems: [], line: null, fixAllPlanId: null };
+    const pair = unseated.slice(0, 2).map((g) => g.guest_id);
+    const other = LAB_TABLES.find((t) => t.table_id !== roomy.table_id) ?? roomy;
+    const problems: Extract<DryRunView, { status: 'ok' }>['problems'] = [
+      ...(unseated[2] ? [{ kind: 'rsvp_alone' as const, guestIds: [unseated[2].guest_id], tableId: '', reason: `${unseated[2].name} said yes and has no seat yet`, fix: { kind: 'move' as const, planId: 'lab', tableId: roomy.table_id, guestIds: [unseated[2].guest_id] } }] : []),
+      { kind: 'table_over' as const, guestIds: [], tableId: other.table_id, reason: `${other.table_label} has more guests than chairs`, fix: { kind: 'review' as const } },
+    ];
+    return {
+      status: 'ok',
+      suggestions: pair.length ? [{ tableId: roomy.table_id, guestIds: pair, units: [pair], reason: 'Barkada · bride’s side', planId: 'lab' }] : [],
+      problems,
+      line: `${problems.length} to look at`,
+      fixAllPlanId: problems.some((p) => p.fix.kind === 'move') ? 'lab' : null, // Fix all is one engine plan (seat plan D)
+    };
+  })();
+  const editorProps: ComponentProps<typeof SeatingEditor> = {
+    eventId: "S89E-LABGUESTS1",
+    roleSetKey: "wedding",
+    tables: LAB_TABLES,
+    guests: seatingGuests,
+    groups: vipRoom ? vipRoom.groups : [{ group_id: 'grp-b', label: 'Barkada', color: groupColorFor(0), member_count: 4 }],
+    floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : joinsRoom ? joinsRoom.room.w : 24, venue_length_m: floor === 'empty' ? null : joinsRoom ? joinsRoom.room.d : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside', ...(kinds ? { speakers_enabled: true, speakers_x: 80, speakers_y: 9 } : {}) },
+    booths: LAB_BOOTHS,
+    signs: [],
+    bookedVendors: [],
+    constraints: [],
+    eventDate: "2026-12-12",
+    seatDayHasCome: false,
+    genderSeparationNote: null,
+    seatShortfall: Math.max(0, nonDeclined - totalSeats),
+    nonDeclinedCount: nonDeclined,
+    totalSeats: totalSeats,
+    autoplaceEnabled: true,
+    adjacencyEnabled: true,
+    reservedCount: reserved.length,
+    toSeatReserved: reserved.filter((g) => !g.seated_table_id).length,
+    setSeatingAutoplace: labPolicy,
+    setSeatingGroupAdjacency: labPolicy,
+    initialView: view === 'list' ? 'list' : 'plan',
+    details: {
           /* 🧊 The SHIPPED 3D room on synthetic data (`lab-room-3d.tsx`), opened in place like Guests › Seats — it replaces
              #7055's stand-in box, so the lab walks Seats › 3D's full screen, the auto-pin and the glide on the real room. */
           lab: <LabRoom3D big={big} />,
@@ -211,9 +283,44 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null }:
           ],
           part: view === 'map' ? 'map' : null,
           host: 'guests',
-        }}
-        me={{ id: 'lab-user', name: 'Maria' }}
-      />
+        },
+    me: { id: 'lab-user', name: 'Maria' },
+    seatChapter: 'Reception', // 🪜 the steps strip's "For the Reception"
+  };
+  /* 💍 `&couple=1`: the preview the shipped builder makes of this sample, for both scopes. */
+  const realArrange = (() => {
+    if (!couple) return null;
+    const perTable = new Map<string, number>();
+    const assignments = seatingGuests
+      .filter((g) => g.seated_table_id)
+      .map((g) => {
+        const n = perTable.get(g.seated_table_id!) ?? 0;
+        perTable.set(g.seated_table_id!, n + 1);
+        return { assignment_id: `lab-a-${g.guest_id}`, guest_id: g.guest_id, table_id: g.seated_table_id!, seat_number: n, locked: false };
+      });
+    const names = new Map(seatingGuests.map((g) => [g.guest_id, g.name] as const));
+    const tableNames = new Map(LAB_TABLES.map((t) => [t.table_id, t.table_label] as const));
+    const one = (scope: 'unseated' | 'all'): ArrangeView | null => {
+      const p = buildArrangePreview({
+        tables: LAB_TABLES,
+        newTables: [],
+        positions: {},
+        guests: seatingGuests.map((g) => ({ guest_id: g.guest_id, role: g.role, group_category: g.group_category, rsvp_status: g.rsvp_status, plus_one_of_guest_id: null, last_name: g.name, first_name: g.name, group_id: null })),
+        assignments,
+        scope,
+        keep: new Set(),
+        constraints: [],
+        memberships: new Map(),
+        groupLabels: new Map(),
+        floor: editorProps.floorPlan,
+      });
+      return p.ok ? arrangeView(p, { nameOf: (id) => names.get(id) ?? '', tableName: (id) => tableNames.get(id) ?? id }) : null;
+    };
+    return { unseated: one('unseated'), everyone: one('all') };
+  })();
+  return (
+    <SeatPlanInGuests seat={view}>
+      {floor === 'empty' ? <LabSeatFloor editorProps={editorProps} /> : joinsRoom ? <LabSeatJoins editorProps={editorProps} room={joinsRoom.room} /> : check ? <LabSeatingWithDryRun editorProps={editorProps} check={check} run={labRun} arrange={arrange} real={realArrange} /> : <SeatingEditor {...editorProps} />}
     </SeatPlanInGuests>
   );
 }

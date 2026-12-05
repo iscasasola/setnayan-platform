@@ -68,13 +68,12 @@ const WEB = join(HERE, '..');
 const PAPIC_PAGE_FILES = [
   'app/(shell)/papic/page.tsx',
   'app/(shell)/papic/_papic-dial.tsx',
-  // The free-credit promise, extracted 2026-09-14 (MONEY-1) so the switched-off
-  // branch could be proven by RENDER rather than by grep.
-  'app/(shell)/papic/_papic-free-credits.tsx',
   'app/(shell)/papic/_papic-sections.tsx',
   'app/(shell)/papic/_papic-scan.tsx',
   'app/(shell)/papic/_papic-film.tsx',
   'app/(shell)/papic/try/page.tsx',
+  // The live demo's own camera (A4-56, final check 25 Nov): it said "The real Papic is unlimited".
+  'app/papic/demo/[token]/_components/demo-join-flow.tsx',
 ] as const;
 
 type Prohibition = {
@@ -173,8 +172,8 @@ const FORBIDDEN: readonly Prohibition[] = [
     sample: 'the live service closes after six months',
     stillSayable: [
       'Cameras can open months before the day',
-      'Nothing here expires',
-      'Credits never expire, and they are not a subscription.',
+      'Every photo kept for life',
+      'Credits are per event, and they are not a subscription.',
     ],
   },
   {
@@ -211,6 +210,18 @@ const FORBIDDEN: readonly Prohibition[] = [
     stillSayable: [
       'The cameras are free and unlimited',
       'Cameras are free and unlimited',
+    ],
+  },
+  {
+    id: 'Papic does not cap shots',
+    why:
+      'Shots are metered by the event pool (papic_event_pool_config). "The real Papic is unlimited" and "the demo ' +
+      'caps this, not Papic" both say the opposite (A4-56, A4-83, final check 25 Nov). Unlimited CAMERAS is true.',
+    pattern: /\bcaps this,? not Papic\b|\b(?:the real )?Papic is unlimited\b|\bPapic (?:has|puts) no (?:cap|limit) on (?:shots|photos)\b/i,
+    sample: 'the demo caps this, not Papic',
+    stillSayable: [
+      'A real event puts no limit on how many phones shoot.',
+      'A real event puts no limit on how many phones shoot — every photo lands in one album.',
     ],
   },
   {

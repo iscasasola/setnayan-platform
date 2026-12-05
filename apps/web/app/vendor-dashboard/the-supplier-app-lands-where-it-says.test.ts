@@ -28,6 +28,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import {
   CUSTOMER_LANDINGS,
   customerLandingHref,
@@ -100,22 +101,18 @@ test('1b · the envelope lands on Chats, its own full-screen page — never Cust
 /** Today's first screen with ONE Needs-you row aimed at `target` (THE ONE BUILD: rows jump; the Next card is retired). */
 async function renderToday(target: unknown): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { SupplierTodayFirstScreen } = await import('./_components/supplier-today-first-screen');
-  return renderToStaticMarkup(
-    React.createElement(SupplierTodayFirstScreen, {
-      needs: [{ key: 'row', kind: 'quotes', label: 'T', line: 'B', icon: 'file', target } as never],
-      needsCount: 1,
-      comingUp: [],
-      shop: { name: 'Shop', line: 'Photo & video · couples can find you', pill: 'Live' },
-    }),
-  );
+  const { SupplierTodayFirstScreen, TodayRow, nextHref } = await import('./_components/supplier-today-first-screen');
+  // Five tabs (owner 1 Dec 2026): the first screen takes { title, todayIso, rows, outcome } — the rows are the one list.
+  const rows = React.createElement(TodayRow, { href: nextHref(target as never), label: 'T', line: 'B', rowIcon: 'file', marker: 'row' });
+  return renderToStaticMarkup(React.createElement(SupplierTodayFirstScreen, { title: '1 thing to do', todayIso: '2026-12-01', rows, outcome: null }));
 }
+
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
 
 test('1c · a Today row’s Send quote / Send contract / Payday door lands on its fold', async () => {
   for (const [to, key] of [['proposals', 'proposals'], ['contracts', 'contracts'], ['payday', 'payday']] as const) {
     const html = await renderToday({ to });
-    const row = html.slice(html.indexOf('data-today-need="row"') - 300);
+    const row = html.slice(html.indexOf('data-today-row="row"') - 300);
     const first = hrefs(row.slice(row.indexOf('<a')))[0];
     assert.equal(first, customerLandingHref(key), `a row → ${to} lands at ${first}`);
     assert.doesNotMatch(first!, BARE_STUB);
@@ -131,13 +128,18 @@ test('1d · the "to come in" number lands on payday, in view', async () => {
 
 test('1e · the redirect stubs name their fold too (old links, emails, notifications)', async () => {
   for (const key of STUBS) {
-    const mod = await import(`./${key}/page`);
     let url = '';
-    try {
-      await mod.default({ searchParams: Promise.resolve({}) });
-    } catch (e) {
-      // next/navigation's redirect throws; the digest carries the target.
-      url = String((e as { digest?: string }).digest ?? '').split(';')[2] ?? '';
+    if (key === 'payday') {
+      // 🔁 S10 (27 Nov walk): /payday is no longer a page — the middleware forwards it (`lib/legacy-redirects.ts`).
+      url = legacyRedirectTarget(`/vendor-dashboard/${key}`) ?? '';
+    } else {
+      const mod = await import(`./${key}/page`);
+      try {
+        await mod.default({ searchParams: Promise.resolve({}) });
+      } catch (e) {
+        // next/navigation's redirect throws; the digest carries the target.
+        url = String((e as { digest?: string }).digest ?? '').split(';')[2] ?? '';
+      }
     }
     assert.match(url, /^\/vendor-dashboard\/customers\?tab=/, `${key} stub did not redirect to the hub: ${url}`);
     assert.ok(url.endsWith(CUSTOMER_LANDINGS[key].anchor), `${key} stub drops the user at the top of the roster: ${url}`);
@@ -150,8 +152,9 @@ test('1e · the redirect stubs name their fold too (old links, emails, notificat
 test('1f · every redirect stub is still linked or reachable, so none is dead code', () => {
   // A stub may be deleted only when nothing links it AND no email/QR/old link can
   // hit it. These four are written into notifications, emails (`build-requote-nudge`)
-  // and the route registry, so they stay — this pins the reason.
-  const reg = read('lib/routes.ts') + read('lib/nav-registry-defaults.ts');
+  // and the route registry, so they stay — this pins the reason. 🔁 S10: `/payday` is answered by the middleware
+  // forward now (`lib/legacy-redirects.ts`), so the nav registry names where it lands and the forward keeps the old address.
+  const reg = read('lib/routes.ts') + read('lib/nav-registry-defaults.ts') + read('lib/legacy-redirects.ts');
   for (const key of STUBS) {
     assert.ok(reg.includes(`/vendor-dashboard/${key}`), `${key} is no longer in the route/nav registry — re-check before keeping its stub`);
   }

@@ -19,6 +19,7 @@
  *
  * lib/help.ts appends this file's topics after topics-existing.ts, in slot order.
  */
+import { NOTHING_RENEWS } from '@/lib/plan-renewal-words';
 import type { HelpTopic } from '@/lib/help';
 import { HELP_NOT_IN_THE_APP } from './not-in-the-app';
 import { SHOP_NAME_MAX } from '@/lib/business-slug';
@@ -82,7 +83,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // app/vendor-dashboard/_components/supplier-today-first-screen.tsx "Needs you today", "Nothing waiting on you", "Coming up", "How is business"; today-stats.tsx
         slug: 'supplier-what-today-shows',
         title: 'Suppliers: what is on Today?',
-        body: 'Today opens on your numbers — views and inquiries over the last 28 days, what is booked this month, your portfolio and the money still to come in. Below them, Needs you today holds the one thing waiting on you (or says Nothing waiting on you), then what else is on today, the events you run, your next bookings, your shop and How is business. A number Setnayan could not read says couldn’t load rather than showing a zero.',
+        body: 'Today opens on your numbers — views and inquiries over the last 30 days, what is booked this month, your portfolio and the money still to come in. Below them, Needs you today holds the one thing waiting on you (or says Nothing waiting on you), then what else is on today, the events you run, your next bookings, your shop and How is business. A number Setnayan could not read says couldn’t load rather than showing a zero.',
       },
       {
         // app/vendor-dashboard/_components/supplier-today-screen.tsx "Nothing is ANSWERED here any more"
@@ -139,7 +140,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         slug: 'supplier-which-documents',
         title: 'Suppliers: which documents are required, and which are optional?',
         // Three since the owner's 2026-11-14 ruling (bank proof removed) — the answer said four until 2026-11-18.
-        body: 'Three are required: your DTI or SEC registration, your BIR Form 2303, and your Mayor’s or Business Permit for the current year. Three help but are optional: portfolio samples, a few past client references, and your social media links. Send them as a PDF, JPG or PNG.',
+        body: 'Four are required: your DTI or SEC registration, your BIR Form 2303, this year’s Mayor’s or Business Permit, and the owner’s National ID, Driver’s License or Passport. Your social media links help but are optional. Send papers as a PDF, JPG or PNG.',
       },
       {
         // app/vendor-dashboard/verify/page.tsx redirect(`/vendor-dashboard/profile…#docs`); lib/supplier-setup.ts 'Send your documents'
@@ -154,10 +155,10 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         body: 'Submit for review needs two things: your business profile finished, and all four required documents in. You can upload documents before your profile is done — the banner counts the fields still left.',
       },
       {
-        // verify-section.tsx 'Submitted — our team reviews within 5 business days.', "15-min Google Meet"
+        // verify-section.tsx + lib/verify-queue.ts (owner 2 Dec 2026): the ticket, the place in line, the window.
         slug: 'supplier-review-and-call',
         title: 'Suppliers: how long does verification take?',
-        body: 'Once you submit, the Setnayan team reviews your documents within 5 business days. Then we contact you to schedule a short Google Meet with an admin — the final confirmation. Verification is free.',
+        body: 'When you submit your papers you get a ticket number and see how many shops are ahead of you. Setnayan checks submissions in the order they came in, one at a time — it takes 1 hour to 1 week. If your papers come back and you send them again, your place in line starts over. Verification is free.',
       },
       {
         // lib/vendor-verification.ts `VERIFICATION_STATE_LABEL`, "Needs attention"
@@ -289,7 +290,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // lib/vendor-tier-caps.ts `TIER_LABEL`; app/for-suppliers/_components/plan-table-data.ts 'Every month'; prices: vendor_billing_catalog
         slug: 'supplier-plans',
         title: 'Suppliers: what plans are there?',
-        body: 'Every shop starts Free, and stays free once verified. Three paid plans add more: Plus, Pro and Ultra, billed monthly. There is no yearly plan. The plan table on the For suppliers page shows what each one adds and its current price.',
+        body: 'Every shop starts on Free, and Verified is part of Free. Three paid plans add more: Plus, Pro and Ultra, billed monthly. There is no yearly plan. The plan table on the For suppliers page shows what each one adds and its current price.',
         appBody: HELP_NOT_IN_THE_APP,
       },
       {
@@ -303,7 +304,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // plan-rows.tsx title="Cancel the plan" 'Nothing renews by itself'; lib/plan-sheet.ts 'starts after'; lib/vendor-tier-lapse.ts `endedPlanReadsFree`; limits-sheet.tsx
         slug: 'supplier-lower-or-end-plan',
         title: 'Suppliers: how do I move to a lower plan or stop paying?',
-        body: 'Nothing renews by itself. To stop, simply skip the next payment: when the plan ends you are on Free (or Free · Verified). A lower plan starts when your current one ends, and before you choose it Setnayan shows what the lower plan will not hold.',
+        body: `${NOTHING_RENEWS}. To stop, simply skip the next payment: when the plan ends you are on Free (or Free · Verified). A lower plan starts when your current one ends, and before you choose it Setnayan shows what the lower plan will not hold.`,
         appBody: HELP_NOT_IN_THE_APP,
       },
       {

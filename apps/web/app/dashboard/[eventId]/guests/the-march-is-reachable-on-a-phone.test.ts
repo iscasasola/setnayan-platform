@@ -30,10 +30,10 @@ const read = (dir: string, ...p: string[]) => stripComments(readFileSync(join(di
 test('the Wedding March has one home — Guests › March (R4) — and the Guest list hands old links to it', () => {
   // ⤷ R4: the view row draws every view the event has, March among them, at every width.
   const screen = read(GUESTS, '_components', 'guests-screen.tsx');
-  // 🎚 2026-10-30: the row is ONE ▾ on every view (owner, *"The menu does not work properly"*) — March is one of its
-  // choices where the event's views have it.
-  assert.match(screen, /const tops = GUESTS_TOPS\.filter\(\(t\) => t === 'guests' \|\| guestsViews\.includes\(t\)\);/, 'March is not offered where the event has it');
-  assert.match(screen, /\.\.\.\(tops\.includes\('march'\) \? \[\{ key: 'march', label: GUESTS_TOP_LABEL\.march/, 'the ▾ does not offer the March');
+  // 👣 1 Dec 2026 (simpler event dashboard, frame G3): the View ▾ retired — March is the first row of Guests ⚙, at every
+  // width, where the event's views have it (guests/the-top-row-is-guests-and-seats.test.ts holds the row).
+  assert.match(screen, /const tops = GUESTS_TOPS\.filter\(\(t\) => t === 'guests' \|\| guestsViews\.includes\(t\)\);/);
+  assert.match(screen, /<OpenMarchContext\.Provider value=\{guestsViews\.includes\('march'\) \? openMarch : null\}>/, '⚙ does not offer the March');
   const rowAt = screen.indexOf('data-first-row="" data-guests-top-row=""');
   const row = screen.slice(screen.lastIndexOf('<div', rowAt), rowAt);
   assert.doesNotMatch(row, /\bhidden\b/, 'the view row is hidden at some width — a phone could not reach the March');

@@ -15,6 +15,7 @@
  *
  *   ?part=seatview  Seats S1d — the guest's seat page for `&view=both|2d|3d` + the guest card's preview of each
  *   ?part=loading   Guests' own loading screen (`guests/loading.tsx`) — the List's shape in Ghost rows, nothing fades
+ *   &notice=1       (the Guests screen) the reply ask in the screen's own top slot, at once, on every view
  *   ?part=notices   the Notifications list, scrolled under the account thumb bar
  *   ?part=head      (retired with the phone title + ⋯ — redirects to part=screen)
  *   ?part=card      a guest's card (Daniel Ramos) — tap Invite or ⋯; &plusone=1 a +1's seat (TBA), &named=1 a named +1;
@@ -108,10 +109,11 @@ import { MakerRsvpSettings } from '@/app/dashboard/[eventId]/launch/_components/
 import { guestsGetInPatch, isGuestsGetIn } from '@/lib/who-can-reply';
 import { renderStyledUrlQrSvg } from '@/lib/qr';
 import { GuestsScreen } from '@/app/dashboard/[eventId]/guests/_components/guests-screen';
-import { GuestsExample } from '@/app/dashboard/[eventId]/guests/_components/guests-example';
 import { parseGuestsFilter } from '@/lib/guests-filter';
 import { GUESTS_VIEWS, parseGuestsView, parseSeatView } from '@/lib/guests-views';
 import { LabMarch, LabSeats } from './lab-seats-march';
+import { labRoomOf } from './lab-seat-joins-room';
+import { LabTopNotice } from './lab-top-notice';
 import { LabTopBar } from './lab-top-bar';
 import type { TitleWaitingPerson } from '@/app/dashboard/[eventId]/guests/_components/titles-waiting';
 import { titleButtonText, titleKey } from '@/lib/guest-title';
@@ -1051,6 +1053,7 @@ export default async function GuestsLabPage({
                   <div className="contents" data-guests-title-group="">
                     <h1 className="sr-only">Guests</h1>
                   </div>
+                  {sp.notice === '1' ? <LabTopNotice /> : null}
                   <LabGuestActions refuse={sp.refuse === '1'} addMs={labAddMs} openCard={labOpenCard}>
                   <GuestsScreen
                     eventId={EVENT}
@@ -1060,7 +1063,7 @@ export default async function GuestsLabPage({
                     views={GUESTS_VIEWS}
                     filter={parseGuestsFilter(sp)}
                     bodies={{
-                      seats: <LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} />,
+                      seats: <LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} floor={sp.floor === 'empty' ? 'empty' : null} check={sp.check === '1' ? 'ok' : sp.check === 'fail' ? 'fail' : null} kinds={sp.kinds === '1'} arrange={sp.arrange === '1' ? 'ok' : sp.arrange === 'slow' || sp.arrange === 'fail' ? sp.arrange : null} couple={sp.couple === '1'} joins={sp.joins === '1' ? { serpSeats: typeof sp.serpseats === 'string' && Number.isFinite(Number(sp.serpseats)) ? Number(sp.serpseats) : 5, bend: sp.bend === 's' ? 's' : 'curve', sides: sp.sides === 'both' ? 'both' : 'one', room: labRoomOf(sp.room), more: typeof sp.more === 'string' && Number.isFinite(Number(sp.more)) ? Number(sp.more) : 0, few: sp.few === '1' } : null} />,
                       march: <LabMarch shape={typeof sp.march === 'string' ? sp.march : null} nicks={sp.nicks === '1'} />,
                     }}
                     guests={empty || fail ? [] : sp.oneqr === '1' ? roster.filter((g) => g.role === 'bride' || g.role === 'groom') : roster}
@@ -1108,8 +1111,6 @@ export default async function GuestsLabPage({
                       empty || fail ? (
                         <div className="p-8 text-center" data-guests-empty="">
                           <p className="text-base text-ink/70">{fail ? 'We couldn’t load your guest list.' : 'No guests yet.'}</p>
-                          {/* 👻 Lane H — the page's empty branch draws the roster's Example; a refused read never does. */}
-                          {fail || sp.example === '0' ? null : <GuestsExample />}
                         </div>
                       ) : null
                     }

@@ -19,12 +19,21 @@ import type { Metadata } from 'next';
 import { SignInCardModal } from './_components/sign-in-card-modal';
 import { LastSeenSignedOutWipe } from '@/app/_components/last-seen/last-seen-wipe-script';
 import { getLoginView, type LoginSearchParams } from './_components/login-data';
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
+import { doorFrontHref, doorLandingHref } from '@/lib/doors';
+import { siteOrigin } from '@/lib/site-origin';
+import { DISCOVER_FROM_SIGN_IN_HREF } from '@/lib/app-login-first';
+import { cookies } from 'next/headers';
+import { ACCOUNTS_LIST_COOKIE, decodeParkedList } from '@/lib/account-jars';
 
 export const metadata: Metadata = {
   title: 'Sign in',
   description:
     'Sign in to your Setnayan account. One account for couples planning their wedding and suppliers selling their services.',
   alternates: { canonical: '/login' },
+  // A sign-in page is a door, not a page to find in search (final check A1-160, Add 9 SEO).
+  robots: { index: false, follow: true },
 };
 
 export default async function LoginPage({
@@ -33,14 +42,26 @@ export default async function LoginPage({
   searchParams: Promise<LoginSearchParams>;
 }) {
   const params = await searchParams;
-  const view = await getLoginView(params);
+  // 🔁 The accounts parked on this phone (Batch 0 · L5): the switcher's display list (`sn_accts`, no credential in
+  // it), read beside the view so the card offers one tap back to each. A cookie read, no query.
+  const [view, cookieStore] = await Promise.all([getLoginView(params), cookies()]);
+  const parked = decodeParkedList(cookieStore.get(ACCOUNTS_LIST_COOKIE)?.value);
+  // 🚪 FROM A BUSINESS DOOR, ALREADY SIGNED IN (owner 24 Nov 2026): no card — straight on, by the same landing rule
+  // (`/auth/door` → `landingForAccount` with the door). An anonymous session (a host with no account yet) is not
+  // signed in. Read only when a door asked, so every other /login pays nothing.
+  const user = view.door ? await getCurrentUser() : null;
+  const signedIn = Boolean(user && !user.is_anonymous);
+  if (view.door && signedIn) redirect(doorLandingHref(view.door));
   // ✕ (and Escape, and the backdrop) go to Discover ("/") — on the web AND in
   // the phone and desktop apps. The apps open ON this page; while Apple
   // reviewed 1.0 middleware bounced "/" straight back here inside them, so a ✕
   // pointing home did nothing (Apple check 2026-10-19, row #3) and the app drew
   // no ✕ at all. Since the owner's 2026-11-02 ruling ("let everything go live")
   // the apps open "/" like the website, so the ✕ is a real way out everywhere.
-  // Held by the-app-login-has-no-dead-close.test.ts, which reads middleware.
+  // 📲 Since 2 Dec 2026 (Q10, login-first) a signed-out app open of "/" starts
+  // here again, so the ✕ opens Discover at DISCOVER_FROM_SIGN_IN_HREF — the same
+  // page, carrying the one mark that rule never sends back (lib/app-login-first.ts).
+  // Held by the-app-login-has-no-dead-close.test.ts, which runs that rule.
   //
   // 🚪 A GUEST'S ✕ GOES BACK TO THEIR EVENT (2026-11-05). "Lost QR? Login" on an
   // Event Hub opens this card with `next` = that event; closing it sent the
@@ -57,7 +78,9 @@ export default async function LoginPage({
           (a host's kept pages) is emptied before anything else runs. */}
       <LastSeenSignedOutWipe />
       <SignInCardModal
-        dismissHref={view.forGuest ? view.next : '/'}
+        // 🚪 From a business door the ✕ goes back to that door, never to Discover (drawing v7).
+        dismissHref={view.door ? doorFrontHref(view.door, siteOrigin()) : view.forGuest ? view.next : DISCOVER_FROM_SIGN_IN_HREF}
+        door={view.door}
         next={view.next}
         signupHref={view.signupHref}
         showOAuth={view.showOAuth}
@@ -70,6 +93,7 @@ export default async function LoginPage({
         prefilledEmail={view.prefilledEmail}
         forGuest={view.forGuest}
         linkExpired={view.linkExpired}
+        parked={parked}
       />
     </main>
   );

@@ -8,13 +8,19 @@
  *   · `TaskDateButton`      — a task's date, pressed to move it. Starts at the plan's date (event date − offset);
  *                             "Back to the plan's date" undoes a move. Capped at the event day for a before-the-day
  *                             task (plan §3).
- *   · `PlanningFilterFrame` — Everything · To do, ONE dropdown (any set of choices is a dropdown). Switches in place,
- *                             no refetch; the address keeps `filter=todo` so the old /checklist link lands here.
+ *   · `PlanningFilterFrame` — Everything · To do. On the Schedule page the choices live in the page's ONE dropdown
+ *                             (follow-ups, owner 3 Dec 2026, drawing frame 3) and this frame only draws what is picked;
+ *                             where that dropdown is not drawn (the Maker's Details) it keeps its own — the SAME
+ *                             options (`lib/schedule-plan-filter.ts`). Switches in place, no refetch; the address
+ *                             keeps `filter=todo` so the old /checklist link lands here.
+ *   · `PlanningStepDoor`    — a step's words, pressed on a desktop to open the step beside the list (frame 7); on a
+ *                             phone the press goes to the step's own page, as it always did.
  *
  * The agenda itself stays a server component (`preparation-agenda.tsx`); these are its leaves.
  */
 
-import { useEffect, useId, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useId, useState, useTransition, type ReactNode, type MouseEvent } from 'react';
+import Link from 'next/link';
 import { CheckCircle2, Circle, Loader2, RotateCcw, Save, X } from 'lucide-react';
 import { planningRowAction } from '../../checklist-actions';
 import { ScheduleSheet, SheetField, SheetFoot } from './schedule-sheet';
@@ -22,6 +28,9 @@ import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { formatCount } from '@/lib/format-number';
 import { formatRecordedAt } from '@/lib/recorded-at';
+import { useChapters } from './chapters-context';
+import { keepPlanFilterInAddress, planFilterOf, planFilterOptions, type PlanningFilter } from '@/lib/schedule-plan-filter';
+import type { PlanningStep } from '@/lib/planning-step';
 
 // ── Tick ────────────────────────────────────────────────────────────────
 
@@ -241,13 +250,17 @@ export function TaskDateButton({
 
 // ── Filter ──────────────────────────────────────────────────────────────
 
-export type PlanningFilter = 'all' | 'todo';
+export type { PlanningFilter };
+
+/** One empty list, so a frame given no steps never hands up a new one each render. */
+const NO_STEPS: readonly PlanningStep[] = [];
 
 export function PlanningFilterFrame({
   initial,
   allCount,
   todoCount,
   todoOpen,
+  steps = NO_STEPS,
   children,
 }: {
   initial: PlanningFilter;
@@ -255,39 +268,69 @@ export function PlanningFilterFrame({
   /** Rows of the To do filter, and how many are still open. */
   todoCount: number;
   todoOpen: number;
+  /** 🗓 The agenda's steps, for the desktop's middle pane (handed up to the Schedule page; frame 7). */
+  steps?: readonly PlanningStep[];
   children: ReactNode;
 }) {
-  const [filter, setFilter] = useState<PlanningFilter>(initial);
+  const ch = useChapters();
+  const [own, setOwn] = useState<PlanningFilter>(initial);
+  /* On the Schedule page the ONE dropdown holds the filter (the page's `filter=` opened it there too). */
+  const filter = ch ? ch.planFilter : own;
+  const handUp = ch?.setPlanning;
+  useEffect(() => {
+    if (!handUp) return;
+    handUp({ counts: { all: allCount, todo: todoCount, open: todoOpen }, steps });
+    return () => handUp(null);
+  }, [handUp, allCount, todoCount, todoOpen, steps]);
 
   function pick(key: string) {
-    const next: PlanningFilter = key === 'todo' ? 'todo' : 'all';
-    setFilter(next);
+    const next = planFilterOf(key) ?? 'all';
+    setOwn(next);
     // Keep the address honest without a refetch: a reload (or a shared link) opens the same filter.
-    try {
-      const url = new URL(window.location.href);
-      if (next === 'todo') url.searchParams.set('filter', 'todo');
-      else url.searchParams.delete('filter');
-      window.history.replaceState(window.history.state, '', url.toString());
-    } catch {
-      /* the address is a convenience; the filter already switched */
-    }
+    keepPlanFilterInAddress(next);
   }
 
   return (
     <div className="group/plan space-y-7" data-plan-filter={filter}>
-      <div className="flex items-center gap-2">
-        <PickMenu
-          label="Show"
-          value={filter}
-          compact
-          dataAttr="data-planning-filter"
-          options={[
-            { key: 'all', label: `Everything · ${formatCount(allCount)}` },
-            { key: 'todo', label: `To do · ${formatCount(todoOpen)} of ${formatCount(todoCount)} open` },
-          ]}
-          onPick={pick}
-        />
-      </div>
+      {ch ? null : (
+        <div className="flex items-center gap-2">
+          <PickMenu
+            label="Show"
+            value={filter}
+            compact
+            dataAttr="data-planning-filter"
+            options={planFilterOptions({ all: allCount, todo: todoCount, open: todoOpen }).map((o) => ({ key: o.key, label: `${o.label} · ${o.trail}` }))}
+            onPick={pick}
+          />
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+// ── A step's door (desktop: open it beside the list) ─────────────────────
+
+export function PlanningStepDoor({ stepId, href, children }: { stepId: string; href: string | null; children: ReactNode }) {
+  const ch = useChapters();
+  const shown = ch?.stepShownId === stepId;
+  const open = (e: MouseEvent) => {
+    // A phone (or a page with no pane) goes where it always went: the step's own page.
+    if (!ch || !window.matchMedia('(min-width: 1024px)').matches) return;
+    e.preventDefault();
+    ch.openStep(stepId);
+  };
+  const cls = 'flex min-h-11 min-w-0 flex-1 items-center text-left transition hover:opacity-90';
+  const mark = shown ? { 'data-plan-step-shown': '' } : {};
+  if (href) {
+    return (
+      <Link href={href} onClick={open} className={cls} data-plan-step-open={stepId} {...mark}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <div onClick={open} className={`${cls} lg:cursor-pointer`} data-plan-step-open={stepId} {...mark}>
       {children}
     </div>
   );

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warm Alabaster — the launch colour on every surface (see styles.xml). -->
+    <color name="splash_background">#FBFBFA</color>
+</resources>

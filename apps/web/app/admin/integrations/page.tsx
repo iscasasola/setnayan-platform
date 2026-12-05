@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { FormFlash } from '@/app/_components/forms/form-flash';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { saveResendConfig, clearResendKey, setAiPaywall } from './actions';
@@ -17,6 +18,7 @@ import { TestResendButton } from './_components/test-resend-button';
 import { SecretCard } from './_components/secret-card';
 import { OAuthCard } from './_components/oauth-card';
 import { MayaCard } from './_components/maya-card';
+import { MayaVaultCard } from './_components/maya-vault-card';
 import { BuildTimeStatus } from './_components/build-time-status';
 import { KnownHashCard } from './_components/known-hash-card';
 import { getKnownHashIntegrationStatus } from '@/lib/known-hash-match';
@@ -25,6 +27,9 @@ import {
   OAUTH_INTEGRATIONS,
   SOCIAL_INTEGRATIONS,
   MAYA_INTEGRATION,
+  MAYA_VAULT_INTEGRATION,
+  getOAuthIntegration,
+  getSecretIntegration,
 } from '@/lib/integrations/registry';
 import { getSecretPresenceMapMeasured } from '@/lib/integration-config';
 
@@ -35,6 +40,7 @@ import { siteOrigin } from '@/lib/site-origin';
 import { routes } from '@/lib/routes';
 import { mayaWebhookNotice } from '@/lib/maya-checkout';
 import { readMayaSwitchMeasured } from '@/lib/maya-checkout.server';
+import { readMayaVaultSwitchMeasured } from '@/lib/maya-vault.server';
 // Integration Activation Console.
 //
 // Lets an admin turn integrations on WITHOUT a Vercel redeploy: secrets stored
@@ -68,7 +74,7 @@ export default async function AdminIntegrationsPage({
 
   const admin = createAdminClient();
   // 💳 "Payers see Maya" — read honestly: a refused read is said on the card, never drawn as Off.
-  const mayaSwitch = await readMayaSwitchMeasured(admin);
+  const [mayaSwitch, vaultSwitch] = await Promise.all([readMayaSwitchMeasured(admin), readMayaVaultSwitchMeasured(admin)]);
   const [secretRes, settingsRes, presence, knownHashStatus] = await Promise.all([
     admin
       .from('platform_integration_secrets')
@@ -181,9 +187,11 @@ export default async function AdminIntegrationsPage({
           role="status"
           className="inline-flex items-center gap-2 rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 text-sm text-ink/70"
         >
-          <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} /> Key cleared —
-          email now falls back to the Vercel env (if set).
+          <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} /> {clearedNotice(cleared)}
         </p>
+      ) : null}
+      {error === 'clear_failed' ? (
+        <FormFlash tone="error">That key wasn&rsquo;t cleared, so it is still stored. Try again.</FormFlash>
       ) : null}
       {error === 'invalid_config' ? (
         <p
@@ -204,7 +212,7 @@ export default async function AdminIntegrationsPage({
           role="alert"
           className="inline-flex items-center gap-2 rounded-2xl border border-rose-300/70 bg-rose-50 px-4 py-3 text-sm text-rose-900"
         >
-          <ShieldAlert aria-hidden className="h-4 w-4" strokeWidth={1.75} /> That key
+          <ShieldAlert aria-hidden className="h-4 w-4" strokeWidth={1.75} /> That change
           wasn&rsquo;t saved, so nothing on this card changed — whatever was working before
           is still working. Try again; if it keeps failing, the platform settings row may be
           missing.
@@ -460,6 +468,15 @@ export default async function AdminIntegrationsPage({
           payersSeeMaya={mayaSwitch.enabled}
           payersSeeMayaUnread={mayaSwitch.readFailed}
         />
+        {/* 💳 Maya Vault — saved cards for maker auto-renew (owner 2026-12-01, 723109bc). Off until Maya issues the keys. */}
+        <MayaVaultCard
+          publicInDb={secretPresence[MAYA_VAULT_INTEGRATION.publicKeyColumn] ?? false}
+          secretInDb={secretPresence[MAYA_VAULT_INTEGRATION.secretKeyColumn] ?? false}
+          publicInEnv={Boolean(process.env[MAYA_VAULT_INTEGRATION.publicKeyEnv])}
+          secretInEnv={Boolean(process.env[MAYA_VAULT_INTEGRATION.secretKeyEnv])}
+          enabled={vaultSwitch.enabled}
+          unread={vaultSwitch.readFailed}
+        />
       </section>
 
       {/* Safety — CSAM known-hash matching. Read-only + deliberately unswitchable:
@@ -529,4 +546,15 @@ export default async function AdminIntegrationsPage({
       </p>
     </section>
   );
+}
+
+/**
+ * A8·I-2: the "cleared" notice names the integration that was cleared — it used to say "email now falls back…" for
+ * every card, Maya's payment keys included.
+ */
+function clearedNotice(cleared: string): string {
+  if (cleared === 'resend') return 'Email key cleared — email now falls back to the Vercel env (if set).';
+  if (cleared === 'maya') return 'Maya keys cleared.';
+  const label = getSecretIntegration(cleared)?.label ?? getOAuthIntegration(cleared)?.label;
+  return label ? `${label}: key cleared.` : 'Key cleared.';
 }

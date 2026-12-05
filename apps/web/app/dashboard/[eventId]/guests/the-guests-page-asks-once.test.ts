@@ -56,6 +56,7 @@ import { join } from 'node:path';
 
 type View = {
   redirectedTo: string | null;
+  notFound: boolean;
   namesHanded: number | null;
   calls: number;
   depth: number;
@@ -66,7 +67,15 @@ type View = {
   steps: string[];
 };
 type Report = Record<
-  'page' | 'pageWithCard' | 'cardAlone' | 'layoutAndPage' | 'oneReadRefused' | 'delegateWithoutGuestList' | 'signedOut',
+  | 'page'
+  | 'pageWithCard'
+  | 'cardAlone'
+  | 'layoutAndPage'
+  | 'oneReadRefused'
+  | 'delegateWithoutGuestList'
+  | 'signedOut'
+  | 'sessionCleared'
+  | 'stranger',
   View
 >;
 
@@ -160,3 +169,37 @@ test('6 · 🔑 no session → sent to sign in, and not one read leaves as anon'
   assert.match(v.redirectedTo ?? '', /^\/login/, `a signed-out request was sent to ${v.redirectedTo}`);
   assert.equal(v.calls, 0, `a signed-out request still sent ${v.calls} request(s) as anon:\n${shape(v)}`);
 });
+
+/*
+  🧹 LIVE FAULT (app_telemetry_logs, `GET events` 42501 as anon, 21 Nov 19:25Z): the middleware's refresh was refused
+  (`POST auth/v1/token?grant_type=refresh_token` → 400, a dead refresh token), so @supabase/ssr removed the session by
+  writing the cookie back with an EMPTY value. The name was still in the jar, test 6's check matched the NAME alone, and
+  the page sent the event row, the role words, the invite's words, the not-counted rows, the song requests and the
+  service counts as anon — every one refused. Sabotage: match the name only (`isSessionCookieName(c.name)`) and this
+  goes red with every read sent.
+*/
+test('6b · 🧹 a session the middleware could not refresh (the cookie emptied) → sent to sign in, not one read as anon', () => {
+  const v = REPORT.sessionCleared;
+  assert.match(v.redirectedTo ?? '', /^\/login/, `a cleared session was sent to ${v.redirectedTo}`);
+  assert.equal(v.calls, 0, `a cleared session still sent ${v.calls} request(s) as anon:\n${shape(v)}`);
+});
+
+/*
+  🚪 LIVE FAULT (Problems, 4 Dec, SERVER_THROWN ×5 on 76b9e93, each a second before a DEAD_END not_found from the same
+  page): "NotAnEventHostError: Not a host of event … — an entitlement read is refused." Next renders the event layout and
+  this page side by side, so the layout's `notFound()` for a signed-in non-host did not stop the page: it drew, and the
+  Seats room and the invite panels under it asked the host-only entitlement client, which threw. The page now asks the
+  same host question first (`viewerHostsEvent`) and answers a non-host with the layout's own `notFound()`.
+  Sabotage: delete the `viewerHostsEvent` line in `page.tsx` and this goes red (the page draws its list for a stranger).
+*/
+test('7 · 🚪 signed in but not a host of this event → the layout’s answer (not found), never a drawn page', () => {
+  const v = REPORT.stranger;
+  assert.equal(v.notFound, true, `a non-host was ${v.redirectedTo ? `sent to ${v.redirectedTo}` : 'drawn the page'}, not given not-found`);
+  assert.equal(v.namesHanded, null, 'a non-host was handed the guest list');
+});
+
+test('7b · 🪑 a co-planner (an accepted seat) still passes the host check — only the area rules decide what they see', () => {
+  // The seat with no guest list is sent to its own access view (test 5), never to not-found: the host gate counts a seat.
+  assert.equal(REPORT.delegateWithoutGuestList.notFound, false, 'a co-planner was refused as a non-host');
+});
+

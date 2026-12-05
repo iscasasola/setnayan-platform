@@ -34,7 +34,8 @@ const WEB = join(HERE, '../../..');
 // MB17: the tool-card list (and these two hrefs) moved out of page.tsx into
 // this sibling pure-data module — see shop-tool-shelves.ts's own docblock.
 const SHOP = join(WEB, 'app/vendor-dashboard/shop/shop-tool-shelves.ts');
-const NAV = join(WEB, 'app/vendor-dashboard/_components/vendor-bottom-nav.tsx');
+// The tabs' "lights on" lists live with the destinations since 2 Dec 2026 (`VENDOR_TAB_CLAIMS`), read by bar and rail.
+const NAV = join(WEB, 'app/vendor-dashboard/_components/vendor-nav-destinations.ts');
 
 test('the segments page is linked from the shop, like its sibling', () => {
   const shop = readFileSync(SHOP, 'utf8');

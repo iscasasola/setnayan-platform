@@ -1,5 +1,6 @@
 'use server';
 
+import { publicEventPath } from '@/lib/public-event-url';
 import { shopPath } from '@/lib/shop-address';
 import { NAME_CORRECTION_FIELD, adoptDeclinedContactArm, readNameCorrection, withNameCorrection } from '@/lib/rsvp-you-step';
 import { redirect } from 'next/navigation';
@@ -50,12 +51,20 @@ import { moderateKwentoText } from '@/lib/kwento-moderation';
 import { SONG_ARTIST_MAX, SONG_TITLE_MAX } from '@/lib/guest-song-request-rule';
 import { cookies, headers } from 'next/headers';
 import type { GuestRole, MealPreference, RsvpStatus } from '@/lib/guests';
-import { holdsARole } from '@/lib/guest-proxy';
+import { routes } from '@/lib/routes';
+import { sanitizeRolePalette } from '@/lib/mood-board';
+import { resolveDisplayPalette } from '@/lib/room-palette';
+import { sanitizeSeatLook, seatLookToStored, type SeatLook } from '@/lib/seat-plan-look';
+import { seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
+import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
+import { guestNamePartsOf } from '@/lib/attire-rows';
+import { effectiveRoleOf, holdsARole } from '@/lib/guest-proxy';
+import { readGuestStandIn } from '@/lib/guest-proxy.server';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { REPLY_WINDOW_EVENT_COLUMNS } from '@/lib/reply-window';
 import { replyWindowOfRow } from '@/lib/reply-window.server';
 import { FACE_TAGGING_FIELD, SELFIE_DELETE_FIELD, parseFaceTaggingAnswer, stripInviteFaceFields } from '@/lib/face-tagging-wish';
-import { CANT_CHAPTER_FIELD, resolveChapterReply } from '@/lib/invitation-chapters';
+import { CANT_CHAPTER_FIELD, GOING_CHAPTER_FIELD, GOING_POSTED_FIELD, resolveChapterReply } from '@/lib/invitation-chapters';
 import { readInvitationChapters, writeChapterReplies } from '@/lib/invitation-chapters.server';
 import { answerOneChapter } from './_lib/chapter-reply.server';
 import { CHAPTER_ONLY_FIELD } from './_lib/chapter-reply-fields';
@@ -210,17 +219,20 @@ export async function linkThisSeatAction(eventId: string, formData?: FormData) {
  * scoped lookup the page's gate uses), and leaves a cookie that already names
  * this event alone. Same mint as the join door's `enterAsGuest`.
  */
-export async function adoptSeatSessionAction(eventId: string): Promise<void> {
+export async function adoptSeatSessionAction(eventId: string): Promise<boolean> {
+  // 🔑 A4-B11: answers whether this browser now holds the pass, so the camera door can reload into the camera or say
+  // it could not — never wait on "Opening your camera…" for ever.
   const current = await readGuestSession();
-  if (current && current.event_id === eventId) return;
+  if (current && current.event_id === eventId) return true;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) return false;
   const seat = await findGuestSeatForUser(eventId, user.id);
-  if (!seat) return;
+  if (!seat) return false;
   await setGuestSession({ guest_id: seat.guestId, event_id: eventId, qr_token: seat.qrToken });
+  return true;
 }
 
 /** What a reply save reads of the guest before it writes — and again, if another save landed in between. */
@@ -253,7 +265,7 @@ export async function submitRsvp(
       .maybeSingle();
     // 🔌 Never the site's home (lib/guest-read.ts `eventAddressUnread`): nothing
     // has been written yet, so "not sent" is the truth.
-    redirect(ev?.slug ? (toInvite ? `/${ev.slug}/invite` : `/${ev.slug}`) : eventAddressUnread('submitRsvp · session'));
+    redirect(ev?.slug ? (toInvite ? `${publicEventPath(ev.slug)}/invite` : `${publicEventPath(ev.slug)}`) : eventAddressUnread('submitRsvp · session'));
   }
 
   // 📵 No reply carries a face (owner 2026-09-30): every selfie field a crafted
@@ -276,13 +288,14 @@ export async function submitRsvp(
   // ✉ THIS guest's invitation (owner 2026-11-02, "Invited to"): a chapter the hosts took them off is never answered.
   const replyChapters = postedAnswer ? await readInvitationChapters(chapterAdmin, eventId, guestId) : null;
   const cantTicks = formData.getAll(CANT_CHAPTER_FIELD).map(String);
-  if (postedAnswer && replyChapters === null && cantTicks.length > 0) {
+  if (postedAnswer && replyChapters === null && (cantTicks.length > 0 || formData.has(GOING_POSTED_FIELD))) {
     const { data: evNoChapters } = await chapterAdmin.from('events').select('slug').eq('event_id', eventId).maybeSingle();
     const slugNoChapters = evNoChapters?.slug ?? null;
     if (toInvite && slugNoChapters) redirect(`${inviteReplyPath(slugNoChapters)}?rsvp=error`);
     redirect(slugNoChapters ? `/${slugNoChapters}?rsvp=error` : eventAddressUnread('submitRsvp · chapters'));
   }
-  const chapterReply = replyChapters ? resolveChapterReply(postedAnswer, cantTicks, replyChapters) : null;
+  const chapterReply = replyChapters ? resolveChapterReply(postedAnswer, cantTicks, replyChapters, formData.has(GOING_POSTED_FIELD) ? formData.getAll(GOING_CHAPTER_FIELD).map(String) : null)
+    : null;
   // The answer the rest of this action reads: "can't make SOME" arrives as a no and is stored as the yes it is.
   // The guest typed their details on the DECLINE arm, so they are taken from there first (as a no's would be).
   if (chapterReply && chapterReply.status !== postedAnswer) {
@@ -698,6 +711,54 @@ export async function submitRsvp(
     }
   }
 
+  // 🚪 BACK THROUGH THE INVITATION LINK (owner 3 Dec 2026, "Leave this event": *"Your invitation link brings you
+  // back"*). A guest who left hid this event from their Home (`event_members.hidden_at`, `leaveEvent`); a fresh answer
+  // that is not a no brings it back. Only the membership bound to THIS seat, and only a hidden one.
+  // It brings back their ROLE and MADE group chats too (owner 4 Dec): EXACTLY the ones that leave took them out of,
+  // as it recorded them (`event_leave_notes.left_thread_ids`) — never a group they left some other way. The list is
+  // then emptied, so it is undone once. General needs nothing: it follows the attending reply.
+  if (!replyLocked && status !== 'declined') {
+    const { data: back, error: unhideErr } = await admin
+      .from('event_members')
+      .update({ hidden_at: null })
+      .eq('event_id', eventId)
+      .eq('guest_id', guestId)
+      .not('hidden_at', 'is', null)
+      .select('user_id');
+    if (unhideErr) logQueryError('submitRsvp (un-hide on a fresh reply)', unhideErr, { event_id: eventId }, 'graceful_degrade');
+    const returning = ((back ?? []) as { user_id: string | null }[]).map((r) => r.user_id).filter((u): u is string => Boolean(u));
+    for (const userId of returning) {
+      const { data: leave, error: leaveErr } = await admin
+        .from('event_leave_notes')
+        .select('left_thread_ids')
+        .eq('event_id', eventId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (leaveErr) {
+        logQueryError('submitRsvp (groups the leave left)', leaveErr, { event_id: eventId }, 'graceful_degrade');
+        continue;
+      }
+      const threadIds = ((leave as { left_thread_ids: string[] | null } | null)?.left_thread_ids ?? []).filter(Boolean);
+      if (threadIds.length === 0) continue;
+      const { error: rejoinErr } = await admin
+        .from('chat_thread_members')
+        .update({ left_at: null, left_note: null, joined_at: new Date().toISOString() })
+        .in('thread_id', threadIds)
+        .eq('user_id', userId)
+        .not('left_at', 'is', null);
+      if (rejoinErr) {
+        logQueryError('submitRsvp (rejoin group chats)', rejoinErr, { event_id: eventId }, 'graceful_degrade');
+        continue;
+      }
+      const { error: emptyErr } = await admin
+        .from('event_leave_notes')
+        .update({ left_thread_ids: [] })
+        .eq('event_id', eventId)
+        .eq('user_id', userId);
+      if (emptyErr) logQueryError('submitRsvp (groups undone)', emptyErr, { event_id: eventId }, 'graceful_degrade');
+    }
+  }
+
   // Smart seat-plan Phase 5 (gap G2): a guest confirming from their own invite
   // should get a seat if they don't have one (e.g. added before any tables
   // existed, or self-joined). Gap-fill only — NO reseat, so a confirmed guest's
@@ -710,7 +771,8 @@ export async function submitRsvp(
   // edit for a finalized event. Harmless but pointless work; the answer, and
   // therefore the seating question, cannot have changed.
   if (!replyLocked && status !== 'declined') {
-    await applyReconcileForEvent(admin, eventId);
+    // ✦ A guest's own yes (seat plan § 4.4 "Seat new RSVPs for me"): gated by the host's ⋯ switch, fails closed.
+    await applyReconcileForEvent(admin, eventId, { trigger: 'rsvp' });
   }
 
   // 📵 THE REPLY TAKES NO FACE — ANY REPLY (owner 2026-09-30, DECISION_LOG
@@ -972,7 +1034,7 @@ export async function submitRsvp(
   // the site's home, and never a throw: a throw here would tell a guest whose
   // reply landed that it was not sent.
   if (toInvite && !ev?.slug) redirect(`${inviteEnterPath(replySlug)}?rsvp=${outcome}`);
-  redirect(ev?.slug ? `/${ev.slug}?rsvp=${outcome}` : `/${replySlug}?rsvp=${outcome}`);
+  redirect(ev?.slug ? `${publicEventPath(ev.slug)}?rsvp=${outcome}` : `/${replySlug}?rsvp=${outcome}`);
 }
 
 /**
@@ -1364,7 +1426,7 @@ export async function withdrawFaceConsent(
     card all have to be thrown away here, not on their own clocks.
   */
   await everyCopyIsNowStale(eventId);
-  redirect(ev?.slug ? `/${ev.slug}?face_removed=1` : '/');
+  redirect(ev?.slug ? `${publicEventPath(ev.slug)}?face_removed=1` : '/');
 }
 
 /**
@@ -1447,7 +1509,7 @@ export async function setGuestFaceBlock(
     any other and comes down on every copy.
   */
   await everyCopyIsNowStale(eventId);
-  if (ev?.slug) redirect(`/${ev.slug}?faceblock=${enabled ? 'on' : 'off'}`);
+  if (ev?.slug) redirect(`${publicEventPath(ev.slug)}?faceblock=${enabled ? 'on' : 'off'}`);
 }
 
 /**
@@ -1502,7 +1564,7 @@ export async function setGuestScanTracking(
     .select('slug')
     .eq('event_id', eventId)
     .maybeSingle();
-  if (ev?.slug) redirect(`/${ev.slug}?scan_trail=${optOut ? 'off' : 'on'}`);
+  if (ev?.slug) redirect(`${publicEventPath(ev.slug)}?scan_trail=${optOut ? 'off' : 'on'}`);
 }
 
 /**
@@ -1962,4 +2024,61 @@ export async function askToBeUnnamed(eventId: string): Promise<UnnameResult> {
 
   await revalidateEventSlug(eventId);
   return { ok: true, changed };
+}
+
+export type SeatLookSaveResult = { ok: true; look: SeatLook } | { ok: false; message: string };
+
+/**
+ * 🪑👗 A GUEST SAVES THEIR OWN SEAT LOOK — from their Event Hub link, no login (seat plan step E, approved drawing v8;
+ * storage `guests.seat_look`, owner GO 2026-12-03). The look is what they wear in their chair in the 3D seat plan.
+ *
+ * 🔒 THE GUEST COMES FROM THEIR SESSION, NEVER FROM THE ARGUMENTS — the invite-link cookie, or the seat a signed-in
+ * account holds at this event (`readGuestSessionForEvent`, the RSVP's own gate). Nobody can dress somebody else.
+ *
+ * 🔒 THE PICK IS NEVER TRUSTED. It is narrowed to what their role's dress code allows (`sanitizeSeatLook`), part by
+ * part, from the SAME place the room reads it (`seatLookPlaceOfGuest`) — so a hand-made request can store only a look
+ * the couple's dress code permits, and the room draws exactly what was saved.
+ *
+ * Its failure says so in words and changes nothing (no partial write: one UPDATE of one column on one row).
+ */
+export async function saveMySeatLook(eventId: string, picked: unknown): Promise<SeatLookSaveResult> {
+  const session = await readGuestSessionForEvent(eventId);
+  if (!session || session.event_id !== eventId) {
+    return { ok: false, message: 'Open this from your own invitation link to choose your look.' };
+  }
+  const admin = createAdminClient();
+  const [guestRes, eventRes, standIn] = await Promise.all([
+    admin
+      .from('guests')
+      .select(`${ENTOURAGE_COLUMNS}, gender, attire`)
+      .eq('guest_id', session.guest_id)
+      .eq('event_id', eventId)
+      .maybeSingle(),
+    admin.from('events').select('dress_code_config, role_palette').eq('event_id', eventId).maybeSingle(),
+    // 🧍 A guest standing in for a role holder picks within THAT role's dress code (the hub offers it so): the same
+    // reading as their invitation. A refused read is null — they pick as themselves.
+    readGuestStandIn(admin, eventId, { guest_id: session.guest_id }),
+  ]);
+  const g = guestRes.data as ({ role?: GuestRole | null; attire?: unknown } & Parameters<typeof guestNamePartsOf>[0]) | null;
+  const ev = eventRes.data as { dress_code_config?: unknown; role_palette?: unknown } | null;
+  if (guestRes.error || eventRes.error || !g || !ev) {
+    return { ok: false, message: 'We couldn’t reach your invitation just now. Please try again.' };
+  }
+  const place = seatLookPlaceOfGuest({
+    role: effectiveRoleOf({ role: g.role ?? 'guest', extra_roles: [] }, standIn.standingInFor),
+    dressCodeConfig: ev.dress_code_config ?? null,
+    palette: resolveDisplayPalette(sanitizeRolePalette(ev.role_palette)),
+    person: { ...guestNamePartsOf(g), attire: g.attire },
+  });
+  const look = { ...sanitizeSeatLook(picked, place.role, place.code), picked: true };
+  const { error } = await admin
+    .from('guests')
+    .update({ seat_look: seatLookToStored(look) })
+    .eq('guest_id', session.guest_id)
+    .eq('event_id', eventId);
+  if (error) return { ok: false, message: 'We couldn’t save your look just now. Please try again.' };
+  await everyCopyIsNowStale(eventId);
+  revalidatePath(routes.dashboard.seating.index(eventId));
+  revalidatePath(routes.dashboard.guests.index(eventId));
+  return { ok: true, look };
 }

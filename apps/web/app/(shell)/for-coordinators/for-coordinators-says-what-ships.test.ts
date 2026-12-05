@@ -79,7 +79,6 @@ const FALSE_CLAIMS: readonly { claim: RegExp; why: string }[] = [
   },
   { claim: /coming soon|\bComing\b/i, why: 'owner: never write "Coming" — the page waits for the feature instead' },
   { claim: /whisper/i, why: 'the coordinator whisper is ruled, not built (lib/chat-whisper.ts is the hosts’ own); the drawing: "must not go live before whisper does"' },
-  { claim: /Trusted partner/i, why: 'the rename is ruled, not built — the app says "preferred supplier" and "Trusted by"' },
   { claim: /first paid booking/i, why: 'an invite counts after the supplier’s first COMPLETED booking (INVITE_INFO)' },
   { claim: /Refer a supplier/i, why: 'the app calls it "Invite a supplier" (INVITE_SHEET_TITLE)' },
   { claim: /Patiktok|Music Maker/i, why: 'never on this page (brief, 20 Nov)' },
@@ -176,7 +175,7 @@ test('"Budget and Photos are view at most" is read from the coordinator’s acce
 
 test('every call to action is the coordinator door of the supplier sign-up', () => {
   assert.ok(existsSync(join(APP, 'open-shop', 'page.tsx')), '/open-shop is gone');
-  assert.match(PAGE, /const START = '\/open-shop\?as=coordinator';/);
+  assert.match(PAGE, /const START = onSiteHref\(doorOpenShopHref\('coordinator'\), siteOrigin\(\)\);/);
   assert.equal((PAGE.match(/href=\{START\}/g) ?? []).length, 2, 'the hero and the close each open the coordinator door');
   // 🚪 Owner 19 Nov (COORDINATOR ONBOARDING, Door C): a bare /open-shop here is the self-serve door, the wrong one.
   assert.equal((PAGE.match(/href="\/open-shop"/g) ?? []).length, 0, 'a /for-coordinators button opens the self-serve door, not the coordinator one');
@@ -244,7 +243,7 @@ test('the switches are read with the gates the features themselves use, and fail
     assert.ok(reader.includes(gate), `_claims.server.ts does not read ${gate}`);
   }
   assert.equal((reader.match(/\.catch\(\(\) => false\)/g) ?? []).length, 3, 'a DB-read switch is not failing closed');
-  assert.match(PAGE, /const \[on, prices, fee\] = await Promise\.all\(\[\s*readClaimSwitches\(\),/, 'the page does not read the live switches');
+  assert.match(PAGE, /const \[on, prices, fee, door\] = await Promise\.all\(\[\s*readClaimSwitches\(\),/, 'the page does not read the live switches');
 });
 
 test('a switched item shows only when its switch is on; an unswitched one always shows', () => {
@@ -259,10 +258,12 @@ test('a switched item shows only when its switch is on; an unswitched one always
 
 // ── THE DAY-OF TOOLS ARE "FREE" ONLY WHILE THE GATE SAYS SO ───────────────────────────────────────────
 
-test('the hero and the day’s ⓘ say the day-of tools are free only while they are', () => {
-  assert.match(PAGE, /\{on\.dayOfFree \? 'Coordinator tools are free on every plan\. No end date\.' : 'Free to start\. No card needed\.'\}/);
-  assert.match(PAGE, /\{on\.dayOfFree \? 'The day-of tools are free on every plan, with no end date\. ' : null\}/);
-  assert.equal((PAGE.match(/free on every plan/g) ?? []).length, 2, 'a "free on every plan" line is not behind the gate');
+test('the hero and the day’s ⓘ say the day-of tools are included only while they are — and promise no end date', () => {
+  // L9 P5 (brand.md claim 3): "free on every plan, no end date" was a price promise; the line now says "included".
+  // L4b (owner, 27 Nov): "Free to start" leaves every marketing line, so the gated-off hero says only "No card needed."
+  assert.match(PAGE, /\{on\.dayOfFree \? 'Coordinator tools are included on every plan\.' : 'No card needed\.'\}/);
+  assert.match(PAGE, /\{on\.dayOfFree \? 'The day-of tools come with every plan\. ' : null\}/);
+  assert.doesNotMatch(PAGE, /no end date|free on every plan/i, 'a price promise is back on /for-coordinators');
 });
 
 test('dayOfFree asks the same two questions the floor-command paywall asks', () => {
@@ -290,4 +291,9 @@ test('the sample service card is the LIVE card (ServiceFace + CardBadgeRow), nev
   assert.match(PAGE, /<ServiceFace\b/);
   assert.match(PAGE, /<CardBadgeRow\b/);
   assert.doesNotMatch(PAGE, /fc-sf-(g|cv|t|p|s|in|no|b)\b/, 'a hand-drawn service card is back');
+});
+
+test('the closing part says "Trusted partners" through the app\u2019s own word (owner 19 Nov; built: TRUSTED_PARTNERS)', () => {
+  assert.match(PAGE, /<p className="fc-kick2">\{TRUSTED_PARTNERS\}<\/p>/);
+  assert.doesNotMatch(WORDS, /preferred suppliers?/i, 'the page still says "preferred supplier"');
 });

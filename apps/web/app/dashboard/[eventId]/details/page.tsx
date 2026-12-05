@@ -1,3 +1,5 @@
+import { LogoDetailsRow } from '../_components/logo-door';
+import { logoTileFace, type LogoTileRow } from '@/lib/logo-tile';
 import { getCurrentUser } from '@/lib/auth';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { OneCodeUnderGetIn } from '@/app/dashboard/[eventId]/studio/papic/_components/one-code';
@@ -48,7 +50,7 @@ import { computeVatFromBase } from '@/lib/receipts';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { formatPhp, formatPhpRounded } from '@/lib/php';
 import { LastSeenCapture } from '@/app/_components/last-seen/last-seen-capture';
-import { formatCount } from '@/lib/format-number';
+import { countNoun, formatCount } from '@/lib/format-number';
 import { eventHubOwnership } from '@/lib/couple-website-pro';
 import { readEventPoolStatus } from '@/lib/papic-event-pool';
 import { INVITE_THEMES, resolveInviteTheme } from '@/lib/invite-themes';
@@ -84,6 +86,7 @@ import {
 import { HubDraftDock } from '../website/_components/hub-draft-dock';
 import { readHomeGuide } from '../_components/details-guide-home-card';
 import { PutAwayCard } from './_components/put-away-card';
+import { mayPutAwayEvent } from '@/lib/event-put-away';
 import { PeopleWithAccess } from './_components/people-with-access';
 import { RecordFold } from './_components/record-fold';
 import { SupplierChangesRow } from './_components/supplier-changes-row';
@@ -164,7 +167,9 @@ export default async function EventDetailsPage({
         'setnayan_ai_active, planning_mode, rsvp_ask_config, love_story, dress_code_config, special_message, ' +
         'std_film_ceremony_name, std_film_venue_name, venue_name, ' +
         // 🗂 The onboarding's last answers, each in its own column (owner 2026-10-02).
-        'papic_on, gifts_on, logo_wanted, cover_photo_wanted',
+        'papic_on, gifts_on, logo_wanted, cover_photo_wanted, ' +
+        // 🪪 The logo row's thumbnail ("Your logo", 3 Dec 2026) — the logo guests see.
+        'monogram_custom_svg, monogram_uploaded_svg',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -187,11 +192,14 @@ export default async function EventDetailsPage({
   const now = new Date();
   const budgetTruth = isBudgetTruthEnabled();
 
-  const [profile, viewer, budgetAccess] = await Promise.all([
+  const [profile, viewer, budgetAccess, mayPutAway] = await Promise.all([
     resolveProfile(str('event_type') ?? 'wedding'),
     fetchEventViewer(supabase, eventId, user.id),
     resolveBudgetVisibility(supabase, eventId, user.id),
+    mayPutAwayEvent(supabase, eventId, user.id),
   ]);
+  // 🚪 A non-host gets the layout's own answer, never a crash — the entitlement client's own host rule (`viewer.hostsEvent`).
+  if (!viewer.hostsEvent) notFound();
   /*
     ⚙ THE COUPLE'S EVENT DETAILS IS HOME'S ⚙ EVENT SETTINGS NOW (owner 2026-10-30, verbatim: *"no. that shoud be
     inside home settings"* → *"move them all in the event settings"* → *"it was already supposed to be gone because the
@@ -283,7 +291,7 @@ export default async function EventDetailsPage({
           ),
       moneyHidden || !budgetTruth ? Promise.resolve(null) : settle(resolveEventMoney(supabase, eventId)),
       moneyHidden || budgetTruth ? Promise.resolve(null) : settle(fetchBudgetSnapshot(supabase, eventId)),
-      settle(eventHubOwnership(await eventEntitlementClient(eventId), eventId)),
+      settle(eventEntitlementClient(eventId).then((ent) => eventHubOwnership(ent, eventId))),
       readEventPoolStatus(admin, eventId),
       /* 💾 The Event Hub draft — what the couple changed and has not applied.
          A draft that cannot be read shows the live values (no "waiting" marks). */
@@ -617,7 +625,17 @@ export default async function EventDetailsPage({
               tool={maker ? `${base}/launch?open=main-background` : null}
               waiting={waiting('landing_page_hero_image_url')}
             />
-            <Row row="logo" label="Logo / monogram" value={str('monogram_text')} tool={maker ? `${base}/launch?tool=logo` : null} />
+            {/* 🪪 The row opens "Your logo" (download · send to suppliers — owner 3 Dec 2026, drawing v2); the studio is one tap
+                further, the sheet's Change your logo. */}
+            <div data-record-row="logo" data-opens-tool="">
+              <LogoDetailsRow
+                eventId={eventId}
+                face={logoTileFace(e as LogoTileRow)}
+                label="Logo / monogram"
+                notSet={<span className="font-normal text-ink/40">{NOT_SET_YET}</span>}
+                tool={maker ? `${base}/launch?tool=logo` : null}
+              />
+            </div>
             <Row
               row="music"
               fact="music"
@@ -905,7 +923,7 @@ export default async function EventDetailsPage({
                   !poolRead.ok
                     ? COULD_NOT_LOAD
                     : pool.applies
-                      ? `${formatCount(pool.remainingPoints)} of ${formatCount(pool.totalPoints)} credits left`
+                      ? `${formatCount(pool.remainingPoints)} of ${countNoun(pool.totalPoints, 'credit', 'credits')} left`
                       : 'Not added'
                 }
               />
@@ -957,14 +975,16 @@ export default async function EventDetailsPage({
         ) : null}
       </div>
 
-      {/* ── Put this away — last and quiet, as shipped. ── */}
-      <div data-section="put-away">
-        <PutAwayCard
-          eventId={eventId}
-          archived={Boolean(e.archived)}
-          eventName={typeof e.display_name === 'string' && e.display_name.trim() ? e.display_name : 'this event'}
-        />
-      </div>
+      {/* ── Put this away — last and quiet, as shipped; only for someone its writer lets put it away (A2-H10). ── */}
+      {mayPutAway ? (
+        <div data-section="put-away">
+          <PutAwayCard
+            eventId={eventId}
+            archived={Boolean(e.archived)}
+            eventName={typeof e.display_name === 'string' && e.display_name.trim() ? e.display_name : 'this event'}
+          />
+        </div>
+      ) : null}
       </PartEditGate>
     </section>
     </LastSeenCapture>

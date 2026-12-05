@@ -35,7 +35,8 @@ test('1 · two windows, chosen inside each card, built once from the same reads'
   assert.match(car, /const \[wins, setWins\] = useState<Partial<Record<CardKey, GrowthWindow>>>\(\{\}\);/, 'the window is not per card');
   assert.match(
     car,
-    /\{ '30': graphSpecsFor\(\{ view: props\.view, graphs: props\.graphs\['30'\], win: '30' \}\), '12': graphSpecsFor\(\{ view: props\.view, graphs: props\.graphs\['12'\], win: '12' \}\) \}/,
+    // (walkthrough 29 Nov, item 2: each window also carries the shop's review totals, read with the store graphs.)
+    /\{\s*'30': graphSpecsFor\(\{ view: props\.view, graphs: props\.graphs\['30'\], win: '30'(?:, reviewTotals: [^}]+)? \}\),\s*'12': graphSpecsFor\(\{ view: props\.view, graphs: props\.graphs\['12'\], win: '12'(?:, reviewTotals: [^}]+)? \}\),?\s*\}/,
     'both windows are not built up front — a switch would refetch',
   );
   assert.doesNotMatch(read(PAGE), /GrowthWindowScope|initialWindow/, 'a page-wide window is back');

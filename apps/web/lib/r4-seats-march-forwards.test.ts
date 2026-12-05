@@ -214,10 +214,10 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
   const { renderGuestsScreen, guestRow } = await import('../app/dashboard/[eventId]/guests/_components/render-guests-screen');
   const guests = [guestRow(), guestRow({ rsvp_status: 'attending' } as never)];
   const list = await renderGuestsScreen({ guests, views: GUESTS_VIEWS });
-  // 🎚 ONE TOP ROW (owner 2026-10-30, *"The menu does not work properly"*, superseding slice 2's segmented row): the row
-  // is ONE ▾ naming the view ("Guests · List"), its menu listing every view; every view is still an address.
+  // 🎚 ONE TOP ROW (owner 2026-10-30), its `View ▾` retired 1 Dec 2026 (simpler event dashboard, frame G1): the row names
+  // the PLACE — `Guests · Seats`, Guests pressed; Map is Show & sort's "Look", March is in ⚙. Every view is still an address.
   const first = list.slice(list.indexOf('data-first-row=""'), list.indexOf('data-guests-view-rounds', list.indexOf('data-first-row=""')));
-  assert.match(first, /data-guests-pin-menu=""[^]*?>Guests · List</, 'the row does not name the view in its ▾');
+  assert.match(first, /data-pill-selector="guests-places"[^]*?aria-pressed="true"[^>]*data-seg="guests"/, 'the row does not name the place it is on');
   assert.doesNotMatch(list, /data-guests-segmented|data-guests-seg=/, 'the segmented Guests | Seats | March row is back');
   for (const v of GUESTS_VIEWS) assert.equal(parseGuestsView(guestsViewHref('e1', v).split('gview=')[1]?.split('&')[0] ?? null), v, `${v} is no longer an address`);
   assert.match(list, /data-guest-rows=""/, 'anti-vacuity: the List drew no rows');
@@ -228,7 +228,7 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
     const other = view === 'seats' ? 'march' : 'seats';
     assert.doesNotMatch(html, new RegExp(`data-shipped-maker="${other}"`), `${view}: the other maker is mounted before it is opened`);
     assert.match(html, new RegExp(`data-guests-view-body="${view}"[^>]*><div data-shipped-maker="${view}"`), `${view}: the page's maker is not drawn`);
-    assert.match(html, new RegExp(`data-guests-pin-menu=""[^]*?>${view === 'seats' ? 'Seats · 2D' : 'March'}</`), `${view}: the row does not name it`);
+    assert.match(html, new RegExp(`aria-pressed="true"[^>]*data-seg="${view}"`), `${view}: the row does not name it`);
     assert.doesNotMatch(html, /data-guest-rows=""/, `${view}: the list is drawn under the maker`);
     // ⇅ R4 slice 1: the screen's thumb seat is drawn under every view — for a maker it is the EMPTY slot the maker portals
     // THE ThumbRow into (guests-lens.tsx), never the List's own row.
@@ -248,10 +248,12 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
   assert.match(page, /bodies=\{bodies\}/);
   // …and a switch is a client switch: the view row's press is handled in place, the address follows (`replaceState`).
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
-  // 🎚 20 Nov (Guests redesign § 8): the ▾ picks a PLACE, which opens on its last look — still in place, never a navigation.
-  assert.match(screen, /onPick=\{\(k\) => \{\s*if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else pickView\(/, 'a ▾ pick navigates (a server round trip) instead of switching in place');
+  // 🎚 1 Dec 2026 (simpler event dashboard): Guests · Seats picks a PLACE, which opens on its last look — still in place,
+  // never a navigation (20 Nov's rule, kept).
+  assert.match(screen, /onPick=\{\(k\) => \{\s*if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else openGuests\(\);/, 'a place pick navigates (a server round trip) instead of switching in place');
+  assert.match(screen, /const openGuests = \(\) => pickView\(/);
   // ⇅ …carrying the shared Show · Group by · Sort with it (lib/guests-filter.ts), so a switch keeps what is shown.
-  assert.match(screen, /const at = guestsViewHref\(eventId, v, \{ seat: v === 'seats' \? seatOfMode\(seat \?\? seatMode\) : null \}\);\s*window\.history\.replaceState\(window\.history\.state, '', hrefWithGuestsFilter\(at, filterRef\.current\)\);/);
+  assert.match(screen, /const at = guestsViewHref\(eventId, v, \{ seat: v === 'seats' \? seatOfMode\(seat \?\? seatMode\) : null \}\);\s*window\.history\.replaceState\(null, '', hrefWithGuestsFilter\(at, filterRef\.current\)\);/);
   assert.match(page, /<GuestsMarch eventId=\{eventId\} \/>/);
 });
 
@@ -286,8 +288,12 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   // 🎚 20 Nov (§ 8): Seats' modes are the look round at the thumb (the lens's `lookRound`), not lines of the ▾.
   assert.match(scr, /const lookKeys = gview === 'seats' \? seatModes\.map\(/, 'the look round does not list Seats’ modes');
   assert.match(ed, /const studioHead = studioSeat && !inGuests \?/, 'Guests draws the old "Seat plan · 2D ▾" head');
-  assert.match(ed, /createPortal\(<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>, lens\.toolsSlot\)/, 'Seats’ Edit · ⋯ have no home in the top row');
-  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => onSelectViewRef\.current\(m\), show3D \}\)/, 'the plan does not tell the top row its mode');
+  // 🪜 2 Dec (seat plan in three steps, drawing `seat_plan_simple_2026-12-02`): in Guests the rounds are ⚙ + Share (the ⋯ is
+  // gone; Edit / Done moved into the steps strip). Other surfaces keep Edit · ⋯.
+  assert.match(ed, /<SeatPlanToolRounds\s+settings=\{seatSettings\}\s+share=\{stepEditing \? undefined : seatShare\}/, 'Seats’ ⚙ · Share have no home in the top row, or Share stays while editing');
+  assert.match(ed, /<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>/, 'Edit · ⋯ lost their home off the steps');
+  assert.match(ed, /lens\.toolsSlot,\s*\)/, 'the rounds are not portalled into the top row');
+  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing \}\)/, 'the plan does not tell the top row its mode');
   assert.match(ed, /\{isPhone \|\| inGuests \? null : \(\s*<CommandBar>/, 'the desk command bar (its pill segment) is drawn in Guests');
   // ⇅ R4 slice 1: the thumb row is THE shared ThumbRow (guests-seats), drawn into the Guests screen's seat — ⇕ on the
   // list · Search guests · ⇅ (Show + the people) · ＋ Add ▾ with the plan's own placeables. Rules live in the head's ⋯.

@@ -1,0 +1,318 @@
+/**
+ * my-list.ts — THE RULES OF MY LIST, the Suppliers cart (owner 3 Dec 2026, "Approve it"; DECISION_LOG 2026-12-03
+ * "OWNER APPROVED"; drawing `prototypes/suppliers_simplest_2026-12-02/` S7 · E1 · E4).
+ *
+ *   Photo & Video 4                                   [Compare]
+ *     Alon Films       🔒 Pay the reservation fee        ★  ›
+ *     Habi Photo Co.   Quote in · ₱…                      ☆  ›
+ *     Lente Co.        Asked · waiting                    ☆  ›
+ *   Florist 2
+ *     Hardin Florals   Not asked yet                      ★  ›
+ *   Booked 3 · Casa Verde, Hain Catering…
+ *   1 not asked yet                     [Ask your set for a quote]
+ *
+ * Pure: no React, no database. It decides NOTHING about money — an amount on a line is the quote the standing already
+ * carries (`lib/supplier-standing.ts`, the one ladder), the set's total is the shell's tally (`lib/suppliers-shell.ts`),
+ * and "booked" is the bench's own `isBookedView` (`BOOKED_EVENT_VENDOR_STATUSES` underneath). Every rule here is run
+ * by `my-list.test.ts`.
+ */
+import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
+import type { SupplierStanding } from './supplier-standing';
+import { isBookedView } from './booked-status';
+import { THREAD_STAGE_LABEL } from './vendor-thread-stage';
+import { isUnavailableOnDate } from './bench-card-actions';
+import { askEndedOf, askLine, coupleAskEndedLine } from './booking-ask-words';
+import type { LockRequestState } from './lock-request-state';
+import { routes } from './routes';
+import { formatPhp } from './php';
+import { formatCount } from './format-number';
+import { joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
+
+/** Where one supplier stands, as the cart says it — one per row, in this order of weight. */
+export type ListState = 'booked' | 'to_pay' | 'quote_in' | 'asked' | 'not_asked';
+
+/** The drawing's colour per state, as a JOB (the component maps each to a token): orange = pay now · green = a
+ *  quote is in · amber = waiting · grey = not asked. */
+export const LIST_STATE_TONE: Readonly<Record<ListState, 'pay' | 'good' | 'wait' | 'quiet'>> = {
+  to_pay: 'pay',
+  quote_in: 'good',
+  asked: 'wait',
+  not_asked: 'quiet',
+  booked: 'good',
+};
+
+export type ListRow = {
+  vendorId: string;
+  name: string;
+  photoUrl: string | null;
+  tile: string;
+  /** The plan group a ★ is kept under (`event_build_picks.plan_group_id`). Null → this row cannot carry a ★. */
+  planGroupId: string | null;
+  state: ListState;
+  /** The one status line ("Quote in · ₱12,000", "Not asked yet"). */
+  line: string;
+  /** In the set (★). A locked deal or a booking is in the set already and cannot be taken out (the README's Q5). */
+  starred: boolean;
+  starLocked: boolean;
+  /** Where a press goes: the card while nobody asked, the chat once asked, the Pay page while a fee waits. */
+  href: string;
+  /** The marketplace shop — what Ask for a quote writes to. Null for a supplier added by hand (no shop to ask). */
+  marketplaceVendorId: string | null;
+  /** The chat — where the row's unread count is read from (the bench's own `benchUnreadFrom`). */
+  threadId: string | null;
+  /** The supplier's calendar says they are taken on the date: "Taken on Dec 12" under the line (calendar truth). */
+  takenOn: string | null;
+  /** A supplier the couple added by hand: where their claim link stands (`supplierInviteStatus`). `unread` = the read
+   *  failed — said, never drawn as no link. Null → not a self-added row, or no link sent. */
+  link: { key: string; line: string; tone: 'warn' | 'danger' | 'ok' } | 'unread' | null;
+  /** A self-added supplier: what the couple typed is their record, not a booking (owner 2026-10-10). */
+  ownRecord: string | null;
+  /** Their quote, when one is in (`quoteOf`) — the figure S8 and the set strip read; null = no quote yet. */
+  quotePhp: number | null;
+};
+
+export type ListGroup = { tile: string; label: string; rows: ListRow[] };
+
+export type MyListView = {
+  /** Categories with a supplier still in play, in the bench's own order. */
+  groups: ListGroup[];
+  /** The Booked row at the end: every booked supplier, by name. */
+  booked: ListRow[];
+  /** Everyone on the list (the switch's badge). */
+  count: number;
+  /** Who the checkout asks: the ★ ones not asked yet, or — with no ★ yet — everyone not asked yet (Q4). */
+  askTargets: ListRow[];
+  /** Is there a set yet (any ★, a booking counts)? */
+  hasSet: boolean;
+};
+
+/** The words — the drawing's, said once. */
+export const LIST_WORDS = {
+  notAsked: 'Not asked yet',
+  asked: 'Asked · waiting',
+  quoteIn: 'Quote in',
+  toPay: 'Pay the reservation fee',
+  booked: THREAD_STAGE_LABEL.booked,
+  askSet: 'Ask your set for a quote',
+  askAll: 'Ask both for a quote',
+  noSet: 'Star one per category to build your set.',
+  noPrices: 'No prices yet',
+  unread: 'Couldn’t read',
+  estimate: 'estimate',
+  takenThatDay: 'Booked that day',
+  empty: 'Your list is empty',
+  emptyLine: 'Add the service cards you like. Then ask them for a quote in one press.',
+  goFind: 'Go to the Find',
+} as const;
+
+/** The quote amount the standing carries — the stage segment's own figure, never computed here. */
+export function quoteOf(standing: SupplierStanding | null | undefined): number | null {
+  for (const s of standing?.segments ?? []) if (s.kind === 'stage' && s.stage === 'quoted') return s.amountPhp;
+  return null;
+}
+
+function quotedIn(standing: SupplierStanding | null | undefined): boolean {
+  if (standing?.needsYou) return true;
+  return (standing?.segments ?? []).some((s) => s.kind === 'stage' && s.stage === 'quoted');
+}
+
+/** One supplier's state. Booking outranks a fee due; a fee due outranks a quote; a quote outranks a wait. */
+export function listStateOf(args: {
+  v: Pick<ShortlistVendor, 'status' | 'threadId'>;
+  standing: SupplierStanding | null | undefined;
+  payDue: boolean;
+}): ListState {
+  if (args.payDue) return 'to_pay';
+  if (isBookedView(args.v)) return 'booked';
+  if (quotedIn(args.standing)) return 'quote_in';
+  if (args.v.threadId) return 'asked';
+  return 'not_asked';
+}
+
+export function listLineOf(state: ListState, quotePhp: number | null): string {
+  switch (state) {
+    case 'to_pay':
+      return LIST_WORDS.toPay;
+    case 'booked':
+      return LIST_WORDS.booked;
+    case 'quote_in':
+      return quotePhp != null ? `${LIST_WORDS.quoteIn} · ${formatPhp(quotePhp)}` : LIST_WORDS.quoteIn;
+    case 'asked':
+      return LIST_WORDS.asked;
+    default:
+      return LIST_WORDS.notAsked;
+  }
+}
+
+/**
+ * The row's line, saying how a booking ask stands in the words Build and the supplier's card use (owner 2026-10-10:
+ * "ask, agree, decline, lapse, withdraw all show on both pages in the same words"). A booking or a fee due outranks
+ * the ask; an ask that ended outranks a quote, because the quote is no longer what is next.
+ */
+export function askAwareLineOf(state: ListState, lockState: LockRequestState | null | undefined, quotePhp: number | null): string {
+  if (state === 'booked' || state === 'to_pay') return listLineOf(state, quotePhp);
+  const ended = askEndedOf(lockState);
+  if (ended) return coupleAskEndedLine(ended);
+  if (lockState === 'requested') return askLine('requested', 'couple');
+  return listLineOf(state, quotePhp);
+}
+
+/** One press per row: what is next for this supplier. */
+export function listHrefOf(args: {
+  eventId: string;
+  state: ListState;
+  v: Pick<ShortlistVendor, 'vendorId' | 'threadId' | 'href'>;
+  cardHref: string | null;
+  payHref: string | null;
+}): string {
+  const { eventId, state, v } = args;
+  if (state === 'to_pay' && args.payHref) return args.payHref;
+  if (state === 'booked') return routes.dashboard.vendors.workspace(eventId, v.vendorId);
+  if (v.threadId) return routes.dashboard.messages.detail(eventId, v.threadId);
+  return args.cardHref ?? v.href;
+}
+
+export function buildMyList(args: {
+  eventId: string;
+  folders: readonly ShortlistFolder[];
+  standings: Readonly<Record<string, SupplierStanding>>;
+  /** vendor_id → the Pay page (`teamRows`' own pay action — the one derivation). */
+  payHrefByVendorId: Readonly<Record<string, string>>;
+  /** The ★ picks (`event_build_picks`). */
+  starredVendorIds: ReadonlySet<string>;
+  /** vendor_id → the grown card's address (`?service=`), when the supplier has a card. */
+  cardHrefByVendorId?: Readonly<Record<string, string | null>>;
+  /** "Taken on Dec 12" (`takenOnWords`) on a committed day; null → the bench's own fallback words. */
+  takenOnLabel?: string | null;
+  /** The claim links' read (`readInviteStatusByVendorId`): null = refused, undefined = not read. */
+  inviteStatusByVendorId?: InviteStatusByVendorId;
+  /** Suppliers whose own service card is up (`serviceCardByVendorId`) — "Now on Setnayan — their own card" is only
+   *  true once it exists. */
+  ownCardVendorIds?: ReadonlySet<string>;
+}): MyListView {
+  const groups: ListGroup[] = [];
+  const booked: ListRow[] = [];
+  const seen = new Set<string>();
+  for (const f of args.folders) {
+    for (const t of f.tiles) {
+      const rows: ListRow[] = [];
+      for (const v of t.vendors) {
+        if (seen.has(v.vendorId)) continue;
+        seen.add(v.vendorId);
+        const standing = args.standings[v.vendorId];
+        const payHref = args.payHrefByVendorId[v.vendorId] ?? null;
+        const state = listStateOf({ v, standing, payDue: payHref != null });
+        const locked = state === 'booked' || state === 'to_pay';
+        const row: ListRow = {
+          vendorId: v.vendorId,
+          name: v.name,
+          photoUrl: v.photoUrl,
+          tile: t.tile,
+          planGroupId: v.planGroupId,
+          state,
+          line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing)),
+          starred: locked || args.starredVendorIds.has(v.vendorId),
+          starLocked: locked,
+          href: listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
+          marketplaceVendorId: v.marketplaceVendorId,
+          threadId: v.threadId,
+          // A booking outranks the calendar: only a supplier still in play is said to be taken.
+          // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
+          takenOn: state !== 'booked' && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
+          link: linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true),
+          ownRecord: v.marketplaceVendorId == null ? ownRecordLine(state === 'booked') : null,
+          quotePhp: quoteOf(standing),
+        };
+        if (state === 'booked') booked.push(row);
+        else rows.push(row);
+      }
+      if (rows.length > 0) groups.push({ tile: t.tile, label: t.label, rows });
+    }
+  }
+  const all = [...groups.flatMap((g) => g.rows), ...booked];
+  const hasSet = all.some((r) => r.starred);
+  const notAsked = groups.flatMap((g) => g.rows).filter((r) => r.state === 'not_asked' && r.marketplaceVendorId != null);
+  const askTargets = hasSet ? notAsked.filter((r) => r.starred) : notAsked;
+  return { groups, booked, count: all.length, askTargets, hasSet };
+}
+
+/** A self-added row's link line — the bench's rule: a hand-added supplier, or one who joined through the link. */
+export function linkOf(
+  v: Pick<ShortlistVendor, 'vendorId' | 'marketplaceVendorId'>,
+  statuses: InviteStatusByVendorId | undefined,
+  hasOwnCard: boolean,
+): ListRow['link'] {
+  if (statuses === undefined) return null;
+  if (statuses === null) return v.marketplaceVendorId == null ? 'unread' : null;
+  const s = statuses[v.vendorId];
+  if (!s) return null;
+  if (v.marketplaceVendorId != null && s.key !== 'joined') return null;
+  return { key: s.key, line: s.key === 'joined' ? joinedLine(hasOwnCard) : s.line, tone: s.tone };
+}
+
+/** "1 not asked yet" — beside the checkout. */
+export function notAskedWords(n: number): string {
+  return `${formatCount(n)} not asked yet`;
+}
+
+/** "Booked 3 · Casa Verde, Hain Catering…" — the Booked row's own line. */
+export function bookedRowWords(booked: readonly Pick<ListRow, 'name'>[]): string {
+  const names = booked.slice(0, 2).map((r) => r.name).join(', ');
+  return `${formatCount(booked.length)} · ${names}${booked.length > 2 ? '…' : ''}`;
+}
+
+/** The checkout's words (Q4): a set asks its ★; no set asks everyone not asked yet. */
+export function askWords(hasSet: boolean, n: number): string {
+  if (hasSet) return LIST_WORDS.askSet;
+  if (n === 2) return LIST_WORDS.askAll;
+  return `Ask ${formatCount(n)} for a quote`;
+}
+
+/** The facts line under the title: "2 quotes in · 1 to pay" — read from the rows My list draws. Nothing waiting → null. */
+export function listWaitsWords(view: Pick<MyListView, 'groups'>): string | null {
+  const rows = view.groups.flatMap((g) => g.rows);
+  const quotes = rows.filter((r) => r.state === 'quote_in').length;
+  const pay = rows.filter((r) => r.state === 'to_pay').length;
+  const parts = [
+    quotes > 0 ? `${formatCount(quotes)} ${quotes === 1 ? 'quote' : 'quotes'} in` : null,
+    pay > 0 ? `${formatCount(pay)} to pay` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/* ── THE SET STRIP'S TOTAL (drawing S7) ─────────────────────────────────── */
+
+/** "₱… of your ₱… budget" — the set's total against the event's ONE budget target. */
+export type SetStripTotal = {
+  /** The figure, or a sentence when there is none — never ₱0. */
+  words: string;
+  /** Marked "estimate": a ★ counted at a quote or a "from" (not agreed), or a price missing. */
+  estimate: boolean;
+};
+
+/**
+ * The strip's total line. `knownPhp` is the tally's (`buildTally`: booked at what was agreed, each ★ not booked yet
+ * at its quote, else its card's "from"). `budgetPhp` is `events_host.estimated_budget_centavos` in pesos — null when
+ * none is set, 'unread' when the read failed (said, never "no budget"). Nothing priced → "No prices yet", never ₱0.
+ */
+export function setStripTotalOf(args: {
+  knownPhp: number;
+  unpriced: number;
+  budgetPhp: number | null | 'unread';
+  /** A ★ not booked yet is in the total. */
+  hasCandidates: boolean;
+}): SetStripTotal {
+  const budget =
+    args.budgetPhp === 'unread'
+      ? `budget: ${LIST_WORDS.unread}`
+      : args.budgetPhp != null
+        ? args.knownPhp > 0
+          ? `of your ${formatPhp(args.budgetPhp)} budget`
+          : `your budget ${formatPhp(args.budgetPhp)}`
+        : 'no budget set';
+  const words =
+    args.knownPhp > 0
+      ? `${formatPhp(args.knownPhp)}${args.budgetPhp != null && args.budgetPhp !== 'unread' ? ' ' : ' · '}${budget}`
+      : `${LIST_WORDS.noPrices} · ${budget}`;
+  return { words, estimate: args.knownPhp > 0 && (args.hasCandidates || args.unpriced > 0) };
+}

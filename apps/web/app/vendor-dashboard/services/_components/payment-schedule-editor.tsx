@@ -22,9 +22,11 @@
 
 import { useState } from 'react';
 import { CalendarClock, Check, Plus, Trash2, ArrowUp, ArrowDown, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { ActionButton } from '@/components/action-button';
+import { routes } from '@/lib/routes';
 import { InfoTip } from '@/app/_components/info-tip';
-import { ChosenRow, TypedRow } from '@/app/_components/form-row';
+import { ChosenRow, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 // Aliased, not relative: the field-parity scan (`canvas-field-parity.test.ts`) walks relative imports, and this shared
@@ -271,6 +273,14 @@ export function PaymentScheduleEditor({
                   data="pay-plan"
                 />
               ) : null}
+              {/* 🧩 Ready-made plans live in the Toolkit (Toolkit templates drawing frame 2, "More in the Toolkit"). */}
+              <Link
+                href={routes.vendorDashboard.shop.store.shelf('payment_plans')}
+                className="sn-press inline-flex min-h-11 items-center text-sn-base font-semibold text-[rgb(var(--color-link))]"
+                data-pay-plan-toolkit=""
+              >
+                More in the Toolkit
+              </Link>
             </div>
           ) : null}
         </>
@@ -378,7 +388,6 @@ export function PaymentScheduleEditor({
                       step={1}
                       value={r.value}
                       onChange={(e) => update(i, { value: e.target.value })}
-                      placeholder={r.amount_kind === 'percent' ? 'e.g. 50' : 'e.g. 10000'}
                       className="input-field font-bold tabular-nums"
                     />
                   </label>
@@ -409,7 +418,6 @@ export function PaymentScheduleEditor({
                       value={r.due_offset_days}
                       onChange={(e) => update(i, { due_offset_days: e.target.value })}
                       disabled={r.due_anchor === ''}
-                      placeholder={r.due_anchor === 'before_event' ? 'e.g. 30' : 'e.g. 7'}
                       className="input-field tabular-nums disabled:cursor-not-allowed disabled:opacity-50"
                     />
                   </label>
@@ -454,27 +462,20 @@ export function PaymentScheduleEditor({
                       </InfoTip>
                     </div>
 
-                    <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                      <input
-                        type="checkbox"
-                        checked={r.downpayment_non_refundable}
-                        onChange={(e) =>
-                          update(i, { downpayment_non_refundable: e.target.checked })
-                        }
-                        className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                      />
-                      <span>First payment is non-refundable</span>
-                    </label>
-
-                    <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                      <input
-                        type="checkbox"
-                        checked={r.no_show_forfeit}
-                        onChange={(e) => update(i, { no_show_forfeit: e.target.checked })}
-                        className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                      />
-                      <span>A no-show forfeits the first payment</span>
-                    </label>
+                    {/* 🔘 The house yes/no switch (form-row `SwitchRow`), not a browser checkbox (screenshot fixes, 2 Dec
+                        2026). It posts nothing itself: the hidden `item_*` fields above carry the answer. */}
+                    <SwitchRow
+                      name="First payment is non-refundable"
+                      on={r.downpayment_non_refundable}
+                      onChange={(on) => update(i, { downpayment_non_refundable: on })}
+                      data="pay-non-refundable"
+                    />
+                    <SwitchRow
+                      name="A no-show forfeits the first payment"
+                      on={r.no_show_forfeit}
+                      onChange={(on) => update(i, { no_show_forfeit: on })}
+                      data="pay-no-show"
+                    />
 
                     <label className="block space-y-1">
                       <span className={FIELD_LABEL}>
@@ -487,7 +488,6 @@ export function PaymentScheduleEditor({
                         step={1}
                         value={r.refund_window_days}
                         onChange={(e) => update(i, { refund_window_days: e.target.value })}
-                        placeholder="e.g. 7 — leave blank for none"
                         className="input-field tabular-nums"
                       />
                     </label>
@@ -502,7 +502,6 @@ export function PaymentScheduleEditor({
                         maxLength={2000}
                         value={r.cancellation_terms}
                         onChange={(e) => update(i, { cancellation_terms: e.target.value })}
-                        placeholder="e.g. The reservation first payment secures your date and is non-refundable. If you cancel within 7 days of booking, the first payment is returned in full."
                         className="input-field"
                       />
                     </label>
@@ -555,25 +554,20 @@ export function PaymentScheduleEditor({
           {(plan || saveName.trim()) && applyChoices.length > 0 ? (
             <fieldset className="space-y-1" data-pay-plan-apply="">
               <legend className={SECTION_LABEL}>Use on other cards</legend>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={applyChoices.every((c) => applyTo.includes(c.id))}
-                  onChange={(e) => setApplyTo(e.target.checked ? applyChoices.map((c) => c.id) : [])}
-                  className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                />
-                <span>All cards</span>
-              </label>
+              <SwitchRow
+                name="All cards"
+                on={applyChoices.every((c) => applyTo.includes(c.id))}
+                onChange={(on) => setApplyTo(on ? applyChoices.map((c) => c.id) : [])}
+                data="pay-plan-apply-all"
+              />
               {applyChoices.map((c) => (
-                <label key={c.id} className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                  <input
-                    type="checkbox"
-                    checked={applyTo.includes(c.id)}
-                    onChange={(e) => setApplyTo((cur) => (e.target.checked ? [...cur, c.id] : cur.filter((x) => x !== c.id)))}
-                    className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                  />
-                  <span>{c.title}</span>
-                </label>
+                <SwitchRow
+                  key={c.id}
+                  name={c.title}
+                  on={applyTo.includes(c.id)}
+                  onChange={(on) => setApplyTo((cur) => (on ? [...cur, c.id] : cur.filter((x) => x !== c.id)))}
+                  data="pay-plan-apply-card"
+                />
               ))}
               {applyTo.map((id) => (
                 <input key={id} type="hidden" name="pay_plan_apply_to" value={id} />

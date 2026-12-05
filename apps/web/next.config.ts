@@ -4,6 +4,7 @@ import { withSentryConfig } from '@sentry/nextjs';
 import { sentrySourcemapsCanUpload } from './lib/sentry-sourcemaps-can-upload';
 import { findLayoutAnchors, oneCopyPerLayoutGroups } from './lib/one-copy-per-layout';
 import { keepWebpackCache } from './lib/build-webpack-cache';
+import { noindexHeaderRules } from './lib/staging-locks';
 
 function getHostnameFromEnv(url: string | undefined): string | null {
   if (!url) return null;
@@ -238,7 +239,11 @@ const CSP_REPORT_ONLY = [
   // the r2.dev host. A future custom domain would still be an ADD, not a swap,
   // because the dev URL is currently the ONLY public path to the bucket —
   // disabling it before a custom domain is Active blacks out 1.11 GB of media.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.r2.cloudflarestorage.com https://media.setnayan.com https://pub-37d64fe618584c2981a88610a55dd439.r2.dev https://*.vercel-insights.com https://cdn.jsdelivr.net https://storage.googleapis.com ipc: http://ipc.localhost",
+  // 💳 2026-12-01 (owner, DECISION_LOG 723109bc): Maya Vault tokenises a supplier's card IN THE BROWSER, straight at
+  // Maya (its rule: "Card tokenization… MUST be client-side"), so the number never reaches our server. Both of Maya's
+  // payment hosts (sandbox and live) — `MAYA_VAULT_BROWSER_HOSTS` in lib/maya-vault.ts, held equal by
+  // lib/the-card-goes-straight-to-maya.test.ts.
+  "connect-src 'self' https://pg-sandbox.paymaya.com https://pg.paymaya.com https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.r2.cloudflarestorage.com https://media.setnayan.com https://pub-37d64fe618584c2981a88610a55dd439.r2.dev https://*.vercel-insights.com https://cdn.jsdelivr.net https://storage.googleapis.com ipc: http://ipc.localhost",
   // 🔴 ADDED 2026-08-11. This directive was MISSING ENTIRELY, and its absence was
   // a live outage scheduled for whenever someone enforces this draft: with no
   // `frame-src`, frames fall back to `default-src 'self'`, so EVERY embed on the
@@ -715,6 +720,12 @@ const nextConfig: NextConfig = {
         source: '/.well-known/apple-app-site-association',
         headers: [{ key: 'Content-Type', value: 'application/json' }],
       },
+      // 🔒 STAGING LOCK (c) — every published build that is not production (a Vercel preview or development
+      // deployment, the final-check staging copy, any STAGING=1 build) answers `X-Robots-Tag: noindex, nofollow` on
+      // every path, so no search engine lists it. Here and never in middleware. Production (VERCEL_ENV=production)
+      // gets no rule at all, and the rule carries a belt: it never fires on setnayan.com or a subdomain of it,
+      // whatever VERCEL_ENV says (lib/staging-locks.ts).
+      ...noindexHeaderRules(process.env),
     ];
   },
   // v2.1 keynote static decks · CLAUDE.md 2026-05-28 11th row "v2.1
@@ -759,6 +770,15 @@ const nextConfig: NextConfig = {
         destination: '/help/how-are-vendors-verified',
         permanent: true,
       },
+      // 2026-11-27 — L9 P30 (docs/brand.md word rule: "supplier", never "vendor" in a reader-visible URL). Four help
+      // answers took supplier slugs; the old addresses land on the same answer instead of a 404.
+      { source: '/help/verified-filipino-wedding-vendors-no-commission', destination: '/help/verified-filipino-wedding-suppliers', permanent: true },
+      { source: '/help/sign-up-as-vendor', destination: '/help/sign-up-as-supplier', permanent: true },
+      { source: '/help/track-vendor', destination: '/help/track-supplier', permanent: true },
+      { source: '/help/start-thread-with-vendor', destination: '/help/start-thread-with-supplier', permanent: true },
+      // 2026-11-27 — L9 P29 (owner): the word rule says Logo Maker, never Monogram, so the public Logo Maker preview
+      // lives at /palogo; /monogram answers with a server redirect there.
+      { source: '/monogram', destination: '/palogo', permanent: true },
       /*
         2026-09-01 — THREE EXPLAINERS BECAME ONE. `/why-setnayan`,
         `/how-it-works` and `/features` each answered part of "what is this and
@@ -859,6 +879,23 @@ export default withSentryConfig(nextConfig, {
   widenClientFileUpload: true,
   // Skip the Sentry logger to shrink the client bundle.
   disableLogger: true,
+  // ⚡ Sentry 10 is heavier on the Maker's first load (scripts/check-maker-js-budget.mjs), so the SDK sheds what we
+  // never use. Tracing STAYS (tracesSampleRate in deferred-observability.tsx and sentry.server/edge.config.ts), so no
+  // `excludeTracing`. Replay stays too, masked and on signed-in screens only: it records no iframe and no shadow DOM,
+  // and without the bundled compression worker it sends its events uncompressed (Sentry falls back to a plain buffer
+  // when no worker URL exists: `createEventBuffer` in @sentry/replay).
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+  // 🗺 No route manifest in the client. Sentry 10 writes EVERY app route (with its regex) into the root chunk every
+  // page loads (`globalThis._sentryRouteManifest`): measured ~38 KB raw, ~5 KB gzipped, almost all of the upgrade's
+  // cost to the Maker's first load. Sentry 8 never sent it, so this keeps today's behaviour; it also stops publishing
+  // the full route list (admin paths included) in a public bundle. The cost: a sampled browser trace is named by its
+  // URL, not its route pattern.
+  routeManifestInjection: false,
   // Vercel cron monitors are off — we'll opt in per-cron later if needed.
   automaticVercelMonitors: false,
   // Don't generate full source maps until a SENTRY_AUTH_TOKEN exists to upload

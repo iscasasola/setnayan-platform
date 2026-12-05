@@ -55,7 +55,10 @@ test('1 · the viewer’s clock is compared by offset — one clock, no "your ti
 
 test('1 · the widget says "your time" ONCE, and only when the clocks differ', () => {
   const src = stripComments(read(join(SLUG, '_components', 'schedule-widget.tsx')));
-  assert.equal(src.match(/your time/gi)?.length ?? 0, 1, '"your time" is said per row again');
+  // 🌏 2026-12-03: the widget no longer carries the words at all — the venue's time is the time, and the viewer's own is a
+  // second line built by `viewerTimeLine` (lib/schedule.ts), asked ONLY when the clocks differ (and never for a Time-TBA row).
+  assert.equal(src.match(/your time/gi)?.length ?? 0, 0, '"your time" is written into the widget per row again');
+  assert.match(src, /inViewerClock && b\.time_tba !== true \? viewerTimeLine\(/, 'the second line is not gated on the clocks differing');
   assert.match(src, /inViewerClock \? \(/, 'the "your time" line is not gated on the clocks differing');
   assert.match(src, /const isNext = showUpNext &&/, '"Up next" is shown weeks before the day');
 });

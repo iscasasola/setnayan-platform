@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { storyGate } from '@/lib/story-opens-when-untold';
@@ -27,6 +27,7 @@ import { deskIsClear, percentDecided } from '@/lib/story-desk';
 import { loadDesk } from './_lib/load-desk';
 import { hostUserId } from './_lib/host-authority';
 import { TheDesk } from './_components/the-desk';
+import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
 import { siteUrl } from '@/lib/social/urls';
@@ -93,6 +94,8 @@ export default async function EditorialEditorPage({
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !event) notFound();
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   /*
     ── THE STORY OPENS WHEN THE CELEBRATION IS UNTOLD ────────────────────────
@@ -315,7 +318,9 @@ export default async function EditorialEditorPage({
      a slower path, never a lost photo. */
   let addsManyAtOnce = isPro;
   if (!addsManyAtOnce) {
-    addsManyAtOnce = await eventSkuActive(await eventEntitlementClient(eventId), eventId, EVENT_PLUS_SKU).catch(() => false);
+    addsManyAtOnce = await eventEntitlementClient(eventId)
+      .then((ent) => eventSkuActive(ent, eventId, EVENT_PLUS_SKU))
+      .catch(() => false);
   }
 
   /* 💎 TRIED FREE, ASKED AT APPLY. A couple without Pro who wrote a moment's
@@ -354,11 +359,14 @@ export default async function EditorialEditorPage({
     not take the shipped editor down with it.
   */
   let desk: Awaited<ReturnType<typeof loadDesk>> | null = null;
+  // E-05 (final check): a desk that could not load is SAID, never just absent.
+  let deskReadFailed = false;
   if (await hostUserId(eventId)) {
     try {
       desk = await loadDesk(eventId);
     } catch {
       desk = null;
+      deskReadFailed = true;
     }
   }
 
@@ -403,10 +411,13 @@ export default async function EditorialEditorPage({
     cards: [],
     overrides: [],
   };
+  // E-05 (final check): a refused chapters read hides the panel, so it is SAID — a non-Papic event (no cards) is not.
+  let chaptersReadFailed = false;
   try {
     chapterCards = await loadEditorialChaptersForEditor(eventId);
   } catch {
     chapterCards = { cards: [], overrides: [] };
+    chaptersReadFailed = true;
   }
 
   /*
@@ -624,6 +635,9 @@ export default async function EditorialEditorPage({
           gone. Reload before writing again &mdash; saving now would replace them.
         </p>
       ) : null}
+
+      {deskReadFailed ? <ReadRefusedNotice what="your story desk" partial className="mb-4" /> : null}
+      {chaptersReadFailed ? <ReadRefusedNotice what="your day’s chapters" partial className="mb-4" /> : null}
 
       <EditorialEditor
         eventId={eventId}

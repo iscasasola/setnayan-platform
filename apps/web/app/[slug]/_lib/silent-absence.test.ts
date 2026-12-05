@@ -252,7 +252,7 @@ test('the seat pass never blames the guest for a read that failed', () => {
   // third read got found.
   assert.match(
     SEAT,
-    /const \{ data: guestRow, error: guestErr \}/,
+    /const \{ data: guestRowAsTyped, error: guestErr \}/,
     'the seat pass guest read discards its error — a blip tells the ticket holder to go and get a ticket',
   );
   assert.match(SEAT, /if \(guestErr\) return/, 'the error is bound but never acted on');
@@ -268,13 +268,15 @@ test('the seat pass never blames the guest for a read that failed', () => {
 test('a failed read never renders as "the floor plan is on its way"', () => {
   // That sentence is a claim about the COUPLE'S progress. Produced by our own
   // outage it is simply untrue, and the guest cannot act on it.
+  // (A4-34, 25 Nov: both pages read through the guest-safe seat-plan reader, `fetchPublicTables`, which throws on a refused read;
+  // each page catches it into its own honest answer. 27 Nov: the read also names each table — `guestTablesWithShownNames`,
+  // lib/table-auto-name.server.ts — and that read throws on a refusal too.)
   assert.match(
     SEAT,
-    /const \{ data, error \} = await admin[\s\S]{0,400}?from\('event_tables'\)/,
+    /try \{\s*return \{ rows: await guestTablesWithShownNames\(admin, eventId, await fetchPublicTables\(admin, eventId\)\), failed: false \};\s*\} catch \{\s*return \{ rows: \[\], failed: true \};/,
     'seat: the tables read discards its error',
   );
-  assert.match(SEAT, /failed: Boolean\(error\)/, 'seat: the failure is not reported to the caller');
-  assert.match(FIND_TABLE, /error: tablesErr/, 'find-my-table: the tables read discards its error');
+  assert.match(FIND_TABLE, /\} catch \(e\) \{\s*tablesErr = e;/, 'find-my-table: the tables read discards its error');
   assert.match(
     FIND_TABLE,
     /if \(assignmentErr \|\| tablesErr\)/,

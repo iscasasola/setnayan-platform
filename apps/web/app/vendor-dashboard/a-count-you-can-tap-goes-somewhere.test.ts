@@ -35,7 +35,7 @@ const stats = () => stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/_
 
 test('every headline count on Today has a destination', async () => {
   const { TODAY_STAT_HREFS, todayStatsOf } = await import('./_components/today-stats');
-  const ids = todayStatsOf({ views: 1, inquiries: 1, booked: 1, portfolio: { used: 1, free: 50 }, toComeInPhp: 1 }).map((x) => x.id);
+  const ids = todayStatsOf({ views: 1, inquiries: 1, booked: 1, portfolio: { used: 1 }, toComeInPhp: 1 }).map((x) => x.id);
   assert.deepEqual(ids, ['views', 'inquiries', 'booked', 'portfolio', 'money']);
   for (const id of ids) assert.ok(TODAY_STAT_HREFS[id], `the ${id} stat goes nowhere`);
   // Each is drawn as ONE link to its own place — never a button that does nothing, never a tile with no door.
@@ -46,8 +46,11 @@ test('every headline count on Today has a destination', async () => {
     assert.equal(s.figure, null, `${s.id}: a figure over an unread read`);
     assert.equal(s.line, 'couldn’t load');
   }
-  // The page hands the stats in from the one view.
-  assert.match(stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/_components/supplier-today-screen.tsx'), 'utf8')), /<TodayStats stats=\{view\.stats\} \/>/);
+  // Five tabs (owner 1 Dec 2026): the five stats are not on Today any more (they live in Shop › Business); the component
+  // keeps its own destinations above, and Today must not mount it.
+  for (const rel of ['app/vendor-dashboard/page.tsx', 'app/vendor-dashboard/_components/supplier-today-screen.tsx', 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx']) {
+    assert.doesNotMatch(stripComments(readFileSync(join(WEB, rel), 'utf8')), /<TodayStats\b/, `${rel} mounts the stats on Today`);
+  }
 });
 
 test('the destinations exist as routes', async () => {
@@ -72,9 +75,9 @@ test('the money number goes to the money — Payday', async () => {
 
 test('each Coming-up row opens its customer — the list under the numbers links too', () => {
   const s = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx'), 'utf8'));
-  const coming = s.slice(s.indexOf('data-today-coming-up'));
+  // Five tabs (owner 1 Dec 2026): the Coming-up list left Today (it lives on Clients); Today draws no such block.
+  assert.doesNotMatch(s, /data-today-coming-up/, 'a Coming-up list is back on Today');
   // The row is the shared hairline row now (`TodayRow`, one <Link>).
-  assert.match(coming, /<TodayRow key=\{row\.id\} href=\{row\.href\}/, 'a Coming-up row is drawn but goes nowhere');
   const rowFn = s.slice(s.indexOf('export function TodayRow('));
   assert.match(rowFn, /<Link href=\{href\} className=\{`home-row[^`]*`\}/, 'the shared row is not a link');
   // …and every Coming-up row the assembly builds carries its door: a Setnayan booking its customer card, a booking

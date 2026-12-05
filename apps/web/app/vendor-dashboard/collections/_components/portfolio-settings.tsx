@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { CheckSquare, ChevronRight } from 'lucide-react';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { DatesRow } from '../../customers/_components/dates-row';
-import { walletRowTitle } from '@/lib/shop-wallet';
 import { portfolioCountLabel } from '@/lib/portfolio-count-label';
 import { COLLECTION_SECTION_NAME as SECTION_NAME, WHO_BADGE, collectionRows, type CollectionsInput } from '@/lib/supplier-collections';
 import { draftLine, pruneDraft, withDraft, type PageSaved } from '@/lib/supplier-page-draft';
@@ -30,15 +29,12 @@ export const SHOW_NONE = 'none';
  *   · 🔑 THE PAGE DROPDOWN IS A PAGE DRAFT CHANGE, NOT A SAVE — the same browser draft Your page applies (`usePageDraft`),
  *     so nothing reaches couples until Apply on Your page: "Shown on your page after Apply", word for word as before.
  *   · Show plays: ONE dropdown (approved (5)) — it was the ✓ circle on every row. The ▶ stays in the thumb row's menu.
- * THE SHOP'S FREE ROOM — as shipped: "12 of 50 free photos" and the rule in the uploader's words; the shop wallet;
- * Storage plans NOT ON SALE YET (no price shown or typed). ✂ No "What Show includes" toggles (map row 70 INVENTED).
+ * THE SHOP'S PHOTOS — "12 photos" and the rule in the uploader's words (no count since 2026-11-23: storage is the only
+ * limit); Storage plans NOT ON SALE YET (no price shown or typed). ✂ No "What Show includes" toggles (map row 70 INVENTED).
  * 🔒 collections/the-portfolio-is-collections.test.ts · website/your-page-applies-once.test.ts
  */
 export function PortfolioSettings({
   photos,
-  free,
-  allowanceUnread,
-  walletBalance,
   cover = false,
   vendorId,
   input,
@@ -47,13 +43,11 @@ export function PortfolioSettings({
   picked,
   onPick,
   onPlay = null,
+  onSelectPhotos = null,
 }: {
   /** Drawn on the Portfolio band: the cover's ink (`MenuSettingsButton`'s own `cover` look). */
   cover?: boolean;
   photos: number;
-  free: number;
-  allowanceUnread: boolean;
-  walletBalance: number | null;
   vendorId: string;
   input: CollectionsInput;
   saved: PageSaved;
@@ -63,6 +57,8 @@ export function PortfolioSettings({
   onPick: (key: string | null) => void;
   /** ▶ Play the picked album full screen. `null` = nothing picked yet (the button waits, greyed). */
   onPlay?: (() => void) | null;
+  /** ✋ SELECT PHOTOS (owner 3 Dec 2026, answer 5: the phone's other door into select mode, besides the hold). */
+  onSelectPhotos?: (() => void) | null;
 }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
@@ -70,7 +66,6 @@ export function PortfolioSettings({
   const shown = withDraft(saved, draft);
   const rows = collectionRows({ ...input, page: { ...input.page, shown: shown.sections.portfolio } });
   const waiting = draftLine(draft, saved);
-  const nf = (x: number) => x.toLocaleString('en-PH');
 
   const togglePage = (next: boolean) => {
     if (next === shown.sections.portfolio) return;
@@ -81,6 +76,31 @@ export function PortfolioSettings({
   return (
     <MenuSettingsButton menu="portfolio" open={open} onOpenChange={setOpen} cover={cover}>
       <div className="px-4 pb-6 pt-1" data-portfolio-settings="">
+        {onSelectPhotos ? (
+          // ✋ The Memories ⚙'s own row (`data-memories-select-start`): "All albums" rises in select mode.
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              // The menu closes by stepping Back through its own history entry, and that Back lands a moment later.
+              // "All albums" rising before it lands would be closed by it, so rise once it has landed (or shortly).
+              let done = false;
+              const go = () => {
+                if (done) return;
+                done = true;
+                window.removeEventListener('popstate', go);
+                window.setTimeout(onSelectPhotos, 0);
+              };
+              window.addEventListener('popstate', go);
+              window.setTimeout(go, 400);
+            }}
+            className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left"
+            data-portfolio-select-start=""
+          >
+            <CheckSquare aria-hidden className="h-5 w-5 flex-none text-ink/60" strokeWidth={1.9} />
+            <span className="block text-sn-lg font-medium text-ink">Select photos</span>
+          </button>
+        ) : null}
         {waiting ? (
           <Link
             href="/vendor-dashboard/website"
@@ -153,10 +173,9 @@ export function PortfolioSettings({
         <div className="divide-y divide-ink/10">
           <DatesRow
             data="portfolio-free"
-            title={allowanceUnread ? 'Couldn’t read your photo allowance' : portfolioCountLabel(photos, free)}
-            line={`The first ${nf(free)} are free. After that each photo uses 1 Papic credit from your shop wallet — paid once, kept while your shop exists. Taking one off frees a free spot.`}
+            title={portfolioCountLabel(photos)}
+            line="No limit on portfolio photos — your plan’s storage is the only one. Taking one off frees its space."
           />
-          <DatesRow data="portfolio-wallet" title={walletRowTitle(walletBalance)} line={walletBalance == null ? 'Couldn’t read your wallet just now' : 'Pays for photos past your free room'} />
           <DatesRow data="portfolio-storage" title="Storage plans" line="Not on sale yet" />
         </div>
       </div>

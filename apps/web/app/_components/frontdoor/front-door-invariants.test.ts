@@ -210,7 +210,8 @@ test('no rail row opens /explore any more, and no category group comes back', ()
 const REGISTRY_NAMED_ROWS = [
   // `find` left this table 2026-10-23: the signed-out "Find suppliers" row is the
   // owner's 2026-10-01 words and renders only signed out, where no registry applies.
-  { railKey: 'events', slot: 'customer.account.events' },
+  // 🔁 `events` left this table 2 Dec 2026 (owner, "MY HOME SIMPLER: YES TO ALL 10"): the rail's small "Events" door
+  // under Home is retired — Home IS the events list — so no row renders `RAIL_SLOT.events` through the registry.
   { railKey: 'alaala', slot: 'customer.account.library' },
 ] as const;
 
@@ -254,8 +255,11 @@ for (const row of REGISTRY_NAMED_ROWS) {
    The whole page is written against this. `null` must reach a "couldn't load"
    branch, and must never be coerced with `?? 0` on the way to the screen. */
 test('a count that failed to load renders words, not a zero', () => {
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER, drawing frame 9): the rail's doors under Home carry no number any more, so the shell
+  // draws no count — and if one ever comes back, it must come back with its null → "couldn't load" branch.
+  const drawsACount = /<[A-Z]\w*\s+value=\{account\.(eventCount|alaalaCount)\}/.test(SHELL_CODE);
   assert.ok(
-    /value === null/.test(SHELL_CODE) && /couldn/.test(SHELL_CODE),
+    !drawsACount || (/value === null/.test(SHELL_CODE) && /couldn/.test(SHELL_CODE)),
     'the rail must have a null → "couldn\'t load" branch',
   );
   // 🔄 2026-11-16: the feed's count text (New uploads' "N ours · N theirs") retired with New uploads. What survives is

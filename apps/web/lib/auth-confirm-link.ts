@@ -29,6 +29,7 @@
  */
 
 import { homeSegHref } from './home-segments';
+import { doorOpenShopHref, doorShopHomeHref, type Door } from './door-map';
 
 /**
  * OTP types `/auth/confirm` will accept.
@@ -134,14 +135,8 @@ export function deadLinkLanding(next: string): string {
   return `/login?${q.toString()}`;
 }
 
-/** The sign-in card's words for a dead link — plain, and naming the one control that fixes it. */
-export const DEAD_LINK_WORDS = {
-  line: 'That link has expired or was already used. Send yourself a new one — it opens on any device.',
-  button: 'Send a new link',
-  pending: 'Sending…',
-  sent: 'Open the newest email from Setnayan — its link works on your phone or your computer.',
-  needEmail: 'Type the email you signed up with.',
-} as const;
+/** The sign-in card's words for a dead link: kept in a leaf module so the client card never pulls this file. */
+export { DEAD_LINK_WORDS } from './dead-link-words';
 
 /**
  * 🏠 WHERE A SIGN-IN LANDS WHEN IT NAMES NO DESTINATION OF ITS OWN (`/`) — THE ONE RULE, FOR EVERY DOOR.
@@ -151,7 +146,8 @@ export const DEAD_LINK_WORDS = {
  * "HOME PAGE v3 APPROVED" — "the supplier's Home opening on Shop with one 'Open the Shop dashboard' door"):
  *   · a host / guest / admin → Home on its Events section, `?hub=1` — so the board's auto-jump into a single
  *     wedding and its empty-console bounce never carry them off the profile page;
- *   · a supplier (a coordinator is a supplier account) → Home on its Shop section.
+ *   · a supplier (a coordinator is a supplier account) → the same Home (Unihome v5, 23 Nov, supersedes "opening on Shop");
+ *     the shop is Home's Shop part with its "Open shop dashboard" door.
  * Both addresses are Home's own (`homeSegHref`), never spelled here.
  *
  * Every door goes through this: the password sign-in (`signInDestination`, lib/sign-in-landing.ts, which delegates
@@ -162,7 +158,25 @@ export const DEAD_LINK_WORDS = {
  * W1-B25 (16 Nov) sent a supplier's link to /vendor-dashboard to keep it off the Events board's empty state; Home on
  * Shop keeps that (the Shop section never runs the board) and is the profile page the 22 Nov ruling names.
  */
-export function landingForAccount(next: string, accountType: string | null | undefined): string {
+export function landingForAccount(
+  next: string,
+  accountType: string | null | undefined,
+  /**
+   * 🚪 ARRIVED THROUGH A BUSINESS DOOR (supplier.setnayan.com / coordinator.setnayan.com — lib/doors.ts, owner 24 Nov
+   * 2026; asked by `/auth/door`). `hasShop`: the account owns or is on a shop; `null` = the shop list could not be
+   * read, so the account type decides. A shop → the supplier dashboard; no shop → the shop set-up on the SAME account
+   * (Coordination already picked on the coordinator door) — never a second account.
+   */
+  at?: { door: Door; hasShop: boolean | null } | null,
+): string {
   if (next !== '/') return next;
-  return accountType === 'vendor' ? homeSegHref('shop') : homeSegHref('events');
+  if (at) {
+    const business = at.hasShop ?? accountType === 'vendor';
+    return business ? doorShopHomeHref() : doorOpenShopHref(at.door);
+  }
+  // 🏠 UNIHOME (owner, DECISION_LOG 2026-11-23 "UNIHOME v5 APPROVED", built #8239): ONE signed-in Home for the whole
+  // account, its Shop a part of that page ("Open shop dashboard"). A supplier used to land on `?seg=shop` — the full
+  // old Shop section — so a supplier who also hosts (the App Review account) never saw their events. Every account
+  // type now lands on Home's top; `accountType` still decides the door branch above.
+  return homeSegHref('events');
 }

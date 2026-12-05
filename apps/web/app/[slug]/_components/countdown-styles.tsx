@@ -29,6 +29,7 @@ export function CountdownBigNumber({
   targetIso,
   bare = false,
   kit = null,
+  foot = null,
 }: {
   label: ReactNode;
   remaining: CountdownReading | null;
@@ -36,6 +37,8 @@ export function CountdownBigNumber({
   bare?: boolean;
   /** 🕯 The scene's Accent (`<KitSlot slot="countdown">`), drawn as the card's first child — every style draws it. */
   kit?: ReactNode;
+  /** 🔜 A line at the card's foot (`CountdownWidget` `foot`) — every style draws it. */
+  foot?: ReactNode;
 }) {
   const day = calendarDay(targetIso);
   return (
@@ -61,6 +64,7 @@ export function CountdownBigNumber({
           {weekdayName(day.weekday)}, {day.day} {monthName(day.month)} {day.year}
         </p>
       ) : null}
+      {foot}
     </section>
   );
 }
@@ -74,6 +78,7 @@ export function CountdownCalendar({
   targetIso,
   bare = false,
   kit = null,
+  foot = null,
 }: {
   label: ReactNode;
   remaining: CountdownReading | null;
@@ -81,6 +86,8 @@ export function CountdownCalendar({
   bare?: boolean;
   /** 🕯 The scene's Accent (`<KitSlot slot="countdown">`), drawn as the card's first child — every style draws it. */
   kit?: ReactNode;
+  /** 🔜 A line at the card's foot (`CountdownWidget` `foot`) — every style draws it. */
+  foot?: ReactNode;
 }) {
   const month = monthWeeks(targetIso);
   return (
@@ -133,6 +140,7 @@ export function CountdownCalendar({
         {remaining ? `${remaining.days} ${remaining.days === 1 ? 'day' : 'days'}` : '–– days'}{' '}
         {two(remaining?.hours)}:{two(remaining?.minutes)}:{two(remaining?.seconds)}
       </p>
+      {foot}
     </section>
   );
 }
@@ -142,7 +150,7 @@ export function CountdownCalendar({
  * (`.el[data-el=countdown][data-preset="3"|"4"]`): the count in one uppercase line between
  * accent rules, and the days inside a filled circle.
  */
-export function CountdownLine({ label, remaining, bare = false, kit = null }: { label: ReactNode; remaining: CountdownReading | null; bare?: boolean; kit?: ReactNode }) {
+export function CountdownLine({ label, remaining, bare = false, kit = null, foot = null }: { label: ReactNode; remaining: CountdownReading | null; bare?: boolean; kit?: ReactNode; foot?: ReactNode }) {
   const d = remaining?.days;
   return (
     <section data-scene-card={bare ? 'bare' : 'own'} data-scene-style="line" className={`${sceneCardClass('countdown', bare)} text-center`}>
@@ -155,11 +163,12 @@ export function CountdownLine({ label, remaining, bare = false, kit = null }: { 
         <span aria-hidden className="mx-2 text-gild">·</span>
         {remaining ? remaining.minutes : '––'} min
       </p>
+      {foot}
     </section>
   );
 }
 
-export function CountdownCircle({ label, remaining, bare = false, kit = null }: { label: ReactNode; remaining: CountdownReading | null; bare?: boolean; kit?: ReactNode }) {
+export function CountdownCircle({ label, remaining, bare = false, kit = null, foot = null }: { label: ReactNode; remaining: CountdownReading | null; bare?: boolean; kit?: ReactNode; foot?: ReactNode }) {
   return (
     <section data-scene-card={bare ? 'bare' : 'own'} data-scene-style="circle" className={`${sceneCardClass('countdown', bare)} text-center`}>
       {kit}
@@ -168,12 +177,13 @@ export function CountdownCircle({ label, remaining, bare = false, kit = null }: 
         <span className="font-pahina text-6xl font-light leading-none tabular-nums">{remaining ? String(remaining.days) : '––'}</span>
         <span className="mt-1 font-sans text-xs uppercase tracking-[0.2em] text-cream/80">{remaining?.days === 1 ? 'day' : 'days'}</span>
       </div>
+      {foot}
     </section>
   );
 }
 
 /** The prototype's countdown preset 2: the days large at the left, the label and "days to go" beside them. */
-export function CountdownOffset({ label, remaining, bare = false, kit = null }: { label: ReactNode; remaining: CountdownReading | null; bare?: boolean; kit?: ReactNode }) {
+export function CountdownOffset({ label, remaining, bare = false, kit = null, foot = null }: { label: ReactNode; remaining: CountdownReading | null; bare?: boolean; kit?: ReactNode; foot?: ReactNode }) {
   return (
     <section data-scene-card={bare ? 'bare' : 'own'} data-scene-style="offset" className={sceneCardClass('countdown', bare)}>
       {kit}
@@ -184,6 +194,7 @@ export function CountdownOffset({ label, remaining, bare = false, kit = null }: 
           <span className="mt-1 block font-pahina text-2xl text-terracotta">{remaining?.days === 1 ? 'day to go' : 'days to go'}</span>
         </span>
       </div>
+      {foot}
     </section>
   );
 }

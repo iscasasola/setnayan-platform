@@ -30,6 +30,7 @@
  * Words: supplier, never vendor (in anything a person reads). Plain data only — no icons, no React.
  */
 
+import { envFlagEnabled } from '@/lib/env-flag';
 import { claimScore, type AdminParams, type AdminTab, type AdminView } from './admin-tabs';
 
 export type AdminPlaceKey = 'focus' | 'work' | 'money' | 'people' | 'catalogue' | 'insights' | 'setup';
@@ -41,6 +42,11 @@ export type AdminPageView = AdminView & {
   olds?: readonly string[];
   /** A heading inside the page's own dropdown (Queue's Kind ▾ is grouped as the Work landing draws it). */
   kindGroup?: string;
+  /**
+   * The view keeps its home (and its forward) but no menu offers it: its page is flag-dark and answers 404.
+   * A8·F-5 (final check 25 Nov): "Live Watch channels" sat in the Setup menu with its flag off.
+   */
+  notInMenus?: boolean;
 };
 
 export type AdminMergedPage = {
@@ -111,7 +117,6 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
       v('chat-flags', 'Chat flags', '/admin/work?view=chat-flags', { kindGroup: 'Reports & safety', queue: 'chat-flags', olds: ['/admin/chat-flags'] }),
       v('repost', 'Repost watch', '/admin/work?view=repost', { kindGroup: 'Reports & safety', queue: 'repost-watch', olds: ['/admin/repost-watch'] }),
       v('integrity', 'Integrity watch', '/admin/work?view=integrity', { kindGroup: 'Reports & safety', queue: 'integrity-watch', olds: ['/admin/integrity-watch'] }),
-      v('ai-abuse', 'AI abuse', '/admin/work?view=ai-abuse', { kindGroup: 'Reports & safety', queue: 'concierge-abuse', olds: ['/admin/concierge-abuse'] }),
       v('reviews', 'Review appeals', '/admin/work?view=reviews', { kindGroup: 'Reviews & writing', queue: 'reviews', olds: ['/admin/reviews'] }),
       v('editorial', 'Editorial', '/admin/work?view=editorial', {
         kindGroup: 'Reviews & writing',
@@ -327,7 +332,9 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
       v('website-media', 'Website media', '/admin/studio?tab=website-media', { kindGroup: 'Templates & media', olds: ['/admin/website-media'] }),
       v('hub-music', 'Hub music', '/admin/studio?tab=hub-music', { kindGroup: 'Templates & media', olds: ['/admin/hub-music'] }),
       v('songs', 'Songs', '/admin/studio?tab=songs', { kindGroup: 'Templates & media', match: ['/admin/studio?tab=songs', '/admin/songs'] }),
-      v('real-stories', 'Real Stories (retired)', '/admin/studio?tab=real-stories', {
+      // L7 · D4: only the public /realstories hub retired (16 Nov, it forwards to Discover). Featuring here still feeds
+      // the front door (`lib/front-door-editorials.ts`), so the tool keeps its plain name (owner 27 Nov).
+      v('real-stories', 'Real Stories', '/admin/studio?tab=real-stories', {
         kindGroup: 'Stories & social',
         match: ['/admin/studio?tab=real-stories', '/admin/real-stories'],
       }),
@@ -342,6 +349,9 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
         queue: 'social-queue',
         match: ['/admin/studio?tab=social-queue', '/admin/social-queue'],
       }),
+      // 📣 Walkthrough 4 (1 Dec 2026): with no view of its own, `?tab=facebook-ads` fell to the bare `/admin/studio`
+      // match and the header read "Studio · Website" over the Facebook ads surface.
+      v('facebook-ads', 'Facebook ads', '/admin/studio?tab=facebook-ads', { kindGroup: 'Stories & social' }),
     ],
   },
   {
@@ -422,7 +432,11 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
         olds: ['/admin/email-delivery'],
         match: ['/admin/switches?view=email', '/admin/email-delivery', '/admin/settings?tab=notifications', '/admin/notifications'],
       }),
-      v('live-watch', 'Live Watch channels', '/admin/switches?view=live-watch', { olds: ['/admin/live-studio-channels'] }),
+      v('live-watch', 'Live Watch channels', '/admin/switches?view=live-watch', {
+        olds: ['/admin/live-studio-channels'],
+        // Same flag as the page's own `notFound()` (`liveStudioRoamEnabled`, lib/live-studio-roam.ts).
+        notInMenus: !envFlagEnabled(process.env.NEXT_PUBLIC_LIVE_STUDIO_ROAM_ENABLED),
+      }),
       v('colours', 'Colours', '/admin/switches?view=colours', { olds: ['/admin/colours'] }),
     ],
   },

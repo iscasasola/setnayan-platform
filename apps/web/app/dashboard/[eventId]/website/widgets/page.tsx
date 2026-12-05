@@ -1,8 +1,9 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { publicEventPath } from '@/lib/public-event-url';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, GripVertical, Lock, Pencil, Sparkles, Wand2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -91,22 +92,29 @@ export default async function WidgetsEditorPage({
   const search = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
 
-  const { data: event } = await supabase
+  const { data: event, error: eventReadError } = await supabase
     .from('events')
     .select(`event_id, display_name, slug, event_type, ${SECTION_CONTENT_EVENT_COLUMNS}`)
     .eq('event_id', eventId)
     .maybeSingle();
 
+  // E-16 (final check): a refused read used to bounce the couple to Home as if the page did not exist. It is a
+  // failure: the error page says so and offers Try again.
+  if (eventReadError) throw new Error("Couldn't read this event just now.");
   if (!event) redirect(`/dashboard/${eventId}`);
 
   // 🔒💎 The Pro rows' mark follows the event's MEASURED Event Pro — a
   // padlock until it is owned, a diamond after (owner 2026-09-25). A failed
   // read is "not owned": it can only show a padlock, never open a paid door.
   const [ownsPro, storeShell] = await Promise.all([
-    eventCoupleWebsiteProActive(await eventEntitlementClient(eventId), eventId).catch(() => false),
+    eventEntitlementClient(eventId)
+      .then((ent) => eventCoupleWebsiteProActive(ent, eventId))
+      .catch(() => false),
     isStoreShellRequest(),
   ]);
   const proMark = paidMarkState({ owns: ownsPro, storeShell });
@@ -188,7 +196,7 @@ export default async function WidgetsEditorPage({
         null)
     : null;
   const previewUrl = previewGuest?.qr_token && event.slug
-    ? `/${event.slug}?invite=${encodeURIComponent(previewGuest.qr_token)}`
+    ? `${publicEventPath(event.slug)}?invite=${encodeURIComponent(previewGuest.qr_token)}`
     : null;
 
   // Per-widget content presence — the SAME signals the guest site reads (see

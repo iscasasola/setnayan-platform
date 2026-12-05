@@ -184,7 +184,7 @@ test('2 · Long press — ONE hold (350 ms), read by every hold; the lift is Lif
   assert.equal(SCENE_HOLD_MS, HOLD_MS, 'the Maker’s scene drag holds for a time of its own');
   assert.match(read('app/dashboard/[eventId]/guests/_components/guest-role-drag.tsx'), /export const ROLE_HOLD_MS = LIFT_HOLD_MS;/);
   assert.match(read('app/dashboard/[eventId]/launch/_components/rsvp-canvas-drag.ts'), /export const RSVP_HOLD_MS = HOLD_MS;/);
-  assert.match(read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), /const LONG_PRESS_MS = HOLD_MS;/);
+  // (Owner 3 Dec: retire the old bench — its card's long press went with it; Find and My list hold nothing.)
   // The hold-menu part (`long-press.tsx`) was removed on 19 Nov: no screen mounted it (ugat both-ends). Until a screen
   // opens a menu on a hold, the long press IS the one hold above plus Lift — and no stray menu rules ship.
   // (If a menu part comes back, ugat-both-ends holds it to a real mount; this only keeps its rules from shipping alone.)
@@ -284,8 +284,14 @@ test('6 · Offline bar — Quick in and out by translate; only after the browser
   assert.equal(MOTION_TABLE.offlineMs, QUICK_MS);
   const { OFFLINE_WORDS, BACK_ONLINE_WORDS } = await import('../app/_components/offline-bar');
   assert.equal(BACK_ONLINE_WORDS, 'Back online ✓');
-  assert.match(OFFLINE_WORDS, /^You're offline/);
+  // Owner (DECISION_LOG cfd9bbdf, 9366a4d3 "Offline is LIMITED"): most pages do not save offline, so the global bar
+  // says only that the connection dropped. It never promises a save, a sync or a queue.
+  assert.equal(OFFLINE_WORDS, "You're offline");
   const src = read('app/_components/offline-bar.tsx');
+  // `read` strips comments with the one stripper, so `src` is what the bar can draw.
+  for (const words of [OFFLINE_WORDS, BACK_ONLINE_WORDS, src]) {
+    assert.doesNotMatch(words, /\b(save[sd]?|saving|sync(s|ed|ing)?|queued?|when you(?:'|’)re back)\b/i, 'the offline bar promises a save it cannot keep');
+  }
   // Never from navigator.onLine on load: a bar on every cold start of a waking phone would be a false alarm.
   assert.match(src, /useState<Phase>\('hidden'\)/);
   assert.doesNotMatch(src, /navigator\.onLine/, 'the bar reads navigator.onLine — it must wait for the browser’s own `offline` event');

@@ -13,6 +13,7 @@
  */
 
 import { papicCardHref } from '@/lib/papic-home-href';
+import { routes } from '@/lib/routes';
 import {
   Receipt,
   Globe2,
@@ -39,6 +40,7 @@ import type { PlanGroupId } from '@/lib/wedding-plan-groups';
 import type { ProfileSurface } from '@/lib/event-type-profile';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { thankYouVideoHref } from '@/lib/memories-keepsakes';
+import { guestsViewHref } from '@/lib/guests-views';
 
 /**
  * The cinema-poster look each add-on carries (motion + colours + badge tint).
@@ -241,6 +243,10 @@ export function addOnHref(key: string, eventId: string): string {
   // Papic door there that App Review must not find.
   if (key === 'papic-guest') return papicCardHref(eventId);
   if (key === 'animated-monogram') return `/dashboard/${eventId}/monogram`;
+  // ✨ Setnayan AI has no page of its own: `studio/setnayan-ai` is retired (final check R2) and only forwards to Event
+  // services, where Event Pro · Event Ultra and the single are sold. Its door opens there directly, not through the
+  // forward. An event that OWNS the AI is sent to its work in Suppliers instead (`lib/our-services.ts`).
+  if (key === 'setnayan-ai') return routes.dashboard.eventServices(eventId, 'ai');
   // 🎬 The Thank-You Video maker lives in Memories (owner 2026-10-27, reorg R3) — `/studio/thank-you` forwards there.
   if (key === 'thank-you') return thankYouVideoHref(eventId);
   // Features that don't own a Studio surface of their own open their real home
@@ -279,7 +285,7 @@ export function addOnHref(key: string, eventId: string): string {
   if (key === 'seating') {
     return process.env.NEXT_PUBLIC_SEATING_3D === 'false'
       ? `/dashboard/${eventId}/seating`
-      : `/dashboard/${eventId}/seating/lab`;
+      : guestsViewHref(eventId, 'seats', { seat: '3d' }); // L6 (R5): the 3D room's home, not the lab's forward
   }
   // The three website "parts" (RSVP · Event · Editorial) open the full-screen
   // editor jumped straight to that phase. Unified Website Editor (2026-07-25):
@@ -679,7 +685,8 @@ const BASE_ADD_ONS: ReadonlyArray<AddOnEntry> = [
     blurb: 'Your guests become the photographers — every candid and clip in your Memories by morning.',
     cta: 'Set up',
     studioGroup: 'capture',
-    freeTrial: 'Free to start',
+    // 🎁 No "Free to start" chip (C18m): the free first-event pool it advertised is retired (owner 16 Nov 2026,
+    // DECISION_LOG "Free 50 Papic credits REMOVED"; prod switch off 28 Nov). The ladder is on the Papic surface.
     // NO serviceKey, deliberately (2026-07-30). It used to be 'PAPIC_SEATS' —
     // the ₱2,999 five-seat pass, `is_active = false` in prod and retired by the
     // two-type lock (owner 2026-07-29), with zero orders ever placed against it.
@@ -768,14 +775,11 @@ const BASE_ADD_ONS: ReadonlyArray<AddOnEntry> = [
     // not people — and "on the list" was the roster framing the pool doesn't use
     // (any phone that scans the event QR shoots from it). No number here: the
     // rungs and the free allowance are derived on the surface this card opens.
-    blurb: 'One shared pool of credits for the whole event — start free, add more any time.',
+    blurb: 'One shared pool of credits for the whole event — add more any time.',
     cta: 'Open the pool',
     studioGroup: 'capture',
-    // Every event is auto-armed with a free shared pool (`ensureFreePapicPoolGrantAdmin`),
-    // so the honest pill is the free-entry chip, not the ₱1,000 cheapest top-up —
-    // which as a headline would misprice a product whose entry cost is zero. The
-    // real ladder is one tap away, fully derived, on the Papic surface.
-    freeTrial: 'Free to start',
+    // 🎁 No "Free to start" chip: the free first-event pool it advertised is retired (owner 16 Nov 2026,
+    // DECISION_LOG "Free 50 Papic credits REMOVED"). The card shows its real price; the ladder is on the Papic surface.
     serviceKey: 'PAPIC_GUEST',
     poster: {
       motion: 'pulse',

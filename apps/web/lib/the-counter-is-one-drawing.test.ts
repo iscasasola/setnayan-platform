@@ -39,8 +39,16 @@ test('1 · the rules: − the highest EMPTY chair (refused when every chair left
   assert.equal(a.line, '6 seated · of 10 chairs');
   assert.equal(a.lessLabel, 'One chair less');
   assert.equal(a.moreLabel, 'One chair more');
-  /* A guest in the highest chair is skipped — − never takes a chair someone sits in. */
-  assert.equal(seatCounter({ capacity: 10, removed: new Set(), occupied: occ(10, [9, 8]) }).less, 7);
+  /* A guest in the highest chair MOVES DOWN into the highest empty chair, then that top chair goes (owner 4 Dec 2026). */
+  const down = seatCounter({ capacity: 10, removed: new Set(), occupied: occ(10, [9, 8]) });
+  assert.deepEqual([down.less, down.moveDown], [9, { from: 9, to: 7 }]);
+  /* The walkthrough's table: 4 chairs, seats 1, 2, 4 taken → − moves Seat 4 into Seat 3, leaving three chairs. */
+  assert.deepEqual(seatCounter({ capacity: 4, removed: new Set(), occupied: occ(4, [0, 1, 3]) }).moveDown, { from: 3, to: 2 });
+  /* A locked seat is never moved: − takes the highest EMPTY chair, as before. */
+  const lockedTop = seatCounter({ capacity: 4, removed: new Set(), occupied: occ(4, [0, 1, 3]), locked: occ(4, [3]) });
+  assert.deepEqual([lockedTop.less, lockedTop.moveDown], [2, null]);
+  /* The top chair empty → it simply goes. */
+  assert.equal(a.moveDown, null);
   /* Every chair left is taken → − is grey and says why. */
   const full = seatCounter({ capacity: 10, removed: new Set([6, 7, 8, 9]), occupied: occ(10, [0, 1, 2, 3, 4, 5]) });
   assert.equal(full.value, 6);
@@ -110,11 +118,12 @@ test('4 · the editor: both docks draw the Counter; −/+ read the rules; Undo i
   const stepper = ed.slice(ed.indexOf('const dockSeatsStepper = (t: EventTableRow) => {'), ed.indexOf('const dockRotateCluster'));
   assert.match(stepper, /<Counter\b[\s\S]*?value=\{c\.value\}[\s\S]*?onLess=\{\(\) => decSeat\(t\)\}[\s\S]*?onMore=\{\(\) => incSeat\(t\)\}[\s\S]*?lessDisabled=\{c\.less === null \|\| !canEdit\}[\s\S]*?moreDisabled=\{c\.more === null \|\| !canEdit\}/);
   assert.doesNotMatch(ed, /aria-label="Remove a chair"|aria-label="Restore a chair"|\{formatCount\(effCap\)\}\/\{formatCount\(t\.capacity\)\}/, 'the hand-made seat stepper is still drawn');
-  assert.match(ed, /const decSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const seat = counterFor\(t\)\.less;[\s\S]{0,200}toggleSeat\(t\.table_id, seat, true\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: true \}\);/);
+  // − reads the rule (`less`, and `moveDown` — owner 4 Dec 2026: the top chair's guest moves down first), then the chair goes.
+  assert.match(ed, /const decSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const c = counterFor\(t\);\s*const seat = c\.less;[\s\S]{0,800}toggleSeat\(t\.table_id, seat, true\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: true \}\);/);
   assert.match(ed, /const incSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const seat = counterFor\(t\)\.more;[\s\S]{0,200}toggleSeat\(t\.table_id, seat, false\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: false \}\);/);
   assert.match(ed, /const undoSeatRemoval = \(\) => \{\s*if \(!seatNotice\) return;\s*toggleSeat\(seatNotice\.tableId, seatNotice\.seat, !seatNotice\.removed\);\s*setSeatNotice\(null\);/, 'Undo is not the opposite of the last step');
   const toggle = ed.slice(ed.indexOf('const toggleSeat = (tableId: string, seatNumber: number, removed: boolean) => {'), ed.indexOf('// --- collision avoidance'));
-  assert.match(toggle, /startTransition\(async \(\) => \{\s*applyTableOpt\(\{ type: 'chair', id: tableId, seat: seatNumber, removed \}\);\s*await runGated\(\(\) => setTableSeat\(fd\)\);/, 'the chair is not drawn at the press, or not saved by setTableSeat');
+  assert.match(toggle, /startTransition\(async \(\) => \{\s*applyTableOpt\(\{ type: 'chair', id: tableId, seat: seatNumber, removed \}\);\s*(?:const res = )?await runGated\(\(\) => setTableSeat\(fd\)\);/, 'the chair is not drawn at the press, or not saved by setTableSeat');
   assert.match(ed, /op\.removed\) next\.add\(op\.seat\);\s*else next\.delete\(op\.seat\);/, 'the optimistic chair op does not add/remove the chair');
   /* The phone sheet gets the Counter, its line and the step; the desktop dock the same Counter. */
   assert.match(ed, /seats=\{dockSeatsStepper\(st\)\}\s*seatsLine=\{counterFor\(st\)\.line\}\s*seatNote=\{seatNote\}/);

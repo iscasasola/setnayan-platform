@@ -13,8 +13,16 @@
  * fit / a shortlist", and frames the difference as "a chatbot waits, this
  * watches" — never as a "conversation / generative" tool. HONESTY: only SHIPPED
  * features appear as live — the personalization ("learns your taste") and cohort
- * ("couples like you") layers are DORMANT (privacy sign-off pending) and may
- * appear ONLY in a future-tense "coming" line, never in the live feature list.
+ * ("couples like you") layers are DORMANT (privacy sign-off pending) and do not
+ * appear at all: docs/brand.md claim 9 bans advertising what is coming, so the
+ * old "coming, once our privacy sign-off is complete" FAQ line is gone (4 Dec 2026).
+ *
+ * 🧾 WORDS PER docs/brand.md (audit 4 Dec 2026): every event type, not weddings
+ * only (the wedding paperwork is named as the wedding case); the only commission
+ * line is the exact "Hosts pay 0% commission."; and it says which plans carry the
+ * AI — Event Pro and Event Ultra, or the single on its own (DECISION_LOG
+ * 2026-11-28; PLAN_RULINGS_2026-11-18 ruling 34) — with the prices left to
+ * /pricing, which reads the catalogue. Held by `setnayan-ai-page-words.test.ts`.
  *
  * Server component, statically rendered. Persistent SiteChrome nav renders
  * because '/setnayan-ai' is registered in NAV_ROUTES. Copy sells BENEFITS only
@@ -33,6 +41,7 @@
  * locked tokens, because they arrive from the kit.
  */
 
+import { routes } from '@/lib/routes';
 import { DoorwayPage, type DoorwayVersus } from '@/app/_components/marketing/_doorway';
 import { SpotlightSection, type Spotlight } from '@/app/_components/marketing/_spotlights';
 import { studioDescription } from '@/lib/studio-apps';
@@ -40,7 +49,7 @@ import { studioDescription } from '@/lib/studio-apps';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
 
-const PAGE_TITLE = 'Setnayan AI — the planner that watches your wedding for you · Setnayan';
+const PAGE_TITLE = 'Setnayan AI — the planner that watches your event for you · Setnayan';
 /** The document title ONLY. `metadata.title` is rendered through the root
  *  layout's `template: '%s · Setnayan'`, so a PAGE_TITLE that already ends in
  *  the brand came out as "… · Setnayan · Setnayan" on 11 live pages. The share
@@ -76,7 +85,9 @@ export const metadata = {
   description: PAGE_DESCRIPTION,
   alternates: { canonical: '/setnayan-ai' },
   keywords: [
+    'AI event planner Philippines',
     'AI wedding planner Philippines',
+    'debut planner Philippines',
     'wedding supplier matchmaking',
     'find wedding suppliers Philippines',
     'wedding planning assistant',
@@ -89,7 +100,7 @@ export const metadata = {
     description: PAGE_DESCRIPTION,
     url: '/setnayan-ai',
     type: 'website',
-    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: 'Setnayan AI — the planner that finds your perfect suppliers' }],
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: 'Setnayan AI — the planner that finds and watches your suppliers' }],
   },
   twitter: {
     card: 'summary_large_image',
@@ -104,7 +115,7 @@ export const metadata = {
 const APP_LD = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'Setnayan AI — wedding planning intelligence',
+  name: 'Setnayan AI — event planning intelligence',
   url: `${SITE_URL}/setnayan-ai`,
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Any (web browser)',
@@ -112,10 +123,11 @@ const APP_LD = {
   featureList: [
     'Watches the suppliers you shortlist and book — for price changes, availability and risk',
     'Finds and ranks verified suppliers that fit your style, budget, date and guest count',
-    'Guards your deadlines — payments, contracts, and PH paperwork (marriage license, Pre-Cana, PSA)',
+    'Guards your deadlines — payments due, booking windows, and for a wedding the PH paperwork (marriage license, Pre-Cana, PSA)',
     'Flags a price hike, a double-booking, or an unverified supplier before it costs you',
     'Stays quiet until something needs you — it earns the interruption, never spams',
     'The planning tools stay free — Setnayan AI is the paid brain on top',
+    'Comes with Event Pro and Event Ultra, or add it on its own to one event',
   ],
   areaServed: 'Philippines',
   publisher: { '@id': `${SITE_URL}/#organization` },
@@ -131,16 +143,20 @@ const FAQ = [
     a: 'Never. All the planning tools — guest list, RSVP, seating, budget, your Event Hub — are free and work on their own. Setnayan AI is the paid upgrade that does the finding and the watching for you.',
   },
   {
+    q: 'Which plans include it?',
+    a: 'Setnayan AI comes with Event Pro and Event Ultra. You can also add it on its own to one event. Event Plus is for events without suppliers, so it does not include the AI. Today’s prices are on the pricing page.',
+  },
+  {
     q: 'What exactly does it watch?',
-    a: 'The suppliers you’re eyeing and the ones you’ve booked — for price changes, availability and reliability — plus your budget and your deadlines (including your marriage license, Pre-Cana and PSA windows). It also finds and ranks your best-fit verified suppliers.',
+    a: 'The suppliers you’re eyeing and the ones you’ve booked — for price changes, availability and reliability — plus your budget and your deadlines. For a wedding, that includes your marriage license, Pre-Cana and PSA windows. It also finds and ranks your best-fit verified suppliers.',
   },
   {
     q: 'Will it spam me?',
     a: 'No. It’s built to earn the interruption. Most of the time it’s quiet; it speaks up only when something genuinely needs you. No fake countdowns, no manufactured panic.',
   },
   {
-    q: 'Does it learn my taste or compare me to other couples?',
-    a: 'Those personalized and “couples like you” insights are coming, once our privacy sign-off is complete. Today Setnayan AI focuses on what’s live: finding your fit, guarding your money and deadlines, and reassuring you with real evidence.',
+    q: 'Does it compare me to other hosts?',
+    a: 'No. It works from what you tell it about your event and from what your suppliers do on Setnayan: finding your fit, and guarding your money and your deadlines.',
   },
   {
     q: 'Is my information private?',
@@ -160,7 +176,7 @@ const FAQ_LD = {
 
 const STEPS = [
   {
-    t: 'Tell it about your wedding — once',
+    t: 'Tell it about your event — once',
     d: 'Your style, your budget, your date, your guest count, where you’re celebrating. No forms to repeat, no questions asked twice.',
   },
   {
@@ -177,7 +193,7 @@ const VS: readonly DoorwayVersus[] = [
   ['A chatbot you have to remember to go ask', 'An assistant that watches and taps you'],
   ['Finds suppliers once, then forgets them', 'Keeps an eye on them — price, availability, dates'],
   ['You track every payment and deadline yourself', 'It flags a payment or clash before it bites'],
-  ['Generic, one-size-fits-all', 'Tuned to Filipino weddings, your fit'],
+  ['Generic, one-size-fits-all', 'Tuned to Filipino events, your fit'],
 ];
 
 /*
@@ -206,7 +222,7 @@ const VS: readonly DoorwayVersus[] = [
 const SPOTLIGHTS: readonly Spotlight[] = [
   {
     chip: 'One brief',
-    t: 'Tell it about your wedding once',
+    t: 'Tell it about your event once',
     d: 'Your style, your budget, your date, your guest count, where you’re celebrating. No forms to repeat, no questions asked twice.',
     media: { kind: 'still', src: '/add-ons/demo/stills/setnayan-ai-0.jpg', alt: 'Setnayan AI — stop guessing who to hire' },
   },
@@ -219,13 +235,13 @@ const SPOTLIGHTS: readonly Spotlight[] = [
   {
     chip: 'Your date',
     t: 'Book the right team before it’s gone',
-    d: 'Your supplier list marks anyone another couple starts looking at for your date, so you can choose first. And when a supplier you’re considering gets booked — or frees up — you hear it from us, not from a reply three days later.',
+    d: 'Your supplier list marks anyone another host starts looking at for your date, so you can choose first. And when a supplier you’re considering gets booked — or frees up — you hear it from us, not from a reply three days later.',
     media: { kind: 'still', src: '/add-ons/demo/stills/setnayan-ai-2.jpg', alt: 'Setnayan AI — book the right team before it’s gone' },
   },
   {
     chip: 'Deadlines',
     t: 'It tells you the one next thing',
-    d: 'It watches every category’s booking window, and the paperwork a Philippine wedding actually needs — marriage license, Pre-Cana, PSA — then tells you the single most urgent thing to do next, instead of a to-do pile to stare at.',
+    d: 'It watches every category’s booking window — and for a wedding, the paperwork the Philippines asks for: marriage license, Pre-Cana, PSA — then tells you the single most urgent thing to do next, instead of a to-do pile to stare at.',
     media: { kind: 'still', src: '/add-ons/demo/stills/setnayan-ai-3.jpg', alt: 'Setnayan AI — every decision, with deadlines that nudge you' },
   },
   {
@@ -245,9 +261,9 @@ const SPOTLIGHTS: readonly Spotlight[] = [
 export default function SetnayanAiLandingPage() {
   return (
     <DoorwayPage
-      title="It doesn’t chat. It watches your wedding for you."
-      primary={{ href: '/onboarding/wedding?from=setnayan-ai', label: 'Start planning · free' }}
-      secondary={{ href: '/pricing', label: 'See pricing' }}
+      title="It doesn’t chat. It watches your event for you."
+      primary={{ href: routes.start(), label: 'Start planning · free' }}
+      secondary={{ href: routes.pricing(), label: 'See pricing' }}
       productName="Setnayan AI"
       studioKey="setnayan-ai"
       steps={STEPS}
@@ -259,15 +275,15 @@ export default function SetnayanAiLandingPage() {
       faq={FAQ}
       closing={{
         heading: 'Let it watch your back',
-        body: 'Planning on Setnayan is free to start — guest list, RSVP, seating, budget, and your Event Hub. Setnayan AI is the paid brain that watches your suppliers so you don’t have to — a job you’d otherwise need a small team for. Add it when you want it; 0% supplier commission, so it recommends what fits you, never what pays us.',
-        href: '/onboarding/wedding?from=setnayan-ai',
+        body: 'Planning on Setnayan is free — guest list, RSVP, seating, budget, and your Event Hub. Setnayan AI is the paid brain that watches your suppliers so you don’t have to. It comes with Event Pro and Event Ultra, or add it on its own to one event. Hosts pay 0% commission.',
+        href: routes.start(),
         label: 'Start planning · free',
       }}
       structuredData={[APP_LD, FAQ_LD]}
     >
       <SpotlightSection
         productName="Setnayan AI"
-        heading="A 24-hour secretary, working inside your wedding."
+        heading="A 24-hour secretary, working inside your event."
         lede="It doesn’t wait to be asked — it runs the errands for you, finding, tracking, and flagging, so the next thing on your plate is always the one that actually matters."
         items={SPOTLIGHTS}
       />

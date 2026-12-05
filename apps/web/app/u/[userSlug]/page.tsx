@@ -1,3 +1,4 @@
+import { routes } from '@/lib/routes';
 import { shopPath } from '@/lib/shop-address';
 import { ProfileHeader, PROFILE_HEADER_CSS } from '../_components/profile-header';
 import { ShopLink } from '@/app/_components/shop-link';
@@ -6,6 +7,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Play } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { personPath, publicEventPath } from '@/lib/public-event-url';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolvePublicProfile } from '@/lib/public-profile';
 import { resolveRenamedPath } from '@/lib/slug-forwarding';
@@ -167,7 +169,7 @@ export default async function AccountProfilePage({ params }: Props) {
   const canonicalSlug = (user.slug as string | null) ?? userSlug;
   // Reached by the account's public handle (`/u/S89U-…`, the address People links a slug-less account by)
   // while a slug exists → the slug is the address. A slug match never re-enters here (it IS the slug).
-  if (user.slug && user.slug.toLowerCase() !== userSlug.toLowerCase()) redirect(`/u/${user.slug}`);
+  if (user.slug && user.slug.toLowerCase() !== userSlug.toLowerCase()) redirect(personPath(user.slug));
 
   // #7b — per-account public/hidden gate. DORMANT by default: while the account
   // hasn't opted in, the /u shell 404s for strangers so it's neither a public
@@ -282,7 +284,7 @@ export default async function AccountProfilePage({ params }: Props) {
   // cookie-free and cached. The holder keeps the jump, as before.
   if (ongoing.length === 1 && !isOwnerPreview && !hasChapters && chaptersRead.ok) {
     viewer = viewer ?? (await readProfileViewer(user.user_id));
-    if (!viewerKnowsThem(viewer)) redirect(`/u/${canonicalSlug}/${ongoing[0]!.slug}`);
+    if (!viewerKnowsThem(viewer)) redirect(publicEventPath(ongoing[0]!.slug, canonicalSlug));
   }
 
   // ongoing≥2 → the celebrations gallery; ongoing 0 → published stories (past
@@ -429,7 +431,7 @@ export default async function AccountProfilePage({ params }: Props) {
       return (
         <li key={event.event_id}>
           <Link
-            href={`/u/${canonicalSlug}/${event.slug}`}
+            href={publicEventPath(event.slug, canonicalSlug)}
             className="uprof-poster"
             style={sheetStyle}
             data-sheet={poster.sheet}
@@ -601,8 +603,9 @@ export default async function AccountProfilePage({ params }: Props) {
         <ProfileBack />
         {isOwnerPreview ? (
           <div className="uprof-preview" role="status">
-            Preview · your public profile is <strong>hidden</strong>. Turn it on in
-            Profile &amp; settings → URL &amp; handle to share it.
+            Preview · your public profile is <strong>hidden</strong>. Turn it on in{' '}
+            <Link href={`${routes.dashboard.profile.index()}#privacy`}>Profile &amp; settings › Privacy › Public profile</Link>{' '}
+            to share it.
           </div>
         ) : null}
         {/* 🪪 THE ONE PROFILE HEADER, IN HOME'S SHAPE (owner 13 Nov 2026, "THREE PUBLIC PAGES APPROVED": the person

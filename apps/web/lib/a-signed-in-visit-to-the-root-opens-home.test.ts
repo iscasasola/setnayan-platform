@@ -55,7 +55,7 @@ test('signed in, the bare `/` lands where a sign-in lands — the one rule, ever
     assert.notEqual(want, '/', `${type} must never stay on Discover`);
   }
   assert.equal(signedInRootLanding({}, SIGNED_IN('customer')), homeSegHref('events'));
-  assert.equal(signedInRootLanding({}, SIGNED_IN('vendor')), homeSegHref('shop'));
+  assert.equal(signedInRootLanding({}, SIGNED_IN('vendor')), homeSegHref('events'));
   // A marketing link carries only tracking tags — that is still "nowhere of my own".
   assert.equal(signedInRootLanding({ utm_source: 'fb', utm_campaign: 'x', fbclid: 'a', gclid: 'b' }, SIGNED_IN(null)), homeSegHref('events'));
 });
@@ -100,7 +100,17 @@ test('every press that MEANS Discover uses its own door — never the bare `/`, 
   ]) {
     assert.ok(!bareDiscover.test(read(f)), `${f} links Discover with the bare "/" — signed in, that opens Home now`);
   }
-  assert.match(read('app/_components/frontdoor/front-door-shell.tsx'), /href=\{account\.signedIn \? DISCOVER_HREF : '\/'\}/, 'the ☰ Discover row');
+  // The ☰'s Discover (UNIHOME v5, owner-approved 23 Nov 2026, DECISION_LOG "UNIHOME v5 APPROVED"; drawing
+  // `unihome-v5.html`): signed out, the row is Discover's own door; signed in, Discover is Home's last section,
+  // `/dashboard#discover`, reached by Home's jump icons. The root redirect above is unchanged.
+  const shell = read('app/_components/frontdoor/front-door-shell.tsx');
+  assert.match(shell, /<Link href=\{DISCOVER_HREF\} \{\.\.\.rowProps\('home'\)\}>/, 'the signed-out ☰ Discover row');
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER): signed in, Discover is its own page again — the ☰ door under Home is Discover's
+  // own door, as the bar's Discover tab is.
+  // 🔁 2 Dec 2026: the signed-in ☰ draws the account bar's own Discover tab (`account-rail-tabs.tsx`), whose door is
+  // DISCOVER_HREF — the same address as the bar's.
+  assert.match(shell, /<AccountRailTabsLive\b/, 'the signed-in ☰ Discover door');
+  assert.match(read('lib/account-bar-items.ts'), /href: DISCOVER_HREF,/, 'the signed-in ☰ Discover door is not Discover’s own');
 });
 
 test('the root page asks the one rule, with the layout’s session, after the cron-free jobs', () => {

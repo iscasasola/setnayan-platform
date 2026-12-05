@@ -26,8 +26,8 @@
  * ── IT IS NEVER UNDER A SHEET, AND IT IS DRAWN ONCE (walk RW-7853-a, 16 Nov 2026) ───────────────────────────────
  * The typing page it speaks to is most often the phone's full-screen chat thread (z 45), which hid the in-flow notice.
  * While a layer covers the page (`aLayerCoversThePage`, `lib/build-version.ts`) the notice rides the app's top
- * notification layer instead (`stale-tab-notice-lift.tsx`, the peek toast's place); on a plain page it stays in the
- * flow, never fixed over the page. Its wrapper is no longer a second live region. 🔒 lib/the-update-notice-is-on-top.test.ts
+ * notification layer instead (`stale-tab-notice-lift.tsx`, the peek toast's place); on a plain page it floats over the
+ * page, fixed under the safe area, never in the flow. Its wrapper is no longer a second live region. 🔒 lib/the-update-notice-is-on-top.test.ts
  *
  * It also never retries a failed check. If `/api/health` does not answer, that
  * is a network problem, not a version problem, and inventing a version bar out
@@ -36,6 +36,8 @@
  */
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { RotateCw } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { LazyInlineNotice } from './notices/inline-notice-lazy';
 import {
   LAYER_ATTRIBUTES,
@@ -46,12 +48,25 @@ import {
   SELF_UPDATE_KEY_PREFIX,
   THREAD_HEAD,
   whereTheNoticeLifts,
+  updateCardPlace,
+  type UpdateCardPlace,
   claimSelfUpdate,
   hasUnsavedTyping,
   servingVersionFrom,
   staleTabAction,
 } from '@/lib/build-version';
 import { whenPageSettles } from '@/lib/when-page-settles';
+import motion from './stale-tab-notice.module.css';
+import card from './notices/floating-card.module.css';
+
+/** The floating place and card of the notice on a plain page: fixed, so it never moves the header or the page. Its
+ *  top, left and width are measured (`updateCardPlace`): 8 px UNDER the top bar, centred on the page area beside the
+ *  rail — the class's own top is the fallback while no bar shows (owner approved 3 Dec 2026). */
+const FLOATING_NOTICE_PLACE =
+  'pointer-events-none fixed inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-sn-pop flex justify-center pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))]';
+/** ONE surface (`floating-card.module.css`): the notice inside draws no panel of its own (`flat`). It is the notice's
+ *  own wrapper, so nothing is drawn while the notice's code loads or after Hide — never an empty card. */
+const FLOATING_NOTICE_CARD = `${card.card} ${motion.drop} pointer-events-auto w-full max-w-[640px]`;
 
 /** The notice on the app's top notification layer, while a sheet or the full-screen thread covers the page. */
 const StaleTabNoticeLift = lazy(() => import('./stale-tab-notice-lift'));
@@ -118,6 +133,8 @@ function inAppLinkHref(e: MouseEvent): string | null {
 export function StaleTabNotice() {
   const [stale, setStale] = useState(false);
   const [servingVersion, setServingVersion] = useState<string | null>(null);
+  // ⏳ The person pressed Reload and the new page has not arrived yet (live fault, DEAD_TAP "Reload", 18–23 Nov).
+  const [reloading, setReloading] = useState(false);
   /** A layer is over the page — the notice is drawn on the top notification layer instead of the flow. */
   const [lift, setLift] = useState<Lifted | null>(null);
   /** A served version this tab should take silently on its next in-app link press. */
@@ -232,6 +249,46 @@ export function StaleTabNotice() {
     };
   }, [showing]);
 
+  // 📏 Where the card rests on a plain page: under the top bar's measured bottom, centred on the page area (`<main>`),
+  // read again when the bar slides away or comes back (scroll, its own attributes) and on a resize. Only while it shows.
+  const [place, setPlace] = useState<UpdateCardPlace | null>(null);
+  const floating = showing && !lift;
+  useEffect(() => {
+    if (!floating) {
+      setPlace(null);
+      return;
+    }
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const bar = document.querySelector<HTMLElement>('.shell-topbar');
+      const barBox = bar && window.getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
+      const page = document.querySelector('main')?.getBoundingClientRect() ?? null;
+      const next = updateCardPlace({
+        barBottom: barBox && barBox.height > 0 ? barBox.bottom : null,
+        pageLeft: page?.left ?? 0,
+        pageWidth: page?.width ?? 0,
+        viewport: window.innerWidth,
+      });
+      setPlace((was) => (was && was.top === next.top && was.left === next.left && was.width === next.width ? was : next));
+    };
+    const soon = () => {
+      if (!frame) frame = window.requestAnimationFrame(read);
+    };
+    read();
+    const bar = document.querySelector('.shell-topbar');
+    const watch = bar ? new MutationObserver(soon) : null;
+    if (bar) watch?.observe(bar, { attributes: true, attributeFilter: ['data-hidden', 'style', 'class'] });
+    window.addEventListener('resize', soon);
+    window.addEventListener('scroll', soon, { passive: true });
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener('resize', soon);
+      window.removeEventListener('scroll', soon);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [floating]);
+
   // 🔔 Inventory #46 — a LIVE notice (info) in the one notice system (owner approved 14 Nov 2026): "Reload · Hide", at the
   // very top, never fixed over the page. Since 16 Nov it shows ONLY on a page holding unsaved typing (or once the one
   // self-update for this version is spent) — that page never reloads by itself. "Hide" is kept by the one notice memory against the
@@ -242,18 +299,30 @@ export function StaleTabNotice() {
   // longer announces a second copy. It is drawn in the flow OR on the top layer — never both.
   const notice = (
     <LazyInlineNotice
+      // Floating, the notice's own wrapper IS the one card (never drawn empty); lifted, the top layer carries it bare.
+      className={lift ? undefined : FLOATING_NOTICE_CARD}
+      flat={!lift}
       kind="live"
       tone="info"
       noticeKey={`app-updated:${servingVersion}`}
       title="Setnayan was updated while this page was open"
       actions={
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="sn-press inline-flex min-h-11 items-center rounded-full bg-mulberry px-4 text-sm font-semibold text-cream"
-        >
-          Reload
-        </button>
+        /* ⏳ SAY IT IS WORKING (live fault: DEAD_TAP "Reload" — "nothing happened within 2s" on the Suppliers tab,
+           admin, the shop, Launch, the Event Hub editor, 18–23 Nov). A reload changes nothing on screen until the new
+           page ARRIVES; on a phone's slow line that is seconds of a button that looks dead, and people pressed it
+           again. The press now says "Reloading…" at once and waits; the reload itself is unchanged.
+           🔒 lib/the-site-updates-itself.test.ts */
+        <ActionButton
+          tone="brand"
+          main
+          icon={RotateCw}
+          label={reloading ? 'Reloading…' : 'Reload'}
+          waiting={reloading}
+          onClick={() => {
+            setReloading(true);
+            window.location.reload();
+          }}
+        />
       }
       onClose={() => setStale(false)}
     />
@@ -269,8 +338,17 @@ export function StaleTabNotice() {
       </Suspense>
     );
   }
+  // 🪟 A floating card OVER the page, never in its flow (owner, 2 Dec 2026: "reload must be a popup? it misaligns the
+  // design"): fixed under the safe area, 16 px gutters, the app column's width, above the header (z-nav) and below
+  // every sheet and modal (a covering layer lifts it, above). It takes no tap but its own, so the page stays live.
+  // 🔒 lib/the-notice-never-pushes-the-page.test.ts
   return (
-    <div data-app-chrome="" data-stale-tab-notice="" className="px-4">
+    <div
+      data-app-chrome=""
+      data-stale-tab-notice=""
+      className={FLOATING_NOTICE_PLACE}
+      style={place ? { top: place.top ?? undefined, left: place.left, width: place.width, right: 'auto' } : undefined}
+    >
       {notice}
     </div>
   );

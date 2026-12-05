@@ -82,22 +82,17 @@ test('the one haversine: mall-card reuses lib/geo, it does not carry its own', (
   assert.doesNotMatch(s, /maps\.googleapis|mapbox|distancematrix|routing/i, 'no paid map / routing service');
 });
 
-test('card 14 is drawn by the one face on Find (bench + to compare) and on Discover', () => {
+test('card 14 is drawn by the one face on Find (the grid) and on Discover', () => {
   const face = src('app/_components/service-face.tsx');
   assert.match(face, /export function MallFaceBody\(/);
   assert.match(face, /layout === 'mall'[\s\S]{0,600}<MallFaceBody/, 'ServiceFace layout="mall" no longer draws the mall body');
   assert.match(face, /Verified shop/, 'the Verified pill left the photo');
 
-  const find = src('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.match(find, /look\.face \? \(\s*<MallFaceBody/, 'the Find bench card stopped wearing the mall face');
-  const more = find.slice(find.indexOf('function InlineMoreCard('), find.indexOf('\nfunction ', find.indexOf('function InlineMoreCard(') + 10));
-  assert.match(more, /layout="mall"/, 'the "to compare" card stopped wearing the mall face');
-  assert.match(find, /\.slcat \.fold\.flat \.rail\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'Find is not two across');
-  assert.match(find, /@container \(min-width:900px\)\{\.slcat \.fold\.flat \.rail\{grid-template-columns:repeat\(4,/, 'Find desktop is not four across');
-  // A container query reads an ANCESTOR, never the element itself: the column (.fold.flat) is the container, the rail
-  // only answers it. With container-type on .rail its own queries never matched and Find stayed two across on desktop.
-  assert.match(find, /\.slcat \.fold\.flat\{container-type:inline-size\}/, 'the Find column is not the container the rail queries');
-  assert.doesNotMatch(find, /\.fold\.flat \.rail\{[^}]*container-type/, 'the rail queries itself — its columns never change');
+  // Owner 3 Dec: retire the old bench. Find is now the grid — every card is the one face, mall layout, 2 across on a
+  // phone (the drawing's S1); the bench's "to compare" card and its 4-across container rules went with the bench.
+  const find = src('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
+  assert.match(find, /<ServiceFace\s+layout="mall"/, 'the Find card stopped wearing the mall face');
+  assert.match(find, /className="grid grid-cols-2 gap-3 lg:grid-cols-3" data-find-cards=""/, 'Find is not two across');
 
   const faces = src('lib/marketplace-service-card-faces.ts');
   assert.match(faces, /mall: \{/, 'Discover faces no longer carry the mall card');
@@ -107,12 +102,6 @@ test('card 14 is drawn by the one face on Find (bench + to compare) and on Disco
   assert.match(explore, /grid grid-cols-2[^"]*lg:grid-cols-4[^"]*" data-search-results="" data-mall-grid=""/, 'explore is not 2 / 4 across');
 });
 
-test('the buttons: main verb, then seats, then More on a phone', () => {
-  const actions = src('app/dashboard/[eventId]/vendors/_components/bench-vendor-actions.tsx');
-  assert.match(actions, /const seatMore = drawn\.length >= 4;/);
-  assert.match(actions, /label="More"/);
-  assert.match(actions, /className="vmore-rest"/);
-});
 
 test('Save sits on the Discover photo (the shipped SaveVendorButton), never in Find', () => {
   const explore = src('app/(shell)/explore/_lib/marketplace-view.tsx');
@@ -121,7 +110,8 @@ test('Save sits on the Discover photo (the shipped SaveVendorButton), never in F
   assert.match(src('lib/mall-card.ts'), /h-11 w-11/, 'the Save press is not 44 px');
   const face = src('app/_components/service-face.tsx');
   assert.match(face, /data-mall-cover-action=""/);
-  const find = src('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
+  // Owner 3 Dec: retire the old bench — Find is the grid now.
+  const find = src('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
   assert.doesNotMatch(find, /SaveVendorButton|coverAction/, 'Save leaked into Find');
 });
 

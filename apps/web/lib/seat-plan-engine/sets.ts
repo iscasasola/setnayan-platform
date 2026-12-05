@@ -1,0 +1,443 @@
+/**
+ * lib/seat-plan-engine/sets.ts — 🪑 A JOINED SET IS ONE TABLE, AND A SERPENTINE IS ONE TABLE THAT GROWS.
+ *
+ * The approved drawing `prototypes/seat_plan_simple_2026-12-02` (owner 2 Dec: "i approve the seatplan design") and
+ * DECISION_LOG 2026-12-02 "THE SEAT PLAN IS ONE ROOM IN THREE STEPS", rulings (4)–(6):
+ *   (4) "we set limit for a table (set of tables) to be up to 20" · "make sure seat distribution is equal to all tables";
+ *   (5) a serpentine is one table of curved pieces (the shipped 104° wedge, 5 a piece) that grows a piece as seats are
+ *       added, as a Curve or an S-curve;
+ *   (6) tables never overlap and always keep the walkway.
+ *
+ * Storage is unchanged: one `event_tables` row per table or wedge, a set held together by `link_group_id`. This file
+ * holds the rules both the server action and the editor read, so the two can never disagree:
+ *   · the 20-seat cap, and the plain words for every refusal;
+ *   · the even split (the extra seats go to the first tables, so two tables never differ by more than one);
+ *   · who sits where after a set's seats change (nobody is dropped silently; a locked seat never moves);
+ *   · a serpentine's pieces: how many, in which order, where the next one goes, and whether it fits.
+ *
+ * Pure: no React, no Supabase. 🔒 lib/seat-plan-engine/sets.test.ts
+ */
+import {
+  SERPENTINE_SWEEP_DEG,
+  checkPlacement,
+  obbOf,
+  rotatePoint,
+  serpentineFrame,
+  type OracleZone,
+  type WorldPose,
+} from '@/lib/seating';
+import { effectiveCapacity, parseSerpentineSides, serpentineSeatsPerPiece, shapeHintFor, type SerpentineSides, type TableType } from './geometry';
+
+/** A table, or a set of joined tables, seats up to 20 (owner, 2 Dec 2026). A serpentine counts as one table. */
+export const SET_SEAT_CAP = 20;
+
+/** How many pieces a serpentine of `seats` seats needs: a piece every 5 seats on one side (6 → 2, 11 → 3, 16 → 4), every
+ *  6 on both sides (7 → 2, 13 → 3, 19 → 4). */
+export function serpentinePiecesFor(seats: number, sides: SerpentineSides = 'one'): number {
+  const n = Math.max(1, Math.round(seats) || 1);
+  return Math.max(1, Math.ceil(n / serpentineSeatsPerPiece(sides)));
+}
+
+/**
+ * Spread `total` seats evenly over `pieces` tables. The extra seats go to the first tables, so no two differ by more
+ * than one: 20 over 3 → 7·7·6, 13 over 3 → 5·4·4.
+ */
+export function evenSeats(total: number, pieces: number): number[] {
+  const n = Math.max(1, Math.floor(pieces));
+  const t = Math.max(0, Math.floor(total));
+  const base = Math.floor(t / n);
+  const extra = t % n;
+  return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/** The kind of table a unit is to people: one plain table, a serpentine (every member a curved piece), or a joined set. */
+export type UnitKind = 'single' | 'serpentine' | 'set';
+
+export function unitKindOf(members: ReadonlyArray<{ table_type: TableType }>): UnitKind {
+  if (members.length > 0 && members.every((m) => shapeHintFor(m.table_type) === 'serpentine')) return 'serpentine';
+  return members.length > 1 ? 'set' : 'single';
+}
+
+/** A unit's seats now: every member's chairs, removed chairs left out (the number people see). */
+export function unitSeats(members: ReadonlyArray<{ capacity: number; removed_seats?: number[] | null }>): number {
+  return members.reduce((n, m) => n + effectiveCapacity(m.capacity, m.removed_seats ?? []), 0);
+}
+
+/**
+ * May a unit go from `current` to `next` seats? A plain line saying why not, or null.
+ * A set already over 20 in stored data is KEPT as it is: it may shrink, never grow (`next > current`).
+ */
+export function seatCapRefusal(current: number, next: number, kind: UnitKind): string | null {
+  if (next <= SET_SEAT_CAP || next <= current) return null;
+  if (current > SET_SEAT_CAP) {
+    return `This table already seats ${current}, more than ${SET_SEAT_CAP}. It stays as it is, and it can’t take more.`;
+  }
+  if (kind === 'serpentine') return `A serpentine seats up to ${SET_SEAT_CAP}. Start another table for more.`;
+  if (kind === 'set') return `A set of joined tables seats up to ${SET_SEAT_CAP}. Start another table for more.`;
+  return `A table seats up to ${SET_SEAT_CAP}. Start another table for more.`;
+}
+
+/** Joining two units: refused with the reason when together they would seat more than 20. */
+export function joinCapRefusal(a: number, b: number): string | null {
+  const together = a + b;
+  if (together <= SET_SEAT_CAP) return null;
+  return `Together they would seat ${together}. A set of joined tables seats up to ${SET_SEAT_CAP}.`;
+}
+
+// ── Who sits where after a unit's seats change ────────────────────────────────────────────────────────────────────
+
+export type UnitMemberChairs = { tableId: string; chairs: number };
+export type UnitSeated = { guest_id: string; table_id: string; seat_number: number | null; locked?: boolean };
+export type UnitSeatPlan = {
+  /** Guests already here whose chair changes (another piece of the same table, or a lower chair). */
+  moves: Array<{ guest_id: string; table_id: string; seat: number }>;
+  /** Guests newly seated at the unit (seating more people at a serpentine grows it). */
+  seats: Array<{ guest_id: string; table_id: string; seat: number }>;
+  /** Guests with no chair left. The editor never asks for this (− is refused when every chair is taken). */
+  unseat: string[];
+  /** Newcomers with no chair left. */
+  notSeated: string[];
+  /** A locked guest would have to move or leave: the change is refused. */
+  refusedLocked: boolean;
+};
+
+/**
+ * Plan the seats after a unit's members change to `members` (in the unit's order; a dropped serpentine piece has
+ * 0 chairs). A guest in a chair that stays keeps it; everyone else moves to the first free chair from the unit's first
+ * table onwards, so people fill a serpentine from one end. Newcomers take the chairs after them. Nobody is dropped
+ * silently: who is left over is named in `unseat` / `notSeated`.
+ */
+export function planUnitSeats(
+  members: ReadonlyArray<UnitMemberChairs>,
+  seated: ReadonlyArray<UnitSeated>,
+  newcomers: ReadonlyArray<string> = [],
+): UnitSeatPlan {
+  const order = new Map(members.map((m, i) => [m.tableId, i]));
+  const chairs = new Map(members.map((m) => [m.tableId, Math.max(0, Math.floor(m.chairs))]));
+  const here = seated.filter((s) => order.has(s.table_id));
+  const taken = new Map<string, Set<number>>(members.map((m) => [m.tableId, new Set<number>()]));
+  const stays: UnitSeated[] = [];
+  const movers: UnitSeated[] = [];
+  for (const s of here) {
+    const cap = chairs.get(s.table_id) ?? 0;
+    const set = taken.get(s.table_id)!;
+    if (s.seat_number !== null && s.seat_number >= 0 && s.seat_number < cap && !set.has(s.seat_number)) {
+      set.add(s.seat_number);
+      stays.push(s);
+    } else movers.push(s);
+  }
+  movers.sort(
+    (a, b) =>
+      (order.get(a.table_id)! - order.get(b.table_id)!) ||
+      ((a.seat_number ?? Number.MAX_SAFE_INTEGER) - (b.seat_number ?? Number.MAX_SAFE_INTEGER)),
+  );
+  const free: Array<{ table_id: string; seat: number }> = [];
+  for (const m of members) {
+    const set = taken.get(m.tableId)!;
+    for (let i = 0; i < (chairs.get(m.tableId) ?? 0); i++) if (!set.has(i)) free.push({ table_id: m.tableId, seat: i });
+  }
+  const moves: UnitSeatPlan['moves'] = [];
+  const unseat: string[] = [];
+  for (const m of movers) {
+    const f = free.shift();
+    if (!f) unseat.push(m.guest_id);
+    else moves.push({ guest_id: m.guest_id, ...f });
+  }
+  const seats: UnitSeatPlan['seats'] = [];
+  const notSeated: string[] = [];
+  const already = new Set(here.map((s) => s.guest_id));
+  for (const g of newcomers) {
+    if (already.has(g)) continue;
+    const f = free.shift();
+    if (!f) notSeated.push(g);
+    else seats.push({ guest_id: g, ...f });
+  }
+  const touched = new Set([...moves.map((m) => m.guest_id), ...unseat]);
+  const refusedLocked = here.some((s) => s.locked === true && touched.has(s.guest_id));
+  return { moves, seats, unseat, notSeated, refusedLocked };
+}
+
+// ── A joined set's chairs after an even split ─────────────────────────────────────────────────────────────────────
+
+export type SetMemberRow = { table_id: string; table_type: TableType; capacity: number; serpentine_sides?: SerpentineSides | null };
+export type SetMemberChairs = { table_id: string; capacity: number; removed_seats: number[]; chairs: number };
+
+/**
+ * Each member's stored chairs for its share of an even split. A table keeps its own chairs and sets aside the ones past
+ * its share (the last ones), so its size and its joints don't move; a table with fewer chairs than its share gets
+ * more. A serpentine piece holds its share directly (up to 5, or 6 on both sides). Returns null when a share can't fit.
+ */
+export function setMemberChairs(members: ReadonlyArray<SetMemberRow>, shares: ReadonlyArray<number>): SetMemberChairs[] | null {
+  const out: SetMemberChairs[] = [];
+  for (let i = 0; i < members.length; i++) {
+    const m = members[i]!;
+    const share = Math.max(1, shares[i] ?? 0);
+    if (shapeHintFor(m.table_type) === 'serpentine') {
+      if (share > serpentineSeatsPerPiece(parseSerpentineSides(m.serpentine_sides))) return null;
+      out.push({ table_id: m.table_id, capacity: share, removed_seats: [], chairs: share });
+    } else if (share <= m.capacity) {
+      out.push({
+        table_id: m.table_id,
+        capacity: m.capacity,
+        removed_seats: Array.from({ length: m.capacity - share }, (_, k) => share + k),
+        chairs: share,
+      });
+    } else {
+      out.push({ table_id: m.table_id, capacity: share, removed_seats: [], chairs: share });
+    }
+  }
+  return out;
+}
+
+// ── A unit's seats, changed: every rule in one plan ───────────────────────────────────────────────────────────────
+
+/** One member after the change. `new-j` is the j-th piece a serpentine grows; a dropped piece has 0 chairs and no write. */
+export type UnitSlot = {
+  tableId: string;
+  chairs: number;
+  write: { capacity: number; removed_seats: number[]; serpentine_sides?: SerpentineSides } | null;
+};
+export type UnitResize =
+  | { refusedWhy: string }
+  | { refusedLocked: true }
+  | { slots: UnitSlot[]; drop: string[]; add: number; sides: SerpentineSides; keepLinked: boolean; plan: UnitSeatPlan };
+
+/**
+ * A unit's seats set to `total`, shared evenly — the plan the server writes (`updateTableType`) and the lab stands in
+ * for, so the two can never disagree. `ordered` is the unit in its order along the plan; `newPieces` is how many
+ * piece spots the editor placed for a growing serpentine. Refused, with the words, past the 20 cap, when a seat someone
+ * sits in would go, or when a locked seat would move.
+ */
+export function planUnitResize(
+  ordered: ReadonlyArray<SetMemberRow & { removed_seats?: number[] | null }>,
+  seated: ReadonlyArray<UnitSeated>,
+  total: number,
+  opts: { current?: number; sides?: SerpentineSides; newPieces?: number; newcomers?: ReadonlyArray<string> } = {},
+): UnitResize {
+  const kind = unitKindOf(ordered);
+  const current = opts.current ?? unitSeats(ordered);
+  const want = Math.max(1, Math.round(total));
+  const capWords = seatCapRefusal(current, want, kind);
+  if (capWords) return { refusedWhy: capWords };
+  const slots: UnitSlot[] = [];
+  const drop: string[] = [];
+  // 🪑 One side (5 a piece) or both sides (6 a piece) — every piece of one serpentine carries the same side.
+  const sides: SerpentineSides = opts.sides ?? parseSerpentineSides(ordered[0]?.serpentine_sides);
+  let add = 0;
+  if (kind === 'serpentine') {
+    const pieces = serpentinePiecesFor(want, sides);
+    add = Math.max(0, pieces - ordered.length);
+    if ((opts.newPieces ?? 0) !== add) return { refusedWhy: 'Couldn’t place the serpentine’s next piece. Try again.' };
+    const shares = evenSeats(want, pieces);
+    ordered.slice(0, pieces).forEach((m, i) => slots.push({ tableId: m.table_id, chairs: shares[i]!, write: { capacity: shares[i]!, removed_seats: [], serpentine_sides: sides } }));
+    for (let j = 0; j < add; j++) slots.push({ tableId: `new-${j}`, chairs: shares[ordered.length + j]!, write: null });
+    for (const m of ordered.slice(pieces)) {
+      drop.push(m.table_id);
+      slots.push({ tableId: m.table_id, chairs: 0, write: null });
+    }
+  } else {
+    if (want < ordered.length) return { refusedWhy: 'Every table in a set keeps at least one seat.' };
+    const chairs = setMemberChairs(ordered, evenSeats(want, ordered.length));
+    if (!chairs) return { refusedWhy: 'A curved piece seats up to 5. Take a seat off first.' };
+    chairs.forEach((c) => slots.push({ tableId: c.table_id, chairs: c.chairs, write: { capacity: c.capacity, removed_seats: c.removed_seats } }));
+  }
+  const plan = planUnitSeats(slots, seated, opts.newcomers ?? []);
+  if (plan.refusedLocked) return { refusedLocked: true };
+  if (plan.unseat.length > 0) {
+    const n = plan.unseat.length;
+    return { refusedWhy: `${n} ${n === 1 ? 'person sits' : 'people sit'} in the seats you’re taking away. Take them off first.` };
+  }
+  return { slots, drop, add, sides, keepLinked: slots.length - drop.length > 1, plan };
+}
+
+// ── A serpentine's pieces ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** A piece's pose: centre, plan degrees (clockwise, y-down), and the world units per local geometry px. */
+export type PiecePose = { x: number; y: number; rot: number; scale: number };
+/** Which end of a piece is free: +1 its `endPlus`, −1 its `endMinus` (`serpentineFrame`). */
+export type FreeEnd = 1 | -1;
+/** Curve: two pieces bend one way, then it turns (a wave of big C's). S-curve: every piece turns. */
+export type SerpentineBend = 'curve' | 's';
+
+const norm360 = (d: number) => ((d % 360) + 360) % 360;
+const at = (p: PiecePose, local: { x: number; y: number }) => {
+  const r = rotatePoint({ x: local.x * p.scale, y: local.y * p.scale }, p.rot);
+  return { x: p.x + r.x, y: p.y + r.y };
+};
+
+/** A piece's two end midpoints in world units: [endPlus, endMinus]. */
+export function pieceEnds(p: PiecePose): [{ x: number; y: number }, { x: number; y: number }] {
+  const f = serpentineFrame();
+  return [at(p, f.endPlus), at(p, f.endMinus)];
+}
+
+/** The joint at index k (k = 1 is between the first and second piece) for a bend. */
+export function jointFor(bend: SerpentineBend, k: number): 'curve' | 's' {
+  return bend === 's' ? 's' : k % 2 === 1 ? 'curve' : 's';
+}
+
+/**
+ * The next piece off `prev`'s free end — the same two tangent joints the shipped chain snap offers
+ * (`serpentineChainSnap`): keep curving (the piece turned by the sweep about its own arc centre), or turn (the piece
+ * turned 180° about the end). Returns the new piece and ITS free end.
+ */
+export function nextPiece(prev: PiecePose, free: FreeEnd, joint: 'curve' | 's'): { pose: PiecePose; free: FreeEnd } {
+  const f = serpentineFrame();
+  if (joint === 'curve') {
+    const c = at(prev, f.centre);
+    const d = free * SERPENTINE_SWEEP_DEG;
+    const r = rotatePoint({ x: prev.x - c.x, y: prev.y - c.y }, d);
+    return { pose: { x: c.x + r.x, y: c.y + r.y, rot: norm360(prev.rot + d), scale: prev.scale }, free };
+  }
+  const m = at(prev, free === 1 ? f.endPlus : f.endMinus);
+  return { pose: { x: 2 * m.x - prev.x, y: 2 * m.y - prev.y, rot: norm360(prev.rot + 180), scale: prev.scale }, free: (free === 1 ? -1 : 1) as FreeEnd };
+}
+
+/** Every piece of a serpentine laid from its first piece: `count` pieces, first growing from `startFree`. */
+export function serpentineChainPoses(first: PiecePose, count: number, bend: SerpentineBend, startFree: FreeEnd = 1): PiecePose[] {
+  const out: PiecePose[] = [first];
+  let free = startFree;
+  for (let k = 1; k < count; k++) {
+    const nx = nextPiece(out[k - 1]!, free, jointFor(bend, k));
+    out.push(nx.pose);
+    free = nx.free;
+  }
+  return out;
+}
+
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Two ends meet when they are within a tenth of the band's middle radius (the snap writes them flush). */
+const meetTol = (p: PiecePose) => 10 * p.scale;
+
+/**
+ * A serpentine's pieces in chain order, end to end (by where their ends meet). Pieces that don't form one simple chain
+ * keep the order they were given (the stored order), so nothing is ever lost.
+ */
+export function orderSerpentineChain<T extends PiecePose>(pieces: ReadonlyArray<T>): T[] {
+  if (pieces.length <= 2) return [...pieces];
+  const n = pieces.length;
+  const nb: number[][] = pieces.map(() => []);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (touching(pieces[i]!, pieces[j]!)) (nb[i]!.push(j), nb[j]!.push(i));
+  if (nb.some((l) => l.length > 2)) return [...pieces];
+  const ends = nb.map((l, i) => (l.length === 1 ? i : -1)).filter((i) => i >= 0);
+  if (ends.length !== 2) return [...pieces];
+  const start = Math.min(...ends); // the end stored first leads
+  const out: T[] = [];
+  const seen = new Set<number>();
+  let cur = start;
+  while (cur >= 0 && !seen.has(cur)) {
+    seen.add(cur);
+    out.push(pieces[cur]!);
+    cur = nb[cur]!.find((j) => !seen.has(j)) ?? -1;
+  }
+  return out.length === n ? out : [...pieces];
+}
+
+function touching(a: PiecePose, b: PiecePose): boolean {
+  const tol = Math.max(meetTol(a), meetTol(b));
+  return pieceEnds(a).some((ea) => pieceEnds(b).some((eb) => dist(ea, eb) <= tol));
+}
+
+/** The free end of the LAST piece of an ordered chain (the end not meeting the piece before it). One piece: endPlus. */
+export function freeEndOfLast(ordered: ReadonlyArray<PiecePose>): FreeEnd {
+  if (ordered.length < 2) return 1;
+  const last = ordered[ordered.length - 1]!;
+  const prev = ordered[ordered.length - 2]!;
+  const [plus, minus] = pieceEnds(last);
+  const near = (e: { x: number; y: number }) => Math.min(...pieceEnds(prev).map((p) => dist(p, e)));
+  return near(plus) <= near(minus) ? -1 : 1;
+}
+
+/** Which end of the FIRST piece the chain grows from (the end meeting the second piece). One piece: endPlus. */
+export function growEndOfFirst(ordered: ReadonlyArray<PiecePose>): FreeEnd {
+  if (ordered.length < 2) return 1;
+  const [plus, minus] = pieceEnds(ordered[0]!);
+  const near = (e: { x: number; y: number }) => Math.min(...pieceEnds(ordered[1]!).map((p) => dist(p, e)));
+  return near(plus) <= near(minus) ? 1 : -1;
+}
+
+/** Curve or S-curve, read from the first joint of an ordered chain (null for one piece: there is no bend yet). */
+export function serpentineBendOf(ordered: ReadonlyArray<PiecePose>): SerpentineBend | null {
+  if (ordered.length < 2) return null;
+  const d = Math.abs(((ordered[1]!.rot - ordered[0]!.rot + 540) % 360) - 180); // 0..180
+  return Math.abs(d - 180) < Math.abs(d - SERPENTINE_SWEEP_DEG) ? 's' : 'curve';
+}
+
+/** The poses of `add` new pieces off the free end of an ordered chain, continuing its bend. */
+export function serpentineGrowPoses(ordered: ReadonlyArray<PiecePose>, add: number, bend: SerpentineBend): PiecePose[] {
+  if (add <= 0 || ordered.length === 0) return [];
+  const out: PiecePose[] = [];
+  let prev = ordered[ordered.length - 1]!;
+  let free = freeEndOfLast(ordered);
+  for (let i = 0; i < add; i++) {
+    const nx = nextPiece(prev, free, jointFor(bend, ordered.length + i));
+    out.push(nx.pose);
+    prev = nx.pose;
+    free = nx.free;
+  }
+  return out;
+}
+
+/** Is the piece's whole body (its oracle footprint, chairs included) inside the walls? */
+function insideRoom(p: WorldPose, room: { width: number; height: number }): boolean {
+  const pts: Array<{ x: number; y: number }> = [];
+  for (const part of obbOf(p).parts) {
+    if (part.kind === 'circle') {
+      pts.push({ x: part.c.x - part.r, y: part.c.y - part.r }, { x: part.c.x + part.r, y: part.c.y + part.r });
+      continue;
+    }
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      pts.push({ x: part.c.x + sx * part.ax.x * part.hw + sy * part.ay.x * part.hh, y: part.c.y + sx * part.ax.y * part.hw + sy * part.ay.y * part.hh });
+    }
+  }
+  const eps = 0.5;
+  return pts.every((q) => q.x >= -eps && q.y >= -eps && q.x <= room.width + eps && q.y <= room.height + eps);
+}
+
+/**
+ * ✅ May these serpentine pieces stand here? `pieces` are the whole serpentine after the change (its own pieces may
+ * touch only at their joints, and never overlap); `others` every other table, which must keep the walkway; `zones` the
+ * room's no-table parts; `room` the walls (null on the free board). The one placement oracle decides (`checkPlacement`).
+ * Returns the plain reason, or null when it fits.
+ */
+export function serpentineFitProblem(
+  pieces: ReadonlyArray<WorldPose>,
+  others: ReadonlyArray<WorldPose>,
+  zones: ReadonlyArray<OracleZone>,
+  gap: number,
+  room: { width: number; height: number } | null,
+): string | null {
+  for (const p of pieces) {
+    if (room && !insideRoom(p, room)) {
+      return 'No room to grow the serpentine here: it would pass the wall. Move it to open space first.';
+    }
+    const own = pieces.filter((q) => q.tableId !== p.tableId).map((q) => ({ ...q, linkGroupId: p.linkGroupId }));
+    const res = checkPlacement(p, { others: [...own, ...others], zones: [...zones] }, { gapPx: gap });
+    if (!res.valid) {
+      const v = res.violations[0]!;
+      return v.otherId !== null && own.some((q) => q.tableId === v.otherId)
+        ? 'The serpentine would run into itself here. Try the other shape.'
+        : 'No room to grow the serpentine here: it would crowd another table or a part of the room. Move it to open space first.';
+    }
+  }
+  return null;
+}
+
+/**
+ * A unit's members in the order people fill it: a serpentine end to end (`orderSerpentineChain`), a joined set along its
+ * run (by the first table's long axis). A member with no spot on the plan keeps the stored order for the whole unit.
+ */
+export function orderUnitMembers<T extends { table_type: TableType }>(members: ReadonlyArray<T>, poseOf: (m: T) => PiecePose | null): T[] {
+  if (members.length < 2) return [...members];
+  const poses = members.map((m) => poseOf(m));
+  if (poses.some((p) => p === null)) return [...members];
+  const items = members.map((m, i) => ({ ...poses[i]!, m }));
+  if (unitKindOf(members) === 'serpentine') return orderSerpentineChain(items).map((x) => x.m);
+  const lead = items[0]!;
+  const dir = rotatePoint({ x: 1, y: 0 }, lead.rot);
+  const along = (p: PiecePose) => (p.x - lead.x) * dir.x + (p.y - lead.y) * dir.y;
+  return items
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => along(a.x) - along(b.x) || a.i - b.i)
+    .map(({ x }) => x.m);
+}

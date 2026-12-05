@@ -20,6 +20,12 @@
  *   3 · Papic is a card; Who's here, Prints and Your services are not;
  *   4 · the CSS: `hc-plain` and the plain services list clear the border and the fill, in light and dark.
  *
+ * RE-AIMED 1 Dec 2026: the ruling this guard holds ("EVENT HOME: FRAMES ONLY WHERE YOU ACT") is RETIRED BY NAME with
+ * the simpler event dashboard (owner, *"Approve it"*, DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING APPROVED;
+ * 14 RULINGS RETIRED BY NAME") because the board left Today. The PARTS keep their marks and the CSS keeps `hc-plain`
+ * (other screens read them; the Hub's Tools mount the services and Prints), so the guard now draws them where they
+ * are mounted (`drawBoard`) with the same assertions, until the controller retires or re-aims it for the batch.
+ *
  * SABOTAGE (seen red, 2026-11-01): add 'guests' to `HOME_FRAMED_WIDGETS` (1 + 2 red) · drop `hc-plain` from the Prints
  * line (3 red) · delete `background: transparent` from the `hc-plain` rule (4 red) · drop the `html.dark` half of the
  * `hc-plain` rule (4 red — the dark card fill wins, seen in WebKit on 2026-11-02).
@@ -32,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { stripComments } from '@/lib/strip-comments';
 import { fixtureControl } from '@/lib/home-control-fixture';
-import { drawHome, loadHome, slice } from './home-render.harness';
+import { drawBoard, loadHome, slice } from './home-render.harness';
 import type { HomeScheduleFacts } from '@/lib/home-schedule';
 
 test.before(loadHome);
@@ -66,7 +72,7 @@ const FRAMES = ['hc-tile', 'sg-row', 'home-tile', 'home-card', 'sn-frame'];
 const framed = (cls: string[]) => cls.some((c) => FRAMES.includes(c)) && !cls.includes('hc-plain');
 
 function home(): string {
-  return drawHome({
+  return drawBoard({
     control: fixtureControl('e1', { schedule: SCHEDULE }),
     prints: true,
     whosHere: React.createElement('section', { className: 'sg-row hc-plain', 'data-home-whos-here': '' }),

@@ -186,13 +186,14 @@ test('a refused read never renders as a money figure or a headcount of zero', ()
 
 // Owner 2026-11-10: with the completed-events read refused, the Shop cover printed "—" in the events slot, which read
 // as "Verified — Pro plan". `completedEvents` is null ONLY when `lib/shop-badges.server.ts` was refused (no row is 0).
-test('the Shop cover says when its events count could not load — never "—" or 0', () => {
+test('the Shop face says when a number could not be read — never "—" or 0', () => {
+  // RE-AIMED (five tabs, 1 Dec 2026): the cover's events count left with the pinned row; the face's three numbers
+  // (views · inquiries · cards live) each say "Couldn’t read" over a refused read.
   const cover = read('shop/_components/shop-cover.tsx');
-  assert.match(cover, /const EVENTS_UNREAD = 'Couldn\u2019t load events';/);
-  assert.match(cover, /\{d\.events \?\? EVENTS_UNREAD\}/, 'the cover line must say the events count was not read');
-  assert.match(cover, /d\.events \?\? EVENTS_UNREAD\]/, 'the pinned row must say the events count was not read');
-  assert.doesNotMatch(cover, /d\.events \?\? '\u2014'/, 'an unread events count drew "—" again');
-  assert.doesNotMatch(cover, /d\.events \?\? ['"`]?0/, 'an unread events count drew 0');
+  assert.match(cover, /const READ_FAILED = 'Couldn\u2019t read';/);
+  assert.match(cover, /\{value === null \? READ_FAILED : formatCount\(value\)\}/, 'a face number must say it was not read');
+  assert.doesNotMatch(cover, /value \?\? ['"`]?(?:0|\u2014)/, 'an unread number drew 0 or "—"');
   const page = read('shop/page.tsx');
-  assert.match(page, /events: facts\?\.completedEvents == null \? null :/, 'the page must hand a refused read on as null, not 0');
+  assert.match(page, /views: totals \? totals\.views : null,/, 'the page must hand a refused read on as null, not 0');
+  assert.match(page, /inquiries: totals \? totals\.inquiries : null,/);
 });

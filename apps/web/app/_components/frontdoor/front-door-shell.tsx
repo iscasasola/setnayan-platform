@@ -78,7 +78,13 @@ import { topBarSearch } from './shell-page-search';
 import { ShellBoundaryProvider, type ShellBoundary } from '@/app/_components/shell-boundary';
 import { useOneOpen } from '@/lib/one-open';
 import { POLICY_LINKS } from '@/lib/policy-links';
-import { HOME_HREF, homeSegHref } from '@/lib/home-segments';
+import type { Door } from '@/lib/doors';
+import dynamic from 'next/dynamic';
+import type { AccountSubRows, AccountTabLabels } from './account-rail-tabs';
+/* ⚡ Only My Home draws the account tabs; loaded on its own so the event and shop layouts' first load does not carry
+   them (the Maker's ceiling, `scripts/check-maker-js-budget.mjs`, 2 Dec 2026). Server-rendered, so no flash. */
+const AccountRailTabsLive = dynamic(() => import('./account-rail-tabs').then((m) => m.AccountRailTabsLive));
+import { RailHomeCreate } from './rail-home-create';
 import type { EventMenuIconName } from '@/lib/customer-menu';
 /*
   ─── THE RAIL'S OWN ROWS DRAW LUCIDE, LIKE EVERY OTHER ROW IN IT ──────────
@@ -110,7 +116,6 @@ import {
   ArrowLeft,
   Blocks,
   ClipboardCheck,
-  House,
   LayoutGrid,
   Search,
   Store,
@@ -355,7 +360,9 @@ export type RailNavLabels = Record<string, { label: string }>;
  * The mobile navs already read these slots; the rail now reads the same ones.
  */
 const RAIL_SLOT = {
-  events: 'customer.account.events',
+  // 2 Dec 2026: the slots of the account bar's own tabs (`ACCOUNT_TAB_SLOTS`, lib/account-bar-items.ts) — the rail's
+  // People and Memories rows read the same words the bar does. `events` left with the Home row's old name.
+  people: 'customer.account.people',
   alaala: 'customer.account.library',
   // `year` is GONE with its rail row and its registry slot (owner 2026-08-21).
   // Leaving the key would point at a slot that no longer exists, so `slotLabel`
@@ -517,6 +524,18 @@ type Props = {
    */
   createSlot?: React.ReactNode;
   /**
+   * ➕ The address that IS Home here — where the rail's top carries "Create an event" (Unihome v5). The app's Home is
+   * `/dashboard`; a dev lab that stands in for it passes its own address. Default `/dashboard`.
+   */
+  homePath?: string;
+  /**
+   * 🙋 People waiting on you — the People row's mark, the SAME number the account bar's People tab carries
+   * (`asking`, read once by the account layouts). null/absent = not read here: no mark, as on the bar.
+   */
+  accountAsking?: number | null;
+  /** 🧭 The account tabs' one level more (`lib/rail-sub-rows.ts`), read by the account layout — under the open tab only. */
+  accountSubRows?: AccountSubRows;
+  /**
    * The search control. Left out: SIGNED IN draws no box (2026-10-22, "One
    * thumb row"); signed out draws the front door's marketplace GET form — the
    * one rule in `topBarSearch` (`shell-page-search.ts`), so a mount that
@@ -585,17 +604,17 @@ type Props = {
    * `vendor-dashboard/_components/the-supplier-frame-holds.test.ts`.
    */
   pinnedBar?: { lead: React.ReactNode };
+  /**
+   * 🚪 A BUSINESS DOOR — the ONE door flag (lib/doors.ts; owner 24 Nov 2026, drawing "Business door drawing" v7).
+   * Set on supplier.setnayan.com / coordinator.setnayan.com, and by an app shell that asks for a door (DECISION_LOG
+   * 866cebc5, the "Setnayan Business" app). With it there is no way out to the couple side or Discover:
+   *   · the public variants draw only the wordmark (not a link), Sign in (to `signInHref`, the ONE auth origin —
+   *     never the in-place panel) and one legal line under the page — no rail, no ☰, no search;
+   *   · the signed-in `app` variant keeps the surface's own menu but drops Home, Discover, Features, the way back
+   *     and the company links, and its wordmark is not a link.
+   */
+  door?: { door: Door; signInHref: string } | null;
 };
-
-/** A count that failed to load says so. It NEVER says 0, and it never invents
- *  a failure for a number nobody asked for. */
-function Count({ value }: { value?: number | null }) {
-  if (value === undefined) return null;
-  if (value === null) {
-    return <span className="fd-ct fd-unknown">couldn&rsquo;t load</span>;
-  }
-  return <span className="fd-ct fd-mono">{value}</span>;
-}
 
 /**
  * The rail's icon slot — ONE component, so a row cannot pick its own size.
@@ -660,6 +679,10 @@ export function FrontDoorShell({
   pageSearchPaths,
   boundary = 'lg',
   pinnedBar,
+  door = null,
+  homePath = '/dashboard',
+  accountAsking = null,
+  accountSubRows,
 }: Props) {
   const [railOpen, setRailOpen] = useState(false);
   /*
@@ -839,11 +862,16 @@ export function FrontDoorShell({
   const isBleed = bleed || (bleedPaths?.includes(pathname ?? '') ?? false);
   /* 🔎 A page that searches in its own bottom row (/help, /features): no second box up here — `false`, the same
      switch a signed-in host hands in. Exact path, so /features/<slug> keeps the box. */
+  // 🚪 A door draws no search (drawing v7): the same `false` answer, from the one rule.
   const search = topBarSearch({
     handed: searchProp,
     signedIn: account.signedIn,
     pageHasOwnSearch: pageSearchPaths?.includes(pathname ?? '') ?? false,
+    onADoor: door !== null,
   });
+  /* 🚪 The public door draws no rail at all (drawing v7), so it has no Menu button to open one — every other mount,
+     signed-in door included, keeps the rail and the control that opens it on a phone. */
+  const railDrawn = !(door && !inApp);
 
   /*
     HIDE ON SCROLL — the app's universal top-nav rule (owner 2026-06-15), and
@@ -936,6 +964,8 @@ export function FrontDoorShell({
    */
   const slotLabel = (slot: string, fallback: string) =>
     (inApp && navLabels?.[slot]?.label) || fallback;
+  /** The account tabs' words, renamed in the registry or not — the bar reads the same two slots (`ACCOUNT_TAB_SLOTS`). */
+  const accountTabWords: AccountTabLabels = { people: slotLabel(RAIL_SLOT.people, 'People'), memories: slotLabel(RAIL_SLOT.alaala, 'Memories') };
 
   /*
     SIGNING IN DOES NOT LEAVE THIS PAGE (Redesign Session 6, "the seam").
@@ -1011,6 +1041,7 @@ export function FrontDoorShell({
             collapsing the whole page layout.
             `fd-only-narrow` is a real CSS mount condition, not a visual one.
           */}
+          {railDrawn ? (
           <button
             type="button"
             className="fd-iconbtn fd-only-narrow"
@@ -1021,6 +1052,7 @@ export function FrontDoorShell({
           >
             ☰
           </button>
+          ) : null}
           {/*
             🔒 THE TEXT IS TITLE-CASE "Setnayan" AND THE CAPITALS COME FROM CSS.
             It looks identical to the approved prototype — `.fd-wordmark` carries
@@ -1095,7 +1127,13 @@ export function FrontDoorShell({
             doorway branch below — the signed-out world — still goes to `/`.
             Pinned by `seam-invariants.test.ts`.
           */}
-          {inApp ? (
+          {/* 🚪 On a door the wordmark is the name, not a way out (drawing v7). */}
+          {door ? (
+            <span className={inApp ? 'fd-wordmark fd-wordmark-app' : 'fd-wordmark'} data-door-mark="">
+              {inApp ? <LogoMark size={28} className="fd-mark" /> : null}
+              {inApp ? <span className="fd-wordmark-text">Setnayan</span> : 'Setnayan'}
+            </span>
+          ) : (<>{inApp ? (
             <Link href="/dashboard?hub=1" className="fd-wordmark fd-wordmark-app">
               <LogoMark size={28} className="fd-mark" />
               <span className="fd-wordmark-text">Setnayan</span>
@@ -1104,7 +1142,7 @@ export function FrontDoorShell({
             <Link href={homeHref} className="fd-wordmark">
               Setnayan
             </Link>
-          )}
+          )}</>)}
         </div>
         {/* 📌 THE PAGE MENU ▾ — the pinned row's LEFT from 701, in the wordmark's seat (`pinnedBar`; hidden below 701). */}
         {pinnedBar ? (
@@ -1202,6 +1240,12 @@ export function FrontDoorShell({
                   it is the first room inside, not the last step outside. That
                   is handled on the panel itself; here it is a quiet control so
                   the page never nags. */}
+              {/* 🚪 On a door: a plain link to the ONE auth origin (`/login?door=X`) — sign-in never runs on a door host. */}
+              {door ? (
+                <a href={door.signInHref} className="fd-btn-quiet">
+                  Sign in
+                </a>
+              ) : (
               <Link
                 href="/login"
                 prefetch={false}
@@ -1211,11 +1255,45 @@ export function FrontDoorShell({
               >
                 Sign in
               </Link>
+              )}
             </>
           )}
         </div>
       </header>
   );
+
+  /*
+    🚪 A BUSINESS DOOR, PUBLIC SIDE (supplier.setnayan.com, coordinator.setnayan.com — drawing v7, "what this
+    removes"): the wordmark (the name, not a way out) and Sign in, then the page, then one legal line that opens
+    inside this same door. No ☰, no rail, no search, no couple links. Sign in is the quiet button (HOUSE_DESIGN_STANDARD
+    Part K1: the page's "Open your shop" is the one filled button) and a plain link to the ONE auth origin.
+  */
+  if (door && !inApp) {
+    return (
+      <ShellBoundaryProvider value={boundary}>
+        <div className="fd" data-chrome="front-door" data-door={door.door} data-bar-hidden={barHidden ? '' : undefined}>
+          {topBarEl}
+          <div className="fd-body">
+            <MainEl className={isBleed ? 'fd-main fd-bleed' : 'fd-main'}>
+              <div className={isBleed ? 'fd-col fd-bleed' : 'fd-col'}>
+                {children}
+                <footer className="fd-doorfoot">
+                  <span>© 2026 Setnayan</span>
+                  <nav aria-label="Legal">
+                    {POLICY_LINKS.map((p) => (
+                      <Link key={p.href} href={p.href}>
+                        {p.label}
+                      </Link>
+                    ))}
+                  </nav>
+                </footer>
+              </div>
+            </MainEl>
+          </div>
+        </div>
+      </ShellBoundaryProvider>
+    );
+  }
 
   return (
     // `data-chrome` is the ONE switch the stylesheet reads. Below 1024 the app
@@ -1343,6 +1421,8 @@ export function FrontDoorShell({
             if ((e.target as Element | null)?.closest?.('a[href]')) closeRail();
           }}
         >
+          {/* 🚪 On a door the surface's own menu is the whole rail: no Home, Discover, Features or way back. */}
+          {door ? null : (<>
           {focused && focus ? (
             /* THE WAY BACK — the only row above the section's own menu. The
                words say where it goes, and so does the drawing: the arrow is
@@ -1372,40 +1452,35 @@ export function FrontDoorShell({
               Memories, the ruled order; Shop only for a shop). They light nothing on their own: the rail reads the
               PATH only (a query read here once broke hydration — see the fixed-id note above), and every section
               shares `/dashboard`, so Home is the row that says where you are. 🔒 lib/home-is-the-profile.test.ts */}
+          {/* 🏠 UNIHOME v5 (owner-approved 23 Nov 2026, DECISION_LOG "UNIHOME v5 APPROVED"; drawing `unihome-v5.html`,
+              Notes "Every way in still lands"): the ☰ is Home with its FIVE places under it — Events · Shop · People ·
+              Memories · Discover, in page order, each landing on its part of Home (`/dashboard#…`, `unihomeHref`) —
+              then Features (and Setnayan HQ for admins) as fine print. Discover is the last part of Home, so a signed-in
+              rail draws no Discover row of its own; signed out, the Discover row below is the front door, unchanged.
+              Shop is a door for everyone: an owner's quick view, everyone else's "Create your own shop". The doors light
+              nothing on their own (the rail reads the PATH only — see the fixed-id note above); Home is the lit row.
+              ↪ AMENDED 2 Dec 2026 (MY HOME SIMPLER, below): Events and Shop left; Discover is its own door again.
+              ➕ On Home the rail's top carries "Create an event" (the phone's floating button, on a computer). */}
           {account.signedIn ? (
             <>
-              <Link href={HOME_HREF} {...rowProps('events')} data-home-row="">
-                <RailIcon as={House} />
-                <span className="fd-label-text">Home</span>
-                <span className="fd-icon-caption">Home</span>
-              </Link>
-              <div data-home-doors="">
-                <Link href={HOME_HREF} className="fd-row fd-hsub" data-home-door="events">
-                  <span className="fd-label-text">{slotLabel(RAIL_SLOT.events, 'Events')}</span>
-                  <Count value={account.eventCount} />
-                </Link>
-                <Link href={homeSegHref('people')} className="fd-row fd-hsub" data-home-door="people">
-                  <span className="fd-label-text">People</span>
-                </Link>
-                {account.shopName ? (
-                  <Link href={homeSegHref('shop')} className="fd-row fd-hsub" data-home-door="shop">
-                    <span className="fd-label-text">Shop</span>
-                    <span className="fd-ct">{account.shopName}</span>
-                  </Link>
-                ) : null}
-                <Link href={homeSegHref('memories')} className="fd-row fd-hsub" data-home-door="memories">
-                  <span className="fd-label-text">{slotLabel(RAIL_SLOT.alaala, 'Memories')}</span>
-                  <Count value={account.alaalaCount} />
-                </Link>
-              </div>
+              {pathname === homePath ? <RailHomeCreate /> : null}
+              {/* 🧭 THE RAIL IS THE BAR (owner 2 Dec 2026: *"when I went to tablet mode or desktop view, the sidebars did
+                  not update like how we updated the bottom navigation bars"*). The four rows ARE the account bar's four —
+                  the same list (`accountBarItems`, lib/account-bar-items.ts), so the same order, words, icons, People's
+                  "asking you" mark and lit row. They replace the 2 Dec "Home + three small doors" (MY HOME SIMPLER
+                  frame 9), which carried no icon, no mark and never lit People or Memories. Where `/` does not open,
+                  the bar has no Discover tab and neither does this (`accountBarTabs`). 🔒 lib/every-rail-is-its-bar.test.ts */}
+              <AccountRailTabsLive asking={accountAsking} pathname={pathname} labels={accountTabWords} subRows={accountSubRows} />
             </>
-          ) : null}
-          {/* 🧭 Signed in, the bare `/` opens Home (23 Nov 2026), so the Discover row uses Discover's own door. */}
-          <Link href={account.signedIn ? DISCOVER_HREF : '/'} {...rowProps('home')}>
+          ) : (
+          /* 🧭 Signed out, the Discover row is Discover's own door, `DISCOVER_HREF` (23 Nov 2026). Signed in there is no
+             row: Discover is the last small door under Home above (MY HOME SIMPLER, 2 Dec 2026). */
+          <Link href={DISCOVER_HREF} {...rowProps('home')}>
             <RailIcon as={Telescope} />
             <span className="fd-label-text">Discover</span>
             <span className="fd-icon-caption">Discover</span>
           </Link>
+          )}
           {/*
             STORIES IS NOT A DESTINATION ANY MORE — IT IS A CHIP (owner
             2026-08-20: *"what we want is the stories menu to be inside this as
@@ -1573,6 +1648,7 @@ export function FrontDoorShell({
 
           </>
           )}
+          </>)}
 
           {/*
             2b · THE CONTEXT GROUP.
@@ -1624,6 +1700,7 @@ export function FrontDoorShell({
               <h*> elements — the rail has no heading outline to slot into — and each column is a named group.
             */}
             <div className="fd-sp-cols">
+              {door ? null : (
               <div className="fd-sp-col" role="group" aria-label="Company">
                 <span className="fd-sp-h" aria-hidden="true">
                   Company
@@ -1656,6 +1733,7 @@ export function FrontDoorShell({
                 */}
                 <Link href="/download" data-web-only="">Download</Link>
               </div>
+              )}
               <div className="fd-sp-col" role="group" aria-label="Legal">
                 <span className="fd-sp-h" aria-hidden="true">
                   Legal

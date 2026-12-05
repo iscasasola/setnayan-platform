@@ -651,9 +651,12 @@ test('serpentineChairs regression: reference values unchanged (positions + chair
   // output (recomputed from the UNIFIED band family · Sync verdict 2026-07-16 ·
   // GUN A: the metric family is now derived from `metricGeometry('serpentine')`,
   // the 2D px lock scaled to metres — RI/RO/chairGap from `bandM`, 104° sweep,
-  // outer-first fill 3+2) so the SeatPose promotion provably did not move a chair
+  // outer-first fill) so the SeatPose promotion provably did not move a chair
   // or spin a backrest relative to the shared family. (Golden bump: the old
-  // RI 0.95/RO 1.55/gap 0.5 pins were the deleted 3D-only family.)
+  // RI 0.95/RO 1.55/gap 0.5 pins were the deleted 3D-only family. Golden bump
+  // 2026-12-03, seat plan PR 5: one side = all 5 chairs on the outer edge;
+  // both sides = 5 outside + 1 inside — `serpentineChairSplit`, the one rule
+  // 2D, print and 3D share.)
   const SWEEP = (104 * Math.PI) / 180;
   const band = metricGeometry('serpentine', 5).bandM!;
   const { centre } = serpentineBand();
@@ -668,22 +671,26 @@ test('serpentineChairs regression: reference values unchanged (positions + chair
     }
     return seats;
   };
-  const expected = [
-    ...expectAlong(3, band.ro + band.chairGap, 0.18, true),
-    ...expectAlong(2, band.ri - band.chairGap, 0.36, false),
+  const cases = [
+    { got: serpentineChairs(5), expected: expectAlong(5, band.ro + band.chairGap, 0.18, true) },
+    {
+      got: serpentineChairs(6, false, 'both'),
+      expected: [...expectAlong(5, band.ro + band.chairGap, 0.18, true), ...expectAlong(1, band.ri - band.chairGap, 0.36, false)],
+    },
   ];
-  const got = serpentineChairs(5);
-  assert.equal(got.length, expected.length);
-  for (let i = 0; i < expected.length; i++) {
-    assert.ok(Math.abs(got[i]!.x - expected[i]!.x) < 1e-12, `seat ${i} x unchanged`);
-    assert.ok(Math.abs(got[i]!.z - expected[i]!.z) < 1e-12, `seat ${i} z unchanged`);
-    assert.ok(Math.abs(got[i]!.faceY - expected[i]!.faceY) < 1e-12, `seat ${i} faceY unchanged`);
+  for (const { got, expected } of cases) {
+    assert.equal(got.length, expected.length);
+    for (let i = 0; i < expected.length; i++) {
+      assert.ok(Math.abs(got[i]!.x - expected[i]!.x) < 1e-12, `seat ${i} x unchanged`);
+      assert.ok(Math.abs(got[i]!.z - expected[i]!.z) < 1e-12, `seat ${i} z unchanged`);
+      assert.ok(Math.abs(got[i]!.faceY - expected[i]!.faceY) < 1e-12, `seat ${i} faceY unchanged`);
+    }
   }
 });
 
 test('SeatPose serpentine: same chairs as the reference, gaze = the π flip of the chair yaw, onto the band', () => {
-  const ref = serpentineChairs(5);
-  const poses = chairLocalPositions('serpentine', 5);
+  const ref = serpentineChairs(6, false, 'both');
+  const poses = chairLocalPositions('serpentine', 6, false, 'both');
   const { centre } = serpentineBand();
   assert.equal(poses.length, ref.length);
   for (let i = 0; i < ref.length; i++) {
@@ -696,13 +703,13 @@ test('SeatPose serpentine: same chairs as the reference, gaze = the π flip of t
     const back = headingOf(ref[i]!.faceY);
     assert.ok(nearVec(headingOf(poses[i]!.faceY), { x: -back.x, z: -back.z }), `seat ${i} gaze = backrest + π`);
   }
-  // Semantics: outer chairs (first 3) gaze AT the curvature centre — onto the
-  // band; inner chairs (last 2) gaze away from it — also onto the band.
+  // Semantics: outer chairs (first 5) gaze AT the curvature centre — onto the
+  // band; the inner chair (both sides: the last one) gazes away from it — also onto the band.
   for (let i = 0; i < poses.length; i++) {
     const p = poses[i]!;
     const toCentre = { x: centre.x - p.x, z: centre.z - p.z };
     const len = Math.hypot(toCentre.x, toCentre.z);
-    const want = i < 3
+    const want = i < 5
       ? { x: toCentre.x / len, z: toCentre.z / len }
       : { x: -toCentre.x / len, z: -toCentre.z / len };
     assert.ok(nearVec(headingOf(p.faceY), want, 1e-9), `seat ${i} gazes onto the band`);
@@ -1414,13 +1421,10 @@ test('serpentineChairs even mode: uniform spacing within AND across a junction',
   const A = serpentineChainSnapWorld({ ...serpentineTipsWorld(B)[0] }, [B], 3)!;
   assert.ok(A, 'chained placement exists');
 
-  // Standalone (even=false): the two segments' chairs collide at the seam
-  // (smaller cross-seam gap than the within-segment gap → a pile-up).
-  const cbOld = world(B, false);
-  const caOld = world(A, false);
-  const crossOld = minGap(caOld, cbOld);
-  const withinOld = minGap(cbOld, cbOld);
-  assert.ok(crossOld < withinOld, 'standalone: seam chairs sit closer than within-segment (the bug)');
+  // Standalone (even=false): the end chairs hug the tips. (Seat plan PR 5: with all
+  // five chairs on the outer edge the standalone seam no longer piles up below the
+  // within-piece spacing, so only the even-mode invariant below is pinned.)
+  const crossOld = minGap(world(A, false), world(B, false));
 
   // Even (linked): the seam no longer PILES UP — the cross-seam gap opens to at
   // least the within-segment spacing, so the chain reads as one continuous
@@ -1434,5 +1438,5 @@ test('serpentineChairs even mode: uniform spacing within AND across a junction',
   const crossEven = minGap(caEven, cbEven);
   const withinEven = minGap(cbEven, cbEven);
   assert.ok(crossEven >= withinEven - 1e-9, `no seam pile-up: seam gap (${crossEven.toFixed(3)}) ≥ within gap (${withinEven.toFixed(3)})`);
-  assert.ok(crossEven > crossOld, 'even mode opens the seam vs standalone');
+  assert.ok(crossEven >= crossOld - 1e-9, 'even mode never closes the seam vs standalone');
 });

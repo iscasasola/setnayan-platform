@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { PillThumb } from '@/app/_components/pill-selector';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, List, Maximize2, Palette, Play, Reply, RotateCw, Square, X, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, List, Maximize2, Palette, Play, Plus, Reply, RotateCw, Square, X, type LucideIcon } from 'lucide-react';
 import { useBackCloses } from '@/lib/use-back-closes';
 import type { MakerPagesAsk } from './maker-pages-sheet';
 import { RSVP_STAGE_KEY } from '@/lib/rsvp-stage-shared';
@@ -81,6 +81,7 @@ import { keepPartLook, partLookFields, partLookTarget, partStyleIsEmptyOn, type 
 import type { MakerPartOps } from './maker-part-ops';
 import { keepPartWords, readPartWords, showPartWords, type PartWordsField } from './stage-panel/part-words';
 import { ActionButton } from '@/components/action-button';
+import { HUB_TOOLS_LABEL, MAKER_OPEN_TOOLS_EVENT } from '@/lib/event-hub-tools';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
 import {
   CANVAS_SILENT_RELOAD,
@@ -302,7 +303,10 @@ export function StageTools({
   onOpenStudio,
   suppliersHref,
   onPx,
+  tools = false,
 }: {
+  /** 🧰 Draw the resting bar's third chip, Tools — only where the shell mounts its sheet (`HubToolsSheet`). */
+  tools?: boolean;
   /** The lifecycle stage on screen. */
   stage: LifecyclePhase;
   /** The RSVP stage is open (its own three screens). */
@@ -1469,6 +1473,8 @@ export function StageTools({
   const expand = () => {
     if (picked && expandTile) riseRef.current(picked, expandTile);
   };
+  /** 🧰 Tools — the grid of the existing doors (the shell's `HubToolsSheet`; `MAKER_OPEN_TOOLS_EVENT`). */
+  const openTools = () => window.dispatchEvent(new Event(MAKER_OPEN_TOOLS_EVENT));
   /** 🎨 Look — the Whole Event Hub (the shell opens it; `MAKER_OPEN_LOOK_EVENT`). */
   const openLook = () => window.dispatchEvent(new Event(MAKER_OPEN_LOOK_EVENT));
   /** ≡ Pages — this stage's pages and their scenes (the shell's sheet; `MAKER_OPEN_PAGES_EVENT`). */
@@ -1991,12 +1997,16 @@ export function StageTools({
       {/* ══ 🛋 THE RESTING BAR — nothing picked: "Tap any scene to edit it" · 🎨 Look · ≡ Pages (owner 20 Nov 2026, the
           approved drawing `maker_one_toolbar_expand_2026-11-20_fable.html` v17). Look opens the Whole Event Hub; Pages
           lists every page of this stage and its scenes. The rule set hides everything else of the toolbar meanwhile. ══ */}
+      {/* 🧰 + TOOLS, the third chip (owner 1 Dec 2026, simpler event dashboard, drawing H1/H2): a grid of the existing doors
+          (`hub-face.tsx` `HubToolsSheet`, `MAKER_OPEN_TOOLS_EVENT`). Three chips leave no room beside the hint, so the
+          hint sits one line above them (the drawing's note). */}
       {resting ? (
-        <div data-stage-rest="" className="flex h-11 shrink-0 items-center justify-between gap-2 px-1">
-          <span className="min-w-0 truncate text-[13px] text-[var(--sp-ink2)]">{STAGE_REST_WORDS}</span>
-          <span className="flex shrink-0 gap-1.5">
+        <div data-stage-rest="" className="flex shrink-0 flex-col items-center px-1">
+          <span className="h-5 min-w-0 max-w-full truncate text-sn-13 leading-5 text-[var(--sp-ink2)]">{STAGE_REST_WORDS}</span>
+          <span className="flex h-11 shrink-0 items-center gap-1.5">
             <ActionButton tone="neutral" icon={Palette} label="Look" onClick={openLook} data-stage-rest-look="" />
             <ActionButton tone="neutral" icon={List} label="Pages" onClick={openPages} aria-haspopup="dialog" data-stage-rest-pages="" />
+            {tools ? <ActionButton tone="neutral" icon={Plus} label={HUB_TOOLS_LABEL} onClick={openTools} aria-haspopup="dialog" data-stage-rest-tools="" /> : null}
           </span>
         </div>
       ) : null}

@@ -21,9 +21,17 @@ import {
   type AskResult,
 } from '@/lib/admin-map/ask-the-admin';
 
+/**
+ * 🔑 "NOTHING" IS AN ANSWER, NOT A FAILURE (live, Dec 2026: the Problems list filed
+ * `ACTION RETURNED ERROR · "… picked this before Today"` with the message "nothing"). Teaching the box a pick,
+ * forgetting one, or a question the model could not place all came back as `ok: false` with the reason "nothing",
+ * and the problem observer reads every `ok: false` as a failed action. They succeeded, so they are `ok: true` with
+ * no answer. Only `unavailable` (the assistant is not switched on) is a refusal.
+ */
 export type AskAnswer =
-  | { ok: true; answer: AskResult }
-  | { ok: false; reason: 'nothing' | 'unavailable' };
+  | { ok: true; answer: AskResult; reason?: undefined }
+  | { ok: true; answer: null; reason: 'nothing' | 'learned' }
+  | { ok: false; answer?: undefined; reason: 'unavailable' };
 
 /**
  * Answer a question the free word-matching could not.
@@ -54,10 +62,10 @@ export async function askTheAdmin(
   if (learn) {
     if ('forget' in learn) {
       await forgetPhrase(question);
-      return { ok: false, reason: 'nothing' };
+      return { ok: true, answer: null, reason: 'learned' };
     }
     await rememberPick(question, learn.picked);
-    return { ok: false, reason: 'nothing' };
+    return { ok: true, answer: null, reason: 'learned' };
   }
 
   const remembered = await recallPhrase(question);
@@ -81,7 +89,7 @@ export async function askTheAdmin(
   // labelled "node" and "leaf". See rank-choices.ts for both measurements, for
   // why the cap is 140, and for why the capability nudge is gated on overlap.
   const answer = await askTheModel(question, rankChoicesForModel(choices, question));
-  if (!answer) return { ok: false, reason: 'nothing' };
+  if (!answer) return { ok: true, answer: null, reason: 'nothing' };
 
   await rememberPhrase(question, answer);
   return { ok: true, answer };

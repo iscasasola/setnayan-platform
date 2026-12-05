@@ -15,6 +15,9 @@ import {
   Tag,
   Gift,
   Clapperboard,
+  Shirt,
+  Megaphone,
+  Hammer,
 } from 'lucide-react';
 import { WebsiteSurface } from './_surfaces/website-surface';
 import { RevealStudioSurface } from './_surfaces/reveal-studio-surface';
@@ -29,6 +32,9 @@ import { JournalSpotlightsSurface } from './_surfaces/journal-spotlights-surface
 import { DiscountCodesSurface } from './_surfaces/discount-codes-surface';
 import { ReferralsSurface } from './_surfaces/referrals-surface';
 import { SocialQueueSurface } from './_surfaces/social-queue-surface';
+import { FacebookAdsSurface } from './_surfaces/facebook-ads-surface';
+import { GownFabricTypesSurface } from './_surfaces/gown-fabric-types-surface';
+import { MakersSurface } from './_surfaces/makers-surface';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import FrontDoorVideosPage from '../background-videos/page';
@@ -69,11 +75,14 @@ const TABS = [
   'patiktok',
   'songs',
   'moodboard-library',
+  'fabric-types',
+  'makers',
   'spotlight-awards',
   'journal-spotlights',
   'discount-codes',
   'referrals',
   'social-queue',
+  'facebook-ads',
 ] as const;
 type Tab = (typeof TABS)[number];
 
@@ -115,8 +124,16 @@ const RAIL: RailItem[] = [
   { key: 'patiktok', label: 'Patiktok', icon: Film, group: 'Content', wired: true, legacyHref: '/admin/patiktok' },
   { key: 'songs', label: 'Songs', icon: Music, group: 'Content', wired: true, legacyHref: '/admin/songs' },
   { key: 'moodboard-library', label: 'Moodboard library', icon: Palette, group: 'Content', wired: true, legacyHref: '/admin/moodboard-library' },
+  // 👗 The Attire Maker's fabric-type registry (gown maker step B5b; owner Q4: Setnayan admin only). Born inside the
+  // studio hub, so its legacyHref is its own tab URL.
+  { key: 'fabric-types', label: 'Fabric types', icon: Shirt, group: 'Content', wired: true, legacyHref: '/admin/studio?tab=fabric-types' },
+  // 🛡 Owner 30 Nov: a Setnayan admin opens the Cake, Gown and Shoe makers at any time (suppliers still buy them). Born
+  // inside the studio hub, so its legacyHref is its own tab URL.
+  { key: 'makers', label: 'Makers', icon: Hammer, group: 'Content', wired: true, legacyHref: '/admin/studio?tab=makers' },
   // ── Marketing (5) ───────────────────────────────────────────────────────
   { key: 'social-queue', label: 'Social queue', icon: Share2, group: 'Marketing', wired: true, legacyHref: '/admin/social-queue' },
+  // 📣 Setnayan's own Meta ads (owner 2026-11-30). Born inside the studio hub, so legacyHref is its own tab URL.
+  { key: 'facebook-ads', label: 'Facebook ads', icon: Megaphone, group: 'Marketing', wired: true, legacyHref: '/admin/studio?tab=facebook-ads' },
   { key: 'journal-spotlights', label: 'Journal Spotlights', icon: BookOpen, group: 'Marketing', wired: true, legacyHref: '/admin/journal-spotlights' },
 ];
 
@@ -131,7 +148,7 @@ type Props = {
 };
 
 async function AdminStudioPage({ searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin(); // ⇒ a Setnayan admin from here on (the Makers tab's `setnayanAdmin: true` rests on this line)
   const search = await searchParams;
   const tab = coerceTab(first(search.tab));
 
@@ -197,6 +214,10 @@ async function AdminStudioPage({ searchParams }: Props) {
           />
         ) : tab === 'moodboard-library' ? (
           <MoodboardLibrarySurface />
+        ) : tab === 'fabric-types' ? (
+          <GownFabricTypesSurface />
+        ) : tab === 'makers' ? (
+          <MakersSurface viewer={{ setnayanAdmin: true }} />
         ) : tab === 'spotlight-awards' ? (
           <SpotlightAwardsSurface ok={first(search.ok)} error={first(search.error)} />
         ) : tab === 'journal-spotlights' ? (
@@ -223,7 +244,21 @@ async function AdminStudioPage({ searchParams }: Props) {
             body_saved={first(search.body_saved)}
             announcement_created={first(search.announcement_created)}
             evergreen_saved={first(search.evergreen_saved)}
+            moved={first(search.moved)}
+            photo_added={first(search.photo_added)}
+            left_on_fb={first(search.left_on_fb)}
+            at={first(search.at)}
             error={first(search.error)}
+          />
+        ) : tab === 'facebook-ads' ? (
+          <FacebookAdsSurface
+            view={first(search.view)}
+            ok={first(search.ok)}
+            error={first(search.error)}
+            detail={first(search.detail)}
+            remaining={first(search.remaining)}
+            over={first(search.over)}
+            post={first(search.post)}
           />
         ) : (
           <WebsiteSurface page={first(search.page)} />

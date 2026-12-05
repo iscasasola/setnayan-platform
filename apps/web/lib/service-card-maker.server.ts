@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { isServiceCardId } from '@/lib/service-card-id';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   VENDOR_CATEGORY_LABEL,
@@ -46,6 +47,8 @@ import type { VendorServiceTimeSlot } from '@/lib/vendor-time-slots';
 import type { AudienceOption } from '@/lib/canvas-audience-groups';
 import { fetchCategoryChipRefinementsMany, type CategoryRefinements } from '@/lib/vendor-service-attributes';
 import { loadCardCheckRules, type CardCheckRules } from '@/lib/service-card-checks.server';
+import { installedAvTemplates, readTemplatesLayout, type AvTemplate } from '@/lib/toolkit-templates';
+import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
 
 /**
  * service-card-maker.server.ts — EVERYTHING THE SIMPLER MAKER READS, read once, for all three doors.
@@ -100,6 +103,11 @@ export type MakerContext = {
    * (step 2). `null` = the read was REFUSED — the maker then draws no recommendation, never "Not set".
    */
   availabilityOf: Record<string, AvailabilityStyle> | null;
+  /**
+   * 🧩 The availability templates the shop installed from the Toolkit (`store_layout.templates.av`) — the Availability
+   * row's "From a template". `null` = the shop row could not be read (the row then offers none, never guessed).
+   */
+  avTemplates: AvTemplate[] | null;
   kindLabel: (kind: string) => string;
   /**
    * 🗂 THE SERVICES ROW'S SECOND LINE (Card Maker HYBRID, owner-approved 17 Nov): where a service sits in the live
@@ -131,7 +139,7 @@ export async function loadMakerContext(
 
   const [ownRowsRes, tierRes, tree, vendorCoverages, eventTypes, poolsRes, poolCatsRes, giftPacks, giftStock, checkRules, availabilityRes] = await Promise.all([
     supabase.from('vendor_services').select('category').eq('vendor_profile_id', vendorProfileId),
-    supabase.from('vendor_profiles').select('tier_state, is_founder, services').eq('vendor_profile_id', vendorProfileId).maybeSingle(),
+    supabase.from('vendor_profiles').select('tier_state, is_founder, services, store_layout').eq('vendor_profile_id', vendorProfileId).maybeSingle(),
     getCoverageTaxonomy().catch(() => [] as CoverageParent[]),
     fetchVendorCoverages(supabase, vendorProfileId).catch(() => []),
     getVendorServableEventTypes().catch(() => []),
@@ -139,7 +147,8 @@ export async function loadMakerContext(
       .from('vendor_schedule_pools')
       .select('pool_id, calendar_name, pool_label, daily_booking_capacity')
       .eq('vendor_profile_id', vendorProfileId)
-      .eq('is_active', true),
+      .eq('is_active', true)
+      .or(SCHEDULE_OR_HALL_POOLS),
     supabase
       .from('vendor_schedule_pool_categories')
       .select('category_key, pool_id')
@@ -174,7 +183,7 @@ export async function loadMakerContext(
   const cardsByCategory: Record<string, number> = {};
   for (const c of ownCategories) cardsByCategory[c] = (cardsByCategory[c] ?? 0) + 1;
 
-  const tierRow = tierRes.data as { tier_state?: string | null; is_founder?: boolean | null; services?: string[] | null } | null;
+  const tierRow = tierRes.data as { tier_state?: string | null; is_founder?: boolean | null; services?: string[] | null; store_layout?: unknown } | null;
   // The plan's allowances PLUS the Ultra add-ons the shop bought (owner 2026-11-06), the same read as the save's.
   const baseCaps = await fetchCapsWithAddOns(supabase, vendorProfileId, tierRow?.tier_state);
   // No plan cap since 2026-11-18 (ruling 17): the ceiling is the same on every plan.
@@ -391,6 +400,7 @@ export async function loadMakerContext(
     ownKinds: ownRowsRes.error ? null : Array.from(new Set(ownCategories)),
     bookingsPerDate,
     availabilityOf,
+    avTemplates: tierRes.error || !tierRow ? null : installedAvTemplates(readTemplatesLayout((tierRow.store_layout as { templates?: unknown } | null)?.templates)),
     kindLabel,
     kindPath: (kind: string) => kindPathOf.get(kind) ?? null,
     giftPacks,
@@ -443,14 +453,16 @@ export type CardForEdit = {
 /**
  * AN EXISTING CARD, OPENED IN THE MAKER (the edit sheet). Every list the one save replaces is read HERE with its
  * error checked — the shared fetchers degrade a refused read to an empty list, which on a screen that saves the list
- * back would delete it. Owner-scoped on every read. `null` = no such card of this shop's.
+ * back would delete it. Owner-scoped on every read. `null` = no such card of this shop's. `'unread'` = the card's own
+ * row could not be read: the card may well be there, so the page says "Couldn't load this card", never "not found"
+ * (final check A5-G3-01).
  */
 export async function loadCardForEdit(
   supabase: SupabaseClient,
   vendorProfileId: string,
   serviceId: string,
-): Promise<CardForEdit | null> {
-  if (!/^[0-9a-fA-F-]{36}$/.test(serviceId)) return null;
+): Promise<CardForEdit | null | 'unread'> {
+  if (!isServiceCardId(serviceId)) return null;
   const { data: row, error } = await supabase
     .from('vendor_services')
     .select(
@@ -460,7 +472,8 @@ export async function loadCardForEdit(
     .eq('vendor_profile_id', vendorProfileId)
     .maybeSingle();
   if (error) console.error('[supabase-error] lib/service-card-maker.server.ts · from:vendor_services.select (card for edit)', error);
-  if (error || !row) return null;
+  if (error) return 'unread';
+  if (!row) return null;
   const c = row as Record<string, unknown> & {
     category: string;
     title: string | null;

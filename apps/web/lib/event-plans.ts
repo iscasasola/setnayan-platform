@@ -13,6 +13,54 @@
 /** The service codes the plan cards read. 💎 Event Ultra: owner 2026-11-13 (#7601). */
 export const PLAN_PRICE_CODES = { plus: 'EVENT_PLUS', pro: 'COUPLE_WEBSITE_PRO', ultra: 'EVENT_ULTRA' } as const;
 
+/**
+ * 🏷 THE FREE LEVEL'S NAME (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY": *"Free Event if they have not
+ * purchased an event Plan"*). The couples' levels read Free Event · Event Plus · Event Pro · Event Ultra — on Today's
+ * plan fact, on the plan screen (Event services) and on /pricing, all from this one word.
+ * 🔒 lib/today-glance.test.ts
+ */
+export const FREE_EVENT_NAME = 'Free Event';
+
+/**
+ * 📌 WHAT COVERS THE EVENT'S PLAN ON "ORDERS AND RECEIPTS" (L5 · C10). Read by `readEventPlanCoverage`
+ * (lib/event-services.server.ts) through the same ownership chain the gates use, so this page and the gates agree:
+ *
+ *   · `coveringKeys` — every order key that confers the plan: its own price code, an alias of it
+ *     (`SKU_OWNERSHIP_ALIASES`: an Event Ultra order confers Event Pro) and every pack that includes it
+ *     (`bundle_components`: GUIDED_PACK includes Event Pro);
+ *   · `basketOrderIds` — the one-bill orders (sign-up basket, Event services bill) whose lines include it;
+ *   · `granted` — held by a real grant that writes no order: an admin comp, an internal host, a founder seat.
+ *     A promo free window is NOT a grant: nobody was given the plan, everyone may use it for a while.
+ */
+export type PlanCoverage<K extends string> = {
+  held: { key: K; name: string } | null;
+  coveringKeys: ReadonlyArray<string>;
+  basketOrderIds: ReadonlyArray<string>;
+  granted: boolean;
+};
+
+/**
+ * The plan row to list on Orders, or null. A plan is listed ONLY when a real grant holds it and no live order on the
+ * page covers it (its own order, an alias, a pack, a basket line) — so a pack or a basket is never listed twice and a
+ * promo lists nothing nobody paid for. Null for Free and for an unread plan (never a guess). `confers` is the ownership
+ * rule (`orderStatusConfersOwnership`): a cancelled, refunded or lapsed order covers nothing.
+ */
+export function planHeldWithoutOrder<K extends string>(
+  coverage: PlanCoverage<K> | null,
+  orders: ReadonlyArray<{ order_id: string; service_key: string | null; status: string }>,
+  confers: (status: string | null) => boolean,
+): { key: K; name: string } | null {
+  const held = coverage?.held ?? null;
+  if (!coverage || !held || held.key === 'free' || !(held.key in PLAN_PRICE_CODES)) return null;
+  if (!coverage.granted) return null;
+  const keys = new Set(coverage.coveringKeys);
+  const baskets = new Set(coverage.basketOrderIds);
+  const covered = orders.some(
+    (o) => confers(o.status) && ((o.service_key != null && keys.has(o.service_key)) || baskets.has(o.order_id)),
+  );
+  return covered ? null : held;
+}
+
 /** Event Plus, Event Pro and Event Ultra, in pesos — null when the row is not on sale or could not be read. */
 export type PlanPrices = { plus: number | null; pro: number | null; ultra: number | null };
 
@@ -69,8 +117,18 @@ export function planCreditsFrom(
  *     grandfathers more orders. The floor below fails CI for any value before this file's own commit.
  *
  * A date, not a price.
+ *
+ * 🚢 SET 4 Dec 2026 to the SERVED moment of the deploy that carried the re-cut's words, rounded up to the minute:
+ *   · the last public words selling Setnayan AI with Event Plus were the front door's Event Plus row, "Setnayan AI and
+ *     Papic credits for your event." — removed by 34c8cce2c3 (L9 words), merged to main with #8449 at 2026-11-28 14:52Z;
+ *   · deploy-prod run 46156885432 triggered the build; Vercel's Production deployment 8131237097 (main @ 3a2fc99101,
+ *     which contains #8449) turned `success` at 2026-11-28T15:04:15Z = 23:04:15 Manila. The deployment before it
+ *     (d9dae8a38f, 14:30Z) still drew the old line;
+ *   · at 3a2fc99101 every public line pairing Plus with the AI already said "Setnayan AI comes inside Event Pro and
+ *     Event Ultra" (grep of app/ and lib/, 4 Dec 2026).
+ * So no Event Plus order from 23:05 Manila on was sold the AI. Every order before it keeps the AI (`placedBeforeRecut`).
  */
-export const EVENT_PLANS_RECUT_AT: string | null = null;
+export const EVENT_PLANS_RECUT_AT: string | null = '2026-11-28T23:05:00+08:00';
 
 /** No ship moment can come before this — the moment this change was committed (2026-11-19 17:00 UTC). A guard, not a cut. */
 export const EVENT_PLANS_RECUT_FLOOR = '2026-11-19T17:00:00Z';
@@ -98,7 +156,8 @@ export const AI_PLAN_SKUS_BEFORE_RECUT: readonly string[] = Object.freeze([PLAN_
 
 /**
  * Does an order of `serviceKey`, placed at `createdAt`, carry Setnayan AI? Event Pro and Ultra always; Event Plus only when
- * placed before the re-cut; anything else never (the AI is not sold on its own since 4 Nov).
+ * placed before the re-cut; anything else never here. (The Setnayan AI single, sold again since 23 Nov, is its own SKU —
+ * `SINGLE_CODES.ai`, lib/event-services.ts — and is not a plan order.)
  */
 export function planOrderCarriesSetnayanAi(
   serviceKey: string | null | undefined,

@@ -6,6 +6,7 @@ import { HubDraftField } from '../../_components/hub-draft-field';
 import { InMakerReturnTo } from './in-maker-return-to';
 import { formatCount } from '@/lib/format-number';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
+import { actionButtonClass } from '@/components/action-button-class';
 
 /**
  * PICK FROM OUR EVENTS — "From what Setnayan already holds" (prototype § pick).
@@ -41,6 +42,7 @@ export function PickFromOurEvents({
   storeShell,
   proHref,
   proPrice,
+  planUnread = false,
   action,
 }: {
   /** NULL = the read was refused — said on screen, never drawn as "none". */
@@ -50,6 +52,7 @@ export function PickFromOurEvents({
   storeShell: boolean;
   proHref: string;
   proPrice: string | null;
+  planUnread?: boolean;
   action: (formData: FormData) => void | Promise<void>;
 }) {
   if (events === null) {
@@ -96,7 +99,7 @@ export function PickFromOurEvents({
 
       {!ownsPro ? (
         withPhotos.length > 0 ? (
-          <LoveStoryProLine storeShell={storeShell} href={proHref} price={proPrice} />
+          <LoveStoryProLine storeShell={storeShell} href={proHref} price={proPrice} planUnread={planUnread} />
         ) : null
       ) : withPhotos.length > 0 && moments.length > 0 ? (
         <SafeForm action={action} className="mt-5 space-y-4">
@@ -127,7 +130,7 @@ export function PickFromOurEvents({
               ))}
             </select>
           </label>
-          <SubmitButton pendingLabel="Adding…" className="button-primary">
+          <SubmitButton pendingLabel="Adding…" className={actionButtonClass('brand', { main: true })}>
             Use these
           </SubmitButton>
         </SafeForm>

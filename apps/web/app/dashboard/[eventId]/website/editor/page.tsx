@@ -5,8 +5,8 @@ import { venueTimezone } from '@/lib/event-clock.server';
 import { clockRowOf } from '@/lib/event-clock';
 import { mainBackgroundRowOffered } from '@/lib/main-background-offered';
 import { SCENE_ACCENTS_PREF_KEY, sceneAccentsFromPreferences } from '@/lib/art-kit-accents';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { redirect } from 'next/navigation';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { coupleMediaCapBytes, makerMediaMeterState } from '@/lib/maker-media-limits';
 import { eventCoupleMediaPlan, settleCoupleMediaBytes } from '@/lib/couple-media-allowance.server';
@@ -195,7 +195,7 @@ export default async function WebsiteEditorPage({
   searchParams,
 }: {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ open?: string; pin?: string; maker?: string; scene?: string; chain?: string; draft_error?: string }>;
+  searchParams: Promise<{ open?: string; pin?: string; maker?: string; scene?: string; chain?: string; draft_error?: string; add?: string }>;
 }) {
   const { eventId } = await params;
   const {
@@ -205,9 +205,12 @@ export default async function WebsiteEditorPage({
     scene: sceneParam,
     chain: chainParam,
     draft_error: draftError,
+    add: addParam,
   } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
 
@@ -513,7 +516,9 @@ export default async function WebsiteEditorPage({
   // 🎟 The plan's allowance (owner 2026-11-18: Free 10 MB · Plus 500 MB · Pro 1 GB · Ultra 2 GB) — the same reader the
   // upload's reservation enforces with, shown as the viewer is SHOWN the plan ("view as a free couple" sees Free).
   const mediaPlan: EventMediaPlan = (await asViewed(true))
-    ? await eventCoupleMediaPlan(await eventEntitlementClient(eventId), eventId).catch((): EventMediaPlan => 'free')
+    ? await eventEntitlementClient(eventId)
+        .then((ent) => eventCoupleMediaPlan(ent, eventId))
+        .catch((): EventMediaPlan => 'free')
     : 'free';
   let mediaUsedBytes = countedMediaBytes;
   if (makerMediaMeterState(countedMediaBytes, coupleMediaCapBytes(mediaPlan)).isNear) {
@@ -1355,6 +1360,8 @@ export default async function WebsiteEditorPage({
           blurb: 'What appears on your site, and in what order.',
           href: `${w}/widgets`,
           status: (() => {
+            // E-05 (final check): a refused sections read is never "0 showing".
+            if (widgetsRawError) return todo('Couldn’t read');
             const showing = sectionRows.filter((r) => r.is_visible).length;
             return showing > 0 ? done(`${showing} showing`) : todo('0 showing');
           })(),
@@ -1709,7 +1716,8 @@ export default async function WebsiteEditorPage({
         /* 🎟 The Reveal panel's `ownsPro` is the OPENINGS' (gate 1) — every ◆ it draws is an opening's. */
         reveal: <MakerRevealPanel eventId={eventId} ownsPro={ownsOpenings} storeShell={storeShell} proShell={proShell} part="settings" />,
         'reveal-options': <MakerRevealPanel eventId={eventId} ownsPro={ownsOpenings} storeShell={storeShell} proShell={proShell} part="options" />,
-        logo: <MakerLogoPanel eventId={eventId} storeShell={storeShell} proShell={proShell} />,
+        /* ⬆ `?add=image` — the logo sheet's "Upload your own" lands on Add a layer › Image (owner 3 Dec 2026). */
+        logo: <MakerLogoPanel eventId={eventId} storeShell={storeShell} proShell={proShell} add={addParam === 'image' ? 'image' : null} />,
         /* 🪟 STUDIO › LOOK'S SAMPLE SCREEN (owner 2026-10-08, DECISION_LOG "THE LOOK PREVIEW IS A SAMPLE OF WHAT IS
            BEING EDITED"): the header text and the two buttons, on the real background, drawn in the browser — Look
            mounts no guest-page frame. Handed the drafted values this page ALREADY read (no read is added): the look

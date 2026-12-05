@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VendorAddonSku } from './vendor-addon-tier-pricing';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * ⚖ 21 NOV — OWNER: *"Make it 0"* (DECISION_LOG 21 Nov, answering "Is the add-on's free window 0?"). There is NO free
@@ -31,9 +32,8 @@ const FREE_BOOKING_LIMIT = 0;
  * don't pay us anything until you've won 5 clients here.*
  *
  * SCOPE (owner 2026-07-25): the two add-ons that make a vendor VISIBLE to
- * couples. The AI Chatbot and Deep Search charge from day one — Deep Search in
- * particular costs real money per run (~₱10–30 of web search + synthesis), so
- * giving it away would be a per-use loss rather than a marketing spend.
+ * couples. The AI Chatbot charges from day one. (Deep Search is not an add-on
+ * since 2026-11-22: the paid plans include it monthly — lib/vendor-deep-search-addon.ts.)
  *
  * REPLACES the 3D booth's one-time free 28-day cycle
  * (`vendor_profiles.booth_addon_trial_used_at`). When this policy is live the
@@ -57,12 +57,7 @@ const FREE_BOOKING_LIMIT = 0;
  * set is what makes "inside the first 5" here mean the same thing as "fee waived"
  * there. A drift test pins it against the sibling booked-status constant.
  */
-export const COMMITTED_BOOKING_STATUSES = [
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-] as const;
+export const COMMITTED_BOOKING_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 /**
  * The add-ons the owner made free during the first-5 window (2026-07-25). Kept as

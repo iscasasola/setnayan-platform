@@ -805,5 +805,5 @@ export async function setCategoryAvailabilityCore(admin: AdminDb, actorId: strin
   }
   if (changed.length === 0) return { ok: true, message: 'No change.' };
   await auditChanged();
-  return { ok: true, message: `Saved — ${availabilityName(next)} for all ${rows.length} services in ${t.label_en ?? categoryId}.` };
+  return { ok: true, message: `Saved — ${availabilityName(next)} for ${rows.length === 1 ? 'its one service' : `all ${rows.length} services`} in ${t.label_en ?? categoryId}.` };
 }

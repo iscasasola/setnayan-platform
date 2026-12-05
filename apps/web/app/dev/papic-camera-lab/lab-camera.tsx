@@ -59,11 +59,37 @@ const LAB_LOGO = (
 );
 
 /** `?buy=1` — the real floating "Add credits" doorway over the camera, on one fixture rung (it never opens a purchase here). */
-const LAB_OFFERS = [{ kind: 'pool_topup' as const, serviceCode: 'LAB_RUNG', points: 50, pricePhp: 249, phrase: '50 more photos' }];
+const LAB_OFFERS = [{ serviceCode: 'LAB_RUNG', points: 50, pricePhp: 249 }];
+const LAB_NO_ORDERS = { pending: [], justSettled: null };
 
 const LAB_CHAPTER = { blockId: '00000000-0000-4000-8000-0000000c4a01', label: 'Meeting with caterer' };
 
-export function LabCamera({ lane, pro = false, buy = false, chapter = false, ceilingZero = false, phone = false }: { lane: 'guest' | 'vendor' | 'seat'; pro?: boolean; buy?: boolean; chapter?: boolean; ceilingZero?: boolean; phone?: boolean }) {
+/** `?lane=seat&challenges=1` — a seat camera's board, as its page hands it (`fetchSeatChallenges`). */
+const labMission = (id: string, slot: number, prompt: string, kind: 'photo' | 'clip') => ({
+  mission_id: id,
+  mission_type: 'prompt' as const,
+  prompt,
+  vendor_id: null,
+  vendor_name: null,
+  target_guest_id: null,
+  target_role: null,
+  completed: false,
+  consent_shared: false,
+  source: 'setnayan' as const,
+  capture_kind: kind,
+  library_id: null,
+  board_slot: slot,
+});
+const LAB_SEAT_BOARD = {
+  missions: [
+    labMission('lab-c1', 1, 'Your best move, on the floor, no warning.', 'clip'),
+    labMission('lab-c2', 2, 'Catch the newlyweds mid-kiss.', 'photo'),
+    labMission('lab-c3', 3, 'When did you know these two were it? Ten seconds.', 'clip'),
+  ],
+  paused: false,
+};
+
+export function LabCamera({ lane, pro = false, buy = false, chapter = false, ceilingZero = false, phone = false, challenges = false }: { lane: 'guest' | 'vendor' | 'seat'; pro?: boolean; buy?: boolean; chapter?: boolean; ceilingZero?: boolean; phone?: boolean; challenges?: boolean }) {
   const [snap, setSnap] = useState<UploaderSnapshot | null>(null);
   useEffect(() => papicUploader().subscribe(setSnap), []);
   // The walk's probes reach the real modules through this (lab only).
@@ -114,7 +140,7 @@ export function LabCamera({ lane, pro = false, buy = false, chapter = false, cei
 
   return (
     <div className="bg-ink">
-      {buy && lane !== 'vendor' ? <PapicBuyShell offers={LAB_OFFERS} returnTo="/dev/papic-camera-lab" wait={buyWaitCopy(false)} /> : null}
+      {buy && lane !== 'vendor' ? <PapicBuyShell offers={LAB_OFFERS} returnTo="/dev/papic-camera-lab" wait={buyWaitCopy(false)} ownLeft={0} canKeepForSelf orders={LAB_NO_ORDERS} signInHref={null} /> : null}
       {lane === 'seat' ? (
         /* 📷 ONE CAMERA (owner 2026-11-22): a seat is the guest camera in seat mode — the page's own props. */
         <PapicGuestCapture
@@ -137,6 +163,7 @@ export function LabCamera({ lane, pro = false, buy = false, chapter = false, cei
           photoMark={pro ? { kind: 'monogram', svg: null, text: 'A&B', ink: LAB_TINT } : { kind: 'setnayan' }}
           chapter={chapter ? LAB_CHAPTER : null}
           seat={{ token: 'lab-seat', geoEnabled: false }}
+          seatChallenges={challenges ? LAB_SEAT_BOARD : null}
         />
       ) : lane === 'guest' ? (
         <PapicGuestCapture
@@ -166,10 +193,9 @@ export function LabCamera({ lane, pro = false, buy = false, chapter = false, cei
             eventId={LAB_EVENT_ID}
             uploadOwner={null}
             coupleName="Lab Couple"
-            tier="ltd"
-            allowVideo
-            pointsCap={500}
-            pointsSpent={0}
+            plan="solo"
+            planLabel="Plus"
+            photosTaken={0}
           />
         </div>
       )}

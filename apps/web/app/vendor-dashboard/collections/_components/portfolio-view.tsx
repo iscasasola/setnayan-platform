@@ -26,6 +26,8 @@ import { PortfolioUploadDoor } from '../../_components/portfolio-upload';
 import { actionButtonClass } from '@/components/action-button';
 import { PhotoChatContext, type PhotoChatShare } from './send-photo-to-chat';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
+import { PortfolioSelectContext } from './portfolio-select';
+import type { PortfolioSelectFacts } from '@/lib/portfolio-select';
 
 /**
  * 🖼 THE PORTFOLIO TAB — SIMPLER (owner 2026-11-19, verbatim: *"simple (no header) just the way to cleanly access his
@@ -61,9 +63,6 @@ export function PortfolioView({
   gallery,
   showAlbums,
   photos,
-  free,
-  allowanceUnread,
-  walletBalance,
   igFlash,
   groups,
   allPhotos,
@@ -77,6 +76,7 @@ export function PortfolioView({
   chats = null,
   albumStats = ALBUM_STATS_UNREAD,
   placesUnread = false,
+  select = null,
 }: {
   vendorId: string;
   input: CollectionsInput;
@@ -85,9 +85,6 @@ export function PortfolioView({
   /** Every photo each pickable album can Show (already loaded — no new read). */
   showAlbums: Partial<Record<CollectionKey, ShowAlbum>>;
   photos: number;
-  free: number;
-  allowanceUnread: boolean;
-  walletBalance: number | null;
   /** Instagram's OAuth answer — said at the top, and it opens "All albums" where the Instagram editor lives. */
   igFlash: ReactNode;
   /** The three groups + stories (`collections-data.ts`); absent in callers that draw only the collections. */
@@ -111,6 +108,8 @@ export function PortfolioView({
   albumStats?: AlbumStats;
   /** 📍 The places Search matches on could not be read (`collections-data.ts`) — said while searching. */
   placesUnread?: boolean;
+  /** ✋ Long-press select's facts (`collections-data.ts` → `lib/portfolio-select.ts`); null = no select here. */
+  select?: PortfolioSelectFacts | null;
 }) {
   // One pick for Show ▶ (the ⚙'s "Show plays" dropdown): a collection's key, or a group album's "<group>:<key>".
   // 💬 The page hands its chats in; a lab may provide them around the view instead (never both).
@@ -121,6 +120,8 @@ export function PortfolioView({
   const [sort, setSort] = useState<PortfolioSort>(PORTFOLIO_SORT_DEFAULT);
   const [words, setWords] = useState('');
   const [nothing, setNothing] = useState(false);
+  // ✋ ⚙ › Select photos — each press rises "All albums" in select mode.
+  const [selectAsk, setSelectAsk] = useState(0);
   const pickerRef = useRef<HTMLSpanElement>(null);
   // Every album that holds photos — the choices Show ▶ can play (no new read: the collections' and the groups' own URLs).
   const albums = new Map<string, ShowAlbum>();
@@ -141,9 +142,6 @@ export function PortfolioView({
     <span className="inline-flex" data-tour="collections-gear">
       <PortfolioSettings
         photos={photos}
-        free={free}
-        allowanceUnread={allowanceUnread}
-        walletBalance={walletBalance}
         vendorId={vendorId}
         input={input}
         saved={saved}
@@ -151,12 +149,14 @@ export function PortfolioView({
         picked={picked}
         onPick={setPicked}
         onPlay={canShow ? () => setShowing(true) : null}
+        onSelectPhotos={select ? () => setSelectAsk((x) => x + 1) : null}
       />
     </span>
   );
 
   return (
     <>
+      <PortfolioSelectContext.Provider value={select}>
       <PhotoChatContext.Provider value={chats ?? inheritedChats}>
         <section className="pt-1" data-supplier-collections="">
           {igFlash}
@@ -181,6 +181,7 @@ export function PortfolioView({
             editOpen={Boolean(igFlash)}
             placesUnread={placesUnread}
             onNothing={setNothing}
+            selectAsk={selectAsk}
           />
           {nothing ? (
             <div className="px-4 pt-3" data-portfolio-search-none="">
@@ -195,6 +196,7 @@ export function PortfolioView({
           ) : null}
         </section>
       </PhotoChatContext.Provider>
+      </PortfolioSelectContext.Provider>
       {/* The approved toast for Send to a chat ("Posted in …’s chat"). */}
       <UndoToastHost />
 

@@ -49,6 +49,9 @@ const APP_OPENED_FREE_KEYS = ['thank-you'];
  */
 const APP_INCLUDED_KEYS: ReadonlyArray<readonly [key: string, soldInside: readonly string[]]> = [
   ['setnayan-ai', ['EVENT_PLUS', 'COUPLE_WEBSITE_PRO']],
+  // 🛒 Event services (`studio/website-pro`, owner 2026-11-23) is where the app sells Event Plus · Pro · Ultra through
+  // Apple (24 Nov: its route opens where Apple sells — until then Pro and Ultra had no door in the app).
+  ['website-pro', ['EVENT_PLUS', 'COUPLE_WEBSITE_PRO', 'EVENT_ULTRA']],
 ];
 const APP_DOOR_KEYS = [...APPLE_UNLOCK_KEYS, ...APP_OPENED_FREE_KEYS, ...APP_INCLUDED_KEYS.map(([k]) => k)];
 
@@ -109,13 +112,17 @@ test('2 · Home › Your services: the app draws Setnayan AI where Apple sells �
   assert.deepEqual(on.map((s) => s.key).sort(), ['ai'], 'the Apple-sold rows are missing from the app Home');
   for (const s of on) {
     assert.ok(s.paid, `${s.key}: no row facts`);
-    assert.match(s.paid.href, new RegExp(`^/dashboard/${E}/studio/setnayan-ai$`), `${s.key}: its row opens ${s.paid.href}`);
-    assert.equal(isStoreShellWebOnlyPath(s.paid.href, true), false, `${s.key}: its row opens a page the app refuses`);
+    // Not owned: Event services, where the plans that carry the AI are sold (the old `studio/setnayan-ai` only forwarded there).
+    assert.match(s.paid.href, new RegExp(`^/dashboard/${E}/studio/website-pro\\?add=ai$`), `${s.key}: its row opens ${s.paid.href}`);
+    assert.equal(isStoreShellWebOnlyPath(s.paid.href.split('?')[0]!, true), false, `${s.key}: its row opens a page the app refuses`);
     assert.doesNotMatch(`${s.status} ${s.paid.price ?? ''}`, /₱|PHP|GCash|BDO/i, `${s.key}: a web price or rail in the app`);
   }
   // Owned → the normal "open" row (On); not owned → the row that opens the page with Apple's buy step.
   const owned = homeRows(true, true, new Set(['SETNAYAN_AI']));
   assert.equal(owned.find((s) => s.key === 'ai')?.paid?.state, 'owned');
+  // …and owned opens the AI's work in Suppliers (DECISION_LOG 2026-10-29), a page the app never refuses.
+  assert.equal(owned.find((s) => s.key === 'ai')?.paid?.href, `/dashboard/${E}/vendors`);
+  assert.equal(isStoreShellWebOnlyPath(`/dashboard/${E}/vendors`, true), false);
   assert.equal(on.find((s) => s.key === 'ai')?.paid?.state, 'add');
   // Never Papic / Live Watch (their Apple rows draw them) nor the Event Hub (the control row's tile).
   assert.equal(on.some((s) => s.key === 'papic' || s.key === 'live' || s.key === 'hub'), false);
@@ -128,12 +135,14 @@ test('2 · Home › Your services: the app draws Setnayan AI where Apple sells �
 
 test('3 · every door site asks the ONE rule with `iap` — never the raw set, never the route rule without `iap`', () => {
   const page = code('app/dashboard/[eventId]/page.tsx');
-  assert.match(page, /offered: \(a\) =>\s*!\(storeShell && isStoreShellHiddenAddon\(a\.key, iap\)\)/, 'Home paid rows: offered');
-  assert.match(page, /refusesPath: \(p\) => storeShell && isStoreShellWebOnlyPath\(p, iap\)/, 'Home paid rows: refusesPath');
-  assert.match(page, /if \(shell && !iap\) return null;/, 'Home reads the paid rows in the app only where Apple sells');
-  assert.match(page, /const price = !shell && /, 'a web price is read for the app');
-  assert.match(page, /homePaid\.aiPricePhp > 0 && !storeShell\)/, 'the AI web price is set for the app');
-  assert.match(page, /const homeServicesInput: Parameters<typeof homeServices>\[0\] = \{[\s\S]*?storeShell,\s*iap,/);
+  // Home's paid rows are read and composed by the event's one Today reader (the page awaits and draws them).
+  const reader = code('lib/event-today-read.server.ts');
+  assert.match(reader, /offered: \(a\) =>\s*!\(storeShell && isStoreShellHiddenAddon\(a\.key, iap\)\)/, 'Home paid rows: offered');
+  assert.match(reader, /refusesPath: \(p\) => storeShell && isStoreShellWebOnlyPath\(p, iap\)/, 'Home paid rows: refusesPath');
+  assert.match(reader, /if \(shell && !iap\) return null;/, 'Home reads the paid rows in the app only where Apple sells');
+  assert.match(reader, /const price = !shell && /, 'a web price is read for the app');
+  assert.match(reader, /homePaid\.aiPricePhp > 0 && !storeShell\)/, 'the AI web price is set for the app');
+  assert.match(reader, /const homeServicesInput: Parameters<typeof homeServices>\[0\] = \{[\s\S]*?storeShell,\s*iap,/);
   // Thank You's Home row: Apple's branch, gated by the one rule, opening its page.
   assert.match(page, /thankYou: canViewPapicCounts && appleThankYouOffered/);
   assert.match(page, /!isStoreShellHiddenAddon\(appleThankYouEntry\.key, iap\)/);
@@ -141,7 +150,7 @@ test('3 · every door site asks the ONE rule with `iap` — never the raw set, n
   const parts = code('app/dashboard/[eventId]/studio/_components/service-parts.tsx');
   assert.match(parts, /\{ storeShell, iap \}\] = await Promise\.all\(\[resolveProfileByEvent\(eventId\), getIapGate\(\)\]\)/);
   assert.match(parts, /storeShell && \(isStoreShellHiddenAddon\(entry\.key, iap\) \|\| isStoreShellWebOnlyPath\(href\.split\('\?'\)\[0\]!, iap\)\)/);
-  for (const [rel, src] of [['page.tsx', page], ['service-parts.tsx', parts]] as const) {
+  for (const [rel, src] of [['page.tsx', page], ['event-today-read.server.ts', reader], ['service-parts.tsx', parts]] as const) {
     assert.doesNotMatch(src, /STORE_SHELL_HIDDEN_ADDON_KEYS\.has\(/, `${rel} checks the raw set again — it ignores iap`);
     assert.doesNotMatch(src, /isStoreShellWebOnlyPath\([^()]*(?:\([^()]*\)[^()]*)*\)(?<!, iap\))/, `${rel} asks the route rule without iap`);
   }

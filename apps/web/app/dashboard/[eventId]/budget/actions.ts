@@ -619,12 +619,18 @@ export async function logScheduledPayment(
   }
 }
 
-export async function deletePayment(formData: FormData) {
+/**
+ * Remove a logged payment. 👈 The hosts may remove one they recorded by mistake, by swipe with Undo, ONLY until the
+ * supplier confirms it (owner 3 Dec 2026, SIMPLEST BUDGET answer 8). The server re-checks: a confirmed payment is the
+ * supplier's word as much as the hosts', so it is refused here whatever the screen offered. Returns a result (never
+ * throws for a refusal) so the Undo toast can put the row back and say why.
+ */
+export async function deletePayment(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'budget');
   const eventId = formData.get('event_id');
   const paymentId = formData.get('payment_id');
   if (typeof eventId !== 'string' || typeof paymentId !== 'string') {
-    throw new Error('Invalid input');
+    return { ok: false, error: 'Something was missing. Refresh and try again.' };
   }
 
   const supabase = await createClient();
@@ -633,24 +639,34 @@ export async function deletePayment(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  // Look up the vendor_id before the delete for the workspace revalidation
-  // path. Same pattern as deleteLineItem above — missing row just skips.
-  const { data: paymentRow } = await supabase
+  const { data: paymentRow, error: readErr } = await supabase
     .from('event_vendor_payments')
-    .select('vendor_id')
+    .select('vendor_id, vendor_confirmed_at')
     .eq('payment_id', paymentId)
     .eq('event_id', eventId)
     .maybeSingle();
+  if (readErr) return { ok: false, error: 'We couldn’t check that payment. Try again.' };
+  if (!paymentRow) return { ok: false, error: 'That payment is already gone. Refresh to see the latest.' };
+  if ((paymentRow as { vendor_confirmed_at: string | null }).vendor_confirmed_at) {
+    return { ok: false, error: 'The supplier has confirmed this payment, so it stays.' };
+  }
 
-  const { error } = await supabase
+  const { data: gone, error } = await supabase
     .from('event_vendor_payments')
     .delete()
     .eq('payment_id', paymentId)
-    .eq('event_id', eventId);
-  if (error) throw new Error(error.message);
+    .eq('event_id', eventId)
+    // Same re-check in the write itself, so a confirmation landing between the read and the delete still wins.
+    .is('vendor_confirmed_at', null)
+    .select('payment_id');
+  if (error) return { ok: false, error: error.message };
+  if (!gone || gone.length === 0) return { ok: false, error: 'That payment could not be removed. Refresh and try again.' };
 
   revalidatePath(`/dashboard/${eventId}/budget`);
-  if (paymentRow?.vendor_id) {
-    revalidatePath(`/dashboard/${eventId}/vendors/${paymentRow.vendor_id}/workspace`);
+  revalidatePath(`/dashboard/${eventId}`);
+  const vendorId = (paymentRow as { vendor_id: string | null }).vendor_id;
+  if (vendorId) {
+    revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`);
   }
+  return { ok: true };
 }

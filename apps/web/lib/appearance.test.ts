@@ -23,7 +23,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from './strip-comments';
-import { DARK_READY, DEFAULT_APPEARANCE, THEME_COLOR, appearanceSwitchShown, appearanceCookieAssignment, appearanceFromCookie, darkApplies, signedInFromCookie } from './appearance';
+import { DARK_READY, DEFAULT_APPEARANCE, SIGNED_OUT_FOLLOWS_PHONE, THEME_COLOR, appearanceSwitchShown, appearanceCookieAssignment, appearanceFromCookie, choiceIsDark, darkApplies, signInCardChoice, signedInFromCookie } from './appearance';
 import { ROUTE_RESERVED_SLUGS } from './reserved-slugs';
 import { buildThemeBootstrapScript, themeBootstrapScript } from '../app/_components/theme-bootstrap-script';
 
@@ -59,11 +59,15 @@ const PATHS = [
   '/vendor-dashboard/clients',
   '/admin',
   '/login',
+  '/signup',
+  '/signup/you',
   '/marco-marga', // a couple's Event Hub
   '/marco-marga/rsvp',
   '/papic/abc',
 ];
 const SAMPLE_READY = ['/dashboard', '/papic'];
+/** A ready-list that also holds the two sign-in pages, so (b) walks the signed-out follow-the-phone branch too. */
+const SAMPLE_READY_WITH_CARDS = [...SAMPLE_READY, '/login', '/signup'];
 
 /** Run an inline head script against a fake page; return what it painted. */
 function runScript(script: string, pathname: string, cookie: string, prefersDark = false) {
@@ -117,12 +121,13 @@ test('(a) the rule: dark only for a signed-in person whose choice means dark, on
 });
 
 test('(b) the real <head> script decides and paints exactly as the rule, for every person, path and phone', () => {
-  const script = buildThemeBootstrapScript(SAMPLE_READY);
   let n = 0;
+  for (const ready of [SAMPLE_READY, SAMPLE_READY_WITH_CARDS]) {
+  const script = buildThemeBootstrapScript(ready);
   for (const prefersDark of [false, true]) {
     for (const [who, cookie] of Object.entries(COOKIES)) {
       for (const path of PATHS) {
-        const want = darkApplies({ pathname: path, cookie, appRoutes: ROUTE_RESERVED_SLUGS, prefersDark }, SAMPLE_READY);
+        const want = darkApplies({ pathname: path, cookie, appRoutes: ROUTE_RESERVED_SLUGS, prefersDark }, ready);
         const got = runScript(script, path, cookie, prefersDark);
         const tag = `${who} on ${path} (${prefersDark ? 'dark' : 'light'} phone)`;
         assert.equal(got.dark, want, `${tag}: script painted ${got.dark ? 'dark' : 'light'}, the rule says ${want ? 'dark' : 'light'}`);
@@ -132,7 +137,8 @@ test('(b) the real <head> script decides and paints exactly as the rule, for eve
       }
     }
   }
-  assert.ok(n >= 200, `only ${n} cases ran`);
+  }
+  assert.ok(n >= 400, `only ${n} cases ran`);
 });
 
 test('(c) as shipped — dark reaches ONLY the couple’s /dashboard area + the sign-in cards (B3, 18 Nov 2026)', () => {
@@ -141,10 +147,11 @@ test('(c) as shipped — dark reaches ONLY the couple’s /dashboard area + the 
   // opened on 18 Nov 2026 (owner: "dark mode. YES :D", pick 5); a sibling such as "/dashboardx" is not under it.
   // The event tree opens screen by screen: only the four that were rendered in dark, each EXACTLY. Everything else
   // under an event — Suppliers, the Maker, the Studio, the website editor, seating, the routes below Guests — and the
-  // Events board itself stay Light until they are swept and walked (review of #7993, 19 Nov 2026).
+  // Events board itself stay Light until they are swept and walked (review of #7993, 19 Nov 2026). My Home (`/dashboard`
+  // exactly) joined on 2 Dec 2026 (brief F2).
   const E = '/dashboard/7f3a9c1e-2b4d-4c6e-8a10-3f5b7d9e1c2a';
-  const SHIPPED_LIGHT = ['/', '/dashboard', '/dashboard/billing', '/dashboard/search', `${E}/vendors`, `${E}/launch`, `${E}/studio`, `${E}/website/editor`, `${E}/seating`, `${E}/guests/checkin`, `${E}/budget/x`, '/vendor-dashboard', '/vendor-dashboard/shop', '/vendor-dashboard/clients/7f3a9c1e', '/admin', '/marco-marga', '/papic/abc'];
-  const SHIPPED_DARK = [E, `${E}/`, `${E}/budget`, `${E}/guests`, `${E}/schedule`, '/dashboard/S89E-4KQ7M2XW9T', '/vendor-dashboard/clients', '/vendor-dashboard/customers', '/dashboard/people', '/dashboard/profile', '/dashboard/library/photos', '/dashboard/samahan/c1', '/login', '/signup/you'];
+  const SHIPPED_LIGHT = ['/dashboardx', '/dashboard/billing', '/dashboard/search', `${E}/vendors/categories`, `${E}/messages/t1`, `${E}/launch`, `${E}/studio`, `${E}/website/editor`, `${E}/seating`, `${E}/guests/checkin`, `${E}/budget/x`, '/vendor-dashboard/shop/store', '/vendor-dashboard/messages/t1', '/vendor-dashboard/clients/7f3a9c1e', '/admin', '/marco-marga', '/papic/abc'];
+  const SHIPPED_DARK = [E, `${E}/`, `${E}/budget`, `${E}/guests`, `${E}/schedule`, `${E}/vendors`, `${E}/messages`, `${E}/studio/website-pro`, '/dashboard/S89E-4KQ7M2XW9T', '/vendor-dashboard/clients', '/vendor-dashboard/customers', '/vendor-dashboard', '/vendor-dashboard/shop', '/vendor-dashboard/collections', '/vendor-dashboard/messages', '/dashboard', '/dashboard/', '/dashboard/people', '/dashboard/profile', '/dashboard/library/photos', '/dashboard/samahan/c1', '/login', '/signup', '/signup/you', '/'];
   for (const prefersDark of [false, true]) {
     for (const [who, cookie] of Object.entries(COOKIES)) {
       const chose = darkApplies({ pathname: '/dashboard/profile', cookie, appRoutes: ROUTE_RESERVED_SLUGS, prefersDark });
@@ -155,24 +162,65 @@ test('(c) as shipped — dark reaches ONLY the couple’s /dashboard area + the 
       }
       for (const path of SHIPPED_DARK) {
         const got = runScript(themeBootstrapScript, path, cookie, prefersDark);
-        assert.equal(got.dark, chose, `${who} on ${path}: dark only for a signed-in person whose choice means dark`);
+        // The two sign-in pages follow the phone signed out too (owner 24 Nov 2026) — exactly those two, never below.
+        const card = (path === '/login' || path === '/signup') && !signedInFromCookie(cookie);
+        const want = card ? choiceIsDark(signInCardChoice(cookie), prefersDark) : chose;
+        assert.equal(got.dark, want, `${who} on ${path}: dark only for a signed-in person whose choice means dark${card ? ' (or, on a sign-in page signed out, the phone)' : ''}`);
       }
     }
   }
+  assert.ok(DARK_READY.includes('/dashboard$'), 'My Home left the ready-list (brief F2, 2 Dec 2026): it stays light while its neighbours go dark');
   assert.ok(!DARK_READY.includes('/dashboard'), '"/dashboard" as one prefix opens the whole event tree — the Maker, the Studio and the rest are not swept');
-  for (const e of ['/dashboard/*$', '/dashboard/*/budget$', '/dashboard/*/guests$', '/dashboard/*/schedule$', '/dashboard/*/memories$']) assert.ok(DARK_READY.includes(e), `${e} left the ready-list`);
+  for (const e of ['/dashboard/*$', '/dashboard/*/budget$', '/dashboard/*/guests$', '/dashboard/*/schedule$', '/dashboard/*/memories$', '/dashboard/*/vendors$', '/dashboard/*/messages$', '/dashboard/*/studio/website-pro$']) assert.ok(DARK_READY.includes(e), `${e} left the ready-list`);
   // `*` is an id: it must hold a digit — and no static folder under /dashboard does, so `*` can never be one of them.
   const statics = ['(account)', '(launcher)'].flatMap((g) => readdirSync(join(WEB, 'app/dashboard', g), { withFileTypes: true }).filter((d) => d.isDirectory() && !/^[_@(]/.test(d.name)).map((d) => d.name));
   assert.ok(statics.length >= 10, 'anti-vacuity: the static dashboard folders were not read');
   assert.deepEqual(statics.filter((n) => /\d/.test(n)), [], 'a static /dashboard folder holds a digit — `*` in DARK_READY would match it');
   assert.ok(!DARK_READY.includes('/vendor-dashboard'), 'the whole supplier tree is on the ready-list — only its walked screens may be');
   assert.ok(!DARK_READY.some((p) => p.startsWith('/admin')), 'admin opens in its own batch');
+  // Discover (owner 2 Dec 2026): EXACTLY '/' — signed in that is only ever Discover; signed out it stays Light (c2).
+  assert.ok(DARK_READY.includes('/$'), 'signed-in Discover left the ready-list (owner 2 Dec 2026)');
+  assert.ok(!DARK_READY.includes('/'), '"/" as a prefix would open every app route at once');
+});
+
+// SABOTAGE: drop SIGNED_OUT_FOLLOWS_PHONE from darkApplies → RED (a dark phone gets a light /login signed out).
+// SABOTAGE: drop the `$` from '/login$' → RED (the follow-the-phone exception leaks under /login).
+// SABOTAGE: make the signed-out choice ignore the cookie → RED (an explicit Light must win).
+// 🌗 2 Dec 2026: the supplier sign-up `/open-shop` joined the two sign-in cards (owner "fix dark mode on the shop sign-up").
+test('(c2) the sign-in pages and the supplier sign-up follow the phone signed out — exactly /login, /signup and /open-shop, and an explicit choice wins (owner 24 Nov · 2 Dec 2026)', () => {
+  assert.deepEqual([...SIGNED_OUT_FOLLOWS_PHONE].sort(), ['/login$', '/open-shop$', '/signup$'], 'exactly the two sign-in pages and the supplier sign-up, each exactly');
+  const at = (pathname: string, cookie: string, prefersDark: boolean) =>
+    runScript(themeBootstrapScript, pathname, cookie, prefersDark).dark;
+  const rule = (pathname: string, cookie: string, prefersDark: boolean) =>
+    darkApplies({ pathname, cookie, appRoutes: ROUTE_RESERVED_SLUGS, prefersDark });
+  for (const path of ['/login', '/signup', '/open-shop']) {
+    for (const f of [at, rule]) {
+      assert.equal(f(path, '', true), true, `${path}: signed out, no choice, dark phone → the dark card`);
+      assert.equal(f(path, '', false), false, `${path}: signed out, no choice, light phone → light`);
+      assert.equal(f(path, 'sn-theme=light', true), false, `${path}: an explicit Light wins over a dark phone`);
+      assert.equal(f(path, 'sn-theme=dark', false), true, `${path}: an explicit Dark wins over a light phone`);
+      assert.equal(f(path, 'sn-theme=auto', true), true, `${path}: Automatic follows the phone`);
+      assert.equal(f(path, 'sn-theme=darker', true), true, `${path}: an unknown value is no choice — follow the phone`);
+    }
+  }
+  for (const f of [at, rule]) {
+    assert.equal(f('/signup/you', '', true), false, 'the route below /signup is not a sign-in card — signed out stays Light');
+    assert.equal(f('/login-help', '', true), false, 'a look-alike is not the page');
+    assert.equal(f('/open-shop/logo', '', true), false, 'the after-opening logo screen was not walked — it stays Light');
+    assert.equal(f('/', '', true), false, 'the front door stays Light signed out (call 4)');
+    assert.equal(f('/dashboard/profile', '', true), false, 'a signed-in screen is never dark for a signed-out visitor');
+  }
+  // Signed in, the sign-in pages follow the person's own choice (Light by default), as everywhere else.
+  assert.equal(rule('/login', SESSION, true), false, 'signed in, never chose: Light is the default, even on /login');
+  assert.equal(at('/login', SESSION, true), false);
 });
 
 test('(d) a ready-list entry is always an app route, never a couple’s slug', () => {
   for (const p of DARK_READY) {
-    assert.match(p, /^\/[a-z0-9-]+(\/|$)/, `"${p}" must be an absolute path prefix`);
-    const first = p.split('/')[1] ?? '';
+    if (p === '/$') continue; // Discover, exactly '/': the app's own root, never a slug (owner 2 Dec 2026).
+    // `$` may follow the first segment too ('/vendor-dashboard$': the console's Today, exactly).
+    assert.match(p, /^\/[a-z0-9-]+(\/|\$?$)/, `"${p}" must be an absolute path prefix`);
+    const first = (p.split('/')[1] ?? '').replace(/\$$/, '');
     assert.ok(ROUTE_RESERVED_SLUGS.has(first), `"${p}" starts with "${first}", which is not an app route — it could be a couple's page`);
   }
 });

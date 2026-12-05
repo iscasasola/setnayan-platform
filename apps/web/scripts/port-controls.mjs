@@ -44,6 +44,7 @@
  * controls and gets its own baseline entry.
  */
 
+import { inlineBuilderCalls } from './lib/route-builders.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -253,6 +254,21 @@ export function stripComments(source) {
     i += 1;
   }
   return out.join('');
+}
+
+/**
+ * 🔗 THE ADDRESS MOVE (2026-11-15) — an address built through its helper is the page the hand-typed form named:
+ * `${shopPath(x)}` → `/v/${x}` (the shop route) · `${publicEventPath(x)}` → `/${x}` (the event) ·
+ * `publicEventPath(x, owner)` → `/u/${owner}/${x}` (the event under its person) · `personPath(x)` → `/u/${x}`.
+ */
+function addressHelpersAsRoutes(src) {
+  return src
+    .replace(/\$\{shopPath\(([^()]*(?:\([^()]*\))?[^()]*)\)\}/g, '/v/${$1}')
+    .replace(/\$\{publicEventPath\(([^(),]+),\s*([^()]+)\)\}/g, '/u/${$2}/${$1}')
+    .replace(/\$\{publicEventPath\(([^()]*)\)\}/g, '/${$1}')
+    .replace(/(?<!function )\bpublicEventPath\(([^(),:]+),\s*([^():]+)\)/g, '`/u/${$2}/${$1}`')
+    .replace(/(?<!function )\bpublicEventPath\(([^():]*)\)/g, '`/${$1}`')
+    .replace(/(?<!function )\bpersonPath\(([^():]*)\)/g, '`/u/${$1}`');
 }
 
 /** Dynamic segments collapse so `/x/${id}` and `/x/${eventId}` are one key. */
@@ -618,19 +634,31 @@ export function extractBlocks(maybeRaw) {
   return blocks;
 }
 
+/**
+ * 🧭 A BUILDER CALL IS THE DOOR IT BUILDS (Add 47, 26 Nov 2026: the route builders win). `href={routes.x.y(id)}` and
+ * `` `${routes.x.y(id)}?tab=z` `` are rewritten to the address the REAL `lib/routes.ts` returns for them (unknown values
+ * as `[seg]`, see scripts/lib/route-builders.mjs), so a link moved onto its builder still counts as the destination it
+ * always was — and a builder that builds the wrong address is a LOST door, not a hidden one. The original text still
+ * supplies the recorded `routes.*` actions. Only callers that load the builders pass `opts.routes`; without it, nothing
+ * here changes. `opts.onBuilder(url, file)` hears every address a builder call resolved to.
+ */
 /** The control set for a whole route folder, merged across its files. */
-export function controlsForRoute(routeDir, appRoot) {
+export function controlsForRoute(routeDir, appRoot, opts = {}) {
   const destinations = new Set();
   const actions = new Set();
   const blocks = new Set();
   const files = routeSourceFiles(routeDir, { isAppRoot: routeDir === appRoot });
   for (const f of files) {
-    // 🔗 The address move (2026-11-15): `${shopPath(x)}` is the shop door it replaced (`/v/${x}`) — same screen.
-    const text = readFileSync(f, 'utf8').replace(/\$\{shopPath\(([^()]*(?:\([^()]*\))?[^()]*)\)\}/g, '/v/${$1}');
+    // 🔗 The address move (2026-11-15): an address helper reads as the door it replaced — same screen.
+    const text = addressHelpersAsRoutes(readFileSync(f, 'utf8'));
     const { destinations: d, actions: a, blocks: b } = extractControls(text);
     d.forEach((x) => destinations.add(x));
     a.forEach((x) => actions.add(x));
     b.forEach((x) => blocks.add(x));
+    if (opts.routes) {
+      const built = inlineBuilderCalls(stripComments(text), opts.routes, opts.onBuilder, f);
+      extractControls(built).destinations.forEach((x) => destinations.add(x));
+    }
   }
   return {
     files: files.map((f) => relative(appRoot, f).split(sep).join('/')).sort(),
@@ -671,11 +699,11 @@ export function routeKey(routeDir, appRoot) {
   return '/' + rel;
 }
 
-export function buildBaseline(appRoot) {
+export function buildBaseline(appRoot, opts = {}) {
   const routes = {};
   for (const dir of allRouteDirs(appRoot)) {
     const key = routeKey(dir, appRoot);
-    routes[key] = controlsForRoute(dir, appRoot);
+    routes[key] = controlsForRoute(dir, appRoot, opts);
   }
   return routes;
 }

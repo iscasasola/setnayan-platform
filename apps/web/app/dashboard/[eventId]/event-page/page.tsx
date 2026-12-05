@@ -1,3 +1,4 @@
+import { publicEventPath } from '@/lib/public-event-url';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -73,7 +74,13 @@ export default async function HostEventPageRedirect({
       'graceful_degrade',
     );
   }
-  if (!membership || membership.member_type !== 'couple') {
+  // F-01 (final check): a refused read is a failure, never "this page does not exist" — the error page says so and
+  // offers Try again. And the guest Event Hub is public, so every member of the event (a coordinator, a co-host) is
+  // sent to it, not only the couple.
+  if (membershipError || eventRes.error) {
+    throw new Error("Couldn't read this event just now.");
+  }
+  if (!membership) {
     notFound();
   }
 
@@ -83,12 +90,13 @@ export default async function HostEventPageRedirect({
   // No slug yet → the couple hasn't set up their public URL. Send them to the
   // Website hub where they pick a slug + style the page, rather than 404.
   if (!event.slug) {
-    redirect(`/dashboard/${eventId}/launch`);
+    // Only the couple opens the Maker; anyone else lands on the event's home.
+    redirect(membership.member_type === 'couple' ? `/dashboard/${eventId}/launch` : `/dashboard/${eventId}`);
   }
 
   // Same-origin RELATIVE redirect so the host's auth session carries through.
   // The signed-in host passes the slug page's private gate (isAuthedHost) and
   // sees the full live event page — the same one their guests see. Opens in the
   // same tab; the dashboard back-stack returns them here.
-  redirect(`/${event.slug}`);
+  redirect(`${publicEventPath(event.slug)}`);
 }

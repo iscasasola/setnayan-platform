@@ -18,6 +18,7 @@ import { createWeddingEvent } from '../actions';
 import { onboardingRouteFor, type EventTypeKey, type EventTypeRow } from './event-types';
 import { EventTypePhotoPicker } from './event-type-photo-picker';
 import { CreateDatePicker } from './create-date-picker';
+import { inPlanningWeddingNames } from '../wedding-guard';
 import { CreateLocationPicker } from './create-location-picker';
 import { type BudgetBand } from '@/lib/budget-bands-shared';
 import { ANCHOR_ORIGINS, ANCHOR_ORIGIN_LABELS, canToggleRecur } from '@/lib/event-anchor';
@@ -33,6 +34,7 @@ import {
   forMenuSubjects,
   forTriggerHint,
   forWhomHiddenTypes,
+  forWhomModeOf,
   groupHiddenTypes,
   openingSubject,
   selfCelebrantName,
@@ -104,7 +106,7 @@ export function EventTypePicker({
    *  shows the guided router (edit same-marriage / vow renewal / new marriage)
    *  instead of the form. A settled wedding (archived/completed) is null → no
    *  block, so remarriage works. */
-  inPlanningWedding?: { eventId: string; displayName: string; eventDate: string | null } | null;
+  inPlanningWedding?: { eventId: string; displayName: string; eventDate: string | null; allNames: string[] } | null;
   /** Samahan context (plan §7 · PR-3): set = the event is being planned FOR a
    *  community (the page already verified the viewer is an organizer and
    *  filtered `types` to community_eligible). The pick always lands on the
@@ -403,7 +405,7 @@ export function EventTypePicker({
           types={gridTypes}
           onSelect={handleSelect}
           unavailableReasons={
-            inPlanningWedding ? { wedding: `Already planning ${inPlanningWedding.displayName}` } : undefined
+            inPlanningWedding ? { wedding: `Already planning ${inPlanningWeddingNames(inPlanningWedding)}` } : undefined
           }
         />
         {hiddenCount > 0 && !showAllTypes && mayShowAll ? (
@@ -509,6 +511,9 @@ export function EventTypePicker({
         >
           <input type="hidden" name="event_type" value={selected.key} />
           {communityId ? <input type="hidden" name="community_id" value={communityId} /> : null}
+          {/* ⚖ The "For ▾" answer travels with the event (owner 2026-11-23): only "For you" lets a booking fee be
+              waived, and it locks once a supplier joins. The server re-checks it against the honoree it writes. */}
+          {subject ? <input type="hidden" name="for_whom" value={forWhomModeOf(subject)} /> : null}
           {next ? <input type="hidden" name="next" value={next} /> : null}
 
           <div className="space-y-1.5">
@@ -579,8 +584,8 @@ export function EventTypePicker({
                 maxLength={80}
                 placeholder={
                   isGatedLifeType(selected.key)
-                    ? 'First name — e.g. Maria'
-                    : 'Business name — e.g. Aling Nena’s Store'
+                    ? 'First name'
+                    : 'Business name'
                 }
                 type="text"
               />
@@ -680,7 +685,6 @@ export function EventTypePicker({
                 min={1}
                 name="estimated_pax"
                 onChange={(e) => setPaxDraft(e.target.value)}
-                placeholder="e.g. 120"
                 type="number"
                 value={paxDraft}
               />

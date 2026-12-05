@@ -1,4 +1,4 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound, redirect } from 'next/navigation';
 import { InfoTip } from '@/app/_components/info-tip';
 import Link from 'next/link';
@@ -38,10 +38,13 @@ import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
 export default async function HeroPhotoEditorPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ hero?: string }>;
 }) {
   const { eventId } = await params;
+  const heroNotSaved = (await searchParams).hero === 'not-saved';
   const supabase = await createClient();
 
   const { data: event, error } = await supabase
@@ -57,13 +60,17 @@ export default async function HeroPhotoEditorPage({
     // as a real 404 for the editor — non-hosts can't reach this page.
     notFound();
   }
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   // 📷 Their OWN hero photo is Event Pro (owner 2026-09-24, "A"). A free
   // couple keeps a photo they already have and may remove it (above, never
   // gated); putting up a new one is locked here and refused by the action.
   // Fail-open on a throwing read, like the sibling editors — the action is the
   // real gate either way.
-  const ownsPro = await eventHubPartActive(await eventEntitlementClient(eventId), eventId, 'background').catch(() => true);
+  const ownsPro = await eventEntitlementClient(eventId)
+    .then((ent) => eventHubPartActive(ent, eventId, 'background'))
+    .catch(() => true);
 
   // Resolve the current photo (if any) to a presigned GET URL for display.
   const currentPhotoUrl = await displayUrlForStoredAsset(
@@ -85,6 +92,11 @@ export default async function HeroPhotoEditorPage({
       <PageMasthead
         title="Hero photo"
       />
+      {heroNotSaved ? (
+        <p role="alert" className="mb-6 text-sm text-danger-600">
+          That did not save. Nothing changed — please try again.
+        </p>
+      ) : null}
 
       {/* 📐 DESIGN TEMPLATE (14 Nov 2026, rules 1 · 2 · 3 · 13 · 14): the living-hero door is a plain hairline row with a
           terracotta ›; the sections are grey capitals over plain content (no tiles, no serif-italic headings); the

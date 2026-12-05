@@ -177,7 +177,7 @@ export function LockRequestAnswer({
             main
             icon={<ArrowRight {...ico} />}
             label={HOLD_WORDS.pickPill}
-            href="/vendor-dashboard/shop#stay-on"
+            href="/vendor-dashboard/services#stay-on"
             className="!h-11 !min-h-11"
             data-testid="held-ask-pick"
           />

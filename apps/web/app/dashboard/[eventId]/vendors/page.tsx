@@ -14,6 +14,7 @@
  * The old page is preserved at page.flat-list.bak.tsx.txt (not compiled).
  */
 
+import { routes } from '@/lib/routes';
 import { FINDABLE_SHOP_GATE, shopVerifiedNote, threadShowsNotYetVerified } from '@/lib/findable-shop';
 import { readOnePerEventGroups } from '@/lib/one-per-event';
 import { Spotlight } from '@/app/_components/spotlight';
@@ -36,8 +37,7 @@ import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { agreedTotalNow, fetchChangeLinesByVendor } from '@/lib/agreed-total-and-its-changes';
 import { buildBenchStandings } from '@/lib/conversation-list';
-import { resolveLivePax } from '@/lib/pax';
-import { readSelfAddedPriceLines } from '@/lib/self-added-price-basis.server';
+import { priceablePax, resolveLivePax } from '@/lib/pax';
 import type { SupplierStanding } from '@/lib/supplier-standing';
 import { emitNotification } from '@/lib/notification-emit';
 import { resolveVendorDisplayName } from '@/lib/vendors';
@@ -47,11 +47,11 @@ import { teamCountsLine, teamRows, type TeamRowFacts } from '@/lib/your-team-row
 import type { BookedFacts } from '@/lib/booked-rows';
 import { coveredKeyOf } from '@/lib/supplier-where';
 import { bookingMoneyMoved } from '@/lib/booking-money-moved';
-import { buildTally, cartCount, ordersWaitingCount, suppliersDateFact, suppliersPlaceFact, type LiveTallyBase } from '@/lib/suppliers-shell';
+import { SUPPLIERS_MODE_TAB, buildTally, suppliersDateFact, suppliersPlaceFact, type LiveTallyBase } from '@/lib/suppliers-shell';
 import { dateFitOf, takenOnWords, type DateFit } from '@/lib/calendar-truth';
 import { readCalendarTruth } from '@/lib/calendar-truth.server';
 import { readOpenDateChange } from '@/lib/date-change.server';
-import { buildLinesOf, buildMoneyOf, buildSnapshotOf, buildViewOf, type BuildCardFree } from '@/lib/suppliers-build';
+import { buildLinesOf, buildMoneyOf, buildSnapshotOf, buildViewOf } from '@/lib/suppliers-build';
 import { displayBuildTitle, normalizeBuildTitle, sortSavedBuilds } from '@/lib/named-builds';
 import { BLOCKED_LOCK_ROW, someCategoryNeedsItsServicesNamed } from '@/lib/explore-info-copy';
 import { pickVenueBookingRows, type VenueBookingRow } from '@/lib/event-venues';
@@ -59,8 +59,15 @@ import { regionLabel } from '@/lib/region-source';
 import { plannedTileIdSet } from '@/lib/leaf-suggestions';
 import { addedCategoriesOf, resolveBenchRing, ringBuildCount } from '@/lib/explore-in-plan';
 import { starterTilesFor } from '@/lib/supplier-find';
-import { readFindList } from '@/lib/supplier-find-read';
-import { FindCategoryList } from './_components/find-category-list';
+import { readFindGrid } from '@/lib/find-grid.server';
+import { readFindCategories } from '@/lib/find-categories.server';
+import { buildMyList, listWaitsWords, quoteOf } from '@/lib/my-list';
+import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
+import { FindGrid } from './_components/find-grid';
+import { SetsControl } from './_components/sets-sheet';
+import { readCompareFacts, type CompareReads } from '@/lib/category-compare.server';
+import type { CompareFacts } from '@/lib/category-compare';
+import { MyList } from './_components/my-list';
 import { hasVerifiedBadge } from '@/lib/verified-badge';
 import { readUnreadChatCountsByThread } from '@/lib/vendor-unread-threads';
 import { benchUnreadFrom } from '@/lib/bench-unread';
@@ -102,7 +109,7 @@ import { haversineKm } from '@/lib/distance';
 import { nearestKm, pinOf } from '@/lib/mall-card';
 import { readBranchPins } from '@/lib/supplier-places.server';
 import { readNearAnchors } from '@/lib/find-near-anchors.server';
-import { nearRows, type NearPin } from '@/lib/find-sort-choices';
+import { type NearPin } from '@/lib/find-sort-choices';
 import { publicUrlForStoredAsset } from '@/lib/uploads';
 import { readShopFileServes, shopFileUrl } from '@/lib/supplier-file-sign.server';
 import {
@@ -111,19 +118,18 @@ import {
   PLAN_GROUPS,
   type EventVendorRowInput,
 } from '@/lib/wedding-plan-groups';
-import { getCanonicalBuckets, servicesInFolder, servicesInTile } from '@/lib/vendor-counts';
-import { getEventPreferences } from '@/lib/event-preferences';
+import { getCanonicalBuckets, servicesInFolder } from '@/lib/vendor-counts';
+import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server';
 import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
 import { reviewState } from '@/lib/completion-handshake';
-import { ShortlistCategories } from './_components/shortlist-categories';
-import { InspirationBoardSheet } from './_components/find-inspiration';
+import { FindInspirationStrip, InspirationBoardSheet } from './_components/find-inspiration';
+import { findBoardHref } from '@/lib/find-inspiration';
 import { InspirationBoardBody } from '../studio/mood-board/_components/mood-board-editor';
 import { readFindInspiration } from '@/lib/find-inspiration.server';
 import type { FindInspiration } from '@/lib/find-inspiration';
-import { Suspense } from 'react';
-import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server';
+import { Suspense, type ComponentProps } from 'react';
 import {
   PendingLockProposals,
   type PendingLockProposal,
@@ -137,13 +143,12 @@ import {
   resolveBenchCardActions,
   type BlockedLockReason,
 } from '@/lib/bench-card-actions';
-import { InspectorLayout } from '@/app/_components/inspector/inspector-column';
-import { VendorQuickViewInspector } from './_components/vendor-quickview-inspector';
 import { WaitingForQuotes, type WaitingInquiry } from './_components/waiting-for-quotes';
+import { isBookedStatus, isBookedView } from '@/lib/booked-status';
 import {
   buildShortlistFolders,
-  LOCKED_VENDOR_STATUSES,
   COVER_TILE_PREFIX,
+  LOCKED_VENDOR_STATUSES,
   planGroupForCover,
   type ShortlistVendor,
 } from '@/lib/shortlist-taxonomy';
@@ -151,7 +156,6 @@ import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
 import {
   classifyAgainstBuildWindow,
-  convergenceBanner,
   formatDayKeyLabel,
   freeDaysLine,
   resolveBuildDateWindow,
@@ -169,21 +173,15 @@ import { DatePlaceLine } from './_components/date-place-line';
 import { BookedBody } from './_components/booked-body';
 import { BookedSlot } from './_components/booked-slot';
 import { MerkadoGuardBanner } from './_components/merkado-guard-banner';
-import { BuildBody } from './_components/build-body';
 import { computeBuildGuard, type GuardPick } from '@/lib/merkado-guard';
 import { QuoteFillRow, type FillableCategory } from './_components/quote-fill';
 import { TeamClearCandidates } from './_components/team-controls';
-import { BuildLocked } from './_components/build-locked';
 import { ReuseBookingsPanel } from './_components/reuse-bookings-panel';
-import { BuildCompare, type CompareDatesInfo } from './_components/build-compare';
-import { anchoredDateByColumn } from '@/lib/compare-anchored-date';
 import { type SavedPlanBuild, type PlanBuildSnapshot } from './build-actions';
 import {
-  getAvailableDaysForVendorSet,
   getBatchVendorAvailableDays,
   computeCandidateWindow,
   formatDayKey,
-  rangeFromPrecision,
 } from '@/lib/vendor-availability';
 import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -191,6 +189,8 @@ import { ViewerBooksProvider } from './_components/viewer-books';
 import { HelpTheHostsChoose } from './_components/help-the-hosts-choose';
 import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
 import { openDashboardEventRow } from '@/lib/event-row-once';
+import { formatPhp } from '@/lib/php';
+import { formatCount } from '@/lib/format-number';
 
 // The browser tab says what the screen says ("supplier", never "vendor", in UI).
 export const metadata = { title: 'Suppliers' };
@@ -230,6 +230,14 @@ type Props = {
     team?: string;
     /** 💡 `1` = Find with "Your inspiration board" open (`findBoardHref`, reorg R5). */
     board?: string;
+    /** 🔎 `1` = Find with its box open (`findDoorHref`) — an old door, so the page opens on Find. */
+    find?: string;
+    /** 🛍 Find's category (owner 3 Dec 2026, drawing S2) — one shipped category tile, else every category. */
+    c?: string;
+    /** 🛍 Find's search words (drawing S3) — a name, a city or a word. */
+    q?: string;
+    /** ⫿ My list with this category's Compare open (S8) — the service card's "Compare with N others" door (S6). */
+    compare?: string;
   }>;
 };
 
@@ -285,11 +293,12 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // off-registry falls back to the Shortlist bench (owner 2026-06-25 — the
   // Summary cover was removed, the workspace opens straight on Shortlist).
   const sp = await searchParams;
-  const initialTab: BudgetBuildTab = (BUDGET_BUILD_TABS as readonly string[]).includes(
-    sp.tab ?? '',
-  )
+  // 🛒 THE TAB OPENS ON FIND (owner 3 Dec 2026, DECISION_LOG 2026-12-03 "OWNER APPROVED", the README's Q1): with no
+  // `?tab=` the page opens on Find, like a shopping app. Every OLD address still lands — a `?tab=` picks its body, and
+  // `?open=<tile>` (Find with a category open) is now Find with that category set.
+  const initialTab: BudgetBuildTab = (BUDGET_BUILD_TABS as readonly string[]).includes(sp.tab ?? '')
     ? (sp.tab as BudgetBuildTab)
-    : 'shortlist';
+    : SUPPLIERS_MODE_TAB.find;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   // 💰 THE BUDGET IS ITS OWN PAGE, OPENED FROM HOME (owner 2026-11-01, *"Okay place it in home"*). It was drawn here at
@@ -504,7 +513,6 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       ? startRead(resolveAllocationInputs(supabase, eventId))
       : null;
   const livePaxRead = startRead(resolveLivePax(supabase, eventId));
-  const eventPrefsRead = startRead(getEventPreferences(supabase, eventId));
   const unreadChatsRead = startRead(readUnreadChatCountsByThread(supabase, user.id));
   const savedBuildsRead = isBudgetBuildEnabled()
     ? startRead(
@@ -527,43 +535,19 @@ export default async function VendorsPage({ params, searchParams }: Props) {
           .in('decision', ['excluded', 'complete']),
       )
     : null;
-  // The four blocks below are declared further down, where their reasons are
+  // The three blocks below are declared further down, where their reasons are
   // written; they are function declarations, so they can be STARTED here.
   const depositStepsRead = startRead(readDepositSteps());
   const reviewStatusRead = startRead(readReviewStatus());
-  const coveredTilesRead = startRead(readCoveredTiles());
   const excludedTilesRead = startRead(readExcludedTiles());
-  // Where each self-added supplier's claim link stands (owner 2026-10-10: the
-  // couple is told when the supplier declines or never answers). One read, the
-  // one-screen page only; `null` from it = the read failed, and the card says so.
+  // Where each self-added supplier's claim link stands (owner 2026-10-10: the couple is told when the supplier declines
+  // or never answers) — drawn on My list's rows. One read, the one-screen page only; `null` = the read failed, said.
   const inviteStatusRead = isExploreReplanEnabled()
     ? startRead(readInviteStatusByVendorId(supabase, vendors.map((v) => v.vendor_id), Date.now()))
     : null;
-  // 🧾 Each self-added card priced per guest / per hour: "₱1,350 per guest · 120 counted · ₱162,000" (owner-approved
-  // 2026-11-13). `null` = refused — the cards then draw their one total as shipped, never a made-up line.
-  const selfAddedPriceLinesRead = startRead(readSelfAddedPriceLines(supabase, eventId));
   // ⚡ The one-per-event groups need nothing but the session — started with the rest (speed pass 2026-11-14; it was
   // awaited alone, mid-page). It never throws; awaited where it was.
   const onePerEventStarted = startRead(readOnePerEventGroups(supabase));
-  // The bottom search's EMPTY STATE (owner 2026-10-21 — the big "Find a supplier"
-  // button is gone; the search shows the categories when nothing is typed): the
-  // Find page's own list, from the Find page's own read (`lib/supplier-find-read.ts`).
-  // One-screen page only — the pre-replan bench has no bottom search.
-  const findListRead = isExploreReplanEnabled()
-    ? startRead(
-        taxonomyRead.then((taxonomy) =>
-          readFindList({
-            supabase,
-            eventId,
-            eventType: ev?.event_type ?? 'wedding',
-            ceremonyType: ev?.ceremony_type ?? null,
-            secondaryCeremonyType: ev?.secondary_ceremony_type ?? null,
-            taxonomy,
-            solemn: profile.terminology.register === 'solemn',
-          }),
-        ),
-      )
-    : null;
 
   // Coordinator "propose a lock" (spec § 4) — pending proposals for the couple
   // to confirm. Only the couple sees the confirm strip (the money-adjacent
@@ -642,6 +626,11 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         .filter((id): id is string => !!id),
     ),
   ];
+
+  /* ⫿ S8 · Compare in a category: each shop's live quote ("good until") and reply time, started with the rest. */
+  const compareFactsRead = readCompareFacts(supabase, createAdminClient(), eventId, marketplaceIds).catch(
+    (): CompareReads => ({ quotes: 'unread', replies: 'unread' }),
+  );
 
   /* 💡 THE INSPIRATION BOX (owner 2026-10-28, "INSPIRATION LIVES IN SUPPLIERS › FIND"): the couple's board, read once
      beside the rest — "On your list" = a photo from a shop already in these picks. A refused read is `unread`, said. */
@@ -1489,8 +1478,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // hasn't purchased Setnayan AI, prompt the unlock at the TOP of the shortlist,
   // where the ranked match is felt. Dormant until SETNAYAN_AI_PAYWALL_ENABLED=true
   // (shouldOfferSetnayanAiPurchase returns false while the paywall is off → no
-  // banner today). Links to the /studio/setnayan-ai buy page (catalog price +
-  // checkout). Renders in both the takeover shortlist slot and the bare return.
+  // banner today). Links to Event services (`eventServices(…, 'ai')`), where Event
+  // Pro · Event Ultra and the Setnayan AI single are sold at the catalogue price. Renders in both the takeover shortlist slot and the bare return.
   // Never in the App Store / Play Store shell: it advertises a paid purchase and
   // links to a route the store shell is refused (lib/store-shell.ts).
   // 🍎 Where Apple sells Setnayan AI for THIS event (lib/iap/setnayan-ai-in-app.server.ts), the banner shows in the
@@ -1504,15 +1493,17 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const saiOffered = aiOffer && setnayanAiOffered(await readEventNeedsFor(supabase, eventId, 'VendorsPage'));
   const aiOfferBanner = saiOffered ? (
     <Link
-      href={`/dashboard/${eventId}/studio/setnayan-ai`}
-      className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-mulberry/25 bg-mulberry/5 px-4 py-3 transition-colors hover:bg-mulberry/10"
+      href={routes.dashboard.eventServices(eventId, 'ai')}
+      className="mb-4 mt-4 block rounded-xl border border-mulberry/25 bg-mulberry/5 px-4 py-3 transition-colors hover:bg-mulberry/10"
+      data-sai-offer=""
     >
       <span className="text-sm text-ink/80">
         <span className="font-medium text-mulberry">See your ranked shortlist.</span>{' '}
         Setnayan AI sorts every supplier by how well they fit your date, budget &amp; guest count.
-      </span>
-      <span className="shrink-0 rounded-md bg-mulberry px-3 py-1.5 text-xs font-medium text-cream">
-        Unlock
+      </span>{' '}
+      {/* 🔗 Unlock is a TEXT LINK (walkthrough 5 § 2d): "Add a category" is this page's one filled button. */}
+      <span className="whitespace-nowrap text-sm font-semibold text-mulberry" data-sai-unlock="">
+        Unlock ›
       </span>
     </Link>
   ) : null;
@@ -1814,14 +1805,13 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         // a calendar — an off-platform vendor never constrains the window.
         // (Lock REQUESTS are not a state yet; when PR-H lands they join here.)
         const candidateVendorIds = new Set([...buildPicksByGroup.values()].flat());
-        const lockedStatuses = new Set(LOCKED_VENDOR_STATUSES);
         const profileByVendorId = new Map<string, string>();
         const teamVendors: { vendorId: string; profileId: string; name: string }[] = [];
         for (const v of vendors) {
           if (!v.marketplace_vendor_id) continue;
           profileByVendorId.set(v.vendor_id, v.marketplace_vendor_id);
           const onTeam =
-            (v.status != null && lockedStatuses.has(v.status)) ||
+            isBookedStatus(v.status) ||
             candidateVendorIds.has(v.vendor_id);
           if (onTeam) {
             teamVendors.push({
@@ -1983,6 +1973,54 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         : null,
   });
 
+  // 🛍 FIND'S CARD GRID (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02` S1): every service card free on the
+  // date across the categories this event lists — the bench's own scope (`shortlistFolders`), so Find and My list can
+  // never disagree about what this event books. Started here, awaited with the page's other reads.
+  const findScope = shortlistFolders.flatMap((f) => f.tiles.map((t) => ({ tile: t.tile as string, label: t.label })));
+  const findTile = (() => {
+    const want = (typeof sp.c === 'string' && sp.c) || (typeof sp.open === 'string' && sp.open) || null;
+    return want && findScope.some((t) => t.tile === want) ? want : null;
+  })();
+  const findQuery = typeof sp.q === 'string' ? sp.q.slice(0, 80) : '';
+  // Find is the page's face with the flag on or off (owner 3 Dec: the old list is retired), so it always reads —
+  // a flag-off page must never say "Couldn't read suppliers" when nothing was asked.
+  const findGridRead = nearAnchorsRead
+    // An unread place only means nobody is moved first — never a failed Find.
+    .catch(() => null)
+    .then((anchors) => readFindGrid({
+        // Saved first needs the place (the category search's anchor: the reception).
+        venue: anchors?.reception ?? null,
+        admin: createAdminClient(),
+        eventId,
+        scope: findScope,
+        tile: findTile,
+        query: findQuery,
+        // The event's dates, at their own precision; a refused event read → null (Find says it could not check).
+        days:
+          eventCtx.error || !ev
+            ? null
+            : (resolveProbeWindow({ eventDate, precision: matchPrecision, candidates: ev?.date_candidates ?? null })?.dayKeys ?? []),
+        inList: new Set(
+          shortlistFolders.flatMap((f) => f.tiles.flatMap((t) => t.vendors.map((v) => v.marketplaceVendorId).filter((id): id is string => Boolean(id)))),
+        ),
+      }));
+
+  // 🗂 CATEGORIES MADE SMALL (owner 3 Dec 2026, drawing S1 · S13 · S14 · S15): Still need chips, the 8 folders and the
+  // words a category answers to — over the SAME scope Find lists, started here, awaited with the page's other reads.
+  const findCategoriesRead = readFindCategories({
+    admin: createAdminClient(),
+    folders: shortlistFolders,
+    eventType: ev?.event_type ?? null,
+    ceremonyType: ev?.ceremony_type ?? null,
+    typeWord: profile.terminology.eventWord,
+    solemn: profile.terminology.register === 'solemn',
+    usual: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
+    taxonomy,
+  }).catch((err) => {
+    console.error('[vendors] find categories read failed', err);
+    return null;
+  });
+
   // ── Owner 2026-09-11 · which build picks cannot be locked right now ────────
   // Read off the CARD's own resolver — the same call the bench makes — so the
   // Picks column never offers "Lock to confirm" for a supplier whose card hides
@@ -2035,7 +2073,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         nowMs: Date.now(),
         // One headcount for the whole bench — each card compares it with the
         // count that supplier was asked with ("Guest count changed", SUP-2).
-        livePax: await livePaxRead,
+        // Owner Add 35: an unread count compares nothing (no "Guest count changed"), never the estimate.
+        livePax: priceablePax(await livePaxRead),
         vendors: contactable.map((v) => ({
           key: v.vendorId,
           vendorProfileId: v.marketplaceVendorId as string,
@@ -2057,99 +2096,6 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     }
     return out;
   })();
-
-  // Phase 1b PR-4 · per-category "saved request" icons. Load the couple's saved
-  // event_vendor_preferences rows (one query, host-RLS scoped) and resolve, per
-  // shortlist TILE, the leaf canonical_service that carries a saved template (if
-  // any). The Shortlist surface renders at tile grain (~53 tiles roll up ~200
-  // canonicals), but preferences key on canonical_service — so for each tile we
-  // pick the FIRST of its rolled-up canonicals that has a saved row. The icon
-  // shows only for those tiles; tapping it opens the view/edit modal for that
-  // canonical (fetched lazily via loadCategoryRequirements). Fail-soft: a read
-  // error degrades to no icons (the surface is unaffected). Core/FREE.
-  const savedRequirementCanonicalByTile: Record<string, string> = await (async () => {
-    const out: Record<string, string> = {};
-    try {
-      const prefs = await eventPrefsRead;
-      const savedKeys = new Set(Object.keys(prefs));
-      if (savedKeys.size === 0) return out;
-      const buckets = await getCanonicalBuckets();
-      for (const folder of shortlistFolders) {
-        for (const tile of folder.tiles) {
-          const canonicals = servicesInTile(buckets, tile.tile);
-          const withSaved = canonicals.find((c) => savedKeys.has(c));
-          if (withSaved) out[tile.tile] = withSaved;
-        }
-      }
-    } catch {
-      /* fail-soft — no icons rather than a broken shortlist */
-    }
-    return out;
-  })();
-
-  // Explore Replan slice A · per-tile "✓ Covered" collapse. A category the
-  // couple explicitly finished — the post-lock "done with this service, or add
-  // another?" toast, or the automatic hard-single fill — carries an
-  // event_category_decisions row with decision='complete'. Those decisions key
-  // on plan_group_id while the bench renders at TILE grain, so bridge across
-  // with the group's `catalogTile`. Flag OFF → `{}` with no query at all, so
-  // the bench renders byte-identically to pre-replan production. Fail-soft: a
-  // read error degrades to the normal rails (the surface is unaffected).
-  const coveredByTile: Record<string, string> = await coveredTilesRead;
-  const inviteStatusByVendorId = inviteStatusRead ? await inviteStatusRead : undefined;
-  const selfAddedPriceLines = await selfAddedPriceLinesRead;
-  // The bottom search's empty state. A refused read is said, never drawn as an
-  // empty list: the box then opens on one line that says it could not load.
-  const findRead = findListRead ? await findListRead.catch(() => null) : undefined;
-  const findPanel =
-    findRead === undefined ? null : findRead === null ? (
-      <p role="alert" className="pt-4 text-[13px] text-ink/70">
-        We couldn&rsquo;t load the categories — reload in a moment.
-      </p>
-    ) : (
-      <FindCategoryList
-        eventId={eventId}
-        list={findRead.list}
-        bookedMeasured={findRead.bookedMeasured}
-        eventType={ev?.event_type ?? 'wedding'}
-        solemn={profile.terminology.register === 'solemn'}
-      />
-    );
-  async function readCoveredTiles(): Promise<Record<string, string>> {
-    const out: Record<string, string> = {};
-    if (!isExploreReplanEnabled()) return out;
-    try {
-      // ⚖ THE FAIL-OPEN HERE IS A DECISION, NOT A DEFECT — it is argued out in
-      // ⚖ the comment above and it can only ever show MORE, never hide a
-      // ⚖ category. It is left exactly as it is. What was missing is any trace:
-      // ⚖ Supabase RESOLVES with { error } rather than throwing, so the catch
-      // ⚖ below could not see a refusal and the couple's "Covered" ticks could
-      // ⚖ vanish for weeks with nothing written anywhere.
-      const { data, error: coveredError } = await supabase
-        .from('event_category_decisions')
-        .select('plan_group_id')
-        .eq('event_id', eventId)
-        .eq('decision', 'complete');
-      if (coveredError) {
-        logQueryError(
-          'CoupleVendorsPage.coveredTiles',
-          coveredError,
-          { event_id: eventId },
-          'graceful_degrade',
-        );
-      }
-      const completed = new Set<string>(
-        (data ?? []).map((r: { plan_group_id: string }) => r.plan_group_id),
-      );
-      if (completed.size === 0) return out;
-      for (const g of PLAN_GROUPS) {
-        if (g.catalogTile && completed.has(g.id)) out[g.catalogTile] = g.id;
-      }
-    } catch {
-      /* fail-soft — no "Covered" rows rather than a broken shortlist */
-    }
-    return out;
-  }
 
   // Explore Replan slice C · the ADAPTIVE CATEGORY SET. Tile-grain
   // `event_category_decisions` rows (migration 20271016100000) carrying
@@ -2184,49 +2130,6 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       return [];
     }
   }
-
-  // ── Desktop inspector selection (Merkado phase 3 · ≥xl) ──────────────────
-  // Resolve `?inspect=v:<vendorId>` to a bench vendor ALREADY on this Shortlist,
-  // and render its quick-view as the inspector column body — a new PRESENTATION
-  // of the SAME `ShortlistVendor` the card shows (identity · badges · fit · price
-  // · "Open full profile ↗"), never a new fetch or fabricated field. An unknown /
-  // stale id resolves to nothing → the inspector renders closed (hasSelection=
-  // false), never a blank rail. The bench card's data carries no AI-ranked signal
-  // (the "% match" / eyeing / ranked sort live outside ShortlistVendor, gated
-  // upstream), so this quick-view leaks nothing behind the Setnayan AI paywall.
-  const inspectVendorId =
-    typeof sp.inspect === 'string' && sp.inspect.startsWith('v:')
-      ? sp.inspect.slice(2)
-      : null;
-  const inspectSelection = inspectVendorId
-    ? (() => {
-        // A supplier can sit in several tiles (their "also covers" copies);
-        // the quick view opens on their OWN card — the one carrying the price.
-        let linked: { vendor: ShortlistVendor; categoryLabel: string } | null = null;
-        for (const folder of shortlistFolders) {
-          for (const tile of folder.tiles) {
-            const vendor = tile.vendors.find((v) => v.vendorId === inspectVendorId);
-            if (!vendor) continue;
-            if (vendor.includedWith == null) return { vendor, categoryLabel: tile.label };
-            linked ??= { vendor, categoryLabel: tile.label };
-          }
-        }
-        return linked;
-      })()
-    : null;
-  // ── THE SUPPLIER SHEET IS NOT RENDERED HERE (owner 2026-10-08 · the
-  // minimum-request rules). The first build opened it by re-rendering this whole
-  // page with `?inspect=` and two extra reads. On the one-screen page a card now
-  // opens a client sheet drawn from what the card already holds, which makes ONE
-  // small request of its own (`_components/supplier-sheet.tsx`). What stays
-  // below is the desktop inspector the page had before, exactly as it shipped.
-  const shortlistInspectorBody = inspectSelection ? (
-    <VendorQuickViewInspector
-      vendor={inspectSelection.vendor}
-      categoryLabel={inspectSelection.categoryLabel}
-      fullHref={inspectSelection.vendor.href}
-    />
-  ) : null;
 
   // ── The unread counter on every team card (owner 2026-09-22: *"make a badge
   // counter on the category/ cards"*, counting **messages** — "1. messages").
@@ -2352,7 +2255,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     });
     return teamRows(facts, { eventId, lockHandshakeEnabled: isLockHandshakeEnabled() });
   })();
-  const teamSlot = (
+  // 🧭 `face` — the Suppliers face's still-needed rows (owner 1 Dec 2026), known only once the Build lines are drawn.
+  const teamSlotWith = (face: ComponentProps<typeof BookedSlot>['face'] = null) => (
     <BookedSlot
       eventId={eventId}
       rows={teamRowList}
@@ -2360,117 +2264,12 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       firstOpen={typeof sp.team === 'string' && sp.team ? sp.team : null}
       // A delegate the host kept out of the Schedule reads no moments — their rows draw no call-time line.
       scheduleShared={!isDelegateWithoutArea(viewer, 'schedule')}
+      face={face}
     />
   );
   const benchUnread = benchUnreadFrom(unreadRead);
 
   const findInspiration = await findInspirationRead;
-  const shortlistMaster = (
-    <>
-      {aiOfferBanner}
-      {/* The Setnayan AI on/off switch that lived here is RETIRED (owner
-          2026-07-15): AI is an entitlement state, not a toggle. Not owned →
-          the plain bench + the Unlock banner above as the only door; owned →
-          the AI-enhanced bench renders unconditionally. */}
-      <WaitingForQuotes items={waitingForQuotes} />
-      <PendingLockProposals eventId={eventId} proposals={pendingLockProposals} />
-      <ShortlistCategories
-        // Explore Replan PR-E — the "Still needs your decision" doorways in the
-        // right rail push the SHIPPED `?tab=shortlist&open=<tile>` deep link
-        // from inside this same route. A soft nav re-renders but does not
-        // remount, and `initialOpenTile` is only read in the bench's state
-        // initialisers — so without this key the deep link would be a no-op
-        // in-page. Keyed on the tile so the bench re-seeds when (and only when)
-        // the requested category changes. Flag OFF → `undefined`, i.e. no key
-        // at all: reconciliation is exactly as it ships today.
-        key={isExploreReplanEnabled() ? `sl-${sp.open ?? ''}` : undefined}
-        folders={shortlistFolders}
-        eventId={eventId}
-        nearOptions={nearRows(await nearAnchorsRead)}
-        onePerEventGroups={[...onePerEventGroups]}
-        inspiration={findInspiration}
-        // Owner 13 Nov 2026 — a supplier taken on the committed day reads "Taken on Dec 12" (the prototype's words).
-        takenOnLabel={planPrecision === 'day' ? takenOnWords(planDate) : null}
-        // 🃏 Card 14 (owner 20 Nov): the per-guest total reads the event's estimated guest count; the distance line asks
-        // for a venue when the event has none (the reception anchor is the venue the distances measure from).
-        mallEvent={{
-          guests: Number.isInteger(ev?.estimated_pax) && (ev?.estimated_pax ?? 0) > 0 ? (ev?.estimated_pax ?? null) : null,
-          askVenue: (await nearAnchorsRead).reception == null,
-        }}
-        // Pairs, not a Map — this component's own `teamCalendar` prop states the
-        // rule: a Set/Map "crosses to the client as an array and is rebuilt there
-        // rather than trusted to survive the boundary".
-        unread={{ pairs: [...benchUnread.countByThread], measured: benchUnread.measured }}
-        // ── Where each supplier stands · one sentence per card, plus the
-        // page's roll-up. Derived once on the server (lib/supplier-standing.ts)
-        // and passed down; the component renders it and decides nothing.
-        standings={standingsByVendorId}
-        initialOpenTile={sp.open ?? null}
-        savedRequirementCanonicalByTile={savedRequirementCanonicalByTile}
-        coveredByTile={coveredByTile}
-        // Explore Replan PR-B — both already resolved above for
-        // `buildPlanBudgetModel`; passed down, never re-queried.
-        buildPickVendorIds={[...new Set([...buildPicksByGroup.values()].flat())]}
-        daysUntilWedding={daysUntilWedding}
-        // Explore Replan PR-C — tile-level exclusions ("Not needed? Remove").
-        excludedTiles={excludedTiles}
-        // The starter ring for an event with no plan of its own — the four a
-        // host of its type books first (the Find page's own "Popular" list).
-        starterTiles={[...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)]}
-        // The bottom search, tapped empty: the Find page's own category list.
-        findPanel={findPanel}
-        // Each pick's own service card (name · offer · price · what's included).
-        // Null = the read failed: the cards then say nothing about a service
-        // card, rather than "Price on request".
-        serviceCardByVendorId={photoMaps.serviceCardByVendorId}
-        // A card's Pay is the Booked row's Pay — one derivation (`teamRows`).
-        payHrefByVendorId={Object.fromEntries(
-          teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
-        )}
-        // A self-added supplier's claim link: sent · declined · ran out · joined.
-        inviteStatusByVendorId={inviteStatusByVendorId}
-        selfAddedPriceLines={selfAddedPriceLines}
-        // Explore Replan PR-G1 — the convergence banner between the Coverage
-        // Strip and the bench. Null on an open window (nothing to report yet)
-        // and whenever the tier isn't running.
-        convergence={convergenceBanner(buildDateWindow, { anchoredLabel: matchFormattedDate })}
-        // Inline "More in {category}" row (owner 2026-09-06) — the SAME window
-        // `buildFitByVendorId` above was resolved from, handed down so row 2
-        // sinks exactly the vendors row 1 sinks. A pass-down of values already
-        // in memory: no second query, and no second copy of the window logic in
-        // the row's server action (see _actions/inline-more-row.ts).
-        buildWindow={buildDateWindow}
-        probeDayKeys={probeWindow?.dayKeys ?? []}
-        // `freeDays` is a Set on the server type; it crosses to the client as an
-        // array and is rebuilt there rather than trusted to survive the boundary.
-        teamCalendar={teamCalendar.map((m) => ({
-          vendorId: m.vendorId,
-          name: m.name,
-          freeDays: [...m.freeDays],
-        }))}
-        // The couple's OWN order (owner 2026-09-09 · "per category", "all hosts
-        // of that event see the same order"). Read on the server, from the
-        // celebration — not from this browser — which is the whole difference
-        // between this and the sort lens beside it: `persistBenchSort` is
-        // localStorage and is deliberately private, an arrangement is a plan the
-        // hosts made together.
-        benchArrangement={benchArrangement}
-      />
-    </>
-  );
-
-  // Attach the inspector to the BENCH surface only (never the Build rail / Lock
-  // flow / Budget accordion — those locked compositions keep their structure).
-  // Below xl the rail is display:none and the cards fall back to plain links.
-  const shortlistContent = (
-    <InspectorLayout
-      paramKey="inspect"
-      hasSelection={Boolean(shortlistInspectorBody)}
-      master={shortlistMaster}
-      inspector={shortlistInspectorBody}
-    />
-  );
-
   // Budget "Build" takeover (flag-gated · BUDGET_BUILD_ENABLED, default OFF).
   // When on, /vendors becomes a full-screen FOCUS MODE takeover with its own
   // 5-tab section nav: Shortlist houses today's Services experience and Build
@@ -2499,7 +2298,6 @@ export default async function VendorsPage({ params, searchParams }: Props) {
 
     // Current plan snapshot (PR F) — the couple's live vendor picks per category.
     // Compare shows this as the "Current" column and saves it into a slot.
-    const PLAN_LOCKED = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
     const planPicks = model.folders
       .flatMap((f) => f.children)
       .filter((c) => c.picks.length > 0 || c.coveredBy != null)
@@ -2520,7 +2318,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             inclusions: [`Included with their ${c.coveredBy.fromGroupLabel} package`],
           };
         }
-        const lockedPick = c.picks.find((p) => p.raw_status && PLAN_LOCKED.has(p.raw_status));
+        const lockedPick = c.picks.find((p) => isBookedStatus(p.raw_status));
         const pick = lockedPick ?? c.picks[0]!;
         return {
           groupId: c.groupId as string,
@@ -2545,31 +2343,59 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     // sums); "cannot be booked" is the card's own verdict
     // (`lockBlockedByVendorId`) plus a calendar that shows the day taken.
     const onePage = isExploreReplanEnabled();
+    // 🛒 The set's price rule (drawing S7 / S12): a ★ not booked yet counts at their quote if one is in, else their
+    // card's "from" — the same two figures My list's line and Compare show (`quoteOf`, `starting_price_php`) — and is
+    // marked "estimate". `setFromIds`: the ones counted at "from" (Compare sets says "from ₱…").
+    const setPhpOf: Record<string, number> = {};
+    const setFromIds = new Set<string>();
+    for (const v of vendors) {
+      const quote = quoteOf(standingsByVendorId[v.vendor_id]);
+      const from = enrichmentByVendorId.get(v.vendor_id)?.starting_price_php ?? null;
+      if (quote != null) setPhpOf[v.vendor_id] = quote;
+      else if (from != null) {
+        setPhpOf[v.vendor_id] = from;
+        setFromIds.add(v.vendor_id);
+      }
+    }
     const buildBudgetPhp =
       ev?.estimated_budget_centavos != null ? Math.round(ev.estimated_budget_centavos / 100) : null;
+    // The set strip and Compare sets say "Couldn't read" when the event row failed — never "no budget set".
+    const setBudgetPhp: number | null | 'unread' = eventCtx.error ? 'unread' : buildBudgetPhp;
+    // 📋 ONE RING FOR BUILD'S LINES AND BUILD N/M (walkthrough 29 Nov, item 4). The lines called `resolveBenchRing`
+    // WITHOUT `listedOnly` while Build N/M (below) called it WITH it, so the lines grew the starter and planned
+    // categories the couple never added, folded as "Nobody yet · N", beside a Home that said every category was
+    // booked. Both now read this one ring — only the categories the couple added (owner 2026-11-12), as Find lists.
+    const buildInBuild = new Set([...buildPicksByGroup.values()].flat());
+    const buildRingTiles = shortlistFolders.flatMap((f) =>
+      f.tiles.map((t) => ({
+        tile: t.tile,
+        planned: t.planned,
+        vendorCount: t.vendors.length,
+        lockedCount: t.vendors.filter((v) => isBookedView(v)).length,
+        buildCount: t.vendors.filter((v) => buildInBuild.has(v.vendorId)).length,
+      })),
+    );
+    const buildRing = resolveBenchRing({
+      tiles: buildRingTiles,
+      excludedTiles,
+      pinnedTile: sp.open ?? null,
+      starterTiles: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
+      listedOnly: true,
+    });
     const buildLines = (() => {
       if (!onePage) return [];
-      const inBuild = new Set([...buildPicksByGroup.values()].flat());
+      const inBuild = buildInBuild;
       const tiles = shortlistFolders.flatMap((f) => f.tiles);
-      const ring = resolveBenchRing({
-        tiles: tiles.map((t) => ({
-          tile: t.tile,
-          planned: t.planned,
-          vendorCount: t.vendors.length,
-          lockedCount: t.vendors.filter((v) => v.status === 'locked').length,
-          buildCount: t.vendors.filter((v) => inBuild.has(v.vendorId)).length,
-        })),
-        excludedTiles,
-        pinnedTile: sp.open ?? null,
-        starterTiles: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
-      });
+      const ring = buildRing;
       const priceByVendorId = new Map<string, number | null>();
       // What each price comes with — the two lists the old "Current" column
       // saved into a build (the supplier's linked services, the couple's own).
       const inclusionsByVendorId = new Map<string, string[]>();
       for (const c of model.folders.flatMap((f) => f.children)) {
         for (const p of c.picks) {
-          priceByVendorId.set(p.vendor_id, p.rolled_cost_php);
+          // Booked: what was agreed (the plan model's own). A ★ not booked yet: the set's price rule above.
+          const agreed = p.raw_status != null && (LOCKED_VENDOR_STATUSES as readonly string[]).includes(p.raw_status);
+          priceByVendorId.set(p.vendor_id, agreed ? p.rolled_cost_php : (setPhpOf[p.vendor_id] ?? p.rolled_cost_php));
           inclusionsByVendorId.set(p.vendor_id, [
             ...(p.linked_services?.map((l) => l.label) ?? []),
             ...(p.host_inclusions ?? []),
@@ -2616,142 +2442,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         };
     // (The "available dates for the locked team" panel was retired 2026-06-20
     // with "Build absorbs Lock" — PR2: the standalone Lock tab is gone and its
-    // vendor-availability-intersection extra went with it. The per-BUILD date
-    // intersection below still powers Compare.)
-    // Compare §4 (takeover spec) — available wedding dates PER BUILD
-    // (2026-06-12): the day-intersection of each saved build's CONNECTED
-    // vendors' calendars inside the couple's year/month window. The spec
-    // reverses the usual order — build the team first, then see which dates
-    // everyone can do — so this runs PRE-booking and reads blocks via the
-    // ADMIN client (0022 § 2.3 RLS only opens calendars after a booking).
-    // Aggregate-only surfacing, mirroring the §6a eyeing posture: day counts
-    // + the spec's "[X] and [Y] don't overlap" pair, never raw calendars.
-    // Manual / off-platform picks have no calendars → never constrain. Null
-    // (day-precise or missing date) → Compare hides the row entirely.
-    const compareAvailability = await (async () => {
-      const eventDate = ev?.event_date ?? null;
-      if (!eventDate || (matchPrecision !== 'year' && matchPrecision !== 'month')) return null;
-      const range = rangeFromPrecision(eventDate, matchPrecision);
-      if (!range) return null;
-      const profileByVendorId = new Map<string, { profileId: string; name: string }>();
-      for (const v of vendors) {
-        if (!v.marketplace_vendor_id) continue;
-        profileByVendorId.set(v.vendor_id, {
-          profileId: v.marketplace_vendor_id,
-          name: marketplaceCardByVendorId.get(v.vendor_id)?.name ?? v.vendor_name ?? 'Supplier',
-        });
-      }
-      const fmt = (k: string) => {
-        const [y, m, d] = k.split('-').map(Number);
-        return new Date(y ?? 0, (m ?? 1) - 1, d ?? 1).toLocaleDateString('en-PH', {
-          month: 'short',
-          day: 'numeric',
-        });
-      };
-      const cols: Array<{ key: string; picks: ReadonlyArray<{ vendorId?: string }> }> = [
-        ...savedBuilds.map((b) => ({ key: b.build_id, picks: b.snapshot.picks ?? [] })),
-        { key: 'current', picks: currentPlan.picks },
-      ];
-      try {
-        const admin = createAdminClient();
-        const byColumn: Record<string, CompareDatesInfo> = {};
-        // ⚡ Each column's dates are its own question — asked together, not one after another (speed pass 2026-11-14).
-        // A failure still lands in the same catch below; the columns keep their order.
-        const answered = await Promise.all(
-          cols.map(async (col): Promise<readonly [string, CompareDatesInfo]> => {
-              const set = col.picks
-                .map((p) => (p.vendorId ? profileByVendorId.get(p.vendorId) : undefined))
-                .filter((x): x is { profileId: string; name: string } => Boolean(x));
-              if (set.length === 0) {
-                return [col.key, {
-                  connectedCount: 0,
-                  totalAvailable: 0,
-                  dayLabels: [],
-                  moreCount: 0,
-                  conflictText: null,
-                }] as const;
-              }
-              const r = await getAvailableDaysForVendorSet(admin, set, range.start, range.end);
-              return [col.key, {
-                connectedCount: r.connectedVendorCount,
-                totalAvailable: r.availableDayKeys.length,
-                dayLabels: r.availableDayKeys.slice(0, 3).map(fmt),
-                moreCount: Math.max(0, r.availableDayKeys.length - 3),
-                conflictText:
-                  r.availableDayKeys.length === 0
-                    ? r.conflictPair
-                      ? `No single date works — ${r.conflictPair[0]} and ${r.conflictPair[1]} don't overlap. Swap one.`
-                      : 'No single date works for this combination — swap a supplier.'
-                    : null,
-              }] as const;
-          }),
-        );
-        for (const [key, info] of answered) byColumn[key] = info;
-        return {
-          windowLabel: formatEventDateWithPrecision(eventDate, matchPrecision).replace(
-            /^Sometime in /,
-            '',
-          ),
-          byColumn,
-        };
-      } catch {
-        return null;
-      }
-    })();
-
-    // ── B5 · The anchored-date verdict per plan column (2026-08-14) ──────────
-    // The window row above answers "which days could work" and is gated to
-    // year/month precision. Both real production events are day-precision, so
-    // that row has never been reachable on real data. Once the date is
-    // committed the useful question changes: is everyone in THIS plan free on
-    // THAT day, and if not, who is not.
-    //
-    // NO NEW QUERY. `dateFitByVendorId` is already built above for the bench's
-    // date badge, from the batched `getBatchVendorAvailableDays`, under exactly
-    // the same `matchPrecision === 'day'` condition. This only regroups it by
-    // plan column, so the row is free.
-    //
-    // Fail-soft in the same direction as the map it reads: a vendor with no
-    // calendar signal is simply absent from the map and is not counted as
-    // checked, so an unreadable calendar can never print "booked" about a
-    // vendor who is not. Silence beats a false accusation about somebody's
-    // supplier.
-    const compareAnchoredDate = (() => {
-      if (dateFitByVendorId.size === 0 || !matchFormattedDate) return null;
-      return {
-        dateLabel: matchFormattedDate,
-        byColumn: anchoredDateByColumn({
-          columns: [
-            ...savedBuilds.map((b) => ({ key: b.build_id, picks: b.snapshot.picks ?? [] })),
-            { key: 'current', picks: currentPlan.picks },
-          ],
-          dateFit: dateFitByVendorId,
-          nameOf: (vendorId) =>
-            marketplaceCardByVendorId.get(vendorId)?.name ??
-            vendors.find((v) => v.vendor_id === vendorId)?.vendor_name ??
-            'A supplier',
-        }),
-      };
-    })();
-
-    // Build-tab anchors (PR D) — Date/Budget/Location with Flag/Pin. State lives
-    // on the existing events columns (populated = Pinned, empty = Flagged); no
-    // migration. Reuses the already-computed matchFormattedDate + precision.
-    // ⚠ KEPT (spec §7): the tri-state grid that also read these is deleted, but
-    // `BuildLocked`'s Date / Location summary tiles still do.
-    const buildAnchors = {
-      date: {
-        iso: ev?.event_date ?? null,
-        label: matchFormattedDate,
-      },
-      budget: {
-        php:
-          ev?.estimated_budget_centavos != null
-            ? Math.round(ev.estimated_budget_centavos / 100)
-            : null,
-      },
-      location: { region: ev?.region ?? null },
-    };
+    // vendor-availability-intersection extra went with it; the per-build date
+    // intersection left with the Build tab, 3 Dec 2026.)
     // Build tab (PR E) — anchors (PR D) + per-category Flag/Compute. The
     // Lean/Fits/Stretch planner is retired here (owner: "replace the estimator
     // fully"). Open categories (budgeted, no vendor) can be flagged → Compute
@@ -2824,7 +2516,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             ({ child, options }) =>
               options.length > 0 &&
               !child.picks.some(
-                (p) => p.raw_status && LOCKED_VENDOR_STATUSES.includes(p.raw_status),
+                (p) => isBookedStatus(p.raw_status),
               ) &&
               child.buildPickVendorIds.length === 0 &&
               !decidedGroupIds.has(child.groupId as string),
@@ -2918,31 +2610,17 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       drawnIn: [...new Set([...buildPicksByGroup.values()].flat())],
       // 🛒 Asked and not answered — they left the cart for Book (the team rows' own 'asked' group, flag-aware).
       askedVendorIds: teamRowList.filter((r) => r.group === 'asked').map((r) => r.vendorId),
+      candidatePhpOf: setPhpOf,
     };
     const shellTally = (() => {
-      const money = buildTally(buildChildren, model.chosenCentavos);
+      const money = buildTally(buildChildren, model.chosenCentavos, setPhpOf);
       if (!isExploreReplanEnabled()) return money;
-      const inBuild = new Set([...buildPicksByGroup.values()].flat());
-      const ringTiles = shortlistFolders.flatMap((f) =>
-        f.tiles.map((t) => ({
-          tile: t.tile,
-          planned: t.planned,
-          vendorCount: t.vendors.length,
-          lockedCount: t.vendors.filter((v) => v.status === 'locked').length,
-          buildCount: t.vendors.filter((v) => inBuild.has(v.vendorId)).length,
-        })),
-      );
-      const ring = resolveBenchRing({
-        tiles: ringTiles,
-        excludedTiles,
-        pinnedTile: sp.open ?? null,
-        starterTiles: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
-        // 📋 Build N/M counts the SAME rows Find lists — only the categories the couple added (owner 2026-11-12).
-        listedOnly: true,
-      });
+      // 📋 Build N/M counts the SAME rows Find lists and Build's lines draw — the one ring above (item 4).
+      const ringTiles = buildRingTiles;
+      const ring = buildRing;
       liveTallyBase.ring = {
         tiles: shortlistFolders.flatMap((f) =>
-          f.tiles.map((t) => ({ tile: t.tile, lockedCount: t.vendors.filter((v) => v.status === 'locked').length, vendorIds: t.vendors.map((v) => v.vendorId) })),
+          f.tiles.map((t) => ({ tile: t.tile, lockedCount: t.vendors.filter((v) => isBookedView(v)).length, vendorIds: t.vendors.map((v) => v.vendorId) })),
         ),
         inPlan: [...ring.inPlan],
       };
@@ -2982,25 +2660,10 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       };
     })();
 
-    // ── THE BUILD BODY, AS ONE VALUE (`lib/suppliers-build.ts`) ──────────────
-    // Each build's "Free:" line is the row the old compare table printed, read
-    // from the SAME two maps (`compareAvailability` · `compareAnchoredDate`):
-    // no calendar read → no line, never "free" and never "taken".
+    // ── THE SET, AS ONE VALUE (`lib/suppliers-build.ts`) ─────────────────────
+    // The ★ (`event_build_picks`) and the saved sets (`budget_builds`) that Sets ▾ (S11) and Compare sets (S12)
+    // draw. Choosing a set asks nothing and books nothing (drawing `suppliers_simplest_2026-12-02`).
     const buildDayLabel = planPrecision === 'day' && planDate ? formatDayKeyLabel(planDate.slice(0, 10)) : null;
-    const buildFreeOf = (key: string): BuildCardFree => {
-      const span = compareAvailability?.byColumn[key];
-      if (span) {
-        if (span.connectedCount === 0) return null;
-        return span.conflictText
-          ? { kind: 'none', who: [] }
-          : { kind: 'dates', labels: span.dayLabels, more: span.moreCount };
-      }
-      const day = compareAnchoredDate?.byColumn[key];
-      if (!day || day.checkedCount === 0 || !buildDayLabel) return null;
-      return day.bookedNames.length > 0
-        ? { kind: 'none', who: day.bookedNames }
-        : { kind: 'dates', labels: [buildDayLabel], more: 0 };
-    };
     const buildView = onePage
       ? buildViewOf({
           lines: buildLines,
@@ -3015,9 +2678,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             picks: b.snapshot?.picks ?? [],
           })),
           buildsMeasured: savedBuildsMeasured,
-          freeByBuildId: Object.fromEntries(
-            ['current', ...savedBuilds.map((b) => b.build_id)].map((key) => [key, buildFreeOf(key)]),
-          ),
+          // The old Compare table's "Free:" row left with the Build tab — Compare sets does not draw it, so its
+          // calendar reads are not made.
+          freeByBuildId: {},
         })
       : null;
 
@@ -3028,43 +2691,48 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       .filter((x): x is NonNullable<typeof x> => x != null && x.pricePhp != null)
       .map((x) => x.vendorId);
 
-    const buildSlot = (
-      <div className="space-y-6">
-        {showGuard ? <MerkadoGuardBanner guard={buildGuard} demand={guardDemand} /> : null}
-        {/* ONE card in this slot now (spec §3 — "Your team" is a MERGE). The
-            Lock/Auto/Hidden grid that used to sit above `BuildLocked` is deleted;
-            its one real capability — fill my build from my quotes — is the
-            quote-fill row INSIDE the team, where the result lands. */}
-        <BuildLocked
-          model={model}
-          eventId={eventId}
-          summary={{
-            dateLabel: buildAnchors.date.iso ? buildAnchors.date.label : null,
-            budgetPhp: buildAnchors.budget.php,
-            region: buildAnchors.location.region,
-          }}
-          // Explore Replan PR-E — the live plan snapshot the Plans panel already
-          // builds above. "Your team" reads locked-ness from it through
-          // `lockedGroupIdsOf`, so both surfaces share one authority. Pass-down,
-          // never a new query.
-          planPicks={currentPlan.picks}
-          quoteFillable={quoteFillable}
-          // "Save current as a plan" RELOCATED here from the Plans panel
-          // (spec §3 item 6). Both were already resolved for `compareSlot` below.
-          currentPlan={currentPlan}
-          savedBuilds={savedBuilds}
-          // Already resolved above for the fallback accordion — which only ever
-          // renders with the kill switch thrown. Passing it here is what puts
-          // "Leave a review" on the surface a couple actually sees.
-          reviewStatusByVendorId={reviewStatusByVendorId}
-          lockBlockedByVendorId={lockBlockedByVendorId}
-          depositStepByVendorId={depositStepByVendorId}
-        />
-        {/* Reusable Locked Bookings — dark behind NEXT_PUBLIC_REUSABLE_BOOKINGS_ENABLED;
-            renders null when off (owner 2026-07-24). */}
-        <ReuseBookingsPanel />
-      </div>
-    );
+    // 🛒 MY LIST (drawing S7): the bench's own folders and standings, one line per supplier (`lib/my-list.ts`).
+    const listView = buildMyList({
+      eventId,
+      folders: shortlistFolders,
+      standings: standingsByVendorId,
+      // A row's Pay is the Booked row's Pay — one derivation (`teamRows`). Only a host pays: a coordinator's My list
+      // carries no pay link at all.
+      payHrefByVendorId: viewer.isCouple
+        ? Object.fromEntries(
+            teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
+          )
+        : {},
+      starredVendorIds: new Set([...buildPicksByGroup.values()].flat()),
+      // Owner 13 Nov 2026 — a supplier taken on the committed day reads "Taken on Dec 12" (the prototype's words).
+      takenOnLabel: planPrecision === 'day' ? takenOnWords(planDate) : null,
+      // A self-added supplier's claim link: sent · opened · declined · ran out · joined (owner 2026-10-10).
+      inviteStatusByVendorId: inviteStatusRead ? await inviteStatusRead : undefined,
+      ownCardVendorIds: new Set(Object.keys(photoMaps.serviceCardByVendorId ?? {})),
+    });
+    // ⫿ S8 · Compare in a category — what each supplier on My list is compared on, every figure read above.
+    const compareReads = await compareFactsRead;
+    const compareFacts: Record<string, CompareFacts> = {};
+    for (const v of vendors) {
+      const pid = v.marketplace_vendor_id;
+      const en = enrichmentByVendorId.get(v.vendor_id);
+      const quote = pid && compareReads.quotes !== 'unread' ? compareReads.quotes.get(pid) : undefined;
+      compareFacts[v.vendor_id] = {
+        validUntil: !pid ? null : compareReads.quotes === 'unread' ? 'unread' : (quote?.validUntil ?? null),
+        included:
+          pid && compareReads.quotes === 'unread'
+            ? 'unread'
+            : quote?.title
+              ? [quote.title]
+              : (en?.linked_services ?? []).map((x) => x.label),
+        fromPhp: en?.starting_price_php ?? null,
+        rating: en?.rating ?? null,
+        reviewCount: en?.review_count ?? null,
+        replies: !pid ? null : compareReads.replies === 'unread' ? 'unread' : (compareReads.replies.get(pid) ?? null),
+        dateFit: dateFitByVendorId.get(v.vendor_id) ?? null,
+      };
+    }
+
     return (
       /* 💾 Suppliers is kept on the phone and shown at once on the next open,
          then refreshed (owner 2026-10-02, DECISION_LOG "LAST-SEEN DATA SHOWS
@@ -3097,59 +2765,98 @@ export default async function VendorsPage({ params, searchParams }: Props) {
               priced={pricedPickIds}
             />
           }
-          // Find · Build N/M · Booked N — counted from what the bodies draw.
+          // Builds' own count and money (⚙ "Plan and compare builds") — and the set strip's.
           tally={shellTally}
           liveTally={liveTallyBase}
-          bookedCount={teamCountsLine(teamRowList).booked}
-          // 🛒 · 📦 The two badges, read: the cart's picks not yet asked, and what waits on the couple in Book.
-          cartCount={cartCount(liveTallyBase, (_v, _g, drawn) => drawn)}
-          ordersCount={ordersWaitingCount(teamRowList)}
-          premium={aiActive}
-          bookedSlot={teamSlot}
-          shortlistSlot={shortlistContent}
-          buildSlot={buildSlot}
-          // Suppliers PR3 — on the one-screen page the Build body is drawn
-          // whole: "This build" and "All builds" (`build-body.tsx`). Flag off,
-          // `buildSlot` + `compareSlot` are the body, unchanged.
-          buildBody={
-            buildView ? (
-              <>
-                <BuildBody
-                  eventId={eventId}
-                  view={buildView}
-                  guardSlot={showGuard ? <MerkadoGuardBanner guard={buildGuard} demand={guardDemand} /> : null}
-                  // KEPT REACHABLE — the prototype is silent about both, so
-                  // neither is dropped: "fill your build from your quotes"
-                  // (nothing when there are none) and "Clear candidates".
-                  extrasSlot={
-                    <>
-                      <QuoteFillRow eventId={eventId} fillable={quoteFillable} budgetPhp={buildBudgetPhp} />
-                      {buildLines.some((l) => l.pick && !l.booked) ? (
-                        <div className="flex justify-end">
-                          <TeamClearCandidates eventId={eventId} />
-                        </div>
-                      ) : null}
-                    </>
-                  }
-                  // 🛒 "Book this build" and its sheet are gone (owner 2026-11-17, drawing v15): each priced pick asks on
-                  // its own line ("Ask to book", `build-body.tsx` `askable`) through the same one booking path.
-                />
-                {/* Dark behind NEXT_PUBLIC_REUSABLE_BOOKINGS_ENABLED; null when off. */}
-                <ReuseBookingsPanel />
-              </>
-            ) : undefined
-          }
-          compareSlot={
-            <BuildCompare
+          // 🛍 Find · 🛒 My list (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02` S1 · S7).
+          findSlot={
+            <FindGrid
               eventId={eventId}
-              budgetPhp={currentPlan.budgetPhp}
-              currentPlan={currentPlan}
-              savedBuilds={savedBuilds}
-              savedBuildsMeasured={savedBuildsMeasured}
-              availability={compareAvailability}
-              anchoredDate={compareAnchoredDate}
+              read={await findGridRead}
+              scope={findScope}
+              categories={await findCategoriesRead}
+              tile={findTile}
+              query={findQuery}
+              guests={Number.isInteger(ev?.estimated_pax) && (ev?.estimated_pax ?? 0) > 0 ? (ev?.estimated_pax ?? null) : null}
+              inspiration={
+                findTile ? <FindInspirationStrip board={findInspiration} tile={findTile} href={findBoardHref(eventId)} max={4} /> : null
+              }
+              addOwn={{
+                categories: addOwnCategoriesFromRows(shortlistFolders.flatMap((f) => f.tiles.map((t) => ({ t, group: f.label })))),
+                quotedShops: shortlistFolders.flatMap((f) =>
+                  f.tiles.flatMap((t) =>
+                    t.vendors
+                      .filter((v) => v.marketplaceVendorId && standingsByVendorId[v.vendorId]?.needsYou === true)
+                      .map((v) => ({
+                        category: t.category,
+                        name: v.name,
+                        threadHref: v.threadId ? routes.dashboard.messages.detail(eventId, v.threadId) : null,
+                      })),
+                  ),
+                ),
+              }}
             />
           }
+          listSlot={
+            <MyList
+              eventId={eventId}
+              view={listView}
+              compareAtFirst={sp.compare ?? null}
+              strip={{
+                filled: shellTally.filled,
+                total: shellTally.total,
+                booked: teamCountsLine(teamRowList).booked,
+                knownPhp: shellTally.knownPhp,
+                unpriced: shellTally.unpriced,
+                budgetPhp: setBudgetPhp,
+                estimate: listView.groups.some((g) => g.rows.some((r) => r.starred && r.state !== 'to_pay')),
+              }}
+              bookedSlot={teamSlotWith(null)}
+              // What waits on the couple stays above the list (a supplier's lock proposal is theirs to answer), and the
+              // AI shortlist offer stays under it (walkthrough 5 § 2d) — neither is in the drawing, neither is dropped.
+              topSlot={
+                <>
+                  {/* Sai's watch line, which sat over the Build tab, now sits over the set it watches. */}
+                  {showGuard ? <MerkadoGuardBanner guard={buildGuard} demand={guardDemand} /> : null}
+                  <WaitingForQuotes items={waitingForQuotes} />
+                  <PendingLockProposals eventId={eventId} proposals={pendingLockProposals} />
+                </>
+              }
+              // The Build tab's extras, kept reachable under the list (drawing: "Quote fill → the set strip"):
+              // fill your set from your quotes (nothing when there are none) · clear the ★ · reuse a past booking.
+              endSlot={
+                <>
+                  <QuoteFillRow eventId={eventId} fillable={quoteFillable} budgetPhp={buildBudgetPhp} />
+                  {buildLines.some((l) => l.pick && !l.booked) ? (
+                    <div className="flex justify-end">
+                      <TeamClearCandidates eventId={eventId} />
+                    </div>
+                  ) : null}
+                  {/* Dark behind NEXT_PUBLIC_REUSABLE_BOOKINGS_ENABLED; null when off. */}
+                  <ReuseBookingsPanel />
+                  {aiOfferBanner}
+                </>
+              }
+              compareFacts={compareFacts}
+              compareDateLabel={planPrecision === 'day' && planDate ? formatDayKeyLabel(planDate.slice(0, 10)) : null}
+              // Sets ▾ (S11 · S12): the saved sets, read where the build view is built; no view, no button.
+              setsSlot={
+                buildView ? (
+                  <SetsControl
+                    eventId={eventId}
+                    view={buildView}
+                    budgetPhp={setBudgetPhp}
+                    fromVendorIds={[...setFromIds]}
+                    dateLine={shellFacts && !shellFacts.date.open ? [shellFacts.date.text, shellFacts.place.open ? null : shellFacts.place.text].filter(Boolean).join(' · ') : null}
+                  />
+                ) : null
+              }
+              // Pairs, not a Map — a Set/Map crosses to the client as an array and is rebuilt there.
+              unread={{ pairs: [...benchUnread.countByThread], measured: benchUnread.measured }}
+            />
+          }
+          listCount={listView.count}
+          waitsLine={listWaitsWords(listView)}
         />
       </LastSeenCapture>
       {/* 💡 C · "Your inspiration board", whole — the shipped board in the house sheet, over Find (reorg R5). */}

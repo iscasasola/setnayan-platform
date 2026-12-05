@@ -39,6 +39,7 @@ import { SourceBars } from './source-bars';
 import { Heat } from './analytics-growing';
 import { HeldCount, HeldFill } from './growth-motion';
 import { ProgressRing } from './progress-ring';
+import { reviewsEmptyHereLine } from '@/lib/shop-review-totals';
 
 /**
  * 🛍📊 THE STORE'S NEW GRAPHS ON THE ONE ANALYTICS CAROUSEL (owner 23 Nov 2026 — Supplier Store drawing v10; DECISION_LOG
@@ -287,7 +288,7 @@ export function storeGraphSpecs(g: StoreGraphs, win: GrowthWindow): Record<Store
     'revmonth',
     st(r === null, rEmpty),
     <SlowPic months={r && !rEmpty ? r : SAMPLE.revmonth} label="Reviews by month, the last 12" pic="revmonth" />,
-    r === null ? UNREAD : rEmpty ? 'Your first review lands here.' : revMonthLine(r),
+    r === null ? UNREAD : rEmpty ? reviewsEmptyHereLine(g.reviewTotals, 'Your first review lands here.', 'none in the last 12 months') : revMonthLine(r),
     DOOR.reviews,
   );
 
@@ -297,7 +298,7 @@ export function storeGraphSpecs(g: StoreGraphs, win: GrowthWindow): Record<Store
     'substars',
     st(s === null, sEmpty),
     <ValueRows pic="substars" rows={subRows(s && !sEmpty ? s.avg : SAMPLE.substars)} />,
-    s === null ? UNREAD : sEmpty ? 'Your first review lands here.' : subStarsLine(s, (a) => AXIS[a]),
+    s === null ? UNREAD : sEmpty ? reviewsEmptyHereLine(g.reviewTotals, 'Your first review lands here.', 'none rated part by part yet') : subStarsLine(s, (a) => AXIS[a]),
     DOOR.reviews,
   );
 
@@ -307,7 +308,7 @@ export function storeGraphSpecs(g: StoreGraphs, win: GrowthWindow): Record<Store
     'replied',
     st(rp === null, rpEmpty),
     rp && !rpEmpty ? <RepliedPic pct={(rp.replied / rp.total) * 100} replied={rp.replied} total={rp.total} /> : <RepliedPic pct={SAMPLE.replied} replied={null} total={null} />,
-    rp === null ? UNREAD : rpEmpty ? 'Your first review lands here.' : repliedLine(rp),
+    rp === null ? UNREAD : rpEmpty ? reviewsEmptyHereLine(g.reviewTotals, 'Your first review lands here.', 'none to reply to here yet') : repliedLine(rp),
     DOOR.reviews,
   );
 

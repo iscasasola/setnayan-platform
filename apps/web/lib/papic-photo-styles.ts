@@ -10,10 +10,12 @@
  *
  * TWO entry points, by design:
  *
- *   1. cssPreviewFilter(style)  — a cheap `filter:` string for the LIVE <video>
- *      preview so the paparazzo *sees* the look in real time at zero CPU. It is
- *      only an APPROXIMATION (CSS can't do grain / bloom / channel-shift / light
- *      leaks); the captured photo is the exact thing.
+ *   1. cssPreviewFilter(style)  — a `filter:` string approximating the look
+ *      (CSS can't do grain / bloom / channel-shift / light leaks); the captured
+ *      photo is the exact thing. On the LIVE <video> it is read through
+ *      liveViewFilter(style). It is NOT free there: a CSS filter on a QHD video
+ *      is a GPU pass on every frame (owner 2026-12-04, "the phone is
+ *      overheating when camera is open"), so the plain look (ORIG) draws none.
  *
  *   2. applyPapicStyle(canvas, style) — the EXACT per-pixel pipeline, run ONCE
  *      on the still frame at shutter time. Mutates the canvas in place.
@@ -104,9 +106,20 @@ export function asPapicStyle(value: string | null | undefined): PapicStyle {
     : DEFAULT_PAPIC_STYLE;
 }
 
-/** Live-preview `filter:` string for the <video> element. */
+/** The look's approximate CSS `filter:` string (swatches, the Kwento export). */
 export function cssPreviewFilter(style: PapicStyle): string {
   return PAPIC_STYLES.find((s) => s.id === style)?.cssPreview ?? 'none';
+}
+
+/**
+ * The `filter:` for the LIVE camera <video>. The plain look (ORIG, "clean &
+ * true") previews with no filter: its touch of pop is small, and a filter is a
+ * GPU pass on every frame of a stream guests hold open all night. The captured
+ * photo still runs the exact ORIG pass (`applyPapicStyle`), so it is unchanged.
+ * The other looks keep their preview — they change the picture visibly.
+ */
+export function liveViewFilter(style: PapicStyle): string {
+  return style === 'ORIG' ? 'none' : cssPreviewFilter(style);
 }
 
 /** CINE target aspect — used only to size the letterbox bars, never to crop. */

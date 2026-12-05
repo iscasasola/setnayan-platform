@@ -26,10 +26,17 @@ test('the plural is the one passed, never a guessed "s"', () => {
   assert.equal(countNoun(1, 'person', 'people'), '1 person');
 });
 
-test('the Suppliers bench folder line counts its categories through countNoun — no bare "N categories" template', () => {
+test('Suppliers never prints a count before a fixed plural "categories" — one category reads "1 categories"', () => {
+  // Owner 3 Dec 2026: retire the old bench — its folder line left with it; the rule holds for Find and My list (the
+  // set strip's "N of M categories"). JSX text counts as well as a template.
   const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const src = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), 'utf8'));
-  // A template that prints a number straight before the plural noun is "1 categories" on a one-category folder.
-  assert.doesNotMatch(src, /\$\{[^}]*\}\s+categories\b/, 'a count is printed before a fixed plural "categories" — one folder reads "1 categories"');
-  assert.match(src, /countNoun\(\s*folder\.tiles\.length\s*,\s*'category'\s*,\s*'categories'\s*\)/, 'the folder line no longer counts its categories');
+  for (const rel of [
+    'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
+    'app/dashboard/[eventId]/vendors/_components/my-list.tsx',
+    'lib/my-list.ts',
+  ]) {
+    const src = stripComments(readFileSync(join(WEB, rel), 'utf8'));
+    assert.ok(src.length > 2000, `${rel} read as ${src.length} chars`);
+    assert.doesNotMatch(src, /(\$\{[^}]*\}|\{formatCount\([^)]*\)\})\s+categories\b/, `${rel}: a count is printed before a fixed plural "categories"`);
+  }
 });

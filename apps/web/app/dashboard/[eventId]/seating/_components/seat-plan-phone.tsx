@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { Armchair, ArrowLeftRight, ArrowRight, Check, ChevronDown, ChevronRight, Link2, MoreHorizontal, RotateCw, Sparkles, Trash2, Ungroup } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Armchair, ArrowLeftRight, ArrowRight, Check, ChevronDown, ChevronRight, Link2, MoreHorizontal, RotateCw, Settings2, Share, Sparkles, Trash2, Ungroup } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
 import type { PickOption } from '../../website/editor/_components/pick-menu-types';
@@ -39,12 +40,16 @@ import { useCloseOutside } from './close-outside';
  * 🔔 The Auto arrange line (and its Undo) — the template's toast (`PeekToast`: peeks from the top, one Undo action, leaves by itself and tells the editor, which then
  * forgets the line). Its Dismiss ✕ is the toast's own leaving.
  */
-export function SeatToast({ toast }: { toast: { text: string; onUndo: (() => void) | null; onDismiss: () => void } }) {
-  return (
-    <PeekToast key={toast.text} data="seat-plan" onGone={toast.onDismiss} action={toast.onUndo ? { label: 'Undo', onPress: toast.onUndo } : undefined}>
+export function SeatToast({ toast }: { toast: { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; onDismiss: () => void } }) {
+  /* 🔝 On <body>, not in the thumb row's slot: a table's full-screen sheet (`RiseScreen`, on <body> at `--sn-z-pop`) covered
+     the slot, so "Move here"'s line and its Undo were drawn behind the sheet (walkthrough PR #8695, 3 Dec). On <body> the
+     toast's own layer (z 100) is over the sheet and over the plan alike. */
+  const pill = (
+    <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ok'} onGone={toast.onDismiss} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
       {toast.text}
     </PeekToast>
   );
+  return typeof document === 'undefined' ? pill : createPortal(pill, document.body);
 }
 
 /** Auto arrange — the screen's forward step: THE ONE ActionButton (a waiting button while it arranges), with the editor's own handler. */
@@ -80,6 +85,18 @@ function Pop({
   const oneOpenId = useOneOpen(open, setOpen); // one open at a time — lib/one-open.ts; what opens inside is its child
   // 📐 DESIGN TEMPLATE (14 Nov 2026, rule 9): a press outside (or Esc) closes it — no invisible full-page catcher.
   const holdRef = useCloseOutside<HTMLDivElement>(open, () => setOpen(false));
+  /* 🪜 A round in the MIDDLE of the top row (⚙ · Share, 2 Dec) would open its menu past the screen's edge: once open,
+     the menu measures itself and slides back inside the 16-px gutter (never off-screen at 390). */
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [nudge, setNudge] = useState(0);
+  useLayoutEffect(() => {
+    if (!open) return setNudge(0);
+    const el = menuRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    setNudge(r.left < 16 ? 16 - r.left : r.right > vw - 16 ? vw - 16 - r.right : 0);
+  }, [open]);
   return (
     <OneOpenScope id={oneOpenId}>
       <div ref={holdRef} className="relative shrink-0">
@@ -97,7 +114,9 @@ function Pop({
         {open ? (
           <>
             <div
+              ref={menuRef}
               role="menu"
+              style={nudge ? { transform: `translateX(${nudge}px)` } : undefined}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('[data-close]')) setOpen(false);
               }}
@@ -125,6 +144,7 @@ export function PhoneSeatPlanHead({
   view,
   onView,
   show3D,
+  venue = false,
   toast,
   trailing,
 }: {
@@ -149,6 +169,8 @@ export function PhoneSeatPlanHead({
   toast: { text: string; onUndo: (() => void) | null; onDismiss: () => void } | null;
   /** The save chip, the view-only pill, the notices badge — as the bar had them. */
   trailing?: ReactNode;
+  /** 🏛 A venue's own plan (Spaces): no guests, so no Auto arrange, no Rules, no Unseated count. */
+  venue?: boolean;
 }) {
   const views: PickOption[] = [
     { key: '2d', label: '2D' },
@@ -178,10 +200,14 @@ export function PhoneSeatPlanHead({
           {more}
         </Pop>
       </div>
-      <p data-seat-plan-status="" className="text-[13px] leading-snug text-ink/70 group-data-[details-mode=guided]/ws:hidden">
-        {status}
-      </p>
+      {/* 🏛 A hall has no guests and no day: its count and seats are the full screen's own head line. */}
+      {venue ? null : (
+        <p data-seat-plan-status="" className="text-sn-md leading-snug text-ink/70 group-data-[details-mode=guided]/ws:hidden">
+          {status}
+        </p>
+      )}
       {toast ? <SeatToast toast={toast} /> : null}
+      {venue ? null : (
       <div className="flex items-center gap-2">
         <AutoArrange onAutoArrange={onAutoArrange} disabled={autoDisabled} busy={autoBusy} />
         <Pop
@@ -197,6 +223,9 @@ export function PhoneSeatPlanHead({
           {rules}
         </Pop>
       </div>
+      )}
+      {/* 🏛 A hall: no one to seat and one view (its floor) — nothing for this row to hold. */}
+      {venue ? null : (
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -216,6 +245,7 @@ export function PhoneSeatPlanHead({
           <PickMenu label="View" value={view} options={views} onPick={(k) => onView(k as '2d' | '3d' | 'list')} dataAttr="data-seat-plan-view" compact className="border border-ink/15" />
         </span>
       </div>
+      )}
     </div>
   );
 }
@@ -416,13 +446,37 @@ export function StudioSeatPlanTools({
  * the doors, the 3D Plan facts, add, share & print, the room) — rides the top row, left of the ⚙: the SAME nodes the
  * head drew, never a copy. The ⋯ is a 40-px round there (the row's rounds are action rounds — 📤 ⚙ — owner v14).
  */
-export function SeatPlanToolRounds({ more, trailing }: { more: ReactNode; trailing?: ReactNode }) {
+export function SeatPlanToolRounds({
+  more,
+  trailing,
+  settings,
+  share,
+}: {
+  more?: ReactNode;
+  trailing?: ReactNode;
+  /** 🪜 Three steps (owner 2 Dec 2026): ⚙ holds who sits together and what guests see… */
+  settings?: ReactNode;
+  /** …and Share holds the prints. Together they replace the ⋯ (drawing `prototypes/seat_plan_simple_2026-12-02`). */
+  share?: ReactNode;
+}) {
   return (
     <span className="flex shrink-0 items-center gap-1.5" data-seat-plan-rounds="">
       {trailing}
-      <Pop label="More seat-plan tools" align="right" data="data-seat-plan-more" round button={<MoreHorizontal aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
-        {more}
-      </Pop>
+      {share ? (
+        <Pop label="Share and print" align="right" data="data-seat-plan-share" round button={<Share aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
+          {share}
+        </Pop>
+      ) : null}
+      {settings ? (
+        <Pop label="Seat plan settings" align="right" data="data-seat-plan-settings" round button={<Settings2 aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
+          {settings}
+        </Pop>
+      ) : null}
+      {more ? (
+        <Pop label="More seat-plan tools" align="right" data="data-seat-plan-more" round button={<MoreHorizontal aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
+          {more}
+        </Pop>
+      ) : null}
     </span>
   );
 }
@@ -520,6 +574,7 @@ export function PhoneTableDock({
   swapPressed = false,
   onSwap,
   seatPeople,
+  venue = false,
   onDone,
   onDelete,
 }: {
@@ -548,6 +603,8 @@ export function PhoneTableDock({
   swapPressed?: boolean;
   onSwap?: () => void;
   seatPeople: ReactNode;
+  /** 🏛 A venue's own hall: no chairs to mark as taken and no linked rows (those are an event's). */
+  venue?: boolean;
   onDone: () => void;
   onDelete: () => void;
 }) {
@@ -583,8 +640,8 @@ export function PhoneTableDock({
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton tone="neutral" icon={RotateCw} label="Rotate" disabled={!canEdit} onClick={onRotate} />
-        <ActionButton tone="neutral" icon={Armchair} label="Edit chairs…" disabled={!canEdit} onClick={onEditChairs} />
-        {linked ? (
+        {venue ? null : <ActionButton tone="neutral" icon={Armchair} label="Edit chairs…" disabled={!canEdit} onClick={onEditChairs} />}
+        {venue ? null : linked ? (
           <ActionButton tone="neutral" icon={Ungroup} label="Unlink" disabled={!canEdit} onClick={onUnlink} />
         ) : (
           <span data-seat-plan-link="" className="inline-flex">

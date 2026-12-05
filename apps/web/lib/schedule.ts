@@ -974,6 +974,9 @@ export const DEFAULT_CHAPTER_LABELS: Readonly<Record<DefaultChapterKey, string>>
   after_party: 'After Party',
 };
 
+/** ➕ "What" on Add a chapter offers these first (the usual chapters) — the same four names, never a second list. */
+export const USUAL_CHAPTER_NAMES: readonly string[] = Object.values(DEFAULT_CHAPTER_LABELS);
+
 /** The approved prototype's hours (frame 1): Prep 7–12 · Ceremony 1:30–3:30 · Cocktail + Reception 5–10 · After Party
  *  10:30 onward. The host re-times every one; these only place them on the day. */
 const DEFAULT_CHAPTER_HOURS = {
@@ -1133,14 +1136,29 @@ export function selectSchedulePreviewBlocks(
 export function formatBlockTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString(undefined, {
-    timeZone: 'UTC',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return `${wallDayWords(d)}, ${wallClockWords(d)}`;
+}
+
+/*
+ * 🌐 NO LOCALE EITHER (live fault, 22–23 Nov: React #418 — a hydration TEXT mismatch — on the public Event Hub
+ * `/[slug]`). `toLocaleString(undefined, …)` pinned the zone but not the LANGUAGE: `undefined` is the machine's own.
+ * The server wrote "2:00 PM"; a guest's phone set to English (UK) — or any language with a 24-hour clock — wrote
+ * "14:00" for the same block while the schedule widget hydrated, and React threw. The words are spelled here, from the
+ * UTC components, the way the hero's own time already is (`hubTimeDefaultWords`, lib/hub-date-formats.ts): the same
+ * bytes on the server, on every phone and in CI. Guard: `lib/a-schedule-time-reads-the-same-everywhere.test.ts`.
+ */
+const WALL_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WALL_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** "2:00 PM" — the stored wall clock, read with UTC getters. */
+function wallClockWords(d: Date): string {
+  const h = d.getUTCHours();
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "Sat, Dec 12" — the stored wall-clock day, read with UTC getters. */
+function wallDayWords(d: Date): string {
+  return `${WALL_DAYS[d.getUTCDay()]}, ${WALL_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
 /** The same wall-clock rule as `formatBlockTime`, for a start–end pair.
@@ -1149,8 +1167,7 @@ export function formatBlockTime(iso: string): string {
 export function formatBlockTimeRange(startIso: string, endIso: string | null): string {
   const start = new Date(startIso);
   if (Number.isNaN(start.getTime())) return '';
-  const timeOpts = { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' } as const;
-  const startStr = start.toLocaleString(undefined, timeOpts);
+  const startStr = wallClockWords(start);
   if (!endIso) return startStr;
   const end = new Date(endIso);
   if (Number.isNaN(end.getTime())) return startStr;
@@ -1158,10 +1175,7 @@ export function formatBlockTimeRange(startIso: string, endIso: string | null): s
     start.getUTCFullYear() === end.getUTCFullYear() &&
     start.getUTCMonth() === end.getUTCMonth() &&
     start.getUTCDate() === end.getUTCDate();
-  const endStr = end.toLocaleString(undefined, timeOpts);
-  return sameDay
-    ? `${startStr} – ${endStr}`
-    : `${startStr} → ${end.toLocaleString(undefined, { timeZone: 'UTC' })}`;
+  return sameDay ? `${startStr} – ${wallClockWords(end)}` : `${startStr} → ${wallDayWords(end)}, ${wallClockWords(end)}`;
 }
 
 // ── Viewer-local time (mirror of ~/Setnayan-Native/src/lib/timezone.ts) ────────
@@ -1366,4 +1380,52 @@ export function formatViewerTimeRange(
   if (!endIso) return start;
   const end = formatViewerTime(endIso, eventTz);
   return end ? `${start} – ${end}` : start;
+}
+
+/**
+ * 🌏 THE GUEST ABROAD'S SECOND LINE (owner 2026-12-03: "name it to the time zone"). A guest in California read the
+ * Event Hub's "Ceremony · 10:30 PM" as the venue's time — the list had quietly switched to their phone's clock, and
+ * one grey line said so without naming either zone or the change of day. Now the VENUE's time stays the time (it is
+ * when the event happens), and this is the small line under it: "10:30 PM your time · the day before".
+ * Null when the time cannot be lifted (the venue's time then stands alone, as before).
+ */
+export function viewerTimeLine(startIso: string, endIso: string | null, eventTz: string): string | null {
+  const range = formatViewerTimeRange(startIso, endIso, eventTz);
+  if (!range) return null;
+  const shift = viewerDayShift(startIso, eventTz);
+  const day = shift === -1 ? ' · the day before' : shift === 1 ? ' · the next day' : shift !== 0 && shift != null ? ` · ${viewerDayName(startIso, eventTz)}` : '';
+  return `${range} your time${day}`;
+}
+
+/** The venue's calendar day of a stored time, against the viewer's calendar day of the same moment: −1 · 0 · +1. */
+export function viewerDayShift(iso: string, eventTz: string): number | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const instant = wallClockToInstant(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), eventTz);
+  if (instant == null) return null;
+  const v = new Date(instant);
+  const venueDay = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const viewerDay = Date.UTC(v.getFullYear(), v.getMonth(), v.getDate());
+  return Math.round((viewerDay - venueDay) / 86_400_000);
+}
+
+function viewerDayName(iso: string, eventTz: string): string {
+  const d = new Date(iso);
+  const instant = wallClockToInstant(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), eventTz);
+  return instant == null ? '' : new Date(instant).toLocaleDateString(undefined, { weekday: 'short' });
+}
+
+/**
+ * A zone's name as a person reads it — "Philippine Standard Time", "Pacific Time". `tz` null → the viewer's own
+ * zone. Falls back to the zone's id ("Asia/Manila") when this browser cannot name it.
+ */
+export function zoneName(tz: string | null, atMs: number = Date.now()): string {
+  try {
+    const opts: Intl.DateTimeFormatOptions = { timeZoneName: 'longGeneric', ...(tz ? { timeZone: tz } : {}) };
+    const name = new Intl.DateTimeFormat('en-US', opts).formatToParts(atMs).find((p) => p.type === 'timeZoneName')?.value;
+    if (name) return name;
+  } catch {
+    /* an unknown zone falls through to its id */
+  }
+  return tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'your time zone';
 }

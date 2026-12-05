@@ -27,6 +27,7 @@
  */
 
 import type { BadgeTone } from '@/app/_components/badge';
+import { cardPhotosWords } from '@/lib/portfolio-count-label';
 
 export type CollectionKey = 'page' | 'cards' | 'albums' | 'own' | 'delivered' | 'instagram' | 'moodboard';
 
@@ -113,7 +114,7 @@ export function collectionRows(input: CollectionsInput): CollectionRow[] {
         ? NOT_READ
         : c.cards === 0
           ? 'No service yet'
-          : [n(c.cards, 'card', 'cards'), n(c.photos, 'photo', 'photos'), c.videos ? n(c.videos, 'clip', 'clips') : '']
+          : [n(c.cards, 'card', 'cards'), cardPhotosWords(c.photos), c.videos ? n(c.videos, 'clip', 'clips') : '']
               .filter(Boolean)
               .join(' · '),
       who: 'page',

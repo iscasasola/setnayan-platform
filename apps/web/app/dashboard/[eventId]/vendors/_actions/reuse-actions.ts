@@ -25,6 +25,7 @@ import {
   type ReuseActionResult,
 } from '@/lib/reusable-bookings.server';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 const DISABLED: ReuseActionResult = { status: 'disabled' };
 const NOT_SIGNED_IN: ReuseActionResult = { status: 'error', reason: 'not_signed_in' };
@@ -103,7 +104,7 @@ export async function listReusableBookings(): Promise<{
     .from('event_vendors')
     .select('vendor_id, event_id, vendor_name, category, status, marketplace_vendor_id, archived_at')
     .in('event_id', ctx.eventIds)
-    .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete'])
+    .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
     .is('archived_at', null);
   const sources: ReuseSource[] = ((bookings ?? []) as Array<{
     vendor_id: string;

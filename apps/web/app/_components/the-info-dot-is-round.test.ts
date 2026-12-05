@@ -46,27 +46,13 @@ test('ⓘ .sn-dot-btn drops the floor and pins the circle square', () => {
   assert.match(ruleBody('.sn-dot-btn::after'), /inset:\s*(?:-\d+px|min\(\s*-\d+px\s*,[^;]+\))\s*;/, 'the halo that keeps the target usable is gone');
 });
 
-test('ⓘ every info circle wears it — InfoTip, the Your Team category ⓘ, the bench ⓘ', () => {
+test('ⓘ every info circle wears it — InfoTip', () => {
   const infoTip = read('app', '_components', 'info-tip.tsx');
   assert.match(infoTip, /<button[\s\S]*?className="[^"]*\bsn-dot-btn\b[^"]*"[\s\S]*?<span aria-hidden="true">i<\/span>/);
 
-  // The Suppliers page's ⓘs are the ONE ⓘ template now (Explain, 2026-10-12 look sweep): a 44-px target
-  // around a drawn 22-px circle — the floor cannot stretch it. Asserted as the template, not as the old class.
-  const cats = read('app', 'dashboard', '[eventId]', 'vendors', '_components', 'shortlist-categories.tsx');
-  const catInfo = cats.match(/<Explain [^>]*className="cat-info"/g) ?? [];
-  assert.ok(catInfo.length >= 2, `found ${catInfo.length} Explain ⓘs — the folder and the category ⓘ`);
-  assert.doesNotMatch(cats, /className="cat-info sn-dot-btn"/, 'a hand-made ⓘ came back');
-
+  // owner 3 Dec: retire the old bench — its folder and category ⓘs went with it; Find and My list draw no ⓘ.
   // (The bench's page-level ⓘ left with the "Cover your event" header — owner 2026-11-12, the organized-Find
   // prototype folds that header into the pinned row, which has no ⓘ. Every ⓘ still on the page is asserted above.)
 });
 
-test('ⓘ the Your Team head rows let the head shrink, so the ⓘ stays on screen', () => {
-  const cats = read('app', 'dashboard', '[eventId]', 'vendors', '_components', 'shortlist-categories.tsx');
-  assert.match(
-    cats,
-    /\.slcat \.cat-head-row>\.cat-head,\.slcat \.fold-head-row>\.fold-head\{min-width:0\}/,
-    'the head buttons are width:100% with a nowrap name inside — without min-width:0 they refuse to ' +
-      "shrink and push the ⓘ past a phone's right edge",
-  );
-});
+// owner 3 Dec: retire the old bench — the Your Team head-row min-width test was about its layout only.

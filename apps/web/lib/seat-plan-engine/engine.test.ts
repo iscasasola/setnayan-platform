@@ -61,7 +61,9 @@ const room = (tables: PlanTable[], over: Partial<Plan> = {}): Plan => ({
 test('Line up and the couple’s Auto-arrange space a row with the same gap', () => {
   assert.equal(engine.SLOT_GAP_PCT, 3);
   assert.match(read('lib/seating.ts'), /const SLOT_GAP = SLOT_GAP_PCT;/, 'Auto-arrange stopped reading the engine’s gap');
-  assert.match(read('lib/seat-plan-engine/plan.ts'), /const GAP = SLOT_GAP_PCT;/, 'Line up stopped reading the engine’s gap');
+  // Line up centres each row through the grid's `centredRun` at GRID_GAP (#8057), and GRID_GAP IS the engine's gap.
+  assert.match(read('lib/seat-plan-engine/plan.ts'), /centredRun\(.*, 50, GRID_GAP\);/, 'Line up stopped centring its rows at the grid gap');
+  assert.match(read('lib/seat-plan-engine/rows.ts'), /export const GRID_GAP = SLOT_GAP_PCT;/, 'the grid stopped reading the engine’s gap');
 });
 
 test('lib/seating re-exports the engine’s geometry — the very same functions, not copies', () => {
@@ -189,4 +191,29 @@ test('a booking may hold a whole table; a couple sees only how many are free', (
   const seen = coupleSeesOfBookings([t1, t2], fills);
   assert.deepEqual(seen, { available: 4 });
   assert.deepEqual(Object.keys(seen), ['available'], 'a couple is never told which table');
+});
+
+test('🪑 every chair’s back faces away from its table (2 Dec 2026 drawing) — one size for 2D and 3D', async () => {
+  const { tableGeometry, chairBackDeg, CHAIR_M } = await import('./geometry');
+  assert.deepEqual([CHAIR_M.seatW, CHAIR_M.seatD, CHAIR_M.seatR, CHAIR_M.backD], [0.42, 0.38, 0.09, 0.1]);
+  const away = (shape: Parameters<typeof tableGeometry>[0], n: number) => {
+    const geo = tableGeometry(shape, n);
+    for (const p of geo.seats) {
+      const d = (chairBackDeg(geo, p) * Math.PI) / 180;
+      const back = { x: p.x + Math.cos(d) * 10, y: p.y + Math.sin(d) * 10 };
+      const from = geo.curveCentre ?? { x: 0, y: 0 };
+      const inner = geo.curveCentre ? Math.hypot(p.x - from.x, p.y - from.y) < 100 : false;
+      const further = Math.hypot(back.x - from.x, back.y - from.y) > Math.hypot(p.x - from.x, p.y - from.y);
+      assert.equal(further, !inner, `${shape} ${n}: a chair at ${p.x.toFixed(0)},${p.y.toFixed(0)} turns its back the wrong way`);
+    }
+  };
+  away('round', 10);
+  away('square', 7);
+  away('long_banquet', 8);
+  away('family_head', 14);
+  away('sweetheart', 2);
+  away('serpentine', 5);
+  // a straight edge: square to it, never diagonal
+  const sq = tableGeometry('square', 8);
+  for (const p of sq.seats) assert.equal(Math.abs(chairBackDeg(sq, p)) % 90, 0);
 });

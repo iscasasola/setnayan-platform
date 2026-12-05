@@ -39,10 +39,11 @@ test('CYC-16 · a supplier\'s reply is signed "Shop · Name"; a co-host keeps th
 test('CYC-15b · "New to Setnayan" only for a shop with NO bookings; bookings and no reviews says "No reviews yet"', () => {
   assert.equal(NEW_TO_SETNAYAN_LABEL, 'New to Setnayan');
   assert.equal(NO_REVIEWS_YET_LABEL, 'No reviews yet');
-  const bench = code('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  const picks = bench.match(/v\.bookedCount === 0 \? NEW_TO_SETNAYAN_LABEL : NO_REVIEWS_YET_LABEL/g) ?? [];
-  assert.equal(picks.length, 2, 'a card still says "New to Setnayan" without asking about bookings');
-  assert.doesNotMatch(bench, /\{NEW_TO_SETNAYAN_LABEL\}/, 'a bare "New to Setnayan" is still drawn');
+  // Owner 3 Dec: retire the old bench (its two cards asked about bookings before saying "new"). Find's card wears the
+  // mall face, which draws no rating line, and My list's rows draw none — so neither may draw a bare "New to Setnayan".
+  for (const rel of ['app/dashboard/[eventId]/vendors/_components/find-grid.tsx', 'app/dashboard/[eventId]/vendors/_components/my-list.tsx']) {
+    assert.doesNotMatch(code(rel), /NEW_TO_SETNAYAN_LABEL|New to Setnayan/, `${rel} draws "New to Setnayan" without asking about bookings`);
+  }
   // Both feeds count confirmed bookings, and a refused read is unknown (null), never 0 — 0 would call a shop "new".
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /\.in\('marketplace_vendor_id', marketplaceIds\)\s*\.in\('status', \[\.\.\.CONFIRMED_VENDOR_STATUSES\]\)/);

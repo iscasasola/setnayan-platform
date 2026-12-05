@@ -11,6 +11,11 @@
  *
  * SABOTAGE (seen red): `readSaiOnWatch` returning [] on an error (1 red) · the event filter dropped (1 red) · the card
  * drawing the quiet line over 'unread' (2 red) · the AI slim line carrying the catalogue price again (4 red).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"): the part this guard
+ * holds LEFT Today; it is not deleted (the Hub's Tools and the tabs mount the parts), so the guard draws it where it is
+ * mounted — `drawBoard` — with the same assertions. Today draws none of it (`home-upper-opens-lower-grows.test.ts` 0).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +26,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { HOME_PAID_SKU, homeServices, paidSlimWords } from '@/lib/home-first-screen';
 import { homePaidFacts } from '@/lib/home-paid-services';
 import { ADD_ONS } from '@/lib/add-ons-catalog';
-import { drawHome, loadHome } from './home-render.harness';
+import { drawBoard, loadHome } from './home-render.harness';
 
 // `server-only` is shimmed by the harness (imported above), so the read can be loaded here.
 test.before(loadHome);
@@ -73,7 +78,10 @@ test('3 · it grows in place — Sai on watch, Your picks, the door last — and
   assert.ok(at('data-home-ai-section="watch"') > 0 && at('data-home-ai-section="watch"') < at('data-home-ai-section="picks"'), 'Sai on watch does not come before the picks');
   assert.match(card, /settings=\{/, 'the card has nothing to grow — it would be a door');
   assert.match(card, /door=\{door\}/);
-  assert.match(card, /const door = \{ label: 'Open Setnayan AI', href: `\/dashboard\/\$\{eventId\}\/studio\/setnayan-ai` \};/);
+  // The card is drawn only for an event that OWNS the AI, so its door opens the AI's work — Suppliers, on Find
+  // (DECISION_LOG 2026-10-29 "SWITCH ON HOME, WORK IN SUPPLIERS") — never Event services, a sales page (audit 4 Dec 2026).
+  assert.match(card, /const door = \{ label: 'See your matches', href: routes\.dashboard\.vendors\.index\(eventId\) \};/);
+  assert.doesNotMatch(card, /eventServices\(/, 'the owned AI card sells the AI to a host who has it');
   assert.match(card, /tile=\{\{ label: brand, big: formatCount\(n\), unit: n === 1 \? 'alert' : 'alerts'/);
   assert.match(card, /activity\.cockpit\.decisions\.slice\(0, 3\)/, 'the picks are not the planner’s own ranked decisions');
 });
@@ -97,7 +105,7 @@ test('4 · not added: "Try it", with no price — slim line and phone tile', () 
   const services = homeServices({ next: 'plan', storeShell: false, papic: 'x', ai: 'y', eventId: E, paid });
   const ai = services.find((s) => s.key === 'ai');
   assert.equal(ai?.paid?.state, 'add', 'premise: Setnayan AI is not added');
-  const html = drawHome({ services: [ai!], serviceCards: true });
+  const html = drawBoard({ services: [ai!], serviceCards: true });
   const at = html.indexOf('data-home-service-tile="ai"');
   assert.ok(at > 0, 'no phone tile for Setnayan AI not added');
   assert.doesNotMatch(html.slice(html.indexOf('data-home-services')), /₱/, 'a price on Home for Setnayan AI');

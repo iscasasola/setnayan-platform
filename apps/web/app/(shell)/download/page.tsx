@@ -27,13 +27,13 @@ import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
 export const metadata = {
   title: 'Download Setnayan for Mac or Windows',
   description:
-    'Install Setnayan as a native desktop app for Mac or Windows. It opens straight to your account — your guest list, invitations, planner and seating in their own window.',
+    'The Setnayan desktop app for Mac or Windows streams your event with Live Watch. Planning needs no install — it works in your browser.',
   alternates: { canonical: '/download' },
   openGraph: {
     images: BRAND_OG_IMAGES,
     title: 'Download Setnayan for Mac or Windows',
     description:
-      'A native desktop app for Mac or Windows that opens straight to your Setnayan account.',
+      'The Setnayan desktop app streams your event with Live Watch. Planning needs no install.',
     url: '/download',
   },
 };
@@ -85,9 +85,9 @@ export default async function DownloadPage() {
             </LineRevealH1>
 
             <p data-reveal-item className="max-w-md text-lg leading-relaxed text-ink/65">
-              In its own window, with its own Dock icon — your guest list,
-              invitations, planner and seating, one launch away. It opens straight
-              to your account, no browser tab in sight.
+              The desktop app is for streaming your event with Live Watch. Planning
+              needs no install — your guest list, invitations and seating work in
+              your browser.
             </p>
 
             {/* READINESS GATE — rendered verbatim, above both download buttons
@@ -233,7 +233,7 @@ export default async function DownloadPage() {
               */}
               <Value
                 icon={<ShieldCheck aria-hidden className="h-5 w-5" strokeWidth={1.5} />}
-                title="Trusted & always signed in"
+                title="Signed, and remembers you"
                 body={
                   mac?.notarized
                     ? 'Signed with an Apple Developer ID and notarized by Apple. Sign in once — it remembers you after that.'
@@ -344,10 +344,15 @@ export default async function DownloadPage() {
                 ) : null}
               </Note>
 
-              <Note data-reveal-item label="What you need">
+              {/* Live Watch only (owner, 24 Nov: "Copy fix NOW"): this download is the Live Watch encoder for streamers,
+                  so these requirements are for streaming, not for everyone who plans on setnayan.com. Words only. */}
+              <Note data-reveal-item label="For Live Watch only">
                 <h3 className="text-xl font-semibold tracking-[-0.01em] text-ink">
-                  System requirements.
+                  Live Watch system requirements.
                 </h3>
+                <p className="mt-2 text-sm text-ink/65">
+                  Only for streaming with Live Watch. Planning needs no install.
+                </p>
                 <ul className="mt-4 divide-y divide-ink/8">
                   <Req>Apple-silicon Mac (M1 or newer) on macOS 14 or later, with the Safari 26 update</Req>
                   {windows ? <Req>Or Windows 10/11 with hardware video encoding</Req> : null}

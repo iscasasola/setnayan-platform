@@ -62,7 +62,10 @@ const USER = { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: 
 const SESSION = { access_token: ACCESS, token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'harness-refresh', user: USER };
 const COOKIES = [{ name: 'sb-db-auth-token', value: `base64-${Buffer.from(JSON.stringify(SESSION)).toString('base64url')}` }];
 /** The request's cookies: the couple's session, or none at all (`STATE.signedOut`). */
-const cookiesNow = () => (STATE.signedOut ? [] : COOKIES);
+/** 🧹 A session the middleware could not refresh (a dead refresh token) is left as the cookie's NAME with an EMPTY
+ *  value — @supabase/ssr's removal, written onto the request — so the page sees the name and no session. */
+const CLEARED = [{ name: 'sb-db-auth-token', value: '' }];
+const cookiesNow = () => (STATE.signedOut ? [] : STATE.sessionCleared ? CLEARED : COOKIES);
 const jar = {
   get: (name: string) => cookiesNow().find((c) => c.name === name),
   getAll: () => cookiesNow(),
@@ -206,6 +209,10 @@ const STATE = {
   delegateWithoutGuestList: false,
   /** The request carries NO session cookie — signed out, or a `/guests` link opened in another browser (G6). */
   signedOut: false,
+  /** The session cookie is there by NAME only, its value emptied — the middleware's refresh was refused (live fault, 21 Nov). */
+  sessionCleared: false,
+  /** Signed in, but NOT a host of this event — no member row, no seat (an old link, another account; live fault 4 Dec). */
+  stranger: false,
 };
 
 type Sent = { step: number; what: string; key: string; table: string; select: string; who: string; by?: string };
@@ -258,7 +265,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     });
   if (table === 'events') rows = [project(EVENT, select)];
   else if (table === 'event_members')
-    rows = STATE.delegateWithoutGuestList
+    rows = STATE.delegateWithoutGuestList || STATE.stranger
       ? []
       : select === 'member_type'
         ? [{ member_type: 'couple' }]
@@ -276,6 +283,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 type ViewReport = {
   /** Where the page sent the viewer instead of drawing (a `redirect()`), or null when it drew. */
   redirectedTo: string | null;
+  /** The page answered `notFound()` — the event layout's own answer to a non-host. */
+  notFound: boolean;
   /** How many guests the page handed its list — the names a couple sees first. */
   namesHanded: number | null;
   calls: number;
@@ -302,19 +311,23 @@ async function main() {
     returned = 0;
     const t0 = performance.now();
     let redirectedTo: string | null = null;
+    let notFound = false;
     let drawn: unknown = null;
     try {
       drawn = await run();
     } catch (error) {
       // `redirect()` throws; its digest carries the address (`NEXT_REDIRECT;replace;/path;307;`).
       const digest = String((error as { digest?: unknown })?.digest ?? '');
-      if (!digest.startsWith('NEXT_REDIRECT')) throw error;
-      redirectedTo = digest.split(';')[2] ?? '?';
+      // `notFound()` throws too; its digest is `NEXT_HTTP_ERROR_FALLBACK;404`.
+      if (digest === 'NEXT_HTTP_ERROR_FALLBACK;404') notFound = true;
+      else if (!digest.startsWith('NEXT_REDIRECT')) throw error;
+      else redirectedTo = digest.split(';')[2] ?? '?';
     }
     const ms = Math.round(performance.now() - t0);
     const keys = sent.map((s) => s.key);
     return {
       redirectedTo,
+      notFound,
       namesHanded: namesIn(drawn),
       calls: sent.length,
       depth: Math.max(0, ...sent.map((s) => s.step)),
@@ -363,6 +376,8 @@ async function main() {
     oneReadRefused: undefined as unknown as ViewReport,
     delegateWithoutGuestList: undefined as unknown as ViewReport,
     signedOut: undefined as unknown as ViewReport,
+    sessionCleared: undefined as unknown as ViewReport,
+    stranger: undefined as unknown as ViewReport,
   };
   // 🧯 THE ONE READ IS REFUSED: every asker must send its own read and the list must still be drawn.
   STATE.refuseOneRead = true;
@@ -376,6 +391,15 @@ async function main() {
   STATE.signedOut = true;
   out.signedOut = await view(() => page());
   STATE.signedOut = false;
+  // 🧹 A SESSION THE MIDDLEWARE COULD NOT REFRESH: the cookie's name is there, its value is empty — still signed out.
+  STATE.sessionCleared = true;
+  out.sessionCleared = await view(() => page());
+  STATE.sessionCleared = false;
+  // 🚪 SIGNED IN, NOT A HOST: the page gives the layout's answer (not found) — it never draws, so nothing under it asks
+  // the host-only entitlement client and throws (live fault 4 Dec, NotAnEventHostError ×5).
+  STATE.stranger = true;
+  out.stranger = await view(() => page({ gview: 'seats' }));
+  STATE.stranger = false;
   process.stdout.write(`GUESTS_PAGE_READS ${JSON.stringify(out)}\n`);
 }
 

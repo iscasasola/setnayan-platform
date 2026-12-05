@@ -4,7 +4,7 @@
  * the rows `vendors/_components/suppliers-settings-rows.tsx`, the one home of each row `SETTINGS_ROWS`.
  */
 
-/** Suppliers ⚙ — its clusters, in order. */
+/** Suppliers ⚙ — its clusters, in order. "Builds" joins the top (owner 1 Dec 2026, drawing S2: Build moves into ⚙). */
 export const SUPPLIERS_SETTINGS_CLUSTERS = ['Costs', 'Payments', 'Photos'] as const;
 
 export type SuppliersSettingsView = {

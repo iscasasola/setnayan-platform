@@ -190,13 +190,12 @@ export type TourKey =
   | 'host_day_spotlight_v1'
   | 'supplier_spotlight_v1'
   // 🔦 The host's page tours (owner "yes to all" 2026-10-22, prototype
-  // `journey_fixes_later_2026-10-22.html` § Host 4): the Maker, Budget, Papic,
+  // `journey_fixes_later_2026-10-22.html` § Host 4): the Maker, Budget,
   // Seat plan and Mood Board, each a first-visit spotlight AFTER the journey
   // (`lib/host-page-tours.ts`), none repeating its stops. NEW keys, so a host
   // who once dismissed the old carousel still meets the spotlight once.
   | 'customer_event_hub_maker_v2'
   | 'customer_budget_v2'
-  | 'customer_papic_v2'
   | 'customer_seat_plan_v2'
   | 'customer_mood_board_v1'
   | 'customer_memories_v1'
@@ -262,7 +261,6 @@ export const TOUR_KEYS: ReadonlyArray<TourKey> = [
   'supplier_spotlight_v1',
   'customer_event_hub_maker_v2',
   'customer_budget_v2',
-  'customer_papic_v2',
   'customer_seat_plan_v2',
   'customer_mood_board_v1',
   'customer_memories_v1',
@@ -1127,32 +1125,33 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   customer_account_bar_v2: {
     key: 'customer_account_bar_v2',
     label: 'Your events and the account bar',
-    blurb: 'The Planning and Worth planning shelves, your Home’s sections, then Home, Discover and Switch to.',
+    blurb: 'Your events in one list, then Home, People, Memories, Discover and Switch to.',
     slides: [],
     spotlight: {
       steps: [
+        // 🏠 Simpler My Home (2 Dec 2026): the board's Planning and Worth planning shelves became ONE list, Yours; Worth
+        // planning moved inside its Show & sort sheet (drawing frame 3), so it is no longer a stop of its own.
         {
           anchor: 'events-planning',
-          title: 'Planning',
-          body: 'Every event you run or are invited to, soonest first. Tap one to open it.',
+          title: 'Yours',
+          body: 'Every event you run, help with or are invited to, soonest first. Tap one to open it. The sliders show, sort and find them.',
         },
-        {
-          anchor: 'events-worth',
-          title: 'Worth planning',
-          body: 'Birthdays and other days that come around. Nothing here is an event yet.',
-        },
-        // 🏠 HOME · DISCOVER (owner 11 Nov 2026, "HOME IS THE PROFILE"): the bar is two tabs, and Events · People ·
-        // Shop · Memories are the sections of Home — switched from the pinned row's "Events ▾" (`home-segments`; the
-        // tab row went 17 Nov 2026).
-        {
-          anchor: 'home-segments',
-          title: 'Your sections',
-          body: 'Events ▾ switches to People and Memories — and your shop, if you run one. ＋ Event starts a new one.',
-        },
+        // 🏠 HOME · PEOPLE · MEMORIES · DISCOVER (owner 2 Dec 2026, "MY HOME SIMPLER: YES TO ALL 10"): the bar's four
+        // tabs, walked in the bar's order. The retired "Events ▾" sections stop (`home-segments`) is gone with its picker.
         {
           anchor: 'tab-dashboard',
           title: 'Home',
-          body: 'This page — you, your events and your people. Inside an event, the bar changes to that event’s own.',
+          body: 'Your events and your shop, one list. Inside an event, the bar changes to that event’s own.',
+        },
+        {
+          anchor: 'tab-people',
+          title: 'People',
+          body: 'Everyone you’ve connected with, your groups and loved ones.',
+        },
+        {
+          anchor: 'tab-memories',
+          title: 'Memories',
+          body: 'Every photo from your events, kept by event.',
         },
         {
           anchor: 'tab-',
@@ -1454,18 +1453,19 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           go: true,
         },
         {
-          // 👋 The once-only welcome — rings the same control row the step after it explains (P4 → P5). The Next card
-          // it rang is gone (owner-approved 2026-10-24); the Today line is the Home page tour's own first stop, so the
-          // journey rings the widgets (a page tour never repeats a journey stop — `the-host-page-tours-land.test.ts`).
-          anchor: 'home-tiles',
+          // 👋 The once-only welcome — rings the same list the step after it explains (P4 → P5). The control row of
+          // tiles it rang left Today on 1 Dec 2026 (simpler event dashboard): "Needs you today" took over its job — each
+          // row opens its page at the exact thing, the first row is the one to start with. A page tour never repeats a
+          // journey stop (`the-host-page-tours-land.test.ts`), so Today's own tour no longer rings the list.
+          anchor: 'home-today',
           title: 'Welcome, {name}',
-          body: 'Your first event is made. Every part of it has a tile here.',
+          body: 'Your first event is made. What it needs from you is listed here.',
           welcome: true,
         },
         {
-          anchor: 'home-tiles',
+          anchor: 'home-today',
           title: 'Start here, every time',
-          body: 'Each tile opens its page at the exact thing to do. Today, on top, names the one to start with.',
+          body: 'Each row opens its page at the exact thing to do. The first row is the one to start with.',
         },
         {
           // The Event Hub door left Home with the three pills (owner 2026-10-23); the bar's Event Hub tab is the way in.
@@ -1547,7 +1547,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   supplier_spotlight_v1: {
     key: 'supplier_spotlight_v1',
     label: 'Supplier — spotlight tour',
-    blurb: 'The four tabs: set up the shop, the page, chat and quotations with each client, and the portfolio.',
+    blurb: 'The five tabs: what to do today, chat and quotations with each client, your service cards, your page, and the portfolio.',
     slides: [],
     // 🔦 OWNER 12 NOV 2026 — the first-login tour walks the four tabs (Today · Clients · Shop · Portfolio) in the order a
     // new supplier fills them in: the set-up list, then the logo, cover photo and service cards (the ones a couple's
@@ -1557,7 +1557,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     spotlight: {
       steps: [
         {
-          anchor: 'today-setup',
+          // Five tabs (owner 1 Dec 2026): the set-up list is rows on Today's one list.
+          anchor: 'today-needs',
           hint: 'Press Next',
           title: 'Your set-up list',
           body: 'Your shop goes live in a few steps: your name, your details, your logo, what you offer and your documents. Each one ticks itself the moment it is saved.',
@@ -1565,7 +1566,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'tab-shop',
           title: 'Shop is your storefront',
-          body: 'Your logo, your cover photo, your service cards and your page.',
+          // 🏷 Service cards are a tab of their own since 1 Dec 2026 (five tabs) — Shop is the page couples see.
+          body: 'Your logo, your cover photo, your page and your shop’s tools.',
           go: true,
         },
         {
@@ -1579,16 +1581,11 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           body: 'The big photo at the top of your page. Tap it to pick one that shows your best work.',
         },
         {
-          anchor: 'shop-services',
-          hint: 'Press Next',
-          title: 'Your service cards',
-          body: 'One card for each thing you sell, with a photo, a price and what is included. If a couple added you to their event, what they booked is already here as your first cards — open each one, add a photo and make it yours.',
-        },
-        {
           anchor: 'shop-gear',
-          title: 'Shop settings',
-          // 🧭 Settings v2 (2026-11-13): every ⚙ opens the same full screen.
-          body: 'Your page, your plan, who helps you run the shop and your documents are all in here. Every ⚙ opens the same full screen; ✕ takes you back.',
+          title: 'Settings',
+          // 🧭 Five tabs (owner 1 Dec 2026): the Shop's Settings tile holds what you set once. The service cards stop
+          // left the Shop with the cards (they are their own tab now).
+          body: 'Your page, your papers, getting paid, notifications and who helps you are all in here.',
           go: true,
         },
         {
@@ -1728,40 +1725,6 @@ export const TOURS: Record<TourKey, TourDefinition> = {
       },
     },
   },
-  customer_papic_v2: {
-    key: 'customer_papic_v2',
-    label: 'Papic — first visit',
-    blurb: 'The band, the days and the camera’s settings — no price in any step.',
-    slides: [],
-    spotlight: {
-      steps: [
-        {
-          anchor: 'papic-band',
-          hint: 'Press Next',
-          title: 'Your guests become the photographers',
-          body: 'Every guest’s phone can be a camera — no app to install. This band says when the cameras are on and how many shots are left.',
-        },
-        {
-          anchor: 'papic-coverage',
-          title: 'Pick the days first',
-          body: 'Choose when the cameras can shoot. They can start before the day itself, so they catch the preparations too.',
-        },
-        {
-          // (The one shared code moved to Home › Settings › How guests get in, and the library to Memories —
-          //  owner 2026-10-23, Papic is the camera. This page's last stop is the camera's own settings.)
-          anchor: 'papic-settings',
-          title: 'Your camera, your rules',
-          // 📲 Guest upload v2 (2026-11-13): the "Photos from guests' phones" row sits in these settings.
-          body: 'Pick the filter, set challenges, choose face tagging, and whether photos from guests’ phones show right away or after you check. The photos land in Memories, and each guest’s camera is on their guest card.',
-        },
-      ],
-      finale: {
-        title: 'You’re set 🎉',
-        body: 'Your first event’s free credits are already on. When they run out, Buy more is the one button.',
-        button: 'Done',
-      },
-    },
-  },
   /* 🖼 AN EVENT'S MEMORIES — the event bar's fifth tab (owner 2026-10-23). A new feature gets its first-visit tour. */
   // 🎛 HOME — A CONTROL CENTER (owner-approved 2026-10-24, `home_control_center_2026-10-24_fable.html`: "one spotlight
   // tour on the Today strip", drawn as step 1 of 3 → the tiles → Your services). The same key PR-C opened for Home's
@@ -1774,23 +1737,16 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     spotlight: {
       steps: [
         {
-          anchor: 'home-today',
+          // 🧊 The band's five-fact panel (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY"): one stop,
+          // its words the drawing's own. First, so a person meets it before the list.
+          anchor: 'home-glance',
           hint: 'Press Next',
-          title: 'Now',
-          body: 'The one thing to do now. Tap it and Today jumps to that tile.',
+          title: 'Your event at a glance',
+          body: 'Tap any part to open it.',
         },
-        {
-          anchor: 'home-faces',
-          title: 'More on every tile',
-          body: 'Swipe a tile to see its other counts — they turn by themselves too. Tap one to open that exact item.',
-        },
-        {
-          // 🖨 (R8, owner 2026-10-27 "PRINTS LEAVES STUDIO") Prints' own page opens from this line — Home holds the door.
-          // Only where the line is drawn (the couple, with an Event Hub) — dropped elsewhere (`lib/spotlight-drops.ts`).
-          anchor: 'home-prints',
-          title: 'Prints',
-          body: 'Your invitation set and the prints for the day. Tap to open them: swipe through, then download or share.',
-        },
+        // (4 Dec 2026) Three stops left with the parts they rang: the Now strip (its item is the list's first row since
+        // 1 Dec — the journey's own stop now), the tiles' turning faces (the tiles left Today), and the Prints line (it
+        // moved to Hub › Tools). `lib/spotlight-anchors-exist.test.ts` fails a stop no real page draws.
         {
           anchor: 'home-services',
           title: 'Your services',
@@ -1973,20 +1929,21 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   customer_suppliers_v1: {
     key: 'customer_suppliers_v1',
     label: 'Suppliers — first visit',
-    blurb: 'Find · Build · Booked, a category, your inspiration board, and adding your own supplier.',
+    blurb: 'Find and My list, a category, your inspiration board, and adding your own supplier.',
     slides: [],
     spotlight: {
       steps: [
         {
           anchor: 'suppliers-segments',
-          title: 'Find · Build · Booked',
+          title: 'Find · My list',
           // 🏅 J6 (2026-11-15): the one badge a couple meets on a supplier today is Setnayan Verified.
-          body: 'Find suppliers, build your set with its total, and see who you booked. The check beside a name means Setnayan Verified.',
+          // Owner 3 Dec: the switch is Find | My list (drawing `suppliers_simplest_2026-12-02`).
+          body: 'Find service cards, then keep the ones you like in My list. The check beside a name means Setnayan Verified.',
         },
         {
           anchor: 'suppliers-category',
-          title: 'One row per kind',
-          body: 'Each kind of supplier your event needs. Tap one to open it.',
+          title: 'Pick a category',
+          body: 'Each kind of supplier your event needs. Pick one to see only its cards.',
         },
         {
           /* 💡 Reorg R5 (owner 2026-10-28, "INSPIRATION LIVES IN SUPPLIERS › FIND") — the board left Studio's Mood Board. */
@@ -1997,7 +1954,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'suppliers-add-own',
           title: 'Add your own',
-          body: 'Type their name in the search, then tap 🔍 — it turns into ＋ and adds a supplier you already know. They don’t need to be on Setnayan.',
+          body: 'The last row adds a supplier you already know. They don’t need to be on Setnayan.',
         },
       ],
       finale: {
@@ -2042,7 +1999,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   vendor_today_v2: {
     key: 'vendor_today_v2',
     label: 'Supplier — Today page spotlight',
-    blurb: 'Messages, the three numbers, Coming up and your shop.',
+    blurb: 'Messages and your list for today.',
     slides: [],
     spotlight: {
       steps: [
@@ -2051,20 +2008,16 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           title: 'Messages',
           body: 'Every customer chat, in one place.',
         },
+        // Five tabs (owner 1 Dec 2026): Today is one list — Coming up moved to Clients, the Shop row to Shop.
         {
-          anchor: 'today-coming-up',
-          title: 'Coming up',
-          body: 'Your next booked events, from Setnayan and outside. All dates opens your month.',
-        },
-        {
-          anchor: 'today-shop',
-          title: 'Your shop',
-          body: 'Whether couples can see it yet, and how business is going.',
+          anchor: 'today-needs',
+          title: 'Your list today',
+          body: 'Only what needs you today. Done rows turn grey and stay.',
         },
       ],
       finale: {
         title: 'You’re set 🎉',
-        body: 'The Next card on top always shows the one thing waiting on you.',
+        body: 'Your list always shows what is waiting on you today.',
         button: 'Done',
       },
     },
@@ -2075,26 +2028,15 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   vendor_setup_tour_v1: {
     key: 'vendor_setup_tour_v1',
     label: 'Supplier — a new shop’s Today, after the QR',
-    blurb: 'Get your shop live, Coming up, your shop, Messages and the bar.',
+    blurb: 'Get your shop live, Messages and the bar.',
     slides: [],
     spotlight: {
       steps: [
+        // Five tabs (owner 1 Dec 2026): the setup folds became rows on Today's one list; Coming up and the Shop row left.
         {
-          anchor: 'today-setup',
+          anchor: 'today-needs',
           title: 'Get your shop live',
-          body: 'Six rows — each opens right here. Any order.',
-          hint: 'Press Next',
-        },
-        {
-          anchor: 'today-coming-up',
-          title: 'Coming up',
-          body: 'Bookings land here as couples say yes.',
-          hint: 'Press Next',
-        },
-        {
-          anchor: 'today-shop',
-          title: 'Your shop',
-          body: 'Your page, your cards, your logo — what couples see.',
+          body: 'Each row opens the place that job lives. Any order. Done rows turn grey.',
           hint: 'Press Next',
         },
         {

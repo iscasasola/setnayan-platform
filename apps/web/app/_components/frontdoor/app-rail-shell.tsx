@@ -39,6 +39,7 @@
  * (2026-08-15) and mount this from `_doorway.tsx`. `/blog` and Real Stories are
  * NOT mounted and would still need the same treatment first.
  */
+import type { AccountSubRows } from './account-rail-tabs';
 import { DOORWAY_BLEED_PATHS } from './shell-bleed';
 import { DOORWAY_PAGE_SEARCH_PATHS } from './shell-page-search';
 import 'server-only';
@@ -53,7 +54,13 @@ import type { RailFocus } from './rail-focus';
 import type { RailMatchRow } from './rail-active';
 import { resolveRailAccount } from './rail-data';
 import { discoverOpensHere } from '@/lib/request-platform';
+import { requestDoor } from '@/lib/door-request';
+import { doorSignInHref } from '@/lib/doors';
+import { siteOrigin } from '@/lib/site-origin';
 import { SignedInCluster } from './signed-in-cluster';
+import { getCurrentUser } from '@/lib/auth';
+import { getDashboardShell } from '@/lib/dashboard-shell';
+import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import type { ShellBoundary } from '@/app/_components/shell-boundary';
 
 export async function AppRailShell({
@@ -68,6 +75,8 @@ export async function AppRailShell({
   bleed,
   boundary,
   pinnedBar,
+  accountAsking,
+  accountSubRows,
 }: {
   children: React.ReactNode;
   /**
@@ -135,8 +144,30 @@ export async function AppRailShell({
   boundary?: ShellBoundary;
   /** 📌 From 701 the bar is the page's pinned row (page menu ▾ left) — pure pass-through, see `front-door-shell.tsx`. */
   pinnedBar?: { lead: React.ReactNode };
+  /** 🙋 People waiting on you — the rail's People row wears the account bar's same mark. Pure pass-through. */
+  accountAsking?: number | null;
+  /** 🧭 The account tabs' one level more (`accountRailSubRows`, plain data) — drawn under the open tab. Pure pass-through. */
+  accountSubRows?: AccountSubRows;
 }) {
-  const [account, navLabels, discoverOpen] = await Promise.all([
+  /*
+    ⚡ THE CLUSTER'S READS START IN THIS BATCH (speed audit A2, 27 Nov 2026; the started-not-awaited pattern in
+    `app/dashboard/[eventId]/layout.tsx`). `<SignedInCluster />` is drawn below, so it only begins once this
+    `Promise.all` has come back: the bell and the switcher were a second wait in a row on every signed-in public page.
+    Started here, they run beside the rail's own reads, keyed on the ONE verified user of the request (`getCurrentUser`,
+    cache()d — the same promise `resolveRailAccount` awaits). The cluster awaits the same per-request `cache()` promises
+    and finds them in hand. Only when this shell will draw the cluster (no `topBarSlot` handed in); nothing is read for a
+    signed-out visitor. Not awaited here: the `.catch` only stops a refused prefetch from being an unhandled rejection,
+    and the cluster's own await meets the failure and falls back exactly as before.
+  */
+  const clusterReads =
+    topBarSlot === undefined
+      ? getCurrentUser().then((user) => {
+          if (!user) return;
+          void getDashboardShell(user.id).catch(() => undefined);
+          void getSwitcherData(user.id).catch(() => undefined);
+        })
+      : Promise.resolve();
+  const [account, navLabels, discoverOpen, door] = await Promise.all([
     resolveRailAccount(),
     /*
       🔑 LABELS COME FROM THE NAV REGISTRY, which is where an admin renames
@@ -163,14 +194,24 @@ export async function AppRailShell({
       again loses the row in the same change.
     */
     discoverOpensHere(),
+    // 🚪 THE ONE DOOR FLAG (lib/doors.ts): a business door host, or an app shell that asks for a door.
+    requestDoor(),
+    // ⚡ Started above; joined here only so a refused user read is never an unhandled rejection. It resolves as soon
+    // as the user is known (one trip, shared with the rail's account), never waiting on the cluster's own reads.
+    clusterReads.catch(() => undefined),
   ]);
 
   return (
     <FrontDoorShell
       variant={variant}
+      /* 🚪 A business door: the shell draws the door's chrome (see `door` in front-door-shell.tsx). Sign-in goes to the
+         ONE auth origin with the door on it — never the in-place panel on a door host. */
+      door={door ? { door, signInHref: doorSignInHref(door, siteOrigin()) } : null}
       bleed={bleed}
       boundary={boundary}
       pinnedBar={pinnedBar}
+      accountAsking={accountAsking ?? null}
+      accountSubRows={accountSubRows}
       /*
         Only the public route group has full-bleed routes. The signed-in trees
         get `undefined` and pass `bleed` explicitly if they ever need it.

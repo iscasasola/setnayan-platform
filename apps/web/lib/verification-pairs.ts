@@ -186,7 +186,7 @@ export const PAIR_SLOT_KEYS: ReadonlySet<string> = new Set(
  * supplier is never asked. `unreadable` is a real answer: it parks the pair with
  * a person rather than becoming a question.
  */
-export type PaperRegistry = 'dti' | 'sec' | 'bir' | 'lgu' | 'unreadable';
+export type PaperRegistry = 'dti' | 'sec' | 'bir' | 'lgu' | 'id' | 'unreadable';
 
 /**
  * What happened when we asked the registry about this paper.
@@ -256,6 +256,7 @@ const REGISTRIES: ReadonlySet<string> = new Set([
   'sec',
   'bir',
   'lgu',
+  'id',
   'unreadable',
 ]);
 const OUTCOMES: ReadonlySet<string> = new Set([

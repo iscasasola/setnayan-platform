@@ -39,8 +39,8 @@ const PROD_FILES = ['app', 'lib']
 test('every production caller hands the minter the MONEY writer', () => {
   const actions = code('lib/iap/iap-actions.ts');
   assert.match(actions, /createPurchaseIntent\(createMoneyWriterClient\(\),/);
-  assert.match(actions, /fulfilAppleTransaction\(createMoneyWriterClient\(\), verified\.tx, \{ expectUserId: userId \}\)/);
-  assert.match(actions, /const writer = createMoneyWriterClient\(\);[\s\S]*fulfilAppleTransaction\(writer, verified\.tx, \{ expectUserId: userId \}\)/);
+  assert.match(actions, /fulfilAppleTransaction\(createMoneyWriterClient\(\), verified\.tx, \{\s*expectUserId: userId,/);
+  assert.match(actions, /const writer = createMoneyWriterClient\(\);[\s\S]*fulfilAppleTransaction\(writer, verified\.tx, \{ expectUserId: userId,/);
   const route = code('app/api/iap/app-store-notifications/route.ts');
   assert.match(route, /handleAppStoreNotification\(createMoneyWriterClient\(\), signedPayload\)/);
   // Only these modules may reach the minter at all.
@@ -161,7 +161,9 @@ test('every Apple surface is mounted ONLY behind the three-part gate', () => {
   // The net rides Home (where the app lands), never the event layout (the Maker's first load).
   assert.match(code('app/dashboard/[eventId]/page.tsx'), /\{appleFacts \? <AppStoreTransactions \/> : null\}/);
   assert.doesNotMatch(code('app/dashboard/[eventId]/layout.tsx'), /AppStoreTransactions|lib\/iap\//);
-  assert.match(code('app/dashboard/[eventId]/page.tsx'), /getIapGate\(\)\.then\(async \(\{ iap \}\) => \{\s*if \(!iap\) return null;/);
+  // Home's Apple reads are started by the event's one Today reader (`startEventTodayReads`), the page awaits them.
+  assert.match(code('lib/event-today-read.server.ts'), /getIapGate\(\)\s*\.then\(async \(\{ iap \}\) => \{\s*if \(!iap\) return null;/);
+  assert.match(code('app/dashboard/[eventId]/page.tsx'), /const \{ storeShell, papicTile, apple: appleFacts \} = todayRaw;/);
   assert.match(code('app/dashboard/(account)/profile/page.tsx'), /\{appleIap \? <RestorePurchasesRow className=\{ACCOUNT_ROW\} \/> : null\}/);
   assert.match(code('lib/hub-draft-store.ts'), /appleIap: iap,/);
   assert.match(code('app/dashboard/[eventId]/apple-pro/page.tsx'), /const \{ iap \} = await getIapGate\(\);\s*if \(!iap\) redirect\(back\);/);
@@ -170,8 +172,11 @@ test('every Apple surface is mounted ONLY behind the three-part gate', () => {
   assert.match(code('app/dashboard/[eventId]/apple-pro/page.tsx'), /if \(own\?\.full\) redirect\(`\$\{back\}\?apply=1`\);/);
   // The gift branch also needs `iapQuantity` (a build whose plugin passes a quantity, `SetnayanIAP/3`); the switch
   // still refuses first, before anything else is read.
-  assert.match(code('lib/iap/iap-actions.ts'), /const \{ iap, iapQuantity \} = await getIapGate\(\);\s*if \(!iap\) return startRefusal\('unavailable'\);/);
+  assert.match(code('lib/iap/iap-actions.ts'), /const \{ iap, iapQuantity, iapSubscriptions \} = await getIapGate\(\);\s*if \(!iap\) return startRefusal\('unavailable'\);/);
   assert.match(code('lib/iap/iap-actions.ts'), /if \(!iapQuantity \|\| !appleGiftQuantityOk\(quantity\)\) return startRefusal\('unavailable'\);/);
+  // 🏪 A shop's plan also needs `iapSubscriptions` (an app version that carries the "Supplier plans" group, `SetnayanIAP/4`):
+  // 1.0 (build 9) does not (lib/iap/supplier-plans-wait-for-their-version.test.ts).
+  assert.match(code('lib/iap/iap-actions.ts'), /if \(plan\) \{\s*if \(!iapSubscriptions\) return startRefusal\('unavailable'\);/);
 });
 
 test('✦ the app picks Setnayan AI’s tier the way the web charges it — no second event-type → tier map', () => {
@@ -181,10 +186,5 @@ test('✦ the app picks Setnayan AI’s tier the way the web charges it — no s
   assert.match(src, /resolveSetnayanAiPerEventPricingEnabled\(\)\)\) return \{ status: 'sellable', tier: 'A' \}/, 'switch off ⇒ the web charges the flat row ⇒ Tier A');
   assert.doesNotMatch(src, /AI_TIER_BY_EVENT_TYPE|setnayanAiTierForEventType|'wedding'|'debut'|'birthday'/, 'a second event-type → tier map');
   assert.match(code('lib/setnayan-ai-event-pricing.ts'), /const bandRes = await resolveAiBandForEventType\(client, eventType\);/, 'premise: the web charge reads the same resolver');
-  // The page sells the tier's product, and says nothing about a wedding to a birthday.
-  const page = code('app/dashboard/[eventId]/studio/setnayan-ai/page.tsx');
-  assert.match(page, /const appleProduct =\s*appleTier\?\.status === 'sellable' && \(await resolveServiceSellability\(SKU_CODE\)\) === 'sellable'\s*\?\s*iapSetnayanAiProductForTier\(appleTier\.tier\)\s*:\s*null;/);
-  const door = page.slice(page.indexOf('<IapUnlockSheet'), page.indexOf('/>', page.indexOf('<IapUnlockSheet')));
-  assert.match(door, /productId=\{appleProduct\.productId\}/);
-  assert.doesNotMatch(door, /wedding|eventWord|sign-up|comeback|discount/i, 'the Apple door names a wedding, or a web-only discount');
+  // (The Setnayan AI buy page and its Apple door are retired: final check R2, 25 Nov — the old address forwards.)
 });

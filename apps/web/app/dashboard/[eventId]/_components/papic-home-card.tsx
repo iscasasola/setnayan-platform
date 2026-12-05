@@ -148,7 +148,6 @@ export function PapicHomeCard({
               onClick={() => setOpen(true)}
               className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
               data-papic-card-head=""
-              data-tour="home-papic-card"
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ink/[0.06] [&_svg]:h-5 [&_svg]:w-5" aria-hidden>
                 {icon}

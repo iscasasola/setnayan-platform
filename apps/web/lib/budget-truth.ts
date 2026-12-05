@@ -73,7 +73,7 @@
  * centavos column and is converted on the way in.
  */
 
-import { paidToVendorCentavos } from './paid-to-vendor';
+import { paidToVendorCentavos, paymentCounts } from './paid-to-vendor';
 import { withBookedByPayment } from './booked-by-payment';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -84,7 +84,7 @@ import {
   type VendorPricingLookup,
   type VendorPriceSource,
 } from './budget';
-import { CONFIRMED_VENDOR_STATUSES } from './events';
+import { isBookedStatus } from './booked-status';
 import { resolveAgreedTotal, splitVendorLines } from './agreed-total-and-its-changes';
 // The one definition of "due soon" / "overdue". It lives with the guard that
 // ALERTS on it (`TRIGGER_THRESHOLDS` is that file's documented home for the
@@ -530,7 +530,6 @@ export type MoneyInputs = {
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
-const CONFIRMED = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
 
 /** Setnayan order statuses that mean "the couple has agreed to this price". */
 const ORDER_COMMITTED_STATUSES = new Set(['paid', 'fulfilled', 'awaiting_payment']);
@@ -1013,7 +1012,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     const pricing = inputs.pricing.get(v.vendor_id);
     const priceSource: VendorPriceSource = pricing?.priceSource ?? 'manual';
     const controlled: VendorControlledLineItem[] = pricing?.items ?? [];
-    const isCommitted = CONFIRMED.has(v.status as string);
+    const isCommitted = isBookedStatus(v.status as string); // the one booked reader (L5 · C2)
 
     // Money actually handed over. `event_vendor_payments` is the itemized log;
     // `event_vendors.deposit_paid_php` is the legacy single-number field.
@@ -1026,7 +1025,10 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     //   The rule itself lives in `lib/paid-to-vendor.ts` (DEPOSIT-TRUTH) so the
     //   workspace, the vendor summary and the admin dispute queue ask the same
     //   question this does instead of re-deriving it.
-    const paymentsC = myPayments.reduce((acc, p) => acc + toCentavos(p.amount_php), 0);
+    // 🚫 A payment the supplier refused (`payment_refused_at`) is not money handed over (owner 3 Dec 2026, SIMPLEST
+    //    BUDGET answer 2). It stays in the log, so the legacy field still does not stand in; it counts ₱0.
+    const countedPayments = myPayments.filter(paymentCounts);
+    const paymentsC = countedPayments.reduce((acc, p) => acc + toCentavos(p.amount_php), 0);
     const depositC = toCentavos(v.deposit_paid_php);
     const vendorPaidC = paidToVendorCentavos(myPayments, v.deposit_paid_php);
     if (myPayments.length > 0 && depositC > paymentsC) {
@@ -1378,7 +1380,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       if (l.source === 'vendor_line_item') byLineItemId.set(l.sourceRef, l);
     }
     let pool = 0;
-    for (const p of myPayments) {
+    for (const p of countedPayments) {
       const c = toCentavos(p.amount_php);
       if (c === 0) continue;
       const target = p.line_item_id ? byLineItemId.get(p.line_item_id) : undefined;

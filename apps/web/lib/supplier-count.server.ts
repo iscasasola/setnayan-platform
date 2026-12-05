@@ -6,6 +6,7 @@ import { loadRoleNames } from '@/lib/role-names.server';
 import type { GuestRole } from '@/lib/guests';
 import {
   serviceLabel,
+  type CountChapter,
   type CountGroup,
   type CountMode,
   type CountedService,
@@ -29,12 +30,13 @@ type RawService = {
   mode: CountMode;
   roles: GuestRole[] | null;
   group_ids: string[] | null;
+  chapter_ids?: string[] | null;
   attending: number;
   not_counted: number;
   outside_rule: number;
   counted: number;
 };
-type RawCounts = { services: RawService[] | null; groups: CountGroup[] | null; roster: RosterEntry[] | null };
+type RawCounts = { services: RawService[] | null; groups: CountGroup[] | null; roster: RosterEntry[] | null; chapters?: CountChapter[] | null };
 
 /** The payload → the couple's shape. Exported for the lab, which draws the same shape from a fixture. */
 export function serviceCountsOf(raw: RawCounts): ServiceCounts {
@@ -44,13 +46,13 @@ export function serviceCountsOf(raw: RawCounts): ServiceCounts {
     label: serviceLabel(s.category, s.shop),
     shop: s.shop?.trim() || null,
     booked: s.booked === true,
-    rule: { mode: s.mode ?? 'all', roles: s.roles ?? [], groupIds: s.group_ids ?? [] },
+    rule: { mode: s.mode ?? 'all', roles: s.roles ?? [], groupIds: s.group_ids ?? [], ...((s.chapter_ids ?? []).length > 0 ? { chapterIds: s.chapter_ids ?? [] } : {}) },
     attending: Number(s.attending) || 0,
     notCounted: Number(s.not_counted) || 0,
     outsideRule: Number(s.outside_rule) || 0,
     counted: Number(s.counted) || 0,
   }));
-  return { services, groups: raw.groups ?? [], roster: raw.roster ?? [] };
+  return { services, groups: raw.groups ?? [], roster: raw.roster ?? [], chapters: raw.chapters ?? [] };
 }
 
 /**
@@ -94,5 +96,6 @@ export async function readVendorHeadcountRule(supabase: SupabaseClient, eventId:
     mode: ((d.mode as CountMode | undefined) ?? 'all'),
     roles: (d.roles as GuestRole[] | undefined) ?? [],
     groups: (d.groups as string[] | undefined) ?? [],
+    chapters: (d.chapters as string[] | undefined) ?? [],
   };
 }

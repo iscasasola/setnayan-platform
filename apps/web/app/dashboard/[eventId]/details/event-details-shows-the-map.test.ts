@@ -199,10 +199,13 @@ test('Event Home carries the date’s door — the Countdown opens the Date Find
   // the date for their event"*): for the couple (whose /details forwards to ⚙ Event Settings) it opens the Date Finder in
   // place; a helper's Countdown still opens this page (`countdownDoor`).
   const first = read('app/dashboard/[eventId]/_components/home-first-screen.tsx');
-  assert.match(first, /<HomeCoverBand cover=\{cover\}/);
+  assert.match(first, /<HomeCoverBand\s+cover=\{cover\}/);
   // 🌐 Since 23 Nov 2026 (v5 drawing, the website look) the Countdown WIDGET is retired; the event card's countdown is
   // the one Countdown, and it carries the same door (`c.door`, a helper's Event Details) or the couple's Date Finder.
-  assert.match(first, /href: c\.door \?\? countdownDoor\(eventId\),/, 'the card’s countdown lost the Countdown’s door');
+  // 🔢 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing T1): it is the number line's "days" now — the same door,
+  // from the one reader (`eventTodayNumbers`).
+  assert.match(first, /numbers=\{eventTodayNumbers\(control\)\}/, 'the card lost its number line');
+  assert.match(read('lib/event-today.ts'), /const daysHref = c\.door \?\? countdownDoor\(e\);/, 'the days number lost the Countdown’s door');
   const faces = read('app/dashboard/[eventId]/_components/home-control-faces.ts');
   assert.match(faces, /const door = c\.door \?\? countdownDoor\(e\);/, 'the Countdown does not open the Date Finder');
   assert.match(faces, /return dateFinderHref\(eventId\);/, 'the Countdown’s door is not the Date Finder');

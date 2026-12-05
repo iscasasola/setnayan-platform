@@ -112,6 +112,9 @@ export function SelfAddedContactCard({
         fd.set('contact_number', number);
         fd.set('address', address);
         fd.set('payment_method_note', methodNote);
+        // A7-22: what this card READ, so the save writes only what the couple changed.
+        fd.set('address_was', initialAddress ?? '');
+        fd.set('payment_method_note_was', initialPaymentMethodNote ?? '');
         await save.run(() => saveSelfAddedServiceCard(fd), {
           steps: ['Saving their details'],
           hint: 'Saving',
@@ -163,7 +166,6 @@ export function SelfAddedContactCard({
             maxLength={128}
             disabled={pending}
             value={person}
-            placeholder="e.g. Maria Santos"
             onChange={(e) => touched(setPerson)(e.target.value)}
             className={FIELD}
           />
@@ -255,7 +257,6 @@ export function SelfAddedContactCard({
             maxLength={NOTE_MAX}
             disabled={pending}
             value={methodNote}
-            placeholder={'e.g. GCash 0917 555 1234 (Maria Santos)\nor BPI 1234-5678-90'}
             onChange={(e) => touched(setMethodNote)(e.target.value)}
             className={`${FIELD} resize-y`}
           />

@@ -26,6 +26,7 @@ import { useMaker } from '../../../launch/_components/maker-context';
 import { InMakerReturnTo } from './in-maker-return-to';
 import { MomentVoicesFields, addedByShows } from './moment-voices-fields';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
+import { actionButtonClass } from '@/components/action-button-class';
 
 /**
  * A moment the Maker's instant scrapbook could not keep (`love-story-live.tsx`
@@ -76,6 +77,7 @@ export function MomentSheet({
   storeShell,
   proHref,
   proPrice,
+  planUnread = false,
   eventId,
   mediaUrls = {},
   trigger,
@@ -93,6 +95,7 @@ export function MomentSheet({
   storeShell: boolean;
   proHref: string;
   proPrice: string | null;
+  planUnread?: boolean;
   eventId: string;
   mediaUrls?: Readonly<Record<string, string>>;
   trigger: React.ReactNode;
@@ -258,7 +261,7 @@ export function MomentSheet({
                 ) : (
                   <div className="py-1">
                     <p className={eye}>Photos</p>
-                    <LoveStoryProLine storeShell={storeShell} href={proHref} price={proPrice} />
+                    <LoveStoryProLine storeShell={storeShell} href={proHref} price={proPrice} planUnread={planUnread} />
                   </div>
                 )}
               </div>
@@ -465,7 +468,7 @@ export function MomentSheet({
                 >
                   Not now
                 </button>
-                <SubmitButton pendingLabel="Keeping…" className="button-primary">
+                <SubmitButton pendingLabel="Keeping…" className={actionButtonClass('brand', { main: true })}>
                   Keep this moment
                 </SubmitButton>
               </div>

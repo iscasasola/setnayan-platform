@@ -1,3 +1,4 @@
+import { customDomainShopPath, setnayanAddressFor } from '@/lib/custom-domain-shop-path';
 import { NextResponse, after, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { updateSession } from '@/lib/supabase/middleware';
@@ -14,7 +15,13 @@ import {
   resolveCustomDomainPath,
   resolveEventSubdomainPath,
 } from '@/lib/custom-domain-resolve';
-import { userNestingRewritePath } from '@/lib/u-nesting';
+import {
+  bareChapterRewrite,
+  bareNestingRewrite,
+  legacyUserPrefixRedirect,
+  userNestingRewritePath,
+} from '@/lib/u-nesting';
+import { isUserNestingCutoverEnabled } from '@/lib/public-event-url';
 import { legacyShopInviteRedirect, legacyShopRedirect, shopSubPageRewrite } from '@/lib/shop-address';
 import { RESERVED_SLUGS } from '@/lib/reserved-slugs';
 import { mayRefreshGuestPass } from '@/lib/guest-pass-hop';
@@ -22,7 +29,13 @@ import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { adminMergedForward } from '@/lib/admin/admin-pages';
 import { SUPPLIER_PAGE_NOT_FOUND_REWRITE, isUnknownSupplierPage } from '@/lib/supplier-console-routes';
 import { recordSiteVisit } from '@/lib/visits/record-visit';
-import { bareWordIsNoEvent, hubViewRewritePath } from '@/lib/hub-view-route';
+import {
+  FIRST_TOUCH_COOKIE,
+  FIRST_TOUCH_MAX_AGE_SECONDS,
+  encodeFirstTouch,
+  firstTouchFromSearch,
+} from '@/lib/signup-source';
+import { bareWordIsNoEvent, bareWordIsPerson, hubViewRewritePath } from '@/lib/hub-view-route';
 import { HUB_BUST_COOKIE, HUB_BUST_EXEMPT_PATHS, isHubViewPath } from '@/lib/hub-view-key';
 import { SHOP_VIEW_SEGMENT, isShopViewPath, shopRequestShape } from '@/lib/shop-view';
 import { envFlagEnabled } from '@/lib/env-flag';
@@ -34,7 +47,11 @@ import {
 } from '@/lib/store-shell';
 import { iapAvailable } from '@/lib/iap/iap-gate';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/shop-console-path';
+import { DOOR_COOKIE, DOOR_HEADER, DOOR_LABELS, appShellDoor, doorRoute } from '@/lib/doors';
+import { siteOrigin } from '@/lib/site-origin';
 import { isAppleIapEnabled } from '@/lib/apple-iap-flag';
+import { appLoginFirstRedirect } from '@/lib/app-login-first';
+import { isLiveSessionCookie } from '@/lib/appearance';
 import {
   GUEST_PASS_BOOK_COOKIE_NAME,
   GUEST_SESSION_COOKIE_NAME,
@@ -92,6 +109,8 @@ const RESERVED_SUBDOMAINS = new Set([
   'demo',    // reserved
   'staging', // reserved
   'preview', // reserved
+  // 🚪 The business doors (supplier · coordinator · business): every label in the ONE map, lib/doors.ts.
+  ...DOOR_LABELS,
 ]);
 
 // 📲 THE APP OPENS EVERY PAGE THE WEBSITE OPENS (owner 2026-11-02, DECISION_LOG
@@ -109,6 +128,12 @@ const RESERVED_SUBDOMAINS = new Set([
 // ⚠ What still applies in the app is the STORE-SHELL paid-feature gate further
 // down (`isStoreShellWebOnlyPath` — the iPhone build only, never the desktop
 // app), which is Apple's in-app-purchase rule, not this bounce. It is unchanged.
+//
+// 📲 ONE SCREEN CAME BACK (owner 2 Dec 2026, "MY HOME SIMPLER: YES TO ALL 10",
+// Q10): a SIGNED-OUT page open of `/` in the app starts on /login
+// (lib/app-login-first.ts, near the end of the body). Only that one screen —
+// Discover stays reachable (the sign-in card's ✕, every tap inside the app),
+// and every other page above still opens in the app as on the website.
 //
 // Guards that encoded the bounce now assert it stays gone:
 // the-account-bar-is-the-ruling · every-tab-keeps-the-bar ·
@@ -156,7 +181,13 @@ async function activatePassForEvent(
   const book = request.cookies.get(GUEST_PASS_BOOK_COOKIE_NAME)?.value;
   if (!book) return null;
   const { pathname } = request.nextUrl;
-  const path = pathname.startsWith('/u/') ? (userNestingRewritePath(pathname) ?? pathname) : pathname;
+  // 🔗 The address move: under the cutover an event lives at `/{username}/{event}` (bareNestingRewrite); before it, at
+  // `/u/{username}/{event}`. Either way the pass that opens is the one for the EVENT the address names.
+  const path = isUserNestingCutoverEnabled()
+    ? (bareNestingRewrite(pathname, (w) => RESERVED_SLUGS.has(w))?.eventPath ?? pathname)
+    : pathname.startsWith('/u/')
+      ? (userNestingRewritePath(pathname) ?? pathname)
+      : pathname;
   const swap = await passSwapForPath({
     jar: { active: request.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value, book },
     pathname: path,
@@ -247,6 +278,23 @@ export async function middleware(request: NextRequest) {
       maxAge: 60 * 60 * 24 * 7,
     });
   }
+  // 🎯 FIRST TOUCH (owner 30 Nov 2026, lib/signup-source.ts): a landing that carries utm words or a Facebook click id
+  // leaves ONE short-lived cookie, never overwritten, so the account made later (any door) can name its ad. A visit
+  // with none of them sets nothing.
+  if (request.method === 'GET' && !request.cookies.has(FIRST_TOUCH_COOKIE)) {
+    const touch = firstTouchFromSearch(request.nextUrl.searchParams);
+    if (touch) {
+      response.cookies.set({
+        name: FIRST_TOUCH_COOKIE,
+        value: encodeFirstTouch(touch),
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: FIRST_TOUCH_MAX_AGE_SECONDS,
+      });
+    }
+  }
   // VISITS (owner 2026-10-22: traffic in our own admin, no cookies) — one page
   // view counted AFTER the response is on its way; never on the critical path.
   // Everything that is not a view (store shell, bots, /admin, prefetches,
@@ -269,6 +317,23 @@ async function middlewareCore(request: NextRequest) {
   // subdomain request, fail-open (miss/error → no rewrite → normal routing);
   // the primary www host pays nothing. (Vendors keep BYO custom domains — the
   // separate resolve_custom_domain path below — but no *.setnayan.com subdomain.)
+  // 🚪 THE BUSINESS DOORS (lib/doors.ts, owner 24 Nov 2026) — answered FIRST, so no paid event subdomain can take a
+  // door's label. `/` is an internal rewrite to the door's front page (the address bar keeps the door's name), the
+  // legal pages open inside the door, and every other page is a 308 to the same path on the site — sign-in never runs
+  // on a door host. The door rides `DOOR_HEADER` to the shared shell, which draws the door's chrome.
+  const route = doorRoute(hostname, pathname, search, siteOrigin());
+  if (route) {
+    if (route.kind === 'away') return NextResponse.redirect(route.to, 308);
+    const headers = new Headers(request.headers);
+    headers.set(DOOR_HEADER, route.door);
+    if (route.kind === 'front') {
+      const rewrite = request.nextUrl.clone();
+      rewrite.pathname = route.rewrite;
+      return NextResponse.rewrite(rewrite, { request: { headers } });
+    }
+    return NextResponse.next({ request: { headers } });
+  }
+
   const subLabel = detectVendorSubdomain(hostname);
   if (subLabel) {
     const eventPath = await resolveEventSubdomainPath(subLabel); // '/{slug}' | null
@@ -305,10 +370,16 @@ async function middlewareCore(request: NextRequest) {
         return NextResponse.rewrite(rewrite);
       }
       if (target.startsWith('/v/')) {
-        // Vendor sub-path → under the vendor route (vendors have no subroutes,
-        // so this simply 404s for unknown paths — expected).
-        rewrite.pathname = `${target}${pathname}`;
-        return NextResponse.rewrite(rewrite);
+        // Vendor sub-path: the shop's own links (`/{shop}…`) and its sub-pages go under the vendor route; any other
+        // path is redirected to setnayan.com (final check A1-124, `lib/custom-domain-shop-path.ts`).
+        const internalShopPath = customDomainShopPath(target, pathname);
+        if (internalShopPath) {
+          rewrite.pathname = internalShopPath;
+          return NextResponse.rewrite(rewrite);
+        }
+        // 🔒 Anything else (sign-in, the dashboard, another shop) goes to Setnayan's own address: it is never served
+        // under a domain the supplier controls.
+        return NextResponse.redirect(setnayanAddressFor(pathname, request.nextUrl.search), 307);
       }
       // User sub-path → the event subtree lives at the bare root (this mirrors
       // the /u/{user}/{event} → /{event} strip, which a rewrite can't re-trigger).
@@ -335,7 +406,48 @@ async function middlewareCore(request: NextRequest) {
   // made a storyteller's own story page 404 — it had NEVER been reachable in
   // prod. `userNestingRewritePath` owns the decision and returns null for a real
   // /u subtree; see lib/u-nesting.ts.
-  if (pathname.startsWith('/u/')) {
+  // 🔗 THE ADDRESS MOVE — EVENTS (owner 2026-11-15 · specs DECISION_LOG d7910b5d · lib/u-nesting.ts). While the
+  // cutover switch is on (the owner's to flip, `NEXT_PUBLIC_U_NESTING_CUTOVER`), an event lives at
+  // `/{username}/{event}` with no `/u/`, and the person's page at `/{username}`:
+  //   · the old `/u/{username}[/rest]` 308s to `/{username}[/rest]` (it was never on, so nothing printed carries it);
+  //   · `/{username}/c/{id}` (a chapter) renders from its route at `/u/{username}/c/{id}`;
+  //   · `/{username}/{event}[/rest]` renders from the event's route tree at `/{event}[/rest]`, marked as nested so
+  //     the page does not bounce it back, and named with the owner it was asked under so the page can send a wrong
+  //     or renamed owner to the real address. A guest's or a stranger's open of the event's own page is answered
+  //     from the cached Event Hub exactly as `/{event}` was (the event-day load rule — EV1).
+  // The bare `/{event}` itself is forwarded by the page (it knows the creator); `/{event}/{rest}` by the event's
+  // layout. Switch off → everything below the `else` is exactly what ran before.
+  if (isUserNestingCutoverEnabled()) {
+    const reservedWord = (w: string) => RESERVED_SLUGS.has(w);
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const unprefixed = legacyUserPrefixRedirect(pathname);
+      if (unprefixed) return NextResponse.redirect(new URL(`${unprefixed}${search}`, request.url), 308);
+    }
+    const chapter = bareChapterRewrite(pathname, reservedWord);
+    if (chapter) {
+      const rewrite = request.nextUrl.clone();
+      rewrite.pathname = chapter;
+      return NextResponse.rewrite(rewrite);
+    }
+    const nestedEvent = bareNestingRewrite(pathname, reservedWord);
+    if (nestedEvent) {
+      if (process.env.HUB_VIEW_LAB_DIRECT !== '1') {
+        const hubView = await hubViewRewritePath(request, fetch, { pathname: nestedEvent.eventPath });
+        if (hubView) {
+          const rewrite = request.nextUrl.clone();
+          rewrite.pathname = hubView;
+          for (const k of [...rewrite.searchParams.keys()]) if (k !== '_rsc') rewrite.searchParams.delete(k);
+          return NextResponse.rewrite(rewrite);
+        }
+      }
+      const rewrite = request.nextUrl.clone();
+      rewrite.pathname = nestedEvent.eventPath;
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set('x-sn-u-nesting', '1');
+      requestHeaders.set('x-sn-u-owner', nestedEvent.owner.toLowerCase());
+      return NextResponse.rewrite(rewrite, { request: { headers: requestHeaders } });
+    }
+  } else if (pathname.startsWith('/u/')) {
     const nested = userNestingRewritePath(pathname);
     if (nested) {
       const rewrite = request.nextUrl.clone();
@@ -547,6 +659,12 @@ async function middlewareCore(request: NextRequest) {
       isServerAction: request.headers.has('next-action'),
     });
     if (bareShop && (await bareWordIsNoEvent(request))) {
+      // 🔗 Under the events cutover a word that is no event may be a PERSON: their page is `/{username}`.
+      if (isUserNestingCutoverEnabled() && (await bareWordIsPerson(bareShop.slug))) {
+        const rewrite = request.nextUrl.clone();
+        rewrite.pathname = `/u/${bareShop.slug}`;
+        return NextResponse.rewrite(rewrite);
+      }
       const rewrite = request.nextUrl.clone();
       rewrite.pathname = `/v/${bareShop.slug}/${SHOP_VIEW_SEGMENT}`;
       for (const k of [...rewrite.searchParams.keys()]) if (k !== '_rsc') rewrite.searchParams.delete(k);
@@ -558,6 +676,11 @@ async function middlewareCore(request: NextRequest) {
   // and back (Next does not hand a layout its URL). ALWAYS overwritten, so a
   // client cannot supply its own; `updateSession` forwards request headers.
   request.headers.set(REQUEST_PATH_HEADER, requestPathOf(request.nextUrl));
+  // 🚪 OFF a door host the door flag comes only from an app shell (`appShellDoor`: the `SetnayanBusiness` user agent
+  // or the `setnayan-door` cookie, lib/doors.ts) — ALWAYS overwritten, so a browser cannot hand in its own.
+  const appDoor = appShellDoor(request.headers.get('user-agent'), request.cookies.get(DOOR_COOKIE)?.value);
+  if (appDoor) request.headers.set(DOOR_HEADER, appDoor);
+  else request.headers.delete(DOOR_HEADER);
   const { response, user } = await updateSession(request);
 
   // Demo-mode URL flag bootstrap (PR brief 2026-05-22 · CLAUDE.md row
@@ -666,6 +789,27 @@ async function middlewareCore(request: NextRequest) {
     ) {
       return NextResponse.redirect(new URL(STORE_SHELL_WEB_ONLY_PATH, request.url), 307);
     }
+  }
+
+  // 📲 THE APPS OPEN ON SIGN-IN FOR ANYONE SIGNED OUT (owner 2 Dec 2026, Q10 of "MY HOME SIMPLER: YES TO ALL 10").
+  // A signed-out PAGE OPEN of `/` from the phone or desktop app → /login. The website, a signed-in person, a tap inside
+  // the app and the sign-in card's ✕ (Discover at `DISCOVER_FROM_SIGN_IN_HREF`) are untouched. The rule: lib/app-login-first.ts.
+  const loginFirst = appLoginFirstRedirect({
+    method: request.method,
+    pathname,
+    searchParams: request.nextUrl.searchParams,
+    userAgent: request.headers.get('user-agent'),
+    clientType: request.cookies.get(STORE_SHELL_CLIENT_TYPE_COOKIE)?.value,
+    // A session cookie that still holds a session counts too: a refresh the auth server could not answer must not
+    // throw a signed-in person out to the sign-in card (a refused refresh leaves the cookie EMPTY — not counted).
+    signedIn: Boolean(user) || request.cookies.getAll().some(isLiveSessionCookie),
+    door: Boolean(appDoor),
+    headers: request.headers,
+  });
+  if (loginFirst) {
+    const to = NextResponse.redirect(new URL(loginFirst, request.url), 307);
+    for (const c of response.cookies.getAll()) to.cookies.set(c);
+    return to;
   }
 
   /*

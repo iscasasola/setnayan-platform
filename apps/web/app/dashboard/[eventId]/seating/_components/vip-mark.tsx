@@ -14,3 +14,17 @@ export function VipMark() {
     </span>
   );
 }
+
+/**
+ * 🪑 The table's kind on the 2D plan (seat plan § 4.7 · E, "Kinds are marked on the table (VIP / Elders / Spare)").
+ * VIP keeps its own mark; Elders and Spare wear their word the same way, quieter. A Regular table wears none.
+ */
+export function KindMark({ kind }: { kind: 'regular' | 'vip' | 'elders' | 'spare' }) {
+  if (kind === 'vip') return <VipMark />;
+  if (kind === 'regular') return null;
+  return (
+    <span data-seat-kind-mark={kind} className="text-xs font-bold uppercase leading-none tracking-[0.06em] text-ink/70">
+      {kind === 'elders' ? 'Elders' : 'Spare'}
+    </span>
+  );
+}

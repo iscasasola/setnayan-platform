@@ -471,7 +471,7 @@ function CoverageBrowse({
   return (
     <div className="space-y-3">
       {/* Search */}
-      <label className="flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: line, background: 'var(--m-paper-2)' }}>
+      <label className="input-field flex items-center gap-2">
         <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
         <input
           type="search"
@@ -486,7 +486,7 @@ function CoverageBrowse({
       {q ? (
         // Flat search results
         searchHits.length ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid gap-x-6 sm:grid-cols-2">
             {searchHits.map((h) => {
               const taken = covered.has(h.leaf.canonicalService);
               return (
@@ -538,7 +538,7 @@ function CoverageBrowse({
 
           {/* Grid at the current level */}
           {!parent ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid gap-x-6 sm:grid-cols-2">
               {tree.map((p) => (
                 <GridCard
                   key={p.folderId}
@@ -550,7 +550,7 @@ function CoverageBrowse({
               ))}
             </div>
           ) : !branch ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid gap-x-6 sm:grid-cols-2">
               {parent.branches.map((b) => (
                 <GridCard
                   key={b.tileId}
@@ -563,7 +563,7 @@ function CoverageBrowse({
               {parent.branches.length === 0 ? <Muted>No groups under this category.</Muted> : null}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid gap-x-6 sm:grid-cols-2">
               {branch.leaves.map((l) => {
                 const taken = covered.has(l.canonicalService);
                 return (
@@ -604,8 +604,8 @@ function GridCard({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex min-h-[3.75rem] flex-col justify-center gap-0.5 rounded-xl border px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-55"
-      style={{ borderColor: line, background: 'var(--m-paper-2)' }}
+      className="flex min-h-[3.75rem] w-full flex-col justify-center gap-0.5 border-b px-1 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-55"
+      style={{ borderColor: line }}
     >
       <span className="flex items-center justify-between gap-1.5">
         <span className="line-clamp-2 text-[13px] font-medium leading-tight" style={{ color: 'var(--m-ink)' }}>

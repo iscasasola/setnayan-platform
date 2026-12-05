@@ -51,7 +51,8 @@ import {
 } from '@/app/[slug]/_lib/pro-site-vars';
 
 const WEB = join(__dirname, '..');
-const CSS = readFileSync(join(WEB, 'app/globals.css'), 'utf8');
+// 🎨 The 23 Nov redraw's theme blocks live in app/hub-themes.css (globals.css sits at its ceiling) — read both, as a themed page loads both.
+const CSS = ['app/globals.css', 'app/hub-themes.css'].map((f) => readFileSync(join(WEB, f), 'utf8')).join('\n');
 const LOADERS = readFileSync(join(WEB, 'app/[slug]/_lib/loaders.ts'), 'utf8');
 const WIDGET = readFileSync(join(WEB, 'app/[slug]/_components/venue-widget.tsx'), 'utf8');
 const DIRECTIONS = readFileSync(join(WEB, 'app/_components/nav-links.tsx'), 'utf8');
@@ -189,7 +190,10 @@ test('the venue card and its buttons paint with the tokens measured above', () =
   assert.doesNotMatch(WIDGET, /<NavLinksRow(?![A-Za-z0-9_])/, 'the plain card is back to three map chips');
   // The chips' ground is the plate, not the page.
   assert.match(WIDGET, /VENUE_CHIP_GROUND[^;]*'--color-cream': 'var\(--color-paper-deep\)'/);
-  assert.match(WIDGET, /className="pahina-plate[^"]*" style=\{VENUE_CHIP_GROUND\}/);
+  // (A4-B05 (b), 25 Nov 2026: the photo-card plate wears `VENUE_PLATE_STYLE`, which IS the chip ground plus the
+  // inner frame switched off — the chips keep exactly the ground measured above.)
+  assert.match(WIDGET, /const VENUE_PLATE_STYLE = \{ \.\.\.VENUE_CHIP_GROUND,/);
+  assert.match(WIDGET, /className="pahina-plate[^"]*" style=\{VENUE_PLATE_STYLE\}/);
   assert.match(WIDGET, /font-pahina text-2xl[^"]*text-ink">\s*\{venue\.name\}/);
   // The button: the couple's look paints `bg-ink` + `text-cream` (alpha 1 both — the pair measured above, swapped).
   assert.match(DIRECTIONS, /look \?\? \('venue' in props \? 'couple' : 'template'\)/, 'a venue card no longer gets the couple look');

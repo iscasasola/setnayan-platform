@@ -6,8 +6,6 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateUniqueSlug } from '@/lib/slugs';
-import { ensureFreePapicPoolGrantAdmin } from '@/lib/papic-free-grant';
-import { setupArmsPapic } from '@/lib/event-answers';
 import { mintOnboardingServiceOrders } from '@/lib/onboarding-services-orders';
 import {
   PAPIC_FIELD_POOL_RUNG,
@@ -21,6 +19,7 @@ import { resolveProfile } from '@/lib/event-type-profile';
 import { sanitizeSetupAnswers, setupLanding } from '@/lib/onboarding/setup-answers';
 import { setupViewForProfile } from '@/lib/onboarding/setup-view';
 import { resolveEventHonoree } from '@/lib/honoree-dependent-link';
+import { forWhomToStore } from '@/lib/event-for-whom';
 import { setupColumns } from '@/lib/onboarding/event-insert';
 import { SIMPLE_NEEDS_FIELD, SIMPLE_SETUP_FIELD } from './_components/simple-setup-field';
 import { defaultNeedsFor, needsColumns, sanitizeNeeds, applyNeedsToSetup } from '@/lib/event-needs';
@@ -156,6 +155,12 @@ export async function commitSimpleEvent(formData: FormData) {
       display_name,
       honoree_label,
       honoree_dependent_id,
+      // ⚖ Who it is for (owner 2026-11-23): only 'self' lets a booking fee be waived; locked once a supplier joins.
+      for_whom: forWhomToStore({
+        claimed: formData.get('for_whom'),
+        honoreeLabel: honoree_label,
+        honoreeDependentId: honoree_dependent_id,
+      }),
       // We have an exact date → day precision (the column DEFAULTs to 'year').
       // No date ("When" is optional on the needs screen) → an undated event,
       // the generic commit's shape.
@@ -192,16 +197,8 @@ export async function commitSimpleEvent(formData: FormData) {
     return redirect('/onboarding/simple?error=create_failed');
   }
 
-  // Arm the free Papic pool (owner-locked 2026-07-27 · 50 pts). A Simple Event is
-  // vendor-free and the in-app services ARE the point of the type, so Papic must
-  // be metered here as much as anywhere. Idempotent + non-fatal.
-  // 🗂 Not when the answer was "No" (`papic_on = false`, lib/event-answers.ts).
-  if (setupArmsPapic(setupAnswers)) {
-    await ensureFreePapicPoolGrantAdmin(admin, insertedEvent.event_id, user.id);
-    // 🔌 No free "One" camera call (owner 2026-10-13, "drop the retired free-camera call"):
-    // `free_one_camera_points` is 0 by migration 20271130515135 (owner 2026-08-11), so
-    // `papic_ensure_free_one_camera` armed nothing and cost a request per new event.
-  }
+  // 🎁 No free first-event Papic grant (owner 16 Nov 2026, DECISION_LOG "Free 50 Papic credits REMOVED"):
+  // every booking carries a Setnayan gift instead, so nothing is armed here. Credits already granted stay.
 
   const { error: memberError } = await admin.from('event_members').insert({
     event_id: insertedEvent.event_id,

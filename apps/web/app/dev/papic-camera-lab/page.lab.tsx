@@ -20,6 +20,9 @@
  *   &ceiling=0      🔒 the host gave this guest NO shots (a ceiling of 0) — "The host hasn't opened your camera yet"
  *   &phone=1        📲 the guest holds a camera of their own → My shots draws "Add from your phone" (guest upload v2)
  *   ?lane=phone-review 📲 the couple's side on fixtures — "Photos from guests' phones" choice + the Recap's check
+ *   ?lane=seat&challenges=1  🏆 a seat camera with its event's board (live fault 1 Dec 2026) — the pill, as prompts
+ *   ?lane=seat-closed&gate=not_started|closed|put_away  📷 the door a seat camera draws instead of a shutter
+ *   (the "Not sent · Try again" chip: the walk answers /api/papic/seat-capture with a fault and hands `__lab.saveShot` a shot)
  */
 import { LabPageSpotlight } from '@/app/dev/_components/lab-page-spotlight';
 import { TOURS } from '@/lib/tours';
@@ -27,6 +30,8 @@ import { notFound } from 'next/navigation';
 import { LabCamera } from './lab-camera';
 import { LabChallenges } from './lab-challenges';
 import { LabPhoneReview } from './lab-phone-review';
+import { SeatCameraClosed } from '@/app/papic/seat/[token]/_components/seat-camera-closed';
+import { seatGateWords } from '@/lib/papic-guest-gate-words';
 
 export default async function PapicCameraLabPage({
   searchParams,
@@ -37,12 +42,16 @@ export default async function PapicCameraLabPage({
   const sp = await searchParams;
   if (sp.lane === 'challenges') return <LabChallenges />;
   if (sp.lane === 'phone-review') return <LabPhoneReview />;
+  if (sp.lane === 'seat-closed') {
+    const gate = sp.gate === 'closed' ? 'closed' : sp.gate === 'put_away' ? 'put_away' : 'not_started';
+    return <SeatCameraClosed words={seatGateWords(gate, '2026-12-18', 'Indalecio & Claire')} hubSlug="lab" />;
+  }
   const lane = sp.lane === 'vendor' ? 'vendor' : sp.lane === 'seat' ? 'seat' : 'guest';
   // ?pro=1 — a Pro event's camera: the logo on the shutter, the theme colour, the monogram on the copies.
   // &spot=1 — the camera's first-visit spotlight (guest_papic_camera_v2), first run, nothing recorded.
   return (
     <>
-      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} />
+      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} />
       {sp.spot === '1' && lane === 'guest' ? <LabPageSpotlight tourKey="guest_papic_camera_v2" script={TOURS.guest_papic_camera_v2.spotlight!} /> : null}
     </>
   );

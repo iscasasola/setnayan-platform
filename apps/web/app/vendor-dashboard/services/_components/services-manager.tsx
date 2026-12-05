@@ -4,7 +4,9 @@ import { loadMyRequests, loadRequestTree } from '@/lib/service-requests.server';
 import { DecisionNotice, RequestStatusPill } from '../requests/_components/request-bits';
 import { giftLimitPctOrDefault } from '@/lib/setnayan-gift';
 import { reachTally, serviceReach } from '@/lib/service-reach';
-import { Fragment } from 'react';
+import { Fragment, cache } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import {
   ChevronDown,
@@ -13,6 +15,7 @@ import {
   Plus,
   Tag,
 } from 'lucide-react';
+import { EmptyState } from '@/app/_components/states/empty-state';
 import { createClient } from '@/lib/supabase/server';
 import { ServicesEmptyCard } from '@/app/vendor-dashboard/shop/_components/services-empty-card';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -21,7 +24,7 @@ import { readShopSeals } from '@/lib/shop-seals.server';
 import { CardBadgeRow } from '@/app/_components/card-badges/card-badge-row';
 import { CardLockedMedals } from '@/app/_components/card-badges/card-locked-medals';
 import type { CardBadgesRead } from '@/lib/card-badges';
-import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { fetchOwnVendorProfile, type VendorProfileRow } from '@/lib/vendor-profile';
 import { CardRecordSection } from '@/app/_components/card-record-section';
 import { cardRecordHasSomethingToSayToTheShop } from '@/lib/service-card-record';
 import { cardRecordEnabled } from '@/lib/card-record-flag';
@@ -54,7 +57,7 @@ import {
   type VendorCategory,
   displayServiceLabel,
 } from '@/lib/vendors';
-import { formatPhp } from '@/lib/orders';
+import { formatPhp } from '@/lib/php';
 import { buildLeafIndex } from '@/lib/service-card-kind';
 import { NOT_IN_WHAT_YOU_DO, cardIsOutsideCoverage } from '@/lib/service-card-maker';
 import { getTaxonomy } from '@/lib/taxonomy-db';
@@ -62,6 +65,8 @@ import { labelForVendorCategory } from '@/lib/vendor-category-taxonomy';
 import { iconForVendorCategory } from '@/lib/vendor-service-tools';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { Field } from '@/app/_components/forms/field';
+import { InfoTip } from '@/app/_components/info-tip';
+import { BranchPick } from './branch-pick';
 import {
   createVendorService,
   removeVendorServiceFromList,
@@ -143,45 +148,25 @@ export type ServicesManagerSearch = {
    * pill's reason should lead to the intake, not the pricing page).
    */
   wantCategory?: string;
+  /** 🏷 The Service cards ⚙'s "Categories" door (`?show=categories`): the categories panel opens under the list. */
+  show?: string;
 };
 
-export async function VendorServicesManager({
-  search,
-  basePath = '/vendor-dashboard/services',
-  toolsByCoverage = {},
-}: {
-  search: ServicesManagerSearch;
-  basePath?: string;
-  /** Each service's "Tools on every event" line (the Event Hub's own tools), by coverage id — drawn under its heading. */
-  toolsByCoverage?: Readonly<Record<number, string>>;
-}) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
-
-  const profile = await fetchOwnVendorProfile(supabase, user.id);
-  if (!profile) redirect('/vendor-dashboard');
-
+/**
+ * ⚡ THE SERVICE LIST'S READS, IN ONE ROUND (owner 18 Nov: every page under 0.7 s; supplier walk 24 Nov: the Shop's
+ * stream ended 1.5–2.4 s in, and the card list was its last second). Every read starts at once; the only chains are
+ * the true ones — the per-card reads wait for the card ids, the medals and the branches wait for the plan row.
+ *
+ * `cache()`d per request on (session client, shop row) — both are themselves request-cached, so the Shop page can
+ * START this read with its own batch (`preloadServicesManager`) and the list below picks up the same promise.
+ * Every read keeps its own honest-failure shape (unread → null / `ok: false`, said on the page, never "none").
+ */
+const readServicesManager = cache(async (supabase: SupabaseClient, profile: VendorProfileRow) => {
   // 🧭 Which cards the PLAN holds (owner 2026-11-06, SERVICES LIFE CYCLE) — its own read, so a database without the
   // columns degrades to "every card as it always was" (null), never to a claim that nothing is held.
   // 🎁 The gift limit is the admin setting (C2 → C4, THE ONE BUILD spec §5 #3) — read beside the list, never typed.
-  const [services, planHolds, giftLimitPct] = await Promise.all([
-    fetchVendorServices(supabase, profile.vendor_profile_id),
-    readPlanHolds(supabase, profile.vendor_profile_id),
-    getGiftLimitPct(createAdminClient()),
-  ]);
-
-  /**
-   * ONE clock for every card in this list, mirroring the public profile's own
-   * note: the early-booking ladder must not be able to resolve two different
-   * tiers within a single render. Hoisted here rather than taken per row, which
-   * is what a `new Date()` inside the map would silently do.
-   */
-  const cardListNow = new Date();
-
-  const serviceIdList = services.map((s) => s.vendor_service_id);
+  const servicesRead = fetchVendorServices(supabase, profile.vendor_profile_id);
+  const idsRead = servicesRead.then((services) => services.map((s) => s.vendor_service_id));
 
   // CARD RECORD (owner-locked 2026-07-28) — the vendor's own view of what each
   // card has compiled: booked count, event-type mix, anonymized ledger, and the
@@ -194,9 +179,9 @@ export async function VendorServicesManager({
   // vendor's own view too. Read as the signed-in vendor (the RPC is granted to
   // `authenticated`, never to anon). ONE batched call for every card on the
   // page. Flag-gated: OFF costs not one extra query.
-  const cardRecordByService = cardRecordEnabled()
-    ? await fetchServiceCardRecords(supabase, serviceIdList)
-    : new Map<string, CompiledCardRecord>();
+  const cardRecordRead = cardRecordEnabled()
+    ? idsRead.then((serviceIdList) => fetchServiceCardRecords(supabase, serviceIdList))
+    : Promise.resolve(new Map<string, CompiledCardRecord>());
 
   // 🔒 WHO BOOKED EACH CARD, AND WHICH BOOKINGS ARE STILL OPEN (owner 10 Nov on PR #7464: no delete and no turning off
   // until every booking is complete). ONE read for every card on the page, on the ADMIN client because
@@ -205,27 +190,254 @@ export async function VendorServicesManager({
   // 🔗 WHERE SHARE CAN POST (owner 2026-11-11: "It is share to an client event. To enter to a chat.") — this shop's
   // client events, ONE read for the whole page, beside the bookings read. A refused read is `null` and the Share sheet
   // says so (never "no client events"); the post (`offerServiceCore`) asks the server again before it writes.
-  const [cardBookings, shareRead] = await Promise.all([
-    readCardBookings(createAdminClient(), serviceIdList),
-    readShareTargets(supabase, createAdminClient(), profile.vendor_profile_id),
+  const cardBookingsRead = idsRead.then((serviceIdList) => readCardBookings(createAdminClient(), serviceIdList));
+  const shareTargetsRead = readShareTargets(supabase, createAdminClient(), profile.vendor_profile_id);
+
+  // Child-table lists (multi-discount + free inclusions + Fixed pax brackets ·
+  // migration 20270502342558), grouped by service for the off-peak nudge, row
+  // badge, and the Phase 3b list editors on each form. Batched into one round-trip.
+  // V-4 (supplier audit 2026-11-17): the outcomes are kept — a refused read drew every card with no "What's included"
+  // and no discount, which reads as "you never added any". Unread is said once over the cards.
+  const discountsReadP = idsRead.then((serviceIdList) => fetchDiscountsByServiceRead(supabase, serviceIdList));
+  const inclusionsReadP = idsRead.then((serviceIdList) => fetchInclusionsByServiceRead(supabase, serviceIdList));
+
+  // Presigned display URLs for existing showcase media (Phase 3c) so the edit
+  // forms render thumbnails of what's already uploaded. Only refs that exist;
+  // resolved in parallel; fail-soft per ref (a signing hiccup degrades to a
+  // filename chip in FileUpload, never a broken page).
+  const showcaseRead = servicesRead.then(async (services): Promise<Record<string, string>> => {
+    const showcaseRefs = Array.from(
+      new Set(
+        services.flatMap((s) => [
+          ...(s.primary_photo_r2_key ? [s.primary_photo_r2_key] : []),
+          ...(s.showcase_video_r2_key ? [s.showcase_video_r2_key] : []),
+          ...(s.showcase_photo_r2_keys ?? []),
+        ]),
+      ),
+    );
+    return Object.fromEntries(
+      (
+        await Promise.all(
+          showcaseRefs.map(async (ref) => {
+            try {
+              const url = await displayUrlForStoredAsset(ref);
+              return url ? ([ref, url] as const) : null;
+            } catch {
+              return null;
+            }
+          }),
+        )
+      ).filter((e): e is readonly [string, string] => e !== null),
+    );
+  });
+
+  // The tier / verification soft-probe. (The links, time slots and payment schedules this list used to read for
+  // its inline editors are read by the card's own screen now — /vendor-dashboard/services/[serviceId].)
+  // `Promise.resolve` turns the builder's PromiseLike into a real Promise (one with `.catch`) and starts it now.
+  const tierProbeRead = Promise.resolve(
+    supabase
+      .from('vendor_profiles')
+      .select('tier_state, verification_state, name_revealed_at, screen_name')
+      .eq('vendor_profile_id', profile.vendor_profile_id)
+      .maybeSingle(),
+  ).then(
+    (r) => r,
+    (err: unknown) => ({ data: null, error: err }),
+  );
+  const planRead = tierProbeRead.then((tierProbeRes) => {
+    // V-3 (supplier audit 2026-11-17): the error was never read, so a REFUSED plan read hid every branch and relabelled
+    // each card "assigned to You" — the "silent lie" the branch comment below forbids. Bound, logged, and honoured.
+    const tierUnread = Boolean(tierProbeRes.error);
+    if (tierUnread) logQueryError('ServicesManager.tierProbe', tierProbeRes.error, { vendorProfileId: profile.vendor_profile_id }, 'graceful_degrade');
+    const row = tierProbeRes.data as { tier_state?: string | null; verification_state?: string | null } | null;
+    return { tierUnread, tier: row?.tier_state ?? null, shopVerified: row?.verification_state === 'verified' };
+  });
+
+  // 🏅 EACH CARD'S MEDALS (owner 17 Nov, "badges and seal is still not visible") — the SAME read the public shop page
+  // makes (`readShopSeals` → `readCardBadges`, J3), so the shop sees on its own cards exactly the medals couples see. A
+  // refused read is `unreadable` and draws nothing (never "no medals").
+  const cardBadgesRead: Promise<CardBadgesRead> = planRead
+    .then(async ({ shopVerified }): Promise<CardBadgesRead> => {
+      const seals = await readShopSeals(profile.vendor_profile_id, shopVerified);
+      if (!seals) return { kind: 'unreadable' };
+      return readCardBadges(createAdminClient(), {
+        vendorProfileId: profile.vendor_profile_id,
+        shopVerified,
+        verifiedPartner: seals.seals.includes('verified_partner'),
+      });
+    })
+    .catch((): CardBadgesRead => ({ kind: 'unreadable' }));
+
+  // Ultra (enterprise) — rank-derived, not a hard equality.
+  // The service-role ORDER reader matters here: a shop's second manager
+  // cannot see the order its owner paid, so without it every branch would
+  // read as unpaid to them and the gate below would refuse a live branch.
+  // Branches on Pro (included) and Ultra (included + bought) — owner 2026-11-04, "branches 0,0,3,10".
+  // An unread plan still reads the branches: their LABELS must survive, or every card says "assigned to You".
+  const branchesRead = planRead.then(async ({ tier, tierUnread }) =>
+    planHasBranches(tier) || tierUnread
+      ? (
+          await fetchVendorBranches(
+            supabase,
+            profile.vendor_profile_id,
+            createAdminClient(),
+          )
+        ).filter((b) => b.status !== 'cancelled')
+      : [],
+  );
+
+  // ── Service requests (own rows only) ────────────────────────────────────
+  // ⚠ SERVICE REQUESTS THEY HAVE SENT US AND ARE WAITING ON. A refused read is SAID below ("We couldn't load your
+  // ⚠ requests"), never drawn as "none" — the supplier would see no sign they ever asked, and ask again.
+  // The read + the card counts are `loadMyRequests` (lib/service-requests.server.ts), shared with "Your requests".
+  const [
+    services,
+    planHolds,
+    giftLimitPct,
+    cardRecordByService,
+    cardBookings,
+    shareRead,
+    vendorCoveragesRead,
+    coverageTree,
+    coverageLabels,
+    eventVocab,
+    discountsRead,
+    inclusionsRead,
+    showcaseDisplayUrls,
+    tierProbeRes,
+    plan,
+    cardBadges,
+    allBranches,
+    myRequestsRead,
+    requestTree,
+    tax,
+  ] = await Promise.all([
+    servicesRead,
+    readPlanHolds(supabase, profile.vendor_profile_id),
+    getGiftLimitPct(createAdminClient()),
+    cardRecordRead,
+    cardBookingsRead,
+    shareTargetsRead,
+    // ── Coverage-first rework: first-class coverages + the LIVE taxonomy tree ──
+    // (parent → branch → leaf, read from the admin taxonomy so admin edits flow
+    // through with no deploy). Each read fails soft to empty so the page renders.
+    // 🔎 EXCEPT the shop's own categories (supplier dashboard audit, 2026-11-17): read as [] on a refusal, every card
+    // said "not in what you do" and the panel said "Nothing yet". `null` = unread, and the render says so instead.
+    fetchVendorCoverages(supabase, profile.vendor_profile_id).catch((e: unknown) => {
+      console.error('[services] fetchVendorCoverages failed:', e);
+      return null;
+    }),
+    getCoverageTaxonomy().catch(() => []),
+    resolveCoverageLabels().catch(() => null),
+    getVendorServableEventTypes().catch(() => []),
+    discountsReadP,
+    inclusionsReadP,
+    showcaseRead,
+    tierProbeRead,
+    planRead,
+    cardBadgesRead,
+    branchesRead,
+    loadMyRequests(supabase, profile.vendor_profile_id),
+    loadRequestTree(),
+    // Live admin-taxonomy DISPLAY labels for the category picker — null when unread (the static labels are drawn).
+    getTaxonomy().catch(() => null),
   ]);
+  return {
+    services,
+    planHolds,
+    giftLimitPct,
+    cardRecordByService,
+    cardBookings,
+    shareRead,
+    vendorCoveragesRead,
+    coverageTree,
+    coverageLabels,
+    eventVocab,
+    discountsRead,
+    inclusionsRead,
+    showcaseDisplayUrls,
+    tierProbeRes,
+    tierUnread: plan.tierUnread,
+    cardBadges,
+    allBranches,
+    myRequestsRead,
+    requestTree,
+    tax,
+  };
+});
+
+/**
+ * ⚡ Start the service list's reads NOW (the Shop page calls this beside its own batch, once the shop is known), so the
+ * list — drawn after the cover's reads — finds them already on their way. A failure is not handled here: the list
+ * awaits the same promise and meets it there, exactly as if it had started the reads itself.
+ */
+export function preloadServicesManager(supabase: SupabaseClient, profile: VendorProfileRow): void {
+  readServicesManager(supabase, profile).catch(() => undefined);
+}
+
+export async function VendorServicesManager({
+  search,
+  basePath = '/vendor-dashboard/services',
+  toolsByCoverage = {},
+  face = 'shop',
+}: {
+  search: ServicesManagerSearch;
+  basePath?: string;
+  /**
+   * 🏷 `list` — the Service cards tab (five tabs, owner 1 Dec 2026; drawing `prototypes/supplier_five_tabs_2026-12-01`
+   * frames `cards` · `cards-empty`; owner 1 Dec: "service cards need to show the actual service cards template"): the
+   * SAME reads and the SAME cards — the couple's own card (`ServiceCardView`) with its one row under it (Edit · Share ·
+   * the Online/Offline switch) — and nothing else: no category headings, no medals, no locked badges, no meta line. The
+   * deep-link answers (saved, created, ?add, ?newcard) and "Which services stay on" are unchanged. `shop` (default) is
+   * the Shop page's card list, as shipped.
+   */
+  face?: 'shop' | 'list';
+  /** Each service's "Tools on every event" line (the Event Hub's own tools), by coverage id — drawn under its heading. */
+  toolsByCoverage?: Readonly<Record<number, string>>;
+}) {
+  // ⚡ The session and the shop are this request's own cached reads (`getCurrentUser`, `fetchOwnVendorProfile`): the
+  // layout and the Shop page already asked them, so these lines cost no trip. (This used to call
+  // `supabase.auth.getUser()` itself — one more round trip to the auth server on every Shop and Services visit.)
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const supabase = await createClient();
+
+  const profile = await fetchOwnVendorProfile(supabase, user.id);
+  if (!profile) redirect('/vendor-dashboard');
+
+  // ⚡ EVERY READ IN ONE ROUND (`readServicesManager` below): the list used to wait for each read before starting the
+  // next — about twelve trips in single file, the last second of the Shop's stream (measured 24 Nov on live, signed in).
+  const {
+    services,
+    planHolds,
+    giftLimitPct,
+    cardRecordByService,
+    cardBookings,
+    shareRead,
+    vendorCoveragesRead,
+    coverageTree,
+    coverageLabels,
+    eventVocab,
+    discountsRead,
+    inclusionsRead,
+    showcaseDisplayUrls,
+    tierProbeRes,
+    cardBadges,
+    allBranches,
+    myRequestsRead,
+    requestTree,
+    tax,
+  } = await readServicesManager(supabase, profile);
+
+  /**
+   * ONE clock for every card in this list, mirroring the public profile's own
+   * note: the early-booking ladder must not be able to resolve two different
+   * tiers within a single render. Hoisted here rather than taken per row, which
+   * is what a `new Date()` inside the map would silently do.
+   */
+  const cardListNow = new Date();
   const shareTargets = shareRead.status === 'ok' ? shareRead.targets : null;
 
-  // ── Coverage-first rework: first-class coverages + the LIVE taxonomy tree ──
-  // (parent → branch → leaf, read from the admin taxonomy so admin edits flow
-  // through with no deploy). Each read fails soft to empty so the page renders.
-  // 🔎 EXCEPT the shop's own categories (supplier dashboard audit, 2026-11-17): read as [] on a refusal, every card
-  // said "not in what you do" and the panel said "Nothing yet". `null` = unread, and the render says so instead.
-  const [vendorCoveragesRead, coverageTree, coverageLabels, eventVocab] =
-    await Promise.all([
-      fetchVendorCoverages(supabase, profile.vendor_profile_id).catch((e: unknown) => {
-        console.error('[services] fetchVendorCoverages failed:', e);
-        return null;
-      }),
-      getCoverageTaxonomy().catch(() => []),
-      resolveCoverageLabels().catch(() => null),
-      getVendorServableEventTypes().catch(() => []),
-    ]);
   const coveragesUnread = vendorCoveragesRead === null;
   const vendorCoverages = vendorCoveragesRead ?? [];
   const serviceCountByCoverage = services.reduce<Record<number, number>>(
@@ -305,63 +517,9 @@ export async function VendorServicesManager({
     const rb = groupOrder.get(groupLabelOf(b)) ?? 9998;
     return ra !== rb ? ra - rb : groupLabelOf(a).localeCompare(groupLabelOf(b));
   });
-  // Child-table lists (multi-discount + free inclusions + Fixed pax brackets ·
-  // migration 20270502342558), grouped by service for the off-peak nudge, row
-  // badge, and the Phase 3b list editors on each form. Batched into one round-trip.
-  // V-4 (supplier audit 2026-11-17): the outcomes are kept — a refused read drew every card with no "What's included"
-  // and no discount, which reads as "you never added any". Unread is said once over the cards.
-  const [discountsRead, inclusionsRead] =
-    await Promise.all([
-      fetchDiscountsByServiceRead(supabase, serviceIdList),
-      fetchInclusionsByServiceRead(supabase, serviceIdList),
-    ]);
   const discountsByService = discountsRead.byService;
   const inclusionsByService = inclusionsRead.byService;
   const cardExtrasUnread = !discountsRead.ok || !inclusionsRead.ok;
-
-  // Presigned display URLs for existing showcase media (Phase 3c) so the edit
-  // forms render thumbnails of what's already uploaded. Only refs that exist;
-  // resolved in parallel; fail-soft per ref (a signing hiccup degrades to a
-  // filename chip in FileUpload, never a broken page).
-  const showcaseRefs = Array.from(
-    new Set(
-      services.flatMap((s) => [
-        ...(s.primary_photo_r2_key ? [s.primary_photo_r2_key] : []),
-        ...(s.showcase_video_r2_key ? [s.showcase_video_r2_key] : []),
-        ...(s.showcase_photo_r2_keys ?? []),
-      ]),
-    ),
-  );
-  const showcaseDisplayUrls: Record<string, string> = Object.fromEntries(
-    (
-      await Promise.all(
-        showcaseRefs.map(async (ref) => {
-          try {
-            const url = await displayUrlForStoredAsset(ref);
-            return url ? ([ref, url] as const) : null;
-          } catch {
-            return null;
-          }
-        }),
-      )
-    ).filter((e): e is readonly [string, string] => e !== null),
-  );
-
-  // The tier / verification soft-probe. (The links, time slots and payment schedules this list used to read for
-  // its inline editors are read by the card's own screen now — /vendor-dashboard/services/[serviceId].)
-  const tierProbeRes = await supabase
-    .from('vendor_profiles')
-    .select('tier_state, verification_state, name_revealed_at, screen_name')
-    .eq('vendor_profile_id', profile.vendor_profile_id)
-    .maybeSingle()
-    .then(
-      (r) => r,
-      (err: unknown) => ({ data: null, error: err }),
-    );
-  // V-3 (supplier audit 2026-11-17): the error was never read, so a REFUSED plan read hid every branch and relabelled
-  // each card "assigned to You" — the "silent lie" the branch comment below forbids. Bound, logged, and honoured.
-  const tierUnread = Boolean(tierProbeRes.error);
-  if (tierUnread) logQueryError('ServicesManager.tierProbe', tierProbeRes.error, { vendorProfileId: profile.vendor_profile_id }, 'graceful_degrade');
 
   // #1 multi-service-per-leaf: a category can now hold several listings, so we
   // track a COUNT per category (not just presence) to show on the picker.
@@ -380,39 +538,9 @@ export async function VendorServicesManager({
     screen_name?: string | null;
   } | null;
   const tier: string | null = tierRow?.tier_state ?? null;
-
-  // 🏅 EACH CARD'S MEDALS (owner 17 Nov, "badges and seal is still not visible") — the SAME read the public shop page
-  // makes (`readShopSeals` → `readCardBadges`, J3), so the shop sees on its own cards exactly the medals couples see. A
-  // refused read is `unreadable` and draws nothing (never "no medals").
-  const shopVerified = tierRow?.verification_state === 'verified';
   const badgesNow = Date.now();
-  const cardBadges: CardBadgesRead = await (async (): Promise<CardBadgesRead> => {
-    const seals = await readShopSeals(profile.vendor_profile_id, shopVerified);
-    if (!seals) return { kind: 'unreadable' };
-    return readCardBadges(createAdminClient(), {
-      vendorProfileId: profile.vendor_profile_id,
-      shopVerified,
-      verifiedPartner: seals.seals.includes('verified_partner'),
-    });
-  })().catch((): CardBadgesRead => ({ kind: 'unreadable' }));
   const caps = tierCaps(tier);
 
-  const allBranches =
-    // Ultra (enterprise) — rank-derived, not a hard equality.
-    // The service-role ORDER reader matters here: a shop's second manager
-    // cannot see the order its owner paid, so without it every branch would
-    // read as unpaid to them and the gate below would refuse a live branch.
-    // Branches on Pro (included) and Ultra (included + bought) — owner 2026-11-04, "branches 0,0,3,10".
-    // An unread plan still reads the branches: their LABELS must survive, or every card says "assigned to You".
-    planHasBranches(tier) || tierUnread
-      ? (
-          await fetchVendorBranches(
-            supabase,
-            profile.vendor_profile_id,
-            createAdminClient(),
-          )
-        ).filter((b) => b.status !== 'cancelled')
-      : [];
   // Owner 2026-08-28 — "paid". Only a paid, in-window branch may be CHOSEN.
   // The picker used to offer every non-cancelled branch, so a branch nobody
   // had paid for was fully usable. The server refuses it too; this is the
@@ -428,19 +556,6 @@ export async function VendorServicesManager({
     allBranches.filter((b) => !branchIsUsable(b.status)).map((b) => b.branch_id),
   );
 
-  // (The standalone "Explore card preview" section — and its review/badge/
-  // display-name reads — was REMOVED per the owner's v20 prototype ("remove
-  // explore preview … when we create a service card, we want to see the exact
-  // card"). The WYSIWYG preview moves INTO the card form as a follow-up slice.)
-
-  // ── Service requests (own rows only) ────────────────────────────────────
-  // ⚠ SERVICE REQUESTS THEY HAVE SENT US AND ARE WAITING ON. A refused read is SAID below ("We couldn't load your
-  // ⚠ requests"), never drawn as "none" — the supplier would see no sign they ever asked, and ask again.
-  // The read + the card counts are `loadMyRequests` (lib/service-requests.server.ts), shared with "Your requests".
-  const [myRequestsRead, requestTree] = await Promise.all([
-    loadMyRequests(supabase, profile.vendor_profile_id),
-    loadRequestTree(),
-  ]);
   const requestsMeasured = myRequestsRead.ok;
   const myRequests = myRequestsRead.ok ? myRequestsRead.value : [];
   const requestNotice = unseenDecision(myRequests);
@@ -482,13 +597,7 @@ export async function VendorServicesManager({
   // / "Add coverage" links open it; kill-switch falls back to the inline form.
   const wizardEnabled = process.env.NEXT_PUBLIC_SERVICE_WIZARD_ENABLED !== 'false';
 
-  // Live admin-taxonomy DISPLAY labels for the category picker.
-  let tax: Awaited<ReturnType<typeof getTaxonomy>> | null = null;
-  try {
-    tax = await getTaxonomy();
-  } catch {
-    tax = null;
-  }
+  // Live admin-taxonomy DISPLAY labels for the category picker (`tax`, read in the one round above; null = unread).
   const labelFor = (cat: VendorCategory): string =>
     tax ? labelForVendorCategory(cat, tax) : VENDOR_CATEGORY_LABEL[cat];
 
@@ -566,20 +675,20 @@ export async function VendorServicesManager({
           );
         })()
       ) : search.saved ? (
-        <p
+        // One line per fact, as the congratulations block above draws them (template: no long paragraph).
+        <div
           role="status"
-          className="rounded-md border px-4 py-3 text-sm"
+          className="space-y-1.5 rounded-md border px-4 py-3 text-sm"
           style={{ borderColor: 'var(--m-sage)', background: 'var(--m-sage)', color: 'var(--m-ink)' }}
         >
-          Services updated.
-          {Number(search.autonamed) > 0
-            ? ` ${search.autonamed} customization line${
-                Number(search.autonamed) === 1 ? '' : 's'
-              } had no name, so we named ${
-                Number(search.autonamed) === 1 ? 'it' : 'them'
-              } for you — rename any time.`
-            : ''}
-        </p>
+          <p className="font-semibold">Services updated.</p>
+          {Number(search.autonamed) > 0 ? (
+            <p style={{ color: 'var(--m-slate)' }}>
+              {search.autonamed} customization line{Number(search.autonamed) === 1 ? '' : 's'} had no name, so we named{' '}
+              {Number(search.autonamed) === 1 ? 'it' : 'them'} for you — rename any time.
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {search.requested ? (
         <p
@@ -596,8 +705,8 @@ export async function VendorServicesManager({
 
       {/* ── YOUR SERVICE CARDS ──────────────────────────────────────────── */}
       <section className="space-y-3">
-        {/* ✂ The "Your services · + Add a service" header left (Lane E item 6): the section's head and its ＋ (New bundle ·
-            New service) are Shop's (`shop-services-head.tsx`), the same two choices as the thumb row's ＋. */}
+        {/* ✂ The "Your services · + Add a service" header left (Lane E item 6): on the Service cards tab the title is the
+            house masthead and the one Add is "Add a service card" in the thumb row (five tabs, owner 1 Dec 2026). */}
         {/* Category chooser — opens the guided wizard for the chosen category
             (or the inline ?add= form when the wizard is off). Both "Add a
             service" and "Add coverage" jump here. */}
@@ -626,10 +735,9 @@ export async function VendorServicesManager({
             <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
           </summary>
           <div className="space-y-4 border-t px-4 pb-4 pt-4" style={{ borderColor: 'var(--m-line)' }}>
-            <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
-              Pick a category — a category can hold more than one listing, so
-              you can add another even where you already have coverage.
-            </p>
+            <InfoTip label="Pick a category" labelAs="p" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+              A category can hold more than one listing, so you can add another even where you already have coverage.
+            </InfoTip>
             {SERVICE_GROUPS.map((group) => (
               <div key={group.key} className="space-y-1.5">
                 <p className="tabular-nums text-[12px] uppercase tracking-[0.15em]" style={{ color: 'var(--m-slate-3)' }}>
@@ -706,29 +814,36 @@ export async function VendorServicesManager({
             they could" never becomes a score to climb: full reach is the
             ceiling, and it costs one number. */}
         {(() => {
+          if (face === 'list') return null;
           const tally = reachTally(listedServices);
           if (!tally || tally.full === tally.total) return null;
           const short = tally.total - tally.full;
           return (
-            <p
-              // Read-only, so one line on the page — no tinted box (rule 2); the template's dark grey (rule 13).
-              className="px-1 py-1 text-[13px]"
-              style={{ color: 'var(--m-slate-2)' }}
-            >
-              <span className="font-semibold">
+            // Read-only, so plain lines on the page — no tinted box (rule 2); the template's dark grey (rule 13). The
+            // fact, then its reason, each its own line (template: no long paragraph).
+            <div className="space-y-0.5 px-1 py-1 text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
+              <p className="font-semibold">
                 {formatCount(tally.full)} of {formatCount(tally.total)} {tally.total === 1 ? 'card is' : 'cards are'} reaching
                 everyone {tally.total === 1 ? 'it' : 'they'} could.
-              </span>{' '}
-              {short === 1 ? 'One card has' : `${short} cards have`} no price, so we can’t tell
-              which couples {short === 1 ? 'it' : 'they'} suit.
-            </p>
+              </p>
+              <p>
+                {short === 1 ? 'One card has' : `${formatCount(short)} cards have`} no price, so we can’t tell which couples{' '}
+                {short === 1 ? 'it' : 'they'} suit.
+              </p>
+            </div>
           );
         })()}
 
         {/* 🧭 "Which services stay on" — only when the plan holds fewer than the shop has (owner 2026-11-06). */}
         <StayOnSection supabase={supabase} vendorProfileId={profile.vendor_profile_id} userId={user.id} />
 
-        {services.length === 0 ? (
+        {services.length === 0 && face === 'list' ? (
+          // 🧾 The Service cards tab, empty (drawing frame `cards-empty`): the house Empty — what it is, how it fills.
+          // The tab's one main button, "Add a service card", is the action (never a second one here).
+          <div className="sn-frame" data-service-cards-empty="">
+            <EmptyState Icon={Tag} title="No service cards yet" blurb="Couples book from your cards." readPermitted />
+          </div>
+        ) : services.length === 0 ? (
           // 🧾 EMPTY LOOKS FINISHED (Lane E): one line + New service — the shared part (`services-empty-card.tsx`).
           <ServicesEmptyCard />
         ) : (
@@ -799,7 +914,7 @@ export async function VendorServicesManager({
               const cardName = svc.title?.trim() || displayServiceLabel(svc.category);
               return (
                 <Fragment key={svc.vendor_service_id}>
-                  {showCovHeader ? (
+                  {showCovHeader && face === 'shop' ? (
                     <li className="px-1 pb-1 pt-3 first:pt-1" data-shop-card-group="">
                       <p
                         className="tabular-nums text-[12px] font-medium uppercase tracking-[0.15em]"
@@ -818,8 +933,8 @@ export async function VendorServicesManager({
                   ) : null}
                 <ServiceCardItem
                   liId={`svc-${svc.vendor_service_id}`}
-                  // 🔎 Shop's thumb row narrows these in place (THE ONE BUILD, `shop-services-thumb.tsx`): its words,
-                  // whether it is live, and its name for "Sort · Name". The <li> draws NO frame (owner 10 Nov on
+                  // 🔎 Each card says its words, whether it is live, and its name (the data the retired Shop search and
+                  // "Sort · Name" read; kept for the desk layout and the labs). The <li> draws NO frame (owner 10 Nov on
                   // PR #7464: "You placed the service card inside another frame. No.").
                   live={svc.is_active}
                   nameLower={(svc.title?.trim() || displayServiceLabel(svc.category)).toLowerCase()}
@@ -889,6 +1004,21 @@ export async function VendorServicesManager({
                   remove={removeVendorServiceFromList}
                   footInFace
                   below={
+                    face === 'list' ? (
+                      // 🏷 The Service cards tab (five tabs, owner 1 Dec 2026; owner 1 Dec: "service cards need to show the
+                      // actual service cards template"): the couple's own card + its row, and nothing else under it — no
+                      // medals, no locked medals, no "flat · assigned to You · Full reach" line. Only the plan's hold, which
+                      // explains why a card's switch is not there, stays (an honest state, never hidden).
+                      planHold?.hold === 'held' ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-orange-deep)' }} data-plan-hold="held">
+                          {HOLD_WORDS.rowLine}
+                        </p>
+                      ) : planHold?.hold === 'scheduled' && planHold.startsOn ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }} data-plan-hold="scheduled">
+                          {HOLD_WORDS.scheduledLine(planHold.startsOn)}
+                        </p>
+                      ) : null
+                    ) : (
                     <>
                     {cardBadges.kind === 'ok' && (cardBadges.byCard[svc.vendor_service_id]?.length ?? 0) > 0 ? (
                       <div data-card-medals="">
@@ -954,6 +1084,7 @@ export async function VendorServicesManager({
                     );
                   })()}
                     </>
+                    )
                   }
                 />
                 </Fragment>
@@ -970,7 +1101,8 @@ export async function VendorServicesManager({
           The form itself moved to its own page, behind the category browse (ruling 1: pick the category, then name
           it); what stays here is the way in, the "Your requests" row and the promise that nothing waits on us. Also
           where a plan-locked kind in the maker sends a supplier (S3, owner 2026-08-28) — so the heading branches. */}
-      {showProposeForm || myRequests.length > 0 || !requestsMeasured ? (
+      {/* 🏷 The Service cards tab keeps "Your requests" behind its ⚙ (Trade requests); a refused read is still said. */}
+      {showProposeForm || !requestsMeasured || (face === 'shop' && myRequests.length > 0) ? (
       <section
         id={PROPOSE_CATEGORY_ANCHOR_ID}
         className="space-y-4 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-5"
@@ -998,17 +1130,17 @@ export async function VendorServicesManager({
               is universal (owner, 2026-08-28: "the card is universal fit for any
               service"). Said on the screen, not only in a docblock. */}
           <p className="max-w-prose text-sm" style={{ color: 'var(--m-slate)' }}>
-            You don&rsquo;t have to wait for us. Make your card under{' '}
-            <strong>Miscellaneous</strong> now — it shows under your category&rsquo;s Others, and moves to your own
-            kind the moment we add it.
+            You don&rsquo;t have to wait for us. Make your card under <strong>Miscellaneous</strong> now.
           </p>
+          <InfoTip label="Where it shows meanwhile" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+            It shows under your category&rsquo;s Others, and moves to your own kind the moment we add it.
+          </InfoTip>
         </div>
         {!requestsMeasured ? (
-          <p role="alert" className="text-sm" style={{ color: 'var(--m-ink)' }}>
-            <strong>We couldn&rsquo;t load your requests.</strong> Any
-            request you have already sent us is still with us and still being
-            reviewed — it is not shown here right now.
-          </p>
+          <div role="alert" className="space-y-0.5 text-sm" style={{ color: 'var(--m-ink)' }}>
+            <p className="font-semibold">We couldn&rsquo;t load your requests.</p>
+            <p>Any request you already sent is still with us and still being reviewed.</p>
+          </div>
         ) : null}
         <ul className="divide-y bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame">
           {myRequests.length > 0 ? (
@@ -1045,7 +1177,14 @@ export async function VendorServicesManager({
       {/* 🗂 THE CATEGORIES YOU SERVE — the events and faiths each one serves (the shipped panel, unchanged). Not a third
           section to pick any more: it folds shut at the foot of the one list, and opens in place (Lane E reading — see
           the PR: "No need to add coverage" retires ADDING it here; what each category serves is still edited here). */}
-      <details className="bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame" data-shop-categories-fold="">
+      {/* 🏷 On the Service cards tab it draws only when its ⚙'s "Categories" door asked (`?show=categories`), open. */}
+      {face === 'shop' || search.show === 'categories' ? (
+      <details
+        id="categories"
+        open={face === 'list' || undefined}
+        className="scroll-mt-24 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame"
+        data-shop-categories-fold=""
+      >
         <summary className="flex min-h-12 cursor-pointer select-none items-center justify-between gap-2 px-4 py-3 text-[14px] font-medium text-ink">
           <span>
             Your categories
@@ -1064,6 +1203,7 @@ export async function VendorServicesManager({
           />
         </div>
       </details>
+      ) : null}
     </div>
   );
 }
@@ -1158,7 +1298,6 @@ function AddServiceForm({
           type="number"
           min={0}
           step={1}
-          placeholder="e.g. 4"
           className="input-field"
         />
       </Field>
@@ -1174,7 +1313,6 @@ function AddServiceForm({
           type="number"
           min={1}
           step={1}
-          placeholder="e.g. 2"
           className="input-field"
         />
       </Field>
@@ -1234,14 +1372,10 @@ function LastMinuteFields({
 }) {
   return (
     <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--m-line)' }}>
-      <p className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
-        Last-minute bookings
-      </p>
-      <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
-        Setnayan AI surfaces you to couples close to their date. Set your
-        comfortable lead time, how late you&rsquo;ll still take a rush booking,
-        and an optional surcharge for it.
-      </p>
+      <InfoTip label="Last-minute bookings" labelAs="p" labelClassName="text-sm font-medium text-ink" align="start">
+        Setnayan AI surfaces you to couples close to their date. Set your comfortable lead time, how late you&rsquo;ll
+        still take a rush booking, and an optional surcharge for it.
+      </InfoTip>
       <Field
         label="Recommended lead time (months)"
         htmlFor={`${idPrefix}-lm-lead`}
@@ -1253,7 +1387,6 @@ function LastMinuteFields({
           type="number"
           min={0}
           step="0.5"
-          placeholder="e.g. 3"
           defaultValue={leadDefault ?? ''}
           className="input-field"
         />
@@ -1270,7 +1403,6 @@ function LastMinuteFields({
             type="number"
             min={0}
             step={1}
-            placeholder="e.g. 1"
             defaultValue={endDefault ?? ''}
             className="input-field"
           />
@@ -1283,7 +1415,6 @@ function LastMinuteFields({
             min={0}
             max={100}
             step={1}
-            placeholder="e.g. 15"
             defaultValue={surchargeDefault ?? ''}
             className="input-field"
           />
@@ -1325,19 +1456,7 @@ function BranchSelect({
       htmlFor={id}
       help="Which location offers this service. Only branches you have paid for can be chosen."
     >
-      <select id={id} name="branch_id" defaultValue={defaultValue} className="input-field cursor-pointer">
-        <option value="">Main (no branch)</option>
-        {branches.map((b) => (
-          <option key={b.branch_id} value={b.branch_id}>
-            {b.branch_label}
-          </option>
-        ))}
-        {inactiveOption ? (
-          <option key={inactiveOption.branch_id} value={inactiveOption.branch_id}>
-            {inactiveOption.branch_label} (not active)
-          </option>
-        ) : null}
-      </select>
+      <BranchPick id={id} branches={branches} defaultValue={defaultValue} inactiveOption={inactiveOption} />
     </Field>
   );
 }
@@ -1406,13 +1525,18 @@ function SetnayanGiftField({
           Optional
         </span>
       </div>
+      {/* What it is and what it costs stay on the page; how the count is worked out sits behind the ⓘ. */}
       <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
-        Say yes and every couple who books this card gets free Papic photos for their
-        event — a real Setnayan product, given in your name. How many is worked out from
-        your booking fee and appears on the quote, so there is nothing here to set. It is added
-        to your lock bill beside the fee, capped at {cap}% of it.
+        Say yes and every couple who books this card gets free Papic photos for their event.
       </p>
-      <fieldset className="flex gap-2">
+      <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
+        It is added to your lock bill beside the fee, capped at {cap}% of it.
+      </p>
+      <InfoTip label="How many photos" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+        A real Setnayan product, given in your name. How many is worked out from your booking fee and appears on the
+        quote, so there is nothing here to set.
+      </InfoTip>
+      <fieldset className="divide-y divide-ink/10">
         <legend className="sr-only">Include a Setnayan gift</legend>
         {[
           { value: 'on', label: 'Yes, include it', on: true },
@@ -1420,8 +1544,8 @@ function SetnayanGiftField({
         ].map((opt) => (
           <label
             key={opt.value}
-            className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm"
-            style={{ borderColor: 'var(--m-orange-3)', background: 'var(--m-paper)', color: 'var(--m-ink)' }}
+            className="flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-sm"
+            style={{ color: 'var(--m-ink)' }}
           >
             <input
               type="radio"
@@ -1435,14 +1559,16 @@ function SetnayanGiftField({
         ))}
       </fieldset>
       {legacyPerkText?.trim() ? (
-        <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
-          <span className="font-medium" style={{ color: 'var(--m-ink)' }}>
-            This card also still promises:
-          </span>{' '}
-          &ldquo;{legacyPerkText.trim()}&rdquo; — your own wording, from before the gift became a
-          yes/no. It is still revealed in chat and still binding. It can no longer be edited here;
-          ask Setnayan to change or remove it.
-        </p>
+        <div className="space-y-0.5 text-[13px]" style={{ color: 'var(--m-slate)' }}>
+          <p>
+            <span className="font-medium" style={{ color: 'var(--m-ink)' }}>
+              This card also still promises:
+            </span>{' '}
+            &ldquo;{legacyPerkText.trim()}&rdquo;
+          </p>
+          <p>Your own wording, from before the gift became a yes/no — still revealed in chat and still binding.</p>
+          <p>It can no longer be edited here; ask Setnayan to change or remove it.</p>
+        </div>
       ) : null}
     </div>
   );

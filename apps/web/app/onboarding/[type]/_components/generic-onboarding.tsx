@@ -317,6 +317,9 @@ export function GenericOnboarding(props: Props) {
    * Not persisted in the draft, for the same reason as `honoreeDependentId`.
    */
   const [carriedLink, setCarriedLink] = useState<HonoreeCarry | null>(null);
+  // ⚖ "For · You" carried from the grid for a type that asks no celebrant (owner 2026-11-23: the answer is KEPT on
+  // the event, because only a For-you event may have its booking fee waived). A ref, not state: it draws nothing.
+  const carriedForSelf = useRef(false);
   // Arrived from the reader's OWN moment on /dashboard/year (their birthday off
   // their own profile). Blank honoree has always meant "the account holder", so
   // there is nothing to prefill — only a question to stop asking as if we did
@@ -569,6 +572,7 @@ export function GenericOnboarding(props: Props) {
     } else {
       const carried = takeHonoree();
       if (carried?.dependentId) setCarriedLink(carried);
+      if (carried?.forSelf) carriedForSelf.current = true;
     }
     // Started from a row on /dashboard/year: that row was DERIVED from facts
     // this account already holds, so the day it falls on and "this one is mine"
@@ -1064,6 +1068,19 @@ export function GenericOnboarding(props: Props) {
       displayName: displayName.trim() || `Our ${eventWord || 'Event'}`,
       honoreeLabel: asksHonoree ? honoree.trim() || null : carriedLink?.name ?? null,
       honoreeDependentId: asksHonoree ? honoreeDependentId : carriedLink?.dependentId ?? null,
+      // ⚖ Who it is for (owner 2026-11-23). For you = the account holder's own blank slot; a typed name is someone
+      // else (or the business); a blank that was never "For you" is not recorded, and pays. The server re-checks.
+      forWhom: asksHonoree
+        ? momentForSelf && !honoree.trim()
+          ? 'self'
+          : honoree.trim()
+            ? businessHonoree ? 'business' : 'someone'
+            : null
+        : carriedLink
+          ? 'someone'
+          : carriedForSelf.current
+            ? 'self'
+            : null,
       anchorDate: isAnniversary ? anchorDate || null : null,
       anchorOrigin: isAnniversary ? anchorOrigin : null,
       // Anniversary and birthday return every year by nature; the toggle types
@@ -1383,13 +1400,6 @@ export function GenericOnboarding(props: Props) {
             onChange={(e) => setDisplayName(e.target.value)}
             // 🕊 "Wake of the Year" was the solemn type's placeholder (audit
             // 2026-09-30). A wake names a person, plainly; every other type keeps its line.
-            placeholder={
-              nameExample
-                ? `e.g. ${nameExample}`
-                : register === 'solemn'
-                  ? `e.g. ${label} for Lola Rosa`
-                  : `e.g. ${label} of the Year`
-            }
             className="mt-6 w-full rounded-[var(--m-r-md)] border border-ink/15 bg-paper px-4 py-3 text-lg text-ink outline-none focus:border-mulberry"
           />
         </div>
@@ -1472,7 +1482,6 @@ export function GenericOnboarding(props: Props) {
                   setHonoreeDependentId(null);
                   if (blockedBy) setBlockedBy(null);
                 }}
-                placeholder={businessHonoree ? 'e.g. Aling Nena’s Store' : 'e.g. Nina'}
                 className="mt-6 w-full rounded-[var(--m-r-md)] border border-ink/15 bg-paper px-4 py-3 text-lg text-ink outline-none focus:border-mulberry"
               />
             </>
@@ -1693,7 +1702,6 @@ export function GenericOnboarding(props: Props) {
             inputMode="numeric"
             value={pax}
             onChange={(e) => setPax(e.target.value)}
-            placeholder="e.g. 120"
             className="mt-6 w-full rounded-[var(--m-r-md)] border border-ink/15 bg-paper px-4 py-3 text-lg text-ink outline-none focus:border-mulberry"
           />
         </div>

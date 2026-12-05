@@ -21,7 +21,9 @@ import { after } from 'next/server';
 import { runSocialFlush } from '@/lib/social/flush';
 import { runAdminDigestFlush } from '@/lib/admin/digest-flush';
 import { runDailyEmailJobs } from '@/lib/daily-email-jobs';
-import { Star, MapPin, ChevronLeft, ChevronRight, Navigation, Sparkles, Snowflake, HeartHandshake } from 'lucide-react';
+import { Star, MapPin, ChevronLeft, ChevronRight, Navigation, Sparkles, Snowflake, HeartHandshake, RotateCw } from 'lucide-react';
+import { ErrorState } from '@/app/_components/states/error-state';
+import { actionButtonClass } from '@/components/action-button-class';
 import { haversineKm, formatDistanceKm } from '@/lib/geo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -33,7 +35,7 @@ import {
 } from '@/lib/demo-mode';
 import { fetchDemoVendorIds } from '@/lib/demo-vendors';
 import { fetchFraudFrozenVendorIds } from '@/lib/fraud-enforcement-runner';
-import { fetchVendorIdsWithActiveService } from '@/lib/vendor-inquirable-gate';
+import { fetchVendorIdsWithActiveServiceRead } from '@/lib/vendor-inquirable-gate';
 import {
   PUBLIC_SURFACE_VISIBILITIES,
   isBookable,
@@ -174,6 +176,8 @@ import {
 import { discoverSupplierHref } from '@/lib/discover-suppliers';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatCount } from '@/lib/format-number';
+import { fetchTrustSearchSteps, TRUSTED_BY_UNREADABLE } from '@/lib/vendor-trusted-by';
+import { compareTrust } from '@/lib/trust-rank';
 import { DISCOVER_HREF } from '@/lib/discover-href';
 
 /** Where the view is drawn — see `MarketplaceView`. */
@@ -1776,7 +1780,10 @@ export async function MarketplaceView({
   // lib/vendor-inquirable-gate.ts for the measured defect this closes —
   // `?event_type=simple_event` returned exactly one shop with 0 active
   // services and no way to message it.
-  const inquirableVendorIds = await fetchVendorIdsWithActiveService(admin);
+  const inquirableRead = await fetchVendorIdsWithActiveServiceRead(admin);
+  const inquirableVendorIds = inquirableRead ?? [];
+  // A refused read emptied the grid and drew "No services listed yet" (final check A1-157). It is said instead.
+  let gridReadFailed = inquirableRead === null;
 
   // Couple-side serves filter (2026-07-03) — resolve the faith exclusion set
   // ONCE per request; it constrains both the main grid query and the broadened
@@ -2063,10 +2070,14 @@ export async function MarketplaceView({
       break;
   }
 
-  const { data: rowsRaw, count: totalCount } = await query.range(
+  const { data: rowsRaw, count: totalCount, error: rowsError } = await query.range(
     (filters.page - 1) * PAGE_SIZE,
     filters.page * PAGE_SIZE - 1,
   );
+  if (rowsError) {
+    logQueryError('ExplorePage.vendor_market_stats', rowsError, { page: filters.page });
+    gridReadFailed = true;
+  }
   const rows = (rowsRaw ?? []) as VendorCardRow[];
 
   // PR brief 2026-05-22 evening — annotate demo rows with their
@@ -2425,6 +2436,10 @@ export async function MarketplaceView({
   // page load.
   // ---------------------------------------------------------------------
   const visibleVendorIds = visible.map((v) => v.vendor_profile_id);
+  // 🤝 TRUST, the search signal (owner 21 Nov 2026, "TRUSTED SHOPS RANK HIGHER IN SEARCH"): each card's trust step from
+  // the ONE reader (lib/vendor-trusted-by.ts). Started here so it runs beside the batch below. It only reorders the
+  // cards already on this page — every card here already passed the fit filters above.
+  const trustStepsRead = fetchTrustSearchSteps(createAdminClient(), visibleVendorIds);
   const [
     verificationByVendorId,
     servicesByVendorId,
@@ -2996,9 +3011,13 @@ export async function MarketplaceView({
   // apply regardless of which sort the user picked. They improve relevance
   // within a given sort; they don't override user intent (the Phase C
   // rating/review pass below can still re-rank within ties).
+  // 🤝 A refused trust read leaves every card on step 0 — the order stays exactly as it was (logged in the reader).
+  const trustRead = await trustStepsRead;
+  const trustSteps = trustRead === TRUSTED_BY_UNREADABLE ? null : trustRead;
+  const hasTrust = trustSteps !== null && [...trustSteps.values()].some((n) => n > 0);
   const hasPartnership = visible.some((v) => v.partnership_badge !== null);
   const hasQualityData = visible.some((v) => v.quality_score !== null);
-  if (hasPartnership || hasQualityData) {
+  if (hasPartnership || hasQualityData || hasTrust) {
     const partnershipPriority = (v: VendorCardRow): number => {
       const type = v.partnership_badge?.relationship_type;
       if (type === 'included_in_package') return 4;
@@ -3013,6 +3032,9 @@ export async function MarketplaceView({
       // 0. Preserve existing relationship-depth precedence (depth wins all).
       const depthDiff = (b.relationship_depth ?? 0) - (a.relationship_depth ?? 0);
       if (depthDiff !== 0) return depthDiff;
+      // 0b. 🤝 TRUST — right after fit, before every other key (owner 21 Nov 2026). Steps, lib/trust-rank.ts.
+      const trustDiff = compareTrust(trustSteps, a.vendor_profile_id, b.vendor_profile_id);
+      if (trustDiff !== 0) return trustDiff;
       // 1. ~~is_setnayan_service DESC (first-party float)~~ REMOVED 2026-07-26 —
       //    first-party rows are filtered out of the query entirely, so this
       //    tiebreak could only ever compare false-to-false.
@@ -3050,10 +3072,17 @@ export async function MarketplaceView({
       //    first-party rows never reach this array (filtered in the query).
       // 2. Rating / review sort — merit only, never tier-adjusted.
       if (filters.sort === 'highest_rated') {
+        // A sort the couple PICKED stays theirs: trust only breaks a tie (lib/trust-rank.ts).
         const r = ratingOf(b) - ratingOf(a);
         if (r !== 0) return r;
-        return reviewsOf(b) - reviewsOf(a); // volume tiebreak
+        const v = reviewsOf(b) - reviewsOf(a); // volume tiebreak
+        if (v !== 0) return v;
+        return compareTrust(trustSteps, a.vendor_profile_id, b.vendor_profile_id);
       }
+      // 🤝 `most_reviews` is the DEFAULT order, so trust comes first here, right after fit (owner 21 Nov 2026) —
+      // without it this pass would undo the trust key above on every unsorted page.
+      const t = compareTrust(trustSteps, a.vendor_profile_id, b.vendor_profile_id);
+      if (t !== 0) return t;
       const c = reviewsOf(b) - reviewsOf(a);
       if (c !== 0) return c;
       return ratingOf(b) - ratingOf(a);
@@ -3148,7 +3177,11 @@ export async function MarketplaceView({
     visible = [...visible].sort((a, b) => {
       const depth = (b.relationship_depth ?? 0) - (a.relationship_depth ?? 0);
       if (depth !== 0) return depth;
-      return (scoreOf.get(b.vendor_profile_id) ?? 0) - (scoreOf.get(a.vendor_profile_id) ?? 0);
+      // A lens the couple PICKED stays theirs: trust only breaks a tie (lib/trust-rank.ts).
+      return (
+        (scoreOf.get(b.vendor_profile_id) ?? 0) - (scoreOf.get(a.vendor_profile_id) ?? 0) ||
+        compareTrust(trustSteps, a.vendor_profile_id, b.vendor_profile_id)
+      );
     });
   }
 
@@ -3279,6 +3312,7 @@ export async function MarketplaceView({
           broadenedCount={broadenedCount}
           stillSettingUp={stillSettingUp}
           nobodyFreeWords={nobodyFreeWords}
+          readFailed={gridReadFailed}
           eventTypeLabel={
             filters.eventType ? (eventTypeLabel.get(filters.eventType) ?? filters.eventType) : null
           }
@@ -3879,11 +3913,11 @@ export async function MarketplaceView({
             mode only (catalog mode has its own landing chrome). */}
         <div className="mt-4">
           {filters.offSeason ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300/60 bg-sky-50 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-info-300/60 bg-info-50 px-4 py-3">
               <p className="inline-flex items-center gap-2 text-sm text-ink/80">
                 <Snowflake
                   aria-hidden
-                  className="h-4 w-4 text-sky-600"
+                  className="h-4 w-4 text-info-600"
                   strokeWidth={1.75}
                 />
                 <span>
@@ -3902,7 +3936,7 @@ export async function MarketplaceView({
           ) : (
             <Link
               href={buildHref(filters, { offSeason: true, page: 1 })}
-              className="inline-flex items-center gap-2 rounded-full border border-sky-300/60 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 transition-colors hover:border-sky-400 hover:bg-sky-100"
+              className="inline-flex items-center gap-2 rounded-full border border-info-300/60 bg-info-50 px-4 py-2 text-sm font-medium text-info-800 transition-colors hover:border-info-400 hover:bg-info-100"
             >
               <Snowflake aria-hidden className="h-4 w-4" strokeWidth={1.75} />
               Off-season savings
@@ -4192,7 +4226,7 @@ function ReadsResults({ hits, query }: { hits: ReadHit[]; query: string }) {
           <li key={h.href}>
             <Link
               href={h.href}
-              className="block h-full rounded-2xl border border-ink/10 bg-white/60 p-4 transition hover:border-terracotta/40 hover:bg-white"
+              className="block h-full rounded-2xl border border-ink/10 bg-raised/60 p-4 transition hover:border-terracotta/40 hover:bg-raised"
             >
               <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-terracotta">
                 {h.tag}
@@ -4217,6 +4251,7 @@ function EmptyState({
   stillSettingUp,
   eventTypeLabel,
   nobodyFreeWords,
+  readFailed = false,
 }: {
   filters: {
     base?: MarketplaceBase;
@@ -4240,7 +4275,27 @@ function EmptyState({
   eventTypeLabel: string | null;
   /** "Nobody is free on <date>." — set when the date hide emptied the list (lib/supplier-find-empty.ts). */
   nobodyFreeWords: string | null;
+  /** The grid's read failed: say so with Try again — never "No services listed yet" (final check A1-157). */
+  readFailed?: boolean;
 }) {
+  if (readFailed) {
+    return (
+      <div className="mt-8" data-grid-unread="">
+        <ErrorState
+          title="Couldn’t read the suppliers"
+          broke="The supplier list could not be loaded just now."
+          survived="Your saved suppliers and your events are unchanged."
+          todo="Try again in a moment."
+          actions={
+            <Link href={browseAllVendorsHref(filters.focusedMode)} className={actionButtonClass('neutral')}>
+              <RotateCw aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+              Try again
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
   const hasFilter = !!(
     filters.q ||
     filters.category ||
@@ -4274,8 +4329,8 @@ function EmptyState({
   // the rest of their search.
   if (filters.offSeason) {
     return (
-      <div className="mt-8 rounded-2xl border border-dashed border-sky-300/60 bg-sky-50/60 p-10 text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-sky-700">
+      <div className="mt-8 rounded-2xl border border-dashed border-info-300/60 bg-info-50/60 p-10 text-center">
+        <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-info-700">
           Off-season savings
         </p>
         <p className="mt-3 text-base font-medium text-ink">

@@ -31,9 +31,14 @@ import { GUEST_REMINDER_GAP_MS } from '@/lib/periodic-job-registry';
 import { addDaysToIso } from '@/lib/anniversary-dates';
 import { runSupplierNightBeforeEmailReminders } from '@/lib/supplier-night-before-email';
 import { runGuestReminderEmails } from '@/lib/guest-reminder-emails';
+import { runMakerTrialEmails } from '@/lib/maker-trial-emails.server';
+import { runMakerPriceNoticeEmails } from '@/lib/maker-price-notice-emails.server';
 import { runVerifiedBadgeDeadlineSweep } from '@/lib/verified-badge-sweep';
 import { eventWordsFor, type EventWords } from '@/app/[slug]/_lib/event-words';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { isMakerStoreTool, toolOfSku } from '@/lib/supplier-store';
+import { MAKERS } from '@/lib/makers';
+import { routes } from '@/lib/routes';
 
 /**
  * CRON-FREE daily email jobs — the anniversary digest, subscription-renewal
@@ -243,7 +248,7 @@ export async function runAnniversaryHeadsup(): Promise<{ scanned: number; sent: 
         // (owner 2026-08-21). Pointing at the shelf directly rather than at the
         // redirect: an email lives for years, and a link that survives one hop
         // today is a link that 404s the day somebody deletes the redirect.
-        ctaHref: `${APP_URL}/dashboard#worth-planning`,
+        ctaHref: `${APP_URL}/dashboard?seg=events#worth-planning`, // Unihome v5: the shelf is on the full Events board
         weeksAway: HEADSUP_WEEKS,
         eventType: occasion.eventType,
         words: occasion.words,
@@ -388,7 +393,26 @@ export async function runGodchildBirthdayReminders(): Promise<{ scanned: number;
 // ── Subscription renewal reminders ───────────────────────────────────────────
 const REMINDER_DAYS = 7;
 
+/**
+ * 🛠 A maker's paid term (owner 2026-12-01, e3d4af51: a month or a year, re-paid by hand — no auto-renew): the maker the
+ * shop knows ("Cake Maker", "Attire Maker"), or null for any other SKU.
+ */
+function makerTitleFor(serviceKey: string): string | null {
+  const tool = toolOfSku(serviceKey);
+  if (!tool || !isMakerStoreTool(tool)) return null;
+  const m = MAKERS.find((x) => x.tool === tool);
+  return m ? (m.toolkitTitle ?? m.title) : null;
+}
+
+/** Where the reminder's Renew goes: a maker → its Toolkit page (Add a month · Add a year); anything else → pricing. */
+function renewUrlFor(serviceKey: string): string {
+  const tool = toolOfSku(serviceKey);
+  return tool && isMakerStoreTool(tool) ? `${APP_URL}${routes.vendorDashboard.shop.store.item('tools', tool)}` : `${APP_URL}/pricing`;
+}
+
 function productTitleFor(serviceKey: string): string {
+  const maker = makerTitleFor(serviceKey);
+  if (maker) return maker;
   if (serviceKey === 'EVENT_SUBDOMAIN' || serviceKey === 'vendor_subdomain') return 'Custom Subdomain';
   if (serviceKey === 'vendor_ai_addon') return 'Vendor AI';
   if (serviceKey === 'vendor_3d_booth') return '3D Booth';
@@ -442,7 +466,7 @@ export async function runRenewalReminders(): Promise<{ scanned: number; sent: nu
         name: c.buyer_name,
         productTitle: productTitleFor(c.service_key),
         expiresAt: new Date(c.expires_at),
-        renewUrl: `${APP_URL}/pricing`,
+        renewUrl: renewUrlFor(c.service_key),
       });
       const result = await sendEmail({
         to: c.buyer_email,
@@ -680,7 +704,7 @@ export async function runPapicDropWarning(): Promise<{ candidates: number; sent:
       // nothing. Only the two things that actually move pixels are listed now,
       // and Drive is named first because it is the one that keeps working
       // after the three months are up (the photo rule, owner 2026-11-03).
-      text: `Hi! Your ${name} Memories on Setnayan stay online, free, for life.\n\nIn about two weeks, we'll switch the full-resolution copies we host to a lighter, compressed version — that compressed copy stays in your Memories, free, for life. Your Memories keep every photo; we just won't be holding the full-resolution originals after that. Here are the two ways to keep the originals before then:\n\n• Connect Google Drive and every original saves to your own account automatically, at full resolution, free — and after the three months are up, your Download still gives you the original from your Drive.\n• Or download them from your Memories — a single photo, or the whole event as a ZIP.\n\nThis is just a heads-up so you can grab the full-res originals if you'd like — your Memories are safe either way.\n\n— Setnayan`,
+      text: `Hi! Your ${name} Memories on Setnayan are kept online for life.\n\nIn about two weeks, we'll switch the full-resolution copies we host to a lighter, compressed version — that compressed copy is kept in your Memories for life. Your Memories keep every photo; we just won't be holding the full-resolution originals after that. Here are the two ways to keep the originals before then:\n\n• Connect Google Drive and every original saves to your own account automatically, at full resolution, free — and after the three months are up, your Download still gives you the original from your Drive.\n• Or download them from your Memories — a single photo, or the whole event as a ZIP.\n\nThis is just a heads-up so you can grab the full-res originals if you'd like — your Memories are safe either way.\n\n— Setnayan`,
     });
     // Only mark warned when the email actually went (or the address is dead) —
     // if Resend isn't configured yet, leave it unwarned so it retries later.
@@ -718,6 +742,17 @@ export async function runDailyEmailJobs(): Promise<void> {
   });
   await runClaimedJob('renewal-reminders', DAILY_GAP_MS, async () => {
     const { sent } = await runRenewalReminders();
+    return sent;
+  });
+  // 🆓 The maker trial's day-4 and last-day emails (owner 2026-12-01, 723109bc). Every ~6 h like the guest reminders,
+  // so the 24 h last-day window is never skipped; the per order × kind lock keeps the extra runs from double-sending.
+  await runClaimedJob('maker-trial-emails', GUEST_REMINDER_GAP_MS, async () => {
+    const { sent } = await runMakerTrialEmails();
+    return sent;
+  });
+  // 💳 A maker price rise: 30 days' notice to every shop renewing it by card (owner 2026-12-01, f22db349). Once per notice.
+  await runClaimedJob('maker-price-notice-emails', DAILY_GAP_MS, async () => {
+    const { sent } = await runMakerPriceNoticeEmails();
     return sent;
   });
   await runClaimedJob('papic-fullres-drop-warning', DAILY_GAP_MS, async () => {

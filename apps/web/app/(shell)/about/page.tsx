@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import {
   Heart,
   MapPin,
@@ -32,11 +33,11 @@ const SITE_URL = (
   process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com'
 ).replace(/\/$/, '');
 
-const PAGE_TITLE = 'About Setnayan — the Philippines-first wedding & life-events platform';
+const PAGE_TITLE = 'About Setnayan — plan it, live it, keep it';
 // (Description carries no free-claims — clean under the 2026-06-13 reprice
 // scrub of Pricing.md § 00.D, which retired "free RSVP / free website" copy.)
 const PAGE_DESCRIPTION =
-  "Setnayan is the Philippines' own all-in-one wedding & life-events platform — the first built here to plan the event, run a 0%-commission marketplace of verified local suppliers, and capture the day so every guest can find the photos they're in.";
+  "Setnayan is one place for the whole Filipino event: plan it, hire verified local suppliers, and capture the day so every guest can find the photos they're in.";
 
 /*
   ⚠ `dynamic` IS DECLARED ONCE, ON `app/(shell)/layout.tsx`, NOT HERE.
@@ -99,15 +100,15 @@ const FACTS: Array<{ icon: typeof Heart; label: string; value: string }> = [
   },
   {
     icon: Heart,
-    label: 'Free to start',
+    label: 'Planning is free',
     value:
       'Guest list, seating, budget, schedule, the mood board, your Event Hub, supplier browse, and in-app chat are free with every account. You only pay for premium tools you choose to add.',
   },
   {
     icon: ShieldCheck,
-    label: '0% commission, ever',
+    label: 'You pay suppliers directly',
     value:
-      'Setnayan never takes a cut of what couples pay suppliers. Couples and suppliers transact directly; revenue comes from software services and supplier subscriptions.',
+      'Setnayan never holds the money between you and a supplier. It earns from the plans and services people choose.',
   },
   {
     icon: Languages,
@@ -225,15 +226,15 @@ export default async function AboutPage() {
               Software, not an agency
             </h2>
             <p className="text-base leading-relaxed text-ink/75">
-              Setnayan isn&rsquo;t a wedding coordinator and doesn&rsquo;t take a
-              cut of your supplier bills. It&rsquo;s the toolkit: a guest list,
+              Setnayan isn&rsquo;t a wedding coordinator.
+              It&rsquo;s the toolkit: a guest list,
               seating, budget, and schedule workspace, a free mood board, a
               marketplace of
               verified Filipino wedding suppliers you message directly, and
               in-app services — single-camera livestreaming to YouTube, included
-              (Live Watch), candid photo capture (Papic), and bespoke monograms. Papic has no limit on
-              cameras: every photo uses credits, and your first event starts
-              with free credits; the rest is priced on the Pricing page. Couples and suppliers
+              (every camera at once is Live Watch), candid photo capture (Papic), and Logo Maker. Papic has no limit on
+              cameras: every photo uses credits, priced on the Pricing page, and
+              many bookings come with free Papic photos as a Setnayan gift. Couples and suppliers
               agree on bookings between themselves; Setnayan never holds the
               money.
             </p>
@@ -323,16 +324,16 @@ export default async function AboutPage() {
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/70">
               Build your guest list, sketch your seating and budget, and browse
-              verified Filipino wedding suppliers with 0% booking commission. No
+              verified Filipino wedding suppliers. No
               card required to begin.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link href="/signup" className={actionButtonClass('brand', { main: true, extra: 'px-6 text-sm !h-11' })}>
-                Create your account
+              <Link href={routes.start()} className={actionButtonClass('brand', { main: true, extra: 'px-6 text-sm !h-11' })}>
+                Start planning · free
                 <ArrowRight aria-hidden className="ml-1.5 h-4 w-4" strokeWidth={2} />
               </Link>
               <Link
-                href="/?browse=1"
+                href="/suppliers"
                 className={actionButtonClass('brand', { main: true, extra: '!h-11' })}
               >
                 Browse suppliers

@@ -89,8 +89,11 @@ function wizardPrimaries(): string[] {
 test('every primary button in the open-shop wizard is the shape of /signup’s Create', () => {
   const want = createPx();
   const primaries = wizardPrimaries();
-  // Continue is the house ActionButton since Lane P slice 5 (asserted below); Open my shop stays the SubmitButton.
-  assert.ok(primaries.length >= 1, `found ${primaries.length} primary buttons — Open my shop is expected`);
+  // Continue is the house ActionButton since Lane P slice 5 (asserted below). 🌗 2 Dec 2026: Open my shop left the
+  // legacy `.button-primary` for the same house pill (its `text-cream` words went navy on the blue in dark) — so NONE
+  // is expected now, and the pill is asserted directly.
+  assert.equal(primaries.length, 0, `the legacy .button-primary is back on the door:\n  ${primaries.join('\n  ')}`);
+  assert.match(WIZARD, /<SubmitButton className=\{actionButtonClass\('brand', \{ main: true, extra: 'ml-auto shrink-0' \}\)\} pendingLabel="Opening your shop…">/, 'Open my shop is not the house pill');
   for (const cls of primaries) {
     const key = cls.match(/(?:^|\s)rounded-(none|sm|md|lg|xl|2xl|3xl|full)(?=\s|$)/)?.[1];
     const px = key ? roundedPx(key) : buttonPrimaryPx();
@@ -108,9 +111,9 @@ function actionButtonRadius(): string {
 test('Continue and Back are the house ActionButton — the pill, the shape of /signup’s Create', () => {
   // Lane P slice 5 (owner 10 Nov: "the rule or uniform buttons … is not followed yet"): the bar's Continue and Back
   // are the house ActionButton, whose `.ab` is the full pill — the same round as `rounded-full`.
-  // F-W1-04 (walk 13 Nov): the icon is `continueIcon` — the arrow, or the spinner while the next step is drawn.
+  // F-W1-04 (walk 13 Nov): the icon is `continueIcon` — the arrow; while the next step is drawn the button stays pressed (B19).
   assert.match(WIZARD, /<ActionButton\s+tone="brand"\s+main\s+icon=\{continueIcon\}\s+label="Continue"/, 'Continue is not the house ActionButton');
-  assert.match(WIZARD, /const continueIcon = moving \? <Loader2[^;]*: ArrowRight;/, 'Continue lost its arrow');
+  assert.match(WIZARD, /const continueIcon = ArrowRight;/, 'Continue lost its arrow');
   assert.match(WIZARD, /<ActionButton tone="neutral" iconOnly icon=\{ArrowLeft\} label="Back" onClick=\{back\}/, 'Back is not the house ActionButton');
   const full = TAILWIND.slice(TAILWIND.indexOf('borderRadius: {')).match(/(?:^|\n)\s*'?full'?:\s*'([^']+)'/)?.[1];
   assert.equal(actionButtonRadius(), full, 'the ActionButton is not the full pill');

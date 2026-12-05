@@ -13,11 +13,12 @@
  * — the Prints section opens on THAT code (the old sheet's "Put it on…", which handed the code over on the same page).
  * The full story of each part is on `../page.tsx`'s docblock.
  */
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { cardKindLabeller } from '@/lib/card-kind-labeller';
-import { PROMOTE_QR_MODES, type PromoteQrMode } from '@/lib/supplier-qr-codes';
+import { PROMOTE_QR_MODES, type PromoteQrMode, SHOP_NAME_SETUP_HREF } from '@/lib/supplier-qr-codes';
 import { printLine } from '@/lib/supplier-prints-shop';
 import { MyQrsList } from '../../qrs/_components/my-qrs-list';
 
@@ -26,7 +27,10 @@ import { loadShopGiftsSection } from './shop-gifts-data';
 import { ShareYourWork } from './share-your-work';
 import { loadShareYourWork } from './share-your-work-data';
 import { ShopPrintsSection } from './shop-prints-section';
+import { PromoteRows } from './promote-rows';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readStoreLayout } from '@/lib/supplier-store.server';
+import { hiddenQrs } from '@/lib/supplier-store';
 import { readPrintMember } from '@/lib/supplier-prints.server';
 
 /** `prints` = the Shop quick row's Prints tile (owner 17 Nov: "change Promote on Shop to Prints") — the prints alone. */
@@ -81,23 +85,61 @@ export async function PromoteBody({
   const printFacts = kindLabel ? { name: shopName, line: printLine(profileServices, (profile as { tagline?: string | null }).tagline ?? null, kindLabel) } : null;
   const printAsk = printAskOf(search);
 
+  // 🧩 Toolkit v19: a QR design the shop removed in the Toolkit is not listed (Your page is built in). Read beside the
+  // rest; a refused read hides nothing — every code still shows.
+  // 🔳 A refused layout read hides nothing (every code shows) — My QRs lives here now (five tabs, 1 Dec 2026).
+  const hidePromise = withQr
+    ? readStoreLayout(supabase, profile.vendor_profile_id)
+        .then(hiddenQrs)
+        .catch((err: unknown) => {
+          logQueryError('PromoteBody.hiddenQrs', err, { vendorId: profile.vendor_profile_id }, 'graceful_degrade');
+          return [];
+        })
+    : Promise.resolve([]);
   const [gifts, share, member] = await Promise.all([giftsPromise, sharePromise, memberPromise]);
+  const hide = await hidePromise;
+
+  const qrsNode = withQr ? <MyQrsList canShare={canShare} setupHref={SHOP_NAME_SETUP_HREF} embedded hide={hide} /> : null;
+  const printsNode = withPromote ? (
+    <ShopPrintsSection
+      canShare={canShare}
+      setupHref={SHOP_NAME_SETUP_HREF}
+      member={member}
+      facts={printFacts}
+      backTo={part === 'prints' ? 'Prints' : 'Promote'}
+      initialAsk={printAsk}
+    />
+  ) : null;
+  const giftsNode = gifts ? <ShopGiftsSection data={gifts} /> : null;
+  const shareNode = share ? <ShareYourWork data={share} /> : null;
+
+  // 📣 The Promote PAGE is the drawn 3-row list (five tabs, 1 Dec 2026, frame `shop-promote`): each row raises its
+  // shipped section; a code page's "Print it" opens Prints on arrival. The sheets (`promote` · `qr` · `prints`) stay
+  // their sections in place.
+  if (part === 'all') {
+    return (
+      <div className="space-y-4" data-promote-body={part}>
+        <PromoteRows qrs={qrsNode} prints={printsNode} gifts={giftsNode ?? <GiftsUnread />} open={printAsk ? 'prints' : null} />
+        {shareNode}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4" data-promote-body={part}>
-      {withQr ? <MyQrsList canShare={canShare} setupHref="/vendor-dashboard/shop" embedded /> : null}
-      {withPromote ? (
-        <ShopPrintsSection
-          canShare={canShare}
-          setupHref="/vendor-dashboard/shop"
-          member={member}
-          facts={printFacts}
-          backTo={part === 'prints' ? 'Prints' : 'Promote'}
-          initialAsk={printAsk}
-        />
-      ) : null}
-      {gifts ? <ShopGiftsSection data={gifts} /> : null}
-      {share ? <ShareYourWork data={share} /> : null}
+      {qrsNode}
+      {printsNode}
+      {giftsNode}
+      {shareNode}
     </div>
+  );
+}
+
+/** The gifts read never came back — said, never an empty screen. */
+function GiftsUnread() {
+  return (
+    <p role="alert" className="py-4 text-sn-md text-[rgb(var(--color-warn))]" data-promote-gifts-unread="">
+      Couldn’t read your gifts just now. Nothing was changed — close and open Gifts again.
+    </p>
   );
 }

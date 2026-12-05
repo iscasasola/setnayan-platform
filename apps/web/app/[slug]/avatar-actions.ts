@@ -11,10 +11,11 @@
  * the door they are turned away at.
  *
  * ─────────────────────────────────────────────────────────────────────────────
- * 🔒 TRUST MODEL — the SAME one `submitRsvp`, `withdrawFaceConsent` and
- * `setGuestFaceBlock` use, deliberately not a new one: the sealed guest session
- * cookie (`readGuestSession`) must match BOTH the event and the guest. A guest
- * can only ever move their own avatar. There is no admin/couple write path here
+ * 🔒 TRUST MODEL — the ONE guest resolver every guest page asks
+ * (`readGuestSessionForEvent`, as the reply's save does): this event's sealed pass,
+ * or a signed-in account bound to a seat here (owner, 4 Dec 2026: signed-in
+ * guests customize, the rest keep the default). The row written is that
+ * guest's own — a guest can only ever move their own avatar. There is no admin/couple write path here
  * — the couple does not dress their guests.
  *
  * 🛡 CONSENT POSTURE (reused, never invented — C5's standing instruction):
@@ -34,7 +35,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { readGuestSession } from '@/lib/guest-session';
+import { readGuestSessionForEvent } from '@/lib/guest-one-path.server';
 import { CHIBI_CONFIG_MAX_BYTES } from '@/lib/chibi-config';
 import { validateGuestAvatar, canonicalGuestAvatar } from '@/lib/guest-avatar';
 
@@ -80,8 +81,9 @@ export async function saveMyAvatarAction(
   slug: string,
   config: unknown,
 ): Promise<SaveAvatarResult> {
-  const session = await readGuestSession();
-  if (!session || session.event_id !== eventId) return { ok: false, reason: 'signed_out' };
+  // 🪪 Signed in to this event — their pass, or their account bound to a seat here (owner, 4 Dec 2026).
+  const session = await readGuestSessionForEvent(eventId);
+  if (!session) return { ok: false, reason: 'signed_out' };
 
   // Size is checked BEFORE the field walk: a multi-megabyte blob should be
   // refused as a payload, not crawled key by key. The DB CHECK
@@ -135,8 +137,9 @@ export async function resetMyAvatarAction(
   eventId: string,
   slug: string,
 ): Promise<SaveAvatarResult> {
-  const session = await readGuestSession();
-  if (!session || session.event_id !== eventId) return { ok: false, reason: 'signed_out' };
+  // 🪪 Signed in to this event — their pass, or their account bound to a seat here (owner, 4 Dec 2026).
+  const session = await readGuestSessionForEvent(eventId);
+  if (!session) return { ok: false, reason: 'signed_out' };
 
   const admin = createAdminClient();
   const { error } = await admin

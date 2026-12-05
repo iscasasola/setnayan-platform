@@ -79,22 +79,17 @@ test('unread: a refused RPC is null, never an empty map', async () => {
 });
 
 test('the board reads the honest ones, and turns null into "couldn’t load" on the card', () => {
+  // ⚖ RE-AIMED 2 Dec 2026 (simpler My Home). The board's cards, their progress ring and their decision strip are
+  // retired (map card: one number, "N need you"). The rule kept for the Yours list: unknown ≠ zero. Home does not
+  // re-count what needs you with a zero-seeding read; until the event's own Today count has a shared reader, the row's
+  // figure is NOT MEASURED and travels as null, which the row does not draw (never a 0).
   const here = dirname(fileURLToPath(import.meta.url));
   const src = stripComments(readFileSync(join(here, '../app/(hub)/dashboard/page.tsx'), 'utf8'));
-  // The plan's progress: THE ONE LIST's reader, which answers null on a refusal (`the-plan-is-one-list.test.ts`).
-  assert.match(src, /await readPlanningProgress\(supabase, e\.event_id,/);
-  assert.match(src, /if \(p === null\) return \[e\.event_id, \{ pct: null, overdue: null, failed: true \}\];/);
-  assert.match(src, /readEventDecisionCounts\(\s*supabase,[\s\S]{0,80}?\)\.catch\(\(\) => null\)/);
-  assert.match(src, /readEventUnreadCounts\(supabase\)\.catch\(\(\) => null\)/);
   assert.doesNotMatch(
     src,
     /fetchEventDecisionCounts|fetchEventUnreadCounts|fetchChecklistItems/,
-    'the board went back to a read that turns a refusal into zeros',
+    'Home went back to a read that turns a refusal into zeros',
   );
-  // null summary → the card's couldn't-load row (never on an invited card).
-  assert.match(src, /if \(stance === 'invited'\) return undefined;\s*if \(summary === null\) return \{ count: null \};/);
-  // a failed checklist read → the ring's couldn't-load, not a vanished ring.
-  assert.match(src, /pct: ringUnknown \? null : showRing/);
-  const mounts = src.match(/progressFailed=\{progressFailed\.has\(event\.event_id\)\}/g) ?? [];
-  assert.equal(mounts.length, 5, 'a shelf does not pass its failed-progress flag to its cards');
+  assert.match(src, /needYou: (null|[a-zA-Z]+\.get\(e\.event_id\) \?\? null),/, 'a Yours row’s "need you" is no longer null-when-unread');
+  assert.doesNotMatch(src, /needYou: 0\b|needYou: [^,\n]*\?\? 0\b/, 'a Yours row says nothing needs you off a read that never completed');
 });

@@ -3,18 +3,24 @@ import {
   Armchair,
   BedDouble,
   CalendarClock,
+  CalendarHeart,
   Camera,
+  CarFront,
   ChefHat,
   Church,
   Clock,
   FileCheck2,
+  Flower2,
+  Footprints,
   HandHeart,
   HardHat,
   ListChecks,
   ListOrdered,
+  MapPinned,
   Mic,
   Music,
   PackageCheck,
+  PartyPopper,
   PenLine,
   QrCode,
   Ruler,
@@ -31,6 +37,7 @@ import {
   Truck,
   Users,
   UsersRound,
+  UtensilsCrossed,
 } from 'lucide-react';
 import type { DayOfModuleId } from '@/lib/vendor-dayof-modules';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
@@ -95,6 +102,14 @@ const TOOL_ICON: Record<DayOfModuleId, Icon> = {
   chair_schedule: Armchair,
   reservation_slots: Clock,
   brackets_and_scoring: Trophy,
+  pick_up_times_and_routes: CarFront,
+  itinerary: MapPinned,
+  serving_times: UtensilsCrossed,
+  remembrance_schedule: Flower2,
+  march_cue_sheet: Music,
+  rehearsal_and_cues: Footprints,
+  reveal_cue: PartyPopper,
+  wellness_plan: CalendarHeart,
 };
 
 export type DayCount = { key: string; value: string; word: string; href?: string; hot?: boolean };
@@ -135,8 +150,9 @@ export function EventDayBody({
   showRunOfShow: boolean;
   /** The Wedding March (read-only), or null when nobody walks / it is not this trade's. */
   march: ReactNode;
-  /** The headcount row (attending of invited), or null when the module is off. */
-  headcount: { attending: number; invited: number } | null;
+  /** The headcount row (attending of invited), `'unread'` when the brief read failed (A6-21: never "0 / 0"), or null when
+   *  the module is off. */
+  headcount: { attending: number; invited: number } | 'unread' | null;
   tools: readonly DayTool[];
   /** The hub tools switched on for this booking, drawn inline by their templates (23 Nov), or null for none. */
   hubTools?: ReactNode;
@@ -222,8 +238,8 @@ export function EventDayBody({
                   {headcount ? (
                     <PartRow
                       icon={Users}
-                      title={`${formatCount(headcount.attending)} / ${formatCount(headcount.invited)}`}
-                      sub="attending · pulled live from RSVPs"
+                      title={headcount === 'unread' ? '—' : `${formatCount(headcount.attending)} / ${formatCount(headcount.invited)}`}
+                      sub={headcount === 'unread' ? 'couldn’t load the headcount · try again in a moment' : 'attending · pulled live from RSVPs'}
                       mark="headcount"
                     />
                   ) : null}

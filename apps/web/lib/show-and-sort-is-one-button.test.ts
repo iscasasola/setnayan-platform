@@ -8,9 +8,10 @@
  *       (`ListFilter`), and no hand-drawn sort icon;
  *   2 · the dot (mulberry, top-right) is drawn ONLY when something is not the default; the name is "Show and sort",
  *       and "Show and sort · changed" with the dot;
- *   3 · the four lists wear it — Guests › List, Guests › Map, Suppliers › Find, Clients — each on its ONE button, fed
+ *   3 · the lists wear it — Guests › List, Guests › Map, Clients (Suppliers › Find left 3 Dec: the grid has none) — each on its ONE button, fed
  *       by that list's own shipped "is anything not the default" measure;
- *   4 · each of those rows seats exactly ONE control after the search — never two pills;
+ *   4 · each of those rows seats exactly ONE control after the search — never two pills (Guests adds a look round,
+ *       Clients a month round — owner-drawn amendments);
  *   5 · it is the thumb row's 44 round — the same circle the search rests as — never a pill, never under 44 px.
  *
  * Sabotage — run 2026-11-19, each red then restored: `<SlidersHorizontal …>` → `<Filter …>` in sort-face.tsx (1) ·
@@ -46,8 +47,8 @@ const G = 'app/dashboard/[eventId]/guests/_components/';
 const SCREEN = read(`${G}guests-screen.tsx`);
 const SHEET = read(`${G}guests-filter-sheet.tsx`);
 const MENU = read(`${G}guests-filter-menu.tsx`);
-const FIND_MENU = read('app/dashboard/[eventId]/vendors/_components/find-sort-menu.tsx');
-const FIND_ROW = read('app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx');
+// Owner 3 Dec: retire the old bench. Suppliers › Find is the grid now — the approved drawing
+// (`suppliers_simplest_2026-12-02` S1) gives it a search and a category menu, no Show-and-sort — so it left this set.
 const CLIENTS = read('app/vendor-dashboard/customers/_components/clients-show-sort.tsx');
 const CLIENTS_PAGE = read('app/vendor-dashboard/customers/page.tsx');
 
@@ -86,7 +87,7 @@ test('2 · the dot only when something is not the default — and the name says 
   assert.equal(sortLabel(true), 'Show and sort · changed');
 });
 
-test('3 · the four lists wear it, each on its one button, from its own measure', () => {
+test('3 · the three lists wear it, each on its one button, from its own measure', () => {
   // Guests › List — the sheet's opener.
   assert.match(SHEET, /const on = guestsFilterIsOn\(props\.filter, 'list'\) \|\| Boolean\(props\.plus\?\.value\) \|\| Boolean\(props\.asking\?\.on\) \|\| Boolean\(props\.pax\?\.value\);/);
   assert.match(SHEET, /aria-label=\{sortLabel\(on\)\}[\s\S]{0,400}<SortFace on=\{on\} \/>/, 'Guests › List does not wear the face');
@@ -94,13 +95,10 @@ test('3 · the four lists wear it, each on its one button, from its own measure'
   assert.match(MENU, /label: word \? sortLabel\(alsoOn \|\| guestsFilterIsOn\(filter, view\)\) : label,/);
   assert.match(MENU, /face: word \? <SortFace on=\{alsoOn \|\| guestsFilterIsOn\(filter, view\)\} \/> : <FilterFace/);
   assert.match(SCREEN, /const arrangeMenu: ThumbMenu = guestsFilterMenu\(\{[\s\S]{0,200}\bword: true,/, 'Guests › Map does not wear the face');
-  // Suppliers › Find.
-  assert.match(FIND_MENU, /label: sortLabel\(narrowing > 0 \|\| reordered\),/);
-  assert.match(FIND_MENU, /face: <SortFace on=\{narrowing > 0 \|\| reordered\} \/>,/, 'Suppliers › Find does not wear the face');
   // Clients.
   assert.match(CLIENTS, /const on = applied > 0;/);
   assert.match(CLIENTS, /aria-label=\{sortLabel\(on\)\}[\s\S]{0,400}<SortFace on=\{on\} \/>/, 'Clients does not wear the face');
-  for (const [name, src] of [['guests-filter-sheet', SHEET], ['find-sort-menu', FIND_MENU], ['clients-show-sort', CLIENTS]] as const) {
+  for (const [name, src] of [['guests-filter-sheet', SHEET], ['clients-show-sort', CLIENTS]] as const) {
     assert.doesNotMatch(src, /FilterFace|ListFilter|\bFilter\b[^a-zA-Z]*from 'lucide-react'/, `${name} still draws the old face`);
   }
 });
@@ -111,17 +109,20 @@ test('4 · each row seats exactly ONE control after the search — never two pil
     assert.ok(at >= 0, `the row “${start.replace(/\s+/g, ' ')}” moved — re-aim this guard`);
     return src.slice(at, src.indexOf('\n', src.indexOf('right=', at)));
   };
-  // 🎚 Amended 20 Nov 2026 (Guests redesign § 8, owner "Yes, your picks"): Guests' row gains ONE look round before the
-  // button — *"Thumb row gains one round on Guests and Seats: search · (zoom on 2D) · look · Show and sort. This amends the
-  // approved row in section 2."* Still exactly one Show-and-sort control; the look round is the only other seat.
-  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{lookMenu \? \[lookMenu, \{ node: filterSheet \}\] : \[\{ node: filterSheet \}\]\}/, 'Guests › List seats more than its look round and its one button');
-  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests-map"'), /right=\{lookMenu \? \[lookMenu, arrangeMenu\] : \[arrangeMenu\]\}/, 'Guests › Map seats more than its look round and its one button');
-  assert.match(seats(FIND_ROW, '<ThumbRow\n        name="suppliers-find"'), /right=\{sortMenu \? \[sortMenu\] : \[\]\}/, 'Suppliers › Find seats more than its one button');
+  // 🎚 Amended 1 Dec 2026 (simpler event dashboard, frame G1 — owner "Approve it"): Guests' List · Map round left the thumb
+  // row for Show & sort's "Look: List · Map". *"The thumb row's List/Map button leaves, so the thumb row is 🔍 · sliders."*
+  // (The 20 Nov look round stays on Seats only: List · 2D · 3D.)
+  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{\[\{ node: filterSheet \}\]\}/, 'Guests › List seats more than its one button');
+  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests-map"'), /right=\{\[arrangeMenu\]\}/, 'Guests › Map seats more than its one button');
   const at = CLIENTS_PAGE.indexOf('<ThumbRow\n            name="customers"');
   const row = CLIENTS_PAGE.slice(at, CLIENTS_PAGE.indexOf('\n          />', at));
   assert.ok(at >= 0 && row.includes('right={['), 'the Clients row moved — re-aim this guard');
-  assert.equal((row.slice(row.indexOf('right={[')).match(/\bnode: \(/g) ?? []).length, 1, 'Clients seats more than its one button');
-  assert.match(row, /right=\{\[\s*\{\s*node: \(\s*<ClientsShowSort\b/);
+  // 📅 Amended 1 Dec 2026 (five tabs, owner — drawing `supplier_five_tabs_2026-12-01` clients-month): Clients' row gains
+  // ONE month round before the button (the month left the face). Still exactly one Show-and-sort control.
+  const right = row.slice(row.indexOf('right={['));
+  assert.equal((right.match(/\bnode: \(/g) ?? []).length, 2, 'Clients seats more than its month round and its one button');
+  assert.equal((right.match(/<ClientsShowSort\b/g) ?? []).length, 1, 'Clients seats a second Show and sort');
+  assert.match(row, /right=\{\[\s*\{\s*node: \(\s*<ClientsMonthSheet\b[\s\S]*?\{\s*node: \(\s*<ClientsShowSort\b/);
 });
 
 test('5 · it is the thumb row’s 44 round — the search’s own circle — never a pill', () => {

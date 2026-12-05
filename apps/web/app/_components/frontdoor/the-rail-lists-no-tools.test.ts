@@ -41,7 +41,7 @@ const ROUTER = { push() {}, replace() {}, refresh() {}, prefetch() {}, back() {}
 type Who = { signedIn: boolean; shopName: string | null; isAdmin: boolean };
 
 async function railMenu(variant: 'front-door' | 'app' | 'doorway', who: Who, pathname: string): Promise<string> {
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToReadableStream } = await import('react-dom/server');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { FrontDoorShell } = await import('./front-door-shell');
@@ -54,13 +54,18 @@ async function railMenu(variant: 'front-door' | 'app' | 'doorway', who: Who, pat
     } as unknown as React.ComponentProps<typeof FrontDoorShell>,
     React.createElement('div', null, 'page'),
   );
-  const html = renderToStaticMarkup(
+  // 2026-12-02: the signed-in account tabs load with next/dynamic (kept out of the Maker's first load), so a
+  // synchronous render paints their Suspense fallback only. Wait for everything lazy, as the real SSR does, so this
+  // guard still reads every row a person sees — the floor below stays where it was.
+  const stream = await renderToReadableStream(
     React.createElement(
       AppRouterContext.Provider,
       { value: ROUTER as never },
       React.createElement(PathnameContext.Provider, { value: pathname }, shell),
     ),
   );
+  await stream.allReady;
+  const html = await new Response(stream).text();
   const at = html.indexOf('id="fd-sections-rail"');
   assert.ok(at > 0, 'the shell painted no rail — this guard is reading the wrong markup');
   const nav = html.slice(at, html.indexOf('</nav>', at));
@@ -273,22 +278,26 @@ test('the small print is two labelled columns — Company and Legal, one link ea
 
 
 test('signed in the rail is your own rows and one Features row — no find row', async () => {
-  // 🏠 HOME IS THE PROFILE (owner 11 Nov 2026): Home · Discover, in the bar's order — Home's sections (Events · People ·
-  // Shop · Memories) are small doors under the Home row — then the fine print: HQ for an admin, and Features.
+  // 🏠 UNIHOME v5 (owner-approved 23 Nov 2026, DECISION_LOG "UNIHOME v5 APPROVED"; it amends 11 Nov "HOME IS THE
+  // PROFILE"): the ☰ is Home with its five places under it, in page order — Events · Shop · People · Memories ·
+  // Discover, each landing on its part of Home — then the fine print: HQ for an admin, and Features. Discover is the last
+  // part of Home, so a signed-in rail has no Discover row of its own.
   const rows = await railRows('app', { signedIn: true, shopName: 'Lab Florals', isAdmin: true }, '/dashboard');
   assert.deepEqual(
     rows.map((r) => `${r.label} ${r.href}`),
     [
+      // ➕ On Home the rail's top carries "Create an event" (no `fd-label-text`: it is a button, not a row).
+      ' /dashboard/create-event',
       'Home /dashboard',
-      'Events /dashboard',
+      // 🔁 MY HOME SIMPLER (owner 2 Dec 2026, drawing frame 9): the bar's own doors — People · Memories (`?seg=`, the
+      // query is not shown here) · Discover's own door. Events and Shop left the ☰.
       'People /dashboard',
-      'Shop /dashboard',
       'Memories /dashboard',
       'Discover /',
       'Setnayan HQ /admin',
       'Features /features',
     ],
-    'signed in = Home (Events · People · Shop · Memories) · Discover · HQ · Features (owner 11 Nov 2026, "HOME IS THE PROFILE")',
+    'signed in = Home (People · Memories · Discover) · HQ · Features (MY HOME SIMPLER, 2 Dec 2026)',
   );
   const links = await rail('app', { signedIn: true, shopName: 'Lab Florals', isAdmin: true }, '/dashboard');
   assert.ok(!links.includes('/explore'), 'a signed-in rail grew a find row again');

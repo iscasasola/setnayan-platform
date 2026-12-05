@@ -4,7 +4,9 @@
  * well"; prototype `first_run_you_and_next_steps_2026-10-21.html`; controller decisions, owner may veto).
  *
  * The properties held here (each sabotaged RED, then restored — see the PR body):
- *   1. EVERY FIRST-RUN SCREEN CARRIES THE SHIPPED WORDMARK: sign-up, the You card, "What do you need?" (the
+ *   1. EVERY FIRST-RUN SCREEN CARRIES THE SHIPPED BRAND: sign-up (since 24 Nov 2026 the forming MARK, `FormingMark`,
+ *      owner DECISION_LOG "Sign in and Create account: simple, dark, a forming logo" — no wordmark line, no eyebrow),
+ *      and the shipped wordmark on the You card, "What do you need?" (the
  *      generic wizard and the Get-together form), and the open-shop wizard (one line above its four segments, so
  *      on every step) draw `FirstRunBrand` — which is the shipped `Wordmark`, never a redraw. The event-type picker
  *      draws NONE: it sits under the account bar, whose top bar already shows the mark + "Setnayan" at every
@@ -35,8 +37,12 @@ test('1 · every first-run screen draws the shipped wordmark', () => {
   const brand = read('app/_components/first-run-brand.tsx');
   assert.match(brand, /import \{ Wordmark \} from '\.\/brand-marks';/, 'FirstRunBrand is not the shipped Wordmark');
   assert.match(brand, /<Wordmark size=\{size\}/);
+  // Create account wears the forming mark at its head (24 Nov 2026), above its one title — never also the wordmark line.
+  const signup = read('app/signup/page.tsx');
+  assert.match(signup, /<FormingMark\b/, 'app/signup/page.tsx has no Setnayan mark');
+  assert.ok(signup.indexOf('<FormingMark') < signup.indexOf('className="hr-ov-title"'), 'the mark is not above the title');
+  assert.doesNotMatch(signup, /<FirstRunBrand\b/, 'one brand per card — the forming mark replaced the wordmark line');
   for (const f of [
-    'app/signup/page.tsx',
     'app/signup/you/_components/you-card.tsx',
     'app/onboarding/[type]/_components/generic-onboarding.tsx',
     'app/onboarding/simple/page.tsx',
@@ -49,8 +55,8 @@ test('1 · every first-run screen draws the shipped wordmark', () => {
   assert.ok(wiz.indexOf('<FirstRunBrand') > 0 && wiz.indexOf('<FirstRunBrand') < wiz.indexOf('role="progressbar"'), 'the brand line is inside one step');
   // The onboarding header no longer hand-draws a copy of the mark.
   assert.doesNotMatch(read('app/onboarding/[type]/_components/generic-onboarding.tsx'), /fill="#cb9e4b"/, 'a hand-drawn mark is back');
-  // The sign-up and You cards put it ABOVE the eyebrow.
-  for (const f of ['app/signup/page.tsx', 'app/signup/you/_components/you-card.tsx']) {
+  // The You card puts it ABOVE the eyebrow.
+  for (const f of ['app/signup/you/_components/you-card.tsx']) {
     const s = read(f);
     assert.ok(s.indexOf('<FirstRunBrand') < s.indexOf('className="hr-ov-eyebrow"'), `${f}: the brand line is not above the eyebrow`);
   }
@@ -104,8 +110,9 @@ test('3 · the welcome shows once, and is not one of the steps', () => {
   const steps = TOURS.host_spotlight_v1.spotlight!.steps;
   const welcome = steps.filter((s) => s.welcome);
   assert.equal(welcome.length, 1, 'the host tour has no (or two) welcome steps');
-  // The Next card is gone (owner-approved 2026-10-24); the welcome rings Home's control row, the widgets it opens.
-  assert.equal(welcome[0]!.anchor, 'home-tiles', 'the welcome does not ring Home\'s widgets');
+  // The Next card is gone (owner-approved 2026-10-24) and the control row left Today (1 Dec 2026): the welcome rings
+  // "Needs you today", the list that took over the tiles' job.
+  assert.equal(welcome[0]!.anchor, 'home-today', 'the welcome does not ring Today\'s list');
   assert.match(welcome[0]!.title, /\{name\}/);
   const i = steps.indexOf(welcome[0]!);
   assert.equal(steps[i + 1]!.title, 'Start here, every time', 'the shipped step does not follow the welcome');
@@ -160,5 +167,9 @@ test('4 · "Then" is the rail’s next two steps, then the approval', () => {
   // top of Today (`SupplierSetupScreen`); when that screen could not load, the rail's current step is a Needs-you row
   // (the door it was), so the road is never lost.
   assert.match(view, /setupStep: input\.setupDrawn \? null : setupStep,/, 'the setup step is lost when the six steps are not drawn');
-  assert.match(read('app/vendor-dashboard/page.tsx'), /setupDrawn: setup !== null,/, 'the page does not say whether the six steps are drawn');
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the six-step screen (`SupplierSetupScreen`); setup is ROWS on the one list
+  // (`todaySetupRows`), so the page says the steps are NOT drawn and the rail's current step stays a Needs-you row.
+  const today = read('app/vendor-dashboard/page.tsx');
+  assert.match(today, /setupDrawn: false,/, 'the page does not say the six steps are not drawn');
+  assert.ok(!/<SupplierSetupScreen\b/.test(today), 'the six-step screen is back on Today');
 });

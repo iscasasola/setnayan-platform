@@ -29,6 +29,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { Rise, RoomGlide } from '@/app/_components/plan3d/room-glide';
 import * as THREE from 'three';
 import { usePlan3dRoom, PLAN3D_SHARED_ROOM_ENABLED, type LocalPlayer } from '@/app/_components/plan3d/use-plan3d-room';
 import { RemotePlayers, LocalMoveBroadcaster } from '@/app/_components/plan3d/plan3d-remote-players';
@@ -65,6 +66,8 @@ import {
   guestAttireColor,
   type Lab3DFloor,
   type Lab3DTable,
+  type VenueSceneTable,
+  venueSceneTable,
   type Lab3DPalette,
   type Lab3DSceneObject,
   type Lab3DBooth,
@@ -116,6 +119,7 @@ import { sanitizeReceptionDesign, sel } from '@/lib/reception-scene';
 import { coldSparkFrame, coldSparkObstacles } from '@/app/_components/plan3d/kit/entrance-tunnel';
 import { SERPENTINE_TOP_GEO } from '@/app/_components/plan3d/kit/serpentine-top';
 import { formatCount } from '@/lib/format-number';
+import { youAreAtWords } from '@/lib/venue-your-table';
 import { canvasDpr } from '@/lib/phone-gpu-budget';
 import { usePhoneGpu, useWebglContextLost, ContextLostNotice } from '@/app/_components/plan3d/phone-gpu-budget';
 
@@ -135,7 +139,8 @@ export type VenueScene = {
     entrance: { enabled: boolean; xPct: number; yPct: number; kind?: 'door' | 'tunnel'; depthM?: number };
     dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number };
   };
-  tables: { id: string; type: string; capacity: number; xPct: number; yPct: number; rotationDeg: number; removedSeats: number[]; linkGroupId?: string | null }[];
+  /** 🪑 `serpentineSides` is joined in server-side (`withSerpentineSides`); absent on an old cached payload → one side. */
+  tables: VenueSceneTable[];
   objects: { kind: string; xPct: number; yPct: number; rotationDeg: number }[];
   /** Vendor booths (v2 payload; absent on an old cached payload → treated as []).
    *  v4 adds `offerings` + a PUBLIC booth-vendor block for the booth card (both
@@ -189,6 +194,8 @@ export type VenueScene = {
    *  every guest who never made one, both of which keep the blob figure. */
   you: {
     table: string;
+    /** The table's NAME, joined server-side by `withYourTableName` (the RPC sends only the public id in `table`). */
+    tableName?: string | null;
     seatNumber: number;
     tablemates: { name: string; seatNumber: number }[];
     avatarConfig?: unknown;
@@ -254,8 +261,8 @@ function GuestTable({
   // Shared placements (seat + facing) — feeds the 2-draw-call InstancedChairs
   // (Wave 2a; same silhouette as the couple lab, replacing the plain cube).
   const chairs = useMemo(
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null),
-    [table.shape, table.capacity, table.linkGroupId],
+    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
+    [table.shape, table.capacity, table.linkGroupId, table.serpentineSides],
   );
   const home = useMemo(() => pctToWorld(table.xPct, table.yPct, room), [table.xPct, table.yPct, room]);
   return (
@@ -496,6 +503,7 @@ function GuestAvatar({
   avatar = null,
   look = null,
   bodyHidden = false,
+  holdRef,
 }: {
   entrance: Vec2;
   target: Vec2;
@@ -539,6 +547,10 @@ function GuestAvatar({
    *  instead of teleporting to the entrance) but draws nothing — there must
    *  only ever be one of you in the room. */
   bodyHidden?: boolean;
+  /** 🚶 Embedded: true while the room is still growing out of the map — the walk waits at the door, so the guest SEES
+   *  their figure cross the room once the camera has landed (owner, 4 Dec 2026: "the 3d version will show their avatar
+   *  walking to their table"). */
+  holdRef?: React.MutableRefObject<boolean>;
 }) {
   const ref = useRef<THREE.Group>(null);
   const path = useRef<Vec2[]>([]);
@@ -615,6 +627,7 @@ function GuestAvatar({
     if (!g) return;
     const p = path.current;
     if (idx.current < p.length - 1) {
+      if (holdRef?.current) return; // still gliding in: wait at the door
       // REDUCED MOTION — complete without animating, the contract every other
       // surface already keeps (the demo teleports, the lab skips the walk, the
       // kit holds STAND_BASE). This surface was the exception: the hook only
@@ -796,13 +809,32 @@ export default function GuestVenue3D({
   scene,
   eventId,
   selfName,
+  embedded = false,
+  paused = false,
+  onLook,
+  walkFrom = 0,
 }: {
   scene: VenueScene;
   /** Event UUID → the shared-room channel scope (slice 8). Absent → single-player. */
   eventId?: string | null;
   /** The viewer's display name for the presence roster (falls back to "Guest"). */
   selfName?: string | null;
+  /**
+   * 🧊 Drawn IN the guest's "Your seat" map (owner-approved drawing "Your seat, 2D and 3D", 4 Dec 2026): the room fills
+   * the map's box, grows out of the map and folds back into it (`RoomGlide`), and leaves the page's own words to say
+   * where they sit (no caption over the room). `/venue` passes nothing and is unchanged.
+   */
+  embedded?: boolean;
+  /** Embedded and folded away: the room stops drawing (no battery spent on a hidden canvas). */
+  paused?: boolean;
+  /** Embedded: the guest started turning the room — the page offers the way back to their seat. */
+  onLook?: () => void;
+  /** 🚶 Embedded: bumped on every fresh way into 3D — the guest's figure starts again at the entrance and walks to their
+   *  table (owner, 4 Dec 2026: "the 3d version will show their avatar walking to their table"). */
+  walkFrom?: number;
 }) {
+  const reduced = usePrefersReducedMotion();
+  const glidingRef = useRef(false);
   // 📱 The phone's 3D budget (`phone-gpu-budget.tsx`, owner 2026-10-29): a capped pixel ratio on a phone, and an honest
   // line instead of a dead canvas when the browser takes WebGL away.
   const phoneGpu = usePhoneGpu();
@@ -877,18 +909,7 @@ export default function GuestVenue3D({
   const bgColor = useMemo(() => archetypeBackground(archetype), [archetype]);
   const tables: Lab3DTable[] = useMemo(
     () =>
-      scene.tables.map((t) => ({
-        id: t.id,
-        label: '',
-        type: t.type,
-        shape: shapeHintFor(t.type),
-        capacity: t.capacity,
-        removedSeats: t.removedSeats ?? [],
-        xPct: t.xPct,
-        yPct: t.yPct,
-        rotationDeg: t.rotationDeg,
-        linkGroupId: t.linkGroupId ?? null,
-      })),
+      scene.tables.map(venueSceneTable),
     [scene],
   );
   // Placed venue fixtures (v2 payload). Scene-object kinds are guarded against
@@ -1033,7 +1054,7 @@ export default function GuestVenue3D({
       if (!seatsWithAvatar || seatsWithAvatar.size === 0) continue;
       const occupied = occByTable.get(t.id);
       if (!occupied || occupied.size === 0) continue;
-      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null);
+      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null, t.serpentineSides ?? 'one');
       const home = pctToWorld(t.xPct, t.yPct, room);
       const tableFaceY = (-t.rotationDeg * Math.PI) / 180;
       const yourSeat = scene.you?.table === t.id ? scene.you.seatNumber : null;
@@ -1072,7 +1093,7 @@ export default function GuestVenue3D({
     for (const t of tables) {
       const occupied = occByTable.get(t.id);
       if (!occupied || occupied.size === 0) continue;
-      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null);
+      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null, t.serpentineSides ?? 'one');
       const home = pctToWorld(t.xPct, t.yPct, room);
       const tableFaceY = (-t.rotationDeg * Math.PI) / 180;
       const yourSeat = scene.you?.table === t.id ? scene.you.seatNumber : null;
@@ -1180,6 +1201,15 @@ export default function GuestVenue3D({
     setSeatReached(false);
     setDanceTarget(false);
   }, [seatTarget]);
+  // 🚶 A fresh way into 3D from the seat page: back to the door, and the walk to their table again.
+  useEffect(() => {
+    if (!walkFrom) return;
+    setTarget(seatTarget);
+    setSeatReached(false);
+    setDanceTarget(false);
+    setSit(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new way in restarts the walk
+  }, [walkFrom]);
   // ANY new destination ends the sit and gives the body back to the walker —
   // a roam tap, a booth, the dance floor. Without this the guest would stand
   // up in two places at once, which is the defect this whole change removes.
@@ -1211,7 +1241,7 @@ export default function GuestVenue3D({
   const stageD = Math.max(1, (floor.stage.hPct / 100) * room.d);
 
   return (
-    <div className="relative h-[82vh] w-full overflow-hidden rounded-2xl bg-[#0c0e14]">
+    <div className={`relative w-full overflow-hidden ${embedded ? 'h-full' : 'h-[82vh] rounded-2xl'}`} style={{ background: bgColor }}>
       {webgl.lost ? <ContextLostNotice onRetry={webgl.retry} /> : null}
       {!webgl.lost ? (
       <Canvas
@@ -1219,6 +1249,7 @@ export default function GuestVenue3D({
         shadows
         dpr={canvasDpr(phoneGpu, 1.5)}
         onCreated={webgl.onCreated}
+        frameloop={paused ? 'never' : 'always'}
         camera={{ position: [0, room.d * 1.05 + 6, room.d * 0.95 + 6], fov: 42 }}
         gl={{ ...RECOMMENDED_TONEMAP }}
       >
@@ -1240,6 +1271,8 @@ export default function GuestVenue3D({
           <StringLights room={room} palette={palette} quality="low" />
         ) : null}
 
+        {/* 🧊 Embedded on "Your seat", these layers rise out of the map in order (room, tables, guests); on /venue they stand at full height. */}
+        <Rise layer={0}>
         {/* Wave 2b: archetype room shell (garden / chapel / barn / …), reduced
             decor set at 'low' quality for phones. */}
         <VenueShell archetype={archetype} room={room} palette={palette} quality="low" />
@@ -1346,7 +1379,9 @@ export default function GuestVenue3D({
             payload carries no monogram source); raycast is off inside the
             component so tap-to-roam passes through to the floor beneath. */}
         <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} />
+        </Rise>
 
+        <Rise layer={1}>
         {tables.map((t) => {
           const table = (
             <GuestTable
@@ -1388,14 +1423,18 @@ export default function GuestVenue3D({
             <group key={t.id}>{table}</group>
           );
         })}
+        </Rise>
 
+        <Rise layer={3}>
         {/* The anonymous seated crowd, one instanced batch for the whole room
             (in the same world space as the tables above). Photo seats + the
             viewer's own seat stay individual inside each GuestTable. */}
         <InstancedSeatedCrowd seats={crowdSeats} quality="low" />
         {/* C6 — the seats whose guests made an avatar, as their chibis. */}
         <InstancedChibiCrowd seats={chibiSeats} />
+        </Rise>
 
+        <Rise layer={0}>
         {/* Placed venue fixtures — objects · booths · signs · cocktail room.
             quality 'low' (this surface is the phone walk) bakes every booth
             template's staff mascots to their held clip pose — a 10-booth
@@ -1424,6 +1463,7 @@ export default function GuestVenue3D({
           quality="low"
           archetype={archetype}
         />
+        </Rise>
 
         {/* Invisible per-booth tap targets over the (shared) BoothMesh visuals —
             tapping opens the vendor card. Kept separate from VenueFixtures so
@@ -1462,6 +1502,7 @@ export default function GuestVenue3D({
           );
         })}
 
+        <Rise layer={3}>
         {/* The guest's own seat is TAPPABLE in roam: a soft pulsing halo as the
             affordance (plus a hover cursor on desktop); tapping walks the avatar
             back via the same around-the-table seat approach. */}
@@ -1485,6 +1526,8 @@ export default function GuestVenue3D({
 
         {target ? (
           <GuestAvatar
+            key={walkFrom}
+            holdRef={embedded ? glidingRef : undefined}
             entrance={entrance}
             target={target}
             seat={youSeat}
@@ -1558,6 +1601,7 @@ export default function GuestVenue3D({
             }
           </SitController>
         ) : null}
+        </Rise>
 
         {/* Shared room (slice 8): broadcast my walk + render other online guests'
             characters. Both no-op / render nothing when the flag is off or I'm
@@ -1569,8 +1613,19 @@ export default function GuestVenue3D({
           </>
         ) : null}
 
+        {embedded ? (
+          <RoomGlide
+            room={room}
+            reduced={reduced}
+            glidingRef={glidingRef}
+            rest={() => new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)}
+            layerAttr="data-your-seat-3d"
+            roomBox="[data-your-seat-room]"
+          />
+        ) : null}
         <OrbitControls
           makeDefault
+          onStart={embedded ? onLook : undefined}
           enableDamping
           dampingFactor={0.08}
           minDistance={6}
@@ -1598,12 +1653,13 @@ export default function GuestVenue3D({
         </div>
       ) : null}
 
-      {/* HUD */}
+      {/* HUD — on /venue only; embedded, the page above already says where they sit. */}
+      {embedded ? null : (
       <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
         <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-center text-sm text-white backdrop-blur-md">
           {scene.you ? (
             <>
-              <p className="font-medium">You&rsquo;re at {scene.you.table}</p>
+              <p className="font-medium">You&rsquo;re at {youAreAtWords(scene.you)}</p>
               {scene.you.tablemates.length > 1 ? (
                 <p className="mt-0.5 text-xs text-white/75">
                   With {scene.you.tablemates.map((m) => m.name).slice(0, 6).join(' · ')}
@@ -1619,6 +1675,7 @@ export default function GuestVenue3D({
           )}
         </div>
       </div>
+      )}
 
       {/* Booth vendor card (bottom sheet / side drawer) — shared overlay chrome. */}
       <BoothVendorCard booth={openBooth} onClose={() => setOpenBooth(null)} onWalkTo={walkToBooth} />

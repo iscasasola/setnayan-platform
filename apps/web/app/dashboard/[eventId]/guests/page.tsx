@@ -9,14 +9,14 @@ import { Suspense } from 'react';
 import { after } from 'next/server';
 import { markReplyNoticesSeen } from '@/lib/rsvp-push.server';
 import { guestsSettingsHref, isSettingsRowKey } from '@/lib/event-settings-record';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
 import { fetchEventViewer, isDelegateWithoutArea, viewerAreaLevel, type EventViewer } from '@/lib/event-viewer.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveProfileByEvent, resolveRoleSetKeyForEvent, surfaceEnabled } from '@/lib/event-type-profile';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
-import { isSessionCookieName } from '@/lib/appearance';
+import { isLiveSessionCookie } from '@/lib/appearance';
 import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { sharedJoinLinkState } from '@/lib/shared-join-link';
 import {
@@ -111,9 +111,9 @@ import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER } from '@/lib/host-page-tours';
 import { loadGuestHelperCard } from '@/lib/guest-helper-card.server';
 import { quickAddTips } from '@/lib/quick-add-tips';
 import { tableWords } from '@/lib/table-words';
-import { readInviteTagsByGuest } from '@/lib/guest-chapter-invites';
+import { readInviteTagsByGuest, readInvitedModel } from '@/lib/guest-chapter-invites';
 import { AddGuestSheet, OpenAddGuestTextButton } from './_components/add-guest-sheet';
-import { GuestsExample } from './_components/guests-example';
+import { tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 
 /** The guest list's event columns: its own, and every one of the ONE clock's (`EVENT_CLOCK_COLUMNS`, lib/event-clock.ts)
  *  for "has this happened". Typed out so the held-row guard can read it; `lib/the-event-has-one-clock.test.ts` holds
@@ -349,8 +349,10 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     (`the-guests-page-asks-once.test.ts`). It only answers "is anybody signed in at all"; WHO is signed in is still
     `getCurrentUser()` (verified) below, and every read is still RLS-checked against the verified token.
     Guard: `the-guests-page-asks-once.test.ts` test 6.
+    🧹 A NAME IS NOT A SESSION (live fault, 21 Nov): a session the middleware could not refresh is left as the cookie's
+    name with an EMPTY value, so the check asks for a value too (`isLiveSessionCookie`). Guard: test 6b.
   */
-  if (!(await cookies()).getAll().some((c) => isSessionCookieName(c.name))) {
+  if (!(await cookies()).getAll().some(isLiveSessionCookie)) {
     redirect(loginRedirectPath(`/dashboard/${eventId}/guests`));
   }
 
@@ -577,6 +579,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     eventPapic,
     storeShell,
     inviteTagsByGuest,
+    invitedModel,
   ] = await Promise.all([
     userRead,
     roleSetKeyRead,
@@ -593,8 +596,23 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     storeShellRead,
     // 🏷 "After party only" — the rows of guests taken off part of the day (owner 2026-11-02, "Invited to").
     readInviteTagsByGuest(supabase, eventId),
+    // 🎉 The "Invited to" filter's model — the event's chapters or the five words, as the guest card draws them.
+    readInvitedModel(supabase, eventId),
   ]);
   if (!user) redirect('/login');
+  /*
+    🚪 A NON-HOST GETS THE LAYOUT'S ANSWER, NEVER A CRASH (live fault 4 Dec, SERVER_THROWN ×5 on 76b9e93: "Not a host of
+    event … an entitlement read is refused"). Next renders the event layout and this page SIDE BY SIDE, so the layout's
+    gate (`notFound()` for a stranger, the Event Hub for an invited guest) does not stop this function: a signed-in
+    person on an old link drew the whole page, and the Seats room (`seating-room.tsx`) and the invite panels then asked
+    the host-only entitlement client and THREW. The page now asks the SAME host question that client asks
+    (`viewer.hostsEvent` = `viewerHostsEvent`'s rule: a couple or coordinator member, or an accepted seat — a co-host or
+    helper IS a host there, so every co-planner keeps the list) from the viewer's own membership and seat reads — no
+    new trip — and answers a non-host with `notFound()`, the layout's own answer; the layout's Event Hub redirect still
+    wins for an invited guest.
+    Guard: `the-guests-page-asks-once.test.ts` (a stranger).
+  */
+  if (!viewer.hostsEvent) notFound();
   if (isDelegateWithoutArea(viewer, 'guest_list')) {
     redirect(`/dashboard/${eventId}/hosts`);
   }
@@ -628,7 +646,17 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   const groups = groupsRead.groups;
   const membershipsMap = membershipsRead.memberships;
   const assignments = assignmentsRead.value;
-  const tables = tablesRead.value;
+  // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts), worked out from
+  // what this page already read — its groups, memberships, seats and guests — so nothing is asked twice: the seat
+  // column, the Seat sort, roster search and the table picker all say the name the table wears.
+  const tables = withDisplayNames(
+    tablesRead.value,
+    tableDisplayNames(tablesRead.value, assignmentsRead.value, {
+      labels: groupsRead.groups.map((g) => ({ group_id: g.group_id, label: g.label })),
+      members: [...membershipsRead.memberships].flatMap(([guest_id, ids]) => ids.map((group_id) => ({ guest_id, group_id }))),
+      broughtBy: guestsRead.rows.map((g) => ({ guest_id: g.guest_id, plus_one_of_guest_id: g.plus_one_of_guest_id ?? null })),
+    }),
+  );
   const floorPlan = floorPlanRead.measured ? floorPlanRead.plan : null;
   const sideReads = {
     groups: groupsRead.measured && membershipsRead.measured,
@@ -1141,6 +1169,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       tablesMeasured={tablesRead.measured}
       tableByGuest={tableByGuest}
       inviteTagByGuest={inviteTagsByGuest ?? {}}
+      invitedModel={invitedModel}
       notCountedByGuest={notCountedByGuest}
       paxServices={paxServices}
       paxRefused={!notCountedList}
@@ -1809,9 +1838,6 @@ function EmptyState({
       <div className="mt-4 flex justify-center">
         <OpenAddGuestTextButton label={finished ? 'Add someone who came' : 'Add a guest'} />
       </div>
-      {/* 👻 THE EMPTY LOOK (Build 5 Lane H): the roster on sample rows, greyed under "Example" — only here, after the read
-          was MEASURED and came back with nobody; not for a day that is over (nobody plans a list for it any more). */}
-      {finished ? null : <GuestsExample />}
     </div>
   );
 }

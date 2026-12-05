@@ -40,7 +40,6 @@ const BARE: Readonly<Record<string, number>> = {
   'open-shop/_components/service-cards.tsx › Specialties': 1,
   '_components/service-picker.tsx › ServicePicker': 2,
   '_components/service-picker.tsx › CategoryTiles': 1,
-  'open-shop/_components/services-at-events.tsx › ServicesAtEvents': 1,
 };
 
 const START = /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+([A-Z]\w*)\s*[(<]|const\s+([A-Z]\w*)\s*(?::[^=]+)?=)/gm;

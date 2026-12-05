@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordSignupSource } from '@/lib/signup-source.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { stampLastLogin } from '@/lib/login-activity';
@@ -143,6 +144,11 @@ export async function GET(request: NextRequest) {
         .eq('user_id', userId)
         .maybeSingle();
       accountType = profile?.account_type ?? null;
+      // 🎯 A Google / Apple account made just now names its ad (first-touch cookie). Only a brand-new account: a sign-in
+      // by an established one must never be stamped with this browser's cookie.
+      if (isBrandNewAccount({ createdAt: data.user?.created_at, now: Date.now() })) {
+        await recordSignupSource(userId);
+      }
 
       // OAuth vendor signup: signInWithOAuth can't seed the account_type metadata
       // the trigger reads, so a vendor signing up via Google/Apple lands as

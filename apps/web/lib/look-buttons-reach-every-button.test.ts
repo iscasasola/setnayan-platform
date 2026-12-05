@@ -145,7 +145,7 @@ test('(2) a Buttons choice reaches the rendered Reply button’s CSS', async () 
   const rsvp = raw('app/[slug]/_components/rsvp-widget.tsx');
   // (`ReplySubmit` IS the shared `SubmitButton`, told when the reply card's own form is sending — reply-form.tsx.)
   assert.match(rsvp, /<ReplySubmit className="button-primary[^"]*" pendingLabel="Sending…">\s*Send my reply/, 'the RSVP’s send button is not a shared button');
-  assert.match(raw('app/[slug]/_components/reply-form.tsx'), /return <SubmitButton \{\.\.\.props\} pending=\{sending \?\? undefined\} \/>;/, 'the reply card’s button is no longer the shared button');
+  assert.match(raw('app/[slug]/_components/reply-form.tsx'), /<SubmitButton\s+\{\.\.\.props\}[^>]*pending=\{sending \?\? undefined\}\s*\/>/, 'the reply card’s button is no longer the shared button');
   assert.match(rsvp, /data-rsvp-answer=""\s*className=\{RSVP_ANSWER_CLASS\['reply-card'\]\}/, 'the RSVP answers carry no hook');
   // …and so does every later two-choice question on the card (owner's live walk 2026-10-12: the tagging question's
   // answers carried none, so Look › Buttons never reached screen 2).
@@ -305,6 +305,8 @@ test('(6) Look › Buttons is the Reply button in THREE shapes — no "Default";
   const READS: Record<string, [number, string]> = {
     house: [4, 'rounded'], abaca: [6, 'rounded'], vintage: [2, 'rounded'], gatsby: [4, 'rounded'], cyber: [8, 'rounded'],
     galeriya: [999, 'pill'], cinderella: [999, 'pill'], velvet: [999, 'pill'], whimsical: [999, 'pill'], regency: [999, 'pill'],
+    // 23 Nov, themes batch 1 (each corner from its sheet, `prototypes/maker_themes_redraw_2026-11-23/batch1/`).
+    perlas: [999, 'pill'], waling: [999, 'pill'], capiz: [4, 'rounded'], hagdan: [999, 'pill'], solihiya: [4, 'rounded'],
   };
   assert.deepEqual(HUB_THEMES.map((t) => t.id).sort(), Object.keys(READS).sort(), 'a theme was added or removed — say what its own button reads as');
   assert.deepEqual([...HUB_BUTTON_SHAPES_OFFERED], ['square', 'rounded', 'pill']);

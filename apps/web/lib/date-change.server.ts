@@ -19,6 +19,7 @@ import {
   type DateChangeView,
   type SupplierDateAnswer,
 } from '@/lib/date-change';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * date-change.server.ts — THE CLASHING-DATE FLOW, SERVER HALF (owner 2026-10-01;
@@ -481,7 +482,7 @@ export async function afterDateApplied({
       .from('event_vendors')
       .select('marketplace_vendor_id')
       .eq('event_id', eventId)
-      .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete'])
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
       .not('marketplace_vendor_id', 'is', null);
     const vps = [...new Set(((booked ?? []) as Array<{ marketplace_vendor_id: string }>).map((b) => b.marketplace_vendor_id))];
     const users = await supplierUserIds(admin, vps);

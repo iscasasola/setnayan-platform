@@ -3,6 +3,7 @@ import Link from 'next/link';
 // storage limitation binds us to the period we DECLARE — so the sentence below
 // renders the same constant the sweep deletes by. Two hand-typed numbers
 // agreeing today is how `llms.txt` drifted for three weeks with green CI.
+import { BRAND_OG_IMAGES } from '@/lib/brand-og';
 import { CONNECTION_REQUEST_RETENTION_DAYS } from '@/lib/connection-request-expiry-core';
 import { DB_BACKUP_RETENTION_DAYS, ERROR_LOG_RETENTION_DAYS } from '@/lib/rule-constants';
 // The sign-in button's own words, so this page quotes the button exactly (lib/one-oauth-wording.test.ts).
@@ -32,6 +33,8 @@ export const metadata = {
     'How Setnayan handles personal data under the Philippine Data Privacy Act (RA 10173). Guest data, couple consent, supplier data, receipts, and DPO contact.',
   alternates: { canonical: '/privacy' },
   openGraph: {
+    // Every page carries a share picture (final check A1-161).
+    images: BRAND_OG_IMAGES,
     title: 'Privacy policy · Setnayan',
     description:
       'How Setnayan handles personal data under the Philippine Data Privacy Act (RA 10173).',
@@ -97,8 +100,9 @@ export default function PrivacyPage() {
             which is also where any biometric face vector is stored), the APAC
             region (Cloudflare R2, our media storage, which holds photos,
             videos, and the selfie image you upload if you enrol a face),
-            United States (Anthropic — Setnayan AI, supplier Deep Search, and reading
-            an uploaded payment receipt), and United States
+            United States (Anthropic — Setnayan AI, supplier Deep Search, reading
+            an uploaded payment receipt, and reading a supplier&rsquo;s business papers for
+            verification), and United States
             (Google LLC, when you connect the optional Google Drive or YouTube
             integrations, and the Gemini image model when a mood board is
             rendered), the United States (OpenAI, for moderating editorial
@@ -121,7 +125,8 @@ export default function PrivacyPage() {
             Setnayan is a self-service platform, and most of what we hold about
             an account is <strong>self-declared</strong> — you provide your
             profile, your event details, the suppliers you name, and your story
-            yourself. We do <strong>not</strong> require a government ID and do
+            yourself. We do <strong>not</strong> require a government ID — except
+            from a supplier who asks to be verified, below — and do
             not independently verify that this information is accurate; you
             control it and are responsible for keeping it correct. You can view,
             correct, or delete it at any time from your profile or the relevant
@@ -131,7 +136,12 @@ export default function PrivacyPage() {
             We verify identity <strong>only where this notice says so</strong>.
             The main case is <strong>supplier identity verification</strong>: a
             supplier shown as verified has had that credential checked separately.
-            (Third-party identity-verification providers are not yet active — see
+            To be verified, a supplier sends three business papers and the{' '}
+            <strong>business owner&rsquo;s government ID</strong> (a National ID,
+            a Driver&rsquo;s License or a Passport — no selfie). We read the ID only
+            to check that its holder is the owner named on the business papers;
+            the ID is kept private, never shown to couples or guests, and its file
+            is deleted 90 days after we decide. (Third-party identity-verification providers are not yet active — see
             &ldquo;Regulatory posture&rdquo; above.)
           </p>
           <p className="pt-2">
@@ -416,6 +426,11 @@ export default function PrivacyPage() {
               site that sent you, phone, tablet or computer, the country, and
               whether you were signed in. Only the Setnayan team can see them.
             </li>
+            <li>
+              If you arrived by tapping one of our own ads, the totals also
+              note which ad it was, using that ad&rsquo;s short code. The code
+              names our ad, never you.
+            </li>
           </ul>
         </Section>
 
@@ -608,9 +623,9 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="Gift-receiving details (Pabuya)">
+        <Section title="Gift-receiving details (E-Gifts)">
           <p>
-            If you set up Pabuya (digital gift-giving), you can display your own
+            If you set up E-Gifts (digital gift-giving), you can display your own
             gift-receiving details to your guests — for example a GCash, Maya,
             bank, or PayPal handle and a receiving QR image. This is your own
             information, shown to your guests at your choice.
@@ -757,8 +772,8 @@ export default function PrivacyPage() {
         <Section title="Featuring your event on Setnayan&rsquo;s own social channels">
           <p>
             Setnayan may feature finished work from real events — such as a
-            published event recap, or a consented artifact like an animated
-            monogram, save-the-date, Event Hub, or personal reel — on
+            published event recap, or a consented artifact like a logo,
+            save-the-date or Event Hub — on
             Setnayan&rsquo;s own social channels (for example our
             Facebook, Instagram, or TikTok) to showcase what the platform makes.
             This is optional and governed by consent:
@@ -979,7 +994,7 @@ export default function PrivacyPage() {
 
         <Section title="Supplier Deep Search (supplier business research)">
           <p>
-            Suppliers can run <strong>Deep Search</strong>, a paid tool that uses AI
+            Suppliers on a paid plan can run <strong>Deep Search</strong>, a tool that uses AI
             to research <em>their own business</em> across public web sources —
             their own website, directory listings, and review sites — and builds a
             short summary the supplier reviews to fill in their Setnayan profile.
@@ -1134,8 +1149,7 @@ export default function PrivacyPage() {
             <code className="font-mono text-[12px]">setnayan.com/{'{event-slug}'}</code>{' '}
             transitions from invitation and day-of mode into a public editorial
             article 30 days after the event date. The page becomes publicly
-            indexable on <code className="font-mono text-[12px]">setnayan.com/realstories</code>{' '}
-            and discoverable by search engines.
+            discoverable on Setnayan&rsquo;s Discover page and by search engines.
           </p>
           <p className="pt-2">
             <strong>Eight safeguards apply</strong> under RA 10173 § 16(e) right
@@ -1147,7 +1161,8 @@ export default function PrivacyPage() {
               disclosure.
             </li>
             <li>
-              Phase 4 starts at T+1d in archive mode (public via slug only).
+              From the day after the event until it goes public, the page is
+              reachable only by its own link.
             </li>
             <li>
               Index inclusion auto-activates at T+30d unless the host opts out.
@@ -1270,9 +1285,10 @@ export default function PrivacyPage() {
             <li>
               <strong>Photos and video</strong> — the{' '}
               <strong>full-resolution originals</strong> are kept until{' '}
-              <strong>3 months</strong> after the event&rsquo;s last day, and are
+              <strong>3 months</strong> after the event&rsquo;s last day — longer
+              on a plan that includes a longer keep, such as Event Ultra — and are
               then replaced by a 720p copy with small thumbnails. That{' '}
-              <strong>compressed copy of your Memories stays online, free, for life</strong> —
+              <strong>compressed copy of your Memories stays online for life</strong> —
               we do not delete your photos, and there is no end date on those
               Memories. If you connect Google Drive, every original is also saved to a
               folder you own, and that copy is yours to keep for as long as you want
@@ -1329,7 +1345,7 @@ export default function PrivacyPage() {
               yet.
             </li>
             <li>
-              <strong>Gift records (Pabuya)</strong> — until the event is
+              <strong>Gift records (E-Gifts)</strong> — until the event is
               deleted.
             </li>
             <li>
@@ -1421,83 +1437,15 @@ export default function PrivacyPage() {
           </ul>
         </Section>
 
-        <Section title="TikTok integration (Patiktok)">
+        <Section title="TikTok (Patiktok, retired)">
+          {/* L9 P7 (27 Nov 2026): Patiktok was retired (lib/retired-products.ts). Said in the past tense, with no date
+              this repository cannot prove. ⚠ "their keys were erased" is NOT said: no job in this repository erases
+              the stored grants (lib/legal-retention-promises-have-a-mechanism.test.ts), so it waits for that step. */}
           <p>
-            {/* 2026-06-13 reprice scrub: per-day tier prices removed — the
-                figures predated the locked catalog (Patiktok is a flat-price
-                SKU; current price on /pricing). Privacy copy describes data
-                flows, not prices. */}
-            Couples who use Patiktok can connect their own
-            TikTok account to Setnayan so Patiktok booth compilations can
-            auto-post to the couple&rsquo;s handle. Setnayan uses TikTok&rsquo;s
-            Login Kit and Content Posting API. Without a couple-side
-            TikTok connection, compilations post to <strong>@SetnayanWeddings</strong>, our
-            company-owned handle, using credentials Setnayan manages directly.
+            Patiktok has been retired. Setnayan no longer offers TikTok connections or posts to TikTok. A video already posted to your TikTok account is yours: delete
+            it from TikTok like any other video. You can also remove Setnayan in TikTok under{' '}
+            <em>Settings → Privacy → Manage apps and websites</em>.
           </p>
-          <ul className="ml-5 list-disc space-y-1 pt-2">
-            <li>
-              <strong>Scopes requested.</strong> Only <code className="font-mono text-[12px]">user.info.basic</code>,{' '}
-              <code className="font-mono text-[12px]">video.upload</code>, and{' '}
-              <code className="font-mono text-[12px]">video.publish</code>. We
-              do not request access to your TikTok followers, drafts, messages,
-              or analytics.
-            </li>
-            <li>
-              <strong>What we receive from TikTok.</strong> Your TikTok open ID
-              (a stable per-app identifier), your union ID (if available),
-              your display name / handle, an access token (typically valid 24
-              hours), and a refresh token. We do not receive your TikTok
-              password.
-            </li>
-            <li>
-              <strong>How we use it.</strong> The access token is read only by
-              our render worker, only to post one rendered compilation MP4 per
-              booth-day on your behalf, with a caption you can configure. We
-              do not browse, download, or modify any other content on your
-              TikTok account.
-            </li>
-            <li>
-              <strong>Storage + scope.</strong> Tokens and the open ID are
-              stored in <code className="font-mono text-[12px]">patiktok_oauth_grants</code> in our
-              Supabase database (Singapore region · encrypted at rest), scoped
-              to one specific Setnayan event. These credentials are never
-              shared with suppliers, other couples, or third parties. (That
-              statement is about your TikTok credentials specifically — it is
-              not a blanket claim that nothing you do on Setnayan is ever
-              visible to another couple. For the one place where your planning
-              activity feeds an anonymous count that other couples can see, see{' '}
-              <em>Supplier interest counts</em> above.)
-            </li>
-            <li>
-              <strong>Retention.</strong> Grants are kept until you revoke them
-              — from your Setnayan profile or from TikTok&rsquo;s own app
-              settings — or until you delete your Setnayan account. The moment
-              you disconnect, we erase the stored keys rather than merely
-              marking the connection ended. We do <strong>not</strong> delete
-              connections on a timer: if you want one gone, disconnect it.
-            </li>
-            <li>
-              <strong>Revoking access.</strong> Two paths, either works
-              immediately:
-              <ul className="ml-5 mt-1 list-disc space-y-1">
-                <li>
-                  In Setnayan, open the Patiktok page and click{' '}
-                  <em>Disconnect TikTok</em>. We soft-revoke the grant locally.
-                </li>
-                <li>
-                  In TikTok, go to <em>Settings → Privacy → Manage apps and
-                  websites</em> and remove Setnayan. We honor the revocation on
-                  the next render attempt.
-                </li>
-              </ul>
-            </li>
-            <li>
-              <strong>Posts on your TikTok account.</strong> Once a compilation
-              is posted to your account, the video is owned by you. Delete it
-              from TikTok like any other video — Setnayan cannot delete posts
-              on your behalf after they go live.
-            </li>
-          </ul>
         </Section>
 
         {/* ── Google / YouTube data (Live Watch) ───────────────────────────
@@ -1991,10 +1939,6 @@ export default function PrivacyPage() {
               public STUN server — contacted briefly by your device when starting
               a live call or camera connection, to discover its own network
               address)
-            </li>
-            <li>
-              TikTok (Patiktok only · for couples who explicitly
-              connect their TikTok account via OAuth)
             </li>
             <li>
               Apple (signing in with Apple, for people who choose it; and purchases

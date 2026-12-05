@@ -32,7 +32,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import type { GuestRow } from '@/lib/guests';
-import { rosterSections, rosterStats, type RosterFacts, hasNotAnswered } from '@/lib/guest-roster-view';
+import { rosterSections, rosterStats, type RosterFacts, replyFilterMatches } from '@/lib/guest-roster-view';
 import { guestRow, renderGuestsScreen } from './render-guests-screen';
 import { renderSetup } from '../../_components/guest-setup/render-setup';
 
@@ -61,10 +61,11 @@ test('the List count and the attending count equal the rendered rows (executed)'
   assert.equal(stats.total, rows.length, 'List N is not the number of rows drawn');
   assert.equal(stats.yes, rows.filter((r) => r.rsvp_status === 'attending').length, 'N attending is not the attending rows');
   assert.equal(stats.yes, 3);
-  // The replies partition everyone; "to invite" OVERLAPS "no reply" (owner 2026-10-07: no reply =
-  // every guest who has not answered, invited or not), so it is not part of the sum.
+  // The replies partition everyone; "to invite" and "no reply" are separate (owner 2026-12-02: "no reply" = invited guests
+  // who have not replied), so both are part of the sum — plus the unanswered guests neither is said of (the couple).
   assert.equal(
-    stats.no + stats.none + stats.yes + rows.filter((r) => r.rsvp_status === 'maybe').length + rows.filter((r) => r.rsvp_status === 'pending' && !hasNotAnswered(r)).length,
+    stats.no + stats.none + stats.toInvite + stats.yes + rows.filter((r) => r.rsvp_status === 'maybe').length +
+      rows.filter((r) => r.rsvp_status === 'pending' && !replyFilterMatches(r, 'none') && !replyFilterMatches(r, 'toinvite')).length,
     rows.length,
   );
   assert.ok(stats.total > 0 && stats.yes > 0, 'a fixture with attending rows counts zero');
@@ -115,6 +116,11 @@ function toInviteDoor(line: string): { href: string; words: string } | null {
   }
   return null;
 }
+/** The "Needs you" group as drawn (1 Dec 2026, G1) — where the List's "Send N invites" rides — or null when not drawn. */
+function needsYou(html: string): string | null {
+  const at = html.indexOf('data-guests-needs-you=""');
+  return at < 0 ? null : html.slice(at, html.indexOf('</section>', at));
+}
 const plain = (line: string) => line.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
 
 test('"N to invite" on the List is a door into the send run when N > 0 (rendered)', async () => {
@@ -127,9 +133,13 @@ test('"N to invite" on the List is a door into the send run when N > 0 (rendered
   ];
   assert.equal(rosterStats(guests).toInvite, 2, 'the fixture moved — two guests are still to invite');
   for (const gview of ['list', 'map'] as const) { // ⚙ 'share' is Guests ⚙ now, not a view (2026-10-27)
-    const line = countsLine(await renderGuestsScreen({ guests, gview }));
+    const html = await renderGuestsScreen({ guests, gview });
+    const line = countsLine(html);
     assert.ok(line, `Guests › ${gview} drew no counts line for a measured list`);
-    const door = toInviteDoor(line);
+    // 🙋 1 Dec 2026 (simpler event dashboard, G1): on the List the door rides the "Needs you" To invite head instead of
+    // the counts line — said once on the page; the Map (no "Needs you") keeps it in its counts line.
+    const door = toInviteDoor(gview === 'list' ? needsYou(html) ?? '' : line);
+    assert.equal((html.match(/data-roster-to-invite="door"/g) ?? []).length, 1, `Guests › ${gview}: "Send N invites" is said twice`);
     assert.ok(door, `Guests › ${gview}: "Send 2 invites" is not a link — there is no door to sending from here`);
     assert.equal(door.words, 'Send 2 invites', 'the door\'s number is not the counts line\'s own');
     assert.equal(door.href, '/dashboard/e1/guests/send');
@@ -152,8 +162,8 @@ test('with nobody to invite it is plain words, and a refused read draws no count
 });
 
 test('the List\'s door opens the one send run (rendered) — the Guests ⚙ draws no second door (R4 slice 11)', async () => {
-  const line = countsLine(await renderGuestsScreen({ guests: [guestRow({ invitation_sent_at: null })] }));
-  const list = line ? toInviteDoor(line) : null;
+  const needs = needsYou(await renderGuestsScreen({ guests: [guestRow({ invitation_sent_at: null })] }));
+  const list = needs ? toInviteDoor(needs) : null;
   assert.ok(list, 'the List drew no door');
   assert.doesNotMatch(await renderSetup({ getIn: 'list' }), /data-testid="setup-send"/, 'the Guests ⚙ sends invitations again');
   assert.match(list.href, /^\/dashboard\/e1\/guests\/send$/, 'the door carries its own rules (a query) instead of opening the one run');

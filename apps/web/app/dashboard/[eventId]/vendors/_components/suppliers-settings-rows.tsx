@@ -31,7 +31,13 @@ const COSTS_OPTIONS = [
   { key: 'final_only', label: 'Final only', hint: 'Hold at the base; see the adjustment once at finalization.' },
 ] as const;
 
-export function SuppliersSettingsRows({ eventId, view }: { eventId: string; view: SuppliersSettingsView }) {
+export function SuppliersSettingsRows({
+  eventId,
+  view,
+}: {
+  eventId: string;
+  view: SuppliersSettingsView;
+}) {
   return (
     <div className="px-4 pb-6" data-suppliers-settings="">
       <FormRows data="suppliers-settings">

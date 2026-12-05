@@ -54,7 +54,8 @@ export type UgatEntityType =
   | 'colourgrant'
   | 'march'
   | 'inspirationpart'
-  | 'supplierscan';
+  | 'supplierscan'
+  | 'makersub';
 
 /** Which live count key drives each type node (see lib/ugat/data.ts). */
 export type UgatCountKey = UgatEntityType;
@@ -650,6 +651,8 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { key: 'pk', name: 'table_id', note: 'one table in the room' },
       { key: '', name: 'link_group_id', note: 'FK-SHAPED BUT NOT AN FK (verified, any schema) — groups tables into one serpentine run' },
       { key: 'fk', name: 'walkthrough_zone_id', note: 'nullable, SET NULL — the one non-destructive outbound link' },
+      { key: '', name: 'label_is_auto', note: 'TRUE = the shown name is READ (tableDisplayNames, lib/table-auto-name.ts: majority group, else "Table N"); FALSE = host-typed, never changed by a move (seat plan § 4.3)' },
+      { key: '', name: 'table_kind', note: "regular · vip · elders · spare — the VIP read (isVipTable); is_vip is written in step until a cleanup drops it" },
     ],
     edges: [
       { verb: 'seats', to: 'TYPE-GUESTS' },
@@ -1058,8 +1061,37 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { verb: 'happen at', to: 'TYPE-EVENTS' },
     ],
   },
+  {
+    /**
+     * 💳 MAKER SUBSCRIPTIONS — a maker kept by card renews by itself (owner 2026-12-01, DECISION_LOG 723109bc ·
+     * f22db349; migration 20271374141552; scope MAKER_FREE_TRIAL_CARD_ON_FILE_SCOPE_2026-12-01.md §2.6 "one new
+     * UGAT_TYPES node"). The shop's card saved through Maya Vault (`vendor_payment_cards`, never a card number), one row
+     * per shop per maker (`vendor_maker_subscriptions`), and the 30-day notice of a maker price rise
+     * (`vendor_maker_price_notices`). The term itself stays an order (TYPE-ORDERS); this node only says it renews.
+     */
+    id: 'TYPE-MAKER-SUBS',
+    type: 'makersub',
+    name: 'Maker subscriptions',
+    blurb: 'a maker kept by card renews by itself — the card is Maya’s token, the term is still an order',
+    countKey: 'makersub',
+    icon: 'tag',
+    color: 'var(--ug-e-makersub)',
+    colorBg: 'var(--ug-e-makersub-bg)',
+    table: 'vendor_maker_subscriptions',
+    x: 1240,
+    y: 980,
+    fields: [
+      { key: 'fk', name: 'vendor_profile_id', note: '→ vendor_profiles; UNIQUE with tool_sku — once per shop per maker (the month SKU)' },
+      { key: 'fk', name: 'card_id', note: '→ vendor_payment_cards (Maya customer id + card token, service-role only; last four and type readable)' },
+      { key: '', name: 'agreed_price_php', note: 'what it was charged last — a renewal inside a price notice’s 30 days keeps it' },
+      { key: '', name: 'auto_renew · renewal_off_at', note: 'Turn off renewal: open to the end of what was paid, nothing more charged' },
+    ],
+    edges: [
+      { verb: 'renew a maker for', to: 'TYPE-VENDORS' },
+      { verb: 'are paid as', to: 'TYPE-ORDERS' },
+    ],
+  },
 ];
-
 
 export const UGAT_TYPE_BY_ID: Record<string, UgatTypeMeta> = Object.fromEntries(
   UGAT_TYPES.map((t) => [t.id, t]),
@@ -1114,6 +1146,12 @@ export const UGAT_TYPE_VOCAB: Record<
     icon: 'tag',
     color: 'var(--ug-e-supplierscan)',
     colorBg: 'var(--ug-e-supplierscan-bg)',
+  },
+  makersub: {
+    label: 'Maker subscription',
+    icon: 'tag',
+    color: 'var(--ug-e-makersub)',
+    colorBg: 'var(--ug-e-makersub-bg)',
   },
   community: {
     label: 'Group',
@@ -1715,6 +1753,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'table', table: 'event_vendor_count_rules' },
       { kind: 'fk', table: 'event_vendor_count_rules', column: 'event_vendor_id', references: 'event_vendors' },
       { kind: 'column', table: 'event_vendor_count_rules', column: 'group_ids' },
+      // 🎉 The parts a per-head service serves (20271370951016, owner 2026-11-30): the count follows the guests going to them.
+      { kind: 'column', table: 'event_vendor_count_rules', column: 'chapter_ids' },
     ],
     chain: 3,
     pair: ['TYPE-EVENTS', 'TYPE-GUESTS'],
@@ -2208,15 +2248,15 @@ export const UGAT_JOINTS: UgatJoint[] = [
      * never reaches here — tests/db/vendor-papic-credits-are-the-suppliers.db.test.ts.
      *
      * ⚠ GRANTS ARE APPEND-ONLY AND ALWAYS POSITIVE; THE SPEND SIDE IS NOT A
-     * COUNTER HERE. What the supplier has spent is their own captures
-     * (vendor_papic_captures, 1 point per photo, 8 per clip) — the same meter
-     * the capture route charges — so there is no second table to drift from
-     * it. G3's portfolio imports must count against the same meter.
+     * COUNTER HERE. Since 2026-11-23 the only thing that spends them is G3's
+     * portfolio imports (vendor_papic_portfolio_photos.credits_spent). The
+     * on-the-day camera (vendor_papic_captures) spends NOTHING: its limit is the
+     * shop's PLAN (TIER_CAPS.eventPhotosPerEvent / eventVideos — Free · Verified
+     * 10 photos, no videos; Plus and up no limit), counted from the captures.
      *
-     * ⚠ vendor_papic_capture_grants is the TIER row (one per vendor×event,
-     * UNIQUE on the pair — free/ltd/unli, admin-comped), not the credit ledger.
-     * It could not hold a second pack for the same event, which is why the
-     * ledger is a table of its own rather than a `source` value on it.
+     * ⛔ vendor_papic_capture_grants (the Lite/Ltd/Unli TIER row) is DROPPED
+     * (migration supplier_event_photo_limits, owner 2026-11-23) — the plan is
+     * the only tier a supplier capture has.
      *
      * ⚠ NO WRITE POLICY ON THE LEDGER. A supplier that could INSERT a grant
      * could grant itself the pack. Writes are service-role only, from
@@ -2228,7 +2268,6 @@ export const UGAT_JOINTS: UgatJoint[] = [
     id: 'J49',
     claims: [
       { kind: 'table', table: 'vendor_papic_portfolio_credit_grants' },
-      { kind: 'table', table: 'vendor_papic_capture_grants' },
       { kind: 'table', table: 'vendor_papic_captures' },
       {
         kind: 'fk',
@@ -2266,14 +2305,12 @@ export const UGAT_JOINTS: UgatJoint[] = [
       // Papic packs (platform_retail_catalog_v2 PAPIC_GUEST* rows, order key
       // vendor_papic_pack__<code>); the ₱500 vendor_papic_portfolio_pack is retired.
       { kind: 'no_column', table: 'vendor_papic_portfolio_credit_grants', column: 'price_php' },
-      // The tier row: one per vendor×event, and the spend side's columns.
-      { kind: 'unique', table: 'vendor_papic_capture_grants', columns: ['vendor_profile_id', 'event_id'] },
-      { kind: 'column', table: 'vendor_papic_capture_grants', column: 'tier' },
+      // The captures the plan's event limit counts (photos, not hidden).
       { kind: 'fk', table: 'vendor_papic_captures', column: 'event_id', references: 'events' },
       { kind: 'column', table: 'vendor_papic_captures', column: 'media_type' },
       { kind: 'column', table: 'vendor_papic_captures', column: 'hidden_at' },
       // G3 — the private portfolio album a supplier IMPORTS into (never the
-      // couple's to see), spending the SAME meter as the captures above. A
+      // couple's to see), the one thing that spends the credit ledger above. A
       // FOURTH table, not a fourth spend-source on vendor_papic_captures,
       // because an import is not a camera event (no media_type, no clip
       // duration) — it is a finished photo the supplier already had.
@@ -2976,6 +3013,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'fk', table: 'guest_chapter_replies', column: 'block_id', references: 'event_schedule_blocks' },
       { kind: 'fk', table: 'guest_chapter_replies', column: 'guest_id', references: 'guests' },
       { kind: 'column', table: 'event_schedule_blocks', column: 'on_invitation' },
+      // 👥 A couple-added chapter's guest part and a host's "Required" (20271370448938, owner 2026-11-30): the chapter's own settings; the guest's answers stay in guest_chapter_replies.
+      { kind: 'column', table: 'event_schedule_blocks', column: 'guest_part' },
+      { kind: 'column', table: 'event_schedule_blocks', column: 'required' },
       // ✉ A guest taken OFF one invitation chapter (20271302948959, owner 2026-11-02 "Invited to") — the exception; no row =
       // invited. A row drops that guest's answer to it and the database refuses a later one.
       { kind: 'table', table: 'guest_chapter_not_invited' },
@@ -4263,6 +4303,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'check', table: 'event_change_requests', name: 'event_change_requests_payload_ok', mentions: 'payload' },
       { kind: 'check', table: 'event_change_requests', name: 'event_change_requests_op_in_area', mentions: 'area' },
       { kind: 'column', table: 'event_access_requests', column: 'answerable_by_coordinator' },
+      // 🧭 Seat follows card (owner 30 Nov 2026): the booked card is the link `booking_is_a_coordinators` reads.
+      { kind: 'fk', table: 'event_vendors', column: 'service_id', references: 'vendor_services' },
+      { kind: 'fk', table: 'event_moderators', column: 'opened_by_event_vendor_id', references: 'event_vendors' },
     ],
     chain: 2,
     pair: ['TYPE-VENDORS', 'TYPE-EVENTS'],
@@ -4274,9 +4317,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
     writtenBy:
       'askHostForAccess (the ask) · answerAccessRequest → answer_area_access_request (the answer, host or coordinator) · changeRequestAction (propose / withdraw / answer → answer_event_change_request, applied in place)',
     guardedBy:
-      'is_booked_coordinator (the ONE coordinator fact) · the stamp_access_request_answerer trigger · change_request_payload_ok CHECK · answer_* refuse the asker/proposer and a Limited seat · tests/db/a-supplier-proposes-the-coordinator-decides.db.test.ts',
+      'is_booked_coordinator (the ONE coordinator fact, per booking: booking_is_a_coordinators — the shop list OR the booked card) · tests/db/the-seat-follows-the-booked-card.db.test.ts · the stamp_access_request_answerer trigger · change_request_payload_ok CHECK · answer_* refuse the asker/proposer and a Limited seat · tests/db/a-supplier-proposes-the-coordinator-decides.db.test.ts',
     traps:
-      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the trade (booked AND services_make_a_coordinator) is. A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
+      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the booking is (booked AND booking_is_a_coordinators: the shop’s services OR the card booked, event_vendors.service_id → vendor_services.category — owner 30 Nov 2026 "seat follows card"; asking only the shop list left a lights shop’s booked coordinator card with no seat). A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
   },
   {
     /**
@@ -4442,7 +4485,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
       'tests/db/a-tagged-files-photo-shows-in-inspiration-only-when-the-shop-does.db.test.ts (card parts · nothing before the shop shows it · one per photo × part · no public read of source_event_id/event_file_id · removed → retired) · column grants (event_file_id: service role only)',
     traps:
       'Never DELETE a tag that was ever approved — event_inspiration_assets.library_asset_id CASCADES, so a delete takes the tile off every saved board; untag RETIRES. The shop page reads on the service role, which skips the policy, so it filters by the listing view itself (lib/inspiration-tags.server.ts). The gate is LIVE: a Hide or a moved date takes the tag off at once — never copy “shown” into a column.',
-  },  {
+  },
+  {
     /**
      * 📏 THE SUPPLIER STORAGE METER COUNTS EVERYTHING THE SHOP OWNS (owner 2026-11-23, migration 20271360925434). The
      * plan is a storage size; the meter is every stored file (live) plus every row naming the shop (measured nightly),
@@ -4472,6 +4516,101 @@ export const UGAT_JOINTS: UgatJoint[] = [
       'tests/db/the-meter-counts-every-shop-table.db.test.ts (every shop table counted or left out with a reason · a new table counted by default · booking rows through event_vendors · a new shop reads a few KB · every file in its kind · media twin · service role only) · lib/supplier-storage.test.ts (the gate: only photos and video past the plan wait; documents and evidence never refused) · lib/the-meter-counts-every-upload-root.test.ts (every upload root is a counted shop root or a named non-shop root)',
     traps:
       'Never ledger a supplier-files/ upload: its size is on supplier_media and it would count twice. Records are MEASURED, not live — a page view never rescans (owner: "never a scan per page view"); the nightly job refreshes. A signed upload that never completed still counts until its object is deleted (the presign is the only moment the size is known). Only photos and video are refused: a document, a chat file or evidence past the plan still goes in (owner 23 Nov, the room dropped) — the database backstop skips them too.',
+  },
+  {
+    /**
+     * 👗 A GOWN DESIGN LIVES IN THE CHAT (gown maker port step B1, migration 20271365509280; DECISION_LOG 2026-11-27
+     * "Gown maker port: the build plan" + "owner answers"). Built as the cake maker is: a bride designs from her chat
+     * with a gown shop and Sends; the design is a row keyed to that thread, the designer's tape a row beside it. The
+     * QR share (#8387, folded in) is the second way in: a shop-made design with a share code and no thread yet.
+     */
+    id: 'J74',
+    claims: [
+      { kind: 'table', table: 'gown_designs' },
+      { kind: 'fk', table: 'gown_designs', column: 'thread_id', references: 'chat_threads' },
+      { kind: 'fk', table: 'gown_designs', column: 'vendor_profile_id', references: 'vendor_profiles' },
+      { kind: 'fk', table: 'gown_designs', column: 'locked_token', references: 'vendor_locked_qr_tokens' },
+      { kind: 'column', table: 'gown_designs', column: 'body' },
+      { kind: 'column', table: 'gown_designs', column: 'quantities' },
+      { kind: 'column', table: 'gown_designs', column: 'estimate_centavos' },
+      // The owner rule this joint exists to hold: no cost line is ever stored on the row a bride can read.
+      { kind: 'no_column', table: 'gown_designs', column: 'cost_lines' },
+      { kind: 'check', table: 'gown_designs', name: 'gown_designs_in_a_chat_or_shared' },
+      { kind: 'table', table: 'gown_fittings' },
+      { kind: 'fk', table: 'gown_fittings', column: 'design_id', references: 'gown_designs' },
+    ],
+    chain: 4,
+    pair: ['TYPE-THREADS', 'TYPE-VENDORS'],
+    title: 'Chat → the gown design a bride sent (and the designer’s tape)',
+    joint: 'gown_designs',
+    cardinality:
+      'A thread has 0..n designs (one per Send); a design has 0..1 fittings row (the designer’s tape). A QR-shared design has a share code and no thread until a scan posts it into a chat',
+    implementedBy:
+      'gown_designs (config · body · measures · quantities · the one estimate; share_code / share_as / locked_token for the QR share) · gown_fittings (the tape, PK design_id) · trigger gown_designs_shop_is_the_threads (a design’s shop is its chat’s shop, which the shop arm of the read policy rests on)',
+    writtenBy:
+      'The server only, in the gown_tool op of supplierScan (step B3: send, fit); the QR share’s writer is the step after B8 (ported from #8387). No signed-in session holds a write grant',
+    guardedBy:
+      'tests/db/gown-maker-keeps-her-numbers-private.db.test.ts (a bride reads her own design and no other · a guest of the same event, another couple and another shop read nothing · the tape is the shop’s only · no money column beyond the one estimate · no client writes · caps · shop = chat’s shop)',
+    traps:
+      'Her body numbers are personal data: stored only on Send, read by the event’s hosts and that shop. NEVER store a cost line on gown_designs — the bride can read the row; the server prices quantities for the shop at read time. A guest of the event is kept out twice (the policy asks current_couple_event_ids, and chat_threads’ own RLS) — narrowing one does not open the other, widening both does.',
+  },
+  {
+    /**
+     * 👗 A SHOP SETS UP ITS ATTIRE MAKER ONCE (gown maker port step B1, migration 20271365509280). The Toolkit's paid
+     * "Attire Maker" (SKU vendor_tool_attire_tool, priced as the Cake Maker: DECISION_LOG 2026-11-23 "Top-band tools",
+     * owner 2026-11-27 "paid"). Options are one jsonb row per shop, as the Cake Maker's; fabrics, laces and looks are
+     * rows because they carry photos; every fabric points at the admin-edited type registry.
+     */
+    id: 'J75',
+    claims: [
+      { kind: 'table', table: 'vendor_gown_makers' },
+      { kind: 'fk', table: 'vendor_gown_makers', column: 'vendor_profile_id', references: 'vendor_profiles' },
+      { kind: 'table', table: 'vendor_gown_fabrics' },
+      { kind: 'fk', table: 'vendor_gown_fabrics', column: 'vendor_profile_id', references: 'vendor_profiles' },
+      { kind: 'fk', table: 'vendor_gown_fabrics', column: 'type_id', references: 'gown_fabric_types' },
+      { kind: 'column', table: 'vendor_gown_fabrics', column: 'price_per_metre_centavos' },
+      { kind: 'column', table: 'vendor_gown_fabrics', column: 'tile_cm' },
+      { kind: 'table', table: 'vendor_gown_looks' },
+      { kind: 'fk', table: 'vendor_gown_looks', column: 'vendor_profile_id', references: 'vendor_profiles' },
+      { kind: 'table', table: 'gown_fabric_types' },
+      { kind: 'column', table: 'gown_fabric_types', column: 'render_as' },
+    ],
+    chain: 7,
+    pair: ['TYPE-VENDORS', 'TYPE-BILLING'],
+    title: 'Shop → its Attire Maker setup (price list · fabrics and lace · looks)',
+    joint: 'vendor_gown_makers',
+    cardinality:
+      'A shop has 0..1 options row and 0..n fabrics, laces and looks; every fabric points at 0..1 registry type (NULL = not said; renders as crepe)',
+    implementedBy:
+      'vendor_gown_makers (options jsonb: price list in centavos, pricing mode, labour hours, seam allowances) · vendor_gown_fabrics (per-metre price NULL = unpriced; tile_cm = the true size of the repeat tile, NULL = not printed) · vendor_gown_looks (a saved GownConfig + photo) · gown_fabric_types (the registry, seeded with the prototype’s 15, verified = FALSE)',
+    writtenBy:
+      'The server only, in the gown_tool op of supplierScan (steps B3–B5: save, fabric_save, look_save); gown_fabric_types by Setnayan admin only (owner Q4) through the admin console (step B5b)',
+    guardedBy:
+      'tests/db/gown-maker-keeps-her-numbers-private.db.test.ts (the shop’s rows are the shop’s; a bride in its chat and another shop read none of them directly · no client writes · the registry is read by anyone signed in · a type a fabric uses cannot be deleted · the SKU is priced as the Cake Maker)',
+    traps:
+      'A bride sees a shop’s fabrics and looks only through the server’s open read, which drops the per-metre price — never widen these policies to the chat’s members. The SKU row copies the Cake Maker’s price at migration time; a later price change is an admin edit of BOTH rows, never a typed amount.',
+  },
+  {
+    /**
+     * 🆓 THE MAKER'S FREE WEEK (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · 723109bc; drawing specs
+     * prototypes/maker_free_trial_card_on_file_2026-12-01). One tap, nothing asked: a ₱0 order of the maker's month SKU
+     * marked `trial`, which the maker gate opens like any paid term until 00:00 Manila on day 8.
+     */
+    id: 'J76',
+    claims: [{ kind: 'column', table: 'orders', column: 'trial' }],
+    chain: 4,
+    pair: ['TYPE-VENDORS', 'TYPE-ORDERS'],
+    title: 'Shop → a maker’s free 7-day trial (an order marked trial)',
+    joint: 'orders.trial',
+    cardinality: 'A shop has 0..1 trial order per maker, ever (orders_one_trial_per_maker); it is the maker’s month SKU at ₱0',
+    implementedBy:
+      'orders.trial · trigger orders_trial_is_a_free_maker_month · orders_stamp_maker_term (the trial case: ends 00:00 Manila on day 8) · maker_trials_due_for_email (the day-4 and last-day emails) · subscriptions_due_for_renewal_reminder skips trials',
+    writtenBy:
+      'The server only: storeAction op=trial (app/vendor-dashboard/shop/store/store-actions.ts, startTrial) through compOrderRowFor on the money-writer client',
+    guardedBy:
+      'tests/db/maker-free-trial.db.test.ts (once per maker per shop · ends at 00:00 Manila on day 8 · opens the maker gate · never reminded as a renewal) · lib/maker-free-trial.test.ts (the Toolkit states)',
+    traps:
+      'A trial is status paid at ₱0, so every reader of "paid maker orders" must decide whether a trial counts: the gate opens it (by design), the renewal reminder must not. Never delete a trial order — it is what makes the trial once only.',
   },
 ];
 

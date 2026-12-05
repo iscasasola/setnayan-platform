@@ -22,77 +22,59 @@ import { stripComments } from '@/lib/strip-comments';
  * 🛡 Every assertion mutation-checked BY OCCURRENCE COUNT.
  */
 
+/*
+ * ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/`). The board and its glass
+ * card are retired ("the big photo cards: all but the soonest become rows"). The 23 Aug ruling — ONE composition at
+ * every width, never a phone copy and a laptop copy — is kept on the Yours list: one row component, one photo, both
+ * drawn the same at every width (the laptop draws the list as the 720 px column, frame 9). The checks below hold that
+ * on Home and on the Yours view; the grid / glass-card / New-event-tile checks went with the board.
+ */
 const HERE = dirname(fileURLToPath(import.meta.url));
 const src = () => stripComments(readFileSync(join(HERE, '..', '..', '(hub)', 'dashboard', 'page.tsx'), 'utf8'));
+const view = () => stripComments(readFileSync(join(HERE, '_components', 'unihome.tsx'), 'utf8'));
+const list = () => stripComments(readFileSync(join(HERE, '_components', 'yours-list.tsx'), 'utf8'));
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 
 test('no shelf hides a composition at a breakpoint any more', () => {
-  const s = src();
-  assert.equal(count(s, /sm:hidden/g), 0, 'a phone-only composition is back');
-  assert.equal(count(s, /hidden gap-3 sm:grid/g), 0, 'a desktop-only composition is back');
+  for (const [name, s] of [['page.tsx', src()], ['unihome.tsx', view()], ['yours-list.tsx', list()]] as const) {
+    assert.equal(count(s, /sm:hidden/g), 0, `${name}: a phone-only composition is back`);
+    assert.equal(count(s, /hidden (gap-3 )?sm:(grid|flex|block)/g), 0, `${name}: a desktop-only composition is back`);
+  }
 });
 
-test('the one grid starts at ONE column and widens', () => {
-  const s = src();
-  // Since 2026-09-24 every shelf lays out through the collection standard's
-  // `CollectionGrid`; the one-column-then-widen classes live in that component.
-  // `\b`, not `>`: Planning's grid takes `layout="poster"` since the collection
-  // template (owner-approved 2026-09-24) — still one grid per shelf. The
-  // poster grid is two-up on a phone BY THAT APPROVAL (the prototype's mobile
-  // viewport); every other shelf keeps the one-column start asserted below.
-  const grids = count(s, /<CollectionGrid\b/g);
-  // Now happening · Planning · Put away · Untold · Told.
-  assert.equal(grids, 5, `expected one grid per shelf, saw ${grids}`);
-  const card = stripComments(
-    readFileSync(join(HERE, '../../_components/collection-card.tsx'), 'utf8'),
-  );
-  assert.equal(
-    count(card, /className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"/g),
-    1,
-    'the collection grid no longer starts at one column and widens',
-  );
-  assert.ok(
-    !/grid-cols-2 gap-2\.5/.test(s),
-    'the two-up phone chip grid is back',
-  );
+test('the one list draws ONE row component and ONE photo', () => {
+  const v = view();
+  assert.equal(count(v, /<EventRow\b/g), 1, 'a second row composition is mounted');
+  assert.equal(count(v, /<Hero\b/g), 1, 'a second photo composition is mounted');
+  assert.equal(count(v, /^function \w*(Row|Card|Hero)\b/gm) >= 2, true, 'anti-vacuity: the row and the photo are gone');
+  assert.ok(!/function GlassEventCard\b|<GlassEventCard\s|<CollectionGrid\b/.test(src() + v), 'the board’s card or grid is back on Home');
 });
 
 test('the phone-only cards are deleted, not merely unmounted', () => {
-  const s = src();
+  const s = src() + view();
   for (const name of ['MobileEventHero', 'MobileEventChip']) {
     assert.ok(
-      !new RegExp(`function ${name}\\\\b|<${name}\\\\s`).test(s),
+      !new RegExp(`function ${name}\\b|<${name}\\s`).test(s),
       `${name} is back. Dead code that looks like a shipped card is what made ` +
         'a guard pass on an unmounted component twice in this file already.',
     );
   }
 });
 
-test('every shelf still renders a card, and only one kind of card', () => {
-  const s = src();
-  const mounts = count(s, /<GlassEventCard\s/g);
-  assert.equal(mounts, 5, `expected one card mount per shelf, saw ${mounts}`);
+test('nothing was lost in the collapse — the row carries every signal', () => {
+  const v = view();
+  const start = v.indexOf('function EventRow(');
+  const end = v.indexOf('\nfunction ', start + 1);
+  assert.ok(start >= 0 && end > start, 'EventRow is gone from the Yours view');
+  const body = v.slice(start, end);
+  assert.match(body, /You help|You’re invited/, 'the stance');
+  assert.match(body, /<NeedWords n=\{card\.needYou\} \/>/, 'the count');
+  assert.match(body, /data-yours-static-row=""/, 'a row with nowhere to go is drawn as a fact, not a door');
 });
 
-test('nothing was lost in the collapse — the card carries every signal', () => {
-  // Checked rather than assumed. The phone pair printed the stance, the count,
-  // the reason a dead card cannot open, and the story-page override; all four
-  // are on the card that replaced them.
-  const s = src();
-  const start = s.indexOf('function GlassEventCard');
-  const end = s.indexOf('\nfunction ', start + 1);
-  assert.ok(start >= 0 && end > start, 'GlassEventCard is gone from the board');
-  const body = s.slice(start, end);
-  assert.match(body, /<StanceChip stance=\{stance\}/, 'the stance');
-  assert.match(body, /attention=\{eventAttention\(/, 'the count');
-  assert.match(body, /\{closedReason\}/, 'why a dead card cannot open');
-  assert.match(body, /const resolvedHref = storyHref \?\? href;/, 'the story-page override');
-});
-
-test('the New-event card is offered once, not twice', () => {
-  // Both compositions carried one. Collapsing without noticing would have left
-  // two "Create an event" tiles stacked on a phone.
-  assert.equal(count(src(), /<NewEventCard\b/g), 1);
+test('"Create an event" is offered once, not twice', () => {
+  assert.equal(count(view(), /label="Create an event"/g), 1);
+  assert.equal(count(src(), /<NewEventCard\b/g), 0, 'the retired "New event" tile came back');
 });
 
 test('the popover anchor alternation went with the two-up grid', () => {
@@ -100,5 +82,5 @@ test('the popover anchor alternation went with the two-up grid', () => {
   // offscreen, so the chips alternated. At one column a card is full width and
   // the default right anchor has room — the alternation is not needed, and a
   // leftover `align` would be dead configuration nobody could explain.
-  assert.equal(count(src(), /align=\{i % 2 === 0 \? 'left' : 'right'\}/g), 0);
+  assert.equal(count(src() + view(), /align=\{i % 2 === 0 \? 'left' : 'right'\}/g), 0);
 });

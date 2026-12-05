@@ -6,6 +6,7 @@ import { ChevronDown } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ToastContext } from '@/app/_components/toast/toast-provider';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
+import { makerSave } from '@/lib/maker-refresh';
 import { SEATING_FOLDS, SEATING_FOLD_WORDS, parseSeatingFold, type SeatingFold } from '@/lib/print-seating-pack-words';
 import type { SlideFold } from './prints-view-store';
 
@@ -15,7 +16,7 @@ import type { SlideFold } from './prints-view-store';
  * shows at once, is kept for the event (`POST /api/hub-print/seating-fold` → `print_details.seating_fold`) and the page is asked
  * again, so the picture, the count line and every Download carry the new fold. A refused save is put back and said, with Try again.
  */
-export function SeatingFoldPick({ fold, className }: { fold: SlideFold; className: string }) {
+export function SeatingFoldPick({ fold, className, labelled = true }: { fold: SlideFold; className: string; labelled?: boolean }) {
   const router = useContext(AppRouterContext);
   const toast = useContext(ToastContext);
   const [shown, setShown] = useState<SeatingFold>(fold.value);
@@ -26,15 +27,16 @@ export function SeatingFoldPick({ fold, className }: { fold: SlideFold; classNam
     const fd = new FormData();
     fd.set('event_id', fold.eventId);
     fd.set('fold', next);
-    const ok = await fetch('/api/hub-print/seating-fold', { method: 'POST', body: fd, credentials: 'same-origin', headers: { accept: 'application/json' } })
-      .then((r) => r.ok)
-      .catch(() => false);
+    const send = () =>
+      fetch('/api/hub-print/seating-fold', { method: 'POST', body: fd, credentials: 'same-origin', headers: { accept: 'application/json' } })
+        .then((r) => ({ ok: r.ok }))
+        .catch(() => ({ ok: false }));
+    // one-render: keep (batched) — the fold goes through `lib/maker-refresh.ts` like every Maker save: ONE refresh after the last save in flight, only when this one was kept, so the picture and every Download carry the new fold.
+    const { ok } = await makerSave(send, () => router?.refresh());
     if (!ok) {
       setShown(was);
       toast?.error('Your fold could not be saved. Try again.');
-      return;
     }
-    router?.refresh();
   };
   return (
     <PickMenu
@@ -49,7 +51,7 @@ export function SeatingFoldPick({ fold, className }: { fold: SlideFold; classNam
       className={className}
       trigger={
         <>
-          <span className="font-medium text-ink/55">Fold</span>
+          {labelled ? <span className="font-medium text-ink/55">Fold</span> : null}
           <span className="min-w-0 truncate">{SEATING_FOLD_WORDS[shown].label}</span>
           <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-sn-accent" strokeWidth={2.6} />
         </>

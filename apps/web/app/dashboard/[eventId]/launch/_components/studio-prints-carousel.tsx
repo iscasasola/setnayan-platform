@@ -801,7 +801,7 @@ function choiceControls(p: ToolsProps, look: 'pill' | 'row'): Array<{ key: strin
   }
   if (slide.chart) out.push(...chartControls(slide.chart, cls, look));
   // 🏕 Table signs & place cards: Fold ▾ Flat · Tent (owner 5 Dec 2026) — kept for the event, the picture redraws.
-  if (slide.fold) out.push({ key: 'fold', name: 'Fold', node: <SeatingFoldPick fold={slide.fold} className={cls} /> });
+  if (slide.fold) out.push({ key: 'fold', name: 'Fold', node: <SeatingFoldPick fold={slide.fold} className={cls} labelled={look === 'pill'} /> });
   if (slide.size) {
     const s = slide.size;
     out.push({

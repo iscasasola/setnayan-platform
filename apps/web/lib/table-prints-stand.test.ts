@@ -117,7 +117,7 @@ test('3 · the tier gate: free → Plain with the line; Plus/Pro/Ultra → theme
   assert.deepEqual(seatingPackTierFrom({ holdsTheme: true, ultra: true, theme: 'house' }), { themed: false, brand: 'none' }, 'Classic is Plain whatever is held');
   /* The reads are the whole-Hub holding and the Ultra SKU — never the Pro plan gate. */
   const tier = read('lib/seating-pack-tier.server.ts').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(tier, /eventCoupleWebsiteProActive\(admin, eventId\)/);
+  assert.match(tier, /eventHubOwnership\(admin, eventId\)\)\s*\.then\(\(o\) => o\.full\)/);
   assert.match(tier, /eventSkuActive\(admin, eventId, EVENT_ULTRA_SKU\)/);
   assert.doesNotMatch(tier, /eventProPlanActive|eventHubPartActive/, 'themed is read from the Pro plan or a part, not the whole Hub (Plus, Pro, Ultra)');
   /* The pack draws what the gate says: the route hands the tier's brand and only a held theme to the layout. */

@@ -722,7 +722,7 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
           one={
             qr
               ? { href: `/api/website/qr/guest/${GUEST_TOKEN}`, file: printFileName(slug, `qr-${GUEST_WORD_TOKEN}`, 'png') }
-              : { href: `/dashboard/${e}/seating/print?format=pdf&guest=${GUEST_TOKEN}${input?.seatingFold === 'tent' ? '&fold=tent' : ''}`, file: printFileName(slug, `place-card-${GUEST_WORD_TOKEN}`) }
+              : { href: `/dashboard/${e}/seating/print?format=pdf&guest=${GUEST_TOKEN}`, file: printFileName(slug, `place-card-${GUEST_WORD_TOKEN}`) }
           }
           all={qr ? freeAllGuestsFile({ ...fp.saves[0]!, label: 'All guests' }) : proOf(fp.saves[0]!, ALL_GUESTS_NOTE[fp.key]!)}
           holds={guestPrintCountLine(fp.key, guests)}

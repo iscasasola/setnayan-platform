@@ -16,6 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stripComments } from './strip-comments';
 import { layoutSeatingPack, seatingPackCards, seatingPackPageCount, seatingPackTierFrom, type SeatingPackUnit } from './print-seating-pack';
 import { parsePrintDetails, serializePrintDetails } from './print-pieces';
 import { isVipTable, type TableKind } from './seating';
@@ -116,7 +117,7 @@ test('3 · the tier gate: free → Plain with the line; Plus/Pro/Ultra → theme
   assert.deepEqual(seatingPackTierFrom({ holdsTheme: true, ultra: true, theme: 'hagdan' }), { themed: true, brand: 'none' }, 'Ultra still carries Setnayan');
   assert.deepEqual(seatingPackTierFrom({ holdsTheme: true, ultra: true, theme: 'house' }), { themed: false, brand: 'none' }, 'Classic is Plain whatever is held');
   /* The reads are the whole-Hub holding and the Ultra SKU — never the Pro plan gate. */
-  const tier = read('lib/seating-pack-tier.server.ts').replace(/\/\*[\s\S]*?\*\//g, '');
+  const tier = stripComments(read('lib/seating-pack-tier.server.ts'));
   assert.match(tier, /eventHubOwnership\(admin, eventId\)\)\s*\.then\(\(o\) => o\.full\)/);
   assert.match(tier, /eventSkuActive\(admin, eventId, EVENT_ULTRA_SKU\)/);
   assert.doesNotMatch(tier, /eventProPlanActive|eventHubPartActive/, 'themed is read from the Pro plan or a part, not the whole Hub (Plus, Pro, Ultra)');

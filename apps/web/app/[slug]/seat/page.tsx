@@ -529,7 +529,7 @@ async function PersonalPass({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} walk={1} />
 
         {targetTable ? (
           <p className="flex items-center justify-center gap-2 text-center text-sm text-ink/65">
@@ -650,7 +650,7 @@ async function PublicTableView({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} walk={1} />
 
         {occupants.length > 0 ? (
           <section className="rounded-2xl border border-ink/10 bg-cream p-5 sm:p-6">

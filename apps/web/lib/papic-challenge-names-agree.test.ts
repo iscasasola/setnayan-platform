@@ -32,3 +32,9 @@ test('every direct tile read embeds the library and folds it', () => {
   assert.match(games, /\.map\(ownThenLibrary\)/);
   assert.equal(MISSION_LIBRARY_EMBED, 'papic_challenge_library(title, clip_seconds)');
 });
+
+test("the host's challenge tiles read the same name as the guest's board", () => {
+  const host = read('app/dashboard/[eventId]/studio/papic/couple-challenges-manager.tsx');
+  assert.match(host, /created_at,\$\{MISSION_LIBRARY_EMBED\}`\)/, "the host's list lost the library");
+  assert.match(host, /\(data \?\? \[\]\)\.map\(ownThenLibrary\)/);
+});

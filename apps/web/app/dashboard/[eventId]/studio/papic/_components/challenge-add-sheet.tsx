@@ -1,6 +1,7 @@
 'use client';
 
-import { displayChallengePrompt } from '@/lib/papic-missions';
+import { challengeNeed, challengeTitle, displayChallengePrompt, needWords, type CaptureKind, type PapicMissionType } from '@/lib/papic-missions';
+import { TileFace } from '@/app/papic/guest/_components/papic-challenge-panel';
 import { PapicStayForm } from './papic-stay-form';
 import { WriteChallengeForm } from './write-challenge-form';
 /**
@@ -60,7 +61,18 @@ export function ChallengeAddSheet({
    * 🎚 One of the card's ten rows: `mission` is the challenge in it now (null = a slot still to choose). The trigger is
    * the row's name; a pick replaces it in place.
    */
-  slot?: { mission: { mission_id: string; prompt: string; is_active: boolean; capture_kind?: string | null } | null } | null;
+  slot?: {
+    mission: {
+      mission_id: string;
+      prompt: string;
+      is_active: boolean;
+      capture_kind?: string | null;
+      mission_type?: PapicMissionType;
+      title?: string | null;
+      clip_seconds?: number | null;
+      vendor_name?: string | null;
+    } | null;
+  } | null;
 }) {
   const headingId = useId();
   const [open, setOpen] = useState(false);
@@ -220,30 +232,42 @@ export function ChallengeAddSheet({
     const m = slot.mission;
     return (
       <>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className="flex min-h-11 min-w-0 flex-1 items-center text-left"
-          data-papic-challenge-choose={m ? 'change' : 'empty'}
-        >
-          {m ? (
-            <span className={`min-w-0 text-sn-base ${m.is_active ? 'text-ink' : 'text-ink/70'}`}>
-              {displayChallengePrompt(m.prompt)}
-              {m.capture_kind ? (
-                <span className="ml-1.5 inline-block rounded-full bg-ink/10 px-1.5 py-0.5 align-middle text-sn-sm font-medium uppercase tracking-[0.08em] text-ink/70">
-                  {m.capture_kind === 'clip' ? 'Clip' : 'Photo'}
-                </span>
-              ) : null}
+        {m ? (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-label={`${displayChallengePrompt(m.prompt)}. ${m.is_active ? 'Live' : 'Off'}. Tap to change it`}
+            className={`pc-tile pc-k-${m.mission_type ?? 'prompt'}`}
+            data-off={m.is_active ? undefined : ''}
+            data-papic-challenge-choose="change"
+          >
+            <TileFace
+              plain
+              type={m.mission_type ?? 'prompt'}
+              title={challengeTitle({ prompt: m.prompt, mission_type: m.mission_type ?? 'prompt', vendor_name: m.vendor_name ?? null, title: m.title ?? null })}
+              need={(() => {
+                const n = challengeNeed({ capture_kind: (m.capture_kind as CaptureKind | null) ?? null, mission_type: m.mission_type ?? 'prompt', clip_seconds: m.clip_seconds ?? null });
+                return { words: needWords(n), need: n };
+              })()}
+            />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            className="pc-tile pc-addtile"
+            data-papic-challenge-choose="empty"
+          >
+            <span className="pc-addic" aria-hidden>
+              <Plus strokeWidth={2.6} />
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-sn-base font-medium text-mulberry">
-              <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
-              Choose a challenge
-            </span>
-          )}
-        </button>
+            Choose a challenge
+          </button>
+        )}
         {sheet && typeof document !== 'undefined' ? createPortal(sheet, document.body) : null}
       </>
     );

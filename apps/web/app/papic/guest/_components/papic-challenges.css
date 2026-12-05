@@ -26,6 +26,7 @@
 /* ---------- local names for the tokens, by job ---------- */
 .pc-cam,
 .pc-board,
+.pc-host,
 .pc-win,
 .pc-write,
 .pc-shots {
@@ -59,6 +60,7 @@
   --pc-kc: rgb(var(--color-cam-prompt));
 }
 html.dark .pc-board,
+html.dark .pc-host,
 html.dark .pc-win,
 html.dark .pc-write,
 html.dark .pc-shots {
@@ -536,6 +538,16 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 .pc-permwhat li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--pc-line); font-size: 13px; line-height: 1.4; color: var(--pc-ink-2); }
 .pc-permwhat li b { display: block; color: rgb(var(--color-ink)); font-size: 14px; font-weight: 700; }
 .pc-permwhat svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+
+/* 🏆 The host's ten challenge slots, drawn as board tiles (challenge-card-row.tsx; prototype v10 host page). */
+.pc-host { margin: 4px 0 0; padding: 0; list-style: none; }
+.pc-host > li { position: relative; min-width: 0; }
+.pc-host .pc-tile { width: 100%; }
+.pc-host .pc-tile[data-off] { opacity: 0.55; }
+.pc-tileswitch { position: absolute; right: 8px; top: 8px; z-index: 2; }
+.pc-addtile { align-items: center; justify-content: center; gap: 8px; background: transparent; box-shadow: none; border: 1.5px dashed rgb(var(--color-ink-3)); font-size: 14px; font-weight: 700; text-align: center; }
+.pc-addic { width: 44px; height: 44px; border-radius: var(--m-r-full); background: var(--pc-accent); color: var(--pc-on-accent); display: grid; place-items: center; }
+.pc-addic svg { width: 22px; height: 22px; }
 
 /* 🎯 Tap to focus: the square settles in (guest-camera-tools.tsx GuestFocusSquare); still under reduced motion via .pc-cam. */
 [data-camera-focus] { animation: pc-focus-in var(--sn-m-move) var(--sn-m-settle); }

@@ -109,6 +109,26 @@ function shortTitle(text: string, max = CHALLENGE_TITLE_MAX): string {
 }
 
 /**
+ * 📚 THE ROW'S OWN, ELSE THE LIBRARY'S — the one rule for a challenge's title and clip length, the same order the
+ * `papic_guest_missions` v7 reader uses in SQL (`COALESCE(NULLIF(btrim(m.title), ''), l.title)` ·
+ * `COALESCE(m.clip_seconds, l.clip_seconds)`). Every direct read of `papic_missions` that shows a tile (the seat
+ * camera without a guest, the host's slots) selects `MISSION_LIBRARY_EMBED` and folds it with this, so a library
+ * pick reads the same title and length on every screen. 🔒 lib/papic-challenge-names-agree.test.ts
+ */
+export const MISSION_LIBRARY_EMBED = 'papic_challenge_library(title, clip_seconds)';
+
+type LibraryEmbed = { title: string | null; clip_seconds: number | null } | null;
+
+export function ownThenLibrary<
+  T extends { title?: string | null; clip_seconds?: number | null; papic_challenge_library?: LibraryEmbed | LibraryEmbed[] },
+>(row: T): Omit<T, 'papic_challenge_library'> & { title: string | null; clip_seconds: number | null } {
+  const { papic_challenge_library: embed, ...rest } = row;
+  const lib = Array.isArray(embed) ? (embed[0] ?? null) : (embed ?? null);
+  const own = row.title?.trim();
+  return { ...rest, title: own ? own : (lib?.title ?? null), clip_seconds: row.clip_seconds ?? lib?.clip_seconds ?? null };
+}
+
+/**
  * The tile's title: the row's own (a couple's, or the library's through the v7 reader), else a booth's
  * "Booth: <supplier>", else the prompt's first sentence, shortened — an older free-text challenge has no title,
  * and a tile never goes blank.

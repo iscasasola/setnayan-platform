@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { papicGamesEnabled } from './papic-games-flag';
-import { displayChallengePrompt } from './papic-missions';
+import { MISSION_LIBRARY_EMBED, displayChallengePrompt, ownThenLibrary } from './papic-missions';
 import type {
   GuestMissionRow,
   VendorChallengeRow,
@@ -242,7 +242,7 @@ export async function fetchSeatChallenges(
   }
   const { data, error } = await supabase
     .from('papic_missions')
-    .select('mission_id, mission_type, prompt, vendor_id, target_guest_id, target_role, source, capture_kind, library_id, board_slot, title, clip_seconds, created_at')
+    .select(`mission_id, mission_type, prompt, vendor_id, target_guest_id, target_role, source, capture_kind, library_id, board_slot, title, clip_seconds, created_at, ${MISSION_LIBRARY_EMBED}`)
     .eq('event_id', input.eventId)
     .eq('is_active', true)
     .eq('approved', true)
@@ -254,7 +254,10 @@ export async function fetchSeatChallenges(
     console.error('[supabase-error] lib/papic-games.ts · from:papic_missions.select (seat)', error);
     return { measured: false, missions: [] };
   }
-  const rows = (data ?? []) as Array<Omit<GuestMissionRow, 'vendor_name' | 'completed' | 'consent_shared'>>;
+  // A library pick reads the library's title and clip length, exactly as the guest reader (v7) does.
+  const rows = ((data ?? []) as unknown as Array<Parameters<typeof ownThenLibrary>[0]>).map(ownThenLibrary) as unknown as Array<
+    Omit<GuestMissionRow, 'vendor_name' | 'completed' | 'consent_shared'>
+  >;
   // Fail-soft exactly as the guest reader does: no board yet → every live challenge; a board → the board only.
   const hasBoard = rows.some((r) => r.board_slot !== null);
   return {

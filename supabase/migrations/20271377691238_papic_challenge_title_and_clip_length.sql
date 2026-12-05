@@ -173,4 +173,31 @@ COMMENT ON FUNCTION public.papic_guest_missions(uuid) IS
   'resolves {who} per guest and {host} / {hosts} / {event} per event at READ time; a prompt with no token is '
   'returned byte-identical.';
 
+-- 5 · The § 2.2 drinking-dare guard reads the TITLE too (tester 2, 5 Dec 2026): the couple's new short title reaches
+--     every guest's board, so it is held to the same blocklist as the prompt, on insert and on any edit of either.
+--     Same function, same words, same exemptions (library picks, auto/Setnayan rows) as 20271117738153.
+CREATE OR REPLACE FUNCTION public.papic_missions_prompt_guard()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.source IN ('couple','vendor')
+     AND NEW.library_id IS NULL
+     AND (NEW.prompt ~* '(\y(alcohol|tequila|vodka|whiskey|whisky|rum|gin|brandy|beer|liquor|shots?|chug|booze|drunk|strip)\y)|get\s+drunk|body\s+shot|down\s+your\s+drink|take\s+(it|them)\s+off|remove\s+your\s+(clothes|top|shirt)|kiss\s+a\s+stranger'
+          OR COALESCE(NEW.title, '') ~* '(\y(alcohol|tequila|vodka|whiskey|whisky|rum|gin|brandy|beer|liquor|shots?|chug|booze|drunk|strip)\y)|get\s+drunk|body\s+shot|down\s+your\s+drink|take\s+(it|them)\s+off|remove\s+your\s+(clothes|top|shirt)|kiss\s+a\s+stranger')
+  THEN
+    RAISE EXCEPTION 'This challenge can''t include drinking dares or unsafe prompts (Papic §2.2). Please reword it.'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS papic_missions_prompt_guard_trg ON public.papic_missions;
+CREATE TRIGGER papic_missions_prompt_guard_trg
+  BEFORE INSERT OR UPDATE OF prompt, title, source, library_id ON public.papic_missions
+  FOR EACH ROW EXECUTE FUNCTION public.papic_missions_prompt_guard();
+
 COMMIT;

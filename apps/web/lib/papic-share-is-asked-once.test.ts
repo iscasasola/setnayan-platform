@@ -8,7 +8,9 @@
  *   3 · never answered → the question comes first and the camera does not start; the two answers are equal;
  *   4 · it is changed in the camera's settings, never on a seat camera; the old per-open tickbox is gone;
  *   5 · turning it off takes down the guest's featured shots at once; turning it on touches no earlier shot;
- *   6 · the write is pinned to the cookie session's guest, never an id from the client.
+ *   6 · the write is pinned to the cookie session's guest, never an id from the client;
+ *   7 · a shot is featurable only when the saved answer is yes NOW (an offline queue replaying an old "yes" after a
+ *       turn-off is not featured); the record is append-only and a removed guest answers nothing.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +28,7 @@ const MIG = readFileSync(
 test('1 · one append-only record per guest per event, server-only', () => {
   assert.match(MIG, /CREATE TABLE IF NOT EXISTS public\.papic_guest_share_choices/);
   assert.match(MIG, /guest_id\s+UUID NOT NULL REFERENCES public\.guests\(guest_id\) ON DELETE CASCADE/);
-  assert.match(MIG, /answered_by_user UUID REFERENCES auth\.users\(id\) ON DELETE SET NULL/);
+  assert.match(MIG, /answered_by_user_id UUID REFERENCES auth\.users\(id\) ON DELETE SET NULL/);
   assert.match(MIG, /ALTER TABLE public\.papic_guest_share_choices ENABLE ROW LEVEL SECURITY;/);
   assert.match(MIG, /REVOKE ALL ON public\.papic_guest_share_choices FROM PUBLIC, anon, authenticated;/);
   assert.doesNotMatch(MIG, /CREATE POLICY[^;]*papic_guest_share_choices/, 'a policy opens the record to an API role');
@@ -81,4 +83,16 @@ test('4 · changed in settings, not on a seat; the per-open tickbox is gone', ()
   assert.match(cam, /sharePublicly: meta\.sharePublicly/, 'shots no longer carry the saved answer');
   const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
   assert.match(sheet, /<FeaturingControls /);
+});
+
+test('7 · the saved answer caps every shot; the record is append-only; a removed guest answers nothing', () => {
+  const route = read('app/api/papic/guest-capture/route.ts');
+  assert.match(
+    route,
+    /const sharePublicly =\s*body\.share_publicly === true && \(await readGuestShareChoice\(admin, session\.guest_id\)\) === true;/,
+    'the capture route trusts the phone\'s share flag again',
+  );
+  assert.match(MIG, /BEFORE UPDATE ON public\.papic_guest_share_choices/);
+  assert.match(MIG, /RAISE EXCEPTION 'A share answer is a record/);
+  assert.match(MIG, /WHERE g\.guest_id = p_guest_id AND g\.deleted_at IS NULL;/);
 });

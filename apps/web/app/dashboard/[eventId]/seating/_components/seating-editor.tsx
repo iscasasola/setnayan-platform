@@ -605,9 +605,7 @@ export function SeatingEditor({
   plan3d,
   genderSeparationNote,
   venueHall = null,
-  seatShortfall,
   nonDeclinedCount,
-  totalSeats,
   autoplaceEnabled,
   adjacencyEnabled,
   reservedCount,
@@ -1592,6 +1590,11 @@ export function SeatingEditor({
   // The tooltip's seats and still-to-seat are the page's own figures (A2-E4): chairs a removed seat no longer offers do
   // not count, and a declined guest is not "unseated".
   const totalCapacity = tables.reduce((acc, t) => acc + effectiveCapacity(t.capacity, t.removed_seats), 0);
+  /* 🪑 THE SEATS, FROM THE LIVE TABLES (walk fault 5, 5 Dec 2026): the Tables step and the shortfall banner read the
+     page's load-time `totalSeats` / `seatShortfall`, so a deleted table still read "1 table · 10 seats for 6". Both are
+     the tables on screen now (a held delete, a chair taken away and a grown table included). */
+  const totalSeats = totalCapacity;
+  const seatShortfall = Math.max(0, nonDeclinedCount - totalSeats);
   const unseatedCount = countStillToSeat(guests);
 
   // Linked tables collapse into ONE display unit (combined name + summed seats)
@@ -9394,7 +9397,7 @@ export function SeatingEditor({
   const stepStatus = in3d
     ? SEAT_3D_LOOK_ONLY
     : seatStep === 'room'
-      ? `${venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m` : 'Room size not set yet'} · ${formatCount(partsOnFloor)} ${partsOnFloor === 1 ? 'part' : 'parts'}`
+      ? `${venueScaled ? (roomName.endsWith(' m room') ? roomName : `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m`) : 'Room size not set yet'} · ${formatCount(partsOnFloor)} ${partsOnFloor === 1 ? 'part' : 'parts'}`
       : seatStep === 'tables'
         ? displayUnits.length
           ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`

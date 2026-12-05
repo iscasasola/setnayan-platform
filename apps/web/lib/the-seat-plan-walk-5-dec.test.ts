@@ -28,3 +28,14 @@ test('1 · a moved table (and the room size) is written before the lock goes bac
   assert.match(w, /await updateTablePosition\(fd\)/);
   assert.match(w, /await saveFloorPlan\(fd\)/);
 });
+
+test('5 · the seat count is the live tables: a deleted table leaves it at once (never the load-time figure)', () => {
+  assert.match(ED, /const totalSeats = totalCapacity;/);
+  assert.match(ED, /const seatShortfall = Math\.max\(0, nonDeclinedCount - totalSeats\);/);
+  const props = ED.slice(ED.indexOf('constraints: constraintsProp,'), ED.indexOf('setSeatingAutoplace,'));
+  assert.doesNotMatch(props, /\btotalSeats,|\bseatShortfall,/, 'the page’s load-time seat count is read again');
+});
+
+test('small · the Room step says the size once: "12 × 18 m room · 1 part", never "12 × 18 m room · 12 × 18 m"', () => {
+  assert.match(ED, /roomName\.endsWith\(' m room'\) \? roomName : `\$\{roomName\} · /);
+});

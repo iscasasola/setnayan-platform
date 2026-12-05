@@ -15,3 +15,5 @@ SPEC IMPACT: None.
 **Addendum — where Setnayan is based.** The site-wide Organization JSON-LD now says `addressLocality: Quezon City`, `addressRegion: Metro Manila` (was country only). City only, no street, by owner ruling 2026-12-05.
 
 SPEC IMPACT (addendum): DECISION_LOG.md row 2026-12-05 "PUBLIC ADDRESS IS CITY ONLY: QUEZON CITY".
+
+**Addendum — Sign in description covers every event.** `/login` and `/forgot-password` meta descriptions said "One account for couples planning their wedding"; now "One account for hosts planning any event". Owner 2026-12-05, "Yes, change it" (the line shows under "Sign in" in Google's sitelinks). The snippet's pardon in `doors-are-designed.test.ts` is removed, so the guard now covers it.

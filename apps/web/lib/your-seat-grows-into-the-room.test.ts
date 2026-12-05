@@ -82,7 +82,7 @@ test('4 · a refused room is said; Back to my seat glides back', () => {
   assert.match(room, /role="alert" data-your-seat-3d-failed=""/, 'a refused room is the caption’s quiet grey again');
   assert.match(room, /Your map is still here\. We couldn’t open the 3D room\./);
   assert.match(room, /<button type="button" onClick=\{go3d\} className="min-h-11[^"]*">\s*Try again\s*</, 'a refused room offers no way back in');
-  assert.match(room, /const backToSeat = \(\) => \{\s*setLooked\(false\);\s*if \(glideAllowed\(\)\) requestSeatGlide\('in'\);/);
+  assert.match(room, /const backToSeat = \(\) => \{\s*setLooked\(false\);[\s\S]{0,200}?setWalks\(\(n\) => n \+ 1\);\s*if \(glideAllowed\(\)\) requestSeatGlide\('in'\);/);
   assert.match(room, />\s*Back to my seat\s*</);
 });
 
@@ -127,4 +127,27 @@ test('7 · the 3D room shows their figure walking to their table — after the g
   assert.match(venue, /if \(!walkFrom\) return;\s*setTarget\(seatTarget\);\s*setSeatReached\(false\);\s*setDanceTarget\(false\);\s*setSit\(null\);/, 'a new way in keeps them sitting instead of walking');
   const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
   assert.match(room, /setIn3d\(true\);\s*setWalks\(\(n\) => n \+ 1\);/, 'opening 3D again does not replay the walk');
+});
+
+test('8 · both views walk them to their seat; the 3D view follows from behind them at the door', () => {
+  // Owner, 5 Dec 2026: "they should both animate going to the seat" · "it needs to be in the perspective like the
+  // GTA6. so they see on the correct perspective where to go from the entrance".
+  const map = read('app/_components/wayfinding-map.tsx');
+  assert.match(map, /\{walk && walkPts && !faint \? <PathWalker key=\{walk\} points=\{walkPts\} \/> : null\}/, 'the 2D map has no walker');
+  assert.match(map, /if \(reduced\) return null;/, 'reduced motion still gets a moving dot');
+  assert.match(map, /const pathPoints = useMemo\(/, 'a re-render would restart the walk');
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  assert.match(room, /<GuestSeatMap [^>]*walk=\{walk2d\} \/>/, 'the hub’s map does not walk');
+  assert.match(room, /if \(shown2d && !was2d\.current\) setWalk2d\(\(n\) => n \+ 1\);/, 'back on the map, the walk does not replay');
+  assert.match(read('app/[slug]/find-seat/_components/your-seat.tsx'), /walk=\{1\} \/>/);
+  assert.equal((read('app/[slug]/seat/page.tsx').match(/<WayfindingMap [^>]*walk=\{1\} \/>/g) ?? []).length, 2, 'the seat pass’s maps do not walk');
+  const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
+  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(entrance, chase\.dir, room\)/, 'the glide does not land behind them at the door');
+  assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(entrance, chase\.dir\) : undefined\}/);
+  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\}/, 'the camera does not follow the walk');
+  assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(entrance, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
+  assert.match(venue, /el\.addEventListener\('pointerdown', take\)/, 'a drag does not hand the view back');
+  assert.match(venue, /minDistance=\{embedded \? 2 : 6\}/, 'look-around jumps the camera back out after the chase');
+  const glide = read('app/_components/plan3d/room-glide.tsx');
+  assert.match(glide, /restAim \? restAim\(\) : new THREE\.Vector3\(0, 0\.5, 0\)/, 'the glide cannot land on a chosen look point');
 });

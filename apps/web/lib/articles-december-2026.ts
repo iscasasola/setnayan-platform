@@ -28,7 +28,9 @@
  * in this order.
  *
  * ⚠ The migration is applied ONCE by the pipeline. After it reaches production, a change to one of these posts is a
- * NEW migration (an UPDATE) — never a rewrite of the applied file.
+ * NEW migration (an UPDATE) — never a rewrite of the applied file — listed in `DECEMBER_EDITS_AFTER_APPLY`
+ * (lib/articles-december-2026-edits.ts), the same way the imported posts list theirs. The first such edit: the 5 Dec
+ * 2026 restructure (each section answers its question first; migration 20271378568432).
  */
 import type { JournalBlock } from '@/lib/journal-move';
 import { journalBodyFromBlocks } from '@/lib/journal-move';
@@ -217,7 +219,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
       { type: 'p', text: "The supplier you invite gets the same free shop you have. Service cards that read a couple's date, guests and venue. One chat for quotes and payment plans. A calendar couples can check." },
       { type: 'p', text: "And they start with a partner on day one: you." },
       { type: 'h2', text: "Start with three" },
-      { type: 'p', text: "Think of the three suppliers you refer most. Open Shop › Partnerships, add each one, and send them your invite link today. It takes a minute each." },
+      { type: 'p', text: "Think of the three suppliers you refer most. Open Shop › Partnerships, add each one, and send them your invite link today." },
       { type: 'p', text: "Haven't opened your own shop yet? Start there. It's free." },
       { type: 'cta', text: "Open your shop and invite your partners", href: "/for-suppliers", label: "Open your shop and invite your partners" },
     ],
@@ -478,7 +480,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
       { type: 'h2', text: "A day in the life" },
       { type: 'p', text: "Monday morning, you open your event. Setnayan AI has one line for you: the photographer's next payment is due Friday." },
       { type: 'p', text: "Wednesday, you add twenty guests. It notices the caterer's quote was for fewer and tells you before the final headcount is due." },
-      { type: 'p', text: "Two weeks out, it sees the make-up artist's call time overlaps with the church's. You fix it in a minute, not on the morning itself." },
+      { type: 'p', text: "Two weeks out, it sees the make-up artist's call time overlaps with the church's. You fix it now, not on the morning itself." },
       { type: 'h2', text: "What do you get without it?" },
       { type: 'p', text: "A match score and all of free planning. Every supplier card in Find shows a match score for your event, free for everyone. Your guest list, seat plan, budget, schedule and Event Hub are part of free planning too." },
       { type: 'p', text: "Setnayan AI adds the watching." },
@@ -504,12 +506,26 @@ function sqlArray(items: readonly string[]): string {
 }
 
 /** The committed migration, generated — `lib/articles-december-2026.test.ts` compares the two byte for byte. */
-export function decemberArticlesSql(articles: readonly ScheduledArticle[] = DECEMBER_2026_ARTICLES): string {
+/** A post's title and body exactly as the source renders them. */
+export function decemberRowText(a: ScheduledArticle): { title: string; body: string } {
+  return { title: a.title, body: journalBodyFromBlocks(a.blocks) };
+}
+
+/**
+ * `textOf` defaults to the source as it renders today. Once the migration is applied, an edit to a post is a NEW
+ * UPDATE migration listed in `DECEMBER_EDITS_AFTER_APPLY` (lib/articles-december-2026-edits.ts), and
+ * `lib/articles-december-2026.test.ts` passes the source with every such edit undone, so the applied file still matches.
+ */
+export function decemberArticlesSql(
+  articles: readonly ScheduledArticle[] = DECEMBER_2026_ARTICLES,
+  textOf: (a: ScheduledArticle) => { title: string; body: string } = decemberRowText,
+): string {
   const rows = articles.map((a, i) => {
     const at = `'${a.publishedAt} 08:00:00+08'::timestamptz`;
+    const t = textOf(a);
     return (
-      `    (${dollar(a.slug, i * 3)}, ${dollar(a.title, i * 3 + 1)},\n` +
-      `     ${dollar(journalBodyFromBlocks(a.blocks), i * 3 + 2)},\n` +
+      `    (${dollar(a.slug, i * 3)}, ${dollar(t.title, i * 3 + 1)},\n` +
+      `     ${dollar(t.body, i * 3 + 2)},\n` +
       `     ${at}, ${sqlArray(a.tags)})`
     );
   });

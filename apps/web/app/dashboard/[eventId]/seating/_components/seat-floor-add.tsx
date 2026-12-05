@@ -68,6 +68,7 @@ export function AddTableBar({
   const [label, setLabel] = useState(defaultLabel);
   const [kind, setKind] = useState<TableKind>('regular');
   const max = seatsOf(type);
+  const shapeRef = useRef<HTMLDivElement>(null);
   const draft = useRef(onDraft);
   draft.current = onDraft;
   useEffect(() => {
@@ -91,7 +92,7 @@ export function AddTableBar({
         if (e.key === 'Escape') onCancel();
       }}
     >
-      <div className="flex min-h-11 flex-wrap items-center gap-2 px-1">
+      <div ref={shapeRef} className="flex min-h-11 flex-wrap items-center gap-2 px-1">
         <span className="text-xs text-ink/70">Shape</span>
         <PickMenu
           label="Table shape"
@@ -99,10 +100,15 @@ export function AddTableBar({
           buttonText={shortLabel(type)}
           options={[
             ...shown.map((t) => ({ key: t, label: `${shortLabel(t)} ${seatsOf(t)}`.replace(/(\d+) \1$/, '$1') })),
-            ...(shown.length < TABLE_TYPE_CATALOG.length ? [{ key: MORE, label: 'More shapes…', keepsOpen: true }] : []),
+            ...(shown.length < TABLE_TYPE_CATALOG.length ? [{ key: MORE, label: 'More shapes…' }] : []),
           ]}
           onPick={(k) => {
-            if (k === MORE) return setAllShapes(true);
+            /* 🪑 More shapes… opens IN PLACE (seat plan walk, 5 Dec 2026): the pick closes the shared menu, so it is opened
+               again on the next frame, now listing every shape — never a second tap to see what it opened. */
+            if (k === MORE) {
+              setAllShapes(true);
+              return void requestAnimationFrame(() => shapeRef.current?.querySelector<HTMLButtonElement>('[data-floor-add-shape]')?.click());
+            }
             const t = k as TableType;
             setType(t);
             setCapacity(seatsOf(t)); // picking a shape sets its seats

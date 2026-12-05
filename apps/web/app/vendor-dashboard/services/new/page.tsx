@@ -11,7 +11,8 @@ import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { NewServiceMaker } from './_components/new-service-maker';
 import { canvasMakerEnabled } from '@/lib/canvas-maker-flag';
-import { SERVICE_PICKER_HREF } from '@/lib/service-picker-anchor';
+import { SERVICE_PICKER_HREF, hallsFromParam } from '@/lib/service-picker-anchor';
+import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
 import { loadKindDetails, loadMakerContext } from '@/lib/service-card-maker.server';
 import { quoteReturnPath } from '@/lib/quote-card-return';
 import { getServicePickerSpecialties, getServicePickerTree } from '@/lib/service-picker-tree.server';
@@ -35,7 +36,7 @@ export const metadata = { title: 'New service' };
 export default async function NewServiceCardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; quote?: string; tell?: string; group?: string; tile?: string; tell_error?: string }>;
+  searchParams: Promise<{ error?: string; quote?: string; tell?: string; group?: string; tile?: string; tell_error?: string; halls?: string }>;
 }) {
   if (!canvasMakerEnabled()) redirect(SERVICE_PICKER_HREF);
 
@@ -44,13 +45,25 @@ export default async function NewServiceCardPage({
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
-  const { error, quote, tell, group, tile, tell_error } = await searchParams;
+  const { error, quote, tell, group, tile, tell_error, halls } = await searchParams;
+  // 📐 "Sell them joined" from Spaces (floor plan read, owner 5 Dec 2026): the halls the new card uses, kept only when
+  // they are this shop's own active halls (RLS + the shop id), in the order they were asked.
+  const askedHalls = hallsFromParam(halls);
   // ＋ "Make a new card" from a quote (owner 11 Nov 2026): the way back, checked — never an open redirect.
   const quoteReturn = quoteReturnPath(quote);
 
   // ➕ THE ONE ADD-A-SERVICE PICKER (ruling 5820): the same tree `/open-shop` draws, read beside the maker's context.
   // ‹ "Tell us what you do" opens in place inside the maker (final check B9) — its categories, read with the rest.
-  const [ctx, tree, requestTree] = await Promise.all([loadMakerContext(supabase, profile.vendor_profile_id), getServicePickerTree(), loadRequestTree()]);
+  const [ctx, tree, requestTree, hallRows] = await Promise.all([
+    loadMakerContext(supabase, profile.vendor_profile_id),
+    getServicePickerTree(),
+    loadRequestTree(),
+    askedHalls.length
+      ? supabase.from('vendor_schedule_pools').select('pool_id, calendar_name').eq('vendor_profile_id', profile.vendor_profile_id).eq('is_hall', true).eq('is_active', true).or(SCHEDULE_OR_HALL_POOLS).in('pool_id', askedHalls)
+      : Promise.resolve({ data: [] as { pool_id: string; calendar_name: string | null }[] }),
+  ]);
+  const hallName = new Map((((hallRows as { data: unknown }).data ?? []) as { pool_id: string; calendar_name: string | null }[]).map((r) => [r.pool_id, r.calendar_name ?? 'Hall']));
+  const hallsPicked = askedHalls.filter((id) => hallName.has(id)).map((id) => ({ poolId: id, name: hallName.get(id)! }));
   // A one-trade shop's kind is pre-picked — its details can be drawn now; any other kind's open once it is made.
   // 🏷 Each service's own specialties (the sign-up's chips, ONE read) — and the shop's one kind's Details, as before.
   const [details, specialties] = await Promise.all([
@@ -81,7 +94,7 @@ export default async function NewServiceCardPage({
         retry={`${SERVICE_MAKER_HREF}?tell=1`}
         initial={{ open: tell === '1', at: { group: group || undefined, tile: tile || undefined }, error: tell_error || null }}
       >
-        <NewServiceMaker vendorProfileId={profile.vendor_profile_id} shopName={profile.business_name ?? ''} ctx={ctx} details={details} error={typeof error === 'string' && error.length > 0 ? error : null} quoteReturn={quoteReturn} picker={{ tree, specialties }} />
+        <NewServiceMaker vendorProfileId={profile.vendor_profile_id} shopName={profile.business_name ?? ''} ctx={ctx} details={details} error={typeof error === 'string' && error.length > 0 ? error : null} quoteReturn={quoteReturn} picker={{ tree, specialties }} hallsPicked={hallsPicked} />
       </TellUsHost>
     </div>
   );

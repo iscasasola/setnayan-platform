@@ -119,6 +119,10 @@ function install() {
     const path = url.startsWith('http') ? new URL(url).pathname : url.split('?')[0]!;
     if (path === '/api/papic/guest-missions') return json({ missions: MISSIONS, paused: PAUSED });
     if (path === '/api/papic/guest-complete-mission' || path === '/api/papic/guest-mission-consent') return json({ ok: true });
+    if (path === '/api/papic/guest-share-choice') {
+      const b = JSON.parse(String(init?.body ?? '{}')) as { share?: boolean };
+      return json({ ok: true, share: b.share === true, takenDown: b.share ? 0 : 2 });
+    }
     if (path === '/api/papic/guest-tag') return json({ ok: true, tagged: 1, names: ['Ana Reyes'] });
     if (path === '/__lab/put') {
       if (UP === 'hang') return new Promise<Response>(() => {});

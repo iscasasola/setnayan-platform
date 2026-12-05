@@ -38,6 +38,7 @@ import { liveViewFilter, type PapicStyle } from '@/lib/papic-photo-styles';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
+import { ShareAskSheet } from './share-ask';
 import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
@@ -309,6 +310,9 @@ type Props = {
    * event to return to, or the hub's own inline camera) → no ×, no thumbnail.
    */
   exitTo?: { slug: string; tab: HubTabKey | null } | null;
+  /** 🔒 The guest's saved answer to "Can the hosts feature your shots?" (owner 5 Dec 2026): true · false · null = never
+   *  answered (the camera asks first) · 'unread' = the read failed (shots stay private). Absent (a seat) = not asked. */
+  shareChoice?: boolean | null | 'unread';
   /** The guest's OWN latest shot, for the thumbnail beside the shutter (server-read). */
   lastShotUrl?: string | null;
   /** 🖼 The guest's own earlier shots in this event's Memories (server-read,
@@ -433,6 +437,7 @@ export function PapicGuestCapture({
   storyToken = null,
   embedded,
   exitTo = null,
+  shareChoice,
   lastShotUrl = null,
   myShots = null,
   myShotsUnread = false,
@@ -519,12 +524,18 @@ export function PapicGuestCapture({
   // Clip recording phase + elapsed (for the 5s countdown ring).
   const [recording, setRecording] = useState(false);
   const [recElapsed, setRecElapsed] = useState(0);
-  // Public-sharing opt-in (Alaala orb gate · RA 10173). OFF by default and never
-  // pre-checked: when ON, each shot this guest captures is sent with
-  // share_publicly so the server sets consent_to_public on their own row — one
-  // of the two gates the public showcase needs (the couple's approval is the
-  // other). A persistent per-session preference, so the guest sets it once.
-  const [sharePublicly, setSharePublicly] = useState(false);
+  // 🔒 Public-sharing consent (Alaala / event page gate · RA 10173), ASKED ONCE (owner 5 Dec 2026, approved prototype
+  // `papic_share_permission_first_2026-12-05_fable.html`): the guest's SAVED answer, read with the page before the
+  // camera mounts. null = never answered → the question comes first and the camera waits; it is changed in the
+  // camera's settings. Every shot is sent with share_publicly from it, so the server sets consent_to_public on the
+  // guest's own row — one of the two gates the public showcase needs (the couple's pick is the other). A read that
+  // failed ('unread') keeps shots private and asks nothing it could not remember.
+  const [share, setShare] = useState<boolean | null>(
+    shareChoice === true ? true : shareChoice === null && !seat ? null : false,
+  );
+  const sharePublicly = share === true;
+  const asking = !seat && share === null;
+  const [askOpen, setAskOpen] = useState(!embedded);
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
@@ -687,7 +698,7 @@ export function PapicGuestCapture({
     mirrored,
     switching,
   } = usePapicCamera({
-    enabled: accepted && !blocked && !enrolling,
+    enabled: accepted && !blocked && !enrolling && !asking,
     // A camera that comes back never cuts a clip mid-take (a reopen is not a shot) — nor while it closes.
     holdRestart: () => recordingRef.current || clipClosingRef.current,
     // 🌙 The page is hidden: a recording clip stops the way its 10 s cap does, so it is saved; then the camera rests.
@@ -1830,6 +1841,33 @@ export function PapicGuestCapture({
     );
   }
 
+  // 🔒 THE ONE QUESTION, BEFORE THE CAMERA (owner 5 Dec 2026, `papic_share_permission_first_2026-12-05_fable.html`
+  // "First open · the question"): never answered → no camera yet. ✕ is "not now": back to the Event Hub (standalone),
+  // or the hub's Papic card (inline); the question comes back next time.
+  if (asking) {
+    return (
+      <CardFrame embedded={embedded} pad="py-10">
+        <div data-camera-share-first="" className="sn-frame mx-auto w-full max-w-md p-6 text-ink">
+          <h2 className="text-sn-17 font-semibold">Papic</h2>
+          <p className="mt-1 text-sn-14 text-ink/70">Take photos and clips for {eventName}.</p>
+          <ActionButton tone="brand" main icon={Camera} label="Open camera" onClick={() => setAskOpen(true)} className="mt-4 w-full" />
+        </div>
+        <ShareAskSheet
+          open={askOpen}
+          hosts={eventName}
+          onAnswered={(v) => {
+            setShare(v);
+            setAskOpen(false);
+          }}
+          onNotNow={() => {
+            setAskOpen(false);
+            if (!embedded && exitTo) window.location.assign(cameraExitHref(exitTo.slug, exitTo.tab, added));
+          }}
+        />
+      </CardFrame>
+    );
+  }
+
   if (camError) {
     return (
       <CardFrame embedded={embedded} pad="py-12">
@@ -2400,8 +2438,7 @@ export function PapicGuestCapture({
         onGrid={toggleGrid}
         flash={torchOk ? flash : null}
         onFlash={setFlash}
-        feature={seat ? null : sharePublicly}
-        onFeature={setSharePublicly}
+        feature={seat ? null : { hosts: eventName, share: sharePublicly, unread: shareChoice === 'unread' && share === false, onSaved: setShare }}
       />
 
       {/* 💌 THE KWENTO COMPOSER — the shared Sheet, at half; Send is the one main button, inside the box. */}

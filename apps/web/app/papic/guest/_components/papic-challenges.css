@@ -474,3 +474,13 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
   .pc-write *, .pc-shots * { animation: none !important; transition-duration: 1ms !important; }
   .pc-confetti { display: none; }
 }
+
+/* 🔒 Featuring your shots — the saved state and what on / off does (share-ask.tsx; prototype
+   papic_share_permission_first_2026-12-05 "Change it"). */
+.pc-permstate { display: flex; align-items: center; min-height: 44px; margin: 12px 0 0; padding: 12px; border-radius: var(--m-r-md); background: rgb(var(--color-ok) / 0.12); font-size: 13px; font-weight: 600; line-height: 1.35; color: rgb(var(--color-ink)); }
+.pc-permstate[data-busy] { background: var(--pc-wash); color: var(--pc-ink-2); }
+.pc-permstate[data-bad] { background: rgb(var(--color-warn) / 0.12); }
+.pc-permwhat { margin: 16px 0 0; padding: 0; list-style: none; }
+.pc-permwhat li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--pc-line); font-size: 13px; line-height: 1.4; color: var(--pc-ink-2); }
+.pc-permwhat li b { display: block; color: rgb(var(--color-ink)); font-size: 14px; font-weight: 700; }
+.pc-permwhat svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }

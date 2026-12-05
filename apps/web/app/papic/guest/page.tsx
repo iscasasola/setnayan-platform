@@ -21,6 +21,7 @@ import { resolveFaceMode } from '@/lib/papic-face-mode';
 import { dayOfFaceCatchShows } from '@/lib/face-tagging-wish';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { PapicGuestCapture } from './_components/papic-guest-capture';
+import { readGuestShareChoice } from '@/lib/papic-share-choice';
 import { getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 import { PapicGuestBuyPanel } from '@/app/papic/_components/papic-guest-buy-panel';
@@ -337,6 +338,7 @@ export default async function PapicGuestPage({
     { data: liveEnrollment },
     canKwento,
     { data: styleRow },
+    shareChoice,
   ] = await Promise.all([
       admin
         .from('guests')
@@ -370,6 +372,8 @@ export default async function PapicGuestPage({
         .select('papic_style')
         .eq('event_id', session.event_id)
         .maybeSingle(),
+      // 🔒 "Can the hosts feature your shots?" — asked once, before the camera opens (owner 5 Dec 2026).
+      readGuestShareChoice(admin, session.guest_id),
     ]);
 
   const guestName =
@@ -507,6 +511,7 @@ export default async function PapicGuestPage({
       myShotsUnread={ownShots === null}
       softStopPct={softStopPct}
       chapter={chapter}
+      shareChoice={shareChoice}
     />
     {/* ✍ "WRITE A COLUMN" ON THE DAY LIVES IN THE CAMERA (owner 2026-10-04,
         DECISION_LOG "STORY-TAB PLACEMENT CORRECTED AND APPROVED"), under the

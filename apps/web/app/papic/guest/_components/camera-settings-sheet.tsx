@@ -6,16 +6,17 @@
  *   · Grid — the rule-of-thirds lines, remembered on this device (it moved here from the viewfinder);
  *   · Flash — Auto · On · Off, drawn only where the camera can light (a rear camera that reports a torch; iPhone
  *     browsers report none, so there the row is not drawn — never a control that does nothing);
- *   · Featuring your shots — the Alaala public-sharing opt-in (RA 10173), OFF unless the guest turns it on. Not on a
- *     seat camera: a seat's shots are the event's own, and its record step takes no such consent.
+ *   · Featuring your shots — the guest's SAVED answer (asked once before the camera, owner 5 Dec 2026,
+ *     `papic_share_permission_first_2026-12-05_fable.html` "Change it"), changed here. Not on a seat camera: a seat's
+ *     shots are the event's own, and its record step takes no such consent.
  *
  * The house Sheet (opens at half on a phone); the switches are the one switch drawing; Flash is the house dropdown.
  */
 
 import { useId } from 'react';
-import { Globe, Lock } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
+import { FeaturingControls } from './share-ask';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 
 export type FlashSetting = 'auto' | 'on' | 'off';
@@ -29,7 +30,6 @@ export function CameraSettingsSheet({
   flash,
   onFlash,
   feature,
-  onFeature,
 }: {
   open: boolean;
   onClose: () => void;
@@ -38,13 +38,11 @@ export function CameraSettingsSheet({
   /** Null where the camera cannot light: the row is not drawn. */
   flash: FlashSetting | null;
   onFlash: (f: FlashSetting) => void;
-  /** Null on a seat camera: the row is not drawn. */
-  feature: boolean | null;
-  onFeature: (on: boolean) => void;
+  /** The guest's saved answer to "Can the hosts feature your shots?" — null on a seat camera: not drawn. */
+  feature: { hosts: string; share: boolean; unread: boolean; onSaved: (share: boolean) => void } | null;
 }) {
   const titleId = useId();
   const gridId = useId();
-  const featId = useId();
   return (
     <Sheet
       open={open}
@@ -90,33 +88,11 @@ export function CameraSettingsSheet({
               />
             </div>
           ) : null}
-          {feature !== null ? (
-            <div className="pc-srow" data-camera-share="">
-              <span className="pc-l">
-                <b id={featId}>Featuring your shots</b>
-                <small data-on={feature ? '' : undefined}>
-                  {feature ? <Globe aria-hidden strokeWidth={2.2} /> : <Lock aria-hidden strokeWidth={2.2} />}
-                  {feature ? 'Can feature' : 'Private'}
-                </small>
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={feature}
-                aria-labelledby={featId}
-                className={SWITCH_BUTTON}
-                onClick={() => onFeature(!feature)}
-              >
-                <SwitchTrack on={feature} />
-              </button>
-            </div>
-          ) : null}
         </div>
-        {feature !== null ? (
-          <p className="pc-snote">
-            Lets the host feature the shots you take next on their event page. Your photos reach the host either way.
-            Turning it off keeps your next shots private.
-          </p>
+        {feature ? (
+          <div className="mt-4">
+            <FeaturingControls hosts={feature.hosts} share={feature.share} unread={feature.unread} onSaved={feature.onSaved} />
+          </div>
         ) : null}
       </div>
     </Sheet>

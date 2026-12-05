@@ -121,10 +121,11 @@ test("2 · the guest board reads the row's own title and length, else the librar
   const f = await seed('coalesce');
   await db.query(
     `INSERT INTO public.papic_challenge_library (library_id, slug, category, title, prompt, capture_kind, mission_type, clip_seconds)
-     VALUES (9871, 'names-probe', 'selfie', 'Library name', 'A library clip.', 'clip', 'prompt', 5)`,
+     VALUES (9871, 'names-probe', 'selfie', 'Library name', 'A library clip.', 'clip', 'prompt', 5),
+            (9872, 'names-probe-own', 'selfie', 'Other library name', 'Another library clip.', 'clip', 'prompt', 5)`,
   );
   const lib = await mission(f.eventId, { prompt: 'A library clip.', capture_kind: 'clip', library_id: 9871 });
-  const own = await mission(f.eventId, { prompt: 'Own clip.', capture_kind: 'clip', title: 'Own name', clip_seconds: 10, library_id: 9871 });
+  const own = await mission(f.eventId, { prompt: 'Own clip.', capture_kind: 'clip', title: 'Own name', clip_seconds: 10, library_id: 9872 });
   const r = await db.query<{ mission_id: string; title: string | null; clip_seconds: number | null }>(
     `SELECT mission_id, title, clip_seconds FROM public.papic_guest_missions($1::uuid)`,
     [f.guestId],

@@ -7,6 +7,22 @@
  * opacity only. Reduced motion stops every animation at the bottom of this file.
  */
 
+/* 📷 THE CAMERA'S CHROME (owner 2026-12-05, prototype v10): always dark, the same in both themes, so it is declared
+ * once here (not in globals.css, which every page parses) and never re-set under html.dark. One colour per challenge
+ * type, the ink on them, the scanner's yellow, a soft warn and the record red (v11). */
+:root {
+  --color-cam-ink: 31 29 26;
+  --color-cam-cream: 245 240 232;
+  --color-cam-on: 26 18 12;
+  --color-cam-prompt: 238 132 86;
+  --color-cam-video: 157 178 206;
+  --color-cam-dance: 224 190 120;
+  --color-cam-booth: 127 207 159;
+  --color-cam-scan: 255 217 120;
+  --color-cam-warn: 224 181 138;
+  --color-cam-rec: 229 72 77;
+}
+
 /* ---------- local names for the tokens, by job ---------- */
 .pc-cam,
 .pc-board,
@@ -508,7 +524,7 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
   .pc-cam *, .pc-cam *::before, .pc-cam *::after,
   .pc-board *, .pc-board *::before, .pc-board *::after,
   .pc-winwrap *, .pc-winwrap *::before, .pc-winwrap *::after,
-  .pc-write *, .pc-shots * { animation: none !important; transition-duration: 1ms !important; }
+  .pc-write *, .pc-shots * { animation: none !important; transition: none !important; }
   .pc-confetti { display: none; }
 }
 

@@ -38,7 +38,7 @@ test('photo: the aperture, by the prototype geometry and timing', () => {
 });
 
 test('snippet: red record button, ring, hold glow and pill — never the challenge colour', () => {
-  assert.match(read('../../globals.css'), /--color-cam-rec: 229 72 77;/);
+  assert.match(CSS, /--color-cam-rec: 229 72 77;/);
   assert.match(CSS, /\.pc-dot \{[^}]*background: var\(--pc-rec\)/);
   assert.match(CSS, /\.pc-shutter \.pc-ring \.pc-val \{ stroke: var\(--pc-rec\); \}/);
   assert.match(CSS, /\.pc-fx-hold \{[^}]*var\(--pc-rec\)/);

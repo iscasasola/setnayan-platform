@@ -1,0 +1,534 @@
+// Reads the audit's SITE.draft.md (one row per URL) and places every row under ONE home.
+// Nothing here invents a URL: the rows come from SITE.draft.md; this file only adds, per kept row,
+// WHERE it lives in the target (group) and HOW it opens (kind). A row this file forgets is reported, never dropped.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SITE = path.join(HERE, '..', '..', 'consolidation-audit-2026-12-06', 'SITE.draft.md');
+
+const cells = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'));
+const unq = (s) => s.replace(/^`|`$/g, '');
+
+export function readSite() {
+  const out = { public: [], guest: [], 'app/host': [], supplier: [], admin: [], redirects: [] };
+  let sec = null;
+  for (const line of fs.readFileSync(SITE, 'utf8').split('\n')) {
+    const h = line.match(/^## (public|guest|app\/host|supplier|admin) \(/);
+    if (h) { sec = h[1]; continue; }
+    if (/^## Redirect-only/.test(line)) { sec = 'redirects'; continue; }
+    if (/^## /.test(line)) { sec = null; continue; }
+    if (!sec || !line.startsWith('| `')) continue;
+    const c = cells(line);
+    if (sec === 'redirects') out.redirects.push({ url: unq(c[0]), area: c[1], target: unq(c[2]), where: c[3], verdict: c[4] });
+    else out[sec].push({ url: unq(c[0]), lane: c[2], verdict: c[3].replace(/ .*/, ''), target: unq(c[4] || ''), reason: c[5] || '' });
+  }
+  return out;
+}
+
+// ───────── how a kept URL opens in the target ─────────
+export const KINDS = {
+  home: ['Home', 'The one home, or one of its tabs.'],
+  view: ['View', 'A view inside a tab: same screen, a selector or a URL parameter picks it.'],
+  sheet: ['Sheet', 'Opens on top of the home as a Sheet. Its URL stays as a deep link that opens the same sheet.'],
+  rise: ['Rise', 'A full tool. Opens as a RiseScreen over the home; its URL is a deep link to it.'],
+  page: ['Page', 'A page of its own, reached from the top bar, the footer or a link.'],
+  link: ['Link', 'A link with a token (email, QR, poster). Valid goes straight in; ended and used share one card (W2).'],
+  step: ['Step', 'One step of a step-by-step flow (K4).'],
+  print: ['Print', 'A print sheet.'],
+  inner: ['Inside', 'Not a place of its own: a pop-up twin, a slot clearer, a cached copy or an internal route.'],
+  held: ['Held', 'Kept by an owner ruling for the events that still need it. Not redrawn.'],
+  fwd: ['301', 'The address stays alive only as a forward, one hop, to this home.'],
+  merge: ['Merge', 'Its job moves into this home first, then the address forwards (301).'],
+};
+
+/** Placement DSL: `#key|Title|blurb` opens a group; then one `kind url` per line. `~` is the area's base path. */
+function parse(dsl, base) {
+  const groups = [];
+  for (const raw of dsl.trim().split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('#')) { const [key, title, blurb = ''] = line.slice(1).split('|'); groups.push({ key, title, blurb, rows: [] }); continue; }
+    const sp = line.indexOf(' ');
+    groups.at(-1).rows.push({ kind: line.slice(0, sp), url: line.slice(sp + 1).replace(/^~/, base) });
+  }
+  return groups;
+}
+
+const HOST = parse(`
+#today|Today|The event's front page. Budget and Schedule are views of it; the shipped menu already lights Today for them.
+home ~
+view ~/budget
+view ~/schedule
+sheet ~/activity
+sheet ~/clearance
+sheet ~/paperwork
+sheet ~/nikah
+rise ~/date-selection
+sheet ~/find-date
+sheet ~/refer
+sheet ~/details
+sheet ~/details/field/[row]
+inner ~/details/(.)field/[row]
+inner ~/apple-pro
+#services|Today › Your services|What the event has bought or can add. Every /studio page lights Today in the shipped menu.
+sheet ~/studio/website-pro
+sheet ~/studio/about/[addon]
+sheet ~/orders
+sheet ~/orders/[orderId]
+sheet ~/studio/papic/crew
+print ~/studio/papic/crew/poster
+sheet ~/studio/papic/moderation
+sheet ~/studio/papic/recap
+rise ~/live
+sheet ~/studio/live-studio-control
+rise /panood/control/[eventId]
+inner /panood/program/[eventId]
+print ~/studio/panood/cameras/print
+held ~/studio/panood/cameras
+held ~/studio/panood/setup
+held ~/studio/panood/setup/venue-check
+held ~/studio/pakanta
+held ~/studio/patiktok
+held ~/studio/patiktok/[templateId]
+held ~/studio/patiktok/booth
+#guests|Guests|The people room: list, seats and march are views; everything else opens on top.
+home ~/guests
+view ~/guests?gview=seats
+view ~/hosts
+view ~/people
+view ~/sponsors
+sheet ~/guests/invite
+sheet ~/guests/send
+sheet ~/guests/claims
+sheet ~/guests/souvenirs
+sheet ~/guests/tea-ceremony
+sheet ~/access-requests
+sheet ~/event-qr
+sheet ~/studio/guest-columns
+rise ~/guests/checkin
+rise ~/guests/import
+rise ~/seating/walkthrough
+print ~/seating/chart
+link /host/accept/[token]
+#suppliers|Suppliers|Find, chat, book, pay. The chats and the contracts already light this tab.
+home ~/vendors
+view ~/messages
+view ~/manpower
+view ~/contracts
+sheet ~/contracts/[contractId]
+sheet ~/documents
+sheet ~/disputes
+sheet ~/vendors/categories
+sheet ~/vendors/[vendorId]/review
+sheet ~/vendors/packages/[bookingId]
+sheet /proposals/[publicId]
+rise ~/vendors/[vendorId]/workspace
+rise ~/messages/[threadId]
+rise ~/studio/playlist
+inner ~/messages/(..)vendors/[vendorId]/workspace
+#hub|Hub|The Event Hub Maker: one door, launch?open=<row>. Every other editor forwards into it.
+home ~/launch
+rise ~/invitation
+print ~/invitation/print
+rise ~/prints
+rise ~/story
+rise ~/monogram
+rise ~/studio/mood-board
+rise ~/studio/save-the-date
+step ~/studio/save-the-date/stamp
+rise ~/website/living-hero
+sheet ~/website/our-story
+sheet ~/website/stories
+sheet ~/pabuya
+#memories|Memories|This event's photos and clips.
+home ~/memories
+view ~/alaala
+sheet ~/alaala/assignments
+sheet ~/memories/download-all
+sheet ~/studio/photo-delivery
+rise ~/memories/thank-you
+#account|Account|Under the avatar: My Home (every event of this account), profile, billing, people and groups.
+home /dashboard
+view /dashboard?hub=1
+view /dashboard/search
+sheet /dashboard/notifications
+sheet /dashboard/profile
+sheet /dashboard/billing
+sheet /dashboard/creator
+sheet /dashboard/people/[dependentId]
+sheet /dashboard/samahan/[communityId]
+sheet /dashboard/samahan/new
+rise /dashboard/life-flash
+rise /dashboard/create-event
+inner /dashboard/(.)create-event
+`, '/dashboard/[eventId]');
+
+const SUPPLIER = parse(`
+#today|Today|The room a shop owner opens in.
+home ~
+sheet ~/notifications
+inner ~  (@rise/page.tsx)
+inner ~/[...rest]
+inner ~/[...rest]  (@rise)
+#clients|Clients|Events, dates and money, the chats, and each booked event's day.
+home ~/customers
+view ~/messages
+view ~/on-the-day
+sheet ~/clients/[eventId]
+sheet ~/clients/[eventId]/challenge-photos
+sheet ~/clients/[eventId]/cocktail
+sheet ~/clients/[eventId]/editorial-media
+sheet ~/clients/[eventId]/mood-board
+sheet ~/clients/[eventId]/production-sheet
+sheet ~/clients/[eventId]/seat-plan
+sheet ~/clients/[eventId]/their-event/[part]
+sheet ~/contracts/[contractId]
+sheet ~/contracts/new
+sheet ~/disputes
+sheet ~/invite
+rise ~/messages/[threadId]
+rise ~/on-the-day/live/[eventId]
+rise ~/on-the-day/live/[eventId]/papic
+inner ~/customers  (@client/page.tsx)
+inner ~/customers/(..)clients/[eventId]
+inner ~/messages/(..)clients/[eventId]
+#cards|Service cards|What the shop sells. One maker for a new card and an old one.
+home ~/services
+view ~/services/their-work
+sheet ~/packages
+sheet ~/attributes
+sheet ~/services/requests
+sheet ~/services/requests/[requestId]
+rise ~/services/[serviceId]
+rise ~/services/new
+rise ~/services/new/[category]
+rise ~/packages/[packageId]
+inner ~/(.)services/[serviceId]
+inner ~/(.)services/new
+inner ~/(.)services/new/[category]
+#shop|Shop|The public page edited in place, plus what grows it.
+home ~/shop
+view ~/shop/business
+view ~/shop/promote
+view ~/shop/store
+sheet ~/shop/store/[shelf]
+sheet ~/shop/store/[shelf]/[item]
+sheet ~/shop/badges
+sheet ~/profile
+sheet ~/spaces
+sheet ~/creators
+sheet ~/partnerships
+sheet ~/recommendations
+sheet ~/deep-search
+sheet ~/track-record
+sheet ~/theft-watch
+sheet ~/repertoire
+sheet ~/activities
+sheet ~/lines
+rise ~/website
+print ~/shop/qrs/[code]
+held ~/manpower
+inner ~/(.)profile
+inner ~/(.)website
+inner ~/(.)track-record
+inner ~/(.)theft-watch
+#portfolio|Portfolio|The work the shop shows.
+home ~/collections
+view ~/collections/albums
+sheet ~/moodboard-library
+#menu|Menu|Settings, team and plan (§ 8.1). Each rises from the avatar today.
+sheet ~/settings
+sheet ~/team
+sheet ~/subscription
+sheet ~/booking-fees
+sheet ~/booking-fees/[orderId]
+inner ~/(.)settings
+inner ~/(.)team
+inner ~/(.)subscription
+#open|The way in|Opening a shop, one question per step.
+step /open-shop
+step /open-shop/logo
+step /open-shop/invite
+`, '/vendor-dashboard');
+
+const GUEST = parse(`
+#hub|The one link|/[slug] is the whole of it. A guest never signs in.
+home /[slug]
+#ontop|Opens on top of the Event Hub|Reply, seat, venue, gifts, the list of everyone. Each address stays as a deep link that opens the same sheet.
+sheet /[slug]/invite/reply
+step /[slug]/invite/enter
+sheet /[slug]/find-seat
+sheet /[slug]/everyone
+sheet /[slug]/pabuya
+sheet /[slug]/request
+rise /[slug]/venue
+rise /[slug]/avatar
+print /[slug]/print
+inner /[slug]/cached/[key]
+#photos|Photos (Papic)|The one camera and the guest's own photos.
+rise /papic/guest
+sheet /papic/pool
+rise /papic/decorate
+inner /papic/(.)pool
+inner /papic/(.)decorate
+inner /papic/[...rest]
+#links|Links with a token|Printed QR codes, posters and emailed links. They all get the one token look (W2), then land on the Event Hub with the right sheet open.
+link /[slug]/invite
+link /[slug]/welcome
+link /[slug]/seat
+link /join/[eventId]
+step /join/[eventId]/connect/confirm
+step /join/[eventId]/set-password
+step /join/[eventId]/success
+link /papic/join/[token]
+link /papic/me/[token]
+link /papic/seat/[token]
+link /papic/claim/[token]
+link /papic/order/[token]
+link /papic/demo/[token]
+link /claim/[token]
+link /samahan/join/[token]
+link /join/crew/[token]
+link /panood/cam/[token]
+#pay|Pay and receipts|No account needed. One payment page, one receipt look (W12).
+page /pay/[reference]
+page /receipts/[receiptId]
+page /receipts/order/[orderId]
+page /receipts/payment/[paymentId]
+#venue|Screens at the venue|Shared screens, not a guest's phone.
+page /live
+page /live/screen
+page /wall/[eventId]
+`, '');
+
+const VISITOR = parse(`
+#home|Home and the one Start button|One main button on every public page: Start.
+home /
+page /start
+#features|Features|One page per feature. Every demo opens from the feature it shows.
+page /features
+page /features/[slug]
+page /tl/features
+page /tl/features/[slug]
+page /papic
+page /pa3d
+page /sample
+page /sample/hub/[guestKey]
+link /papic/try
+link /pa3d/try
+link /3d_plan/demo/[token]
+link /panood/demo/[token]
+#pricing|Pricing|Prices are read from the catalogues, never typed.
+page /pricing
+page /pricing/plan
+#suppliers|Suppliers|The public directory and each shop's public page.
+page /suppliers
+page /suppliers/[event]/[category]
+page /suppliers/[event]/[category]/[city]
+page /v/[slug]
+page /v/[slug]/booth
+page /v/[slug]/story/[eventSlug]
+page /v/[slug]/guest-review
+page /explore/compare
+#articles|Articles|Articles and the people who write them.
+page /articles
+page /articles/[slug]
+page /articles/write
+page /creators
+page /u/[userSlug]
+page /u/[userSlug]/c/[chapterId]
+#help|Help|Answers, guides and topics.
+page /help
+page /help/[slug]
+page /help/guides/[key]
+page /help/topics
+page /help/topics/[key]
+#signin|One door to sign in (W11)|Sign in and sign up share one door.
+page /login
+page /signup
+step /signup/you
+page /forgot-password
+page /reset-password
+#start|Start an event (W9)|Reached from Start. The account is asked for at save.
+step /onboarding/[type]
+step /onboarding/wedding
+step /onboarding/simple
+#footer|Footer|Doors for the other people, the brand pages and the legal pages.
+page /for-suppliers
+page /for-coordinators
+page /about
+page /tl/about
+page /our-story
+page /download
+page /terms
+page /privacy
+page /privacy/google-access
+page /refunds
+page /cookies
+page /acceptable-use
+#others|Links for other people|SITE.draft lists these under public. They belong to a supplier or a signed-in host, and are cross-listed on that person's board.
+link /i/[slug]
+link /vendor/claim/[token]
+step /vendor/claim/[token]/finalize
+link /vendor/fit/[ref]
+link /vendor/lock/[token]
+page /samahan/chat/[threadId]
+page /samahan/chat/new
+#internal|Not a place|Internal routes. No person is sent here.
+inner /web-only
+inner /demo-capture/[slug]
+inner /sample/[...rest]
+inner /v/[slug]/cached
+`, '');
+
+const ADMIN = parse(`
+#focus|Focus|The home. Queues first: what needs you now.
+home ~
+#work|Work|Every queue in one list, picked by Kind ▾. Messages sit beside it.
+home ~/work
+view ~/help
+sheet ~/demo-vendors/inquiries/[threadId]
+sheet ~/editorial-review/[editorialId]
+sheet ~/force-majeure/[flagId]
+held ~/work?view=music-maker
+#money|Money|To approve, records, prices, offers.
+home ~/money
+view ~/payments
+view ~/pricing
+view ~/offers
+sheet ~/discount-codes/new
+sheet ~/discount-codes/[id]/edit
+#people|People|Look up, papers, ties. One record per person, shop, event and venue.
+home ~/directory
+view ~/accounts
+view ~/verify
+view ~/verification-docs
+view ~/vendor-partnerships
+sheet ~/users/[userId]
+sheet ~/vendors/[vendorProfileId]
+sheet ~/vendors/[vendorProfileId]/edit
+sheet ~/vendors/[vendorProfileId]/plan
+sheet ~/vendors/[vendorProfileId]/team
+sheet ~/events/[eventId]
+sheet ~/venues/new
+sheet ~/venues/[id]
+#catalogue|Catalogue|Services, Studio, and how the app finds things.
+home ~/catalogue
+view ~/categories
+view ~/categories/requests
+view ~/budget-planner
+view ~/studio
+view ~/studio?tab=fabric-types
+view ~/studio?tab=makers
+view ~/ugat
+view ~/ugat?tab=brain
+sheet ~/categories/requests/[requestId]
+rise ~/ugat/map
+held ~/studio?tab=patiktok
+#insights|Insights|Numbers and problems.
+home ~/app-performance
+view ~/app-performance?tab=offline
+#setup|Setup|Under the avatar: team, switches, business, help.
+view ~/team
+view ~/admin-log
+view ~/switches
+view ~/business
+view ~/help/guides
+`, '/admin');
+
+/** Forwards whose target is not a kept URL of the same area: where they are listed. */
+const FWD_GROUP = {
+  public: { '/api/v1': 'internal', '/v/[slug]/dates': 'suppliers', '/vendor-invite/[slug]': 'suppliers' },
+  'app/host': { '/dashboard/[eventId]/event-page': 'hub', '/dashboard/[eventId]/studio/[addon]': 'services' },
+  supplier: {}, guest: {}, admin: {},
+};
+
+/** A kept row that a § 5 / § 7.4 / § 8 question would change. Shown beside the row, never applied. */
+export const IF_YES = {
+  '/signup': 'D-W11 yes: forwards to /login (one door).',
+  '/onboarding/simple': 'D-W9 yes: forwards into /onboarding/[type].',
+  '/dashboard/create-event': 'D-W9 yes: forwards into /onboarding/[type].',
+  '/pricing/plan': 'D-M6 yes: becomes the first step of /pricing (default no).',
+  '/our-story': 'Owner, 6 Dec ("Keep about remove our story", row parked on PR #8811): stops being a page and forwards to /about, 301.',
+  '/[slug]/pabuya': 'D-R6 yes: renamed /[slug]/e-gifts, the old address forwards.',
+  '/dashboard/[eventId]/pabuya': 'Title says the retired word; the page is E-Gifts.',
+  '/dashboard/[eventId]/monogram': 'D-R6 yes: renamed logo-maker, the old address forwards.',
+  '/dashboard/[eventId]/contracts': 'D-M7 yes: forwards into Documents.',
+  '/dashboard/[eventId]/paperwork': 'D-M7 yes: forwards into Documents.',
+  '/dashboard/[eventId]/orders': 'D-M7 yes: forwards into Documents.',
+  '/dashboard/[eventId]/studio/panood/setup': 'D-M12 yes: retired if the roam flag stays on.',
+  '/dashboard/[eventId]/studio/panood/setup/venue-check': 'D-M12 yes: retired if the roam flag stays on.',
+  '/dashboard/[eventId]/studio/panood/cameras': 'D-M12 yes: retired if the roam flag stays on.',
+  '/dashboard/[eventId]/studio/panood/cameras/print': 'D-M12 yes: retired if the roam flag stays on.',
+  '/vendor-dashboard/website': 'D-M8 yes: one shop editor with /shop and /profile.',
+  '/vendor-dashboard/profile': 'D-M8 yes: one shop editor with /shop and /website.',
+  '/vendor-dashboard/collections/albums': 'D-M9 yes: one albums list with services/their-work.',
+  '/vendor-dashboard/services/their-work': 'D-M9 yes: one albums list with collections/albums.',
+  '/admin/discount-codes/new': 'D-M10 yes: a sheet on its list.',
+  '/admin/discount-codes/[id]/edit': 'D-M10 yes: a sheet on its list.',
+  '/admin/venues/new': 'D-M10 yes: a sheet on its list.',
+  '/admin/venues/[id]': 'D-M10 yes: a sheet on its list.',
+  '/admin/categories/requests/[requestId]': 'D-M10 yes: a sheet on its list.',
+  '/admin/vendors/[vendorProfileId]/edit': 'D-M11 yes: a fold on the supplier record.',
+  '/admin/vendors/[vendorProfileId]/plan': 'D-M11 yes: a fold on the supplier record.',
+  '/admin/vendors/[vendorProfileId]/team': 'D-M11 yes: a fold on the supplier record.',
+  '/admin/work?view=music-maker': 'D-R5: delete once the last owning event has passed.',
+  '/admin/studio?tab=patiktok': 'D-R5: delete once the last owning event has passed.',
+};
+
+const PLACE = { public: VISITOR, guest: GUEST, 'app/host': HOST, supplier: SUPPLIER, admin: ADMIN };
+export const AREA_OF = { visitor: 'public', guest: 'guest', host: 'app/host', supplier: 'supplier', admin: 'admin' };
+
+const basePath = (t) => t.split(/[?#\s]/)[0];
+const toRe = (u) => new RegExp('^' + u.replace(/[.*+?^${}()|\\]/g, '\\$&').replace(/\\?\[[^\]]+\\?\]/g, '[^/]+') + '$');
+
+/**
+ * Place every SITE.draft row of one area. Returns { groups, unplaced, unknown, counts }.
+ * groups[i] = { key, title, blurb, kept:[row+kind], fwd:[row] }.
+ */
+export function placeArea(site, area) {
+  const rows = site[area];
+  const byUrl = new Map(rows.map((r) => [r.url, r]));
+  const groups = PLACE[area].map((g) => ({ ...g, kept: [], fwd: [] }));
+  const unknown = [];
+  const groupOf = new Map();
+  for (const g of groups) {
+    for (const p of g.rows) {
+      const r = byUrl.get(p.url);
+      if (!r) { unknown.push(p.url); continue; }
+      if (r.verdict !== 'KEEP') { unknown.push(`${p.url} (is ${r.verdict}, not KEEP)`); continue; }
+      g.kept.push({ ...r, kind: p.kind, ifYes: IF_YES[r.url] });
+      groupOf.set(r.url, g);
+    }
+  }
+  const keptPatterns = [...groupOf.keys()].map((u) => [toRe(u), u]);
+  const unplaced = [];
+  const leaves = { key: 'leaves', title: 'Forwards that leave this area', blurb: '', kept: [], fwd: [] };
+  for (const r of rows) {
+    if (r.verdict === 'KEEP') { if (!groupOf.has(r.url)) unplaced.push(r); continue; }
+    const manual = FWD_GROUP[area][r.url];
+    let g = manual ? groups.find((x) => x.key === manual) : null;
+    if (!g) {
+      const t = basePath(r.target);
+      const hit = groupOf.get(t) || groupOf.get((keptPatterns.find(([re]) => re.test(t)) || [])[1]);
+      g = hit || leaves;
+    }
+    g.fwd.push({ ...r, kind: r.verdict === 'MERGE' ? 'merge' : 'fwd' });
+  }
+  if (leaves.fwd.length) groups.push(leaves);
+  const counts = { all: rows.length, keep: 0, fwd: 0, merge: 0 };
+  for (const r of rows) counts[r.verdict === 'KEEP' ? 'keep' : r.verdict === 'MERGE' ? 'merge' : 'fwd']++;
+  const kinds = {};
+  for (const g of groups) for (const r of g.kept) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+  return { groups, unplaced, unknown, counts, kinds };
+}
+
+/** Every URL string the drawings may name: SITE.draft rows, their targets, and the redirect-only table. */
+export function knownUrls(site) {
+  const s = new Set();
+  for (const a of ['public', 'guest', 'app/host', 'supplier', 'admin']) for (const r of site[a]) { s.add(r.url); if (r.target) s.add(r.target); }
+  for (const r of site.redirects) { s.add(r.url); s.add(r.target); }
+  return s;
+}

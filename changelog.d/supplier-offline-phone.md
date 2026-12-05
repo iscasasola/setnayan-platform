@@ -8,6 +8,8 @@
 - Teammates see "last seen" and held dates, never a count of another phone's changes (R5, corrected).
 - A message written offline may carry a file: kept on the phone (the one way bytes are kept offline, shared with Papic), sent the shipped chat way once back online, uploaded once.
 - The desktop app with no connection says "You're offline · Open setnayan.com in your browser to work offline", with Try again, instead of a blank error page.
+- A couple who scans a Booked QR on a day the shop's team holds for expo mode reads the closed-day sentence, not "Something went wrong" (the last couple door B did not cover).
+- The holder can still book their own held day: the supplier's yes runs on the signed-in client, so the hold sees who wrote it; a caller with no session never reaches it (PGlite test 12). Guard `lib/a-held-day-reads-closed-to-the-couple.test.ts` pins the couple's words for a hold.
 - Guards `lib/supplier-offline/the-supplier-works-offline.test.ts` (every supplier action is decided), `lib/offline/the-queue-is-sent-with-the-app-closed.test.ts`, `lib/offline/a-file-written-offline-goes-once.test.ts`, `lib/offline/the-desktop-app-says-offline.test.ts`.
 
 SPEC IMPACT: None. Builds the 24 Nov rulings and the controller's review #2 on #8284; no product decision changed.

@@ -9,7 +9,7 @@
  * editor's world layer), every size metres (`rooms.box` turns one into the other). The rules are the engine's
  * (`lib/seat-plan-engine/venue-parts.ts`); nothing here decides what fits.
  */
-import { DoorOpen, Truck } from 'lucide-react';
+import { DoorOpen, Frame, Truck } from 'lucide-react';
 import {
   doorCentreM,
   doorWidthM,
@@ -56,7 +56,7 @@ export function VenuePartsLayer({
             <div
               key={t.id}
               data-venue-part="truss"
-              className="pointer-events-none absolute z-20"
+              className="pointer-events-none absolute z-20 [container-type:size]"
               style={{ left: `${t.x - px(t.widthM) / 2}%`, top: `${t.y - py(t.lengthM) / 2}%`, width: `${px(t.widthM)}%`, height: `${py(t.lengthM)}%` }}
             >
               {/* Two frames, an inner and an outer chord: a truss, not a floor. The inside stays see-through. */}
@@ -66,11 +66,13 @@ export function VenuePartsLayer({
                 type="button"
                 onPointerDown={onPress({ kind: 'truss', id: t.id })}
                 aria-label="Truss · ceiling design — tap to edit, drag to move"
-                className="pointer-events-auto absolute left-0 top-0 flex items-start justify-start p-1"
+                className="pointer-events-auto absolute bottom-0 left-0 flex min-h-11 min-w-11 items-end justify-start p-1"
                 style={{ minWidth: PRESS, minHeight: PRESS }}
               >
-                <span className={`whitespace-nowrap rounded border border-ink/25 bg-cream/90 px-1.5 text-sn-2xs font-semibold text-ink/70 ${ring(on)}`}>
-                  Truss{t.from === 'stylist' ? ' · stylist' : ''}
+                {/* In its bottom-left corner, clear of the stage at the head of the room. A small frame on a phone shows only a mark; its word comes back once the frame has room. */}
+                <span className={`whitespace-nowrap rounded border border-ink/25 bg-cream/90 px-1 text-sn-3xs font-semibold text-ink/70 ${ring(on)}`}>
+                  <Frame aria-hidden className="inline h-3 w-3 [@container(min-width:120px)]:hidden" />
+                  <span className="hidden [@container(min-width:120px)]:inline">Truss{t.from === 'stylist' ? ' · stylist' : ''}</span>
                 </span>
               </button>
             </div>
@@ -132,11 +134,42 @@ export function VenuePartsLayer({
             data-venue-part="tunnel"
             onPointerDown={onPress({ kind: 'tunnel', id: t.id })}
             aria-label={`Tunnel, ${t.widthM} by ${t.lengthM} metres — tap to edit`}
-            className={`absolute z-0 flex items-center justify-center bg-terracotta/[0.06] ${along ? 'border-x-2' : 'border-y-2'} ${on ? 'border-terracotta' : 'border-terracotta/50'} ${ring(on)}`}
+            className={`absolute z-0 bg-terracotta/[0.1] [container-type:size] ${ring(on)}`}
             style={{ left: `${px(r.x)}%`, top: `${py(r.y)}%`, width: `${px(r.w)}%`, height: `${py(r.h)}%` }}
           >
-            <span aria-hidden className={`absolute border-dashed border-terracotta/40 ${along ? 'inset-y-0 left-1/2 border-l' : 'inset-x-0 top-1/2 border-t'}`} />
-            <span className="relative rounded bg-cream/85 px-1.5 text-sn-2xs font-semibold uppercase tracking-wide text-terracotta-700">Tunnel</span>
+            {/* A long covered walk seen from above (drawing v4): two side walls, a rib every metre, the roof's dashed
+                ridge down its length. Drawn in metres, so its length reads at a glance. */}
+            <svg aria-hidden className="absolute inset-0 h-full w-full" viewBox={`0 0 ${r.w} ${r.h}`} preserveAspectRatio="none">
+              {Array.from({ length: Math.max(0, Math.ceil(along ? r.h : r.w) - 1) }, (_, i) => i + 1).map((m) =>
+                along ? (
+                  <line key={m} x1={0} y1={m} x2={r.w} y2={m} vectorEffect="non-scaling-stroke" strokeWidth={1} className="stroke-ink/25" />
+                ) : (
+                  <line key={m} x1={m} y1={0} x2={m} y2={r.h} vectorEffect="non-scaling-stroke" strokeWidth={1} className="stroke-ink/25" />
+                ),
+              )}
+              {along ? (
+                <>
+                  <line x1={0} y1={0} x2={0} y2={r.h} vectorEffect="non-scaling-stroke" strokeWidth={3} className={on ? 'stroke-terracotta' : 'stroke-ink/70'} />
+                  <line x1={r.w} y1={0} x2={r.w} y2={r.h} vectorEffect="non-scaling-stroke" strokeWidth={3} className={on ? 'stroke-terracotta' : 'stroke-ink/70'} />
+                  <line x1={r.w / 2} y1={0.4} x2={r.w / 2} y2={r.h - 0.4} vectorEffect="non-scaling-stroke" strokeWidth={1} strokeDasharray="4 3" className="stroke-ink/50" />
+                </>
+              ) : (
+                <>
+                  <line x1={0} y1={0} x2={r.w} y2={0} vectorEffect="non-scaling-stroke" strokeWidth={3} className={on ? 'stroke-terracotta' : 'stroke-ink/70'} />
+                  <line x1={0} y1={r.h} x2={r.w} y2={r.h} vectorEffect="non-scaling-stroke" strokeWidth={3} className={on ? 'stroke-terracotta' : 'stroke-ink/70'} />
+                  <line x1={0.4} y1={r.h / 2} x2={r.w - 0.4} y2={r.h / 2} vectorEffect="non-scaling-stroke" strokeWidth={1} strokeDasharray="4 3" className="stroke-ink/50" />
+                </>
+              )}
+            </svg>
+            {/* Its name and size run along it, and show only when the drawn walk is long enough to hold them. */}
+            <span className="absolute inset-0 flex items-center justify-center">
+              <span className={`flex items-center gap-1 whitespace-nowrap rounded bg-cream/85 px-1 text-sn-3xs font-semibold uppercase tracking-wide text-terracotta ${along ? '-rotate-90' : ''}`}>
+                <span className={along ? 'hidden [@container(min-height:48px)]:inline' : 'hidden [@container(min-width:48px)]:inline'}>Tunnel</span>
+                <span className={`normal-case tabular-nums text-ink/70 ${along ? 'hidden [@container(min-height:72px)]:inline' : 'hidden [@container(min-width:72px)]:inline'}`}>
+                  {t.widthM} × {t.lengthM} m
+                </span>
+              </span>
+            </span>
           </button>
         );
       })}
@@ -173,30 +206,32 @@ export function VenuePartsLayer({
         const wPct = horiz ? px(doorWidthM(d)) : py(doorWidthM(d));
         const main = d.kind === 'main';
         const Icon = main ? DoorOpen : Truck;
-        // The word sits just inside the door's room.
-        const inward = { top: 'translate(-50%, 4px)', bottom: 'translate(-50%, calc(-100% - 4px))', left: 'translate(4px, -50%)', right: 'translate(calc(-100% - 4px), -50%)' }[d.wall];
         const bar = horiz
           ? { left: `${px(c.x) - wPct / 2}%`, top: `${py(c.y)}%`, width: `${wPct}%`, height: 4, transform: 'translateY(-50%)' }
           : { left: `${px(c.x)}%`, top: `${py(c.y) - wPct / 2}%`, height: `${wPct}%`, width: 4, transform: 'translateX(-50%)' };
         return (
           <div key={d.id} className="contents">
             <span aria-hidden data-venue-door-bar="" className={`absolute z-10 block ${main ? 'bg-terracotta' : 'bg-ink/60'}`} style={bar} />
-            <div className="absolute z-10" style={{ left: `${px(c.x)}%`, top: `${py(c.y)}%` }}>
+            {/* A 44 px press centred ON the wall (half outside the room), holding only the door's icon: no word covers a
+                table or a room's name at phone width. The kind is in its label and its steps. */}
             <button
               type="button"
               data-venue-part="door"
               data-door-kind={d.kind}
               onPointerDown={onPress({ kind: 'door', id: d.id })}
               aria-label={`${main ? 'Main door' : 'Service door'} — tap to edit, drag along the wall`}
-              className={`absolute flex select-none items-center gap-0.5 whitespace-nowrap rounded border bg-cream/85 px-1 text-sn-2xs font-semibold uppercase tracking-wide text-ink/70 ${
-                on ? 'border-terracotta ring-2 ring-terracotta/25' : 'border-ink/25'
-              }`}
-              style={{ transform: inward }}
+              className="absolute z-10 inline-flex min-h-11 min-w-11 -translate-x-1/2 -translate-y-1/2 select-none items-center justify-center"
+              style={{ left: `${px(c.x)}%`, top: `${py(c.y)}%`, minWidth: PRESS, minHeight: PRESS }}
             >
-              <Icon aria-hidden className={`h-3 w-3 ${main ? 'text-terracotta-700' : 'text-ink/60'}`} />
-              {main ? 'Main' : 'Service'}
+              <span
+                aria-hidden
+                className={`inline-flex items-center justify-center rounded-full border p-0.5 bg-cream ${
+                  on ? 'border-terracotta ring-2 ring-terracotta/25' : 'border-ink/25'
+                }`}
+              >
+                <Icon className={`h-3 w-3 ${main ? 'text-terracotta' : 'text-ink/60'}`} />
+              </span>
             </button>
-            </div>
           </div>
         );
       })}

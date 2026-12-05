@@ -11162,7 +11162,7 @@ export function SeatingEditor({
               under the tables so it reads as floor, not furniture. */}
           {dance.enabled ? (
             <div
-              className="absolute z-[5]"
+              className="absolute z-[5] [container-type:size]"
               style={{
                 left: `${dance.x}%`,
                 top: `${dance.y}%`,
@@ -11185,8 +11185,12 @@ export function SeatingEditor({
                       : 'border-mulberry/40 border-dashed cursor-grab'
                 }`}
               >
-                Dance floor
-                {vparts.danceRaiseM !== null ? <span className="font-sans text-sn-2xs normal-case tracking-normal">Raised {vparts.danceRaiseM} m</span> : null}
+                {/* The words fit the floor as drawn: a phone's small floor says "Dance", a roomy one the whole name and its height. */}
+                <span className="[@container(min-width:96px)]:hidden">Dance</span>
+                <span className="hidden [@container(min-width:96px)]:inline">Dance floor</span>
+                {vparts.danceRaiseM !== null ? (
+                  <span className="hidden font-sans text-sn-2xs normal-case tracking-normal [@container(min-width:96px)]:inline">Raised {vparts.danceRaiseM} m</span>
+                ) : null}
               </button>
               {/* Resize grip renders ONLY while selected (§1.4). Ambient × deleted
                   — Remove now lives in the dock. */}

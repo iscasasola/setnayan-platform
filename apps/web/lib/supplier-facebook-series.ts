@@ -19,9 +19,14 @@
  * 2. Fill in `SUPPLIER_SERIES_RELEASE` below with that file, the start day and the gap in days.
  * 3. `(cd apps/web && npx tsx scripts/gen-supplier-facebook-series.ts --write)` writes it.
  *
- * Post N gets `publish_after = start + (N − 1) × gap` at 11:00 Manila. The cadence governor then gives it the next
- * prime slot (Facebook ≤ 3 a day, ≥ 3 h apart). Both switches (`autopublish_enabled`, `facebook_enabled`) still
- * apply.
+ * Post N gets `publish_after = start + (N − 1) × gap` at 11:00 Manila. The flush's governor pass (`assignSchedules`)
+ * then gives it the next free 14:00 slot (`AUTO_POST_SLOT`, the seven daily slots of 30 Nov), on or after that time.
+ * One post per slot, so a busy 14:00 pushes it to the next day. Both switches (`autopublish_enabled`,
+ * `facebook_enabled`) still apply.
+ *
+ * WHY NOT THE EVERGREEN POOL (`social_evergreen_items`): the evergreen floor posts only after the page has been quiet
+ * for 3 days (`sweepEvergreenFloor`). With the planned library filling 08:00 and 20:00 every day, that never
+ * happens, so a series parked there would never go out.
  *
  * HOW THEY POST:
  * - `source_type = 'announcement'`: the existing queue, governor and switches.
@@ -240,8 +245,8 @@ export function supplierSeriesReleaseSql(
 --
 -- Owner 2026-11-24: "our first goal is to have posts that promotes to suppliers on facebook" and "supplier posts
 -- to december appoved". The series was kept out of the queue until the controller confirmed the Meta app is Live.
--- This file queues it. Post N may go out from its day at ${SUPPLIER_SERIES_HOUR} Manila; the cadence governor then gives
--- it the next prime slot (Facebook at most 3 a day, at least 3 h apart). Both switches still apply.
+-- This file queues it. Post N may go out from its day at ${SUPPLIER_SERIES_HOUR} Manila; the flush's governor pass then
+-- gives it the next free 14:00 slot (one post per slot). Both switches still apply.
 --
 -- The rows use source_type 'announcement', with the post's own image as media_url (a Facebook photo post) and the
 -- link written inside the caption. Re-runnable: a row is added only when no live row has the same

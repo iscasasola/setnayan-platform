@@ -220,7 +220,7 @@ export function PickMenu({
           aria-selected={isOn(o.key)}
           data-pick-option={o.key}
           onClick={() => {
-            if (!picked && !o.keepsOpen) setOpen(false);
+            if (!picked) setOpen(false);
             onPick(o.key);
           }}
           className={pickOptionClass(Boolean(o.hint || o.preview), chosen, plain)}

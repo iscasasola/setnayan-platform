@@ -62,16 +62,15 @@ test('small · one name: the "added" toast and the People sheet read nameOf, liv
 
 const LIST = stripComments(readFileSync(join(dir, 'seat-list.tsx'), 'utf8'));
 const ADD = stripComments(readFileSync(join(dir, 'seat-floor-add.tsx'), 'utf8'));
-const PICK = stripComments(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/website/editor/_components/pick-menu.tsx'), 'utf8'));
 
 test('small · a guest searched at THEIR OWN table is said to be here already, never "No one by that name"', () => {
   assert.match(LIST, /const hereAlready = typed && rows\.length === 0/);
   assert.match(LIST, /already at this table\./);
 });
 
-test('small · "More shapes…" opens every shape in place: the list stays open on that row', () => {
-  assert.match(ADD, /\{ key: MORE, label: 'More shapes…', keepsOpen: true \}/);
-  assert.match(PICK, /if \(!picked && !o\.keepsOpen\) setOpen\(false\);/);
+test('small · "More shapes…" opens every shape in place: the same menu opens again at once, listing all of them', () => {
+  assert.match(ADD, /if \(k === MORE\) \{\s*setAllShapes\(true\);\s*return void requestAnimationFrame\(\(\) => shapeRef\.current\?\.querySelector<HTMLButtonElement>\('\[data-floor-add-shape\]'\)\?\.click\(\)\);/);
+  assert.match(ADD, /<div ref=\{shapeRef\}/);
 });
 
 test('small · "Move here" reads "placed by you" at once: the optimistic seat is a hand placement', () => {

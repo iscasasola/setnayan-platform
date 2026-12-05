@@ -5,6 +5,7 @@ import { sentrySourcemapsCanUpload } from './lib/sentry-sourcemaps-can-upload';
 import { findLayoutAnchors, oneCopyPerLayoutGroups } from './lib/one-copy-per-layout';
 import { keepWebpackCache } from './lib/build-webpack-cache';
 import { noindexHeaderRules } from './lib/staging-locks';
+import { HTML_LIMITED_BOTS } from './lib/html-limited-bots';
 
 function getHostnameFromEnv(url: string | undefined): string | null {
   if (!url) return null;
@@ -346,6 +347,9 @@ const PAGE_EXTENSIONS = ['tsx', 'ts', 'jsx', 'js'];
 const LAB_PAGE_EXTENSIONS = ['lab.tsx', 'lab.ts'];
 
 const nextConfig: NextConfig = {
+  // AI answer engines get the title, description and canonical in <head>, not streamed into the body.
+  // Why, with the live measurement: lib/html-limited-bots.ts.
+  htmlLimitedBots: HTML_LIMITED_BOTS,
   reactStrictMode: true,
   pageExtensions:
     process.env.NODE_ENV === 'production' ? PAGE_EXTENSIONS : [...LAB_PAGE_EXTENSIONS, ...PAGE_EXTENSIONS],

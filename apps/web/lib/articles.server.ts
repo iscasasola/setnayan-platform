@@ -182,9 +182,9 @@ export async function articlesForTag(tag: string, limit = 3): Promise<ArticleRea
  * 🧭 Build 3's list: every public article's address and when it last changed. Drafts, removed posts and
  * future-dated ones never appear (the same filter as the feed, minus the cap).
  */
-export async function listPublicArticleAddresses(): Promise<ArticleRead<{ slug: string; updatedAt: string; isJournal: boolean }[]>> {
+export async function listPublicArticleAddresses(): Promise<ArticleRead<{ slug: string; updatedAt: string; publishedAt: string | null; isJournal: boolean }[]>> {
   const supabase = await createClient();
-  const { data, error } = await onlyPublicArticles(supabase.from('creator_chapters').select('slug, updated_at, is_journal'))
+  const { data, error } = await onlyPublicArticles(supabase.from('creator_chapters').select('slug, updated_at, published_at, is_journal'))
     .order('updated_at', { ascending: false })
     .limit(5000);
   if (error) {
@@ -193,7 +193,12 @@ export async function listPublicArticleAddresses(): Promise<ArticleRead<{ slug: 
   }
   return {
     ok: true,
-    data: (data ?? []).map((r) => ({ slug: r.slug as string, updatedAt: r.updated_at as string, isJournal: Boolean(r.is_journal) })),
+    data: (data ?? []).map((r) => ({
+      slug: r.slug as string,
+      updatedAt: r.updated_at as string,
+      publishedAt: (r.published_at as string | null) ?? null,
+      isJournal: Boolean(r.is_journal),
+    })),
   };
 }
 

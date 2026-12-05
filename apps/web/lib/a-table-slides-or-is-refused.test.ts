@@ -35,7 +35,7 @@ test('1 · a single table dropped too close slides to the nearest free spot near
 });
 
 test('2 · a bigger Square keeps the walkway: it slides close by, or the + is refused with the reason and nothing saves', () => {
-  const at = ED.indexOf('const resizeSquare = ');
+  const at = ED.indexOf('const resizeTableCapacity = ');
   const body = ED.slice(at, ED.indexOf('const commitRotationExact', at));
   const check = body.indexOf('overlapsAny(at.x, at.y, bigger, rectR, posFor)');
   const save = body.indexOf('updateTableType(fd)');

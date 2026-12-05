@@ -32,6 +32,7 @@
 import { SERVICE_NAMES, type ServiceNameKey } from '@/lib/service-names';
 import type { LucideIcon } from 'lucide-react';
 import { addOnHref, appStoreDetailHref, type AddOnEntry } from './add-ons-catalog';
+import { routes } from './routes';
 import { isRetiredAddOn } from './retired-products';
 import type { EventMenuChild, EventMenuIconName } from './customer-menu';
 
@@ -253,7 +254,10 @@ function catalogueCard(svc: CatalogueService, input: OurServicesInput): OurServi
   };
 
   if (isActive) {
-    return { ...base, href: open, inertReason: null, state: 'added', stateText: 'Added to your event', pro: false };
+    // ✨ Setnayan AI, once it is theirs, opens where it works: Suppliers, on Find, ranked (DECISION_LOG 2026-10-29
+    // "SWITCH ON HOME, WORK IN SUPPLIERS"). Every other service opens its own page.
+    const owned = entry.key === 'setnayan-ai' ? routes.dashboard.vendors.index(input.eventId) : open;
+    return { ...base, href: owned, inertReason: null, state: 'added', stateText: 'Added to your event', pro: false };
   }
   if (isPending) {
     return { ...base, href: open, inertReason: null, state: 'pending', stateText: 'Waiting for payment', pro: false };

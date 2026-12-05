@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkPlacement, groupTablesIntoUnits, metricScale, type EventTableRow, type WorldPose } from '../seating';
+import { M_PER_PX, checkPlacement, groupTablesIntoUnits, type EventTableRow, type WorldPose } from '../seating';
 import { serpentineChairs } from '../seating-3d';
 import {
   SET_SEAT_CAP,
@@ -39,7 +39,7 @@ import {
   type PiecePose,
 } from './index';
 
-const SCALE = 100 * metricScale('serpentine', 5); // centimetres per geometry px
+const SCALE = 100 * M_PER_PX; // centimetres per geometry px
 
 test('a set of joined tables never takes a 21st seat', () => {
   assert.equal(SET_SEAT_CAP, 20);
@@ -186,7 +186,7 @@ test('a serpentine’s pieces meet end to end, never overlap, and the oracle ref
   // …but never over another table, and never past the wall.
   const poses = serpentineChainPoses(first, 2, 'curve');
   const world: WorldPose[] = poses.map((p, i) => ({ ...p, tableId: `p${i}`, linkGroupId: 'g', shape: 'serpentine', capacity: 6 }));
-  const round: WorldPose = { tableId: 'r', linkGroupId: null, shape: 'round', capacity: 10, x: poses[1]!.x, y: poses[1]!.y, rot: 0, scale: 100 * metricScale('round_10', 10) };
+  const round: WorldPose = { tableId: 'r', linkGroupId: null, shape: 'round', capacity: 10, x: poses[1]!.x, y: poses[1]!.y, rot: 0, scale: 100 * M_PER_PX };
   assert.match(serpentineFitProblem(world, [round], [], 120, null) ?? '', /No room/);
   assert.match(serpentineFitProblem(world, [], [], 0, { width: poses[0]!.x + 10, height: 3000 }) ?? '', /wall/);
 });

@@ -205,6 +205,13 @@ export type BottomNavItem = {
    * never remembered: Today opens Today (or its own kept section) again.
    */
   forgets?: string[];
+  /**
+   * 🏠 THE TAB'S FIRST SCREEN IS ITS PATH, WHATEVER THE QUERY (owner 5 Dec 2026, drawing "Taps to where you are"). Home's
+   * address is `/dashboard?hub=1` but you are on Home at `/dashboard`, `/dashboard?show=…`, `/dashboard?sort=…`: a re-tap
+   * there scrolls in place instead of reloading the same list (it was logged as RAGE_TAP). Off by default, so a deeper
+   * view under a query (`/guests?view=table`) still opens the tab's first screen. Flat bar + rail.
+   */
+  firstScreenAnyQuery?: boolean;
 };
 
 /**

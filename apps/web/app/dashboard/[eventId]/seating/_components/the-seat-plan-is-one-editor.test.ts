@@ -17,7 +17,7 @@ import {
   venueDoorChange,
   venueEditorRows,
   venuePickFor,
-  TABLE_FOOTPRINT_M,
+  tableFootprintM,
 } from '@/lib/seat-plan-engine';
 import { SEATING_STORE_ACTIONS } from './seating-store';
 import { stripComments } from '@/lib/strip-comments';
@@ -82,7 +82,7 @@ test('5 · a couple row draws byte for byte as before; a hall row draws its own 
     for (const linked of [false, true]) {
       const row = { table_type: c.type, capacity: c.defaultCapacity };
       assert.deepEqual(rowGeometry(row, linked), tableGeometry(shapeHintFor(c.type), c.defaultCapacity, linked), `${c.type} linked=${linked}`);
-      assert.equal(rowFootprintM(row), TABLE_FOOTPRINT_M[c.type]);
+      assert.equal(rowFootprintM(row), tableFootprintM(c.type, c.defaultCapacity)); // 📏 the one scale (owner 5 Dec)
     }
   }
   const half = { table_type: 'round_10' as const, capacity: 4, plan_shape: 'half_moon' as const };

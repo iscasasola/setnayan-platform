@@ -17,7 +17,7 @@
  * 🎟 2026-10-22 (owner, verbatim: *"the goal of the free is to keep everything minimum ready but no personalization."* · *"they pay to
  * customize it."*; DECISION_LOG "FREE IS READY, PRO IS PERSONAL — ALL TICKETS AND THE QR SHEET ARE FREE"): every guest's pass in one
  * file and the Guest QR sheet are FREE again — served to a free event, store shell included, as a plain Download (no ◆). The DESIGNED
- * set in one file stays Pro: the whole set, Everything, the place-card pack. The ticket zip (digital PNGs) kept its own ◆ (2026-09-29)…
+ * set in one file stays Pro: the whole set, Everything (the place-card pack left on 5 Dec 2026, free in Plain). The ticket zip (digital PNGs) kept its own ◆ (2026-09-29)…
  *
  * 🎟 …until later the same day (owner "yes", DECISION_LOG "THE DIGITAL TICKET ZIP IS FREE"; under his rule above): the DIGITAL TICKET
  * ZIP (`/api/guest/pass-card/all`, every guest's ticket picture, for sending by phone) is FREE — it is how couples hand out tickets.
@@ -106,7 +106,7 @@ async function ask(path: string, ownsPro: boolean): Promise<{ status: number; te
   return { status: res.status, text: await res.text(), drew: state.drew > 0, readGuests: state.guestReads > 0 };
 }
 
-test('the rule: the whole set, Everything and the place-card pack are all-in-one; every guest’s pass, the QR sheet, a piece, one pass and the set’s sample are not', () => {
+test('the rule: the whole set and Everything are all-in-one; every guest’s pass, the QR sheet, the place-card pack, a piece, one pass and the set’s sample are not', () => {
   /* 2026-10-22: every guest's pass in one file and the Guest QR sheet are FREE — in every mode. */
   for (const m of ['screen', 'sample', 'print'] as const) {
     assert.equal(isAllInOnePrint('passes', m), false, `every guest’s pass in one file (${m}) is Pro again`);
@@ -116,8 +116,8 @@ test('the rule: the whole set, Everything and the place-card pack are all-in-one
   assert.equal(isAllInOnePrint('set', 'sample'), false, 'the whole set’s watermarked sample sheet stays free');
   assert.equal(isAllInOnePrint('pass', 'print'), false, 'one guest’s pass is the Event pass piece — free');
   for (const k of ['invitation', 'entourage', 'details', 'menu', 'poster', 'story-poster', 'card']) assert.equal(isAllInOnePrint(k, 'print'), false);
-  /* 2026-10-17: every place card and Everything (the QR sheet left on 2026-10-22). */
-  assert.equal(isAllInOnePrint('seating-pack', 'print'), true);
+  /* 2026-10-17: every place card and Everything (the QR sheet left on 2026-10-22; the place-card pack on 5 Dec 2026, free in Plain). */
+  for (const m of ['screen', 'sample', 'print'] as const) assert.equal(isAllInOnePrint('seating-pack', m), false, `the place-card pack (${m}) is Pro again — it is free in Plain since 5 Dec 2026`);
   assert.equal(isAllInOnePrint('everything', 'print'), true);
   assert.equal(isAllInOnePrint('guest-registry', 'print'), false, 'the registry is not a guest’s file — it stays free');
 });
@@ -232,12 +232,14 @@ test('2 · Studio › Prints marks every all-in-one file with the zip’s ◆ pa
     assert.match(h, /data-paid-mark="try"/, `${k}: a free couple is not shown ◆ PRO`);
     assert.doesNotMatch(h, /data-paid-mark="locked"/, 'a padlock');
   }
-  /* …every guest's pass and the Guest QR sheet are a plain free Download (2026-10-22) — no door, no ◆; the place-card pack stays ◆. */
+  /* …every guest's pass and the Guest QR sheet are a plain free Download (2026-10-22) — no door, no ◆; so is the place-card pack
+     (5 Dec 2026, free in Plain). */
   assert.doesNotMatch(free.pass, /data-print-all-in-one-pro=""/, 'every guest’s pass in one file is still the ◆ door');
   assert.match(free.pass, /data-print-save="rosa-ben-passes\.pdf"/, 'a free couple cannot save every guest’s pass');
   assert.match(free.day, /data-print-save="rosa-ben-qr-codes\.pdf"/, 'a free couple cannot save the Guest QR sheet');
-  assert.equal((free.day.match(/data-print-all-in-one-pro=""/g) ?? []).length, 1, 'the place-card pack is not the ◆ door (or the QR sheet still is)');
-  assert.doesNotMatch(free.everything + free.day, /data-print-save="rosa-ben-(?:everything|seating-pack)\.pdf"/, 'a free couple can save a designed all-in-one file');
+  assert.doesNotMatch(free.day, /data-print-all-in-one-pro=""/, 'the QR sheet or the place-card pack is still the ◆ door');
+  assert.match(free.day, /data-print-save="rosa-ben-seating-pack\.pdf"/, 'a free couple cannot save the place-card pack (free in Plain since 5 Dec 2026)');
+  assert.doesNotMatch(free.everything, /data-print-save="rosa-ben-everything\.pdf"/, 'a free couple can save a designed all-in-one file');
   /* …and the digital ticket zip is a plain free Download (2026-10-22) — no door, no ◆ — on Studio and on the shipped Details. */
   assert.match(free.ticket, /data-print-save="rosa-ben-tickets\.zip"/, 'a free couple cannot save the digital ticket zip');
   assert.doesNotMatch(free.ticket, /data-print-all-in-one-pro=""|data-paid-mark=/, 'the digital ticket zip is still the ◆ door');
@@ -247,7 +249,8 @@ test('2 · Studio › Prints marks every all-in-one file with the zip’s ◆ pa
   assert.match(free.set, /data-print-save="rosa-ben-passes\.pdf"/, 'shipped: every guest’s ticket is not a free save');
   assert.match(free.cards, /data-pass-cards-print=""[\s\S]*?data-print-save="rosa-ben-passes\.pdf"/, 'shipped: the printed ticket batch is not a free save');
   assert.doesNotMatch(free.cards, /data-pass-cards-print=""[\s\S]*?data-print-all-in-one-pro=""/, 'shipped: the printed ticket batch is still the ◆ door');
-  assert.equal((free.shippedDay.match(/data-print-all-in-one-pro=""/g) ?? []).length, 1, 'shipped: the pack is not the ◆ door (or the QR sheet still is)');
+  assert.doesNotMatch(free.shippedDay, /data-print-all-in-one-pro=""/, 'shipped: the pack or the QR sheet is still the ◆ door');
+  assert.match(free.shippedDay, /data-print-save="rosa-ben-seating-pack\.pdf"/, 'shipped: the place-card pack is not a free save');
   assert.match(free.shippedDay, /data-print-save="rosa-ben-qr-codes\.pdf"/, 'shipped: the Guest QR sheet is not a free save');
   /* …one guest's file is a plain Download — free — named for the guest, in the size picked. */
   assert.match(free.pass, /data-print-save="rosa-ben-pass-ana-reyes\.pdf"/, 'one guest’s pass is not a free Download');
@@ -264,7 +267,8 @@ test('2 · Studio › Prints marks every all-in-one file with the zip’s ◆ pa
   assert.doesNotMatch(Object.values(pro).join(''), /data-print-all-in-one-pro/, 'a Pro couple is sent to the unlock page');
   /* The store shell without Pro: no door, no Pro file, no purchase hint — but the FREE all-guests files are there (a free file is not a purchase). */
   const shell = await draw(false, true);
-  assert.doesNotMatch(Object.values(shell).join(''), /data-print-all-in-one-pro|rosa-ben-(?:set|everything|seating-pack)\.pdf|data-paid-mark/);
+  assert.doesNotMatch(Object.values(shell).join(''), /data-print-all-in-one-pro|rosa-ben-(?:set|everything)\.pdf|data-paid-mark/);
+  assert.match(shell.day, /data-print-save="rosa-ben-seating-pack\.pdf"/, 'the place-card pack (free in Plain) is gone from the store shell');
   assert.match(shell.pass, /data-print-save="rosa-ben-pass-ana-reyes\.pdf"/, 'one guest’s pass is gone from the store shell too');
   assert.match(shell.pass, /data-print-save="rosa-ben-passes\.pdf"/, 'every guest’s pass (free) is gone from the store shell');
   assert.match(shell.day, /data-print-save="rosa-ben-qr-codes\.pdf"/, 'the Guest QR sheet (free) is gone from the store shell');

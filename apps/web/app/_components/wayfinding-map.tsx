@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { fitFloorTransform, type EventTableRow } from '@/lib/seating';
 import {
   type EntrancePos,
@@ -65,12 +66,18 @@ type Props = {
    * same metres — grows out of this exact picture. Absent = the 4:3 box with the stage pinned at the top, as before.
    */
   room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
+  /**
+   * 🚶 The guest walks to their seat (owner, 5 Dec 2026: *"they should both animate going to the seat"*): a dot leaves
+   * the entrance and follows the dotted path to their table. Any number but 0 walks it once; a new number walks it again.
+   * Absent / 0 = no walker (every caller before this one). Reduced motion draws no walker — the path and the pin say it.
+   */
+  walk?: number;
 };
 
 /** A booth on the map: where it stands and what it is called — nothing else reaches this component. */
 export type WayBooth = { id: string; label: string; x: number; y: number };
 
-export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain', faint = false, booths = [], onBooth, room }: Props) {
+export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain', faint = false, booths = [], onBooth, room, walk = 0 }: Props) {
   const themed = look === 'theme';
   const positioned = useMemo(
     () =>
@@ -88,7 +95,12 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
 
   // Path points (0–100 grid) → an SVG polyline string. Only drawn when there's
   // a target to walk to.
-  const pathPoints = target ? wayfindingPath(entrance, target.pos) : null;
+  // Memoised on the numbers, so the walker's points stay the same object across a re-render (a new array would restart it).
+  const pathPoints = useMemo(
+    () => (target ? wayfindingPath(entrance, target.pos) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the path depends on these numbers only
+    [target, entrance.x, entrance.y],
+  );
 
   // The free auto-grow board can save table positions beyond 0–100; fit such a
   // spread layout back into the 0–100 map box (no-op for in-bounds layouts).
@@ -103,9 +115,15 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
     [positioned, booths, entrance, pathPoints],
   );
   const tEntrance = tf(entrance.x, entrance.y);
-  const polyline = pathPoints
-    ? pathPoints.map((p) => { const q = tf(p.x, p.y); return `${q.x},${q.y}`; }).join(' ')
-    : null;
+  // 📍 Where the YOU pin goes: above the guest's table unless another table sits there (it covered "Sweetheart").
+  const pinSide = useMemo<YouPinSide>(() => {
+    if (!target) return 'top';
+    const q = tf(target.pos.x, target.pos.y);
+    const others = positioned.filter((p) => p !== target).map((p) => tf(p.pos.x, p.pos.y));
+    return youPinSide(q, others, room ? room.w / room.d : 4 / 3);
+  }, [target, positioned, tf, room]);
+  const walkPts = useMemo(() => (pathPoints ? pathPoints.map((p) => tf(p.x, p.y)) : null), [pathPoints, tf]);
+  const polyline = walkPts ? walkPts.map((q) => `${q.x},${q.y}`).join(' ') : null;
 
   return (
     <div
@@ -177,6 +195,8 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
         </svg>
       ) : null}
 
+      {walk && walkPts && !faint ? <PathWalker key={walk} points={walkPts} /> : null}
+
       {/* Entrance marker. */}
       {themed ? (
         // The prototype's door: a small ring with its label BESIDE it, so a door
@@ -220,7 +240,7 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
             className={`absolute -translate-x-1/2 -translate-y-1/2 ${isTarget ? 'z-20' : 'z-0'}`}
             style={{ left: `${q.x}%`, top: `${q.y}%` }}
           >
-            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} />
+            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} pin={pinSide} />
           </div>
         );
       })}
@@ -278,12 +298,15 @@ function TableMarker({
   isTarget,
   themed = false,
   faint = false,
+  pin = 'top',
 }: {
   label: string;
   shape: ReturnType<typeof wayfindingShapeFor>;
   isTarget: boolean;
   themed?: boolean;
   faint?: boolean;
+  /** Which side of the guest's table the YOU pin sits on (`youPinSide`). */
+  pin?: YouPinSide;
 }) {
   // Same dimension hints as the editor's TableShape so the read-only map
   // matches the couple's arrangement visually.
@@ -314,10 +337,11 @@ function TableMarker({
         {isTarget ? (
           <span
             aria-hidden
-            className="absolute -top-7 flex flex-col items-center text-[0.625rem] font-bold uppercase leading-none tracking-[0.2em] text-[var(--hub-accent,rgb(var(--color-ink)))]"
+            data-you-pin={pin}
+            className={`absolute flex items-center text-[0.625rem] font-bold uppercase leading-none tracking-[0.2em] text-[var(--hub-accent,rgb(var(--color-ink)))] ${YOU_PIN_PLACE[pin]}`}
           >
             You
-            <svg width="12" height="14" viewBox="0 0 24 28" className="mt-0.5 fill-current">
+            <svg width="12" height="14" viewBox="0 0 24 28" className={`fill-current ${YOU_PIN_TURN[pin]}`}>
               <path d="M12 0C5.4 0 0 5.2 0 11.6 0 20.3 12 28 12 28s12-7.7 12-16.4C24 5.2 18.6 0 12 0z" />
               <circle cx="12" cy="11.5" r="4" className="fill-cream" />
             </svg>
@@ -326,7 +350,7 @@ function TableMarker({
         <div
           className={`flex items-center justify-center border px-1.5 text-center ${dimensions} ${themedTone}`}
         >
-          <span className={`line-clamp-2 max-w-full leading-tight ${isTarget ? 'text-xs font-bold' : 'text-xs'}`}>
+          <span lang="en" className={`line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere] [hyphens:auto] ${shape === 'sweetheart' ? 'text-[0.625rem]' : 'text-xs'} ${isTarget ? 'font-bold' : ''}`}>
             {label}
           </span>
           {isTarget ? <span className="sr-only">, your table</span> : null}
@@ -379,4 +403,103 @@ function DoorIcon() {
       <path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z" />
     </svg>
   );
+}
+
+/** The walk's pace on the map: a short pause at the door, then the path at an even speed with soft ends. */
+const WALK_DELAY_MS = 450;
+const WALK_MS = 2600;
+const WALK_FADE_MS = 240;
+
+/**
+ * 🚶 The guest's dot, from the entrance along the dotted path to their table (`walk` above). It moves by writing its
+ * own left/top each frame — no React render per frame — and fades into the YOU pin on arrival.
+ */
+function PathWalker({ points }: { points: { x: number; y: number }[] }) {
+  const dot = useRef<HTMLSpanElement>(null);
+  const reduced = usePrefersReducedMotion();
+  useEffect(() => {
+    const el = dot.current;
+    if (!el || reduced || points.length < 2) return;
+    const legs = points.slice(1).map((q, i) => Math.hypot(q.x - points[i]!.x, q.y - points[i]!.y));
+    const total = legs.reduce((a, b) => a + b, 0) || 1;
+    const place = (d: number) => {
+      let left = d;
+      for (let i = 0; i < legs.length; i++) {
+        const len = legs[i]!;
+        if (left <= len || i === legs.length - 1) {
+          const k = len > 0 ? Math.min(1, left / len) : 1;
+          const a = points[i]!;
+          const b = points[i + 1]!;
+          el.style.left = `${a.x + (b.x - a.x) * k}%`;
+          el.style.top = `${a.y + (b.y - a.y) * k}%`;
+          return;
+        }
+        left -= len;
+      }
+    };
+    const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+    place(0);
+    el.style.opacity = '1';
+    const t0 = performance.now() + WALK_DELAY_MS;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = (now - t0) / WALK_MS;
+      if (t < 1) {
+        place(total * ease(Math.max(0, t)));
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      place(total);
+      const f = (now - t0 - WALK_MS) / WALK_FADE_MS;
+      el.style.opacity = String(Math.max(0, 1 - f));
+      if (f < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [points, reduced]);
+  if (reduced) return null;
+  return (
+    <span
+      ref={dot}
+      aria-hidden
+      data-way-walker=""
+      className="pointer-events-none absolute z-30 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream bg-terracotta-700 opacity-0 shadow-md"
+    />
+  );
+}
+
+export type YouPinSide = 'top' | 'right' | 'left' | 'bottom';
+
+/** Each side's place, as the pin's own box beside the table (the pin points AT the table). */
+const YOU_PIN_PLACE: Record<YouPinSide, string> = {
+  top: '-top-7 left-1/2 -translate-x-1/2 flex-col',
+  bottom: '-bottom-7 left-1/2 -translate-x-1/2 flex-col-reverse',
+  right: 'left-full top-1/2 ml-1 -translate-y-1/2 flex-row-reverse gap-0.5',
+  left: 'right-full top-1/2 mr-1 -translate-y-1/2 flex-row gap-0.5',
+};
+const YOU_PIN_TURN: Record<YouPinSide, string> = { top: 'mt-0.5', bottom: 'mb-0.5 rotate-180', right: 'rotate-90', left: '-rotate-90' };
+
+/**
+ * 📍 THE YOU PIN NEVER SITS ON ANOTHER TABLE (owner, 5 Dec 2026, on the guest's map: the pin above Table 1 covered the
+ * Sweetheart table's name). Above the table when that is clear, then the right, the left, below. Points are the map's
+ * 0–100 grid; `aspect` (width / height) turns a vertical gap into the same units as a horizontal one. The boxes are a
+ * table (about 9 % of the map's width from its centre) plus the pin beside it.
+ */
+export function youPinSide(at: { x: number; y: number }, others: { x: number; y: number }[], aspect: number): YouPinSide {
+  const TABLE = 9; // a table's reach from its centre, in % of the map's width
+  const boxes: Record<YouPinSide, { x0: number; x1: number; y0: number; y1: number }> = {
+    // The pin is ≈ 28 px tall stood above/below, ≈ 40 px wide beside — on a ≈ 340 px map, ≈ 8 % and ≈ 12 %.
+    top: { x0: -6, x1: 6, y0: -18, y1: -9 },
+    right: { x0: 9, x1: 21, y0: -4, y1: 4 },
+    left: { x0: -21, x1: -9, y0: -4, y1: 4 },
+    bottom: { x0: -6, x1: 6, y0: 9, y1: 18 },
+  };
+  const clear = (side: YouPinSide) =>
+    others.every((o) => {
+      const dx = o.x - at.x;
+      const dy = (o.y - at.y) / aspect; // the map's height in width-units
+      const b = boxes[side];
+      return dx + TABLE < b.x0 || dx - TABLE > b.x1 || dy + TABLE < b.y0 || dy - TABLE > b.y1;
+    });
+  return (['top', 'right', 'left', 'bottom'] as const).find(clear) ?? 'top';
 }

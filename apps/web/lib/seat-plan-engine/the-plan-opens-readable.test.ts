@@ -27,7 +27,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { CHAIR_M, CHAIR_BOX_M, CHAIR_PX, TABLE_FOOTPRINT_M, fitRoom, tableGeometry } from '@/lib/seat-plan-engine';
+import { CHAIR_M, CHAIR_BOX_M, CHAIR_PX, M_PER_PX, fitRoom, tableGeometry } from '@/lib/seat-plan-engine';
 import { CHAIR_MIN_PX, READABLE_PX, TABLE_COUNT_M, TABLE_NUMBER_M, chairsShowAt, openRoom, readablePpm, tableLabelPlace } from '@/lib/seat-plan-engine/open-room';
 
 // ── The Guests › Seats floor at 375 × 812, Tables step, as measured on the lab (4 Dec, after Ship's review) ──────────
@@ -84,10 +84,10 @@ function frame(room: { w: number; d: number }, tables: readonly T[], cell = PHON
   const top = (cell.cellH - h) / 2;
   const boxes = tables.map((t) => {
     const g = tableGeometry(t.type === 'round_10' ? 'round' : t.type === 'serpentine' ? 'serpentine' : 'long_banquet', t.type === 'round_10' ? 10 : t.type === 'serpentine' ? 5 : 8);
-    const s = (TABLE_FOOTPRINT_M[t.type] * ppm) / g.box.w;
+    const s = M_PER_PX * ppm; // 📏 the one scale
     const cx = t.x * ppm;
     const cy = t.y * ppm;
-    return { box: { minX: cx - (g.box.w * s) / 2, maxX: cx + (g.box.w * s) / 2, minY: cy - (g.box.h * s) / 2, maxY: cy + (g.box.h * s) / 2 }, shortM: (TABLE_FOOTPRINT_M[t.type] * Math.min(g.box.w, g.box.h)) / g.box.w, scale: s };
+    return { box: { minX: cx - (g.box.w * s) / 2, maxX: cx + (g.box.w * s) / 2, minY: cy - (g.box.h * s) / 2, maxY: cy + (g.box.h * s) / 2 }, shortM: Math.min(g.box.w, g.box.h) * M_PER_PX, scale: s };
   });
   const fit = {
     room: { left, top, width: w, height: h },
@@ -265,9 +265,9 @@ test('6 · the one editor opens through the core on every path, keeps each step�
 });
 
 test('8 · a table’s number and count never sit on a chair: inside the top when it fits, else just under the chairs', () => {
-  const place = (kind: 'round' | 'long_banquet' | 'serpentine', seats: number, fp: keyof typeof TABLE_FOOTPRINT_M, num: string, count: string) => {
+  const place = (kind: 'round' | 'long_banquet' | 'serpentine', seats: number, _fp: string, num: string, count: string) => {
     const g = tableGeometry(kind, seats);
-    const pxPerM = g.box.w / TABLE_FOOTPRINT_M[fp];
+    const pxPerM = 1 / M_PER_PX;
     const numPx = Math.round(TABLE_NUMBER_M * pxPerM);
     const cntPx = Math.round(TABLE_COUNT_M * pxPerM);
     const p = tableLabelPlace({ numPx, cntPx, numChars: num.length, cntChars: count.length, seats: g.seats, chairPx: CHAIR_PX, ribbon: kind === 'serpentine', boxHalfH: g.box.h / 2 });

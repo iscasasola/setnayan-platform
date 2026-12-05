@@ -43,6 +43,7 @@ import {
 } from '@/lib/print-pieces';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { NAME_STYLES, nameStyleFrom } from '@/lib/name-style';
+import { SEATING_FOLDS, parseSeatingFold } from '@/lib/print-seating-pack';
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { formatCount } from '@/lib/format-number';
 import { previewCacheControl } from '@/lib/print-preview-cache';
@@ -95,6 +96,7 @@ import { readTableNameGroups, shownNamesFrom } from '@/lib/table-auto-name.serve
  *   the Guest list and gifts from E-Gifts — never typed here.
  * POST /api/hub-print/name-style — `style=full|middle-initial|surname-first`,
  *   the event's Name style (`print_details.name_style`, lib/name-style.ts).
+ * POST /api/hub-print/seating-fold — `fold=flat|tent`, the seating pack's Fold ▾ (`print_details.seating_fold`).
  *
  * 🔒 THE GATE IS HERE, NOT A HIDDEN BUTTON. A free event asking for a PRO-THEMED
  * `print` or `passes` gets 403, whatever the page did or did not render.
@@ -625,7 +627,7 @@ const said = (r: Awaited<ReturnType<typeof updatePrintDetails>>): { message: str
 
 export async function POST(req: Request, ctx: { params: Promise<{ piece: string }> }) {
   const { piece } = await ctx.params;
-  if (piece !== 'words' && piece !== 'menu' && piece !== 'poster-photo' && piece !== 'name-style' && piece !== DAY_POSTER_KEY) return new NextResponse('Not found.', { status: 404 });
+  if (piece !== 'words' && piece !== 'menu' && piece !== 'poster-photo' && piece !== 'name-style' && piece !== 'seating-fold' && piece !== DAY_POSTER_KEY) return new NextResponse('Not found.', { status: 404 });
 
   // A form post from another site carries no Origin of ours.
   const origin = req.headers.get('origin');
@@ -666,6 +668,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ piece: string 
     if (!(NAME_STYLES as readonly string[]).includes(asked)) return NextResponse.json({ ok: false }, { status: 400 });
     const error = said(await updatePrintDetails(admin, eventId, (now) => ({ ...now, nameStyle: nameStyleFrom(asked) })));
     if (error) logQueryError('hub-print.name-style', error, { event_id: eventId }, 'graceful_degrade');
+    return NextResponse.json({ ok: !error }, { status: error ? 500 : 200 });
+  }
+
+  // 🏕 THE SEATING PACK'S FOLD ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND (TENT FOLD)") — Flat · Tent, remembered per event, saved
+  // at once like the name style (no Apply: it changes no Event Hub, only which pages the pack draws). Answers JSON.
+  if (piece === 'seating-fold') {
+    const asked = String(form.get('fold') ?? '');
+    if (!(SEATING_FOLDS as readonly string[]).includes(asked)) return NextResponse.json({ ok: false }, { status: 400 });
+    const error = said(await updatePrintDetails(admin, eventId, (now) => ({ ...now, seatingFold: parseSeatingFold(asked) })));
+    if (error) logQueryError('hub-print.seating-fold', error, { event_id: eventId }, 'graceful_degrade');
     return NextResponse.json({ ok: !error }, { status: error ? 500 : 200 });
   }
 

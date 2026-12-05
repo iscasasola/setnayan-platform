@@ -13,6 +13,7 @@
  */
 
 import { papicCardHref } from '@/lib/papic-home-href';
+import { routes } from '@/lib/routes';
 import {
   Receipt,
   Globe2,
@@ -242,6 +243,10 @@ export function addOnHref(key: string, eventId: string): string {
   // Papic door there that App Review must not find.
   if (key === 'papic-guest') return papicCardHref(eventId);
   if (key === 'animated-monogram') return `/dashboard/${eventId}/monogram`;
+  // ✨ Setnayan AI has no page of its own: `studio/setnayan-ai` is retired (final check R2) and only forwards to Event
+  // services, where Event Pro · Event Ultra and the single are sold. Its door opens there directly, not through the
+  // forward. An event that OWNS the AI is sent to its work in Suppliers instead (`lib/our-services.ts`).
+  if (key === 'setnayan-ai') return routes.dashboard.eventServices(eventId, 'ai');
   // 🎬 The Thank-You Video maker lives in Memories (owner 2026-10-27, reorg R3) — `/studio/thank-you` forwards there.
   if (key === 'thank-you') return thankYouVideoHref(eventId);
   // Features that don't own a Studio surface of their own open their real home

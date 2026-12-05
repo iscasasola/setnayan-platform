@@ -20,7 +20,8 @@
 import {
   CHAIR_PX,
   DEFAULT_ROOM_M,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
+  TOP_DEPTH_PX,
   TABLE_TYPE_CATALOG,
   SLOT_GAP_PCT,
   defaultTablePosition,
@@ -61,7 +62,9 @@ export type PlanTable = {
 };
 
 /** A wall, as drawn on screen: top · right · bottom · left. */
-export type PlanWall = 'top' | 'right' | 'bottom' | 'left';
+export type { PlanWall } from './walls';
+import type { PlanWall } from './walls';
+import { nearestWall } from './walls';
 export type PlanDoorKind = 'main' | 'service';
 export type PlanDoor = {
   id: string;
@@ -182,7 +185,7 @@ function longWithEndsGeometry(n: number): TableGeometry {
   const per = Math.max(1, Math.ceil(side / 2));
   const gap = 40;
   const hubW = per * gap + 16;
-  const hubH = 36;
+  const hubH = TOP_DEPTH_PX.banquet;
   const offsetY = hubH / 2 + 26;
   const endX = hubW / 2 + 26;
   const seats: SeatSlot[] = [];
@@ -237,13 +240,9 @@ function halfMoonGeometry(n: number): TableGeometry {
   };
 }
 
-/** Metres per geometry px — the couple's own round-of-10 footprint (`TABLE_FOOTPRINT_M`) over its drawn box. */
-export const PLAN_M_PER_PX = TABLE_FOOTPRINT_M.round_10 / tableGeometry('round', 10).box.w;
-
-/** How wide the table really is, chairs included, in metres. Couple types read the couple's own table. */
+/** How wide the table really is, chairs included, in metres — its drawn box at the one scale (`M_PER_PX`). */
 export function planFootprintM(t: PlanTable): number {
-  if (isCoupleTableType(t.kind)) return TABLE_FOOTPRINT_M[t.kind];
-  return planTableGeometry(t).box.w * PLAN_M_PER_PX;
+  return planTableGeometry(t).box.w * M_PER_PX;
 }
 
 /** The fields of an editor row (`EventTableRow`) that decide how its table is drawn. */
@@ -282,10 +281,9 @@ export function venueRowWords(t: Pick<PlanRowShape, 'plan_shape' | 'chairs_at_en
   return planTableWords({ id: '', label: '', kind: t.plan_shape ?? 'round', chairs: t.capacity, chairsAtEnds: t.chairs_at_ends === true, x: null, y: null });
 }
 
-/** A row's real width in metres, chairs included — the couple's `TABLE_FOOTPRINT_M`, or a venue shape at true scale. */
+/** A row's real width in metres, chairs included — its drawn box at the one scale (`M_PER_PX`), couple or venue. */
 export function rowFootprintM(t: PlanRowShape): number {
-  if (!t.plan_shape) return TABLE_FOOTPRINT_M[t.table_type];
-  return rowGeometry(t).box.w * PLAN_M_PER_PX;
+  return rowGeometry(t).box.w * M_PER_PX;
 }
 
 // ── The room ────────────────────────────────────────────────────────────────
@@ -314,21 +312,9 @@ export function parsePlanSide(raw: unknown): number | null | 'bad' {
 
 // ── Doors ───────────────────────────────────────────────────────────────────
 
-/**
- * The wall nearest a point (percent). ⚖ Ties go top · bottom · left · right — the order the couple editor's
- * walk-through entrance has always tested them in, so moving its inline copy here changed nothing it draws.
- */
-export function nearestWall(x: number, y: number): PlanWall {
-  const dTop = y;
-  const dBottom = 100 - y;
-  const dLeft = x;
-  const dRight = 100 - x;
-  const min = Math.min(dTop, dBottom, dLeft, dRight);
-  if (min === dTop) return 'top';
-  if (min === dBottom) return 'bottom';
-  if (min === dLeft) return 'left';
-  return 'right';
-}
+// `nearestWall` lives in `./walls` (no imports), so the room-part rules (`./venue-parts`) can use it without importing
+// lib/seating through this file. Re-exported here: every caller keeps `nearestWall` from the engine.
+export { nearestWall } from './walls';
 
 /** A door is never closer to a corner than this (percent of the wall). */
 export const DOOR_CORNER_CLEAR = 6;

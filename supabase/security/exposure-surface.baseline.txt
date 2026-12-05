@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8538
+# facts: 8588
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     680
-#   col       6179
-#   policy    1230
+#   tpriv     682
+#   col       6225
+#   policy    1232
 #   view      10
 #   func      435
 #
@@ -592,6 +592,8 @@ tpriv	public.vendor_maker_subscriptions|authenticated	S
 tpriv	public.vendor_member_token_wallets|authenticated	SIUD
 tpriv	public.vendor_offer_cards|authenticated	SIUD
 tpriv	public.vendor_offers|authenticated	SIUD
+tpriv	public.vendor_offline_code_uses|authenticated	S
+tpriv	public.vendor_offline_writes|authenticated	S
 tpriv	public.vendor_own_link_gifts|authenticated	S
 tpriv	public.vendor_package_item_options|anon	SIUD
 tpriv	public.vendor_package_item_options|authenticated	SIUD
@@ -1808,6 +1810,7 @@ col	public.event_floor_booths.id	anon=SIU authenticated=SIU
 col	public.event_floor_booths.label	anon=SIU authenticated=SIU
 col	public.event_floor_booths.length_m	anon=SIU authenticated=SIU
 col	public.event_floor_booths.offerings	anon=SIU authenticated=SIU
+col	public.event_floor_booths.shape	anon=SIU authenticated=SIU
 col	public.event_floor_booths.sort_order	anon=SIU authenticated=SIU
 col	public.event_floor_booths.updated_at	anon=SIU authenticated=SIU
 col	public.event_floor_booths.width_m	anon=SIU authenticated=SIU
@@ -1828,9 +1831,13 @@ col	public.event_floor_plan.cocktail_x	anon=- authenticated=SIU
 col	public.event_floor_plan.cocktail_y	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_h	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_height_m	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_raised	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_shape	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_w	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_x	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_y	anon=- authenticated=SIU
+col	public.event_floor_plan.doors	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_depth_m	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_kind	anon=- authenticated=SIU
@@ -1841,6 +1848,7 @@ col	public.event_floor_plan.event_id	anon=- authenticated=SIU
 col	public.event_floor_plan.ghost_booths_dismissed	anon=- authenticated=SIU
 col	public.event_floor_plan.ghost_booths_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.guest_seat_view	anon=- authenticated=SIU
+col	public.event_floor_plan.hall_sections	anon=- authenticated=SIU
 col	public.event_floor_plan.priority_order	anon=- authenticated=SIU
 col	public.event_floor_plan.published_at	anon=- authenticated=SIU
 col	public.event_floor_plan.role_seating	anon=- authenticated=SIU
@@ -1858,6 +1866,9 @@ col	public.event_floor_plan.stage_h	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_w	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_x	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_y	anon=- authenticated=SIU
+col	public.event_floor_plan.standing_tables	anon=- authenticated=SIU
+col	public.event_floor_plan.trusses	anon=- authenticated=SIU
+col	public.event_floor_plan.tunnels	anon=- authenticated=SIU
 col	public.event_floor_plan.updated_at	anon=- authenticated=SIU
 col	public.event_floor_plan.venue_length_m	anon=- authenticated=SIU
 col	public.event_floor_plan.venue_photo_visibility	anon=- authenticated=SIU
@@ -5355,15 +5366,22 @@ col	public.vendor_calendar_blocks.client_name	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.client_note	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.client_time	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.created_at	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.created_by	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.day_part	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.is_private	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.made_offline	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.offline_code_id	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.offline_item_id	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.phone_time	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.pool_id	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.repeat_rule	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.repeat_until	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.service_id	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.setnayan_booking_id	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.updated_at	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.updated_by	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.version	anon=SIU authenticated=SIU
 col	public.vendor_calendar_day_states.created_at	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.day_state	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.day_state_id	anon=- authenticated=SIU
@@ -5371,7 +5389,9 @@ col	public.vendor_calendar_day_states.note	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.pool_id	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.state_date	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.updated_at	anon=- authenticated=SIU
+col	public.vendor_calendar_day_states.updated_by	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.vendor_profile_id	anon=- authenticated=SIU
+col	public.vendor_calendar_day_states.version	anon=- authenticated=SIU
 col	public.vendor_change_orders.acknowledged_at	anon=SIU authenticated=SIU
 col	public.vendor_change_orders.acknowledged_by_user_id	anon=SIU authenticated=SIU
 col	public.vendor_change_orders.change_order_id	anon=SIU authenticated=SIU
@@ -5398,6 +5418,10 @@ col	public.vendor_client_invites.created_at	anon=- authenticated=S
 col	public.vendor_client_invites.created_by	anon=- authenticated=S
 col	public.vendor_client_invites.gift_lines	anon=- authenticated=S
 col	public.vendor_client_invites.invite_id	anon=- authenticated=S
+col	public.vendor_client_invites.made_offline	anon=- authenticated=S
+col	public.vendor_client_invites.offline_code_id	anon=- authenticated=S
+col	public.vendor_client_invites.offline_item_id	anon=- authenticated=S
+col	public.vendor_client_invites.phone_time	anon=- authenticated=S
 col	public.vendor_client_invites.status	anon=- authenticated=S
 col	public.vendor_client_invites.token	anon=- authenticated=S
 col	public.vendor_client_invites.vendor_profile_id	anon=- authenticated=S
@@ -5865,6 +5889,30 @@ col	public.vendor_offers.until_date	anon=- authenticated=SIU
 col	public.vendor_offers.updated_at	anon=- authenticated=SIU
 col	public.vendor_offers.vendor_profile_id	anon=- authenticated=SIU
 col	public.vendor_offers.who	anon=- authenticated=SIU
+col	public.vendor_offline_code_uses.block_id	anon=- authenticated=S
+col	public.vendor_offline_code_uses.booked_date	anon=- authenticated=S
+col	public.vendor_offline_code_uses.booked_time	anon=- authenticated=S
+col	public.vendor_offline_code_uses.claimed_event_id	anon=- authenticated=S
+col	public.vendor_offline_code_uses.code_id	anon=- authenticated=S
+col	public.vendor_offline_code_uses.device_id	anon=- authenticated=S
+col	public.vendor_offline_code_uses.first_php	anon=- authenticated=S
+col	public.vendor_offline_code_uses.invite_id	anon=- authenticated=S
+col	public.vendor_offline_code_uses.member_user_id	anon=- authenticated=S
+col	public.vendor_offline_code_uses.phone_time	anon=- authenticated=S
+col	public.vendor_offline_code_uses.pool_id	anon=- authenticated=S
+col	public.vendor_offline_code_uses.service_ids	anon=- authenticated=S
+col	public.vendor_offline_code_uses.total_php	anon=- authenticated=S
+col	public.vendor_offline_code_uses.used_at	anon=- authenticated=S
+col	public.vendor_offline_code_uses.used_via	anon=- authenticated=S
+col	public.vendor_offline_code_uses.vendor_profile_id	anon=- authenticated=S
+col	public.vendor_offline_writes.item_id	anon=- authenticated=S
+col	public.vendor_offline_writes.kind	anon=- authenticated=S
+col	public.vendor_offline_writes.member_user_id	anon=- authenticated=S
+col	public.vendor_offline_writes.outcome	anon=- authenticated=S
+col	public.vendor_offline_writes.phone_time	anon=- authenticated=S
+col	public.vendor_offline_writes.received_at	anon=- authenticated=S
+col	public.vendor_offline_writes.settled_at	anon=- authenticated=S
+col	public.vendor_offline_writes.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_own_link_gifts.credits	anon=- authenticated=S
 col	public.vendor_own_link_gifts.gift_kind	anon=- authenticated=S
 col	public.vendor_own_link_gifts.service_code	anon=- authenticated=S
@@ -7923,6 +7971,8 @@ policy	public.vendor_offer_cards|vendor_offer_cards_vendor_all	mode=PERMISSIVE c
 policy	public.vendor_offers|vendor_offers_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_console_admin() AS is_console_admin) check=( SELECT is_console_admin() AS is_console_admin)
 policy	public.vendor_offers|vendor_offers_public_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((is_on = true) AND (vendor_profile_id IN ( SELECT vendor_profiles.vendor_profile_id FROM vendor_profiles WHERE (vendor_profiles.is_published = true)))) check=NULL
 policy	public.vendor_offers|vendor_offers_vendor_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
+policy	public.vendor_offline_code_uses|vendor_offline_code_uses_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.vendor_offline_writes|vendor_offline_writes_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_own_link_gifts|vendor_own_link_gifts_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_package_item_options|vendor_package_item_options_owner_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((item_id IN ( SELECT i.item_id FROM ((vendor_package_items i JOIN vendor_packages vp ON ((vp.package_id = i.package_id))) JOIN vendor_profiles p ON ((vp.vendor_profile_id = p.vendor_profile_id))) WHERE (p.user_id = ( SELECT auth.uid() AS uid)))) OR (EXISTS ( SELECT 1 FROM users WHERE ((users.user_id = ( SELECT auth.uid() AS uid)) AND (users.account_type = 'admin'::account_type))))) check=((item_id IN ( SELECT i.item_id FROM ((vendor_package_items i JOIN vendor_packages vp ON ((vp.package_id = i.package_id))) JOIN vendor_profiles p ON ((vp.vendor_profile_id = p.vendor_profile_id))) WHERE (p.user_id = ( SELECT auth.uid() AS uid)))) OR (EXISTS ( SELECT 1 FROM users WHERE ((users.user_id = ( SELECT auth.uid() AS uid)) AND (users.account_type = 'admin'::account_type)))))
 policy	public.vendor_package_item_options|vendor_package_item_options_public_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=(item_id IN ( SELECT i.item_id FROM (vendor_package_items i JOIN vendor_packages vp ON ((vp.package_id = i.package_id))) WHERE (vp.is_active = true))) check=NULL

@@ -12,7 +12,7 @@
  * Pure — no imports — so the sender runs with a bare `npx tsx` in CI, no install.
  */
 
-export const INDEXNOW_KEY = '311b3e3dbbf661174f17ba0c784a00be';
+export const INDEXNOW_KEY = '311b3e3dbbf661174f17ba0c784a00be'; // gitleaks:allow — public by design: Bing fetches it from /indexnow-key.txt
 export const INDEXNOW_KEY_PATH = '/indexnow-key.txt';
 export const INDEXNOW_SITE = 'https://www.setnayan.com';
 export const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow';

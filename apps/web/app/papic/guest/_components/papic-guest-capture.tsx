@@ -679,8 +679,11 @@ export function PapicGuestCapture({
   const viewfinderRef = useRef<HTMLDivElement>(null);
   // 📐 The 9:16 box the picture is drawn in — exactly the frame the shutter keeps (lib/papic-viewfinder-crop.ts).
   const frameBoxRef = useRef<HTMLDivElement>(null);
-  // A phone held sideways delivers a landscape frame: the box turns with it (16:9), as the photo does.
+  // A phone HELD sideways turns the box (16:9), as the photo does. How it is held is the screen's orientation, not the
+  // frame's shape: a front camera can deliver a landscape frame to an upright phone, and that is still a 9:16 photo.
   const [frameSideways, setFrameSideways] = useState(false);
+  const frameSidewaysRef = useRef(false);
+  frameSidewaysRef.current = frameSideways;
   // 📱 The top bar and the two rows under the picture (fixed heights: the picture's frame never changes size).
   const topBarRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -793,21 +796,15 @@ export function PapicGuestCapture({
   }, [canFlip, switching, flip]);
   const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
 
-  // 📐 The picture's box follows the camera frame's orientation: 9:16, or 16:9 while the phone is held sideways.
+  // 📐 The picture's box follows how the phone is held: 9:16, or 16:9 while it is held sideways.
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const read = () => {
-      if (video.videoWidth && video.videoHeight) setFrameSideways(video.videoWidth > video.videoHeight);
-    };
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(orientation: landscape)');
+    const read = () => setFrameSideways(mq.matches);
     read();
-    video.addEventListener('loadedmetadata', read);
-    video.addEventListener('resize', read);
-    return () => {
-      video.removeEventListener('loadedmetadata', read);
-      video.removeEventListener('resize', read);
-    };
-  }, [videoRef, ready]);
+    mq.addEventListener('change', read);
+    return () => mq.removeEventListener('change', read);
+  }, []);
 
 
   /*
@@ -1151,7 +1148,7 @@ export function PapicGuestCapture({
     // exactly what the 9:16 viewfinder box shows (lib/papic-viewfinder-crop.ts).
     // ⚡ The flash, where the camera has one: lit for the frame, then off.
     const lit = await lightForShot();
-    const { sx, sy, sw, sh } = papicFrameCrop({ width: w, height: h }, crop);
+    const { sx, sy, sw, sh } = papicFrameCrop({ width: w, height: h }, crop, frameSidewaysRef.current);
     const canvas = document.createElement('canvas');
     canvas.width = sw;
     canvas.height = sh;
@@ -2616,11 +2613,27 @@ function ModeStrip({
   // eats the tap it ends on. Locked by a live challenge, a swipe asks the same as a tap (onPick shakes it).
   const swipeFrom = useRef<number | null>(null);
   const swiped = useRef(false);
+  // The picked word sits centred under the shutter. Measured against the REAL box, and again whenever the box or the
+  // words change size (a phone's own width, turning it, the web font arriving) — never once against a first layout.
   useIsoLayoutEffect(() => {
     const b = box.current;
-    const act = strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!b || !act || !b.clientWidth) return;
-    setX(Math.round(b.clientWidth / 2 - (act.offsetLeft + act.offsetWidth / 2)));
+    const s = strip.current;
+    if (!b || !s) return;
+    const measure = () => {
+      const act = s.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!act || !b.clientWidth) return;
+      setX(Math.round(b.clientWidth / 2 - (act.offsetLeft + act.offsetWidth / 2)));
+    };
+    measure();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    ro?.observe(b);
+    ro?.observe(s);
+    window.addEventListener('orientationchange', measure);
+    void document.fonts?.ready.then(measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('orientationchange', measure);
+    };
   }, [mode, locked]);
   return (
     <div

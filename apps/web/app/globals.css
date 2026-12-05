@@ -187,6 +187,7 @@
     --color-cam-booth: 127 207 159; /* #7FCF9F — also the camera's "done" green */
     --color-cam-scan: 255 217 120; /* #FFD978 — the tag scanner */
     --color-cam-warn: 224 181 138; /* #E0B58A */
+    --color-cam-rec: 229 72 77; /* #E5484D — the record button, its ring, its hold glow, the Recording pill (v11) */
     --color-cream: 255 255 255;        /* page + card → WHITE #FFFFFF (owner 2026-08-20, reversing the 2026-07-13 move to cream #FDFBF7). Token NAME kept: renaming it would churn every `bg-cream`/`text-cream` call site in the app for no behaviour change — the same reason `mulberry` and `terracotta` kept theirs. */
     --color-ink: 44 42 41;             /* primary text → espresso #2C2A29 · 13.82:1 AAA */
     --color-terracotta: 169 131 75;    /* accent → Atelier gold #A9834B (kit gold-500) — UNCHANGED */

@@ -6,6 +6,7 @@ import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
 import type { EventTableRow } from '@/lib/seating';
 import type { EntrancePos } from '@/lib/indoor-blueprint';
 import type { Lab3DBooth } from '@/lib/seating-3d';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 
 /**
  * 🏪 THE GUEST'S 2D MAP, WITH THE BOOKED SUPPLIERS' BOOTHS (owner 2026-11-01, DECISION_LOG "SEATS: WHAT EACH VIEW
@@ -24,7 +25,7 @@ export function GuestSeatMap({
   faint?: boolean;
   booths?: readonly Lab3DBooth[];
   /** 🧊 The room in its real shape (`WayfindingMap`'s `room`), for the map the 3D room grows out of. */
-  room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
+  room?: YourSeatRoomShape;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const booth = open ? booths.find((b) => b.id === open) ?? null : null;

@@ -154,7 +154,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
      no booths — neither ever hides the seat itself. */
   // 🧊 The room's real shape and stage — the map draws it so the 3D room grows out of the same picture (owner, 4 Dec).
   let roomShape: YourSeatRoomShape | null = null;
-  const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h';
+  const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h, hall_sections, trusses';
   let seatView: GuestSeatView = 'both';
   let booths: Lab3DBooth[] = [];
   if (published) {

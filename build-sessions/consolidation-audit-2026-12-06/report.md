@@ -530,6 +530,10 @@ Found while grouping the 182 screens; each item is evidence from code, and none 
 - the supplier's five tabs
 - the guest Event Hub and its way out
 - the sidebar rule
+- the front page v6 (20 Nov)
+- the admin five tabs (13–17 Nov)
+- sign-in (24 Nov)
+- the onboarding steps (10 Nov)
 
 **What § 8 is for now:** the parts that are not simplified yet.
 1. **The pages behind the homes** that still wear the old design or repeat another page: the 182 screens in Appendix C, the 172 forward-only addresses, and the 5 merges. Each one moves into the home that already exists (W1, W7), or forwards in one step (W3).

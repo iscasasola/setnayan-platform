@@ -223,7 +223,9 @@ function stepSetup() {
   const s1empty = os({ c: '1 of 4', pct: 25, q: 'What is your shop called?', a: '<div class="inp"></div>', main: cont({ off: true }), under: btn('I have an account', { rank: 'link' }), side: shopSide() });
   const s1type = os({ c: '1 of 4', pct: 25, q: 'What is your shop called?', a: `${typing('Lira Catering')}${addr}`, main: cont(), side: shopSide(A), kb: true });
   const s1back = os({ c: '1 of 4', pct: 25, q: 'What is your shop called?', a: `<div class="inp">Lira Catering</div>${addr}`, main: cont(), under: btn('I have an account', { rank: 'link' }), side: shopSide(B) });
-  const s2 = os({ c: '2 of 4', pct: 50, back: true, q: 'What do you do?', a: `<div class="ss-opts">${opt('Catering', true)}${opt('Photo and video')}${opt('Venue')}${opt('Flowers')}${opt('Coordination')}</div><div class="rowf">${btn('See the full list', { rank: 'link' })}<span class="sp"></span>${ib('search', 'fill')}</div>`, main: cont(), side: shopSide(B) });
+  const sbox = (inner) => `<div class="pillin" style="flex:none">${ic('search', 18)}${inner}</div>`;
+  const s2 = os({ c: '2 of 4', pct: 50, back: true, q: 'What do you do?', a: `${sbox('<span>Search services</span>')}<div class="ss-opts">${opt('Catering', true)}${opt('Photo and video')}${opt('Venue')}${opt('Flowers')}${opt('Coordination')}</div>`, main: cont(), side: shopSide(B) });
+  const s2find = os({ c: '2 of 4', pct: 50, back: true, q: 'What do you do?', a: `${sbox(`<span style="color:var(--ink)">cak</span><span class="caret"></span><span class="sp"></span>${ib('x')}`)}<div class="ss-opts">${opt('Cakes and desserts')}${opt('Cake toppers')}</div>`, main: cont({ off: true }), side: shopSide(B), kb: true });
   const s3 = (t = '') => os({ c: '3 of 4', pct: 75, back: true, q: 'Where are you based?', a: '<div class="inp">Quezon City</div>', main: cont(), side: shopSide(C), t });
   const s4 = os({ c: '4 of 4', pct: 100, back: true, q: 'Create your account', a: `<div class="ss-opts">${opt('Continue with Google', true)}${opt('Continue with Apple')}${opt('Use email')}</div><div class="ss-tick">${ic('square-check')}<span>I agree to the Terms and Privacy Policy</span></div>`, main: btn('Open my shop', { icon: 'store', rank: 'main', cls: 'cta' }), side: shopSide(C) });
   const sDone = os({ pct: 100, res: true, pre: st('Shop open', 'ok'), q: 'Lira Catering is open', a: '<p>Your page is setnayan.com/liracatering.</p><p class="q">Next: add your logo and a cover photo.</p>', main: btn('Add logo and cover', { icon: 'image', rank: 'main', cls: 'cta' }), under: btn('Go to Today', { rank: 'link' }), side: shopSide(C) });
@@ -261,7 +263,8 @@ function stepSetup() {
       section('The whole flow, one question per step', 'Four counted steps, then the result. The main button says “Continue” until the last step, where it names the act. The result says what was done and what is next, with one main button (K4.6).',
         strip(
           F('1 · typed, keyboard up', s1type, 'The button rides above the keyboard. The address is checked as it is typed.'),
-          F('2 · a choice', s2, 'Answers are rows. Search is an icon until tapped.'),
+          F('2 · a choice, search first', s2, 'The search box is the first thing under the question (owner, 6 Dec). The most picked services sit under it.'),
+          F('2 · searching, keyboard up', s2find, 'Typing narrows the rows from the whole taxonomy. ✕ clears. Continue waits for a pick.'),
           F('3 · typed', s3(), ''),
           F('Back · keeps input', s1back, '‹ twice from step 3. The name and the next answers are still there.'),
           F('4 · the last step', s4, 'The button names the act. “Use email” opens the approved create-account card (24 Nov) as a sheet.'),
@@ -305,6 +308,7 @@ function stepSetup() {
     notes: `${covers('step-setup')}
       <h3>Rules this board follows</h3>${li(
         'K4.1: one question or one decision per step. K4.2: the main button sits at the thumb and names what happens next.',
+        'Owner, 6 Dec: on “What do you do?” the search box comes first, above the choices. It reads the whole service taxonomy, so there is no separate “See the full list” link.',
         'K4.3: a quiet “2 of 4” where there are 3 or more steps; Back is always there from step 2 and never loses input.',
         'K4.4: it saves as it goes and resumes on the same step. K4.6: it ends on a result with one main button. K4.7: no placeholder or explainer text.',
         'K1: one main button per step. “I have an account” and “Go to Today” are links.',

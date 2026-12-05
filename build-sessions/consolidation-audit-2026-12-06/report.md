@@ -571,6 +571,46 @@ Found while grouping the 182 screens; each item is evidence from code, and none 
 
 Each step is its own PR, inside the 40-job CI budget, with the usual preflight. Nothing here merges without the owner's yes on its D-W line.
 
+### 8.5 Recommended answers (the checker's lean, not a ruling)
+
+> The owner asked for the checker's recommendations on 5 Dec. These are recommendations only. Nothing is ruled until the owner says yes or no.
+> The question numbers are those in the site-map drawings (PR iscasasola/setnayan-platform#8813, `build-sessions/simplified-site-map-2026-12-06/README.md`).
+
+**The W lines.** Yes to D-W1 to D-W14, in the order of § 8.4. Two of them come with a condition:
+- **D-W5:** yes, but the owner rules flag by flag on the builder's list. No flag is settled in bulk.
+- **D-W9, D-W10, D-W11:** yes, but each one gets its own Fable drawing and the owner's OK before any build.
+
+| Q | Recommend | Why |
+|---|---|---|
+| V1 top bar of five + Start, supplier and coordinator doors to the footer | **Yes** | One main button per screen (K1). Suppliers still find their door on the home page. |
+| V2 public demos survive (D-P3) | **Yes** | The 23 Nov ruling removed "Try it first" doors in the supplier Store. A visitor demo is page-order rule 1, "show it working". If the owner meant every demo, the answer flips. |
+| V3 "Sign in" a quiet word beside Start | **Yes** | It keeps Start as the only filled button. |
+| V4 `/papic`, `/pa3d` stay as pages under Features | **Yes** | They are linked from outside and printed. |
+| G1 pay and the three receipts stay their own pages | **Yes** | Emails point at them, and hosts and suppliers open them too. |
+| G2 venue screens stay outside the one link | **Yes** | They run on a TV or projector, not a guest's phone. |
+| G3 `/[slug]/pabuya` → `/[slug]/e-gifts` (D-R6) | **Yes** | The address is text a guest reads, and "Pabuya" is a retired word. A 301 keeps printed links working. |
+| H1 chats a view of Suppliers, not a sixth tab | **Yes** | Five tabs at most. A host chats with suppliers. |
+| H2 Account from the avatar, My Home first | **Yes** | It is the same place on every tab. |
+| H3 "Your services" under Today | **Yes** | These are things that need doing today. |
+| H4 E-Gifts manager under Hub | **Yes** | Guests meet E-Gifts on the Event Hub. |
+| H5 contracts, paperwork, orders into Documents (D-M7) | **Yes** | Documents already reads all three. |
+| S1 Menu holds Settings, Team, Plan, Billing and receipts | **Yes** | These are rare jobs, so they sit off the five tabs. |
+| S2 "Your details" under Shop | **Yes** | Follow the shipped menu. |
+| S3 emcee and band libraries under Shop | **Yes** | They are what the shop sells. |
+| S4 one shop editor for three (D-M8) | **Yes** | All three edit the same public page. |
+| C1 coordinator reaches the event only from the client card | **Yes**, plus the invite link | A coordinator invited by a host lands on the same card. |
+| C2 coordinator seat = host's five tabs minus Book and Pay | **Yes** | Only a host books or pays (CLAUDE.md § 4). |
+| C3 photographer needs nothing more | **Yes** | Papic, editorial media and the crew and camera links already cover the job. |
+| A1 phone bar Work · Money · People · Catalogue · Insights, Focus behind the wordmark | **Yes** | Five cells at most. The queues come first. |
+| A2 Badge progress = Offers & gifts › Badges | **Yes** | It gives the queue the address it lacks. |
+| A3 admin forwards stay 307 (D-R2) | **Yes** | Only staff use those URLs and the views may move again. A 307 is not cached, so a later move needs no clean-up. |
+| F1 ended card gets a button | **Yes, but only on guest links:** "Open the Event Hub" to `/[slug]` | The event is known from the token, and the hub needs no login. Supplier and admin links get no button: there is nowhere honest to send them. |
+| F2 `/host/accept/[token]`, `/i/[slug]` wear the token look | **Yes** | One look for every link with a code in it. |
+| F3 `/onboarding/wedding` stays a type; only `/onboarding/simple` and `/dashboard/create-event` forward | **Yes** | The wedding address is linked from outside. Its steps become data in the one wizard. |
+| F4 a new person still sets a password before the name card | **Yes** | It changes no auth. A sign-in without a password is a separate decision. |
+| F5 "Pay now" before payment, quiet "Print receipt" after | **Yes** | One main button per screen. |
+| F6 the quote amount comes from the service card | **Yes, filled in from the card and changeable** | Suppliers quote custom jobs. The card price is the starting point, read from the catalog, never a number written into the code. |
+
 ## Appendix A · Every pop-up, with its verdict (from the area passes; identical components grouped)
 
 

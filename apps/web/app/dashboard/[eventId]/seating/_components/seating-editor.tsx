@@ -383,6 +383,11 @@ const CARD_LOOK_STORE = 'seating:card-look';
 const SLIDE_MAX_M = 1.5;
 /** 🪑 A serpentine piece is checked for room at its fullest (6 chairs, both sides), so a later seat never crowds it. */
 const SERPENTINE_FIT_CAP = 6;
+/** 👁 How light a thing outside the step's focus is drawn (Room · Tables · People — owner 6 Dec 2026). */
+const STEP_FADE = 0.35;
+/** The same lightness for every room part at once (the editor's own parts carry `data-room-part`, the six venue parts
+ *  `data-venue-part`) — one class on the world layer, so no part can be missed. */
+const ROOM_PARTS_FADED = '[&_[data-room-part]]:opacity-[0.35] [&_[data-venue-part]]:opacity-[0.35]';
 
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
@@ -5704,6 +5709,19 @@ export function SeatingEditor({
   const roomOnly = inGuests && !in3d && view === 'plan';
   /** 🏪 The Room step while editing: a booked supplier's booth is a part to size and move (controller, 3 Dec). */
   const roomPartsEditing = stepsOn && seatStep === 'room' && canEdit;
+  /* 👁 EACH STEP SHOWS ITS OWN THINGS; THE REST GOES LIGHT (owner 6 Dec 2026: *"when on tables, room elements look
+     lighter (transparent). then when on room, elements look normal but tables look lighter"* · *"on people only have
+     the tables that accept people be visible and the rest transparent"*). Room: the parts at full strength, every table
+     light. Tables: the tables, the parts light. People: only a table with a free seat (a serpentine counts all its
+     pieces' seats), every full table and every part light. Look only — what a step can press is unchanged. */
+  const roomPartsFaded = stepsOn && roomOnly && seatStep !== 'room';
+  const tableFaded = (t: EventTableRow): boolean => {
+    if (!stepsOn || !roomOnly) return false;
+    if (seatStep === 'room') return true;
+    if (seatStep !== 'people') return false;
+    const { occ, cap } = tipSeatsOf(t);
+    return occ.filter(Boolean).length >= cap;
+  };
   /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
      under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
   const onSeatList = inGuests && !in3d && view === 'list';
@@ -10305,7 +10323,10 @@ export function SeatingEditor({
               <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-ink/20" />Empty</span>
             </>
           )}
-          {floorSpots.length > 0 ? <span className="pointer-events-auto ml-auto shrink-0"><SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /></span> : null}
+          {/* 🏪 THE ROOM'S PARTS ARE LISTED IN ROOM ONLY (owner 6 Dec 2026: *"tables are for tables only, room will be the
+              other elements"*). In Tables the list of buffets, live cooking, screens… read as things to add there; the
+              parts stay drawn on the floor (tables are placed around them), only their list waits for the Room step. */}
+          {floorSpots.length > 0 && (!stepsOn || seatStep === 'room') ? <span className="pointer-events-auto ml-auto shrink-0"><SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /></span> : null}
         </p>
       </OverThumbRow>
     ) : null;
@@ -11023,7 +11044,7 @@ export function SeatingEditor({
               the drop point. Shared component with the 3D lab. */}
           <DropConfirmBubble state={dropConfirm} onConfirm={onDropConfirm} onCancel={onDropCancel} />
           {/* world layer — pan/zoom applied to its transform directly via refs */}
-          <div ref={worldRef} className="absolute inset-0 will-change-transform" style={{ transformOrigin: '0 0' }}>
+          <div ref={worldRef} className={`absolute inset-0 will-change-transform ${roomPartsFaded ? ROOM_PARTS_FADED : ''}`} style={{ transformOrigin: '0 0' }}>
           {/* room outline (walls) + metric labels, when a venue size is set.
               🖼 In Guests (owner 2026-10-29, "remove it" — R4 slice 6): no rounded outline on the frameless floor; the edge
               is drawn only for a FIXED room (the couple's own saved size — then it is a wall), square, never for the
@@ -11163,7 +11184,7 @@ export function SeatingEditor({
               under the tables so it reads as floor, not furniture. */}
           {dance.enabled ? (
             <div
-              className="absolute z-[5] [container-type:size]"
+              className="absolute z-[5] [container-type:size]" data-room-part=""
               style={{
                 left: `${dance.x}%`,
                 top: `${dance.y}%`,
@@ -11222,7 +11243,7 @@ export function SeatingEditor({
           {cocktail.enabled && cocktail.linked && entrance.enabled ? (
             <svg
               aria-hidden
-              className="pointer-events-none absolute inset-0 z-[3] h-full w-full overflow-visible text-terracotta"
+              className="pointer-events-none absolute inset-0 z-[3] h-full w-full overflow-visible text-terracotta" data-room-part=""
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
             >
@@ -11243,7 +11264,7 @@ export function SeatingEditor({
 
           {cocktail.enabled ? (
             <div
-              className="pointer-events-none absolute z-[4]"
+              className="pointer-events-none absolute z-[4]" data-room-part=""
               style={{
                 left: `${cocktail.x}%`,
                 top: `${cocktail.y}%`,
@@ -11297,6 +11318,7 @@ export function SeatingEditor({
           {isVenue ? null : (
           <div
             className="absolute z-10"
+            data-room-part=""
             style={{
               left: `${stage.x}%`,
               top: `${stage.y}%`,
@@ -11453,7 +11475,7 @@ export function SeatingEditor({
             <div
               className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${speakers.x}%`, top: `${speakers.y}%` }}
-              data-seat-speakers=""
+              data-seat-speakers="" data-room-part=""
             >
               <button
                 type="button"
@@ -11488,7 +11510,7 @@ export function SeatingEditor({
                 <div
                   key={f.key}
                   aria-hidden
-                  data-seat-part-footprint={f.key}
+                  data-seat-part-footprint={f.key} data-room-part=""
                   className="pointer-events-none absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-dashed border-ink/35 bg-ink/[0.04]"
                   style={{ left: `${f.x}%`, top: `${f.y}%`, width: f.sz.w * pxPerMeter, height: Math.max(2, f.sz.l * pxPerMeter) }}
                 />
@@ -11503,7 +11525,7 @@ export function SeatingEditor({
             if (roomOnly) {
               const spot = floorSpots[bi]!;
               return (
-                <div key={b.booth_id} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${b.x_pos}%`, top: `${b.y_pos}%` }}>
+                <div key={b.booth_id} data-room-part="" className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${b.x_pos}%`, top: `${b.y_pos}%` }}>
                   <SpotChip
                     spot={spot}
                     named={spotNamed === b.booth_id}
@@ -11522,6 +11544,7 @@ export function SeatingEditor({
             return (
               <div
                 key={b.booth_id}
+                data-room-part=""
                 className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
                 style={{ left: `${b.x_pos}%`, top: `${b.y_pos}%` }}
               >
@@ -11605,6 +11628,7 @@ export function SeatingEditor({
           {signs.map((s) => (
             <div
               key={s.sign_id}
+              data-room-part=""
               className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${s.x_pos}%`, top: `${s.y_pos}%` }}
             >
@@ -11820,7 +11844,9 @@ export function SeatingEditor({
                         : 'left 280ms cubic-bezier(0.2,0.7,0.2,1), top 280ms cubic-bezier(0.2,0.7,0.2,1)'
                       : 'left 140ms ease, top 140ms ease',
                   zIndex: dragging ? 30 : 20,
+                  ...(tableFaded(t) ? { opacity: STEP_FADE } : null),
                 }}
+                data-plan-table-faded={tableFaded(t) ? '' : undefined}
               >
                 {/* warm-red invalid-drop ring — while this table (or its unit) is
                     dragged over an oracle-rejected pose, so the "no room here"

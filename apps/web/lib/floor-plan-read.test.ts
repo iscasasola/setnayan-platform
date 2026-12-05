@@ -12,6 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FLOOR_PLAN_PROMPT,
+  namesShort,
   PLAN_WORDS,
   applyOneLength,
   clashLineFor,
@@ -258,4 +259,11 @@ test('names, joined words, the prompt and the drawn plan', () => {
   assert.ok(Math.abs(d.doors[0]!.y - (q1.y + q1.h)) < 0.01);
   assert.ok(Math.abs(d.doors[5]!.y - q1.y) < 0.01);
   assert.equal(d.doors.filter((x) => x.clash).map((x) => x.no).join(), '5');
+});
+
+test('namesShort says a run of names once (drawing 4a "Quezon 1 · 2 · 3")', () => {
+  assert.equal(namesShort(['Quezon 1', 'Quezon 2', 'Quezon 3']), 'Quezon 1 · 2 · 3');
+  assert.equal(namesShort(['Grand Hall', 'Garden']), 'Grand Hall · Garden');
+  assert.equal(namesShort(['Rizal Hall A', 'Rizal Hall B']), 'Rizal Hall A · B');
+  assert.equal(namesShort(['Solo']), 'Solo');
 });

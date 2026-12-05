@@ -1,0 +1,128 @@
+/*
+ * read-plan.module.css — "Read a floor plan" (owner 5 Dec 2026, drawing specs
+ * prototypes/venue_blueprint_upload_2026-12-05/index.html): the plan drawn back to the venue, the upload drop, the
+ * source marks. Its own file (globals.css is at its ceiling). Tokens only, so light and dark follow them; no motion of
+ * its own (presses are the shared `.sn-press`; the skeleton is the shared `Sk`).
+ */
+.plan {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px 0;
+  border: 1px solid rgb(var(--color-ink) / 0.15);
+  border-radius: var(--m-r-md);
+  background: rgb(var(--color-raised));
+}
+.wall {
+  fill: none;
+  stroke: rgb(var(--color-ink));
+  stroke-width: 2;
+}
+.airBed {
+  stroke: rgb(var(--color-raised));
+  stroke-width: 3;
+}
+.air {
+  stroke: rgb(var(--color-terracotta));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.hall0 {
+  fill: rgb(var(--color-terracotta) / 0.1);
+}
+.hall1 {
+  fill: rgb(var(--color-link) / 0.1);
+}
+.hall2 {
+  fill: rgb(var(--color-ok) / 0.1);
+}
+.area {
+  fill: rgb(var(--color-ink) / 0.045);
+}
+.name {
+  fill: rgb(var(--color-ink));
+  font-size: 10px;
+  font-weight: 600;
+}
+.mute {
+  fill: rgb(var(--color-ink) / 0.65);
+  font-size: 9px;
+  font-weight: 500;
+}
+.unknown {
+  fill: rgb(var(--color-warn));
+  font-size: 10px;
+  font-weight: 700;
+}
+.fix {
+  fill: rgb(var(--color-ink) / 0.55);
+}
+.fixBox {
+  fill: rgb(var(--color-ink) / 0.3);
+}
+.dotFix {
+  background: rgb(var(--color-ink) / 0.55);
+}
+.doorMain {
+  fill: rgb(var(--color-ok));
+}
+.doorService {
+  fill: rgb(var(--color-link));
+}
+.doorClash {
+  fill: rgb(var(--color-warn));
+}
+.doorNo {
+  fill: rgb(var(--color-on-accent));
+  font-size: 8px;
+  font-weight: 700;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 2px 0 4px;
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 999px;
+  vertical-align: -1px;
+}
+.dotMain {
+  background: rgb(var(--color-ok));
+}
+.dotService {
+  background: rgb(var(--color-link));
+}
+.dash {
+  display: inline-block;
+  width: 16px;
+  margin-right: 5px;
+  border-top: 2px dashed rgb(var(--color-terracotta));
+  vertical-align: 3px;
+}
+.drop {
+  margin: 4px 0 8px;
+  border: 1.5px dashed rgb(var(--color-ink) / 0.2);
+  border-radius: var(--m-r-md);
+  padding: 20px 16px;
+  text-align: center;
+}
+.clashRow {
+  background: rgb(var(--color-warn) / 0.1);
+}
+.just {
+  box-shadow: 0 0 0 2px rgb(var(--color-ok));
+  border-radius: var(--m-r-md);
+}
+@media (min-width: 1024px) {
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+}

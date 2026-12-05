@@ -431,7 +431,17 @@ export function isEvidenceUpload(bucketKey: string): boolean {
 /** Does `/api/upload` write this vendor-root upload to the ledger? Only where no other table records its size. */
 export function uploadIsLedgered(pathPrefix: string): boolean {
   const root = pathPrefix.split('/')[0] ?? '';
+  if (isFloorPlanKey(pathPrefix)) return true;
   return (SHOP_UPLOAD_ROOTS as Record<string, string>)[root] === 'ledger';
+}
+
+/**
+ * 📐 A venue's uploaded floor plan (owner 5 Dec 2026, "VENUES READ A FLOOR PLAN INTO SPACES", answer 5: kept, private)
+ * lives under the shop's `supplier-files/<shop>/floor-plans/`. Unlike the event files beside it, no stored-copy row
+ * records its size, so it is LEDGERED like a logo: counted against the shop's storage, released when it is deleted.
+ */
+export function isFloorPlanKey(keyOrPrefix: string): boolean {
+  return /^supplier-files\/[^/]+\/floor-plans(\/|$)/.test(keyOrPrefix.replace(/^\/+/, ''));
 }
 
 /** May this object key have a ledger row (so a delete must release it)? The `ledger` roots and the server-stored ones. */
@@ -439,6 +449,7 @@ export function keyMayBeLedgered(key: string): boolean {
   const k = key.replace(/^\/+/, '');
   const root = k.split('/')[0] ?? '';
   if ((SHOP_UPLOAD_ROOTS as Record<string, string>)[root] === 'ledger') return true;
+  if (isFloorPlanKey(k)) return true;
   return root === 'handovers' || /^inspiration\/[^/]+\/suggestions\//.test(k);
 }
 

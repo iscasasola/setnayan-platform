@@ -23,8 +23,9 @@ const MAX_JPEG_BYTES = 3_500_000;
  */
 const MAX_PDF_BYTES = 20_000_000;
 
-/** Adopted spec item 1: 10 MB, PDF / JPEG / PNG (HEIC only where `sharp` opens it). */
-export const PAPER_MAX_BYTES = 10 * 1024 * 1024;
+/** Adopted spec item 1: 10 MB, PDF / JPEG / PNG (HEIC only where `sharp` opens it). Lives client-safe; re-exported. */
+import { PAPER_MAX_BYTES } from '@/lib/paper-max-bytes';
+export { PAPER_MAX_BYTES };
 
 export type PaperFileCheck = { ok: true; kind: 'pdf' | 'jpeg' | 'png' | 'heic' } | { ok: false; reason: string };
 

@@ -39,7 +39,16 @@ export function isFixedKind(v: unknown): v is FixedKind {
   return v === 'pillar' || v === 'stage' || v === 'bar';
 }
 /** A fixed thing in a hall: kept in `space_details.fixed` (lib/spaces.ts `cleanDetails`). Sizes in metres or unknown. */
-export type FixedThing = { kind: FixedKind; widthM: number | null; lengthM: number | null; wall: Wall | null; from: SizeFrom; keep: boolean };
+export type FixedThing = {
+  kind: FixedKind;
+  widthM: number | null;
+  lengthM: number | null;
+  wall: Wall | null;
+  from: SizeFrom;
+  keep: boolean;
+  /** Where it stands on the plan (its centre, in the plan's units), when the model could place it: drawn only. */
+  at?: { x: number; y: number } | null;
+};
 
 /** One hall (or, with `area: true`, a foyer / pre-function / corridor) as read. */
 export type ReadHall = {
@@ -79,6 +88,8 @@ export type FloorPlanRead = {
   doors: ReadDoor[];
   /** Halls that share an airwall, as groups of hall indices — offered as joined ("1 + 2 + 3 can be booked joined"). */
   joined: number[][];
+  /** The joined groups (indices into `joined`) the venue switched off: no "Sell them joined" for them. */
+  joinedOff: number[];
   /** Lines the model drew as airwalls, in plan units: the review draws them dashed. */
   airwalls: Array<{ x1: number; y1: number; x2: number; y2: number }>;
   /** Plain sentences about what could not be read ("The scale bar is cut off"). */
@@ -105,6 +116,12 @@ const MAX_INTO = 40;
 const MAX_NOTES = 6;
 
 /* ── The words (the drawing's own) ───────────────────────────────────────────────────────────────────────────── */
+
+/** The line under "Here is what we read" (drawing 3a · 4a · 4b): the file, then where the review stands. */
+export function reviewLine(fileName: string, askedLength: boolean, workedFrom: number | null): string {
+  const where = askedLength ? (workedFrom !== null ? 'sizes from your length' : 'halls and doors found') : 'check each hall, nothing is saved yet';
+  return `${fileName} · ${where}`;
+}
 
 export const PLAN_WORDS = {
   sheetTitle: 'Read a floor plan',
@@ -191,7 +208,7 @@ Reply with ONE JSON object and nothing else, in this shape:
   "areas": [{ "name": "FOYER", "box": { "x": 0, "y": 24, "w": 42, "h": 6 }, "widthM": 42, "lengthM": 6, "sizeFrom": "written" }],
   "airwalls": [{ "between": [0, 1], "x1": 14, "y1": 0, "x2": 14, "y2": 24 }],
   "doors": [{ "hall": 0, "wall": "front", "at": 0.2, "kind": "main", "into": "the foyer" }],
-  "fixed": [{ "hall": 1, "kind": "stage", "widthM": 8, "lengthM": 3, "wall": "back", "sizeFrom": "written" }],
+  "fixed": [{ "hall": 1, "kind": "stage", "x": 21, "y": 1, "widthM": 8, "lengthM": 3, "wall": "back", "sizeFrom": "written" }],
   "notRead": ["The scale bar is cut off"]
 }
 Rules:
@@ -202,7 +219,7 @@ Rules:
 - "sizeFrom": "written" when a dimension is printed on the plan, "scale" when you measured it with a scale bar, "none" when neither is there. With "none", put null in widthM and lengthM. NEVER estimate a size you cannot read.
 - "airwalls": dashed or partition lines between two halls; "between" holds the two hall indices.
 - "doors": "hall" is a hall index. "wall" is front (bottom), back (top), left or right of THAT hall. "at" is where along the wall, 0 to 1, left to right on the front and back walls, top to bottom on the side walls. "kind" is "main" for a door into the foyer, lobby or outside, "service" for a door to a back corridor, kitchen or pantry. "into" is a few words.
-- "fixed": pillars, a built-in stage, a built-in bar. "hall" is a hall index, or null when it stands in an area.
+- "fixed": pillars, a built-in stage, a built-in bar. "hall" is a hall index, or null when it stands in an area. "x" and "y" are its centre in the same units as the boxes.
 - "notRead": short plain sentences about anything you could not read. Empty when everything was clear.
 - If the page is not a floor plan, reply {"halls": [], "areas": [], "airwalls": [], "doors": [], "fixed": [], "notRead": ["This is not a floor plan."]}.`;
 
@@ -291,19 +308,35 @@ export function parseFloorPlanJson(text: string): FloorPlanRead | null {
   take(raw.halls, false);
   take(raw.areas, true);
 
-  // Fixed things: on a hall when the model names one; in an area they are only shown on the plan (not saved).
+  // Fixed things: on the hall the model names, or (hall null) on the area its centre stands in — an area's are drawn on
+  // the plan and kept only if the area is added as a space.
   if (Array.isArray(raw.fixed)) {
     for (const f of raw.fixed) {
       if (!isObj(f) || !isFixedKind(f.kind)) continue;
+      const x = num(f.x);
+      const y = num(f.y);
+      const point = x !== null && y !== null && Math.abs(x) < 1e6 && Math.abs(y) < 1e6 ? { x, y } : null;
       const at = num(f.hall);
-      const ours = at === null ? undefined : hallIndex.get(at);
+      let ours = at === null ? undefined : hallIndex.get(at);
+      if (ours === undefined && at === null && point) {
+        const k = halls.findIndex((h) => h.area && h.box && point.x >= h.box.x && point.x <= h.box.x + h.box.w && point.y >= h.box.y && point.y <= h.box.y + h.box.h);
+        if (k >= 0) ours = k;
+      }
       if (ours === undefined) continue;
       const hall = halls[ours]!;
       if (hall.fixed.length >= MAX_FIXED_PER_HALL) continue;
       const w = cleanMetres(f.widthM);
       const l = cleanMetres(f.lengthM);
       const both = w !== null && l !== null;
-      hall.fixed.push({ kind: f.kind, widthM: both ? w : null, lengthM: both ? l : null, wall: isWall(f.wall) ? f.wall : null, from: both ? (f.sizeFrom === 'scale' ? 'scale' : 'written') : 'none', keep: true });
+      hall.fixed.push({
+        kind: f.kind,
+        widthM: both ? w : null,
+        lengthM: both ? l : null,
+        wall: isWall(f.wall) ? f.wall : null,
+        from: both ? (f.sizeFrom === 'scale' ? 'scale' : 'written') : 'none',
+        keep: true,
+        at: point,
+      });
     }
   }
 
@@ -349,7 +382,7 @@ export function parseFloorPlanJson(text: string): FloorPlanRead | null {
   }
 
   const notRead = Array.isArray(raw.notRead) ? raw.notRead.map((n) => words(n, 160)).filter(Boolean).slice(0, MAX_NOTES) : [];
-  return { halls: withPartners, doors, joined, airwalls, notRead };
+  return { halls: withPartners, doors, joined, joinedOff: [], airwalls, notRead };
 }
 
 /** A point along a wall (0–1, or 0–100) → one of the three places the storage keeps (`vendor_unit_doors.along`). */
@@ -526,6 +559,14 @@ export function hallTail(read: FloorPlanRead, i: number): string {
   return parts.join(' · ');
 }
 
+/** Several names said once, as the drawing's 4a row does: "Quezon 1 · 2 · 3" when they share a first word, else each. */
+export function namesShort(names: readonly string[]): string {
+  if (names.length < 2) return names[0] ?? '';
+  const head = names[0]!.replace(/\s+\S+$/, '');
+  const same = head !== names[0] && names.every((n) => n.startsWith(`${head} `) && !n.slice(head.length + 1).includes(' '));
+  return same ? `${head} ${names.map((n) => n.slice(head.length + 1)).join(' · ')}` : names.join(' · ');
+}
+
 /** "1 + 2 + 3 can be booked joined". */
 export function joinedWords(read: FloorPlanRead, group: readonly number[]): string {
   return `${group.map((i) => hallNumber(read.halls[i]!.name, i)).join(' + ')} can be booked joined`;
@@ -566,7 +607,7 @@ export function toPlanSave(read: FloorPlanRead): PlanSave {
       .filter((f) => f.keep)
       .map((f) => ({ kind: f.kind, ...(f.widthM !== null ? { w: f.widthM } : {}), ...(f.lengthM !== null ? { l: f.lengthM } : {}), ...(f.wall ? { wall: f.wall } : {}) })),
   }));
-  const joined = read.joined.map((g) => g.map((i) => newIndex.get(i)).filter((k): k is number => k !== undefined)).filter((g) => g.length > 1);
+  const joined = read.joined.filter((_, gi) => !read.joinedOff.includes(gi)).map((g) => g.map((i) => newIndex.get(i)).filter((k): k is number => k !== undefined)).filter((g) => g.length > 1);
   return { halls, joined };
 }
 
@@ -639,21 +680,28 @@ export type DrawnPlan = {
   halls: Array<{ i: number; x: number; y: number; w: number; h: number; area: boolean; name: string; size: string; known: boolean }>;
   airwalls: Array<{ x1: number; y1: number; x2: number; y2: number }>;
   doors: Array<{ no: number; x: number; y: number; kind: DoorKind; clash: boolean }>;
+  /** Fixed things that can be placed: a pillar is a dot (x, y); a stage or bar a box against its wall. */
+  fixed: Array<{ kind: FixedKind; x: number; y: number; w: number; h: number }>;
+  /** "Back · service corridor": what every back door opens into, written above the plan (drawing 3a). */
+  back: string | null;
 };
 
 /** The read's boxes fitted into a `w`-wide drawing (the review's plan), doors placed on their walls. */
 export function drawPlan(read: FloorPlanRead, width = 324, pad = 16): DrawnPlan | null {
   const boxes = read.halls.map((h) => h.box).filter((b): b is PlanBox => !!b);
   if (boxes.length === 0) return null;
+  const backInto = [...new Set(read.doors.filter((d) => d.keep && d.wall === 'back' && read.halls[d.hall]?.box).map((d) => d.into.trim().toLowerCase()))];
+  const back = backInto.length === 1 && backInto[0] ? `Back · ${backInto[0]}` : null;
+  const top = back ? 8 : 0;
   const minX = Math.min(...boxes.map((b) => b.x));
   const minY = Math.min(...boxes.map((b) => b.y));
   const maxX = Math.max(...boxes.map((b) => b.x + b.w));
   const maxY = Math.max(...boxes.map((b) => b.y + b.h));
   const s = (width - pad * 2) / Math.max(1e-6, maxX - minX);
-  const height = Math.max(80, Math.min(width * 1.2, (maxY - minY) * s + pad * 2));
-  const sy = Math.min(s, (height - pad * 2) / Math.max(1e-6, maxY - minY));
+  const height = Math.max(80, Math.min(width * 1.2, (maxY - minY) * s + pad * 2)) + top;
+  const sy = Math.min(s, (height - top - pad * 2) / Math.max(1e-6, maxY - minY));
   const X = (x: number) => pad + (x - minX) * s;
-  const Y = (y: number) => pad + (y - minY) * sy;
+  const Y = (y: number) => top + pad + (y - minY) * sy;
   const clashes = doorClashes(read.doors, read.halls);
   const halls = read.halls.flatMap((h, i) =>
     h.box ? [{ i, x: X(h.box.x), y: Y(h.box.y), w: h.box.w * s, h: h.box.h * sy, area: h.area, name: h.written, size: sizeShort(h), known: h.widthM !== null }] : [],
@@ -675,5 +723,33 @@ export function drawPlan(read: FloorPlanRead, width = 324, pad = 16): DrawnPlan 
     return [{ no: d.no, x: X(p.x), y: Y(p.y), kind: d.kind, clash }];
   });
   const airwalls = read.airwalls.map((a) => ({ x1: X(a.x1), y1: Y(a.y1), x2: X(a.x2), y2: Y(a.y2) }));
-  return { w: width, h: Math.round(height), halls, airwalls, doors };
+  const fixed = read.halls.flatMap((h) => {
+    const b = h.box;
+    if (!b) return [];
+    // Plan units per metre, when the hall's size is known: a stage is drawn at its size; otherwise at a modest share.
+    const per = h.widthM ? b.w / h.widthM : null;
+    return h.fixed.flatMap((f) => {
+      if (!f.keep) return [];
+      if (f.kind === 'pillar') return f.at ? [{ kind: f.kind, x: X(f.at.x), y: Y(f.at.y), w: 0, h: 0 }] : [];
+      const along = f.wall === 'left' || f.wall === 'right' ? b.h : b.w;
+      const across = f.wall === 'left' || f.wall === 'right' ? b.w : b.h;
+      const len = Math.min(along * 0.8, per && f.widthM ? f.widthM * per : along * 0.55);
+      const dep = Math.min(across * 0.3, per && f.lengthM ? f.lengthM * per : across * 0.1);
+      const box =
+        f.at && !f.wall
+          ? { x: f.at.x - len / 2, y: f.at.y - dep / 2, w: len, h: dep }
+          : f.wall === 'front'
+            ? { x: b.x + (b.w - len) / 2, y: b.y + b.h - dep, w: len, h: dep }
+            : f.wall === 'left'
+              ? { x: b.x, y: b.y + (b.h - len) / 2, w: dep, h: len }
+              : f.wall === 'right'
+                ? { x: b.x + b.w - dep, y: b.y + (b.h - len) / 2, w: dep, h: len }
+                : f.wall === 'back' || !f.at
+                  ? { x: b.x + (b.w - len) / 2, y: b.y, w: len, h: dep }
+                  : { x: f.at.x - len / 2, y: f.at.y - dep / 2, w: len, h: dep };
+      // Inset a little from the wall, as the drawing does, so the wall line stays whole.
+      return [{ kind: f.kind, x: X(box.x) + 2, y: Y(box.y) + 2, w: Math.max(4, box.w * s - 4), h: Math.max(4, box.h * sy - 4) }];
+    });
+  });
+  return { w: width, h: Math.round(height), halls, airwalls, doors, fixed, back };
 }

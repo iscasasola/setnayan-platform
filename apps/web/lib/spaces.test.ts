@@ -67,6 +67,12 @@ test('a kind keeps only its own rows; clothing counts its sizes', () => {
   assert.deepEqual(cleanDetails('clothing', { sizes: { S: 1, M: 2, L: 0, Q: 9 }, cleaningDays: 3 }), { sizes: { S: 1, M: 2 }, cleaningDays: 3 });
   assert.deepEqual(cleanDetails('vehicle', { seats: 0 }), {}, 'a vehicle kept 0 seats');
   assert.deepEqual(cleanDetails('hall', { type: 'x' }), {}, 'a hall kept another kind’s row');
+  // 📐 A hall keeps its fixed things from a read floor plan (owner 5 Dec): known kinds, sizes in range, real walls only.
+  assert.deepEqual(
+    cleanDetails('hall', { fixed: [{ kind: 'stage', w: 8, l: 3, wall: 'back' }, { kind: 'piano' }, { kind: 'pillar', w: 900, wall: 'up' }] }),
+    { fixed: [{ kind: 'stage', w: 8, l: 3, wall: 'back' }, { kind: 'pillar' }] },
+  );
+  assert.deepEqual(cleanDetails('room', { fixed: [{ kind: 'stage' }] }), {}, 'a room kept a hall’s fixed things');
   assert.equal(clothingCount({ S: 1, M: 2, L: 1 }), 4);
 });
 

@@ -19,7 +19,10 @@ export function NewServiceMaker({
   error,
   quoteReturn = null,
   picker = null,
+  hallsPicked = [],
 }: {
+  /** 📐 From Spaces' "Sell them joined" (floor plan read): the halls the new card uses, checked by the page. */
+  hallsPicked?: ReadonlyArray<{ poolId: string; name: string }>;
   /**
    * ➕ THE ONE ADD-A-SERVICE PICKER (ruling 5820) — the tree `/open-shop` draws (`getServicePickerTree`). Given, the
    * page opens on the picker ("Make N cards"), the maker one press away; absent (Today's setup sheet), the maker as it was.
@@ -85,8 +88,9 @@ export function NewServiceMaker({
         returnTo="/vendor-dashboard/services/new"
         quoteReturn={quoteReturn}
         initial={null}
+        hallsPicked={hallsPicked}
       />
   );
   if (!picker) return maker;
-  return <AddServicePicker tree={picker.tree} specialties={picker.specialties ?? {}} onShop={ctx.ownKinds} maker={maker} startOnMaker={quoteReturn !== null} />;
+  return <AddServicePicker tree={picker.tree} specialties={picker.specialties ?? {}} onShop={ctx.ownKinds} maker={maker} startOnMaker={quoteReturn !== null || hallsPicked.length > 0} />;
 }

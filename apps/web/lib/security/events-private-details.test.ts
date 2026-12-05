@@ -101,8 +101,8 @@ test('the union property is enforced as a privilege DIFF, not a hard-coded list'
   assert.match(SQL, /select-privilege-moved-outside-deny-set/, 'the snapshot is never diffed');
   assert.match(
     SQL,
-    /events_host-reexposes-a-closed-column/,
-    'the view is never checked against the base-table grants — the other way a closed column returns',
+    /events_host-projects-beyond-the-deny-set/,
+    'the view projection is never asserted — the other way a closed column returns, and the way the view silently re-pins the table against DROP COLUMN',
   );
   // The diff must be anchored: a snapshot taken on an already-locked database
   // would make (b) vacuously true, so the migration proves at least one of its
@@ -237,7 +237,7 @@ test('META: auditor rejects deleting the pre-revoke snapshot', () => {
 });
 
 test('META: auditor rejects a view that is never checked for re-exposure', () => {
-  expectFinding(SQL.replace(/events_host-reexposes-a-closed-column/g, 'x'), 'view-reexposure-unasserted');
+  expectFinding(SQL.replace(/events_host-projects-beyond-the-deny-set/g, 'x'), 'view-reexposure-unasserted');
 });
 
 test('META: the extractors are not silently returning empty', () => {

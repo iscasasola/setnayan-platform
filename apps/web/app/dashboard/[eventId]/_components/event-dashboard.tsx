@@ -76,6 +76,7 @@ import { CountUp } from '@/app/_components/count-up';
 import { ExpandCard } from './expand-card';
 import { JourneyRail } from '../progress/_components/journey-rail';
 import { FreeVenueShortlistOffer } from '../progress/_components/free-venue-shortlist-offer';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 /**
  * <EventDashboard> — the couple's event dashboard, extracted verbatim from the
@@ -210,17 +211,16 @@ export async function EventDashboard({
     // Event row — lean select of exactly what this surface reads, with the
     // Overview's fallback-to-'*' pattern for migration drift.
     (async () => {
-      const leanSelect =
-        'event_id, display_name, event_date, event_date_precision, venue_name, region, estimated_budget_centavos, palette_finalized_at, event_type, ceremony_type, planning_mode, setnayan_ai_active';
-      const leanRes = await supabase
-        // SEC-2b: public.events_host, not public.events — this select names a column
-        // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-        // on the base table by 20271008731642. The view is the couple/moderator-scoped
-        // read path; same columns, same row shape, guests get zero rows.
-        .from('events_host')
-        .select(leanSelect)
-        .eq('event_id', eventId)
-        .maybeSingle();
+      // SEC-2b (20271008731642): estimated_budget_centavos is SELECT-denied to
+      // `authenticated` on public.events. fetchEventWithPrivate reads the public
+      // slice from public.events and the budget from public.events_host (the
+      // couple/moderator-scoped view) concurrently and merges — the row shape
+      // this surface consumes is unchanged.
+      const leanRes = await fetchEventWithPrivate(supabase, eventId, {
+        publicColumns:
+          'event_id, display_name, event_date, event_date_precision, venue_name, region, palette_finalized_at, event_type, ceremony_type, planning_mode, setnayan_ai_active',
+        privateColumns: 'estimated_budget_centavos',
+      });
       if (
         leanRes.error &&
         /column .* does not exist|undefined_column|42703/i.test(

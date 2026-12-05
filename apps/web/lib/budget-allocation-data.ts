@@ -19,6 +19,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LeafInput, AllocationConfig } from './budget-allocation';
+import { fetchEventWithPrivate } from './events-host';
 
 /** Map each benchmark leaf (plan_group_id) to the vendor `canonical_service`
  *  keys whose solo prices feed its median. Mirrors
@@ -224,15 +225,11 @@ export async function resolveAllocationInputs(
   eventId: string,
 ): Promise<AllocationInputs> {
   const [eventRes, benchmarks, config] = await Promise.all([
-    client
-      // SEC-2b: public.events_host, not public.events — this select names a column
-      // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-      // on the base table by 20271008731642. The view is the couple/moderator-scoped
-      // read path; same columns, same row shape, guests get zero rows.
-      .from('events_host')
-      .select('event_id, estimated_budget_centavos, estimated_pax, event_date, region')
-      .eq('event_id', eventId)
-      .maybeSingle(),
+    fetchEventWithPrivate(client, eventId, {
+      publicColumns:
+        'event_id, estimated_pax, event_date, region',
+      privateColumns: 'estimated_budget_centavos',
+    }),
     fetchActiveBenchmarks(client),
     fetchAllocationConfig(client),
   ]);

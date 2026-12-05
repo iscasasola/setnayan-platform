@@ -12,6 +12,7 @@ import {
   setPhotoDeliverySyncModeAuto,
   setPhotoDeliverySyncModeManual,
 } from './actions';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 export const metadata = { title: 'Photo Delivery · Setnayan' };
 
@@ -52,17 +53,26 @@ export default async function PhotoDeliveryPage({ params, searchParams }: Props)
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const { data: event } = await supabase
-    // SEC-2b: public.events_host, not public.events — this select names a column
-    // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-    // on the base table by 20271008731642. The view is the couple/moderator-scoped
-    // read path; same columns, same row shape, guests get zero rows.
-    .from('events_host')
-    .select(
-      'display_name, event_date, photo_delivery_sync_mode, photo_delivery_status, photo_delivery_folder_id, photo_delivery_folder_name, photo_delivery_account_email, photo_delivery_progress_pct, photo_delivery_failed_count, photo_delivery_completed_at',
-    )
-    .eq('event_id', eventId)
-    .maybeSingle();
+  // Explicit row type: the Supabase client here is untyped, so the merged row
+  // comes back as Record<string, unknown> and every field below would be
+  // `unknown`. Naming the shape is both what the old inferred `any` gave us and
+  // strictly safer than casting at each use.
+  const { data: event } = await fetchEventWithPrivate<{
+    display_name: string | null;
+    event_date: string | null;
+    photo_delivery_sync_mode: string | null;
+    photo_delivery_status: string | null;
+    photo_delivery_progress_pct: number;
+    photo_delivery_failed_count: number;
+    photo_delivery_completed_at: string | null;
+    photo_delivery_folder_id: string | null;
+    photo_delivery_folder_name: string | null;
+    photo_delivery_account_email: string | null;
+  }>(supabase, eventId, {
+    publicColumns:
+      'event_id, display_name, event_date, photo_delivery_sync_mode, photo_delivery_status, photo_delivery_progress_pct, photo_delivery_failed_count, photo_delivery_completed_at',
+    privateColumns: 'photo_delivery_folder_id, photo_delivery_folder_name, photo_delivery_account_email',
+  });
 
   // Connection health for the reconnect banner. Photo Delivery + Papic share
   // ONE per-event grant (provider='drive'); 'needs_reauth' is set by the lazy

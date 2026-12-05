@@ -683,28 +683,26 @@ test('COVERAGE: every events column is granted to authenticated or in a deny-set
   );
 });
 
-test('COVERAGE: everything authenticated can read on events also exists on the host view', async () => {
-  // The view freezes its projection at CREATE time. If a column is added to
-  // events and granted, but the view is not rebuilt, every host reader that
-  // names it through events_host 42703s. Same tripwire, other direction.
+test('COVERAGE: the host view is EXACTLY event_id + the deny-set', async () => {
+  // Narrow ON PURPOSE. A view PINS every column it projects, so a wide
+  // events_host would make `ALTER TABLE public.events DROP COLUMN …` start
+  // failing — eight shipped migrations do exactly that, and two DB suites drop
+  // an events column to replay a pre-migration state (the first draft of this
+  // change projected ~190 columns and broke both of them).
+  //
+  // So this asserts BOTH directions: nothing extra (which would re-pin the table
+  // and could re-expose a column another migration closed), and nothing missing
+  // (which would cost hosts a private column).
   const r = await db.query<{ column_name: string }>(
-    `SELECT c.column_name
-       FROM information_schema.columns c
-      WHERE c.table_schema = 'public' AND c.table_name = 'events'
-        AND has_column_privilege('authenticated','public.events',c.column_name,'SELECT')
-        AND NOT EXISTS (
-          SELECT 1 FROM information_schema.columns v
-           WHERE v.table_schema = 'public' AND v.table_name = $1
-             AND v.column_name = c.column_name
-        )
-      ORDER BY c.ordinal_position`,
+    `SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = $1
+      ORDER BY column_name`,
     [HOST_VIEW],
   );
   assert.deepEqual(
-    r.rows.map((x) => x.column_name),
-    [],
-    `these events columns are readable on the base table but MISSING from public.${HOST_VIEW} — ` +
-      'rebuild the view (section 2 of ' + PRIVATE_MIGRATION_FILE + ') so host readers keep working.',
+    r.rows.map((x) => x.column_name).sort(),
+    ['event_id', ...PRIVATE_SELECT_COLUMNS].sort(),
+    `public.${HOST_VIEW} must project exactly event_id + the eleven private columns`,
   );
 });
 

@@ -247,11 +247,10 @@ export async function completeSetWeddingDateTask(
 
   // Read prior event state for the vendor-lock gate + ceremony_type +
   // current wizard_state (needed for the merge below).
-  const { data: priorRow, error: priorErr } = await supabase
-    .from('events_host')
-    .select('event_date, ceremony_type, secondary_ceremony_type, wizard_state')
-    .eq('event_id', eventIdRaw)
-    .maybeSingle();
+  const { data: priorRow, error: priorErr } = await fetchEventWithPrivate(supabase, eventIdRaw, {
+    publicColumns: 'event_id, event_date, ceremony_type, secondary_ceremony_type',
+    privateColumns: 'wizard_state',
+  });
   if (priorErr) throw new Error(priorErr.message);
   if (!priorRow) throw new Error('Event not found');
 
@@ -857,11 +856,10 @@ export async function completeMoodBoardTask(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const { data: priorRow, error: priorErr } = await supabase
-    .from('events_host')
-    .select('wizard_state, role_palette')
-    .eq('event_id', eventIdRaw)
-    .maybeSingle();
+  const { data: priorRow, error: priorErr } = await fetchEventWithPrivate(supabase, eventIdRaw, {
+    publicColumns: 'event_id, role_palette',
+    privateColumns: 'wizard_state',
+  });
   if (priorErr) throw new Error(priorErr.message);
   if (!priorRow) throw new Error('Event not found');
 
@@ -1322,6 +1320,7 @@ export async function removePrincipalSponsorPair(
 
 import { fetchWizardVendorRecommendations } from '@/lib/wizard-recommendations';
 import type { WizardVendorRec } from '@/lib/wizard-recommendations';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 export type SearchVendorsArgs = {
   eventId: string;

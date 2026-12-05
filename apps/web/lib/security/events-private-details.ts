@@ -365,10 +365,11 @@ export function auditPrivateDetailsMigrationSql(
   }
   // ...and the same property for the view, which is the other way a closed
   // column can come back.
-  if (!clean.includes('events_host-reexposes-a-closed-column')) {
+  if (!clean.includes('events_host-projects-beyond-the-deny-set')) {
     findings.push({
       kind: 'view-reexposure-unasserted',
-      detail: 'events_host is never checked against the base-table grants — it could re-expose a closed column',
+      detail:
+        'events_host is never checked against the deny-set — it could re-expose a column another migration closed, or widen back out and re-pin the table against DROP COLUMN',
     });
   }
 

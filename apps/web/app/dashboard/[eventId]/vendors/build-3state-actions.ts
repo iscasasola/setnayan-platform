@@ -42,6 +42,7 @@ import {
 import { isMissingRelationError, logQueryError } from '@/lib/supabase/error-detect';
 import { PLAN_GROUPS } from '@/lib/wedding-plan-groups';
 import { replacesSiblingsOnPin } from '@/lib/build-pick-rules';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 export type Build3StateResult = { ok: true } | { ok: false; error: string };
 export type RunBuildResult =
@@ -184,17 +185,11 @@ export async function runBuild3State(input: { eventId: string }): Promise<RunBui
   // (planning_mode / setnayan_ai_active) + reception coords are read alongside
   // the budget so the Auto rank mode can switch to compat when Setnayan AI is on.
   const [evRes, vendorsRes, stateRes] = await Promise.all([
-    supabase
-      // SEC-2b: public.events_host, not public.events — this select names a column
-      // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-      // on the base table by 20271008731642. The view is the couple/moderator-scoped
-      // read path; same columns, same row shape, guests get zero rows.
-      .from('events_host')
-      .select(
-        'estimated_budget_centavos, planning_mode, setnayan_ai_active, venue_latitude, venue_longitude',
-      )
-      .eq('event_id', input.eventId)
-      .maybeSingle(),
+    fetchEventWithPrivate(supabase, input.eventId, {
+      publicColumns:
+        'event_id, planning_mode, setnayan_ai_active, venue_latitude, venue_longitude',
+      privateColumns: 'estimated_budget_centavos',
+    }),
     supabase
       .from('event_vendors')
       .select(

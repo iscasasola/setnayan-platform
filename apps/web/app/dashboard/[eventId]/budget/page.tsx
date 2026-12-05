@@ -17,6 +17,7 @@ import { BudgetAllocationPlanner } from './_components/budget-allocation-planner
 import { ShareBudgetBandToggle } from './_components/share-budget-band-toggle';
 import { BudgetLiveSummaryCard } from './_components/budget-live-summary';
 import { VendorItemizationCard } from '../_components/vendor-itemization-card';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 export const metadata = { title: 'Budget' };
 
@@ -42,17 +43,11 @@ export default async function BudgetPage({ params }: Props) {
   // safe even before the migration lands because Supabase tolerates
   // missing columns at runtime (returns undefined) for any caller.
   const [eventRes, snapshot, paidOrdersRes, allocInputs] = await Promise.all([
-    supabase
-      // SEC-2b: public.events_host, not public.events — this select names a column
-      // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-      // on the base table by 20271008731642. The view is the couple/moderator-scoped
-      // read path; same columns, same row shape, guests get zero rows.
-      .from('events_host')
-      .select(
-        'event_id, display_name, estimated_budget_centavos, estimated_pax, region, event_type, ceremony_type, secondary_ceremony_type, mahr_description, share_budget_band',
-      )
-      .eq('event_id', eventId)
-      .maybeSingle(),
+    fetchEventWithPrivate(supabase, eventId, {
+      publicColumns:
+        'event_id, display_name, estimated_pax, region, event_type, ceremony_type, secondary_ceremony_type, mahr_description, share_budget_band',
+      privateColumns: 'estimated_budget_centavos',
+    }),
     fetchBudgetSnapshot(supabase, eventId),
     supabase
       .from('orders')

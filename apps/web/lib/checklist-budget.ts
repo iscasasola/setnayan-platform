@@ -27,6 +27,7 @@ import {
   checklistTier3PlanGroups,
 } from './checklist';
 import { PICK_TO_GROUP } from './onboarding-availability';
+import { fetchEventWithPrivate } from './events-host';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -123,17 +124,11 @@ export async function computeBudgetHealth(
   const supabase = await createClient();
 
   // ── 1. Fetch event core ──────────────────────────────────────────────────
-  const { data: event, error: eventError } = await supabase
-    // SEC-2b: public.events_host, not public.events — this select names a column
-    // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-    // on the base table by 20271008731642. The view is the couple/moderator-scoped
-    // read path; same columns, same row shape, guests get zero rows.
-    .from('events_host')
-    .select(
-      'estimated_budget_centavos, estimated_pax, ceremony_type, region, style_preferences',
-    )
-    .eq('event_id', eventId)
-    .single();
+  const { data: event, error: eventError } = await fetchEventWithPrivate(supabase, eventId, {
+    publicColumns:
+      'event_id, estimated_pax, ceremony_type, region, style_preferences',
+    privateColumns: 'estimated_budget_centavos',
+  });
 
   if (eventError || !event || !event.estimated_budget_centavos) {
     // Budget not yet set — nothing to display.

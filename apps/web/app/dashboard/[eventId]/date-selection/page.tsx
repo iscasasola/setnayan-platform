@@ -46,6 +46,7 @@ import { FourQuestionFlow } from './_components/four-question-flow';
 import { CandidateDatePicker, type CandidateInsight } from './_components/candidate-date-picker';
 import { ChineseSpecialistNudge } from './_components/chinese-specialist-nudge';
 import { markDateUndecided } from './actions';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 export const metadata = { title: 'Pick your date · Setnayan' };
 
@@ -307,17 +308,24 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
 
   // Pull event + meaningful dates in one round trip.
   const [eventRes, meaningfulRes] = await Promise.all([
-    supabase
-      // SEC-2b: public.events_host, not public.events — this select names a column
-      // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-      // on the base table by 20271008731642. The view is the couple/moderator-scoped
-      // read path; same columns, same row shape, guests get zero rows.
-      .from('events_host')
-      .select(
-        'event_id, display_name, event_date, ceremony_type, secondary_ceremony_type, date_status, event_date_precision, date_candidates, estimated_budget_centavos',
-      )
-      .eq('event_id', eventId)
-      .maybeSingle(),
+    // Explicit row type — the untyped Supabase client would otherwise hand the
+    // merged row back as Record<string, unknown> and every field would be
+    // `unknown`.
+    fetchEventWithPrivate<{
+      event_id: string;
+      display_name: string | null;
+      event_date: string | null;
+      ceremony_type: string | null;
+      secondary_ceremony_type: string | null;
+      date_status: string | null;
+      event_date_precision: string | null;
+      date_candidates: unknown;
+      estimated_budget_centavos: number | null;
+    }>(supabase, eventId, {
+      publicColumns:
+        'event_id, display_name, event_date, ceremony_type, secondary_ceremony_type, date_status, event_date_precision, date_candidates',
+      privateColumns: 'estimated_budget_centavos',
+    }),
     supabase
       .from('event_meaningful_dates')
       .select('meaningful_date, kind, note')

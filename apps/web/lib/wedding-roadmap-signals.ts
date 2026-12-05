@@ -22,6 +22,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { PLAN_GROUPS } from '@/lib/wedding-plan-groups';
 import { monthsUntil, type RoadmapSignals } from '@/lib/wedding-roadmap';
+import { fetchEventWithPrivate } from './events-host';
 
 // Canonical reception/ceremony venue categories — reused from PLAN_GROUPS so the
 // auto-signal can never drift from the plan-card bucketing. Reception = ['venue'];
@@ -121,17 +122,11 @@ export async function fetchRoadmapState(
   now: Date,
 ): Promise<RoadmapState | null> {
   const [evRes, vendorsRes, guestCountRes, tableCountRes, captureRes] = await Promise.all([
-    supabase
-      // SEC-2b: public.events_host, not public.events — this select names a column
-      // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-      // on the base table by 20271008731642. The view is the couple/moderator-scoped
-      // read path; same columns, same row shape, guests get zero rows.
-      .from('events_host')
-      .select(
-        'event_date, date_candidates, date_window_start, roadmap_completed, estimated_budget_centavos',
-      )
-      .eq('event_id', eventId)
-      .maybeSingle(),
+    fetchEventWithPrivate(supabase, eventId, {
+      publicColumns:
+        'event_id, event_date, date_candidates, date_window_start, roadmap_completed',
+      privateColumns: 'estimated_budget_centavos',
+    }),
     supabase.from('event_vendors').select('category, status').eq('event_id', eventId),
     supabase
       .from('guests')

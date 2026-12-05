@@ -99,19 +99,21 @@
 -- member_type='coordinator', and a Samahan co-member are all excluded; none of
 -- them can reach the surfaces that render these fields today either.
 --
--- A VIEW rather than a SECURITY DEFINER function returning JSONB because the
--- host readers are spread over 13 files and 30-odd call sites that each select
--- a DIFFERENT mix of private and public columns. Against the view every one of
--- them is a one-token edit — `.from('events')` → `.from('events_host')` — with
--- the select string, the filters and the row shape untouched. An RPC would have
--- forced each of those call sites to split into two queries and re-assemble the
--- row, which is where the real regression risk lives.
+-- A VIEW rather than a SECURITY DEFINER function returning JSONB, now that both
+-- shapes cost the same at the call site (see section 2 — the view is NARROW, so
+-- a reader wanting private + public columns issues two selects either way). The
+-- view wins on ergonomics that survive: PostgREST-native, so callers keep
+-- `.select()` of a subset, `.in()`, `.eq()`, `.maybeSingle()` and normal row
+-- typing, instead of parsing a JSONB blob. It also pins its columns against
+-- DROP COLUMN, which a plpgsql function body does NOT — and for these eleven
+-- specifically that dependency is wanted: dropping one should force a review of
+-- this contract.
 --
--- The view projects EVERY column authenticated can read PLUS the eleven private
--- ones — i.e. "events minus the credentials" — computed, never hand-listed. It
--- deliberately does NOT re-expose master_qr_token or the Drive OAuth token:
--- 20271007100000 moved the one host reader of those to the service-role client
--- on purpose, and this migration must not build them a new door.
+-- The view projects ONLY event_id + the eleven private columns. It cannot
+-- re-expose master_qr_token or the Drive OAuth token (20271007100000 moved the
+-- one host reader of those to the service-role client on purpose) or SEC-5's
+-- setnayan_ai_tier_at_purchase — post-condition (f2) asserts the projection is
+-- exactly the deny-set and nothing else.
 --
 -- It is READ-ONLY: a single-table view with a simple WHERE is auto-updatable in
 -- Postgres, and an auto-updatable definer view would let a host UPDATE straight
@@ -283,15 +285,30 @@ END $$;
 -- ----------------------------------------------------------------------------
 -- 2. Give hosts the columns back — and ONLY hosts.
 --
---    The column list is computed as "everything authenticated can now read"
---    ∪ "the eleven private columns" = every column of events EXCEPT the
---    credentials 20271007100000 revoked. Computed rather than enumerated, so a
---    future credential revoke on events is inherited here automatically and
---    this view can never become the door that re-opens one.
+--    The projection is NARROW ON PURPOSE: event_id (the join key) plus exactly
+--    the eleven columns this migration denies. Nothing else.
 --
---    DROP + CREATE rather than CREATE OR REPLACE: the latter cannot change a
---    view's column list, which would make this migration non-idempotent the
---    first time an events column is added.
+--    ⚠ THIS IS THE SECOND DESIGN. The first draft projected every column the
+--    role could read (~190 of them), so that each host reader could stay a
+--    one-token edit — `.from('events')` → `.from('events_host')` — with its
+--    select string untouched. That was WRONG, and a sibling DB suite caught it:
+--    a view pins EVERY column it projects, so
+--    `ALTER TABLE public.events DROP COLUMN …` starts failing with
+--    "cannot drop column X because other objects depend on it".
+--    That is not hypothetical on this table — EIGHT existing migrations already
+--    drop or retype an events column (20270316029217 drops three SDE columns,
+--    20270919193341 drops panood_roam_manifest, and event_type has been
+--    ALTER-COLUMN-TYPE'd twice), and two DB suites drop a column to replay a
+--    pre-migration state. A wide view taxes all of that forever, for the
+--    convenience of one PR.
+--
+--    Narrow, the pin covers only the eleven columns this contract actually
+--    owns — and there the dependency is a FEATURE: dropping or retyping a
+--    private column should force whoever does it to look at this file.
+--
+--    The cost is paid once, here: a reader that wants private AND public
+--    columns issues two selects instead of one. Most already sit in a
+--    Promise.all, so it costs no extra latency.
 -- ----------------------------------------------------------------------------
 DROP VIEW IF EXISTS public.events_host;
 
@@ -308,15 +325,17 @@ DECLARE
   ];
   projected TEXT;
 BEGIN
-  SELECT string_agg('e.' || quote_ident(c.column_name), ', ' ORDER BY c.ordinal_position)
+  -- Built from the deny-set declared in section 1 rather than re-typed, so the
+  -- view and the revoke can never drift apart. event_id is prepended as the
+  -- join/filter key; it stays readable on the base table, so exposing it here
+  -- grants nothing new.
+  SELECT 'e.event_id, ' || string_agg('e.' || quote_ident(c.column_name), ', '
+                                      ORDER BY c.ordinal_position)
     INTO projected
   FROM information_schema.columns c
   WHERE c.table_schema = 'public'
     AND c.table_name = 'events'
-    AND (
-      has_column_privilege('authenticated', 'public.events', c.column_name, 'SELECT')
-      OR c.column_name = ANY (private_columns)
-    );
+    AND c.column_name = ANY (private_columns);
 
   IF projected IS NULL THEN
     RAISE EXCEPTION 'refusing to apply: computed events_host projection is empty';
@@ -526,22 +545,17 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- (f2) THE VIEW MUST NOT BE A NEW DOOR. Its projection must be a subset of
-  --      "what authenticated can read on the base table" PLUS "the eleven this
-  --      migration denies". Anything else on it is a column some OTHER
-  --      migration deliberately closed that the view has quietly re-opened —
-  --      master_qr_token and the Drive OAuth token (20271007100000), or
-  --      setnayan_ai_tier_at_purchase (20271007917549, SEC-5's price-tier
-  --      snapshot: service-role only, and NOT something a host needs).
-  --
-  --      Derived from the live catalog rather than a hard-coded list, so a
-  --      future migration that closes another column on this table is inherited
-  --      automatically instead of needing an edit here.
+  -- (f2) THE VIEW MUST BE EXACTLY event_id + THE DENY-SET — nothing more.
+  --      Two failure modes in one assert: a column some OTHER migration closed
+  --      being re-exposed here (master_qr_token, the Drive OAuth token,
+  --      SEC-5's setnayan_ai_tier_at_purchase), and the projection quietly
+  --      widening back toward the whole table, which would re-pin every column
+  --      against future DROP COLUMN / ALTER COLUMN TYPE.
   FOR c IN
     SELECT v.column_name
       FROM information_schema.columns v
      WHERE v.table_schema = 'public' AND v.table_name = 'events_host'
-       AND NOT has_column_privilege('authenticated', 'public.events', v.column_name, 'SELECT')
+       AND v.column_name <> 'event_id'
        AND v.column_name <> ALL (ARRAY[
              'partner_a_birth_date','partner_a_birth_time',
              'partner_b_birth_date','partner_b_birth_time',
@@ -552,7 +566,7 @@ BEGIN
              'photo_delivery_account_email'
            ])
   LOOP
-    bad := array_append(bad, 'events_host-reexposes-a-closed-column:' || c);
+    bad := array_append(bad, 'events_host-projects-beyond-the-deny-set:' || c);
   END LOOP;
 
   -- (g) the view must be READ-ONLY and closed to anon. It is auto-updatable and
@@ -632,19 +646,20 @@ COMMIT;
 --
 -- Every `ALTER TABLE public.events ADD COLUMN` from here on must also carry:
 --
---   -- a PUBLIC-to-members column:
+--   -- a PUBLIC-to-members column (the common case):
 --   GRANT SELECT (new_col) ON public.events TO authenticated, anon;
 --   GRANT UPDATE (new_col), INSERT (new_col) ON public.events TO authenticated;
---   -- ...and rebuild the host view so hosts keep reading it:
---   --   (copy the DROP VIEW + DO block from section 2 of this file)
+--   -- The host view needs NO change — it projects only the deny-set.
 --
---   -- a PRIVATE column: skip the SELECT grant, add it to
---   --   PRIVATE_SELECT_COLUMNS in apps/web/lib/security/events-private-details.ts
---   --   and rebuild the view the same way.
+--   -- a PRIVATE column: skip the SELECT grant, add it to PRIVATE_SELECT_COLUMNS
+--   --   in apps/web/lib/security/events-private-details.ts, and rebuild the view
+--   --   (copy the DROP VIEW + DO block from section 2) so hosts can still read it.
 --
 -- This cannot rot silently. tests/db/events-private-details.db.test.ts replays
 -- the FULL migration corpus and asserts, against the live catalog:
 --   • every events column is either granted to authenticated or in a deny-set;
---   • every column authenticated can read on events also exists on events_host.
+--   • events_host projects EXACTLY event_id + the deny-set — no more (it would
+--     re-pin the table against DROP COLUMN) and no less (hosts would lose a
+--     private column).
 -- A new column that skips either step fails CI with that instruction.
 -- ============================================================================

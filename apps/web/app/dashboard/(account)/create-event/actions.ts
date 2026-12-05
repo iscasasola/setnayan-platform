@@ -22,6 +22,7 @@ import { authorizePlanNextYear } from '@/lib/plan-next-year-authz';
 import { hasInPlanningWeddingForUser } from './wedding-guard';
 import { getBlockingLifeEvent } from './life-event-guard';
 import { resolvePick } from '@/app/onboarding/wedding/_data/wedding-cities';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 /* Retired 2026-05-28 V2 cutover */
 // V1 imported startConciergeTrial + CONCIERGE_ENABLED here to route
@@ -514,17 +515,11 @@ export async function planNextYearEvent(formData: FormData) {
   if (!authz.ok) return redirect('/dashboard');
 
   // Defence-in-depth only — NOT the gate (a guest can read this too).
-  const { data: source } = await supabase
-    // SEC-2b: public.events_host, not public.events — this select names a column
-    // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-    // on the base table by 20271008731642. The view is the couple/moderator-scoped
-    // read path; same columns, same row shape, guests get zero rows.
-    .from('events_host')
-    .select(
-      'event_type, display_name, honoree_label, honoree_dependent_id, signature_details, anchor_kind, anchor_date, anchor_origin, estimated_pax, budget_band, estimated_budget_centavos, region, venue_latitude, venue_longitude, style_preferences',
-    )
-    .eq('event_id', sourceId)
-    .maybeSingle();
+  const { data: source } = await fetchEventWithPrivate(supabase, sourceId, {
+    publicColumns:
+      'event_id, event_type, display_name, honoree_label, honoree_dependent_id, signature_details, anchor_kind, anchor_date, anchor_origin, estimated_pax, region, venue_latitude, venue_longitude, style_preferences',
+    privateColumns: 'budget_band, estimated_budget_centavos',
+  });
   if (!source) return redirect('/dashboard');
 
   if (!canPlanNextYear(source.event_type as string | null)) {

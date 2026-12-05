@@ -11,6 +11,7 @@ import { isChineseWedding } from '@/lib/chinese-wedding';
 import { DetailsForm } from './_components/details-form';
 import { GovernedFields } from './_components/governed-fields';
 import { PaxSettingsCard } from './_components/pax-settings-card';
+import { fetchEventWithPrivate } from '@/lib/events-host';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,27 +54,29 @@ export default async function PersonalizationPage({
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const { data: event, error: eventError } = await supabase
-    // SEC-2b: public.events_host, not public.events — this select names a column
-    // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
-    // on the base table by 20271008731642. The view is the couple/moderator-scoped
-    // read path; same columns, same row shape, guests get zero rows.
-    .from('events_host')
-    .select(
+  // SEC-2b (20271008731642): the budget and BaZi birth columns are SELECT-denied
+  // to `authenticated` on public.events, because a wedding guest holds that same
+  // role. fetchEventWithPrivate reads the public slice from public.events and the
+  // private slice from public.events_host (couple/moderator-scoped) concurrently
+  // and merges them, so the row shape below is unchanged. Either read failing
+  // returns the error — a private read that quietly came back empty would render
+  // this page as "no budget, no birth data", which is a lie, not a degradation.
+  const { data: event, error: eventError } = await fetchEventWithPrivate(supabase, eventId, {
+    publicColumns:
       'event_id, display_name, event_type, bride_name, groom_name, region, mood_feel_key, ' +
-        'estimated_budget_centavos, budget_band, ceremony_type, secondary_ceremony_type, ' +
-        'ceremony_type_locked_at, event_date, event_date_precision, date_mode, date_candidates, ' +
-        'date_window_start, date_window_end, estimated_pax, venue_setting, ' +
-        'guest_list_edit_deadline, adaptive_pricing_mode, ' +
-        'monogram_text, monogram_frame_key, monogram_font_key, music_playlist_seed, ' +
-        // PR-G — opt-in BaZi birth-data (Chinese weddings). Read back only here,
-        // on the couple-dashboard details surface; never selected by any
-        // public/guest renderer. Behind baziBirthDataEnabled() at render time.
-        'partner_a_birth_date, partner_a_birth_time, partner_b_birth_date, ' +
-        'partner_b_birth_time, bazi_birthdata_consent_at',
-    )
-    .eq('event_id', eventId)
-    .maybeSingle();
+      'ceremony_type, secondary_ceremony_type, ' +
+      'ceremony_type_locked_at, event_date, event_date_precision, date_mode, date_candidates, ' +
+      'date_window_start, date_window_end, estimated_pax, venue_setting, ' +
+      'guest_list_edit_deadline, adaptive_pricing_mode, ' +
+      'monogram_text, monogram_frame_key, monogram_font_key, music_playlist_seed',
+    // PR-G — opt-in BaZi birth-data (Chinese weddings). Read back only here, on
+    // the couple-dashboard details surface; never selected by any public/guest
+    // renderer. Behind baziBirthDataEnabled() at render time.
+    privateColumns:
+      'estimated_budget_centavos, budget_band, ' +
+      'partner_a_birth_date, partner_a_birth_time, partner_b_birth_date, ' +
+      'partner_b_birth_time, bazi_birthdata_consent_at',
+  });
   if (eventError) throw new Error(eventError.message);
   if (!event) notFound();
 

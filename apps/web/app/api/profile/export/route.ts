@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlsForStoredAssets } from '@/lib/uploads';
 import { listOutcome, singleOutcome, collectIncomplete } from '@/lib/export-integrity';
+import { fetchEventsWithPrivate } from '@/lib/events-host';
 
 /**
  * RA 10173 data-export endpoint (V1 slice).
@@ -200,14 +201,18 @@ export async function GET() {
       // as an empty section rather than as an incomplete one.
       if (ids.length === 0) return { data: [], error: null };
 
-      return supabase
-        .from('events_host')
-        .select(
-          'event_id, public_id, display_name, event_date, ceremony_type, secondary_ceremony_type, ' +
-            'partner_a_birth_date, partner_a_birth_time, partner_b_birth_date, ' +
-            'partner_b_birth_time, bazi_birthdata_consent_at',
-        )
-        .in('event_id', ids);
+      // public.events_host projects only event_id + the eleven private columns,
+      // so the descriptive fields still come from public.events.
+      // fetchEventsWithPrivate issues both concurrently and merges by event_id,
+      // and returns the error if EITHER side fails — the birth-data section must
+      // never silently downgrade to "we hold none of this about you".
+      return fetchEventsWithPrivate(supabase, ids, {
+        publicColumns:
+          'event_id, public_id, display_name, event_date, ceremony_type, secondary_ceremony_type',
+        privateColumns:
+          'event_id, partner_a_birth_date, partner_a_birth_time, partner_b_birth_date, ' +
+          'partner_b_birth_time, bazi_birthdata_consent_at',
+      });
     })(),
     supabase
       .from('vendor_profiles')

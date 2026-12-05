@@ -35,6 +35,7 @@ import { LabChallenges, LabHostTiles } from './lab-challenges';
 import { LabPhoneReview } from './lab-phone-review';
 import { SeatCameraClosed } from '@/app/papic/seat/[token]/_components/seat-camera-closed';
 import { seatGateWords } from '@/lib/papic-guest-gate-words';
+import '@/app/papic/guest/_components/papic-challenges.css';
 
 export default async function PapicCameraLabPage({
   searchParams,

@@ -33,7 +33,7 @@ import type { FaceTaggingWish } from '@/lib/face-tagging-wish';
 import { makeQrDetector } from '@/lib/qr-scan';
 import { usePapicCamera } from '@/lib/use-papic-camera';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
-import { liveViewFilter, type PapicStyle } from '@/lib/papic-photo-styles';
+import { liveViewFilter, retroStampLabel, type PapicStyle } from '@/lib/papic-photo-styles';
 import { GuestCameraTools, GuestFocusSquare, GuestGridLines } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, MyShotsWaitingBadge, type MyShot } from './my-shots-sheet';
@@ -938,7 +938,10 @@ export function PapicGuestCapture({
       }
       // Bake the LOCKED event look into the delivered photo (after the clean
       // copy) — in a worker, so the shutter stays pressable while it runs.
-      await developCanvas(canvas, meta.style);
+      // Retro always carries its date stamp (owner 2026-12-05: no switch).
+      await developCanvas(canvas, meta.style, {
+        stamp: { label: retroStampLabel(eventName), capturedAtMs: meta.capturedAtMs },
+      });
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, 'image/jpeg', photoJpegQuality('full')),
       );
@@ -978,7 +981,7 @@ export function PapicGuestCapture({
       setTimeout(() => setJustSaved(false), 900);
       keepSessionShot({ id: meta.clientCaptureId, url: URL.createObjectURL(small ?? blob), media: 'photo' });
     },
-    [eventId, lane, shotOwner, seat, currentGeo, keepSessionShot, mark, chapter?.blockId],
+    [eventId, eventName, lane, shotOwner, seat, currentGeo, keepSessionShot, mark, chapter?.blockId],
   );
 
   const capture = useCallback(async () => {

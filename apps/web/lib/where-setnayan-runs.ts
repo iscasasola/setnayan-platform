@@ -16,13 +16,9 @@
  *   · Desktop app for Mac and Windows: /download serves both builds from R2
  *     (`resolveDesktopRelease()` in lib/desktop-release-server.ts; open
  *     https://www.setnayan.com/download — it says "not available" when it is not).
- *   · iPhone app: `apps/mobile` (Capacitor) is built and uploaded to App Store
- *     Connect, but a stranger cannot download it until Apple approves it. So the
- *     sentence that NAMES it is gated on the same switch the Papic install banner
- *     already uses — `NEXT_PUBLIC_IOS_APP_STORE_URL` (app/papic/join/[token]/
- *     page.tsx). Unset → the answer says nothing about an iPhone app, which is
- *     neither a denial nor a promise. Set → it names the App Store and the link.
- *     No code change is needed on approval day; setting the variable is enough.
+ *   · iPhone app: LISTED on the App Store since 2026-12-01 (`IOS_APP_STORE_URL`
+ *     below; open it — it is a 200). Every surface that names it reads
+ *     `iosAppStoreUrl()`, the Papic install banner included.
  *   · Android: NO. `build-android.yml` is manual-only and nothing is on Google
  *     Play. ⛔ Do not add an Android-app sentence until a Play listing exists —
  *     and then gate it the same way, on `NEXT_PUBLIC_ANDROID_PLAY_STORE_URL`.
@@ -31,20 +27,39 @@
  * llms-txt.ts and the guard all read the same string.
  */
 
-/** The App Store link for the iPhone app, or `undefined` while it is not listed. */
+/**
+ * The iPhone app's App Store page — LISTED since 2026-12-01 (App Store id 6780765007, iPhone + iPad).
+ * Region-neutral on purpose: Apple sends each visitor to their own storefront (/ph/ at home, /us/ for family abroad).
+ *
+ * 🔎 WHY THIS IS A DEFAULT IN CODE NOW (live check 2026-12-05). The switch below was meant to turn on "on approval
+ * day" by setting `NEXT_PUBLIC_IOS_APP_STORE_URL` in Vercel. The app went live and the variable was never set, so for
+ * four days no page on setnayan.com linked to the App Store — not /download, not the homepage's structured data — and
+ * Google had no way to tie the app to the site. A launch step that lives only in someone's memory did not happen.
+ */
+export const IOS_APP_STORE_URL = 'https://apps.apple.com/app/setnayan/id6780765007';
+
+/**
+ * The App Store link for the iPhone app, or `undefined` while it is not listed. The variable still wins when it holds
+ * an App Store address; `NEXT_PUBLIC_IOS_APP_STORE_URL=none` turns every App Store mention off (if the listing is ever
+ * pulled) without a code change.
+ */
 export function iosAppStoreUrl(): string | undefined {
   const raw = process.env.NEXT_PUBLIC_IOS_APP_STORE_URL?.trim();
-  return raw && /^https:\/\/apps\.apple\.com\//.test(raw) ? raw : undefined;
+  if (raw === 'none') return undefined;
+  return raw && /^https:\/\/apps\.apple\.com\//.test(raw) ? raw : IOS_APP_STORE_URL;
 }
 
 /**
  * The answer, in the help corpus's voice. `storeUrl` is a parameter so the
  * guard can render both states; callers pass nothing and get the live one.
  */
-export function mobileAppAnswer(storeUrl: string | undefined = iosAppStoreUrl()): string {
+export function mobileAppAnswer(...given: [storeUrl?: string | undefined]): string {
+  // An explicit `undefined` means "unlisted" (the guard renders both states), so this reads how many arguments came,
+  // not a default parameter — a default would turn that explicit undefined back into the live listing.
+  const storeUrl = given.length > 0 ? given[0] : iosAppStoreUrl();
   // The link goes LAST, with nothing after it: /help/[slug] turns every
   // `https?://\S+` into a link, so a full stop after the URL would join it.
-  const iphone = storeUrl ? ` On iPhone there is also the Setnayan app, on the App Store: ${storeUrl}` : '';
+  const iphone = storeUrl ? ` On iPhone and iPad there is also the Setnayan app, on the App Store: ${storeUrl}` : '';
   return (
     'Setnayan works on your phone. Open setnayan.com in Safari on iPhone or Chrome on Android and add it to your home screen — it then opens full screen, like an app, with nothing to download. On a computer, there is a desktop app for Mac and Windows at setnayan.com/download.' +
     iphone

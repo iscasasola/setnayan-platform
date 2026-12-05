@@ -40,6 +40,7 @@
  * serves the marketing chrome's Prices popup from the same catalog reader.
  */
 
+import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
 import { runMakerRenewalsNow } from '@/app/admin/payments/maker-renewals';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
@@ -213,6 +214,9 @@ const softwareAppJsonLd = {
   inLanguage: 'en-PH',
   publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization` },
   isPartOf: { '@type': 'WebSite', '@id': `${SITE_URL}/#website` },
+  // 🍎 The App Store listing IS this app (live 2026-12-01): `sameAs` + `installUrl` let Google tie the store page to
+  // the site, so a search for "Setnayan" can show the App Store result beside it. Omitted if the listing is turned off.
+  ...(iosAppStoreUrl() ? { sameAs: [iosAppStoreUrl()], installUrl: iosAppStoreUrl() } : {}),
   // 🔑 SAME WIDENING AS HOME_DESCRIPTION, and this string matters more than it
   // looks: it is the machine-readable one-paragraph answer an LLM quotes when
   // asked "what is Setnayan". It said "wedding platform" while sixteen other

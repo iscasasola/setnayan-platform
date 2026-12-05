@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
 import { ArrowRight, Camera, CircleAlert } from 'lucide-react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { DoorShell } from '@/app/_components/door/door-shell';
@@ -164,7 +165,7 @@ export default async function PapicJoinPage({ params, searchParams }: Props) {
 
   // Store links are env-gated: empty until the owner publishes + enrolls (App
   // Store / Play). The banner degrades gracefully to an "available soon" line.
-  const iosUrl = process.env.NEXT_PUBLIC_IOS_APP_STORE_URL || undefined;
+  const iosUrl = iosAppStoreUrl();
   const androidUrl = process.env.NEXT_PUBLIC_ANDROID_PLAY_STORE_URL || undefined;
 
   return (

@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
+import { openPapicStream, restWhileHidden } from '@/lib/papic-camera-stream';
 
 // Papic · shared camera controls (client)
 //
@@ -40,6 +41,12 @@ import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 //
 // TAP-TO-FOCUS is offered (`canFocus`) only where the track reports a focus
 // mode; `focusAt` asks for a point of interest there. Elsewhere: nothing.
+//
+// KEEPS COOL (owner 2026-12-04, "the phone is overheating when camera is open"):
+// the live view asks for ≤30 fps, and the camera RESTS while the page is hidden
+// and wakes when it returns — a recording clip is stopped and saved first, and
+// the lens, zoom and facing come back as they were. The rules live in
+// lib/papic-camera-stream.ts.
 
 export type Facing = 'environment' | 'user';
 export type LensFactor = 0.5 | 1 | 2;
@@ -89,6 +96,17 @@ function applyZoom(track: MediaStreamTrack, factor: LensFactor): void {
     });
 }
 
+/** Ask the track to focus/expose at a 0–1 point of its own frame. */
+function applyFocus(track: MediaStreamTrack, modes: string[], point: { x: number; y: number }): void {
+  if (modes.length === 0) return;
+  const mode = modes.includes('single-shot') ? 'single-shot' : modes.includes('continuous') ? 'continuous' : undefined;
+  const set: FocusConstraintSet = { pointsOfInterest: [point] };
+  if (mode) set.focusMode = mode;
+  void track.applyConstraints({ advanced: [set as MediaTrackConstraintSet] }).catch(() => {
+    /* refused — the camera keeps its own auto-focus */
+  });
+}
+
 export type PapicCamera = {
   videoRef: RefObject<HTMLVideoElement | null>;
   streamRef: MutableRefObject<MediaStream | null>;
@@ -124,16 +142,21 @@ export type PapicCamera = {
  * @param enabled  Acquire (and hold) the camera only while true. The guest
  *   surface flips this false behind its UGC gate and while the front-camera
  *   face-enroll panel owns the camera; the seat surface passes a constant true.
- * @param holdRestart  True while a clip is recording. The camera that comes
- *   back (iOS background, a Duo opening, a dead track) waits for the take to
- *   finish — a reopen is never a shot, so it must never cut, post or spend one.
+ * @param holdRestart  True while a clip is recording (or closing). The camera
+ *   that comes back (iOS background, a Duo opening, a dead track) waits for the
+ *   take to finish — a reopen is never a shot, so it must never cut, post or
+ *   spend one. The rest while hidden waits for it too.
+ * @param onRest  The page is being hidden: stop a recording clip the way its
+ *   10 s cap does, so it is saved. The camera rests once `holdRestart` clears.
  */
 export function usePapicCamera({
   enabled,
   holdRestart = false,
+  onRest,
 }: {
   enabled: boolean;
   holdRestart?: boolean | (() => boolean);
+  onRest: () => void;
 }): PapicCamera {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -157,6 +180,14 @@ export function usePapicCamera({
   // re-runs the acquire effect with the SAME facing + device, behind the
   // shipped `switching` state, so the preview never sits frozen or black.
   const [revival, setRevival] = useState(0);
+  // True while the page is hidden and the camera is resting (no live stream).
+  const [resting, setResting] = useState(false);
+  const holdRef = useRef(holdRestart);
+  const onRestRef = useRef(onRest);
+  useEffect(() => {
+    holdRef.current = holdRestart;
+    onRestRef.current = onRest;
+  });
 
   // Probe results for the active facing (refs so selectLens reads them without
   // re-rendering): can the live track zoom below 1×, and the ultra-wide deviceId.
@@ -169,6 +200,10 @@ export function usePapicCamera({
   // The lens the user wants — applied after a fresh facingMode acquire so a 0.5×
   // request survives a flip-then-zoom on zoom-capable hardware.
   const lensWantedRef = useRef<LensFactor>(1);
+  // The last point the user tapped to focus — asked for again when the SAME
+  // camera reopens (a wake after the page was hidden, or a camera that came
+  // back). A flip or a lens-device swap is a different camera: it clears.
+  const focusPointRef = useRef<{ x: number; y: number } | null>(null);
 
   // Figure out which lenses this facing can actually offer, and whether a flip
   // target exists. Runs after every successful acquire.
@@ -235,42 +270,34 @@ export function usePapicCamera({
   // applyConstraints on the live track (see selectLens), so the stream is stable.
   useEffect(() => {
     let cancelled = false;
-    if (!enabled) {
+    if (!enabled || resting) {
       setReady(false);
       return;
     }
     setSwitching(true);
 
-    async function acquire(withAudio: boolean) {
-      // Request a HIGH-RES stream (owner 2026-07-14): Papic stills are grabbed by
-      // canvas-drawing this video (papic-guest-capture / papic-seat-capture at
-      // `video.videoWidth × videoHeight`), so an unconstrained stream shipped
-      // ~VGA photos — far below the camera's capability, bad for a candid-PHOTO
-      // product. `ideal` 1440p targets QHD (≈3.7 MP stills, ~4–10× the old
-      // default) and degrades gracefully on weaker cameras — no `exact`/`max`, so
-      // never an OverconstrainedError, and 10s clips off the same stream stay
-      // manageable (the clip encode is bitrate-bounded in papic-adaptive-quality,
-      // so a 10s 1440p clip targets ~12.5 MB). Applies to BOTH capture surfaces
-      // via this shared hook.
-      // (True full-sensor stills would need ImageCapture.takePhoto(), which iOS
-      //  Safari doesn't support — deferred; this lifts every platform uniformly.)
-      const HI_RES = { width: { ideal: 2560 }, height: { ideal: 1440 } } as const;
-      const video: MediaTrackConstraints = targetDeviceId
-        ? { deviceId: { exact: targetDeviceId }, ...HI_RES }
-        : { facingMode: { ideal: facing }, ...HI_RES };
-      return navigator.mediaDevices.getUserMedia({ video, audio: withAudio });
-    }
-
     (async () => {
       try {
-        // Prefer audio so a hold-to-record clip has sound; fall back to
-        // video-only rather than losing the camera if the mic is denied.
-        let stream: MediaStream;
-        try {
-          stream = await acquire(true);
-        } catch {
-          stream = await acquire(false);
-        }
+        // Request a HIGH-RES stream (owner 2026-07-14): Papic stills are grabbed by
+        // canvas-drawing this video (papic-guest-capture / papic-seat-capture at
+        // `video.videoWidth × videoHeight`), so an unconstrained stream shipped
+        // ~VGA photos — far below the camera's capability, bad for a candid-PHOTO
+        // product. `ideal` 1440p targets QHD (≈3.7 MP stills, ~4–10× the old
+        // default) and degrades gracefully on weaker cameras, and 10s clips off
+        // the same stream stay manageable (the clip encode is bitrate-bounded in
+        // papic-adaptive-quality, so a 10s 1440p clip targets ~12.5 MB). Applies
+        // to BOTH capture surfaces via this shared hook.
+        // The frame rate is capped at 30 (owner 2026-12-04, the phone ran hot);
+        // a camera that refuses the `max` is asked once more with the `ideal`
+        // alone, so the cap never costs an OverconstrainedError. Sound is
+        // preferred so a hold-to-record clip has it; a denied mic falls back to
+        // video only rather than losing the camera. (lib/papic-camera-stream.ts)
+        // (True full-sensor stills would need ImageCapture.takePhoto(), which iOS
+        //  Safari doesn't support — deferred; this lifts every platform uniformly.)
+        const stream = await openPapicStream((c) => navigator.mediaDevices.getUserMedia(c), {
+          facing,
+          deviceId: targetDeviceId,
+        });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -302,7 +329,11 @@ export function usePapicCamera({
             setCrop(1);
           }
         }
-        void probeLenses(stream, facing);
+        void probeLenses(stream, facing).then(() => {
+          const point = focusPointRef.current;
+          const track = stream.getVideoTracks()[0];
+          if (!cancelled && point && track) applyFocus(track, focusModesRef.current, point);
+        });
       } catch {
         setCamError(true);
       } finally {
@@ -315,7 +346,32 @@ export function usePapicCamera({
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, [enabled, facing, targetDeviceId, probeLenses, revival]);
+  }, [enabled, resting, facing, targetDeviceId, probeLenses, revival]);
+
+  // REST WHILE HIDDEN (owner 2026-12-04): a hidden page stops its camera — the
+  // acquire effect above sees `resting` and stops the tracks (its cleanup) —
+  // and wakes it through that same effect when the page is visible again, with
+  // the same facing, device and wanted lens. A recording clip is stopped first
+  // (`onRest`) and the rest waits for the take to close (`holdRestart`).
+  useEffect(() => {
+    if (!enabled) {
+      setResting(false);
+      return;
+    }
+    const dispose = restWhileHidden({
+      isHeld: () => {
+        const h = holdRef.current;
+        return typeof h === 'function' ? h() : h;
+      },
+      stopTake: () => onRestRef.current(),
+      rest: () => setResting(true),
+      wake: () => setResting(false),
+    });
+    return () => {
+      dispose();
+      setResting(false);
+    };
+  }, [enabled]);
 
   // THE CAMERA COMES BACK (Duo + iPad audit 2026-10-19, W4). iOS ends capture
   // when the app goes to the background and a Duo can move the page to the
@@ -328,6 +384,7 @@ export function usePapicCamera({
   });
 
   const flip = useCallback(() => {
+    focusPointRef.current = null;
     setLens(1);
     setCrop(1);
     lensWantedRef.current = 1;
@@ -351,6 +408,7 @@ export function usePapicCamera({
         } else {
           setCrop(2);
         }
+        if (wideDeviceInUseRef.current) focusPointRef.current = null;
         setTargetDeviceId(null);
         return;
       }
@@ -371,9 +429,11 @@ export function usePapicCamera({
       }
       // Multi-camera path — swap to/from the ultra-wide device (re-acquires).
       if (factor === 0.5 && wideDeviceIdRef.current) {
+        focusPointRef.current = null;
         setLens(0.5);
         setTargetDeviceId(wideDeviceIdRef.current);
       } else if (factor === 1) {
+        if (wideDeviceInUseRef.current) focusPointRef.current = null;
         setLens(1);
         setTargetDeviceId(null);
       }
@@ -385,12 +445,8 @@ export function usePapicCamera({
     const track = streamRef.current?.getVideoTracks()[0];
     const modes = focusModesRef.current;
     if (!track || modes.length === 0) return;
-    const mode = modes.includes('single-shot') ? 'single-shot' : modes.includes('continuous') ? 'continuous' : undefined;
-    const set: FocusConstraintSet = { pointsOfInterest: [point] };
-    if (mode) set.focusMode = mode;
-    void track.applyConstraints({ advanced: [set as MediaTrackConstraintSet] }).catch(() => {
-      /* refused — the camera keeps its own auto-focus */
-    });
+    focusPointRef.current = point;
+    applyFocus(track, modes, point);
   }, []);
 
   return {

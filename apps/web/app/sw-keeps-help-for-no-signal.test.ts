@@ -18,7 +18,10 @@ test('help navigations are kept network-first with an offline fallback', () => {
 });
 
 test('the help matcher keeps answer pages, never a ?error= or ?submitted= page', () => {
-  const fnSrc = sw.slice(sw.indexOf('function isHelpNavigation(url)'), sw.indexOf('function isDayOfGuestNavigation(url)'));
+  // The slice ends at the close of isHelpNavigation's own body (the day-of matcher that used to follow it is gone, R18).
+  const start = sw.indexOf('function isHelpNavigation(url)');
+  assert.ok(start >= 0, 'no isHelpNavigation in sw.js');
+  const fnSrc = sw.slice(start, sw.indexOf('\n}\n', start) + 3);
   const isHelp = new Function('self', `${fnSrc}; return isHelpNavigation;`)({ location: { origin: 'https://www.setnayan.com' } }) as (u: URL) => boolean;
   assert.equal(isHelp(new URL('https://www.setnayan.com/help')), true);
   assert.equal(isHelp(new URL('https://www.setnayan.com/help/what-is-setnayan')), true);

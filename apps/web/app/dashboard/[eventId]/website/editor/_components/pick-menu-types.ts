@@ -57,6 +57,9 @@ import type { ReactNode } from 'react';
 export type PickOption = {
   key: string;
   label: string;
+  /** The list stays open when this row is picked — a row that changes the LIST itself ("More shapes…" shows every shape
+   *  in place; seat plan walk, 5 Dec 2026: closing on it meant a second tap to see what it had opened). */
+  keepsOpen?: boolean;
   /** The terracotta "live today" dot, beside the label. */
   dot?: boolean;
   /** The words beside the dot in the open list. Default "live today" (the

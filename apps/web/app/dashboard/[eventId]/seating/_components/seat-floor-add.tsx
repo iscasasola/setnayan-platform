@@ -99,7 +99,7 @@ export function AddTableBar({
           buttonText={shortLabel(type)}
           options={[
             ...shown.map((t) => ({ key: t, label: `${shortLabel(t)} ${seatsOf(t)}`.replace(/(\d+) \1$/, '$1') })),
-            ...(shown.length < TABLE_TYPE_CATALOG.length ? [{ key: MORE, label: 'More shapes…' }] : []),
+            ...(shown.length < TABLE_TYPE_CATALOG.length ? [{ key: MORE, label: 'More shapes…', keepsOpen: true }] : []),
           ]}
           onPick={(k) => {
             if (k === MORE) return setAllShapes(true);

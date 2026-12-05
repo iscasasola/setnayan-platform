@@ -856,6 +856,10 @@ function AddPeople({
   const bulk = !typed && picked && onSeatAll ? rows.map((r) => r.unit) : [];
   const plan = bulk.length ? planSeatAll(bulk.map((u) => u.map((g) => g.id)), bins) : null;
   const nameOf = new Map(bulk.flat().map((g) => [g.id, g.name]));
+  /* 🪑 Found, but already at THIS table (walk small fault, 5 Dec 2026): said so by name, never "No one by that name". */
+  const hereAlready = typed && rows.length === 0
+    ? everyone.filter((r) => r.at?.key === unit.key && r.unit.some((g) => seatNameMatches(g.name, typed))).flatMap((r) => r.unit.filter((g) => seatNameMatches(g.name, typed)).map((g) => g.name))
+    : [];
   return (
     <div className="min-w-0 pb-2" data-seat-add-people="">
       <p className="pt-4 text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60">Add people</p>
@@ -922,7 +926,7 @@ function AddPeople({
       ) : null}
       <div className="pt-1" data-seat-add-list="">
         {rows.length === 0 ? (
-          <p className="py-3 text-sn-md text-ink/70">{typed ? 'No one by that name.' : 'Everyone in this list has a seat.'}</p>
+          <p className="py-3 text-sn-md text-ink/70">{typed ? (hereAlready.length ? `${hereAlready.join(', ')} ${hereAlready.length === 1 ? 'is' : 'are'} already at this table.` : 'No one by that name.') : 'Everyone in this list has a seat.'}</p>
         ) : (
           rows.slice(0, ADD_ROWS).map(({ unit: people, at }) => {
             const g = people[0]!;

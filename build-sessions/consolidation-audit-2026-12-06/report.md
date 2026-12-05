@@ -61,7 +61,7 @@ Not live URLs, so not in the totals:
 **Design workload (§ 7).** 218 old-design pages − 33 forwarded or merged = **182 screens to move** onto the new design. That is about 160 if D-M7–D-M13 pass. Designing them takes about 26 drawings (6 pieces · 5 templates · 15 layouts), which a Fable session has started. Editing them is 182 look-only screen edits: about 1,200 hand fixes plus a codemod, after about 6 fix-once PRs.
 
 **Also found (not consolidation, but real):**
-- **Lost press:** in `launch/_components/logo-layer-cards.tsx`, ✕ Close and "Add it to this logo" call the same handler, so closing adds the layer (links checker).
+- **Not a bug (corrected):** the links checker flagged `launch/_components/logo-layer-cards.tsx`, where ✕ Close and "Add it to this logo" call the same handler. The code comment above `LogoUploadAsk` says this is deliberate: the layers are already added, and ✕, Escape and Back all keep them. Dropping the duplicate "Add it to this logo" button is only a K1 look question.
 - **Two price readers:** the `/features` plan table reads both catalogues through `app/features/_feature-price.ts`, while `/pricing` and `/for-suppliers` read them through `lib/v2-catalog.ts`. Both read the right tables, but CLAUDE.md § C says a second reader is a defect. Fold `_feature-price.ts` into `lib/v2-catalog.ts`.
 - **Doors to nowhere:** Ugat's 2 "doors to nowhere" are a cookie `path: '/api/oauth/drive'`, not links. Teach `lib/ugat/scan-screens.ts` to skip cookie paths.
 

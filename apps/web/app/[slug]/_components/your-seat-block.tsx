@@ -1,5 +1,9 @@
 import { ArrivalGreeting } from './arrival-greeting';
 import { OnYourTicket, SeatFloorPlan, SeatPlaceCard, SeatTableNumber } from './your-seat-styles';
+import { GuestSeatMap } from '@/app/_components/guest-seat-map';
+import { YourSeatRoom } from '../find-seat/_components/your-seat-room';
+import { seatViewParts } from '@/lib/guest-seat-view';
+import type { GuestSeatMap as HubSeatMap } from '../_lib/types';
 
 type Props = {
   tableLabel: string;
@@ -7,6 +11,10 @@ type Props = {
   /** The venue floor plan, read-only, the guest's table marked YOU — SVG markup
    *  drawn on the server by the seat plan's own renderer (`GuestSeatMap.plan`). */
   plan: string;
+  /** 🧭 The guest's own map + 3D room (`GuestSeatMap.picture`). Given → the map style draws it instead of `plan`. */
+  picture?: HubSeatMap['picture'];
+  /** The guest's table — the map's YOU. */
+  targetTableId?: string | null;
   /** True once this guest has scanned in at the door (a guest_checkins row).
    *  Flips the neutral "here's your table" header to a warm arrival bloom. */
   arrived: boolean;
@@ -30,6 +38,8 @@ export function YourSeatBlock({
   tableLabel,
   venueName,
   plan,
+  picture = null,
+  targetTableId = null,
   arrived,
   sceneStyle = null,
   formalName = null,
@@ -70,8 +80,57 @@ export function YourSeatBlock({
       {/* The venue is the Welcome's own, under the walking order (one place per
           fact on the page) — not repeated here. */}
       <div className="mt-5">
-        <SeatFloorPlan plan={plan} tableLabel={tableLabel} />
+        {picture && targetTableId ? (
+          <SeatPicture picture={picture} targetTableId={targetTableId} plan={plan} tableLabel={tableLabel} />
+        ) : (
+          <SeatFloorPlan plan={plan} tableLabel={tableLabel} />
+        )}
       </div>
     </section>
+  );
+}
+
+/**
+ * 🧭 The hub's map is "Your seat"'s (owner, 5 Dec 2026: "Yes, use it"): the room in its real shape, the dotted path
+ * from the entrance with the guest walking it, and — the couple's Both, with the 3D room open — the 2D | 3D switch, the
+ * room growing out of the map and the view following them from the door to their chair. The couple's "3D walk only"
+ * keeps the printed plan here (their map is not shown).
+ */
+function SeatPicture({
+  picture,
+  targetTableId,
+  plan,
+  tableLabel,
+}: {
+  picture: NonNullable<HubSeatMap['picture']>;
+  targetTableId: string;
+  plan: string;
+  tableLabel: string;
+}) {
+  const parts = seatViewParts(picture.seatView, Boolean(picture.sceneUrl));
+  if (!parts.map || picture.tables.length === 0) return <SeatFloorPlan plan={plan} tableLabel={tableLabel} />;
+  if (parts.walk === 'link' && picture.sceneUrl) {
+    return (
+      <YourSeatRoom
+        tables={picture.tables}
+        entrance={picture.entrance}
+        targetTableId={targetTableId}
+        booths={picture.booths}
+        room={picture.roomShape}
+        sceneUrl={picture.sceneUrl}
+        avatarHref={picture.avatarHref}
+      />
+    );
+  }
+  return (
+    <GuestSeatMap
+      look="theme"
+      tables={picture.tables}
+      entrance={picture.entrance}
+      targetTableId={targetTableId}
+      booths={picture.booths}
+      room={picture.roomShape ?? undefined}
+      walk={1}
+    />
   );
 }

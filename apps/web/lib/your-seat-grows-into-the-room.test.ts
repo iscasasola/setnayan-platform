@@ -56,7 +56,8 @@ test('2 · Both with a 3D room: the switch over the map, and no link off the pag
   assert.match(seat, /if \(growsInPlace\(p\)\) return null;/, 'the old link off the page is back beside the switch');
   assert.match(seat, /if \(!parts\.map && p\.venueHref\) return <WalkMain/, '3D walk lost its big door');
   const page = read('app/[slug]/find-seat/page.tsx');
-  assert.match(page, /roomShape = roomShapeOf\(/);
+  assert.match(page, /\{ tables, entrance, roomShape, seatView, booths \} = await loadYourSeatPicture\(/);
+  assert.match(read('lib/your-seat-picture.server.ts'), /roomShape: roomShapeOf\(row\)/);
   assert.match(page, /const sceneUrl = venueHref \? venueSceneUrl\(slug, guestToken\) : null;/, 'the room is offered where the event has none');
 });
 
@@ -142,12 +143,30 @@ test('8 · both views walk them to their seat; the 3D view follows from behind t
   assert.match(read('app/[slug]/find-seat/_components/your-seat.tsx'), /walk=\{1\} \/>/);
   assert.equal((read('app/[slug]/seat/page.tsx').match(/<WayfindingMap [^>]*walk=\{1\} \/>/g) ?? []).length, 2, 'the seat pass’s maps do not walk');
   const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
-  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(entrance, chase\.dir, room\)/, 'the glide does not land behind them at the door');
+  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(entrance, chase\.dir, room, entrance\)/, 'the glide does not land behind them at the door');
   assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(entrance, chase\.dir\) : undefined\}/);
-  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\}/, 'the camera does not follow the walk');
+  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\} door=\{entrance\}/, 'the camera does not follow the walk');
   assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(entrance, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
-  assert.match(venue, /el\.addEventListener\('pointerdown', take\)/, 'a drag does not hand the view back');
+  // Owner, 5 Dec 2026: "the camera must move with the avatar" — every walk, and no touch stops it.
+  assert.doesNotMatch(venue, /addEventListener\('pointerdown'/, 'a touch stops the camera following the walk');
+  assert.match(venue, /const walking = still\.current < CHASE\.stillS;/, 'the camera follows only the first walk');
+  assert.match(venue, /if \(controls\) controls\.enabled = false;\s*const k = damp\(CHASE\.followS, delta\);\s*camera\.position\.lerp\(chaseEye\(p, dir\.current, room, door\), k\);/, 'walking does not move the camera with them');
   assert.match(venue, /minDistance=\{embedded \? 2 : 6\}/, 'look-around jumps the camera back out after the chase');
   const glide = read('app/_components/plan3d/room-glide.tsx');
   assert.match(glide, /restAim \? restAim\(\) : new THREE\.Vector3\(0, 0\.5, 0\)/, 'the glide cannot land on a chosen look point');
+});
+
+test('9 · the event hub’s Your table block draws the Your seat map, its walk and the 3D room — one reader for both', () => {
+  // Owner, 5 Dec 2026, shown the hub's printed plan: "Yes, use it".
+  const helper = read('lib/your-seat-picture.server.ts');
+  assert.match(helper, /^import 'server-only';/);
+  const loaders = read('app/[slug]/_lib/loaders.ts');
+  assert.match(loaders, /loadYourSeatPicture\(admin, event\.event_id\)\.catch\(/, 'the hub does not read the seat picture, or a refused read breaks the page');
+  assert.match(loaders, /sceneUrl: seatPassActive \? venueSceneUrl\(canonicalSlug, guest\.qr_token\) : null/, 'the 3D room is offered behind a closed door');
+  const block = read('app/[slug]/_components/your-seat-block.tsx');
+  assert.match(block, /picture && targetTableId \? \(\s*<SeatPicture /, 'the hub still draws only the printed plan');
+  assert.match(block, /if \(parts\.walk === 'link' && picture\.sceneUrl\) \{\s*return \(\s*<YourSeatRoom/, 'Both with a room is not the 2D | 3D map');
+  assert.match(block, /walk=\{1\}\s*\/>/, 'the hub’s plain map does not walk');
+  assert.match(block, /if \(!parts\.map \|\| picture\.tables\.length === 0\) return <SeatFloorPlan /, 'the couple’s 3D-only choice or an empty read lost its fallback');
+  assert.match(read('app/[slug]/_components/site-body.tsx'), /picture=\{seatMap\.picture \?\? null\}\s*targetTableId=\{seatMap\.targetTableId\}/);
 });

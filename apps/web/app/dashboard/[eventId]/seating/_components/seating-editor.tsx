@@ -287,7 +287,7 @@ import {
 import { SpotChip, SupplierSpotsLegend, supplierSpots } from './seat-floor-spots';
 import { SeatRoomLinkContext, type SeatRoomLink } from './seat-room-link';
 import { useSeatFloorWrites } from './seat-floor-writes';
-import { MoveGuestSheet, SeatToast, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
+import { MoveGuestSheet, SeatToast, type SeatToastSay, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
 import { RoomSizeSheet } from './room-size-sheet';
 import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
@@ -2161,6 +2161,12 @@ export function SeatingEditor({
       });
     });
   };
+
+  /* 🧹 THE BULK UNDO'S ONE TOAST (owner 5 Dec 2026, *"Yes, fix it"*): `autoRun` is only ever a change to every seat at once
+     — Clear all seats · Seat everyone again · an accepted Auto arrange — so its Undo is `lasting` (PeekToast's
+     `PEEK_TOAST_LASTING_MS`, never the 6 s of a one-seat move). One object, read by every place that draws it.
+     🔒 seating/_components/the-bulk-undo-stays-and-clears-the-tray.test.ts */
+  const autoRunToast: SeatToastSay | null = autoRun ? { text: autoRun.text, onUndo: autoRun.undo ? undoAutoRun : null, lasting: true, onDismiss: () => setAutoRun(null) } : null;
 
   // "Build my seating" — one tap turns a blank floor into a full, editable draft
   // (UX goal: draft, don't blank). The server action recommends a table set from
@@ -9373,7 +9379,7 @@ export function SeatingEditor({
       view={in3d ? '3d' : view === 'list' ? 'list' : '2d'}
       onView={onSelectView}
       show3D={!isVenue && process.env.NEXT_PUBLIC_SEATING_3D !== 'false'}
-      toast={autoRun ? { text: autoRun.text, onUndo: autoRun.undo ? undoAutoRun : null, onDismiss: () => setAutoRun(null) } : null}
+      toast={autoRunToast}
       trailing={phoneTrailing}
       venue={isVenue}
     />
@@ -9655,9 +9661,7 @@ export function SeatingEditor({
       }
     : inGuests && notice
     ? { text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: () => setNotice(null) }
-    : autoRun
-      ? { text: autoRun.text, onUndo: autoRun.undo ? undoAutoRun : null, onDismiss: () => setAutoRun(null) }
-      : null;
+    : autoRunToast;
   /* 🗺 2D IS THE ROOM — a picked table's ONE slim bar in the thumb row: Rotate · Shape ▾ · Seats − N + · ⋯ (Name… ·
      Swap with another table… · Link… / Unlink · Delete). Every verb is the shipped one (`rotateTable` · `changeStyle` ·
      the Counter · `renameTable` · `armSwap` · the link gesture · `doUnlink` · `requestRemoveTable`); nothing new writes. */
@@ -10133,7 +10137,7 @@ export function SeatingEditor({
             view={in3d ? '3d' : view === 'list' ? 'list' : '2d'}
             onView={onSelectView}
             show3D={process.env.NEXT_PUBLIC_SEATING_3D !== 'false'}
-            toast={autoRun ? { text: autoRun.text, onUndo: autoRun.undo ? undoAutoRun : null, onDismiss: () => setAutoRun(null) } : null}
+            toast={autoRunToast}
           />
         }
       >

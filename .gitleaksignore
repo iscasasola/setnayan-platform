@@ -261,3 +261,7 @@ ac6deeed29282ec581e14590404d743992ba3ae3:apps/web/app/admin/business/_components
 # intent row (lib/iap/a-retired-replay-is-settled.test.ts). A public product code,
 # not a credential.
 c2cb13cdb1f52cec75b6ddd52edf04c4a76da4a5:apps/web/lib/iap/a-retired-replay-is-settled.test.ts:generic-api-key:112
+
+# IndexNow key (apps/web/lib/indexnow.ts) — public by design: Bing fetches it from /indexnow-key.txt to
+# prove the sender runs the site. Later commits carry an inline gitleaks:allow; this is the first commit.
+1ee3cc343b7d4efdfabf87b808760935fb6daabc:apps/web/lib/indexnow.ts:generic-api-key:15

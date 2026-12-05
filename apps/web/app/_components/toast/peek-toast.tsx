@@ -64,6 +64,10 @@ export type PeekToastTone = 'ok' | 'bad' | 'note';
 export const PEEK_TOAST_MS: Readonly<Record<PeekToastTone, number>> = { ok: 2200, bad: 4200, note: 3200 };
 /** How long a toast that carries an ACTION stays — the removal's undo window, and the time to reach the pill. */
 export const PEEK_TOAST_ACTION_MS = 6000;
+/** 🧹 How long an Undo for a BULK change stays (`lasting`: Clear all seats · Seat everyone again · an accepted Auto arrange —
+ *  one tap that moved every seat). Owner 5 Dec 2026, *"Yes, fix it"*: on the live seat plan the 6-s Undo after Clear all
+ *  seats was gone (~5 s once it had risen) before it could be reached. The floor the brief set: about 10 s. */
+export const PEEK_TOAST_LASTING_MS = 10000;
 /** The room the sink back down is given (Quick, plus a frame or two) before the caller is told it has gone. */
 export const PEEK_TOAST_LEAVE_MS = QUICK_MS + 40;
 /** The motion: `.sn-m-toast` (globals.css) — in Move on Spring from below, out Quick on Settle. */
@@ -72,9 +76,16 @@ export const PEEK_TOAST_MOTION = 'sn-m-toast';
 /** The app's notification LAYER — fixed to the screen, over everything, taking no tap; it names no edge (the update
  *  notice stands on this same layer at the top, `stale-tab-notice-lift.tsx`). */
 export const PEEK_TOAST_LAYER = 'pointer-events-none fixed inset-x-0 z-[100] flex justify-center pl-[max(0.75rem,var(--sn-safe-l))] pr-[max(0.75rem,var(--sn-safe-r))]';
-/** Where the TOAST sits on that layer: bottom centre, above the thumb row or the bottom nav (`.sn-m-toast-place`
- *  reads `--sn-thumb-clear`). */
-export const PEEK_TOAST_PLACE = `sn-m-toast-place ${PEEK_TOAST_LAYER}`;
+/** Where the TOAST sits on that layer: bottom centre, above the thumb row or the bottom nav (`--sn-thumb-clear`) — AND above
+ *  whatever floats over that row (owner 5 Dec 2026, *"Yes, fix it"*: on the seat plan the "Cleared N seats · Undo" pill sat
+ *  ON the "To seat" tray, two guest faces under it). Everything at the foot publishes what it really covers as
+ *  `--sn-thumb-room` (lib/thumb-room.ts: the row, the tray, the cards over it), so the toast stands on the higher of the two.
+ *  From 1024 the foot is 1.5 rem over the safe area, again unless something floats higher. Its own classes, not a rule in
+ *  globals.css (the stylesheet's byte ceiling, lib/the-stylesheet-stays-in-budget.test.ts).
+ *  🔒 seating/_components/the-bulk-undo-stays-and-clears-the-tray.test.ts */
+export const PEEK_TOAST_BOTTOM =
+  'bottom-[max(var(--sn-thumb-clear),var(--sn-thumb-room,0px))] lg:bottom-[max(calc(1.5rem+env(safe-area-inset-bottom)),var(--sn-thumb-room,0px))]';
+export const PEEK_TOAST_PLACE = `${PEEK_TOAST_BOTTOM} ${PEEK_TOAST_LAYER}`;
 /** The pill: 48 px with one line of words — and as tall as two lines need, never more. Its words are centred. */
 export const PEEK_TOAST_PILL =
   'flex min-h-12 max-w-full items-center justify-center gap-3 rounded-full px-[22px] py-1.5 text-center text-[14px] font-medium leading-[1.25] shadow-[0_14px_30px_-12px_rgba(0,0,0,.5)]';
@@ -98,6 +109,7 @@ export function PeekToast({
   onRetry,
   data,
   action,
+  lasting = false,
 }: {
   tone?: PeekToastTone;
   /** What happened — one short line. */
@@ -110,6 +122,8 @@ export function PeekToast({
   data?: string;
   /** One action drawn as a small pill at the right ("Undo"): the toast then stays 6 s and that pill takes a tap. */
   action?: PeekToastAction;
+  /** The action undoes a BULK change: the toast stays `PEEK_TOAST_LASTING_MS` instead of 6 s. */
+  lasting?: boolean;
 }) {
   /* It rises by itself as it is drawn (`@starting-style`); `leaving` sinks it back before the caller is told. */
   const [leaving, setLeaving] = useState(false);
@@ -117,8 +131,14 @@ export function PeekToast({
   const gone = useRef(onGone);
   gone.current = onGone;
   const hasAction = Boolean(action);
+  /* ✋ NEVER UNDER THE FINGER (owner 5 Dec 2026): while the pointer or a finger is on a LASTING toast's action — or it has
+     the keyboard's focus — the toast does not leave; let go and it waits its whole life again. Only `lasting`: the 6-s
+     action toasts are an undo WINDOW (the guest list and the supplier's tasks send the change at exactly
+     `PEEK_TOAST_ACTION_MS`), so holding them would draw an Undo after the change has already gone. */
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    const life = hasAction ? PEEK_TOAST_ACTION_MS : PEEK_TOAST_MS[tone];
+    if (held) return setLeaving(false);
+    const life = hasAction ? (lasting ? PEEK_TOAST_LASTING_MS : PEEK_TOAST_ACTION_MS) : PEEK_TOAST_MS[tone];
     setLeaving(false);
     const leave = window.setTimeout(() => setLeaving(true), life);
     /* Gone once it has sunk back (Quick). */
@@ -127,7 +147,8 @@ export function PeekToast({
       window.clearTimeout(leave);
       window.clearTimeout(left);
     };
-  }, [tone, hasAction]);
+  }, [tone, hasAction, lasting, held]);
+  const hold = !lasting ? {} : { onPointerEnter: () => setHeld(true), onPointerDown: () => setHeld(true), onPointerLeave: () => setHeld(false), onPointerCancel: () => setHeld(false), onFocus: () => setHeld(true), onBlur: () => setHeld(false) };
   const Mark = tone === 'bad' ? TriangleAlert : tone === 'note' ? Info : Check;
   return (
     <div data-peek-toast={data ?? ''} data-tone={tone} className={PEEK_TOAST_PLACE}>
@@ -140,7 +161,7 @@ export function PeekToast({
         <Mark aria-hidden className="h-[18px] w-[18px] flex-none" strokeWidth={2.4} />
         <span className={PEEK_TOAST_WORDS}>{children}</span>
         {action ? (
-          <button type="button" onClick={action.onPress} data-peek-toast-action="" className="sn-press sn-hit pointer-events-auto inline-flex !h-[34px] !min-h-0 flex-none items-center rounded-full bg-white px-3.5 text-[13px] font-bold text-ink dark:bg-raised">
+          <button type="button" onClick={action.onPress} {...hold} data-peek-toast-action="" className="sn-press sn-hit pointer-events-auto inline-flex !h-[34px] !min-h-0 flex-none items-center rounded-full bg-white px-3.5 text-[13px] font-bold text-ink dark:bg-raised">
             {action.label}
           </button>
         ) : null}

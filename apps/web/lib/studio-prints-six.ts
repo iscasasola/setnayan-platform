@@ -37,17 +37,15 @@ export const WHOLE_SET_PRO_NOTE = {
  * GUEST PRINTS, ALL GUESTS ◆, EVERYTHING ◆": *"Per the 2026-10-16 'download all is Pro' rule, the Guest QR sheet and the place-card pack
  * become Pro as all-guest files, while a single guest stays free"*). The prototype's words (`PRO_NOTE`), byte for byte.
  */
-export const PLACE_CARDS_PRO_NOTE = {
-  title: 'Every place card in one file is Event Pro',
-  body: 'With Event Pro you save the table directory, every sign and every place card at once. One guest’s place card still saves free.',
-} as const;
+/* 🏕 "Every place card in one file is Event Pro" (`PLACE_CARDS_PRO_NOTE`) was retired on 5 Dec 2026 — the whole pack downloads
+   free in Plain (owner *"3 free in Plain"*, DECISION_LOG "EVERY PLACE CARD IN ONE FILE IS FREE IN PLAIN"; `isAllInOnePrint`). */
 export const EVERYTHING_PRO_NOTE = {
   title: 'Everything in one file is Event Pro',
   body: 'With Event Pro you save every piece at once — the set, every guest’s pass and place card, the day’s sheets. Each piece’s own PDF still saves free.',
 } as const;
 /** What a route says when it refuses an all-in-one file to an event without Event Pro. */
 export function allInOneRefusal(piece: string): string {
-  const n = piece === 'seating-pack' ? PLACE_CARDS_PRO_NOTE : piece === 'everything' ? EVERYTHING_PRO_NOTE : WHOLE_SET_PRO_NOTE;
+  const n = piece === 'everything' ? EVERYTHING_PRO_NOTE : WHOLE_SET_PRO_NOTE;
   return `${n.title}. ${n.body}`;
 }
 

@@ -73,7 +73,7 @@ const saveTheDateStage = `<div class="col-g">
 ${open(`<div role="button" aria-label="Open the Save the Date maker" class="col-g">${ph(220, 'Save the Date film')}</div>`, 'std', K.next('h-hub-std', 1))}
 ${open(`<div class="card hcover" role="button" aria-label="Edit what your film shows"><div class="ov1">Save the Date</div><h1>Carmina<br>Paolo</h1><div class="dt">${DAY}</div><div class="q">${S.venue} · ${S.city}</div>${btn('Add to calendar', { icon: 'calendar' })}</div>`, 'std', K.next('h-hub-std', 2))}
 ${rows(
-    open(row({ t: 'Save the Date maker', s: 'Look · content · video or photos · music · opening', lead: ic('video'), chev: true }), 'std', K.next('h-hub-std', 1)),
+    open(row({ t: 'Save the Date maker', s: 'Your film, with a live preview', lead: ic('video'), chev: true }), 'std', K.next('h-hub-std', 1)),
     open(row({ t: 'Make your wax seal', s: 'Pour the wax, then push the stamp', lead: ic('stamp'), chev: true }), 'std', K.next('h-hub-std', 6)),
   )}
 </div>`;
@@ -217,7 +217,7 @@ ${rows(a(row({ t: 'Logo, Mood Board and dress colours', s: 'In Tools', chev: tru
   },
   {
     id: `${P}pages`, kind: 'sheet', tab: 'Hub', title: 'Pages',
-    body: `${rows(open(row({ t: 'Whole Event Hub', s: 'One theme · colours · font · buttons · music', lead: ic('palette'), chev: true }), 'look'))}
+    body: `${rows(open(`<div class="row">${ic('palette')}<div class="t"><b>Whole Event Hub</b><span style="white-space:normal">One theme · colours · font · buttons · music</span></div>${ic('chevron-right', 18)}</div>`, 'look'))}
 ${lab('Before they come in · built in')}
 ${rows(
       row({ t: 'Login · the door', s: 'Every stage · guests without their link', lead: lock }),
@@ -251,7 +251,7 @@ ${K.input({ id: 'h-hub-cov-link', label: 'Link', value: 'the day, the story' })}
 ${rows(
       open(row({ t: 'Photo or video', s: 'Living hero · a still photo is set', lead: ic('image'), chev: true }), 'living-hero'),
       a(row({ t: 'Logo', s: 'Logo Maker · in Tools', lead: ic('pen-tool'), chev: true }), K.open('h-tools')),
-      toToday(`${DAY} · ${S.venue}`),
+      toToday('Date and place'),
     )}`,
     footer: saveBtn(),
   },
@@ -313,10 +313,10 @@ const slug = (n) => n.toLowerCase().replace(/[^a-z]+/g, '-');
 const guestBlock = (g, i) => {
   const sent = g.s !== 'toinvite';
   const send = sent
-    ? a(btn('Sent', { icon: 'check', rank: 'link' }), K.toast(`Marked as sent to ${g.n}`))
-    : open(btn('Send', { icon: 'send', rank: 'link' }), `send-${i}`);
+    ? a(btn('Sent', { rank: 'link' }), K.toast(`Marked as sent to ${g.n}`))
+    : open(btn('Send', { rank: 'link' }), `send-${i}`);
   return K.item(`<div class="col-g" style="padding:12px 14px"><div class="rowf">${qr(40)}<div style="flex:1;min-width:0"><b>${g.n}</b><div class="q">${g.role || 'Guest'} · RSVP: ${RSVP[g.s]}</div></div>${sent ? st('Sent', 'ok') : `<span class="st warn" id="h-hub-sent-${i}">Not sent yet</span>`}</div>
-<div class="rowf" style="flex-wrap:wrap;gap:4px 12px">${send}${open(btn('Re-issue', { icon: 'refresh-cw', rank: 'link' }), 'reissue')}${a(btn('Download PNG', { rank: 'link' }), K.toast(`${g.n}’s QR downloaded`))}${a(btn('Copy link', { rank: 'link' }), K.toast('Link copied'))}</div></div>`, { s: sent ? 'sent' : 'tosend' });
+<div class="rowf" style="flex-wrap:wrap;gap:4px 12px">${send}${open(btn('Re-issue', { rank: 'link' }), 'reissue')}${a(btn('Download PNG', { rank: 'link' }), K.toast(`${g.n}’s QR downloaded`))}${a(btn('Copy link', { rank: 'link' }), K.toast('Link copied'))}</div></div>`, { s: sent ? 'sent' : 'tosend' });
 };
 const unsent = S.guests.map((g, i) => ({ g, i })).filter(({ g }) => g.s === 'toinvite');
 const sendPanels = unsent.map(({ g, i }) => ({
@@ -334,7 +334,7 @@ const invitationPanels = [
     body: `<div class="rowf" style="flex-wrap:wrap">${open(btn('Print sheet (A4)', { icon: 'printer' }), 'print')}${a(btn('Tag list', { icon: 'table-2' }), K.toast('Tag list downloaded as a spreadsheet'))}</div>
 <div class="card rows">
 ${a(row({ t: 'Your logo', s: 'In the centre of every guest’s QR', e: 'Logo Maker', chev: true }), K.open('h-tools'))}
-${open(row({ t: 'Your Event Hub', s: LINK, e: 'Preview as guest', chev: true }), 'preview')}
+${open(row({ t: 'Your Event Hub', s: LINK, e: ic('eye', 18), chev: true }), 'preview', 'aria-label="Preview as guest"')}
 ${pad(`${K.input({ id: 'h-hub-inv-address', label: 'Address · setnayan.com/', value: 'carmina-and-paolo', required: true })}<div class="rowf">${SP}${a(btn('Save address'), K.submit(), K.toast('Address saved'))}</div>`)}
 </div>
 <div class="rowf">${q(`${unsent.map(({ g }) => g.n).join(' and ')} have no email.`)}${SP}${a(btn('Add emails', { icon: 'user-plus' }), K.go('host:Guests'))}</div>
@@ -368,7 +368,7 @@ const colRow = (t, s) => K.item(row({ t, s, e: removeBtn('Column removed') }));
 const SHOWS = ['By the Numbers', 'Memories', 'Guest wishes', 'Supplier team', 'From your suppliers', 'Powered by Setnayan', 'Memory lane', 'Watch the film', 'What they whispered', 'From the couple', 'Suppliers we loved', 'Where everyone sat', 'Entourage', 'Before &amp; after'];
 
 const storyPanel = {
-  id: `${P}story`, kind: 'rise', tab: 'Hub', title: 'Story Maker', sub: 'Your story of the day · it grows in private and publishes once',
+  id: `${P}story`, kind: 'rise', tab: 'Hub', title: 'Story Maker', sub: 'Your story of the day',
   action: K.select({ id: 'h-hub-story-step', options: STORY_STEPS, on: 'The story', views: 'h-hub-story' }),
   body: `${K.view('h-hub-story', 'The desk', `<div class="col-g">
 ${q('Anything your guests or suppliers send lands here. Decide each one before you publish.')}
@@ -432,11 +432,11 @@ ${q('Your story grows in private and publishes once. Until you publish, only the
 <div class="card rows">${frow('Who reads it', 'Now · Next · Last', K.select({ id: 'h-hub-story-aud', options: ['Draft', 'Guests', 'Published'], views: 'h-hub-story-aud' }))}</div>
 ${K.view('h-hub-story-aud', 'Draft', q('Now. Only you and your co-hosts can open it.'), true)}
 ${K.view('h-hub-story-aud', 'Guests', q('Next. Your guests can open it from their own link. Nobody else can.'))}
-${K.view('h-hub-story-aud', 'Published', `<div class="col-g"><div class="card pad col-g">${lab('Before you can publish')}<div>Decide what is still waiting on the desk.</div>${q('The desk must be clear first.')}<div class="rowf">${a(btn('Open the desk', { icon: 'inbox' }), K.toast('Choose “The desk” in the step menu above'))}</div></div>
+${K.view('h-hub-story-aud', 'Published', `<div class="col-g"><div class="card pad col-g">${lab('Before you can publish')}<div>Decide what is still waiting on the desk.</div>${q('The desk must be clear first. It is the first step in the menu above.')}</div>
 <div class="card rows">${K.sw({ label: 'I want this story to be public', sub: 'It will carry our names, our photos, and the words our guests agreed to share.' })}</div>
 ${q('Guests keep their own say either way: anyone can hide their photo or ask to be unnamed at any time. You can take the story back to guests-only whenever you like.')}</div>`)}
 ${K.input({ id: 'h-hub-story-last', label: 'Your last word', placeholder: 'Thank you for being part of our day.' })}
-<div class="rowf">${open(btn('Preview your story', { icon: 'eye' }), 'preview')}</div>
+<div class="rowf">${a(btn('Preview your story', { icon: 'external-link' }), K.toast('Your story opens in a new tab, as guests will read it'))}</div>
 </div>`)}`,
   footer: a(btn('Save story', { rank: 'main', cls: 'cta' }), K.toast('Story saved')),
 };

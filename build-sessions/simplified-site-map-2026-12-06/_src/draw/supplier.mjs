@@ -29,14 +29,17 @@ const cards = (overlay) =>
 
 // Small pieces used by more than one frame.
 const down = ic('chevron-down', 16);
-const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+const kv = (k, v) => `<div class="kv"><span>${k}</span><span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:none">${v}</span></div>`;
+/** The same pair when both sides are words that may wrap. */
+const kvw = (k, v) => `<div class="kv"><span>${k}</span><span style="text-align:right">${v}</span></div>`;
 const grp = (label, aside, inner) =>
   `<div class="card pad" style="padding:12px 14px">${label ? `<div class="rowf" style="padding-bottom:4px"><span class="lab">${label}</span><span class="sp"></span><span class="q">${aside || ''}</span></div>` : ''}${inner}</div>`;
+const end = (...x) => `<span style="display:inline-flex;align-items:center;gap:8px">${x.join('')}</span>`;
 /** A fold row: closed (a row with ▾) or open (the row, then its body). */
 const foldRow = (t, s, aside = '', body = '') =>
   body
-    ? `<div>${row({ t, s, e: `${aside} ${ic('chevron-up', 16)}` })}<div class="fold-b">${body}</div></div>`
-    : row({ t, s, e: `${aside} ${down}` });
+    ? `<div>${row({ t, s, e: end(aside, ic('chevron-up', 16)) })}<div class="fold-b">${body}</div></div>`
+    : row({ t, s, e: end(aside, down) });
 const two = (...b) => `<div class="rowf">${b.join('')}</div>`;
 
 // ───────── 1 · Your details (Shop › sheet) ─────────
@@ -52,8 +55,8 @@ ${rows(
   foldRow('Name and logo', 'Lira Catering', st('Done', 'ok')),
   foldRow('What you do', 'Catering', st('Done', 'ok')),
   foldRow('Where you work', 'Quezon City', st('Done', 'ok')),
-  foldRow('Contact', '0917 555 0142 · hello@liracatering.example', st('Done', 'ok')),
-  row({ t: 'About', s: 'Optional · one paragraph on your page', e: st('Optional'), chev: true }),
+  foldRow('Contact', '0917 555 0142 · lira@example.com', st('Done', 'ok')),
+  row({ t: 'About', s: 'One paragraph on your page', e: st('Optional'), chev: true }),
   foldRow('Deep Search', 'Not run yet'),
   failed
     ? foldRow('How clients pay you', 'Could not be read just now', readFailed('Not read'))
@@ -77,7 +80,7 @@ ${failed ? '' : `<div><b>${slot('n changes', 'the draft on this device')}</b> ·
 ${rows(
   foldRow('Cover photo', 'Automatic — your first photo'),
   foldRow('Services shown first', slot('n of n picked', 'the page draft')),
-  foldRow('Photos and videos', `${slot('n photos · n videos', 'your collections')} · from your collections`, st('Shown', 'ok')),
+  foldRow('Photos and videos', slot('n photos · n videos', 'your collections'), st('Shown', 'ok')),
   failed
     ? foldRow('Reviews and stories', 'Could not be read just now', readFailed('Not read'))
     : foldRow('Reviews and stories', slot('rating ★ · n reviews', 'shopRatingOf')),
@@ -102,8 +105,8 @@ const moodBoard = () =>
 ${mainFive}
 ${rows(
   foldRow('Cake — yours to add to', 'Follows Neutral', '', `<div class="rowf"><span class="q" style="flex:1">No photos yet</span>${btn('Suggest a photo', { icon: 'plus' })}</div>`),
-  foldRow('Flowers — for their florist', 'Bridal bouquet · Entourage bouquets · Centrepieces · Accents', st('Look only')),
-  foldRow('The room — for their stylist', 'Stage · Ceiling · Walls · Tunnel · Table linens · Chairs', st('Look only')),
+  foldRow('Flowers — for their florist', 'Bouquets · Centrepieces · Accents', st('Look only')),
+  foldRow('The room — for their stylist', 'Stage · Ceiling · Walls and more', st('Look only')),
   foldRow('Palette', 'Bride · Groom · Wedding Party (all) · Plain guests'),
   foldRow('Reception design', 'Ceiling, backdrop, stage, tables, entrance'),
   foldRow('More inspirations', slot('n photos', 'get_vendor_mood_board')),
@@ -131,9 +134,9 @@ ${edit ? '' : `<div class="q">${slot('n more after this', 'cardQueueLine')}: Mob
 ${rows(row({ t: 'See it as couples do', e: 'updates as you type', chev: true }))}
 ${grp('', '', `${kv(`Services<br>${slot('Group › Category', 'the live taxonomy')}`, `<b>Catering</b> ${ic('info', 16)}`)}${kv('Name', `${edit ? 'Wedding buffet' : 'Catering'} ${ic('pencil', 14)}`)}`)}
 ${grp('Photos', slot('n of n', 'cardPhotoLimit'), `<div class="rowf" style="padding:6px 0 8px">${edit ? `${tile('Primary')}${tile()}${tile()}` : ''}${addTile}${edit ? '' : '<span class="q">Add a photo</span>'}</div>${kv('Clip', 'None yet')}`)}
-<div>${edit ? st(`${ic('check', 16)} Ready · couples will see it`, 'ok') : st(`${ic('eye-off', 16)} Hidden until: a cover photo · a price · what’s included`, 'warn')}</div>
+<div>${edit ? st('Ready · couples will see it', 'ok') : st('Hidden until: a cover photo · a price · what’s included', 'warn')}</div>
 ${grp('Price', 'shown as “from”', `${kv('How the price works', `Per guest ${down}`)}${kv('Price, per guest', edit ? peso('the card’s own price') : 'Add')}${kv('Minimum guests', edit ? slot('n guests', 'the card') : 'None')}${kv('Max guests', edit ? slot('n guests', 'the card') : 'No limit')}`)}
-${grp('What’s included', edit ? slot('n lines', 'the card') : 'at least one line', `${edit ? `${inc('Buffet for all guests')}${inc('Service staff in uniform')}${inc('Tables and linens')}` : ''}${kv(`<span style="color:var(--ink)">${ic('plus', 14)} Add a line</span>`, '')}${edit ? '' : kv('Options on each line', 'None yet')}<div class="q" style="padding-top:6px">Need your own form? <u>Tell us what you need</u></div>`)}
+${grp('What’s included', edit ? slot('n lines', 'the card') : 'at least one line', `${edit ? `${inc('Buffet for all guests')}${inc('Service staff in uniform')}${inc('Tables and linens')}` : ''}${`<div class="kv"><span style="display:inline-flex;align-items:center;gap:6px;color:var(--ink)">${ic('plus', 14)}Add a line</span><span></span></div>`}${edit ? '' : kv('Options on each line', 'None yet')}<div class="q" style="padding-top:6px">Need your own form? <u>Tell us what you need</u></div>`)}
 ${grp('How clients book', '', `${kv('Availability', `One booking a day ${down}`)}${kv('How many events a day can this service take?', slot('n a day', 'the card'))}${kv('Schedule', `Its own schedule ${down}`)}${kv('Exact time slots', 'None')}${kv('Book ahead · recommended, never blocks', slot('n months', 'the card'))}${kv('Last-minute · ends, surcharge', slot('n mo · n %', 'the card'))}`)}
 ${rows(foldRow('More settings', edit ? 'Filled for a caterer' : 'Discounts · crew · payment · who it’s for'))}`;
 const makerFooter = ({ edit }) => two(btn('Cancel', { icon: 'x' }), '<span class="sp"></span>', btn(edit ? 'Save card' : 'Create', { icon: 'check', rank: 'main' }));
@@ -151,7 +154,7 @@ ${grp('About this card', 'optional', `${kv('Description', 'Add')}${kv('Video lin
 ${grp('Payment schedule', '', `<div class="q">How couples pay · first payment · no-show terms</div>`)}
 ${grp('Who it is for', '', `${kv('Coverage', `Catering ${down}`)}${kv('Events and faiths', 'Choose')}${kv('Branch', `Main ${down}`)}${kv('Comes with', 'No other card yet')}`)}
 ${grp('', '', `${kv('Record · collected', 'Read-only')}${kv('Portfolio · collected', 'Read-only')}`)}
-${grp('Live · delete · copy', '', `<div class="rowf" style="padding:6px 0"><div style="flex:1;min-width:0">Couples can see it<div class="q">Hidden cards keep their bookings</div></div>${sw(true)}</div>${kv('<span style="color:var(--ink)">Start another from this</span>', ic('chevron-right', 16))}${kv('<span style="color:var(--ink)">Copy to another branch</span>', ic('chevron-right', 16))}${kv('<span style="color:var(--danger)">Delete</span>', 'Booked before = hides instead')}`)}`,
+${grp('Live · delete · copy', '', `<div class="rowf" style="padding:6px 0"><div style="flex:1;min-width:0">Couples can see it<div class="q">Hidden cards keep their bookings</div></div>${sw(true)}</div>${kv('<span style="color:var(--ink)">Start another from this</span>', ic('chevron-right', 16))}${kv('<span style="color:var(--ink)">Copy to another branch</span>', ic('chevron-right', 16))}${kvw('<span style="color:var(--danger)">Delete</span>', 'Booked before = hides instead')}`)}`,
     footer: makerFooter({ edit: true }),
   }));
 const makerFailed = () =>
@@ -203,11 +206,11 @@ const deepSearch = () =>
 ${result}
 <div class="lab">Search history</div>
 ${rows(
-  row({ t: 'Nov 25, 2026, 2:10 PM', s: 'Included', e: `${st('Done', 'ok')} ${ic('share', 16)}` }),
+  row({ t: 'Nov 25, 2026, 2:10 PM', s: 'Included', e: end(st('Done', 'ok'), ic('share', 16)) }),
   row({ t: 'Oct 21, 2026, 9:40 AM', s: 'Included', e: st('Failed', 'bad') }),
 )}`,
   }));
-const finding = (t, s) => kv(`<b style="color:var(--ink)">${t}</b>`, s);
+const finding = (t, s) => kvw(`<b style="color:var(--ink)">${t}</b>`, s);
 const deepSearchLocked = () =>
   shop(sheet({
     title: 'Deep Search',
@@ -298,7 +301,7 @@ export const screens = [
   {
     url: '/vendor-dashboard/clients/[eventId]/mood-board',
     name: 'Mood board',
-    h: 940,
+    h: 990,
     frame: () => moodBoard(),
     states: { empty: () => moodBoardEmpty(), 'failed read': () => moodBoardFailed() },
     kept: [
@@ -335,7 +338,7 @@ export const screens = [
   {
     url: '/vendor-dashboard/services/[serviceId]',
     name: 'Your service',
-    h: 1280,
+    h: 1360,
     frame: () => maker({ edit: true }),
     states: { 'More settings open': () => makerMore(), 'failed read': () => makerFailed() },
     kept: [
@@ -397,7 +400,7 @@ export const screens = [
   {
     url: '/vendor-dashboard/services/new/[category]',
     name: 'Add a service',
-    h: 1280,
+    h: 1300,
     frame: () => maker({ edit: false }),
     kept: [
       'The same maker as editing a card, with the service already picked from the address',

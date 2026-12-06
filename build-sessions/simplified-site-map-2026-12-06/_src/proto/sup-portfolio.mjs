@@ -56,8 +56,8 @@ const SORTS = [
 ];
 const VIDEOS = [
   ['Santos wedding film', 'YouTube'],
-  ['Dela Cruz birthday · grazing table', 'YouTube'],
-  ['How we set a Filipino buffet', 'Vimeo'],
+  ['Dela Cruz birthday table', 'YouTube'],
+  ['Our Filipino buffet set-up', 'Vimeo'],
 ];
 
 // ───────── the tab (frame "folio"): Albums · Photos · Video links, and the Show filter's other four views ─────────
@@ -88,13 +88,13 @@ ${rows(videoDoor(VIDEOS[0][0], VIDEOS[0][1]))}
 </div>`;
 
 const eventRow = (al) => K.item(a(row({ lead: thumbPh, t: al.t, s: `${al.date} · ${al.sub} · ${al.n} photos`, chev: true }), K.open(al.id)), { s: 'past' });
-const soonRow = (e) => K.item(a(row({ lead: art('book-image'), t: e.t, s: `${e.date} · ${e.place} · no photos yet`, chev: true }), K.open(e.id)), { s: 'soon' });
+const soonRow = (e) => K.item(a(row({ lead: art('book-image'), t: e.t, s: `${e.date} · no photos yet`, chev: true }), K.open(e.id)), { s: 'soon' });
 const viewEvents = `<div class="col-g">
 <div class="q">Only you see these. Open one and tap <b>Put on my page</b> on a photo.</div>
 <div class="rowf q" style="gap:14px"><span>Past <b>${K.count('sup-folio-ev', 'past')}</b></span><span>Coming up <b>${K.count('sup-folio-ev', 'soon')}</b></span></div>
 <div data-list="sup-folio-ev"><div class="card rows">${ofKind('event').map(eventRow).join('')}${SOON.map(soonRow).join('')}</div>${noMatch('sup-folio-ev')}</div>
 <div class="lab">Your own shots</div>
-${rows(rw({ t: 'Nothing yet', s: 'What you shoot with Papic at an event lands here', e: a(btn('Open On the day', { icon: 'camera' }), K.go('sup:Clients')) }))}
+${rows(rw({ t: 'Nothing yet', s: 'Your Papic shots at an event land here', e: a(btn('Open On the day', { icon: 'camera' }), K.go('sup:Clients')) }))}
 <div class="lab">Delivered to couples</div>
 ${rows(a(row({ lead: art('send'), t: '1 couple', s: '3 things handed over', chev: true }), K.go('sup:Clients')))}
 <div class="lab">Stories couples published</div>
@@ -204,12 +204,12 @@ const videoRow = ([t, where], i) =>
   )}</div>`);
 
 // ───────── Moodboard library (the inspiration library): the shop's uploads, each with its review status ─────────
-const MB = [['✓ Live', 'ok'], ['Draft', 'q'], ['✓ Live', 'ok'], ['✕ Not published', 'bad'], ['Retired', 'q']];
+const MB = [['Live', 'ok'], ['Draft', 'q'], ['Live', 'ok'], ['Not published', 'bad'], ['Retired', 'q']];
 const mbTile = ([word, tone], i) =>
   `<div ${K.open('sup-folio-mb-edit')} style="display:flex;flex-direction:column;gap:4px;min-width:0"><div class="ph${i % 3 === 1 ? '' : ' photo'}" style="aspect-ratio:1"></div>${st(word, tone)}</div>`;
 const mbCount = () => a(K.step('sup-folio-mbnew', 1, String(MB.length)), 'style="display:inline"') + a(K.step('sup-folio-mbnew', 2, String(MB.length + 1)), 'style="display:inline"');
 const fromEvent = (what, where, n) =>
-  `<div class="row">${thumbPh}<div class="t"><b>${what}</b><span>${where}</span></div>${K.step(`sup-folio-mbadd-${n}`, 1, a(btn('Add to Inspiration', { icon: 'plus' }), K.next(`sup-folio-mbadd-${n}`, 2), hint('Added. Setnayan reviews it before couples see it.')))}${K.step(`sup-folio-mbadd-${n}`, 2, st('Added', 'ok'))}</div>`;
+  `<div class="row" style="align-items:flex-start">${thumbPh}<div class="t"><b>${what}</b><span>${where}</span><div style="margin-top:8px">${K.step(`sup-folio-mbadd-${n}`, 1, a(btn('Add to Inspiration', { icon: 'plus' }), K.next(`sup-folio-mbadd-${n}`, 2), hint('Added. Setnayan reviews it before couples see it.')))}${K.step(`sup-folio-mbadd-${n}`, 2, st('Added', 'ok'))}</div></div></div>`;
 const tick = (n, icon, to) =>
   K.step(
     'sup-folio-rights',
@@ -405,7 +405,7 @@ ${rows(rw({ lead: art('at-sign'), t: 'Not connected', s: 'Connect a Business or 
     sub: `${K.count('sup-folio-videos')} links`,
     body: `<div class="rowf"><span class="lab" style="flex:1">Video links · ${K.count('sup-folio-videos')}</span><span class="q">tap one to edit · ▶ plays it</span></div>
 ${K.list('sup-folio-videos', VIDEOS.map(videoRow), { emptyWord: 'No links yet' })}
-${rows(a(row({ lead: art('plus'), t: 'Add another link', s: 'YouTube, Vimeo, Facebook, Instagram or TikTok video', chev: true }), K.open('sup-folio-video-add')))}
+${rows(a(rw({ lead: art('plus'), t: 'Add another link', s: 'YouTube, Vimeo, Facebook, Instagram or TikTok video', chev: true }), K.open('sup-folio-video-add')))}
 <div class="q">Up to 10 video links.</div>`,
   },
   {

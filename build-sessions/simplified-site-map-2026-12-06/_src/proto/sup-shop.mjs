@@ -34,7 +34,7 @@ const flexIn = (html) => a(html, 'style="flex:1;min-width:0"');
 /** A row that opens its own part in place (one open at a time). Start n at 2 to draw every part closed. */
 const fold = (name, n, t, s, body, e = '') =>
   `<div>${a(row({ t, s, e: `<span class="rowf">${e}${ic('chevron-down', 16)}</span>` }), K.next(name, n))}${K.step(name, n, `<div style="display:flex;flex-direction:column;gap:10px;padding:0 14px 14px">${body}</div>`)}</div>`;
-const stars = (n = 5) => `<span class="rowf" style="gap:2px" aria-label="${n} out of 5 stars">${ic('star', 14).repeat(n)}</span>`;
+const stars = (n = 5) => `<span class="rowf" style="gap:2px" aria-label="${n} out of 5 stars">${ic('star', 14).replace('fill="none"', 'fill="currentColor"').repeat(n)}</span>`;
 const planDoor = (word = 'See plans') => a(btn(word, { icon: 'crown' }), K.open('sup-plan'));
 
 // ───────── the tab (frame shop): the public page, edited in place · three figures · View my page · six tools ─────────
@@ -298,7 +298,7 @@ const widgetRow = (w) => {
         : w.included
           ? [`Works while your shop is on Pro or Ultra`, 'ok']
           : w.need
-            ? ['Buy once · works while you stay on a plan', 'q']
+            ? ['Buy once', 'q']
             : ['Not installed', 'q'];
   const name = `${P}wb-${w.k}`;
   const install = (to) => a(btn('Get', { icon: 'plus' }), K.next(name, to), K.set(sid, 'Installed', 'ok'), hint('Installed. It is in your widgets.'));
@@ -446,7 +446,7 @@ const badgeFold = (b, i) => {
   const reached = b.steps.filter((n) => b.have >= n).length;
   const next = b.steps[reached];
   const line = reached === TIERS.length ? TIERS[reached - 1] : `${reached ? `${TIERS[reached - 1]} · ` : ''}${TIERS[reached]} at ${next.toLocaleString('en-PH')} · ${(next - b.have).toLocaleString('en-PH')} to go`;
-  const ladder = `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${TIERS.map((tier, n) => `<div class="ctr" style="display:flex;flex-direction:column;gap:4px${n < reached ? '' : n === reached ? '' : ';opacity:.4'}"><span style="display:grid;place-items:center;height:36px;border-radius:var(--r-sm);background:var(${n < reached ? '--acc' : '--sec'});color:var(${n < reached ? '--on-acc' : '--ink3'})">${ic(n < reached ? 'check' : 'award', 16)}</span><small class="q">${tier === 'Black Diamond' ? 'Black D.' : tier}</small></div>`).join('')}</div>`;
+  const ladder = `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px" aria-label="${TIERS.join(', ')}">${TIERS.map((tier, n) => `<span style="display:grid;place-items:center;height:36px;border-radius:var(--r-sm);background:var(${n < reached ? '--acc' : '--sec'});color:var(${n < reached ? '--on-acc' : '--ink3'})${n > reached ? ';opacity:.4' : ''}">${ic(n < reached ? 'check' : 'award', 16)}</span>`).join('')}</div><div class="q">${TIERS.join(' · ')}</div>`;
   return `<div>${a(row({ t: b.t, s: line, lead: lead(b.icon), e: ic('chevron-down', 16) }), K.next(`${P}bdg`, i + 1))}${K.step(
     `${P}bdg`,
     i + 1,
@@ -474,7 +474,7 @@ const settingsPanel = sheet(
     a(row({ t: 'Team', s: 'Who helps you, and what each can do', lead: lead('users-round'), chev: true }), open('team')),
     a(row({ t: 'More tools', s: 'What couples see · with others · protection', lead: lead('wrench'), chev: true }), open('more')),
     a(row({ t: 'Help', s: 'How fees work · how booking works · report a problem', lead: lead('life-buoy'), chev: true }), open('help')),
-    a(row({ t: 'Account', s: 'Profile · password · sign out', lead: lead('user-round'), chev: true }), K.open('sup-photo')),
+    a(row({ t: 'Account', s: 'My Home · sign out', lead: lead('user-round'), chev: true }), K.open('sup-photo')),
   ),
 );
 
@@ -537,7 +537,7 @@ const dContact = sheet(
   'Contact',
   `${K.input({ id: `${P}mobile`, label: 'Mobile', type: 'tel', value: PHONE, required: true })}
 ${K.input({ id: `${P}email`, label: 'Email', type: 'email', value: EMAIL, required: true })}
-<div><div class="lab">Social media</div><div class="q">Paste your links. We can tell which site each one is.</div></div>
+<div><div class="lab">Social media</div><div class="q">Paste your links. We can tell which one is which.</div></div>
 ${K.list(`${P}links`, [K.item(row({ t: 'Facebook', s: 'facebook.com/liracatering', e: a(ib('x'), K.remove('Link removed'), label('Remove your Facebook link')) }))], { emptyWord: 'No links added.' })}
 ${K.tpl(`${P}link-tpl`, K.item(row({ t: '{{v}}', s: 'Added just now', e: a(ib('x'), K.remove('Link removed'), label('Remove this link')) })))}
 <div class="rowf">${flexIn(K.input({ id: `${P}link-in`, placeholder: 'Add a link', enter: `${P}link-go` }))}${a(btn('Add', { icon: 'plus' }), `id="${P}link-go"`, K.add(`${P}links`, `${P}link-in`, `${P}link-tpl`), 'data-at="end"')}</div>
@@ -626,7 +626,7 @@ ${K.tpl(`${P}domain-tpl`, K.item(row({ t: '{{v}}', s: 'Pending DNS', e: `<span c
 )}
 ${fold(PG, 8, 'What each plan adds', 'Free · Plus · Pro', `<div class="q">A part marked with a plan never blocks you here: try it, and Apply asks for the plan.</div><div>${planDoor()}</div>`)}
 </div>`,
-  footer: `<div class="rowf">${a(btn('View my page', { icon: 'eye', cls: 'cta' }), open('public'))}${a(btn('Apply', { icon: 'check', rank: 'main', cls: 'cta' }), hint('Your page is updated. Couples see it now.', 'close'))}</div>`,
+  footer: `<div class="eq">${a(btn('View my page', { icon: 'eye', cls: 'cta' }), open('public'))}${a(btn('Apply', { icon: 'check', rank: 'main', cls: 'cta' }), hint('Your page is updated. Couples see it now.', 'close'))}</div>`,
 };
 
 // ───────── Team ─────────
@@ -649,7 +649,8 @@ ${ROLES.map((r, i) => K.tpl(`${P}team-tpl-${i}`, K.item(row({ t: '{{v}}', s: `${
 <div class="lab">Invite to your team</div>
 ${K.input({ id: `${P}inv-email`, label: 'Their email', type: 'email', placeholder: 'The email of their Setnayan account' })}
 <div class="card rows"><div class="frow"><div class="l">Role</div>${K.select({ id: `${P}inv-role`, options: ROLES, on: ROLES[2], views: `${P}inv-role` })}</div></div>
-${K.input({ id: `${P}inv-does`, label: 'What they do (optional)', placeholder: 'Couples see this when they reply for you · e.g. Front desk' })}
+${K.input({ id: `${P}inv-does`, label: 'What they do (optional)', placeholder: 'e.g. Front desk' })}
+<div class="q">Couples see this when they reply for you.</div>
 <div class="lab">Roles · what each can do</div>
 ${rows(...ROLES.map((r, i) => row({ t: r, s: ROLE_DOES[i] })))}
 <div class="card rows"><div class="frow"><div class="l">Seats on your plan<small>${S.plan}: no limit</small></div>${a(btn('Change plan'), K.open('sup-plan'))}</div>
@@ -715,7 +716,7 @@ ${K.view(
   `<div class="col-g">${has('Plus') ? '' : `<div class="rowf">${ic('lock', 16)}<span class="q" style="flex:1">Payment links are part of every paid plan. Fill it in here; saving asks for the plan.</span>${planDoor()}</div>`}
 ${K.input({ id: `${P}pay-link`, label: 'Payment link', placeholder: 'Paste your provider’s checkout link' })}
 ${K.input({ id: `${P}pay-label`, label: 'Label (optional)', placeholder: 'Main account' })}
-<div class="q">Recognised providers publish at once; anything else publishes after a review.</div></div>`,
+<div class="q">A recognised provider needs no review; anything else is reviewed first.</div></div>`,
 )}`,
   [`${P}pay-no`, `${P}pay-qr`, `${P}pay-link`].map((src, i) => K.view(`${P}pay-kind`, PAY_KINDS[i], paySave(i, src), i === 0)).join(''),
 );
@@ -876,7 +877,7 @@ ${K.tpl(`${P}song-tpl`, K.item(row({ t: '{{v}}', s: 'Your own · not in the libr
 
 // ───────── Your segments, and Questions for the couple ─────────
 const seg = (t, s) => K.item(row({ t, s, e: a(btn('Stop offering'), K.remove('Stopped offering. Kept, not deleted.')) }));
-const ask = (t, s) => K.item(row({ t, s, e: a(btn('Stop asking'), K.remove('Stopped asking. Kept, not deleted.')) }));
+const ask = (t, s) => K.item(`<div class="row"><div class="t"><b style="white-space:normal">${t}</b><span>${s}</span></div>${a(btn('Stop asking'), K.remove('Stopped asking. Kept, not deleted.'))}</div>`);
 const activitiesPanel = sheet(
   'activities',
   'Your segments',
@@ -891,7 +892,7 @@ ${K.input({ id: `${P}seg-in`, label: 'Segment name', placeholder: 'What happens,
 <div>${a(btn('Add segment', { icon: 'plus', rank: 'main' }), K.add(`${P}segs`, `${P}seg-in`, `${P}seg-tpl`), 'data-at="end"', hint('Segment added'))}</div>
 <div class="lab">Questions for the couple · ${K.count(`${P}asks`)}</div>
 ${K.list(`${P}asks`, [ask('Any guests with food allergies?', 'Hint: nuts, shellfish, halal'), ask('Who is our contact on the day?', 'Hint: a name and a mobile number')], { emptyWord: 'You are not asking anything yet.' })}
-${K.tpl(`${P}ask-tpl`, K.item(row({ t: '{{v}}', s: 'Yours', e: a(btn('Stop asking'), K.remove('Stopped asking. Kept, not deleted.')) })))}
+${K.tpl(`${P}ask-tpl`, ask('{{v}}', 'Yours'))}
 <div class="rowf">${flexIn(K.input({ id: `${P}ask-in`, placeholder: 'Write your own question', enter: `${P}ask-go` }))}${a(btn('Add question', { icon: 'plus' }), `id="${P}ask-go"`, K.add(`${P}asks`, `${P}ask-in`, `${P}ask-tpl`), 'data-at="end"')}</div>`,
 );
 

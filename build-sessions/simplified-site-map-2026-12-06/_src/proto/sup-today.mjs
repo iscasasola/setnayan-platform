@@ -152,7 +152,7 @@ const THREADS = [
   { k: 'cp', c: CP, who: 'Carmina', unread: false, stage: 'booked',
     last: inl(G_FEE, '<b>Your turn</b> · confirm the reservation fee', 'Their turn · second payment due Dec 9', '<b>Your turn</b> · confirm the reservation fee', 'Their turn · they send the receipt again'),
     pin: `${turn(inl(G_FEE, '<b>Your turn</b> · confirm the reservation fee', 'Their turn · second payment due Dec 9', '<b>Your turn</b> · confirm the reservation fee', 'Their turn · they send the receipt again'))}
-<div class="card" style="flex:none;padding:6px 14px">${kv('Paid', `${K.peso(CP.paid)} of ${K.peso(CP.agreed)}`)}${kv('Next', `Second payment · ${K.peso(S.money.nextDue)} · Dec 9`)}</div>${feeCard}`,
+<div class="card" style="flex:none;padding:6px 14px">${kv('Paid', `${K.peso(CP.paid)} of ${K.peso(CP.agreed)}`)}</div>${feeCard}`,
     extra: `<div hidden>${K.input({ id: `${P}-rcpt-src`, value: 'Reservation fee' })}</div>${K.tpl(`${P}-rcpt-tpl`, chatCard('Receipt', `<b>{{v}}</b><div>${kv('Amount', K.peso(CP.paid))}${kv('Payment', st('Confirmed by you', 'ok'))}</div>`, true))}`,
     versions: [['Version 1', 'Sent Oct 1 · accepted Oct 2', CP.agreed, st('Accepted', 'ok')]],
     msgs: [
@@ -220,8 +220,8 @@ const thread = (t) => ({
 
 // The ＋ tray, "Add to chat" (lib/chat-plus.ts `supplierPlusRows`, in its order): tiles two across, the quote first and full
 // width, a shut tile drawn with its lock and its reason. A tile drops its card into the chat.
-const tile = (icon, t, { s = '', wide = false, shut = '', act = [] } = {}) =>
-  a(`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:56px${wide ? ';grid-column:1/-1' : ''}${shut ? ';opacity:.5' : ''}">${ic(shut ? 'lock' : icon)}<span style="display:flex;flex-direction:column;min-width:0;flex:1"><b>${t}</b>${shut || s ? `<span class="q">${shut || s}</span>` : ''}</span>${!shut && wide ? ic('chevron-right', 18) : ''}</div>`, ...act);
+const tile = (icon, t, { s = '', wide = false, shut = '', more = false, act = [] } = {}) =>
+  a(`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:56px${wide ? ';grid-column:1/-1' : ''}${shut ? ';opacity:.5' : ''}">${ic(shut ? 'lock' : icon)}<span style="display:flex;flex-direction:column;min-width:0;flex:1"><b>${t}</b>${shut || s ? `<span class="q">${shut || s}</span>` : ''}</span>${!shut && wide && more ? ic('chevron-right', 18) : ''}</div>`, ...act);
 const TOOLS = [
   { key: 'offer', t: 'Drop an offer', kind: 'Offer', icon: 'badge-percent', needs: 'quote', state: (c) => st(`${c.n} can apply it with one tap`, 'acc') },
   { key: 'plan', t: 'Payment plan', kind: 'Payment plan', icon: 'banknote', state: waiting },
@@ -240,13 +240,14 @@ const tray = (t) => {
   const back = line(a(btn('Back', { icon: 'arrow-left' }), K.next(g, 1)));
   const quoteTile = t.stage === 'booked'
     ? tile('receipt-text', 'Change quote', { wide: true, shut: 'Booked at this quote · propose a change order on their Schedule' })
-    : tile('receipt-text', t.stage === 'asked' ? 'Make a quote' : 'Change quote', { wide: true, s: 'Your service cards and offers go in here', act: [K.next(g, 3)] });
+    : tile('receipt-text', t.stage === 'asked' ? 'Make a quote' : 'Change quote', { wide: true, more: true, s: 'Your service cards and offers go in here', act: [K.next(g, 3)] });
   const toolTile = (x) => {
     if (x.key === 'photos') return tile('paperclip', 'Photos &amp; files', { act: [noFiles] });
     if (x.key === 'camera') return tile('camera', 'Camera', { act: [noFiles] });
     if (x.needs === 'quote' && t.stage !== 'quoted') return tile(x.icon, x.t, { shut: t.stage === 'asked' ? 'After your first quote' : 'Booked at this quote' });
-    if (x.needs === 'booking' && t.stage !== 'booked') return tile(x.icon, x.t, { shut: 'After booking' });
-    return tile(x.icon, x.t, { act: [K.add(MSGS(t.k), words, tplOf(x.key)), K.close(), K.toast(`${plain(x.t).replace('&', 'and')} sent`)] });
+    if (x.needs === 'booking' && t.stage !== 'booked') return tile(x.icon, x.t, { shut: 'After booking', wide: x.key === 'form' });
+    if (x.key === 'payment' && t.c.agreed === t.c.paid) return tile(x.icon, x.t, { shut: 'Paid in full' });
+    return tile(x.icon, x.t, { wide: x.key === 'form', act: [K.add(MSGS(t.k), words, tplOf(x.key)), K.close(), K.toast(`${plain(x.t).replace('&', 'and')} sent`)] });
   };
   const quoteView = (service) => K.view(`${P}-q-${t.k}`, service, col(
     card(kv(service, K.peso(CARD_TOTAL[service])), kv('Good until', 'Dec 20 · 14 days'), kv('<b>Total</b>', K.peso(CARD_TOTAL[service]))),
@@ -265,8 +266,8 @@ const tray = (t) => {
     body: [
       K.step(g, 1, col(
         K.input({ id: words, label: 'Say it in a few words, then pick a tile', placeholder: 'Can we meet on Dec 8 at 3 PM?' }),
-        `<div class="g2" style="gap:8px">${quoteTile}${TOOLS.map(toolTile).join('')}${tile('puzzle', 'Share from your widgets', { wide: true, s: 'A cake, a layout, a timeline, a script, a playlist', act: [K.next(g, 2)] })}${
-          t.versions.length ? tile('history', 'Every version', { wide: true, s: 'The quote’s full history', act: [K.next(g, 4)] }) : tile('history', 'Every version', { wide: true, shut: 'After your first quote' })}</div>`,
+        `<div class="g2" style="gap:8px">${quoteTile}${TOOLS.map(toolTile).join('')}${tile('puzzle', 'Share from your widgets', { wide: true, more: true, s: 'A cake, a layout, a timeline, a script, a playlist', act: [K.next(g, 2)] })}${
+          t.versions.length ? tile('history', 'Every version', { wide: true, more: true, s: 'The quote’s full history', act: [K.next(g, 4)] }) : tile('history', 'Every version', { wide: true, shut: 'After your first quote' })}</div>`,
         drops.map((x) => K.tpl(tplOf(x.key), chatCard(x.kind, `<b>{{v}}</b>${x.state(t.c)}`, true))).join(''),
       )),
       K.step(g, 2, col(back, '<b class="h2">Share from your widgets</b>', q('None of your widgets can be shared yet. Add Run of show or Emcee script to your Shop from the Toolkit.'), line(a(btn('Open the Store', { icon: 'store' }), K.go('sup:Shop'))))),
@@ -276,7 +277,7 @@ const tray = (t) => {
   };
 };
 
-const chatRow = (t) => K.item(a(row({ lead: av(t.c.n), t: t.c.n, s: `${t.c.s} · ${t.last}`, e: a(ib('archive'), K.remove('Archived'), label('Archive')) }), K.open(threadOf(t.k))), { s: t.unread ? 'unread' : 'read' });
+const chatRow = (t) => K.item(a(row({ lead: av(t.c.n), t: t.c.n, s: `${t.c.s} · ${t.last.replace(/<(\/?)b>/g, '<$1strong>')}`, e: a(ib('archive'), K.remove('Archived'), label('Archive')) }), K.open(threadOf(t.k))), { s: t.unread ? 'unread' : 'read' });
 const unreadFirst = THREADS.filter((t) => t.unread);
 const chatList = {
   id: 'sup-chats', kind: 'rise', tab: 'Today', title: 'Chats', sub: `${SHOP.n} · one chat per event`,

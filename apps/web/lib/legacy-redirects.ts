@@ -115,10 +115,20 @@ const FIXED: readonly (readonly [from: string, to: string])[] = [
   // 🗞✂ The supplier-side Real Stories stub, retired with Real Stories (owner 2026-11-16, DECISION_LOG "THE BLOG AND
   // REAL STORIES ARE RETIRED" + "RETIRED ADDRESSES FORWARD").
   ['/vendor-dashboard/real-stories', '/vendor-dashboard'],
+  // ⏳ The pre-launch waitlist ("We're live, no waitlist"), reachable only from the sitemap — owner 2026-12-06 (consolidation
+  // audit § 2.7): it forwards to the start of planning, and its sitemap row is gone.
+  ['/waitlist', '/start'],
   // 🧮 The pricing questionnaire (25 Oct) — owner 2026-12-06, verbatim: "remove pricing quiz". /pricing alone shows the
   // plans, each with its PlanBuyCta door.
   ['/pricing/plan', '/pricing'],
 ];
+
+/**
+ * 🪑 THE OLD TABLE FINDER (owner 2026-12-06, consolidation audit § 2.10). `/[slug]/find-my-table` (23 Jul) drew the same
+ * seat on the same `WayfindingMap` as `/[slug]/find-seat` (27 Sep redesign); its page is gone and every printed or shared
+ * link lands on find-seat in one hop. The slug is the guest Event Hub's own segment, so the pattern is the whole path.
+ */
+const FIND_MY_TABLE_RE = /^\/([a-z0-9][a-z0-9-]{0,79})\/find-my-table$/;
 
 /**
  * Paths whose QUERY is carried over, because the destination reads it. The
@@ -342,6 +352,7 @@ export const LEGACY_REDIRECT_OLD_PATHS: readonly string[] = [
   ...RETIRED_TREES.flatMap(([from]) => [from, `${from}/<anything>`]),
   '/blog',
   '/blog/<anything>',
+  '/<slug>/find-my-table',
   '/admin/event-types/<type>/categories',
   '/admin/event-types/<type>/profile',
   '/admin/event-types/<type>/onboarding',
@@ -374,6 +385,9 @@ export function legacyRedirectTarget(pathname: string, search = ''): string | nu
 
   const root = EVENT_ROOT_RE.exec(path);
   if (root) return search ? oldPapicCardTarget(root[1]!, search) : null;
+
+  const findTable = FIND_MY_TABLE_RE.exec(path);
+  if (findTable) return `/${findTable[1]}/find-seat`;
 
   const et = EVENT_TYPE_PAGE_RE.exec(path);
   if (et) return `/admin/categories?list=event-types&open=${et[1]}`;

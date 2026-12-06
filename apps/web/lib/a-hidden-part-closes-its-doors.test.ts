@@ -71,9 +71,8 @@ test("3 · the part's own page takes the exit it already had", () => {
   // Find your seat: back to the event's page, before any table is read.
   const FIND = src('app/[slug]/find-seat/page.tsx');
   assert.match(FIND, /if \(await partDoorHidden\(admin, event\.event_id, 'seat'\)\) redirect\(`\/\$\{slug\}`\);/);
-  const MINE = src('app/[slug]/find-my-table/page.tsx');
-  assert.match(MINE, /if \(await partDoorHidden\(admin, event\.event_id, 'seat'\)\) redirect\(`\/\$\{slug\}`\);\s*if \(!\(await guestsMaySeeSeatsFor\(/);
-  for (const [name, page] of [['find-seat', FIND], ['find-my-table', MINE]] as const) {
+  // (find-my-table left 6 Dec 2026: it forwards to find-seat — lib/legacy-redirects.ts.)
+  for (const [name, page] of [['find-seat', FIND]] as const) {
     const gate = page.indexOf("partDoorHidden(admin, event.event_id, 'seat')");
     const read = page.search(/\.from\('(seating_tables|event_tables|table_assignments|guests)'\)/);
     assert.ok(read === -1 || gate < read, `${name}: a table or a guest is read before the door is asked`);

@@ -259,7 +259,6 @@ export const ROUTE_RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'vendor',
   'vendor-dashboard',
   'vendor-invite',
-  'waitlist',
   'wall',
   'web-only',
   // <<< END GENERATED ROUTE SLUGS

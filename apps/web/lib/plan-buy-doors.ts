@@ -7,7 +7,7 @@
  * Ultra, each with its drawer). Every public door — /pricing, the front door — leads THERE, through
  * the "Add to an event" picker the service pages already use. Nothing here holds a price or a credit count.
  */
-import { PLAN_PRICE_CODES } from './event-plans';
+import { EVENT_PLAN_NAMES, PLAN_PRICE_CODES } from './event-plans';
 import { routes } from './routes';
 
 export type PlanKey = keyof typeof PLAN_PRICE_CODES;
@@ -15,7 +15,7 @@ export type PlanKey = keyof typeof PLAN_PRICE_CODES;
 export const PLAN_KEYS: readonly PlanKey[] = Object.keys(PLAN_PRICE_CODES) as PlanKey[];
 
 /** The plan's own words on a door ("Event Ultra"). */
-export const PLAN_NAME: Readonly<Record<PlanKey, string>> = { plus: 'Event Plus', pro: 'Event Pro', ultra: 'Event Ultra' };
+export const PLAN_NAME: Readonly<Record<PlanKey, string>> = EVENT_PLAN_NAMES;
 
 export function isPlanKey(v: unknown): v is PlanKey {
   return typeof v === 'string' && (PLAN_KEYS as readonly string[]).includes(v);

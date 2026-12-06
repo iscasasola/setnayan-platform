@@ -1,11 +1,12 @@
 import { RoomFooter } from '../_components/room-footer';
+import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { EventHubHeaderBrand, EventSetnayanMarkLine } from '../_components/event-setnayan-mark';
 import { loadRoomLinks } from '../_lib/room-links.server';
 import { partDoorHidden } from '../_lib/part-door.server';
 import type { RoomLink } from '../_lib/room-links';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeft, DoorOpen, MapPin, Users } from 'lucide-react';
+import { DoorOpen, MapPin, Users } from 'lucide-react';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { withSchemaRetry } from '@/lib/read-retry';
@@ -798,13 +799,7 @@ function BackLink({ slug }: { slug: string }) {
   // cookie when the QR was scanned through it; this is just navigation.
   return (
     <div className="text-center">
-      <Link
-        href={`/${slug}`}
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-ink/5 px-3 py-1.5 text-xs font-medium text-ink/70 hover:bg-ink/10 hover:text-ink"
-      >
-        <ArrowLeft aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-        Back to your invitation
-      </Link>
+      <OpenMyInvitation slug={slug} />
     </div>
   );
 }

@@ -40,9 +40,8 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchGuestsByEventMeasured, unmeasuredGuests } from '@/lib/guests';
 import { moneyReadsAllOk, type EventMoney } from '@/lib/budget-truth';
-import { readBudgetLiveSummary } from '@/lib/budget-live-read';
+import { readEventToPay } from '@/lib/event-to-pay.server';
 import { homeFacts, type HomeMoneyRead } from '@/lib/home-facts';
-import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { aiStatus, HOME_PAID_SKU, homeGuestsRead, homeServices, nikahStatus, pickHomeNext } from '@/lib/home-first-screen';
 import { homePaidFacts } from '@/lib/home-paid-services';
 import { ADD_ONS } from '@/lib/add-ons-catalog';
@@ -165,9 +164,8 @@ export function startEventTodayReads(
   // 📱 Paid / Still owing — the SAME figures the Budget page's tiles print, asked only of a viewer the budget is shared
   // with (`resolveBudgetVisibility`, before any money read). `null` = not measured ("—", never ₱0); `hidden` = not shared.
   const moneyRead = (async (): Promise<{ now: HomeMoneyRead; guard: EventMoney | null }> => {
-    const access = await resolveBudgetVisibility(supabase, eventId, userId).catch(() => null);
-    if (!access?.mayRead) return { now: 'hidden', guard: null };
-    const read = await readBudgetLiveSummary(supabase, eventId, {
+    // 🔢 "To pay" is ONE number (owner 6 Dec 2026): the Suppliers tab asks the same reader (`readEventToPay`).
+    const read = await readEventToPay(supabase, eventId, userId, {
       onSnapshotError: (err: unknown) =>
         logQueryError(
           'EventHome (fetchBudgetSnapshot threw)',
@@ -176,10 +174,7 @@ export function startEventTodayReads(
           'graceful_degrade',
         ),
     });
-    return {
-      now: read.summary ? { paid: read.summary.paid, owing: read.summary.remaining } : null,
-      guard: read.money,
-    };
+    return { now: read.now, guard: read.money };
   })();
 
   // 🕌 Nikah imam designation (Muslim track) — the Nikah essentials' one reader. Only runs for muslim events.

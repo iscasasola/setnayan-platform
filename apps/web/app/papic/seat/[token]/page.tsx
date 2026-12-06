@@ -1,7 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { CircleAlert } from 'lucide-react';
-import { DoorShell } from '@/app/_components/door/door-shell';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { createClient } from '@/lib/supabase/server';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -91,18 +90,12 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
 
   if (seat.revoked_at) {
     return (
-      <DoorShell
-        tone="dead_end"
-        eyebrow={
-          <>
-            <CircleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Photo-crew seat
-          </>
-        }
+      <LinkNotActive
         title="This seat was reissued."
-        sub="The host handed this seat to someone else. Ask them for a fresh claim link if you'd still like to shoot."
-      >
-      </DoorShell>
+        broke="The host handed this seat to someone else."
+        survived="Photos you already took are kept."
+        todo="Ask the host for a fresh claim link if you'd still like to shoot."
+      />
     );
   }
 

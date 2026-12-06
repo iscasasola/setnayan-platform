@@ -335,6 +335,7 @@ import {
   addDivider,
   addVenueDoor,
   doorIsShared,
+  freeDoorSpots,
   legacyDoorColumns,
   moveDivider,
   doorsClash,
@@ -353,6 +354,7 @@ import {
   venuePartZonesPct,
   venueRoomsOf,
   type VenuePartsState,
+  type VenueDoor,
   type VenueRooms,
 } from '@/lib/seat-plan-engine';
 import { SeatPlanPortal } from './seat-plan-slots';
@@ -5369,6 +5371,62 @@ export function SeatingEditor({
     if (hit) return showRejectDrop(hit, true);
     commitVparts(next);
   };
+  /* 🚇 A TUNNEL, FROM A DOOR OR ON OPEN WALL (owner 6 Dec 2026: *"on the door they can tap to link a tunnel or if there
+     are no doors add a tunnel on an open space"*).
+     · `doorId` — the door's own "Add tunnel": the tunnel leads to THAT door (a Service door becomes a Main door — guests
+       walk through it — and the plan says so).
+     · `null` — Add › Tunnel: a free Main door first; with none, a NEW door stands at the open spot on the hall's walls
+       with the most clear floor, and the tunnel leads to it — the door and the tunnel in one change (one Undo).
+     Either way the side and length are the longest clear floor in front of the door, up to the standard 6 m. */
+  const addTunnelAt = (doorId: string | null) => {
+    const cur = vpartsRef.current;
+    const rooms = vroomsNow();
+    const tunnelFor = (d: VenueDoor, doors: VenueDoor[]) => {
+      let best: VenuePartsState['tunnels'][number] | null = null;
+      for (const side of doorIsShared(rooms, d) ? (['out', 'in'] as const) : (['in'] as const)) {
+        const t = { id: newVpId('tunnel'), doorId: d.id, side, widthM: TUNNEL_M.standardWidth, lengthM: Math.min(TUNNEL_M.standardLength, tunnelMaxLengthM(rooms, d, { side })) };
+        while (t.lengthM >= TUNNEL_M.minLength && vpartsCoverTable({ ...cur, doors, tunnels: [...cur.tunnels, t] })) t.lengthM -= 0.5;
+        if (t.lengthM >= TUNNEL_M.minLength && (!best || t.lengthM > best.lengthM)) best = t;
+      }
+      return best;
+    };
+    const commitTunnel = (doors: VenueDoor[], t: VenuePartsState['tunnels'][number], words: string | null) => {
+      commitVparts({ ...cur, doors, tunnels: [...cur.tunnels, t] });
+      const short = t.lengthM < TUNNEL_M.standardLength ? `It starts ${t.lengthM} m long: that is the clear floor in front of that door.` : null;
+      const say = [words, short].filter(Boolean).join(' ');
+      if (say) setNotice(say);
+      return selectMarker('vpart', vpKey({ kind: 'tunnel', id: t.id }));
+    };
+    if (doorId) {
+      const d = cur.doors.find((x) => x.id === doorId);
+      if (!d) return;
+      const had = cur.tunnels.find((t) => t.doorId === d.id);
+      if (had) return selectMarker('vpart', vpKey({ kind: 'tunnel', id: had.id }));
+      const main: VenueDoor = d.kind === 'main' ? d : { ...d, kind: 'main' };
+      const doors = cur.doors.map((x) => (x.id === d.id ? main : x));
+      const t = tunnelFor(main, doors);
+      if (!t) return sayRefused('No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      return commitTunnel(doors, t, d.kind === 'main' ? null : 'It is a Main door now: guests walk through the tunnel to it.');
+    }
+    // The free Main door with the longest clear floor.
+    let best: VenuePartsState['tunnels'][number] | null = null;
+    for (const d of cur.doors) {
+      if (d.kind !== 'main' || cur.tunnels.some((t) => t.doorId === d.id)) continue;
+      const t = tunnelFor(d, cur.doors);
+      if (t && (!best || t.lengthM > best.lengthM)) best = t;
+    }
+    if (best) return commitTunnel(cur.doors, best, null);
+    // No free door: a new one on open wall, where the floor in front is clearest (the first full-length spot wins).
+    let pick: { door: VenueDoor; t: VenuePartsState['tunnels'][number] } | null = null;
+    for (const spot of freeDoorSpots(rooms, cur.doors, newVpId('door'))) {
+      const doors = [...cur.doors, spot];
+      const t = tunnelFor(spot, doors);
+      if (t && (!pick || t.lengthM > pick.t.lengthM)) pick = { door: spot, t };
+      if (pick && pick.t.lengthM >= TUNNEL_M.standardLength) break;
+    }
+    if (!pick) return sayRefused('No open wall with clear floor for a tunnel. Clear some floor beside a wall first.');
+    return commitTunnel([...cur.doors, pick.door], pick.t, 'A door was added for it on open wall: move it along the wall from the door’s bar.');
+  };
   const addVpart = (k: 'door' | 'divider' | 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss') => {
     const cur = vpartsRef.current;
     const rooms = vroomsNow();
@@ -5386,23 +5444,7 @@ export function SeatingEditor({
       setNotice('Section divider added. Name the sections in Room size.');
       return selectMarker('vpart', vpKey({ kind: 'divider', id }));
     }
-    if (k === 'tunnel') {
-      const free = cur.doors.filter((d) => d.kind === 'main' && !cur.tunnels.some((t) => t.doorId === d.id));
-      if (free.length === 0) return sayRefused('A tunnel leads to a Main door. Add a door first.');
-      // The door and side with the longest clear floor, up to the standard 6 m.
-      let best: VenuePartsState['tunnels'][number] | null = null;
-      for (const d of free) {
-        for (const side of doorIsShared(rooms, d) ? (['out', 'in'] as const) : (['in'] as const)) {
-          const t = { id: newVpId('tunnel'), doorId: d.id, side, widthM: TUNNEL_M.standardWidth, lengthM: Math.min(TUNNEL_M.standardLength, tunnelMaxLengthM(rooms, d, { side })) };
-          while (t.lengthM >= TUNNEL_M.minLength && vpartsCoverTable({ ...cur, tunnels: [...cur.tunnels, t] })) t.lengthM -= 0.5;
-          if (t.lengthM >= TUNNEL_M.minLength && (!best || t.lengthM > best.lengthM)) best = t;
-        }
-      }
-      if (!best) return sayRefused('No door has clear floor for a tunnel. Clear the floor in front of a Main door first.');
-      commitVparts({ ...cur, tunnels: [...cur.tunnels, best] });
-      if (best.lengthM < TUNNEL_M.standardLength) setNotice(`It starts ${best.lengthM} m long: that is the clear floor in front of that door.`);
-      return selectMarker('vpart', vpKey({ kind: 'tunnel', id: best.id }));
-    }
+    if (k === 'tunnel') return addTunnelAt(null);
     if (k === 'standing' || k === 'coffee' || k === 'chair') {
       // In the second room when there is one (the Foyer's high tables, its lounge), else the hall's middle; the first
       // free spot. A coffee table or a chair is the same part with its kind (`floorPieceOf`).
@@ -8326,6 +8368,7 @@ export function SeatingEditor({
               onChange={changeVparts}
               onRefuse={sayRefused}
               onAddStanding={addStandingBeside}
+              onAddTunnel={addTunnelAt}
             />
             {removeBtn}
             {doneBtn}

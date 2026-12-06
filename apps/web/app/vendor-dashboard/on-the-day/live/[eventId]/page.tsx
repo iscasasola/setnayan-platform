@@ -33,6 +33,7 @@ import { entourageSheet } from '@/lib/supplier-march';
 import { EventDayBody } from './_components/event-day-body';
 import { HubToolPanels, hubToolModules } from './_components/hub-tools/hub-tool-panels';
 import { EventHubAnnounce, EventHubScanner } from './_components/event-hub-views';
+import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
 import { eventHubViewOf } from '@/lib/event-hub-views';
 import { readEventScanServices } from '@/lib/supplier-scan.server';
 import { hubDayWords, hubHref } from '@/lib/hub-events';
@@ -392,7 +393,11 @@ export default async function VendorOnTheDayLivePage({
       }
       otherView={
         view === 'scanner' ? (
-          <EventHubScanner eventId={eventId} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+          <>
+            {/* 📶 R15 — Ready, New shot and Done grey to "Needs internet" with no signal; scans themselves are kept. */}
+            <NeedsInternetGuard />
+            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+          </>
         ) : view === 'announce' ? (
           <EventHubAnnounce eventId={eventId} run={run} enabled={announceOn} recent={recent} />
         ) : null

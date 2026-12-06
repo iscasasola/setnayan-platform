@@ -80,6 +80,9 @@ const SCAN_ANSWERS: Record<string, ScanAnswer> = {
   'souvenir-desk': { outcome: 'already', number: null },
   not: { outcome: 'not_guest' },
   nosignal: { outcome: 'no_signal' },
+  // 📶 No signal, kept on the phone (the offline queue) — and the same guest again for the same service.
+  kept: { outcome: 'kept', waiting: 3 },
+  'kept-again': { outcome: 'kept_again' },
   first: { outcome: 'claimed', number: 42, claimed: 42, total: 118, name: 'Ana' },
   name: { outcome: 'claimed', number: 42, claimed: 42, total: 118, name: 'Ana Reyes' },
   ordered: { outcome: 'ordered', number: 42 },

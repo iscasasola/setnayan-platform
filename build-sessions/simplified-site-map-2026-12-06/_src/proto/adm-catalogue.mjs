@@ -2,7 +2,8 @@
 // card per group) and the three merged pages behind its cards. Each merged page is ONE page with ONE What dropdown:
 //   Services (/admin/categories)             · Supplier categories · Event types · Religions · Hub tools · Requests · Budget benchmarks
 //   Studio (/admin/studio)                   · every content library that folds in, plus its own Fabric types and Makers
-//   How the app finds things (/admin/ugat)   · Menus & icons · Onboarding · Search memory · AI brain (old) · Screens
+//   How the app finds things (/admin/ugat)   · Menus & icons · Onboarding · Search memory · AI brain (old); its Entity map
+//   (/admin/ugat/map, a full-screen tool) holds the map, the Screens map (pick an area, search its screens) and the tables.
 // A card switches the tab to that page (a view of the tab's home); the arrow beside the page name returns to the landing.
 // Shipped pages read: catalogue · categories (+ requests, requests/[requestId]) · budget-planner · studio and its surfaces ·
 // background-videos · hub-music · website · website-media · moodboard-library · reveal-studio · songs · recaps · real-stories ·
@@ -463,29 +464,60 @@ const brainView = col(
   note('02 · Regional Pricing Benchmarks · 03 · Seasonal Weather Reference · 05 · Legal &amp; BIR Reference · 07 · Supplier Decision Logic · 08 · Budget Allocation Reference'),
 );
 
-const SCREENS = [
-  ['/dashboard/[eventId]/guests', 'Host · 4 ways in · 2 phone menu', 'connected'],
-  ['/dashboard/[eventId]/budget', 'Host · 3 ways in · 1 phone menu', 'connected'],
-  ['/dashboard/[eventId]/print', 'Host · no way in found in the code', 'nodoor'],
-  ['/dashboard/[eventId]/studio', 'Host · forwards to another page', 'stub'],
-  ['/[slug]/seat', 'Guest · 2 ways in', 'connected'],
-  ['/[slug]/gifts', 'Guest · 1 way in', 'connected'],
-  ['Supplier console › Clients', 'Supplier · 3 ways in · 1 phone menu', 'connected'],
-  ['Supplier console › Service cards', 'Supplier · 2 ways in · 1 phone menu', 'connected'],
+// The screens map: every page, grouped by area (Host app · Guest app · Supplier app · Sign-in & onboarding · Public site), with
+// its ways in. It lives inside the entity map (the rise below), so one place claims it.
+const AREAS = [
+  ['Host app', 'host', [
+    ['/dashboard/[eventId]/print', 'No way in found in the code', 'nodoor'],
+    ['/dashboard/[eventId]/guests', '4 ways in · 2 phone menu', 'connected'],
+    ['/dashboard/[eventId]/budget', '3 ways in · 1 phone menu', 'connected'],
+    ['/dashboard/[eventId]/suppliers', '3 ways in · 1 phone menu', 'connected'],
+    ['/dashboard/[eventId]/studio', 'Forwards to another page', 'stub'],
+  ]],
+  ['Guest app', 'guest', [
+    ['/[slug]', 'The Event Hub link · 2 ways in', 'connected'],
+    ['/[slug]/seat', '2 ways in', 'connected'],
+    ['/[slug]/find-seat', '1 way in', 'connected'],
+    ['/[slug]/gifts', 'E-Gifts · 1 way in', 'connected'],
+  ]],
+  ['Supplier app', 'sup', [
+    ['/vendor-dashboard/insights/export', 'No way in found in the code', 'nodoor'],
+    ['/vendor-dashboard/clients', '3 ways in · 1 phone menu', 'connected'],
+    ['/vendor-dashboard/clients/[eventId]', '2 ways in', 'connected'],
+    ['/vendor-dashboard/service-cards', '2 ways in · 1 phone menu', 'connected'],
+  ]],
+  ['Sign-in &amp; onboarding', 'onb', [
+    ['/sign-in', '5 ways in', 'connected'],
+    ['/onboarding/wedding', '2 ways in', 'connected'],
+    ['/onboarding/start', 'Forwards to another page', 'stub'],
+  ]],
+  ['Public site', 'pub', [
+    ['/explore', '6 ways in', 'connected'],
+    ['/explore/compare', '1 way in', 'connected'],
+    ['/for-suppliers', '3 ways in', 'connected'],
+    ['/articles', '2 ways in', 'connected'],
+  ]],
 ];
 const SCR_ST = { connected: st('connected', 'ok'), nodoor: st('no door', 'warn'), stub: st('legacy stub', 'q') };
-const scrStat = (l, where) => `<div><div class="lab">${l}</div><div class="h2">${K.count(`${P}screens`, where)}</div></div>`;
+const scrStat = (list, l, where) => `<div><div class="lab">${l}</div><div class="h2">${K.count(list, where)}</div></div>`;
+const areaView = ([name, key, screens], i) => {
+  const L = `${P}scr-${key}`;
+  return K.view(`${P}area`, plain(name), col(
+    `<div class="card pad"><div class="eq">${scrStat(L, 'Screens', '')}${scrStat(L, 'Connected', 'connected')}${scrStat(L, 'No door', 'nodoor')}${scrStat(L, 'Stubs', 'stub')}</div></div>`,
+    K.search(L, `Search the ${plain(name)} screens`),
+    K.list(L, screens.map(([t, s, k]) => K.item(row({ t, s, e: SCR_ST[k] }), { s: k })), { emptyWord: 'No screen matches.' }),
+  ), i === 0);
+};
 const screensView = col(
-  note('Every page of the host, guest and supplier apps, the ways in to each one, and the part of the entity map it belongs to. A page with no door can only be reached by typing its address.'),
-  `<div class="card pad"><div class="eq">${scrStat('Screens', '')}${scrStat('Connected', 'connected')}${scrStat('No door', 'nodoor')}${scrStat('Stubs', 'stub')}</div></div>`,
-  K.search(`${P}screens`, 'Search a screen or an area'),
-  K.list(`${P}screens`, SCREENS.map(([t, s, key]) => K.item(row({ t, s, e: SCR_ST[key] }), { s: key })), { emptyWord: 'No screen matches.' }),
+  note('Every page, the ways in to each one, and the part of the entity map it belongs to. A page with no door can only be reached by typing its address. The unreachable ones come first: they are the fix list.'),
+  pick('Area', K.select({ id: `${P}area-pick`, options: AREAS.map(([n]) => plain(n)), views: `${P}area` })),
+  AREAS.map(areaView),
 );
 
-const UGAT = [['Menus &amp; icons', menusView], ['Onboarding', onboardingView], ['Search memory', memoryView], ['AI brain (old)', brainView], ['Screens', screensView]];
+const UGAT = [['Menus &amp; icons', menusView], ['Onboarding', onboardingView], ['Search memory', memoryView], ['AI brain (old)', brainView]];
 const ugatView = col(
   pageHead('How the app finds things', 'Maps, menus, search and onboarding.', K.select({ id: `${P}ugat-what`, options: UGAT.map(([n]) => plain(n)), views: `${P}ugat` })),
-  `<div class="card rows">${a(row({ t: 'Entity map', s: 'What connects to what: a full-screen tool', lead: iconBox('network'), chev: true }), K.open(`${P}map`))}</div>`,
+  `<div class="card rows">${a(row({ t: 'Entity map', s: 'What connects to what, and every screen’s ways in', lead: iconBox('network'), chev: true }), K.open(`${P}map`))}</div>`,
   UGAT.map(([n, html], i) => K.view(`${P}ugat`, plain(n), html, i === 0)),
 );
 
@@ -512,7 +544,7 @@ const entCard = ([name, table, links, to]) => `<div class="card pad col-g">
 const mapPanel = {
   id: `${P}map`, kind: 'rise', tab: TAB, title: 'Entity map', sub: 'What connects, and what each binding is',
   body: col(
-    K.pills(`${P}mapv`, ['Map', 'Tables']),
+    K.pills(`${P}mapv`, ['Map', 'Screens', 'Tables']),
     K.view(`${P}mapv`, 'Map', col(
       pick('Resolution', K.select({ id: `${P}map-res`, options: ['Entities', 'Joints', 'Fields'], views: `${P}res` })),
       K.view(`${P}res`, 'Entities', mapBlock('The map · nine entity types, a live count on each'), true),
@@ -524,6 +556,7 @@ const mapPanel = {
       pick('Open a type', K.select({ id: `${P}map-ent`, options: ENT.map(([n]) => plain(n)), on: 'Orders & activations', views: `${P}ent` })),
       ENT.map((e) => K.view(`${P}ent`, plain(e[0]), entCard(e), plain(e[0]) === 'Orders & activations')),
     ), true),
+    K.view(`${P}mapv`, 'Screens', screensView),
     K.view(`${P}mapv`, 'Tables', col(
       note('The entity tables. Each opens its live rows, a page at a time.'),
       K.search(`${P}tables`, 'Search suppliers, events, guests, users, orders'),
@@ -546,7 +579,7 @@ const landing = col(
   group('Services', 'Services &amp; events', asking, `${asking} requests waiting · ${K.count(`${P}cats`)} categories`, [`Requests <b style="margin-left:6px">${asking}</b>`, 'Categories', 'Event types', 'Religions', 'Hub tools', 'Budget'], 'Services'),
   group('Studio', 'Templates &amp; media', K.count(`${P}music`), 'music tracks for Event Hubs', [`Event Hub music <b style="margin-left:6px">${K.count(`${P}music`)}</b>`, `Front-door videos <b style="margin-left:6px">${K.count(`${P}bgv`)}</b>`, 'Mood board library', 'Reveal Studio'], 'Studio · Media'),
   group('Studio', 'Stories &amp; social', K.count(`${P}social`, 'failed'), 'No post failed', ['Social queue', 'Recaps', 'Article Spotlights', 'Storytellers'], 'Studio · Stories'),
-  group('How the app finds things', 'How the app finds things', '', 'Entity map · Search · Menus · Onboarding', [], 'How the app finds things'),
+  group('How the app finds things', 'How the app finds things', '', 'Entity map · Screens · Search memory · Menus · Onboarding', [], 'How the app finds things'),
 );
 
 const templates = [

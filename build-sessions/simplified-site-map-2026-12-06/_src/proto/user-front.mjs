@@ -44,7 +44,7 @@ const TYPES = [['Wedding', 'w', 'heart'], ['Debut', 'g', 'crown'], ['Christening
 const SHELF = TYPES.slice(0, 12);
 
 // ═════════ 1 · THE FRONT PAGE ( / ) ═════════
-const heroFront = `<div class="hero"><span class="pl">photo · a wedding walk-out</span><div class="kick">Setnayan</div><h1>The home of every Filipino celebration.</h1><p>One link for your whole event: your guests, your suppliers, your photos — from the first idea to the memories.</p></div>`;
+const heroFront = `<div style="flex:none"><div class="hero"><span class="pl">photo · a wedding walk-out</span><div class="kick">Setnayan</div><h1>The home of every Filipino celebration.</h1><p>One link for your whole event: your guests, your suppliers, your photos — from the first idea to the memories.</p></div></div>`;
 
 const PLAN_ROWS = [
   ['Free Event', '', 'Free', 'Everything you need to run your event. For everybody.', ['Guest list with no limit, and replies in a tap', 'Seat plan in 2D and 3D', 'Budget, schedule and mood board', 'Find, compare and book suppliers', 'Your Event Hub, with a QR pass for every guest'], 'Free, not a trial.'],
@@ -279,7 +279,7 @@ const featurePage = (f, lang) => {
   const top = f.tryHref ? a(btn(w.tryIt, { rank: 'main', cls: 'web', after: 'arrow-right' }), ...tryDoor(f.slug)) : a(btn(startWord, { rank: 'main', cls: 'web', after: 'arrow-right' }), ...startTo);
   const more = lang === 'en' && sup ? a(btn(`More about ${c.name}`, { rank: 'line', cls: 'web' }), ...FOR_SUPPLIERS) : '';
   const steps = `<div class="card rows">${c.steps.map((s2, i) => `<div class="row" style="align-items:flex-start"><b style="flex:none">${i + 1}</b><div class="t"><span ${WRAP}>${s2}</span></div></div>`).join('')}</div>`;
-  return `<div class="rowf"><span class="lab">${w.features} › ${c.name}</span><span class="sp"></span>${a(btn(w.other, { rank: 'link', icon: 'languages' }), ...featureDoor(f.slug, lang === 'en' ? 'tl' : 'en'))}</div>
+  return `<div class="col-g"><div class="rowf"><span class="lab">${w.features} › ${c.name}</span><span class="sp"></span>${a(btn(w.other, { rank: 'link', icon: 'languages' }), ...featureDoor(f.slug, lang === 'en' ? 'tl' : 'en'))}</div>
 <div class="rowf">${lead(FEAT_ICON[f.icon])}<h2 class="hero-n" style="flex:1;min-width:0">${c.name}</h2></div>${lede(c.line)}<p>${c.answer}</p>${top}${more}
 <div class="shelf" style="overflow-x:auto">${[1, 2, 3].map(() => '<div><div class="ph" style="aspect-ratio:9/16"><span class="pl">screen</span></div></div>').join('')}</div>
 ${lang === 'en' ? `<h3 class="h3" style="margin-top:8px">${w.forWho}</h3><p>${c.forWho}</p>` : ''}
@@ -289,7 +289,7 @@ ${lang === 'en' ? `<h3 class="h3" style="margin-top:8px">${w.different}</h3><div
 ${f.slug === 'marketplace' || f.slug === 'compare' ? a(btn('Find suppliers near you', { rank: 'link', after: 'arrow-right' }), K.go('user:Suppliers')) : ''}` : ''}
 <h3 class="h3" style="margin-top:8px">${w.price}</h3><p><b>${priceLabel(f, lang)}</b></p>
 ${lang === 'en' ? `<h3 class="h3" style="margin-top:8px">${w.faq}</h3><div class="card rows">${c.faq.map((x) => qa(x.q, `<p>${x.a}</p>`)).join('')}</div>` : ''}
-<div class="rowf" style="flex-wrap:wrap;margin-top:8px">${a(btn(startWord, { cls: '' }), ...startTo)}${a(btn(w.pricing, { rank: 'link' }), ...(sup ? FOR_SUPPLIERS : [K.go('user:Pricing')]))}${a(btn(w.features, { rank: 'link' }), K.close())}</div>`;
+<div class="rowf" style="flex-wrap:wrap;margin-top:8px">${a(btn(startWord, { cls: '' }), ...startTo)}${a(btn(w.pricing, { rank: 'link' }), ...(sup ? FOR_SUPPLIERS : [K.go('user:Pricing')]))}${a(btn(w.features, { rank: 'link' }), K.close())}</div></div>`;
 };
 const featureSteps = FEATURES.flatMap((f) => [[f.slug, f.en.name, featurePage(f, 'en')], [`tl-${f.slug}`, f.tl.name, featurePage(f, 'tl')]]);
 
@@ -389,9 +389,9 @@ const termsRow = (on, step) => `<div class="card">${a(`<div class="frow" role="s
 const HOLD = K.toast('Tick the Terms first.');
 const signinSteps = [
   si(1, `${oauth(HOME)}${a(btn('Use email', { icon: 'mail', rank: 'link' }), to('in-email'))}${footLine('New here?', 'Create account', 'new')}`),
-  si('in-email', `${oauth(HOME)}${orLine}${K.input({ id: 'uf-si-email', type: 'email', placeholder: 'Email', required: true, enter: 'uf-si-go' })}${K.input({ id: 'uf-si-pass', type: 'password', placeholder: 'Password', required: true, enter: 'uf-si-go' })}
+  si('in-email', `${oauth(HOME)}${orLine}${K.input({ id: 'uf-si-email', type: 'email', placeholder: 'Email', value: 'name@example.com', required: true, enter: 'uf-si-go' })}${K.input({ id: 'uf-si-pass', type: 'password', placeholder: 'Password', required: true, enter: 'uf-si-go' })}
 <div class="rowf"><div style="flex:1;min-width:0">${K.sw({ label: 'Stay signed in', on: true, id: 'uf-si-stay' })}</div>${a(btn('Forgot password?', { rank: 'link' }), to('forgot'))}</div>
-${a(btn('Continue', { rank: 'main', cls: 'cta' }), 'id="uf-si-go"', K.submit(), HOME)}${lede('A typed sample: name@example.com')}${footLine('New here?', 'Create account', 'new')}`),
+${a(btn('Continue', { rank: 'main', cls: 'cta' }), 'id="uf-si-go"', K.submit(), HOME)}${footLine('New here?', 'Create account', 'new')}`),
   si('new', `${termsRow(false, 'new-ok')}${oauth(HOLD)}${a(btn('Use email', { icon: 'mail', rank: 'link' }), HOLD)}${footLine('Have an account?', 'Sign in', 1)}`),
   si('new-ok', `${termsRow(true, 'new')}${oauth(to('you'))}${a(btn('Use email', { icon: 'mail', rank: 'link' }), to('new-email'))}${footLine('Have an account?', 'Sign in', 1)}`),
   si('new-email', `${termsRow(true, 'new')}${oauth(to('you'))}${orLine}${K.input({ id: 'uf-su-email', type: 'email', placeholder: 'Email' })}${K.input({ id: 'uf-su-pass', type: 'password', placeholder: 'Password, 8+ characters' })}

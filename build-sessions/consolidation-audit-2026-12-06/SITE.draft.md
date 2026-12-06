@@ -54,13 +54,13 @@
 | `/onboarding/wedding` | public | auth | KEEP |  | Wedding onboarding; fewer steps. |
 | `/our-story` | public | marketing | KEEP |  | Brand manifesto; check overlap with /about before keeping both. |
 | `/pa3d` | public | marketing | KEEP |  | Owner-asked imagery page hosting the 3D demo; check overlap with /features/3d-plan. |
-| `/pa3d/try` | public | demo | KEEP |  | Pasteable link to the same 3D demo (no copy). |
+| `/pa3d/try` | public | demo | KEEP |  | Pasteable link to the same 3D demo (no copy). Owner, 6 Dec: stays, updated to the current 3D plan look (drawing first). |
 | `/pakanta` | public | marketing | FORWARD-ONLY | `/features` | Retired product (Music Maker); already forwards. |
 | `/palogo` | public | marketing | FORWARD-ONLY | `/features/logo-maker` | Same feature twice; old DoorwayPage, own canonical. Repoint /monogram too. |
 | `/panood` | public | marketing | MERGE INTO /features/live-watch | `/features/live-watch` | Same feature; move the control-room demo button, then 301. |
 | `/panood/demo/[token]` | public | demo | KEEP |  | QR camera leg of the Live Watch demo. |
 | `/papic` | public | marketing | KEEP |  | Papic product+price page (catalog reads, demo); feature page points here. |
-| `/papic/try` | public | demo | KEEP |  | Pasteable link to the same Papic demo. Owner, 6 Dec: it stays; 5 credits (register face, take a photo, tagged); photos are not saved. |
+| `/papic/try` | public | demo | KEEP |  | Pasteable link to the same Papic demo. Owner, 6 Dec: it stays; 5 credits (register face, take a photo, tagged); each photo goes straight to the phone; Setnayan keeps none. |
 | `/patiktok` | public | marketing | FORWARD-ONLY | `/features` | Retired product; already forwards. |
 | `/pawebsite` | public | marketing | FORWARD-ONLY | `/features/event-hub` | Same feature twice; old DoorwayPage, own canonical. Copy says "site" (word rule). |
 | `/pricing` | public | pricing | KEEP |  | The one couples price page; remove the auto-tour (E2). |
@@ -72,7 +72,7 @@
 | `/samahan` | public | marketing | FORWARD-ONLY | `/features/groups` | Same feature twice; old DoorwayPage, own canonical. Slowest public page. |
 | `/samahan/chat/[threadId]` | public | other | KEEP |  | Signed-in group chat; area mislabelled public (check). |
 | `/samahan/chat/new` | public | other | KEEP |  | Hosts-only new group; signed-out should go to sign-in, not 404. |
-| `/sample` | public | demo | KEEP |  | The one "try it" page (3 personas); off now, so drop its doors. |
+| `/sample` | public | demo | KEEP |  | The one "try it" page (3 personas); its switch is off now. Owner, 6 Dec: stays, updated to the current shell, Event Hub and five-tab event (drawing first). |
 | `/sample/[...rest]` | public | other | KEEP |  | Guard catch-all (stops /sample/* falling into [slug]); not a page. |
 | `/sample/hub/[guestKey]` | public | demo | KEEP |  | Sample guest hub persona; dark until the switch is on. |
 | `/schedule` | public | marketing | FORWARD-ONLY | `/features/schedule` | Same feature twice; old DoorwayPage, own canonical. |

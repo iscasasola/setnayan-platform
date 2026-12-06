@@ -652,6 +652,14 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 
 > These approvals were given in this session. This session cannot push to the specs corpus, so the controller adds each row to `DECISION_LOG.md` as written here.
 
+> **Dark mode applies to every row below (owner, 6 Dec: *"Remember the background for dark mode has a theme"*).** Every approved page is built in dark to `DARK_MODE_STANDARD_2026-11-20.md` and HOUSE_DESIGN_STANDARD K2, whatever its drawing shows:
+> - The page is **flat** (`--color-page`). Only the screen's **top block** carries the family's glow (`--color-band-glow`, lit from the top right, with a faint second light at the bottom left). Cards are one step lighter. There are no shadows and no white surfaces.
+> - **Host and coordinator pages:** the events family, terracotta (glow `#EE8456` + `#CBA766`). The 2 Dec Energy Orange was dropped, and the couple side keeps today's terracotta.
+> - **Supplier pages** (Deep Search): **Luminous Blue Hour** (2 Dec): navy page; glow `#1F5FD6` + `#F2B86B`; cards at the navy + 4/8/12 % white; the values in `supplier-look.css`.
+> - **Admin:** monochrome, no glow. **Guest Event Hub:** never the app's glow.
+> - The 16–17 Nov drawings (batches 1–3) come from before the 20 Nov dark standard. Their dark look is taken from the standard, not from the drawing.
+> - Proof for each build: a 390 px dark screenshot showing the glow on the top block (K2.3).
+
 | Date | Row to add |
 |---|---|
 | 2026-12-06 | ✅ **OWNER — BATCH 1 OF THE OLD PAGES: ALL 11 MEMORIES AND LIVE-STREAM PAGES APPROVED.** Owner picked *"Approve all 11"* on `prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html` (16–17 Nov, a look-only redraw: same page, same words, same order).<br>⇒ Approved pages:<br>· Kept alive `/dashboard/[eventId]/alaala`<br>· Story Assignments `…/alaala/assignments`<br>· Photos to Drive `…/studio/photo-delivery` (its two Sync cards stay)<br>· Thank-You Video `…/memories/thank-you`<br>· Playlist `…/studio/playlist`<br>· Live stream `…/studio/live-studio-control`<br>· Live stream setup, venue check and cameras `…/studio/panood/setup`, `…/setup/venue-check`, `…/cameras`<br>· Memory lane `…/live`<br>· Shared code `…/studio/papic/crew`<br>**Built with:** the 1 Dec event frame and tab order (Today · Guests · Suppliers · Hub · Memories, no count on chat); each back button points where the page lives now (Memories, or Hub › Tools for the services); prices read from `platform_retail_catalog_v2`; the house templates of #8811.<br>The Live stream lock card follows the 🔒 rule (Problem → Solution → preview → price → one button) as drawn. |

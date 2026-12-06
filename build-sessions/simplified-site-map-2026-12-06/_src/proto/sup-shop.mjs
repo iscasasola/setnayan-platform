@@ -344,7 +344,7 @@ const graphRow = ([t, s, on], i) => {
   return K.item(`<div class="row"><div class="t"><b>${t}</b><span>${s}</span><div>${a(st(on ? 'On your Analytics' : 'Not added', on ? 'ok' : 'q'), `id="${sid}"`)}</div></div>${on ? swap(name, off(2), add(1)) : swap(name, add(2), off(1))}</div>`, { s: on ? 'on' : 'off' });
 };
 const TEMPLATES = [
-  ['Payment plans', 'Ready-made ways to split a payment. Change any part.', [['Half to book, half a week before', '2 parts · change any', false], ['Three equal parts', '3 parts · change any', false]]],
+  ['Payment plans', 'Ready-made ways to split a payment. Change any part.', [['Half now, half before', '2 parts · change any', false], ['Three equal parts', '3 parts · change any', false]]],
   ['Availability', 'Ready-made ways your cards book. Change any of it.', [['One booking a day', 'How a card books', true], ['Exact time slots', 'How a card books', false]]],
 ];
 const templateRow = ([t, s, on], id) => {
@@ -431,7 +431,7 @@ ${adds([
   ['A line on your quote', 'The design becomes a line you can price.'],
 ])}
 ${info([['Price', K.price()], ['Free trial', 'Yes, then the price above'], ['Works in', 'Chat · your quote'], ['Suggested for', 'Cake shops'], ['Opens on', 'Pro or Ultra'], ['After', 'Pay by card, GCash or BDO']])}`,
-  has('Pro') ? a(btn(`Buy ${K.price()}`, { icon: 'shopping-bag', rank: 'main', cls: 'cta' }), hint('This would open checkout')) : seePlans,
+  has('Pro') ? a(btn('Buy Cake Maker', { icon: 'shopping-bag', rank: 'main', cls: 'cta' }), hint('This would open checkout')) : seePlans,
 );
 
 // ───────── Badges: every badge, its seven steps and what is left ─────────
@@ -840,7 +840,7 @@ const recommendPanel = sheet(
 ${K.input({ id: `${P}rec-note`, placeholder: 'Add a short note for the couple (optional)' })}
 <div>${a(btn('Suggest', { icon: 'send', rank: 'main' }), hint('Suggested. The couple will see it in their event.'))}</div>
 <div class="lab">Suggest a service we should recommend here</div>
-${K.input({ id: `${P}rec-idea`, placeholder: 'Why would this pair well with your work? (optional)' })}
+${K.input({ id: `${P}rec-idea`, placeholder: 'Why would it pair well with your work?' })}
 <div>${a(btn('Send suggestion'), hint('Thanks. We’ll review your note and get back to you.'))}</div>`,
 );
 
@@ -853,7 +853,7 @@ ${K.list(
   `${P}theft`,
   [
     ['Portfolio photo', 'Flagged Nov 30, 2026', 'Under review', 'warn'],
-    ['Service card photo', 'Flagged Oct 12, 2026', 'Cleared · no theft', 'ok'],
+    ['Service card photo', 'Flagged Oct 12, 2026 · no theft', 'Cleared', 'ok'],
   ].map(([t, s, word, tone]) => K.item(row({ t, s, lead: thumbPh(), e: st(word, tone) }))),
   { emptyWord: 'No reposts flagged. Your work is clean. We’ll keep watching.' },
 )}

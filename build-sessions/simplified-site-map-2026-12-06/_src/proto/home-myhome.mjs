@@ -349,7 +349,7 @@ const askItem = (n) => {
       lead: face(n),
       t: n,
       s: `is trying to add you from your ${S.event} event`,
-      e: `<div class="rowf"><input type="hidden" id="home-ask-${k}-n" value="${n}">${a(btn('Accept', { icon: 'check' }).replace('<span>Accept', `<span id="home-ask-${k}-w">Accept`), label(`Accept ${n}`), K.add('home-people', `home-ask-${k}-n`, 'home-people-tpl'), 'data-at="end"', K.next(`home-ask-${k}`, 2), K.set(`home-ask-${k}-w`, 'Accepted', '', 'done'), hint(`${n} is connected. Find them under No label yet.`))}${a(ib('x'), K.remove(`Declined ${n}`), label(`Decline ${n}`))}</div>`,
+      e: `<div class="rowf"><input type="hidden" id="home-ask-${k}-n" value="${n}">${a(btn('Accept').replace('<span>Accept', `<span id="home-ask-${k}-w">Accept`), label(`Accept ${n}`), K.add('home-people', `home-ask-${k}-n`, 'home-people-tpl'), 'data-at="end"', K.next(`home-ask-${k}`, 2), K.set(`home-ask-${k}-w`, 'Accepted', '', 'done'), hint(`${n} is connected. Find them under No label yet.`))}${a(ib('x'), K.remove(`Declined ${n}`), label(`Decline ${n}`))}</div>`,
     }),
   )}</div>`;
 };

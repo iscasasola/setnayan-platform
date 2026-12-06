@@ -61,7 +61,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'p',
-        text: 'The two or three things that matter most to you both — so name them before you book anything. A budget is also a values exercise. Agree on those few things — perhaps the food, the photos, or a venue you have always dreamed of — and protect their share of the total. Everything else can flex. When something has to give, you trim from the areas you already agreed are less important, rather than arguing about it in a stressful week three months out. This single conversation prevents most of the money tension couples feel, because every later choice is measured against a decision you already made together, calmly, at the start. Hosts pay 0% commission. The price you agree with a supplier is the price you pay.',
+        text: 'The two or three things that matter most to you both — so name them before you book anything. A budget is also a values exercise. Agree on those few things — perhaps the food, the photos, or a venue you have always dreamed of — and protect their share of the total. Everything else can flex. When something has to give, you trim from the areas you already agreed are less important, rather than arguing about it in a stressful week three months out. This single conversation prevents most of the money tension couples feel, because every later choice is measured against a decision you already made together, calmly, at the start. The price you agree with a supplier is the price you pay.',
       },
       {
         type: 'cta',
@@ -217,7 +217,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
           'Borrow décor, signage, and props from recently married friends, and DIY the genuinely simple touches.',
           'Buy your own alcohol where the venue allows, and limit the bar to beer, wine, and one signature drink.',
           'Set your total first, track every deposit, and keep a 10–15% buffer so nothing forces a panic purchase.',
-          'Hosts pay 0% commission. The price you agree is the price you pay.',
+          'Pay your suppliers directly. The price you agree is the price you pay.',
           'Negotiate gently and always in writing, avoid debt, and put any savings toward the honeymoon — not new add-ons.',
         ],
       },
@@ -295,7 +295,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
         // Restructured 2026-12-05: payment plans with due dates are `event_vendor_payment_plan`
         // (saveSelfAddedPaymentPlan / finalizeVendor); logged payments count via logPayment → resolveEventMoney.
         type: 'p',
-        text: 'Record each payment the moment it goes out, tagged to the supplier and the milestone it covers. When you have eight or ten suppliers, each with their own deposit and balance dates, the calendar is where money slips through the cracks — a balance due you forgot, a deposit you cannot remember sending. One record means a single glance tells you your true remaining balance across the whole wedding rather than a guess and a stack of receipts in your phone’s photos. This is also your early-warning system: if the payments due in a given month start to crowd together, you see it weeks ahead and can talk to a supplier about adjusting a date, instead of discovering the crunch the week it lands. Hosts pay 0% commission. The only amounts on your schedule are the ones you agreed with your suppliers. On Setnayan, each supplier’s payment plan carries its due dates, and every payment you log counts against what you still owe. Pay in stages, get it in writing, keep your records, and watch the calendar, and the scariest part of working with suppliers becomes routine: money out, value in, all the way to the day.',
+        text: 'Record each payment the moment it goes out, tagged to the supplier and the milestone it covers. When you have eight or ten suppliers, each with their own deposit and balance dates, the calendar is where money slips through the cracks — a balance due you forgot, a deposit you cannot remember sending. One record means a single glance tells you your true remaining balance across the whole wedding rather than a guess and a stack of receipts in your phone’s photos. This is also your early-warning system: if the payments due in a given month start to crowd together, you see it weeks ahead and can talk to a supplier about adjusting a date, instead of discovering the crunch the week it lands. The only amounts on your schedule are the ones you agreed with your suppliers. On Setnayan, each supplier’s payment plan carries its due dates, and every payment you log counts against what you still owe. Pay in stages, get it in writing, keep your records, and watch the calendar, and the scariest part of working with suppliers becomes routine: money out, value in, all the way to the day.',
       },
       {
         type: 'cta',

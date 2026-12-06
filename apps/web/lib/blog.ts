@@ -15,7 +15,7 @@
 // "what to do", "civil vs church", Filipino-custom explainers. Benefits only,
 // never implementation detail (public-surface hygiene). No quoted Setnayan SKU
 // prices inside article bodies (they drift); the only Setnayan money facts used
-// are the durable ones — free planning workspace, 0% commission.
+// are the durable ones — free planning workspace, paying suppliers directly.
 
 // Scheduled editorial drip (2026-H2). 78 future-dated articles, authored in
 // per-theme batch modules and concatenated into BLOG_ARTICLES below. Each

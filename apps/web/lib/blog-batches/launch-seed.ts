@@ -83,7 +83,7 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'p',
-        text: 'Record every payment against your total from the day you pay your first deposit, so the number on the screen always matches the money in the bank. A budget is only real if you can see it. This is also where one plain rule protects you. Hosts pay 0% commission. The price you agree with a supplier is the price you pay them. When something has to give later, you trim from the areas you already agreed matter least — calmly, not in a panic three months out.',
+        text: 'Record every payment against your total from the day you pay your first deposit, so the number on the screen always matches the money in the bank. A budget is only real if you can see it. This is also where one plain rule protects you. The price you agree with a supplier is the price you pay them. When something has to give later, you trim from the areas you already agreed matter least — calmly, not in a panic three months out.',
       },
       {
         type: 'cta',

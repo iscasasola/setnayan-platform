@@ -9,6 +9,7 @@
  */
 import { JOURNAL_EDITS_2026_11_27 } from '@/lib/blog-batches/edits-after-import-2026-11-27';
 import { JOURNAL_EDITS_2026_12_05 } from '@/lib/blog-batches/edits-after-import-2026-12-05';
+import { JOURNAL_EDITS_2026_12_06 } from '@/lib/blog-batches/edits-after-import-2026-12-06';
 
 export type JournalEditAfterImport = {
   slug: string;
@@ -41,4 +42,6 @@ export const JOURNAL_EDITS_AFTER_IMPORT: readonly JournalEditAfterImport[] = [
   ...JOURNAL_EDITS_2026_11_27,
   // Controller task 5 Dec 2026: each section answers its question first (structure, not facts).
   ...JOURNAL_EDITS_2026_12_05,
+  // Owner 6 Dec 2026: "never use those lines" — the articles drop "Hosts pay 0% commission."
+  ...JOURNAL_EDITS_2026_12_06,
 ];

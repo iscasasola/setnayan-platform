@@ -9,12 +9,8 @@
 // RETRO always carries its amber date stamp — drawn HERE, on the page's canvas,
 // after the pixels come back (a worker has no fonts). No switch: zero setup.
 
-import {
-  applyPapicStyle,
-  retroStampDate,
-  type PapicShotInputs,
-  type PapicStyle,
-} from '@/lib/papic-photo-styles';
+import { applyPapicStyle, retroStampDate, type PapicShotInputs, type PapicStyle } from '@/lib/papic-photo-styles';
+import { upscaleMask, upscaleRgba, type SmallPlane } from '@/lib/papic-upscale';
 
 let worker: Worker | null | undefined;
 let seq = 0;
@@ -41,8 +37,27 @@ function developWorker(): Worker | null {
   return worker;
 }
 
+/**
+ * ⚡ The shot's inputs as the camera reads them — SMALL (the 256 px person mask, Retro's half-size trail). The worker
+ * scales them to the frame (`upscaleMask` / `upscaleRgba`), so no full-size pixel work runs on the page (live fault
+ * 6 Dec 2026). Only the page-thread fallback, used when there is no worker, scales them here.
+ */
+export type DevelopInputs = Omit<PapicShotInputs, 'mask' | 'trail'> & {
+  mask?: SmallPlane<Float32Array> | null;
+  trail?: SmallPlane<Uint8ClampedArray> | null;
+};
+
+/** The inputs at the frame's own size — for the page-thread fallback only. */
+function fullSize(inputs: DevelopInputs, w: number, h: number): PapicShotInputs {
+  return {
+    ...inputs,
+    mask: inputs.mask ? upscaleMask(inputs.mask, w, h) : null,
+    trail: inputs.trail ? upscaleRgba(inputs.trail, w, h) : null,
+  };
+}
+
 export type DevelopOptions = {
-  inputs?: PapicShotInputs;
+  inputs?: DevelopInputs;
   /** Retro's date stamp: the short label (first names, may be empty) and the shutter time. */
   stamp?: { label: string; capturedAtMs: number };
 };
@@ -86,15 +101,15 @@ export async function developCanvas(canvas: HTMLCanvasElement, style: PapicStyle
   const w = canvas.width;
   const h = canvas.height;
   const wk = developWorker();
-  if (!ctx || !w || !h || !wk) return finish(applyPapicStyle(canvas, style, inputs));
+  if (!ctx || !w || !h || !wk) return finish(applyPapicStyle(canvas, style, fullSize(inputs, w, h)));
   const image = ctx.getImageData(0, 0, w, h);
   const id = ++seq;
-  // The trail and mask are copied for the worker (the page may still hold them), the frame is transferred.
-  const trail = inputs.trail ? inputs.trail.slice().buffer : null;
-  const mask = inputs.mask ? inputs.mask.slice().buffer : null;
+  // The small trail and mask are copied for the worker (the page may still hold them), the frame is transferred.
+  const trail = inputs.trail ? { data: inputs.trail.data.slice().buffer, w: inputs.trail.w, h: inputs.trail.h } : null;
+  const mask = inputs.mask ? { data: inputs.mask.data.slice().buffer, w: inputs.mask.w, h: inputs.mask.h } : null;
   const transfer: ArrayBuffer[] = [image.data.buffer];
-  if (trail) transfer.push(trail);
-  if (mask) transfer.push(mask);
+  if (trail) transfer.push(trail.data);
+  if (mask) transfer.push(mask.data);
   const result = await new Promise<Reply>((resolve) => {
     waiting.set(id, resolve);
     wk.postMessage(
@@ -105,7 +120,7 @@ export async function developCanvas(canvas: HTMLCanvasElement, style: PapicStyle
   if (!result.ok || result.buffer.byteLength !== w * h * 4) {
     // The worker failed: the frame's pixels are still on the canvas (getImageData
     // copied them), so do the pass here instead.
-    return finish(applyPapicStyle(canvas, style, inputs));
+    return finish(applyPapicStyle(canvas, style, fullSize(inputs, w, h)));
   }
   ctx.putImageData(new ImageData(new Uint8ClampedArray(result.buffer), w, h), 0, 0);
   return finish(result.decision);

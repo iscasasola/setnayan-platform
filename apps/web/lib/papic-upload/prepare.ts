@@ -160,9 +160,42 @@ export async function makeClipWebCopy(clip: Blob): Promise<Blob | null> {
   }
 }
 
-/** Run the on-device face pass on the CLEAN frame (mode_a events only). */
+/** How long the face pass waits for the page to be idle before it runs anyway. */
+export const FACE_IDLE_WAIT_MS = 1500;
+
+type IdleWindow = Window & {
+  requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+};
+
+/**
+ * 🧊 An idle moment on the page's thread — `requestIdleCallback`, or (Safari has none) the frame after next plus a
+ * short timer, so the work starts between frames rather than in the middle of one. Never waits past `timeoutMs`.
+ */
+export function idleMoment(timeoutMs = FACE_IDLE_WAIT_MS): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') return resolve();
+    const w = window as IdleWindow;
+    if (typeof w.requestIdleCallback === 'function') {
+      w.requestIdleCallback(() => resolve(), { timeout: timeoutMs });
+      return;
+    }
+    const later = () => window.setTimeout(resolve, 50);
+    if (typeof w.requestAnimationFrame === 'function') w.requestAnimationFrame(() => w.requestAnimationFrame(later));
+    else later();
+  });
+}
+
+/**
+ * Run the on-device face pass on the CLEAN frame (mode_a events only).
+ *
+ * ⚡ IN IDLE TIME (live fault 6 Dec 2026, the owner's iPhone: after each shot the ✕ "lags and doesnt want to be
+ * pressed"). face-api.js reads on the page's one thread — it cannot run in a worker here (it loads as a page script,
+ * lib/face-embed.ts) — so it waits for an idle moment, and the queue only starts it once the camera is quiet
+ * (`untilQuiet`, replayer.ts). Its result is unchanged.
+ */
 export async function faceVectorsFrom(clean: Blob): Promise<{ vectors: number[][]; subjectCenter: { x: number; y: number } | null }> {
   const empty = { vectors: [] as number[][], subjectCenter: null };
+  await idleMoment();
   const img = await decode(clean);
   if (!img) return empty;
   try {

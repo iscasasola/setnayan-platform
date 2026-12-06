@@ -12,6 +12,7 @@ import { loadEventShell, loadGuestLook, type GuestLook } from './_lib/loaders';
 import { withGuestReadLimitQuiet } from '@/lib/read-limit';
 import { forwardOldSubPage } from './_lib/forward-old-sub-page';
 import '@/app/papic/guest/_components/papic-challenges.css';
+import { PapicSender } from '@/app/papic/_components/papic-sender';
 
 /**
  * /[slug] guest-tree layout — the editorial-typography scope, the ONE place the
@@ -194,6 +195,9 @@ async function guestTreeLayout({ children, params }: GuestTreeLayoutProps) {
       ) : null}
       {/* 📶 R15 — with no signal, what needs internet greys out and says so (Live Watch, the photo wall, the reply…). */}
       <NeedsInternetGuard />
+      {/* 📤 The phone's Papic shots keep sending here after the camera's ✕ (live fault 6 Dec 2026). Reads nothing from
+          the request: it peeks at this phone's queue, and asks whose shots they are only when some wait. */}
+      {eventId ? <PapicSender eventId={eventId} /> : null}
       {children}
     </GuestLookScope>
   );

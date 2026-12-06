@@ -35,6 +35,7 @@ import { makeQrDetector } from '@/lib/qr-scan';
 import { usePapicCamera } from '@/lib/use-papic-camera';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
 import { liveViewFilter, retroStampLabel, type PapicStyle } from '@/lib/papic-photo-styles';
+import type { SmallPlane } from '@/lib/papic-upscale';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
@@ -1068,8 +1069,8 @@ export function PapicGuestCapture({
         sharePublicly: boolean;
         style: PapicStyle;
         faceMode: PapicFaceMode;
-        /** Retro's drag — the brightest of the live frames after the press, or null (lib/papic-look-sight.ts). */
-        trail: Promise<Uint8ClampedArray | null>;
+        /** Retro's drag — the brightest of the live frames after the press, half size, or null (lib/papic-look-sight.ts). */
+        trail: Promise<SmallPlane<Uint8ClampedArray> | null>;
       },
     ) => {
       // FACE-MODE GATE (One-Pool spec §3.4): in mode_b `embedFaces` is NEVER
@@ -1207,6 +1208,9 @@ export function PapicGuestCapture({
     setHintOn(false);
 
     developingRef.current += 1;
+    // 🧊 The queue's face pass waits while this press is developed (lib/papic-upload/replayer.ts `shutterBusy`) — it
+    // must never run on the page's thread while a shot is being taken (live fault 6 Dec 2026).
+    const releaseShutter = papicUploader().shutterBusy();
     // 🎞 Retro's shutter DRAGS in a dark room: the next live frames, while the guest is already free
     // to shoot again. By day there is nothing to trail, so nothing is pumped (no heat for nothing).
     const style = styleRef.current;
@@ -1220,6 +1224,7 @@ export function PapicGuestCapture({
       .catch(() => {})
       .finally(() => {
         developingRef.current -= 1;
+        releaseShutter();
       });
     // The countdown moves at the shutter (advisory); the server's figure
     // replaces it as each shot is recorded.
@@ -1387,6 +1392,9 @@ export function PapicGuestCapture({
   );
 
   const lastBeatRef = useRef(0);
+  /** The take's hold on the queue's face pass (`shutterBusy`), let go when the clip is saved or given up. */
+  const recBusyRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => recBusyRef.current?.(), []);
   const stopRecording = useCallback(() => {
     void setTorch(false);
     // Flip the synchronous flag the instant we ask to stop, so a re-press in the
@@ -1405,6 +1413,8 @@ export function PapicGuestCapture({
       // Stopped while the mic was still being asked for: no clip was started — drop the take (its mic is let go
       // when it answers) and clear the REC badge now.
       takeRef.current += 1;
+      recBusyRef.current?.();
+      recBusyRef.current = null;
       setRecording(false);
     }
   }, [setTorch]);
@@ -1419,6 +1429,9 @@ export function PapicGuestCapture({
     // answers drops the take (`recordingRef` is false by then) and lets the mic go.
     recordingRef.current = true;
     const take = ++takeRef.current;
+    // 🧊 No face pass while a clip records (see the photo press); let go when the take ends, however it ends.
+    recBusyRef.current?.();
+    recBusyRef.current = papicUploader().shutterBusy();
     setRecElapsed(0);
     setSaveError(null);
     setRecording(true);
@@ -1426,6 +1439,8 @@ export function PapicGuestCapture({
     const giveUp = (mic: MediaStreamTrack | null, why: string | null) => {
       mic?.stop();
       if (takeRef.current !== take) return; // a newer take owns the state
+      recBusyRef.current?.();
+      recBusyRef.current = null;
       recordingRef.current = false;
       setRecording(false);
       if (why) setSaveError(why);
@@ -1481,6 +1496,8 @@ export function PapicGuestCapture({
         chunksRef.current = [];
         if (clip.size === 0) {
           clipClosingRef.current = false;
+          recBusyRef.current?.();
+          recBusyRef.current = null;
           setSaveError('That recording came back empty — try again.');
           return;
         }
@@ -1492,7 +1509,10 @@ export function PapicGuestCapture({
         }
         // 🕐 The clip's minute is when it OPENED, not when it closed — the same
         // instant `durationMs` is measured from, so the two can never disagree.
-        void saveClip(clip, durationMs, startedAtRef.current || Date.now() - durationMs, poster);
+        void saveClip(clip, durationMs, startedAtRef.current || Date.now() - durationMs, poster).finally(() => {
+          recBusyRef.current?.();
+          recBusyRef.current = null;
+        });
       };
 
       startedAtRef.current = Date.now();

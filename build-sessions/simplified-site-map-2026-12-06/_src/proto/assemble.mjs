@@ -165,7 +165,7 @@ export async function assemble({ only = null, foot = 'Prototype · 6 Dec · awai
       ['Your second payment to Lira Catering is due', 'Today · Dec 9', K.go('host:Today')],
       ['Three guests have not replied', 'Guests · yesterday', K.go('host:Guests')]]));
   }
-  if (have.has('sup:Today')) panels.push(acct('sup'), bell('sup', [['Carmina &amp; Paolo asked about Dec 12', 'Clients · today', K.go('sup:Clients')], ['Your business permit ends soon', 'Shop · this week', K.go('sup:Shop')]]));
+  if (have.has('sup:Today')) panels.push(...(hasPanel('sup-photo') ? [] : [acct('sup')]), bell('sup', [['Carmina &amp; Paolo asked about Dec 12', 'Clients · today', K.go('sup:Clients')], ['Your business permit ends soon', 'Shop · this week', K.go('sup:Shop')]]));
   const screens = tabs.map((t, n) => {
     const g = GROUPS[t.group]; const id = `${t.group}:${t.name}`;
     let top;

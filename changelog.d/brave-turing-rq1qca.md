@@ -1,4 +1,4 @@
-## 2026-12-06 · feat(countdown video): the page, the photos and the Event Ultra gate (PR 2 of 3)
+## 2026-12-06 · feat(countdown video): the page, the photos and the Event Ultra gate (Event Ultra, PR 1 of 3)
 
 The owner approved the Event Ultra countdown video on 7 Dec 2026 (planning session, every rule final): a 5-minute photo countdown the venue screen plays before the couple's entrance. This PR is the page, its schema and its gate. It sits on the renderer PR, which must merge first; the next PR makes and sends the MP4.
 

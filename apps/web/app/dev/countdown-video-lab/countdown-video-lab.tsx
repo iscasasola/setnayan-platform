@@ -14,6 +14,7 @@ import {
 } from '@/lib/countdown-video';
 import { createCountdownPainter, loadCountdownFonts } from '@/lib/countdown-video-painter';
 import { renderPaintedVideo } from '@/lib/reel-render';
+import { formatCount } from '@/lib/format-number';
 
 /** 60 drawn stand-in photos (a lab has no storage): soft gradients, numbered, mixed portrait and landscape. */
 function samplePhotos(n: number): string[] {
@@ -101,7 +102,7 @@ export function CountdownVideoLab(props: {
       });
       painter.dispose();
       const secs = ((performance.now() - started) / 1000).toFixed(1);
-      setResult(`made ${out.mimeType} ${out.width}×${out.height} · ${(out.blob.size / 1e6).toFixed(1)} MB · ${secs}s`);
+      setResult(`made ${out.mimeType} ${out.width}×${out.height} · ${formatCount(out.blob.size / 1e6, 1)} MB · ${secs}s`);
     } catch (e) {
       setResult(`failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {

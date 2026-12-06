@@ -50,7 +50,7 @@ export const EVENT_PANELS = {
   disputes: { kind: 'sheet', title: 'Disputes' },
   'vendors/[vendorId]/review': { kind: 'sheet', title: 'Leave a review' },
   'vendors/packages/[bookingId]': { kind: 'sheet', title: 'Package' },
-  '(...)proposals/[publicId]': { kind: 'sheet', title: 'Proposal' },
+  '(...)proposals/[publicId]': { kind: 'sheet', title: 'Quote' },
   'vendors/[vendorId]/workspace': { kind: 'rise', title: 'Supplier workspace' },
   // ── Chat, on the top bar ──────────────────────────────────────────────
   'studio/playlist': { kind: 'rise', title: 'Playlist' },

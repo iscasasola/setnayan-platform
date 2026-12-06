@@ -205,6 +205,10 @@ export function CountdownRender({
   };
 
   const held = file.kind === 'held' ? file : null;
+  const makeLine =
+    short > 0
+      ? `Add ${formatCount(short)} more photos to make it.`
+      : `Made on this device, ${spec.label}. Best on a laptop in Chrome.`;
   const pct = phase.kind === 'making' ? Math.round(phase.progress * 100) : null;
 
   return (
@@ -244,10 +248,10 @@ export function CountdownRender({
               We couldn’t read your suppliers just now. Refresh to try again.
             </p>
           ) : suppliers.rows.length === 0 ? (
-            <p className="text-sn-md text-ink/70">
-              Once you book your lights and sounds supplier on Setnayan, you can send it to them here. Until then, download it
-              and hand it over.
-            </p>
+            <>
+              <p className="text-sn-md text-ink/70">Book your lights and sounds supplier on Setnayan to send it here.</p>
+              <p className="text-sn-md text-ink/70">Until then, download it and hand it over.</p>
+            </>
           ) : (
             <ul className="sn-frame flex flex-col p-0">
               {suppliers.rows.map((s) => (
@@ -279,11 +283,7 @@ export function CountdownRender({
       ) : (
         <>
           {!busy ? (
-            <p className="text-sn-md text-ink/70">
-              {short > 0
-                ? `Add ${formatCount(short)} more photos to make it.`
-                : `Made on this device, ${spec.label}. Best on a laptop in Chrome: keep this page open while it works.`}
-            </p>
+            <p className="text-sn-md text-ink/70">{makeLine}</p>
           ) : null}
           {phase.kind === 'making' || phase.kind === 'uploading' ? (
             <div className="flex items-center gap-3" data-countdown-progress={phase.kind}>

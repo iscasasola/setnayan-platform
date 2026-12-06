@@ -291,7 +291,7 @@ import { SeatRoomLinkContext, type SeatRoomLink } from './seat-room-link';
 import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, type SeatToastSay, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
-import { RoomSizeSheet } from './room-size-sheet';
+import { PART_TABLE_GAP_M, RoomSizeSheet, stepWalkway, walkwayMetres, WALKWAY_DEFAULT_M, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
 import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { KindMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
@@ -1231,12 +1231,12 @@ export function SeatingEditor({
 
   // Council verdict § 3 — the one global "Walkway width" (metric), the clear
   // space kept between any two table footprints (chair-back to chair-back).
-  // Defaults to the legacy 0.6 m so no saved room turns red on upgrade (the
-  // 2026-07-11 grandfather rule + § 9.4 sign-off). Raising it enforces a wider
-  // aisle live. Session-scoped in V1 (persisting needs an additive
-  // event_floor_plan.aisle_m column — owner-open, out of the no-schema-change
-  // scope of this PR). New rooms are nudged to Service 0.9 m via the control.
-  const [aisleM, setAisleM] = useState(0.6);
+  // 🪑 Opens at 0.1 m, the smallest (owner 6 Dec 2026: "let us just set the gaps to almost 0.05m for tables", then
+  // "okay 0.1m" — chairs sit half-way in once guests are seated, and the plan is an estimate). It was 0.6 m; a smaller
+  // gap only ever clears a saved room, never turns one red. Raising it enforces a wider aisle live. Session-scoped in V1
+  // (persisting needs an additive event_floor_plan.aisle_m column — owner-open). A room PART keeps its own, smaller gap
+  // from a table (`PART_TABLE_GAP_M`, stamped on every zone in `zonesFor`), not this one.
+  const [aisleM, setAisleM] = useState(WALKWAY_DEFAULT_M);
   // Read-only mount audit (§ 6): tables with persisted overlaps at load — surfaced
   // as a dismissible pill, never auto-rearranged. { tableId → worst grade }.
   const [mountAudit, setMountAudit] = useState<Map<string, 'overlap' | 'tight'>>(new Map());
@@ -2091,7 +2091,7 @@ export function SeatingEditor({
        `acceptArrange`, the ONE save path (one transaction, one Undo). Booths are no longer re-anchored by a run. */
     const overflowNote =
       overflow.length > 0
-        ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? '' : 's'} couldn't fit cleanly at the ${aisleM.toFixed(1)} m walkway (${formatCount(Object.keys(solved.placed).length)} of ${formatCount(arranging.length)} fit). Try a narrower walkway, fewer tables, or a bigger room.`
+        ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? '' : 's'} couldn't fit cleanly at the ${walkwayMetres(aisleM)} m walkway (${formatCount(Object.keys(solved.placed).length)} of ${formatCount(arranging.length)} fit). Try a narrower walkway, fewer tables, or a bigger room.`
         : '';
     askPreview({ scope, layout, before, note: overflowNote, locked: keep });
   };
@@ -3649,7 +3649,9 @@ export function SeatingEditor({
         out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
       });
     }
-    return out;
+    // 🪑 A table keeps 0.05 m from every room part, not the walkway between tables (owner 6 Dec 2026: "for room elements
+    // to table there is 0.05m gap"). A free board has no metres, so it keeps the board's own gap.
+    return pxPerMeter ? out.map((z) => ({ ...z, gapPx: PART_TABLE_GAP_M * pxPerMeter })) : out;
   };
   // All OTHER table poses (posFor yields each table's %-position, or null to
   // skip one while the auto-place pass is still deciding).
@@ -4753,9 +4755,17 @@ export function SeatingEditor({
         const rawX = (((sx - panRef.current.x) / zoomRef.current) / rect.width) * 100;
         const rawY = (((sy - panRef.current.y) / zoomRef.current) / rect.height) * 100;
         const c = cocktail.enabled ? cocktail : null;
+        // 🧱 In a measured room a part stands FLUSH on a wall (owner 6 Dec 2026: "no gaps are needed from wall"): its
+        // centre is held by its own half-size, so its edge can touch the wall — not by the board's 2 % inset.
+        const bm = booths.find((x) => x.booth_id === d.id);
+        const bsz = bm ? partSizeOf('booth', { w: bm.width_m, l: bm.length_m }) : null;
+        const loX = venueScaled && bsz ? Math.min(50, (bsz.w / venue.width) * 50) : lo;
+        const loY = venueScaled && bsz ? Math.min(50, (bsz.l / venue.length) * 50) : lo;
+        const hiX = venueScaled && bsz ? 100 - loX : hi;
+        const hiY = venueScaled && bsz ? 100 - loY : hi;
         const p = {
-          x: Math.max(c ? Math.min(lo, c.x - c.w / 2) : lo, Math.min(c ? Math.max(hi, c.x + c.w / 2) : hi, rawX)),
-          y: Math.max(c ? Math.min(lo, c.y - c.h / 2) : lo, Math.min(c ? Math.max(hi, c.y + c.h / 2) : hi, rawY)),
+          x: Math.max(c ? Math.min(loX, c.x - c.w / 2) : loX, Math.min(c ? Math.max(hiX, c.x + c.w / 2) : hiX, rawX)),
+          y: Math.max(c ? Math.min(loY, c.y - c.h / 2) : loY, Math.min(c ? Math.max(hiY, c.y + c.h / 2) : hiY, rawY)),
         };
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
@@ -4810,7 +4820,8 @@ export function SeatingEditor({
     pendingDropRef.current = { commit, revert };
     setDropConfirm({ kind: 'confirm', ...bubbleAnchor() });
   };
-  const showRejectDrop = (hit: DropHit) => {
+  /** `partGap`: the refused move was a room part's (it keeps `PART_TABLE_GAP_M` from a table, not the walkway). */
+  const showRejectDrop = (hit: DropHit, partGap = false) => {
     pendingDropRef.current = null;
     const name = hit.otherId
       ? shownNames.get(hit.otherId) ?? 'another table'
@@ -4819,7 +4830,7 @@ export function SeatingEditor({
         : 'another element';
     const message =
       hit.kind === 'tight'
-        ? `Too close to ${name} — needs ${aisleM.toFixed(1)} m clear.`
+        ? `Too close to ${name} — needs ${partGap || hit.zoneId ? PART_TABLE_GAP_M.toFixed(2) : walkwayMetres(aisleM)} m clear.`
         : `This area intersects with ${name} — please choose a different area.`;
     setDropConfirm({ kind: 'reject', message, ...bubbleAnchor() });
   };
@@ -5093,7 +5104,8 @@ export function SeatingEditor({
             return poseAt(t, p.x, p.y, rectWH);
           });
           const otherZones = zonesFor(rectWH).filter((z) => z.id !== mz.id);
-          zoneHit = zoneDropViolation(mz, tablePoses, otherZones, { gapPx: gapPxNow() });
+          // 🪑 The part keeps 0.05 m from a table (its stamped gap) and none from another part (owner 6 Dec 2026).
+          zoneHit = zoneDropViolation(pxPerMeter ? { ...mz, gapPx: PART_TABLE_GAP_M * pxPerMeter } : mz, tablePoses, otherZones, { gapPx: gapPxNow(), partsGapPx: 0 });
         } else if (venueScaled && rectM && rectM.width > 0 && (d.kind === 'booth' || d.kind === 'sign' || d.kind === 'speakers')) {
           // 📐 A PART NEVER COVERS A TABLE (Room step): a booth, and a sized sign or speakers, are checked by the same
           // oracle as the stage — against the tables only (parts may stand beside each other).
@@ -5115,7 +5127,7 @@ export function SeatingEditor({
             else if (d.kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
             else if (d.kind === 'sign') setSigns((ss) => ss.map((x) => (x.sign_id === d.id ? { ...x, x_pos: p.x, y_pos: p.y } : x)));
           }
-          showRejectDrop(zoneHit);
+          showRejectDrop(zoneHit, true);
         } else {
           // Valid → confirm-on-drop. The marker is already at the drop spot
           // (optimistic during drag); ✓ marks the layer dirty, ✗ returns it.
@@ -5263,7 +5275,7 @@ export function SeatingEditor({
   /** A change from a part's dock: checked against the tables first. */
   const changeVparts = (next: VenuePartsState) => {
     const hit = vpartsCoverTable(next);
-    if (hit) return showRejectDrop(hit);
+    if (hit) return showRejectDrop(hit, true);
     commitVparts(next);
   };
   const addVpart = (k: 'door' | 'divider' | 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss') => {
@@ -5436,7 +5448,7 @@ export function SeatingEditor({
     vpartsRef.current = saved;
     if (hit) {
       setVparts(start);
-      return showRejectDrop(hit);
+      return showRejectDrop(hit, true);
     }
     askConfirmDrop(
       () => commitVparts(vpartsRef.current),
@@ -5752,7 +5764,8 @@ export function SeatingEditor({
       const p = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
       return poseAt(t, p.x, p.y, rectWH);
     });
-    return zoneDropViolation(zone, poses, [], { gapPx: 0 });
+    // 🪑 A part keeps 0.05 m from a table (owner 6 Dec 2026), and none from another part (none are checked here).
+    return zoneDropViolation({ ...zone, gapPx: PART_TABLE_GAP_M * pxPerMeter }, poses, [], { gapPx: 0, partsGapPx: 0 });
   };
   const PART_WORD: Record<SizedPart, string> = { booth: 'booth', sign: 'sign', speakers: 'speakers', entrance: 'entrance', service: 'service door' };
   /** One ½ m step on one side of the selected part — refused, with the table it would cover, when it would cover one. */
@@ -7367,7 +7380,7 @@ export function SeatingEditor({
       {/* Council verdict § 3 — the one global Walkway width (metric). The clear
           space kept between any two table footprints (chair-back to chair-back).
           Drives live collision + Auto Arrange. Disabled on a free board. */}
-      <MenuCaption>Walkway width</MenuCaption>
+      <MenuCaption>Gap between chairs</MenuCaption>
       <div className="px-3 pb-1.5">
         {venueScaled ? (
           <>
@@ -7397,28 +7410,30 @@ export function SeatingEditor({
             <div className="mt-1.5 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setAisleM((v) => Math.max(0.6, Math.round((v - 0.1) * 10) / 10))}
-                disabled={!canEdit || aisleM <= 0.6}
+                onClick={() => setAisleM((v) => stepWalkway(v, -1))}
+                disabled={!canEdit || aisleM <= WALKWAY_MIN_M}
                 className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/15 text-base text-ink hover:bg-ink/[0.04] disabled:opacity-40"
-                aria-label="Narrower walkway"
+                aria-label="Smaller gap"
               >
                 −
               </button>
               <span className="min-w-[3.5rem] text-center text-xs font-semibold tabular-nums text-ink">
-                {aisleM.toFixed(1)} m
+                {walkwayMetres(aisleM)} m
               </span>
               <button
                 type="button"
-                onClick={() => setAisleM((v) => Math.min(2.0, Math.round((v + 0.1) * 10) / 10))}
-                disabled={!canEdit || aisleM >= 2.0}
+                onClick={() => setAisleM((v) => stepWalkway(v, 1))}
+                disabled={!canEdit || aisleM >= WALKWAY_MAX_M}
                 className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/15 text-base text-ink hover:bg-ink/[0.04] disabled:opacity-40"
-                aria-label="Wider walkway"
+                aria-label="Bigger gap"
               >
                 +
               </button>
             </div>
             <p className="mt-1.5 text-xs leading-snug text-ink/70">
-              {aisleM <= 0.6
+              {aisleM < 0.6
+                ? 'Chairs tuck under the tables — guests step around, staff go another way.'
+                : aisleM <= 0.6
                 ? 'Single-file — staff can’t pass with trays.'
                 : aisleM < 0.95
                   ? 'Room for staff with trays (PH banquet minimum).'
@@ -7451,7 +7466,7 @@ export function SeatingEditor({
       <MenuRow
         icon={Ruler}
         label="Room size…"
-        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · walkway ${aisleM.toFixed(1)} m` : 'Not set yet · tap to set the size and the walkway'}
+        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · chair gap ${walkwayMetres(aisleM)} m` : 'Not set yet · tap to set the size and the chair gap'}
         onClick={() => setShowRoomPanel((v) => !v)}
         disabled={!canEdit || view !== 'plan'}
       />
@@ -10813,7 +10828,7 @@ export function SeatingEditor({
   const phoneFoot =
     isPhone && view === 'plan' && !in3d && !studioSeat ? (
       <PhoneSeatPlanFoot
-        room={venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m${pxPerMeter ? ` · walkway ${aisleM.toFixed(1)} m` : ''}` : roomName}
+        room={venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m${pxPerMeter ? ` · chair gap ${walkwayMetres(aisleM)} m` : ''}` : roomName}
         onOpen3D={!isVenue && process.env.NEXT_PUBLIC_SEATING_3D !== 'false' ? () => onSelectView('3d') : null}
       />
     ) : null;

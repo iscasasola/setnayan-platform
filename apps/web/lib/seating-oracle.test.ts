@@ -593,3 +593,32 @@ test('solveAutoLayout: non-sweetheart tables are kept OFF the stage (shared cond
   const stageHits = layoutViolations(poses, [stage], 0);
   assert.equal(stageHits.length, 0, 'the solver seats nothing but a sweetheart on the stage');
 });
+
+// 🪑 Owner, 6 Dec 2026: "for room, no gaps are needed from wall and other room. but for room elements to table there is
+// 0.05m gap". A part carries its own table gap (`OracleZone.gapPx`); two parts keep `partsGapPx`.
+test('a room part keeps its own gap from a table, not the walkway', async () => {
+  const { zoneDropViolation } = await import('./seating');
+  const t = pose('round', 10, 500, 500, 0, 'a');
+  const r = obbOf(t).bc.r;
+  // A booth whose left edge sits 10 px off the table's disc edge (on the x axis).
+  const booth = (gapPx?: number): OracleZone => ({ id: 'booth0', x: 500 + r + 10 + 20, y: 500, w: 40, h: 40, ...(gapPx !== undefined ? { gapPx } : {}) });
+  // Walkway 40 px, no part gap → too close (the old 0.6 m refusal).
+  assert.equal(checkPlacement(t, { others: [], zones: [booth()] }, { gapPx: 40 }).valid, false);
+  // Part gap 5 px → clear, though the walkway between tables is 40 px.
+  assert.equal(checkPlacement(t, { others: [], zones: [booth(5)] }, { gapPx: 40 }).valid, true);
+  // Part gap 15 px → too close again.
+  assert.equal(checkPlacement(t, { others: [], zones: [booth(15)] }, { gapPx: 40 }).valid, false);
+  // The same rule from the part's side: a dropped part keeps ITS gap from the table.
+  assert.equal(zoneDropViolation(booth(5), [t], [], { gapPx: 40 }), null);
+  assert.equal(zoneDropViolation(booth(15), [t], [], { gapPx: 40 })?.kind, 'tight');
+});
+
+test('two room parts may stand side by side when partsGapPx is 0', async () => {
+  const { zoneDropViolation } = await import('./seating');
+  const a: OracleZone = { id: 'stage', x: 100, y: 100, w: 100, h: 40, gapPx: 5 };
+  const b: OracleZone = { id: 'booth0', x: 100 + 50 + 20 + 1, y: 100, w: 40, h: 40, gapPx: 5 }; // 1 px apart
+  assert.equal(zoneDropViolation(a, [], [b], { gapPx: 40, partsGapPx: 0 }), null);
+  assert.equal(zoneDropViolation(a, [], [b], { gapPx: 40 })?.kind, 'tight', 'without partsGapPx, the walkway still applies');
+  const over: OracleZone = { ...b, x: 100 + 50 + 20 - 5 };
+  assert.equal(zoneDropViolation(a, [], [over], { gapPx: 40, partsGapPx: 0 })?.kind, 'overlap', 'touching is fine, overlapping is not');
+});

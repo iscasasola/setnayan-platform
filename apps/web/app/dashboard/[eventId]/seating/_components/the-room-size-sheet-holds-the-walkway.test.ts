@@ -7,18 +7,22 @@
  *       "Use this size". The floating "Room size & scale" popover is gone from the editor.
  *   2 · THE WALKWAY LIVES IN IT — the sheet's draft walkway reaches the editor's `aisleM` through `onUse`; ⚙
  *       (`seatSettings`) no longer draws the walkway, and the menus draw it only for a venue's hall (no Room size sheet).
- *   3 · THE WORDS ARE THE DRAWING'S — Tight · Service · Comfortable · Roomy, held to 0.6–2.0 m in 0.1 m steps; a typed
- *       size out of range keeps the button grey and says why.
+ *   3 · THE WORDS ARE THE DRAWING'S — Chairs in · Tight · Service · Comfortable · Roomy, held to 0.1–2.0 m in 0.1 m steps
+ *       (down to 0.1 m: owner 6 Dec 2026, chairs tuck in and the plan is an estimate); a typed size out of range keeps the button grey and says why.
  *
  * Sabotage (each goes red): put the popover back · draw `walkwayBlock` in `seatSettings` · drop `setAisleM` from `onUse` ·
- * let the walkway step past 2.0 m · let a 0 m room through.
+ * let the walkway step past 2.0 m · hold the walkway at 0.6 m again · let a 0 m room through · open the plan at 0.6 m ·
+ * give room parts the walkway again.
+ *
+ *   5 · THE GAPS (owner 6 Dec 2026): the chair gap opens at 0.1 m; a table keeps 0.05 m from a room part; two parts, and a
+ *       part and a wall, keep none.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { roomMetres, stepWalkway, walkwayWords, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
+import { PART_TABLE_GAP_M, roomMetres, stepWalkway, walkwayMetres, walkwayWords, WALKWAY_DEFAULT_M, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
 
 const here = (f: string) => stripComments(readFileSync(join(__dirname, f), 'utf8'));
 const sheet = here('room-size-sheet.tsx');
@@ -27,12 +31,12 @@ const editor = here('seating-editor.tsx');
 test('1 · the sheet is the house sheet, with presets, a typed size, the walkway and one main button', () => {
   assert.match(sheet, /<Sheet\s[^>]*labelledById="seat-room-size-title"/);
   assert.match(sheet, /<PickMenu[\s\S]*?ROOM_PRESETS\.map/);
-  assert.match(sheet, /<Counter[\s\S]*?label="Walkway between tables, in metres"/);
+  assert.match(sheet, /<Counter[\s\S]*?label="Gap between chairs, in metres"/);
   assert.equal((sheet.match(/<ActionButton\b/g) ?? []).length, 1, 'one button in the sheet');
   assert.match(sheet, /label="Use this size"/);
   assert.match(sheet, />\s*Pick a room\s*</);
   assert.match(sheet, />\s*Or type its size\s*</);
-  assert.match(sheet, />\s*Walkway between tables\s*</);
+  assert.match(sheet, />\s*Gap between chairs\s*</);
   assert.doesNotMatch(editor, /Room size &amp; scale/, 'the floating popover is gone');
   assert.match(editor, /<RoomSizeSheet\b/);
 });
@@ -58,6 +62,20 @@ test('3 · the walkway words, range and step are the drawing’s; a bad size is 
   assert.equal(stepWalkway(WALKWAY_MIN_M, -1), WALKWAY_MIN_M);
   assert.equal(stepWalkway(0.9, 1), 1);
   assert.equal(stepWalkway(0.7, -1), 0.6);
+  // 🪑 chairs tuck in (owner 6 Dec 2026): the walkway narrows past 0.6 m, down to 0.1 m and no further — an estimate
+  assert.equal(WALKWAY_MIN_M, 0.1);
+  assert.equal(stepWalkway(0.6, -1), 0.5);
+  assert.equal(stepWalkway(0.2, -1), 0.1);
+  assert.equal(stepWalkway(0.1, -1), 0.1);
+  assert.equal(stepWalkway(0.1, 1), 0.2);
+  assert.equal(walkwayWords(0.1).name, 'Chairs in');
+  assert.equal(walkwayWords(0.5).name, 'Chairs in');
+  assert.equal(walkwayMetres(0.1), '0.1');
+  assert.equal(walkwayMetres(0.6), '0.6');
+  // owner 6 Dec: "walk way is different" — the table-to-table setting is the gap between chairs, not a walkway
+  assert.doesNotMatch(sheet, /Walkway between tables/);
+  assert.doesNotMatch(editor, /Math\.max\(0\.6,/, 'the venue hall’s − no longer stops at 0.6 m');
+  assert.match(editor, /setAisleM\(\(v\) => stepWalkway\(v, -1\)\)/, 'the venue hall’s − takes the one step');
   assert.equal(roomMetres(''), null);
   assert.equal(roomMetres('0'), null);
   assert.equal(roomMetres('abc'), null);
@@ -70,4 +88,19 @@ test('3 · the walkway words, range and step are the drawing’s; a bad size is 
 test('4 · the room dropdown wears the house form-dropdown frame (a bare PickMenu has no edge on a white sheet in light mode)', () => {
   assert.match(sheet, /import \{[^}]*\bFORM_PICK_CLASS\b[^}]*\} from '@\/app\/_components\/form-row'/);
   assert.match(sheet, /<PickMenu[\s\S]*?className=\{`\$\{FORM_PICK_CLASS\}[^`]*`\}/, 'the room dropdown lost its frame');
+});
+
+test('5 · the plan opens at a 0.1 m chair gap; a room part keeps 0.05 m from a table and none from a part or a wall', () => {
+  assert.equal(WALKWAY_DEFAULT_M, 0.1);
+  assert.equal(PART_TABLE_GAP_M, 0.05);
+  assert.match(editor, /const \[aisleM, setAisleM\] = useState\(WALKWAY_DEFAULT_M\);/, 'the plan opens at the default');
+  // every zone a table is checked against carries the part gap (stage, dance, cocktail, booths, signs, speakers, venue parts)
+  assert.match(editor, /return pxPerMeter \? out\.map\(\(z\) => \(\{ \.\.\.z, gapPx: PART_TABLE_GAP_M \* pxPerMeter \}\)\) : out;/);
+  // a moved part: 0.05 m from a table, none from another part
+  assert.match(editor, /zoneDropViolation\(pxPerMeter \? \{ \.\.\.mz, gapPx: PART_TABLE_GAP_M \* pxPerMeter \} : mz, tablePoses, otherZones, \{ gapPx: gapPxNow\(\), partsGapPx: 0 \}\)/);
+  assert.match(editor, /zoneDropViolation\(\{ \.\.\.zone, gapPx: PART_TABLE_GAP_M \* pxPerMeter \}, poses, \[\], \{ gapPx: 0, partsGapPx: 0 \}\)/);
+  // the refusal names the gap that was broken
+  assert.match(editor, /partGap \|\| hit\.zoneId \? PART_TABLE_GAP_M\.toFixed\(2\) : walkwayMetres\(aisleM\)/);
+  // a booth's edge can touch the wall in a measured room
+  assert.match(editor, /const loX = venueScaled && bsz \? Math\.min\(50, \(bsz\.w \/ venue\.width\) \* 50\) : lo;/);
 });

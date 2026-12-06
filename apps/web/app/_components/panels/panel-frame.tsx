@@ -6,7 +6,8 @@ import { Sheet } from '@/app/_components/sheet';
 import { RiseRoute } from '@/app/_components/rise/rise-route';
 import { RISE_CLOSE_MS } from '@/lib/rise-motion';
 import { PANEL_OVER_ATTR, PANEL_OVER_EVENT } from '@/lib/appearance';
-import { panelOpenedHere } from './use-panel-doors';
+import { holdPlaceAt } from '@/lib/overlay-lock';
+import { panelOpenedHere, scrollAtPress } from './use-panel-doors';
 
 /**
  * 🗂 A PAGE OPEN ON TOP OF ITS TAB — the one frame every area uses (owner 6 Dec 2026, *"Yes real app preview"*). The
@@ -64,6 +65,7 @@ export function PanelFrame({
     return true;
   };
   useWearsTheTabsLook(Boolean(query));
+  useKeepsTheTabsPlace();
   if (kind === 'rise') {
     return (
       <RiseRoute key={round} title={title} data={data} onLeave={query ? home : undefined}>
@@ -97,6 +99,38 @@ function SheetRoute({ title, data, home, children }: { title: string; data: stri
       </div>
     </Sheet>
   );
+}
+
+/**
+ * ↕ The tab under a panel opened by a press stays where it stood (`scrollAtPress`, use-panel-doors.ts), so ✕ lands
+ * there. Two things move it between the press and the modal lock, which saves the place it sees:
+ *   · Next's scroll-into-view, re-armed in the commit that mounts the panel (builder D: Shop 300 → 0) — put back
+ *     before paint and again once that commit's own layout work is done;
+ *   · the tab re-rendering for its new search, shorter for a moment, so the browser clamps the scroll with no event
+ *     (Today 273 → 195, measured) — the lock is handed the true place once it is on (`holdPlaceAt`).
+ */
+function useKeepsTheTabsPlace() {
+  useLayoutEffect(() => {
+    const y = scrollAtPress(window.location.pathname + window.location.search);
+    if (y === null) return;
+    const put = () => {
+      if (document.body.style.position !== 'fixed' && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+    };
+    put();
+    queueMicrotask(put);
+    const html = document.documentElement;
+    if (html.dataset.overlayLocked !== undefined) {
+      holdPlaceAt(y);
+      return;
+    }
+    const watch = new MutationObserver(() => {
+      if (html.dataset.overlayLocked === undefined) return;
+      watch.disconnect();
+      holdPlaceAt(y);
+    });
+    watch.observe(html, { attributes: true, attributeFilter: ['data-overlay-locked'] });
+    return () => watch.disconnect();
+  }, []);
 }
 
 /**

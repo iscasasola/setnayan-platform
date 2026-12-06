@@ -16,10 +16,22 @@ import { useRouter } from 'next/navigation';
  * A modified press (new tab, download, another window) is never touched. 🔒 lib/a-pressed-door-opens-on-top.test.ts
  */
 let lastOpened: string | null = null;
+/** Where the screen under the panel stood at the press that opened it (see `scrollAtPress`). */
+let pressedScroll: { href: string; y: number } | null = null;
 
 /** Whether this address was opened on top by a press here (so ✕ steps back), not loaded on its own (so ✕ replaces). */
 export function panelOpenedHere(href: string): boolean {
   return lastOpened === href;
+}
+
+/**
+ * ↕ THE SCREEN UNDER A PANEL KEEPS ITS PLACE. The scroll the tab stood at when this address was opened by a press, or
+ * null. Next 15.5's server patch after the push re-arms the layout router's scroll-into-view in the commit that mounts
+ * the panel, which moves the tab (Today 273 → 195, measured; builder D saw Shop 300 → 0) before the modal lock saves
+ * where it stood — so ✕ lands it in the wrong place. The frame puts it back first (`panel-frame.tsx`).
+ */
+export function scrollAtPress(href: string): number | null {
+  return pressedScroll && pressedScroll.href === href ? pressedScroll.y : null;
 }
 
 /** The link a plain press lands on, or null (pure — the test). */
@@ -65,6 +77,7 @@ export function usePanelDoors(toPanel: (url: URL) => string | null) {
       pending = null;
       if (!p || p.claimed) return;
       lastOpened = p.href;
+      pressedScroll = { href: p.href, y: window.scrollY };
       router.push(p.href, { scroll: false });
     };
     document.addEventListener('click', capture, true);

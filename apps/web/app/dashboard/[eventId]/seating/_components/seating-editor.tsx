@@ -208,6 +208,7 @@ import {
   serpentineFlipPoses,
   serpentineFitProblem,
   serpentineGrowPoses,
+  serpentineIsWhole,
   turnToFit,
   turnsToFit,
   serpentinePiecesFor,
@@ -3115,6 +3116,36 @@ export function SeatingEditor({
     if (!canEdit) return;
     const lockId = lock.lockId ?? '';
     const ids = Object.keys(nextRot);
+    /* 🐍 A SERPENTINE IS SAVED WHOLE OR NOT AT ALL (owner 6 Dec 2026, Cale-Ice: *"they do not link properly"* · *"why
+       does it intersect with itself?"*). Table 1 was saved with its four pieces turned 15° past the spots they stood
+       at — every joint open 0.6 m, and the next drop refused for hitting itself. Before a set's spots and angles are
+       written, the engine checks its pieces still meet end to end (`serpentineIsWhole`); a broken one is never saved —
+       the set goes back to where it was saved and says so. */
+    const members = ids.map((id) => tables.find((t) => t.table_id === id)).filter((t): t is EventTableRow => !!t);
+    if (venueScaled && members.length > 1 && members.every((t) => shapeHintFor(t.table_type) === 'serpentine')) {
+      const whole = serpentineIsWhole(
+        members.map((t) => ({
+          x: ((nextPos[t.table_id]?.x ?? Number(t.x_pos)) / 100) * roomM.w,
+          y: ((nextPos[t.table_id]?.y ?? Number(t.y_pos)) / 100) * roomM.d,
+          rot: nextRot[t.table_id] ?? rotationOf(t),
+          scale: M_PER_PX,
+        })),
+      );
+      if (!whole) {
+        setPositions((p) => {
+          const n = { ...p };
+          for (const t of members) n[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
+          return n;
+        });
+        setRotById((m) => {
+          const n = { ...m };
+          for (const t of members) delete n[t.table_id];
+          return n;
+        });
+        sayRefused('That turn would pull the serpentine’s pieces apart, so it was not saved. It is back where it was.');
+        return;
+      }
+    }
     startTransition(async () => {
       await runGated(async () => {
         for (const id of ids) {
@@ -12561,8 +12592,37 @@ export function SeatingEditor({
             const z = zoomRef.current;
             const cx = (pos.x / 100) * rect.width * z + panRef.current.x;
             const cy = (pos.y / 100) * rect.height * z + panRef.current.y;
+            /* 🪧 THE CARD STANDS CLEAR OF THE TABLE (owner 6 Dec 2026, a 4-piece serpentine: *"the black part
+               intersects"*). It sat 6 px over the ONE piece tapped, so on a joined set it covered the other pieces, their
+               chairs and the turn dot. It now stands over the whole set — each piece's TURNED height, chairs included —
+               and over the turn dot when that shows; with no room above, it hangs under the set instead. */
+            const ppmZ = (metricPpm ? M_PER_PX * metricPpm : 1) * z;
+            let unitTop = Infinity;
+            let unitBottom = -Infinity;
+            let unitX = 0;
+            let unitN = 0;
+            for (const id of groupMemberIds(st.table_id)) {
+              const mt = tables.find((t) => t.table_id === id);
+              const mp = positions[id];
+              if (!mt || !mp) continue;
+              const g = rowGeometry(mt);
+              const th = (rotationOf(mt) * Math.PI) / 180;
+              const hy = metricPpm ? (Math.abs((g.box.w / 2) * Math.sin(th)) + Math.abs((g.box.h / 2) * Math.cos(th))) * ppmZ : 20;
+              const my = (mp.y / 100) * rect.height * z + panRef.current.y;
+              unitTop = Math.min(unitTop, my - hy);
+              unitBottom = Math.max(unitBottom, my + hy);
+              unitX += (mp.x / 100) * rect.width * z + panRef.current.x;
+              unitN += 1;
+            }
+            if (!unitN) return null;
+            const cardX = unitX / unitN;
+            // The turn dot (a 44 px press, 30 px over the tapped piece) shows where the plan can be edited.
+            const dotShows = canEdit && (!isPhone || (stepsOn && seatStep === 'tables'));
             const geo = rowGeometry(st);
-            const half = metricPpm ? M_PER_PX * metricPpm * (geo.box.h / 2) * z : 20;
+            const dotTop = cy - (geo.box.h / 2) * ppmZ - 30 - 22;
+            const above = Math.min(unitTop, dotShows ? dotTop : unitTop) - 6;
+            const below = unitBottom + 6;
+            const flip = above < 110 && below + 110 < rect.height;
             const { occ, cap } = tipSeatsOf(st);
             const who = occ.flatMap((g) => (g ? [g.name.trim().split(/\s+/)[0] ?? g.name] : []));
             const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === st.table_id));
@@ -12576,8 +12636,9 @@ export function SeatingEditor({
                   onSelectView('list');
                 }}
                 aria-label={`${nameOf(st)}, ${formatCount(who.length)} of ${formatCount(cap)} seated — open this table`}
-                className="sn-press absolute z-[32] flex min-h-11 max-w-[min(260px,70vw)] -translate-x-1/2 -translate-y-full items-center gap-2 rounded-xl bg-ink px-3 py-1.5 text-left text-cream shadow-lg"
-                style={{ left: cx, top: cy - half - 6 }}
+                data-plan-table-names-at={flip ? 'below' : 'above'}
+                className={`sn-press absolute z-[32] flex min-h-11 max-w-[min(260px,70vw)] -translate-x-1/2 ${flip ? '' : '-translate-y-full'} items-center gap-2 rounded-xl bg-ink px-3 py-1.5 text-left text-cream shadow-lg`}
+                style={{ left: Math.max(10, Math.min(rect.width - 10, cardX)), top: flip ? below : above }}
               >
                 <span className="min-w-0 flex-1">
                   <b className="block text-[13px] font-semibold leading-tight">

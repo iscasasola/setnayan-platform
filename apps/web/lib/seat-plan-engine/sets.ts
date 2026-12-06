@@ -339,6 +339,26 @@ function touching(a: PiecePose, b: PiecePose): boolean {
   return pieceEnds(a).some((ea) => pieceEnds(b).some((eb) => dist(ea, eb) <= tol));
 }
 
+/**
+ * 🐍 IS THE SERPENTINE WHOLE? Every piece meets the next end to end — one chain (or one closed ring), no piece left
+ * standing apart. Owner, 6 Dec 2026, on Cale-Ice: *"they do not link properly"* — a set was saved with each piece turned
+ * 15° past the spot it stood at, so every joint opened 0.6 m. A pose write for a serpentine set checks this first and
+ * never saves a broken one. One piece is whole.
+ */
+export function serpentineIsWhole(pieces: ReadonlyArray<PiecePose>): boolean {
+  const n = pieces.length;
+  if (n <= 1) return true;
+  const nb: number[][] = pieces.map(() => []);
+  let edges = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (touching(pieces[i]!, pieces[j]!)) (nb[i]!.push(j), nb[j]!.push(i), (edges += 1));
+  if (nb.some((l) => l.length === 0 || l.length > 2)) return false;
+  if (edges !== n - 1 && edges !== n) return false;
+  const seen = new Set<number>([0]);
+  const stack = [0];
+  while (stack.length) for (const k of nb[stack.pop()!]!) if (!seen.has(k)) (seen.add(k), stack.push(k));
+  return seen.size === n;
+}
+
 /** The free end of the LAST piece of an ordered chain (the end not meeting the piece before it). One piece: endPlus. */
 export function freeEndOfLast(ordered: ReadonlyArray<PiecePose>): FreeEnd {
   if (ordered.length < 2) return 1;

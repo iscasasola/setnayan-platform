@@ -95,7 +95,7 @@ export const OFFLINE_COPY_SHAPES = [
  *     The Day's first tab;
  *   · its own pages (`?tab=`, `GUEST_HUB_TABS_KEPT`) — The Day's Live (the program: Now · Next), Home, Details, Story
  *     and Me (the pass, the table, "Your schedule");
- *   · its rooms (`GUEST_HUB_ROOMS_KEPT`) — seat and table (`/find-my-table`, `/find-seat`, `/seat`), E-Gifts with the
+ *   · its rooms (`GUEST_HUB_ROOMS_KEPT`) — seat and table (`/find-seat`, `/seat`), E-Gifts with the
  *     couple's own numbers (`/pabuya`), and the guest list (`/everyone`);
  *   · the latest announcement's answer (`GUEST_HUB_ANSWER`, what the announcement card asks on every open).
  * Left out on purpose — small data, no albums: The Day's photos tab (`?tab=gallery`), the 3D walk (`/venue`,
@@ -108,7 +108,7 @@ export const OFFLINE_COPY_SHAPES = [
  * switch on never strands a saved hub. The event word is one pool with people and shops, so it alone names the event.
  */
 export const GUEST_HUB_TABS_KEPT = ['live', 'home', 'details', 'story', 'me'] as const;
-export const GUEST_HUB_ROOMS_KEPT = ['find-my-table', 'find-seat', 'seat', 'pabuya', 'everyone'] as const;
+export const GUEST_HUB_ROOMS_KEPT = ['find-seat', 'seat', 'pabuya', 'everyone'] as const;
 export const GUEST_HUB_ANSWER = 'announcement';
 
 /**

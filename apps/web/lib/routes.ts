@@ -451,7 +451,6 @@ export const routes = {
   /** The public Live Watch page — where "Try the control room with two phones" opens a fresh demo (A1-032). */
   liveWatch: () => `/panood`,
   guest: {
-    findMyTable: (slug: string) => `/${slug}/find-my-table`,
     findSeat: (slug: string) => `/${slug}/find-seat`,
     home: (slug: string) => `/${slug}`,
     livePulse: (slug: string) => `/${slug}/live-pulse`,
@@ -629,7 +628,6 @@ export const routes = {
     verify: () => `/vendor-dashboard/profile#docs`,
     website: () => `/vendor-dashboard/website`,
   },
-  waitlist: () => `/waitlist`,
   wall: {
     detail: (eventId: string) => `/wall/${eventId}`,
   },

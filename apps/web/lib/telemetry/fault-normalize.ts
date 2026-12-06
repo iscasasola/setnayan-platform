@@ -179,7 +179,7 @@ export const TOP_LEVEL_SEGMENTS: ReadonlySet<string> = new Set([
   'sitemap-features.xml', 'sitemap-help.xml', 'sitemap-static.xml',
   'sitemap-suppliers.xml', 'sitemap-vendors.xml', 'sitemap-weddings.xml', 'sitemap-articles.xml',
   'sitemap.xml', 'suppliers', 'terms', 'tl', 'tour', 'u', 'v', 'vendor',
-  'vendor-dashboard', 'vendor-invite', 'waitlist', 'wall', 'web-only',
+  'vendor-dashboard', 'vendor-invite', 'wall', 'web-only',
 ]);
 
 /**

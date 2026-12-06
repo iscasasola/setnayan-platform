@@ -151,7 +151,7 @@ test('every person’s "Your schedule" has a saved address — the guest’s Me,
   assert.equal(guestMePath('dashboard'), null, 'a reserved word made a guest address');
   // 📶 R18: the guest's whole Event Hub is kept now — its arrival page, its own pages and its rooms, in either address
   // form, all under the event word (the photos' Gallery and the 3D walk stay out, above).
-  for (const p of ['/ana-ben', '/ana-ben?tab=home', '/ana-ben?tab=live', '/ana-ben/find-my-table', '/ana-ben/announcement', '/ana/ana-ben', '/ana/ana-ben?tab=me', '/ana/ana-ben/seat']) {
+  for (const p of ['/ana-ben', '/ana-ben?tab=home', '/ana-ben?tab=live', '/ana-ben/find-seat', '/ana-ben/announcement', '/ana/ana-ben', '/ana/ana-ben?tab=me', '/ana/ana-ben/seat']) {
     assert.ok(isOfflineCopyPath(p), `${p} is not a saved address`);
     assert.equal(offlineCopyEventId(p), 'ana-ben', `${p} is kept under ${offlineCopyEventId(p)}`);
   }
@@ -231,7 +231,6 @@ test('R18 · a guest’s hub save asks for every page they can open — and is n
     '/ana-ben?tab=live',
     '/ana-ben?tab=home',
     '/ana-ben?tab=details',
-    '/ana-ben/find-my-table',
     '/ana-ben/find-seat',
     '/ana-ben/seat',
     '/ana-ben/pabuya',

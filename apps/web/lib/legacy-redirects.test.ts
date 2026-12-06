@@ -88,6 +88,9 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   ['/vendor-dashboard/reviews', '/vendor-dashboard/website#reviews'],
   ['/vendor-dashboard/payday', '/vendor-dashboard/customers?tab=payday&seg=money#payday'],
   ['/vendor-dashboard/calendar', '/vendor-dashboard/customers?tab=calendar#calendar'],
+  // 🧹 6 Dec 2026 (owner, consolidation audit § 2.7 and § 2.10): the waitlist and the old table finder.
+  ['/waitlist', '/start'],
+  ['/maria-and-juan/find-my-table', '/maria-and-juan/find-seat'],
 ];
 
 /** The page file each old path used to be (relative to app/). */
@@ -133,6 +136,8 @@ const DELETED_PAGES: readonly string[] = [
   'vendor-dashboard/reviews/page.tsx',
   'vendor-dashboard/payday/page.tsx',
   'vendor-dashboard/calendar/page.tsx',
+  '(shell)/waitlist/page.tsx',
+  '[slug]/find-my-table/page.tsx',
 ];
 
 test('every retired path forwards to the destination its stub had', () => {

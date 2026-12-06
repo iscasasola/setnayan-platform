@@ -93,7 +93,7 @@ export async function sendVendorUnderReviewEmail(
   const contact = await fetchVendorContact(vendorProfileId);
   if (!contact) return { ok: false, reason: 'send_failed', error: 'supplier contact not found' };
 
-  const dashboardUrl = `${APP_URL}/vendor-dashboard/profile`;
+  const dashboardUrl = `${APP_URL}${routes.vendorDashboard.profile()}`;
   const helpUrl = `${APP_URL}/help`;
 
   const text = [
@@ -436,11 +436,11 @@ export async function sendVendorSlowResponseEmail(
   const contact = await fetchVendorContact(vendorProfileId);
   if (!contact) return { ok: false, reason: 'send_failed', error: 'supplier contact not found' };
 
-  const dashboardUrl = `${APP_URL}/vendor-dashboard`;
+  const dashboardUrl = `${APP_URL}${routes.vendorDashboard.index()}`;
   // The Shop ⚙ › Notifications (the fold that carries the push switch, MOVED off Settings 2026-10-31 — DECISION_LOG
   // "SHOP ⚙ — WHAT A SUPPLIER SETS ONCE"): `#notifications` on a Shop section opens the ⚙ on that fold
   // (`shop-settings.tsx`). `/settings/notifications` never existed.
-  const notifUrl = `${APP_URL}/vendor-dashboard/profile#notifications`;
+  const notifUrl = `${APP_URL}${routes.vendorDashboard.profile()}#notifications`;
 
   const text = [
     `Hi ${contact.businessName},`,

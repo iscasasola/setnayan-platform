@@ -46,7 +46,7 @@ test('F-W1-71 · the handover sits in Files, once, and its notice opens Files', 
   assert.doesNotMatch(status, /<HandoverInbox/, 'the handover is no longer under Payment');
   const send = code('app/vendor-dashboard/clients/[eventId]/actions.ts');
   // The notice's link (its `related` URL) opens Files.
-  assert.match(send, /title: `\$\{vendorName\} delivered your handover`,[\s\S]{0,200}\/vendors\/\$\{eventVendorId\}\/workspace\?tab=files`/);
+  assert.match(send, /title: `\$\{vendorName\} delivered your handover`,[\s\S]{0,200}routes\.dashboard\.vendors\.workspace\(eventId, eventVendorId\)\}\?tab=files`/);
   assert.match(code('app/dashboard/[eventId]/_components/event-dashboard.tsx'), /\/vendors\/\$\{latestHandover\.event_vendor_id\}\/workspace\?tab=files`/);
 });
 

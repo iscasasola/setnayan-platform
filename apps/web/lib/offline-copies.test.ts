@@ -92,7 +92,11 @@ test('the window: from three days before to the end of the day after, Philippine
 test('the pages each viewer keeps are their own event’s, and only the four shapes', () => {
   assert.deepEqual(coordinatorOfflinePaths(E, { checkin: true }), [`/dashboard/${E}`, `/dashboard/${E}/guests/checkin`]);
   assert.deepEqual(coordinatorOfflinePaths(E, { checkin: false }), [`/dashboard/${E}`]);
-  assert.deepEqual(supplierOfflinePaths(E, { checkin: false }), ['/vendor-dashboard/on-the-day', `/vendor-dashboard/on-the-day/live/${E}`]);
+  assert.deepEqual(supplierOfflinePaths(E, { checkin: false }), [
+    '/vendor-dashboard/on-the-day',
+    `/vendor-dashboard/on-the-day/live/${E}`,
+    `/vendor-dashboard/on-the-day/live/${E}?view=scanner`,
+  ]);
   assert.equal(supplierOfflinePaths(E, { checkin: true }).at(-1), `/dashboard/${E}/guests/checkin`);
   for (const p of [...coordinatorOfflinePaths(E, { checkin: true }), ...supplierOfflinePaths(E, { checkin: true })]) {
     assert.ok(isOfflineCopyPath(p), p);

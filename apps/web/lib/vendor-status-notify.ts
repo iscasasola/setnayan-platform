@@ -63,7 +63,7 @@ export async function notifyAdminsApplicationSubmitted(args: {
           type: 'vendor_status_change',
           title: `Verification submitted · ${name}`,
           body: `${name} submitted a verification application${typeLabel}. The 5-business-day review SLA has started — review it in the queue.`,
-          relatedUrl: '/admin/verify',
+          relatedUrl: routes.admin.verify(),
         }),
       ),
     );

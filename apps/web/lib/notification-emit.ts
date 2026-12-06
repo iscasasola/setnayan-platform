@@ -18,6 +18,7 @@ import { eventIdFromRelatedUrl } from '@/lib/notification-event-id';
 import { coupleSupplierEventSections } from '@/lib/couple-supplier-notices';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { REPLAY_GROUP_WINDOW_MS, alreadyRangForReplay, offlineReplayNow } from '@/lib/supplier-offline/replay-notices';
+import { routes } from '@/lib/routes';
 
 // 📱 WHICH NOTICE REACHES A PHONE, AND WHEN, IS NOT DECIDED HERE: every type has one
 // level in lib/push-levels.ts (owner 2026-10-31, "Yes, add them" — Urgent · Normal ·
@@ -635,7 +636,7 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
             : [
                 // The type's OWN reason — never another mail's (lib/notification-email-reason.ts).
                 notificationEmailReason(type),
-                `Manage notifications: ${appUrl}/dashboard/profile`,
+                `Manage notifications: ${appUrl}${routes.dashboard.profile.index()}`,
               ]),
         ]
           .filter((line) => line !== null && line !== undefined)

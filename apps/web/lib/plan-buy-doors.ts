@@ -4,7 +4,7 @@
  * A plan is bought INSIDE an event — the checkout drawer needs the event (`InlineCheckoutDrawer` `eventId`), and the
  * charge reads what that event already paid (`readUltraUpgradeCharge` asks only the difference from Plus or Pro). The
  * one in-event web door is the event's plan screen (`/dashboard/[eventId]/studio/website-pro`, Free · Plus · Pro ·
- * Ultra, each with its drawer). Every public door — /pricing, /pricing/plan, the front door — leads THERE, through
+ * Ultra, each with its drawer). Every public door — /pricing, the front door — leads THERE, through
  * the "Add to an event" picker the service pages already use. Nothing here holds a price or a credit count.
  */
 import { EVENT_PLAN_NAMES, PLAN_PRICE_CODES } from './event-plans';

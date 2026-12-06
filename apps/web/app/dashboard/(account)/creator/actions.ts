@@ -20,6 +20,7 @@ import { R2_BUCKETS } from '@/lib/r2';
 import { notifyFollowersOfNewChapter } from '@/lib/creator-notify';
 import { resolveEventTie } from '@/lib/chapter-event-participation';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
+import { writeRefusalFor, writeRefusalLine } from '@/lib/article-write-refusals';
 
 const SURFACE = '/dashboard/creator';
 
@@ -243,7 +244,10 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
   if (!body) fail('Write your post first.', WRITE_SHEET);
   const tags = normalizeTags(formData.getAll('tags').flatMap((t) => (typeof t === 'string' ? t.split(',') : [])));
 
-  const wantsName = formData.get('posting_name');
+  // 🕶 Anonymous or the posting name (Stage 1, owner 5 Dec 2026). The database has the last word: an account tied to a
+  // shop is never anonymous, whatever this says (20271378851984).
+  const anonymous = formData.get('anonymous') === '1';
+  const wantsName = anonymous ? null : formData.get('posting_name');
   if (typeof wantsName === 'string' && wantsName.trim()) {
     const name = normalizePostingName(wantsName);
     if (!name) fail('Pick a name of 3–30 letters, numbers, dots or underscores.', WRITE_SHEET);
@@ -263,10 +267,12 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
       tags,
       status: 'published',
       published_at: new Date().toISOString(),
+      is_anonymous: anonymous,
     })
     .select('slug')
     .single();
-  if (error || !data?.slug) fail('That didn’t post. Please try again.', WRITE_SHEET);
+  // The rate limit and its "not set yet" are the database's answers; said in words, and the sheet keeps the words.
+  if (error || !data?.slug) fail(writeRefusalLine(writeRefusalFor(error?.message)), WRITE_SHEET);
   clearHomeShelf('stories');
   revalidatePath('/articles');
   redirect(articleHref(data.slug as string));

@@ -248,6 +248,32 @@ export async function saveBusinessIdentity(formData: FormData) {
     }
   }
 
+  // 🕶 Owner 2026-12-05 (Articles, honesty rule 4): the rate limit is the owner's two numbers. Blank = not set = posting
+  // on Articles is paused (the database refuses, in plain words). Both are saved together or neither: one without the
+  // other still leaves posting paused, and the help line says so. A disabled (locked) field submits nothing.
+  if (formData.has('article_write_limit') || formData.has('article_write_window_minutes')) {
+    const limitRaw = formData.get('article_write_limit');
+    const windowRaw = formData.get('article_write_window_minutes');
+    const limit = nullIfBlankNumber(limitRaw);
+    const windowMinutes = nullIfBlankNumber(windowRaw);
+    const badLimit = typeof limitRaw === 'string' && limitRaw.trim() !== '' && (limit === null || !Number.isInteger(limit) || limit < 1 || limit > 1000);
+    const badWindow = typeof windowRaw === 'string' && windowRaw.trim() !== '' && (windowMinutes === null || !Number.isInteger(windowMinutes) || windowMinutes < 1 || windowMinutes > 1440);
+    if (badLimit || badWindow) {
+      return redirect(`/admin/settings?tab=settings&error=${encodeURIComponent('Business identity saved, but the Articles limit must be a whole number 1–1,000 and its window 1–1,440 minutes, or blank.')}`);
+    }
+    const { error: limitErr } = await admin
+      .from('platform_settings')
+      .update({ article_write_limit: limit, article_write_window_minutes: windowMinutes, updated_at: new Date().toISOString() })
+      .eq('id', 1);
+    if (limitErr) {
+      return redirect(
+        `/admin/settings?tab=settings&error=${encodeURIComponent(
+          `Business identity saved, but the Articles limit couldn't save. Try again, and tell the developers if it repeats.${logRefusal('AdminSettingsActions (articles limit)', limitErr)}`,
+        )}`,
+      );
+    }
+  }
+
   revalidatePath('/admin/settings');
   revalidatePath('/receipts', 'layout');
   redirect('/admin/settings?tab=settings&saved=1');

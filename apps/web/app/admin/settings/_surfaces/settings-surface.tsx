@@ -20,6 +20,7 @@ import {
   fetchPlatformSettingsMeasured,
   fetchDriveSpeed,
   fetchGrowLines,
+  fetchArticleWriteLimit,
 } from '@/lib/platform-settings';
 import { getLoaderSettings } from '@/lib/loader-settings';
 import { fetchDeepSearchRunsPerMonth } from '@/lib/vendor-deep-search-addon';
@@ -71,6 +72,8 @@ export async function SettingsSurface({ searchParams }: Props) {
   // Soft probe (degrades to defaults pre-migration 20270503417266).
   const driveSpeed = await fetchDriveSpeed(admin);
   const growLines = await fetchGrowLines(admin);
+  // 🕶 Articles' rate limit (owner 2026-12-05) — its own read, so a refused read locks only these two fields.
+  const articleLimit = await fetchArticleWriteLimit(admin);
   // 🔎 Deep Search's monthly searches (owner 2026-11-22, "Deep Search 1 a month") — its own read, so a database without
   // the column locks only this field.
   const deepSearchRuns = await fetchDeepSearchRunsPerMonth(admin);
@@ -407,6 +410,54 @@ export async function SettingsSurface({ searchParams }: Props) {
               step={1}
               disabled={!growLines.read}
               defaultValue={growLines.read && growLines.trustSearchStep != null ? growLines.trustSearchStep : ''}
+              placeholder="Not set"
+              className="input-field"
+            />
+          </Field>
+          {/* 🕶 Owner 2026-12-05 ("Articles like Reddit", honesty rule 4): the rate limit is the owner's. Blank = posting
+              on Articles is paused, and people are told so in plain words. */}
+          <Field
+            label="Articles — posts and replies one account may send"
+            htmlFor="article_write_limit"
+            help={
+              articleLimit.read
+                ? articleLimit.perWindow == null || articleLimit.windowMinutes == null
+                  ? 'Not set yet, so posting on Articles is paused: people see a plain reason and keep their words. Set both numbers to open it.'
+                  : 'Past this many in the window, a person sees “Slow down a little” and keeps their words. Setnayan’s own articles are never limited.'
+                : 'Couldn’t read the current limit, so these fields are locked to keep a save from clearing them. Reload to try again.'
+            }
+          >
+            <input
+              id="article_write_limit"
+              name="article_write_limit"
+              type="number"
+              min={1}
+              max={1000}
+              step={1}
+              disabled={!articleLimit.read}
+              defaultValue={articleLimit.read && articleLimit.perWindow != null ? articleLimit.perWindow : ''}
+              placeholder="Not set"
+              className="input-field"
+            />
+          </Field>
+          <Field
+            label="Articles — the window, in minutes"
+            htmlFor="article_write_window_minutes"
+            help={
+              articleLimit.read
+                ? 'The posts and replies above are counted over this many minutes (1 to 1,440).'
+                : 'Couldn’t read the current window, so this field is locked to keep a save from clearing it. Reload to try again.'
+            }
+          >
+            <input
+              id="article_write_window_minutes"
+              name="article_write_window_minutes"
+              type="number"
+              min={1}
+              max={1440}
+              step={1}
+              disabled={!articleLimit.read}
+              defaultValue={articleLimit.read && articleLimit.windowMinutes != null ? articleLimit.windowMinutes : ''}
               placeholder="Not set"
               className="input-field"
             />

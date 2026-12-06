@@ -50,7 +50,7 @@ const uid = async (key: string): Promise<string> =>
 
 test.before(async () => {
   const t0 = Date.now();
-  replay = await createReplayedDb({ bookingsAsMigrated: true });
+  replay = await createReplayedDb({ bookingsAsMigrated: true, articleRateAsMigrated: true });
   console.log(`staging seed: replayed ${replay.applied}/${replay.total} migrations in ${Date.now() - t0} ms`);
   // seed.ts creates these through the admin API; here the stub auth.users row fires the same on_auth_user_created.
   for (const a of STAGING_ACCOUNTS) await replay.db.query('INSERT INTO auth.users (email) VALUES ($1)', [ACCOUNTS[a.key]]);

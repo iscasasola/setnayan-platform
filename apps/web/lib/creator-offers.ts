@@ -147,7 +147,8 @@ export async function fetchEligibleCreators(opts?: {
     .from('creator_chapters')
     .select('user_id')
     .eq('status', 'published')
-    .eq('is_journal', false); // 📰 the Journal is Setnayan's — its owner is never an offer-able creator
+    .eq('is_journal', false) // 📰 the Journal is Setnayan's — its owner is never an offer-able creator
+    .eq('is_anonymous', false); // 🕶 an anonymous article never shows as its writer's own (20271378851984)
   if (chapterError) {
     console.error('[supabase-error] lib/creator-offers.ts · fetchEligibleCreators chapters', chapterError.message);
     return null;

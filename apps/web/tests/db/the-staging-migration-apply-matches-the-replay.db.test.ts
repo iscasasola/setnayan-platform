@@ -152,7 +152,7 @@ test('afterwards the ledger holds every version in the checkout, and a second ru
 });
 
 test('the database it builds is the replay’s — schema and admin catalogue', async () => {
-  const replay = await createReplayedDb({ bookingsAsMigrated: true });
+  const replay = await createReplayedDb({ bookingsAsMigrated: true, articleRateAsMigrated: true });
   try {
     const mine = (await db.query<{ n: number; h: string }>(FINGERPRINT_SQL)).rows[0]!;
     const theirs = (await replay.db.query<{ n: number; h: string }>(FINGERPRINT_SQL)).rows[0]!;

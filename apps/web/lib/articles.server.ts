@@ -25,13 +25,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { chapterExcerpt } from '@/lib/creator-chapters';
 import { JOURNAL_BYLINE } from '@/lib/journal-move';
-import { bylineFor, type Byline } from '@/lib/article-byline';
+import { anonymousNumbersFor, bylineFor, type Byline } from '@/lib/article-byline';
 
 export { bylineFor, UNNAMED_MEMBER, type Byline } from '@/lib/article-byline';
 import { cardTarget, findPostLinks } from '@/lib/article-links';
 import { isShopLive, SHOP_LIVE_COLUMNS } from '@/lib/vendor-visibility';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
-import { onlyPublicArticles } from '@/lib/public-articles';
+import { onlyPublicAnonymousArticles, onlyPublicArticles } from '@/lib/public-articles';
 
 export type ArticleRead<T> = { ok: true; data: T } | { ok: false };
 
@@ -52,7 +52,13 @@ export type ArticleReply = {
   body: string;
   byline: Byline;
   createdAt: string;
+  /** The viewer wrote it ("You"). */
   mine: boolean;
+  /** The post's own writer wrote it ("Writer"). Compared on the server; no account reaches the page. */
+  byWriter: boolean;
+  anonymous: boolean;
+  /** 🕶 Held for a quick look (it names a supplier). Only ever true on the viewer's OWN reply: nobody else is sent one. */
+  held: boolean;
 };
 
 export type LinkCard = {
@@ -72,12 +78,15 @@ export type Article = ArticleCard & {
   replies: ArticleRead<ArticleReply[]>;
   linkCards: LinkCard[];
   viewerIsAuthor: boolean;
+  anonymous: boolean;
+  /** 🕶 Held for a quick look. Only ever true when the viewer is its writer: nobody else can read a held post. */
+  held: boolean;
 };
 
 export type ArticleSort = 'newest' | 'replies';
 
 const ARTICLE_COLS =
-  'chapter_id, public_id, slug, title, body, tags, is_journal, posted_as_vendor_id, user_id, published_at, updated_at';
+  'chapter_id, public_id, slug, title, body, tags, is_journal, is_anonymous, held_at, posted_as_vendor_id, user_id, published_at, updated_at';
 
 type ArticleRow = {
   chapter_id: string;
@@ -87,6 +96,8 @@ type ArticleRow = {
   body: string | null;
   tags: string[] | null;
   is_journal: boolean;
+  is_anonymous: boolean;
+  held_at: string | null;
   posted_as_vendor_id: string | null;
   user_id: string;
   published_at: string | null;
@@ -119,14 +130,20 @@ async function readNames(
   return { ok: true, data: { shops, people } };
 }
 
+/**
+ * Replies per article, anonymous ones included. 🕶 Read with the service role BY the ids of articles this reader may
+ * already see (an anonymous reply is not readable through RLS), counting only what a reader sees: not removed, not
+ * held. Only a count leaves: no row, no account.
+ */
 async function replyCounts(chapterIds: string[]): Promise<ArticleRead<Map<string, number>>> {
   const counts = new Map<string, number>();
   if (chapterIds.length === 0) return { ok: true, data: counts };
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data, error } = await createAdminClient()
     .from('creator_chapter_replies')
     .select('chapter_id')
-    .in('chapter_id', chapterIds);
+    .in('chapter_id', chapterIds)
+    .is('removed_at', null)
+    .is('held_at', null);
   if (error) {
     logQueryError('articles.replyCounts', error);
     return { ok: false };
@@ -135,14 +152,14 @@ async function replyCounts(chapterIds: string[]): Promise<ArticleRead<Map<string
   return { ok: true, data: counts };
 }
 
-function toCard(row: ArticleRow, names: Parameters<typeof bylineFor>[1], replies: number): ArticleCard {
+function toCard(row: ArticleRow, names: Parameters<typeof bylineFor>[1], replies: number, numbers?: Map<string, number>): ArticleCard {
   return {
     slug: row.slug,
     publicId: row.public_id,
     title: row.title,
     excerpt: chapterExcerpt(row.body),
     tags: row.tags ?? [],
-    byline: bylineFor(row, names),
+    byline: bylineFor(row, names, numbers),
     replyCount: replies,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
@@ -154,16 +171,28 @@ export async function listArticles(opts: { tag?: string | null; sort?: ArticleSo
   ArticleRead<{ articles: ArticleCard[]; tags: string[] }>
 > {
   const supabase = await createClient();
-  let q = onlyPublicArticles(supabase.from('creator_chapters').select(ARTICLE_COLS))
+  // Two reads, merged: the named posts through the reader's own session (RLS decides), and the anonymous posts
+  // through the ONE anonymous filter with the service role (they are not readable through RLS; see public-articles.ts).
+  // `is_anonymous = false` on the first, so a writer's own anonymous post is never listed under their name.
+  let named = onlyPublicArticles(supabase.from('creator_chapters').select(ARTICLE_COLS))
+    .eq('is_anonymous', false)
     .order('published_at', { ascending: false })
     .limit(60);
-  if (opts.tag) q = q.contains('tags', [opts.tag]);
-  const { data, error } = await q;
-  if (error) {
-    logQueryError('articles.listArticles', error);
+  let anonymous = onlyPublicAnonymousArticles(createAdminClient().from('creator_chapters').select(ARTICLE_COLS))
+    .order('published_at', { ascending: false })
+    .limit(60);
+  if (opts.tag) {
+    named = named.contains('tags', [opts.tag]);
+    anonymous = anonymous.contains('tags', [opts.tag]);
+  }
+  const [namedRes, anonymousRes] = await Promise.all([named, anonymous]);
+  if (namedRes.error || anonymousRes.error) {
+    logQueryError('articles.listArticles', namedRes.error ?? anonymousRes.error);
     return { ok: false };
   }
-  const rows = (data ?? []) as ArticleRow[];
+  const rows = ([...(namedRes.data ?? []), ...(anonymousRes.data ?? [])] as ArticleRow[])
+    .sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''))
+    .slice(0, 60);
   const [names, counts] = await Promise.all([readNames(rows), replyCounts(rows.map((r) => r.chapter_id))]);
   if (!names.ok || !counts.ok) return { ok: false };
   let articles = rows.map((r) => toCard(r, names.data, counts.data.get(r.chapter_id) ?? 0));
@@ -184,16 +213,21 @@ export async function articlesForTag(tag: string, limit = 3): Promise<ArticleRea
  */
 export async function listPublicArticleAddresses(): Promise<ArticleRead<{ slug: string; updatedAt: string; publishedAt: string | null; isJournal: boolean }[]>> {
   const supabase = await createClient();
-  const { data, error } = await onlyPublicArticles(supabase.from('creator_chapters').select('slug, updated_at, published_at, is_journal'))
-    .order('updated_at', { ascending: false })
-    .limit(5000);
-  if (error) {
-    logQueryError('articles.listPublicArticleAddresses', error);
+  const [namedRes, anonymousRes] = await Promise.all([
+    onlyPublicArticles(supabase.from('creator_chapters').select('slug, updated_at, published_at, is_journal')).eq('is_anonymous', false).order('updated_at', { ascending: false }).limit(5000),
+    // 🕶 An anonymous post is a public page too; only its address and dates are read, never its account.
+    onlyPublicAnonymousArticles(createAdminClient().from('creator_chapters').select('slug, updated_at, published_at, is_journal')).order('updated_at', { ascending: false }).limit(5000),
+  ]);
+  if (namedRes.error || anonymousRes.error) {
+    logQueryError('articles.listPublicArticleAddresses', namedRes.error ?? anonymousRes.error);
     return { ok: false };
   }
+  const data = [...(namedRes.data ?? []), ...(anonymousRes.data ?? [])].sort((a, b) =>
+    String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')),
+  );
   return {
     ok: true,
-    data: (data ?? []).map((r) => ({
+    data: data.map((r) => ({
       slug: r.slug as string,
       updatedAt: r.updated_at as string,
       publishedAt: (r.published_at as string | null) ?? null,
@@ -257,35 +291,47 @@ async function resolveLinkCards(body: string): Promise<LinkCard[]> {
 /** One article by its address, with its replies and its link cards. `null` data = no such public article. */
 export async function articleBySlug(slug: string): Promise<ArticleRead<Article | null>> {
   const supabase = await createClient();
-  const [{ data, error }, { data: auth }] = await Promise.all([
-    onlyPublicArticles(supabase.from('creator_chapters').select(ARTICLE_COLS))
-      .eq('slug', slug)
-      .maybeSingle(),
+  // Three answers at once: the post through the reader's own session (a named public post, or the reader's OWN post,
+  // held or anonymous, by creator_owns_chapter), the anonymous public post through the one anonymous filter, and who
+  // is reading.
+  const [own, anon, { data: auth }] = await Promise.all([
+    onlyPublicArticles(supabase.from('creator_chapters').select(ARTICLE_COLS)).eq('slug', slug).maybeSingle(),
+    onlyPublicAnonymousArticles(createAdminClient().from('creator_chapters').select(ARTICLE_COLS)).eq('slug', slug).maybeSingle(),
     supabase.auth.getUser(),
   ]);
-  if (error) {
-    logQueryError('articles.articleBySlug', error);
+  if (own.error || anon.error) {
+    logQueryError('articles.articleBySlug', own.error ?? anon.error);
     return { ok: false };
   }
-  if (!data) return { ok: true, data: null };
-  const row = data as ArticleRow;
+  const row = (own.data ?? anon.data ?? null) as ArticleRow | null;
+  if (!row) return { ok: true, data: null };
   const viewer = auth?.user?.id ?? null;
+  // A held post reaches this point only through its writer's own session; said once more so no later change to the
+  // reads can show one to anybody else.
+  if (row.held_at && viewer !== row.user_id) return { ok: true, data: null };
 
-  const { data: replyRows, error: replyError } = await supabase
+  // 🕶 Replies, anonymous ones included, through the service role BY this article's id (they are not readable through
+  // RLS). Removed replies never; a held reply only to the person who wrote it. The account is compared here and
+  // dropped: an ArticleReply carries no user_id.
+  const { data: replyRows, error: replyError } = await createAdminClient()
     .from('creator_chapter_replies')
-    .select('reply_id, body, user_id, posted_as_vendor_id, created_at')
+    .select('reply_id, body, user_id, posted_as_vendor_id, is_anonymous, held_at, created_at')
     .eq('chapter_id', row.chapter_id)
     .is('removed_at', null)
     .order('created_at', { ascending: true })
     .limit(500);
   if (replyError) logQueryError('articles.articleBySlug (replies)', replyError);
 
-  const replyList = (replyRows ?? []) as { reply_id: string; body: string; user_id: string; posted_as_vendor_id: string | null; created_at: string }[];
+  type ReplyRow = { reply_id: string; body: string; user_id: string; posted_as_vendor_id: string | null; is_anonymous: boolean; held_at: string | null; created_at: string };
+  const allReplies = (replyRows ?? []) as ReplyRow[];
+  const replyList = allReplies.filter((r) => !r.held_at || r.user_id === viewer);
   const [names, linkCards] = await Promise.all([
     readNames([row, ...replyList]),
     resolveLinkCards(row.body ?? ''),
   ]);
   if (!names.ok) return { ok: false };
+  // Numbered over the post and EVERY standing reply (held included), so a number never moves when one is shown.
+  const numbers = anonymousNumbersFor([row, ...allReplies]);
 
   const replies: ArticleRead<ArticleReply[]> = replyError
     ? { ok: false }
@@ -294,22 +340,27 @@ export async function articleBySlug(slug: string): Promise<ArticleRead<Article |
         data: replyList.map((r) => ({
           replyId: r.reply_id,
           body: r.body,
-          byline: bylineFor({ is_journal: false, posted_as_vendor_id: r.posted_as_vendor_id, user_id: r.user_id }, names.data),
+          byline: bylineFor({ is_journal: false, posted_as_vendor_id: r.posted_as_vendor_id, user_id: r.user_id, is_anonymous: r.is_anonymous }, names.data, numbers),
           createdAt: r.created_at,
           mine: viewer === r.user_id,
+          byWriter: r.user_id === row.user_id,
+          anonymous: Boolean(r.is_anonymous),
+          held: Boolean(r.held_at) && viewer === r.user_id,
         })),
       };
 
   return {
     ok: true,
     data: {
-      ...toCard(row, names.data, replies.ok ? replies.data.length : 0),
+      ...toCard(row, names.data, replies.ok ? replies.data.filter((r) => !r.held).length : 0, numbers),
       chapterId: row.chapter_id,
       body: row.body ?? '',
       isJournal: row.is_journal,
       replies,
       linkCards,
       viewerIsAuthor: viewer === row.user_id,
+      anonymous: Boolean(row.is_anonymous),
+      held: Boolean(row.held_at),
     },
   };
 }

@@ -369,6 +369,12 @@ export type ReplayOptions = {
    * the end of `createReplayedDb` for why the replay opens bookings by default.
    */
   bookingsAsMigrated?: boolean;
+  /**
+   * 🕶 Keep `platform_settings.article_write_limit` / `article_write_window_minutes` exactly as the migrations leave
+   * them — NULL, so every signed-in article post and reply is refused (20271378851984, owner 2026-12-05: the numbers
+   * are the owner's). Omit for every ordinary run: see the note at the end of `createReplayedDb`.
+   */
+  articleRateAsMigrated?: boolean;
 };
 
 /** Replay every migration into a fresh in-memory PGlite. ~6 s on a laptop. */
@@ -484,6 +490,29 @@ export async function createReplayedDb(opts: ReplayOptions = {}): Promise<Replay
            WHERE table_schema = 'public' AND table_name = 'platform_settings' AND column_name = 'bookings_open'
         ) THEN
           UPDATE public.platform_settings SET bookings_open = TRUE WHERE id = 1;
+        END IF;
+      END $$;
+    `);
+  }
+
+  /*
+    🕶 THE ARTICLES RATE LIMIT IS SET HERE, FOR EVERY TEST BUT THE ONES ABOUT IT (2026-12-05).
+
+    The migrations leave both numbers NULL — not set — and the article guards then refuse every signed-in post and
+    reply (fail closed until the owner sets them). The article and chapter db tests are about what a post DOES, so
+    the replay gives them a roomy limit; the limit itself is proven on a replay built with
+    `{ articleRateAsMigrated: true }` (articles-speak-anonymously.db.test.ts). ⚠ A TEST value, never production's:
+    production keeps whatever the owner sets on Admin › Settings. Guarded on the column, like bookings above.
+  */
+  if (!opts.articleRateAsMigrated) {
+    await db.exec(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = 'platform_settings' AND column_name = 'article_write_limit'
+        ) THEN
+          UPDATE public.platform_settings SET article_write_limit = 1000, article_write_window_minutes = 1 WHERE id = 1;
         END IF;
       END $$;
     `);

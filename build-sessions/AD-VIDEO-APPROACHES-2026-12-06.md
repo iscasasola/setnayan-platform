@@ -2,7 +2,7 @@
 
 > Owner, verbatim: *"The video session could start making videos about suppliers or host/users. And give multiple approaches since on ads we can have up to 10 videos for each as a/b?"*
 > **Owner approved 6 Dec 2026** ("Yes" to the full recommendation, via the controller): waves of 6 in one group per audience, `MAX_GROUP_ADS` stays 6; the 10 host lines as written; S5 and H9 kept with their tags; H4 only if the Event Hub live stage renders from sample data on main, else H11 (Wave 2); `utm_content` later, separately.
-> Status: **Wave 1 in build** (S1, S3, S4, S6, S7, S9 · H1, H2, H3, H6, H7, H9). Wave 2 waits for the controller's word. Builder: the video session (the one that made the App Store previews).
+> Status: **Wave 1 delivered 6 Dec** (S1, S3, S4, S6, S9 · H1, H2, H3, H6, H9; 21 files) on specs branch `ads/video-2026-12` › `0053_facebook_ads/video_2026-12/`. **S7 and H7 not made:** neither price table has a ₱0 row. Wave 2 waits for the controller's word. Builder: the video session (the one that made the App Store previews).
 
 ## 0 · Verdict first
 

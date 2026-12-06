@@ -1235,7 +1235,7 @@ export async function vendorPostHandover(formData: FormData) {
 // COUPLE-raised order via the single-winner accept/decline RPCs (which also
 // enforce ownership and, on accept, settle the delta into the budget ledger).
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION: delta_amount_php is a vendor-entered PHP
+// OFF-PLATFORM MONEY: delta_amount_php is a vendor-entered PHP
 // figure (signed: +add-on / −removal). No money moves through Setnayan.
 // ==========================================================================
 
@@ -1833,7 +1833,10 @@ export async function vendorAgreeToLock(formData: FormData) {
   const back = lockAnswerReturnTo(formData.get('return_to'));
   revalidatePath('/vendor-dashboard');
   if (back !== '/vendor-dashboard') revalidatePath(back);
-  const flag = error ? (/service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : 'error') : (env.status ?? 'ok');
+  // 📶 A teammate holds this day for expo mode (`event_vendors_respect_offline_holds`): only they can take it.
+  const flag = error
+    ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : 'error'
+    : (env.status ?? 'ok');
   // `competing` rides along because the refusal it belongs to — "answer the
   // other couples waiting on you for that date first" — is only actionable if
   // the supplier is told HOW MANY. The Overview reads both and says the

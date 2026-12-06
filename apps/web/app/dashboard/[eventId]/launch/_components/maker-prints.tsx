@@ -22,6 +22,7 @@ import {
   type PosterPhoto,
   type PrintSetKey,
 } from '@/lib/print-pieces';
+import type { SeatingFold } from '@/lib/print-pieces';
 import { freePrints, type FreePrint } from '@/lib/free-prints';
 import { detailsItemHref } from '@/lib/maker-details-items';
 import { PaidMark } from '@/app/_components/paid-mark';
@@ -41,7 +42,7 @@ import { ChangedSincePrinted, DayPosterSlide, PassCardDesignPicker, PosterPhotoP
 import { DAY_POSTER_SIZES, DEFAULT_DAY_POSTER, dayPosterHash, dayPosterHref, type DayPoster } from '@/lib/day-poster';
 import { PLAN_NAME } from '@/lib/plan-buy-doors';
 import { DetailsGoTo } from './details-go';
-import { EVERYTHING_PRO_NOTE, PLACE_CARDS_PRO_NOTE, WHOLE_SET_PRO_NOTE } from '@/lib/studio-prints-six';
+import { EVERYTHING_PRO_NOTE, WHOLE_SET_PRO_NOTE } from '@/lib/studio-prints-six';
 import { GUEST_TOKEN, GUEST_WORD_TOKEN, EVERYTHING_LABEL, DIGITAL_TICKET_TIP, everythingLine, guestPrintCountLine, printSetTip, type PrintGuest } from '@/lib/studio-prints-settings';
 import { formatCount } from '@/lib/format-number';
 import { printHeadLine } from '@/lib/print-head-line';
@@ -137,6 +138,10 @@ export type PrintsInput = {
    * cards row's View as ▾, Pick guests and count line. `null`: could not be read; absent: not read here.
    */
   seatedGuests?: PrintGuest[] | null;
+  /** 🏕 The seating pack's remembered Fold ▾ (`print_details.seating_fold`; owner 5 Dec 2026) — absent: Flat. */
+  seatingFold?: SeatingFold;
+  /** 👑 The tables that print premium — the VIP Kind, under the name each shows (`loadVipTableLabels`). Null: unread; absent: not read here. */
+  vipTables?: string[] | null;
   /**
    * ⚡ The hash of everything the pieces are drawn from (`printInputsVersion`),
    * put in each on-screen preview's address as `v` — a versioned preview is
@@ -624,12 +629,12 @@ export function freePrintParts(
    * 💾 The previews' names — the live hash and the draft's (`FreePrintStamps`), so a QR look being tried shows on the sheet — and
    * (2026-10-17) who may save the all-guests files (`ownsPro`, `storeShell`) and who View as ▾ lists (`passGuests`).
    */
-  input?: Pick<PrintsInput, 'previewVersion' | 'draftVersion'> & Partial<Pick<PrintsInput, 'ownsPro' | 'storeShell' | 'passGuests' | 'qrGuests' | 'seatedGuests'>>,
+  input?: Pick<PrintsInput, 'previewVersion' | 'draftVersion'> & Partial<Pick<PrintsInput, 'ownsPro' | 'storeShell' | 'passGuests' | 'qrGuests' | 'seatedGuests' | 'seatingFold' | 'vipTables'>>,
   /** 🧭 The new Maker's Studio › Prints: the blurb as the row's small line, the saves as small buttons (prototype `.pr-sv`). */
   studio = false,
 ): Array<{ key: FreePrint['key']; label: string; body: React.ReactNode; editor: React.ReactNode }> {
   const stamps = { version: input?.previewVersion ?? null, draft: input?.draftVersion ?? null };
-  return freePrints(eventId, slug, stamps).map((fp) => ({
+  return freePrints(eventId, slug, stamps, { seatingFold: input?.seatingFold }).map((fp) => ({
     key: fp.key,
     label: fp.label,
     body: (
@@ -649,22 +654,11 @@ export function freePrintParts(
           {/* Names, parents and tables on these prints come from the Guest list —
               the one place to fix them (DECISION_LOG 2026-09-25 "PRINT CONTENT
               COMES FROM WHERE IT ALREADY LIVES"). */}
-          {ALL_GUESTS_NOTE[fp.key] ? 'From your guest list and seating.' : 'Free for every event, from your guest list and seating.'}
+          Free for every event, from your guest list and seating.
         </p>
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           {fp.saves.map((s, i) => {
-            /* 🗂 The whole place-card pack is an all-guests file — Event Pro since 2026-10-17 (the route refuses it too): the zip's
-               ◆ pattern here as well (`AllInOneShipped`); absent in the store shell without it. Every guest's QR is free again
-               (2026-10-22), a plain save like the rest of the group. */
-            const pro = ALL_GUESTS_NOTE[fp.key];
-            if (pro) {
-              const f = allInOneFile({ eventId, ownsPro: input?.ownsPro ?? false, storeShell: input?.storeShell ?? false }, { href: s.href, file: s.file, label: s.label }, pro);
-              return (
-                <AllInOneShipped key={s.href} f={f} primary={i === 0}>
-                  {s.label}
-                </AllInOneShipped>
-              );
-            }
+            /* 🗂 Every all-guests file here is free (the QR sheet since 2026-10-22, the place-card pack since 5 Dec 2026). */
             return (
               <PrintSaveButton key={s.href} href={s.href} file={s.file} variant={i === 0 ? 'secondary' : 'link'}>
                 {s.label}
@@ -677,13 +671,8 @@ export function freePrintParts(
   }));
 }
 
-/**
- * 🗂 The free prints whose all-guests file is Event Pro (owner 2026-10-17) and the ◆ note each opens. The Guest QR sheet left on
- * 2026-10-22 (owner: *"the goal of the free is to keep everything minimum ready but no personalization."*) — it downloads free.
- */
-const ALL_GUESTS_NOTE: Partial<Record<FreePrint['key'], { title: string; body: string }>> = {
-  'seating-pack': PLACE_CARDS_PRO_NOTE,
-};
+/* 🗂 THE ALL-GUESTS ◆ NOTES (owner 2026-10-17) are retired: the Guest QR sheet downloads free since 2026-10-22, the place-card
+   pack since 5 Dec 2026 (owner *"3 free in Plain"* — free in Plain, its themed look is the plan's, `seatingPackTier`). */
 
 /**
  * 🖨 A PRINT FOR THE DAY, STUDIO'S ROW (owner 2026-10-17): picture · name · line · ONE Download — and
@@ -700,8 +689,6 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
      seated — so View as ▾, Pick guests and the count line say what that file holds. Not read (absent) → the pass list, as before. */
   const own = fp.key === 'qr-codes' ? input?.qrGuests : fp.key === 'seating-pack' ? input?.seatedGuests : undefined;
   const guests = own !== undefined ? own : (input?.passGuests ?? null);
-  const proOf = (s: { href: string; file: string }, note: { title: string; body: string }) =>
-    allInOneFile({ eventId, ownsPro: input?.ownsPro ?? false, storeShell: input?.storeShell ?? false }, { ...s, label: 'All guests' }, note);
   if (fp.key === 'qr-codes' || fp.key === 'seating-pack') {
     const qr = fp.key === 'qr-codes';
     return (
@@ -711,7 +698,7 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
           eventId={eventId}
           item={fp.key}
           name={fp.label}
-          line={qr ? 'A4 · 12 to a page' : 'A4 · directory, signs, a place card per seat'}
+          line={qr ? 'A4 · 12 to a page' : input?.seatingFold === 'tent' ? 'A4 · directory, table tents, a place tent per seat' : 'A4 · directory, signs, a place card per seat'}
           paper={paper}
           guests={guests}
           one={
@@ -719,13 +706,15 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
               ? { href: `/api/website/qr/guest/${GUEST_TOKEN}`, file: printFileName(slug, `qr-${GUEST_WORD_TOKEN}`, 'png') }
               : { href: `/dashboard/${e}/seating/print?format=pdf&guest=${GUEST_TOKEN}`, file: printFileName(slug, `place-card-${GUEST_WORD_TOKEN}`) }
           }
-          all={qr ? freeAllGuestsFile({ ...fp.saves[0]!, label: 'All guests' }) : proOf(fp.saves[0]!, ALL_GUESTS_NOTE[fp.key]!)}
+          all={freeAllGuestsFile({ ...fp.saves[0]!, label: 'All guests' })}
           holds={guestPrintCountLine(fp.key, guests)}
           none={qr ? 'No guest is on your list yet — add your guests, then pick one here.' : 'No guest is seated yet — seat your guests in the seat plan, then pick one here.'}
           /* 🎟 Pick guests on both (owner 2026-10-26, "all guest related prints"): the place cards' picked file is those guests'
              cards only — offered where All guests saves (Event Pro for the pack), refused by the route otherwise too. */
           pickNoun={qr ? { one: 'QR code', many: 'QR codes' } : { one: 'place card', many: 'place cards' }}
           tip={fp.blurb}
+          /* 🏕 Fold ▾ and the VIP line (owner 5 Dec 2026, drawing table_prints_tent_vip_2026-12-05) — the pack only. */
+          {...(qr ? {} : { fold: { eventId, value: input?.seatingFold ?? 'flat', vipTables: input?.vipTables === undefined ? null : input.vipTables } })}
         />
       </div>
     );

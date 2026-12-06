@@ -15,7 +15,7 @@
  * "Coming soon" badge instead of a buy button. Aligned to the audit
  * shared with owner 2026-05-28.
  *
- * Per owner directive: Setnayan takes ZERO commission · vendor bookings
+ * Per owner directive: Setnayan takes no cut of a booking · vendor bookings
  * are transacted off-platform · customers buy software SKUs at 100%
  * retail directly from Setnayan as publisher.
  */

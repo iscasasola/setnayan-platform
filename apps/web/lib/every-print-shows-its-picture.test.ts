@@ -148,7 +148,8 @@ test('2 · print-paper.tsx and the carousel show the routes’ pictures — neit
 test('4 · the page-1 picture routes draw page N and say their paper beside the picture', () => {
   const routes: Array<[string, RegExp]> = [
     ['app/api/hub-print/[piece]/route.ts', /renderPrintSvg\(docs\[page - 1\]!, images\)/],
-    ['app/dashboard/[eventId]/seating/print/route.ts', /renderPrintSvg\(docs\[page - 1\]!, \{\}\)/],
+    /* The seating pack hands its picture the theme's still and the couple's logo when it is themed (owner 5 Dec 2026) — else none. */
+    ['app/dashboard/[eventId]/seating/print/route.ts', /renderPrintSvg\(docs\[page - 1\]!, previewImages\)/],
     ['app/dashboard/[eventId]/seating/caterer/route.ts', /renderPrintSvg\(docs\[page - 1\]!, \{\}\)/],
   ];
   for (const [file, draws] of routes) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { HallsUsesField } from './halls-uses-pick';
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { createPortal } from 'react-dom';
@@ -301,7 +302,14 @@ export function CanvasMaker({
   checkRules = null,
   photoCheck,
   library,
+  hallsPicked = [],
 }: {
+  /**
+   * 📐 A NEW card opened from Spaces' "Sell them joined" (floor plan read, owner 5 Dec 2026): the halls already picked,
+   * checked by the page as this shop's own. Posted as `pool_ids`; the save links them through the ONE writer
+   * (`linkServiceHalls`). Empty = no Uses row (every other way in is unchanged).
+   */
+  hallsPicked?: ReadonlyArray<{ poolId: string; name: string }>;
   /**
    * 📚 Card Maker HYBRID part 2 — the shop's saved pay plans, its other cards and Setnayan's starting What's
    * included for this service (`loadCardMakerLibrary`). Absent = none of the three is offered (a lab, an old caller).
@@ -1613,6 +1621,7 @@ export function CanvasMaker({
                 )}
                 {cardStyle === 'order' ? <UsualPrepRow stored={storedPrep} /> : null}
                 {cardStyle === 'order' ? <OrderLeadRow key={`lead-${fromTemplate?.key ?? 'own'}`} stored={fromTemplate?.leadDays ?? storedLead} onCount={setLeadDays} /> : null}
+                {hallsPicked.length > 0 && !isEdit ? <HallsUsesField halls={hallsPicked} /> : null}
                 <div data-maker-row="schedule">
                   <ChosenRow
                     name="Schedule"

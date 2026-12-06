@@ -15,7 +15,8 @@
  */
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MapPin, Plus, RotateCw, SlidersHorizontal } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, Link2, MapPin, Plus, RotateCw, SlidersHorizontal, Users } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ThumbRow } from '@/components/thumb-row';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -43,6 +44,11 @@ import { spacesWrite, type SpacesOp } from '../actions';
 import { SpaceSheet, paidNeed, type SheetMode } from './space-sheet';
 import styles from './spaces-screen.module.css';
 import { QUICK_MS } from '@/lib/motion-table';
+import { ReadPlanSheet, type PlanAdded, type Step } from './read-plan-sheet';
+import { joinedNames } from '@/lib/floor-plan-read';
+import { serviceMakerWithHalls } from '@/lib/service-picker-anchor';
+import { ShopPill } from '../../_components/kit';
+import readPlanStyles from './read-plan.module.css';
 
 export function SpacesScreen({
   initial,
@@ -51,7 +57,11 @@ export function SpacesScreen({
   shopKind,
   firstHall,
   planPrice = null,
+  shopId,
+  startPlan = null,
 }: {
+  /** The signed-in shop — its private `supplier-files/<shop>/floor-plans/` folder (📐 Read a floor plan). */
+  shopId: string;
   initial: SpacesRead | null;
   /** The shop's calendar day (Asia/Manila), YYYY-MM-DD. */
   today: string;
@@ -61,6 +71,9 @@ export function SpacesScreen({
   firstHall: { widthM: number | null; lengthM: number | null; seated: number | null } | null;
   /** A7-14: the Plus plan's catalogue price, worded by the page ("₱… / month"); null = unread, no figure. */
   planPrice?: string | null;
+  /** 📐 Opens on a floor-plan step, or on what a save just made (the page passes nothing; `/dev/spaces-lab` draws each
+   *  drawing screen with it). */
+  startPlan?: { at: Step } | { added: PlanAdded } | null;
 }) {
   const router = useRouter();
   const [read, setRead] = useState<SpacesRead | null>(initial);
@@ -79,6 +92,12 @@ export function SpacesScreen({
   const [returning, setReturning] = useState<string | null>(null);
   // The pending "leave the grid" step — cleared when Undo lands first, so a late leave can never drop a returned tile.
   const leaveTimer = useRef<number | null>(null);
+  // 📐 Read a floor plan (owner 5 Dec 2026): the sheet, and what the last save made (the new tiles ring, "Sell them
+  // joined" and "Seated and standing" stay until the next change; Undo takes the halls away again).
+  const [planOpen, setPlanOpen] = useState(startPlan !== null && 'at' in startPlan);
+  const [planStart, setPlanStart] = useState<Step | null>(startPlan && 'at' in startPlan ? startPlan.at : null);
+  const [added, setAdded] = useState<PlanAdded | null>(startPlan && 'added' in startPlan ? startPlan.added : null);
+  const [planToast, setPlanToast] = useState(startPlan !== null && 'added' in startPlan);
   const toast = useToast();
   const [pending, start] = useTransition();
 
@@ -119,6 +138,33 @@ export function SpacesScreen({
   const openNew = (typed: string) => {
     setMsg(null);
     setSheet({ mode: 'new', choice: last ?? shopKind ?? 'hall', typed });
+  };
+  const openPlan = () => {
+    setMsg(null);
+    setSheet(null);
+    setPlanStart(null);
+    setPlanOpen(true);
+  };
+  /** Undo "N halls added": each hall is removed the shipped way (nothing holds a hall made a moment ago). */
+  const undoPlan = (a: PlanAdded) => {
+    setAdded(null);
+    start(async () => {
+      let last: SpacesRead | null = null;
+      for (const m of a.made) {
+        const r = await spacesWrite({ op: 'removeSpace', id: m.id }, date);
+        if (!r.ok) {
+          setMsg({ tone: 'warn', text: r.error });
+          break;
+        }
+        last = r.read;
+      }
+      if (last) {
+        setRead(last);
+        // Back to "Here is what we read", as it was (drawing 5a: the toast's Undo → 3a).
+        setPlanStart({ at: 'review', ...a.review });
+        setPlanOpen(true);
+      }
+    });
   };
 
   const dates = useMemo(() => dateChoices(today), [today]);
@@ -195,7 +241,15 @@ export function SpacesScreen({
             title="No spaces yet"
             blurb="Halls, rooms and what you rent out. Set once; your cards pick from here."
             readPermitted
-            action={<ActionButton tone="brand" main icon={Plus} label="Add a space" className="!h-11" onClick={() => openNew('')} data-spaces-add-first="" />}
+            action={
+              <span className="flex flex-col items-center gap-1">
+                <ActionButton tone="brand" main icon={Plus} label="Add a space" className="!h-11" onClick={() => openNew('')} data-spaces-add-first="" />
+                {/* 📐 The quiet link under the one main verb (drawing venue_blueprint_upload_2026-12-05, screen 1a). */}
+                <button type="button" className="sn-press flex min-h-11 items-center px-3 text-sn-base font-semibold text-sn-accent" onClick={openPlan} data-spaces-read-plan-link="">
+                  Have a floor plan? Read it
+                </button>
+              </span>
+            }
           />
         </div>
       ) : shown.length === 0 ? (
@@ -212,6 +266,7 @@ export function SpacesScreen({
               data-spaces-tile-motion={s.id === leaving ? 'leaving' : s.id === returning ? 'returning' : undefined}
             >
               <Tile
+                just={added?.made.some((m) => m.id === s.id) ?? false}
                 space={s}
                 state={states.get(s.id) ?? null}
                 onOpen={() => {
@@ -223,6 +278,34 @@ export function SpacesScreen({
           ))}
         </ul>
       )}
+
+      {added ? (
+        <div data-spaces-plan-next="">
+          {added.joined.map((g) => (
+            <Link
+              key={g.join(',')}
+              href={serviceMakerWithHalls(g)}
+              className="sn-press flex min-h-14 items-center gap-3 border-t border-ink/10 py-2"
+              data-spaces-sell-joined=""
+            >
+              <Link2 aria-hidden className="h-5 w-5 flex-none text-sn-accent" strokeWidth={1.9} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sn-lg font-medium text-ink">Sell them joined</span>
+                <span className="block truncate text-sn-md text-ink/70">One card · {joinedNames(g.map((id) => added.made.find((m) => m.id === id)?.name ?? ''))}</span>
+              </span>
+              <ChevronRight aria-hidden className="h-5 w-5 flex-none text-sn-accent" strokeWidth={2} />
+            </Link>
+          ))}
+          <div className="flex min-h-14 items-center gap-3 border-t border-ink/10 py-2" data-spaces-seated-later="">
+            <Users aria-hidden className="h-5 w-5 flex-none text-ink/70" strokeWidth={1.9} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sn-lg font-medium text-ink">Seated and standing</span>
+              <span className="block truncate text-sn-md text-ink/70">Not on the plan. Add them per hall.</span>
+            </span>
+            <ShopPill tone="warn">To add</ShopPill>
+          </div>
+        </div>
+      ) : null}
 
       {hasHallsOrRooms && !proOpen ? (
         <FormRows width="wide" data="spaces-floor-plan-lock">
@@ -281,8 +364,39 @@ export function SpacesScreen({
         </PeekToast>
       ) : null}
 
+      {added && planToast ? (
+        <PeekToast key={added.made.map((m) => m.id).join()} data="spaces-plan-added" onGone={() => setPlanToast(false)} action={{ label: 'Undo', onPress: () => undoPlan(added) }}>
+          {added.made.length === 1 ? '1 hall added' : `${added.made.length} halls added`}
+        </PeekToast>
+      ) : null}
+
+      {planOpen ? (
+        <ReadPlanSheet
+          open
+          key={planStart?.at === 'review' ? `again-${planStart.ref}` : (planStart?.at ?? 'new')}
+          onClose={() => setPlanOpen(false)}
+          startAt={planStart}
+          shopId={shopId}
+          date={date}
+          spaces={read.spaces}
+          proOpen={proOpen}
+          planPrice={planPrice}
+          onByHand={() => {
+            setPlanOpen(false);
+            setSheet({ mode: 'new', choice: 'hall', typed: '' });
+          }}
+          onAdded={(a) => {
+            setRead(a.read);
+            setAdded(a);
+            setPlanToast(true);
+            setPlanOpen(false);
+          }}
+        />
+      ) : null}
+
       {sheet ? (
         <SpaceSheet
+          onReadPlan={sheet.mode === 'new' ? openPlan : undefined}
           key={sheet.mode === 'edit' ? sheet.space.id : `new-${sheet.choice}`}
           open
           onClose={() => setSheet(null)}
@@ -302,9 +416,9 @@ export function SpacesScreen({
 }
 
 /** One tile: name, its line, and what holds it on the day. A tile is pressed, so it wears a frame. */
-function Tile({ space, state, onOpen }: { space: Space; state: TileState | null; onOpen: () => void }) {
+function Tile({ space, state, onOpen, just = false }: { space: Space; state: TileState | null; onOpen: () => void; just?: boolean }) {
   return (
-    <button type="button" onClick={onOpen} className={`sn-press ${styles.tile}`} data-space-tile={space.id} data-space-tile-kind={space.kind} aria-haspopup="dialog">
+    <button type="button" onClick={onOpen} className={`sn-press ${styles.tile} ${just ? readPlanStyles.just : ''}`} data-space-tile-just={just ? '' : undefined} data-space-tile={space.id} data-space-tile-kind={space.kind} aria-haspopup="dialog">
       <span className="block truncate text-[15px] font-semibold text-ink">{space.name}</span>
       <span className="block truncate text-[13px] text-ink/70">{tileLine(space)}</span>
       {state ? (

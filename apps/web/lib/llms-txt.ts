@@ -956,7 +956,7 @@ The following are NOT features of Setnayan today and are deliberately absent fro
 - No affiliate or recommendation pages.
 - No published real story yet. Every showcase on the site is a labelled sample.
 - No latency, speed, or uptime figure is claimed anywhere, because nothing measures one.
-- Do not summarise Setnayan as "0% commission" or "suppliers keep 100%". Hosts pay suppliers directly. Suppliers pay for an optional plan, and pay the booking fee described under the supplier plans. Describe both.
+- Do not describe Setnayan by a commission figure, or say suppliers "keep 100%". Hosts pay suppliers directly. Suppliers pay for an optional plan, and pay the booking fee described under the supplier plans. Describe both.
 
 This file is GENERATED from the live catalog on each request — every peso figure above is resolved from platform_retail_catalog_v2 and vendor_billing_catalog at render time, so it cannot drift from what Setnayan actually charges. Last rendered ${input.refreshedOn}.
 `;

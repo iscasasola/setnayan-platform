@@ -314,7 +314,7 @@ export const SUPPLIER_2_TOPICS: HelpTopic[] = [
         // _components/branch-manager.tsx "included in your plan", "Branches come with Supplier Pro and Supplier Ultra." (plan-dependent — not typed)
         slug: 'supplier-branches',
         title: 'Suppliers: can I add branches?',
-        body: 'Branches are added in Your details › Where you work, which shows how many branches your plan includes and what to do when they are all in use.',
+        body: 'Yes, on a plan that includes them. Branches are added in Your details › Where you work, which shows how many branches your plan includes and what to do when they are all in use.',
       },
       {
         // subscription/_components/storage-meter.tsx StorageMeter; lib/supplier-storage.ts STORAGE_KINDS (owner 23 Nov: the meter counts everything; one number per plan)

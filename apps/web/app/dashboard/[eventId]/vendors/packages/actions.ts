@@ -8,6 +8,7 @@ import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { isMarketplaceVendorBookable } from '@/lib/vendor-verification';
 import { CLOSED_DAY_COUPLE_MESSAGE, closedDayRefusal } from '@/lib/closed-day.server';
+import { couplesWordsForBookingRefusal } from '@/lib/closed-day';
 import { bookingWindowRefusal } from '@/lib/booking-window.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePax } from '@/lib/pax';
@@ -280,8 +281,8 @@ export async function lockPackage(
   //   1. SAME VENDOR ONLY. The catalogue query is scoped to this package's
   //      vendor_profile_id, so credit can never be spent against a different
   //      vendor's service — that would be Setnayan moving money between two
-  //      businesses, which this model explicitly does not do (0% commission,
-  //      vendors settle off-platform).
+  //      businesses, which this model explicitly does not do (vendors settle
+  //      off-platform).
   //   2. THE PRICE COMES FROM THE DB. The client sends service ids and
   //      quantities only. `credit_price_centavos` is the vendor's COMMITTED
   //      price; NULL means not purchasable with credit, and the engine then
@@ -615,7 +616,7 @@ export async function lockPackage(
         .from('event_vendor_packages')
         .delete()
         .eq('booking_id', bookingId);
-      return { status: 'error', message: cascadeErr.message };
+      return { status: 'error', message: couplesWordsForBookingRefusal(cascadeErr.message) };
     }
 
     // The ANCHOR is the primary, by construction — it is the row carrying the

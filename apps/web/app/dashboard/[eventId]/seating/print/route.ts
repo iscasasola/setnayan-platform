@@ -10,7 +10,10 @@ import { fetchAssignments, fetchTables } from '@/lib/seating';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { readTableNameGroups, shownNamesFrom } from '@/lib/table-auto-name.server';
 import { publicEventUrl, resolveEventOwnerSlug } from '@/lib/public-event-url';
-import { layoutSeatingPack, seatingSignLine, type SeatingPackUnit } from '@/lib/print-seating-pack';
+import { layoutSeatingPack, parseSeatingFold, seatingSignLine, type SeatingPackTheme, type SeatingPackUnit } from '@/lib/print-seating-pack';
+import { seatingPackTier } from '@/lib/seating-pack-tier.server';
+import { isVipTable } from '@/lib/seating';
+import { parsePrintDetails, spotLayersFor } from '@/lib/print-pieces';
 import {
   azEntries,
   chartFileStem,
@@ -35,9 +38,7 @@ import type { PrintImages } from '@/lib/print-layout';
 import { formatCount } from '@/lib/format-number';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PAPER_HOW, previewPage, printPaperHeader } from '@/lib/print-paper';
-import { printOwnsPro } from '@/lib/print-set.server';
-import { isStoreShellRequest } from '@/lib/request-platform';
-import { allInOneRefusal } from '@/lib/studio-prints-six';
+import { loadPrintSet, printThemeFor } from '@/lib/print-set.server';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuestRows } from '@/lib/print-picked-guests';
 
 export const dynamic = 'force-dynamic';
@@ -93,7 +94,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     .from('events')
     // + the QR look's columns: every code on the pack (table signs, place
     // cards) wears the event's look — lib/qr-look.ts.
-    .select(`display_name, slug, event_date, event_type, ${QR_LOOK_COLUMNS}`)
+    .select(`display_name, slug, event_date, event_type, invite_theme, print_details, ${QR_LOOK_COLUMNS}`)
     .eq('event_id', eventId)
     .maybeSingle();
   if (!event) return new NextResponse('Event not found', { status: 404 });
@@ -241,18 +242,25 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     if (!pickedParam.ok) return new NextResponse(pickedParam.why, { status: 400 });
     const picked = pickedParam.ids;
     if (picked && oneGuest !== null) return new NextResponse('Pick one guest or several — not both.', { status: 400 });
-    /* 🗂 …and the whole pack — the directory, every sign and every place card in one file — is Event Pro (owner 2026-10-17,
-       "ALL GUESTS ◆"; `isAllInOnePrint('seating-pack')`): refused before anything is drawn. Its on-screen picture stays free. */
-    if (format === 'pdf' && oneGuest === null) {
-      const [ownsPro, storeShell] = await Promise.all([printOwnsPro(eventId), isStoreShellRequest()]);
-      if (!ownsPro) return new NextResponse(storeShell ? 'Not available here.' : allInOneRefusal('seating-pack'), { status: 403 });
-    }
+    /* 🗂 …and the whole pack — the directory, every sign and every place card in one file — is FREE IN PLAIN (owner 5 Dec 2026,
+       DECISION_LOG "EVERY PLACE CARD IN ONE FILE IS FREE IN PLAIN"; it was Event Pro from 2026-10-17, "ALL GUESTS ◆"). What a
+       plan buys is the pack's look (`seatingPackTier` below), never the download. */
     if (picked && !pickGuestRows(seatedGuestsOf(units), picked).ok) return new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 });
     const cardsOnly = oneGuest !== null || picked !== null;
+    /* 🏕 FOLD ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND"): the address's own `fold=` (Studio › Prints' picture and Download carry
+       the pick), else the event's remembered pick (`print_details.seating_fold`), else Flat. */
+    const fold = params.get('fold') !== null ? parseSeatingFold(params.get('fold')) : (parsePrintDetails((event as { print_details?: unknown }).print_details).seatingFold ?? 'flat');
+    /* 🎨 PLAIN IS FREE · THEMED IS PLUS, PRO AND ULTRA · NO SETNAYAN IS ULTRA ONLY (owner 5 Dec 2026) — `seatingPackTier`. In a
+       theme the pack wears the event's own print look and picture (`loadPrintSet`, the set's ONE door). */
+    const tier = await seatingPackTier(eventId, printThemeFor({ invite_theme: (event as { invite_theme?: string | null }).invite_theme ?? null }));
+    const set = tier.themed ? await loadPrintSet(eventId, { mode: format === 'pdf' ? 'print' : 'screen' }) : null;
+    const theme: SeatingPackTheme | null = set && set.theme !== 'house' ? { look: set.look, data: set.data, mode: format === 'pdf' ? 'print' : 'screen', foil: spotLayersFor(set.theme).foil } : null;
     const packUnits: SeatingPackUnit[] = units.map((u) => ({
       label: u.label,
       joined: u.members.length,
       qrRef: `t-${u.key}`,
+      // 👑 The table's own Kind picks the style (no new switch): a VIP table, and its guests' place cards, print premium.
+      premium: u.members.some(isVipTable),
       guests: u.guests
         .filter((g) => oneGuest === null || g.guest_id === oneGuest)
         .filter((g) => picked === null || picked.has(g.guest_id.toLowerCase()))
@@ -261,21 +269,23 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     if (oneGuest !== null && !packUnits.some((u) => u.guests.length > 0)) {
       return new NextResponse('That guest has no seat yet — a place card prints once a guest is seated in your seat plan.', { status: 404 });
     }
-    const docs = layoutSeatingPack({ coupleName: coupleNameEarly, dateLabel: dateLabelEarly, units: packUnits, signLine: signSub, cardsOnly });
+    const docs = layoutSeatingPack({ coupleName: coupleNameEarly, dateLabel: dateLabelEarly, units: packUnits, signLine: signSub, fold, theme, brand: tier.brand, cardsOnly });
+    /* The theme's picture and the couple's logo, when the pack is themed — the QR codes are added below, for the file. */
+    const previewImages: PrintImages = theme && set ? { still: set.images.still, mark: set.images.mark } : {};
     if (format === 'preview') {
       /* 📄 `?page=N` — the preview sheet's page N (Studio › Prints, owner 2026-10-14); its paper in `x-print-paper`. */
       const page = previewPage(params, docs.length);
       const cards = packUnits.reduce((a, u) => a + u.guests.length, 0);
-      return new NextResponse(renderPrintSvg(docs[page - 1]!, {}), {
+      return new NextResponse(renderPrintSvg(docs[page - 1]!, previewImages), {
         status: 200,
         headers: {
           'Content-Type': 'image/svg+xml; charset=utf-8',
           'Cache-Control': 'private, max-age=60',
-          ...printPaperHeader({ pages: docs.length, page, how: PAPER_HOW.seatingPack(docs.length, units.length, cards), empty: units.length === 0 ? 'tables' : null }),
+          ...printPaperHeader({ pages: docs.length, page, how: PAPER_HOW.seatingPack(docs.length, units.length, cards, fold), empty: units.length === 0 ? 'tables' : null }),
         },
       });
     }
-    const images: PrintImages = {};
+    const images: PrintImages = { ...previewImages };
     const png = async (text: string) => new Uint8Array(await renderStyledUrlQrPng(text, look, 600));
     if (!cardsOnly) for (const u of units) images[`t-${u.key}`] = { bytes: await png(`${site}?t=${u.lead.public_id}`), mime: 'image/png' };
     for (const pu of packUnits) {

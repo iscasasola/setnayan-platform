@@ -123,9 +123,11 @@ test('5 · booths: drawn and pressable on the guest map, read behind the seat ga
   assert.doesNotMatch(none, /data-way-booth/, 'every older caller now draws booths');
   const page = read('app/[slug]/find-seat/page.tsx');
   const gate = page.indexOf('const published = await guestsMaySeeSeatsFor(');
-  const boothRead = page.indexOf('readGuestBooths(admin, event.event_id)');
+  // The booths ride the one seat-picture read (`loadYourSeatPicture`, which the event hub's map uses too).
+  const boothRead = page.indexOf('loadYourSeatPicture(admin, event.event_id)');
   assert.ok(gate > 0 && boothRead > gate, 'the booths are read before the seat gate');
-  assert.match(page, /let booths: Lab3DBooth\[\] = \[\];\s*if \(published\) \{\s*const \[viewRow, boothRows\] = await Promise\.all\(\[[\s\S]{0,200}?readGuestBooths\(admin, event\.event_id\)/, 'the booths are read for a guest the gate kept out');
+  assert.match(read('lib/your-seat-picture.server.ts'), /readGuestBooths\(admin, eventId\)/);
+  assert.match(page, /let booths: Lab3DBooth\[\] = \[\];\s*if \(published\) \{\s*\(\{ tables, entrance, roomShape, seatView, booths \} = await loadYourSeatPicture\(admin, event\.event_id\)\);/, 'the booths are read for a guest the gate kept out');
   const lib = read('lib/booth-card-from-row.ts');
   assert.match(lib, /return rows\.filter\(boothHasSupplier\)\.map\(boothCardFromRow\);/);
   assert.match(lib, /logoUrl: null,/, 'a raw stored logo ref reaches a guest');

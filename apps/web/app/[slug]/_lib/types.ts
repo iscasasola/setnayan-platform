@@ -374,6 +374,9 @@ export type GuestPapicCamera = {
    *  shot carries it, so a shot can never record as another pass
    *  (lib/papic-upload/owner-tag.server.ts). Null when the seal is missing. */
   uploadOwner: string | null;
+  /** 🔒 The guest's saved answer to "Can the hosts feature your shots?" — null = never asked (the camera asks first),
+   *  'unread' = the read failed (shots stay private; the camera does not ask a question it cannot remember). */
+  shareChoice: boolean | null | 'unread';
   initialRemaining: number;
   /** 🔌 A4-66: the spent count could not be read — the counter says so instead of the full allowance. */
   remainingUnread?: boolean;
@@ -406,6 +409,10 @@ export type GuestSeatMap = {
   /** The venue floor plan, as SVG markup, the guest's table marked YOU
    *  (`seatPlanPreviewSvg`) — drawn on the server, so no client code. */
   plan: string;
+  /** 🧭 The guest's own seat picture — the map with the walk from the entrance, and the 3D room (owner, 5 Dec 2026:
+   *  "Yes, use it"). `loadYourSeatPicture`, plus the room's address (`sceneUrl`, null when the 3D room is not open) and
+   *  the avatar maker's. Null: the room could not be read — the block falls back to `plan`. */
+  picture?: (import('@/lib/your-seat-picture.server').YourSeatPicture & { sceneUrl: string | null; avatarHref: string | null }) | null;
 };
 
 /**

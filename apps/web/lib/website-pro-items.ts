@@ -100,8 +100,8 @@ export const LOVE_STORY_ITEM = `Photos in your Love Story, and more than ${forma
 
 /**
  * 🎟 THE DOWNLOAD LINE (owner 2026-10-22, same row): every guest's ticket in one file and the Guest QR sheet are FREE now (a free
- * event is "minimum ready"); what Pro buys is the DESIGNED set in one file — the whole set, Everything and the place-card pack
- * (`isAllInOnePrint`). The guard holds that set to the gate both ways.
+ * event is "minimum ready"); what Pro buys is the DESIGNED set in one file — the whole set and Everything (`isAllInOnePrint`; the
+ * place-card pack left on 5 Dec 2026, free in Plain). The guard holds that set to the gate both ways.
  */
 export const DESIGNED_SET_ITEM = 'One download of the whole designed set' as const;
 
@@ -150,8 +150,8 @@ export const WEBSITE_PRO_ITEMS = [
   // Every print in the event's own Hub look (`printLookForEvent`: a free event prints plain white, #6744). Was "Print
   // files in Pro themes" (`isProPrint`), which the Hub-look gate now says better (owner 2026-10-22).
   PRINT_LOOK_ITEM,
-  // The DESIGNED set in one file (`isAllInOnePrint`: the whole set, Everything, the place-card pack). Every guest's
-  // ticket in one file and the Guest QR sheet are free since 2026-10-22, so the line no longer names them.
+  // The DESIGNED set in one file (`isAllInOnePrint`: the whole set, Everything). Every guest's ticket in one file and the
+  // Guest QR sheet are free since 2026-10-22, the place-card pack in Plain since 5 Dec 2026, so the line names none of them.
   DESIGNED_SET_ITEM,
 ] as const;
 

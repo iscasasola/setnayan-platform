@@ -90,6 +90,9 @@ test('🚫 only the uploader module talks to a capture route, and it sends JSON'
     .filter((rel) => !rel.startsWith('app/api/'))
     // The route registry names the path; it calls nothing.
     .filter((rel) => rel !== 'lib/routes.ts')
+    // A dev lab ANSWERS the route inside the browser (its fetch fake); it posts nothing and never ships
+    // (app/dev 404s in production, the-lab-never-ships.test.ts).
+    .filter((rel) => !rel.startsWith('app/dev/'))
     .filter((rel) => /['"`]\/api\/(?:papic\/guest-capture|vendor\/papic-capture)['"`]/.test(read(rel)));
   assert.deepEqual(callers, ['lib/papic-upload/lanes.ts']);
   const lanes = read('lib/papic-upload/lanes.ts');

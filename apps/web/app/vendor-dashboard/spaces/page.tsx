@@ -63,7 +63,7 @@ export default async function SpacesPage() {
           PageMasthead, as on Chats and the other supplier pages — no in-page title, caption or Back round (the
           caption's fact moved to the empty state, 4c). */}
       <PageMasthead title={metadata.title} />
-      <SpacesScreen initial={read} today={today} proOpen={proOpen} shopKind={kindForShop(categories)} firstHall={firstHall} planPrice={planPrice} />
+      <SpacesScreen initial={read} today={today} proOpen={proOpen} shopKind={kindForShop(categories)} firstHall={firstHall} planPrice={planPrice} shopId={profile.vendor_profile_id} />
     </div>
   );
 }

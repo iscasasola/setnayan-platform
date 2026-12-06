@@ -26,8 +26,8 @@ import { HELP_NOT_IN_THE_APP } from './not-in-the-app';
  * above it (a greppable string, never a line number). Left out on purpose:
  *   U24 E-Gifts — the guest gift page needs PABUYA_PUBLIC_ROUTE_ENABLED (lib/egift.ts isPabuyaPublicRouteEnabled); the
  *     manager itself says the guest page is not switched on yet, so Help does not describe giving.
- *   Printing every place card in one file — the seat plan's Publish & print and the Prints page's Event Pro note
- *     disagree (seating/print/route.ts vs lib/studio-prints-six.ts PLACE_CARDS_PRO_NOTE); owner ruling needed.
+ *   Printing every place card in one file — ruled 5 Dec 2026: free in Plain (`isAllInOnePrint`, the seating print route); a
+ *     Help answer for it is a follow-up, not written here.
  *   The Thank-You Video (free by FREE_FOR_ALL_SKUS but refused in the iPhone app), supplier booths in 3D
  *     (NEXT_PUBLIC_PLAN3D_BOOTH_ADS), Share all memories (NEXT_PUBLIC_PAPIC_POOL_GALLERY), Google Drive (Coming soon).
  *   No credit count, size cap, day count or hour is typed.
@@ -58,7 +58,7 @@ export const USER_2_TOPICS: HelpTopic[] = [
         // seating-editor.tsx MenuRow label="Dance floor", "Room size & scale…"
         slug: 'seat-plan-room-elements',
         title: 'How do I add the dance floor, stage, entrance or signs?',
-        body: 'The same Add a table or element menu adds an entrance, a service door, a dance floor, a cocktail area (a second room with booths only), signs, and booths for your booked suppliers. Room size & scale sets the room in metres.',
+        body: 'From ⋯ › Add a table or element. It adds an entrance, a service door, a dance floor, a cocktail area (a second room with booths only), signs, and booths for your booked suppliers. Room size & scale sets the room in metres.',
       },
       {
         // seating-editor.tsx "Pick a guest in the panel above, then tap Seat here"
@@ -176,7 +176,7 @@ export const USER_2_TOPICS: HelpTopic[] = [
         // launch/_components/hub-go-live-row.tsx "Make your Event Hub public now?"; lib/event-visibility.ts WHO_CAN_VIEW
         slug: 'go-live',
         title: 'How do I make my Event Hub public?',
-        body: 'Open ⚙ › Go live and choose Yes, launch, Schedule for later (Manila time) or Not yet. A live Event Hub has no off switch; to close it, set Who can view to Private (or Unlisted).',
+        body: 'Open ⚙ › Go live and choose Yes, launch, Schedule for later (Manila time) or Not yet.\nCan I take it down again? A live Event Hub has no off switch; to close it, set Who can view to Private (or Unlisted).',
       },
       {
         // lib/guests-see-table.ts GUESTS_SEE_WORDS
@@ -260,7 +260,7 @@ export const USER_2_TOPICS: HelpTopic[] = [
         // story/page.tsx title 'Story Maker'; story/_components/editorial-editor.tsx railSteps
         slug: 'story-maker',
         title: 'What is the Story Maker?',
-        body: 'Your after-event story, made in steps: the desk, the story, the look, the cover, what is next, and publish. You choose who reads it — keep it a draft, show it to your guests only, or publish it.',
+        body: 'Your after-event story, made in steps: the desk, the story, the look, the cover, what is next, and publish.\nWho can read it? You choose — keep it a draft, show it to your guests only, or publish it.',
       },
     ],
   },

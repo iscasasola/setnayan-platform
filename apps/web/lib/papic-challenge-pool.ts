@@ -43,13 +43,23 @@
  *     about an ex, money, or family friction.
  * `papic-challenge-pool.test.ts` enforces the banned words on every row.
  *
- * ── TEN SECONDS IS THE ANSWER, AND THE PROMPT MUST SAY SO ───────────────────
- * ⚠ A clip is hard-capped at 10 000 ms (owner lock 2026-07-22 §0, mirrored in
- * the client, the route and the RPC) and a challenge completes on the guest's
- * NEXT capture. There is NO text-answer path. A story prompt that does not name
- * the ten seconds gets the guest cut off mid-sentence AND TOLD THEY SUCCEEDED.
- * Every `clip` row that asks a QUESTION therefore ends by naming the length;
- * the test asserts it.
+ * ── A CHALLENGE IS A TILE, AND THE CAMERA CARRIES THE LENGTH (2026-12-05) ──
+ * Owner: the board "does not look like challenges, too many text". The board
+ * becomes tiles showing only the TITLE; the full PROMPT shows only on the
+ * camera banner while the challenge is live; and a live challenge LOCKS the
+ * camera to Photo or Snippet at the row's own `clipSeconds` (5 or 10), showing
+ * that length. So:
+ *   · a title is at most 30 characters — it is the whole tile;
+ *   · a prompt is at most 90 characters with every token at its LONGEST
+ *     ({host}/{who} 20, {hosts} 24, {event} 15) — it is one banner;
+ *   · every clip row has a clipSeconds, and no prompt states a length in
+ *     seconds — the camera shows it, and a sentence that says "ten seconds" on
+ *     a five-second challenge would be a second answer that disagrees.
+ * ⛔ RETIRED: "every clip that asks a question ends by naming the ten seconds".
+ * That rule existed because the guest was cut off at 10 000 ms with nothing on
+ * screen saying so; the locked, labelled camera replaces it (owner, 2026-12-05).
+ * The wording lock above is unchanged. `papic-challenge-pool.test.ts` holds all
+ * of it.
  *
  * ── THE TOKENS — SUBSTITUTED AT READ, NEVER STORED RESOLVED ─────────────────
  * The board is materialized per EVENT (one row serves every guest), so nothing
@@ -84,6 +94,9 @@ import type {
 
 export type { ChallengeCategory, CaptureKind, MissionType };
 
+/** The two clip lengths a challenge may lock the camera to. */
+export type ClipSeconds = 5 | 10;
+
 export type PoolRow = {
   /** Stable forever. Assigned from a per-category block — see ID_BLOCKS. */
   libraryId: number;
@@ -92,6 +105,14 @@ export type PoolRow = {
   title: string;
   prompt: string;
   captureKind: CaptureKind;
+  /**
+   * HOW LONG THE CAMERA RECORDS WHEN THIS CHALLENGE IS LIVE. 5 or 10 for a clip,
+   * null for a photo. Owner, 2026-12-05: a live challenge locks the camera to
+   * its format AND its length, and the camera shows that length — so the length
+   * is data on the row, never words in the prompt. Every clip defaults to 10;
+   * a quick action (a catch, a shout, one word) says `clip: 5`.
+   */
+  clipSeconds: ClipSeconds | null;
   missionType: MissionType;
   /**
    * 1..20, UNIQUE across the whole pool — a rank is a BOARD POSITION, and two
@@ -139,6 +160,50 @@ export const ID_BLOCKS: Record<string, number> = {
   big_moments: 1200,     // 1200–1299
 };
 
+/**
+ * ROWS RETITLED AFTER THEY SHIPPED, WHOSE SLUG STAYS THE OLD ONE.
+ *
+ * A slug above id 99 is normally derived from the title, and the test holds
+ * that. The 2026-12-05 copy pass (owner-approved: a tile shows a title of at
+ * most 30 characters) renamed these rows. A slug is what `MOMENT_CHALLENGES`,
+ * live boards and couple picks are keyed by, so it does NOT follow the title:
+ * each of these rows carries its old slug explicitly, and this list is the
+ * record that the mismatch is deliberate. The test fails on a mismatch not
+ * listed here AND on an entry here that no longer mismatches.
+ */
+export const RETITLED_SLUGS: ReadonlySet<string> = new Set([
+  'ten-seconds-of-this',
+  'the-toast-you-did-not-give',
+  'what-they-say-too-much',
+  'your-favourite-photo-of-them',
+  'how-they-are-in-a-crisis',
+  'what-they-are-not-given-credit-for',
+  'the-first-impression-corrected',
+  'where-you-would-be-without-them',
+  'what-their-family-should-know',
+  'what-their-friends-should-know',
+  'something-you-learned-from-them',
+  'how-they-are-under-pressure',
+  'what-you-would-tell-a-stranger',
+  'the-first-time-you-saw-them-together',
+  'what-they-are-like-at-home',
+  'when-you-stopped-saying-their-names-separately',
+  'what-they-are-better-at-together',
+  'what-you-learned-from-watching-them',
+  'the-moment-you-knew-it-was-serious',
+  'the-pet-the-plant-the-project',
+  'all-of-it-in-ten-seconds',
+  'the-reaction-to-the-speech',
+  'the-person-you-owe-a-message',
+  'earrings-watch-ring',
+  'the-getting-ready-story',
+  'someone-being-handed-a-baby',
+  'the-best-thing-on-the-table',
+  'the-one-you-went-back-for',
+  'the-moment-everybody-cheers',
+  'the-group-photo-being-taken',
+]);
+
 /** WEDDING-ONLY scope, written once so it cannot drift row to row. */
 const WEDDING = ['wedding'] as const;
 
@@ -157,11 +222,18 @@ type Draft = {
   kind?: CaptureKind;
   /** Overrides the block default. */
   mission?: MissionType;
+  /** Clip length. Only a clip row may set it; absent = 10. */
+  clip?: ClipSeconds;
   /** 1..20, UNIQUE pool-wide. Only the 16 shipped ranks are used. */
   rank?: number;
   /** Overrides the block default. `null` re-widens a wedding-scoped block. */
   events?: readonly string[] | null;
-  /** Only the 60 shipped rows set this — their slugs are already in prod. */
+  /**
+   * The 60 shipped rows set this — their slugs are already in prod. So does a
+   * row RETITLED after it shipped (the 2026-12-05 copy pass): its slug is what
+   * live boards and picks point at, so it keeps the slug of its old title.
+   * Every such row is listed in RETITLED_SLUGS, which the test holds.
+   */
   slug?: string;
 };
 
@@ -192,23 +264,30 @@ function block(
 ): PoolRow[] {
   const base = typeof at === 'number' ? at : ID_BLOCKS[at];
   if (base === undefined) throw new Error(`unknown id block: ${String(at)}`);
-  return drafts.map((d, i) => ({
-    libraryId: base + i,
-    slug: d.slug ?? slugifyTitle(d.title),
-    category,
-    title: d.title,
-    prompt: d.prompt,
-    captureKind: d.kind ?? defaults.kind,
-    missionType: d.mission ?? defaults.mission ?? 'prompt',
-    priorityRank: d.rank ?? null,
-    // `events` is deliberately checked with `in`, not `??`: a row that means
-    // "this one is fine at any event" writes `events: null`, and `??` would
-    // read that null as "unset" and silently re-apply the block's wedding scope.
-    eventTypes: readEvents('events' in d ? d.events : defaults.events),
-    // Always null here. The ceremony mapping is applied ONCE, to the assembled
-    // pool, by `attachMoments` — see MOMENT_CHALLENGES.
-    momentKeys: null,
-  }));
+  return drafts.map((d, i) => {
+    const captureKind = d.kind ?? defaults.kind;
+    if (d.clip !== undefined && captureKind !== 'clip') {
+      throw new Error(`papic-challenge-pool: "${d.title}" is a ${captureKind} and sets a clip length`);
+    }
+    return {
+      libraryId: base + i,
+      slug: d.slug ?? slugifyTitle(d.title),
+      category,
+      title: d.title,
+      prompt: d.prompt,
+      captureKind,
+      clipSeconds: captureKind === 'clip' ? (d.clip ?? 10) : null,
+      missionType: d.mission ?? defaults.mission ?? 'prompt',
+      priorityRank: d.rank ?? null,
+      // `events` is deliberately checked with `in`, not `??`: a row that means
+      // "this one is fine at any event" writes `events: null`, and `??` would
+      // read that null as "unset" and silently re-apply the block's wedding scope.
+      eventTypes: readEvents('events' in d ? d.events : defaults.events),
+      // Always null here. The ceremony mapping is applied ONCE, to the assembled
+      // pool, by `attachMoments` — see MOMENT_CHALLENGES.
+      momentKeys: null,
+    };
+  });
 }
 
 /**
@@ -234,7 +313,8 @@ function readEvents(v: readonly string[] | null | undefined): string[] | null {
 // `serenade` (id 20) is a CLIP that said only "Sing one line of the couple's
 // song" — no length. A clip is cut at 10 000 ms and the guest is then TOLD THEY
 // SUCCEEDED, so that row was quietly truncating people mid-line. It now says
-// "Ten seconds." Safe to change: a board copies the prompt at materialization,
+// "Ten seconds." (That line was itself removed again on 2026-12-05: the clip
+// length now lives in `clipSeconds` and the camera shows it.) Safe to change: a board copies the prompt at materialization,
 // so the two live boards keep the text they already have and only future ones
 // get the corrected line. The id and the slug — the things a live board points
 // at — are untouched. Two live events already carry boards built from
@@ -253,7 +333,7 @@ const SHIPPED: PoolRow[] = [
     { slug: 'steal-a-dance', title: 'Steal a Dance', prompt: 'Sneak onto the floor and dance with the bride or groom. Now. Go.', rank: 1, kind: 'clip' },
     { slug: 'kiss-cam', title: 'Kiss Cam', prompt: 'Catch the newlyweds mid-kiss.', rank: 4 },
     { slug: 'twin-the-couple', title: 'Twin the Couple', prompt: 'Recreate their signature pose. Full commitment.' },
-    { slug: 'blessing-cam', title: 'Blessing Cam', prompt: 'Five seconds to camera: your wish for them.', rank: 3, kind: 'clip' },
+    { slug: 'blessing-cam', title: 'Blessing Cam', prompt: 'To camera: your wish for them.', rank: 3, kind: 'clip', clip: 5 },
     // Was kind: 'pabati' until 2026-08-21, when the Pabati SKU was retired into
     // Papic (owner: "we do not need pabati. retire it because it is part of
     // papic"). 🔑 THE CAPABILITY DOES NOT DIE WITH THE PRODUCT — the guest is
@@ -268,24 +348,24 @@ const SHIPPED: PoolRow[] = [
     { slug: 'signature-drink', title: 'Signature Drink', prompt: "Order the couple's signature cocktail or mocktail and show it off." },
     { slug: 'sweet-tooth', title: 'Sweet Tooth', prompt: 'Raid the dessert table and flaunt your haul.' },
     { slug: 'cake-watch', title: 'Cake Watch', prompt: "Get the wedding cake in frame before it's gone." },
-    { slug: 'catch-the-cart', title: 'Catch the Cart', prompt: 'Ice cream, coffee, fishball, cotton candy — catch a cart in action.', kind: 'clip' },
+    { slug: 'catch-the-cart', title: 'Catch the Cart', prompt: 'Ice cream, coffee, fishball, cotton candy — catch a cart in action.', kind: 'clip', clip: 5 },
     { slug: 'grazing-table', title: 'Grazing Table', prompt: 'Strike a pose at the grazing or appetizer spread.' },
     { slug: 'food-trip', title: 'Food Trip', prompt: 'Snap the best-looking plate of the night.' },
   ]),
   ...block(15, 'band_dance', { kind: 'clip', events: WEDDING }, [
     { slug: 'tunnel-run', title: 'Tunnel Run', prompt: 'Dance your way through the grand entrance or send-off tunnel.' },
     { slug: 'bust-a-move', title: 'Bust a Move', prompt: 'Your best move, on the floor, no warning.' },
-    { slug: 'dance-off', title: 'Dance-Off', prompt: 'Challenge someone to a 10-second dance battle.', mission: 'toast_or_dance' },
+    { slug: 'dance-off', title: 'Dance-Off', prompt: 'Challenge someone to a dance battle.', mission: 'toast_or_dance' },
     { slug: 'group-boogie', title: 'Group Boogie', prompt: 'Get 5+ people dancing in one frame.', rank: 7, kind: 'photo' },
-    { slug: 'request-a-song', title: 'Request a Song', prompt: 'Shout your request at the band or DJ.' },
-    { slug: 'serenade', title: 'Serenade', prompt: "Sing one line of the couple's song. Ten seconds." },
+    { slug: 'request-a-song', title: 'Request a Song', prompt: 'Shout your request at the band or DJ.', clip: 5 },
+    { slug: 'serenade', title: 'Serenade', prompt: "Sing one line of the couple's song." },
     { slug: 'conga-line', title: 'Conga Line', prompt: 'Start one. Do not stop.' },
   ]),
   ...block(22, 'decor_booth', { kind: 'photo', events: WEDDING }, [
     { slug: 'photo-booth-run', title: 'Photo Booth Run', prompt: 'Hit the photo booth or photo wall and grab a shot.', rank: 8 },
     { slug: 'backdrop-star', title: 'Backdrop Star', prompt: 'Pose at the main backdrop or arch.' },
     { slug: 'bloom-check', title: 'Bloom Check', prompt: 'Find the prettiest florals in the room.' },
-    { slug: 'under-the-lights', title: 'Under the Lights', prompt: 'Catch the LED wall, fairy lights, or dance-floor glow.', kind: 'clip' },
+    { slug: 'under-the-lights', title: 'Under the Lights', prompt: 'Catch the LED wall, fairy lights, or dance-floor glow.', kind: 'clip', clip: 5 },
     { slug: 'table-art', title: 'Table Art', prompt: "Show off your table's centerpiece and styling." },
     { slug: 'aisle-moment', title: 'Aisle Moment', prompt: 'A photo at the ceremony aisle, altar, or arch.' },
   ]),
@@ -303,34 +383,34 @@ const SHIPPED: PoolRow[] = [
     { slug: 'photobomb', title: 'Photobomb', prompt: "Sneak into someone else's shot." },
   ]),
   ...block(37, 'big_moments', { kind: 'clip', events: WEDDING }, [
-    { slug: 'bouquet-catch', title: 'Bouquet / Garter Catch', prompt: 'Catch the toss (or the scramble for it).' },
+    { slug: 'bouquet-catch', title: 'Catch The Toss', prompt: 'Catch the toss (or the scramble for it).', clip: 5 },
     { slug: 'confetti-moment', title: 'Confetti Moment', prompt: 'The petal, bubble, sparkler, or confetti toss.' },
     { slug: 'guestbook-signing', title: 'Guestbook Signing', prompt: 'A photo leaving your message at the signing station.', kind: 'photo' },
     { slug: 'grand-finale', title: 'Grand Finale', prompt: 'The send-off or the last dance.', rank: 5 },
   ]),
   ...block(41, 'stories', { kind: 'clip', events: WEDDING }, [
-    { slug: 'story-most-memorable', title: 'Most Memorable', prompt: 'Share a story about your most memorable experience with {who}. Ten seconds.', rank: 2 },
-    { slug: 'story-first-met', title: 'The First Time', prompt: 'Share a story about the first time you met {who}. Ten seconds.', rank: 9 },
-    { slug: 'story-crucial-part', title: 'When It Mattered', prompt: 'Share a story of an experience where {who} played a crucial part in your life. Ten seconds.' },
-    { slug: 'story-always-remember', title: 'Always Remember', prompt: 'Share a story of how you will always remember {who}. Ten seconds.' },
-    { slug: 'story-brag', title: 'Brag For Them', prompt: 'Brag about {who} for ten seconds. Go.' },
-    { slug: 'story-three-words', title: 'Three Words', prompt: 'Describe {who} in three words, then explain one. Ten seconds.' },
-    { slug: 'story-best-at', title: 'The Best At', prompt: 'What is {who} the absolute best at? Ten seconds to say it.' },
-    { slug: 'story-kindest', title: 'The Kindest Thing', prompt: 'The kindest thing {who} has ever done for you. Ten seconds.' },
-    { slug: 'story-get-wrong', title: 'Set It Straight', prompt: 'What do people always get wrong about {who}? Ten seconds to set it straight.' },
-    { slug: 'story-first-thought', title: 'First Impression', prompt: 'What did you think the first time you met {who}? Ten seconds. Be nice.' },
-    { slug: 'story-made-you-laugh', title: 'Made You Laugh', prompt: 'The last time {who} made you laugh. Ten seconds — keep it kind.' },
-    { slug: 'story-proud', title: 'Proud Of Them', prompt: 'What are you most proud of {who} for? Ten seconds.' },
+    { slug: 'story-most-memorable', title: 'Most Memorable', prompt: 'Share your most memorable moment with {who}.', rank: 2 },
+    { slug: 'story-first-met', title: 'The First Time', prompt: 'Share the story of the first time you met {who}.', rank: 9 },
+    { slug: 'story-crucial-part', title: 'When It Mattered', prompt: 'Share a time {who} played a crucial part in your life.' },
+    { slug: 'story-always-remember', title: 'Always Remember', prompt: 'Tell us how you will always remember {who}.' },
+    { slug: 'story-brag', title: 'Brag For Them', prompt: 'Brag about {who}. Go.' },
+    { slug: 'story-three-words', title: 'Three Words', prompt: 'Describe {who} in three words, then explain one.' },
+    { slug: 'story-best-at', title: 'The Best At', prompt: 'What is {who} the absolute best at? Say it.' },
+    { slug: 'story-kindest', title: 'The Kindest Thing', prompt: 'The kindest thing {who} has ever done for you.' },
+    { slug: 'story-get-wrong', title: 'Set It Straight', prompt: 'What do people always get wrong about {who}? Set it straight.' },
+    { slug: 'story-first-thought', title: 'First Impression', prompt: 'What did you think the first time you met {who}? Be nice.' },
+    { slug: 'story-made-you-laugh', title: 'Made You Laugh', prompt: 'The last time {who} made you laugh. Keep it kind.' },
+    { slug: 'story-proud', title: 'Proud Of Them', prompt: 'What are you most proud of {who} for?' },
   ]),
   ...block(53, 'stories_couple', { kind: 'clip', events: WEDDING }, [
-    { slug: 'story-knew-it', title: 'When You Knew', prompt: 'When did you know these two were it? Ten seconds.', rank: 6 },
-    { slug: 'story-together', title: 'Better Together', prompt: 'Your favourite thing about the two of them together. Ten seconds.' },
-    { slug: 'story-advice', title: 'Advice For The Years', prompt: 'Ten seconds of advice for the years ahead. Serious or not.' },
-    { slug: 'story-different', title: 'Different Together', prompt: 'How are they different when they are with each other? Ten seconds.' },
-    { slug: 'story-ten-years', title: 'Ten Years From Now', prompt: 'Where will these two be in ten years? Ten seconds to call it.' },
-    { slug: 'story-best-day', title: 'The Best Day', prompt: 'The best day you have ever spent with the two of them. Ten seconds.' },
-    { slug: 'story-their-song', title: 'Their Song', prompt: 'A song that will always make you think of them — and why. Ten seconds.' },
-    { slug: 'story-their-kids', title: 'One Day, Their Kids', prompt: 'What will you tell their kids about them one day? Ten seconds.' },
+    { slug: 'story-knew-it', title: 'When You Knew', prompt: 'When did you know these two were it?', rank: 6 },
+    { slug: 'story-together', title: 'Better Together', prompt: 'Your favourite thing about the two of them together.' },
+    { slug: 'story-advice', title: 'Advice For The Years', prompt: 'Advice for the years ahead. Serious or not.' },
+    { slug: 'story-different', title: 'Different Together', prompt: 'How are they different when they are with each other?' },
+    { slug: 'story-ten-years', title: 'Ten Years From Now', prompt: 'Where will these two be in ten years? Call it.' },
+    { slug: 'story-best-day', title: 'The Best Day', prompt: 'The best day you have ever spent with the two of them.' },
+    { slug: 'story-their-song', title: 'Their Song', prompt: 'A song that will always make you think of them — and why.' },
+    { slug: 'story-their-kids', title: 'One Day, Their Kids', prompt: 'What will you tell their kids about them one day?' },
   ]),
 ];
 
@@ -368,10 +448,10 @@ const SELFIE: PoolRow[] = block('selfie', 'selfie', { kind: 'photo' }, [
   { title: 'Rest Stop', prompt: 'Selfie from wherever you sat down to catch your breath.' },
   { title: 'Outside Air', prompt: 'Step outside for a minute. Selfie out there.' },
   { title: 'Late Night You', prompt: 'A selfie taken later than you planned to stay.' },
-  { title: 'One Word For Tonight', prompt: 'Say one word for how tonight feels. Ten seconds.', kind: 'clip' },
-  { title: 'Say Hi', prompt: 'Say hi to the camera and tell us your name. Ten seconds.', kind: 'clip' },
-  { title: 'Where You Came From', prompt: 'Ten seconds: say who you are and how far you travelled to be here.', kind: 'clip' },
-  { title: 'Your Favourite Bit', prompt: 'Ten seconds: your favourite thing about today so far.', kind: 'clip' },
+  { title: 'One Word For Tonight', prompt: 'Say one word for how tonight feels.', kind: 'clip', clip: 5 },
+  { title: 'Say Hi', prompt: 'Say hi to the camera and tell us your name.', kind: 'clip' },
+  { title: 'Where You Came From', prompt: 'Say who you are and how far you travelled to be here.', kind: 'clip' },
+  { title: 'Your Favourite Bit', prompt: 'Your favourite thing about today so far.', kind: 'clip' },
   { title: 'Caught You Smiling', prompt: 'A selfie taken the moment something made you smile.' },
   { title: 'Peace Sign', prompt: 'The most committed peace sign selfie of your life.' },
   { title: 'Thumbs Up', prompt: 'Selfie, thumbs up, no irony.' },
@@ -392,7 +472,7 @@ const SELFIE: PoolRow[] = block('selfie', 'selfie', { kind: 'photo' }, [
   { title: 'Deep Breath', prompt: 'Selfie taken during one slow breath. Just you, for a second.' },
   { title: 'Thank You Face', prompt: 'A selfie of your face saying thank you, without saying it.' },
   { title: 'One More', prompt: 'Last selfie before you leave. Make it count.' },
-  { title: 'Tomorrow You', prompt: 'Ten seconds: tell tomorrow-you one thing about tonight.', kind: 'clip' },
+  { title: 'Tomorrow You', prompt: 'Tell tomorrow-you one thing about tonight.', kind: 'clip' },
 ]);
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -439,10 +519,10 @@ const ANYWHERE: PoolRow[] = block('anywhere', 'anywhere', { kind: 'photo' }, [
   { title: 'Your Phone Screen', prompt: 'A photo of somebody else photographing something.' },
   { title: 'The Nearest Person', prompt: 'Ask the person nearest you if you can take their photo. Then take it.', mission: 'roster' },
   { title: 'Two Seats Down', prompt: 'A photo of whoever is sitting two seats away.', mission: 'roster' },
-  { title: 'Ten Seconds Of This', prompt: 'Hold the camera still and film ten seconds of exactly what is happening.', kind: 'clip' },
-  { title: 'Slow Pan', prompt: 'One slow turn all the way around, ten seconds, no stopping.', kind: 'clip' },
-  { title: 'The Sound Of It', prompt: 'Ten seconds of whatever this room sounds like right now.', kind: 'clip' },
-  { title: 'Say What You See', prompt: 'Film ten seconds and narrate what is in front of you.', kind: 'clip' },
+  { slug: 'ten-seconds-of-this', title: 'Exactly This', prompt: 'Hold the camera still and film exactly what is happening.', kind: 'clip' },
+  { title: 'Slow Pan', prompt: 'One slow turn all the way around, no stopping.', kind: 'clip' },
+  { title: 'The Sound Of It', prompt: 'Record whatever this room sounds like right now.', kind: 'clip' },
+  { title: 'Say What You See', prompt: 'Film and narrate what is in front of you.', kind: 'clip' },
   { title: 'Freeze Frame', prompt: 'Take one photo the exact second you read this. No setup.' },
   { title: 'Worst Angle', prompt: 'Deliberately the worst possible angle of something nice.' },
   { title: 'Best Angle', prompt: 'Now the best possible angle of the same kind of thing.' },
@@ -457,7 +537,7 @@ const ANYWHERE: PoolRow[] = block('anywhere', 'anywhere', { kind: 'photo' }, [
   { title: 'The Detail Nobody Noticed', prompt: 'Find one small thing somebody put effort into. Photograph it.' },
   { title: 'Left Behind', prompt: 'Something somebody set down and walked away from.' },
   { title: 'A Little Mess', prompt: 'The most honest, least tidy corner of your table.' },
-  { title: 'Right Now', prompt: 'Ten seconds: say the time and what is happening this minute.', kind: 'clip' },
+  { title: 'Right Now', prompt: 'Say the time and what is happening this minute.', kind: 'clip' },
   { title: 'Stay Still', prompt: 'One photo where absolutely nothing is moving.' },
   { title: 'Catch Motion', prompt: 'One photo where something is clearly moving. Blur is the point.' },
 ]);
@@ -470,63 +550,63 @@ const ANYWHERE: PoolRow[] = block('anywhere', 'anywhere', { kind: 'photo' }, [
 // this block is the free version, and it is the half of the owner's ask that a
 // guest can do without knowing anybody at the party.
 //
-// 🔑 EVERY ROW NAMES THE TEN SECONDS. A greeting is the prompt most likely to
-// run long — somebody is being sincere — and a clip is cut at 10 000 ms while
-// the guest is TOLD THEY SUCCEEDED. The number is not decoration.
+// 🔑 A GREETING RUNS LONG — somebody is being sincere. These rows used to name
+// the ten seconds in the sentence; since 2026-12-05 the live camera locks and
+// shows the length instead (`clipSeconds`), so the prompt stays one line.
 // 🔑 {host} IS ALWAYS AN OBJECT HERE. 'the couple' takes a plural verb and 'the
 // celebrant' a singular one, so no row lets it start a clause.
 
 const GREETING: PoolRow[] = block('greeting', 'greeting', { kind: 'clip', mission: 'video_greeting' }, [
-  { title: 'A Message For Them', prompt: 'Ten seconds to camera: your message for {host}.', rank: 11 },
-  { title: 'Congratulations', prompt: 'Say congratulations to {host} properly. Ten seconds.' },
-  { title: 'Thank You', prompt: 'Ten seconds: thank {host} for having you here.' },
-  { title: 'One Wish', prompt: 'One wish for {host}, said out loud. Ten seconds.' },
-  { title: 'Them In Three Words', prompt: 'Describe {host} in three words. Ten seconds to explain one of them.' },
-  { title: 'Good Advice', prompt: 'Ten seconds of genuinely good advice for {host}.' },
-  { title: 'Terrible Advice', prompt: 'Ten seconds of cheerfully terrible advice. Keep it kind.' },
-  { title: 'Proud Of You', prompt: 'Tell {host} what you are proud of them for. Ten seconds.' },
-  { title: 'The Toast You Did Not Give', prompt: 'The toast nobody asked you to give. Ten seconds. Go.' },
-  { title: 'From All Of Us', prompt: 'Grab the people at your table and send one message together. Ten seconds.', mission: 'roster' },
-  { title: 'In Your Language', prompt: 'Say your message in the language you grew up speaking. Ten seconds.' },
-  { title: 'Sing It', prompt: 'Sing your greeting instead of saying it. Ten seconds. Any tune.' },
-  { title: 'A Blessing', prompt: 'Ten seconds: a blessing for {host}, however you say one.' },
-  { title: 'See You Soon', prompt: 'Ten seconds: tell {host} when you want to see them next.' },
-  { title: 'What I Admire', prompt: 'One thing you genuinely admire about {host}. Ten seconds.' },
-  { title: 'What You Are Best At', prompt: 'Tell {host} what they are the best at. Ten seconds.' },
-  { title: 'A Promise', prompt: 'Promise {host} one small thing. Ten seconds. Mean it.' },
-  { title: 'The Short Version', prompt: 'Everything you want to say to {host}, in ten seconds flat.' },
-  { title: 'Say It Slowly', prompt: 'One sentence for {host}, said as slowly as ten seconds allows.' },
-  { title: 'Open This In Ten Years', prompt: 'A message for {host} to open in ten years. Ten seconds.' },
-  { title: 'From Far Away', prompt: 'Say where you travelled from and why you came. Ten seconds.' },
-  { title: 'On Behalf Of', prompt: 'Send a message for somebody who could not make it. Ten seconds.' },
-  { title: 'For The Family', prompt: 'Ten seconds: a message for {hosts} family, not just for them.' },
-  { title: 'The Best Part Of Today', prompt: 'Tell {host} the best part of today from where you stood. Ten seconds.' },
-  { title: 'Thank The Cooks', prompt: 'Ten seconds of thanks to whoever fed everyone tonight.' },
-  { title: 'Thank The Crew', prompt: 'Ten seconds of thanks to the people working this {event}.' },
-  { title: 'Loud Version', prompt: 'Say congratulations as loudly as you dare. Ten seconds.' },
-  { title: 'Quiet Version', prompt: 'Now say something to {host} in a whisper. Ten seconds.' },
-  { title: 'A Joke For Them', prompt: 'Tell {host} one clean joke. Ten seconds.' },
-  { title: 'The Nickname', prompt: 'Ten seconds: the name you actually call {host}, and where it came from.' },
-  { title: 'One Piece Of Truth', prompt: 'One true, kind thing about {host} they might not know you think. Ten seconds.' },
-  { title: 'Do This More', prompt: 'Ten seconds: one thing you want {host} to do more of.' },
-  { title: 'Rest Now', prompt: 'Tell {host} to rest after all this. Ten seconds. They will need it.' },
-  { title: 'What I Will Remember', prompt: 'Ten seconds: the part of today you will still remember next year.' },
-  { title: 'To The Camera, Properly', prompt: 'Look straight down the lens and say it like they are in front of you. Ten seconds.' },
-  { title: 'Cheers', prompt: 'Raise whatever is in your hand and say cheers to {host}. Ten seconds.', mission: 'toast_or_dance' },
-  { title: 'A Poem, Badly', prompt: 'Ten seconds. Two lines. It does not have to rhyme.' },
-  { title: 'In One Breath', prompt: 'Your whole message in one breath. Ten seconds maximum.' },
-  { title: 'Say Their Name', prompt: 'Ten seconds: say {hosts} name and one thing you love about them.' },
-  { title: 'Welcome To This', prompt: 'Ten seconds: welcome {host} to whatever comes next.' },
-  { title: 'Take A Bow', prompt: 'Tell {host} they did a good job today. Ten seconds.' },
-  { title: 'From The Kids Table', prompt: 'Get the youngest person near you to say hello. Ten seconds.', mission: 'roster' },
-  { title: 'From The Elders', prompt: 'Ask the eldest person near you for ten seconds of advice.', mission: 'roster' },
-  { title: 'Two Of You', prompt: 'Grab one other guest and send a message together. Ten seconds.', mission: 'roster' },
-  { title: 'The Reason You Came', prompt: 'Ten seconds: why you said yes to this invitation.' },
-  { title: 'What This Day Means', prompt: 'Ten seconds: what this {event} means to you.' },
+  { title: 'A Message For Them', prompt: 'To camera: your message for {host}.', rank: 11 },
+  { title: 'Congratulations', prompt: 'Say congratulations to {host} properly.' },
+  { title: 'Thank You', prompt: 'Thank {host} for having you here.' },
+  { title: 'One Wish', prompt: 'One wish for {host}, said out loud.' },
+  { title: 'Them In Three Words', prompt: 'Describe {host} in three words, then explain one.' },
+  { title: 'Good Advice', prompt: 'Give {host} some genuinely good advice.' },
+  { title: 'Terrible Advice', prompt: 'Give some cheerfully terrible advice. Keep it kind.' },
+  { title: 'Proud Of You', prompt: 'Tell {host} what you are proud of them for.' },
+  { slug: 'the-toast-you-did-not-give', title: 'The Uninvited Toast', prompt: 'The toast nobody asked you to give. Go.' },
+  { title: 'From All Of Us', prompt: 'Grab the people at your table and send one message together.', mission: 'roster' },
+  { title: 'In Your Language', prompt: 'Say your message in the language you grew up speaking.' },
+  { title: 'Sing It', prompt: 'Sing your greeting instead of saying it. Any tune.' },
+  { title: 'A Blessing', prompt: 'A blessing for {host}, however you say one.' },
+  { title: 'See You Soon', prompt: 'Tell {host} when you want to see them next.' },
+  { title: 'What I Admire', prompt: 'One thing you genuinely admire about {host}.' },
+  { title: 'What You Are Best At', prompt: 'Tell {host} what they are the best at.' },
+  { title: 'A Promise', prompt: 'Promise {host} one small thing. Mean it.' },
+  { title: 'The Short Version', prompt: 'Everything you want to say to {host}. Talk fast.' },
+  { title: 'Say It Slowly', prompt: 'One sentence for {host}, said as slowly as the clock allows.' },
+  { title: 'Open This In Ten Years', prompt: 'A message for {host} to open in ten years.' },
+  { title: 'From Far Away', prompt: 'Say where you travelled from and why you came.' },
+  { title: 'On Behalf Of', prompt: 'Send a message for somebody who could not make it.' },
+  { title: 'For The Family', prompt: 'A message for {hosts} family, not just for them.' },
+  { title: 'The Best Part Of Today', prompt: 'Tell {host} the best part of today from where you stood.' },
+  { title: 'Thank The Cooks', prompt: 'Say thanks to whoever fed everyone tonight.' },
+  { title: 'Thank The Crew', prompt: 'Say thanks to the people working this {event}.' },
+  { title: 'Loud Version', prompt: 'Say congratulations as loudly as you dare.' },
+  { title: 'Quiet Version', prompt: 'Now say something to {host} in a whisper.' },
+  { title: 'A Joke For Them', prompt: 'Tell {host} one clean joke.' },
+  { title: 'The Nickname', prompt: 'The name you actually call {host}, and where it came from.' },
+  { title: 'One Piece Of Truth', prompt: 'One true, kind thing about {host} they might not know you think.' },
+  { title: 'Do This More', prompt: 'One thing you want {host} to do more of.' },
+  { title: 'Rest Now', prompt: 'Tell {host} to rest after all this. They will need it.' },
+  { title: 'What I Will Remember', prompt: 'The part of today you will still remember next year.' },
+  { title: 'To The Camera, Properly', prompt: 'Look straight down the lens and say it like they are in front of you.' },
+  { title: 'Cheers', prompt: 'Raise whatever is in your hand and say cheers to {host}.', mission: 'toast_or_dance', clip: 5 },
+  { title: 'A Poem, Badly', prompt: 'A two-line poem. It does not have to rhyme.' },
+  { title: 'In One Breath', prompt: 'Your whole message in one breath. No refills.' },
+  { title: 'Say Their Name', prompt: 'Say {hosts} name and one thing you love about them.' },
+  { title: 'Welcome To This', prompt: 'Welcome {host} to whatever comes next.' },
+  { title: 'Take A Bow', prompt: 'Tell {host} they did a good job today.' },
+  { title: 'From The Kids Table', prompt: 'Get the youngest person near you to say hello.', mission: 'roster' },
+  { title: 'From The Elders', prompt: 'Ask the eldest person near you for their best advice.', mission: 'roster' },
+  { title: 'Two Of You', prompt: 'Grab one other guest and send a message together.', mission: 'roster' },
+  { title: 'The Reason You Came', prompt: 'Say why you said yes to this invitation.' },
+  { title: 'What This Day Means', prompt: 'Say what this {event} means to you.' },
   { title: 'A Message In Writing', prompt: 'Write a note on anything to hand, hold it up, and photograph it.', kind: 'photo', mission: 'prompt' },
   { title: 'Sign Here', prompt: 'Photograph your message on the guestbook, a napkin, or your own hand.', kind: 'photo', mission: 'prompt' },
   { title: 'Hold Up A Heart', prompt: 'Make a heart with your hands and hold it to the camera.', kind: 'photo', mission: 'prompt' },
-  { title: 'Last Word', prompt: 'Ten seconds: the last thing you want to say before you go home.' },
+  { title: 'Last Word', prompt: 'The last thing you want to say before you go home.' },
 ]);
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -549,94 +629,94 @@ const GREETING: PoolRow[] = block('greeting', 'greeting', { kind: 'clip', missio
 // the banned words rather than trusting this comment.
 
 const STORIES_SIDE: PoolRow[] = block(400, 'stories', { kind: 'clip', events: WEDDING }, [
-  { title: 'How You Two Met', prompt: 'Ten seconds: how you and {who} first ended up in the same room.' },
-  { title: 'The Day You Clicked', prompt: 'The day you knew {who} was going to be a real friend. Ten seconds.' },
-  { title: 'Something They Taught You', prompt: 'One thing {who} taught you without meaning to. Ten seconds.' },
-  { title: 'The Favour', prompt: 'A time {who} helped you out and never mentioned it again. Ten seconds.' },
-  { title: 'Best Trip Together', prompt: 'The best trip or day out you ever had with {who}. Ten seconds.' },
-  { title: 'Their Signature Move', prompt: 'The thing {who} always does that everybody recognises. Ten seconds.' },
-  { title: 'What They Say Too Much', prompt: 'The phrase {who} says constantly. Say it the way they say it. Ten seconds.' },
-  { title: 'Caught Being Kind', prompt: 'A time you caught {who} being kind when nobody was watching. Ten seconds.' },
-  { title: 'The Talent Nobody Knows', prompt: 'Something {who} is quietly very good at. Ten seconds.' },
-  { title: 'Your Favourite Photo Of Them', prompt: 'Describe your favourite photo of {who} and why. Ten seconds.' },
-  { title: 'How They Are In A Crisis', prompt: 'What {who} is like when things go wrong. Ten seconds.' },
-  { title: 'The Text You Kept', prompt: 'A message from {who} you never deleted. Ten seconds — what it said.' },
-  { title: 'They Showed Up', prompt: 'A time {who} showed up for you. Ten seconds.' },
-  { title: 'Your Longest Laugh', prompt: 'The longest you have ever laughed with {who}. Ten seconds. Keep it kind.' },
-  { title: 'The Food They Make', prompt: 'What {who} cooks, orders, or brings every single time. Ten seconds.' },
-  { title: 'Before Today', prompt: 'What {who} was like when you first knew them. Ten seconds. Be nice.' },
-  { title: 'How They Changed', prompt: 'The best way {who} has changed since you met. Ten seconds.' },
-  { title: 'What They Are Not Given Credit For', prompt: 'Something {who} does that goes unnoticed. Ten seconds.' },
-  { title: 'Their Best Idea', prompt: 'The best idea {who} ever had. Ten seconds.' },
-  { title: 'The Thing They Are Loyal To', prompt: 'What {who} will defend to the death — team, snack, opinion. Ten seconds.' },
-  { title: 'Ask Them Anything', prompt: 'One question you have always wanted to ask {who}. Ten seconds. Keep it kind.' },
-  { title: 'Your Nickname For Them', prompt: 'What you actually call {who}, and where it started. Ten seconds.' },
-  { title: 'The First Impression, Corrected', prompt: 'What you got wrong about {who} at first. Ten seconds.' },
-  { title: 'Where You Would Be Without Them', prompt: 'Ten seconds: where you would be if you had never met {who}.' },
-  { title: 'The Song', prompt: 'A song that will always be {who} to you. Ten seconds — say why.' },
-  { title: 'Their Comfort Zone', prompt: 'Where {who} is happiest. Ten seconds.' },
-  { title: 'A Small Thing They Do', prompt: 'One tiny habit of {who} that you would miss. Ten seconds.' },
-  { title: 'The Advice They Gave You', prompt: 'The best advice {who} ever gave you. Ten seconds.' },
-  { title: 'What Their Family Should Know', prompt: 'Something good about {who} their family may not have seen. Ten seconds.' },
-  { title: 'What Their Friends Should Know', prompt: 'Something good about {who} their friends may not have seen. Ten seconds.' },
-  { title: 'The Bravest Thing', prompt: 'The bravest thing you have seen {who} do. Ten seconds.' },
-  { title: 'The Time They Were Right', prompt: 'A time {who} was right and you were not. Ten seconds.' },
-  { title: 'Ten Years Of Them', prompt: 'Ten seconds: {who}, summed up by somebody who has known them a while.' },
-  { title: 'The Room They Walk Into', prompt: 'What happens to a room when {who} walks in. Ten seconds.' },
-  { title: 'Their Best Day', prompt: 'The happiest you have ever seen {who}. Ten seconds.' },
-  { title: 'What You Borrowed', prompt: 'Something of {who}’s you still have. Ten seconds. Give it back.' },
-  { title: 'The Standing Joke', prompt: 'The joke only you and {who} understand. Ten seconds to explain it.' },
-  { title: 'One Word For Them', prompt: 'One word for {who}. Ten seconds to say why that word.' },
-  { title: 'What You Hope For Them', prompt: 'Ten seconds: what you hope happens for {who} next.' },
-  { title: 'Say It To Their Face', prompt: 'Something nice you have never said out loud to {who}. Ten seconds.' },
+  { title: 'How You Two Met', prompt: 'How you and {who} first ended up in the same room.' },
+  { title: 'The Day You Clicked', prompt: 'The day you knew {who} was going to be a real friend.' },
+  { title: 'Something They Taught You', prompt: 'One thing {who} taught you without meaning to.' },
+  { title: 'The Favour', prompt: 'A time {who} helped you out and never mentioned it again.' },
+  { title: 'Best Trip Together', prompt: 'The best trip or day out you ever had with {who}.' },
+  { title: 'Their Signature Move', prompt: 'The thing {who} always does that everybody recognises.' },
+  { slug: 'what-they-say-too-much', title: 'Their Catchphrase', prompt: 'The phrase {who} says constantly. Say it the way they say it.' },
+  { title: 'Caught Being Kind', prompt: 'A time you caught {who} being kind when nobody was watching.' },
+  { title: 'The Talent Nobody Knows', prompt: 'Something {who} is quietly very good at.' },
+  { slug: 'your-favourite-photo-of-them', title: 'Favourite Photo', prompt: 'Describe your favourite photo of {who} and why.' },
+  { slug: 'how-they-are-in-a-crisis', title: 'In A Crisis', prompt: 'What {who} is like when things go wrong.' },
+  { title: 'The Text You Kept', prompt: 'A message from {who} you never deleted. Tell us what it said.' },
+  { title: 'They Showed Up', prompt: 'A time {who} showed up for you.' },
+  { title: 'Your Longest Laugh', prompt: 'The longest you have ever laughed with {who}. Keep it kind.' },
+  { title: 'The Food They Make', prompt: 'What {who} cooks, orders, or brings every single time.' },
+  { title: 'Before Today', prompt: 'What {who} was like when you first knew them. Be nice.' },
+  { title: 'How They Changed', prompt: 'The best way {who} has changed since you met.' },
+  { slug: 'what-they-are-not-given-credit-for', title: 'Unsung Hero', prompt: 'Something {who} does that goes unnoticed.' },
+  { title: 'Their Best Idea', prompt: 'The best idea {who} ever had.' },
+  { title: 'The Thing They Are Loyal To', prompt: 'What {who} will defend to the death — team, snack, opinion.' },
+  { title: 'Ask Them Anything', prompt: 'One question you have always wanted to ask {who}. Keep it kind.' },
+  { title: 'Your Nickname For Them', prompt: 'What you actually call {who}, and where it started.' },
+  { slug: 'the-first-impression-corrected', title: 'First Impression, Corrected', prompt: 'What you got wrong about {who} at first.' },
+  { slug: 'where-you-would-be-without-them', title: 'Without Them', prompt: 'Where you would be if you had never met {who}.' },
+  { title: 'The Song', prompt: 'A song that will always be {who} to you. Say why.' },
+  { title: 'Their Comfort Zone', prompt: 'Where {who} is happiest.' },
+  { title: 'A Small Thing They Do', prompt: 'One tiny habit of {who} that you would miss.' },
+  { title: 'The Advice They Gave You', prompt: 'The best advice {who} ever gave you.' },
+  { slug: 'what-their-family-should-know', title: 'Tell Their Family', prompt: 'Something good about {who} their family may not have seen.' },
+  { slug: 'what-their-friends-should-know', title: 'Tell Their Friends', prompt: 'Something good about {who} their friends may not have seen.' },
+  { title: 'The Bravest Thing', prompt: 'The bravest thing you have seen {who} do.' },
+  { title: 'The Time They Were Right', prompt: 'A time {who} was right and you were not.' },
+  { title: 'Ten Years Of Them', prompt: 'Sum up {who}, as somebody who has known them a while.' },
+  { title: 'The Room They Walk Into', prompt: 'What happens to a room when {who} walks in.' },
+  { title: 'Their Best Day', prompt: 'The happiest you have ever seen {who}.' },
+  { title: 'What You Borrowed', prompt: 'Something of {who}’s you still have. Give it back.' },
+  { title: 'The Standing Joke', prompt: 'The joke only you and {who} understand. Explain it.' },
+  { title: 'One Word For Them', prompt: 'One word for {who}. Say why that word.' },
+  { title: 'What You Hope For Them', prompt: 'What you hope happens for {who} next.' },
+  { title: 'Say It To Their Face', prompt: 'Something nice you have never said out loud to {who}.' },
 ]);
 
 const STORIES_ANY: PoolRow[] = block(450, 'stories', { kind: 'clip' }, [
-  { title: 'How You Know Them', prompt: 'Ten seconds: how you know {host}, and how long it has been.', rank: 12 },
-  { title: 'First Memory', prompt: 'Your first memory of {host}. Ten seconds.' },
-  { title: 'Best Memory', prompt: 'Your best memory with {host}. Ten seconds.', rank: 20 },
-  { title: 'The Story You Always Tell', prompt: 'The story about {host} you tell other people. Ten seconds. Keep it kind.' },
-  { title: 'What They Are Great At', prompt: 'Ten seconds: name one thing nobody does better than {host}.' },
-  { title: 'What People Get Wrong', prompt: 'What people get wrong about {host}. Ten seconds to set it straight.' },
-  { title: 'The Kindest Thing They Did', prompt: 'The kindest thing {host} ever did for you. Ten seconds.' },
-  { title: 'Why You Came', prompt: 'Ten seconds: why you would not have missed this {event}.' },
-  { title: 'A Time They Helped', prompt: 'A time {host} helped you out. Ten seconds.' },
-  { title: 'Something You Learned From Them', prompt: 'One thing you learned from {host}. Ten seconds.' },
-  { title: 'The Thing They Always Say', prompt: 'The phrase {host} says constantly. Say it their way. Ten seconds.' },
-  { title: 'Caught Being Good', prompt: 'A time you caught {host} being kind with nobody watching. Ten seconds.' },
-  { title: 'What Makes Them Laugh', prompt: 'Ten seconds: what reliably makes {host} laugh.' },
-  { title: 'Their Talent', prompt: 'Name a talent of {hosts} that most people here do not know about. Ten seconds.' },
-  { title: 'How They Are Under Pressure', prompt: 'Describe {host} on a day when everything goes sideways. Ten seconds.' },
-  { title: 'Three Words For Them', prompt: 'Three words for {host}. Ten seconds to explain one.' },
-  { title: 'The Best Day You Shared', prompt: 'The best day you ever spent with {host}. Ten seconds.' },
-  { title: 'What You Admire', prompt: 'Ten seconds: what you admire most about {host}.' },
-  { title: 'They Showed Up For You', prompt: 'A time {host} showed up when it mattered. Ten seconds.' },
-  { title: 'The Best Idea They Had', prompt: 'The best idea {host} ever had. Ten seconds.' },
-  { title: 'The Advice They Gave', prompt: 'The best advice {host} ever gave you. Ten seconds.' },
-  { title: 'What You Are Proud Of', prompt: 'What you are most proud of {host} for. Ten seconds.' },
-  { title: 'How They Have Changed', prompt: 'The best change you have seen in {host} since you met. Ten seconds.' },
-  { title: 'What You Would Miss', prompt: 'One small thing about {host} you would miss. Ten seconds.' },
-  { title: 'The Nickname Origin', prompt: 'What you call {host} and where it came from. Ten seconds.' },
-  { title: 'The Song For Them', prompt: 'A song that is {host} to you. Ten seconds — say why.' },
-  { title: 'What This Day Means To You', prompt: 'Ten seconds: what this {event} means to you, in your own words.' },
-  { title: 'When They Arrive', prompt: 'What happens to a room when {host} arrives. Ten seconds.' },
-  { title: 'A Question For Them', prompt: 'One thing you have always wanted to ask {host}. Ten seconds. Keep it kind.' },
-  { title: 'Where You Met', prompt: 'Ten seconds: the exact place you first met {host}. Describe it.' },
-  { title: 'The Favour Never Repaid', prompt: 'Something {host} did for you that you never paid back. Ten seconds.' },
-  { title: 'Your Prediction', prompt: 'Ten seconds: guess where {host} will be a year from now.' },
-  { title: 'What You Hope Comes Next', prompt: 'Ten seconds: what you hope happens for {host} next.' },
-  { title: 'Something You Never Said', prompt: 'Something kind you never said out loud to {host}. Ten seconds.' },
-  { title: 'The Table You Are On', prompt: 'Ten seconds: introduce the people at your table to {host}.', mission: 'roster' },
-  { title: 'How Everybody Here Connects', prompt: 'Ten seconds: explain how everybody in this room knows {host}.' },
-  { title: 'A Tradition You Keep', prompt: 'Ten seconds: a tradition you and {host} keep going.' },
-  { title: 'The Food Memory', prompt: 'A meal you will always associate with {host}. Ten seconds.' },
-  { title: 'The Place', prompt: 'A place that reminds you of {host}. Ten seconds.' },
-  { title: 'What You Would Tell A Stranger', prompt: 'Ten seconds: describe {host} to somebody who has never met them.' },
-  { title: 'Their Bravest Moment', prompt: 'The bravest thing you have ever watched {host} pull off. Ten seconds.' },
-  { title: 'Time They Were Right', prompt: 'A time you should have listened to {host}. Ten seconds.' },
-  { title: 'Sum Them Up In One Word', prompt: 'One word for {host}. Ten seconds on why that word.' },
-  { title: 'The Long Version, Short', prompt: 'Everything you would say about {host}, in ten seconds.' },
-  { title: 'Say It To Camera', prompt: 'Look at the lens and tell {host} one true, kind thing. Ten seconds.' },
+  { title: 'How You Know Them', prompt: 'How you know {host}, and how long it has been.', rank: 12 },
+  { title: 'First Memory', prompt: 'Your first memory of {host}.' },
+  { title: 'Best Memory', prompt: 'Your best memory with {host}.', rank: 20 },
+  { title: 'The Story You Always Tell', prompt: 'The story about {host} you tell other people. Keep it kind.' },
+  { title: 'What They Are Great At', prompt: 'Name one thing nobody does better than {host}.' },
+  { title: 'What People Get Wrong', prompt: 'What people get wrong about {host}. Set it straight.' },
+  { title: 'The Kindest Thing They Did', prompt: 'The kindest thing {host} ever did for you.' },
+  { title: 'Why You Came', prompt: 'Why you would not have missed this {event}.' },
+  { title: 'A Time They Helped', prompt: 'A time {host} helped you out.' },
+  { slug: 'something-you-learned-from-them', title: 'Learned From Them', prompt: 'One thing you learned from {host}.' },
+  { title: 'The Thing They Always Say', prompt: 'The phrase {host} says constantly. Say it their way.' },
+  { title: 'Caught Being Good', prompt: 'A time you caught {host} being kind with nobody watching.' },
+  { title: 'What Makes Them Laugh', prompt: 'What reliably makes {host} laugh.' },
+  { title: 'Their Talent', prompt: 'Name a talent of {hosts} that most people here do not know about.' },
+  { slug: 'how-they-are-under-pressure', title: 'Under Pressure', prompt: 'Describe {host} on a day when everything goes sideways.' },
+  { title: 'Three Words For Them', prompt: 'Three words for {host}. Explain one.' },
+  { title: 'The Best Day You Shared', prompt: 'The best day you ever spent with {host}.' },
+  { title: 'What You Admire', prompt: 'What you admire most about {host}.' },
+  { title: 'They Showed Up For You', prompt: 'A time {host} showed up when it mattered.' },
+  { title: 'The Best Idea They Had', prompt: 'The best idea {host} ever had.' },
+  { title: 'The Advice They Gave', prompt: 'The best advice {host} ever gave you.' },
+  { title: 'What You Are Proud Of', prompt: 'What you are most proud of {host} for.' },
+  { title: 'How They Have Changed', prompt: 'The best change you have seen in {host} since you met.' },
+  { title: 'What You Would Miss', prompt: 'One small thing about {host} you would miss.' },
+  { title: 'The Nickname Origin', prompt: 'What you call {host} and where it came from.' },
+  { title: 'The Song For Them', prompt: 'A song that is {host} to you. Say why.' },
+  { title: 'What This Day Means To You', prompt: 'What this {event} means to you, in your own words.' },
+  { title: 'When They Arrive', prompt: 'What happens to a room when {host} arrives.' },
+  { title: 'A Question For Them', prompt: 'One thing you have always wanted to ask {host}. Keep it kind.' },
+  { title: 'Where You Met', prompt: 'The exact place you first met {host}. Describe it.' },
+  { title: 'The Favour Never Repaid', prompt: 'Something {host} did for you that you never paid back.' },
+  { title: 'Your Prediction', prompt: 'Guess where {host} will be a year from now.' },
+  { title: 'What You Hope Comes Next', prompt: 'What you hope happens for {host} next.' },
+  { title: 'Something You Never Said', prompt: 'Something kind you never said out loud to {host}.' },
+  { title: 'The Table You Are On', prompt: 'Introduce the people at your table to {host}.', mission: 'roster' },
+  { title: 'How Everybody Here Connects', prompt: 'Explain how everybody in this room knows {host}.' },
+  { title: 'A Tradition You Keep', prompt: 'A tradition you and {host} keep going.' },
+  { title: 'The Food Memory', prompt: 'A meal you will always associate with {host}.' },
+  { title: 'The Place', prompt: 'A place that reminds you of {host}.' },
+  { slug: 'what-you-would-tell-a-stranger', title: 'Tell A Stranger', prompt: 'Describe {host} to somebody who has never met them.' },
+  { title: 'Their Bravest Moment', prompt: 'The bravest thing you have ever watched {host} pull off.' },
+  { title: 'Time They Were Right', prompt: 'A time you should have listened to {host}.' },
+  { title: 'Sum Them Up In One Word', prompt: 'One word for {host}. Say why that word.' },
+  { title: 'The Long Version, Short', prompt: 'Everything you would say about {host}, the short version.' },
+  { title: 'Say It To Camera', prompt: 'Look at the lens and tell {host} one true, kind thing.' },
 ]);
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -652,41 +732,41 @@ const STORIES_ANY: PoolRow[] = block(450, 'stories', { kind: 'clip' }, [
 // both families. The lock says never rank anyone; a couple is two anyones.
 
 const STORIES_COUPLE: PoolRow[] = block('stories_couple', 'stories_couple', { kind: 'clip', events: WEDDING }, [
-  { title: 'The First Time You Saw Them Together', prompt: 'Ten seconds: the first time you saw these two in the same room.' },
-  { title: 'How They Talk About Each Other', prompt: 'How each of them talks about the other when they are not around. Ten seconds.' },
-  { title: 'The Story They Tell Wrong', prompt: 'A story they both tell differently. Ten seconds — tell your version.' },
-  { title: 'Their Best Day Out', prompt: 'The best day you have spent with the two of them. Ten seconds.' },
-  { title: 'What They Are Like At Home', prompt: 'Ten seconds: what these two are like on an ordinary evening.' },
-  { title: 'The Double Act', prompt: 'The thing they do together that only they do. Ten seconds.' },
-  { title: 'How They Argue Well', prompt: 'Ten seconds: how these two work things out. Keep it kind.' },
-  { title: 'What They Built', prompt: 'Something these two made or built together. Ten seconds.' },
-  { title: 'Their Home', prompt: 'Ten seconds: describe their place to somebody who has never been.' },
-  { title: 'The Meal At Theirs', prompt: 'What they feed you when you visit. Ten seconds.' },
-  { title: 'When You Stopped Saying Their Names Separately', prompt: 'Ten seconds: when they became one word to you.' },
-  { title: 'What They Are Better At Together', prompt: 'Something they are better at as a pair. Ten seconds.' },
-  { title: 'Their Travel Style', prompt: 'Ten seconds: what these two are like on a trip.' },
-  { title: 'The Group Chat', prompt: 'How these two behave in a group chat. Ten seconds. Be nice.' },
-  { title: 'Their Hosting', prompt: 'Ten seconds: what they are like when they host people.' },
-  { title: 'The Plan They Keep Making', prompt: 'A plan these two keep talking about. Ten seconds.' },
-  { title: 'Their Running Joke', prompt: 'The joke that never dies between them. Ten seconds.' },
-  { title: 'What You Learned From Watching Them', prompt: 'Ten seconds: what these two taught you about being with somebody.' },
-  { title: 'The Moment You Knew It Was Serious', prompt: 'Ten seconds: the moment it stopped being casual.' },
-  { title: 'Their First Trip', prompt: 'Ten seconds: a trip these two took that you heard all about.' },
-  { title: 'Their Sunday', prompt: 'Ten seconds: describe a perfect Sunday for these two.' },
-  { title: 'What Their Friends Say', prompt: 'Ten seconds: what everybody says about these two behind their backs. Good things only.' },
-  { title: 'The Pet, The Plant, The Project', prompt: 'Something these two look after together. Ten seconds.' },
-  { title: 'How They Say Goodbye', prompt: 'Ten seconds: what these two are like saying goodbye at the door.' },
-  { title: 'The Thing They Always Do', prompt: 'A ritual these two never skip. Ten seconds.' },
-  { title: 'A Toast To Them', prompt: 'Ten seconds. Raise something. Toast them properly.', mission: 'toast_or_dance' },
-  { title: 'The First Year', prompt: 'Ten seconds of advice for the first year. Serious or not.' },
-  { title: 'Twenty Years From Now', prompt: 'Ten seconds: what these two are like at seventy.' },
-  { title: 'What Will Not Change', prompt: 'Ten seconds: the thing about them that will never change.' },
-  { title: 'Their House Rule', prompt: 'One rule you would give this household. Ten seconds.' },
-  { title: 'Say It To Both Of Them', prompt: 'Look at the lens and say one thing to the two of them. Ten seconds.' },
-  { title: 'The Photo On The Wall', prompt: 'Ten seconds: describe the photo of them that should go on the wall.' },
-  { title: 'What Today Is Really About', prompt: 'Ten seconds: what today is actually about, in your words.' },
-  { title: 'Welcome To The Family', prompt: 'Ten seconds: welcome one of them into your family, whichever side you are on.' },
-  { title: 'All Of It, In Ten Seconds', prompt: 'Everything you would say about these two, in ten seconds.' },
+  { slug: 'the-first-time-you-saw-them-together', title: 'First Time Together', prompt: 'The first time you saw these two in the same room.' },
+  { title: 'How They Talk About Each Other', prompt: 'How each of them talks about the other when they are not around.' },
+  { title: 'The Story They Tell Wrong', prompt: 'A story they both tell differently. Tell your version.' },
+  { title: 'Their Best Day Out', prompt: 'The best day you have spent with the two of them.' },
+  { slug: 'what-they-are-like-at-home', title: 'At Home With Them', prompt: 'What these two are like on an ordinary evening.' },
+  { title: 'The Double Act', prompt: 'The thing they do together that only they do.' },
+  { title: 'How They Argue Well', prompt: 'How these two work things out. Keep it kind.' },
+  { title: 'What They Built', prompt: 'Something these two made or built together.' },
+  { title: 'Their Home', prompt: 'Describe their place to somebody who has never been.' },
+  { title: 'The Meal At Theirs', prompt: 'What they feed you when you visit.' },
+  { slug: 'when-you-stopped-saying-their-names-separately', title: 'When They Became One Word', prompt: 'The moment their two names became one word to you.' },
+  { slug: 'what-they-are-better-at-together', title: 'Better As A Pair', prompt: 'Something they are better at as a pair.' },
+  { title: 'Their Travel Style', prompt: 'What these two are like on a trip.' },
+  { title: 'The Group Chat', prompt: 'How these two behave in a group chat. Be nice.' },
+  { title: 'Their Hosting', prompt: 'What they are like when they host people.' },
+  { title: 'The Plan They Keep Making', prompt: 'A plan these two keep talking about.' },
+  { title: 'Their Running Joke', prompt: 'The joke that never dies between them.' },
+  { slug: 'what-you-learned-from-watching-them', title: 'Learned From Watching Them', prompt: 'What these two taught you about being with somebody.' },
+  { slug: 'the-moment-you-knew-it-was-serious', title: 'When It Got Serious', prompt: 'The moment it stopped being casual.' },
+  { title: 'Their First Trip', prompt: 'A trip these two took that you heard all about.' },
+  { title: 'Their Sunday', prompt: 'Describe a perfect Sunday for these two.' },
+  { title: 'What Their Friends Say', prompt: 'What everybody says about these two behind their backs. Good things only.' },
+  { slug: 'the-pet-the-plant-the-project', title: 'Pet, Plant, Or Project', prompt: 'Something these two look after together.' },
+  { title: 'How They Say Goodbye', prompt: 'What these two are like saying goodbye at the door.' },
+  { title: 'The Thing They Always Do', prompt: 'A ritual these two never skip.' },
+  { title: 'A Toast To Them', prompt: 'Raise something. Toast them properly.', mission: 'toast_or_dance' },
+  { title: 'The First Year', prompt: 'Advice for the first year. Serious or not.' },
+  { title: 'Twenty Years From Now', prompt: 'What these two are like at seventy.' },
+  { title: 'What Will Not Change', prompt: 'The thing about them that will never change.' },
+  { title: 'Their House Rule', prompt: 'One rule you would give this household.' },
+  { title: 'Say It To Both Of Them', prompt: 'Look at the lens and say one thing to the two of them.' },
+  { title: 'The Photo On The Wall', prompt: 'Describe the photo of them that should go on the wall.' },
+  { title: 'What Today Is Really About', prompt: 'What today is actually about, in your words.' },
+  { title: 'Welcome To The Family', prompt: 'Welcome one of them into your family, whichever side you are on.' },
+  { slug: 'all-of-it-in-ten-seconds', title: 'All Of It, Fast', prompt: 'Everything you would say about these two. Talk fast.' },
 ]);
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -708,7 +788,7 @@ const COUPLE_FAMILY: PoolRow[] = block('couple_family', 'couple_family', { kind:
   { title: 'The Arrival', prompt: 'Photograph the moment {host} walks in.' },
   { title: 'Mid-Sentence', prompt: 'Catch {host} in the middle of telling somebody something.' },
   { title: 'The Hug', prompt: 'Photograph {host} hugging somebody.' },
-  { title: 'Working The Room', prompt: 'Ten seconds of {host} going table to table.', kind: 'clip' },
+  { title: 'Working The Room', prompt: 'Film {host} going table to table.', kind: 'clip' },
   { title: 'Quiet Second', prompt: 'Catch {host} in a rare quiet moment. Do not disturb them.' },
   { title: 'Group Shot With The Host', prompt: 'Get {host} and everybody at your table in one frame.', mission: 'roster' },
   { title: 'Same Pose', prompt: 'Copy the pose {host} just struck. Get both of you in one shot.' },
@@ -722,15 +802,15 @@ const COUPLE_FAMILY: PoolRow[] = block('couple_family', 'couple_family', { kind:
   { title: 'The Oldest Friend', prompt: 'Find whoever has known {host} longest. Photo of the two of them.', mission: 'roster' },
   { title: 'The Whole Family', prompt: 'Get as much of {hosts} family in one frame as you can.', mission: 'roster' },
   { title: 'Three Generations', prompt: 'Three generations of one family in a single photo.', mission: 'roster' },
-  { title: 'Say Something To Them', prompt: 'Ask {host} for ten seconds to camera. Anything they want to say.', kind: 'clip', mission: 'video_greeting' },
-  { title: 'Ask Them One Question', prompt: 'Ask {host} one question and film the answer. Ten seconds.', kind: 'clip' },
-  { title: 'Make Them Laugh', prompt: 'Say something to {host} and film the reaction. Ten seconds.', kind: 'clip' },
+  { title: 'Say Something To Them', prompt: 'Ask {host} for a word to camera. Anything they want to say.', kind: 'clip', mission: 'video_greeting' },
+  { title: 'Ask Them One Question', prompt: 'Ask {host} one question and film the answer.', kind: 'clip' },
+  { title: 'Make Them Laugh', prompt: 'Say something to {host} and film the reaction.', kind: 'clip' },
   { title: 'Their Best Angle', prompt: 'Photograph {host} the way you think they look best.' },
   { title: 'The Outfit', prompt: 'A full-length photo of {hosts} outfit today.' },
   { title: 'The Details', prompt: 'Close up on one detail of {hosts} outfit — shoes, ring, buttons, hair.' },
   { title: 'The Table Visit', prompt: 'Photograph {host} the moment they reach your table.' },
   { title: 'Toast Them', prompt: 'Get {host} and your raised glass in the same photo.', mission: 'toast_or_dance' },
-  { title: 'Dance With Them', prompt: 'Ten seconds of you dancing near {host}. Near counts.', kind: 'clip', mission: 'toast_or_dance' },
+  { title: 'Dance With Them', prompt: 'Film yourself dancing near {host}. Near counts.', kind: 'clip', mission: 'toast_or_dance' },
   { title: 'Between The Two Of You', prompt: 'A photo of just you and {host}, nobody else in frame.' },
   { title: 'Serious Version', prompt: 'One photo of you and {host} looking extremely serious.' },
   { title: 'Silly Version', prompt: 'Now the silly one. Same two people.' },
@@ -739,8 +819,8 @@ const COUPLE_FAMILY: PoolRow[] = block('couple_family', 'couple_family', { kind:
   { title: 'Sitting Down At Last', prompt: 'Photograph {host} the first time they sit down all day.' },
   { title: 'Shoes Off', prompt: 'Catch the moment somebody gives up on their shoes.' },
   { title: 'The Thank You', prompt: 'Photograph {host} thanking somebody.' },
-  { title: 'The Speech', prompt: 'Ten seconds of somebody speaking about {host}.', kind: 'clip' },
-  { title: 'The Reaction To The Speech', prompt: 'Photograph {hosts} face while somebody talks about them.' },
+  { title: 'The Speech', prompt: 'Film somebody speaking about {host}.', kind: 'clip' },
+  { slug: 'the-reaction-to-the-speech', title: 'Speech Face', prompt: 'Photograph {hosts} face while somebody talks about them.' },
   { title: 'Their Favourite Person Here', prompt: 'Ask {host} to point at somebody they love. Photograph both.', mission: 'roster' },
   { title: 'Handed Something', prompt: 'Photograph {host} being given a gift, a plate, or a drink.' },
   { title: 'The Wave', prompt: 'Get {host} to wave at the camera. One photo.' },
@@ -793,21 +873,21 @@ const MEET_ROOM: PoolRow[] = block('meet_room', 'meet_room', { kind: 'photo', mi
   { title: 'Somebody From Work', prompt: 'Find a guest who knows the host from work. Photo.' },
   { title: 'Somebody From School', prompt: 'Find a guest who knew {host} at school. Photo together.' },
   { title: 'The Longest Friendship', prompt: 'Find the two guests who have known each other longest. Photograph them.' },
-  { title: 'Ask Their Story', prompt: 'Ask a stranger how they know {host}. Film the answer. Ten seconds.', kind: 'clip' },
-  { title: 'Two Truths', prompt: 'Get a stranger to say one true thing about themselves. Ten seconds.', kind: 'clip' },
-  { title: 'Introduce Somebody', prompt: 'Ten seconds: introduce the person next to you to the camera.', kind: 'clip' },
-  { title: 'Interview A Guest', prompt: 'Ask any guest what they think of tonight. Ten seconds.', kind: 'clip' },
+  { title: 'Ask Their Story', prompt: 'Ask a stranger how they know {host}. Film the answer.', kind: 'clip' },
+  { title: 'Two Truths', prompt: 'Get a stranger to say one true thing about themselves.', kind: 'clip' },
+  { title: 'Introduce Somebody', prompt: 'Introduce the person next to you to the camera.', kind: 'clip' },
+  { title: 'Interview A Guest', prompt: 'Ask any guest what they think of tonight.', kind: 'clip' },
   { title: 'The Chain', prompt: 'Photograph three people holding hands or linking arms.' },
-  { title: 'Group Jump', prompt: 'Get a group of people to jump. Ten seconds.', kind: 'clip' },
+  { title: 'Group Jump', prompt: 'Get a group of people to jump.', kind: 'clip', clip: 5 },
   { title: 'Everybody Wave', prompt: 'Get a whole table to wave at once. One photo.' },
   { title: 'Everybody Cheers', prompt: 'A whole table raising their glasses, one photo.', mission: 'toast_or_dance' },
   { title: 'Same Drink', prompt: 'Find somebody drinking the same thing as you. Photo of both glasses.' },
   { title: 'Split The Dessert', prompt: 'Share a dessert with somebody new. Photograph the evidence.' },
   { title: 'Swap Seats', prompt: 'Swap seats with somebody for one photo, then swap back.' },
-  { title: 'The Recruiter', prompt: 'Get one reluctant person onto the dance floor. Ten seconds.', kind: 'clip' },
+  { title: 'The Recruiter', prompt: 'Get one reluctant person onto the dance floor.', kind: 'clip' },
   { title: 'The Photographer, Photographed', prompt: 'Photograph another guest taking a photo.' },
   { title: 'Whoever Is Nearest', prompt: 'Photo with whoever is standing closest to you right now.' },
-  { title: 'The Person You Owe A Message', prompt: 'Find somebody you have been meaning to catch up with. Photo.' },
+  { slug: 'the-person-you-owe-a-message', title: 'Overdue Catch-Up', prompt: 'Find somebody you have been meaning to catch up with. Photo.' },
   { title: 'Two Sides Of The Room', prompt: 'Get one person from each end of the room into one photo.' },
   { title: 'The Circle', prompt: 'Get a group to stand in a circle. Shoot from the middle.' },
   { title: 'Everybody Looking Away', prompt: 'One group photo where nobody is looking at the camera.' },
@@ -837,7 +917,7 @@ const FASHION: PoolRow[] = block('fashion_candids', 'fashion_candids', { kind: '
   { title: 'The Fit', prompt: 'Full length. Show what you wore today.', rank: 16 },
   { title: 'Shoe Game', prompt: 'Photograph your shoes. Then somebody else’s.' },
   { title: 'The Detail You Chose', prompt: 'One close-up of the part of your outfit you are proudest of.' },
-  { title: 'Earrings, Watch, Ring', prompt: 'Photograph whatever you put on last before you left the house.' },
+  { slug: 'earrings-watch-ring', title: 'The Finishing Touch', prompt: 'Photograph whatever you put on last before you left the house.' },
   { title: 'Borrowed', prompt: 'Photograph the thing you are wearing that is not yours.' },
   { title: 'Handed Down', prompt: 'Wearing something that belonged to somebody in your family? Show it.' },
   { title: 'The Bag', prompt: 'Photograph the bag you brought and what is actually in it.' },
@@ -860,19 +940,19 @@ const FASHION: PoolRow[] = block('fashion_candids', 'fashion_candids', { kind: '
   { title: 'Pockets Out', prompt: 'Photograph everything in your pockets, laid out.' },
   { title: 'Before The Night Wrecks It', prompt: 'Photograph your outfit now, while it is still perfect.' },
   { title: 'After The Night Wrecked It', prompt: 'Photograph the same outfit later. Honest version.' },
-  { title: 'The Fit Check', prompt: 'Ten seconds: turn slowly and narrate what you are wearing.', kind: 'clip' },
-  { title: 'Where You Got It', prompt: 'Ten seconds: what you are wearing and where it came from.', kind: 'clip' },
-  { title: 'The Getting Ready Story', prompt: 'Ten seconds: how long it took you to get ready. Be honest.', kind: 'clip' },
-  { title: 'Runway, Two People', prompt: 'Walk it with somebody else. Ten seconds.', kind: 'clip', mission: 'roster' },
-  { title: 'The Spin', prompt: 'One full spin, ten seconds, whatever you are wearing.', kind: 'clip' },
-  { title: 'Show The Gift', prompt: 'Ten seconds: what you brought and why you chose it.', kind: 'clip' },
+  { title: 'The Fit Check', prompt: 'Turn slowly and narrate what you are wearing.', kind: 'clip' },
+  { title: 'Where You Got It', prompt: 'Say what you are wearing and where it came from.', kind: 'clip' },
+  { slug: 'the-getting-ready-story', title: 'Getting Ready', prompt: 'Say how long it took you to get ready. Be honest.', kind: 'clip' },
+  { title: 'Runway, Two People', prompt: 'Walk the runway with somebody else.', kind: 'clip', mission: 'roster' },
+  { title: 'The Spin', prompt: 'One full spin, whatever you are wearing.', kind: 'clip', clip: 5 },
+  { title: 'Show The Gift', prompt: 'Show what you brought and say why you chose it.', kind: 'clip' },
   { title: 'The Real Laugh', prompt: 'An unposed photo of somebody mid-laugh.' },
   { title: 'The Real Cry', prompt: 'A happy-tears photo. Only if they would want it kept.' },
   { title: 'Caught Off Guard', prompt: 'One candid of somebody who did not know you were shooting. Be kind.' },
   { title: 'The Yawn', prompt: 'Catch the first yawn of the night.' },
   { title: 'Deep In Conversation', prompt: 'Photograph two people completely absorbed in talking.' },
   { title: 'The Fixer', prompt: 'Catch somebody adjusting somebody else’s collar, veil or hair.' },
-  { title: 'Someone Being Handed A Baby', prompt: 'The universal photo. Take it.' },
+  { slug: 'someone-being-handed-a-baby', title: 'Baby Handover', prompt: 'The universal photo. Take it.' },
   { title: 'The Shoe Rescue', prompt: 'Photograph somebody dealing with a shoe emergency.' },
   { title: 'Fan Yourself', prompt: 'Photograph whoever is coping worst with the heat.' },
   { title: 'The Group Fix', prompt: 'Catch a group all checking the same photo on one phone.' },
@@ -887,7 +967,7 @@ const FASHION: PoolRow[] = block('fashion_candids', 'fashion_candids', { kind: '
 const FOOD: PoolRow[] = block('food_drinks', 'food_drinks', { kind: 'photo' }, [
   { title: 'First Plate', prompt: 'Photograph your first plate before you touch it.', rank: 17 },
   { title: 'Second Plate', prompt: 'Now photograph the second one. No judgement.' },
-  { title: 'The Best Thing On The Table', prompt: 'The single best thing served tonight. One photo.' },
+  { slug: 'the-best-thing-on-the-table', title: 'Best Bite', prompt: 'The single best thing served tonight. One photo.' },
   { title: 'The Rice', prompt: 'There is always rice. Photograph it.' },
   { title: 'Lechon Watch', prompt: 'If there is lechon, document it before it disappears.' },
   { title: 'The Pancit', prompt: 'Photograph the noodles. Long life, long photo.' },
@@ -900,10 +980,10 @@ const FOOD: PoolRow[] = block('food_drinks', 'food_drinks', { kind: 'photo' }, [
   { title: 'The Bar', prompt: 'Photograph the bar in full swing.' },
   { title: 'Your Glass', prompt: 'Photograph whatever is in your glass right now.' },
   { title: 'Cheers With A Stranger', prompt: 'Clink glasses with somebody new. One photo.', mission: 'toast_or_dance' },
-  { title: 'The Toast', prompt: 'Ten seconds of a toast — yours or somebody else’s.', kind: 'clip', mission: 'toast_or_dance' },
+  { title: 'The Toast', prompt: 'Film a toast — yours or somebody else’s.', kind: 'clip', mission: 'toast_or_dance' },
   { title: 'Empty Glasses', prompt: 'Photograph a table of empty glasses. Evidence.' },
   { title: 'The Ice Bucket', prompt: 'Photograph whatever is keeping the drinks cold.' },
-  { title: 'The Cart', prompt: 'Ten seconds of a food cart in action — ice cream, coffee, fishball, anything.', kind: 'clip' },
+  { title: 'The Cart', prompt: 'Film a food cart in action — ice cream, coffee, fishball, anything.', kind: 'clip', clip: 5 },
   { title: 'Street Food Corner', prompt: 'Photograph the most unexpected thing being served tonight.' },
   { title: 'The Grazing Board', prompt: 'Photograph the cheese, the fruit, the whole spread.' },
   { title: 'Fruit', prompt: 'Photograph the fruit nobody has touched yet.' },
@@ -915,9 +995,9 @@ const FOOD: PoolRow[] = block('food_drinks', 'food_drinks', { kind: 'photo' }, [
   { title: 'Table Full', prompt: 'Photograph your whole table mid-meal.' },
   { title: 'The Takeaway', prompt: 'Photograph whatever is being packed to take home.' },
   { title: 'Feed Someone', prompt: 'Photograph one person feeding another. Ask first.' },
-  { title: 'Review It', prompt: 'Ten seconds: review the food out loud. Be generous.', kind: 'clip' },
-  { title: 'The One You Went Back For', prompt: 'Ten seconds: name the dish you went back for and why.', kind: 'clip' },
-  { title: 'Thank The Kitchen', prompt: 'Ten seconds of thanks aimed at whoever cooked.', kind: 'clip', mission: 'video_greeting' },
+  { title: 'Review It', prompt: 'Review the food out loud. Be generous.', kind: 'clip' },
+  { slug: 'the-one-you-went-back-for', title: 'Back For Seconds', prompt: 'Name the dish you went back for and why.', kind: 'clip' },
+  { title: 'Thank The Kitchen', prompt: 'Aim your thanks at whoever cooked.', kind: 'clip', mission: 'video_greeting' },
   { title: 'The Table Setting', prompt: 'Photograph your place setting before anybody moves it.' },
   { title: 'Napkin Art', prompt: 'Do something with a napkin. Photograph it.' },
   { title: 'Last Bite', prompt: 'Photograph the last bite of the night.' },
@@ -943,7 +1023,7 @@ const DECOR: PoolRow[] = block('decor_booth', 'decor_booth', { kind: 'photo' }, 
   { title: 'A Different Table', prompt: 'Photograph somebody else’s centrepiece. They are never identical.' },
   { title: 'The Flowers', prompt: 'Find the best flowers in the building.' },
   { title: 'One Single Flower', prompt: 'Get as close as you can to one bloom.' },
-  { title: 'The Lights', prompt: 'Ten seconds of whatever is lighting this room.', kind: 'clip' },
+  { title: 'The Lights', prompt: 'Film whatever is lighting this room.', kind: 'clip', clip: 5 },
   { title: 'The Fairy Lights', prompt: 'Photograph the smallest lights here.' },
   { title: 'The Big Screen', prompt: 'Photograph the LED wall or projection.' },
   { title: 'The Signage', prompt: 'Photograph the lettering, the welcome sign, the seating board.' },
@@ -974,7 +1054,7 @@ const DECOR: PoolRow[] = block('decor_booth', 'decor_booth', { kind: 'photo' }, 
   { title: 'The Neon', prompt: 'If there is a neon sign, it exists to be photographed.' },
   { title: 'The Cake Table', prompt: 'Photograph the cake in its full setting, not just the cake.' },
   { title: 'The Bar Setup', prompt: 'Photograph how the bar was styled.' },
-  { title: 'Give Them Credit', prompt: 'Ten seconds: say what the room looks like, out loud.', kind: 'clip' },
+  { title: 'Give Them Credit', prompt: 'Say what the room looks like, out loud.', kind: 'clip' },
   { title: 'The Crew At Work', prompt: 'Photograph the team setting up or striking down. Ask first.' },
   { title: 'One Wide Shot', prompt: 'Stand as far back as you can. One photo of the whole room.' },
 ]);
@@ -983,41 +1063,41 @@ const DECOR: PoolRow[] = block('decor_booth', 'decor_booth', { kind: 'photo' }, 
 // BAND_DANCE — noise, movement, the floor.
 // ═══════════════════════════════════════════════════════════════════════════
 const DANCE: PoolRow[] = block('band_dance', 'band_dance', { kind: 'clip' }, [
-  { title: 'First On The Floor', prompt: 'Ten seconds of whoever dances first. Heroes.', rank: 19 },
-  { title: 'Your Move', prompt: 'Your single best move. Ten seconds.' },
-  { title: 'Teach Somebody', prompt: 'Teach one person a step. Film ten seconds of it.', mission: 'roster' },
-  { title: 'Learn Something', prompt: 'Get somebody to teach YOU a step. Ten seconds.', mission: 'roster' },
-  { title: 'The Line Dance', prompt: 'Ten seconds of everybody doing the same thing at once.' },
-  { title: 'Budots', prompt: 'Ten seconds. You know what to do.' },
+  { title: 'First On The Floor', prompt: 'Film whoever dances first. Heroes.', rank: 19 },
+  { title: 'Your Move', prompt: 'Your single best move.' },
+  { title: 'Teach Somebody', prompt: 'Teach one person a step. Film it.', mission: 'roster' },
+  { title: 'Learn Something', prompt: 'Get somebody to teach YOU a step.', mission: 'roster' },
+  { title: 'The Line Dance', prompt: 'Film everybody doing the same thing at once.' },
+  { title: 'Budots', prompt: 'Budots. You know what to do.' },
   { title: 'The Slow One', prompt: 'Photograph the floor during a slow song.', kind: 'photo' },
   { title: 'Full Floor', prompt: 'One photo of the floor at its absolute fullest.', kind: 'photo' },
   { title: 'Empty Floor', prompt: 'Photograph the floor before anybody is brave enough.', kind: 'photo' },
-  { title: 'The Kids Take Over', prompt: 'Ten seconds of the children owning the dance floor.' },
-  { title: 'The Titos Take Over', prompt: 'Ten seconds of the older crowd showing everybody up.' },
+  { title: 'The Kids Take Over', prompt: 'Film the children owning the dance floor.' },
+  { title: 'The Titos Take Over', prompt: 'Film the older crowd showing everybody up.' },
   { title: 'Shoes Off, Dancing', prompt: 'Photograph the first person to dance barefoot.', kind: 'photo' },
   { title: 'The Band', prompt: 'Photograph whoever is making the music.', kind: 'photo' },
-  { title: 'The DJ', prompt: 'Ten seconds of the DJ working.' },
-  { title: 'Shout Your Request', prompt: 'Ask for a song out loud. Film it. Ten seconds.' },
-  { title: 'Sing One Line', prompt: 'Sing one line of the song playing right now. Ten seconds.' },
-  { title: 'The Duet', prompt: 'Grab somebody and sing one line together. Ten seconds.', mission: 'roster' },
-  { title: 'Videoke', prompt: 'Ten seconds of whoever grabbed the microphone.' },
-  { title: 'The High Note', prompt: 'Catch somebody going for it. Ten seconds.' },
-  { title: 'Clap Along', prompt: 'Ten seconds of a room clapping in time. Or trying.' },
-  { title: 'The Conga', prompt: 'Start one. Film ten seconds. Do not stop.' },
+  { title: 'The DJ', prompt: 'Film the DJ working.' },
+  { title: 'Shout Your Request', prompt: 'Ask for a song out loud. Film it.', clip: 5 },
+  { title: 'Sing One Line', prompt: 'Sing one line of the song playing right now.' },
+  { title: 'The Duet', prompt: 'Grab somebody and sing one line together.', mission: 'roster' },
+  { title: 'Videoke', prompt: 'Film whoever grabbed the microphone.' },
+  { title: 'The High Note', prompt: 'Catch somebody going for the high note.' },
+  { title: 'Clap Along', prompt: 'Film a room clapping in time. Or trying.' },
+  { title: 'The Conga', prompt: 'Start a conga. Film it. Do not stop.' },
   { title: 'Five On The Floor', prompt: 'Five or more people dancing in one frame.', kind: 'photo' },
-  { title: 'Dance With A Stranger', prompt: 'Ten seconds dancing with somebody you just met.', mission: 'roster' },
-  { title: 'The Reluctant Dancer', prompt: 'Ten seconds of somebody who swore they would not.' },
-  { title: 'Best Footwork', prompt: 'Point the camera at feet only. Ten seconds.' },
-  { title: 'Spun Around', prompt: 'Film somebody being spun. Ten seconds.' },
+  { title: 'Dance With A Stranger', prompt: 'Dance with somebody you just met.', mission: 'roster' },
+  { title: 'The Reluctant Dancer', prompt: 'Film somebody dancing who swore they would not.' },
+  { title: 'Best Footwork', prompt: 'Point the camera at feet only.' },
+  { title: 'Spun Around', prompt: 'Film somebody being spun.' },
   { title: 'The Dip', prompt: 'Catch a dip. One photo.', kind: 'photo' },
   { title: 'Sweat Check', prompt: 'Photograph the aftermath of one good song.', kind: 'photo' },
   { title: 'The Speaker', prompt: 'Photograph whatever the sound is coming out of.', kind: 'photo' },
-  { title: 'Everybody Jump', prompt: 'Ten seconds. Get a group airborne.', mission: 'roster' },
-  { title: 'The Last Song', prompt: 'Ten seconds of the final song of the night.' },
-  { title: 'Name That Tune', prompt: 'Ten seconds: name the song playing and why it fits today.' },
-  { title: 'The Playlist Request', prompt: 'Ten seconds: the song you would have added.' },
+  { title: 'Everybody Jump', prompt: 'Get a group airborne.', mission: 'roster', clip: 5 },
+  { title: 'The Last Song', prompt: 'Film the final song of the night.' },
+  { title: 'Name That Tune', prompt: 'Name the song playing and why it fits today.' },
+  { title: 'The Playlist Request', prompt: 'Name the song you would have added.' },
   { title: 'From The Balcony', prompt: 'Shoot the dance floor from as high as you can get.', kind: 'photo' },
-  { title: 'From The Middle', prompt: 'Ten seconds filmed from the centre of the floor.' },
+  { title: 'From The Middle', prompt: 'Film from the centre of the floor.' },
 ]);
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1028,40 +1108,40 @@ const DANCE: PoolRow[] = block('band_dance', 'band_dance', { kind: 'clip' }, [
 // Each row says which, and the ones that name a wedding ritual are scoped so a
 // graduation never asks for a garter.
 const BIG: PoolRow[] = block('big_moments', 'big_moments', { kind: 'clip' }, [
-  { title: 'The Grand Entrance', prompt: 'Ten seconds of the grand entrance.' },
-  { title: 'The Moment Everybody Cheers', prompt: 'Ten seconds of the loudest the room gets tonight.' },
-  { title: 'Best Line Of The Speech', prompt: 'Ten seconds of the best line in any speech.' },
+  { title: 'The Grand Entrance', prompt: 'Film the grand entrance.' },
+  { slug: 'the-moment-everybody-cheers', title: 'The Big Cheer', prompt: 'Film the loudest the room gets tonight.' },
+  { title: 'Best Line Of The Speech', prompt: 'Catch the best line in any speech.' },
   { title: 'The Reaction Shot', prompt: 'Photograph the crowd during the speech, not the speaker.', kind: 'photo' },
-  { title: 'The Applause', prompt: 'Ten seconds of a room applauding.' },
-  { title: 'The Group Photo Being Taken', prompt: 'Photograph the chaos of organising a group photo.', kind: 'photo' },
-  { title: 'The Countdown', prompt: 'Ten seconds of everybody counting down to something.' },
-  { title: 'The Surprise', prompt: 'Ten seconds of whatever nobody saw coming.' },
+  { title: 'The Applause', prompt: 'Film a room applauding.' },
+  { slug: 'the-group-photo-being-taken', title: 'Group Photo Chaos', prompt: 'Photograph the chaos of organising a group photo.', kind: 'photo' },
+  { title: 'The Countdown', prompt: 'Film everybody counting down to something.' },
+  { title: 'The Surprise', prompt: 'Film whatever nobody saw coming.' },
   { title: 'The Programme Card', prompt: 'Photograph tonight’s programme or menu.', kind: 'photo' },
   { title: 'Leave Your Message', prompt: 'Photograph yourself leaving a message.', kind: 'photo' },
   { title: 'The Gift Handover', prompt: 'Photograph a gift changing hands.', kind: 'photo' },
   { title: 'The Photo Everybody Wanted', prompt: 'Take the photo you can tell everybody is waiting for.', kind: 'photo' },
-  { title: 'The Send-Off', prompt: 'Ten seconds of the goodbye.' },
-  { title: 'The Last Dance', prompt: 'Ten seconds of the final dance.' },
-  { title: 'Sparklers, Bubbles, Confetti', prompt: 'Ten seconds of whatever gets thrown or lit.' },
+  { title: 'The Send-Off', prompt: 'Film the goodbye.' },
+  { title: 'The Last Dance', prompt: 'Film the final dance.' },
+  { title: 'Sparklers, Bubbles, Confetti', prompt: 'Film whatever gets thrown or lit.' },
   { title: 'The Car', prompt: 'Photograph the ride leaving.', kind: 'photo' },
   { title: 'After It All', prompt: 'Photograph the room the minute it is over.', kind: 'photo' },
-  { title: 'Blow Them Out', prompt: 'Ten seconds of the candles being blown out.', events: ['birthday', 'debut', 'anniversary', 'celebration'] },
-  { title: 'The Wish', prompt: 'Ten seconds: ask {host} what they wished for. They do not have to answer.', events: ['birthday', 'debut', 'anniversary', 'celebration'] },
-  { title: 'Happy Birthday, Sung', prompt: 'Ten seconds of the whole room singing.', events: ['birthday', 'debut'] },
-  { title: 'The Cake Cut', prompt: 'Ten seconds of the first cut.' },
-  { title: 'The Toss', prompt: 'Catch the bouquet or garter toss — or the scramble.', events: WEDDING },
+  { title: 'Blow Them Out', prompt: 'Film the candles being blown out.', events: ['birthday', 'debut', 'anniversary', 'celebration'] },
+  { title: 'The Wish', prompt: 'Ask {host} what they wished for. They do not have to answer.', events: ['birthday', 'debut', 'anniversary', 'celebration'] },
+  { title: 'Happy Birthday, Sung', prompt: 'Film the whole room singing.', events: ['birthday', 'debut'] },
+  { title: 'The Cake Cut', prompt: 'Film the first cut.' },
+  { title: 'The Toss', prompt: 'Catch the bouquet or garter toss — or the scramble.', events: WEDDING, clip: 5 },
   { title: 'The First Kiss', prompt: 'Catch the kiss.', kind: 'photo', events: WEDDING },
   { title: 'The Rings', prompt: 'Photograph the rings up close.', kind: 'photo', events: WEDDING },
-  { title: 'The Vows', prompt: 'Ten seconds of the vows.', events: WEDDING },
-  { title: 'The Aisle Walk', prompt: 'Ten seconds of the walk down the aisle.', events: WEDDING },
-  { title: 'The First Dance', prompt: 'Ten seconds of the first dance.', events: WEDDING },
-  { title: 'The Money Dance', prompt: 'Ten seconds of the money dance.', events: WEDDING },
-  { title: 'The Unity Moment', prompt: 'Ten seconds of the candle, cord, or veil.', events: WEDDING },
-  { title: 'The Cap Toss', prompt: 'Ten seconds of the caps going up.', events: ['graduation'] },
+  { title: 'The Vows', prompt: 'Film the vows.', events: WEDDING },
+  { title: 'The Aisle Walk', prompt: 'Film the walk down the aisle.', events: WEDDING },
+  { title: 'The First Dance', prompt: 'Film the first dance.', events: WEDDING },
+  { title: 'The Money Dance', prompt: 'Film the money dance.', events: WEDDING },
+  { title: 'The Unity Moment', prompt: 'Film the candle, cord, or veil.', events: WEDDING },
+  { title: 'The Cap Toss', prompt: 'Film the caps going up.', events: ['graduation'], clip: 5 },
   { title: 'The Certificate', prompt: 'Photograph the diploma or certificate.', kind: 'photo', events: ['graduation'] },
-  { title: 'The Reveal', prompt: 'Ten seconds of the moment everybody finds out.', events: ['gender_reveal'] },
-  { title: 'The Blessing', prompt: 'Ten seconds of the blessing.', events: ['christening', 'wedding'] },
-  { title: 'The 18 Roses', prompt: 'Ten seconds of one of the eighteen.', events: ['debut'] },
+  { title: 'The Reveal', prompt: 'Film the moment everybody finds out.', events: ['gender_reveal'] },
+  { title: 'The Blessing', prompt: 'Film the blessing.', events: ['christening', 'wedding'] },
+  { title: 'The 18 Roses', prompt: 'Film one of the eighteen roses.', events: ['debut'] },
   { title: 'The Team Photo', prompt: 'Photograph the whole team together.', kind: 'photo', events: ['tournament', 'corporate', 'reunion'] },
 ]);
 

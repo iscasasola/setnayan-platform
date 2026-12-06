@@ -1,11 +1,12 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sheet } from '@/app/_components/sheet';
 import { RiseRoute } from '@/app/_components/rise/rise-route';
 import { RISE_CLOSE_MS } from '@/lib/rise-motion';
 import { EVENT_PANELS, eventPanelData, type EventPanelKey } from '@/lib/event-panels';
+import { PANEL_OVER_ATTR, PANEL_OVER_EVENT } from '@/lib/appearance';
 
 /**
  * 🗂 A PAGE OPEN ON TOP OF ITS TAB (owner 6 Dec 2026, *"Yes real app preview"*; `lib/event-panels.ts`).
@@ -23,6 +24,7 @@ import { EVENT_PANELS, eventPanelData, type EventPanelKey } from '@/lib/event-pa
 export function EventPanel({ at, children }: { at: EventPanelKey; children: ReactNode }) {
   const panel = EVENT_PANELS[at];
   const data = eventPanelData(at);
+  useWearsTheTabsLook();
   if (panel.kind === 'rise') {
     return (
       <RiseRoute title={panel.title} data={data}>
@@ -57,4 +59,20 @@ function SheetRoute({ title, data, children }: { title: string; data: string; ch
       </div>
     </Sheet>
   );
+}
+
+/**
+ * 🌗 While a panel is up, the screen keeps the look of the tab under it (`themeAddress`, lib/appearance.ts): the root is
+ * marked before paint and the theme is asked again. Its "gone" is told a tick later, so a panel swapped for the next
+ * (Documents → Contracts) never lets go of the tab in between.
+ */
+function useWearsTheTabsLook() {
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute(PANEL_OVER_ATTR, '');
+    window.dispatchEvent(new Event(PANEL_OVER_EVENT));
+    return () => {
+      document.documentElement.removeAttribute(PANEL_OVER_ATTR);
+      window.setTimeout(() => window.dispatchEvent(new Event(PANEL_OVER_EVENT)), 0);
+    };
+  }, []);
 }

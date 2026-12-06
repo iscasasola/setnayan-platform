@@ -12,6 +12,8 @@ Six pages stay as they are, each with its reason in `EVENT_PANELS_LEFT_AS_THEY_A
 - an open chat thread;
 - the Panood control room.
 
-Held by `app/dashboard/[eventId]/@panel/every-panel-is-the-shipped-page.test.ts`.
+A panel keeps the look of the tab under it: with Dark chosen, a dark tab stays dark while a page is open on top of it, and a light tab stays light (`themeAddress`, `lib/appearance.ts`). A hard load of the same address keeps its own rule.
+
+Held by `app/dashboard/[eventId]/@panel/every-panel-is-the-shipped-page.test.ts` and `lib/the-panel-wears-its-tabs-look.test.ts`.
 
 SPEC IMPACT: None until the owner approves the preview. Then it is § 9.4 step 3 of the consolidation plan for the host.

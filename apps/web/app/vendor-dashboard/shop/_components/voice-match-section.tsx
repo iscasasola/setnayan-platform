@@ -9,6 +9,7 @@ import { isStoreShellRequest } from '@/lib/request-platform';
 
 import { VoiceMatchCard } from './voice-match-card';
 import { ReadFailedNote } from '../../_components/set-two/read-failed';
+import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
  * Loader for the Advanced voice-match panel. Flag-DARK — returns null unless
@@ -47,7 +48,10 @@ export async function VoiceMatchSection({ vendorProfileId }: { vendorProfileId: 
         .select('ai_addon_level,ai_addon_expires_at,tier_state,tier_expires_at')
         .eq('vendor_profile_id', vendorProfileId)
         .maybeSingle();
-      if (error) unread = true;
+      if (error) {
+        unread = true;
+        logQueryError('voiceMatch.plan', error, { vendorProfileId }, 'graceful_degrade');
+      }
       const row = (data ?? null) as
         | { ai_addon_level?: string | null; ai_addon_expires_at?: string | null; tier_state?: string | null; tier_expires_at?: string | null }
         | null;
@@ -64,7 +68,10 @@ export async function VoiceMatchSection({ vendorProfileId }: { vendorProfileId: 
       .select('mode,voice_profile,learn_from_past_messages')
       .eq('vendor_profile_id', vendorProfileId)
       .maybeSingle();
-    if (cfgError) unread = true;
+    if (cfgError) {
+      unread = true;
+      logQueryError('voiceMatch.voice', cfgError, { vendorProfileId }, 'graceful_degrade');
+    }
     const c = (cfg ?? null) as
       | { mode?: string | null; voice_profile?: unknown; learn_from_past_messages?: boolean | null }
       | null;

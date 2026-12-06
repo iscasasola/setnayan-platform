@@ -41,7 +41,11 @@ export function LiveReviews({
         .order('created_at', { ascending: false })
         .limit(20);
       // A refused refresh keeps the reviews already on screen — never empties them.
-      if (error || !data) return;
+      if (error) {
+        console.error('[live-reviews] refresh refused; keeping the reviews on screen:', error.message);
+        return;
+      }
+      if (!data) return;
       setReviews((prev) => {
         const byId = new Map(prev.map((r) => [r.review_id, r]));
         for (const row of data as ReviewWithCouple[]) {

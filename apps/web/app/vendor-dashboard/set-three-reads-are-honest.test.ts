@@ -63,7 +63,7 @@ test('2 · where an absence would be a claim, the refusal reaches the render', (
   assert.match(mb, /if \(tierError\) throw new Error/);
   assert.match(mb, /if \(rangesError\) throw new Error/);
   // A live refresh that is refused keeps what is on screen.
-  assert.match(read('on-the-day/_components/live-reviews.tsx'), /if \(error \|\| !data\) return;/);
+  assert.match(read('on-the-day/_components/live-reviews.tsx'), /if \(error\) \{[\s\S]{0,120}return;/);
   // Recommendations: the taxonomy refusal is part of "readFailed", never the empty state.
   assert.match(read('recommendations/page.tsx'), /const firstReadFailed = Boolean\(sentError\) \|\| taxFailed;/);
 });

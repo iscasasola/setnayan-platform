@@ -452,7 +452,7 @@ export default async function AdminUserReportsPage({
       )}
 
       {listError ? null : rows.length === 0 ? (
-        <EmptyState Icon={TOPIC_ICON.report} title="No reports in this view" blurb="A report filed by anyone, or a hold Setnayan files, lands here." />
+        <EmptyState Icon={TOPIC_ICON.report} title="No reports in this view" blurb="A report filed by anyone, or a hold Setnayan files, lands here." readPermitted />
       ) : (
         <ul className="space-y-3">
           {rows.map((r) => {

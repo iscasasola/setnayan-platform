@@ -1313,3 +1313,16 @@ Each screen below moves onto its layout drawing; the drawing is made once. The l
 5. **Admin last:** most of its forwards are already in place.
 
 Built with the existing pieces only (`Sheet`, `RiseScreen`, `ActionButton`, the house templates). A panel needs no new drawing. A screen that has no approved drawing and changes how it looks still needs a Fable drawing and the owner's OK first.
+
+### 9.5 The same plan, by person (owner asked: *"User, host, supplier and admin?"*)
+
+| | **User** (visitor · guest · anyone signed in) | **Host** | **Supplier** | **Admin** |
+|---|---|---|---|---|
+| **Addresses today → forwards** | 133 → 27 (public 24, guest 3) | 140 → 41 | 105 → 27 | 128 → 83 |
+| **Keep** | Front page · one sign-in door · start an event · pricing · supplier directory · articles · help · footer. Guest: one Event Hub link and its way out. My Home once signed in. | My Home · five tabs Today · Guests · Suppliers · Hub · Memories · chat on the top bar | Five tabs Today · Clients · Service cards · Shop · Portfolio · the photo holds Settings, My Home, Sign out | Focus · Work · Money · People · Catalogue · Insights · Setup |
+| **Remove** | Pricing quiz · Papic pop-up · separate demo pages (they forward into the one sample event) · `/signup` as its own door | 3 start flows → 1 · two editors for one thing → 1 · "Are you sure?" on undoable things · flags | Pages that are only a list with a back button · flags | Old admin pages (most forwards already in place) |
+| **Include** | Event Hub opens on top: RSVP · seat · gifts · photos (Papic camera) · venue · pass. Pay and receipts. Every link with a code (invite, join, crew, claim) in one look. | Today: budget · schedule · documents · details. Guests: list · seats 2D/3D · invites · check-in · import · co-hosts. Suppliers: Find / My list · quotes · contracts · reviews · crew pay. Hub: Event Hub · invitation · save-the-date · story · Tools. Memories: photos · Papic · thank-you video · download all · live wall. | Today. Clients: each client's event · contracts · on the day · fees. Service cards: services · packages · requests. Shop: profile · team · plan · promote · store · badges. Portfolio: collections · albums. Top bar: chats · bell. | Work: help desk · editorial review · disputes. Money: payments · prices · offers · discount codes. People: accounts · verification · suppliers · events · venues. Catalogue: categories · budget planner · studio items · Screens map. Insights: app performance. Setup: team · log · switches · business · guides. |
+| **Build** | One sign-in door · one look for links with a code · one receipt look · the one sample event (real Papic camera, real 3D room) | Old pages become panels in the five tabs · one start flow · one chat · one editor per thing | Old pages become panels in the five tabs · one chat · one receipt look · one look for claim / lock / fit links | Last: finish the forwards |
+| **Order** | 3 (with the host) | 3 | 2 (after the safety step) | 4 |
+
+Step 1 for everyone, before any of this: old links forward in one hop, screens show "Couldn't read" honestly, emails open the right screen.

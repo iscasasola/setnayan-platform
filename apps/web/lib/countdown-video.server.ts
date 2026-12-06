@@ -35,8 +35,8 @@ import { fetchV2CustomerCatalogRead } from '@/lib/v2-catalog';
 import { planPricesFrom } from '@/lib/event-plans';
 import { countdownGround, isCountdownShape, namesAtZero, type CountdownShape } from '@/lib/countdown-video';
 import { countdownVideoWindow, type CountdownWindow } from '@/lib/countdown-video-window';
-import { countdownDownloadPath, type CountdownFile, type CountdownSupplier } from '@/lib/countdown-video-file';
-import { readCountdownSuppliers } from '@/lib/countdown-video-file.server';
+import { type CountdownFile, type CountdownSupplier } from '@/lib/countdown-video-file';
+import { PAGE_TTL_SECONDS, readCountdownSuppliers, signCountdownVideo } from '@/lib/countdown-video-file.server';
 import {
   cleanCountdownPhotos,
   prefillCountdownPhotos,
@@ -203,16 +203,19 @@ export const readCountdownVideoPage = cache(async (eventId: string): Promise<Cou
           shape: isCountdownShape(row.video_shape) ? row.video_shape : null,
           bytes: typeof row.video_bytes === 'number' ? row.video_bytes : row.video_bytes != null ? Number(row.video_bytes) : null,
           madeAt: typeof row.rendered_at === 'string' ? row.rendered_at : null,
-          downloadHref: countdownDownloadPath(eventId),
+          downloadUrl: null,
         }
       : row && typeof row.video_deleted_at === 'string'
         ? { kind: 'deleted', deletedAt: row.video_deleted_at }
         : { kind: 'none' };
   const sentTo = row ? strs(row.sent_to) : [];
-  const [photoUrls, suppliers] = await Promise.all([
+  const heldKey = file.kind === 'held' ? (row?.video_r2_key as string) : null;
+  const [photoUrls, suppliers, downloadUrl] = await Promise.all([
     signAll(setup.photos.map((p) => p.ref)),
     readCountdownSuppliers(supabase, eventId, sentTo),
+    heldKey ? signCountdownVideo(eventId, heldKey, PAGE_TTL_SECONDS) : Promise.resolve(null),
   ]);
+  if (file.kind === 'held') file.downloadUrl = downloadUrl;
 
   return {
     kind: 'ultra',

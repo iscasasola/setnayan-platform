@@ -50,7 +50,7 @@ export function CountdownMakerLab({ photos, file, suppliers }: { photos: number;
       names={['Ana', 'Ben']}
       file={
         file === 'held'
-          ? { kind: 'held', shape: '16:9', bytes: 23_400_000, madeAt: null, downloadHref: '#lab-download' }
+          ? { kind: 'held', shape: '16:9', bytes: 23_400_000, madeAt: null, downloadUrl: '#lab-download' }
           : file === 'deleted'
             ? { kind: 'deleted', deletedAt: '2026-12-01T00:00:00Z' }
             : { kind: 'none' }

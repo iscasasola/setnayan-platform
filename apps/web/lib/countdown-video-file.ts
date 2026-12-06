@@ -44,7 +44,7 @@ export function countdownDownloadPath(eventId: string): string {
  */
 export type CountdownFile =
   | { kind: 'none' }
-  | { kind: 'held'; shape: CountdownShape | null; bytes: number | null; madeAt: string | null; downloadHref: string }
+  | { kind: 'held'; shape: CountdownShape | null; bytes: number | null; madeAt: string | null; downloadUrl: string | null }
   | { kind: 'deleted'; deletedAt: string };
 
 /** One booked lights-and-sounds supplier the couple can send the file to. */

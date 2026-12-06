@@ -22,9 +22,9 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { eventUltraActive } from '@/lib/event-ultra-gates';
 import { manilaTodayISO } from '@/lib/event-board';
-import { R2_BUCKETS, r2HeadOutcome, r2SignedGet } from '@/lib/r2';
-import { presignUploadUrl } from '@/lib/uploads';
-import { contentDispositionAttachment } from '@/lib/content-disposition';
+import { R2_BUCKETS, r2HeadOutcome } from '@/lib/r2';
+import { displayUrlForPrivateStoredAsset, presignUploadUrl } from '@/lib/uploads';
+import { countdownVideoPolicy } from '@/lib/r2-client-ref';
 import { cleanupDelete } from '@/lib/cleanup-delete';
 import { countdownVideoScope } from '@/lib/cleanup-delete-scope';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
@@ -39,7 +39,6 @@ import {
   countdownDownloadPath,
   countdownSendMessage,
   type CountdownSupplier,
-  countdownVideoFilename,
   countdownVideoKey,
   isCountdownVideoKey,
   isLightsAndSoundBooking,
@@ -244,6 +243,24 @@ export async function sendCountdownVideo(eventId: string, raw: { vendorProfileId
   return { ok: true };
 }
 
+/** How long a link signed by the door lives: long enough to start a 25 MB download, short enough to die with the file. */
+const DOOR_TTL_SECONDS = 10 * 60;
+/** How long the couple's own Download link (signed when the page is read) lives before a refresh signs it again. */
+export const PAGE_TTL_SECONDS = 60 * 60;
+
+/**
+ * Sign the private file through the private signer and the event's own policy (bucket + the event's countdown folder):
+ * a key outside it is refused, never signed. Null = could not sign (said as such, never a dead link).
+ */
+export async function signCountdownVideo(eventId: string, key: string, ttlSeconds: number): Promise<string | null> {
+  try {
+    return await displayUrlForPrivateStoredAsset(`r2://${COUNTDOWN_VIDEO_BUCKET}/${key}`, countdownVideoPolicy(eventId), { ttlSeconds });
+  } catch (caught) {
+    logQueryError('CountdownVideo.sign', caught, { event_id: eventId }, 'will_throw');
+    return null;
+  }
+}
+
 /**
  * The one door to the file. A host of the event, or a member of a shop the couple sent it to that is still booked —
  * and only until the event day ends. A short-lived signed GET that saves the file.
@@ -297,18 +314,7 @@ export async function countdownDownloadUrl(eventId: string): Promise<{ ok: true;
   }
   if (!allowed) return { ok: false, status: 403, reason: 'This countdown video was not sent to you.' };
 
-  try {
-    const url = await r2SignedGet({
-      bucket: R2_BUCKETS.threadFiles,
-      key: row.video_r2_key,
-      expiresIn: 10 * 60,
-      responseContentDisposition: contentDispositionAttachment(
-        countdownVideoFilename(isCountdownShape(row.video_shape) ? row.video_shape : null),
-      ),
-    });
-    return { ok: true, url };
-  } catch (caught) {
-    logQueryError('CountdownVideo.download.sign', caught, { event_id: eventId }, 'will_throw');
-    return { ok: false, status: 503, reason: "We couldn't open the countdown video just now. Try again." };
-  }
+  const url = await signCountdownVideo(eventId, row.video_r2_key, DOOR_TTL_SECONDS);
+  if (!url) return { ok: false, status: 503, reason: "We couldn't open the countdown video just now. Try again." };
+  return { ok: true, url };
 }

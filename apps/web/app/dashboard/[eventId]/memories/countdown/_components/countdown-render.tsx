@@ -8,16 +8,17 @@
  *     starts; there is no webm fallback. A laptop is recommended: a 5-minute file takes about a minute there;
  *   · the finished file goes up to the private bucket through one signed PUT (`op: presign`), and is recorded only once
  *     the server has checked the object itself (`op: finalize`);
- *   · then: download it (the guarded door, `countdownDownloadPath`), and send it to the booked lights-and-sounds supplier
+ *   · then: download it (a short signed link, opened by `OpenFileLink`), and send it to the booked lights-and-sounds supplier
  *     (`op: send` — a message in the couple's chat with that shop). The file is kept until the event day ends.
  *
  * Every step that can fail says so in words, with Try again — never a silent stop, never a blank.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Clapperboard, Download, RotateCcw, Send, X } from 'lucide-react';
+import { Clapperboard, RotateCcw, Send, Share, X } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { UploadRing } from '@/app/_components/upload-ring';
+import { OpenFileLink } from '@/app/_components/open-file-link';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatCount } from '@/lib/format-number';
 import { formatLongDate } from '@/lib/format-date';
@@ -187,6 +188,7 @@ export function CountdownRender({
     }
     setPhase({ kind: 'idle' });
     toast.success('Your countdown video is ready');
+    // one-render: keep (fetch) — it follows a `fetch()` to the countdown route; no server action answered with a render.
     router.refresh();
   };
 
@@ -201,6 +203,7 @@ export function CountdownRender({
       return;
     }
     toast.success(`Sent to ${s.name}`);
+    // one-render: keep (fetch) — it follows a `fetch()` to the countdown route; no server action answered with a render.
     router.refresh();
   };
 
@@ -227,11 +230,17 @@ export function CountdownRender({
             Kept until the end of {formatLongDate(lastDay)}, then deleted. Download your copy before then.
           </p>
           <div className="flex flex-wrap gap-2">
-            {/* A plain link, not a client route: the door answers with the file itself. */}
-            <a href={held.downloadHref} download className={actionButtonClass('brand', { main: true })} data-countdown-download="">
-              <Download aria-hidden className="h-4 w-4" />
-              <span>Download</span>
-            </a>
+            {held.downloadUrl ? (
+              // The private file behind a short signed link: the app opens it in its in-app sheet (Done + Share / Save).
+              <OpenFileLink href={held.downloadUrl} className={actionButtonClass('brand', { main: true })} data-countdown-download="">
+                <Share aria-hidden className="h-4 w-4" />
+                <span>Download</span>
+              </OpenFileLink>
+            ) : (
+              <p role="status" className="text-sn-md text-ink" data-countdown-download-unsigned="">
+                We couldn’t open the download just now. Refresh to try again.
+              </p>
+            )}
           </div>
         </div>
       ) : file.kind === 'deleted' ? (

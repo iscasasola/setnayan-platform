@@ -1366,3 +1366,20 @@ The flow, as one picture: `flow-simplified.png` (same folder).
 | **Features removed** | **2** | the pricing quiz · the Papic pop-up (the Papic demo stays) |
 | Not features, also removed | — | "Are you sure?" on undoable things · the /pricing auto-tour pop-up · "coming soon" lines |
 | Switched-off features | listed, not removed | each of the 48 switches is read in production; anything off goes to the owner |
+
+### 9.9 How much build (owner: *"how much build do we need for this?"*): an estimate, not a promise
+
+No database change and no migration in any step: every step re-arranges shipped pages and code.
+
+| Step | PRs | What | Needs a drawing? |
+|---|---|---|---|
+| 1 · Safety (nothing visible) | 3 | one list of 178 one-hop forwards · full / empty / "Couldn't read" on every screen loader · every email and notification link built by `lib/routes.ts` | no |
+| 2 · Supplier | 8 | the 52 supplier screens open on top, one PR per tab (Clients 20 · Shop 29 · Service cards 13 · Portfolio and Today) · one look for links with a code · one receipt look · fewer "Are you sure?" | no (approved five tabs) |
+| 3 · Host and user | 11 | the 71 host screens open on top, one PR per tab (the preview builder is doing the first) · Documents · one start-an-event flow · one chat · one sign-in door · one editor per thing · the guest Event Hub's panels | the start flow and one chat, if they change how they look |
+| 4 · Demos | 3 | the sample event updated · the Papic camera's demo mode · the 3D room in the sample | yes, the sample event |
+| 5 · Admin | 2 | finish the forwards and the chains | no |
+| Switches | 3 | read the 48 in production · remove the switch where on · list the off ones for the owner | no |
+| **Total** | **about 30** | | **about 3 drawings** |
+
+**Time:** the tabs do not share files, so up to 4 builders can work at once (the house limit). At about one PR per builder per working day, including CI and the ship controller's review, that is **about 2 to 3 weeks**; steps 2 and 3 are most of it. The 182 old-look screens take the house look inside the same PRs, which is why they add little time.
+**Running cost:** GitHub CI is free; production publishes are already batched every 2 hours; each preview link is one paid Vercel build (one per area for the owner to try, so about 4). Model usage is the other cost; this report does not price it.

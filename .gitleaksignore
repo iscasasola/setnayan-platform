@@ -270,3 +270,4 @@ c2cb13cdb1f52cec75b6ddd52edf04c4a76da4a5:apps/web/lib/iap/a-retired-replay-is-se
 # an R2 object-key column, not a credential. Renamed to `stored` in the next commit; these pin the introducing one.
 f8db8770d2c91c724cb947c2476c8ea1f42d657b:apps/web/lib/guest-live-gallery.ts:generic-api-key:508
 f8db8770d2c91c724cb947c2476c8ea1f42d657b:apps/web/lib/guest-live-gallery.ts:generic-api-key:511
+c4b24c5c876643ea29a5936516634808bc395fe7:.gitleaksignore:generic-api-key:269

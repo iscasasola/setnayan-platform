@@ -65,6 +65,10 @@ sheet ~/find-date
 rise ~/date-selection
 sheet ~/activity
 sheet ~/clearance
+sheet ~/documents
+merge ~/contracts
+merge ~/paperwork
+merge ~/orders
 sheet ~/nikah
 sheet ~/refer
 sheet ~/details
@@ -84,7 +88,6 @@ sheet ~/guests/souvenirs
 sheet ~/guests/tea-ceremony
 sheet ~/access-requests
 sheet ~/event-qr
-sheet ~/studio/guest-columns
 rise ~/guests/checkin
 rise ~/guests/import
 rise ~/seating/walkthrough
@@ -94,12 +97,7 @@ link /host/accept/[token]
 home ~/vendors
 sheet ~/vendors/categories
 view ~/manpower
-sheet ~/documents
-merge ~/contracts
-merge ~/paperwork
-merge ~/orders
 sheet ~/contracts/[contractId]
-sheet ~/orders/[orderId]
 sheet ~/disputes
 sheet ~/vendors/[vendorId]/review
 sheet ~/vendors/packages/[bookingId]
@@ -119,6 +117,7 @@ rise ~/studio/save-the-date
 step ~/studio/save-the-date/stamp
 rise ~/website/living-hero
 sheet ~/website/stories
+held ~/studio/guest-columns
 #tools|Hub › Tools|Approved 1 Dec: services, Prints and Studio open from Hub › Tools, not from Today. The drawn grid: Logo · Palette and dress code · Love story · Prints · QR look · Live stream · Music · Video booth · Setnayan AI · E-Gifts · Event services.
 rise ~/monogram
 rise ~/studio/mood-board
@@ -127,6 +126,7 @@ rise ~/prints
 sheet ~/pabuya
 sheet ~/studio/website-pro
 sheet ~/studio/about/[addon]
+sheet ~/orders/[orderId]
 sheet ~/studio/live-studio-control
 rise /panood/control/[eventId]
 inner /panood/program/[eventId]
@@ -465,6 +465,10 @@ export const IF_YES = {
   '/[slug]/pabuya': 'Ruled 30 Sep: renamed to "gifts" with a permanent forward, in the one rename build before the Apple check. D-R6 names "e-gifts" instead.',
   '/dashboard/[eventId]/pabuya': 'Title says the retired word; the page is E-Gifts.',
   '/dashboard/[eventId]/monogram': 'D-R6 yes: renamed logo-maker, the old address forwards.',
+  '/dashboard/[eventId]/documents': 'Ruled 6 Dec: Documents folds into Today, not Suppliers. It holds three sections: contracts, paperwork and orders (D-M7 yes).',
+  '/dashboard/[eventId]/sponsors': 'Ruled 6 Dec: a filter on the one guest list (25 Nov: a sponsor is a guest with the sponsor role), not a third Guests · Seats choice.',
+  '/dashboard/[eventId]/studio/guest-columns': 'Ruled 6 Dec: not drawn or built while GUEST_COLUMNS_ENABLED and the privacy control are off. When they are switched on, it folds into Hub.',
+  '/dashboard/[eventId]/manpower': 'Ruled 6 Dec: a view under Suppliers. What the host pays their own crew is read by the one budget reader.',
   '/dashboard/[eventId]/contracts': 'Ruled 6 Dec, D-M7 yes: the Supplier contracts section of Documents. This address forwards to that section, 301, one hop.',
   '/dashboard/[eventId]/paperwork': 'Ruled 6 Dec, D-M7 yes: the Paperwork section of Documents. This address forwards to that section, 301, one hop.',
   '/dashboard/[eventId]/orders': 'Ruled 6 Dec, D-M7 yes: the Your services (orders) section of Documents. This address forwards to that section, 301, one hop.',

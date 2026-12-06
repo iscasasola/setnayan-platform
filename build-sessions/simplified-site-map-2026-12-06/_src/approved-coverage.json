@@ -354,7 +354,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/clearance",
@@ -378,7 +379,8 @@
   "batch": 3,
   "words": "Approve all 4",
   "built": "Built with the 1 Dec event frame. D-M7 yes: the page becomes the contracts section of Documents and this address forwards there.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/disputes",
@@ -393,7 +395,8 @@
   "batch": 3,
   "words": "Approve all 4",
   "built": "Built with the 1 Dec event frame.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/documents",
@@ -426,7 +429,8 @@
   "batch": 2,
   "words": "Approve all 5 as drawn",
   "built": "Built with the 1 Dec event frame and tabs. Each back button points where the page lives now.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/guests/souvenirs",
@@ -441,7 +445,8 @@
   "batch": 4,
   "words": "Approve all 5 fixes",
   "built": "Built with the 1 Dec frames.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/manpower",
@@ -465,7 +470,8 @@
   "batch": 3,
   "words": "Approve all 4",
   "built": "Built with the 1 Dec event frame. Your services goes back to Hub › Tools (1 Dec), not Today. D-M7 yes: the page becomes the orders section of Documents and this address forwards there.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/pabuya",
@@ -489,7 +495,8 @@
   "batch": 4,
   "words": "Approve all 5 fixes",
   "built": "Built with the 1 Dec frames. D-M7 yes: this becomes the Paperwork section of Documents and this address forwards there.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/sponsors",
@@ -531,7 +538,8 @@
   "batch": 2,
   "words": "Approve all 5 as drawn",
   "built": "Built with the 1 Dec event frame and tabs. Each back button points where the page lives now.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/studio/guest-columns",
@@ -555,7 +563,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog. Its two Sync cards stay.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/creator",
@@ -588,7 +597,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/invitation",
@@ -603,7 +613,8 @@
   "batch": 2,
   "words": "Approve all 5 as drawn",
   "built": "Built with the 1 Dec event frame and tabs. Each back button points where the page lives now. For the controller (report § 8.6): this page keeps its own \"Your monogram\" editor and the words \"Your invitation site\". Both clash with docs/brand.md. Reconcile before the build: an owner-approved exception, or the words change.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/memories/thank-you",
@@ -618,7 +629,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/seating/chart",
@@ -633,7 +645,8 @@
   "batch": 4,
   "words": "Approve all 5 fixes",
   "built": "Built with the 1 Dec frames.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/studio/playlist",
@@ -648,7 +661,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/studio/save-the-date",
@@ -663,7 +677,8 @@
   "batch": 2,
   "words": "Approve all 5 as drawn",
   "built": "Built with the 1 Dec event frame and tabs. Each back button points where the page lives now.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/website/living-hero",
@@ -678,7 +693,8 @@
   "batch": 2,
   "words": "Approve all 5 as drawn",
   "built": "Built with the 1 Dec event frame and tabs. Each back button points where the page lives now.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/date-selection",
@@ -693,7 +709,8 @@
   "batch": 4,
   "words": "Approve all 5 fixes",
   "built": "Built with the 1 Dec frames.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/guests/import",
@@ -708,7 +725,8 @@
   "batch": 3,
   "words": "Approve all 4",
   "built": "Built with the 1 Dec event frame.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/seating/walkthrough",
@@ -723,7 +741,8 @@
   "batch": 4,
   "words": "Approve all 5 fixes",
   "built": "Built with the 1 Dec frames.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/studio/panood/setup",
@@ -738,7 +757,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/studio/panood/setup/venue-check",
@@ -753,7 +773,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/live",
@@ -768,7 +789,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/schedule",
@@ -792,7 +814,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog. The Live stream lock card follows the lock rule as drawn: problem, solution, preview, price from the catalog, one button.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/studio/panood/cameras",
@@ -807,7 +830,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/dashboard/[eventId]/studio/papic/crew",
@@ -822,7 +846,8 @@
   "batch": 1,
   "words": "Approve all 11",
   "built": "Built with the 1 Dec event frame and tab order. Each back button points where the page lives now (Memories, or Hub › Tools for the services). Prices are read from the catalog.",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/panood/control/[eventId]",
@@ -1143,7 +1168,8 @@
   "batch": 4,
   "words": "Approve all 5 fixes",
   "built": "Built with the 1 Dec frames. The supplier bar is the 1 Dec five tabs, not the drawing's four, and there is no top-bar \"+ Create service card\".",
-  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)"
+  "log": "report § 8.6 on origin/audit/consolidation-2026-12-06 (row waits to be added to the corpus DECISION_LOG by the controller)",
+  "from": "older"
  },
  {
   "url": "/vendor-dashboard/partnerships",

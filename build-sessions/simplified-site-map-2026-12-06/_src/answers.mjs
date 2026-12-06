@@ -1,0 +1,63 @@
+// Owner, 6 Dec, in the controller's session: the 48 drawings of this set that waited are approved, with the checker's answers.
+// Source: report § 8.6 on origin/audit/consolidation-2026-12-06 @ dc5aa04ed (four rows: visitor 17, guest 11, host 14, supplier 6).
+// ANSWERS[url] = one entry per question of that screen, in the question's order. null = § 8.6 gives no answer to it.
+// A string that starts with "note:" marks a line that was never a question.
+export const PICKED = {
+  visitor: 'Approve all 17, my answers',
+  guest: 'Approve all 11, my answers',
+  host: 'Approve 14, my answers',
+  supplier: 'Approve 6, my answers',
+};
+const H = '/dashboard/[eventId]/';
+const RENAME = 'Renamed to /supplier/claim/…, with a 301 from the emailed links.';
+const PRINT = 'Yes. Both print pages get one Print button.';
+const W5 = 'read from the live setting (W5), not assumed.';
+export const ANSWERS = {
+  // visitor
+  '/vendor/claim/[token]': [RENAME],
+  '/vendor/claim/[token]/finalize': [RENAME],
+  '/creators': ['It stays out. It reads as a rank claim.'],
+  '/our-story': ['note:', 'Yes. /about carries the Google Drive and YouTube lines and the Privacy Policy link before /our-story forwards to it.'],
+  '/tl/features': ['Yes. Taglish Features moves to the story layout once its rows are written in Taglish.'],
+  '/suppliers': ['Yes. One shelf of verified supplier cards per event, above its place links.', 'Yes. The full directory gets the main button "Start planning free".'],
+  '/v/[slug]/booth': ['Yes. It shows a soft "not set up" card while its switch is off, never a not-found.', 'Yes, look-around only. No Book or Message spot is invented.'],
+  '/pricing': ['No. Pricing names the first level "Free Event" (3 Dec ruling), not "Free".'],
+  '/pricing/plan': ['Yes. Three questions: event type, guest count, and "Do you want the Event Hub to look like yours?" (Event Pro).', null],
+  // guest
+  '/claim/*': ['Yes. A dead "Claim your profile" link keeps "Back home".'],
+  '/join/[eventId]': ['Yes. Join event keeps one "Already have a Setnayan account? Sign in".'],
+  '/join/[eventId]/connect/confirm': ['Yes. It gets "Open my invitation" (E8, the same as ended guest links).'],
+  '/join/crew/*': ['Yes. A crew dead end says "Go to Setnayan".'],
+  '/papic/join/[token]': ['Yes. "Shoot from the Setnayan app" stays hidden until a store link is set.', 'Yes. A dead Papic link has no button; the wordmark goes home.'],
+  '/[slug]/venue': ['Yes. "Make your avatar" hides for a reader with no personal key.'],
+  '/live': ['Yes. The venue TV screen stays dark.'],
+  '/papic/demo/*': ['Yes. An expired Papic demo gets "Try it again", which opens the Papic demo on the front page.'],
+  // host
+  [H + 'activity']: ['No. Recent activity shows the category\'s name from the taxonomy, never the raw key in brackets.'],
+  [H + 'clearance']: ['Yes. After "Close out the day" the sheet closes onto Today.'],
+  [H + 'details']: ['No. A helper does not see the "Plan it myself" switch.', 'Yes. A failed read says "Couldn\'t read" (house wording).'],
+  '/dashboard/creator': ['Yes. Your Chapters is a list sheet under My Home ⚙ › Your story.', 'Yes. Its form opens from "Create chapter".'],
+  [H + 'access-requests']: ['Yes. Each access request opens its own row sheet.'],
+  [H + 'sponsors']: ['No. Sponsors are a filter on the one guest list (25 Nov: "a sponsor is a guest with the sponsor role"), not a third Guests · Seats choice.', 'Yes. "Marked yes" stays.'],
+  [H + 'studio/guest-columns']: ['No. Guest columns are not drawn or built while GUEST_COLUMNS_ENABLED and the privacy control are off.', 'Yes. When they are switched on, they fold into Hub.'],
+  '/host/accept/[token]': ['Yes. The ended "Accept your invitation" card has one Sign in button.'],
+  [H + 'documents']: ['Yes. "Monogram Hero" is renamed Logo (word rule).', 'No. Documents folds into Today, not Suppliers.'],
+  [H + 'manpower']: ['Yes. Manpower is a view under Suppliers.', 'The host may type what they pay their own crew there. It is read by the one budget reader (resolveEventMoney) and formatted by lib/php.ts.'],
+  [H + 'pabuya']: ['Yes. "E-Gifts" is the one title for every event type.', `Not decided here. Whether PABUYA_PUBLIC_ROUTE_ENABLED is on in production is ${W5}`],
+  '/panood/control/[eventId]': ['Yes. The Live Watch "Monogram" overlay is renamed Logo (word rule).', `Not decided here. Whether NEXT_PUBLIC_PANOOD_STREAMING_ENABLED is on in production is ${W5}`],
+  [H + 'invitation/print']: [PRINT],
+  [H + 'studio/panood/cameras/print']: ['Yes. The camera page is titled "Join cards".', PRINT],
+  // supplier
+  '/vendor-dashboard/profile': ['Yes. Your details is one list (Name and logo · What you do · Where you work · Contact · About · Deep Search · How clients pay you · Something wrong?) in a sheet over Shop, with no picker.', 'No. Deep Search has one way in: its row opens the Deep Search sheet.'],
+  '/vendor-dashboard/website': ['Yes. The page\'s three figures live on the Shop tab only.'],
+  '/vendor-dashboard/clients/[eventId]/mood-board': ['Yes. The mood board opens one fold at a time.', 'Yes. "Back to event brief" goes and ✕ is the only way out.'],
+  '/vendor-dashboard/services/[serviceId]': ['Yes. There is one Live switch, the one on the Service cards list.'],
+  '/open-shop/invite': ['Yes. Share is the main button and Done is neutral.'],
+  '/vendor-dashboard/services/new/[category]': ['Yes. Add a service stays one form.', `Not decided here. Whether the old six-step wizard is off for good is ${W5}`],
+};
+/** Three answers change a drawing. The frame is marked, and is NOT redrawn yet (controller, 6 Dec). */
+export const REDRAW = {
+  [H + 'sponsors']: 'Sponsors become a filter on the one guest list (25 Nov rule), not a third Guests · Seats choice.',
+  [H + 'documents']: 'Documents folds into Today, not Suppliers.',
+  [H + 'studio/guest-columns']: 'Guest columns are not drawn while the switch and the privacy control are off. When they come on, they belong under Hub.',
+};

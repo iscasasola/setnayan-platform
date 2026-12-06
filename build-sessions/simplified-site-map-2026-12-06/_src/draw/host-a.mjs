@@ -259,7 +259,7 @@ export const screens = [
       'apps/web/app/dashboard/[eventId]/paperwork/page.tsx',
       'apps/web/lib/paperwork.ts',
       'apps/web/lib/wedding-traditions.ts',
-      '/home/user/setnayan-specs/prototypes/final-check-area-2_2026-11-25/final-check-area-2_2026-11-25.html (section 5)',
+      'specs corpus · prototypes/final-check-area-2_2026-11-25/final-check-area-2_2026-11-25.html (section 5)',
     ],
     questions: [
       'A document row opens inside the same sheet, not as a second sheet on top. OK?',
@@ -480,7 +480,7 @@ export const screens = [
       'apps/web/app/dashboard/[eventId]/studio/playlist/_components/host-setlist-panel.tsx',
       'apps/web/lib/playlist.ts',
       'apps/web/app/_components/chat/cards/tool-share-card.tsx',
-      '/home/user/setnayan-specs/prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html (Playlist)',
+      'specs corpus · prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html (Playlist)',
     ],
     questions: [
       'A moment opens inside the same full screen (with a back arrow), not as a sheet on top of it. OK?',
@@ -547,7 +547,7 @@ export const screens = [
       'apps/web/app/dashboard/[eventId]/date-selection/_components/candidate-date-picker.tsx',
       'apps/web/app/dashboard/[eventId]/date-selection/_components/chinese-specialist-nudge.tsx',
       'apps/web/app/dashboard/[eventId]/date-selection/actions.ts',
-      '/home/user/setnayan-specs/prototypes/final-check-area-2_2026-11-25/final-check-area-2_2026-11-25.html (section 2)',
+      'specs corpus · prototypes/final-check-area-2_2026-11-25/final-check-area-2_2026-11-25.html (section 2)',
     ],
     questions: [
       'Should "Pick your date" and "Find your date" become one screen? Both rank the same candidate dates.',

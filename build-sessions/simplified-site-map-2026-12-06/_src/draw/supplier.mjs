@@ -453,7 +453,7 @@ export const screens = [
       'apps/web/app/vendor-dashboard/deep-search/_components/deep-search-runner.tsx',
       'apps/web/app/vendor-dashboard/deep-search/_components/dossier-view.tsx',
       'apps/web/lib/deep-search-findings.ts',
-      '/home/user/setnayan-specs/prototypes/final-check-area-5_2026-11-25/final-check-area-5_2026-11-25.html (B5)',
+      'specs corpus · prototypes/final-check-area-5_2026-11-25/final-check-area-5_2026-11-25.html (B5)',
     ],
     questions: ['Is Shop the right tab for Deep Search to open from?'],
   },

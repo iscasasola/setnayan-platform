@@ -13,24 +13,55 @@
 > **Owner, 6 Dec:** *"Let us finish visitor, guest host and supplier first."* So the old screens of those four people that had no
 > approved drawing are now **drawn**, 74 of them. Admin comes after.
 
-> **Owner, 6 Dec, in the controller's session (report § 8.6):** 26 of those 74 are **approved from their older drawings**
-> (25 host pages and the supplier's Deep Search), and **D-M7 is yes**: *"Yes, one Documents page."* Contracts, paperwork and orders
-> become sections of Documents. The other 48 still wait for the owner's OK. And: *"Remember the background for dark mode has a theme."*
+> **Owner, 6 Dec, in the controller's session (report § 8.6): all 74 are approved.** 26 from their **older drawings** (25 host pages
+> and the supplier's Deep Search), and the other 48 from **this set's drawings, with the checker's answers** (visitor 17, guest 11,
+> host 14, supplier 6). **D-M7 is yes**: *"Yes, one Documents page."* And: *"Remember the background for dark mode has a theme."*
+> Three answers change a drawing; those frames are marked **"Redraw to the answer"** and are not redrawn yet.
 
 Open the four `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
 Every board has one switch: **Target · Today · Notes**.
 
 ## The old pages, drawn: supplier, host, guest, visitor
 
-| Board | Screens on the board | Approved 6 Dec, from an older drawing | Wait for the owner's OK | Yes/no questions left |
-|---|---|---|---|---|
-| `draw-supplier.html` | 7 | 1 | 6 | 9 |
-| `draw-host.html` | 39 | 25 | 14 | 23 |
-| `draw-guest.html` | 11 | 0 | 11 | 9 |
-| `draw-visitor.html` | 17 | 0 | 17 | 13 |
-| All | 74 | 26 | 48 | 54 |
+| Board | Screens | Approved 6 Dec, from an older drawing | Approved 6 Dec, from this set with the answers | To redraw to the answer | Questions answered |
+|---|---|---|---|---|---|
+| `draw-supplier.html` | 7 | 1 | 6 | 0 | 9 of 9 |
+| `draw-host.html` | 39 | 25 | 14 | 3 | 23 of 23 |
+| `draw-guest.html` | 11 | 0 | 11 | 0 | 9 of 9 |
+| `draw-visitor.html` | 17 | 0 | 17 | 0 | 11 of 12 |
+| All | 74 | 26 | 48 | 3 | 52 of 53 |
 
-The questions were 95; the 26 approved screens' questions are removed, and so is the Documents question that D-M7 answered.
+Every question on the boards now shows its answer from report § 8.6. The questions were 95: the 26 screens approved from older
+drawings lost theirs (40), D-M7 answered one, and one line on `/our-story` was a note, not a question. That leaves 53.
+
+- **One question has no answer in § 8.6:** on `/pricing/plan`, "May the result drop the old-way block (tool count, money kept,
+  hours back)?" The board says so.
+- **Three answers say "read from the live setting (W5), not assumed"** (the guest gift page switch, the live-stream switch, the old
+  six-step wizard flag). They are shown as that answer; nothing is decided by the drawing.
+
+### Approved 6 Dec, from this set's drawings, with the answers
+
+| Person | Owner picked | Screens |
+|---|---|---|
+| Visitor | "Approve all 17, my answers" | 17 |
+| Guest | "Approve all 11, my answers" | 11 |
+| Host | "Approve 14, my answers" | 14 |
+| Supplier | "Approve 6, my answers" | 6 |
+
+Each of these is tagged **"Approved 6 Dec"** on its board, and each question is replaced by its answer. Where an answer differs from
+the frame, **the answer wins**; the frame was not changed. Three I know differ: Pricing says "Free Event" (the frame says "Free"),
+the venue TV screen `/live` stays dark (it is drawn light), and an already-assigned event QR gets "Open my invitation" (the frame has
+nothing to press). I did not check every other answer against its frame.
+
+**Three answers change a drawing.** Their frames are marked "Redraw to the answer" and are **not redrawn yet**:
+
+| Screen | The answer |
+|---|---|
+| Sponsors `/dashboard/[eventId]/sponsors` | A filter on the one guest list (25 Nov rule), not a third Guests · Seats choice |
+| Documents `/dashboard/[eventId]/documents` | Folds into Today, not Suppliers |
+| Guest columns `/dashboard/[eventId]/studio/guest-columns` | Not drawn while the switch and the privacy control are off; when they come on, they belong under Hub |
+
+The site map follows the answers: Documents and its three sections now sit under Today, and Guest columns is held under Hub.
 
 ### Approved 6 Dec, from their older drawings (report § 8.6)
 
@@ -53,9 +84,10 @@ Host addresses above sit under `/dashboard/[eventId]/`.
 ### Documents, with three sections (D-M7 yes, 6 Dec)
 
 Contracts, paperwork and orders stop being pages of their own. Each is a **section of Documents** (`/dashboard/[eventId]/documents`), and
-its old address forwards to that section, 301, one hop. On `draw-host.html` they are shown together under "Suppliers › Documents";
+its old address forwards to that section, 301, one hop. On `draw-host.html` they are shown together under "Today › Documents";
 on `host.html` and `old-pages.html` the three rows sit under Documents, marked Merge. The three sections are approved from their older
-drawings. The Documents page itself is one of the 14 host screens that still wait for the owner's OK.
+drawings. The Documents page itself is approved from this set's drawing, and by its answer it folds into Today, not Suppliers: its
+frame still shows it over Suppliers and is marked "Redraw to the answer".
 `SITE.draft.md` still lists the three as KEEP, so the per-area counts are unchanged.
 
 ### Dark mode, checked against the house dark standard
@@ -86,8 +118,10 @@ Every dark frame on the four boards was measured in Chromium: the page colour, a
   - Supplier: the new-card screen is drawn as the one-form maker; behind a flag the app can still show the older six-step wizard.
   - Visitor: the three quiz questions on `/pricing/plan` are a proposal (E1 asks for at most three). `/v/[slug]/booth` 404s while its
     flag is off and only its Back is drawn. `/our-story` is drawn as `/about`, which it forwards to.
-- 48 of the 74 are drawings **for approval**. `old-pages.html` marks each one "Drawn 6 Dec · waits for your OK" and links to it.
-  The other 26 read "Approved 6 Dec 2026" with the older file. Still to do: the 3 admin screens with no approved drawing.
+- All 74 read "Approved 6 Dec 2026" on `old-pages.html`: 26 with the older file, 48 with a link to this set's board.
+  Its tallies say 49, not 48, for this set: Appendix C names the crew join link twice, so that one screen is counted twice
+  (182 names: 179 with an approved drawing, 3 without).
+  Still to do: the 3 admin screens with no approved drawing, and the 3 redraws.
 
 
 ## What each board shows
@@ -111,84 +145,25 @@ W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
 
 ## Still old, no approved drawing
 
-These are the Appendix C screens with **no approved drawing of the screen itself**: 51 of 182, after the 26 approvals of 6 Dec.
-The 48 supplier, host, guest and visitor rows below have a drawing in the `draw-*.html` boards that waits for the owner's OK; the 3 admin
-rows are still to draw. The last column says what existed before this set: nothing, or only an approved pattern.
+These are the Appendix C screens with **no approved drawing of the screen itself**: 3 of 182, all admin, after the approvals of 6 Dec.
+The last column says what exists today: nothing, or only an approved pattern.
 Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
 a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
 The full list, with the screens that are already drawn, is `old-pages.html`.
 
 <!-- still-old:start -->
-**A tab's own screen (3)**
+**Opened from a tab's list (2)**
 
 | Address | Person | Folds into | Layout | Exists today |
 |---|---|---|---|---|
-| `/dashboard/[eventId]/manpower` | Host | Suppliers | List with a row sheet | nothing |
-| `/dashboard/[eventId]/sponsors` | Host | Guests | List with a row sheet | nothing |
-| `/vendor-invite/[slug]` | Visitor | Suppliers | Join or accept card | a pattern only |
-
-**Opened from a tab's list (16)**
-
-| Address | Person | Folds into | Layout | Exists today |
-|---|---|---|---|---|
-| `/vendor-dashboard/clients/[eventId]/mood-board` | Supplier | Clients | One record with folds | a pattern only |
-| `/vendor-dashboard/services/[serviceId]` | Supplier | Service cards | Maker, full-screen tool | a pattern only |
-| `/vendor-dashboard/services/new/[category]` | Supplier | Service cards | Step-by-step setup | a pattern only |
-| `/dashboard/[eventId]/activity` | Host | Today | List with a row sheet | nothing |
-| `/dashboard/[eventId]/clearance` | Host | Today | List with a row sheet | nothing |
-| `/dashboard/[eventId]/documents` | Host | Suppliers | List with a row sheet | nothing |
-| `/[slug]/everyone` | Guest | Opens on top of the Event Hub | Guest Event Hub page | nothing |
-| `/[slug]/venue` | Guest | Opens on top of the Event Hub | Maker, full-screen tool | nothing |
-| `/live` | Guest | Screens at the venue | Live control room | nothing |
-| `/suppliers` | Visitor | Suppliers | Directory, search results | nothing |
-| `/suppliers/wedding/catering` | Visitor | Suppliers | Directory, search results | nothing |
-| `/suppliers/wedding/catering/makati` | Visitor | Suppliers | Directory, search results | nothing |
-| `/v/[slug]/booth` | Visitor | Suppliers | Maker, full-screen tool | nothing |
-| `/v/[slug]/story/[eventSlug]` | Visitor | Suppliers | Public shop page | nothing |
 | `/admin/editorial-review/[editorialId]` | Admin | Work | One record with folds | a pattern only |
 | `/admin/force-majeure/[flagId]` | Admin | Work | One record with folds | a pattern only |
 
-**Set-up, now and then (23)**
+**Set-up, now and then (1)**
 
 | Address | Person | Folds into | Layout | Exists today |
 |---|---|---|---|---|
-| `/vendor-dashboard/website` | Supplier | Shop | Maker, full-screen tool | nothing |
-| `/vendor-dashboard/profile` | Supplier | Shop | Settings form | a pattern only |
-| `/open-shop/invite` | Supplier | The way in | Step-by-step setup | a pattern only |
-| `/dashboard/[eventId]/access-requests` | Host | Guests | List with a row sheet | nothing |
-| `/dashboard/[eventId]/pabuya` | Host | Hub › Tools | Settings form | nothing |
-| `/dashboard/[eventId]/details` | Host | Today | One record with folds | nothing |
-| `/dashboard/[eventId]/studio/guest-columns` | Host | Guests | List with a row sheet | nothing |
-| `/dashboard/creator` | Host | My Home: the photo and ⚙ | Settings form | nothing |
-| `/panood/control/[eventId]` | Host | Hub › Tools | Live control room | nothing |
-| `/join/[eventId]/connect/confirm` | Guest | Links with a token | Join or accept card | nothing |
-| `/join/[eventId]/set-password` | Guest | Links with a token | Join or accept card | nothing |
-| `/join/[eventId]/success` | Guest | Links with a token | Join or accept card | nothing |
-| `/about` | Visitor | Footer | Public story page | nothing |
-| `/creators` | Visitor | Articles | Public story page | nothing |
-| `/download` | Visitor | Footer | Public story page | nothing |
-| `/our-story` | Visitor | Footer | Public story page | nothing |
-| `/tl/about` | Visitor | Footer | Public story page | nothing |
-| `/vendor/claim/[token]/finalize` | Visitor | Links for other people | Join or accept card | a pattern only |
-| `/help/what-is-setnayan` | Visitor | Help | Public story page | a pattern only |
-| `/tl/features` | Visitor | Features | Public story page | a pattern only |
-| `/pricing` | Visitor | Pricing | Pricing | a pattern only |
-| `/pricing/plan` | Visitor | Pricing | Pricing | a pattern only |
 | `/admin/ugat/map` | Admin | Catalogue | Maker, full-screen tool | nothing |
-
-**Rare (9)**
-
-| Address | Person | Folds into | Layout | Exists today |
-|---|---|---|---|---|
-| `/host/accept/[token]` | Host | Guests | Join or accept card | nothing |
-| `/dashboard/[eventId]/invitation/print` | Host | Hub | Print sheet | nothing |
-| `/dashboard/[eventId]/studio/panood/cameras/print` | Host | Hub › Tools | Print sheet | nothing |
-| `/claim/*` | Guest | Links with a token | Join or accept card | nothing |
-| `/join/crew/*` | Guest | Links with a token | Join or accept card | nothing |
-| `/papic/join/[token]` | Guest | Links with a token | Join or accept card | nothing |
-| `/papic/demo/*` | Guest | Links with a token | Join or accept card | nothing |
-| `/join/[eventId]` | Guest | Links with a token | Join or accept card | a pattern only |
-| `/vendor/claim/[token]` | Visitor | Links for other people | Join or accept card | a pattern only |
 
 <!-- still-old:end -->
 
@@ -278,6 +253,10 @@ wider than the screen outside a frame strip, no console error, no outside reques
 | Q-F4 password | 24 Nov: Google · Apple · "Use email" with a password |
 | Q-F6 quote amount | 21 Nov: quotes are built from service cards |
 | Q-H5 one Documents page (D-M7) | 6 Dec: yes. Contracts, paperwork and orders are sections of Documents; each old address forwards there |
+| Where Documents opens | 6 Dec: under Today, not Suppliers |
+| Sponsors | 6 Dec: a filter on the one guest list, not a third Guests · Seats choice |
+| Guest columns | 6 Dec: not drawn or built while its switch and the privacy control are off; under Hub when they come on |
+| The 53 questions on the four draw boards | 6 Dec: 52 answered in report § 8.6; each answer is printed under its question |
 
 ## Questions still open (yes or no)
 
@@ -296,5 +275,7 @@ wider than the screen outside a frame strip, no console error, no outside reques
 
 ## Status
 
-Nothing here is approved as a set. The home designs it shows are approved already, and 26 old pages are approved from their older
-drawings (6 Dec). The 48 other drawings, the address map, the forwards and the W lines still need the owner's yes.
+The home designs shown here were approved before this set. On 6 Dec the owner approved all 74 old pages of the visitor, the guest, the
+host and the supplier (report § 8.6; the rows wait to be added to the corpus `DECISION_LOG.md` by the controller). Still open: three
+frames to redraw to their answer, the 3 admin screens, one unanswered question, and the owner's yes on the address map, the forwards
+and each D-W line.

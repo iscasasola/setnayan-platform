@@ -266,6 +266,8 @@
         "_components/device-capture.tsx",
         "_components/dispute-note-field.tsx",
         "_components/door/door-shell.tsx",
+        "_components/door/link-not-active.tsx",
+        "_components/door/open-my-invitation.tsx",
         "_components/drive-connect-card.tsx",
         "_components/encoder-key-panel.tsx",
         "_components/event-day-prep-actions.ts",
@@ -1157,6 +1159,7 @@
         "DisplayChassis",
         "Door",
         "DoorIcon",
+        "DoorShell",
         "DownloadOverlay",
         "DraftOnLatestCard",
         "DraftPick",
@@ -3075,22 +3078,6 @@
         "FeaturePageView"
       ]
     },
-    "/(shell)/waitlist": {
-      "files": [
-        "(shell)/waitlist/loading.tsx",
-        "(shell)/waitlist/page.tsx"
-      ],
-      "destinations": [
-        "/?browse=1",
-        "/for-suppliers"
-      ],
-      "actions": [
-        "routes.start"
-      ],
-      "blocks": [
-        "Link"
-      ]
-    },
     "/(shell)/web-only": {
       "files": [
         "(shell)/web-only/loading.tsx",
@@ -3477,7 +3464,6 @@
       "destinations": [
         "/",
         "/[seg]",
-        "/[seg]/find-my-table",
         "/[seg]/find-seat",
         "/[seg]/invite",
         "/[seg]/print",
@@ -4141,36 +4127,13 @@
       "files": [
         "[slug]/everyone/page.tsx"
       ],
-      "destinations": [
-        "/[seg]"
-      ],
+      "destinations": [],
       "actions": [],
       "blocks": [
         "EntourageGuestRow",
         "EntourageSection",
-        "Link",
+        "OpenMyInvitation",
         "RoomSavedMark"
-      ]
-    },
-    "/[slug]/find-my-table": {
-      "files": [
-        "[slug]/find-my-table/page.tsx"
-      ],
-      "destinations": [
-        "/[seg]"
-      ],
-      "actions": [],
-      "blocks": [
-        "EventHubHeaderBrand",
-        "EventSetnayanMarkLine",
-        "Link",
-        "PromptCard",
-        "PulsedLiveRefresher",
-        "RoomFooter",
-        "RoomSavedMark",
-        "SeatsShowOnTheDay",
-        "Shell",
-        "WayfindingMap"
       ]
     },
     "/[slug]/find-seat": {
@@ -4455,6 +4418,7 @@
         "GuestPushPrompt",
         "Link",
         "Notice",
+        "OpenMyInvitation",
         "PersonalPass",
         "PromptCard",
         "PublicTableView",
@@ -8339,10 +8303,12 @@
         "claimAlaga"
       ],
       "blocks": [
+        "ActionButton",
         "DoorActions",
         "DoorShell",
         "FormPageSkeleton",
         "Link",
+        "LinkNotActive",
         "SubmitButton"
       ]
     },
@@ -15201,6 +15167,7 @@
       "blocks": [
         "ActionButton",
         "ChangeTheSchedule",
+        "CrewDeadLink",
         "CrewEventHub",
         "CrewFrame",
         "CrewJoinForm",
@@ -15212,6 +15179,7 @@
         "Ghost",
         "HubRunOfShow",
         "InfoTip",
+        "LinkNotActive",
         "Screen",
         "SeatScanner",
         "Sk",
@@ -15632,6 +15600,7 @@
         "GuestFanout",
         "HTMLVideoElement",
         "Link",
+        "LinkNotActive",
         "MediaStream",
         "PanoodCameraPublish",
         "PeerConnectionState",
@@ -15838,6 +15807,7 @@
         "DoorShell",
         "FormPageSkeleton",
         "Link",
+        "LinkNotActive",
         "SubmitButton",
         "TurnstileField"
       ]
@@ -15873,13 +15843,15 @@
         "papic/demo/[token]/_components/demo-join-flow.tsx",
         "papic/demo/[token]/page.tsx"
       ],
-      "destinations": [],
+      "destinations": [
+        "/papic/try"
+      ],
       "actions": [],
       "blocks": [
         "ActionButton",
         "DemoJoinFlow",
-        "DoorShell",
         "HTMLVideoElement",
+        "LinkNotActive",
         "MediaStream",
         "Shell",
         "Step"
@@ -15958,6 +15930,7 @@
         "MyShot",
         "MyShotsSheet",
         "NeedIcon",
+        "OpenMyInvitation",
         "OverlayBackdrop",
         "PapicGuestBuyPanel",
         "PapicGuestCapture",
@@ -16030,6 +16003,7 @@
         "GuestStoryMaker",
         "GuestStoryPlan",
         "Link",
+        "LinkNotActive",
         "MusicChoice",
         "MusicOption",
         "Phase",
@@ -16101,6 +16075,7 @@
         "HTMLCanvasElement",
         "HubIcon",
         "Link",
+        "LinkNotActive",
         "MockBridge",
         "PairingState",
         "PapicGuestBuyPanel",
@@ -16334,11 +16309,13 @@
         "acceptCommunityInvite"
       ],
       "blocks": [
+        "ActionButton",
         "DoorActions",
         "DoorShell",
         "FormPageSkeleton",
         "InviteDoor",
         "Link",
+        "LinkNotActive",
         "SubmitButton"
       ]
     },

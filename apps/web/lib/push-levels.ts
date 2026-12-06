@@ -175,6 +175,7 @@ export const PUSH_LEVEL: Record<NotificationType, PushLevel> = {
   samahan_story: 'low',
   samahan_message: 'low',
   samahan_join: 'low',
+  article_reply: 'low', // a reply on Articles — the bell carries it (the database writes it; no phone notice)
 };
 
 export function typesAtLevel(level: PushLevel): NotificationType[] {

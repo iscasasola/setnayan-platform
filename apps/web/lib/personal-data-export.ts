@@ -958,6 +958,10 @@ export async function buildPersonalDataExport(
     eventLeaveNotesRes,
     creatorChaptersRes,
     articleRepliesRes,
+    articleVotesRes,
+    articleFollowsRes,
+    articleEmailRes,
+    articlePollVotesRes,
     voucherEligibilityRes,
     cohostRolesRes,
     prepItemsRes,
@@ -1072,6 +1076,29 @@ export async function buildPersonalDataExport(
     supabase
       .from('creator_chapter_replies')
       .select('reply_id, chapter_id, body, removed_at, created_at, updated_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
+    // ⬆ Their Helpful votes on articles and replies (Articles Stage 2) — their own picks, voter-scoped.
+    supabase
+      .from('article_helpful_votes')
+      .select('chapter_id, reply_id, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
+    // The Articles spaces they follow (Articles Stage 3) — their own choice, follower-scoped.
+    supabase
+      .from('article_space_follows')
+      .select('space_key, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
+    // "Email me too" on Articles replies (Articles Stage 4) — a row means they asked for it, and since when.
+    supabase
+      .from('article_reply_email_optins')
+      .select('created_at')
+      .eq('user_id', user.id),
+    // Their votes on Articles polls (Articles Stage 5) — their own picks, voter-scoped.
+    supabase
+      .from('article_poll_votes')
+      .select('chapter_id, choice, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: true }),
     // Vouchers an admin made them eligible for (a targeting list they are on).
@@ -1313,6 +1340,10 @@ export async function buildPersonalDataExport(
   const eventLeaveNotes = listOutcome('event_leave_notes', eventLeaveNotesRes, adminUnavailable);
   const creatorChapters = listOutcome('creator_chapters', creatorChaptersRes);
   const articleReplies = listOutcome('article_replies', articleRepliesRes);
+  const articleVotes = listOutcome('article_helpful_votes', articleVotesRes);
+  const articleFollows = listOutcome('article_spaces_followed', articleFollowsRes);
+  const articleEmail = listOutcome('article_reply_emails_asked_for', articleEmailRes);
+  const articlePollVotes = listOutcome('article_poll_votes', articlePollVotesRes);
   const voucherEligibility = listOutcome('vouchers_you_were_offered', voucherEligibilityRes);
   const cohostRoles = listOutcome('cohost_roles', cohostRolesRes);
   const prepItems = listOutcome('prep_items_added', prepItemsRes);
@@ -1470,6 +1501,10 @@ export async function buildPersonalDataExport(
     weddingTypeSignups,
     creatorChapters,
     articleReplies,
+    articleVotes,
+    articleFollows,
+    articleEmail,
+    articlePollVotes,
     voucherEligibility,
     cohostRoles,
     prepItems,
@@ -1664,6 +1699,11 @@ export async function buildPersonalDataExport(
     creator_chapters: creatorChapters.rows,
     // Replies they wrote under articles.
     article_replies: articleReplies.rows,
+    // The posts and replies they found helpful, and the spaces they follow, on Articles.
+    article_helpful_votes: articleVotes.rows,
+    article_spaces_followed: articleFollows.rows,
+    article_reply_emails_asked_for: articleEmail.rows,
+    article_poll_votes: articlePollVotes.rows,
     vouchers_you_were_offered: voucherEligibility.rows,
     // Co-host and coordinator roles you were given on other people's events.
     cohost_roles: cohostRoles.rows,

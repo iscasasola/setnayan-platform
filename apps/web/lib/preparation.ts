@@ -804,9 +804,10 @@ export function taskItemsFrom(
       date: date && !Number.isNaN(date.getTime()) ? date : null,
       daysFromNow: date && !Number.isNaN(date.getTime()) ? daysBetween(date, opts.now) : null,
       title: r.title,
-      subtitle: category,
+      // A task saved from Articles leads back to the post it came from (Stage 5b, "tap there to come back").
+      subtitle: r.source_href ? 'From Articles' : category,
       sourceLabel: category,
-      href: checklistItemHref(opts.eventId, r.template_key, r.category) ?? undefined,
+      href: r.source_href ?? checklistItemHref(opts.eventId, r.template_key, r.category) ?? undefined,
       done: r.status === 'done',
       taskItemId: r.item_id,
       templateKey: r.template_key,

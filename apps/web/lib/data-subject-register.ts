@@ -226,6 +226,7 @@ export const REQUIRED_DATA_SUBJECT_CATEGORIES: readonly DataSubjectCategoryKey[]
 export const NAME_COLUMNS_THAT_ARE_NOT_PEOPLE: Readonly<Record<string, string>> = {
   api_keys: 'The label an integration is given ("Zapier prod"), not a person.',
   communities: 'The name of a group, not of a person.',
+  article_spaces: 'The name of an Articles space ("Weddings", "Budget") — migration 20271381628477. Eight rows named by Setnayan; it names no person.',
   gown_fabric_types:
     'The name of a cloth ("Mikado", "Piña") in the gown maker\'s fabric-type registry — migration 20271365509280. Platform reference data edited by Setnayan admin; it names no person.',
   vendor_gown_fabrics:

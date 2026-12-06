@@ -6,7 +6,9 @@ import type { Article, ArticleRead, WriterState } from '@/lib/articles.server';
 import { splitChapterParagraphs, PUBLIC_POSTS_ARE_FINDABLE } from '@/lib/creator-chapters';
 import { articleHref } from '@/lib/journal-move';
 import { ReportPageButton } from '@/app/_components/report-page-button';
-import { articleWhen, ArticleParagraph, BylineName, LinkCardView, TagChips } from '../_components/article-bits';
+import { articleWhen, ArticleParagraph, BylineName, EventLineView, LinkCardView, ProofMark, TagChips } from '../_components/article-bits';
+import { SaveToEvent } from '../_components/save-to-event';
+import { ShortVersion } from '../_components/short-version';
 import { ReplyBox } from '../_components/reply-box';
 import { HeldNote } from '../_components/held-note';
 import { HelpfulButton } from '../_components/helpful-button';
@@ -47,6 +49,8 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
   const myName = writer.signedIn ? writer.postingName : null;
   // What readers see: not the viewer's own held reply, not a "Taken down" marker. The same count as the feed's.
   const shownCount = a.replyCount;
+  // Save to my event (Stage 5b): for a signed-in host. No event to save to → no button; a refused read → the sheet says so.
+  const saveEvents = writer.signedIn && !writer.shopName && writer.events !== undefined && writer.events?.length !== 0 ? writer.events : undefined;
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-4 sm:px-6">
@@ -68,10 +72,16 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
             </>
           ) : null}
           <BylineName byline={a.byline} you={a.viewerIsAuthor && a.anonymous} />
+          {a.proof ? <ProofMark text={a.proof} /> : null}
           <span aria-hidden>·</span>
           <span>{articleWhen(a.publishedAt, undefined, a.byline.kind === 'journal')}</span>
         </p>
         <h1 className="mt-1 text-xl font-semibold leading-snug text-ink">{a.title}</h1>
+        {a.eventLine ? (
+          <div className="mt-1">
+            <EventLineView line={a.eventLine} />
+          </div>
+        ) : null}
         <div className="mt-2">
           <TagChips tags={a.tags} />
         </div>
@@ -123,6 +133,9 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
               <span className="sr-only"> replies</span>
             </a>
             <ShareButton path={articleHref(a.slug)} title={a.title} />
+            {saveEvents !== undefined ? (
+              <SaveToEvent events={saveEvents} href={articleHref(a.slug)} text={a.title} postTitle={a.title} worded />
+            ) : null}
             {a.viewerIsAuthor ? null : (
               <ReportPageButton
                 targetType="chapter"
@@ -161,6 +174,7 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
             <p className="mt-2 text-sn-base text-ink/70">No replies yet. Be the first to answer.</p>
           ) : (
             <>
+              {a.shortVersion ? <ShortVersion lines={a.shortVersion.lines} publicId={a.publicId} /> : null}
               <p className="mt-1 text-sn-sm text-ink/70">Reply under any reply · tap the line beside a reply to fold its thread</p>
               <ReplyThread
                 chapterId={a.chapterId}
@@ -172,6 +186,7 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
                 }}
                 loginHref={loginHref}
                 answerable={a.viewerIsAuthor && !a.isJournal}
+                save={saveEvents !== undefined ? { events: saveEvents, slug: a.slug, postTitle: a.title } : undefined}
               />
             </>
           )}

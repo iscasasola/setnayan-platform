@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, CalendarCheck, CircleCheck } from 'lucide-react';
+import { eventLineText, type EventLine } from '@/lib/article-event-line';
 import type { Byline, LinkCard } from '@/lib/articles.server';
 import { segmentParagraph } from '@/lib/article-links';
 import { UNNAMED_MEMBER } from '@/lib/article-byline';
@@ -143,4 +144,28 @@ export function initialsOf(name: string): string {
   const words = name.replace(/[._]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   const two = words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? '?').slice(0, 2);
   return two.toUpperCase();
+}
+
+/**
+ * A proof mark beside a byline (Stage 5b, screens 25 · 30): "Hosted a wedding on Setnayan" or "Booked this supplier ·
+ * completed". Words only, never a number; read from the writer's own events by the database.
+ */
+export function ProofMark({ text }: { text: string }) {
+  const Icon = text.startsWith('Booked') ? CircleCheck : CalendarCheck;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-success-300 px-1.5 py-0.5 text-sn-xs font-semibold text-success-700" data-proof-mark> {/* no-card-ok: a mark chip beside a byline, not a frame */}
+      <Icon aria-hidden className="h-3 w-3" strokeWidth={2} />
+      {text}
+    </span>
+  );
+}
+
+/** The writer's event as they chose to show it (Stage 5b, screens 34 · 35): ranges and the month only. */
+export function EventLineView({ line }: { line: EventLine }) {
+  return (
+    <p className="flex items-start gap-1.5 text-sn-md text-ink/70" data-event-line>
+      <CalendarCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+      <span>{eventLineText(line)}</span>
+    </p>
+  );
 }

@@ -7,7 +7,9 @@ import { MAX_DEPTH } from '@/lib/article-thread';
 import { formatCount } from '@/lib/format-number';
 import { useRevealOnOpen } from '@/app/_components/reveal-on-open';
 import { ReportPageButton } from '@/app/_components/report-page-button';
-import { articleWhen, ArticleParagraph, BylineName, initialsOf } from '../_components/article-bits';
+import { articleWhen, ArticleParagraph, BylineName, initialsOf, ProofMark } from '../_components/article-bits';
+import { SaveToEvent, type SaveEvent } from '../_components/save-to-event';
+import { articleHref } from '@/lib/journal-move';
 import { HeldNote } from '../_components/held-note';
 import { HelpfulButton } from '../_components/helpful-button';
 import { ReplyBox } from '../_components/reply-box';
@@ -36,6 +38,7 @@ export function ReplyThread({
   writer,
   loginHref,
   answerable = false,
+  save,
 }: {
   chapterId: string;
   replies: ArticleReply[];
@@ -43,6 +46,8 @@ export function ReplyThread({
   loginHref: string;
   /** The viewer wrote the post: they may mark one reply "This answered it". */
   answerable?: boolean;
+  /** Stage 5b "Save to my event": the viewer's events and the post; absent = no Save. */
+  save?: { events: SaveEvent[] | null; slug: string; postTitle: string };
 }) {
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const [answering, setAnswering] = useState<string | null>(null);
@@ -107,6 +112,9 @@ export function ReplyThread({
             Reply
           </a>
         )}
+        {save ? (
+          <SaveToEvent events={save.events} href={`${articleHref(save.slug)}#reply-${r.replyId}`} text={r.body} postTitle={save.postTitle} />
+        ) : null}
         {r.mine ? null : (
           <ReportPageButton
             targetType="chapter_reply"
@@ -143,7 +151,7 @@ export function ReplyThread({
       // A shop's one reply to the comment that named it: pinned first under it, tinted, "Reply from …" (screen 30).
       return (
         <li key={r.replyId} id={`reply-${r.replyId}`} className="pt-3" data-right-of-reply>
-          <div className="sn-band rounded-2xl p-3">
+          <div className="rounded-2xl bg-ink/[0.04] p-3">
             <p className="flex flex-wrap items-center gap-1 text-sn-md text-ink/70">
               <span>Reply from</span>
               <BylineName byline={r.byline} />
@@ -218,6 +226,7 @@ export function ReplyThread({
             {r.writer ? (
               <span className="rounded bg-terracotta/10 px-1.5 text-sn-xs font-semibold text-terracotta-700">Writer</span>
             ) : null}
+            {r.proof ? <ProofMark text={r.proof} /> : null}
             <span aria-hidden>·</span>
             <span>{articleWhen(r.createdAt)}</span>
             {r.answer ? (

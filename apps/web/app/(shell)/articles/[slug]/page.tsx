@@ -10,6 +10,8 @@
  */
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { after } from 'next/server';
+import { makeShortVersion } from '@/lib/article-short-version.server';
 import { articleBySlug, writerState, type ArticleReply } from '@/lib/articles.server';
 import { articleHref } from '@/lib/journal-move';
 import { articleMetaDescription, articleStructuredData, jsonLdText } from '@/lib/articles-index';
@@ -64,6 +66,11 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   const [res, writer] = await Promise.all([articleBySlug(slug, { replySort: threadSortOf(sp.sort) }), writerState()]);
   if (res.ok && !res.data) notFound();
   const a = res.ok ? res.data! : null;
+  // ✨ The short version is made after the page has answered (never while a reader waits), only when it is due.
+  if (a?.shortVersionDue) {
+    const chapterId = a.chapterId;
+    after(() => makeShortVersion(chapterId));
+  }
   return (
     <>
       {/* A held post is served to its own writer only, so no crawler ever reads it; it carries no structured data. */}

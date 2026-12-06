@@ -9,7 +9,7 @@
  * 🔑 A refused read renders as a refusal ("We couldn't load the articles"), never as "No posts yet".
  */
 import type { Metadata } from 'next';
-import { listArticles, writerState } from '@/lib/articles.server';
+import { listArticles, myEventType, writerState } from '@/lib/articles.server';
 import { feedSortOf } from '@/lib/article-thread';
 import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { ArticlesFeedView } from '../_components/feed-view';
@@ -43,14 +43,24 @@ export default async function ArticlesPage({ searchParams }: Props) {
   const sort = feedSortOf(sp.sort);
   // Stage 3: one space (`?space=weddings`), or the spaces the viewer follows (`?view=following`), or All.
   const space = typeof sp.space === 'string' && /^[a-z][a-z-]{1,30}$/.test(sp.space) ? sp.space : null;
-  const view = !space && sp.view === 'following' ? 'following' : 'all';
-  const [res, writer] = await Promise.all([listArticles({ tag, sort, space, following: view === 'following' }), writerState()]);
+  const asked = !space && (sp.view === 'following' || sp.view === 'like') ? sp.view : 'all';
+  // Stage 5b "Like my event": posts whose writer showed an event of the viewer's own type (the database's read of it).
+  const typeRead = myEventType();
+  const [res, writer, eventType] = await Promise.all([
+    asked === 'like'
+      ? typeRead.then((t) => listArticles({ tag, sort, eventType: t ?? undefined }))
+      : listArticles({ tag, sort, space, following: asked === 'following' }),
+    writerState(),
+    typeRead,
+  ]);
+  // With no event of their own, "Like my event" is simply All.
+  const view = asked === 'like' && !eventType ? 'all' : asked;
   // A space Setnayan does not have (or has retired) shows All: this feed streams under its loading boundary, so it
   // answers neither a 404 nor a redirect (a-route-decides-before-it-streams.test.ts).
   const known = res.ok && space && res.data.spaces.some((s) => s.key === space) ? space : null;
   if (res.ok && space && !known) {
     const all = await listArticles({ tag, sort, following: false });
-    return <ArticlesFeedView res={all} query={{ space: null, view: 'all', tag, sort }} signedIn={writer.signedIn} />;
+    return <ArticlesFeedView res={all} query={{ space: null, view: 'all', tag, sort }} signedIn={writer.signedIn} eventType={eventType} />;
   }
-  return <ArticlesFeedView res={res} query={{ space, view, tag, sort }} signedIn={writer.signedIn} />;
+  return <ArticlesFeedView res={res} query={{ space, view, tag, sort }} signedIn={writer.signedIn} eventType={eventType} />;
 }

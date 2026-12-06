@@ -38,6 +38,8 @@ import { cardTarget, findPostLinks } from '@/lib/article-links';
 import { isShopLive, SHOP_LIVE_COLUMNS } from '@/lib/vendor-visibility';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { onlyPublicArticles } from '@/lib/public-articles';
+import { proofMarkText, type EventLine } from '@/lib/article-event-line';
+import { shortVersionDue, SHORT_VERSION_MIN_REPLIES, type ShortVersionLine } from '@/lib/article-short-version';
 import { pollPercents, sortFeed, takenDownToKeep, threadOrder, type FeedSort, type ThreadSort } from '@/lib/article-thread';
 
 export type ArticleRead<T> = { ok: true; data: T } | { ok: false };
@@ -63,6 +65,8 @@ export type ArticleCard = {
   votedByMe: boolean;
   publishedAt: string | null;
   updatedAt: string;
+  /** The writer's event, as they chose to show it (Stage 5b): ranges and the month only. Null = none. */
+  eventLine: EventLine | null;
 };
 
 export type ArticleReply = {
@@ -92,6 +96,8 @@ export type ArticleReply = {
   rightOfReply: boolean;
   /** This comment names the viewer's own shop and still waits for its one reply ("Reply as …"). */
   namesYourShop: boolean;
+  /** The writer's proof mark in words (Stage 5b), when they switched it on and their events earn one. */
+  proof: string | null;
 };
 
 /**
@@ -135,13 +141,19 @@ export type Article = ArticleCard & {
   answerReplyId: string | null;
   /** The post's poll (Stage 5), or null. A refused read is `{ ok: false }`, never "no poll". */
   poll: ArticleRead<ArticlePoll | null>;
+  /** The post writer's proof mark in words (Stage 5b), or null. */
+  proof: string | null;
+  /** "The short version" by Setnayan AI (Stage 5b): on threads of five shown replies or more, once it has been made. */
+  shortVersion: { lines: ShortVersionLine[] } | null;
+  /** The thread has outgrown its short version (or has none yet): the page asks for a new one after it answers. */
+  shortVersionDue: boolean;
 };
 
 export type ArticleSort = FeedSort;
 
 const ARTICLE_COLS =
   'chapter_id, public_id, slug, title, body, tags, is_journal, posted_as_vendor_id, user_id, published_at, updated_at, ' +
-  'posted_anonymously, held_at, space_key';
+  'posted_anonymously, held_at, space_key, event_line_type, event_line_pax, event_line_region, event_line_month';
 
 type ArticleRow = {
   chapter_id: string;
@@ -158,6 +170,10 @@ type ArticleRow = {
   posted_anonymously: boolean;
   held_at: string | null;
   space_key: string | null;
+  event_line_type: string | null;
+  event_line_pax: number | null;
+  event_line_region: string | null;
+  event_line_month: number | null;
 };
 
 /**
@@ -168,6 +184,7 @@ async function readAnonymousArticles(opts: {
   tag?: string | null;
   slug?: string;
   spaces?: string[] | null;
+  eventType?: string | null;
   limit: number;
 }): Promise<ArticleRead<ArticleRow[]>> {
   let q = onlyPublicArticles(createAdminClient().from('creator_chapters').select(ARTICLE_COLS))
@@ -178,6 +195,7 @@ async function readAnonymousArticles(opts: {
   if (opts.tag) q = q.contains('tags', [opts.tag]);
   if (opts.slug) q = q.eq('slug', opts.slug);
   if (opts.spaces) q = q.in('space_key', opts.spaces);
+  if (opts.eventType) q = q.eq('event_line_type', opts.eventType);
   const { data, error } = await q;
   if (error) {
     logQueryError('articles.readAnonymousArticles', error);
@@ -269,6 +287,9 @@ function toCard(row: ArticleRow, names: Parameters<typeof bylineFor>[1], replies
     votedByMe: false,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
+    eventLine: row.event_line_type
+      ? { type: row.event_line_type, pax: row.event_line_pax, region: row.event_line_region, month: row.event_line_month }
+      : null,
   };
 }
 
@@ -312,7 +333,7 @@ export type ArticleFeed = {
  * follows (`view: 'following'`), or one tag. ≤ 60 rows.
  */
 export async function listArticles(
-  opts: { tag?: string | null; sort?: ArticleSort; space?: string | null; following?: boolean } = {},
+  opts: { tag?: string | null; sort?: ArticleSort; space?: string | null; following?: boolean; eventType?: string | null } = {},
 ): Promise<ArticleRead<ArticleFeed>> {
   const supabase = await createClient();
   const [spaces, follows] = await Promise.all([listSpaces(), mySpaceFollows()]);
@@ -327,7 +348,12 @@ export async function listArticles(
     .limit(60);
   if (opts.tag) q = q.contains('tags', [opts.tag]);
   if (only) q = q.in('space_key', only);
-  const [{ data, error }, anonymous] = await Promise.all([q, readAnonymousArticles({ tag: opts.tag, spaces: only, limit: 60 })]);
+  // "Like my event" (Stage 5b): posts whose writer showed an event of the viewer's own type.
+  if (opts.eventType) q = q.eq('event_line_type', opts.eventType);
+  const [{ data, error }, anonymous] = await Promise.all([
+    q,
+    readAnonymousArticles({ tag: opts.tag, spaces: only, eventType: opts.eventType, limit: 60 }),
+  ]);
   if (error) {
     logQueryError('articles.listArticles', error);
     return { ok: false };
@@ -533,7 +559,7 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
     { userId: article.user_id, anonymous: article.posted_anonymously, at: article.published_at ?? article.updated_at },
     ...live.map((r) => ({ userId: r.user_id, anonymous: r.posted_anonymously, at: r.created_at })),
   ]);
-  const [names, linkCards, postHelpful, replyHelpful, mine, spaces, answerRes, poll, namingRes] = await Promise.all([
+  const [names, linkCards, postHelpful, replyHelpful, mine, spaces, answerRes, poll, namingRes, marksRes, shortRes] = await Promise.all([
     readNames([article, ...live]),
     resolveLinkCards(article.body ?? ''),
     helpfulCounts('chapter_id', [article.chapter_id]),
@@ -546,7 +572,16 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
     viewer
       ? supabase.rpc('article_replies_naming_my_shop', { p_chapter_id: article.chapter_id })
       : Promise.resolve({ data: [] as string[], error: null }),
+    admin.rpc('article_proof_marks', { p_chapter_id: article.chapter_id }),
+    admin.from('article_short_versions').select('lines, reply_count, made_at').eq('chapter_id', article.chapter_id).maybeSingle(),
   ]);
+  // A refused marks read draws no marks (they are an extra, never a fact a reader relies on); logged, not hidden.
+  if (marksRes.error) logQueryError('articles.articleBySlug (proof marks)', marksRes.error);
+  const marks = new Map<string, string>();
+  for (const m of (marksRes.data ?? []) as { reply_id: string | null; mark: 'hosted' | 'booked'; event_type: string }[]) {
+    marks.set(m.reply_id ?? 'post', proofMarkText({ kind: m.mark, eventType: m.event_type }));
+  }
+  if (shortRes.error) logQueryError('articles.articleBySlug (short version)', shortRes.error);
   if (namingRes.error) logQueryError('articles.articleBySlug (names your shop)', namingRes.error);
   // A refused read only hides the "Reply as …" door: the shop's ordinary Reply still posts its one reply.
   const namesYourShop = new Set(((namingRes.data ?? []) as unknown[]).map((x) => String(x)));
@@ -601,10 +636,17 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
               answer: r.reply_id === answerReplyId,
               rightOfReply: !takenDown && r.right_of_reply,
               namesYourShop: !takenDown && namesYourShop.has(r.reply_id),
+              proof: takenDown ? null : marks.get(r.reply_id) ?? null,
             };
           }),
         };
   const shownReplies = replies.ok ? replies.data.filter((r) => !r.held && !r.takenDown).length : 0;
+  // The short version shows only while the thread still holds five shown replies, and only lines whose replies are
+  // still shown here (a line from a reply taken down since is not repeated).
+  const storedShort = (shortRes.data as { lines: ShortVersionLine[]; reply_count: number; made_at: string } | null) ?? null;
+  const shownIds = new Set(replies.ok ? replies.data.filter((r) => !r.held && !r.takenDown).map((r) => r.replyId) : []);
+  const shortLines = (storedShort?.lines ?? []).filter((l) => l.replies.length > 0 && l.replies.every((id) => shownIds.has(id)));
+  const short = shownReplies >= SHORT_VERSION_MIN_REPLIES && shortLines.length > 0 ? { lines: shortLines } : null;
 
   return {
     ok: true,
@@ -625,6 +667,9 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
       space: (spaces.ok && spaces.data.find((sp) => sp.key === article.space_key)) || null,
       answerReplyId: answerRes.error ? null : answerReplyId,
       poll,
+      proof: marks.get('post') ?? null,
+      shortVersion: short,
+      shortVersionDue: !article.is_journal && !shortRes.error && shortVersionDue(storedShort, shownReplies, new Date()),
     },
   };
 }
@@ -698,7 +743,19 @@ export async function articleSlugForChapter(publicId: string): Promise<string | 
 /** The signed-in viewer, as the Write sheet needs them: are they signed in, do they post as a shop, their name. */
 export type WriterState =
   | { signedIn: false }
-  | { signedIn: true; userId: string; shopName: string | null; postingName: string | null; readFailed: boolean };
+  | {
+      signedIn: true;
+      userId: string;
+      shopName: string | null;
+      postingName: string | null;
+      readFailed: boolean;
+      /** Stage 5b: the line "Add my event" offers — the database's own read of their event (null: none to offer). */
+      eventLine?: EventLine | null;
+      /** Stage 5b: "Show my proof mark" — their own switch. */
+      proofMarks?: boolean;
+      /** Stage 5b: the events they host, for "Save to my event" (null: the read was refused). */
+      events?: { id: string; name: string; type: string }[] | null;
+    };
 
 export async function writerState(): Promise<WriterState> {
   const supabase = await createClient();
@@ -707,10 +764,14 @@ export async function writerState(): Promise<WriterState> {
   if (!uid) return { signedIn: false };
   // Which shop this account posts as is the DATABASE's answer (`article_shop_of`, the same function the insert
   // trigger stamps with) — one rule, never re-derived here, so the sheet can never promise a name the post won't carry.
-  const [me, shop] = await Promise.all([
-    createAdminClient().from('users').select('posting_name').eq('user_id', uid).maybeSingle(),
+  const [me, shop, line, hosted] = await Promise.all([
+    createAdminClient().from('users').select('posting_name, article_proof_marks').eq('user_id', uid).maybeSingle(),
     supabase.rpc('article_shop_of', { p_user_id: uid }),
+    supabase.rpc('article_my_event_line'),
+    myHostedEvents(uid),
   ]);
+  if (line.error) logQueryError('articles.writerState (event line)', line.error);
+  const lineRow = ((line.data ?? []) as { event_type: string; pax_about: number | null; region: string | null; month: number | null }[])[0];
   const shopId = (shop.data as string | null) ?? null;
   const shopRow = shopId
     ? await createAdminClient().from('vendor_profiles').select('business_name').eq('vendor_profile_id', shopId).maybeSingle()
@@ -723,7 +784,44 @@ export async function writerState(): Promise<WriterState> {
     shopName: (shopRow.data?.business_name as string | undefined) ?? (shopId ? 'Your shop' : null),
     postingName: (me.data?.posting_name as string | null | undefined) ?? null,
     readFailed: failed,
+    eventLine: lineRow ? { type: lineRow.event_type, pax: lineRow.pax_about, region: lineRow.region, month: lineRow.month } : null,
+    proofMarks: Boolean(me.data?.article_proof_marks),
+    events: hosted,
   };
+}
+
+/** The events this person hosts (a couple seat), newest date first — where "Save to my event" can save. */
+async function myHostedEvents(uid: string): Promise<{ id: string; name: string; type: string }[] | null> {
+  const admin = createAdminClient();
+  const m = await admin.from('event_members').select('event_id').eq('user_id', uid).eq('member_type', 'couple');
+  if (m.error) {
+    logQueryError('articles.myHostedEvents (members)', m.error);
+    return null;
+  }
+  const ids = [...new Set(((m.data ?? []) as { event_id: string }[]).map((r) => r.event_id))];
+  if (ids.length === 0) return [];
+  const ev = await admin
+    .from('events')
+    .select('event_id, display_name, event_type, event_date, archived')
+    .in('event_id', ids)
+    .order('event_date', { ascending: false, nullsFirst: true });
+  if (ev.error) {
+    logQueryError('articles.myHostedEvents (events)', ev.error);
+    return null;
+  }
+  return ((ev.data ?? []) as { event_id: string; display_name: string | null; event_type: string; archived: boolean | null }[])
+    .filter((e) => !e.archived)
+    .map((e) => ({ id: e.event_id, name: e.display_name?.trim() || 'Your event', type: e.event_type }));
+}
+
+/** The viewer's own event type for "Like my event" (Stage 5b) — the database's read; null signed out or with none. */
+export async function myEventType(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth?.user) return null;
+  const { data, error } = await supabase.rpc('article_my_event_line');
+  if (error) logQueryError('articles.myEventType', error);
+  return (((data ?? []) as { event_type: string }[])[0]?.event_type as string | undefined) ?? null;
 }
 
 // ─── Stage 4 · a posting name's page, a shop's page, and your own ───────────────────────────────────────────────────

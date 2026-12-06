@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { Check, ChevronDown, Lock } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
+import { ProofMarkSwitch } from './proof-mark-switch';
 
 /**
  * "Posting as Anonymous ▾" (drawing 5 Dec, "Anonymous, by default" · "A shop speaks as the shop"). Sits above the
@@ -19,11 +20,14 @@ export function PostingAs({
   postingName,
   anonymous,
   onChange,
+  proofMarks,
 }: {
   shopName: string | null;
   postingName: string | null;
   anonymous: boolean;
   onChange: (anonymous: boolean) => void;
+  /** Stage 5b: the person's "Show my proof mark" switch; absent = not offered here. */
+  proofMarks?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -87,6 +91,11 @@ export function PostingAs({
               </li>
             </ul>
           )}
+          {!shopName && proofMarks !== undefined ? (
+            <div className="mt-2 border-t border-ink/10 pt-2">
+              <ProofMarkSwitch on={proofMarks} />
+            </div>
+          ) : null}
         </div>
       </Sheet>
     </>

@@ -25,7 +25,9 @@ Migration `20271380934589_articles_threads_and_helpful_votes.sql` (do-not-auto-m
 - Votes and follows are in the personal-data export and go with an erased account.
 
 Migration `20271381628477_articles_spaces_and_follows.sql` (do-not-auto-merge). DB proof: `tests/db/articles-spaces-and-follows.db.test.ts`.
+
 ### Stage 4 · replies to you, and posting-name pages
+
 - **Replies reach the bell.** When a reply shows, the post's writer and the writer of the reply it answers each get one bell row: "ninang.bea replied to your post", the post's title, a link to the reply. Never the replier, never twice for one reply, never for a held reply until it shows. An anonymous replier stays "Anonymous". The database writes the row (`article_reply_tells`), because the reply is written through the replier's own session.
 - **Email me too.** One switch on your own Articles page. When it is on, a reply also sends an email, at most once per post a day, through the shipped notify webhook and the one email sender (`sendNoticeEmail`, now shared with `emitNotification`). Off by default. No SMS.
 - **A posting name's page** (`/articles/by/{name}`): only what was posted under that name, as Posts and Replies. Anonymous posts and replies never show. No real name, no photo, no events, no totals. Every posting name in a byline opens it.
@@ -41,4 +43,19 @@ Migration `20271381628477_articles_spaces_and_follows.sql` (do-not-auto-merge). 
 
 Migration `20271382968264_articles_answers_polls_and_right_of_reply.sql` (do-not-auto-merge). DB proof: `tests/db/articles-answers-polls-right-of-reply.db.test.ts`; code rules: `lib/articles-answers-and-polls.test.ts`.
 
-SPEC IMPACT: None. This builds Stages 1 to 5a of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The owner's numbers and the reviewer of held comments are asked in the PR, not decided here.
+### Stage 5b · "Already asked?", the event line and Like my event, proof marks, Save to my event, and the short version
+
+- **"Already asked?"** While a title is typed in Write a post, up to three open posts with the same words show under it. Each one opens in a new tab, so the draft stays. It only suggests and never blocks Post.
+- **Add my event.** It is off by default. Switched on, it shows the writer's own event as parts, for example "Wedding · about 150 guests · CALABARZON · March". Each part except the type can be left out. The database fills the values from the writer's own event; nothing is typed. A shop or a Setnayan post gets no line, and the line never changes after posting.
+- **Like my event.** Signed-in hosts get a third feed view with posts from events of the same type: "Read from your own event, shown to nobody."
+- **Proof marks.** A switch in "Who readers see", off by default, shows "Hosted a wedding on Setnayan" beside the byline. On a comment that names a supplier the writer booked and completed, it shows "Booked this supplier · completed". These are words only, read from real data by the server.
+- **Save to my event.** For a signed-in host, the post has Save and each reply has a bookmark. Save opens a sheet: pick the event (if there are several), then **Checklist · A thing to do**. You land on "Saved to Checklist" with Open Checklist. The task links back to the post or the reply ("From Articles" on Planning).
+- **The short version.** A thread with five or more shown replies gets up to three lines by Setnayan AI, marked as AI-written, with Report. Each line says which replies it came from, and **show** takes you to them.
+  - It is made after the page answers, never while a reader waits.
+  - Each line is checked before it is stored, and refused if it has a price, a peso amount, a link or a figure.
+  - It is made again only after three more replies.
+  - A line whose reply was taken down since is not shown.
+
+Migration `20271383194147_articles_already_asked_event_line_proof_marks_short_version_saves.sql` (do-not-auto-merge). DB proof: `tests/db/articles-already-asked-event-line-proof-saves.db.test.ts`. Code rules: `lib/articles-already-asked-event-line-proof-saves.test.ts`, `lib/article-event-line.test.ts`, `lib/article-short-version.test.ts`.
+
+SPEC IMPACT: None. This builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The owner's numbers and the reviewer of held comments are asked in the PR, not decided here.

@@ -36,6 +36,8 @@ export default async function WritePage({ searchParams }: Props) {
             postingName={writer.postingName}
             spaces={spaces.data}
             space={picked}
+            eventLine={writer.shopName ? null : writer.eventLine ?? null}
+            proofMarks={writer.shopName ? undefined : writer.proofMarks ?? false}
             error={typeof error === 'string' ? error.slice(0, 200) : null}
           />
         </div>

@@ -249,6 +249,10 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
   if (!spaceKey) fail('Choose a space first.', WRITE_SHEET);
   // Stage 5: an optional poll — 2 to 4 choices, an optional question (the database holds the same limits).
   const poll = readArticlePoll(formData);
+  // Stage 5b: "Add my event" posts only WHICH parts stay. The database stamps their values from the writer's own event
+  // (`creator_chapters_event_line_stamp`): a non-null marker here is a "keep it", never a value a reader will see.
+  const eventLine = formData.get('event_line') === '1';
+  const keep = (part: string) => (eventLine && formData.get(`event_line_${part}`) === '1' ? 1 : null);
 
   // Stage 1 (5 Dec 2026): Anonymous or the posting name. The database refuses an anonymous post from a shop and
   // holds one that names a supplier — this only passes the writer's choice on.
@@ -275,6 +279,10 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
       published_at: new Date().toISOString(),
       posted_anonymously: anonymous,
       space_key: spaceKey,
+      event_line_type: eventLine ? 'mine' : null,
+      event_line_pax: keep('pax'),
+      event_line_region: keep('region') === 1 ? 'mine' : null,
+      event_line_month: keep('month'),
     })
     .select('slug, chapter_id')
     .single();

@@ -10,7 +10,10 @@ import { TemplateFail } from '@/app/_components/template-rows';
 import { PUBLIC_POSTS_ARE_FINDABLE } from '@/lib/creator-chapters';
 import { articleHref, MY_ARTICLES_HREF } from '@/lib/journal-move';
 import { formatCount } from '@/lib/format-number';
-import { articleWhen, BylineName, TagChips } from './article-bits';
+import { articleWhen, BylineName, EventLineView, TagChips } from './article-bits';
+import { eventTypeWord } from '@/lib/event-vocabulary';
+
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 import { FollowButton } from './follow-button';
 import { HelpfulButton } from './helpful-button';
 
@@ -22,12 +25,12 @@ import { HelpfulButton } from './helpful-button';
  * Every choice is the address (`feedHref`), so a view can be shared and survives a refresh. A refused read renders
  * as a refusal with Try again, never as "No posts yet".
  */
-export type FeedQuery = { space?: string | null; view?: 'all' | 'following'; tag?: string | null; sort?: FeedSort };
+export type FeedQuery = { space?: string | null; view?: 'all' | 'following' | 'like'; tag?: string | null; sort?: FeedSort };
 
 export function feedHref(q: FeedQuery): string {
   const p = new URLSearchParams();
   if (q.space) p.set('space', q.space);
-  else if (q.view === 'following') p.set('view', 'following');
+  else if (q.view === 'following' || q.view === 'like') p.set('view', q.view);
   if (q.tag) p.set('tag', q.tag);
   if (q.sort && q.sort !== 'hot') p.set('sort', q.sort);
   const s = p.toString();
@@ -43,10 +46,13 @@ export function ArticlesFeedView({
   res,
   query,
   signedIn,
+  eventType = null,
 }: {
   res: ArticleRead<ArticleFeed>;
   query: Required<FeedQuery>;
   signedIn: boolean;
+  /** Stage 5b: the viewer's own event type, for "Like my event" (null: none, or signed out). */
+  eventType?: string | null;
 }) {
   const { space, view, tag, sort } = query;
   const here = feedHref(query);
@@ -116,8 +122,14 @@ export function ArticlesFeedView({
                   options={[
                     { key: 'all', label: 'All', href: feedHref({ tag, sort }) },
                     { key: 'following', label: 'Following', href: feedHref({ view: 'following', tag, sort }) },
+                    ...(eventType ? [{ key: 'like' as const, label: 'Like my event', href: feedHref({ view: 'like', tag, sort }) }] : []),
                   ]}
                 />
+                {view === 'like' && eventType ? (
+                  <p className="mt-1 text-sn-base text-ink/70">
+                    Posts from events like yours: {cap(eventTypeWord(eventType))}s. Read from your own event, shown to nobody.
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </>
@@ -244,6 +256,11 @@ export function PostRow({
         </Link>
         {a.excerpt && a.byline.kind !== 'journal' ? (
           <p className="mt-1 line-clamp-2 text-sm text-ink/75">{a.excerpt}</p>
+        ) : null}
+        {a.eventLine ? (
+          <div className="mt-1">
+            <EventLineView line={a.eventLine} />
+          </div>
         ) : null}
         <div className="mt-2">
           <TagChips tags={a.tags} />

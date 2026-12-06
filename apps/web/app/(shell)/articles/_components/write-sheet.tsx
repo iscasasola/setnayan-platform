@@ -11,6 +11,9 @@ import { StayForm } from '@/app/_components/stay-form';
 import Link from 'next/link';
 import { Plus, X } from 'lucide-react';
 import { PostingAs } from './posting-as';
+import { AlreadyAsked } from './already-asked';
+import { AddMyEvent } from './add-my-event';
+import type { EventLine } from '@/lib/article-event-line';
 
 /**
  * Write a post (drawing v15 "Write a post", approved 17 Nov · rises full screen). Text and links. No photos or
@@ -31,16 +34,24 @@ export function WriteSheet({
   postingName,
   spaces,
   space: pickedSpace = null,
+  eventLine = null,
+  proofMarks,
   error,
 }: {
   shopName: string | null;
   postingName: string | null;
   spaces: ArticleSpace[];
   space?: string | null;
+  /** Stage 5b: the writer's own event, as "Add my event" offers it (null: none to offer, or a shop). */
+  eventLine?: EventLine | null;
+  /** Stage 5b: the writer's "Show my proof mark" switch (absent for a shop). */
+  proofMarks?: boolean;
   error: string | null;
 }) {
   const [space, setSpace] = useState<string | null>(pickedSpace);
   const [body, setBody] = useState('');
+  const [title, setTitle] = useState('');
+  const spaceNames = useMemo(() => new Map(spaces.map((sp) => [sp.key, sp.name])), [spaces]);
   const [tagText, setTagText] = useState('');
   const links = useMemo(() => findPostLinks(body), [body]);
   const tags = normalizeTags(tagText);
@@ -68,7 +79,7 @@ export function WriteSheet({
       </div>
       <p className="text-sm text-ink/75">Text and links. No photos or videos.</p>
 
-      <PostingAs shopName={shopName} postingName={postingName} anonymous={anonymous} onChange={setAnonymous} />
+      <PostingAs shopName={shopName} postingName={postingName} anonymous={anonymous} onChange={setAnonymous} proofMarks={proofMarks} />
 
       <FormRows width="wide" data="write-a-post">
         {askName ? (
@@ -102,7 +113,9 @@ export function WriteSheet({
           required
           maxLength={160}
           placeholder="Garden or church in Tagaytay for 150 guests?"
-          onKeep={keep}
+          onType={setTitle}
+          onKeep={(t) => setTitle(t)}
+          below={<AlreadyAsked title={title} spaceNames={spaceNames} />}
         />
         <TypedRow
           name="Tags · up to 3"
@@ -141,6 +154,7 @@ export function WriteSheet({
             setBody(t);
           }}
         />
+        {eventLine ? <AddMyEvent line={eventLine} /> : null}
         <SwitchRow
           name="Add a poll"
           line="2 to 4 choices. One vote per person."
@@ -150,24 +164,26 @@ export function WriteSheet({
           below={
             pollOn ? (
               <span className="block space-y-2 pt-2" data-poll-choices>
-                <input
-                  name="poll_question"
+                <TypedRow
+                  name="Question · optional"
+                  value=""
+                  fieldName="poll_question"
+                  boxed
                   maxLength={140}
-                  placeholder="Question · optional"
-                  aria-label="Poll question"
-                  className="input-field w-full"
+                  placeholder="Alin ang pipiliin ninyo?"
+                  onKeep={keep}
                 />
                 {choices.map((c, i) => (
-                  <input
+                  <TypedRow
                     key={i}
-                    name="poll_choice"
+                    name={`Choice ${i + 1}`}
                     value={c}
+                    fieldName="poll_choice"
+                    boxed
                     required={i < 2}
                     maxLength={80}
-                    placeholder={`Choice ${i + 1}`}
-                    aria-label={`Choice ${i + 1}`}
-                    onChange={(e) => setChoices((was) => was.map((x, j) => (j === i ? e.target.value : x)))}
-                    className="input-field w-full"
+                    onType={(t) => setChoices((was) => was.map((x, j) => (j === i ? t : x)))}
+                    onKeep={(t) => setChoices((was) => was.map((x, j) => (j === i ? t : x)))}
                   />
                 ))}
                 {choices.length < 4 ? (

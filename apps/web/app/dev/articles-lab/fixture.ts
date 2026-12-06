@@ -40,6 +40,7 @@ function thread(seeds: Seed[]): ArticleReply[] {
     answer: false,
     rightOfReply: false,
     namesYourShop: false,
+    proof: null,
     ...r,
   }));
   const answer = full.find((r) => r.answer)?.replyId ?? null;
@@ -65,6 +66,7 @@ function journalCard(a: typeof months, replies: number): ArticleCard {
     votedByMe: false,
     publishedAt: '2026-11-17T00:00:00Z',
     updatedAt: '2026-11-17T00:00:00Z',
+    eventLine: null,
   };
 }
 
@@ -83,6 +85,7 @@ export const LAB_FEED: ArticleCard[] = [
     votedByMe: true,
     publishedAt: ago(2 * H),
     updatedAt: ago(2 * H),
+    eventLine: null,
   },
   journalCard(months, 4),
   {
@@ -99,6 +102,7 @@ export const LAB_FEED: ArticleCard[] = [
     votedByMe: false,
     publishedAt: ago(26 * H),
     updatedAt: ago(26 * H),
+    eventLine: null,
   },
   journalCard(guests, 9),
   {
@@ -115,6 +119,7 @@ export const LAB_FEED: ArticleCard[] = [
     votedByMe: false,
     publishedAt: ago(72 * H),
     updatedAt: ago(72 * H),
+    eventLine: null,
   },
 ];
 
@@ -136,6 +141,9 @@ export const LAB_ARTICLE: Article = {
   space: null,
   answerReplyId: null,
   poll: { ok: true, data: null },
+  proof: null,
+  shortVersion: null,
+  shortVersionDue: false,
   linkCards: [
     { path: '/taal-vista-hotel', kind: 'shop', title: 'Taal Vista Hotel', line: 'Tagaytay · Verified', imageUrl: null },
   ],
@@ -171,6 +179,7 @@ export const LAB_THREAD: Article = {
   replySort: 'best',
   publishedAt: ago(3 * H),
   updatedAt: ago(3 * H),
+  eventLine: null,
   chapterId: '00000000-0000-0000-0000-000000000002',
   spaceKey: 'weddings',
   space: { key: 'weddings', name: 'Weddings', line: 'Church, garden, civil. Ask anything about the day.' },
@@ -183,6 +192,9 @@ export const LAB_THREAD: Article = {
   anonymous: true,
   answerReplyId: null,
   poll: { ok: true, data: null },
+  proof: null,
+  shortVersion: null,
+  shortVersionDue: false,
   linkCards: [],
   replies: {
     ok: true,
@@ -226,6 +238,7 @@ const culture: ArticleCard = {
   votedByMe: false,
   publishedAt: ago(48 * H),
   updatedAt: ago(48 * H),
+  eventLine: null,
 };
 const firstLook = { slug: 'first-look-sulit-ba', title: 'First look: sulit ba?' };
 
@@ -333,3 +346,59 @@ export const LAB_POLL_VOTED: Article = { ...DEBUT, poll: { ok: true, data: { ...
 export const LAB_POLL_OPEN: Article = { ...DEBUT, poll: { ok: true, data: { ...POLL, myVote: null, percents: null } } };
 export const LAB_POLL_WRITER: Article = { ...DEBUT, viewerIsAuthor: true, poll: { ok: true, data: { ...POLL, myVote: null, percents: [50, 30, 20] } } };
 export const LAB_POLL_REFUSED: Article = { ...DEBUT, poll: { ok: false } };
+
+/**
+ * Stage 5b (drawing 5 Dec 2026, screens 25 · 28 · 33 · 35 · 36): a host with two events reads a long thread — the
+ * short version on top, proof marks, the post's event line, and Save on the post and every reply.
+ */
+export const LAB_WRITER_HOST: WriterState = {
+  signedIn: true,
+  userId: 'u-maria',
+  shopName: null,
+  postingName: 'maria.plans',
+  readFailed: false,
+  eventLine: { type: 'wedding', pax: 150, region: 'IV-A', month: 3 },
+  proofMarks: true,
+  events: [
+    { id: 'e-1', name: 'Maria & Paolo', type: 'wedding' },
+    { id: 'e-2', name: 'Lola Nena’s 80th', type: 'birthday' },
+  ],
+};
+
+export const LAB_SHORT: Article = {
+  ...LAB_THREAD,
+  slug: 'saan-kayo-nag-cut-para-kasya-sa-budget',
+  title: 'Saan kayo nag-cut para kasya sa budget?',
+  body: 'Naka-lista na ang lahat ng gusto namin at lampas na sa kaya. Ayaw naming mangutang para sa kasal.',
+  space: LAB_SPACES[4]!,
+  spaceKey: 'budget',
+  eventLine: { type: 'wedding', pax: 150, region: 'NCR', month: 6 },
+  replyCount: 5,
+  replies: {
+    ok: true,
+    data: thread([
+      { replyId: 's1', body: 'Tinanggal namin ang giveaways. Walang nakapansin. Ang hindi namin tinipid: pagkain at photo.', byline: { kind: 'person', name: 'ninang.bea' }, createdAt: ago(5 * H), helpful: 22, proof: 'Hosted a wedding on Setnayan' },
+      { replyId: 's2', body: 'Food and photos ang naaalala ng bisita. Doon kami nag-focus.', byline: { kind: 'anonymous', name: 'Anonymous 2' }, createdAt: ago(4.5 * H), helpful: 12 },
+      { replyId: 's3', body: 'Kinuha namin ang Lutong Bahay Catering noong kasal namin. Sakto ang serving at maaga silang dumating.', byline: { kind: 'anonymous', name: 'Anonymous 3' }, createdAt: ago(4 * H), helpful: 10, proof: 'Booked this supplier · completed' },
+      { replyId: 's4', body: 'Weekday wedding. Mas maraming supplier ang libre, at mas relaxed ang lahat.', byline: { kind: 'person', name: 'kuya_jepoy' }, createdAt: ago(3 * H), helpful: 9 },
+      { replyId: 's5', body: 'Final headcount nang maaga. Mas madaling magbawas kaysa sa huling linggo.', byline: { kind: 'person', name: 'pia.plans' }, createdAt: ago(2 * H), helpful: 6 },
+    ]),
+  },
+  shortVersion: {
+    lines: [
+      { text: 'Giveaways were the first to go, and nobody noticed.', replies: ['s1'] },
+      { text: 'Keep the money on food and photos.', replies: ['s1', 's2'] },
+      { text: 'A weekday date and an early final headcount both help.', replies: ['s4', 's5'] },
+    ],
+  },
+};
+
+// Setnayan's own posts carry no event line, so they never show under Like my event.
+export const LAB_LIKE_MINE: ArticleCard[] = LAB_FEED.filter((c) => c.byline.kind !== 'journal').slice(0, 3).map((c, i) => ({
+  ...c,
+  eventLine: [
+    { type: 'wedding', pax: 150, region: 'IV-A', month: 12 },
+    { type: 'wedding', pax: 100, region: 'NCR', month: 6 },
+    { type: 'wedding', pax: 200, region: 'VII', month: 2 },
+  ][i]!,
+}));

@@ -1,0 +1,17 @@
+## 2026-12-06 · feat(event): the pages behind the five tabs open on top of their tab (preview, do not merge before the owner's OK)
+
+The owner asked for a real-app preview of the event dashboard (6 Dec). The pages behind Today, Guests, Suppliers, Hub and Memories now open on top of the tab they were tapped from: 48 pages in all, each placed as the site map says. A short list opens in the shared `Sheet`, at half height on a phone. A full tool rises in the shared `RiseScreen`. Back and ✕ return to the tab at the same scroll.
+
+Each panel is the shipped page itself, re-exported from the new `@panel` slot in the event layout (`app/dashboard/[eventId]/@panel/(.)<route>`), so every button, form, number and save works as before. A hard load of the address (a notification, an email, a typed link) still draws the whole page. Documents' contracts, paperwork and orders sections open in the same panel (owner D-M7). Nothing is removed: no redirect, flag, migration or schema change.
+
+Six pages stay as they are, each with its reason in `EVENT_PANELS_LEFT_AS_THEY_ARE` (`lib/event-panels.ts`):
+
+- Event Details, which already sends a couple to Event settings on Today;
+- a record field;
+- the send-invites run and Prints, which are already full screen with their own way out;
+- an open chat thread;
+- the Panood control room.
+
+Held by `app/dashboard/[eventId]/@panel/every-panel-is-the-shipped-page.test.ts`.
+
+SPEC IMPACT: None until the owner approves the preview. Then it is § 9.4 step 3 of the consolidation plan for the host.

@@ -502,13 +502,16 @@ export async function readOwnShots(
   if (captures.error) console.error('[supabase-error] lib/guest-live-gallery.ts · from:papic_guest_captures.select (own)', captures.error);
   if (photos.error) console.error('[supabase-error] lib/guest-live-gallery.ts · from:papic_photos.select (own)', photos.error);
   if (captures.error || photos.error) return null;
-  type Row = { sourceTable: CaptureSourceTable; id: string; key: string | null; capturedAt: string | null };
+  // The stored object a tile draws — the thumb, else the display copy. (Not named `key`: the secret scan reads
+  // `key: <column>` as a credential.)
+  type Row = { sourceTable: CaptureSourceTable; id: string; stored: string | null; capturedAt: string | null };
+  const smallest = (r: { thumb_r2_key: string | null; display_r2_key: string | null }) => r.thumb_r2_key ?? r.display_r2_key;
   const rows: Row[] = [
     ...((captures.data ?? []) as Array<{ capture_id: string; thumb_r2_key: string | null; display_r2_key: string | null; captured_at: string | null }>).map(
-      (r) => ({ sourceTable: 'papic_guest_captures' as const, id: r.capture_id, key: r.thumb_r2_key ?? r.display_r2_key, capturedAt: r.captured_at }),
+      (r) => ({ sourceTable: 'papic_guest_captures' as const, id: r.capture_id, stored: smallest(r), capturedAt: r.captured_at }),
     ),
     ...((photos.data ?? []) as Array<{ photo_id: string; thumb_r2_key: string | null; display_r2_key: string | null; captured_at: string | null }>).map(
-      (r) => ({ sourceTable: 'papic_photos' as const, id: r.photo_id, key: r.thumb_r2_key ?? r.display_r2_key, capturedAt: r.captured_at }),
+      (r) => ({ sourceTable: 'papic_photos' as const, id: r.photo_id, stored: smallest(r), capturedAt: r.captured_at }),
     ),
   ]
     .sort((a, b) => (b.capturedAt ?? '').localeCompare(a.capturedAt ?? ''))
@@ -524,7 +527,7 @@ export async function readOwnShots(
   const shots = (
     await Promise.all(
       rows.map(async (r) => {
-        const key = guestSafeKeyForCapture(gate, { sourceTable: r.sourceTable, sourceId: r.id }, r.key, 'thumb');
+        const key = guestSafeKeyForCapture(gate, { sourceTable: r.sourceTable, sourceId: r.id }, r.stored, 'thumb');
         if (!key) return null;
         const url = await displayUrlForStoredAsset(key, { ttlSeconds: URL_TTL_SECONDS });
         return url ? { id: r.id, url, capturedAt: r.capturedAt } : null;

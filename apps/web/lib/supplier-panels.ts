@@ -1,0 +1,111 @@
+/**
+ * 🗂 THE SUPPLIER CONSOLE'S PANELS (owner 6 Dec 2026, "build the supplier panels too"; the event dashboard's twin is
+ * `lib/event-panels.ts`, PR #8833).
+ *
+ * Every page behind the five tabs (Today · Clients · Service cards · Shop · Portfolio) that Fable's part 2 prototype
+ * (#8813, `_src/proto/sup-*.mjs`) draws as a `sheet` or a `rise` opens ON TOP of the tab it was tapped from and closes
+ * back to it at the same scroll. The page is the shipped page itself: `app/vendor-dashboard/@rise/(.)<route>/page.tsx`
+ * re-exports it, so every button, form, number and save works as it does on its own address. A hard load of the
+ * address (a notification, an email, a typed URL) is not intercepted and draws the whole page, as it always did.
+ *
+ *   · `sheet` — the shared `Sheet` (`app/_components/sheet.tsx`): half height on a phone, a drawer from 701.
+ *   · `rise`  — the shared `RiseScreen` through `RiseRoute`: the full tool, full screen.
+ *
+ * The key is the address under `/vendor-dashboard/` exactly as the folder names it. The title is the page's own name
+ * (its `metadata.title`), in the house words (`docs/brand.md`). No door, row or switcher is added: a panel opens from
+ * the doors the console already draws.
+ * 🔒 app/vendor-dashboard/@rise/every-panel-is-the-shipped-page.test.ts
+ */
+export type SupplierPanelKind = 'sheet' | 'rise';
+export type SupplierPanel = { kind: SupplierPanelKind; title: string };
+
+export const SUPPLIER_PANELS = {
+  // ── Today (the top bar's bell) ─────────────────────────────────────────
+  notifications: { kind: 'sheet', title: 'Notifications' },
+  // ── Clients (⚙ › Money; a client's record) ─────────────────────────────
+  'booking-fees': { kind: 'sheet', title: 'Booking fees' },
+  'booking-fees/[orderId]': { kind: 'sheet', title: 'Booking fee' },
+  'contracts/new': { kind: 'sheet', title: 'Upload a contract' },
+  'contracts/[contractId]': { kind: 'sheet', title: 'Contract' },
+  disputes: { kind: 'sheet', title: 'Disputes' },
+  // ── Service cards (⚙ and the card maker) ───────────────────────────────
+  attributes: { kind: 'sheet', title: 'Attributes' },
+  packages: { kind: 'sheet', title: 'Bundles' },
+  'packages/[packageId]': { kind: 'rise', title: 'Bundle' },
+  // ── Shop ───────────────────────────────────────────────────────────────
+  'shop/business': { kind: 'sheet', title: 'Business' },
+  'shop/promote': { kind: 'sheet', title: 'Promote' },
+  'shop/store': { kind: 'sheet', title: 'Toolkit' },
+  'shop/store/[shelf]': { kind: 'sheet', title: 'Toolkit' },
+  'shop/store/[shelf]/[item]': { kind: 'sheet', title: 'Toolkit' },
+  'shop/badges': { kind: 'sheet', title: 'Badges' },
+  'shop/qrs/[code]': { kind: 'rise', title: 'Your shop’s QR' },
+  'deep-search': { kind: 'sheet', title: 'Deep Search' },
+  // Shop › More tools
+  spaces: { kind: 'sheet', title: 'Spaces' },
+  creators: { kind: 'sheet', title: 'Creators' },
+  partnerships: { kind: 'sheet', title: 'Partnerships' },
+  recommendations: { kind: 'sheet', title: 'Recommend' },
+  repertoire: { kind: 'sheet', title: 'Repertoire' },
+  activities: { kind: 'sheet', title: 'Your segments' },
+  lines: { kind: 'sheet', title: 'Lines you say' },
+  // ── Portfolio ──────────────────────────────────────────────────────────
+  'collections/albums': { kind: 'rise', title: 'All albums' },
+  'moodboard-library': { kind: 'sheet', title: 'Moodboard library' },
+} as const satisfies Record<string, SupplierPanel>;
+
+export type SupplierPanelKey = keyof typeof SUPPLIER_PANELS;
+
+/**
+ * Pages that already rose over the console before this table (build-sessions/RISE-AUDIT-2026-11-13.md § H and final
+ * check B8), each with its own risen layout and its own guard. They are reused as they are, never framed twice. Where
+ * the part 2 prototype draws one as a sheet (Settings, Team, Plan, Track record, Theft Watch, Your details) the owner's
+ * walk decides; until then each keeps the screen it was approved with.
+ */
+export const SUPPLIER_PANELS_ALREADY_RISEN: Readonly<Record<string, string>> = {
+  profile: 'Your details · the avatar sheet’s row (`@rise/(.)profile/layout.tsx`).',
+  settings: 'Settings · the avatar sheet’s row (`@rise/(.)settings/layout.tsx`).',
+  subscription: 'Plan · the Shop’s Plan row (`@rise/(.)subscription/layout.tsx`).',
+  team: 'Team · the avatar sheet’s row (`@rise/(.)team/layout.tsx`).',
+  'theft-watch': 'Theft Watch · a Shop tool (`@rise/(.)theft-watch/layout.tsx`).',
+  'track-record': 'Track record · a Shop row (`@rise/(.)track-record/layout.tsx`).',
+  website: 'Your page · the Shop’s page editor (`@rise/(.)website/layout.tsx`).',
+  'services/[serviceId]': 'A service card’s maker · a Service cards row (`the-maker-rises.test.ts`).',
+  'services/new': 'A new service card · Service cards’ Add (`the-maker-rises.test.ts`).',
+};
+
+/**
+ * Pages the prototype draws as a `sheet` or a `rise` that do NOT open on top, each with the reason. The guard holds
+ * that every one is named here, never silently dropped.
+ */
+export const SUPPLIER_PANELS_LEFT_AS_THEY_ARE: Readonly<Record<string, string>> = {
+  messages:
+    'Chats carries its own `@client` slot (the picked client drawn over the list, `messages/layout.tsx`); inside a panel that slot is lost and a client row would load a whole page instead of opening over the list.',
+  'messages/[threadId]': 'The prototype draws an open chat as a page of its own (`kind: page`), the full-screen thread.',
+  'clients/[eventId]':
+    'A client’s record already opens over the Clients list and over Chats through their own `@client` slots (`customers/layout.tsx`, `messages/layout.tsx`); a second frame would draw it twice.',
+  'clients/[eventId]/their-event/[part]':
+    'Each part of a client’s event draws its own whose-event line that closes back to the chat (`their-event-line.tsx`); inside a panel it would carry two ways out. The same holds for the seat plan, mood board, cocktail area, production sheet, challenge photos and From your camera beside it.',
+  'on-the-day':
+    'The Hub is drawn inside a client’s record already (`clients/[eventId]/_pages/hub.tsx`); its own address is the whole Hub, a page of its own.',
+  'open-shop':
+    'Opening a second shop is a sign-up flow outside the console (`app/open-shop`), and the shipped photo menu has no door to it; the prototype asks whether to add one (notes, question 4), so no door is added.',
+  contracts: 'A forwarding address (to Clients › Contracts); a redirect inside a panel leaves an empty sheet.',
+  'payment-options': 'A forwarding address (to Your details › Getting paid); a redirect inside a panel leaves an empty sheet.',
+  verify: 'A forwarding address (to Your details › Papers); a redirect inside a panel leaves an empty sheet.',
+  help: 'A forwarding address (to Settings › Help); a redirect inside a panel leaves an empty sheet.',
+  proposals: 'A forwarding address (to Clients › Quotes); a redirect inside a panel leaves an empty sheet.',
+  earnings: 'A forwarding address (to Clients › Money); a redirect inside a panel leaves an empty sheet.',
+  'shop/qrs': 'A forwarding address (to My QRs on Promote); a redirect inside a panel leaves an empty sheet.',
+  'on-the-day/live/[eventId]':
+    'The day’s live Hub forwards back to the Hub on every day but the event’s own (`?live=not-yet`); a redirect inside a panel leaves an empty screen. Its Papic capture beside it forwards the same way.',
+  'services/their-work':
+    'The controller ruled on 25 Nov that only the card maker rises and the services pages beside it load as their own (`services/the-maker-rises.test.ts`). The part 2 prototype draws Their work as a sheet; the controller decides which wins.',
+  'services/requests':
+    'Your requests and one request, the same 25 Nov ruling as Their work (`services/the-maker-rises.test.ts`); the prototype draws them as sheets, the controller decides.',
+};
+
+/** The `data-*` name a panel carries (RiseRoute's `data`, the Sheet body's `data-supplier-panel`) — one per key. */
+export function supplierPanelData(key: SupplierPanelKey): string {
+  return `supplier-panel-${key.replace(/[[\]]/g, '').replace(/\//g, '-')}`;
+}

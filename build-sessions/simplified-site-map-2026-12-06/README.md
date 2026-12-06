@@ -13,37 +13,43 @@
 > **Owner, 6 Dec:** *"Let us finish visitor, guest host and supplier first."* So the old screens of those four people that had no
 > approved drawing are now **drawn**, 74 of them. Admin comes after.
 
-> **Owner, 6 Dec, in the controller's session (report § 8.6): every one of the 182 old pages now has an approved drawing.**
-> 104 had one already. 26 were approved from their **older drawings** (25 host pages and the supplier's Deep Search). The other 51 were
-> approved from **this set's drawings, with the checker's answers** (visitor 17, guest 11, host 14, supplier 6, admin 3; Appendix C names
-> one guest screen twice, which makes 182). **D-M7 is yes**: *"Yes, one Documents page."* And: *"Remember the background for dark mode has a theme."*
-> Nine frames differ from their answer; they are marked **"Redraw to the answer"** and are not redrawn yet.
+> **182 drawn · 2 sets owner-approved · the rest provisional.**
+> **Owner, 6 Dec:** *"i only used your recommendation but i never read them."* So the 6 Dec approvals recorded in report § 8.6 are
+> **not reviewed approvals**. On every board they read **"Provisional · recommendation accepted, not yet reviewed by the owner"**, and
+> each answer is labelled the **checker's recommendation**. Two sets are the owner's own pick and stay "Approved 6 Dec":
+> **batch 2** (five hub and guest pages, "as drawn") and **D-M7** (one Documents page). Report § 8.7 lists what the owner should read first.
+>
+> In numbers: all 182 old pages have a drawing. 104 were approved before 6 Dec and are unchanged. 5 are owner-approved (batch 2).
+> 73 are provisional: 21 from older drawings and 52 names from this set's drawings (51 screens; Appendix C names one twice).
+> Nine frames differ from their answer; they are marked "Redraw to the answer" and are not redrawn.
+> Also from the owner that day: *"Remember the background for dark mode has a theme."*
 
 Open the five `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
 Every board has one switch: **Target · Today · Notes**.
 
 ## The old pages, drawn: supplier, host, guest, visitor
 
-| Board | Screens | Approved 6 Dec, from an older drawing | Approved 6 Dec, from this set with the answers | To redraw to the answer | Questions answered |
-|---|---|---|---|---|---|
-| `draw-supplier.html` | 7 | 1 | 6 | 0 | 9 of 9 |
-| `draw-host.html` | 39 | 25 | 14 | 3 | 23 of 23 |
-| `draw-guest.html` | 11 | 0 | 11 | 2 | 9 of 9 |
-| `draw-visitor.html` | 17 | 0 | 17 | 1 | 12 of 12 |
-| `draw-admin.html` | 3 | 0 | 3 | 3 | 15 of 15 |
-| All | 77 | 26 | 51 | 9 | 68 of 68 |
+| Board | Screens | Owner-approved 6 Dec (batch 2) | Provisional, from an older drawing | Provisional, from this set | To redraw to the answer | Questions with a recommendation |
+|---|---|---|---|---|---|---|
+| `draw-supplier.html` | 7 | 0 | 1 | 6 | 0 | 9 of 9 |
+| `draw-host.html` | 39 | 5 | 20 | 14 | 3 | 23 of 23 |
+| `draw-guest.html` | 11 | 0 | 0 | 11 | 2 | 9 of 9 |
+| `draw-visitor.html` | 17 | 0 | 0 | 17 | 1 | 12 of 12 |
+| `draw-admin.html` | 3 | 0 | 0 | 3 | 3 | 15 of 15 |
+| All | 77 | 5 | 21 | 51 | 9 | 68 of 68 |
 
-Every question on the boards now shows its answer from report § 8.6. The questions were 95: the 26 screens approved from older
-drawings lost theirs (40), D-M7 answered one, and one line on `/our-story` was a note, not a question. That leaves 53 on the first four boards, and the admin board adds 15: 68, all answered.
+Every question on the boards shows the **checker's recommendation** from report § 8.6. The owner accepted these without reading
+them, so none is a reviewed answer. The questions were 95: the 26 screens with older drawings lost theirs (40), D-M7 answered one, and
+one line on `/our-story` was a note, not a question. That leaves 53 on the first four boards, and the admin board adds 15: 68.
 
-- **The last open question is answered:** on `/pricing/plan` the owner picked "Drop the old-way block". The quiz ends on the plan, its
-  price from the catalog and one button. The drawing had already left that block out.
-- **Three answers say "read from the live setting (W5), not assumed"** (the guest gift page switch, the live-stream switch, the old
-  six-step wizard flag). They are shown as that answer; nothing is decided by the drawing.
+- **`/pricing/plan`:** the recommendation is to drop the old-way block, so the quiz ends on the plan, its price from the catalog and one
+  button. The drawing had already left that block out.
+- **Three recommendations say "read from the live setting (W5), not assumed"** (the guest gift page switch, the live-stream switch, the old
+  six-step wizard flag). They are shown as that; nothing is decided by the drawing.
 
-### Approved 6 Dec, from this set's drawings, with the answers
+### Provisional: this set's drawings, with the checker's recommendations
 
-| Person | Owner picked | Screens |
+| Person | The recommendation the owner accepted | Screens |
 |---|---|---|
 | Visitor | "Approve all 17, my answers" | 17 |
 | Guest | "Approve all 11, my answers" | 11 |
@@ -51,12 +57,13 @@ drawings lost theirs (40), D-M7 answered one, and one line on `/our-story` was a
 | Supplier | "Approve 6, my answers" | 6 |
 | Admin | "Approve all 3, my answers" | 3 |
 
-Each of these is tagged **"Approved 6 Dec"** on its board, and each question is replaced by its answer. Where an answer differs from
-the frame, **the answer wins**; the frame was not changed.
+Each of these is tagged **"Provisional · recommendation accepted, not yet reviewed by the owner"** on its board, and each question
+shows the checker's recommendation. The frames were not changed.
 
-**Nine frames differ from their answer.** Each is marked "Redraw to the answer" and is **not redrawn yet**:
+**Nine frames differ from their answer.** Each is marked "Redraw to the answer" and is **not redrawn**. None should be redrawn until
+the owner has read the recommendation:
 
-| Screen | The answer |
+| Screen | The checker's recommendation |
 |---|---|
 | Sponsors `/dashboard/[eventId]/sponsors` | A filter on the one guest list (25 Nov rule), not a third Guests · Seats choice |
 | Documents `/dashboard/[eventId]/documents` | Folds into Today, not Suppliers |
@@ -71,30 +78,33 @@ the frame, **the answer wins**; the frame was not changed.
 The controller's count was six; the three admin frames are marked too, because their answers also differ from what is drawn.
 I did not check every other answer against its frame.
 
-The site map follows the answers: Documents and its three sections now sit under Today, and Guest columns is held under Hub.
+The site map follows the recommendations, each labelled provisional beside its row: Documents and its three sections sit under Today,
+and Guest columns is held under Hub. If the owner decides otherwise, those rows move back.
 
-### Approved 6 Dec, from their older drawings (report § 8.6)
+### The 26 older drawings (report § 8.6): batch 2 approved, the rest provisional
 
-Each of these is tagged on its board **"Approved 6 Dec · from"** with the older file. This set's own frame for it stays **as reference only**,
-and where the two differ the approved drawing wins. The approval rows are in report § 8.6 on `origin/audit/consolidation-2026-12-06`;
-the controller adds them to the corpus `DECISION_LOG.md`.
+Each of these names its older file on its board. This set's own frame for it stays **as reference only**, and where the two differ the
+older drawing wins. **Batch 2 is the owner's own pick and is tagged "Approved 6 Dec".** Batches 1, 3 and 4 were the checker's
+recommendation, accepted without reading: they are tagged provisional. The rows are in report § 8.6 on
+`origin/audit/consolidation-2026-12-06`.
 
-| Batch | Owner picked | Pages | Approved drawing (`prototypes/…`) |
+| Batch | Picked | Pages | Drawing (`prototypes/…`) |
 |---|---|---|---|
-| 1 | "Approve all 11" | Kept alive `alaala` · Story Assignments `alaala/assignments` · Photos to Drive `studio/photo-delivery` · Thank-You Video `memories/thank-you` · Playlist `studio/playlist` · Live stream `studio/live-studio-control` · its setup, venue check and cameras `studio/panood/setup`, `…/setup/venue-check`, `studio/panood/cameras` · Memory lane `live` · Shared code `studio/papic/crew` | `event_pages_memories_doors_2026-11-16/` |
-| 2 | "Approve all 5 as drawn" | Requests `guests/claims` · Invite guests `guests/invite` · Invitation `invitation` · Save the Date `studio/save-the-date` · Living hero `website/living-hero` | `event_pages_hub_doors_2026-11-17/` |
-| 3 | "Approve all 4" | Supplier contracts `contracts` · Disputes `disputes` · Import guests `guests/import` · Your services `orders` | `event_pages_suppliers_doors_2026-11-16/` · `event_pages_guests_doors_2026-11-16/` · `event_dashboard_clean_2026-11-16/` ("Your services, opened") |
-| 4 | "Approve all 5 fixes" | Find your date `date-selection` (§ 2) · Souvenirs `guests/souvenirs` (§ 3) · Paperwork `paperwork` (§ 5) · the seating chart and walkthrough `seating/chart`, `seating/walkthrough` (§ 8) · supplier Deep Search `/vendor-dashboard/deep-search` (B5) | `final-check-area-2_2026-11-25/` · `final-check-area-5_2026-11-25/` |
+| 1 · provisional | "Approve all 11" | Kept alive `alaala` · Story Assignments `alaala/assignments` · Photos to Drive `studio/photo-delivery` · Thank-You Video `memories/thank-you` · Playlist `studio/playlist` · Live stream `studio/live-studio-control` · its setup, venue check and cameras `studio/panood/setup`, `…/setup/venue-check`, `studio/panood/cameras` · Memory lane `live` · Shared code `studio/papic/crew` | `event_pages_memories_doors_2026-11-16/` |
+| 2 · **approved, the owner's own pick** | "Approve all 5 as drawn" | Requests `guests/claims` · Invite guests `guests/invite` · Invitation `invitation` · Save the Date `studio/save-the-date` · Living hero `website/living-hero` | `event_pages_hub_doors_2026-11-17/` |
+| 3 · provisional | "Approve all 4" | Supplier contracts `contracts` · Disputes `disputes` · Import guests `guests/import` · Your services `orders` | `event_pages_suppliers_doors_2026-11-16/` · `event_pages_guests_doors_2026-11-16/` · `event_dashboard_clean_2026-11-16/` ("Your services, opened") |
+| 4 · provisional | "Approve all 5 fixes" | Find your date `date-selection` (§ 2) · Souvenirs `guests/souvenirs` (§ 3) · Paperwork `paperwork` (§ 5) · the seating chart and walkthrough `seating/chart`, `seating/walkthrough` (§ 8) · supplier Deep Search `/vendor-dashboard/deep-search` (B5) | `final-check-area-2_2026-11-25/` · `final-check-area-5_2026-11-25/` |
 
 Host addresses above sit under `/dashboard/[eventId]/`.
 
 - **One thing for the controller, from § 8.6:** the approved Invitation page keeps its own "Your monogram" editor and the words
   "Your invitation site". Both clash with `docs/brand.md`. It is flagged on the board and must be reconciled before the build.
 
-### Admin: the last three, drawn and approved (`draw-admin.html`)
+### Admin: the last three, drawn (`draw-admin.html`), provisional
 
 Owner, 6 Dec, through the controller: draw the 3 admin screens; the other 65 old admin screens were already covered by approved drawings.
-The owner approved the three the same day, *"Approve all 3, my answers"*, and each of the 15 questions now shows its answer.
+The same day the owner accepted the recommendation *"Approve all 3, my answers"* without reading, so the three are provisional. Each of
+the 15 questions shows the checker's recommendation.
 
 | Screen | Drawn as | Questions |
 |---|---|---|
@@ -106,10 +116,10 @@ The owner approved the three the same day, *"Approve all 3, my answers"*, and ea
 - **Each shows full, empty and "Couldn't read",** at 390 and at 1280, light and dark: 12 frames a screen.
 - **The frame is the approved admin one** (five tabs 13 Nov, Focus | Full in the top bar 14 Nov, the 17 Nov regroup) in the house admin look:
   monochrome, and no glow in dark. All 18 dark frames were measured: none paints a glow.
-- **Where the drawing changes a control's form, the board asked, and the answer was yes each time:** the six dispute outcomes become one
+- **Where the drawing changes a control's form, the board asked, and the checker recommended yes each time:** the six dispute outcomes become one
   dropdown; "Take ownership" becomes the head's main button; the flags and the sections become folds; the map's search becomes an icon
   and its own colours go.
-- **Found while reading the pages, now ruled for the build:** a change order's amount goes through `lib/php.ts`; the page says "supplier";
+- **Found while reading the pages; the checker's recommendation for the build:** a change order's amount goes through `lib/php.ts`; the page says "supplier";
   an unreadable flag says "Couldn't read this flag" in place; the dispute record is titled "Dispute"; the map is named "Screens map" and
   shows every entity type, grouped.
 - Not drawn: the entity map's Joints and Fields views, its search results, its audit-finding card and the rows of a table.
@@ -118,9 +128,9 @@ The owner approved the three the same day, *"Approve all 3, my answers"*, and ea
 
 Contracts, paperwork and orders stop being pages of their own. Each is a **section of Documents** (`/dashboard/[eventId]/documents`), and
 its old address forwards to that section, 301, one hop. On `draw-host.html` they are shown together under "Today › Documents";
-on `host.html` and `old-pages.html` the three rows sit under Documents, marked Merge. The three sections are approved from their older
-drawings. The Documents page itself is approved from this set's drawing, and by its answer it folds into Today, not Suppliers: its
-frame still shows it over Suppliers and is marked "Redraw to the answer".
+on `host.html` and `old-pages.html` the three rows sit under Documents, marked Merge. D-M7 itself is the owner's own pick and stays approved. The
+drawings of the three sections and of the Documents page are provisional. By the checker's recommendation Documents folds into Today,
+not Suppliers: its frame still shows it over Suppliers and is marked "Redraw to the answer".
 `SITE.draft.md` still lists the three as KEEP, so the per-area counts are unchanged.
 
 ### Dark mode, checked against the house dark standard
@@ -151,10 +161,9 @@ Every dark frame on the four boards was measured in Chromium: the page colour, a
   - Supplier: the new-card screen is drawn as the one-form maker; behind a flag the app can still show the older six-step wizard.
   - Visitor: the three quiz questions on `/pricing/plan` are a proposal (E1 asks for at most three). `/v/[slug]/booth` 404s while its
     flag is off and only its Back is drawn. `/our-story` is drawn as `/about`, which it forwards to.
-- All 74 read "Approved 6 Dec 2026" on `old-pages.html`: 26 with the older file, 48 with a link to this set's board.
-  Its tallies say 49, not 48, for this set: Appendix C names the crew join link twice, so that one screen is counted twice
-  (182 names: 179 with an approved drawing, 3 without).
-  Still to do: the 9 redraws.
+- On `old-pages.html` the five batch 2 pages read "Approved 6 Dec 2026"; the other 6 Dec rows read "Provisional", with the older file
+  or a link to this set's board. Its tallies count 182 names: 104 approved before 6 Dec, 5 owner-approved, 73 provisional.
+  Still to do: the owner's own review (report § 8.7 says what to read first), then the 9 redraws.
 
 
 ## What each board shows
@@ -178,8 +187,8 @@ W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
 
 ## Still old, no approved drawing
 
-**None is left.** After the approvals of 6 Dec all 182 Appendix C screens have an approved drawing, so the list below is empty.
-It is generated by the build and fills again if a screen loses its drawing.
+**Every screen now has a drawing, but 73 of them are provisional**, not reviewed approvals (see the top of this file). The generated
+list below is empty because it lists only screens with no drawing to build from.
 Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
 a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
 The full list, with the screens that are already drawn, is `old-pages.html`.
@@ -274,13 +283,22 @@ wider than the screen outside a frame strip, no console error, no outside reques
 | Q-F4 password | 24 Nov: Google · Apple · "Use email" with a password |
 | Q-F6 quote amount | 21 Nov: quotes are built from service cards |
 | Q-H5 one Documents page (D-M7) | 6 Dec: yes. Contracts, paperwork and orders are sections of Documents; each old address forwards there |
-| Where Documents opens | 6 Dec: under Today, not Suppliers |
-| Sponsors | 6 Dec: a filter on the one guest list, not a third Guests · Seats choice |
-| Guest columns | 6 Dec: not drawn or built while its switch and the privacy control are off; under Hub when they come on |
-| The 68 questions on the five draw boards | 6 Dec: all answered in report § 8.6; each answer is printed under its question |
-| The pricing quiz's old-way block | 6 Dec: dropped. The quiz ends on the plan, its price and one button |
-| Admin dispute record | 6 Dec: titled "Dispute"; says "supplier"; an unreadable flag is said in place |
-| The admin map | 6 Dec: named "Screens map"; shows every entity type, grouped |
+
+## Provisional: recommendations accepted on 6 Dec, not yet reviewed by the owner
+
+These are **not rulings**. The owner accepted the checker's recommendation without reading (report § 8.6). Report § 8.7 lists the ones
+to read first.
+
+| Topic | The checker's recommendation |
+|---|---|
+| Where Documents opens | Under Today, not Suppliers |
+| Sponsors | A filter on the one guest list, not a third Guests · Seats choice |
+| Guest columns | Not drawn or built while its switch and the privacy control are off; under Hub when they come on |
+| Manpower | A view under Suppliers; the host types what they pay their own crew, read by the one budget reader |
+| The 68 questions on the five draw boards | Each recommendation is printed under its question |
+| The pricing quiz's old-way block | Dropped. The quiz ends on the plan, its price and one button |
+| Admin dispute record | Titled "Dispute"; says "supplier"; an unreadable flag is said in place |
+| The admin map | Named "Screens map"; shows every entity type, grouped |
 
 ## Questions still open (yes or no)
 
@@ -299,6 +317,7 @@ wider than the screen outside a frame strip, no console error, no outside reques
 
 ## Status
 
-The home designs shown here were approved before this set. On 6 Dec the owner approved the drawing of every remaining old page, so all
-182 have one (report § 8.6; the rows wait to be added to the corpus `DECISION_LOG.md` by the controller). Still open: nine frames to
-redraw to their answer, and the owner's yes on the address map, the forwards and each D-W line.
+**182 drawn · 2 sets owner-approved · the rest provisional.** The home designs shown here were approved before this set, and so were
+104 of the old pages. Batch 2 and D-M7 are the owner's own picks of 6 Dec. The other 73 old-page drawings are provisional:
+recommendation accepted, not yet reviewed by the owner. Still open: the owner's own review (report § 8.7), nine frames to redraw to
+their answer once reviewed, and the owner's yes on the address map, the forwards and each D-W line.

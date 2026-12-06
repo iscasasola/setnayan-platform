@@ -1,4 +1,5 @@
-// Owner, 6 Dec, in the controller's session: the 48 drawings of this set that waited are approved, with the checker's answers.
+// The checker's recommendations on this set's drawings. The owner accepted them on 6 Dec, then said:
+// "i only used your recommendation but i never read them." So every one is PROVISIONAL, not a reviewed approval.
 // Source: report § 8.6 on origin/audit/consolidation-2026-12-06 @ b905ec377 (rows: visitor 17, guest 11, host 14, supplier 6, admin 3, and the pricing quiz).
 // ANSWERS[url] = one entry per question of that screen, in the question's order. null = § 8.6 gives no answer to it.
 // A string that starts with "note:" marks a line that was never a question.

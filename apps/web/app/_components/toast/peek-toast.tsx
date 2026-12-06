@@ -100,6 +100,11 @@ export const PEEK_TOAST_TONE: Readonly<Record<PeekToastTone, string>> = {
   note: 'bg-white text-ink ring-1 ring-inset ring-ink/15 dark:bg-raised',
 };
 
+/** The toast's mark, and the small pill its one action ("Undo", "Try again") is drawn as. */
+export const PEEK_TOAST_MARK = 'h-[18px] w-[18px] flex-none';
+export const PEEK_TOAST_ACTION_PILL =
+  'sn-press sn-hit pointer-events-auto inline-flex !h-[34px] !min-h-0 flex-none items-center rounded-full bg-white px-3.5 text-[13px] font-bold text-ink dark:bg-raised';
+
 export type PeekToastAction = { label: string; onPress: () => void };
 
 export function PeekToast({
@@ -158,15 +163,15 @@ export function PeekToast({
         data-leaving={leaving ? '' : undefined}
         className={`${PEEK_TOAST_MOTION} ${PEEK_TOAST_PILL} ${PEEK_TOAST_TONE[tone]}${action ? ' !pl-[18px] !pr-2' : ''}`}
       >
-        <Mark aria-hidden className="h-[18px] w-[18px] flex-none" strokeWidth={2.4} />
+        <Mark aria-hidden className={PEEK_TOAST_MARK} strokeWidth={2.4} />
         <span className={PEEK_TOAST_WORDS}>{children}</span>
         {action ? (
-          <button type="button" onClick={action.onPress} {...hold} data-peek-toast-action="" className="sn-press sn-hit pointer-events-auto inline-flex !h-[34px] !min-h-0 flex-none items-center rounded-full bg-white px-3.5 text-[13px] font-bold text-ink dark:bg-raised">
+          <button type="button" onClick={action.onPress} {...hold} data-peek-toast-action="" className={PEEK_TOAST_ACTION_PILL}>
             {action.label}
           </button>
         ) : null}
         {tone === 'bad' && onRetry ? (
-          <button type="button" onClick={onRetry} data-peek-toast-retry="" className="sn-press sn-hit pointer-events-auto inline-flex !h-[34px] !min-h-0 flex-none items-center rounded-full bg-white px-3.5 text-[13px] font-bold text-ink dark:bg-raised">
+          <button type="button" onClick={onRetry} data-peek-toast-retry="" className={PEEK_TOAST_ACTION_PILL}>
             Try again
           </button>
         ) : null}

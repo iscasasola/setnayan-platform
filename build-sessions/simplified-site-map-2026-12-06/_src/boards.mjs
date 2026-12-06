@@ -7,6 +7,7 @@ import * as F from './frames.mjs';
 import { shot, mini, placeholder } from './approved.mjs';
 import { oldPages, TIER } from './old.mjs';
 import { ANSWERS, PICKED, REDRAW, REMOVED, OWNER_SAID } from './answers.mjs';
+import { prototype } from './prototype.mjs';
 
 const site = readSite();
 const placed = Object.fromEntries(Object.entries(AREA_OF).map(([k, a]) => [k, placeArea(site, a)]));
@@ -538,6 +539,7 @@ ${section('What it adds up to', 'From § 8.3. The right column is the audit\'s e
 <tr><td>Redirect homes</td><td>3 (config, middleware maps, stub pages)</td><td>1 list, and a generated SITE.md</td></tr>
 <tr><td>Feature flags</td><td>48 modules</td><td>only real plan gates, in the plan files</td></tr>
 <tr><td>Screens to draw</td><td>about 26 drawings (§ 7)</td><td>the same 26: simpler, not more</td></tr></tbody></table></div>`)}
+${section('The prototype', 'Owner, 6 Dec: <i>"I think you missed the idea. We want to simplify the app."</i> The plan is now report § 9: keep, remove, include, build. The old-page boards and the demo board below are parked, not used.', `<div class="idx"><a href="prototype.html"><b>The simplified app, clickable</b><i>prototype.html</i><span>One phone · User · Host · Supplier · Admin · every old page opens on top of its tab · awaiting the owner's OK</span></a></div>`)}
 ${section('The boards', `<b>${TALLY_LINE}.</b> Owner, 6 Dec: <i>"i only used your recommendation but i never read them."</i> The owner's own rulings are batch 2 (five hub and guest pages, "as drawn"), D-M7 (one Documents page), "remove pricing quiz" (<code>/pricing/plan</code> forwards to <code>/pricing</code>) and the Papic demo (it stays, with 5 demo credits; its photos are not saved). Every other 6 Dec approval is provisional: recommendation accepted, not yet reviewed by the owner. Drawings approved before 6 Dec are unchanged.`, `<div class="idx">
 ${DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name]) => `<a href="draw-${key}.html"><b>${name}: old pages, drawn</b><i>draw-${key}.html</i><span>${drawn[key].length} screens${PICKED[key] ? (key === 'host' ? ', 5 owner-approved, the rest provisional' : key === 'visitor' ? ', provisional; the pricing quiz is removed' : ', provisional') : ' for the owner\'s OK'}</span></a>`).join('')}
 <a href="old-pages.html"><b>Pages still old</b><i>old-pages.html</i><span>The main job: every old screen and what is left to draw</span></a>
@@ -701,4 +703,4 @@ function demosBoard() {
 }
 export const drawBoards = DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name, fam]) => () => drawBoard(key, name, fam));
 
-export const boards = [index, oldBoard, ...drawBoards, demosBoard, visitor, guest, host, supplier, coordinator, admin, flows];
+export const boards = [index, prototype, oldBoard, ...drawBoards, demosBoard, visitor, guest, host, supplier, coordinator, admin, flows];

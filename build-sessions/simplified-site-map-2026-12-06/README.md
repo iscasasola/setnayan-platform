@@ -1,6 +1,40 @@
 # Simplified site map · 6 Dec 2026 · DRAWINGS (not yet approved)
 
 > **PARKED, NEVER MERGE.** Drawings only. No app code is touched, nothing is deleted.
+
+> **Start here: `prototype.html`, the simplified app, clickable.** Owner, 6 Dec: *"I think you missed the idea. We want to simplify the
+> app."* then *"You will create a prototype?"* The plan is now report § 9 (keep · remove · include · build). The old-page boards and the
+> demo board below are **parked, not used**: an old page is not redrawn, it opens as a panel on its main page or becomes a forward.
+
+## The prototype (`prototype.html`) · awaiting the owner's OK
+
+One 390 px phone with a switcher on top: **User · Host · Supplier · Admin**, and a Dark button.
+
+- **Main pages are the approved drawings**, shown as pictures from `_src/approved/` with their own bars cut off (the prototype's bars
+  do that job). Nothing is redrawn and nothing is invented.
+  - User: the front page → Sign in → the guest Event Hub; My Home once signed in.
+  - Host: My Home (Home · People · Memories · Discover) → the event's five tabs Today · Guests · Suppliers · Hub · Memories, with chat on the top bar.
+  - Supplier: Today · Clients · Service cards · Shop · Portfolio, with chats and the photo menu.
+  - Admin: Focus | Full in the top bar; Work · Money · People · Catalogue · Insights; Setup under the photo.
+- **The point it shows:** every old page of report § 9.3 "Include" opens **on top of its tab**, as a panel (half height) or a full
+  tool, and closes back to the same tab. The doors sit in a dashed box above each picture; that box is prototype scaffolding, not
+  part of the page. Back from an event goes to My Home.
+- **Panels:** most list what they hold as words. These show an approved drawing: the quote in chat, Hub › Tools, the Service cards
+  settings, Chat (host and supplier), the supplier's photo menu, Sign in, Start an event and the guest's Me.
+- **No price is typed.** A dashed slot marks an amount that is read. Amounts inside a picture are the approved drawing's own sample data.
+- **Dark** puts the family glow on the top block: terracotta for the host, Luminous Blue Hour for the supplier, monochrome with no
+  glow for admin. Public pages and the guest Event Hub stay light. A picture with no dark frame stays light.
+- **Left out, by the owner's word:** the pricing quiz, the Papic pop-up and the separate demo pages.
+- **Said plainly:**
+  - A picture is not live: taps inside it do nothing.
+  - Today is held as a dark frame only, so in light it shows a note instead of the picture.
+  - No capture is held for My Home › Memories or for admin People, Catalogue and Insights; those tabs show their doors and a note.
+  - The controller's examples of filled panels (Budget, Seats, a client's event) are words here: I hold no approved capture of them.
+  - It uses a small inline script for the taps (the boards use none). There is still no outside request.
+- **Checked in Chromium:** all 22 screens reached by a tap, all 86 panels opened and closed back to their own tab, no console error,
+  no outside request, no sideways scroll at 390 or 1280.
+- **Two questions for the owner** are at the bottom of the page: the panel-or-full-screen rule, and seat, gifts and venue opening on
+  top of the guest Event Hub.
 > Owner, 5 Dec: *"we want to simplify the whole website."* Owner to the controller: *"have fable draw the simplified site map."*
 > **Owner's correction, 6 Dec, on the first version:** *"we already have a design for today. and the other menus."*
 > **Owner, 5 Dec, twice more:** *"most of the initial pages are already simplified but still useful and has an easy way to navigate."* ·

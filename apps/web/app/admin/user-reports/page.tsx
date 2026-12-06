@@ -2,7 +2,7 @@ import { articleHref } from '@/lib/journal-move';
 import { InfoTip } from '@/app/_components/info-tip';
 import { PillLink, PillTrack } from '@/app/_components/pill-track';
 import { Eye, EyeOff, UserX, ArrowUpRight, Check, X } from 'lucide-react';
-import { ActionButton } from '@/components/action-button';
+import { actionButtonClass } from '@/components/action-button-class';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -15,6 +15,8 @@ import { SubmitButton } from '@/app/_components/submit-button';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { formatCount } from '@/lib/format-number';
+import { EmptyState } from '@/app/_components/states/empty-state';
+import { TOPIC_ICON } from '@/lib/topic-icons';
 export const metadata = { title: 'User reports · Admin' };
 export const dynamic = 'force-dynamic';
 
@@ -450,9 +452,7 @@ export default async function AdminUserReportsPage({
       )}
 
       {listError ? null : rows.length === 0 ? (
-        <p className="rounded-md border border-ink/10 bg-white/70 px-4 py-3 text-sm text-ink/65">
-          No reports in this view.
-        </p>
+        <EmptyState Icon={TOPIC_ICON.report} title="No reports in this view" blurb="A report filed by anyone, or a hold Setnayan files, lands here." />
       ) : (
         <ul className="space-y-3">
           {rows.map((r) => {
@@ -544,7 +544,7 @@ export default async function AdminUserReportsPage({
                                 </a>
                               </>
                             ) : (
-                              <span className="text-ink/50"> · no longer published</span>
+                              <span className="text-ink/50">{chap.held ? ' · held, not shown yet' : ' · no longer published'}</span>
                             )}
                           </>
                         ) : (
@@ -610,7 +610,7 @@ export default async function AdminUserReportsPage({
                     );
                   })()}
                   {r.details && (
-                    <p className="rounded-md border border-ink/10 bg-white/70 px-3 py-2 text-sm text-ink/70">
+                    <p className="sn-tile text-sm text-ink/70">
                       “{r.details}”
                     </p>
                   )}
@@ -629,7 +629,9 @@ export default async function AdminUserReportsPage({
                         <form action={resolveReport}>
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="show" />
-                          <ActionButton tone="ok" main icon={<Eye />} label="Show it" type="submit" />
+                          <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Showing…">
+                            <Eye aria-hidden strokeWidth={2} /> <span className="lbl">Show it</span>
+                          </SubmitButton>
                         </form>
                       ) : null}
                       {r.target_type === 'photo' && (
@@ -637,10 +639,10 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 bg-white/70 px-3 py-1.5 text-xs font-medium text-ink/80 hover:bg-ink/[0.04]"
+                            className={actionButtonClass('danger')}
                             pendingLabel="Hiding…"
                           >
-                            <EyeOff aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Hide content
+                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Hide content</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -654,10 +656,10 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 bg-white/70 px-3 py-1.5 text-xs font-medium text-ink/80 hover:bg-ink/[0.04]"
+                            className={actionButtonClass('danger')}
                             pendingLabel="Removing…"
                           >
-                            <EyeOff aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Take the article down
+                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the article down</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -666,10 +668,10 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 bg-white/70 px-3 py-1.5 text-xs font-medium text-ink/80 hover:bg-ink/[0.04]"
+                            className={actionButtonClass('danger')}
                             pendingLabel="Removing…"
                           >
-                            <EyeOff aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Take the reply down
+                            <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the reply down</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -681,10 +683,10 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="block" />
                           <SubmitButton
-                            className="inline-flex items-center gap-1.5 rounded-md border border-terracotta/30 bg-terracotta/5 px-3 py-1.5 text-xs font-medium text-terracotta-700 hover:bg-terracotta/10"
+                            className={actionButtonClass('danger')}
                             pendingLabel="Blocking…"
                           >
-                            <UserX aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Block uploader
+                            <UserX aria-hidden strokeWidth={2} /> <span className="lbl">Block uploader</span>
                           </SubmitButton>
                         </form>
                       )}
@@ -692,10 +694,10 @@ export default async function AdminUserReportsPage({
                         <input type="hidden" name="report_id" value={r.report_id} />
                         <input type="hidden" name="action" value="escalate" />
                         <SubmitButton
-                          className="inline-flex items-center gap-1.5 rounded-md border border-warn-300 bg-warn-50 px-3 py-1.5 text-xs font-medium text-warn-900 hover:bg-warn-100"
+                          className={actionButtonClass('warn')}
                           pendingLabel="Escalating…"
                         >
-                          <ArrowUpRight aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Escalate
+                          <ArrowUpRight aria-hidden strokeWidth={2} /> <span className="lbl">Escalate</span>
                         </SubmitButton>
                       </form>
                       {r.reason === 'names_a_supplier' ? null : (
@@ -703,10 +705,10 @@ export default async function AdminUserReportsPage({
                         <input type="hidden" name="report_id" value={r.report_id} />
                         <input type="hidden" name="action" value="dismiss" />
                         <SubmitButton
-                          className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink/60 hover:bg-ink/[0.04]"
+                          className={actionButtonClass('neutral', { quiet: true })}
                           pendingLabel="Dismissing…"
                         >
-                          <X aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Dismiss
+                          <X aria-hidden strokeWidth={2} /> <span className="lbl">Dismiss</span>
                         </SubmitButton>
                       </form>
                       )}

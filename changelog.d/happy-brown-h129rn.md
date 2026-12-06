@@ -77,4 +77,12 @@ Migration `20271384112618_articles_wait_for_a_reply_and_five_minute_edits.sql` (
 - The staging-apply check compares `platform_settings` as migrated (the replay's test allowance for posts is not a migration's).
 - The FK-behaviour map lists the four new per-person article tables (all CASCADE on account delete).
 
+### Admin › User reports, drawn in a browser (6 Dec)
+
+The page was drawn against a stand-in database with a held reply, a held Anonymous article and a reported reply. Three things were wrong and are fixed:
+
+- **Unreadable buttons in dark mode.** The take-down, block, escalate and dismiss buttons were hand-styled white boxes. They are now the shipped `SubmitButton` with the house button class for their meaning: danger, warn and quiet. "Show it" got the same pending lock ("Showing…").
+- **The reporter's words** sit in a house tile, not a white box.
+- **A held article** now reads "held, not shown yet", not "no longer published". The empty view uses `EmptyState`.
+
 SPEC IMPACT: The owner's comment rule replaces the reply half of decision 4 of the approved drawing; recorded as a DECISION_LOG row (Setnayan-specs PR #76). Everything else builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The post-limit numbers and the reviewer of held comments are asked in the PR, not decided here.

@@ -40,7 +40,7 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   [`/dashboard/${EID}/design`, MORE],
   [`/dashboard/${EID}/today`, `/dashboard/${EID}`],
   [`/dashboard/${EID}/studio/animated-monogram`, `/dashboard/${EID}/monogram`],
-  [`/dashboard/${EID}/website/launch`, `/dashboard/${EID}/website/editor`],
+  [`/dashboard/${EID}/website/launch`, `/dashboard/${EID}/launch`], // one hop since 6 Dec 2026
   ['/admin/refinements', '/admin/categories'],
   // "Categories & event types" (2026-10-02) — the six doors it replaced.
   ['/admin/taxonomy/aliases', '/admin/categories?show=words'],

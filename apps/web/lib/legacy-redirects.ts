@@ -57,7 +57,7 @@ const EVENT_SCOPED: readonly (readonly [from: string, to: string])[] = [
   ['design', MORE_MENU],
   ['today', ''], //                           retired 2026-06-03 → the event hub
   ['studio/animated-monogram', 'monogram'], // retired 2026-06-25
-  ['website/launch', 'website/editor'], //    retired 2026-07-25
+  ['website/launch', 'launch'], //            retired 2026-07-25; straight to the Maker (website/editor forwards there)
   // 🧭 The full-page More Services (owner 2026-10-02, tracker d1: "remove the
   // old page — the More menu is the one place; old links forward"). `/suite`
   // was the page; `/studio` was its predecessor and had redirected to it.

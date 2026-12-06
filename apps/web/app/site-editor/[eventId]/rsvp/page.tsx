@@ -19,5 +19,5 @@ export default async function RetiredSiteEditorRoute({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/dashboard/${eventId}/website/editor`);
+  redirect(`/dashboard/${eventId}/launch`); // one hop (consolidation audit 6 Dec): website/editor forwarded again
 }

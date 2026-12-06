@@ -7,5 +7,5 @@ import { redirect } from 'next/navigation';
  * (imported by the hub's checklist tab); only the page moved.
  */
 export default function NpcReadinessRedirect() {
-  redirect('/admin/data-privacy?tab=checklist');
+  redirect('/admin/business?view=privacy&tab=checklist'); // one hop (6 Dec 2026): /admin/data-privacy forwards there
 }

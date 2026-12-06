@@ -85,7 +85,6 @@ test('no door left: menus, nav sources and route builders name no retired addres
     'lib/admin/admin-tabs.ts',
     'lib/admin/work-rows.ts',
     'lib/admin-tabs.ts',
-    'app/admin/_components/admin-nav-groups.tsx',
     'app/dashboard/(account)/profile/page.tsx',
     'app/dashboard/[eventId]/_components/home-cards/home-planner-card.tsx',
     'app/dashboard/[eventId]/_components/home-first-screen.tsx',

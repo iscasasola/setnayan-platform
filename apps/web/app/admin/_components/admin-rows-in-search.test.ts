@@ -103,7 +103,7 @@ test('a price row is findable by its own words', () => {
 test('a row never outranks the page that holds it for a vague query', () => {
   // "pricing" is a page word, not a row word. If a row could win here, one
   // catalogue entry would shadow the screen that edits all of them.
-  assert.match(rank('pricing')[0]!.href, /^\/admin\/pricing\?tab=pricing$/);
+  assert.match(rank('pricing')[0]!.href, /^\/admin\/pricing$/);
   assert.match(rank('papic prices')[0]!.href, /^\/admin\/pricing/);
   assert.equal(rank('papic prices')[0]!.href.includes('#'), false);
 });

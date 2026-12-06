@@ -61,7 +61,7 @@ const hero = `<div ${K.go('host:Today')} role="button" ${label(`Open ${S.event}`
 const shopRow = () => a(row({ lead: face(SHOP.n), t: SHOP.n, s: `Your shop · 2 new · ${cardsOn} of ${SHOP.cards.length} cards online`, chev: true }), K.go('sup:Today'));
 const invitedRow = () => a(row({ lead: cover(), t: INVITED.n, s: `${INVITED.date} · You’re invited`, chev: true }), K.open('home-invited'));
 const ownRow = () => a(row({ lead: cover(), t: S.event, s: `${S.dateShort} · ${S.daysToGo} days · ${NEED_YOU} need you`, e: a(ib('ellipsis'), K.open('home-card-menu'), label('More')) }), K.go('host:Today'));
-const askingRow = a(row({ lead: mark('user-plus'), t: `${K.count('home-asking', 'ask')} people are asking to connect`, s: 'People · Needs you', chev: true }), K.go('home:People'));
+const askingRow = a(row({ lead: mark('user-plus'), t: 'Asking to connect', s: 'People · Needs you', eb: K.count('home-asking', 'ask'), chev: true }), K.go('home:People'));
 const NO_MATCH = 'Nothing matches. Events you plan, help with or are invited to show here.';
 // By date: the soonest event is the photo, the shop row is always first under it, then one quiet row per event.
 const yoursByDate = K.list(
@@ -201,7 +201,7 @@ const createBody = `${K.step(
     K.view('home-cr-when', 'A range', `<div class="g2">${K.input({ id: 'home-cr-from', label: 'From', type: 'date' })}${K.input({ id: 'home-cr-to', label: 'To', type: 'date' })}</div>`),
     K.input({ id: 'home-cr-where', label: 'Where', placeholder: 'Search a city or area…' }),
     K.input({ id: 'home-cr-pax', label: 'Guest count', type: 'number' }),
-    `<div class="card rows">${field('Budget feel', K.select({ id: 'home-cr-band', options: BANDS }), 'A rough feel. Add your guest count and we’ll show you the range.')}</div>`,
+    `<div class="card rows">${block('Budget feel', `<div>${K.select({ id: 'home-cr-band', options: BANDS })}</div>${quiet('A rough feel. Add your guest count and we’ll show you the range.')}`)}</div>`,
     TYPES.map(createStep).join(''),
   ),
 )}`;
@@ -257,7 +257,7 @@ const SETTINGS = {
     `<div class="card rows">${field('Meal preference', K.select({ id: 'home-pf-meal', options: ['No default', 'Beef', 'Chicken', 'Fish', 'Vegetarian', 'Vegan', 'Kids', 'No preference'] }))}</div>`,
     K.input({ id: 'home-pf-diet', label: 'Dietary needs / allergies', placeholder: 'halal · nut allergy · …' }),
     `<div class="lab">Personalize your events — optional</div>`,
-    `<div class="card rows">${field('Civil status', K.select({ id: 'home-pf-civil', options: [NOT_SAID, 'Single', 'In a relationship', 'Engaged', 'Married', 'Widowed', 'Separated / annulled'], on: 'Engaged' }))}${field('Religion', K.select({ id: 'home-pf-faith', options: [NOT_SAID, 'Roman Catholic', 'Muslim', 'Iglesia ni Cristo', 'Christian (other)', 'Other / prefer to describe later'] }))}${field('Gender', K.select({ id: 'home-pf-sex', options: [NOT_SAID, 'Female', 'Male'] }))}${K.sw({ label: 'Public birthday and anniversary greetings', on: true })}</div>`,
+    `<div class="card rows">${field('Civil status', K.select({ id: 'home-pf-civil', options: [NOT_SAID, 'Single', 'In a relationship', 'Engaged', 'Married', 'Widowed', 'Separated / annulled'], on: 'Engaged' }))}${block('Religion', `<div>${K.select({ id: 'home-pf-faith', options: [NOT_SAID, 'Roman Catholic', 'Muslim', 'Iglesia ni Cristo', 'Christian (other)', 'Other / prefer to describe later'] })}</div>`)}${field('Gender', K.select({ id: 'home-pf-sex', options: [NOT_SAID, 'Female', 'Male'] }))}${K.sw({ label: 'Public birthday and anniversary greetings', on: true })}</div>`,
     quiet('We store your events, not your documents.'),
   ),
   Privacy: stack(
@@ -292,7 +292,7 @@ const chapter = (n, t, kind, on) => {
   const id = `home-ch-${n}`;
   return K.item(
     `<div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px"><div class="rowf"><div style="flex:1;min-width:0"><b>${t}</b><div class="q">Chapter ${n} · ${kind}</div></div>${a(ib('trash-2'), K.remove('Chapter deleted.'), label(`Delete ${t}`))}</div>
-<div class="rowf"><span class="q" style="flex:1">Who can read this?</span>${K.select({ id, options: AUDIENCE, on, views: id })}</div>
+<div class="q">Who can read this?</div><div>${K.select({ id, options: AUDIENCE, on, views: id })}</div>
 ${AUDIENCE.map((c) => K.view(id, c, quiet(AUDIENCE_NOTE[c]), c === on)).join('')}</div>`,
   );
 };
@@ -319,7 +319,7 @@ ${K.step('home-offer', 1, `<div class="eq">${a(btn('Accept', { icon: 'check' }),
     `<div class="card rows">${field('Type', K.select({ id: 'home-chap-kind', options: ['Wedding', 'Travel', 'Food', 'Lifestyle'] }))}</div>`,
     K.area({ id: 'home-chap-story', label: 'Your story', placeholder: 'Tell it the way you’d tell a friend.', required: true, rows: 4 }),
     K.input({ id: 'home-chap-when', label: 'When did this happen?', type: 'date' }),
-    `<div class="card rows">${field('Which event is this about?', K.select({ id: 'home-chap-ev', options: ['Not about one of my events', PAST.n] }), 'Optional · only events that are over')}</div>`,
+    `<div class="card rows">${block('Which event is this about?', `<div>${K.select({ id: 'home-chap-ev', options: ['Not about one of my events', PAST.n] })}</div>${quiet('Optional · only events that are over')}`)}</div>`,
     quiet('Text and links. No photos or videos. Public posts can appear on Google and in AI answers.'),
     `<div class="eq">${a(btn('Cancel', { icon: 'x' }), K.next(CH, 1))}${a(btn('Create chapter', { icon: 'plus', rank: 'main' }), K.submit(), K.add('home-chapters', 'home-chap-title', 'home-chap-tpl'), 'data-at="end"', K.next(CH, 1), hint('Chapter created.'))}</div>`,
   ),
@@ -342,16 +342,19 @@ const PGROUPS = [['family', 'Family', 'heart'], ['ninong', 'Ninong &amp; Ninang'
 const personId = (p) => `home-person-${key(p.n)}`;
 const askItem = (n) => {
   const k = key(n);
-  return `<div data-item data-s="ask">${K.step(
-    `home-ask-${k}`,
-    1,
-    wrow({
+  return K.item(
+    K.step(
+      `home-ask-${k}`,
+      1,
+      wrow({
       lead: face(n),
       t: n,
       s: `is trying to add you from your ${S.event} event`,
       e: `<div class="rowf"><input type="hidden" id="home-ask-${k}-n" value="${n}">${a(btn('Accept').replace('<span>Accept', `<span id="home-ask-${k}-w">Accept`), label(`Accept ${n}`), K.add('home-people', `home-ask-${k}-n`, 'home-people-tpl'), 'data-at="end"', K.next(`home-ask-${k}`, 2), K.set(`home-ask-${k}-w`, 'Accepted', '', 'done'), hint(`${n} is connected. Find them under No label yet.`))}${a(ib('x'), K.remove(`Declined ${n}`), label(`Decline ${n}`))}</div>`,
-    }),
-  )}</div>`;
+      }),
+    ),
+    { s: 'ask' },
+  );
 };
 const waitItem = (n) => K.item(row({ lead: face(n), t: n, s: 'Waiting for them', e: `<div class="rowf">${a(ib('send'), hint('Sent again.'), label(`Send again to ${n}`))}${a(ib('x'), K.remove(`Your request to ${n} is taken back`), label(`Withdraw ${n}`))}</div>` }));
 const needHead = (word, n, action = '') => `<div class="rowf" style="min-height:48px;padding:6px 14px"><b style="flex:1;min-width:0">${word} <span class="q">${n}</span></b>${action}</div>`;
@@ -506,7 +509,8 @@ const MEM_VIEW = {
   Challenges: none('No challenge photos yet', 'When your guests answer a challenge, the photos gather here, by challenge.'),
   Editorials: stack(
     quiet('The front-page stories for the weddings you host.'),
-    rows(row({ lead: cover(), t: S.event, s: 'Your editorial', e: `<div class="rowf">${st('Draft', 'q')}${a(btn('Edit editorial', { icon: 'pen-line' }), K.go('host:Hub'))}</div>` })),
+    rows(row({ lead: cover(), t: S.event, s: 'Your editorial', e: st('Draft', 'q') })),
+    `<div>${a(btn('Edit editorial', { icon: 'pen-line' }), hint(`This would open the story editor of ${S.eventPlain}`))}</div>`,
   ),
   'Saved suppliers': K.list('home-mem-saved', S.suppliers.filter((s) => s.s !== 'Booked').map(saved), { emptyWord: 'No saved suppliers yet. Save a supplier from the marketplace and it lands here.' }),
 };

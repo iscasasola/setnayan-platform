@@ -9,32 +9,38 @@
 
 ## The prototype (`prototype.html`) · awaiting the owner's OK
 
-One phone, built from the house pieces. **Part 1 is in: the host's event dashboard.** The supplier console, My Home in full, the
-visitor and guest paths, and admin follow in that order.
+One phone, built from the house pieces. **Three parts are in: the host's event dashboard, My Home, and the supplier console.** The
+visitor and guest paths, then admin, follow in that order. A switch above the phone changes the person (Host · Supplier).
 
-- **Five tabs, as shipped and as approved:** Today (3 Dec) · Guests, Hub, Memories (1 Dec) · Suppliers (3 Dec), with Chat on the top
-  bar (20 Nov). Each is built from the shipped page and its approved drawing. Nothing is redesigned.
-- **Every page behind a tab opens on top of it** and closes back to the same tab: 207 panels in all (166 half-height panels,
-  29 full-screen tools, 12 full pages). Placement follows the site map (`_src/site.mjs`), which the code builder also follows.
+- **Host, the event's five tabs, as shipped and as approved:** Today (3 Dec) · Guests, Hub, Memories (1 Dec) · Suppliers (3 Dec), with
+  Chat on the top bar (20 Nov). **My Home:** Home · People · Memories · Discover. **Supplier:** Today · Clients · Service cards · Shop ·
+  Portfolio, with chats and the photo menu. Each is built from the shipped page and its approved drawing. Nothing is redesigned.
+- **Every page behind a tab opens on top of it** and closes back to the same tab: 396 panels in all (312 half-height panels,
+  67 full-screen tools, 17 full pages). Placement follows the site map (`_src/site.mjs`), which the code builder also follows.
 - **Six pages stay full pages**, to agree with the build: Event Details, one of its fields, the send-invites run, Prints, an open
   chat, and the live-stream control room. They have Back.
 - **It works:** forms take typing and say what is missing, switches switch, searches filter, lists add and remove with Undo, live
-  counts follow (mark a guest coming and "coming" goes up), a quote can be locked in chat, a to-do can be ticked.
-- **One sample event** runs through every tab, so names, dates and totals agree. Its own money is sample data, shown with a dotted
-  underline. **No Setnayan price is typed:** it reads "₱ —".
-- **Dark** puts the events glow on the top block only. A Dark switch sits above the phone and in the photo menu.
-- **Screenshots:** `prototype-shots/`: each tab and one panel per tab, at 375 px, light and dark (20 files).
-- **How it is made:** `_src/proto/kit.mjs` (the working pieces and the sample event), one module per tab (`_src/proto/host-*.mjs`),
-  `_src/proto/assemble.mjs` (the page and its small script), `_src/proto/check.cjs` (the browser check). The build fails on a door
-  that leads nowhere or an id used twice. No outside request.
-- **Checked in Chromium:** 6 screens; all 207 panels opened and closed back (403 open-and-close passes, panels inside panels too);
+  counts follow (mark a guest coming and "coming" goes up), a quote can be locked in chat, a to-do can be ticked, a supplier can
+  confirm a payment received and put a service card online or offline.
+- **One sample world** runs through every tab and both sides: the host's event booked the supplier's shop, so names, dates and
+  amounts agree. Its own money is sample data, shown with a dotted underline. **No Setnayan price is typed:** it reads "₱ —".
+- **Dark** puts the glow on the top block only (events glow for the host, Blue Hour for the supplier). A Dark switch sits above the
+  phone and in the photo menu.
+- **Screenshots:** `prototype-shots/`, at 375 px, light and dark (48 files): each host tab and each supplier tab with one panel open
+  per tab, and the four My Home tabs.
+- **How it is made:** `_src/proto/kit.mjs` (the working pieces and the sample world), one module per tab (`_src/proto/host-*.mjs`,
+  `home-myhome.mjs`, `sup-*.mjs`), `_src/proto/assemble.mjs` (the page and its small script), `_src/proto/check.cjs` (the browser
+  check). The build fails on a door that leads nowhere or an id used twice. No outside request.
+- **Checked in Chromium:** 14 screens; all 396 panels opened and closed back (918 open-and-close passes, panels inside panels too);
   0 dead controls; no console error; no sideways scroll at 375.
 - **Said plainly:**
   - Totals do not add up again after you type a payment or a target. Nothing is saved: a reload starts over.
   - The 3D room, the camera and the photos are grey blocks.
   - On Suppliers, "Your set", Compare and sort from the approved 3 Dec drawing are not built yet.
-  - Seven retired or switched-off pages are left out of Hub › Tools (Music Maker, Patiktok and the old live-stream setup).
-  - My Home is only its Home tab for now, so the event's Back arrow has somewhere real to go.
+  - Seven retired or switched-off pages are left out of Hub › Tools (Music Maker, Patiktok and the old live-stream setup). The
+    supplier's Manpower page is left out too: it is switched off.
+  - On supplier Clients only "Show" filters the list. Supplier Today asks to confirm a reservation fee the host's side shows as paid.
+  - The plan limits on the supplier's Plan panel are copied from the shipped limits file as it stood on 6 Dec; the build reads them.
   - Each tab was built by a helper session from the shipped code and the approved drawing. I checked every tab and one panel per tab
     by eye and every panel by machine; I did not compare each panel's words with the code.
 - **What was placed differently, and the questions for the owner,** are under the phone on the page itself.

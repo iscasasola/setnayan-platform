@@ -642,13 +642,13 @@ const seats = {
 };
 
 // ───────── Mood board (as the earlier frame in this set has it) ─────────
-const LANES = ['Cake · yours to add to', 'Flowers · for their florist', 'The room · for their stylist', 'Palette', 'Reception design', 'More inspirations'];
+const LANES = ['Catering · yours to add to', 'Flowers · for their florist', 'The room · for their stylist', 'Palette', 'Reception design', 'More inspirations'];
 const dot = (name) => `<span style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:0"><span class="ph" style="width:36px;height:36px;border-radius:999px"></span><span class="lab">${name}</span></span>`;
 const SUG_TPL = K.tpl('sup-clients-sug-tpl', K.item(row({ lead: ic('images'), t: '{{v}}', s: `${st('Waits to be kept', 'warn')} · sent just now`, e: rm('this photo', 'Photo taken back') })));
 const mood = {
   id: 'sup-clients-mood', kind: 'rise', tab: 'Clients', title: 'Mood board', sub: `Their event · ${EV.event}`,
   body: col(
-    `<div>${q(`${EV.date} · ${EV.venue}`)}<div>You can add photos to Cake.</div>${q('Garden romance · Last updated by the couple Nov 28, 2026')}</div>`,
+    `<div>${q(`${EV.date} · ${EV.venue}`)}<div>You can add photos to Catering.</div>${q('Garden romance · Last updated by the couple Nov 28, 2026')}</div>`,
     `<div class="card pad"><div class="col-g">${lab('Sign-off')}<div><b>Backdrop</b>${q('2 days left to answer')}</div>${K.step(
       'sup-clients-sign',
       1,

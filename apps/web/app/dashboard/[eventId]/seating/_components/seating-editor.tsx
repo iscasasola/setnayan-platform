@@ -100,7 +100,7 @@ import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form
 import { GUEST_SEAT_VIEWS, GUEST_SEAT_VIEW_LABEL, GUEST_SEAT_VIEW_SHORT, parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
-import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
+import { boxSizeWords, canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
 import { maxSeatsOfType, squareCounter } from '@/lib/seat-plan-square';
 import {
@@ -11260,6 +11260,14 @@ export function SeatingEditor({
                 {/* The words fit the floor as drawn: a phone's small floor says "Dance", a roomy one the whole name and its height. */}
                 <span className="[@container(min-width:96px)]:hidden">Dance</span>
                 <span className="hidden [@container(min-width:96px)]:inline">Dance floor</span>
+                {/* 📐 Its size: across for a round floor, width × length for a rectangle (a sized room only). */}
+                {venueScaled ? (
+                  <span className="hidden [@container(min-width:64px)]:contents">
+                    <span data-part-size="dance" className="hidden font-sans text-sn-2xs font-medium normal-case tabular-nums tracking-normal [@container(min-height:36px)]:inline">
+                      {boxSizeWords((dance.w / 100) * venue.width, (dance.h / 100) * venue.length, vparts.danceShape === 'round')}
+                    </span>
+                  </span>
+                ) : null}
                 {vparts.danceRaiseM !== null ? (
                   <span className="hidden font-sans text-sn-2xs normal-case tracking-normal [@container(min-width:96px)]:inline">Raised {vparts.danceRaiseM} m</span>
                 ) : null}
@@ -11342,6 +11350,11 @@ export function SeatingEditor({
               >
                 <Martini className="h-3 w-3" />
                 {cocktail.label}
+                {venueScaled ? (
+                  <span data-part-size="cocktail" className="font-sans font-medium normal-case tabular-nums tracking-normal text-ink/60">
+                    · {boxSizeWords((cocktail.w / 100) * venue.width, (cocktail.h / 100) * venue.length)}
+                  </span>
+                ) : null}
               </button>
               {/* Ambient link toggle + × deleted — the worded
                   [With entrance | Separate] segmented + Remove live in the dock
@@ -11381,7 +11394,7 @@ export function SeatingEditor({
                 press below is see-through, so on a phone the stage never grows over the dance floor in front of it. */}
             <span
               aria-hidden
-              className={`pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden rounded-md border bg-cream/85 font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-ink/70 shadow-sm backdrop-blur-sm [container-type:size] ${
+              className={`pointer-events-none absolute inset-0 flex select-none flex-col items-center justify-center overflow-hidden rounded-md border bg-cream/85 font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-ink/70 shadow-sm backdrop-blur-sm [container-type:size] ${
                 selMarker?.kind === 'stage'
                   ? 'border-terracotta ring-2 ring-terracotta/25'
                   : dragId === '__stage__'
@@ -11390,6 +11403,12 @@ export function SeatingEditor({
               }`}
             >
               <span className="hidden [@container(min-height:14px)]:inline">Stage</span>
+              {/* 📐 Its size, under its word, once the card is tall enough for a second line (a sized room only). */}
+              {venueScaled ? (
+                <span data-part-size="stage" className="hidden font-sans text-sn-2xs font-medium normal-case tabular-nums tracking-normal text-ink/60 [@container(min-height:36px)]:inline">
+                  {boxSizeWords((stage.w / 100) * venue.width, (stage.h / 100) * venue.length)}
+                </span>
+              ) : null}
             </span>
             <button
               type="button"
@@ -11551,11 +11570,11 @@ export function SeatingEditor({
               given a size. Look only: the marker above it takes the presses. A door's strip is its width on the wall. */}
           {pxPerMeter
             ? [
-                ...booths.map((b) => ({ key: `b-${b.booth_id}`, x: b.x_pos, y: b.y_pos, sz: partSizeOf('booth', { w: b.width_m, l: b.length_m }) })),
-                ...signs.filter((sg) => sg.width_m != null).map((sg) => ({ key: `s-${sg.sign_id}`, x: sg.x_pos, y: sg.y_pos, sz: partSizeOf('sign', { w: sg.width_m, l: sg.length_m }) })),
-                ...(speakers.enabled && floorSizes.speakers.w !== null ? [{ key: 'speakers', x: speakers.x, y: speakers.y, sz: partSizeOf('speakers', floorSizes.speakers) }] : []),
-                ...(entrance.enabled && floorSizes.entrance.w !== null ? [{ key: 'entrance', x: entrance.x, y: entrance.y, sz: { w: floorSizes.entrance.w, l: 0.4 } }] : []),
-                ...(serviceDoor.enabled && floorSizes.service.w !== null ? [{ key: 'service', x: serviceDoor.x, y: serviceDoor.y, sz: { w: floorSizes.service.w, l: 0.4 } }] : []),
+                ...booths.map((b) => ({ key: `b-${b.booth_id}`, boxed: true, x: b.x_pos, y: b.y_pos, sz: partSizeOf('booth', { w: b.width_m, l: b.length_m }) })),
+                ...signs.filter((sg) => sg.width_m != null).map((sg) => ({ key: `s-${sg.sign_id}`, boxed: true, x: sg.x_pos, y: sg.y_pos, sz: partSizeOf('sign', { w: sg.width_m, l: sg.length_m }) })),
+                ...(speakers.enabled && floorSizes.speakers.w !== null ? [{ key: 'speakers', boxed: true, x: speakers.x, y: speakers.y, sz: partSizeOf('speakers', floorSizes.speakers) }] : []),
+                ...(entrance.enabled && floorSizes.entrance.w !== null ? [{ key: 'entrance', boxed: false, x: entrance.x, y: entrance.y, sz: { w: floorSizes.entrance.w, l: 0.4 } }] : []),
+                ...(serviceDoor.enabled && floorSizes.service.w !== null ? [{ key: 'service', boxed: false, x: serviceDoor.x, y: serviceDoor.y, sz: { w: floorSizes.service.w, l: 0.4 } }] : []),
               ].map((f) => (
                 <div
                   key={f.key}
@@ -11563,7 +11582,15 @@ export function SeatingEditor({
                   data-seat-part-footprint={f.key} data-room-part=""
                   className="pointer-events-none absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-dashed border-ink/35 bg-ink/[0.04]"
                   style={{ left: `${f.x}%`, top: `${f.y}%`, width: f.sz.w * pxPerMeter, height: Math.max(2, f.sz.l * pxPerMeter) }}
-                />
+                >
+                  {/* 📐 A boxed part says its size just under its box, where its name chip (centred on it) never covers it. A
+                      door's strip is part of the wall: its width is on its row. */}
+                  {f.boxed ? (
+                    <span data-part-size={f.key} className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap rounded bg-cream/85 px-1 text-sn-3xs font-medium tabular-nums text-ink/60">
+                      {boxSizeWords(f.sz.w, f.sz.l)}
+                    </span>
+                  ) : null}
+                </div>
               ))
             : null}
 

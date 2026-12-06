@@ -91,3 +91,8 @@
 - 18:11 UTC: A1 is #8834 (auto-merge armed). Its first CI run was red, from its own change; fixed in 5ed0f064c. Item 1 was already fixed on main. /help and /services/requests/new still hop. A2 is ready locally: readEventToPay; paid needs vendor_confirmed_at for suppliers on Setnayan.
 - 17:40 UTC: B1 committed locally (8 token pages, two forwards, EVENT_HUB_PLAN).
 - 18:23 UTC: Owner: "build the supplier panels too". Builder D started, held.
+- 18:40 UTC: **The preview of a5fc2806b FAILED at Vercel deploy: too_many_routes (2051 > 2048).** Main is near the cap. Every builder was told:
+  - panels use ONE catch-all intercept per slot (a table plus a static import map), not one folder per page;
+  - forwards go only in the middleware list, never in next.config.ts;
+  - each hand-over reports the route count before and after;
+  - B4 (moving next.config redirects to middleware) frees routes, so it is brought forward.

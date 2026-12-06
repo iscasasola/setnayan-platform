@@ -464,6 +464,8 @@ export const screens = [
   {
     url: '/host/accept/[token]',
     name: 'Accept your invitation',
+    // A door (a link landing): doors are light only today (house standard K2.4), so no dark frame is drawn.
+    fam: 'pub',
     frame: () =>
       door(
         eyebrow('users', 'Accept your invitation') +

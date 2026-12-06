@@ -65,7 +65,6 @@ sheet ~/find-date
 rise ~/date-selection
 sheet ~/activity
 sheet ~/clearance
-sheet ~/paperwork
 sheet ~/nikah
 sheet ~/refer
 sheet ~/details
@@ -95,9 +94,12 @@ link /host/accept/[token]
 home ~/vendors
 sheet ~/vendors/categories
 view ~/manpower
-view ~/contracts
-sheet ~/contracts/[contractId]
 sheet ~/documents
+merge ~/contracts
+merge ~/paperwork
+merge ~/orders
+sheet ~/contracts/[contractId]
+sheet ~/orders/[orderId]
 sheet ~/disputes
 sheet ~/vendors/[vendorId]/review
 sheet ~/vendors/packages/[bookingId]
@@ -125,8 +127,6 @@ rise ~/prints
 sheet ~/pabuya
 sheet ~/studio/website-pro
 sheet ~/studio/about/[addon]
-sheet ~/orders
-sheet ~/orders/[orderId]
 sheet ~/studio/live-studio-control
 rise /panood/control/[eventId]
 inner /panood/program/[eventId]
@@ -447,6 +447,14 @@ const FWD_GROUP = {
   supplier: {}, guest: {}, admin: {},
 };
 
+/** Owner, 6 Dec, D-M7 yes ("Yes, one Documents page"): three host pages become sections of Documents (report § 8.6). */
+export const DOCUMENTS = '/dashboard/[eventId]/documents';
+export const DOC_SECTION = {
+  '/dashboard/[eventId]/contracts': 'Supplier contracts',
+  '/dashboard/[eventId]/paperwork': 'Paperwork',
+  '/dashboard/[eventId]/orders': 'Your services (orders)',
+};
+
 /** A kept row that a § 5 / § 7.4 / § 8 question would change. Shown beside the row, never applied. */
 export const IF_YES = {
   '/signup': 'D-W11 yes: forwards to /login (one door).',
@@ -457,9 +465,9 @@ export const IF_YES = {
   '/[slug]/pabuya': 'Ruled 30 Sep: renamed to "gifts" with a permanent forward, in the one rename build before the Apple check. D-R6 names "e-gifts" instead.',
   '/dashboard/[eventId]/pabuya': 'Title says the retired word; the page is E-Gifts.',
   '/dashboard/[eventId]/monogram': 'D-R6 yes: renamed logo-maker, the old address forwards.',
-  '/dashboard/[eventId]/contracts': 'D-M7 yes: forwards into Documents.',
-  '/dashboard/[eventId]/paperwork': 'D-M7 yes: forwards into Documents.',
-  '/dashboard/[eventId]/orders': 'D-M7 yes: forwards into Documents.',
+  '/dashboard/[eventId]/contracts': 'Ruled 6 Dec, D-M7 yes: the Supplier contracts section of Documents. This address forwards to that section, 301, one hop.',
+  '/dashboard/[eventId]/paperwork': 'Ruled 6 Dec, D-M7 yes: the Paperwork section of Documents. This address forwards to that section, 301, one hop.',
+  '/dashboard/[eventId]/orders': 'Ruled 6 Dec, D-M7 yes: the Your services (orders) section of Documents. This address forwards to that section, 301, one hop.',
   '/dashboard/[eventId]/studio/panood/setup': 'D-M12 yes: retired if the roam flag stays on.',
   '/dashboard/[eventId]/studio/panood/setup/venue-check': 'D-M12 yes: retired if the roam flag stays on.',
   '/dashboard/[eventId]/studio/panood/cameras': 'D-M12 yes: retired if the roam flag stays on.',

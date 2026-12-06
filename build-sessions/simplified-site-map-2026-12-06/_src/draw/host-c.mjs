@@ -179,13 +179,12 @@ ${rows(row({ t: `TXN-2026-${slot('serial', 'receipts.or_serial')}`, s: `Live Wat
     kept: [
       'Title "Your wedding documents" ("Your event documents" for other event types) and "n documents on file"',
       'Five sections in one list: Government paperwork (Manage) · Supplier contracts (See all) · Setnayan creations · Order receipts (See all) · Transaction receipts',
-      'Each row opens its own page (paperwork, the contract, orders, the receipt); status and date on each row',
+      'Ruled 6 Dec, D-M7 yes: contracts, paperwork and orders are sections of this page, and their three old addresses forward here. A row still opens its own record (the contract, the order, the receipt); status and date on each row',
       'Each empty section keeps its one line and link; a part that could not be read is named ("Some of this page is missing…")',
     ],
     removed: ['The icon beside each section name'],
     sources: ['apps/web/app/dashboard/[eventId]/documents/page.tsx', 'apps/web/lib/paperwork.ts', 'apps/web/lib/orders.ts', 'apps/web/lib/contracts.ts'],
     questions: [
-      'Documents and Supplier contracts show the same contracts. Keep Contracts as its own view, or only inside Documents?',
       'A creation row is still labelled "Monogram Hero" in code. Rename to the Logo Maker word?',
       'Documents opens from Suppliers here, but it also lists government paperwork and Setnayan receipts. Is Suppliers the right tab?',
     ],

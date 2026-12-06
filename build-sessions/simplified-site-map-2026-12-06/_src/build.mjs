@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boards, report, oldRows, drawProblems } from './boards.mjs';
+import { boards, report, oldRows, drawProblems, drawStats } from './boards.mjs';
 import { TIER } from './old.mjs';
 import { knownUrls } from './site.mjs';
 
@@ -37,7 +37,7 @@ for (const fn of boards) {
 }
 // README: the "Still old, no approved drawing" list, daily-use pages first (see old.mjs for the ordering rule).
 const ORDER = ['supplier', 'host', 'guest', 'visitor', 'admin'];
-const HAS = { no: 'nothing', unapproved: 'a drawing, not approved', pattern: 'a pattern only' };
+const HAS = { no: 'nothing', pattern: 'a pattern only' };
 const need = oldRows.filter((r) => r.cover && r.cover.covered !== 'yes' && !r.dup).sort((a, b) => a.tier - b.tier || ORDER.indexOf(a.pkey) - ORDER.indexOf(b.pkey) || Object.keys(HAS).indexOf(a.cover.covered) - Object.keys(HAS).indexOf(b.cover.covered));
 const lines = [];
 for (const t of [1, 2, 3, 4]) {
@@ -52,4 +52,5 @@ if (fs.existsSync(readme)) {
   if (txt.includes(a) && txt.includes(b)) fs.writeFileSync(readme, txt.slice(0, txt.indexOf(a) + a.length) + '\n' + lines.join('\n') + '\n' + txt.slice(txt.indexOf(b)));
 }
 console.log('still old, no approved drawing:', need.length, 'of', oldRows.length);
+console.log('draw boards:', JSON.stringify(drawStats));
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }

@@ -167,7 +167,7 @@ const makerFailed = () =>
 const stepHead = `<div class="rowf" style="height:56px;padding:0 8px;flex:none">${ib('x')}<span class="sp"></span></div>`;
 const stepTitle = `<div class="lab" style="letter-spacing:.18em">SETNAYAN</div><h2>Invite shops you trust</h2><div class="q">Your own invite QR. A shop that scans it joins as your trusted partner.</div>`;
 const inviteStep = () =>
-  `<div class="col">${stepHead}<div class="step">${stepTitle}
+  `<div class="col"><div class="band">${stepHead}<div style="padding:8px 20px 16px;display:flex;flex-direction:column;gap:8px">${stepTitle}</div></div><div class="step">
 <div class="card pad" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
 <div class="ph" style="width:168px;height:168px;display:grid;place-items:center">${ic('qr-code', 112)}</div>
 <div class="h3">Lira Catering</div><div class="q">Only invite those you trust.</div>
@@ -176,11 +176,11 @@ const inviteStep = () =>
 ${btn('Write to NFC', { rank: 'link' })}</div>
 </div><div class="cta-bar">${btn('Done', { icon: 'check', cls: 'cta' })}</div></div>`;
 const inviteNoAddress = () =>
-  `<div class="col">${stepHead}<div class="step">${stepTitle}
+  `<div class="col"><div class="band">${stepHead}<div style="padding:8px 20px 16px;display:flex;flex-direction:column;gap:8px">${stepTitle}</div></div><div class="step">
 <div class="card pad"><div class="h3">Your invite QR is ready once your shop name is approved.</div><div class="q" style="margin-top:6px">Only invite those you trust.</div></div>
 </div><div class="cta-bar">${btn('Done', { icon: 'check', rank: 'main', cls: 'cta' })}</div></div>`;
 const inviteFailed = () =>
-  `<div class="col">${stepHead}<div class="step">${stepTitle}
+  `<div class="col"><div class="band">${stepHead}<div style="padding:8px 20px 16px;display:flex;flex-direction:column;gap:8px">${stepTitle}</div></div><div class="step">
 ${errorState({ broke: 'Couldn’t make the code', kept: 'Nothing was issued. Try again in a moment.' })}
 </div><div class="cta-bar">${btn('Done', { icon: 'check', cls: 'cta' })}</div></div>`;
 

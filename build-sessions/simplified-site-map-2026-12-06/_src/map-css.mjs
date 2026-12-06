@@ -139,6 +139,10 @@ details.rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .facts.two dd,.facts.two dt{min-width:0}
 .facts.two .mono,.facts.two code,.facts.two li,.notes li,.scr h3{overflow-wrap:anywhere}
 .scr .flowhead{min-width:0}
+.flowhead .ok,.flowhead .warn{font:10px/1.3 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid currentColor;border-radius:4px;padding:3px 5px}
+.flowhead .ok{color:var(--b-ok)}.flowhead .warn{color:var(--b-warn)}
+.apfrom{margin:8px 0 0;padding:8px 12px;border-left:2px solid var(--b-ok);font-size:13px;line-height:1.5;color:var(--b-mute);max-width:880px;overflow-wrap:anywhere}
+.apfrom b{color:var(--b-fg)}
 @media (max-width:720px){.facts.two{grid-template-columns:minmax(0,1fr);gap:2px}.facts.two dt{margin-top:10px}}
 
 /* ───────── inside the frames ───────── */

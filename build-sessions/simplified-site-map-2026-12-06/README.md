@@ -11,24 +11,70 @@
 > and `SITE.draft.md`.
 
 > **Owner, 6 Dec:** *"Let us finish visitor, guest host and supplier first."* So the old screens of those four people that had no
-> approved drawing are now **drawn**, 74 of them, each for the owner's OK. Admin comes after.
+> approved drawing are now **drawn**, 74 of them. Admin comes after.
+
+> **Owner, 6 Dec, in the controller's session (report § 8.6):** 26 of those 74 are **approved from their older drawings**
+> (25 host pages and the supplier's Deep Search), and **D-M7 is yes**: *"Yes, one Documents page."* Contracts, paperwork and orders
+> become sections of Documents. The other 48 still wait for the owner's OK. And: *"Remember the background for dark mode has a theme."*
 
 Open the four `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
 Every board has one switch: **Target · Today · Notes**.
 
 ## The old pages, drawn: supplier, host, guest, visitor
 
-| Board | Screens drawn | Yes/no questions on the board |
-|---|---|---|
-| `draw-supplier.html` | 7 of 7 | 10 |
-| `draw-host.html` | 39 of 39 | 63 |
-| `draw-guest.html` | 11 of 11 | 9 |
-| `draw-visitor.html` | 17 of 17 | 13 |
+| Board | Screens on the board | Approved 6 Dec, from an older drawing | Wait for the owner's OK | Yes/no questions left |
+|---|---|---|---|---|
+| `draw-supplier.html` | 7 | 1 | 6 | 9 |
+| `draw-host.html` | 39 | 25 | 14 | 23 |
+| `draw-guest.html` | 11 | 0 | 11 | 9 |
+| `draw-visitor.html` | 17 | 0 | 17 | 13 |
+| All | 74 | 26 | 48 | 54 |
+
+The questions were 95; the 26 approved screens' questions are removed, and so is the Documents question that D-M7 answered.
+
+### Approved 6 Dec, from their older drawings (report § 8.6)
+
+Each of these is tagged on its board **"Approved 6 Dec · from"** with the older file. This set's own frame for it stays **as reference only**,
+and where the two differ the approved drawing wins. The approval rows are in report § 8.6 on `origin/audit/consolidation-2026-12-06`;
+the controller adds them to the corpus `DECISION_LOG.md`.
+
+| Batch | Owner picked | Pages | Approved drawing (`prototypes/…`) |
+|---|---|---|---|
+| 1 | "Approve all 11" | Kept alive `alaala` · Story Assignments `alaala/assignments` · Photos to Drive `studio/photo-delivery` · Thank-You Video `memories/thank-you` · Playlist `studio/playlist` · Live stream `studio/live-studio-control` · its setup, venue check and cameras `studio/panood/setup`, `…/setup/venue-check`, `studio/panood/cameras` · Memory lane `live` · Shared code `studio/papic/crew` | `event_pages_memories_doors_2026-11-16/` |
+| 2 | "Approve all 5 as drawn" | Requests `guests/claims` · Invite guests `guests/invite` · Invitation `invitation` · Save the Date `studio/save-the-date` · Living hero `website/living-hero` | `event_pages_hub_doors_2026-11-17/` |
+| 3 | "Approve all 4" | Supplier contracts `contracts` · Disputes `disputes` · Import guests `guests/import` · Your services `orders` | `event_pages_suppliers_doors_2026-11-16/` · `event_pages_guests_doors_2026-11-16/` · `event_dashboard_clean_2026-11-16/` ("Your services, opened") |
+| 4 | "Approve all 5 fixes" | Find your date `date-selection` (§ 2) · Souvenirs `guests/souvenirs` (§ 3) · Paperwork `paperwork` (§ 5) · the seating chart and walkthrough `seating/chart`, `seating/walkthrough` (§ 8) · supplier Deep Search `/vendor-dashboard/deep-search` (B5) | `final-check-area-2_2026-11-25/` · `final-check-area-5_2026-11-25/` |
+
+Host addresses above sit under `/dashboard/[eventId]/`.
+
+- **One thing for the controller, from § 8.6:** the approved Invitation page keeps its own "Your monogram" editor and the words
+  "Your invitation site". Both clash with `docs/brand.md`. It is flagged on the board and must be reconciled before the build.
+
+### Documents, with three sections (D-M7 yes, 6 Dec)
+
+Contracts, paperwork and orders stop being pages of their own. Each is a **section of Documents** (`/dashboard/[eventId]/documents`), and
+its old address forwards to that section, 301, one hop. On `draw-host.html` they are shown together under "Suppliers › Documents";
+on `host.html` and `old-pages.html` the three rows sit under Documents, marked Merge. The three sections are approved from their older
+drawings. The Documents page itself is one of the 14 host screens that still wait for the owner's OK.
+`SITE.draft.md` still lists the three as KEEP, so the per-area counts are unchanged.
+
+### Dark mode, checked against the house dark standard
+
+Every dark frame on the four boards was measured in Chromium: the page colour, and where the glow is painted.
+
+- **Host** (38 dark frames): the page is flat, and only the top block carries the events family's terracotta glow.
+- **Supplier** (7 dark frames): Luminous Blue Hour. A navy page, the blue and amber glow on the top block only, cards a step lighter.
+- **Guest** screens wear the couple's theme and never the app glow. **Visitor** pages and link doors are light only (K2.4).
+- **Two frames were flat everywhere and are fixed:** `/open-shop/invite` (its top block now carries the supplier glow) and
+  `/host/accept/[token]` (a link door, so it is now drawn light only, like the other doors).
+- No frame glowed across the whole page, and none showed the old supplier navy.
+
+### How the drawings were made
 
 - **Each screen is drawn from the shipped page.** The files that were read are named under each drawing, with what the drawing keeps and
   what it removes. It sits on the approved home it folds into and on its house layout. No approved home, tab or menu changes.
 - **No price and no count is typed.** A dashed slot marks a value read at runtime.
-- **Signed-in screens show light and dark; public pages are light only; guest screens show two couple themes.**
+- **Signed-in screens show light and dark; public pages and link doors are light only; guest screens show two couple themes.**
 - **Drawn by seven helper sessions, one batch each.** I looked over a contact sheet of every batch and opened one screen in full; I did
   not check every frame against its page. Each drawing lists its sources so a reviewer can.
 - **Things the helpers could not draw truthfully are said on the board**, as a question or under "Keeps". The main ones:
@@ -40,8 +86,8 @@ Every board has one switch: **Target · Today · Notes**.
   - Supplier: the new-card screen is drawn as the one-form maker; behind a flag the app can still show the older six-step wizard.
   - Visitor: the three quiz questions on `/pricing/plan` are a proposal (E1 asks for at most three). `/v/[slug]/booth` 404s while its
     flag is off and only its Back is drawn. `/our-story` is drawn as `/about`, which it forwards to.
-- These 74 are drawings **for approval**. `old-pages.html` now marks each one "Drawn 6 Dec · waits for your OK" and links to it.
-  Still to do: the 3 admin screens with no approved drawing.
+- 48 of the 74 are drawings **for approval**. `old-pages.html` marks each one "Drawn 6 Dec · waits for your OK" and links to it.
+  The other 26 read "Approved 6 Dec 2026" with the older file. Still to do: the 3 admin screens with no approved drawing.
 
 
 ## What each board shows
@@ -65,25 +111,23 @@ W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
 
 ## Still old, no approved drawing
 
-These are the Appendix C screens with **no approved drawing of the screen itself**. All of the supplier, host, guest and visitor rows
-below now have a drawing in the `draw-*.html` boards that waits for the owner's OK; the admin rows are still to draw. The last column says what exists today:
-nothing; a drawing that no decision-log row marks approved; or only an approved pattern.
+These are the Appendix C screens with **no approved drawing of the screen itself**: 51 of 182, after the 26 approvals of 6 Dec.
+The 48 supplier, host, guest and visitor rows below have a drawing in the `draw-*.html` boards that waits for the owner's OK; the 3 admin
+rows are still to draw. The last column says what existed before this set: nothing, or only an approved pattern.
 Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
 a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
 The full list, with the screens that are already drawn, is `old-pages.html`.
 
 <!-- still-old:start -->
-**A tab's own screen (5)**
+**A tab's own screen (3)**
 
 | Address | Person | Folds into | Layout | Exists today |
 |---|---|---|---|---|
 | `/dashboard/[eventId]/manpower` | Host | Suppliers | List with a row sheet | nothing |
 | `/dashboard/[eventId]/sponsors` | Host | Guests | List with a row sheet | nothing |
-| `/dashboard/[eventId]/contracts` | Host | Suppliers | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/alaala` | Host | Memories | Maker, full-screen tool | a drawing, not approved |
 | `/vendor-invite/[slug]` | Visitor | Suppliers | Join or accept card | a pattern only |
 
-**Opened from a tab's list (28)**
+**Opened from a tab's list (16)**
 
 | Address | Person | Folds into | Layout | Exists today |
 |---|---|---|---|---|
@@ -93,18 +137,6 @@ The full list, with the screens that are already drawn, is `old-pages.html`.
 | `/dashboard/[eventId]/activity` | Host | Today | List with a row sheet | nothing |
 | `/dashboard/[eventId]/clearance` | Host | Today | List with a row sheet | nothing |
 | `/dashboard/[eventId]/documents` | Host | Suppliers | List with a row sheet | nothing |
-| `/dashboard/[eventId]/alaala/assignments` | Host | Memories | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/disputes` | Host | Suppliers | Settings form | a drawing, not approved |
-| `/dashboard/[eventId]/guests/claims` | Host | Guests | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/guests/souvenirs` | Host | Guests | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/paperwork` | Host | Today | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/guests/invite` | Host | Guests | Settings form | a drawing, not approved |
-| `/dashboard/[eventId]/studio/photo-delivery` | Host | Memories | Settings form | a drawing, not approved |
-| `/dashboard/[eventId]/memories/thank-you` | Host | Memories | Maker, full-screen tool | a drawing, not approved |
-| `/dashboard/[eventId]/date-selection` | Host | Today | Step-by-step setup | a drawing, not approved |
-| `/dashboard/[eventId]/guests/import` | Host | Guests | Step-by-step setup | a drawing, not approved |
-| `/dashboard/[eventId]/seating/walkthrough` | Host | Guests | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/studio/papic/crew` | Host | Memories | Live control room | a drawing, not approved |
 | `/[slug]/everyone` | Guest | Opens on top of the Event Hub | Guest Event Hub page | nothing |
 | `/[slug]/venue` | Guest | Opens on top of the Event Hub | Maker, full-screen tool | nothing |
 | `/live` | Guest | Screens at the venue | Live control room | nothing |
@@ -116,12 +148,11 @@ The full list, with the screens that are already drawn, is `old-pages.html`.
 | `/admin/editorial-review/[editorialId]` | Admin | Work | One record with folds | a pattern only |
 | `/admin/force-majeure/[flagId]` | Admin | Work | One record with folds | a pattern only |
 
-**Set-up, now and then (31)**
+**Set-up, now and then (23)**
 
 | Address | Person | Folds into | Layout | Exists today |
 |---|---|---|---|---|
 | `/vendor-dashboard/website` | Supplier | Shop | Maker, full-screen tool | nothing |
-| `/vendor-dashboard/deep-search` | Supplier | Shop | Numbers, insights | a drawing, not approved |
 | `/vendor-dashboard/profile` | Supplier | Shop | Settings form | a pattern only |
 | `/open-shop/invite` | Supplier | The way in | Step-by-step setup | a pattern only |
 | `/dashboard/[eventId]/access-requests` | Host | Guests | List with a row sheet | nothing |
@@ -130,13 +161,6 @@ The full list, with the screens that are already drawn, is `old-pages.html`.
 | `/dashboard/[eventId]/studio/guest-columns` | Host | Guests | List with a row sheet | nothing |
 | `/dashboard/creator` | Host | My Home: the photo and ⚙ | Settings form | nothing |
 | `/panood/control/[eventId]` | Host | Hub › Tools | Live control room | nothing |
-| `/dashboard/[eventId]/orders` | Host | Hub › Tools | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/invitation` | Host | Hub | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/studio/playlist` | Host | Chat, on the top bar | List with a row sheet | a drawing, not approved |
-| `/dashboard/[eventId]/studio/save-the-date` | Host | Hub | Maker, full-screen tool | a drawing, not approved |
-| `/dashboard/[eventId]/website/living-hero` | Host | Hub | Maker, full-screen tool | a drawing, not approved |
-| `/dashboard/[eventId]/live` | Host | Memories | Live control room | a drawing, not approved |
-| `/dashboard/[eventId]/studio/live-studio-control` | Host | Hub › Tools | Live control room | a drawing, not approved |
 | `/join/[eventId]/connect/confirm` | Guest | Links with a token | Join or accept card | nothing |
 | `/join/[eventId]/set-password` | Guest | Links with a token | Join or accept card | nothing |
 | `/join/[eventId]/success` | Guest | Links with a token | Join or accept card | nothing |
@@ -152,17 +176,13 @@ The full list, with the screens that are already drawn, is `old-pages.html`.
 | `/pricing/plan` | Visitor | Pricing | Pricing | a pattern only |
 | `/admin/ugat/map` | Admin | Catalogue | Maker, full-screen tool | nothing |
 
-**Rare (13)**
+**Rare (9)**
 
 | Address | Person | Folds into | Layout | Exists today |
 |---|---|---|---|---|
 | `/host/accept/[token]` | Host | Guests | Join or accept card | nothing |
 | `/dashboard/[eventId]/invitation/print` | Host | Hub | Print sheet | nothing |
 | `/dashboard/[eventId]/studio/panood/cameras/print` | Host | Hub › Tools | Print sheet | nothing |
-| `/dashboard/[eventId]/seating/chart` | Host | Guests | Print sheet | a drawing, not approved |
-| `/dashboard/[eventId]/studio/panood/setup` | Host | Hub › Tools | Step-by-step setup | a drawing, not approved |
-| `/dashboard/[eventId]/studio/panood/setup/venue-check` | Host | Hub › Tools | Step-by-step setup | a drawing, not approved |
-| `/dashboard/[eventId]/studio/panood/cameras` | Host | Hub › Tools | List with a row sheet | a drawing, not approved |
 | `/claim/*` | Guest | Links with a token | Join or accept card | nothing |
 | `/join/crew/*` | Guest | Links with a token | Join or accept card | nothing |
 | `/papic/join/[token]` | Guest | Links with a token | Join or accept card | nothing |
@@ -257,6 +277,7 @@ wider than the screen outside a frame strip, no console error, no outside reques
 | Q-F3 wedding wizard | 25 Oct · 10 Nov: each type keeps its own steps |
 | Q-F4 password | 24 Nov: Google · Apple · "Use email" with a password |
 | Q-F6 quote amount | 21 Nov: quotes are built from service cards |
+| Q-H5 one Documents page (D-M7) | 6 Dec: yes. Contracts, paperwork and orders are sections of Documents; each old address forwards there |
 
 ## Questions still open (yes or no)
 
@@ -264,7 +285,6 @@ wider than the screen outside a frame strip, no console error, no outside reques
 - **Q-V4.** `/papic` and `/pa3d` stay as pages under Features. Yes?
 - **Q-G2.** The venue screens (`/live`, `/live/screen`, `/wall/[eventId]`) stay outside the one link. Yes?
 - **Q-G4.** W1 would open seat, venue and E-Gifts as sheets over the Event Hub. Nothing approved does that today. Draw it? Yes or no.
-- **Q-H5.** D-M7: fold contracts, paperwork and orders into Documents. Yes?
 - **Q-S3.** The emcee and band libraries sit behind Shop › Settings › More tools. Yes?
 - **Q-S4.** D-M8 would make Shop, Your page and Your details one editor; the 1 Dec drawing keeps all three. Leave them as drawn? Yes or no.
 - **Q-C1.** The only way into the hosts' event is the coordinator's own shop (Clients). Yes?
@@ -276,5 +296,5 @@ wider than the screen outside a frame strip, no console error, no outside reques
 
 ## Status
 
-Nothing here is approved as a set. The home designs it shows are approved already; the address map, the forwards and the W lines still
-need the owner's yes on each D-W line.
+Nothing here is approved as a set. The home designs it shows are approved already, and 26 old pages are approved from their older
+drawings (6 Dec). The 48 other drawings, the address map, the forwards and the W lines still need the owner's yes.

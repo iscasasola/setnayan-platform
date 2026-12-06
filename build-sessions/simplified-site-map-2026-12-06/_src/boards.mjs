@@ -2,7 +2,7 @@
 import { CSS } from './css.mjs';
 import { MAP_CSS } from './map-css.mjs';
 import { esc, frame, strip, section, fontCss } from './house-lib.mjs';
-import { readSite, placeArea, KINDS, AREA_OF } from './site.mjs';
+import { readSite, placeArea, KINDS, AREA_OF, DOC_SECTION, DOCUMENTS } from './site.mjs';
 import * as F from './frames.mjs';
 import { shot, mini, placeholder } from './approved.mjs';
 import { oldPages, TIER } from './old.mjs';
@@ -78,12 +78,15 @@ const HOST_RULED = [
   ['2 Dec 2026', 'My Home is a home of its own, with its own bar: Home · People · Memories · Discover. It is not a row of an account menu.'],
   ['1 Dec 2026', 'E-Gifts is a tile of Hub › Tools (the approved H2 frame).'],
   ['2–3 Dec 2026', 'The rail\'s top level is the phone bar, plus one level under the active tab only. It shows no rows under Suppliers.'],
+  ['6 Dec 2026', 'D-M7 yes, "Yes, one Documents page": contracts, paperwork and orders become sections of Documents. Each old address forwards to its section, 301, one hop (report § 8.6).'],
+  ['6 Dec 2026', '25 old host pages are approved from their older drawings, in four batches (report § 8.6). They are tagged on <a href="draw-host.html">draw-host.html</a>.'],
 ];
 const SUP_RULED = [
   ['1 Dec 2026', 'There is no Menu place. The photo holds only Settings, My Home and Sign out.'],
   ['1 Dec 2026', 'Plan is a tool on Shop. Your page, Papers, Getting paid, Notifications and Team are rows of Shop › Settings.'],
   ['1 Dec 2026', 'Bundles, Offers, Card forms, Payment plans, Categories, Trade requests and Tools sit behind the Service cards ⚙.'],
   ['1 Dec 2026', '✉ chats is on the top bar and shows no number. Clients carries the only unread count.'],
+  ['6 Dec 2026', 'Deep Search is approved from its 25 Nov final-check drawing (B5, the status chips), built on the 1 Dec five tabs (report § 8.6).'],
 ];
 const GUEST_RULED = [
   ['15 Oct 2026', 'Before the day the Event Hub is one page. The bar jumps to its sections, Me is its own page, and Reply is a sheet on a phone.'],
@@ -126,9 +129,7 @@ const FLOW_Q = [
   'Q-F2 (W2). <code>/host/accept/[token]</code> and <code>/i/[slug]</code> wear the same card. Yes?',
   'Q-F5 (W12). One receipt slip for an order, a payment and a fee has no approved drawing. Draw it? Yes or no.',
 ];
-const HOST_Q = [
-  'Q-H5. D-M7: fold contracts, paperwork and orders into Documents (three fewer sheets). Yes?',
-];
+const HOST_Q = [];
 const SUP_Q = [
   'Q-S3. The emcee and band libraries (repertoire, activities, lines) are not named in the approved drawing. They sit behind Shop › Settings › More tools. Yes?',
   'Q-S4. D-M8 would make Shop, Your page and Your details one editor. The 1 Dec drawing keeps all three ("no page deleted"). Leave them as drawn? Yes or no.',
@@ -167,19 +168,20 @@ const coverCell = (r) => {
   if (!cv) return '<span class="dz un">Not checked</span>';
   const where = cv.drawing ? `<br><code>${esc(cv.drawing)}</code>${cv.frame ? ` · ${esc(cv.frame)}` : ''}` : '';
   const note = cv.note ? `<br>${esc(cv.note)}` : '';
-  if (cv.covered === 'yes') return `<span class="dz yes">Drawn · approved ${esc(cv.date)}</span>${where}${note}`;
   const here = DRAWN_AT.get(r.url);
-  if (here) return `<span class="dz pat">Drawn 6 Dec · waits for your OK</span><br><a href="${here}">${here}</a><br>Before: ${cv.covered === 'no' ? 'nothing' : cv.covered === 'unapproved' ? 'a drawing that was never approved' : 'a pattern only'}.`;
-  if (cv.covered === 'unapproved') return `<span class="dz pat">Drawn, not approved</span>${where}${note}`;
+  if (cv.was) return `<span class="dz yes">Approved ${esc(cv.date)}</span><br>from <code>${esc(cv.drawing)}</code>${cv.frame ? ` · ${esc(cv.frame)}` : ''} (drawn ${esc(cv.drawn)})<br>Owner: "${esc(cv.words)}" · report § 8.6, batch ${cv.batch}${here ? `<br>Reference frame only: <a href="${here}">${here}</a>` : ''}`;
+  if (cv.covered === 'yes') return `<span class="dz yes">Drawn · approved ${esc(cv.date)}</span>${where}${note}`;
+  if (here) return `<span class="dz pat">Drawn 6 Dec · waits for your OK</span><br><a href="${here}">${here}</a><br>Before: ${cv.covered === 'no' ? 'nothing' : 'a pattern only'}.`;
   if (cv.covered === 'pattern') return `<span class="dz pat">Pattern only · ${esc(cv.date)}</span>${where}${note}`;
   return `<span class="dz no">Needs a drawing</span>${note}`;
 };
-const foldCell = (r) => `${r.group ? esc(r.group) : 'Not placed'}${k(r.kind === 'fwd' ? 'view' : r.kind)}${r.fwd ? `<br>→ ${c(r.fwd)}` : ''}`;
+const foldCell = (r) => `${r.group ? esc(r.group) : 'Not placed'}${DOC_SECTION[r.url] ? ' › Documents' : ''}${k(r.kind === 'fwd' ? 'view' : r.kind)}${DOC_SECTION[r.url] ? `<br>The ${esc(DOC_SECTION[r.url])} section of ${c(DOCUMENTS)}` : ''}${r.fwd ? `<br>→ ${c(r.fwd)}` : ''}`;
 const layCell = (r) => `<b>${r.template}</b> · ${r.layout ? `${r.layout[0]}<br><span class="mono">${r.layout[1]}</span>` : `no layout board (${esc(r.layoutOther)})`}`;
 const oldLi = (r) => `<li>${c(r.url)}<span class="what"><b class="lb">What it is</b>${md(r.what)}</span><span class="fo"><b class="lb">Folds into</b>${foldCell(r)}</span><span class="lay"><b class="lb">Template · layout</b>${layCell(r)}</span><span class="drw"><b class="lb">Drawing</b>${coverCell(r)}</span></li>`;
 const OL_HEAD = '<li class="hd"><span>Address</span><span>What it is</span><span>Folds into</span><span>Template · layout (PR #8811)</span><span>Drawing</span></li>';
-const cnt = (rows) => { const t = { yes: 0, unapproved: 0, pattern: 0, no: 0, un: 0 }; for (const r of rows) t[r.cover ? r.cover.covered : 'un']++; t.left = t.unapproved + t.pattern + t.no; return t; };
-const talHtml = (rows) => { const t = cnt(rows); return `<div class="tal"><span><b>${rows.length}</b> still old</span><span><b>${t.yes}</b> drawn and approved</span><span><b>${t.unapproved}</b> drawn, not approved</span><span><b>${t.pattern}</b> pattern only</span><span><b>${t.no}</b> need a drawing</span>${t.un ? `<span><b>${t.un}</b> not checked</span>` : ''}</div>`; };
+// yes = has an approved drawing (new6 of them approved on 6 Dec from an older drawing) · wait = drawn in this set, waits for the owner's OK · pattern / no = not drawn anywhere yet
+const cnt = (rows) => { const t = { yes: 0, new6: 0, wait: 0, pattern: 0, no: 0, un: 0 }; for (const r of rows) { const cv = r.cover; if (!cv) t.un++; else if (cv.covered === 'yes') { t.yes++; if (cv.was) t.new6++; } else if (DRAWN_AT.has(r.url)) t.wait++; else t[cv.covered]++; } t.left = t.pattern + t.no; return t; };
+const talHtml = (rows) => { const t = cnt(rows); return `<div class="tal"><span><b>${rows.length}</b> still old</span><span><b>${t.yes}</b> have an approved drawing</span>${t.new6 ? `<span><b>${t.new6}</b> of those approved 6 Dec</span>` : ''}<span><b>${t.wait}</b> drawn here, wait for your OK</span><span><b>${t.pattern}</b> pattern only, not drawn</span><span><b>${t.no}</b> need a drawing</span>${t.un ? `<span><b>${t.un}</b> not checked</span>` : ''}</div>`; };
 /** One person's old pages, grouped by the approved home (tab) each folds into, in the tab order. */
 function oldGroups(key) {
   const rows = OLD.filter((r) => r.pkey === key);
@@ -201,7 +203,7 @@ ${section(`Forward-only: ${p.counts.fwd + p.counts.merge} addresses, each with i
 ${section('Everything else in this area', '', `${tally(p)}<details class="rest"><summary>${restCount} kept addresses that are not on the old list: already on the new design, a pop-up twin, a token link or an internal route</summary>${usedKeys(p)}${p.groups.map(restBlock).join('')}</details>`)}
 ${redirectsFor(AREA_OF[o.key])}${o.extra || ''}`;
   const today = `${section('Today, by lane', o.todayLine, laneTable(AREA_OF[o.key]))}${o.todayExtra || ''}`;
-  const notes = `<h3>What this board illustrates</h3>${ul(...o.illustrates)}${o.ruled ? `<h3>Already ruled (not a question)</h3><ul class="ruled">${o.ruled.map(([d, t]) => `<li><span>${d}</span><span>${t}</span></li>`).join('')}</ul>` : ''}<h3>How the rows were placed</h3>${ul(COMMON_NOTE, ...(o.placedNotes || []))}<h3>Not placed</h3>${ul(...(p.unplaced.length ? p.unplaced.map((r) => c(r.url)) : ['Every SITE.draft row of this area is placed.']), ...(o.notPlaced || []))}<h3>Questions for the owner (yes or no)</h3>${ul(...o.questions)}`;
+  const notes = `<h3>What this board illustrates</h3>${ul(...o.illustrates)}${o.ruled ? `<h3>Already ruled (not a question)</h3><ul class="ruled">${o.ruled.map(([d, t]) => `<li><span>${d}</span><span>${t}</span></li>`).join('')}</ul>` : ''}<h3>How the rows were placed</h3>${ul(COMMON_NOTE, ...(o.placedNotes || []))}<h3>Not placed</h3>${ul(...(p.unplaced.length ? p.unplaced.map((r) => c(r.url)) : ['Every SITE.draft row of this area is placed.']), ...(o.notPlaced || []))}<h3>Questions for the owner (yes or no)</h3>${o.questions.length ? ul(...o.questions) : '<p>None left on this board. The questions on each drawn screen are on its <code>draw-</code> board.</p>'}`;
   return page({ file: `${o.key}.html`, tabTitle: `${o.name} site map`, title: o.name, kind: o.kind, lede: o.lede, r0: o.r0, target, today, notes, hub: o.hub });
 }
 
@@ -461,15 +463,16 @@ const oldBoard = () => {
   const labels = `<div class="sw pfs" role="tablist"><label for="pf-all">All ${OLD.length}</label>${PEOPLE5.map(([key, n]) => `<label for="pf-${key}">${n} ${OLD.filter((r) => r.pkey === key).length}</label>`).join('')}</div>`;
   const secs = PEOPLE5.map(([key, n]) => { const og = oldGroups(key); return `<section class="psec ps-${key}"><h2>${n}</h2>${talHtml(og.rows)}${og.html}</section>`; }).join('');
   const target = `${talHtml(OLD)}
-<ul class="keys"><li><span class="dz yes">Drawn</span><span>An approved drawing already shows this very screen. Its note says when that drawing is in an older look.</span></li><li><span class="dz pat">Not approved</span><span>A drawing of this very screen exists, but no decision-log row says the owner approved it.</span></li><li><span class="dz pat">Pattern</span><span>An approved drawing shows the pattern it must wear, but not this screen.</span></li><li><span class="dz no">Needs</span><span>Nothing shows it. It is left to draw.</span></li></ul>
+<ul class="keys"><li><span class="dz yes">Approved</span><span>An approved drawing shows this very screen. "Approved 6 Dec 2026" marks the 26 the owner approved that day from their older drawings (report § 8.6); the row names the file.</span></li><li><span class="dz pat">Waits</span><span>Drawn in this set on 6 Dec. It waits for the owner's OK.</span></li><li><span class="dz pat">Pattern</span><span>An approved drawing shows the pattern it must wear, but not this screen, and it is not drawn yet.</span></li><li><span class="dz no">Needs</span><span>Nothing shows it. It is left to draw.</span></li></ul>
 <p class="lede" style="margin-top:16px">Show one person:</p>${inputs}${labels}${secs}`;
   const byLay = new Map();
   for (const r of OLD) { const key = r.layout ? r.layout[0] : `No layout board: ${r.layoutOther}`; const m = byLay.get(key) || { n: 0, no: 0, file: r.layout ? r.layout[1] : '' }; m.n++; if (r.cover && r.cover.covered !== 'yes') m.no++; byLay.set(key, m); }
-  const today = `${section('By person', 'Counted from report Appendix C.', `<div class="tw"><table class="map"><thead><tr><th>Person</th><th>Still old</th><th>Drawn and approved</th><th>Drawn, not approved</th><th>Pattern only</th><th>Need a drawing</th></tr></thead><tbody>${PEOPLE5.map(([key, n]) => { const rs = OLD.filter((r) => r.pkey === key); const x = cnt(rs); return `<tr><td>${n}</td><td class="num">${rs.length}</td><td class="num">${x.yes}</td><td class="num">${x.unapproved}</td><td class="num">${x.pattern}</td><td class="num">${x.no}</td></tr>`; }).join('')}<tr><td>All</td><td class="num">${OLD.length}</td><td class="num">${t.yes}</td><td class="num">${t.unapproved}</td><td class="num">${t.pattern}</td><td class="num">${t.no}</td></tr></tbody></table></div>`)}
+  const cells = (x) => `<td class="num">${x.yes}</td><td class="num">${x.new6}</td><td class="num">${x.wait}</td><td class="num">${x.pattern}</td><td class="num">${x.no}</td>`;
+  const today = `${section('By person', 'Counted from report Appendix C.', `<div class="tw"><table class="map"><thead><tr><th>Person</th><th>Still old</th><th>Approved drawing</th><th>of those, approved 6 Dec</th><th>Drawn here, waits for OK</th><th>Pattern only, not drawn</th><th>Need a drawing</th></tr></thead><tbody>${PEOPLE5.map(([key, n]) => { const rs = OLD.filter((r) => r.pkey === key); return `<tr><td>${n}</td><td class="num">${rs.length}</td>${cells(cnt(rs))}</tr>`; }).join('')}<tr><td>All</td><td class="num">${OLD.length}</td>${cells(t)}</tr></tbody></table></div>`)}
 ${section('By layout', 'The house layout each screen moves onto (PR #8811). A layout is drawn once; its screens copy it.', `<div class="tw"><table class="map"><thead><tr><th>Layout</th><th>Board in PR #8811</th><th>Screens</th><th>No approved drawing</th></tr></thead><tbody>${[...byLay].sort((a, b) => b[1].n - a[1].n).map(([n, m]) => `<tr><td>${esc(n)}</td><td class="mono">${m.file}</td><td class="num">${m.n}</td><td class="num">${m.no}</td></tr>`).join('')}</tbody></table></div>`)}`;
-  const notes = `<h3>What this board is</h3>${ul('Owner, 5 Dec: <i>"make sure to focus on the pages that are still old."</i> This is that list: every screen in report Appendix C, the 182 screens that still wear the old design.', 'The homes and their tabs are done and approved. Nothing here changes them. Each old screen folds into the home that already exists.')}<h3>Where each column comes from</h3>${ul('<b>Address</b> and <b>What it is</b>: Appendix C and the audit\'s own note in SITE.draft.', '<b>Folds into</b>: the tab of the approved home, and how the screen opens. The tab follows the approved drawing or the shipped menu; sheet or full tool is this set\'s proposal for W1, to confirm per row.', '<b>Template · layout</b>: <code>_src/house-layout-map.json</code>, copied from PR #8811. Where that map has no row for the address, the layout is Appendix C\'s.', '<b>Drawing</b>: a search of the specs corpus on 6 Dec (<code>_src/approved-coverage.json</code>). "Drawn" needs a frame of this very screen in a drawing the decision log says the owner approved; each entry names the file, the frame and the log line.')}<h3>Said plainly</h3>${ul('Seven names in Appendix C are examples or wildcards, not rows of SITE.draft. Each is matched to the row it stands for; <code>/admin/badges</code> has no row at all.', 'Appendix C lists <code>/join/crew/*</code> and <code>/join/crew/[token]</code> separately; they are one screen.', 'Many admin addresses on the list only forward: the old page\'s body is a view of a merged page. They are listed because that body is what still looks old.', 'The drawing search was done by four helper sessions, strictly, and a sample was checked by hand. No person opened every drawing, so check a "Drawn" against its named frame before a build starts.', 'Some approved drawings are in an older look: the host "event pages" batches of 16–17 Nov and several supplier and guest drawings from before the 20 Nov house standard. The note in the Drawing column says so.', 'On the host side, 20 screens have an exact frame in the 16–17 Nov "event pages" drawings, whose questions the owner answered but which no row marks approved; six more are drawn in the 25 Nov final-check set, marked "approval pending". They are counted as drawn, not approved.', 'Three admin screens (Music Maker, Patiktok, songs) are on the list but belong to retired products; D-R5 asks whether they are ever redrawn.')}`;
+  const notes = `<h3>What this board is</h3>${ul('Owner, 5 Dec: <i>"make sure to focus on the pages that are still old."</i> This is that list: every screen in report Appendix C, the 182 screens that still wear the old design.', 'The homes and their tabs are done and approved. Nothing here changes them. Each old screen folds into the home that already exists.')}<h3>Where each column comes from</h3>${ul('<b>Address</b> and <b>What it is</b>: Appendix C and the audit\'s own note in SITE.draft.', '<b>Folds into</b>: the tab of the approved home, and how the screen opens. The tab follows the approved drawing or the shipped menu; sheet or full tool is this set\'s proposal for W1, to confirm per row.', '<b>Template · layout</b>: <code>_src/house-layout-map.json</code>, copied from PR #8811. Where that map has no row for the address, the layout is Appendix C\'s.', '<b>Drawing</b>: a search of the specs corpus on 6 Dec (<code>_src/approved-coverage.json</code>). "Drawn" needs a frame of this very screen in a drawing the decision log says the owner approved; each entry names the file, the frame and the log line.')}<h3>Said plainly</h3>${ul('Seven names in Appendix C are examples or wildcards, not rows of SITE.draft. Each is matched to the row it stands for; <code>/admin/badges</code> has no row at all.', 'Appendix C lists <code>/join/crew/*</code> and <code>/join/crew/[token]</code> separately; they are one screen.', 'Many admin addresses on the list only forward: the old page\'s body is a view of a merged page. They are listed because that body is what still looks old.', 'The drawing search was done by four helper sessions, strictly, and a sample was checked by hand. No person opened every drawing, so check a "Drawn" against its named frame before a build starts.', 'Some approved drawings are in an older look: the host "event pages" batches of 16–17 Nov and several supplier and guest drawings from before the 20 Nov house standard. The note in the Drawing column says so.', 'Twenty screens had an exact frame in the 16–17 Nov "event pages" drawings and six more in the 25 Nov final-check set, with no approval row. The owner approved all 26 on 6 Dec (report § 8.6: 25 host pages and the supplier\'s Deep Search). They read "Approved 6 Dec 2026" and are counted as approved. The rows wait to be added to the corpus decision log by the controller.', 'Three admin screens (Music Maker, Patiktok, songs) are on the list but belong to retired products; D-R5 asks whether they are ever redrawn.')}`;
   return page({ file: 'old-pages.html', tabTitle: 'Pages still old', title: 'Pages that are still old', kind: 'The main job', lede: 'The homes and their tabs are done. These are the screens behind them that still wear the old design, each with the home it folds into, the layout it moves onto, and whether its drawing already exists.',
-    r0: [`${OLD.length} screens still wear the old design (report Appendix C). Every one already has a home to fold into and a house layout to move onto.`, `${t.no} have no drawing at all. ${t.unapproved} are drawn but not approved, and ${t.pattern} have only a pattern. Those ${t.left} are what is left.`, `${t.yes} already have an approved drawing and can be moved from it. No home, tab or menu changes.`], target, today, notes });
+    r0: [`${OLD.length} screens still wear the old design (report Appendix C). Every one already has a home to fold into and a house layout to move onto.`, `${t.wait} are drawn in this set and wait for the owner's OK. ${t.left} are not drawn yet (${t.pattern} with a pattern only, ${t.no} with nothing).`, `${t.yes} have an approved drawing and can be moved from it; the owner approved ${t.new6} of those on 6 Dec from their older drawings. No home, tab or menu changes.`], target, today, notes });
 };
 
 // ───────── index: the whole site on one board ─────────
@@ -533,36 +536,62 @@ ${section('What the numbers mean', '', `<div class="notes">${ul('Of the 172 forw
 
 
 const li = (xs) => (xs && xs.length ? `<ul>${xs.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
+const DOCS_G = 'Suppliers › Documents';
+const DOCS_ORDER = [DOCUMENTS, ...Object.keys(DOC_SECTION)];
+export const drawStats = {};
 function drawBoard(key, name, fam) {
-  const need = OLD.filter((r) => r.pkey === key && r.cover && r.cover.covered !== 'yes' && !r.dup);
+  // On the list: every old screen that had no approved drawing when this set began. `was` marks the ones the owner approved on 6 Dec from an older drawing.
+  const need = OLD.filter((r) => r.pkey === key && r.cover && (r.cover.covered !== 'yes' || r.cover.was) && !r.dup);
   const byUrl = new Map(need.map((r) => [r.url, r]));
   const recs = drawn[key];
   for (const s of recs) if (!byUrl.has(s.url)) drawProblems.push(`${key}: ${s.url} is not on the to-draw list`);
   const done = new Set(recs.map((s) => s.url));
   const order = placed[key].groups.map((g) => g.title);
+  const rank = (g) => (g === DOCS_G ? order.indexOf('Suppliers') + 1.5 : order.indexOf(g) + 1 || 99);
   const groups = new Map();
-  for (const s of recs) { const r = byUrl.get(s.url); if (!r) continue; const g = r.group || 'Not placed'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push([s, r]); }
+  for (const s of recs) { const r = byUrl.get(s.url); if (!r) continue; const g = DOCS_ORDER.includes(s.url) ? DOCS_G : r.group || 'Not placed'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push([s, r]); }
+  if (groups.has(DOCS_G)) groups.get(DOCS_G).sort((a, b) => DOCS_ORDER.indexOf(a[0].url) - DOCS_ORDER.indexOf(b[0].url));
   const one = ([s, r]) => {
     const f = s.fam || fam;
-    const frames = f === 'pub' ? [frame({ size: 'p390', fam: 'pub', title: s.name, h: s.h || 760 }, s.frame(false))]
-      : f === 'hub' ? [frame({ size: 'p390', fam: 'hub', title: s.name, h: s.h || 760 }, s.frame(false)), frame({ size: 'p390', fam: 'hub2', title: `${s.name}, a second couple's theme`, h: s.h || 760 }, s.frame(false))]
-        : [frame({ size: 'p390', fam: f, title: s.name, h: s.h || 760 }, s.frame(false)), frame({ size: 'p390', fam: f, dark: true, title: s.name, h: s.h || 760 }, s.frame(true))];
-    for (const [label, fn] of Object.entries(s.states || {})) frames.push(frame({ size: 'p390', fam: f === 'hub' ? 'hub' : f, title: `${s.name} · ${label}`, h: s.h || 760 }, fn(false)));
-    const had = r.cover.covered === 'no' ? 'Nothing' : r.cover.covered === 'unapproved' ? `A drawing that was never approved: <code>${esc(r.cover.drawing)}</code>${r.cover.frame ? ` · ${esc(r.cover.frame)}` : ''}` : `Only a pattern: <code>${esc(r.cover.drawing)}</code>`;
-    return `<article class="scr"><div class="flowhead"><h3>${esc(s.name)}</h3>${c(s.url)}</div>${strip(frames)}
-<dl class="facts two"><dt>Folds into</dt><dd>${esc(r.group)} ${k(r.kind === 'fwd' ? 'view' : r.kind)}</dd><dt>Template · layout</dt><dd>${layCell(r)}</dd><dt>Before this drawing</dt><dd>${had}</dd>${s.kept?.length ? `<dt>Keeps</dt><dd>${li(s.kept)}</dd>` : ''}${s.removed?.length ? `<dt>Removes</dt><dd>${li(s.removed)}</dd>` : ''}${s.sources?.length ? `<dt>Read from the shipped page</dt><dd>${li(s.sources.map((x) => `<span class="mono">${esc(x)}</span>`))}</dd>` : ''}${s.questions?.length ? `<dt>Questions (yes or no)</dt><dd>${li(s.questions)}</dd>` : ''}</dl></article>`;
+    const ap = r.cover.was ? r.cover : null;
+    const sec = DOC_SECTION[s.url];
+    const title = sec ? `Documents › ${sec}` : s.name;
+    const ref = ap ? 'Reference only. The approved drawing is the older file.' : '';
+    const refDark = ap ? 'Reference only. Dark is built to the house dark standard, whatever the older drawing shows (report § 8.6).' : '';
+    const fo = (o) => ({ size: 'p390', h: s.h || 760, ...o, ...(o.note ? { note: o.note } : {}) });
+    const frames = f === 'pub' ? [frame(fo({ fam: 'pub', title, note: ref }), s.frame(false))]
+      : f === 'hub' ? [frame(fo({ fam: 'hub', title, note: ref }), s.frame(false)), frame(fo({ fam: 'hub2', title: `${title}, a second couple's theme`, note: ref }), s.frame(false))]
+        : [frame(fo({ fam: f, title, note: ref }), s.frame(false)), frame(fo({ fam: f, dark: true, title, note: refDark }), s.frame(true))];
+    for (const [label, fn] of Object.entries(s.states || {})) frames.push(frame(fo({ fam: f === 'hub' ? 'hub' : f, title: `${title} · ${label}`, note: ref }), fn(false)));
+    const had = r.cover.covered === 'no' ? 'Nothing' : `Only a pattern: <code>${esc(r.cover.drawing)}</code>`;
+    const foldDd = `${esc(r.group)}${sec ? ' › Documents' : ''} ${k(r.kind === 'fwd' ? 'view' : r.kind)}${sec ? `<br>Ruled 6 Dec, D-M7 yes: the ${esc(sec)} section of ${c(DOCUMENTS)}. This address forwards to that section, 301, one hop.` : ''}`;
+    const head = `<div class="flowhead"><h3>${esc(title)}</h3>${c(s.url)}${ap ? `<span class="ok">Approved ${esc(ap.date)}</span>` : '<span class="warn">Waits for your OK</span>'}</div>`;
+    const from = ap ? `<p class="apfrom"><b>Approved 6 Dec · from <code>${esc(ap.drawing)}</code></b>${ap.frame ? ` · ${esc(ap.frame)}` : ''} (drawn ${esc(ap.drawn)}). The frames below are this set's own and stay as reference only.</p>` : '';
+    const keeps = `${s.kept?.length ? `<dt>${ap ? 'The reference frame keeps' : 'Keeps'}</dt><dd>${li(s.kept)}</dd>` : ''}${s.removed?.length ? `<dt>${ap ? 'The reference frame removes' : 'Removes'}</dt><dd>${li(s.removed)}${ap ? 'Where this differs from the approved drawing, the approved drawing wins.' : ''}</dd>` : ''}`;
+    const facts = ap
+      ? `<dt>Folds into</dt><dd>${foldDd}</dd><dt>Template · layout</dt><dd>${layCell(r)}</dd><dt>Approved drawing</dt><dd><code>${esc(ap.drawing)}</code>${ap.frame ? ` · ${esc(ap.frame)}` : ''}<br>Drawn ${esc(ap.drawn)}. Approved ${esc(ap.date)}: owner picked "${esc(ap.words)}" (report § 8.6, batch ${ap.batch}).</dd><dt>How it is built</dt><dd>${esc(ap.built)}</dd>${keeps}`
+      : `<dt>Folds into</dt><dd>${foldDd}</dd><dt>Template · layout</dt><dd>${layCell(r)}</dd><dt>Before this drawing</dt><dd>${had}</dd>${keeps}`;
+    return `<article class="scr">${head}${from}${strip(frames)}
+<dl class="facts two">${facts}${s.sources?.length ? `<dt>Read from the shipped page</dt><dd>${li(s.sources.map((x) => `<span class="mono">${esc(x)}</span>`))}</dd>` : ''}${!ap && s.questions?.length ? `<dt>Questions (yes or no)</dt><dd>${li(s.questions)}</dd>` : ''}</dl></article>`;
   };
-  const sorted = [...groups].sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
+  const sorted = [...groups].sort((a, b) => rank(a[0]) - rank(b[0]));
   const left = need.filter((r) => !done.has(r.url));
-  const target = `<div class="tal"><span><b>${need.length}</b> old screens had no approved drawing</span><span><b>${done.size}</b> drawn here</span><span><b>${left.length}</b> still to draw</span></div>
-${sorted.map(([g, xs]) => `<section class="sec"><h2>${esc(g)}</h2><p>${xs.length} screens that fold into this approved home. The home itself does not change.</p>${xs.map(one).join('')}</section>`).join('')}
+  const apN = need.filter((r) => r.cover.was).length;
+  const waitN = recs.filter((s) => byUrl.has(s.url) && !byUrl.get(s.url).cover.was).length;
+  const gDesc = (g, xs) => (g === DOCS_G
+    ? 'Owner, 6 Dec, D-M7: <i>"Yes, one Documents page."</i> Contracts, paperwork and orders stop being pages of their own. Each is a section of Documents, and its old address forwards to that section (301, one hop). The three sections are approved from their older drawings; the Documents page itself still waits for the owner\'s OK.'
+    : `${xs.length} screens that fold into this approved home. The home itself does not change.`);
+  const target = `<div class="tal"><span><b>${need.length}</b> old screens had no approved drawing</span>${apN ? `<span><b>${apN}</b> approved 6 Dec, from an older drawing</span>` : ''}<span><b>${waitN}</b> drawn here, wait for your OK</span><span><b>${left.length}</b> still to draw</span></div>
+${sorted.map(([g, xs]) => `<section class="sec"><h2>${esc(g)}</h2><p>${gDesc(g, xs)}</p>${xs.map(one).join('')}</section>`).join('')}
 ${left.length ? section('Not drawn yet', 'Still on the list, with the reason where there is one.', `<ul class="ul">${left.map((r) => `<li>${c(r.url)}${k(r.kind === 'fwd' ? 'view' : r.kind)}<span class="why">${md(r.what)}</span></li>`).join('')}</ul>`) : ''}`;
-  const today = section('What each screen had before', 'From the corpus search of 6 Dec.', `<ul class="ol">${OL_HEAD}${need.map(oldLi).join('')}</ul>`);
-  const qs = recs.flatMap((s) => (s.questions || []).map((q) => `<b>${esc(s.name)}:</b> ${q}`));
-  const notes = `<h3>What this board is</h3>${ul('Owner, 6 Dec: <i>"Let us finish visitor, guest host and supplier first."</i> These are the old screens of this person that had no approved drawing, each drawn for the owner\'s OK.', 'Each screen is drawn from what the shipped page shows today (the files are named under each drawing), on the approved home it folds into and on its house layout (PR #8811). Nothing is added that the page does not do.', 'No approved home, tab or menu changes. No price is typed: a dashed slot marks a value read at runtime.', 'Light and dark are shown for signed-in screens. Public pages are light only today (K2.4). Guest screens wear the couple\'s theme, shown in two themes.', 'Empty, failed-read and loading states follow the screen\'s layout board in PR #8811 unless a state is drawn here.')}<h3>Questions for the owner (yes or no)</h3>${qs.length ? ul(...qs) : '<p>None.</p>'}`;
-  return page({ file: `draw-${key}.html`, tabTitle: `${name}: old pages, drawn`, title: `${name}: the old pages, drawn`, kind: `${done.size} of ${need.length} drawn`, hub: key === 'guest',
+  const today = section('What each screen had before', 'From the corpus search of 6 Dec, and the owner\'s approvals of 6 Dec (report § 8.6).', `<ul class="ol">${OL_HEAD}${need.map(oldLi).join('')}</ul>`);
+  const qs = recs.filter((s) => byUrl.has(s.url) && !byUrl.get(s.url).cover.was).flatMap((s) => (s.questions || []).map((q) => `<b>${esc(s.name)}:</b> ${q}`));
+  drawStats[key] = { list: need.length, approved6: apN, waiting: waitN, left: left.length, questions: qs.length };
+  const apNote = apN ? [`Owner, 6 Dec (report § 8.6): ${apN} of these were approved from their older drawings. Each is tagged "Approved 6 Dec · from" with that file. This set's frame for it stays as reference only, and its questions are removed.`] : [];
+  const notes = `<h3>What this board is</h3>${ul('Owner, 6 Dec: <i>"Let us finish visitor, guest host and supplier first."</i> These are the old screens of this person that had no approved drawing, each drawn for the owner\'s OK.', ...apNote, 'Each screen is drawn from what the shipped page shows today (the files are named under each drawing), on the approved home it folds into and on its house layout (PR #8811). Nothing is added that the page does not do.', 'No approved home, tab or menu changes. No price is typed: a dashed slot marks a value read at runtime.', 'Light and dark are shown for signed-in screens. Dark follows the house dark standard: the page is flat and only the top block carries the family glow. Public pages and link doors are light only today (K2.4). Guest screens wear the couple\'s theme, shown in two themes, and never the app glow.', 'Empty, failed-read and loading states follow the screen\'s layout board in PR #8811 unless a state is drawn here.')}<h3>Questions for the owner (yes or no)</h3>${qs.length ? `<p>${qs.length} questions, on the ${waitN} screens that wait for an OK.</p>${ul(...qs)}` : '<p>None.</p>'}`;
+  return page({ file: `draw-${key}.html`, tabTitle: `${name}: old pages, drawn`, title: `${name}: the old pages, drawn`, kind: apN ? `${waitN} wait for OK · ${apN} approved 6 Dec` : `${done.size} of ${need.length} drawn`, hub: key === 'guest',
     lede: 'The screens behind this person\'s home that still wore the old design and had no approved drawing. Each is drawn on the home it folds into. For the owner\'s OK, screen by screen.',
-    r0: [`${need.length} old screens of this person had no approved drawing of their own.`, `${left.length} are still to draw.`, `${done.size} drawn here, each from the shipped page, on its approved home and house layout.`], target, today, notes });
+    r0: [`${need.length} old screens of this person had no approved drawing when this set began.`, apN ? `${apN} were approved on 6 Dec from their older drawings: tagged here, with this set's frame kept as reference only. ${left.length} are still to draw.` : `${left.length} are still to draw.`, `${waitN} drawn here wait for the owner's OK, each from the shipped page, on its approved home and house layout.`], target, today, notes });
 }
 export const drawBoards = DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name, fam]) => () => drawBoard(key, name, fam));
 

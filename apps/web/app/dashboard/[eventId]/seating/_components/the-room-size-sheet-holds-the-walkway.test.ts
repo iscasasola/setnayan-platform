@@ -11,14 +11,18 @@
  *       (down to 0.1 m: owner 6 Dec 2026, chairs tuck in and the plan is an estimate); a typed size out of range keeps the button grey and says why.
  *
  * Sabotage (each goes red): put the popover back · draw `walkwayBlock` in `seatSettings` · drop `setAisleM` from `onUse` ·
- * let the walkway step past 2.0 m · hold the walkway at 0.6 m again · let a 0 m room through.
+ * let the walkway step past 2.0 m · hold the walkway at 0.6 m again · let a 0 m room through · open the plan at 0.6 m ·
+ * give room parts the walkway again.
+ *
+ *   5 · THE GAPS (owner 6 Dec 2026): the chair gap opens at 0.1 m; a table keeps 0.05 m from a room part; two parts, and a
+ *       part and a wall, keep none.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { roomMetres, stepWalkway, walkwayMetres, walkwayWords, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
+import { PART_TABLE_GAP_M, roomMetres, stepWalkway, walkwayMetres, walkwayWords, WALKWAY_DEFAULT_M, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
 
 const here = (f: string) => stripComments(readFileSync(join(__dirname, f), 'utf8'));
 const sheet = here('room-size-sheet.tsx');
@@ -84,4 +88,19 @@ test('3 · the walkway words, range and step are the drawing’s; a bad size is 
 test('4 · the room dropdown wears the house form-dropdown frame (a bare PickMenu has no edge on a white sheet in light mode)', () => {
   assert.match(sheet, /import \{[^}]*\bFORM_PICK_CLASS\b[^}]*\} from '@\/app\/_components\/form-row'/);
   assert.match(sheet, /<PickMenu[\s\S]*?className=\{`\$\{FORM_PICK_CLASS\}[^`]*`\}/, 'the room dropdown lost its frame');
+});
+
+test('5 · the plan opens at a 0.1 m chair gap; a room part keeps 0.05 m from a table and none from a part or a wall', () => {
+  assert.equal(WALKWAY_DEFAULT_M, 0.1);
+  assert.equal(PART_TABLE_GAP_M, 0.05);
+  assert.match(editor, /const \[aisleM, setAisleM\] = useState\(WALKWAY_DEFAULT_M\);/, 'the plan opens at the default');
+  // every zone a table is checked against carries the part gap (stage, dance, cocktail, booths, signs, speakers, venue parts)
+  assert.match(editor, /return pxPerMeter \? out\.map\(\(z\) => \(\{ \.\.\.z, gapPx: PART_TABLE_GAP_M \* pxPerMeter \}\)\) : out;/);
+  // a moved part: 0.05 m from a table, none from another part
+  assert.match(editor, /zoneDropViolation\(pxPerMeter \? \{ \.\.\.mz, gapPx: PART_TABLE_GAP_M \* pxPerMeter \} : mz, tablePoses, otherZones, \{ gapPx: gapPxNow\(\), partsGapPx: 0 \}\)/);
+  assert.match(editor, /zoneDropViolation\(\{ \.\.\.zone, gapPx: PART_TABLE_GAP_M \* pxPerMeter \}, poses, \[\], \{ gapPx: 0, partsGapPx: 0 \}\)/);
+  // the refusal names the gap that was broken
+  assert.match(editor, /partGap \|\| hit\.zoneId \? PART_TABLE_GAP_M\.toFixed\(2\) : walkwayMetres\(aisleM\)/);
+  // a booth's edge can touch the wall in a measured room
+  assert.match(editor, /const loX = venueScaled && bsz \? Math\.min\(50, \(bsz\.w \/ venue\.width\) \* 50\) : lo;/);
 });

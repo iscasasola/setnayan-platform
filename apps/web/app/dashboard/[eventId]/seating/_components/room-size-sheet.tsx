@@ -26,8 +26,15 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 /** The walkway's range and step, in metres. 🪑 The narrowest is 0.1 m (owner, 6 Dec 2026: *"gap of chairs can be
  *  minimal because the chairs go in"*, then *".1m because this is still just an estimate. chairs are usually half way in
  *  when people are seated not all the way out"*) — the plan is an estimate, so a tenth of a metre is as fine as it goes.
- *  The default stays 0.6 m (`aisleM`). */
+ *  It opens at the minimum (`WALKWAY_DEFAULT_M`). */
 export const WALKWAY_MIN_M = 0.1;
+/** 🪑 Where the gap starts: as small as it goes (owner, 6 Dec 2026: *"let us just set the gaps to almost 0.05m for
+ *  tables"*, then *"okay 0.1m"*). Every plan opens here; the presets and − / + widen it. */
+export const WALKWAY_DEFAULT_M = WALKWAY_MIN_M;
+/** 🪑 The clear space between a table and a ROOM PART (stage, dance floor, cocktail area, booths, sized signs and speakers,
+ *  standing tables, tunnels) — owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"*. Two parts, and a
+ *  part and a wall, keep none: *"for room, no gaps are needed from wall and other room"*. */
+export const PART_TABLE_GAP_M = 0.05;
 export const WALKWAY_MAX_M = 2.0;
 const WALKWAY_STEP_M = 0.1;
 /** The room's typed range, in metres — the shipped inputs' bounds. */

@@ -324,7 +324,7 @@ link /3d_plan/demo/[token]
 link /panood/demo/[token]
 #pricing|Pricing|Prices are read from the catalogues, never typed.
 page /pricing
-page /pricing/plan
+merge /pricing/plan
 #suppliers|Suppliers|The public directory and each shop's public page.
 page /suppliers
 page /suppliers/[event]/[category]
@@ -460,7 +460,10 @@ export const IF_YES = {
   '/signup': 'D-W11 yes: forwards to /login (one door).',
   '/onboarding/simple': 'D-W9 yes: forwards into /onboarding/[type].',
   '/dashboard/create-event': 'D-W9 yes: forwards into /onboarding/[type].',
-  '/pricing/plan': 'D-M6 yes: becomes the first step of /pricing (default no).',
+  '/pricing/plan': 'Owner, 6 Dec, own words: "remove pricing quiz". Removed; this address forwards 301 to /pricing.',
+  '/papic': 'Owner, 6 Dec, own words: its Papic demo stays, with 5 demo credits; photos are not saved.',
+  '/papic/demo/[token]': 'Owner, 6 Dec, own words: the Papic demo stays, with 5 demo credits; photos are not saved.',
+  '/papic/try': 'Owner, 6 Dec, own words: the Papic demo stays, with 5 demo credits, and its photos are not saved (D-P3, answered for Papic only).',
   '/our-story': 'Owner, 6 Dec ("Keep about remove our story", row parked on PR #8811): stops being a page and forwards to /about, 301.',
   '/[slug]/pabuya': 'Ruled 30 Sep: renamed to "gifts" with a permanent forward, in the one rename build before the Apple check. D-R6 names "e-gifts" instead.',
   '/dashboard/[eventId]/pabuya': 'Title says the retired word; the page is E-Gifts.',

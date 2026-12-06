@@ -463,7 +463,7 @@ ${note('We couldn’t reach Setnayan just now. Try again in a moment.')}`,
       'shoot': () =>
         door({
           brand: false,
-          body: `<div style="display:flex;align-items:center;gap:8px"><div class="h2" style="flex:1">Shoot the moment</div>${slot('n credits left', 'recordDemoShot · DEMO_SHOT_CAP')}</div>
+          body: `<div style="display:flex;align-items:center;gap:8px"><div class="h2" style="flex:1">Shoot the moment</div>${slot('5 demo credits', 'DEMO_SHOT_CAP in lib/demo-sessions.ts: 5 by the owner’s ruling of 6 Dec, 3 in the code today')}</div>
 <p class="q">Point it at your friend — the tag happens on its own.</p>
 <div class="ph photo" style="height:300px"><span class="pl">Camera</span></div>
 ${rows(row({ t: 'You · Your friend', s: 'The look picked on the big screen', e: btn('Save', { icon: 'share', rank: 'link' }) }))}`,
@@ -478,11 +478,13 @@ ${rows(row({ t: 'You · Your friend', s: 'The look picked on the big screen', e:
     kept: [
       'Step 1, consent: what the demo does and that nothing is saved, then "Allow camera & continue".',
       'Step 2, "Look at the camera": the face is registered for this demo only, with "Register my face". Camera blocked: "Camera access needed" + "Try again".',
-      'Step 3, "Shoot the moment": the credits left (read from the server), "Take the shot", then each photo with who is in it and "Save". Used up: "Demo roll used up" and one line about a real event.',
+      'Step 3, "Shoot the moment": the demo credits left (5 to start, by the owner’s ruling; read from the server, one credit a photo), "Take the shot", then each photo with who is in it. Used up: "Demo roll used up" and one line about a real event.',
+      'Nothing is kept by Setnayan: the photos pass from phone to screen and are never stored. The count is always in credits, never in shots.',
+      '"Save" (to the phone) is left as drawn and is an open question for the owner.',
       'The look is picked on the big screen; saves come out in that look.',
     ],
     removed: [],
     sources: ['apps/web/app/papic/demo/[token]/page.tsx', 'apps/web/app/papic/demo/[token]/_components/demo-join-flow.tsx', 'apps/web/lib/demo-sessions.ts'],
-    questions: ['The expired card has no button today. This adds "Try it again", opening the Papic demo on the front page. OK?'],
+    questions: ['The expired card has no button today. This adds "Try it again", opening the Papic demo on the front page. OK?', 'The phone still has a save-to-phone button ("Save"). If "photos will not be saved" means the visitor cannot keep the photo either, does that button go? Yes or no.'],
   },
 ];

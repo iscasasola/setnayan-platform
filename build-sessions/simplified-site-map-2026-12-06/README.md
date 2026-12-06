@@ -13,15 +13,21 @@
 > **Owner, 6 Dec:** *"Let us finish visitor, guest host and supplier first."* So the old screens of those four people that had no
 > approved drawing are now **drawn**, 74 of them. Admin comes after.
 
-> **182 drawn · 2 sets owner-approved · the rest provisional.**
+> **182 drawn · owner-approved: batch 2, D-M7 and the pricing quiz removal · the rest provisional.**
 > **Owner, 6 Dec:** *"i only used your recommendation but i never read them."* So the 6 Dec approvals recorded in report § 8.6 are
 > **not reviewed approvals**. On every board they read **"Provisional · recommendation accepted, not yet reviewed by the owner"**, and
-> each answer is labelled the **checker's recommendation**. Two sets are the owner's own pick and stay "Approved 6 Dec":
-> **batch 2** (five hub and guest pages, "as drawn") and **D-M7** (one Documents page). Report § 8.7 lists what the owner should read first.
+> each answer is labelled the **checker's recommendation**. Report § 8.7 lists what the owner should read first.
 >
-> In numbers: all 182 old pages have a drawing. 104 were approved before 6 Dec and are unchanged. 5 are owner-approved (batch 2).
-> 73 are provisional: 21 from older drawings and 52 names from this set's drawings (51 screens; Appendix C names one twice).
-> Nine frames differ from their answer; they are marked "Redraw to the answer" and are not redrawn.
+> **The owner's own rulings of 6 Dec** (not recommendations) stay as rulings:
+> - **Batch 2:** five hub and guest pages, "as drawn". Tagged "Approved 6 Dec".
+> - **D-M7:** one Documents page.
+> - ***"remove pricing quiz"***: `/pricing/plan` is removed and forwards 301 to `/pricing`. Its frames are off the visitor board.
+> - **The Papic demo stays:** *"5 credits to test it out. register face tag, take a photo."* and *"photos will not be saved."*
+>   This answers D-P3 for Papic only; `/pa3d/try` and `/sample` stay open.
+>
+> In numbers: all 182 old pages have a drawing or a ruling. 104 were approved before 6 Dec and are unchanged. 6 are the owner's own
+> (the 5 pages of batch 2 and the removed quiz). 72 are provisional: 21 from older drawings and 51 names from this set's drawings
+> (50 screens; Appendix C names one twice). Nine frames differ from their answer; they are marked "Redraw to the answer" and are not redrawn.
 > Also from the owner that day: *"Remember the background for dark mode has a theme."*
 
 Open the five `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
@@ -29,21 +35,26 @@ Every board has one switch: **Target · Today · Notes**.
 
 ## The old pages, drawn: supplier, host, guest, visitor
 
-| Board | Screens | Owner-approved 6 Dec (batch 2) | Provisional, from an older drawing | Provisional, from this set | To redraw to the answer | Questions with a recommendation |
+| Board | Screens | The owner's own rulings of 6 Dec | Provisional, from an older drawing | Provisional, from this set | To redraw to the answer | Questions with a recommendation |
 |---|---|---|---|---|---|---|
 | `draw-supplier.html` | 7 | 0 | 1 | 6 | 0 | 9 of 9 |
-| `draw-host.html` | 39 | 5 | 20 | 14 | 3 | 23 of 23 |
-| `draw-guest.html` | 11 | 0 | 0 | 11 | 2 | 9 of 9 |
-| `draw-visitor.html` | 17 | 0 | 0 | 17 | 1 | 12 of 12 |
+| `draw-host.html` | 39 | 5 (batch 2) | 20 | 14 | 3 | 23 of 23 |
+| `draw-guest.html` | 11 | 0 | 0 | 11 | 2 | 9 of 10, 1 open |
+| `draw-visitor.html` | 17 | 1 (the quiz, removed) | 0 | 16 | 1 | 10 of 10 |
 | `draw-admin.html` | 3 | 0 | 0 | 3 | 3 | 15 of 15 |
-| All | 77 | 5 | 21 | 51 | 9 | 68 of 68 |
+| All | 77 | 6 | 21 | 50 | 9 | 66 of 67, 1 open |
 
 Every question on the boards shows the **checker's recommendation** from report § 8.6. The owner accepted these without reading
 them, so none is a reviewed answer. The questions were 95: the 26 screens with older drawings lost theirs (40), D-M7 answered one, and
-one line on `/our-story` was a note, not a question. That leaves 53 on the first four boards, and the admin board adds 15: 68.
+one line on `/our-story` was a note, not a question. That left 53 on the first four boards, and the admin board added 15: 68. The removed quiz took its 2 away and the Papic demo added 1 open question: 67.
 
-- **`/pricing/plan`:** the recommendation is to drop the old-way block, so the quiz ends on the plan, its price from the catalog and one
-  button. The drawing had already left that block out.
+- **`/pricing/plan` is removed** (owner, own words: *"remove pricing quiz"*). It forwards 301 to `/pricing`. Its frames are taken off
+  `draw-visitor.html`, and its two questions (the three-question quiz and the old-way block) are superseded and no longer counted.
+  The `/pricing` frame still draws the link "See what Setnayan does for you"; that link goes too, and the frame is already marked to redraw.
+- **The Papic demo stays** (owner, own words). On `draw-guest.html` the demo screen reads **5 demo credits** (the code says 3 today;
+  the number stays read from its one setting), always "credits", never "shots", and nothing says the photos are saved to Setnayan.
+  **One question is open for the owner:** the phone's save-to-phone button is left as drawn. If "not saved" means the visitor cannot keep
+  the photo either, that button goes.
 - **Three recommendations say "read from the live setting (W5), not assumed"** (the guest gift page switch, the live-stream switch, the old
   six-step wizard flag). They are shown as that; nothing is decided by the drawing.
 
@@ -51,7 +62,7 @@ one line on `/our-story` was a note, not a question. That leaves 53 on the first
 
 | Person | The recommendation the owner accepted | Screens |
 |---|---|---|
-| Visitor | "Approve all 17, my answers" | 17 |
+| Visitor | "Approve all 17, my answers" | 16 (the quiz is the owner's own ruling: removed) |
 | Guest | "Approve all 11, my answers" | 11 |
 | Host | "Approve 14, my answers" | 14 |
 | Supplier | "Approve 6, my answers" | 6 |
@@ -162,7 +173,8 @@ Every dark frame on the four boards was measured in Chromium: the page colour, a
   - Visitor: the three quiz questions on `/pricing/plan` are a proposal (E1 asks for at most three). `/v/[slug]/booth` 404s while its
     flag is off and only its Back is drawn. `/our-story` is drawn as `/about`, which it forwards to.
 - On `old-pages.html` the five batch 2 pages read "Approved 6 Dec 2026"; the other 6 Dec rows read "Provisional", with the older file
-  or a link to this set's board. Its tallies count 182 names: 104 approved before 6 Dec, 5 owner-approved, 73 provisional.
+  or a link to this set's board; the quiz reads "Removed · forwards to /pricing". Its tallies count 182 names: 104 approved before
+  6 Dec, 6 the owner's own rulings, 72 provisional.
   Still to do: the owner's own review (report § 8.7 says what to read first), then the 9 redraws.
 
 
@@ -187,7 +199,7 @@ W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
 
 ## Still old, no approved drawing
 
-**Every screen now has a drawing, but 73 of them are provisional**, not reviewed approvals (see the top of this file). The generated
+**Every screen now has a drawing or a ruling, but 72 of them are provisional**, not reviewed approvals (see the top of this file). The generated
 list below is empty because it lists only screens with no drawing to build from.
 Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
 a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
@@ -282,6 +294,8 @@ wider than the screen outside a frame strip, no console error, no outside reques
 | Q-F3 wedding wizard | 25 Oct · 10 Nov: each type keeps its own steps |
 | Q-F4 password | 24 Nov: Google · Apple · "Use email" with a password |
 | Q-F6 quote amount | 21 Nov: quotes are built from service cards |
+| The pricing quiz `/pricing/plan` | 6 Dec, owner's own words, "remove pricing quiz": removed; forwards 301 to `/pricing` |
+| The Papic demo (D-P3, Papic only) | 6 Dec, owner's own words: it stays, with 5 demo credits; its photos are not saved |
 | Q-H5 one Documents page (D-M7) | 6 Dec: yes. Contracts, paperwork and orders are sections of Documents; each old address forwards there |
 
 ## Provisional: recommendations accepted on 6 Dec, not yet reviewed by the owner
@@ -295,14 +309,14 @@ to read first.
 | Sponsors | A filter on the one guest list, not a third Guests · Seats choice |
 | Guest columns | Not drawn or built while its switch and the privacy control are off; under Hub when they come on |
 | Manpower | A view under Suppliers; the host types what they pay their own crew, read by the one budget reader |
-| The 68 questions on the five draw boards | Each recommendation is printed under its question |
-| The pricing quiz's old-way block | Dropped. The quiz ends on the plan, its price and one button |
+| The 66 answered questions on the five draw boards | Each recommendation is printed under its question |
 | Admin dispute record | Titled "Dispute"; says "supplier"; an unreadable flag is said in place |
 | The admin map | Named "Screens map"; shows every entity type, grouped |
 
 ## Questions still open (yes or no)
 
-- **Q-V2.** D-P3: do the public demos (`/sample`, `/pa3d/try`, `/papic/try`) stay? The 23 Nov ruling covered the supplier Store only.
+- **Q-V2.** D-P3 is answered for Papic only (owner, 6 Dec: the Papic demo stays). Still open: do `/sample` and `/pa3d/try` stay?
+- **Papic demo, save to phone.** If "photos will not be saved" means the visitor cannot keep the photo either, the phone's save button goes. Yes or no.
 - **Q-V4.** `/papic` and `/pa3d` stay as pages under Features. Yes?
 - **Q-G2.** The venue screens (`/live`, `/live/screen`, `/wall/[eventId]`) stay outside the one link. Yes?
 - **Q-G4.** W1 would open seat, venue and E-Gifts as sheets over the Event Hub. Nothing approved does that today. Draw it? Yes or no.
@@ -317,7 +331,8 @@ to read first.
 
 ## Status
 
-**182 drawn · 2 sets owner-approved · the rest provisional.** The home designs shown here were approved before this set, and so were
-104 of the old pages. Batch 2 and D-M7 are the owner's own picks of 6 Dec. The other 73 old-page drawings are provisional:
-recommendation accepted, not yet reviewed by the owner. Still open: the owner's own review (report § 8.7), nine frames to redraw to
-their answer once reviewed, and the owner's yes on the address map, the forwards and each D-W line.
+**182 drawn · owner-approved: batch 2, D-M7 and the pricing quiz removal · the rest provisional.** The home designs shown here were
+approved before this set, and so were 104 of the old pages. Batch 2, D-M7, the pricing quiz removal and the Papic demo ruling are the
+owner's own words of 6 Dec. The other 72 old-page drawings are provisional: recommendation accepted, not yet reviewed by the owner.
+Still open: the owner's own review (report § 8.7), the Papic save-to-phone question, nine frames to redraw to their answer once
+reviewed, and the owner's yes on the address map, the forwards and each D-W line.

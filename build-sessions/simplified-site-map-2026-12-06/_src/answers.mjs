@@ -24,7 +24,7 @@ export const ANSWERS = {
   '/suppliers': ['Yes. One shelf of verified supplier cards per event, above its place links.', 'Yes. The full directory gets the main button "Start planning free".'],
   '/v/[slug]/booth': ['Yes. It shows a soft "not set up" card while its switch is off, never a not-found.', 'Yes, look-around only. No Book or Message spot is invented.'],
   '/pricing': ['No. Pricing names the first level "Free Event" (3 Dec ruling), not "Free".'],
-  '/pricing/plan': ['Yes. Three questions: event type, guest count, and "Do you want the Event Hub to look like yours?" (Event Pro).', 'Yes. Owner picked "Drop the old-way block". The quiz ends on the plan, its price from the catalog and one button.'],
+  // '/pricing/plan': both answers are superseded. Owner, 6 Dec, own words: "remove pricing quiz" (see REMOVED).
   // guest
   '/claim/*': ['Yes. A dead "Claim your profile" link keeps "Back home".'],
   '/join/[eventId]': ['Yes. Join event keeps one "Already have a Setnayan account? Sign in".'],
@@ -33,7 +33,7 @@ export const ANSWERS = {
   '/papic/join/[token]': ['Yes. "Shoot from the Setnayan app" stays hidden until a store link is set.', 'Yes. A dead Papic link has no button; the wordmark goes home.'],
   '/[slug]/venue': ['Yes. "Make your avatar" hides for a reader with no personal key.'],
   '/live': ['Yes. The venue TV screen stays dark.'],
-  '/papic/demo/*': ['Yes. An expired Papic demo gets "Try it again", which opens the Papic demo on the front page.'],
+  '/papic/demo/*': ['Yes. An expired Papic demo gets "Try it again", which opens the Papic demo on the front page.', 'open:'],
   // host
   [H + 'activity']: ['No. Recent activity shows the category\'s name from the taxonomy, never the raw key in brackets.'],
   [H + 'clearance']: ['Yes. After "Close out the day" the sheet closes onto Today.'],
@@ -84,10 +84,19 @@ export const REDRAW = {
   [H + 'sponsors']: 'Sponsors become a filter on the one guest list (25 Nov rule), not a third Guests · Seats choice.',
   [H + 'documents']: 'Documents folds into Today, not Suppliers.',
   [H + 'studio/guest-columns']: 'Guest columns are not drawn while the switch and the privacy control are off. When they come on, they belong under Hub.',
-  '/pricing': 'Pricing names the first level "Free Event" (3 Dec ruling). The frame says "Free".',
+  '/pricing': 'Pricing names the first level "Free Event" (3 Dec ruling). The frame says "Free". By the owner\'s ruling of 6 Dec the quiz is removed, so the link "See what Setnayan does for you" goes too.',
   '/live': 'The venue TV screen stays dark. The frame is drawn light.',
   '/join/[eventId]/connect/confirm': '"This event QR is already assigned to someone" gets "Open my invitation". The frame has nothing to press.',
   '/admin/editorial-review/[editorialId]': 'A failed read gets "Try again". The "Couldn’t read" frame has no button.',
   '/admin/force-majeure/[flagId]': 'The page says "supplier" (a change order in the frame reads "Raised by vendor"), and an unreadable flag says "Couldn’t read this flag" in place, which is not drawn.',
   '/admin/ugat/map': 'It is named "Screens map" and shows every entity type in the code, grouped. The frame is titled "Entity map" and draws nine types.',
+};
+
+/** Owner, 6 Dec, in their own words (not a recommendation): a page that is removed. Its frames come off the board. */
+export const REMOVED = {
+  '/pricing/plan': { to: '/pricing', words: 'remove pricing quiz', note: 'The address forwards 301 to /pricing, which alone shows the plans, each with its buy door. This supersedes the three-question quiz and the "drop the old-way block" pick.' },
+};
+/** Owner rulings of 6 Dec in their own words that a drawing now carries. The drawing itself stays provisional. */
+export const OWNER_SAID = {
+  '/papic/demo/*': 'Owner, 6 Dec, own words: "i think papic demo is a good test experience. But the papic demo will give you 5 credits to test it out. register face tag, take a photo." and "photos will not be saved." So the Papic demo stays, with 5 demo credits (the code says 3 today), counted in credits, and nothing is kept by Setnayan.',
 };

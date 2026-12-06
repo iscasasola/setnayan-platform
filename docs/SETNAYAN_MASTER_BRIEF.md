@@ -74,7 +74,7 @@ on one person's Memories page.
   Live Watch, prints, the full Event Hub, Setnayan AI.
 - Suppliers: shop, website, verification and core tools are free. Setnayan earns a **booking fee**
   on bookings it brings (section 5.3) and from paid supplier plans that sell scale and special tools.
-- Hosts pay **0% commission**.
+- Hosts pay their suppliers directly. (No commission line is ever used: owner, 6 Dec 2026.)
 
 **Event types.** All 19 are supported. Weddings, debuts and christenings/birthdays lead the
 marketing. There are also faith-specific flows (for example a Nikah page) **(check: full list)**.
@@ -778,7 +778,7 @@ There is **no "Max" plan** and never write "Supplier Plus".
 
 Described without amounts. Rates, band edge, floor and lock are **admin settings**.
 
-- **Who pays:** the supplier, never the host. Hosts pay 0% commission.
+- **Who pays:** the supplier, never the host. (Never said to hosts as "0% commission": owner retired every commission line, 6 Dec 2026.)
 - **When it applies:** only on bookings Setnayan brought (attributed "sourced"). A client the
   supplier brought themselves is their own.
 - **The schedule:** a percentage of the booking. A **higher rate on the first band**, a **lower
@@ -909,7 +909,7 @@ Use these headings. A spec missing any of them is not ready to draw.
 | Free · Event Plus · Event Pro · Event Ultra (hosts) | — |
 | Seat Plan · Live Watch · Memories · Group | Seating Chart, Alaala, Samahan (user-facing) |
 | price from the catalog | any typed peso price |
-| Hosts pay 0% commission | "0% commission" alone |
+| You pay your suppliers directly | any commission line, "Hosts pay 0% commission" included (retired 6 Dec 2026) |
 
 - Plain English first, brand name second. Only **Papic** keeps a custom name (and Pabuya for cash gifts).
 - Never mention retired things: **Patiktok, Music Maker**, the token wallet, the per-camera hand-out.

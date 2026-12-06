@@ -1235,7 +1235,7 @@ export async function vendorPostHandover(formData: FormData) {
 // COUPLE-raised order via the single-winner accept/decline RPCs (which also
 // enforce ownership and, on accept, settle the delta into the budget ledger).
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION: delta_amount_php is a vendor-entered PHP
+// OFF-PLATFORM MONEY: delta_amount_php is a vendor-entered PHP
 // figure (signed: +add-on / −removal). No money moves through Setnayan.
 // ==========================================================================
 

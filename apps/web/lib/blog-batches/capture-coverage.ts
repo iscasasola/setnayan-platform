@@ -19,11 +19,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Start with full weddings, not highlight reels',
+        text: 'What should you look for in a photographer\'s portfolio?',
       },
       {
         type: 'p',
-        text: 'A feed shows you a photographer at their best — the five frames out of two thousand that made the cut. That is not what you are buying. You are buying the whole day, including the unflattering light at noon, the cramped ceremony aisle, the reception in a dim ballroom. Ask every shortlisted team for one or two complete weddings, start to finish. Consistency across an entire wedding tells you far more than a perfect grid.',
+        text: 'Look at one or two complete weddings, start to finish, not the highlight feed. A feed shows you a photographer at their best — the five frames out of two thousand that made the cut. That is not what you are buying. You are buying the whole day, including the unflattering light at noon, the cramped ceremony aisle, the reception in a dim ballroom. Ask every shortlisted team for full weddings; consistency across an entire wedding tells you far more than a perfect grid.',
       },
       {
         type: 'ul',
@@ -35,8 +35,12 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'Which wedding photography style is best?',
+      },
+      {
         type: 'p',
-        text: 'As you look, match the style to the wedding you actually want, because there is no best style — only the one that fits you. Bright and airy editing flatters garden and beach weddings; rich, moody tones suit grand church ceremonies and evening receptions. A documentary shooter will quietly catch the in-between moments without interrupting them; a more directed photographer will pose you beautifully but may slow the day down to do it. Decide which of those matters more to you before you fall for a portfolio, because a photographer rarely changes their core style for one client — what you see in their Portfolio is, honestly, what you will get. The goal is to find someone whose natural way of seeing already matches the wedding in your head, so neither of you is fighting the other on the day.',
+        text: 'There is no best style — only the one that fits the wedding you actually want. Bright and airy editing flatters garden and beach weddings; rich, moody tones suit grand church ceremonies and evening receptions. A documentary shooter will quietly catch the in-between moments without interrupting them; a more directed photographer will pose you beautifully but may slow the day down to do it. Decide which of those matters more to you before you fall for a portfolio, because a photographer rarely changes their core style for one client — what you see in their Portfolio is, honestly, what you will get. The goal is to find someone whose natural way of seeing already matches the wedding in your head, so neither of you is fighting the other on the day.',
       },
       {
         type: 'quote',
@@ -44,11 +48,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Understand what the price actually covers',
+        text: 'How much does a wedding photographer cost?',
       },
       {
         type: 'p',
-        text: 'Wedding photo coverage varies a great deal between a newer solo shooter and an established team, so ask 3 suppliers for a quote on the same date and hours — and know that the number alone tells you almost nothing. What changes the price is hours of coverage, number of shooters, whether a prenup shoot is included, how the files are delivered, and whether you get a printed album. Two quotes that look far apart can describe nearly the same wedding once you line up the inclusions side by side.',
+        text: 'It depends on what the package covers, so ask 3 suppliers for a quote on the same date and hours. Coverage varies a great deal between a newer solo shooter and an established team, and the number alone tells you almost nothing. What changes the price is hours of coverage, number of shooters, whether a prenup shoot is included, how the files are delivered, and whether you get a printed album. Two quotes that look far apart can describe nearly the same wedding once you line up the inclusions side by side.',
       },
       {
         type: 'ul',
@@ -61,11 +65,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Meet them, then trust your gut',
+        text: 'How do you make the final choice?',
       },
       {
         type: 'p',
-        text: 'Numbers and portfolios only take you so far; the final test is a conversation. Your photographer will be at your shoulder for the most emotional hours of your life — during the first look, the vows, the parents dance. If their presence makes you tense, it will quietly show in every frame. A short call or coffee tells you whether they actually listen, whether they stay calm under pressure, and whether the person who charms you in messages is the same person who will turn up to shoot the day. Trust that read; it is every bit as important as the portfolio. So take your time with the shortlist, compare full weddings rather than feeds, and get every inclusion in writing before any deposit changes hands. The right photographer is not the cheapest or the most followed — it is the one whose pictures make you feel something, who fits your budget honestly, and beside whom you would happily spend twelve long hours on the most important day of your life.',
+        text: 'Meet them, then trust your gut: numbers and portfolios only take you so far, and the final test is a conversation. Your photographer will be at your shoulder for the most emotional hours of your life — during the first look, the vows, the parents dance. If their presence makes you tense, it will quietly show in every frame. A short call or coffee tells you whether they actually listen, whether they stay calm under pressure, and whether the person who charms you in messages is the same person who will turn up to shoot the day. Trust that read; it is every bit as important as the portfolio. So take your time with the shortlist, compare full weddings rather than feeds, and get every inclusion in writing before any deposit changes hands. The right photographer is not the cheapest or the most followed — it is the one whose pictures make you feel something, who fits your budget honestly, and beside whom you would happily spend twelve long hours on the most important day of your life.',
       },
       {
         type: 'cta',
@@ -92,11 +96,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What each one is really for',
+        text: 'What is the difference between wedding photos and video?',
       },
       {
         type: 'p',
-        text: 'A photo is the moment you frame on the wall and post on your anniversary. It is instant, shareable, and timeless. Video is the thing that brings back the sound of your dad clearing his throat before his speech, the way your partner laughed mid-vow, your lola singing off-key. Photos preserve how it looked; video preserves how it felt and sounded. Neither fully replaces the other.',
+        text: 'Photos preserve how it looked; video preserves how it felt and sounded. A photo is the moment you frame on the wall and post on your anniversary. It is instant, shareable, and timeless. Video is the thing that brings back the sound of your dad clearing his throat before his speech, the way your partner laughed mid-vow, your lola singing off-key. Neither fully replaces the other.',
       },
       {
         type: 'ul',
@@ -109,11 +113,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The budget reality',
+        text: 'Is it cheaper to book photo and video together?',
       },
       {
         type: 'p',
-        text: 'Booking a combined photo-and-video team usually costs less than hiring two separate suppliers, and it removes the awkward dance of two rival crews fighting for the same angle and stepping into each other\'s shots all day. Bundled packages range widely, from a smaller team to an established studio with multiple shooters, a dedicated cinematographer and a same-day edit, so ask 3 suppliers for a quote on the same coverage. The gap reflects real differences — hours of coverage, crew size, deliverables, and polish — so two quotes that look far apart can describe nearly the same wedding once you line up the inclusions. Always confirm what counts as photo and what counts as video inside a single bundled price, because sometimes the video is a lighter add-on rather than full, independent coverage.',
+        text: 'Usually, yes. A combined photo-and-video team tends to cost less than hiring two separate suppliers, and it removes the awkward dance of two rival crews fighting for the same angle and stepping into each other’s shots all day. Bundled packages range widely, from a smaller team to an established studio with multiple shooters, a dedicated cinematographer and a same-day edit, so ask 3 suppliers for a quote on the same coverage. The gap reflects real differences — hours of coverage, crew size, deliverables, and polish — so two quotes that look far apart can describe nearly the same wedding once you line up the inclusions. Always confirm what counts as photo and what counts as video inside a single bundled price, because sometimes the video is a lighter add-on rather than full, independent coverage.',
       },
       {
         type: 'quote',
@@ -121,19 +125,19 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'If you can only choose one',
+        text: 'If you can only afford one, which should it be?',
       },
       {
         type: 'p',
-        text: 'When the budget forces a single choice, most couples lead with photography — it is the format you display, print, and revisit, and it covers the whole day rather than a curated few minutes. But if hearing the voices again matters more to you than framing a print, lead with video instead. There is no wrong answer here, only the one that matches how you grieve the day passing and want to hold onto it.',
+        text: 'Most couples lead with photography — it is the format you display, print, and revisit, and it covers the whole day rather than a curated few minutes. But if hearing the voices again matters more to you than framing a print, lead with video instead. There is no wrong answer here, only the one that matches how you grieve the day passing and want to hold onto it.',
       },
       {
         type: 'h2',
-        text: 'A middle path that works',
+        text: 'Is there a middle path between photo and video?',
       },
       {
         type: 'p',
-        text: 'You do not have to choose all-or-nothing, and this is the path many couples are happiest with in hindsight. Book full photo coverage and a trimmed video package — a highlight film plus the full ceremony recording, rather than a videographer documenting every single hour of the day. That combination gives you the prints you will display and revisit daily, and the voices and vows you will treasure, without paying for a feature-length film you may realistically watch only once or twice. Ask each team to quote a lighter video tier even if it is not printed on their public menu; most will happily build one for you, and the savings can be meaningful. Ultimately, decide based on how you personally remember things, not on what is trending this season. Some people are deeply visual and live inside their photos; others are moved most by sound and motion and need to hear the day again. Know which one you are, protect that instinct in the budget first, and let everything else follow from there.',
+        text: 'Yes: book full photo coverage and a trimmed video package — a highlight film plus the full ceremony recording, rather than a videographer documenting every single hour of the day. You do not have to choose all-or-nothing, and this is the path many couples are happiest with in hindsight. That combination gives you the prints you will display and revisit daily, and the voices and vows you will treasure, without paying for a feature-length film you may realistically watch only once or twice. Ask each team to quote a lighter video tier even if it is not printed on their public menu; most will happily build one for you, and the savings can be meaningful. Ultimately, decide based on how you personally remember things, not on what is trending this season. Some people are deeply visual and live inside their photos; others are moved most by sound and motion and need to hear the day again. Know which one you are, protect that instinct in the budget first, and let everything else follow from there.',
       },
       {
         type: 'cta',
@@ -175,11 +179,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'About the day itself',
+        text: 'What should you ask about the wedding day itself?',
       },
       {
         type: 'p',
-        text: 'These questions tell you how a photographer thinks under pressure — and pressure is guaranteed at a wedding. A confident, specific answer is reassuring; a vague one is a warning sign worth taking seriously. You want someone who has clearly thought about what happens when the light is bad, the ceremony runs forty minutes late, the coordinator changes the programme on the fly, or a piece of gear fails at the worst possible moment. The best photographers answer these without hesitation because they have lived every scenario many times over, and that calm experience is exactly what you are paying for.',
+        text: 'Ask what happens when things go wrong: bad light, a ceremony running forty minutes late, a programme changed on the fly, gear failing at the worst moment. These questions tell you how a photographer thinks under pressure — and pressure is guaranteed at a wedding. A confident, specific answer is reassuring; a vague one is a warning sign worth taking seriously. You want someone who has clearly thought about every one of these. The best photographers answer without hesitation because they have lived every scenario many times over, and that calm experience is exactly what you are paying for.',
       },
       {
         type: 'ul',
@@ -197,11 +201,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'About delivery and the contract',
+        text: 'What should the contract say about delivery?',
       },
       {
         type: 'p',
-        text: 'This is where most disputes actually happen — not over the shooting, but over what arrives afterward and when. Filipino couples regularly wait many months for their files with no clear deadline written anywhere in the agreement, and by then there is little they can do but follow up and hope. Pin down the deliverables and timelines in writing before you commit, and be wary of any supplier who is fuzzy about backups, evasive about the delivery date, or quick to say do not worry instead of giving you a number. The clearer the answer here, the safer your money is.',
+        text: 'Exactly what you receive and when, in writing, before you commit. This is where most disputes actually happen — not over the shooting, but over what arrives afterward. Filipino couples regularly wait many months for their files with no clear deadline written anywhere in the agreement, and by then there is little they can do but follow up and hope. Be wary of any supplier who is fuzzy about backups, evasive about the delivery date, or quick to say do not worry instead of giving you a number. The clearer the answer here, the safer your money is.',
       },
       {
         type: 'ul',
@@ -214,8 +218,12 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
         ],
       },
       {
+        type: 'h2',
+        text: 'Do you have to ask all fifteen?',
+      },
+      {
         type: 'p',
-        text: 'You do not need to fire all fifteen at once like an interrogation — weave them into a relaxed conversation. But before any money changes hands, you should be able to answer every one of these yourself. If the photographer dodges, delays, or gets defensive about a fair question, that is your answer, and it is worth more than the portfolio.',
+        text: 'Not all at once — weave them into a relaxed conversation rather than an interrogation. But before any money changes hands, you should be able to answer every one of these yourself. If the photographer dodges, delays, or gets defensive about a fair question, that is your answer, and it is worth more than the portfolio.',
       },
       {
         type: 'cta',
@@ -243,11 +251,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why couples bother with it',
+        text: 'Why do couples do a prenup shoot?',
       },
       {
         type: 'p',
-        text: 'Beyond pretty pictures, the prenup serves a genuinely practical purpose. It is a rehearsal — for you as a couple and for your relationship with the photographer. You learn how to stand, where to put your hands, how to laugh on cue without looking forced; you both relax into being photographed; and the photographer learns your good angles, your dynamic as a couple, and which of you needs a little more direction. By the time the wedding arrives, you are no longer strangers to one another on set, and that ease shows up directly in the candid coverage on the day. A couple who have done a prenup almost always look more natural in their wedding photos than one meeting the lens cold.',
+        text: 'Because beyond pretty pictures, it is a rehearsal — for you as a couple and for your relationship with the photographer. You learn how to stand, where to put your hands, how to laugh on cue without looking forced; you both relax into being photographed; and the photographer learns your good angles, your dynamic as a couple, and which of you needs a little more direction. By the time the wedding arrives, you are no longer strangers to one another on set, and that ease shows up directly in the candid coverage on the day. A couple who have done a prenup almost always look more natural in their wedding photos than one meeting the lens cold.',
       },
       {
         type: 'ul',
@@ -260,11 +268,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What it usually costs',
+        text: 'How much does a prenup shoot cost?',
       },
       {
         type: 'p',
-        text: 'Many wedding photo packages already fold in a prenup session, so always check before booking it separately. As a standalone, an engagement shoot costs more once you add multiple locations, hair and makeup, gown rentals, and travel to a destination like Tagaytay, Baguio, or the beach — ask 3 suppliers for a quote on the same plan. The location and styling drive the price far more than the shooting itself.',
+        text: 'Check your photo package first: many already fold in a prenup session, so do not book it separately by mistake. As a standalone, an engagement shoot costs more once you add multiple locations, hair and makeup, gown rentals, and travel to a destination like Tagaytay, Baguio, or the beach — ask 3 suppliers for a quote on the same plan. The location and styling drive the price far more than the shooting itself.',
       },
       {
         type: 'quote',
@@ -272,11 +280,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Making it feel like you',
+        text: 'How do you make a prenup shoot feel personal?',
       },
       {
         type: 'p',
-        text: 'The most memorable prenups are not the most elaborate — they are the most personal. A shoot in the cafe where you first met, the basketball court where he proposed, or your grandparents\' home will always beat a generic field of flowers you have no connection to. Pick locations and props that mean something, and resist copying someone else\'s photoset wholesale. Your story is the styling.',
+        text: 'Shoot somewhere that means something to the two of you. The most memorable prenups are not the most elaborate — they are the most personal. A shoot in the cafe where you first met, the basketball court where he proposed, or your grandparents’ home will always beat a generic field of flowers you have no connection to. Pick props that mean something too, and resist copying someone else’s photoset wholesale. Your story is the styling.',
       },
       {
         type: 'ul',
@@ -317,7 +325,7 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The cinematic film',
+        text: 'What is a cinematic wedding film?',
       },
       {
         type: 'p',
@@ -334,11 +342,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The documentary film',
+        text: 'What is a documentary wedding film?',
       },
       {
         type: 'p',
-        text: 'Documentary videography does the opposite. It records the day as it actually happened — the full speeches, the complete ceremony, the toasts in real time, the long table prayer — with minimal styling and a fly-on-the-wall feel. The camera follows rather than directs, so the moments arrive in the order they truly occurred. It is less Instagram-ready and longer to sit through, but far more complete. Years on, this is the footage that lets you hear a grandparent who has since passed, in their own unedited voice, saying the blessing exactly as they said it — and that is something no highlight reel can give back to you.',
+        text: 'A documentary film records the day as it actually happened — the opposite of cinematic. Expect the full speeches, the complete ceremony, the toasts in real time, the long table prayer — with minimal styling and a fly-on-the-wall feel. The camera follows rather than directs, so the moments arrive in the order they truly occurred. It is less Instagram-ready and longer to sit through, but far more complete. Years on, this is the footage that lets you hear a grandparent who has since passed, in their own unedited voice, saying the blessing exactly as they said it — and that is something no highlight reel can give back to you.',
       },
       {
         type: 'quote',
@@ -346,7 +354,7 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Which one fits you',
+        text: 'Which wedding video style should you choose?',
       },
       {
         type: 'p',
@@ -391,11 +399,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How it gets made in a single day',
+        text: 'How is a same-day edit made?',
       },
       {
         type: 'p',
-        text: 'An SDE is a small feat of logistics, and once you understand how it is made the price makes a lot more sense. A dedicated editor sits in a back room, a hotel suite, or even a parked van for most of your wedding, receiving footage from the shooters in batches throughout the day. As you move from the morning preparations to the ceremony to the cocktail hour, that editor is already cutting, choosing music, syncing audio, and colour-grading — racing against the clock to finish a two-to-five-minute film before the reception programme reaches the moment it is meant to play. It is live editing under genuine deadline pressure, with no second chances, which is why it needs an experienced hand and not just any team member with a spare laptop.',
+        text: 'A dedicated editor cuts it during your wedding, from footage the shooters send in batches, racing to finish before the reception moment it is meant to play. It is a small feat of logistics, and once you understand how it is made the price makes a lot more sense. The editor sits in a back room, a hotel suite, or even a parked van for most of your wedding. As you move from the morning preparations to the ceremony to the cocktail hour, that editor is already cutting, choosing music, syncing audio, and colour-grading — racing the clock to finish a two-to-five-minute film in time. It is live editing under genuine deadline pressure, with no second chances, which is why it needs an experienced hand and not just any team member with a spare laptop.',
       },
       {
         type: 'ul',
@@ -408,7 +416,7 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why couples love it',
+        text: 'Why do couples love a same-day edit?',
       },
       {
         type: 'p',
@@ -420,11 +428,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Is it worth the cost?',
+        text: 'Is a same-day edit worth it?',
       },
       {
         type: 'p',
-        text: 'An SDE is an add-on, and it is not cheap, because it buys an editor a full extra day of intense work. What it adds on top of a video package depends on the studio and the polish, so ask 3 suppliers for a quote with and without it. Whether it is worth it depends on one question: do you want a moment for your guests during the reception, or are you content to relive the day privately afterward?',
+        text: 'It is if you want a moment for your guests during the reception; it is not if you are content to relive the day privately afterward. An SDE is an add-on, and it is not cheap, because it buys an editor a full extra day of intense work. What it adds on top of a video package depends on the studio and the polish, so ask 3 suppliers for a quote with and without it.',
       },
       {
         type: 'ul',
@@ -464,11 +472,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Edited files versus raw files',
+        text: 'Do you get the raw files from your wedding photographer?',
       },
       {
         type: 'p',
-        text: 'Edited files are the finished, colour-corrected photos the photographer hand-picks and processes — the polished images that match the portfolio you fell for. This is the actual craft you are hiring them for. Raw files, on the other hand, are the untouched, straight-out-of-camera originals, and there are thousands of them: the blinks, the test shots, the near-identical duplicates, the frames where someone walked into the shot. Many reputable photographers do not hand over raws at all, because unedited frames are simply not how they want their work represented, and editing is part of their signature. Both positions are completely normal in the industry; what matters is that you know which one applies before you book, not after.',
+        text: 'Often not — many reputable photographers hand over only edited files, so ask before you book, not after. Edited files are the finished, colour-corrected photos the photographer hand-picks and processes — the polished images that match the portfolio you fell for. This is the actual craft you are hiring them for. Raw files, on the other hand, are the untouched, straight-out-of-camera originals, and there are thousands of them: the blinks, the test shots, the near-identical duplicates, the frames where someone walked into the shot. Photographers who keep raws back do so because unedited frames are simply not how they want their work represented, and editing is part of their signature. Both positions are completely normal in the industry.',
       },
       {
         type: 'ul',
@@ -481,11 +489,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How many photos, and how you receive them',
+        text: 'How many wedding photos will you get?',
       },
       {
         type: 'p',
-        text: 'A full wedding day commonly yields a few hundred final edited images, though the number varies widely by photographer and hours of coverage. These usually arrive through an online album or a cloud download link, sometimes alongside a USB drive. Watch the fine print on how long that album or link stays live — some expire in a matter of months, and you do not want to lose access before you have downloaded and backed up everything.',
+        text: 'Commonly a few hundred final edited images for a full wedding day, though the number varies widely by photographer and hours of coverage. These usually arrive through an online album or a cloud download link, sometimes alongside a USB drive. Watch the fine print on how long that album or link stays live — some expire in a matter of months, and you do not want to lose access before you have downloaded and backed up everything.',
       },
       {
         type: 'quote',
@@ -493,11 +501,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The album and physical prints',
+        text: 'Is a printed album included?',
       },
       {
         type: 'p',
-        text: 'A printed album is a separate craft and, very often, a separate line in the budget. Quality varies enormously — from a simple soft-cover photobook you could order online yourself, to a thick, lay-flat heirloom album with archival paper and a fabric or leather cover that will survive being handled for decades. If an album is part of your package, do not assume; confirm the page count, the physical size, how many rounds of design revisions you are allowed, and the turnaround time, which commonly runs several months after the digital files are delivered. An album is usually the very last thing you receive, so factor that wait into your expectations rather than being caught out by it.',
+        text: 'Not always — a printed album is a separate craft and, very often, a separate line in the budget. Quality varies enormously — from a simple soft-cover photobook you could order online yourself, to a thick, lay-flat heirloom album with archival paper and a fabric or leather cover that will survive being handled for decades. If an album is part of your package, do not assume; confirm the page count, the physical size, how many rounds of design revisions you are allowed, and the turnaround time, which commonly runs several months after the digital files are delivered. An album is usually the very last thing you receive, so factor that wait into your expectations rather than being caught out by it.',
       },
       {
         type: 'ul',
@@ -538,11 +546,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'When a drone genuinely adds something',
+        text: 'Is drone coverage worth it for a wedding?',
       },
       {
         type: 'p',
-        text: 'Drone footage shines when your setting is itself the story. Outdoor and destination weddings — beaches, gardens, hillsides, lakeside resorts, grand estates — are transformed by an aerial perspective that reveals scale and surroundings you simply cannot capture from the ground. The reveal of a venue from above, or a slow pull-back from the two of you to the whole landscape, is the kind of shot that opens a wedding film beautifully. At a compact indoor reception, by contrast, a drone has almost nothing to do and quickly becomes a noisy gimmick. So ask yourself honestly whether your venue earns the sky shot before you pay for it, rather than booking it because every film you have watched lately seems to have one.',
+        text: 'Yes, when your setting is itself the story. Outdoor and destination weddings — beaches, gardens, hillsides, lakeside resorts, grand estates — are transformed by an aerial perspective that reveals scale and surroundings you simply cannot capture from the ground. The reveal of a venue from above, or a slow pull-back from the two of you to the whole landscape, is the kind of shot that opens a wedding film beautifully. At a compact indoor reception, by contrast, a drone has almost nothing to do and quickly becomes a noisy gimmick. So ask yourself honestly whether your venue earns the sky shot before you pay for it, rather than booking it because every film you have watched lately seems to have one.',
       },
       {
         type: 'ul',
@@ -555,11 +563,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The rules and the venue',
+        text: 'Can you fly a drone at a wedding in the Philippines?',
       },
       {
         type: 'p',
-        text: 'Drone flying in the Philippines is regulated, and rules can vary by area and aircraft — near airports, in controlled airspace, and in some municipalities there are real restrictions, and certain operations require authorisation. The simplest path is to let the supplier own this: a professional aerial operator should know what is and is not allowed and should secure any clearance needed. Ask each supplier in writing how they handle permissions for your specific location.',
+        text: 'It depends on where you are: drone flying in the Philippines is regulated, and rules can vary by area and aircraft — near airports, in controlled airspace, and in some municipalities there are real restrictions, and certain operations require authorisation. The simplest path is to let the supplier own this: a professional aerial operator should know what is and is not allowed and should secure any clearance needed. Ask each supplier in writing how they handle permissions for your specific location.',
       },
       {
         type: 'quote',
@@ -567,11 +575,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Questions to settle before you book',
+        text: 'What if it rains or the venue says no?',
       },
       {
         type: 'p',
-        text: 'Beyond the law, there are practical limits that no skill can overcome. Drones cannot fly safely in strong wind or heavy rain, which makes the rainy-season wedding a real gamble for aerial shots. Most venues — especially churches and heritage properties — have their own rules about aircraft on the grounds, and indoor flying is generally a firm no for safety reasons. None of this should be a surprise on the day. A weather contingency and a written venue green light should both be settled long before the wedding, so that if the drone genuinely cannot go up, you have already made peace with it rather than losing a shot you were counting on.',
+        text: 'Then the drone stays down — so settle a weather plan and a written venue green light long before the wedding. Beyond the law, there are practical limits that no skill can overcome. Drones cannot fly safely in strong wind or heavy rain, which makes the rainy-season wedding a real gamble for aerial shots. Most venues — especially churches and heritage properties — have their own rules about aircraft on the grounds, and indoor flying is generally a firm no for safety reasons. None of this should be a surprise on the day. If the drone genuinely cannot go up, you will have already made peace with it rather than losing a shot you were counting on.',
       },
       {
         type: 'ul',
@@ -611,11 +619,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The save-the-date video',
+        text: 'What is a save-the-date video?',
       },
       {
         type: 'p',
-        text: 'This is your announcement, dressed up. Often built from prenup footage or a short, fun shoot done just for the purpose, it is a brief and highly shareable clip — typically under a minute — that lands in your guests\' inboxes, group chats, and feeds carrying only the essentials: who is getting married, and when. Its whole job is to lock the date into people\'s heads early and set the tone, so guests immediately sense whether to expect something formal and grand, relaxed and beachy, or light and playful. Because it travels online, it should look good on a phone screen and make sense even when watched on mute, which is how most people will first see it.',
+        text: 'It is your announcement, dressed up: a brief, shareable clip — typically under a minute — that carries only the essentials: who is getting married, and when. Often built from prenup footage or a short, fun shoot done just for the purpose, it lands in your guests’ inboxes, group chats, and feeds months ahead. Its whole job is to lock the date into people’s heads early and set the tone, so guests immediately sense whether to expect something formal and grand, relaxed and beachy, or light and playful. Because it travels online, it should look good on a phone screen and make sense even when watched on mute, which is how most people will first see it.',
       },
       {
         type: 'ul',
@@ -628,11 +636,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The reception AVP',
+        text: 'What is an AVP at a wedding reception?',
       },
       {
         type: 'p',
-        text: 'The AVP is a different animal entirely. It plays on the big screen during your reception, usually right before or during the programme, and it tells your love story to the room — how you met, the long-distance years, the proposal, a montage of your life together, and often a tender tribute to your parents. It is longer and far more emotional than a save-the-date, and it does important work: it gives your guests, many of whom only ever knew one half of the couple, a real window into the two people they have gathered to celebrate. A good AVP is the moment the whole room goes quiet and a few titas reach for tissues.',
+        text: 'It is the film that tells your love story to the room, played on the big screen during your reception, usually right before or during the programme — how you met, the long-distance years, the proposal, a montage of your life together, and often a tender tribute to your parents. It is longer and far more emotional than a save-the-date, and it does important work: it gives your guests, many of whom only ever knew one half of the couple, a real window into the two people they have gathered to celebrate. A good AVP is the moment the whole room goes quiet and a few titas reach for tissues.',
       },
       {
         type: 'quote',
@@ -640,11 +648,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Making them land',
+        text: 'How long should a wedding AVP be?',
       },
       {
         type: 'p',
-        text: 'The most common AVP mistake, by a wide margin, is length. A heartfelt three to five minutes holds a room beautifully; ten minutes of every photo you have ever owned loses it completely, no matter how lovely each individual moment may be to the two of you. Be genuinely ruthless in the edit and remember that the people watching did not live your relationship — they need the highlights, not the archive. Choose music that carries the feeling rather than just the song you happen to like, and account for the screen quality at your actual venue. Text and captions that read crisply on your laptop can wash out into nothing on a dim or sun-flooded projector in a bright ballroom, so keep on-screen words large, simple, and few.',
+        text: 'A heartfelt three to five minutes holds a room beautifully; ten minutes of every photo you have ever owned loses it completely, no matter how lovely each individual moment may be to the two of you. Length is the most common AVP mistake, by a wide margin. Be genuinely ruthless in the edit and remember that the people watching did not live your relationship — they need the highlights, not the archive. Choose music that carries the feeling rather than just the song you happen to like, and account for the screen quality at your actual venue. Text and captions that read crisply on your laptop can wash out into nothing on a dim or sun-flooded projector in a bright ballroom, so keep on-screen words large, simple, and few.',
       },
       {
         type: 'ul',
@@ -661,9 +669,9 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Start your free plan and keep every video, supplier, and deadline in one place.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how every supplier at your event, your video team included, sits on one screen with what you agreed.',
+        href: '/features/suppliers',
+        label: 'See how Suppliers works',
       },
     ],
   },
@@ -684,11 +692,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'No clear delivery timeline',
+        text: 'What should a photo-and-video contract say about delivery?',
       },
       {
         type: 'p',
-        text: 'The single most common complaint among Filipino couples is waiting endless months for their photos and video with no recourse. A trustworthy contract states a delivery window in plain terms — for example, edited photos within a set number of weeks and the final film by a named date. If the agreement is silent on when you receive your work, that silence is the red flag, and it tends to mean exactly what you fear.',
+        text: 'A delivery window in plain terms — for example, edited photos within a set number of weeks and the final film by a named date. Waiting endless months for photos and video with no recourse is the single most common complaint among Filipino couples. If the agreement is silent on when you receive your work, that silence is the red flag, and it tends to mean exactly what you fear.',
       },
       {
         type: 'ul',
@@ -701,11 +709,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'No backup or substitution clause',
+        text: 'What if the photographer cannot come on the day?',
       },
       {
         type: 'p',
-        text: 'Photographers get sick. Gear fails. A serious supplier has a plan for both, and that plan is written down. The contract should name what happens if your booked shooter cannot make it — a qualified replacement of similar standard — and should mention backup equipment. If a supplier brushes off the "what if you cannot come?" question, you are carrying a risk they should be carrying.',
+        text: 'The contract should already answer that: a qualified replacement of similar standard, plus backup equipment. Photographers get sick. Gear fails. A serious supplier has a plan for both, and that plan is written down. If a supplier brushes off the "what if you cannot come?" question, you are carrying a risk they should be carrying.',
       },
       {
         type: 'quote',
@@ -713,11 +721,11 @@ export const ARTICLES_CAPTURE: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Money terms that do not add up',
+        text: 'Which payment terms are red flags?',
       },
       {
         type: 'p',
-        text: 'Read the payment section twice. A non-refundable deposit is normal; an enormous one that you forfeit for any reason is not. Watch for fees that were never mentioned in conversation — overtime, travel, parking, extra-shooter charges — appearing only in the fine print. And be very cautious about paying the full amount far in advance, especially to a supplier you cannot verify, or in a way that leaves you no record at all.',
+        text: 'An enormous deposit you forfeit for any reason, fees that appear only in the fine print, and paying in full far in advance. Read the payment section twice. A non-refundable deposit is normal; an outsized one is not. Watch for fees that were never mentioned in conversation — overtime, travel, parking, extra-shooter charges. And be very cautious about paying the full amount early, especially to a supplier you cannot verify, or in a way that leaves you no record at all.',
       },
       {
         type: 'ul',

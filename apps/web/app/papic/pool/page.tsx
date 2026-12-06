@@ -4,6 +4,7 @@ import { ArrowLeft, Images } from 'lucide-react';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import { getPoolGalleryPage } from '@/lib/papic-pool-gallery';
 import { PoolGrid } from './_components/pool-grid';
+import { asPapicStyle, cssPreviewFilter } from '@/lib/papic-photo-styles';
 import { gatePapicPool } from './gate';
 
 // Papic · Shared Pool Gallery — "Everyone's photos" (OnTheDay build ⑥).
@@ -94,6 +95,7 @@ export default async function PapicPoolPage() {
           initialTiles={firstPage.tiles}
           initialCursor={firstPage.nextCursor}
           initialUnreadable={firstPage.unreadable}
+          clipLook={cssPreviewFilter(asPapicStyle(ev.papic_style as string | null))}
           chapters={{
             eventDateIso: (ev.event_date as string | null) ?? null,
             mode: (ev.event_type as string | null) === 'travel' ? 'trip' : 'countdown',

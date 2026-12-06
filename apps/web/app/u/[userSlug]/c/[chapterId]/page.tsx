@@ -46,7 +46,7 @@ import { fetchAudienceRatesForCreatorVendors } from '@/lib/inquiry-attribution';
 //   • the chapter title + kind + published date + the creator badge;
 //   • the SHOPPABLE substrate (CP-4) — an optional Papic-gallery note, and
 //     vendor cards that link to the vendor's existing public page /v/[slug]
-//     (0% commission leads; read-only surfacing, no new inquiry flow here).
+//     (off-platform leads; read-only surfacing, no new inquiry flow here).
 //
 // Gate (user-native since 2026-07-16): the owner's public profile must be
 // enabled AND the chapter must be published — a published chapter on a public

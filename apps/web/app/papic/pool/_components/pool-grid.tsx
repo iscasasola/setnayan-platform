@@ -22,12 +22,18 @@ export function PoolGrid({
   initialTiles,
   initialCursor,
   initialUnreadable = false,
+  clipLook = 'none',
   chapters,
 }: {
   initialTiles: PoolTile[];
   initialCursor: string | null;
   /** The first page's read was REFUSED — not the same as an empty pool (S41b). */
   initialUnreadable?: boolean;
+  /**
+   * 🎞 One roll (owner 2026-12-05, choice 6): a clip plays under the event look's colour (`cssPreviewFilter`) —
+   * colour and contrast only; grain, relight and trails wait for a video pipeline. Photos already carry the look.
+   */
+  clipLook?: string;
   /**
    * How to chapter the feed — a countdown to the day, or the days of a trip.
    * Resolved on the server from the event itself.
@@ -163,6 +169,8 @@ export function PoolGrid({
                   playsInline
                   preload="metadata"
                   className="h-full w-full object-cover"
+                  style={clipLook !== 'none' ? { filter: clipLook } : undefined}
+                  data-papic-clip-look=""
                 />
               ) : (
                 // Presigned URL — raw <img> (the optimizer would cache the expiry).

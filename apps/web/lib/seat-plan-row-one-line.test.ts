@@ -31,5 +31,5 @@ test('the plan tells the Guests row it is being edited, and the ⓘ and Guests �
 test('a booked supplier’s booth: selected in the Room step while editing, its card otherwise', () => {
   assert.match(ed, /const roomPartsEditing = stepsOn && seatStep === 'room' && canEdit;/);
   assert.equal((ed.match(/roomOnly && !roomPartsEditing && (?:tap|d)\.kind === 'booth'/g) ?? []).length, 2, 'a tap and a drop-tap both decide');
-  assert.match(ed, /roomOnly && boothHasSupplier\(b\) \? \(\s*<ActionButton tone="neutral" icon=\{Store\} label="Supplier" onClick=\{\(\) => setBoothCardId\(b\.booth_id\)\}/);
+  assert.match(ed, /roomOnly && boothHasSupplier\(b\) \? \(\s*<ActionButton tone="neutral" icon=\{Store\} label="Supplier"[^>]*onClick=\{\(\) => setBoothCardId\(b\.booth_id\)\}/);
 });

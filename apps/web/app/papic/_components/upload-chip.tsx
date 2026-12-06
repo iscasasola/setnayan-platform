@@ -71,7 +71,8 @@ function keptDetail(reason: string | null): string {
   }
 }
 
-function detail(state: ChipState): string {
+/** What a state means, in full — the ⓘ under the chip, and the camera's My shots header (owner 2026-12-05). */
+export function uploadDetail(state: ChipState): string {
   switch (state.kind) {
     case 'saved':
       return 'Every shot from this phone reached the event. Nothing is waiting here.';
@@ -145,7 +146,7 @@ export function PapicUploadChip({
       {/* "All saved": the ✓ pops in Quick on Spring — the Upload motion's end (MOTION_STANDARD § 4 #25, `.sn-m-done`). */}
       <Icon aria-hidden className={`h-3.5 w-3.5 shrink-0${kind === 'saved' ? ' sn-m-done' : ''}`} strokeWidth={2} />
       <InfoTip label={label} align="center">
-        {detail(snap.chip)}
+        {uploadDetail(snap.chip)}
       </InfoTip>
       {snap.chip.kind === 'kept' && snap.chip.reason === 'confirm_owner' ? (
         <button

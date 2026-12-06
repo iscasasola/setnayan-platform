@@ -24,7 +24,7 @@ export const gatePapicPool = cache(async () => {
   const admin = createAdminClient();
   const { data: ev, error: evErr } = await admin
     .from('events')
-    .select('display_name, pool_gallery_open, event_date, event_type, papic_window_start')
+    .select('display_name, pool_gallery_open, event_date, event_type, papic_window_start, papic_style')
     .eq('event_id', session.event_id)
     .maybeSingle();
   // 🔌 A4-79: a failed read is not "the couple closed the gallery" (a 404) — it throws (the error boundary).

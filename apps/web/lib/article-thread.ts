@@ -60,14 +60,24 @@ export function sortFeed<T extends { helpful: number; replyCount: number; publis
 /** Levels drawn on screen: 0 answers the post, 1 and 2 answer replies. Deeper answers draw at 2. */
 export const MAX_DEPTH = 2;
 
-export type ThreadNode = { replyId: string; parentReplyId: string | null; helpful: number; createdAt: string };
+export type ThreadNode = {
+  replyId: string;
+  parentReplyId: string | null;
+  helpful: number;
+  createdAt: string;
+  /** A shop's right of reply (Stage 5): pinned first under the comment that named it. */
+  rightOfReply?: boolean;
+};
 export type Placed<T> = { reply: T; depth: number; /** how many answers sit under it, at any depth */ answers: number };
 
 /**
  * The thread in reading order: each reply followed by its answers, siblings in the chosen sort. A reply whose
  * parent is not in the list (held from this reader, or deleted by its writer) answers the post.
+ *
+ * Stage 5: the reply the writer marked "This answered it" (`answer`) lifts its whole top-level thread to the top, and
+ * a shop's right of reply sits first under the comment that named it — in either sort.
  */
-export function threadOrder<T extends ThreadNode>(replies: readonly T[], sort: ThreadSort): Placed<T>[] {
+export function threadOrder<T extends ThreadNode>(replies: readonly T[], sort: ThreadSort, answer: string | null = null): Placed<T>[] {
   const ids = new Set(replies.map((r) => r.replyId));
   const children = new Map<string | null, T[]>();
   for (const r of replies) {
@@ -76,10 +86,21 @@ export function threadOrder<T extends ThreadNode>(replies: readonly T[], sort: T
     list.push(r);
     children.set(parent, list);
   }
+  // The top-level reply whose thread holds the answer.
+  const byId = new Map(replies.map((r) => [r.replyId, r]));
+  let answerRoot: string | null = answer && byId.has(answer) ? answer : null;
+  for (const hops = new Set<string>(); answerRoot && !hops.has(answerRoot); ) {
+    hops.add(answerRoot);
+    const up = byId.get(answerRoot)!.parentReplyId;
+    if (!up || !byId.has(up)) break;
+    answerRoot = up;
+  }
+  const first = (r: T) => (r.replyId === answerRoot || r.rightOfReply ? 1 : 0);
   const order = (a: T, b: T) =>
-    sort === 'new'
+    first(b) - first(a) ||
+    (sort === 'new'
       ? b.createdAt.localeCompare(a.createdAt)
-      : b.helpful - a.helpful || a.createdAt.localeCompare(b.createdAt);
+      : b.helpful - a.helpful || a.createdAt.localeCompare(b.createdAt));
   const out: Placed<T>[] = [];
   const seen = new Set<string>();
   const walk = (parent: string | null, depth: number): number => {
@@ -120,4 +141,25 @@ export function takenDownToKeep(
     }
   }
   return keep;
+}
+
+/**
+ * A poll's results as whole percents (Stage 5): largest remainder, so they always sum to 100 (never 99 or 101), and
+ * all zero when nobody voted. Percent only — a poll never shows a count or who voted.
+ */
+export function pollPercents(choiceCount: number, votes: readonly { choice: number }[]): number[] {
+  const counts = Array.from({ length: choiceCount }, () => 0);
+  for (const v of votes) if (v.choice >= 0 && v.choice < choiceCount) counts[v.choice]! += 1;
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total === 0) return counts;
+  const exact = counts.map((c) => (c * 100) / total);
+  const out = exact.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    out[i]! += 1;
+    left -= 1;
+  }
+  return out;
 }

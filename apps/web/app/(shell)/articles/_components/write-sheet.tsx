@@ -3,13 +3,13 @@
 import { useMemo, useState } from 'react';
 import { findPostLinks, normalizePostingName, normalizeTags } from '@/lib/article-links';
 import { CHAPTER_BODY_MAX, PUBLIC_POSTS_ARE_FINDABLE } from '@/lib/creator-chapters';
-import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
+import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import type { ArticleSpace } from '@/lib/articles.server';
 import { createChapter } from '@/app/dashboard/(account)/creator/actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { StayForm } from '@/app/_components/stay-form';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { PostingAs } from './posting-as';
 
 /**
@@ -22,6 +22,8 @@ import { PostingAs } from './posting-as';
  *   · Title · Tags (up to 3) · Your post
  *   · Your links — each link the writer typed, as it will show: a setnayan.com link gets a card (read later from
  *     our own data); an outside link is "shown as text". Nothing is fetched while typing.
+ *   · Add a poll (Stage 5, screen 33) — 2 to 4 choices and an optional question; it posts with the post, through
+ *     the same action (a poll that will not save takes its post back with it).
  *   · ⓘ "Public posts can appear on Google and in AI answers."
  */
 export function WriteSheet({
@@ -45,12 +47,15 @@ export function WriteSheet({
   const [anonymous, setAnonymous] = useState(!shopName);
   const askName = !shopName && !anonymous && !postingName;
   const keep = () => undefined;
+  const [pollOn, setPollOn] = useState(false);
+  const [choices, setChoices] = useState<string[]>(['', '']);
 
   return (
     <StayForm door="accCreator.createChapter" action={createChapter} className="space-y-4" data-write-sheet>
       <input type="hidden" name="surface" value="articles" />
       <input type="hidden" name="posted_anonymously" value={!shopName && anonymous ? '1' : '0'} />
       <input type="hidden" name="space_key" value={space ?? ''} />
+      {pollOn ? <input type="hidden" name="poll" value="1" /> : null}
       {/* The sheet's head, as drawn: ✕ · the title · Post — Post sits where the thumb finishes, not under the form. */}
       <div className="flex items-center gap-2">
         <Link href="/articles" aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-ink/[0.06]">
@@ -114,7 +119,7 @@ export function WriteSheet({
             tags.length > 0 ? (
               <span className="flex flex-wrap gap-1.5 pt-1">
                 {tags.map((t) => (
-                  <span key={t} className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-[12px] font-medium text-ink/80">
+                  <span key={t} className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-sn-sm font-medium text-ink/80">
                     {t}
                   </span>
                 ))}
@@ -136,6 +141,49 @@ export function WriteSheet({
             setBody(t);
           }}
         />
+        <SwitchRow
+          name="Add a poll"
+          line="2 to 4 choices. One vote per person."
+          on={pollOn}
+          onChange={setPollOn}
+          data="write-poll"
+          below={
+            pollOn ? (
+              <span className="block space-y-2 pt-2" data-poll-choices>
+                <input
+                  name="poll_question"
+                  maxLength={140}
+                  placeholder="Question · optional"
+                  aria-label="Poll question"
+                  className="input-field w-full"
+                />
+                {choices.map((c, i) => (
+                  <input
+                    key={i}
+                    name="poll_choice"
+                    value={c}
+                    required={i < 2}
+                    maxLength={80}
+                    placeholder={`Choice ${i + 1}`}
+                    aria-label={`Choice ${i + 1}`}
+                    onChange={(e) => setChoices((was) => was.map((x, j) => (j === i ? e.target.value : x)))}
+                    className="input-field w-full"
+                  />
+                ))}
+                {choices.length < 4 ? (
+                  <button
+                    type="button"
+                    onClick={() => setChoices((was) => [...was, ''])}
+                    className="inline-flex min-h-11 items-center gap-1.5 font-medium text-link hover:underline"
+                  >
+                    <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
+                    Add a choice
+                  </button>
+                ) : null}
+              </span>
+            ) : null
+          }
+        />
       </FormRows>
 
       {links.length > 0 ? (
@@ -144,17 +192,17 @@ export function WriteSheet({
           {links.map((l) =>
             l.kind === 'setnayan' ? (
               <p key={l.text} className="sn-frame px-3 py-2 text-sm text-ink">
-                <span className="block text-[12px] text-ink/70">setnayan.com · shows as a card</span>
+                <span className="block text-sn-sm text-ink/70">setnayan.com · shows as a card</span>
                 {l.text}
               </p>
             ) : (
               <p key={l.text} className="px-1 text-sm">
                 <span className="block break-all text-link underline decoration-ink/25 underline-offset-2">{l.text}</span>
-                <span className="block text-[12px] text-ink/70">Outside link · a link only, no card</span>
+                <span className="block text-sn-sm text-ink/70">Outside link · a link only, no card</span>
               </p>
             ),
           )}
-          <p className="text-[12px] text-ink/70">
+          <p className="text-sn-sm text-ink/70">
             The card is read from Setnayan’s own data for that page. Nothing is fetched from outside sites.
           </p>
         </div>
@@ -166,7 +214,7 @@ export function WriteSheet({
         </p>
       ) : null}
 
-      <p className="text-[12px] text-ink/70">{PUBLIC_POSTS_ARE_FINDABLE}</p>
+      <p className="text-sn-sm text-ink/70">{PUBLIC_POSTS_ARE_FINDABLE}</p>
     </StayForm>
   );
 }

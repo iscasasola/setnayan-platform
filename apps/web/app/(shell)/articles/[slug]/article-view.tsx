@@ -11,6 +11,7 @@ import { ReplyBox } from '../_components/reply-box';
 import { HeldNote } from '../_components/held-note';
 import { HelpfulButton } from '../_components/helpful-button';
 import { ShareButton } from '../_components/share-button';
+import { PollCard } from '../_components/poll-card';
 import { LinkPickMenu } from '@/app/_components/link-pick-menu';
 import { THREAD_SORTS, type ThreadSort } from '@/lib/article-thread';
 import { formatCount } from '@/lib/format-number';
@@ -92,6 +93,15 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
           })}
         </div>
 
+        {/* The post's poll (Stage 5, screen 34). A refused read says so; it never draws as "no poll". */}
+        {!a.poll.ok ? (
+          <p role="alert" className="mt-4 text-sn-base text-danger">
+            Couldn’t load the poll just now.
+          </p>
+        ) : a.poll.data ? (
+          <PollCard chapterId={a.chapterId} poll={a.poll.data} signedIn={writer.signedIn} loginHref={loginHref} isWriter={a.viewerIsAuthor} />
+        ) : null}
+
         {/* Helpful · replies · Share · Report (drawing screen 04). A held post is its writer's alone: nothing to vote,
             share or report yet. */}
         {a.held ? null : (
@@ -161,6 +171,7 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
                   postingName: myName,
                 }}
                 loginHref={loginHref}
+                answerable={a.viewerIsAuthor && !a.isJournal}
               />
             </>
           )}

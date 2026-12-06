@@ -10,7 +10,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feedSortOf, hotScore, MAX_DEPTH, sortFeed, takenDownToKeep, threadOrder, threadSortOf } from './article-thread';
+import { feedSortOf, hotScore, MAX_DEPTH, pollPercents, sortFeed, takenDownToKeep, threadOrder, threadSortOf } from './article-thread';
 
 const NOW = new Date('2026-12-06T12:00:00Z');
 const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString();
@@ -77,4 +77,28 @@ test('6 · a taken-down reply stays only over shown answers', () => {
     { replyId: 'gone-child', parentReplyId: 'gone-over-gone', removed: true },
   ]);
   assert.deepEqual([...keep].sort(), ['gone-with-answers']);
+});
+
+test('Stage 5 · the answer lifts its whole thread to the top; a right of reply sits first under its comment', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 5, h)).toISOString();
+  const rows = [
+    { replyId: 'a', parentReplyId: null, helpful: 9, createdAt: at(1) },
+    { replyId: 'b', parentReplyId: null, helpful: 1, createdAt: at(2) },
+    { replyId: 'b1', parentReplyId: 'b', helpful: 0, createdAt: at(3) },
+    { replyId: 'b2', parentReplyId: 'b', helpful: 5, createdAt: at(4) },
+    { replyId: 'shop', parentReplyId: 'b', helpful: 0, createdAt: at(5), rightOfReply: true },
+  ];
+  assert.deepEqual(threadOrder(rows, 'best').map((p) => p.reply.replyId), ['a', 'b', 'shop', 'b2', 'b1']);
+  // The writer marked a nested reply: its top-level thread comes first, in Best and in New.
+  assert.deepEqual(threadOrder(rows, 'best', 'b1').map((p) => p.reply.replyId), ['b', 'shop', 'b2', 'b1', 'a']);
+  assert.equal(threadOrder(rows, 'new', 'b1')[0]!.reply.replyId, 'b');
+  // An answer that is not in the list (taken down) changes nothing.
+  assert.deepEqual(threadOrder(rows, 'best', 'gone').map((p) => p.reply.replyId), ['a', 'b', 'shop', 'b2', 'b1']);
+});
+
+test('Stage 5 · poll percents are whole, sum to 100, and are zero with no votes', () => {
+  assert.deepEqual(pollPercents(3, []), [0, 0, 0]);
+  assert.deepEqual(pollPercents(3, [{ choice: 0 }, { choice: 1 }, { choice: 2 }]), [34, 33, 33]);
+  assert.deepEqual(pollPercents(2, [{ choice: 0 }, { choice: 0 }, { choice: 0 }, { choice: 1 }]), [75, 25]);
+  assert.deepEqual(pollPercents(2, [{ choice: 5 }, { choice: 1 }]), [0, 100], 'a choice the poll does not have counts for nothing');
 });

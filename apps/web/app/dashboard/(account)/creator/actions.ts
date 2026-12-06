@@ -247,6 +247,8 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
   const rawSpace = formData.get('space_key');
   const spaceKey = typeof rawSpace === 'string' && /^[a-z][a-z-]{1,30}$/.test(rawSpace) ? rawSpace : null;
   if (!spaceKey) fail('Choose a space first.', WRITE_SHEET);
+  // Stage 5: an optional poll — 2 to 4 choices, an optional question (the database holds the same limits).
+  const poll = readArticlePoll(formData);
 
   // Stage 1 (5 Dec 2026): Anonymous or the posting name. The database refuses an anonymous post from a shop and
   // holds one that names a supplier — this only passes the writer's choice on.
@@ -274,13 +276,38 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
       posted_anonymously: anonymous,
       space_key: spaceKey,
     })
-    .select('slug')
+    .select('slug, chapter_id')
     .single();
   // A refusal the writer can act on (slow down · posting paused · a shop speaks as the shop) is named; the words stay.
   if (error || !data?.slug) fail(articleRefusalLine(error?.message) ?? 'That didn’t post. Please try again.', WRITE_SHEET);
+  if (poll) {
+    // Through the writer's own session (RLS: the post's writer, while it is open). A poll that will not save takes
+    // its post back with it, so the writer never finds a post without the poll they asked for; the words stay.
+    const { error: pollError } = await supabase
+      .from('article_polls')
+      .insert({ chapter_id: data.chapter_id as string, question: poll.question, choices: poll.choices });
+    if (pollError) {
+      await supabase.from('creator_chapters').delete().eq('chapter_id', data.chapter_id as string).eq('user_id', userId);
+      fail('Your poll didn’t save, so nothing was posted. Please try again.', WRITE_SHEET);
+    }
+  }
   clearHomeShelf('stories');
   revalidatePath('/articles');
   redirect(articleHref(data.slug as string));
+}
+
+/** The Write sheet's poll, or null when "Add a poll" is off. Blank choices are dropped; 2 to 4 must remain. */
+function readArticlePoll(formData: FormData): { question: string | null; choices: string[] } | null {
+  if (formData.get('poll') !== '1') return null;
+  const choices = formData
+    .getAll('poll_choice')
+    .map((c) => (typeof c === 'string' ? c.trim().slice(0, 80) : ''))
+    .filter(Boolean);
+  if (choices.length < 2 || choices.length > 4) fail('A poll needs 2 to 4 choices.', WRITE_SHEET);
+  if (new Set(choices.map((c) => c.toLowerCase())).size !== choices.length) fail('Each poll choice needs its own words.', WRITE_SHEET);
+  const rawQuestion = formData.get('poll_question');
+  const question = typeof rawQuestion === 'string' && rawQuestion.trim() ? rawQuestion.trim().slice(0, 140) : null;
+  return { question, choices };
 }
 
 export async function createChapter(formData: FormData) {

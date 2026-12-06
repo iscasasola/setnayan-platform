@@ -32,4 +32,13 @@ Migration `20271381628477_articles_spaces_and_follows.sql` (do-not-auto-merge). 
 - **Your own page** (`/articles/by/me`, "Your posts" in the feed head): your Posts and Replies, plus an Anonymous list marked "Only you see this list", and the "Email me too" switch.
 - **A shop's page** (`/articles/shop/{shop}`): the shop's posts and replies, the Supplier mark and See the shop. A shop's byline opens it.
 
-SPEC IMPACT: None. This builds Stages 1 to 4 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The owner's numbers and the reviewer of held comments are asked in the PR, not decided here.
+### Stage 5a · "This answered it", a supplier's right of reply, and polls
+
+- **This answered it.** The post's writer marks one reply. It moves to the top of the thread with a check; pressing it again ("Not the answer") takes it back, and marking another reply moves the mark. One per post, only the writer, only a shown reply of that post (the database decides).
+- **A supplier's right of reply.** When a shown comment names a shop (its name or its setnayan.com link), the shop hears it on the bell ("ninang.bea named your shop in a reply · You may reply once, as your shop") and sees **Reply as {shop}** under that comment. Its first reply there is pinned first under the comment in a tinted box, "Reply from …", and can be reported like any reply. Once per comment; the mark is stamped by the database and cannot be typed.
+- **Polls.** Write a post has **Add a poll**: 2 to 4 choices and an optional question. One vote per signed-in person, for a choice the poll has, while it is open. Results are percent only and show after you vote, once it is closed, or to its writer. A poll cannot be edited after the first vote; **Close the poll** (with a confirm) is for good. A poll that will not save takes its post back with it, so the writer keeps their words and tries again.
+- The Stage 1 reply-shape test now holds the threaded rule (one parent column, `parent_reply_id`) instead of "one level".
+
+Migration `20271382968264_articles_answers_polls_and_right_of_reply.sql` (do-not-auto-merge). DB proof: `tests/db/articles-answers-polls-right-of-reply.db.test.ts`; code rules: `lib/articles-answers-and-polls.test.ts`.
+
+SPEC IMPACT: None. This builds Stages 1 to 5a of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The owner's numbers and the reviewer of held comments are asked in the PR, not decided here.

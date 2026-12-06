@@ -12,6 +12,9 @@
  *   ?screen=thread    Stage 1: an Anonymous thread; the reader's own held reply ("Waiting for review")
  *   ?screen=held-post Stage 1: the writer's own post, held because it names a supplier
  *   ?screen=write-shop also shows the shop lock ("Posting as … · Supplier")
+ *   ?screen=answered  Stage 5: the writer's thread — "This answered it" on top, a shop's pinned "Reply from …"
+ *   ?screen=named-shop Stage 5: a shop named in a comment sees "Reply as …"
+ *   ?screen=poll · poll-open · poll-signed-out · poll-writer · poll-refused   Stage 5: a post's poll
  *   ?screen=feed-signed-out  Stage 2: the feed signed out (a Helpful press asks to sign in)
  *   ?screen=space            Stage 3: one space — its head, house rule and Follow
  *   ?screen=space-empty      Stage 3: a space with no posts yet
@@ -42,6 +45,13 @@ import {
   LAB_WRITER_FIRST,
   LAB_WRITER_NAMED,
   LAB_WRITER_SHOP,
+  LAB_ANSWERED,
+  LAB_NAMED_SHOP_VIEW,
+  LAB_WRITER_CATERER,
+  LAB_POLL_VOTED,
+  LAB_POLL_OPEN,
+  LAB_POLL_WRITER,
+  LAB_POLL_REFUSED,
 } from './fixture';
 
 export default async function ArticlesLabPage({ searchParams }: { searchParams: Promise<{ screen?: string }> }) {
@@ -51,6 +61,13 @@ export default async function ArticlesLabPage({ searchParams }: { searchParams: 
   if (screen === 'article') return <ArticleView res={{ ok: true, data: LAB_ARTICLE }} writer={LAB_WRITER_FIRST} />;
   if (screen === 'thread') return <ArticleView res={{ ok: true, data: LAB_THREAD }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'thread-shop') return <ArticleView res={{ ok: true, data: LAB_THREAD }} writer={LAB_WRITER_SHOP} />;
+  if (screen === 'answered') return <ArticleView res={{ ok: true, data: LAB_ANSWERED }} writer={LAB_WRITER_FIRST} />;
+  if (screen === 'named-shop') return <ArticleView res={{ ok: true, data: LAB_NAMED_SHOP_VIEW }} writer={LAB_WRITER_CATERER} />;
+  if (screen === 'poll') return <ArticleView res={{ ok: true, data: LAB_POLL_VOTED }} writer={LAB_WRITER_NAMED} />;
+  if (screen === 'poll-open') return <ArticleView res={{ ok: true, data: LAB_POLL_OPEN }} writer={LAB_WRITER_NAMED} />;
+  if (screen === 'poll-signed-out') return <ArticleView res={{ ok: true, data: LAB_POLL_OPEN }} writer={LAB_SIGNED_OUT} />;
+  if (screen === 'poll-writer') return <ArticleView res={{ ok: true, data: LAB_POLL_WRITER }} writer={LAB_WRITER_NAMED} />;
+  if (screen === 'poll-refused') return <ArticleView res={{ ok: true, data: LAB_POLL_REFUSED }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'held-post') return <ArticleView res={{ ok: true, data: LAB_HELD_POST }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'signed-out') return <ArticleView res={{ ok: true, data: LAB_ARTICLE }} writer={LAB_SIGNED_OUT} />;
   const names = new Map(LAB_SPACES.map((sp) => [sp.key, sp.name]));

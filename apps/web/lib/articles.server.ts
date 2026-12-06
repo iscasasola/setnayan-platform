@@ -38,7 +38,7 @@ import { cardTarget, findPostLinks } from '@/lib/article-links';
 import { isShopLive, SHOP_LIVE_COLUMNS } from '@/lib/vendor-visibility';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { onlyPublicArticles } from '@/lib/public-articles';
-import { sortFeed, takenDownToKeep, threadOrder, type FeedSort, type ThreadSort } from '@/lib/article-thread';
+import { pollPercents, sortFeed, takenDownToKeep, threadOrder, type FeedSort, type ThreadSort } from '@/lib/article-thread';
 
 export type ArticleRead<T> = { ok: true; data: T } | { ok: false };
 
@@ -86,6 +86,27 @@ export type ArticleReply = {
   writer: boolean;
   /** Taken down by Setnayan, kept only as a marker because answers sit under it. No words, no byline. */
   takenDown: boolean;
+  /** The post's writer marked it "This answered it" (Stage 5). */
+  answer: boolean;
+  /** A shop's one reply under the comment that named it (Stage 5): pinned, marked "Reply from …". */
+  rightOfReply: boolean;
+  /** This comment names the viewer's own shop and still waits for its one reply ("Reply as …"). */
+  namesYourShop: boolean;
+};
+
+/**
+ * A poll on a post (Stage 5). Results are percent only, and only once the viewer voted, the poll closed, or the viewer
+ * wrote it — never a count, never who voted.
+ */
+export type ArticlePoll = {
+  /** The writer's question, or null when they asked none (the card then reads "Poll"). */
+  question: string | null;
+  choices: string[];
+  closed: boolean;
+  /** The viewer's own vote (0–3), or null. */
+  myVote: number | null;
+  /** Percent per choice (whole numbers summing to 100), or null while the viewer may not see results yet. */
+  percents: number[] | null;
 };
 
 export type LinkCard = {
@@ -110,6 +131,10 @@ export type Article = ArticleCard & {
   replySort: ThreadSort;
   /** The post's space with its name (Stage 3), or null. */
   space: ArticleSpace | null;
+  /** The reply the writer marked "This answered it" (Stage 5), or null. */
+  answerReplyId: string | null;
+  /** The post's poll (Stage 5), or null. A refused read is `{ ok: false }`, never "no poll". */
+  poll: ArticleRead<ArticlePoll | null>;
 };
 
 export type ArticleSort = FeedSort;
@@ -479,7 +504,7 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
   // Every reply of the post, taken-down ones included: one with shown answers under it stays as a marker.
   const { data: replyRows, error: replyError } = await admin
     .from('creator_chapter_replies')
-    .select('reply_id, parent_reply_id, body, user_id, posted_as_vendor_id, posted_anonymously, held_at, removed_at, created_at')
+    .select('reply_id, parent_reply_id, body, user_id, posted_as_vendor_id, posted_anonymously, held_at, removed_at, created_at, right_of_reply')
     .eq('chapter_id', article.chapter_id)
     .order('created_at', { ascending: true })
     .limit(1000);
@@ -495,6 +520,7 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
     held_at: string | null;
     removed_at: string | null;
     created_at: string;
+    right_of_reply: boolean;
   };
   // A held reply is its writer's alone: nobody else is served it, not even as a count.
   const readable = ((replyRows ?? []) as ReplyRow[]).filter((r) => r.held_at === null || r.user_id === viewer);
@@ -507,14 +533,29 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
     { userId: article.user_id, anonymous: article.posted_anonymously, at: article.published_at ?? article.updated_at },
     ...live.map((r) => ({ userId: r.user_id, anonymous: r.posted_anonymously, at: r.created_at })),
   ]);
-  const [names, linkCards, postHelpful, replyHelpful, mine, spaces] = await Promise.all([
+  const [names, linkCards, postHelpful, replyHelpful, mine, spaces, answerRes, poll, namingRes] = await Promise.all([
     readNames([article, ...live]),
     resolveLinkCards(article.body ?? ''),
     helpfulCounts('chapter_id', [article.chapter_id]),
     helpfulCounts('reply_id', live.map((r) => r.reply_id)),
     viewer ? myVotes(article.chapter_id, live.map((r) => r.reply_id)) : Promise.resolve({ ok: true as const, data: new Set<string>() }),
     article.space_key ? listSpaces() : Promise.resolve({ ok: true as const, data: [] as ArticleSpace[] }),
+    admin.from('article_answers').select('reply_id').eq('chapter_id', article.chapter_id).maybeSingle(),
+    readPoll(article.chapter_id, viewer, viewer === article.user_id),
+    // The database's own rule (the one the right-of-reply stamp uses), for the viewer's own shop only.
+    viewer
+      ? supabase.rpc('article_replies_naming_my_shop', { p_chapter_id: article.chapter_id })
+      : Promise.resolve({ data: [] as string[], error: null }),
   ]);
+  if (namingRes.error) logQueryError('articles.articleBySlug (names your shop)', namingRes.error);
+  // A refused read only hides the "Reply as …" door: the shop's ordinary Reply still posts its one reply.
+  const namesYourShop = new Set(((namingRes.data ?? []) as unknown[]).map((x) => String(x)));
+  if (answerRes.error) logQueryError('articles.articleBySlug (answer)', answerRes.error);
+  // The answer, when it is still a shown reply this reader sees.
+  const answerReplyId =
+    ((answerRes.data?.reply_id as string | undefined) && live.some((r) => r.reply_id === answerRes.data!.reply_id && r.held_at === null)
+      ? (answerRes.data!.reply_id as string)
+      : null);
   if (!names.ok || !postHelpful.ok) return { ok: false };
 
   const replies: ArticleRead<ArticleReply[]> =
@@ -528,9 +569,11 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
               parentReplyId: r.parent_reply_id,
               helpful: r.removed_at ? 0 : replyHelpful.data.get(r.reply_id) ?? 0,
               createdAt: r.created_at,
+              rightOfReply: r.right_of_reply && r.removed_at === null,
               row: r,
             })),
             replySort,
+            answerReplyId,
           ).map(({ reply: { row: r, helpful }, depth, answers }) => {
             const takenDown = r.removed_at !== null;
             return {
@@ -555,6 +598,9 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
               votedByMe: mine.ok && mine.data.has(r.reply_id),
               writer: !takenDown && !article.is_journal && r.user_id === article.user_id,
               takenDown,
+              answer: r.reply_id === answerReplyId,
+              rightOfReply: !takenDown && r.right_of_reply,
+              namesYourShop: !takenDown && namesYourShop.has(r.reply_id),
             };
           }),
         };
@@ -577,9 +623,38 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
       replySort,
       // A refused spaces read only loses the space's name on this page; the post itself is read.
       space: (spaces.ok && spaces.data.find((sp) => sp.key === article.space_key)) || null,
+      answerReplyId: answerRes.error ? null : answerReplyId,
+      poll,
     },
   };
 }
+
+/**
+ * A post's poll (Stage 5), counted by the server: percent only, and only once the viewer voted, the poll closed, or
+ * the viewer wrote it. Whole percents that sum to 100 (largest remainder), so the bars never read 99 or 101.
+ */
+async function readPoll(chapterId: string, viewer: string | null, isWriter: boolean): Promise<ArticleRead<ArticlePoll | null>> {
+  const admin = createAdminClient();
+  const [pollRes, votesRes] = await Promise.all([
+    admin.from('article_polls').select('question, choices, closed_at').eq('chapter_id', chapterId).maybeSingle(),
+    admin.from('article_poll_votes').select('user_id, choice').eq('chapter_id', chapterId),
+  ]);
+  if (pollRes.error || votesRes.error) {
+    logQueryError('articles.readPoll', pollRes.error ?? votesRes.error);
+    return { ok: false };
+  }
+  if (!pollRes.data) return { ok: true, data: null };
+  const choices = (pollRes.data.choices as string[]) ?? [];
+  const votes = (votesRes.data ?? []) as { user_id: string; choice: number }[];
+  const myVote = viewer ? votes.find((v) => v.user_id === viewer)?.choice ?? null : null;
+  const closed = pollRes.data.closed_at !== null;
+  const show = myVote !== null || closed || isWriter;
+  return {
+    ok: true,
+    data: { question: (pollRes.data.question as string | null) ?? null, choices, closed, myVote, percents: show ? pollPercents(choices.length, votes) : null },
+  };
+}
+
 
 /**
  * The signed-in viewer's own Helpful votes on one post and its replies — through their own session (RLS: a person

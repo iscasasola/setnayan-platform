@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, CircleCheck } from 'lucide-react';
 import type { ArticleReply } from '@/lib/articles.server';
 import { MAX_DEPTH } from '@/lib/article-thread';
 import { formatCount } from '@/lib/format-number';
@@ -11,6 +11,8 @@ import { articleWhen, ArticleParagraph, BylineName, initialsOf } from '../_compo
 import { HeldNote } from '../_components/held-note';
 import { HelpfulButton } from '../_components/helpful-button';
 import { ReplyBox } from '../_components/reply-box';
+import { AnswerButton } from '../_components/answer-button';
+import { actionButtonClass } from '@/components/action-button-class';
 
 /**
  * 🧵 THE REPLY THREAD (Articles like Reddit · Stage 2; drawing 5 Dec 2026, screens 04–05).
@@ -19,6 +21,10 @@ import { ReplyBox } from '../_components/reply-box';
  * under the reply it answers. The line beside a reply folds its thread ("Anonymous 2 · 4 replies hidden") and
  * unfolds it. Each reply: Helpful, Reply (opens the box right under it), Report. The post writer's own replies wear
  * "Writer". A reply Setnayan took down stays only as a marker when answers sit under it, so the thread reads.
+ *
+ * Stage 5 (screens 27 · 30 · 31): the post's writer marks one reply "This answered it" — it rides to the top with a
+ * check. A shop's one reply under the comment that named it is pinned first under that comment, in a tinted box
+ * "Reply from …"; the shop itself sees "Reply as …" under such a comment until it has replied.
  *
  * The order comes from the server (`threadOrder` in lib/article-thread.ts, Best or New); this only draws it.
  */
@@ -29,11 +35,14 @@ export function ReplyThread({
   replies,
   writer,
   loginHref,
+  answerable = false,
 }: {
   chapterId: string;
   replies: ArticleReply[];
   writer: Writer;
   loginHref: string;
+  /** The viewer wrote the post: they may mark one reply "This answered it". */
+  answerable?: boolean;
 }) {
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const [answering, setAnswering] = useState<string | null>(null);
@@ -79,8 +88,87 @@ export function ReplyThread({
 
   // A render function, not a component: a component declared here would be a new type on every render, and every
   // row (its vote, an open reply box) would start over each time a thread is folded.
+  // Helpful · Reply · Report (· This answered it, for the post's writer) under a shown reply.
+  function acts(r: ArticleReply, pinned = false) {
+    return (
+      <div className="-ml-3 mt-0.5 flex flex-wrap items-center gap-1 text-sn-md text-ink/75">
+        <HelpfulButton target={{ replyId: r.replyId }} count={r.helpful} voted={r.votedByMe} signedIn={writer.signedIn} loginHref={loginHref} />
+        {writer.signedIn ? (
+          <button
+            type="button"
+            onClick={() => answer(r.replyId)}
+            aria-expanded={answering === r.replyId}
+            className="inline-flex min-h-11 items-center rounded-full px-3 font-medium hover:bg-ink/[0.06] hover:text-ink"
+          >
+            Reply
+          </button>
+        ) : (
+          <a href={loginHref} className="inline-flex min-h-11 items-center rounded-full px-3 font-medium hover:text-ink">
+            Reply
+          </a>
+        )}
+        {r.mine ? null : (
+          <ReportPageButton
+            targetType="chapter_reply"
+            targetId={r.replyId}
+            label="Report"
+            triggerClassName="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sn-md font-medium text-ink/75 hover:bg-ink/[0.06] hover:text-ink"
+          />
+        )}
+        {answerable && !r.mine && !pinned ? <AnswerButton chapterId={chapterId} replyId={r.replyId} marked={r.answer} /> : null}
+      </div>
+    );
+  }
+
+  function box(r: ArticleReply) {
+    return answering === r.replyId ? (
+      <div className="mt-1 pb-1">
+        <ReplyBox
+          chapterId={chapterId}
+          signedIn={writer.signedIn}
+          shopName={writer.shopName}
+          postingName={writer.postingName}
+          loginHref={loginHref}
+          parentReplyId={r.replyId}
+          answering={r.byline.name}
+          onSent={() => setAnswering(null)}
+        />
+      </div>
+    ) : null;
+  }
+
   function reply(r: ArticleReply, depth: number) {
     const under = kids.get(r.replyId) ?? [];
+    if (r.rightOfReply && !folded.has(r.replyId)) {
+      // A shop's one reply to the comment that named it: pinned first under it, tinted, "Reply from …" (screen 30).
+      return (
+        <li key={r.replyId} id={`reply-${r.replyId}`} className="pt-3" data-right-of-reply>
+          <div className="sn-band rounded-2xl p-3">
+            <p className="flex flex-wrap items-center gap-1 text-sn-md text-ink/70">
+              <span>Reply from</span>
+              <BylineName byline={r.byline} />
+              <span aria-hidden>·</span>
+              <span>{articleWhen(r.createdAt)}</span>
+            </p>
+            {r.held ? (
+              <div className="mt-1 space-y-1">
+                <HeldNote table="creator_chapter_replies" id={r.replyId} postingName={writer.postingName} />
+                <ArticleParagraph text={r.body} />
+              </div>
+            ) : (
+              <>
+                <div className="mt-0.5">
+                  <ArticleParagraph text={r.body} />
+                </div>
+                {acts(r, true)}
+              </>
+            )}
+            {box(r)}
+          </div>
+          {under.length ? <ul>{under.map((k) => reply(k, Math.min(depth + 1, MAX_DEPTH)))}</ul> : null}
+        </li>
+      );
+    }
     const who = r.takenDown ? 'Taken down' : r.byline.name;
     if (folded.has(r.replyId)) {
       return (
@@ -132,6 +220,12 @@ export function ReplyThread({
             ) : null}
             <span aria-hidden>·</span>
             <span>{articleWhen(r.createdAt)}</span>
+            {r.answer ? (
+              <span className="inline-flex basis-full items-center gap-1 font-semibold text-success-700" data-the-answer>
+                <CircleCheck aria-hidden className="h-4 w-4" strokeWidth={2} />
+                This answered it
+              </span>
+            ) : null}
           </p>
           {r.takenDown ? (
             <p className="mt-0.5 text-sn-base italic text-ink/60">It broke the house rules.</p>
@@ -145,53 +239,15 @@ export function ReplyThread({
               <div className="mt-0.5">
                 <ArticleParagraph text={r.body} />
               </div>
-              <div className="-ml-3 mt-0.5 flex flex-wrap items-center gap-1 text-sn-md text-ink/75">
-                <HelpfulButton
-                  target={{ replyId: r.replyId }}
-                  count={r.helpful}
-                  voted={r.votedByMe}
-                  signedIn={writer.signedIn}
-                  loginHref={loginHref}
-                />
-                {writer.signedIn ? (
-                  <button
-                    type="button"
-                    onClick={() => answer(r.replyId)}
-                    aria-expanded={answering === r.replyId}
-                    className="inline-flex min-h-11 items-center rounded-full px-3 font-medium hover:bg-ink/[0.06] hover:text-ink"
-                  >
-                    Reply
-                  </button>
-                ) : (
-                  <a href={loginHref} className="inline-flex min-h-11 items-center rounded-full px-3 font-medium hover:text-ink">
-                    Reply
-                  </a>
-                )}
-                {r.mine ? null : (
-                  <ReportPageButton
-                    targetType="chapter_reply"
-                    targetId={r.replyId}
-                    label="Report"
-                    triggerClassName="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sn-md font-medium text-ink/75 hover:bg-ink/[0.06] hover:text-ink"
-                  />
-                )}
-              </div>
+              {acts(r)}
+              {r.namesYourShop && writer.shopName && answering !== r.replyId ? (
+                <button type="button" onClick={() => answer(r.replyId)} className={actionButtonClass('neutral', { extra: 'my-1.5' })}>
+                  Reply as {writer.shopName}
+                </button>
+              ) : null}
             </>
           )}
-          {answering === r.replyId ? (
-            <div className="mt-1 pb-1">
-              <ReplyBox
-                chapterId={chapterId}
-                signedIn={writer.signedIn}
-                shopName={writer.shopName}
-                postingName={writer.postingName}
-                loginHref={loginHref}
-                parentReplyId={r.replyId}
-                answering={r.byline.name}
-                onSent={() => setAnswering(null)}
-              />
-            </div>
-          ) : null}
+          {box(r)}
           {under.length ? (
             // Inside the reply's own column, so its fold folds them too. From the third level on the answers no longer
             // pull back toward the line (the drawing's `.kids`), so a long chain stays readable at 375 px.

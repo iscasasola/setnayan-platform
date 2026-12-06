@@ -37,9 +37,13 @@ function thread(seeds: Seed[]): ArticleReply[] {
     votedByMe: false,
     writer: false,
     takenDown: false,
+    answer: false,
+    rightOfReply: false,
+    namesYourShop: false,
     ...r,
   }));
-  return threadOrder(full, 'best').map(({ reply, depth, answers }) => ({ ...reply, depth, answers }));
+  const answer = full.find((r) => r.answer)?.replyId ?? null;
+  return threadOrder(full, 'best', answer).map(({ reply, depth, answers }) => ({ ...reply, depth, answers }));
 }
 
 const months = ALL_BLOG_ARTICLES.find((a) => a.slug === 'best-months-to-get-married-philippines')!;
@@ -130,6 +134,8 @@ export const LAB_ARTICLE: Article = {
   anonymous: false,
   replySort: 'best',
   space: null,
+  answerReplyId: null,
+  poll: { ok: true, data: null },
   linkCards: [
     { path: '/taal-vista-hotel', kind: 'shop', title: 'Taal Vista Hotel', line: 'Tagaytay · Verified', imageUrl: null },
   ],
@@ -175,6 +181,8 @@ export const LAB_THREAD: Article = {
   viewerIsAuthor: false,
   held: false,
   anonymous: true,
+  answerReplyId: null,
+  poll: { ok: true, data: null },
   linkCards: [],
   replies: {
     ok: true,
@@ -266,3 +274,62 @@ export const LAB_SHOP_PAGE: ArticlesBy = {
   emailMeToo: null,
   signedIn: false,
 };
+
+/**
+ * Stage 5a (drawing 5 Dec 2026, screens 27 · 30 · 34): the post's writer (Anonymous 1, "You") reads her thread. She
+ * marked ninang.bea's reply "This answered it" — it rides to the top with a check. Anonymous 2 named Lutong Bahay
+ * Catering; the shop's one reply sits pinned under it, "Reply from …".
+ */
+const ANSWERED_REPLIES = (namesYourShop: boolean) =>
+  thread([
+    { replyId: 'a1', body: 'Ginawa namin. Mas kalmado kaming dalawa pagdating ng ceremony.', byline: { kind: 'person', name: 'ninang.bea' }, createdAt: ago(72 * H), helpful: 12, answer: true },
+    { replyId: 'a2', parentReplyId: 'a1', body: 'Salamat! Mukhang gagawin na namin.', byline: { kind: 'anonymous', name: 'Anonymous 1' }, createdAt: ago(70 * H), helpful: 3, writer: true, mine: true },
+    { replyId: 'a3', body: 'It also gives you family photos before the ceremony, so cocktail hour is yours.', byline: { kind: 'shop', name: 'Tala Studio', slug: 'tala-studio' }, createdAt: ago(71 * H), helpful: 8 },
+    { replyId: 'a4', body: 'Kinuha namin ang Lutong Bahay Catering noong kasal namin. Sakto ang serving at maaga silang dumating.', byline: { kind: 'anonymous', name: 'Anonymous 2' }, createdAt: ago(3 * H), helpful: 10, namesYourShop },
+    ...(namesYourShop
+      ? []
+      : [{ replyId: 'a5', parentReplyId: 'a4', body: 'Salamat po! Masaya kaming naging bahagi ng araw ninyo.', byline: { kind: 'shop' as const, name: 'Lutong Bahay Catering', slug: 'lutong-bahay-catering' }, createdAt: ago(2 * H), rightOfReply: true }]),
+    { replyId: 'a6', body: 'Weekday wedding. Mas maraming supplier ang libre, at mas relaxed ang lahat.', byline: { kind: 'person', name: 'kuya_jepoy' }, createdAt: ago(3 * H), helpful: 9 },
+  ]);
+
+export const LAB_ANSWERED: Article = {
+  ...LAB_THREAD,
+  slug: 'first-look-sulit-ba',
+  title: 'First look: sulit ba?',
+  body: 'Iniisip namin ang first look bago ang ceremony. Sulit ba sa inyo, o may nawala sa paglakad sa aisle?',
+  tags: ['first look'],
+  replyCount: 5,
+  helpful: 19,
+  votedByMe: false,
+  viewerIsAuthor: true,
+  answerReplyId: 'a1',
+  replies: { ok: true, data: ANSWERED_REPLIES(false) },
+};
+
+/** The same thread as Lutong Bahay Catering sees it before it replied: "Reply as Lutong Bahay Catering". */
+export const LAB_NAMED_SHOP_VIEW: Article = {
+  ...LAB_ANSWERED,
+  viewerIsAuthor: false,
+  replies: { ok: true, data: ANSWERED_REPLIES(true).map((r) => (r.replyId === 'a2' ? { ...r, mine: false } : r)) },
+};
+export const LAB_WRITER_CATERER: WriterState = { signedIn: true, userId: 'u-lbc', shopName: 'Lutong Bahay Catering', postingName: null, readFailed: false };
+
+/** Screen 34: a debut post with a poll — as a voter after voting, before voting, and as its writer. */
+const DEBUT: Article = {
+  ...LAB_THREAD,
+  slug: 'debut-ideas-na-hindi-18-roses',
+  title: 'Debut ideas na hindi 18 roses',
+  body: 'Ayaw ng anak ko ng 18 roses at 18 candles. Gusto niya simple pero may moment pa rin kasama ang pamilya at barkada. Ano ang ginawa ninyo?',
+  tags: ['debut', 'ideas'],
+  space: LAB_SPACES[1]!,
+  spaceKey: 'debuts',
+  replyCount: 0,
+  helpful: 33,
+  votedByMe: false,
+  replies: { ok: true, data: [] },
+};
+const POLL = { question: 'Alin ang pipiliin ninyo?', choices: ['18 letters', '18 photos', 'Simple dinner lang'], closed: false };
+export const LAB_POLL_VOTED: Article = { ...DEBUT, poll: { ok: true, data: { ...POLL, myVote: 0, percents: [50, 30, 20] } } };
+export const LAB_POLL_OPEN: Article = { ...DEBUT, poll: { ok: true, data: { ...POLL, myVote: null, percents: null } } };
+export const LAB_POLL_WRITER: Article = { ...DEBUT, viewerIsAuthor: true, poll: { ok: true, data: { ...POLL, myVote: null, percents: [50, 30, 20] } } };
+export const LAB_POLL_REFUSED: Article = { ...DEBUT, poll: { ok: false } };

@@ -1,9 +1,10 @@
 // Supplier › Shop: the tab (approved frames shop · shop-business · shop-toolkit · shop-promote · shop-badges · shop-plan ·
 // shop-settings, 1 Dec) and every page behind it, each opening on top of the tab.
 // Shipped pages read: shop · shop/business · shop/promote · shop/qrs · shop/store · shop/badges · subscription · profile ·
-// team · website · payment-options · notifications · verify · spaces · creators · partnerships · recommendations ·
-// deep-search · track-record · theft-watch · repertoire · activities · lines. Sample data only; no price is typed.
-// What each plan holds is read from apps/web/lib/vendor-tier-caps.ts (TIER_CAPS); badge steps from lib/badge-tiers.ts.
+// team · the Your page editor · payment-options · notifications · verify · spaces · creators · partnerships ·
+// recommendations · deep-search · track-record · theft-watch · repertoire · activities · lines.
+// Sample data only; no price is typed. What each plan holds is copied from the plan caps table (TIER_CAPS); the badge
+// steps from SHOP_BADGE_STEPS.
 import * as K from './kit.mjs';
 const { a, btn, ib, st, row, rows, ic } = K;
 

@@ -34,13 +34,14 @@ export function LiveReviews({
     const supabase = createClient();
 
     async function reconcile() {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('vendor_reviews')
         .select('*')
         .eq('vendor_profile_id', vendorProfileId)
         .order('created_at', { ascending: false })
         .limit(20);
-      if (!data) return;
+      // A refused refresh keeps the reviews already on screen — never empties them.
+      if (error || !data) return;
       setReviews((prev) => {
         const byId = new Map(prev.map((r) => [r.review_id, r]));
         for (const row of data as ReviewWithCouple[]) {

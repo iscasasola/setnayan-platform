@@ -33,6 +33,8 @@ import { REQUIRED_DOC_COUNT, countCompleteRequiredSlots, fetchLatestApplication,
 import { getIapGate } from '@/lib/request-platform';
 import { planRenewal } from '@/lib/plan-renewal-words';
 import { PlanRows } from './plan-rows';
+import { ReadFailedNote } from '../../_components/set-two/read-failed';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { startSubscriptionPurchase } from '../actions';
 import { BadgeUpgradesSection } from './badge-upgrades-section';
 import { loadBadgeUpgradesSection } from './badge-upgrades-data';
@@ -262,13 +264,18 @@ export async function PlanScreen({ search, embedded = false }: { search: PlanSea
   // (owner 2026-07-21), along with the plan/add-on split, because a plan order
   // can no longer carry an add-on.
   let orderedSummary: { amount: number } | null = null;
+  // A refused read of the order is said ("We couldn't read the amount"), never a How to pay with no amount in it.
+  let orderedUnread = false;
   if (search.ordered) {
-    const { data: subRow } = await supabase
+    const { data: subRow, error: subRowError } = await supabase
       .from('vendor_subscriptions')
       .select('amount_php')
       .eq('reference_code', search.ordered)
       .maybeSingle();
-    if (subRow) {
+    if (subRowError) {
+      orderedUnread = true;
+      logQueryError('vendorPlanScreen.orderedAmount', subRowError, { reference: search.ordered }, 'graceful_degrade');
+    } else if (subRow) {
       orderedSummary = { amount: Number(subRow.amount_php ?? 0) };
     }
   }
@@ -632,6 +639,9 @@ export async function PlanScreen({ search, embedded = false }: { search: PlanSea
       {search.ordered && (
         <div className="sn-tile mt-6 p-6">
           <p className="sn-eye">How to pay</p>
+          {orderedUnread ? (
+            <ReadFailedNote mark="plan-ordered-amount">We couldn&rsquo;t read the amount for this order right now.</ReadFailedNote>
+          ) : null}
           {orderedSummary && orderedSummary.amount > 0 && (
             <div
               className="mt-3 rounded-lg border p-4"

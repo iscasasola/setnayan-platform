@@ -14,6 +14,7 @@ import {
   SUPPLIER_ALREADY_HAS_ACCOUNT_MESSAGE,
   canInviteSupplier,
 } from '@/lib/supplier-invite-eligibility';
+import { routes } from '@/lib/routes';
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -351,7 +352,7 @@ async function tellCoupleTheirLinkWasDeclined(
           type: 'vendor_invite_declined',
           title: `${name} declined your link`,
           body: 'They said they are not this supplier. Their record is still yours.',
-          relatedUrl: `/dashboard/${eventId}/vendors`,
+          relatedUrl: routes.dashboard.vendors.index(eventId),
           eventId,
         }),
       ),
@@ -487,7 +488,7 @@ export async function applyClaimAutoLink(args: {
               type: 'vendor_joined',
               title: `${name} joined from your link`,
               body: 'Approve to let them into your event.',
-              relatedUrl: `/dashboard/${parent.event_id as string}/access-requests`,
+              relatedUrl: routes.dashboard.accessRequests(parent.event_id as string),
               eventId: parent.event_id as string,
             }),
           ),
@@ -806,7 +807,7 @@ export async function registerClaimedServiceToCouple(args: {
             type: 'vendor_joined',
             title: 'Your supplier joined Setnayan',
             body: 'A supplier you added has linked their service to your plan.',
-            relatedUrl: `/dashboard/${eventId}/vendors`,
+            relatedUrl: routes.dashboard.vendors.index(eventId),
             // Named, not left to be worked out of the URL: the notice belongs
             // to this event, and its email states the event and the date.
             eventId,

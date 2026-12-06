@@ -70,6 +70,9 @@ export const routes = {
       export: () => `/admin/growth/export`,
     },
     help: () => `/admin/help`,
+    integrations: () => `/admin/integrations`,
+    corrections: () => `/admin/corrections`,
+    chatFlags: () => `/admin/chat-flags`,
     insights: () => `/admin/insights`,
     intelligence: () => `/admin/app-performance?tab=intelligence`,
     money: () => `/admin/money`,
@@ -392,6 +395,8 @@ export const routes = {
      */
     story: (eventId: string, step?: 'publish') => `/dashboard/${eventId}/story${step ? `#${step}` : ''}`,
     notifications: () => `/dashboard/notifications`,
+    /** The account's creator page (`app/dashboard/(account)/creator`): offers from suppliers land here. */
+    creator: () => `/dashboard/creator`,
     orders: {
       index: (eventId: string) => `/dashboard/${eventId}/orders`,
       detail: (eventId: string, orderId: string) => `/dashboard/${eventId}/orders/${orderId}`,
@@ -559,6 +564,8 @@ export const routes = {
       /** 💬 One booking's chat, opened on its Chat page (what the stub-free email "open the chat" link lands on). */
       chat: (eventId: string) => `/vendor-dashboard/clients/${eventId}?tab=chat`,
       cocktail: (eventId: string) => `/vendor-dashboard/clients/${eventId}/cocktail`,
+      editorialMedia: (eventId: string) => `/vendor-dashboard/clients/${eventId}/editorial-media`,
+      moodBoard: (eventId: string) => `/vendor-dashboard/clients/${eventId}/mood-board`,
       detail: (eventId: string) => `/vendor-dashboard/clients/${eventId}`,
       productionSheet: (eventId: string) => `/vendor-dashboard/clients/${eventId}/production-sheet`,
       seatPlan: (eventId: string) => `/vendor-dashboard/clients/${eventId}/seat-plan`,
@@ -583,6 +590,9 @@ export const routes = {
     },
     // 🔎 Deep Search: the shop's included searches and their results (owner 2026-11-22, "Deep Search 1 a month").
     deepSearch: () => `/vendor-dashboard/deep-search`,
+    collections: () => `/vendor-dashboard/collections`,
+    creators: () => `/vendor-dashboard/creators`,
+    partnerships: () => `/vendor-dashboard/partnerships`,
     messages: {
       index: () => `/vendor-dashboard/messages`,
       // Every way into a conversation lands on the picked client's Chat (lib/upcoming-schedule-door.ts).

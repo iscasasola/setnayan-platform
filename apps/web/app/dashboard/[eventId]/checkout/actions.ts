@@ -85,6 +85,7 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
 import { EVENT_ULTRA_SKU, type UltraUpgradeFrom } from '@/lib/event-ultra';
 import { siteOrigin } from '@/lib/site-origin';
 import { EVENT_SERVICES_INTENT, submitEventServicesOrder } from '@/lib/event-services-orders';
+import { routes } from '@/lib/routes';
 
 /**
  * Same reference-code shape as createOrder · 'SN' prefix + 8 uppercase hex.
@@ -1175,8 +1176,8 @@ export async function submitOrderAction(
     const appUrl = siteOrigin();
     // Eventless subscription orders have no event route — link to the dashboard.
     const orderUrl = eventIdClean
-      ? `${appUrl}/dashboard/${eventIdClean}/orders/${orderId}`
-      : `${appUrl}/dashboard`;
+      ? `${appUrl}${routes.dashboard.orders.detail(eventIdClean, orderId)}`
+      : `${appUrl}${routes.dashboard.index()}`;
     const amountFormatted = finalAmountForPayment.toLocaleString('en-PH', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,

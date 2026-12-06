@@ -1,6 +1,7 @@
 import 'server-only';
 import type { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 /**
  * lib/lock-request-notices.server.ts — THE BOOKING-REQUEST NOTICES THAT MORE
@@ -85,7 +86,7 @@ export async function tellCoupleLockRequestExpired(
       type: 'lock_request_expired',
       title: `${vendorName} did not answer`,
       body: `${vendorName} did not reply within 48 hours, so your request is closed. You can ask them again or pick someone else.`,
-      relatedUrl: `/dashboard/${args.eventId}/vendors`,
+      relatedUrl: routes.dashboard.vendors.index(args.eventId),
     });
     told += 1;
   }
@@ -132,7 +133,7 @@ export async function tellSupplierLockRequestWithdrawn(
     type: 'lock_request_withdrawn',
     title: `${who} took their booking request back`,
     body: `${who} has withdrawn the booking request you were asked to answer. Nothing is owed either way, and the date is free on your calendar again.`,
-    relatedUrl: '/vendor-dashboard',
+    relatedUrl: routes.vendorDashboard.index(),
     // Which event: a supplier-side link carries none, so the email is told here.
     eventId: args.eventId,
   });

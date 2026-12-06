@@ -271,7 +271,7 @@ export const screens = [
   {
     url: '/dashboard/[eventId]/details',
     name: 'Event Details',
-    h: 940,
+    h: 980,
     frame: () =>
       detailsSheet(
         'event',
@@ -301,7 +301,7 @@ export const screens = [
             lab('Your suppliers') +
             `<div>${kv('Suppliers', readFailed())}</div>` +
             lab('Services') +
-            `<div>${kv('Event Pro', 'Not added')}${kv('Setnayan AI', 'Not added')}${kv('Plan it myself', '<span class="sw2"></span>')}${kv('Papic', 'Not added')}</div>` +
+            `<div>${kv('Event Pro', 'Not added')}${kv('Setnayan AI', 'Not added')}${kv('Plan it myself', '<span class="sw2" style="display:inline-block;vertical-align:middle"></span>')}${kv('Papic', 'Not added')}</div>` +
             lab('Purchases') +
             `<div>${kv('Purchases', 'Hidden by the couple')}</div>`,
         ),
@@ -366,7 +366,7 @@ export const screens = [
             body:
               `<div class="card rows">${frow('Title', ans('—'))}${frow('Type', ans(`Wedding ${ic('chevron-down', 16)}`))}</div>` +
               `<div>${lab('Your story')}<div class="inp" style="min-height:104px;align-items:flex-start;padding-top:14px;margin-top:6px"><span style="opacity:.55">Tell it the way you’d tell a friend.</span></div></div>` +
-              `<div class="card rows">${frow('When did this happen?', ans('—'))}${frow('Which event is this about?', ans('Not about one of my events'), 'Optional')}</div>` +
+              `<div class="card rows">${frow('When did this happen?', ans('—'))}${row({ t: 'Which event is this about?', s: 'Optional · Not about one of my events', chev: true })}</div>` +
               q('Text and links. No photos or videos. Public posts can appear on Google and in AI answers.'),
             footer: btn('Create chapter', { icon: 'plus', rank: 'main', cls: 'cta' }),
           }),

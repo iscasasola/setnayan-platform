@@ -140,6 +140,28 @@ the 15 questions shows the checker's recommendation.
   shows every entity type, grouped.
 - Not drawn: the entity map's Joints and Fields views, its search results, its audit-finding card and the rows of a table.
 
+### The public demos, drawn (`draw-demos.html`), awaiting the owner's OK
+
+Owner, 6 Dec, own words: the Papic demo stays with 5 demo credits, Setnayan keeps nothing, and *"all photos taken should be directly
+saved to your phone"*; on the other public demos, *"stay but update it."* The three demos are drawn to those rulings. **Every frame is
+tagged "Drawn 6 Dec · awaiting owner OK". None is approved.**
+
+| Part | Screens | What is drawn |
+|---|---|---|
+| The Papic demo | `/papic/try` · `/papic/demo/[token]` | The page with its two QR codes, the style row and the demo credits left; the pop-up piece; the phone steps consent → register face → shoot → saved to the phone; the iPhone share-sheet moment; credits used up; a save that failed |
+| The sample event | `/sample` · `/sample/hub/[guestKey]` · the couple's event | The landing in the public shell; the guest personas' Event Hub (Home, Details, Me); the couple's five-tab event on Today |
+| The 3D plan demo | `/pa3d/try` · `/3d_plan/demo/[token]` | The page before the tap, the room open with a guest's code, "View only", a failed load; the phone leg straight in, at the seat, walking around, the ended card, a failed read |
+
+- 7 screens and 55 frames, at 390 and on a desktop, light and dark. Public pages are light only in the app today; their dark frames
+  show the events family, with the glow on the top block only. All 25 dark frames were measured: each has exactly one glow block.
+- Each screen lists "Changes from today's code" for the builder, and its yes/no questions (33 in all).
+- **Found while reading the code, said plainly:**
+  - No page opens the Papic pop-up today. `/papic/try` and `/papic` show the two codes on the page itself. Both forms are drawn and labelled; whether the pop-up is retired is a question.
+  - The save helper opens the share sheet on Android too; the ruling wants a download there. On an iPhone the tap can expire before the photo file exists.
+  - The sample has no supplier persona and no address for the couple; the couple's event is drawn under the sample's catch-all address. The fixtures hold no suppliers, budget or payments, so "to pay" is a slot with no source yet.
+  - "As it looks now" for the 3D plan is drawn as the host's Seats › 3D room with its row Guide me · Walk in · View only; that reading is a question.
+- Drawn by three helper sessions. I looked over every frame on a contact sheet; I did not check each word against the code.
+
 ### Documents, with three sections (D-M7 yes, 6 Dec)
 
 Contracts, paperwork and orders stop being pages of their own. Each is a **section of Documents** (`/dashboard/[eventId]/documents`), and

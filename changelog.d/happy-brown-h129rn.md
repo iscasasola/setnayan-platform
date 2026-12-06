@@ -82,7 +82,7 @@ Migration `20271384112618_articles_wait_for_a_reply_and_five_minute_edits.sql` (
 The page was drawn against a stand-in database with a held reply, a held Anonymous article and a reported reply. Three things were wrong and are fixed:
 
 - **Unreadable buttons in dark mode.** The take-down, block, escalate and dismiss buttons were hand-styled white boxes. They are now the shipped `SubmitButton` wearing the house button class, as the drawing has them: "Show it" is the one main verb, a take-down is the grey secondary, Escalate and Dismiss are quiet, and Block uploader stays danger. "Show it" got the same pending lock ("Showing…").
-- **The reporter's words** sit in a house tile, not a white box.
+- **The reporter's words** are a plain quoted line, like the other quotes on the row, not a white box.
 - **A held article** now reads "held, not shown yet", not "no longer published". The empty view uses `EmptyState`.
 
 SPEC IMPACT: The owner's comment rule replaces the reply half of decision 4 of the approved drawing; recorded as a DECISION_LOG row (Setnayan-specs PR #76). Everything else builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The post-limit numbers and the reviewer of held comments are asked in the PR, not decided here.

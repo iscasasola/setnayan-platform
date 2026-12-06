@@ -610,7 +610,7 @@ export default async function AdminUserReportsPage({
                     );
                   })()}
                   {r.details && (
-                    <p className="sn-tile text-sm text-ink/70">
+                    <p className="text-sm text-ink/70">
                       “{r.details}”
                     </p>
                   )}

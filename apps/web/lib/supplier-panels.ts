@@ -4,9 +4,13 @@
  *
  * Every page behind the five tabs (Today · Clients · Service cards · Shop · Portfolio) that Fable's part 2 prototype
  * (#8813, `_src/proto/sup-*.mjs`) draws as a `sheet` or a `rise` opens ON TOP of the tab it was tapped from and closes
- * back to it at the same scroll. The page is the shipped page itself: `app/vendor-dashboard/@rise/(.)<route>/page.tsx`
- * re-exports it, so every button, form, number and save works as it does on its own address. A hard load of the
- * address (a notification, an email, a typed URL) is not intercepted and draws the whole page, as it always did.
+ * back to it at the same scroll. The page is the shipped page itself: the tab's own address carries it as
+ * `?panel=<address>` and the console's `@rise` slot mounts the page's own module (`supplier-panel-pages.ts`, a static
+ * import map), so every button, form, number and save works as it does on its own address and no route is added
+ * (Vercel caps a deployment at 2048 routes; the event preview of a5fc2806b went over, 6 Dec). A press on any existing
+ * link to such a page opens it on top (`SupplierPanelDoors`). A hard load of the page's own address (a notification,
+ * an email, a typed URL) draws the whole page, as it always did. The few pages that write their own address
+ * (`via: 'address'`) keep an intercept folder, `@rise/(.)<route>`.
  *
  *   · `sheet` — the shared `Sheet` (`app/_components/sheet.tsx`): half height on a phone, a drawer from 701.
  *   · `rise`  — the shared `RiseScreen` through `RiseRoute`: the full tool, full screen.
@@ -17,7 +21,10 @@
  * 🔒 app/vendor-dashboard/@rise/every-panel-is-the-shipped-page.test.ts
  */
 export type SupplierPanelKind = 'sheet' | 'rise';
-export type SupplierPanel = { kind: SupplierPanelKind; title: string };
+/** `query` (default): opened by the tab's `?panel=`. `address`: the page writes its own address (a GET form to its own
+ *  path, a `router.replace` to itself), so it keeps an intercept folder and the address it writes stays its own. */
+export type SupplierPanelVia = 'query' | 'address';
+export type SupplierPanel = { kind: SupplierPanelKind; title: string; via?: SupplierPanelVia };
 
 export const SUPPLIER_PANELS = {
   // ── Today (the top bar's bell) ─────────────────────────────────────────
@@ -30,8 +37,9 @@ export const SUPPLIER_PANELS = {
   disputes: { kind: 'sheet', title: 'Disputes' },
   // ── Service cards (⚙ and the card maker) ───────────────────────────────
   attributes: { kind: 'sheet', title: 'Attributes' },
-  packages: { kind: 'sheet', title: 'Bundles' },
-  'packages/[packageId]': { kind: 'rise', title: 'Bundle' },
+  // A new bundle's first save writes the bundle's own address (`package-editor.tsx` `router.replace`).
+  packages: { kind: 'sheet', title: 'Bundles', via: 'address' },
+  'packages/[packageId]': { kind: 'rise', title: 'Bundle', via: 'address' },
   // ── Shop ───────────────────────────────────────────────────────────────
   'shop/business': { kind: 'sheet', title: 'Business' },
   'shop/promote': { kind: 'sheet', title: 'Promote' },
@@ -43,7 +51,8 @@ export const SUPPLIER_PANELS = {
   'deep-search': { kind: 'sheet', title: 'Deep Search' },
   // Shop › More tools
   spaces: { kind: 'sheet', title: 'Spaces' },
-  creators: { kind: 'sheet', title: 'Creators' },
+  // Its reach filter is a GET form to its own path (`creators-tools.tsx`).
+  creators: { kind: 'sheet', title: 'Creators', via: 'address' },
   partnerships: { kind: 'sheet', title: 'Partnerships' },
   recommendations: { kind: 'sheet', title: 'Recommend' },
   repertoire: { kind: 'sheet', title: 'Repertoire' },
@@ -105,7 +114,63 @@ export const SUPPLIER_PANELS_LEFT_AS_THEY_ARE: Readonly<Record<string, string>> 
     'Your requests and one request, the same 25 Nov ruling as Their work (`services/the-maker-rises.test.ts`); the prototype draws them as sheets, the controller decides.',
 };
 
-/** The `data-*` name a panel carries (RiseRoute's `data`, the Sheet body's `data-supplier-panel`) — one per key. */
+/** The search parameter that names the open panel on a tab's address. */
+export const SUPPLIER_PANEL_PARAM = 'panel';
+const BASE = '/vendor-dashboard/';
+const SEG = /^\[(\w+)\]$/;
+
+/** The keys opened by query (pure). */
+export function supplierQueryKeys(): SupplierPanelKey[] {
+  return (Object.keys(SUPPLIER_PANELS) as SupplierPanelKey[]).filter((k) => (SUPPLIER_PANELS[k] as SupplierPanel).via !== 'address');
+}
+
+/** Whether `rel` (an address under the console) is this key's page; its params (pure). */
+function matchKey(key: string, rel: string): Record<string, string> | null {
+  const want = key.split('/');
+  const have = rel.replace(/^\/+|\/+$/g, '').split('/');
+  if (want.length !== have.length) return null;
+  const params: Record<string, string> = {};
+  for (const [i, w] of want.entries()) {
+    const h = have[i] ?? '';
+    const name = SEG.exec(w)?.[1];
+    if (name) {
+      if (!h) return null;
+      params[name] = decodeURIComponent(h);
+    } else if (w !== h) return null;
+  }
+  return params;
+}
+
+/** The panel a pressed link opens, or null (pure). `value` is what goes in `?panel=`: the address under the console. */
+export function supplierPanelForPath(pathname: string, search: string): { key: SupplierPanelKey; value: string } | null {
+  if (!pathname.startsWith(BASE)) return null;
+  const rel = pathname.slice(BASE.length);
+  for (const key of supplierQueryKeys()) if (matchKey(key, rel)) return { key, value: `${rel}${search}` };
+  return null;
+}
+
+/** The open panel named by a tab's `?panel=` (pure): its key, its page's params and its page's own search. */
+export function readSupplierPanel(
+  value: string | string[] | undefined,
+): { key: SupplierPanelKey; params: Record<string, string>; search: Record<string, string> } | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw) return null;
+  const [path = '', query = ''] = raw.split('?');
+  for (const key of supplierQueryKeys()) {
+    const params = matchKey(key, path);
+    if (params) return { key, params, search: Object.fromEntries(new URLSearchParams(query)) };
+  }
+  return null;
+}
+
+/** The tab's address with a panel open on it, keeping the tab's own query (pure). */
+export function supplierPanelHref(tabPath: string, tabSearch: string, value: string): string {
+  const q = new URLSearchParams(tabSearch);
+  q.set(SUPPLIER_PANEL_PARAM, value);
+  return `${tabPath}?${q.toString()}`;
+}
+
+/** The `data-*` name a panel carries (RiseRoute's `data`, the Sheet body's `data-event-panel`) — one per key. */
 export function supplierPanelData(key: SupplierPanelKey): string {
   return `supplier-panel-${key.replace(/[[\]]/g, '').replace(/\//g, '-')}`;
 }

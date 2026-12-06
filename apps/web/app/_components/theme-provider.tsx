@@ -93,7 +93,8 @@ export function ThemeProvider({
     // supplier console's Shop panels, 6 Dec 2026 — the panel's own light address was held instead of the dark tab).
     const here = window.location.pathname;
     const left = now.current !== null && now.current !== here ? now.current : before.current;
-    const next = themeAddress(here, left, held.current, panelOver);
+    const overAt = document.documentElement.getAttribute(PANEL_OVER_ATTR) || null;
+    const next = themeAddress(here, left, held.current, panelOver, overAt);
     held.current = next.held;
     const t = snTheme();
     const dark = t ? t.decide(next.at) : false;

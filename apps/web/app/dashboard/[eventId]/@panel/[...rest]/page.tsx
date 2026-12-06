@@ -1,7 +1,16 @@
+import { EventPanelFromQuery } from '../../_components/event-panel-from-query';
+
 /**
- * Any other event page reached by a soft navigation clears the slot (a tab tap, a link inside a panel to a page that
- * does not open on top). The intercepts beside it take precedence for the panels (`lib/event-panels.ts`).
+ * Any other event address: the panel its `?panel=` names, or nothing — so a soft navigation clears the slot (the five
+ * intercepts beside it win for their own addresses).
  */
-export default function NoPanelThere() {
-  return null;
+export default async function PanelOnThisPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { eventId } = await params;
+  return <EventPanelFromQuery eventId={eventId} searchParams={searchParams} />;
 }

@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { EventPanelDoors } from './_components/event-panel-doors';
 import { NoticeSlot } from '@/app/_components/notices/notices';
 import { EventNoticeTop } from './_components/event-notice-top';
 import { COORDINATOR_SEAT_ROLE } from '@/lib/events-you-run';
@@ -903,6 +904,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                   {/* 🗂 Inside the same providers as the page, so a page opened on top reads the same context. It portals
                       over the tab, so standing before the page draws nothing in its place. */}
                   {panel}
+                  <EventPanelDoors eventId={eventId} />
                   {children}
                 </HomeCoverWordsProvider>
                 </EventTeamPresence>

@@ -59,6 +59,7 @@ import { TermsReacceptSheet } from '@/app/_components/terms-reaccept/terms-reacc
 import { Spotlight } from '@/app/_components/spotlight';
 import { completeTour } from '@/lib/tour-actions';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
+import { SupplierPanelDoors } from './_components/supplier-panel-doors';
 /* 📌 The supplier frame from 701 — the page picker stepping aside for the bar's menu, and the two columns. */
 import './_components/supplier-frame.css';
 // ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
@@ -670,6 +671,8 @@ export default async function VendorDashboardLayout({
             <VendorNoticeTop />
             <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
             {rise}
+            {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}
+            <SupplierPanelDoors />
             {/* Live vendor deal — an OFFER, registered for the END of the page (one notice system). Self-gates to null when
                 PROMO_FREE_WINDOWS_ENABLED is off or nothing is granting THIS vendor right now. */}
             <PromoFreeWindowBannerVendor facts={tierProbe.dealFacts} />

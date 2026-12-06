@@ -494,7 +494,7 @@ test('f · a supplier delivery reaches the couple as the ONE existing notificati
   assert.match(after, /emitNotification\(\{[\s\S]*?type: 'schedule_suggestion'[\s\S]*?delivered your handover/, 'the delivery notification is emitted after the insert');
   assert.equal(count(after, 'emitNotification('), 1, 'a second notification for the same delivery');
   // The handover inbox is on the picked supplier's Files page since F-W1-71 (walk 13 Nov 2026); a bare address opens Chat.
-  assert.ok(after.includes('/vendors/${eventVendorId}/workspace?tab=files`'), 'it opens the supplier\'s workspace on the page with the handover');
+  assert.ok(after.includes('routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`'), 'it opens the supplier\'s workspace on the page with the handover');
 });
 
 test('f · the guests: "Add your guests" on an empty list, "Send N invitations" from the real unsent count', async () => {

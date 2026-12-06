@@ -50,6 +50,7 @@ import {
   type ConciergeStatus,
 } from '@/lib/concierge';
 import { emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 const MS_PER_DAY = 86_400_000;
 
@@ -152,7 +153,7 @@ export async function activateConcierge(input: {
       type: 'chat_message',
       title: "Setnayan AI — long-engagement advisory",
       body: `Your wedding is more than 24 months away. Setnayan AI runs for up to 24 months from your purchase date — you'll have ~${monthsBetween(expiresAt, weddingDate!)} months between expiry and your wedding day. Re-purchase closer to the date to keep the daily planner running through to the wedding.`,
-      relatedUrl: `/dashboard/${eventId}`,
+      relatedUrl: routes.dashboard.detail(eventId),
     });
   }
 
@@ -167,7 +168,7 @@ export async function activateConcierge(input: {
     type: 'order_paid',
     title: "Setnayan AI active",
     body: "Setnayan AI is now active on your event. Open your dashboard to see today's recommended step.",
-    relatedUrl: `/dashboard/${eventId}`,
+    relatedUrl: routes.dashboard.detail(eventId),
   });
 
   revalidatePath(`/dashboard/${eventId}`, 'layout');
@@ -239,7 +240,7 @@ async function recomputeConciergeExpiry(input: {
       type: 'chat_message',
       title: "Setnayan AI — long-engagement advisory",
       body: `Your wedding is more than 24 months away. Setnayan AI runs for up to 24 months from your purchase date — you'll have ~${monthsBetween(newExpires, weddingDate!)} months between expiry and your wedding day. Re-purchase closer to the date to keep the daily planner running through to the wedding.`,
-      relatedUrl: `/dashboard/${eventId}`,
+      relatedUrl: routes.dashboard.detail(eventId),
     });
   }
 

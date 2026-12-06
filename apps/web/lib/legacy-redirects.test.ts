@@ -52,7 +52,7 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   ['/admin/event-types/simple_event/profile', '/admin/categories?list=event-types&open=simple_event'],
   ['/admin/event-types/wake/onboarding', '/admin/categories?list=event-types&open=wake'],
   ['/admin/marketing', '/admin/studio'],
-  ['/vendor-dashboard/funnel', '/vendor-dashboard/performance'],
+  ['/vendor-dashboard/funnel', '/vendor-dashboard/shop/business'],
   ['/vendor-dashboard/tax-documents', '/vendor-dashboard'],
   // 🔁 UPDATED ON PURPOSE 2026-11-12: /explore itself forwards to Discover now — one hop, not two.
   // 🔁 UPDATED ON PURPOSE 2026-11-23 (owner "Fix the two leftover forwards too"): Discover's own door, not the bare `/`.
@@ -88,6 +88,9 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   ['/vendor-dashboard/reviews', '/vendor-dashboard/website#reviews'],
   ['/vendor-dashboard/payday', '/vendor-dashboard/customers?tab=payday&seg=money#payday'],
   ['/vendor-dashboard/calendar', '/vendor-dashboard/customers?tab=calendar#calendar'],
+  // 🧹 6 Dec 2026 (owner, consolidation audit § 2.7 and § 2.10): the waitlist and the old table finder.
+  ['/waitlist', '/start'],
+  ['/maria-and-juan/find-my-table', '/maria-and-juan/find-seat'],
 ];
 
 /** The page file each old path used to be (relative to app/). */
@@ -133,6 +136,8 @@ const DELETED_PAGES: readonly string[] = [
   'vendor-dashboard/reviews/page.tsx',
   'vendor-dashboard/payday/page.tsx',
   'vendor-dashboard/calendar/page.tsx',
+  '(shell)/waitlist/page.tsx',
+  '[slug]/find-my-table/page.tsx',
 ];
 
 test('every retired path forwards to the destination its stub had', () => {

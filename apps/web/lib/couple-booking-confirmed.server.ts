@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { emitNotification } from '@/lib/notification-emit';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { routes } from '@/lib/routes';
 
 /**
  * THE COUPLE HEARS "BOOKED" WHEN THE FEE SETTLES — the confirmation held back
@@ -70,7 +71,7 @@ export async function tellCoupleTheBookingIsConfirmed(
         type: 'lock_request_agreed',
         title: `${vendorName} said yes`,
         body: `${vendorName} confirmed your booking. Open the workspace to see your payment plan and how to pay them.`,
-        relatedUrl: `/dashboard/${row.event_id}/vendors/${c.event_vendor_id}/workspace?tab=payments`,
+        relatedUrl: `${routes.dashboard.vendors.workspace(row.event_id, c.event_vendor_id)}?tab=payments`,
       });
     }
   } catch (e) {

@@ -10,6 +10,7 @@
  * (`lib/seat-plan-engine/venue-parts.ts`); nothing here decides what fits.
  */
 import { DoorOpen, Frame, Truck } from 'lucide-react';
+import { boxSizeWords } from '@/lib/seat-plan-part-size';
 import {
   doorCentreM,
   doorWidthM,
@@ -73,6 +74,8 @@ export function VenuePartsLayer({
                 <span className={`whitespace-nowrap rounded border border-ink/25 bg-cream/90 px-1 text-sn-3xs font-semibold text-ink/70 ${ring(on)}`}>
                   <Frame aria-hidden className="inline h-3 w-3 [@container(min-width:120px)]:hidden" />
                   <span className="hidden [@container(min-width:120px)]:inline">Truss{t.from === 'stylist' ? ' · stylist' : ''}</span>
+                  {/* 📐 Its size beside its word once the frame is wide enough (owner 6 Dec: "room boxed elements can have measurements"). */}
+                  <span data-part-size="truss" className="hidden font-medium tabular-nums text-ink/60 [@container(min-width:180px)]:inline"> · {boxSizeWords(t.widthM, t.lengthM)}</span>
                 </span>
               </button>
             </div>

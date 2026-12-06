@@ -9,7 +9,7 @@
  * Not drawn on purpose: the truss's "Ask your stylist" — the stylist's sending side is a later build (DECISION_LOG
  * 2026-12-05), so a press would reach nothing. The dock says where the size came from instead.
  */
-import { Plus, Ruler } from 'lucide-react';
+import { ChevronRight, Plus, Ruler } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Counter } from '@/app/_components/counter';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
@@ -70,6 +70,7 @@ export function VenuePartsDock({
   onChange,
   onRefuse,
   onAddStanding,
+  onAddTunnel,
 }: {
   sel: VenuePartSel;
   parts: VenuePartsState;
@@ -85,11 +86,13 @@ export function VenuePartsDock({
   onRefuse: (why: string) => void;
   /** "One more" standing table, beside the selected one. */
   onAddStanding: (besideId: string) => void;
+  /** 🚇 A door's "Add tunnel": a tunnel leading to THIS door (or, when it has one, that tunnel selected). */
+  onAddTunnel: (doorId: string) => void;
 }) {
   const seg = (opts: { key: string; label: string; active: boolean; onClick: () => void }[], label: string) => (
     <PillTrack role="group" aria-label={label} className="shrink-0">
       {opts.map((o) => (
-        <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} disabled={!canEdit} className={big ? '' : '!min-h-[26px]'}>
+        <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} disabled={!canEdit}>
           {o.label}
         </PillButton>
       ))}
@@ -191,6 +194,18 @@ export function VenuePartsDock({
           lessLabel: 'Half a metre narrower',
           moreLabel: 'Half a metre wider',
         })}
+        {/* 🚇 A TUNNEL FROM THIS DOOR (owner 6 Dec 2026: *"on the door they can tap to link a tunnel"*). With one already,
+            the press opens it. */}
+        <ActionButton
+          tone="neutral"
+          quiet
+          icon={tunnel ? ChevronRight : Plus}
+          label={tunnel ? 'Tunnel' : 'Add tunnel'}
+          disabled={!canEdit}
+          onClick={() => onAddTunnel(d.id)}
+          data-venue-door-tunnel={tunnel ? 'open' : 'add'}
+          className="shrink-0"
+        />
       </>
     );
   }

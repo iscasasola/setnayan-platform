@@ -70,6 +70,9 @@ export const routes = {
       export: () => `/admin/growth/export`,
     },
     help: () => `/admin/help`,
+    integrations: () => `/admin/integrations`,
+    corrections: () => `/admin/corrections`,
+    chatFlags: () => `/admin/chat-flags`,
     insights: () => `/admin/insights`,
     intelligence: () => `/admin/app-performance?tab=intelligence`,
     money: () => `/admin/money`,
@@ -392,6 +395,8 @@ export const routes = {
      */
     story: (eventId: string, step?: 'publish') => `/dashboard/${eventId}/story${step ? `#${step}` : ''}`,
     notifications: () => `/dashboard/notifications`,
+    /** The account's creator page (`app/dashboard/(account)/creator`): offers from suppliers land here. */
+    creator: () => `/dashboard/creator`,
     orders: {
       index: (eventId: string) => `/dashboard/${eventId}/orders`,
       detail: (eventId: string, orderId: string) => `/dashboard/${eventId}/orders/${orderId}`,
@@ -451,7 +456,6 @@ export const routes = {
   /** The public Live Watch page — where "Try the control room with two phones" opens a fresh demo (A1-032). */
   liveWatch: () => `/panood`,
   guest: {
-    findMyTable: (slug: string) => `/${slug}/find-my-table`,
     findSeat: (slug: string) => `/${slug}/find-seat`,
     home: (slug: string) => `/${slug}`,
     livePulse: (slug: string) => `/${slug}/live-pulse`,
@@ -554,12 +558,13 @@ export const routes = {
   vendorDashboard: {
     index: () => `/vendor-dashboard`,
     attributes: () => `/vendor-dashboard/attributes`,
-    bookings: () => `/vendor-dashboard/bookings`,
-    branches: () => `/vendor-dashboard/branches`,
     clients: {
-      index: () => `/vendor-dashboard/clients`,
       calendarIcs: (eventId: string) => `/vendor-dashboard/clients/${eventId}/calendar.ics`,
+      /** 💬 One booking's chat, opened on its Chat page (what the stub-free email "open the chat" link lands on). */
+      chat: (eventId: string) => `/vendor-dashboard/clients/${eventId}?tab=chat`,
       cocktail: (eventId: string) => `/vendor-dashboard/clients/${eventId}/cocktail`,
+      editorialMedia: (eventId: string) => `/vendor-dashboard/clients/${eventId}/editorial-media`,
+      moodBoard: (eventId: string) => `/vendor-dashboard/clients/${eventId}/mood-board`,
       detail: (eventId: string) => `/vendor-dashboard/clients/${eventId}`,
       productionSheet: (eventId: string) => `/vendor-dashboard/clients/${eventId}/production-sheet`,
       seatPlan: (eventId: string) => `/vendor-dashboard/clients/${eventId}/seat-plan`,
@@ -572,29 +577,30 @@ export const routes = {
     },
     // 📅 "All dates" (checker S7, owner ruling 29 Nov 2026): the Clients calendar opened on the WHOLE MONTH, scrolled to it
     // (`#calendar`). Every other way in rests on the week strip (DECISION_LOG "SUPPLIER CLIENTS, CLEANER", 19 Nov).
+    /** 🔗 Customers' landings, written out so no door hops through a retired stub (`/clients`, `/bookings`, `/earnings`, `/proposals`). */
+    customersList: () => `/vendor-dashboard/customers?tab=clients`,
+    customersBookings: () => `/vendor-dashboard/customers?tab=bookings&seg=money#bookings`,
+    customersPayday: () => `/vendor-dashboard/customers?seg=money#payday`,
+    customersQuotes: () => `/vendor-dashboard/customers?tab=proposals#customer-tools`,
     customersWholeMonth: () => `/vendor-dashboard/customers?${CLIENTS_WHOLE_MONTH_PARAM}=${CLIENTS_WHOLE_MONTH_VALUE}#calendar`,
     contracts: {
-      index: () => `/vendor-dashboard/contracts`,
       detail: (contractId: string) => `/vendor-dashboard/contracts/${contractId}`,
       new: () => `/vendor-dashboard/contracts/new`,
     },
     // 🔎 Deep Search: the shop's included searches and their results (owner 2026-11-22, "Deep Search 1 a month").
     deepSearch: () => `/vendor-dashboard/deep-search`,
-    earnings: () => `/vendor-dashboard/earnings`,
-    manpower: () => `/vendor-dashboard/manpower`,
+    collections: () => `/vendor-dashboard/collections`,
+    creators: () => `/vendor-dashboard/creators`,
+    partnerships: () => `/vendor-dashboard/partnerships`,
     messages: {
       index: () => `/vendor-dashboard/messages`,
       // Every way into a conversation lands on the picked client's Chat (lib/upcoming-schedule-door.ts).
       detail: (threadId: string, eventId?: string | null) => supplierChatHref(eventId, threadId),
     },
     moodboardLibrary: () => `/vendor-dashboard/moodboard-library`,
-    more: () => `/vendor-dashboard/more`,
     notifications: () => `/vendor-dashboard/notifications`,
     onTheDay: () => `/vendor-dashboard/on-the-day`,
-    paymentOptions: () => `/vendor-dashboard/payment-options`,
     profile: () => `/vendor-dashboard/profile`,
-    proposals: () => `/vendor-dashboard/proposals`,
-    recaps: () => `/vendor-dashboard/recaps`,
     repertoire: () => `/vendor-dashboard/repertoire`,
     recommendations: () => `/vendor-dashboard/recommendations`,
     trackRecord: () => `/vendor-dashboard/track-record`,
@@ -605,7 +611,8 @@ export const routes = {
     services: () => `/vendor-dashboard/services`,
     /** One service card's editor (`app/vendor-dashboard/services/[serviceId]`). */
     serviceCard: (serviceId: string) => `/vendor-dashboard/services/${encodeURIComponent(serviceId)}`,
-    performance: () => `/vendor-dashboard/performance`,
+    /** 📊 The Shop's Business screen (`ONE_ANALYTICS_HREF`), where `/performance` forwards. */
+    performance: () => `/vendor-dashboard/shop/business`,
     shop: {
       index: () => `/vendor-dashboard/shop`,
       // 🏅 Every badge, its seven steps and what is left (owner 23 Nov 2026).
@@ -627,10 +634,10 @@ export const routes = {
     },
     subscription: () => `/vendor-dashboard/subscription`,
     team: () => `/vendor-dashboard/team`,
-    verify: () => `/vendor-dashboard/verify`,
+    /** 🪪 Getting Verified: Your details › Your documents, where `/verify` forwards. */
+    verify: () => `/vendor-dashboard/profile#docs`,
     website: () => `/vendor-dashboard/website`,
   },
-  waitlist: () => `/waitlist`,
   wall: {
     detail: (eventId: string) => `/wall/${eventId}`,
   },

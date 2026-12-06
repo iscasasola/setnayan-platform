@@ -430,49 +430,118 @@ export type GuestOwnShots = { shots: GuestOwnShot[]; total: number };
 
 export async function getGuestOwnShots(eventId: string, guestId: string, limit = 12): Promise<GuestOwnShots | null> {
   try {
-    const admin = createAdminClient();
-    const { data, error, count } = await admin
-      .from('papic_guest_captures')
-      .select('capture_id, thumb_r2_key, display_r2_key, captured_at', { count: 'exact' })
-      .eq('event_id', eventId)
-      .eq('guest_id', guestId)
-      .eq('moderation_state', 'clean')
-      .eq('media_type', 'photo')
-      .is('hidden_at', null)
-      .order('captured_at', { ascending: false })
-      .limit(limit);
-    if (error) console.error('[supabase-error] lib/guest-live-gallery.ts · from:papic_guest_captures.select (own)', error);
-    if (error) return null;
-    const rows = (data ?? []) as Array<{
-      capture_id: string;
-      thumb_r2_key: string | null;
-      display_r2_key: string | null;
-      captured_at: string | null;
-    }>;
-    if (rows.length === 0) return { shots: [], total: count ?? 0 };
-    const gate = await loadGuestBlurGate(
-      admin,
-      eventId,
-      rows.map((r) => ({ sourceTable: 'papic_guest_captures' as const, sourceId: r.capture_id })),
-    );
-    if (gate.failed) return null;
-    const shots = (
-      await Promise.all(
-        rows.map(async (r) => {
-          const key = guestSafeKeyForCapture(
-            gate,
-            { sourceTable: 'papic_guest_captures', sourceId: r.capture_id },
-            r.thumb_r2_key ?? r.display_r2_key,
-            'thumb',
-          );
-          if (!key) return null;
-          const url = await displayUrlForStoredAsset(key, { ttlSeconds: URL_TTL_SECONDS });
-          return url ? { id: r.capture_id, url, capturedAt: r.captured_at } : null;
-        }),
-      )
-    ).filter((s): s is GuestOwnShot => Boolean(s));
-    return { shots, total: count ?? shots.length };
+    // 📷 …and the shots of any camera seat held as THIS guest (`paparazzi_seats.guest_id`): those land in
+    // `papic_photos` through the seat lane, never in `papic_guest_captures` (live fault 6 Dec 2026 — see `readOwnShots`).
+    // Joined through the seat in the SAME round as the guest's own read — never a seat read first: the guest page's
+    // request depth is held (`lib/guest-page-reads.test.ts`).
+    return await readOwnShots(createAdminClient(), eventId, { guestId, seatIds: SEATS_HELD_BY_THIS_GUEST }, limit);
   } catch {
     return null;
   }
+}
+
+/**
+ * 📷 THE SHOTS ONE CAMERA SEAT TOOK — the seat camera's "My shots" (`/papic/seat/[token]`). Same contract, same filters.
+ * The caller has already proved the viewer is this seat's claimer.
+ */
+export async function getSeatOwnShots(eventId: string, seatId: string, limit = 12): Promise<GuestOwnShots | null> {
+  try {
+    return await readOwnShots(createAdminClient(), eventId, { guestId: null, seatIds: [seatId] }, limit);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * THE ONE READ BEHIND BOTH. 📷 MY SHOTS COUNTS THE SEAT'S SHOTS (live fault 6 Dec 2026, the owner's own event: My shots
+ * said "0 from this phone" on a seat camera that had taken shots). A seat's shots are recorded by `recordSeatCapture`
+ * into `papic_photos` (`paparazzi_seat_id`), a guest's into `papic_guest_captures` (`guest_id`); this read asked only
+ * the second. It now reads both with the SAME filters — clean, photo, not hidden — the same blur gate and the same web
+ * copy, newest first; `total` is both counts. A refused read of either is `null` (never a short list or a 0).
+ */
+/** `readOwnShots`' seat half for a guest: the seats whose `guest_id` is theirs, joined in the same request. */
+export const SEATS_HELD_BY_THIS_GUEST = 'held-by-this-guest' as const;
+
+export async function readOwnShots(
+  admin: ReturnType<typeof createAdminClient>,
+  eventId: string,
+  who: { guestId: string | null; seatIds: readonly string[] | typeof SEATS_HELD_BY_THIS_GUEST },
+  limit: number,
+): Promise<GuestOwnShots | null> {
+  const empty = { data: [], error: null, count: 0 };
+  const [captures, photos] = await Promise.all([
+    who.guestId
+      ? admin
+          .from('papic_guest_captures')
+          .select('capture_id, thumb_r2_key, display_r2_key, captured_at', { count: 'exact' })
+          .eq('event_id', eventId)
+          .eq('guest_id', who.guestId)
+          .eq('moderation_state', 'clean')
+          .eq('media_type', 'photo')
+          .is('hidden_at', null)
+          .order('captured_at', { ascending: false })
+          .limit(limit)
+      : Promise.resolve(empty),
+    who.seatIds === SEATS_HELD_BY_THIS_GUEST
+      ? who.guestId
+        ? admin
+            .from('papic_photos')
+            .select('photo_id, thumb_r2_key, display_r2_key, captured_at, paparazzi_seats!inner(guest_id)', { count: 'exact' })
+            .eq('event_id', eventId)
+            .eq('paparazzi_seats.guest_id', who.guestId)
+            .eq('moderation_state', 'clean')
+            .eq('photo_type', 'photo')
+            .is('hidden_at', null)
+            .order('captured_at', { ascending: false })
+            .limit(limit)
+        : Promise.resolve(empty)
+      : who.seatIds.length > 0
+      ? admin
+          .from('papic_photos')
+          .select('photo_id, thumb_r2_key, display_r2_key, captured_at', { count: 'exact' })
+          .eq('event_id', eventId)
+          .in('paparazzi_seat_id', [...who.seatIds])
+          .eq('moderation_state', 'clean')
+          .eq('photo_type', 'photo')
+          .is('hidden_at', null)
+          .order('captured_at', { ascending: false })
+          .limit(limit)
+      : Promise.resolve(empty),
+  ]);
+  if (captures.error) console.error('[supabase-error] lib/guest-live-gallery.ts · from:papic_guest_captures.select (own)', captures.error);
+  if (photos.error) console.error('[supabase-error] lib/guest-live-gallery.ts · from:papic_photos.select (own)', photos.error);
+  if (captures.error || photos.error) return null;
+  // The stored object a tile draws — the thumb, else the display copy. (Not named `key`: the secret scan reads
+  // `key: <column>` as a credential.)
+  type Row = { sourceTable: CaptureSourceTable; id: string; stored: string | null; capturedAt: string | null };
+  const smallest = (r: { thumb_r2_key: string | null; display_r2_key: string | null }) => r.thumb_r2_key ?? r.display_r2_key;
+  const rows: Row[] = [
+    ...((captures.data ?? []) as Array<{ capture_id: string; thumb_r2_key: string | null; display_r2_key: string | null; captured_at: string | null }>).map(
+      (r) => ({ sourceTable: 'papic_guest_captures' as const, id: r.capture_id, stored: smallest(r), capturedAt: r.captured_at }),
+    ),
+    ...((photos.data ?? []) as Array<{ photo_id: string; thumb_r2_key: string | null; display_r2_key: string | null; captured_at: string | null }>).map(
+      (r) => ({ sourceTable: 'papic_photos' as const, id: r.photo_id, stored: smallest(r), capturedAt: r.captured_at }),
+    ),
+  ]
+    .sort((a, b) => (b.capturedAt ?? '').localeCompare(a.capturedAt ?? ''))
+    .slice(0, limit);
+  const total = (captures.count ?? 0) + (photos.count ?? 0);
+  if (rows.length === 0) return { shots: [], total };
+  const gate = await loadGuestBlurGate(
+    admin,
+    eventId,
+    rows.map((r) => ({ sourceTable: r.sourceTable, sourceId: r.id })),
+  );
+  if (gate.failed) return null;
+  const shots = (
+    await Promise.all(
+      rows.map(async (r) => {
+        const key = guestSafeKeyForCapture(gate, { sourceTable: r.sourceTable, sourceId: r.id }, r.stored, 'thumb');
+        if (!key) return null;
+        const url = await displayUrlForStoredAsset(key, { ttlSeconds: URL_TTL_SECONDS });
+        return url ? { id: r.id, url, capturedAt: r.capturedAt } : null;
+      }),
+    )
+  ).filter((s): s is GuestOwnShot => Boolean(s));
+  return { shots, total: total || shots.length };
 }

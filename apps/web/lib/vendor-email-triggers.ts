@@ -23,6 +23,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendEmail, type SendEmailResult } from '@/lib/email';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -217,7 +218,7 @@ export async function sendVendorGhostWarningEmail(
 
   const coupleName = (eventData?.display_name as string | null | undefined)?.trim() || 'your couple';
 
-  const threadUrl = `${APP_URL}/vendor-dashboard/clients`;
+  const threadUrl = `${APP_URL}${routes.vendorDashboard.clients.chat(eventId)}`;
 
   const text = [
     `Hi ${contact.businessName},`,

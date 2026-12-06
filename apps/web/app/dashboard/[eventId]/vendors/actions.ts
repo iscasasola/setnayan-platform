@@ -168,6 +168,7 @@ import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { bookingCostWrite } from '@/lib/booking-cost-write';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
+import { routes } from '@/lib/routes';
 import {
   AGREED_COUNT_FIELD,
   PRICE_BASIS_FIELD,
@@ -2383,7 +2384,7 @@ export async function finalizeVendor(
           body: `${eventDisplay} marked you as booked on Setnayan. That is their side of it — open the conversation to agree the details and next steps.`,
           relatedUrl: threadId
             ? supplierChatHref(eventId, threadId)
-            : '/vendor-dashboard/bookings',
+            : routes.vendorDashboard.customersBookings(),
           eventId,
         });
       }

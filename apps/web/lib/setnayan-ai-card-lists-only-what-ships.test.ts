@@ -159,7 +159,7 @@ test('🔴 buying Setnayan AI can be undone — the off-ramp exists, ACTS, and l
   );
   assert.match(f, /name="event_id"/, 'a planning-mode form must carry event_id');
 
-  // 2026-12-06: the Setnayan AI page is gone — its address forwards to the Event Hub Pro add-on
+  // 2026-12-06: the Setnayan AI page is gone — its address forwards to the Event Pro add-on
   // (`lib/legacy-redirects.ts`), so the second-switch it once could grow has no page to live on.
   assert.equal(
     existsSync(join(WEB, 'app', 'dashboard', '[eventId]', 'studio', 'setnayan-ai', 'page.tsx')),

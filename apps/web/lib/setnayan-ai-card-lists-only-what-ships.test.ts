@@ -34,7 +34,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -159,12 +159,11 @@ test('🔴 buying Setnayan AI can be undone — the off-ramp exists, ACTS, and l
   );
   assert.match(f, /name="event_id"/, 'a planning-mode form must carry event_id');
 
-  const PAGE = read(
-    'app', 'dashboard', '[eventId]', 'studio', 'setnayan-ai', 'page.tsx',
-  );
-  assert.doesNotMatch(
-    PAGE,
-    /setPlanningMode/,
-    'the Setnayan AI page must not hold a second "Plan it myself" switch — Event Details is the one place',
+  // 2026-12-06: the Setnayan AI page is gone — its address forwards to the Event Hub Pro add-on
+  // (`lib/legacy-redirects.ts`), so the second-switch it once could grow has no page to live on.
+  assert.equal(
+    existsSync(join(WEB, 'app', 'dashboard', '[eventId]', 'studio', 'setnayan-ai', 'page.tsx')),
+    false,
+    'the Setnayan AI page came back — it must not hold a second "Plan it myself" switch; Event Details is the one place',
   );
 });

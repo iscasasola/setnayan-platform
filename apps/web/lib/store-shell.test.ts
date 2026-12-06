@@ -382,7 +382,7 @@ test('wiring: /pay refuses a paid SKU before it paints a QR', () => {
 
 test('wiring: the orders ledger drops its buy button and its links to the refused detail page', () => {
   const s = src('app/dashboard/[eventId]/orders/page.tsx');
-  assert.match(s, /storeShell \? undefined : \(\s*<Link\s+href=\{`\/dashboard\/\$\{eventId\}\/orders\/new`\}/);
+  assert.match(s, /storeShell \? undefined : \(\s*<Link\s+href=\{routes\.dashboard\.eventServices\(eventId\)\}/);
   // The row stays (the record) but is not a link; the web keeps the literal
   // Link so lint-port-no-lost-controls still sees the door.
   assert.match(s, /\{storeShell \? \(\s*<div className=\{ORDER_ROW_CLASS\}>\{row\}<\/div>\s*\) : \(\s*<Link\s+href=\{`\/dashboard\/\$\{eventId\}\/orders\/\$\{o\.order_id\}`\}/);

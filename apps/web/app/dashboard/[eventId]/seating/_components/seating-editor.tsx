@@ -247,7 +247,8 @@ import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
-import { guestsViewHref } from '@/lib/guests-views';
+import { guestsViewHref, SEAT_MODE_LABEL, type SeatMode } from '@/lib/guests-views';
+import { PillSelector } from '@/app/_components/pill-selector';
 import {
   moveTargets,
   nextUnseatedGuest,
@@ -10079,6 +10080,27 @@ export function SeatingEditor({
               attrs={{ 'data-seat-count': 'tables' }}
               atOnceOnLoad
             />
+            {/* 🎚 THE LOOK IS A 3-WAY SELECTOR (owner 6 Dec 2026, on the List · 2D floor plan · 3D room menu: *"don't make
+                this a drop down. make this a 3-way selector"*): the house pill (`PillSelector` — views of one place, max 3 on
+                a phone), its short words, at the end of the counts' line. The thumb row has no room for three choices on a
+                phone, so the look left it. The long words stay its names. */}
+            {lens.lookRound ? (
+              <span className="ml-auto flex shrink-0 items-center" data-seat-looks="">
+                <PillSelector
+                  label={lens.lookRound.label}
+                  value={lens.lookRound.value}
+                  grow={false}
+                  data="seat-looks"
+                  options={lens.lookRound.menu.map((o) => ({
+                    key: o.key,
+                    label: SEAT_MODE_LABEL[o.key as SeatMode] ?? o.label,
+                    ariaLabel: o.label,
+                    title: o.label,
+                  }))}
+                  onPick={(k) => lens.lookRound?.onPick(k)}
+                />
+              </span>
+            ) : null}
           </>,
           lens.countsSlot,
         )
@@ -10425,8 +10447,6 @@ export function SeatingEditor({
               right={[
                 /* 🔍 2D: fit · − · + is a pill here, never a stack on the plan (drawing § 5; `seat-floor-zoom.tsx`). */
                 ...(roomOnly ? [{ node: <SeatZoomPill onFit={fitView} onOut={() => zoomAround(0.8)} onIn={() => zoomAround(1.25)} atClosest={zoomAtClosest} atFarthest={zoomAtFarthest} /> }] : []),
-                /* 🎚 Guests redesign § 8: the look round (List · 2D floor plan · 3D room), opening upward, before Show. */
-                ...(lens.lookRound ? [lens.lookRound] : []),
                 guestsFilterMenu({
                   view: 'seats',
                   filter: lens.filter,

@@ -66,22 +66,73 @@ const tryPage = (dark, { live = false, overlay = '' } = {}) =>
 // The pop-up piece (PapicDemoOverlay) was drawn here. Owner, 6 Dec: "remove pop-up". Its frames and helper are gone.
 
 // ───────── record 2 · the phone leg (/papic/demo/[token]) ─────────
-// A link landing: the join-or-accept card. The live demo wears no wordmark and no bottom bar (it is inside the demo, not at a door).
-// The top block is the only part that carries the dark glow.
-const leg = ({ top, body = '', cta = '', toastHtml = '', over = '' }) =>
-  `<div class="col"><div class="band" style="display:flex;flex-direction:column;gap:8px;padding:24px 20px 16px">${top}</div><div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:4px 20px 12px;overflow:hidden">${body}</div>${cta ? `<div class="cta-bar">${cta}</div>` : ''}${toastHtml}</div>${over}`;
-const h1 = (word) => `<h1 style="font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.015em">${word}</h1>`;
-const lede = (word) => `<p class="q" style="font-size:15px">${word}</p>`;
-const shootTop = (right, line = 'Point it at your friend — the tag happens on its own.') =>
-  `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${h1('Shoot the moment')}</div>${right}</div>${lede(line)}`;
-const cam = (label, h) => `<div class="ph photo" style="flex:none;height:${h}px"><span class="pl">${label}</span></div>`;
-const thumb = `<div class="ph photo" style="flex:none;width:44px;height:44px;border-radius:var(--r-sm)"></div>`;
-const savedRow = (who = 'You · Your friend') => row({ lead: thumb, t: who, s: 'Orig', e: st('Saved', 'ok') });
-const waitRow = () => row({ lead: thumb, t: 'You · Your friend', s: 'Orig', e: st('Saving…', 'q') });
-// A save that failed: one plain line and "Try again". Never a silent miss.
-const failedRow = () =>
-  `<div>${row({ lead: thumb, t: 'You · Your friend', s: 'Orig', e: st('Not saved', 'bad') })}<div style="display:flex;align-items:center;gap:12px;padding:0 14px 12px"><span style="flex:1;font-size:13px;color:var(--danger)">This photo could not be saved to your phone.</span>${btn('Try again', { icon: 'rotate-cw' })}</div></div>`;
-const shootBar = main('Take the shot', 'camera');
+// Owner, 6 Dec: "use actual face tagging and camera page". The demo's own consent / register / shoot screens retire.
+// The phone opens THE ONE PAPIC CAMERA (papic-guest-capture.tsx; approved drawing papic_camera_complete_2026-10-24_fable.html)
+// in a demo mode, the way a seat opens it in seat mode (owner, 22 Nov: "we only have one camera interface and that should be it").
+// Every piece below is copied from the shipped camera, the shipped face step and the shipped Tag scanner.
+//
+// The camera is a dark surface in light and in dark, as shipped (bg-ink text-cream). These are the events dark values of css.mjs.
+// Only the top row (.band) carries the dark glow.
+const CAM =
+  '--page:#121110;--card:#1C1A16;--tile:#26231E;--wash:#302C26;--ink:#F7F4EE;--ink2:#D2CCC1;--ink3:#A49E93;--line:rgb(247 244 238/.16);--acc:#EE8456;--on-acc:#1A120C;--ok:#6FCF97;--warn:#F0B45A;--danger:#F2817A;--sec:#302C26;--scrim:rgb(0 0 0/.55);--glass:rgb(28 26 22/.9)';
+const SHADE = 'rgb(18 17 16/.6)';
+const camPill = (html, extra = '') =>
+  `<span style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:12px;font-weight:500;white-space:nowrap;${extra}">${html}</span>`;
+// The camera's own credit chip ("n credits left"), fed by the demo count.
+const creditChip = (n) => camPill(`${ic('image', 14)}<span>${n}</span>`);
+// A round camera button on glass, so it reads over the picture.
+const camIb = (icon) => `<span class="ib" style="background:var(--glass);border:1px solid var(--line);color:var(--ink)">${ic(icon)}</span>`;
+// The viewfinder: a plain grey picture block, edge to edge. Never a photo.
+const finder = (label) =>
+  `<div class="ph photo" style="position:absolute;inset:0;aspect-ratio:auto;margin:0;border-radius:0">${label ? `<span class="pl" style="left:16px;top:132px;bottom:auto">${label}</span>` : ''}</div>`;
+// The top row: the camera's one exit, then its chips. The only block with the dark glow.
+const camTop = (right = '') =>
+  `<div class="band" style="position:relative;z-index:3;display:flex;align-items:center;gap:8px;min-height:68px;padding:12px 16px">${camIb('x')}<span class="sp"></span>${right}</div>`;
+// Viewfinder tools as shipped (guest-camera-tools.tsx): grid · Selfie ⇄ Main · the zoom steps.
+const camTools = `<span style="position:absolute;left:12px;top:76px;z-index:2">${camIb('grid-3x3')}</span><span style="position:absolute;right:12px;top:80px;z-index:2">${camPill(`${ic('switch-camera', 16)}<span style="opacity:.55">Selfie</span><b>Main</b>`)}</span>`;
+const corner = (pos, sides) => `<span style="position:absolute;${pos};width:26px;height:26px;z-index:1;${sides.map((s) => `border-${s}:2px solid var(--ink)`).join(';')}"></span>`;
+const corners = [
+  corner('left:32px;top:180px', ['left', 'top']),
+  corner('right:32px;top:180px', ['right', 'top']),
+  corner('left:32px;bottom:250px', ['left', 'bottom']),
+  corner('right:32px;bottom:250px', ['right', 'bottom']),
+].join('');
+const zoomStep = (word, on) => `<span style="min-width:34px;padding:5px 8px;border-radius:999px;text-align:center;${on ? 'background:var(--ink);color:var(--page);font-weight:600' : 'color:var(--ink2)'}">${word}</span>`;
+const zoomPill = `<span style="align-self:center;display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:12px">${zoomStep('.5×')}${zoomStep('1×', true)}${zoomStep('2×')}</span>`;
+const modePill = `<span style="display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:13px"><span style="padding:5px 12px;border-radius:999px;background:var(--ink);color:var(--page);font-weight:600">Photo</span><span style="padding:5px 12px;color:var(--ink2)">Snippet</span></span>`;
+const camThumb = (on) =>
+  `<span style="position:absolute;left:0;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:8px;border:2px solid var(--ink2);overflow:hidden;display:grid;place-items:center;background:${on ? 'var(--wash)' : 'var(--glass)'};color:var(--ink2)">${on ? '' : ic('image', 20)}</span>`;
+const camShutter = (rest) =>
+  `<span style="width:72px;height:72px;border-radius:999px;border:4px solid var(--ink);display:grid;place-items:center;background:var(--glass);opacity:${rest ? 0.4 : 1}">${ic('camera', 26)}</span>`;
+// "Tag who's in it" sits right of the shutter, and only once a shot exists (shipped).
+const camTag = (on) =>
+  `<span style="position:absolute;right:0;top:50%;transform:translateY(-50%);width:64px;display:flex;flex-direction:column;align-items:center;gap:4px"><span style="width:48px;height:48px;border-radius:999px;display:grid;place-items:center;border:1px solid var(--line);background:${on ? 'var(--ink)' : 'var(--glass)'};color:${on ? 'var(--page)' : 'var(--ink)'}">${ic('scan-line', 20)}</span><small style="font-size:10px;font-weight:500;line-height:1.2;text-align:center">${on ? 'Done tagging' : 'Tag who’s in it'}</small></span>`;
+// The controls lie over the lower third of the picture (full screen, shipped). Demo mode draws no Challenge pill,
+// no Kwento line and no public-sharing line, as for a seat.
+const camControls = ({ line = '', thumb = false, tag = null, rest = false, zoom = true } = {}) =>
+  `<div style="position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;flex-direction:column;gap:12px">${zoom ? zoomPill : ''}<div style="display:flex;flex-direction:column;gap:12px;padding:16px 16px 24px;background:var(--scrim)">${line}<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">${modePill}<span style="color:var(--ink2)">${ic('info', 18)}</span></div><div style="position:relative;height:84px;display:flex;align-items:center;justify-content:center">${camThumb(thumb)}${camShutter(rest)}${tag === null ? '' : camTag(tag)}</div></div></div>`;
+const camLine = (word) => `<p style="text-align:center;font-size:12px;color:var(--ink2)">${word}</p>`;
+const camera = ({ label = 'Back camera', top, stage = '', controls, over = '' }) =>
+  `<div class="col" style="${CAM};background:var(--page);color:var(--ink)">${finder(label)}${stage}${top}${controls}</div>${over}`;
+// The camera's own "Saved" pill, over the picture for a moment after a shot (shipped: justSaved).
+const savedPill = `<div style="position:absolute;inset:0 0 200px;z-index:2;display:grid;place-items:center">${camPill(`<span style="color:var(--ok)">${ic('check', 16)}</span><span>Saved</span>`, 'min-height:40px;padding:0 16px;font-size:14px')}</div>`;
+
+// The real Tag scanner (tag-scanner-overlay.tsx): a framed window over the picture, the caption, the tick chip, the count.
+const scanCorner = (pos, sides, r) => `<span style="position:absolute;${pos};width:26px;height:26px;${r}:8px;${sides.map((s) => `border-${s}:3px solid var(--warn)`).join(';')}"></span>`;
+const tagScanner = () =>
+  `<div style="position:absolute;inset:0;z-index:1;overflow:hidden"><div style="position:absolute;left:50%;top:calc(50% - 50px);transform:translate(-50%,-50%);width:200px;height:200px;border-radius:12px;box-shadow:0 0 0 100vmax ${SHADE};display:grid;place-items:center">${codeBox(31, { size: 116 })}${scanCorner('left:-2px;top:-2px', ['left', 'top'], 'border-top-left-radius')}${scanCorner('right:-2px;top:-2px', ['right', 'top'], 'border-top-right-radius')}${scanCorner('left:-2px;bottom:-2px', ['left', 'bottom'], 'border-bottom-left-radius')}${scanCorner('right:-2px;bottom:-2px', ['right', 'bottom'], 'border-bottom-right-radius')}<span style="position:absolute;left:10px;right:10px;top:38%;height:2px;background:var(--warn)"></span></div><p style="position:absolute;left:0;right:0;top:80px;padding:0 20px;text-align:center;font-size:12px"><b style="display:block;font-size:14px;font-weight:600">Tag who’s in it</b>Point at your friend’s code on the big screen</p><div style="position:absolute;left:0;right:0;top:132px;display:flex;justify-content:center">${camPill(`<span style="color:var(--ok)">${ic('check', 14)}</span><span>Your friend tagged</span>`)}</div><span style="position:absolute;right:14px;bottom:196px;font:11px var(--f-mono);color:var(--ink3)">${slot('n tagged', 'the tag count of the newest shot (tagCount in papic-guest-capture.tsx)')}</span></div>`;
+
+// The camera's own "credits ran out" state: said over the picture, the shutter rests, no tick and no thank-you (shipped).
+const ranOut = () =>
+  `<div style="position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 32px 150px;text-align:center;background:rgb(18 17 16/.85)">${ic('image', 32)}<p style="font-size:16px;font-weight:600">This demo’s credits have run out.</p><p style="font-size:14px;color:var(--ink2)">Everybody here shares one set of credits.</p></div>`;
+// A save that failed: the camera's own line slot (saveError), with "Try again". Never a silent miss.
+const failedLine = () =>
+  `<div style="display:flex;align-items:center;gap:12px"><span style="flex:1;display:flex;align-items:flex-start;gap:6px;font-size:13px;color:var(--danger)">${ic('circle-alert', 16)}<span>This photo could not be saved to your phone.</span></span>${btn('Try again', { icon: 'rotate-cw' })}</div>`;
+
+// The real face step (selfie-capture.tsx; words from lib/face-enroll-refusal.ts). First sight: the box is not ticked,
+// so the camera has not been asked for yet (cameraMayStart) and "Take selfie" rests with "Tick to continue" under it.
+const faceStep = () =>
+  `<div class="col"><div style="${CAM};position:absolute;inset:0;background:var(--page);color:var(--ink);overflow:hidden">${finder('Front camera · starts on the tick')}<div style="position:absolute;left:50%;top:150px;transform:translateX(-50%);width:216px;height:288px;border-radius:50%;border:1px solid var(--ink2);box-shadow:0 0 0 100vmax rgb(18 17 16/.45)"></div><div class="band" style="position:relative;z-index:3;display:flex;align-items:flex-start;gap:12px;padding:16px 16px 20px">${camIb('x')}<div style="flex:1;min-width:0;padding-right:52px;text-align:center"><h1 style="font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.015em">Find you in photos?</h1><p style="margin-top:2px;font-size:12px;color:var(--ink2)">Papic tags you whenever you’re in a photo.</p></div></div></div><div style="position:relative;z-index:4;margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:12px 20px 20px;border-radius:var(--r-lg) var(--r-lg) 0 0;border-top:1px solid var(--line);background:var(--card);color:var(--ink)"><div style="width:36px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 4px"></div><div style="display:flex;align-items:center;gap:12px;min-height:44px"><span style="flex:none;width:20px;height:20px;border-radius:4px;border:1.5px solid var(--ink3)"></span><span style="flex:1;font-size:14px">I’m 18+ and agree to face tagging</span><span style="color:var(--ink3)">${ic('info', 18)}</span></div>${btn('Take selfie', { rank: 'main', cls: 'web off' })}<p class="q" style="text-align:center;font-size:12px">Tick to continue</p></div></div>`;
 
 // The iPhone's own share sheet: a plain system panel, NOT a Setnayan surface. One row matters: "Save Image".
 const iosSheet = (dark) => {
@@ -140,131 +191,147 @@ export const screens = [
   },
 
   // 2 ───────── /papic/demo/[token] (phone only: the leg a scanned code opens)
+  // The one Papic camera in demo mode. The camera is dark in light and in dark, so each pair differs only by the glow on the top row.
   {
     url: '/papic/demo/[token]',
     name: 'Papic live demo',
     frames: [
       {
-        label: '1 · Consent',
+        label: '1 · The real face step · the phone asks for the camera when the box is ticked',
         size: 'p390',
-        h: 520,
+        h: 720,
+        fn: () => faceStep(),
+      },
+      {
+        label: '2 · The real camera, ready · the demo credit count',
+        size: 'p390',
+        h: 720,
         fn: () =>
-          leg({
-            top: `${ic('shield-check', 28)}${h1('Turn your phone into a camera')}${lede('A live demo of Setnayan Papic. No sign-up, no real event.')}`,
-            body: rows(
-              row({ t: 'We ask for your camera', s: 'To match faces between two phones.' }),
-              row({ t: `You get ${CAP()}`, s: 'One credit takes one photo.' }),
-              row({ t: 'Photos save to your phone', s: 'Setnayan keeps nothing.' }),
-              row({ t: 'Your face is for this demo only', s: 'Never saved. Closing the tab forgets it.' }),
-            ),
-            cta: main('Allow camera &amp; continue', 'camera'),
+          camera({
+            top: camTop(creditChip(`${CAP()} left`)),
+            stage: `${camTools}${corners}`,
+            controls: camControls(),
           }),
       },
       {
-        label: '2 · Register your face',
+        label: '3 · The real Tag scanner, over the viewfinder',
         size: 'p390',
-        h: 610,
+        h: 720,
         fn: () =>
-          leg({
-            top: `${h1('Look at the camera')}${lede('Your face is registered for this demo only. It is never saved.')}`,
-            body: `${cam('Front camera', 350)}${quiet('Your friend can scan the other code any time.')}`,
-            cta: main('Register my face', 'camera'),
+          camera({
+            top: camTop(creditChip(LEFT())),
+            label: '',
+            stage: tagScanner(),
+            controls: camControls({ line: camLine('Your friend'), thumb: true, tag: true, rest: true, zoom: false }),
           }),
       },
       {
-        label: '3 · Shoot',
+        label: '4 · Shot taken · saved to the phone (Android, desktop: downloaded at once)',
         size: 'p390',
-        h: 690,
+        h: 720,
         fn: () =>
-          leg({
-            top: shootTop(LEFT()),
-            body: `${cam('Back camera', 440)}${quiet('Each photo saves straight to this phone.')}`,
-            cta: shootBar,
-          }),
-      },
-      {
-        label: '4 · Saved to the phone (Android, desktop: downloaded at once)',
-        size: 'p390',
-        h: 700,
-        fn: () =>
-          leg({
-            top: shootTop(LEFT()),
-            body: `${cam('Back camera', 300)}${rows(savedRow())}${quiet('The look is picked on the big screen.')}`,
-            cta: shootBar,
-            toastHtml: toast('Saved to your phone'),
+          camera({
+            top: camTop(creditChip(LEFT())),
+            stage: `${camTools}${savedPill}`,
+            controls: camControls({ thumb: true, tag: false }),
           }),
       },
       {
         label: '5 · iPhone: the phone’s own sheet, tap "Save Image" once',
         size: 'p390',
-        h: 700,
+        h: 720,
         fn: (dark) =>
-          leg({
-            top: shootTop(LEFT(), 'On iPhone, tap “Save Image” once.'),
-            body: `${cam('Back camera', 200)}${rows(waitRow())}`,
-            cta: off(main('Saving the moment…', 'camera')),
+          camera({
+            top: camTop(creditChip(LEFT())),
+            stage: camTools,
+            controls: camControls({ thumb: true, rest: true }),
             over: iosSheet(dark),
           }),
       },
       {
-        label: '6 · Credits used up',
+        label: '6 · The camera’s own "credits ran out" state ends the demo',
         size: 'p390',
-        h: 730,
+        h: 720,
         fn: () =>
-          leg({
-            top: shootTop(`<span class="q" style="font-weight:600;white-space:nowrap">Demo roll used up</span>`),
-            body: `${cam('Back camera', 260)}${quiet('A real event puts no limit on how many phones shoot.')}${rows(savedRow('You · Your friend'), savedRow('Your friend'), savedRow('You'))}`,
-            cta: off(main(`That’s the ${CAP()}`, 'camera')),
+          camera({
+            top: camTop(),
+            stage: ranOut(),
+            controls: camControls({ thumb: true, rest: true, zoom: false }),
           }),
       },
       {
         label: '7 · A save that failed',
         size: 'p390',
-        h: 690,
+        h: 720,
         fn: () =>
-          leg({
-            top: shootTop(LEFT()),
-            body: `${cam('Back camera', 260)}${rows(failedRow(), savedRow('Your friend'))}`,
-            cta: shootBar,
+          camera({
+            top: camTop(creditChip(LEFT())),
+            stage: camTools,
+            controls: camControls({ line: failedLine(), thumb: true, tag: false }),
           }),
       },
     ],
     kept: [
-      'The live demo wears no wordmark and no bottom bar, as shipped: the person is inside the demo, not at a door. An expired link is the shared door card, "This demo link expired.", and it points to the Papic page (owner, 6 Dec), not to a home-page tile.',
-      'The steps as shipped: consent with "Allow camera & continue", then "Look at the camera" with "Register my face", then "Shoot the moment" with "Take the shot". Camera blocked: "Camera access needed" with "Try again".',
-      'The credit is counted on the server before the photo exists (recordDemoShot), one count shared by both phones. The phone already says "credits left".',
-      'Faces are matched on the phones; a photo reads "You · Your friend", and an untagged one says why (untaggedReason).',
-      'The look is picked on the big screen and bakes into the saved file (papic-demo-<look>.jpg).',
-      'Photos still show live on the big screen. They pass through and are never stored. No "saved to Setnayan" words anywhere.',
-      'Used up: "Demo roll used up", the main button goes quiet and reads "That’s the 5 demo credits", and one line about a real event.',
-      'A shot the server refused or that broke still says so ("This demo has ended…", "That shot didn’t save. Try again.").',
+      'The phone opens the ONE Papic camera (PapicGuestCapture; drawing papic_camera_complete_2026-10-24_fable.html) in a demo mode, full screen, the way the seat page mounts it. Owner, 6 Dec: "use actual face tagging and camera page". Owner, 22 Nov: "we only have one camera interface and that should be it".',
+      'The camera is a dark surface in light and in dark, as shipped. Only its top row carries the dark glow.',
+      'The face step is the shipped one (SelfieCapture), with its words from lib/face-enroll-refusal.ts: "Find you in photos?", "Papic tags you whenever you’re in a photo.", the one tick "I’m 18+ and agree to face tagging", "Take selfie", "Tick to continue". × is "Not now". It opens when the camera first opens, as for a guest.',
+      'Camera permission is asked the shipped way: the phone asks when the box is ticked (cameraMayStart). Blocked, the face step says "Camera blocked — allow it, then Try again"; the camera shows its own card, "We need your camera", with "Reload & try again".',
+      'The camera’s own parts, unchanged: grid, Selfie ⇄ Main, the zoom steps, Photo ⇄ Snippet with its ⓘ, the shutter, the last-shot thumbnail (My shots), and "Tag who’s in it" beside the shutter once a shot exists.',
+      'The credit chip is the camera’s own ("n credits left"). The demo feeds it one count for both phones, counted on the server before the photo exists (recordDemoShot).',
+      'A taken shot shows the camera’s own "Saved" pill. In demo mode it means the file is on the phone.',
+      'The Tag scanner is the shipped overlay (TagScannerOverlay): the framed window, "Tag who’s in it", the tick chip "<name> tagged", the count, "Done tagging".',
+      'Faces are matched on the phones, as the demo does today: use-demo-channel passes each registered face to the other phone and face-match-core compares. The camera shows no face match on the phone, as at a real event; the names show on the big screen.',
+      'A person who skipped the face step still sees the camera’s own line, "Add your face so your photos find you".',
+      'The look is picked on the big screen and bakes into the saved file. Photos still show live on the big screen and are never stored.',
+      'A demo that ends mid-shoot says so in the camera’s line: "This demo has ended. Open a new one from the Papic page."',
+      'An expired link is the shared door card, "This demo link expired.", and it points to the Papic page (owner, 6 Dec).',
     ],
     removed: [
-      'The "Save" / "Tap to save" button on each photo: gone. The shutter tap saves; takeShot hands the styled file to the phone itself.',
-      'DEMO_SHOT_CAP 3 → 5 (the owner’s ruling).',
-      'Consent: "photos … are never saved anywhere" becomes "Photos save to your phone. Setnayan keeps nothing.", plus the credits row. The long paragraphs are cut into short lines.',
-      'New words, not in code yet: toast "Saved to your phone", row states "Saved" / "Saving…" / "Not saved", the lines "Each photo saves straight to this phone." and "On iPhone, tap “Save Image” once."',
+      'Retire the demo’s own phone screens: the consent, register and shoot steps of app/papic/demo/[token]/_components/demo-join-flow.tsx, and the card Shell in app/papic/demo/[token]/page.tsx. The page mounts PapicGuestCapture full screen with a demo mode: a third lane beside guest and seat, terms accepted, Kwento off, the face step on.',
+      'Demo mode hides what needs an event, as a seat does: photo terms, Kwento, Challenges, "Add from your phone", the public-sharing line.',
+      'No upload: a demo shot never reaches papicUploader (saveShot) or any capture route. The shutter hands the styled file to the phone with saveFileToDevice. So the upload chip (PapicUploadChip) and the "waiting" marks in My shots are hidden, and My shots drops "in this event’s Memories".',
+      'Tag: no /api/papic/guest-tag write and no tagSeatCapture. handleScan needs a demo branch: it resolves the scanned code with resolveDemoToken (same demo → that phone’s name) and keeps the tag on the phone and the big screen.',
+      'New words, not in code: the scanner’s second line, "Point at your friend’s code on the big screen". The shipped line, "Point at a guest’s invite QR or a table sign", is untrue in a demo.',
+      'Face step in demo mode: the selfie is not saved (no enrollGuestFace, no recordFaceTaggingWish). Its face data goes to the other phone over the demo channel, as today. The saved line and the ⓘ sheet speak of an event, of signing out and of Me → Face tagging; demo mode needs its own lines.',
+      'Credits: DEMO_SHOT_CAP 3 → 5 (the owner’s ruling), read into the camera’s chip as "n demo credits left".',
+      'Ran out: the camera’s own pool-empty state. Its shipped words say "the hosts can add more" and "Your camera starts again the moment they do", untrue in a demo. Drawn: "This demo’s credits have run out." and the shipped "Everybody here shares one set of credits."',
+      'Failed save: the camera’s own line slot (saveError) shows today’s demo line, "This photo could not be saved to your phone.", and gains a "Try again" button that hands over the same file.',
       'Android: saveFileToDevice opens the share sheet on every touch phone today, Android too. The ruling makes Android and desktop download at once, so only iPhone opens the sheet.',
-      'iPhone limit a builder must handle: the tap can run out while the credit is counted and faces are matched (the code’s "expired" case), and then the sheet cannot open by itself. Drawn as frame 7: the plain line with "Try again", which re-hands the same file.',
-      'Failed save: today a text line beside the Save link ("…Nothing was saved — try again."). Now the line "This photo could not be saved to your phone." with a "Try again" button.',
+      'iPhone limit a builder must handle: the tap can run out while the credit is counted (the code’s "expired" case), and then the sheet cannot open by itself. That is frame 7: the line with "Try again".',
+      '✕: the camera’s one exit goes to an Event Hub tab today (exitTo). In demo mode it goes to the Papic page.',
+      'Gone with the old shoot screen: the per-photo list ("You · Your friend · Orig", "Save"), "Take the shot", "Demo roll used up", and the "why untagged" line (untaggedReason).',
     ],
     sources: [
       'apps/web/app/papic/demo/[token]/page.tsx',
       'apps/web/app/papic/demo/[token]/_components/demo-join-flow.tsx',
+      'apps/web/app/papic/guest/_components/papic-guest-capture.tsx',
+      'apps/web/app/papic/guest/_components/guest-camera-tools.tsx',
+      'apps/web/app/papic/guest/_components/tag-scanner-overlay.tsx',
+      'apps/web/app/papic/guest/_components/my-shots-sheet.tsx',
+      'apps/web/app/papic/_components/upload-chip.tsx',
+      'apps/web/app/papic/seat/[token]/page.tsx',
+      'apps/web/app/[slug]/_components/day-of-face-enroll.tsx',
+      'apps/web/app/[slug]/_components/selfie-capture.tsx',
+      'apps/web/lib/face-enroll-refusal.ts',
       'apps/web/app/_components/demo-session/use-demo-channel.ts',
       'apps/web/app/_components/door/door-shell.tsx',
       'apps/web/lib/demo-sessions.ts',
       'apps/web/lib/save-to-device.ts',
       'apps/web/lib/papic-photo-styles.ts',
+      'Setnayan-specs prototypes/papic_camera_complete_2026-10-24_fable.html',
+      'Setnayan-specs DECISION_LOG.md, 2026-11-22, "ONE CAMERA INTERFACE"',
     ],
     questions: [
-      'The saved confirmation reads "Saved to your phone". OK?',
-      'On Android the file lands in Downloads, not always the gallery. Is "Saved to your phone" still the right line there?',
-      'On iPhone the hint reads "On iPhone, tap “Save Image” once." OK?',
-      'If the person closes the iPhone sheet without saving, show "Not saved" with "Try again"?',
+      'A friend is tagged by face, on its own: each phone registers a face in the real face step and the two phones match them, as the demo does today. The real Tag button also works: it reads the friend’s code on the big screen. Build it as drawn? (No = face only, and the Tag button is hidden in demo mode.)',
+      'The real camera shows no face match on the phone. In the demo the names show on the big screen only. OK?',
+      'The camera’s ran-out words name hosts who can add more. In the demo it reads "This demo’s credits have run out." OK?',
+      'The face step’s ⓘ and saved line speak of an event. In demo mode they say the face is for this demo only and is forgotten when the tab closes. OK?',
+      'The real camera also records Snippets. Keep Snippet in demo mode?',
+      'In demo mode the camera’s ✕ goes to the Papic page. OK?',
+      'On iPhone the phone’s sheet opens with no hint from the camera. Add one line, "Tap Save Image"?',
+      'If the person closes the iPhone sheet without saving, show the failed line with "Try again"?',
       'A photo that failed to save has already used its credit. "Try again" saves that same photo and uses no new credit. OK?',
       { q: 'The 5 credits are one count shared by both phones, as the cap works today (not 5 each). OK?', owner: '"shared". One count for both phones.' },
-      'When the credits run out the screen has no next step. Add one link, "See what Papic does"?',
       { q: 'The expired card still points to "the Papic tile on the Setnayan homepage", which is gone. Change it to "the Papic page"?', owner: 'With "remove pop-up": the expired card points to "the Papic page".' },
     ],
   },

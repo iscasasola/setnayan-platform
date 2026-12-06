@@ -148,7 +148,7 @@ tagged "Drawn 6 Dec · awaiting owner OK". None is approved.**
 
 | Part | Screens | What is drawn |
 |---|---|---|
-| The Papic demo | `/papic/try` · `/papic/demo/[token]` | The page with its two QR codes, the style row and the demo credits left; the phone steps consent → register face → shoot → saved to the phone; the iPhone share-sheet moment; credits used up; a save that failed |
+| The Papic demo | `/papic/try` · `/papic/demo/[token]` | The page with its two QR codes, the style row and the demo credits left; the phone leg on the real camera: the real face step → the camera ready → the real Tag scanner → a shot saved to the phone → the iPhone share-sheet moment → the camera's own "credits ran out" state → a save that failed |
 | The sample event | `/sample` · `/sample/hub/[guestKey]` · the couple's event | The landing in the public shell; the guest personas' Event Hub (Home, Details, Me); the couple's five-tab event on Today, and its Suppliers tab on My list |
 | The 3D plan demo | `/pa3d/try` · `/3d_plan/demo/[token]` | The page before the tap, the room open with a guest's code, "View only", a failed load; the phone leg straight in, at the seat, walking around, the ended card, a failed read |
 
@@ -164,12 +164,22 @@ tagged "Drawn 6 Dec · awaiting owner OK". None is approved.**
      and a Suppliers tab frame now show them. **The amounts are drawn as read slots ("₱ sample amount"), not typed:** the builder
      writes the fixture amounts. The supplier names on the frame are placeholders.
   4. The 3D demo copies the host's real 3D room (Guests › Seats › 3D room, "Guide me · Walk in · View only"), as drawn.
-- **27 yes/no questions stay open** (5 are answered: the four above, and the expired-card wording that answer 2 settles).
+- **Owner, 6 Dec, on the phone leg: *"use actual face tagging and camera page"*** (after the 22 Nov ruling "one camera interface").
+  The demo's own consent, register and shoot screens retire. The phone leg is redrawn from the one approved camera
+  (`prototypes/papic_camera_complete_2026-10-24_fable.html`), the shipped face step and the shipped tag scanner, opened in a demo
+  mode the way a seat opens it. Demo mode changes only: the count reads the 5 shared demo credits; each shot saves to the phone and is
+  never uploaded; the guest-only parts that need an event are hidden.
+  - **The one choice put to the owner, as a yes/no:** a friend is tagged by face on its own (the two phones match the faces from the
+    real face step), and the real Tag button also works by reading the friend's code on the big screen. No means face only, with Tag hidden.
+  - **Three places could not be copied word for word, and are flagged as questions:** the scanner's line names a guest's invite QR
+    (drawn: the friend's code on the big screen); the ran-out words name hosts who can add more (drawn: "This demo's credits have
+    run out."); the face step's saved line speaks of an event (not drawn).
+- **30 yes/no questions stay open** and 5 read "Owner, 6 Dec" (the four above, and the expired-card wording that answer 2 settles).
   The frames stay "awaiting owner OK".
 - **Found while reading the code, said plainly:**
   - The save helper opens the share sheet on Android too; the ruling wants a download there. On an iPhone the tap can expire before the photo file exists.
   - The sample has no supplier persona and no address for the couple; the couple's event is drawn under the sample's catch-all address.
-- Drawn by three helper sessions. I looked over every frame on a contact sheet; I did not check each word against the code.
+- Drawn by helper sessions (three, then one for the phone-leg redraw). I looked over every frame on a contact sheet; I did not check each word against the code.
 
 ### Documents, with three sections (D-M7 yes, 6 Dec)
 

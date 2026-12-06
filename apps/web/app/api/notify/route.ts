@@ -26,6 +26,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { webhookSecretAuthorized } from '@/lib/webhook-secret-auth';
 import { chatSentence, pushMessage, pushWireBody, type PushMessage } from '@/lib/push-message';
 import { readThreadMutes, tokensToBuzz } from '@/lib/chat-mutes';
+import { routes } from '@/lib/routes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -269,7 +270,7 @@ async function processPushNotification(record: ChatMessageRecord): Promise<void>
       url: supplierChatHref(record.event_id, thread_id),
       collapseKey: `chat:${thread_id}`,
       level: 'normal',
-      fallbackUrl: '/vendor-dashboard',
+      fallbackUrl: routes.vendorDashboard.index(),
     });
 
     const results = await Promise.allSettled(

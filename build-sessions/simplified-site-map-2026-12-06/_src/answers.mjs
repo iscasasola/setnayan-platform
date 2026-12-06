@@ -1,5 +1,5 @@
 // Owner, 6 Dec, in the controller's session: the 48 drawings of this set that waited are approved, with the checker's answers.
-// Source: report § 8.6 on origin/audit/consolidation-2026-12-06 @ dc5aa04ed (four rows: visitor 17, guest 11, host 14, supplier 6).
+// Source: report § 8.6 on origin/audit/consolidation-2026-12-06 @ b905ec377 (rows: visitor 17, guest 11, host 14, supplier 6, admin 3, and the pricing quiz).
 // ANSWERS[url] = one entry per question of that screen, in the question's order. null = § 8.6 gives no answer to it.
 // A string that starts with "note:" marks a line that was never a question.
 export const PICKED = {
@@ -7,6 +7,7 @@ export const PICKED = {
   guest: 'Approve all 11, my answers',
   host: 'Approve 14, my answers',
   supplier: 'Approve 6, my answers',
+  admin: 'Approve all 3, my answers',
 };
 const H = '/dashboard/[eventId]/';
 const RENAME = 'Renamed to /supplier/claim/…, with a 301 from the emailed links.';
@@ -22,7 +23,7 @@ export const ANSWERS = {
   '/suppliers': ['Yes. One shelf of verified supplier cards per event, above its place links.', 'Yes. The full directory gets the main button "Start planning free".'],
   '/v/[slug]/booth': ['Yes. It shows a soft "not set up" card while its switch is off, never a not-found.', 'Yes, look-around only. No Book or Message spot is invented.'],
   '/pricing': ['No. Pricing names the first level "Free Event" (3 Dec ruling), not "Free".'],
-  '/pricing/plan': ['Yes. Three questions: event type, guest count, and "Do you want the Event Hub to look like yours?" (Event Pro).', null],
+  '/pricing/plan': ['Yes. Three questions: event type, guest count, and "Do you want the Event Hub to look like yours?" (Event Pro).', 'Yes. Owner picked "Drop the old-way block". The quiz ends on the plan, its price from the catalog and one button.'],
   // guest
   '/claim/*': ['Yes. A dead "Claim your profile" link keeps "Back home".'],
   '/join/[eventId]': ['Yes. Join event keeps one "Already have a Setnayan account? Sign in".'],
@@ -54,6 +55,28 @@ export const ANSWERS = {
   '/vendor-dashboard/services/[serviceId]': ['Yes. There is one Live switch, the one on the Service cards list.'],
   '/open-shop/invite': ['Yes. Share is the main button and Done is neutral.'],
   '/vendor-dashboard/services/new/[category]': ['Yes. Add a service stays one form.', `Not decided here. Whether the old six-step wizard is off for good is ${W5}`],
+  // admin
+  '/admin/editorial-review/[editorialId]': [
+    'Yes. Flags open as folds, one at a time.',
+    'Yes. "Save rewrite" is neutral, so "Unlock for couple" is the one main button.',
+    'Yes. A failed read gets "Try again".',
+    'Yes. The top bar\'s back is the only back.',
+  ],
+  '/admin/force-majeure/[flagId]': [
+    'Yes. "Take ownership" is the head\'s main button.',
+    'Yes. The six outcomes are one dropdown with one notes box.',
+    'Yes. A change-order amount goes through lib/php.ts.',
+    'Yes. The page says "supplier", never the stored "vendor".',
+    'Yes. An unreadable flag says "Couldn\'t read this flag" in place; it never throws.',
+    'Yes. The title is "Dispute", matching the host\'s page.',
+  ],
+  '/admin/ugat/map': [
+    'Yes. It shows every entity type in the code, grouped.',
+    'Yes. On a phone the node card sits under the map.',
+    'Yes. Search is an icon until pressed.',
+    'Yes. It uses admin monochrome, with ok, warn and danger only for edge states.',
+    'It is named "Screens map" (the approved Catalogue drawing).',
+  ],
 };
 /** Answers that differ from the drawn frame. Each frame is marked, and is NOT redrawn yet (controller, 6 Dec: "so every frame that differs from its answer says so"). */
 export const REDRAW = {
@@ -63,4 +86,7 @@ export const REDRAW = {
   '/pricing': 'Pricing names the first level "Free Event" (3 Dec ruling). The frame says "Free".',
   '/live': 'The venue TV screen stays dark. The frame is drawn light.',
   '/join/[eventId]/connect/confirm': '"This event QR is already assigned to someone" gets "Open my invitation". The frame has nothing to press.',
+  '/admin/editorial-review/[editorialId]': 'A failed read gets "Try again". The "Couldn’t read" frame has no button.',
+  '/admin/force-majeure/[flagId]': 'The page says "supplier" (a change order in the frame reads "Raised by vendor"), and an unreadable flag says "Couldn’t read this flag" in place, which is not drawn.',
+  '/admin/ugat/map': 'It is named "Screens map" and shows every entity type in the code, grouped. The frame is titled "Entity map" and draws nine types.',
 };

@@ -206,6 +206,8 @@ import {
   serpentineChainPoses,
   serpentineFitProblem,
   serpentineGrowPoses,
+  turnToFit,
+  turnsToFit,
   serpentinePiecesFor,
   unitKindOf,
   type PiecePose,
@@ -843,6 +845,18 @@ export function SeatingEditor({
   //    transition (~280 ms) instead of the usual 140 ms so the bounce-back reads
   //    as a deliberate refusal (instant under reduced motion).
   const dragStartRef = useRef<Record<string, LocalPos> | null>(null);
+  /* 🔄 THE TURN A DRAG GAVE (owner 6 Dec 2026: *"when a long,serpentine or any table is being drag, it should be able to
+     auto rotate to fit in spaces"*). Taken once per drag: the angle the table was picked up at (`from`), each member's
+     angle before the drag (`prev`, so a refused or cancelled drop puts every one back), a joined set's layout at the
+     start (`snap`, so a set turns round its own middle), and the turn shown now (`rot` — an angle for one table, a turn
+     for a set; null = none). `turnToFit` (lib/seat-plan-engine) picks it: none while the table fits as it is. */
+  const dragTurnRef = useRef<{
+    id: string;
+    from: number;
+    rot: number | null;
+    prev: Record<string, number | undefined>;
+    snap: GroupSnap | null;
+  } | null>(null);
   const [dragInvalid, setDragInvalid] = useState(false);
   const [snapBackIds, setSnapBackIds] = useState<ReadonlySet<string>>(() => new Set());
   // Universal confirm-on-drop (owner 2026-07-17 · Confirm-on-drop + universal
@@ -2962,6 +2976,16 @@ export function SeatingEditor({
   // angle once it leaves 1.4× the catch radius (verdict § 1 root cause 6 —
   // otherwise a free-position wedge persists a phantom chain angle).
   const serpSnapRotRef = useRef<{ id: string; rot: number; cx: number; cy: number; r: number } | null>(null);
+  /** 🔄 A drag's turn taken back: every member to the angle it had before the drag. */
+  const undoDragTurn = (dt: { prev: Record<string, number | undefined> }) =>
+    setRotById((m) => {
+      const n = { ...m };
+      for (const [id, v] of Object.entries(dt.prev)) {
+        if (v === undefined) delete n[id];
+        else n[id] = v;
+      }
+      return n;
+    });
 
   const angleDeg = (cx: number, cy: number, px: number, py: number) =>
     (Math.atan2(py - cy, px - cx) * 180) / Math.PI;
@@ -4366,8 +4390,17 @@ export function SeatingEditor({
             start[id] = positions[id] ?? defaultGrid(i, tables.length, !venueScaled);
           }
           dragStartRef.current = start;
+          const grabbed = tables.find((t) => t.table_id === d.id);
+          dragTurnRef.current = {
+            id: d.id,
+            from: grabbed ? rotationOf(grabbed) : 0,
+            rot: null,
+            prev: Object.fromEntries(unit.map((id) => [id, rotById[id]])),
+            snap: unit.length > 1 && rect && rect.width > 0 ? groupSnap(unit, rect) : null,
+          };
         } else {
           dragStartRef.current = null;
+          dragTurnRef.current = null;
         }
         setDragInvalid(false);
         setSnapBackIds((s) => (s.size ? new Set() : s)); // a fresh drag clears any prior snap-back
@@ -4389,6 +4422,65 @@ export function SeatingEditor({
         // delta is clamped so no member leaves the board, keeping it rigid.
         const unit = groupMemberIds(d.id);
         if (unit.length > 1) {
+          /* 🔄 A JOINED SET (a serpentine wave, a run of long tables) TURNS AS ONE TO FIT. Laid from its start layout
+             every frame: the grabbed piece follows the pointer, kept inside the walls as before; where the set does not
+             fit as it is, it turns round its own middle by the smallest turn that does. A set with the sweetheart table
+             in it keeps its angle (the couple face the guests). Alt drags it free, unturned. */
+          const dt = dragTurnRef.current;
+          const turnable = unit.every((id) => {
+            const m = tables.find((o) => o.table_id === id);
+            return !m || shapeHintFor(m.table_type) !== 'sweetheart';
+          });
+          const g = dt?.snap?.pts.find((p) => p.id === d.id);
+          if (venueScaled && dt && dt.id === d.id && dt.snap && g && !e.altKey && turnable) {
+            const s = dt.snap;
+            let tx = (x / 100) * s.rectW - g.px;
+            let ty = (y / 100) * s.rectH - g.py;
+            for (const p of s.pts) {
+              tx = Math.max((lo / 100) * s.rectW - p.px, Math.min((hi / 100) * s.rectW - p.px, tx));
+              ty = Math.max((lo / 100) * s.rectH - p.py, Math.min((hi / 100) * s.rectH - p.py, ty));
+            }
+            const layout = (turn: number) =>
+              s.pts.map((p) => {
+                const r = rotatePoint({ x: p.px - s.cx, y: p.py - s.cy }, turn);
+                return {
+                  id: p.id,
+                  x: ((s.cx + tx + r.x) / s.rectW) * 100,
+                  y: ((s.cy + ty + r.y) / s.rectH) * 100,
+                  rot: normDeg(p.rot0 + turn),
+                };
+              });
+            const rectWH = { width: s.rectW, height: s.rectH };
+            const memberSet = new Set(unit);
+            const others = tables
+              .filter((o) => !memberSet.has(o.table_id))
+              .map((o) => {
+                const op = positions[o.table_id] ?? defaultGrid(tables.indexOf(o), tables.length, !venueScaled);
+                return poseAt(o, op.x, op.y, rectWH);
+              });
+            const zones = zonesFor(rectWH);
+            const fits = (turn: number) =>
+              layout(turn).every((m) => {
+                if (m.x < lo || m.x > hi || m.y < lo || m.y > hi) return false;
+                const t = tables.find((o) => o.table_id === m.id);
+                return !t || checkPlacement({ ...poseAt(t, m.x, m.y, rectWH), rot: m.rot }, { others, zones }, { gapPx: gapPxNow() }).valid;
+              });
+            const turn = turnToFit(0, fits, dt.rot);
+            const shown = turn ?? 0;
+            const laid = layout(shown);
+            setPositions((p) => {
+              const n = { ...p };
+              for (const m of laid) n[m.id] = { x: m.x, y: m.y };
+              return n;
+            });
+            if (shown !== (dt.rot ?? 0)) {
+              dt.rot = shown === 0 ? null : shown;
+              setRotById((m) => ({ ...m, ...Object.fromEntries(laid.map((l) => [l.id, l.rot])) }));
+            }
+            setDragInvalid((cur) => (cur === (turn === null) ? cur : turn === null));
+            guidesRef.current = { x: null, y: null };
+            return;
+          }
           const posOf = (id: string) => {
             const i = tables.findIndex((t) => t.table_id === id);
             return positions[id] ?? defaultGrid(i, tables.length, !venueScaled);
@@ -4533,6 +4625,8 @@ export function SeatingEditor({
               checkPlacement(ghostPose, { others: thirdParties, zones: zonesFor(rect) }, { gapPx: gapPxNow() }).valid;
             if (ghostOk) {
               guidesRef.current = { x: null, y: null };
+              // 🔄 A weld sets the angle itself; any turn this drag gave gives way to it.
+              if (dragTurnRef.current?.id === d.id) dragTurnRef.current.rot = null;
               if (snap.rot !== undefined) {
                 serpSnapRotRef.current = { id: d.id, rot: snap.rot, cx: snap.x, cy: snap.y, r: catchR };
                 if (rotationOf(movingEarly) !== snap.rot) {
@@ -4611,7 +4705,24 @@ export function SeatingEditor({
         setPositions((p) => ({ ...p, [d.id]: { x: ax, y: ay } }));
         if (venueScaled && movingEarly) {
           const world = { others: othersFor(movingEarly, rect, posFor), zones: zonesFor(rect) };
-          const valid = checkPlacement(poseAt(movingEarly, ax, ay, rect), world, { gapPx: gapPxNow() }).valid;
+          const at = poseAt(movingEarly, ax, ay, rect);
+          const fitsAt = (deg: number) => checkPlacement({ ...at, rot: deg }, world, { gapPx: gapPxNow() }).valid;
+          /* 🔄 A TABLE TURNS ITSELF TO FIT (owner 6 Dec 2026). Where it does not fit at the angle it was picked up at, it is
+             drawn at the smallest turn that does (`turnToFit`), and back at its own angle once that fits again. Round and
+             sweetheart tables never turn; a weld's angle and Alt (drag free) leave it alone. */
+          const dt = dragTurnRef.current;
+          let valid: boolean;
+          if (dt && dt.id === d.id && !e.altKey && turnsToFit(movingShape) && serpSnapRotRef.current?.id !== d.id) {
+            const deg = turnToFit(dt.from, fitsAt, dt.rot);
+            const shown = deg ?? dt.from;
+            if (shown !== (dt.rot ?? dt.from)) {
+              dt.rot = shown === dt.from ? null : shown;
+              setRotById((m) => ({ ...m, [d.id]: shown }));
+            }
+            valid = deg !== null;
+          } else {
+            valid = fitsAt(at.rot);
+          }
           setDragInvalid((cur) => (cur === !valid ? cur : !valid));
         } else if (dragInvalid) {
           setDragInvalid(false);
@@ -4781,10 +4892,14 @@ export function SeatingEditor({
     serpSnapRotRef.current = null;
     const weld = weldRef.current;
     weldRef.current = null;
+    const dragTurn = dragTurnRef.current;
+    dragTurnRef.current = null;
     if (d?.moved && d.kind !== 'vpart') {
       if (d.kind === 'table') {
         // A linked unit moved as one — every member's position changed.
         const moved = groupMemberIds(d.id);
+        // 🔄 The turn this drag gave, if any: kept with the drop, taken back with a refusal or a cancel.
+        const turned = dragTurn && dragTurn.id === d.id && dragTurn.rot !== null && !weld ? dragTurn : null;
         // SNAP-BACK DROP RULE (owner 2026-07-17 · "undroppable when overlap").
         // Validate the RELEASE through the shared `dropAccepted` oracle. A WELD
         // snap is a sanctioned join (valid by construction) → always drops. In a
@@ -4842,6 +4957,7 @@ export function SeatingEditor({
             });
           }
           setDragInvalid(false);
+          if (turned) undoDragTurn(turned);
           setSnapBackIds(new Set(moved));
           showRejectDrop(dropHit);
           // Drop the kit-ease flag once the bounce-back has played (instant under
@@ -4912,9 +5028,24 @@ export function SeatingEditor({
               if (serpRot && serpRot.id === d.id) {
                 const t = tables.find((x) => x.table_id === d.id);
                 if (t && (t.rotation_deg ?? 0) !== serpRot.rot) commitRotation(d.id, serpRot.rot);
+              } else if (turned) {
+                /* 🔄 The turn is saved WITH the spot it fits at, in one write per table — saved alone, a reload before
+                   Save would draw the table turned at its old spot (the reason the weld and a set's turn do the same). */
+                const nextPos: Record<string, LocalPos> = {};
+                const nextRot: Record<string, number> = {};
+                for (const id of moved) {
+                  const t = tables.find((x) => x.table_id === id);
+                  const at = positions[id];
+                  if (t && at) {
+                    nextPos[id] = at;
+                    nextRot[id] = rotationOf(t);
+                  }
+                }
+                persistGroupTransform(nextPos, nextRot);
               }
             },
             () => {
+              if (turned) undoDragTurn(turned);
               if (startPositions) {
                 setPositions((p) => {
                   const n = { ...p };

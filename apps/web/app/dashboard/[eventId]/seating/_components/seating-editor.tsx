@@ -676,6 +676,12 @@ export function SeatingEditor({
 }: Props) {
   // 🏛 A venue's own hall (Spaces): no guests, no lock, no live presence, no publish/print/3D — the same editor otherwise.
   const isVenue = source?.kind === 'venue';
+  /* 🔒 ROOMS ARE LOCKED BY THE VENUE (owner 6 Dec 2026, on the Cale-Ice plan after the Foyer was dragged off its spot:
+     *"they keep getting misplaced. rooms are locked by venue."*). A room — the hall and the second room (the cocktail
+     area, "Foyer") — is never moved or resized by a drag here: no drag on the room's label, no resize grip, no wall grips,
+     no "With entrance" re-dock. Its size is typed in the Room size sheet. Only the venue's own editor drags rooms. The
+     PARTS in a room still move, and move freely from one room to the other (`inRooms`). */
+  const roomsLocked = !isVenue;
   // 🪑 Every save goes through the seat plan's store (`seating-store.ts`): a venue host's writes, else the event's
   // shipped actions (the app never provides a store under app/dashboard, so an event runs exactly as before).
   const venueStore = useSeatingStore();
@@ -4460,6 +4466,21 @@ export function SeatingEditor({
       const hi = venueScaled ? 98 : 600;
       const x = Math.max(lo, Math.min(hi, (((sx - panRef.current.x) / zoomRef.current) / rect.width) * 100));
       const y = Math.max(lo, Math.min(hi, (((sy - panRef.current.y) / zoomRef.current) / rect.height) * 100));
+      /* 🚪 A ROOM PART MOVES FREELY FROM ONE ROOM TO THE OTHER (owner 6 Dec 2026: *"the elements on a room can be dragged
+         freely to another room"*). The board clamp above stops at the hall (2–98 %); the second room (the cocktail area —
+         a foyer below the hall) can sit OUTSIDE it, so a part's clamp is the hall AND that room's box. Tables keep the
+         hall's clamp: the second room holds no tables. */
+      const inRooms = (b?: { loX: number; hiX: number; loY: number; hiY: number }) => {
+        const rawX = (((sx - panRef.current.x) / zoomRef.current) / rect.width) * 100;
+        const rawY = (((sy - panRef.current.y) / zoomRef.current) / rect.height) * 100;
+        const c = cocktail.enabled ? cocktail : null;
+        const loX = b?.loX ?? lo, hiX = b?.hiX ?? hi, loY = b?.loY ?? lo, hiY = b?.hiY ?? hi;
+        return {
+          x: Math.max(c ? Math.min(loX, c.x - c.w / 2) : loX, Math.min(c ? Math.max(hiX, c.x + c.w / 2) : hiX, rawX)),
+          y: Math.max(c ? Math.min(loY, c.y - c.h / 2) : loY, Math.min(c ? Math.max(hiY, c.y + c.h / 2) : hiY, rawY)),
+          inSecond: !!c && Math.abs(rawX - c.x) <= c.w / 2 && Math.abs(rawY - c.y) <= c.h / 2,
+        };
+      };
       if (d.kind === 'table') {
         // Linked unit → move every member as ONE rigid block (Keynote-style):
         // the whole unit translates by the grabbed table's delta, with no
@@ -4774,19 +4795,23 @@ export function SeatingEditor({
         }
       } else if (d.kind === 'stage') {
         // Wall-snap only in a sized (walled) room; a free board has no walls.
-        const p = venueScaled ? snapRectToWalls(x, y, stage.w, stage.h) : { x, y };
+        // In the second room it goes where it is let go: the hall's wall snap is the hall's.
+        const r = inRooms();
+        const p = r.inSecond ? r : venueScaled ? snapRectToWalls(x, y, stage.w, stage.h) : { x, y };
         setStage((s) => ({ ...s, x: p.x, y: p.y }));
       } else if (d.kind === 'dance') {
-        const p = venueScaled ? snapRectToWalls(x, y, dance.w, dance.h) : { x, y };
+        const r = inRooms();
+        const p = r.inSecond ? r : venueScaled ? snapRectToWalls(x, y, dance.w, dance.h) : { x, y };
         setDance((dz) => ({ ...dz, x: p.x, y: p.y }));
       } else if (d.kind === 'cocktail') {
         // Dragging the room is the natural "separate" gesture — auto-unlink so
         // the couple can place it freely (re-link via the room's link toggle).
-        setCocktail((c) => (c.linked ? { ...c, x, y, linked: false } : { ...c, x, y }));
+        if (!roomsLocked) setCocktail((c) => (c.linked ? { ...c, x, y, linked: false } : { ...c, x, y }));
       } else if (d.kind === 'service') {
         setServiceDoor((sd) => ({ ...sd, x, y }));
       } else if (d.kind === 'speakers') {
-        setSpeakers((sp) => ({ ...sp, x, y }));
+        const p = inRooms();
+        setSpeakers((sp) => ({ ...sp, x: p.x, y: p.y }));
       } else if (d.kind === 'booth') {
         /* 🏪 A ROOM PART DRAGS ANYWHERE (owner 6 Dec 2026: *"the room elements should drag anywhere, not just walls"*).
            It used to snap to the reception's wall band on every frame (`clampBoothToPerimeter`, owner 2026-06-13), so a
@@ -4795,28 +4820,19 @@ export function SeatingEditor({
            wall (`addBooth`) and Auto arrange still re-anchors (both use the clamp); only the hand decides mid-room. */
         // The board clamp above stops at the hall (2–98 %); a part may also stand in the second room, which can sit
         // OUTSIDE the hall (a foyer below it), so its box widens the clamp for booths only.
-        const rawX = (((sx - panRef.current.x) / zoomRef.current) / rect.width) * 100;
-        const rawY = (((sy - panRef.current.y) / zoomRef.current) / rect.height) * 100;
-        const c = cocktail.enabled ? cocktail : null;
         // 🧱 In a measured room a part stands FLUSH on a wall (owner 6 Dec 2026: "no gaps are needed from wall"): its
         // centre is held by its own half-size, so its edge can touch the wall — not by the board's 2 % inset.
         const bm = booths.find((x) => x.booth_id === d.id);
         const bsz = bm ? partSizeOf('booth', { w: bm.width_m, l: bm.length_m }) : null;
         const loX = venueScaled && bsz ? Math.min(50, (bsz.w / venue.width) * 50) : lo;
         const loY = venueScaled && bsz ? Math.min(50, (bsz.l / venue.length) * 50) : lo;
-        const hiX = venueScaled && bsz ? 100 - loX : hi;
-        const hiY = venueScaled && bsz ? 100 - loY : hi;
-        const p = {
-          x: Math.max(c ? Math.min(loX, c.x - c.w / 2) : loX, Math.min(c ? Math.max(hiX, c.x + c.w / 2) : hiX, rawX)),
-          y: Math.max(c ? Math.min(loY, c.y - c.h / 2) : loY, Math.min(c ? Math.max(hiY, c.y + c.h / 2) : hiY, rawY)),
-        };
+        const p = inRooms({ loX, hiX: venueScaled && bsz ? 100 - loX : hi, loY, hiY: venueScaled && bsz ? 100 - loY : hi });
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
         moveVpart(d.id, x, y);
       } else if (d.kind === 'sign') {
-        const sx = Math.max(0, Math.min(100, x));
-        const sy = Math.max(0, Math.min(100, y));
-        setSigns((ss) => ss.map((s) => (s.sign_id === d.id ? { ...s, x_pos: sx, y_pos: sy } : s)));
+        const p = inRooms();
+        setSigns((ss) => ss.map((s) => (s.sign_id === d.id ? { ...s, x_pos: p.x, y_pos: p.y } : s)));
         setSignsDirty(true);
       } else {
         setEntrance((en) => ({ ...en, x, y }));
@@ -5146,7 +5162,8 @@ export function SeatingEditor({
             const p = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
             return poseAt(t, p.x, p.y, rectWH);
           });
-          const otherZones = zonesFor(rectWH).filter((z) => z.id !== mz.id);
+          // The second room is a ROOM for a part (it may stand in it), never an obstacle; it stays one for tables.
+          const otherZones = zonesFor(rectWH).filter((z) => z.id !== mz.id && z.id !== 'cocktail');
           // 🪑 The part keeps 0.05 m from a table (its stamped gap) and none from another part (owner 6 Dec 2026).
           zoneHit = zoneDropViolation(pxPerMeter ? { ...mz, gapPx: PART_TABLE_GAP_M * pxPerMeter } : mz, tablePoses, otherZones, { gapPx: gapPxNow(), partsGapPx: 0 });
         } else if (venueScaled && rectM && rectM.width > 0 && (d.kind === 'booth' || d.kind === 'sign' || d.kind === 'speakers')) {
@@ -8308,12 +8325,22 @@ export function SeatingEditor({
         name = cocktail.label;
         mBody = (
           <>
-            {seg(
-              [
-                { key: 'linked', label: 'With entrance', active: cocktail.linked, onClick: () => { if (!cocktail.linked) toggleCocktailLink(); } },
-                { key: 'separate', label: 'Separate', active: !cocktail.linked, onClick: () => { if (cocktail.linked) toggleCocktailLink(); } },
-              ],
-              'Cocktail room placement',
+            {/* 🔒 A locked room says its size and keeps no placement control (`roomsLocked`): re-docking it to the entrance
+                would move it. Its size is typed in the Room size sheet. */}
+            {roomsLocked ? (
+              venueScaled ? (
+                <span className="shrink-0 text-sn-xs tabular-nums text-ink/70" data-room-locked="cocktail">
+                  {`${((cocktail.w / 100) * venue.width).toFixed(1)} × ${((cocktail.h / 100) * venue.length).toFixed(1)} m`}
+                </span>
+              ) : null
+            ) : (
+              seg(
+                [
+                  { key: 'linked', label: 'With entrance', active: cocktail.linked, onClick: () => { if (!cocktail.linked) toggleCocktailLink(); } },
+                  { key: 'separate', label: 'Separate', active: !cocktail.linked, onClick: () => { if (cocktail.linked) toggleCocktailLink(); } },
+                ],
+                'Cocktail room placement',
+              )
             )}
             {removeBtn}
             {doneBtn}
@@ -11349,7 +11376,7 @@ export function SeatingEditor({
               house touch floor (`button { min-height: 44px }`) is what had stretched the bar into a block — and a thin
               bar inside it marks the wall. Drag them to resize the ROOM; the typed Room-size inputs stay the precise way.
               🔒 lib/the-wall-grips-sit-on-the-walls.test.ts */}
-          {venueScaled ? (
+          {venueScaled && !roomsLocked ? (
             <>
               <button
                 type="button"
@@ -11559,8 +11586,8 @@ export function SeatingEditor({
               />
               <button
                 type="button"
-                onPointerDown={partPress('cocktail') === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
-                aria-label={`${cocktail.label} — tap to edit, drag to move`}
+                onPointerDown={!roomsLocked && partPress('cocktail') === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
+                aria-label={roomsLocked ? `${cocktail.label} — tap to select` : `${cocktail.label} — tap to edit, drag to move`}
                 className={`pointer-events-auto absolute left-1.5 top-1.5 inline-flex select-none items-center gap-1 rounded-md border bg-cream px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-terracotta shadow-sm ${
                   dragId === '__cocktail__'
                     ? 'border-terracotta cursor-grabbing'
@@ -11578,7 +11605,7 @@ export function SeatingEditor({
               {/* Ambient link toggle + × deleted — the worded
                   [With entrance | Separate] segmented + Remove live in the dock
                   now (§1.4 / §6.3). Resize grip only while selected. */}
-              {selMarker?.kind === 'cocktail' ? (
+              {selMarker?.kind === 'cocktail' && !roomsLocked ? (
                 <button
                   type="button"
                   onPointerDown={press === 'drag' ? onRectGripDown('cocktail') : undefined}

@@ -88,6 +88,8 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   ['/vendor-dashboard/reviews', '/vendor-dashboard/website#reviews'],
   ['/vendor-dashboard/payday', '/vendor-dashboard/customers?tab=payday&seg=money#payday'],
   ['/vendor-dashboard/calendar', '/vendor-dashboard/customers?tab=calendar#calendar'],
+  // 🧮 6 Dec 2026 (owner: "remove pricing quiz").
+  ['/pricing/plan', '/pricing'],
 ];
 
 /** The page file each old path used to be (relative to app/). */
@@ -133,6 +135,7 @@ const DELETED_PAGES: readonly string[] = [
   'vendor-dashboard/reviews/page.tsx',
   'vendor-dashboard/payday/page.tsx',
   'vendor-dashboard/calendar/page.tsx',
+  '(shell)/pricing/plan/page.tsx',
 ];
 
 test('every retired path forwards to the destination its stub had', () => {

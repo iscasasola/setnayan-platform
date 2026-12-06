@@ -115,6 +115,9 @@ const FIXED: readonly (readonly [from: string, to: string])[] = [
   // 🗞✂ The supplier-side Real Stories stub, retired with Real Stories (owner 2026-11-16, DECISION_LOG "THE BLOG AND
   // REAL STORIES ARE RETIRED" + "RETIRED ADDRESSES FORWARD").
   ['/vendor-dashboard/real-stories', '/vendor-dashboard'],
+  // 🧮 The pricing questionnaire (25 Oct) — owner 2026-12-06, verbatim: "remove pricing quiz". /pricing alone shows the
+  // plans, each with its PlanBuyCta door.
+  ['/pricing/plan', '/pricing'],
 ];
 
 /**

@@ -46,7 +46,6 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { downgradeFit } from '@/lib/downgrade-limits';
 import { readDowngradeFacts, storageAllowanceBytes } from '@/lib/downgrade-limits.server';
 import { readStorageBreakdown } from '@/lib/supplier-storage.server';
-import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveBookingFeeStanding } from '@/lib/booking-fee-disclosure.server';
 import type { BookingFeeStanding } from '@/lib/booking-fee-disclosure';
 import { planWord } from '@/lib/vendor-plan-change-words';

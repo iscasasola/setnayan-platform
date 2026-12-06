@@ -30,7 +30,7 @@ const qr = (s = 96) => `<span style="flex:none;width:${s}px;height:${s}px;displa
 /** A fold that opens and closes by itself (a native disclosure). */
 const fold = (word, body) => `<details style="border-bottom:1px solid var(--line)"><summary style="padding:14px 0;cursor:pointer"><b>${word}</b></summary><div class="col-g" style="padding-bottom:14px">${body}</div></details>`;
 const versus = (pairs) => `<div>${pairs.map(([them, us]) => `<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)"><span class="q">${them}</span>${ic('arrow-right', 14)}<b>${us}</b></div>`).join('')}</div>`;
-const numbered = (items) => sec(...items.map(([n, t, d, pic]) => `<div class="card" style="overflow:hidden">${photo(pic, 130).replace('class="ph photo"', 'class="ph photo" data-flat')}<div style="padding:12px 14px 14px"><span class="q">${n}</span><div class="h3">${t}</div>${d ? q(d) : ''}</div></div>`));
+const numbered = (items) => sec(...items.map(([n, t, d, pic]) => `<div class="card" style="overflow:hidden">${photo(pic, 130)}<div style="padding:12px 14px 14px"><span class="q">${n}</span><div class="h3">${t}</div>${d ? q(d) : ''}</div></div>`));
 
 // ───────── names of the step groups (one name everywhere, so every screen agrees) ─────────
 const PH = `${P}ph`; //      the phone leg: 1 your face step · 2 a friend's face step · 3 the camera
@@ -95,7 +95,7 @@ const sampleBody = [
     rows(
       a(row({ t: 'Papic demo: the second phone', s: wrap('The link a scanned Papic code opens.'), chev: true }), K.next(PH, 2), K.set(`${P}st-friend`, 'Joined', 'acc'), K.open(`${P}papic-phone`)),
       a(row({ t: '3D demo: a guest’s code', s: wrap('The link in a seated guest’s code.'), chev: true }), K.next(LEG, 1), K.open(`${P}3d-link`)),
-      a(row({ t: 'Live Watch demo: a phone camera', s: wrap('The link a scanned Live Watch code opens.'), chev: true }), K.open(`${P}panood-demo`)),
+      a(row({ t: 'Live Watch demo: a phone camera', s: wrap('The link a scanned Live Watch code opens.'), chev: true }), K.next(LIVE, 1), K.open(`${P}panood-demo`)),
     ),
   ),
 ].join('');
@@ -288,7 +288,6 @@ const panoodBody =
     p('Connected — you’re live in the control room. Point your phone at anything.'),
     player('● Live'),
     `<div class="card pad">${q('Live camera — nothing recorded. Close this page and the feed is gone.')}</div>`,
-    `<div class="rowf" style="justify-content:center">${link('Stop the camera', K.next(LIVE, 1), K.toast('The feed is gone'))}</div>`,
   );
 
 // ══════════════════════════════════════ 5 · /papic: the public page of Papic ══════════════════════════════════════

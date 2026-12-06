@@ -10714,7 +10714,7 @@ export function SeatingEditor({
      room · Empty" — the words that replace the top row's sofa / person / target icons on 2D. It reserves its own height
      like everything else over the thumb row. The zoom is in the thumb row now, so the line runs to the right edge.
      🏪 "Supplier spots · N" ends it when the floor has any: its list is who is where, and a pick names that chip. */
-  const floorSpots = supplierSpots(booths);
+  const floorSpots = supplierSpots(booths, venueScaled ? roomM : undefined);
   const seatLegend =
     roomOnly && tables.length > 0 && !addingTable ? (
       <OverThumbRow mark="legend">

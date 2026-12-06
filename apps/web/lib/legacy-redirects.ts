@@ -118,6 +118,9 @@ const FIXED: readonly (readonly [from: string, to: string])[] = [
   // ⏳ The pre-launch waitlist ("We're live, no waitlist"), reachable only from the sitemap — owner 2026-12-06 (consolidation
   // audit § 2.7): it forwards to the start of planning, and its sitemap row is gone.
   ['/waitlist', '/start'],
+  // 🧮 The pricing questionnaire (25 Oct) — owner 2026-12-06, verbatim: "remove pricing quiz". /pricing alone shows the
+  // plans, each with its PlanBuyCta door.
+  ['/pricing/plan', '/pricing'],
 ];
 
 /**

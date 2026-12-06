@@ -866,7 +866,7 @@ test('🍎 #5/#26 — the marketing header shows no Prices · Download · Suppli
   const webBranch = body.slice(gate + branch.length);
   const tag = /<([A-Z][A-Za-z0-9]*(?:Overlay|Panel))\b/g;
   const everyOverlay = new Set([...webBranch.matchAll(tag)].map((m) => m[1]!));
-  assert.ok(everyOverlay.size >= 8, `the web branch mounts only ${everyOverlay.size} overlays — the anchor moved`);
+  assert.ok(everyOverlay.size >= 7, `the web branch mounts only ${everyOverlay.size} overlays — the anchor moved`); // 7 since 6 Dec 2026: the Papic demo pop-up retired
   assert.ok(everyOverlay.has('SignInHerePanel') && everyOverlay.has('PricesOverlay') && everyOverlay.has('DownloadOverlay'));
   assert.deepEqual(
     [...branch.matchAll(tag)].map((m) => m[1]),

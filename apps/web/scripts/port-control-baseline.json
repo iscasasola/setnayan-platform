@@ -393,7 +393,6 @@
         "_components/hero-monogram.tsx",
         "_components/home/HomeOverlays.tsx",
         "_components/home/panood-demo-overlay.tsx",
-        "_components/home/papic-demo-overlay.tsx",
         "_components/home/plan3d-demo-overlay.tsx",
         "_components/home/pricing-data.ts",
         "_components/home/vendor-benefits.ts",
@@ -1581,7 +1580,6 @@
         "PanoodDemoOverlay",
         "PaperPicker",
         "PapicCreditsAdded",
-        "PapicDemoOverlay",
         "PartEditBar",
         "PartLockState",
         "PasswordField",
@@ -1672,7 +1670,6 @@
         "ProposeNewTimeForm",
         "Providers",
         "QrActions",
-        "QrTile",
         "QueryPersistence",
         "QuietRule",
         "QuoteCardLines",
@@ -2812,7 +2809,6 @@
       "destinations": [
         "/features",
         "/for-suppliers",
-        "/pricing/plan",
         "/start"
       ],
       "actions": [],
@@ -2834,29 +2830,6 @@
         "TogetherRow",
         "WhyPoint",
         "WhyShot"
-      ]
-    },
-    "/(shell)/pricing/plan": {
-      "files": [
-        "(shell)/pricing/plan/_plan-quiz.tsx",
-        "(shell)/pricing/plan/_plan-steps.ts",
-        "(shell)/pricing/plan/page.tsx"
-      ],
-      "destinations": [
-        "/pricing",
-        "/start"
-      ],
-      "actions": [],
-      "blocks": [
-        "ActionButton",
-        "InfoTip",
-        "Link",
-        "PickMenu",
-        "PlanBuyCta",
-        "PlanQuiz",
-        "PlanState",
-        "Question",
-        "Result"
       ]
     },
     "/(shell)/privacy": {
@@ -19019,6 +18992,7 @@
         "recordInquiryOutcome",
         "refuseVendorPayment",
         "routes.dashboard.budget",
+        "routes.dashboard.detail",
         "routes.dashboard.messages.detail",
         "routes.dashboard.vendors.workspace",
         "routes.vendorDashboard.shop.store.shelf",

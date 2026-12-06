@@ -73,7 +73,7 @@
 ## Scheduled tasks
 
 - `trig_012P1WCYuLLcVR1sVvB8fYbS`: controller heartbeat at 20:00 UTC 6 Dec. It checks builders, CI and live state, and pushes the #8833 preview.
-- `trig_01S1nvLp13k8DdPGWA5xRPEi`: wakes Fable at 22:10 UTC 9 Dec to finish all drawings.
+- `trig_01S1nvLp13k8DdPGWA5xRPEi`: would wake Fable at 22:10 UTC 9 Dec. **PAUSED (disabled) 18:32 UTC 6 Dec. Owner: "all fable tasks pause it first. just the ones non fable needed".** Re-enable only on the owner's word.
 
 ## How a new account resumes
 
@@ -96,3 +96,4 @@
   - forwards go only in the middleware list, never in next.config.ts;
   - each hand-over reports the route count before and after;
   - B4 (moving next.config redirects to middleware) frees routes, so it is brought forward.
+- 18:32 UTC: Owner paused all Fable tasks; only work that needs no new Fable drawing continues. Fable's wake-up task is disabled. A, B, the #8833 builder and D continue: they build from drawings that already exist.

@@ -4721,7 +4721,7 @@ export async function cancelBookingAsHost(
 // The missing booking-lifecycle state: "the host RECORDED a deposit → the date
 // is HELD → awaiting the vendor's confirmation" — DISTINCT from confirmed-paid.
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION (owner lock): Setnayan NEVER holds funds.
+// OFF-PLATFORM MONEY (owner lock): Setnayan NEVER holds funds.
 // recordDeposit + acknowledgeDeposit are RECORD + ACKNOWLEDGE + date-hold ONLY
 // — not money movement, no gateway, no OR, no tax. The deposit amount is a
 // host-entered PHP figure for the couple's own ledger.
@@ -5140,7 +5140,7 @@ export async function recordDeposit(
 // is UNTOUCHED — these two actions run AFTER a successful lock (which already
 // held the date). The vendor then confirms via the existing acknowledge path.
 //
-// OFF-PLATFORM / 0% COMMISSION (owner lock): unchanged — the couple pays the
+// OFF-PLATFORM (owner lock): unchanged — the couple pays the
 // vendor directly off-platform and uploads proof; Setnayan is never the payee.
 // ==========================================================================
 
@@ -5252,7 +5252,7 @@ export async function acknowledgeHandover(
 // accept/decline/withdraw STATE MACHINE on a ROW (like vendor_proposals /
 // event_schedule_suggestions) — NEVER a 2-way write into the other side's data.
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION (owner lock): Setnayan NEVER holds funds.
+// OFF-PLATFORM MONEY (owner lock): Setnayan NEVER holds funds.
 // delta_amount_php is a host/vendor-entered PHP figure (signed: +add-on /
 // −removal). On ACCEPT the single-winner accept_change_order RPC settles it into
 // the existing budget ledger (event_vendor_line_items) — the single source of

@@ -19,7 +19,7 @@
  *
  * ─── NOTHING HERE IS NEWLY INVENTED COPY ─────────────────────────────────
  * Every claim was traced before it was written, to: `/explore`'s own page
- * (its metadata — "Free to discover. 0% commission on bookings." — its hero,
+ * (its metadata — once "Free to discover." plus a commission line, retired 6 Dec 2026 — its hero,
  * the category folders and city browsing, the save button, the compare banner,
  * the VERIFIED-only gate); `/explore/compare` (two saved vendors side by side —
  * location, rating, services, faith fit, distance from your venue; "the 2-way
@@ -41,8 +41,8 @@
  * and NEVER at search (owner 2026-06-02: counting browsing as competition is
  * manufactured scarcity), and the public grid carries no such lens.
  * 🔴 "NOTHING HERE IS PAID PLACEMENT" — false: paid tiers buy prominence among
- * already-qualified results. The claim this page makes is 0% commission, and
- * only that.
+ * already-qualified results. No commission claim either (owner 6 Dec 2026:
+ * "never use those lines").
  * 🔴 SELLING SETNAYAN AI. One boundary sentence: the fit preview is free; the
  * paid planner picks a suggested team. Nothing more.
  */

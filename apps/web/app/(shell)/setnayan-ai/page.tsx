@@ -19,7 +19,7 @@
  *
  * 🧾 WORDS PER docs/brand.md (audit 4 Dec 2026): every event type, not weddings
  * only (the wedding paperwork is named as the wedding case); no commission line at
- * all (owner 6 Dec 2026 retired "Hosts pay 0% commission."); and it says which plans carry the
+ * all (owner 6 Dec 2026 retired every commission line); and it says which plans carry the
  * AI — Event Pro and Event Ultra, or the single on its own (DECISION_LOG
  * 2026-11-28; PLAN_RULINGS_2026-11-18 ruling 34) — with the prices left to
  * /pricing, which reads the catalogue. Held by `setnayan-ai-page-words.test.ts`.

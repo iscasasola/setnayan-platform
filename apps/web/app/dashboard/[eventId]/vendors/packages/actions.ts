@@ -281,8 +281,8 @@ export async function lockPackage(
   //   1. SAME VENDOR ONLY. The catalogue query is scoped to this package's
   //      vendor_profile_id, so credit can never be spent against a different
   //      vendor's service — that would be Setnayan moving money between two
-  //      businesses, which this model explicitly does not do (0% commission,
-  //      vendors settle off-platform).
+  //      businesses, which this model explicitly does not do (vendors settle
+  //      off-platform).
   //   2. THE PRICE COMES FROM THE DB. The client sends service ids and
   //      quantities only. `credit_price_centavos` is the vendor's COMMITTED
   //      price; NULL means not purchasable with credit, and the engine then

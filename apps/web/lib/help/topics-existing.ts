@@ -188,7 +188,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       // (the-free-pool-is-not-on-every-event.test.ts); face data deleted 3 months
       // after (the /papic FAQ). ⚠ "photos FIND them" — never "a guest WILL be
       // found automatically": face matching depends on production config.
-      // Couple-facing, so the 0% commission is unqualified (owner 2026-09-22).
+      // Couple-facing: no fee sentence here (owner 2026-09-22); no commission line either (owner 6 Dec 2026).
       {
         slug: 'best-free-filipino-wedding-planner-app',
         title: 'What wedding planning app is built for Filipino weddings?',

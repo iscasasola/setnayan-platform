@@ -25,8 +25,7 @@ const ROOTS = ['app', 'lib', 'components'];
 
 /** Files allowed to hold the words, each for a reason that is not telling anyone the line. */
 const ALLOWED: Readonly<Record<string, string>> = {
-  'lib/llms-txt.ts': 'tells AI answer engines NOT to summarise Setnayan as "0% commission"',
-  'lib/seo/ai-answers.ts': 'names the wrong claim an AI answer must correct',
+  'lib/seo/ai-answers.ts': 'admin-only: names the wrong claim an AI answer must correct',
   'lib/seo/stale-claims.ts': 'patterns that catch the old claim in the wild',
   'lib/ugat/scan-shown-values.ts': 'a regex of money words, not copy',
   'lib/journal-edits-after-import.ts': '`from` is the old production wording, on purpose',

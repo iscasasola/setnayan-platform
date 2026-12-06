@@ -48,7 +48,7 @@ export const JOURNAL_SLUG_RENAMES: Readonly<Record<string, string>> = {
  * `/blog/{slug}` and the old `/articles/{slug}` forward to the new address.
  */
 export const JOURNAL_SLUG_RENAMES_AFTER_IMPORT: Readonly<Record<string, { to: string; migration: string }>> = {
-  // Owner 6 Dec 2026: "never use those lines" — the address said "zero commission" too.
+  // Owner 6 Dec 2026: "never use those lines" — the old address said it too; it only forwards now.
   'what-zero-commission-means-for-couples': { to: 'how-setnayan-pricing-works-for-hosts', migration: '20271380512189_articles_drop_the_hosts_pay_0_commission_line.sql' },
 };
 

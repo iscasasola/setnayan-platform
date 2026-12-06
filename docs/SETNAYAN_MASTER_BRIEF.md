@@ -74,7 +74,7 @@ on one person's Memories page.
   Live Watch, prints, the full Event Hub, Setnayan AI.
 - Suppliers: shop, website, verification and core tools are free. Setnayan earns a **booking fee**
   on bookings it brings (section 5.3) and from paid supplier plans that sell scale and special tools.
-- Hosts pay **0% commission**.
+- Hosts pay their suppliers directly. (No commission line is ever used: owner, 6 Dec 2026.)
 
 **Event types.** All 19 are supported. Weddings, debuts and christenings/birthdays lead the
 marketing. There are also faith-specific flows (for example a Nikah page) **(check: full list)**.

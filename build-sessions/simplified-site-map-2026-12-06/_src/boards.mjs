@@ -103,7 +103,7 @@ const GUEST_RULED = [
   ['21 Nov 2026', 'Every purchase lands on the one payment page; a receipt opens at its own address. Neither is a sheet on the Event Hub.'],
   ['30 Sep 2026', 'The E-Gifts address is renamed to "gifts", with a permanent forward, in the one rename build before the Apple check.'],
   ['6 Dec 2026 · provisional', 'Provisional (the checker\'s recommendation, accepted and not yet reviewed by the owner): the 11 old guest pages on <a href="draw-guest.html">draw-guest.html</a> (report § 8.6). Among them: the venue TV screen stays dark, and an already-assigned event QR gets "Open my invitation".'],
-  ['6 Dec 2026', 'Owner, own words: the Papic demo stays, with 5 demo credits (the code says 3 today), counted in credits. Its photos are not saved. Whether the save-to-phone button stays is still open.'],
+  ['6 Dec 2026', 'Owner, own words: the Papic demo stays, with 5 demo credits (the code says 3 today), counted in credits. Setnayan keeps nothing; each photo goes straight to the phone that took it, with no save button.'],
 ];
 const VIS_RULED = [
   ['20 Nov 2026', 'The front page v6 is approved. Its top bar is ☰ menu · wordmark · one quiet "Sign in", with no inline links and no filled Start button. The menu rows: Start your event — free · Plans · Features · For suppliers · For coordinators · Help.'],
@@ -112,10 +112,10 @@ const VIS_RULED = [
   ['6 Dec 2026', '<code>/about</code> stays. <code>/our-story</code> stops being a page and forwards to it.'],
   ['6 Dec 2026 · provisional', 'Provisional (the checker\'s recommendation, accepted and not yet reviewed by the owner): the 17 old public pages on <a href="draw-visitor.html">draw-visitor.html</a> (report § 8.6). Among them: Pricing names the first level "Free Event"; the supplier claim links are renamed with a 301 from the emailed links.'],
   ['6 Dec 2026', 'Owner, own words: "remove pricing quiz". <code>/pricing/plan</code> forwards 301 to <code>/pricing</code>, which alone shows the plans, each with its buy door.'],
-  ['6 Dec 2026', 'Owner, own words: the Papic demo stays (<code>/papic/try</code>, the demo on <code>/papic</code>, <code>/papic/demo/[token]</code>), with 5 demo credits; its photos are not saved. D-P3 is answered for Papic only.'],
+  ['6 Dec 2026', 'Owner, own words: the Papic demo stays (<code>/papic/try</code>, the demo on <code>/papic</code>, <code>/papic/demo/[token]</code>), with 5 demo credits; its photos are not saved. Each photo goes straight to the phone that took it; there is no save button.'],
+  ['6 Dec 2026', 'Owner, own words, D-P3: "stay but update it." Every public demo stays: Papic, the 3D plan room (<code>/pa3d/try</code>, <code>/3d_plan/demo/[token]</code>), the live-stream demo leg and the sample event (<code>/sample</code>). The sample and the 3D plan demo move to the current look and product; they are drawn on <a href="draw-demos.html">draw-demos.html</a> for the owner\'s OK.'],
 ];
 const VIS_Q = [
-  'Q-V2. D-P3 is answered for Papic only (owner, 6 Dec: the Papic demo stays). Still open: do <code>/sample</code> and <code>/pa3d/try</code> stay? The 23 Nov "no more try first" ruling covered the supplier Store only.',
   'Q-V4. <code>/papic</code> and <code>/pa3d</code> stay as pages under Features (the audit keeps both). Yes?',
 ];
 const ADM_RULED = [
@@ -546,6 +546,7 @@ ${DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name]) => `<a href
 <a href="host.html"><b>Host</b><i>host.html</i><span>Five tabs and Account</span></a>
 <a href="supplier.html"><b>Supplier</b><i>supplier.html</i><span>Five tabs and Menu</span></a>
 <a href="coordinator.html"><b>Coordinator, photographer</b><i>coordinator.html</i><span>A seat in the same event</span></a>
+<a href="draw-demos.html"><b>Public demos, drawn</b><i>draw-demos.html</i><span>Papic demo · sample event · 3D plan, awaiting the owner's OK</span></a>
 <a href="admin.html"><b>Admin</b><i>admin.html</i><span>Queues first, one place per job</span></a>
 <a href="flows.html"><b>Flows across people</b><i>flows.html</i><span>Token link · start an event · chat · sign in · receipt · email link</span></a>
 </div>`)}`;
@@ -581,8 +582,8 @@ function drawBoard(key, name, fam) {
   for (const s of recs) { const r = byUrl.get(s.url); if (!r) continue; const g = DOCS_ORDER.includes(s.url) ? DOCS_G : r.group || 'Not placed'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push([s, r]); }
   if (groups.has(DOCS_G)) groups.get(DOCS_G).sort((a, b) => DOCS_ORDER.indexOf(a[0].url) - DOCS_ORDER.indexOf(b[0].url));
   /** A screen's questions beside their answers. A "note:" entry was never a question; null has no answer in § 8.6. */
-  const qa = (s) => (s.questions || []).map((q, n) => { const a = (ANSWERS[s.url] || [])[n]; return a && a.startsWith('note:') ? { note: q } : a === 'open:' ? { q, open: true } : { q, a: a || null }; });
-  const qaLi = (x) => (x.note ? `<li>${x.note}</li>` : x.open ? `<li>${x.q}<br><b class="ans" style="color:var(--b-warn)">Open · for the owner (report § 8.6).</b></li>` : `<li>${x.q}<br><b class="ans">${x.a ? `Checker's recommendation: ${esc(x.a)}` : 'No answer in report § 8.6.'}</b></li>`);
+  const qa = (s) => (s.questions || []).map((q, n) => { const a = (ANSWERS[s.url] || [])[n]; return a && a.startsWith('note:') ? { note: q } : a === 'open:' ? { q, open: true } : a && a.startsWith('owner:') ? { q, own: a.slice(6) } : { q, a: a || null }; });
+  const qaLi = (x) => (x.note ? `<li>${x.note}</li>` : x.open ? `<li>${x.q}<br><b class="ans" style="color:var(--b-warn)">Open · for the owner (report § 8.6).</b></li>` : x.own ? `<li>${x.q}<br><b class="ans">Owner, 6 Dec, own words: ${esc(x.own)}</b></li>` : `<li>${x.q}<br><b class="ans">${x.a ? `Checker's recommendation: ${esc(x.a)}` : 'No answer in report § 8.6.'}</b></li>`);
   const one = ([s, r]) => {
     const f = s.fam || fam;
     const cv = r.cover;
@@ -629,7 +630,8 @@ function drawBoard(key, name, fam) {
   const all = on.filter((s) => state(s) !== 'older' && !REMOVED[s.url]).flatMap((s) => qa(s).map((x) => ({ ...x, name: s.name, wait: state(s) === 'wait' })));
   const answered = all.filter((x) => x.a).length;
   const stillOpen = all.filter((x) => x.open).length;
-  const open = all.filter((x) => !x.note && !x.a && !x.wait && !x.open);
+  const ownAns = all.filter((x) => x.own).length;
+  const open = all.filter((x) => !x.note && !x.a && !x.wait && !x.open && !x.own);
   const gDesc = (g, xs) => (g === DOCS_G
     ? `Owner, 6 Dec, D-M7: <i>"Yes, one Documents page."</i> Contracts, paperwork and orders stop being pages of their own. Each is a section of Documents, and its old address forwards to that section (301, one hop). D-M7 is the owner's own pick and stays approved. The drawings of the three sections, and of Documents itself, are provisional. By the checker's recommendation Documents folds into ${esc(docsHome)}, not Suppliers; its frame is marked to redraw there.`
     : `${xs.length} screens that fold into this approved home. The home itself does not change.`);
@@ -639,7 +641,7 @@ function drawBoard(key, name, fam) {
 ${sorted.map(([g, xs]) => `<section class="sec"><h2>${esc(g)}</h2><p>${gDesc(g, xs)}</p>${xs.map(one).join('')}</section>`).join('')}
 ${left.length ? section('Not drawn yet', 'Still on the list, with the reason where there is one.', `<ul class="ul">${left.map((r) => `<li>${c(r.url)}${k(r.kind === 'fwd' ? 'view' : r.kind)}<span class="why">${md(r.what)}</span></li>`).join('')}</ul>`) : ''}`;
   const today = section('What each screen had before', 'From the corpus search of 6 Dec, and the recommendations the owner accepted on 6 Dec (report § 8.6).', `<ul class="ol">${OL_HEAD}${need.map(oldLi).join('')}</ul>`);
-  drawStats[key] = { list: need.length, fromOlder: apN, fromHere: mineN, redraw: redrawN, waiting: waitN, left: left.length, questions: all.filter((x) => !x.note).length, answered, stillOpen, noAnswer: open.length, own: ownN, prov: provN };
+  drawStats[key] = { list: need.length, fromOlder: apN, fromHere: mineN, redraw: redrawN, waiting: waitN, left: left.length, questions: all.filter((x) => !x.note).length, answered, ownAns, stillOpen, noAnswer: open.length, own: ownN, prov: provN };
   const apNote = [
     'Owner, 6 Dec: <i>"i only used your recommendation but i never read them."</i> So the 6 Dec approvals on this board are <b>provisional: recommendation accepted, not yet reviewed by the owner</b>. Report § 8.7 lists what to read first.',
     ...(ownN && key === 'host' ? [`${ownN} stay "Approved 6 Dec": batch 2, the five hub and guest pages the owner picked "as drawn" themselves. D-M7 (one Documents page) is the owner's own pick too.`] : []),
@@ -651,13 +653,47 @@ ${left.length ? section('Not drawn yet', 'Still on the list, with the reason whe
   ];
 
   const qaNotes = !all.length ? '<p>None.</p>' : waitN ? `<p>${all.length} questions, on the ${waitN} screens that wait for an OK.</p>${ul(...all.map((x) => `<b>${esc(x.name)}:</b> ${x.q}`))}`
-    : `<p>${answered} have the checker's recommendation${stillOpen ? `, ${stillOpen} still open for the owner` : ''}${open.length ? `, ${open.length} with no answer in report § 8.6` : ''}.</p>${ul(...all.map((x) => (x.note ? `<b>${esc(x.name)}:</b> ${x.note}` : x.open ? `<b>${esc(x.name)}:</b> ${x.q}<br><b class="ans" style="color:var(--b-warn)">Open · for the owner (report § 8.6).</b>` : `<b>${esc(x.name)}:</b> ${x.q}<br><b class="ans">${x.a ? `Checker's recommendation: ${esc(x.a)}` : 'No answer in report § 8.6.'}</b>`)))}`;
+    : `<p>${answered} have the checker's recommendation${ownAns ? `, ${ownAns} answered by the owner in their own words` : ''}${stillOpen ? `, ${stillOpen} still open for the owner` : ''}${open.length ? `, ${open.length} with no answer in report § 8.6` : ''}.</p>${ul(...all.map((x) => (x.note ? `<b>${esc(x.name)}:</b> ${x.note}` : x.open ? `<b>${esc(x.name)}:</b> ${x.q}<br><b class="ans" style="color:var(--b-warn)">Open · for the owner (report § 8.6).</b>` : x.own ? `<b>${esc(x.name)}:</b> ${x.q}<br><b class="ans">Owner, 6 Dec, own words: ${esc(x.own)}</b>` : `<b>${esc(x.name)}:</b> ${x.q}<br><b class="ans">${x.a ? `Checker's recommendation: ${esc(x.a)}` : 'No answer in report § 8.6.'}</b>`)))}`;
   const notes = `<h3>What this board is</h3>${ul(key === 'admin' ? 'Owner, 6 Dec, through the controller: draw the 3 admin screens. The other 65 old admin screens are already covered by approved drawings. ' + (waitN ? 'These three wait for the owner\'s OK.' : 'The same day the owner accepted the checker\'s recommendation on these three without reading them, so they are provisional.') : 'Owner, 6 Dec: <i>"Let us finish visitor, guest host and supplier first."</i> These are the old screens of this person that had no approved drawing, each drawn from the shipped page.', ...apNote, 'Each screen is drawn from what the shipped page shows today (the files are named under each drawing), on the approved home it folds into and on its house layout (PR #8811). Nothing is added that the page does not do.', 'No approved home, tab or menu changes. No price is typed: a dashed slot marks a value read at runtime.', key === 'admin' ? 'Each screen is shown full, empty and "Couldn\'t read", at 390 and at 1280, light and dark. Admin is monochrome; in dark it carries no glow (the house dark standard). The frame is the approved admin one: five tabs (13 Nov), Focus | Full in the top bar (14 Nov), the 17 Nov regroup.' : 'Light and dark are shown for signed-in screens. Dark follows the house dark standard: the page is flat and only the top block carries the family glow. Public pages and link doors are light only today (K2.4). Guest screens wear the couple\'s theme, shown in two themes, and never the app glow.', 'Empty, failed-read and loading states follow the screen\'s layout board in PR #8811 unless a state is drawn here.')}<h3>${waitN ? 'Questions for the owner (yes or no)' : 'The questions, each with the checker\'s recommendation'}</h3>${qaNotes}`;
   const kind = waitN ? `${waitN} wait for OK` : `${ownN ? `${ownN} owner-approved · ` : ''}${provN} provisional`;
   return page({ file: `draw-${key}.html`, tabTitle: `${name}: old pages, drawn`, title: `${name}: the old pages, drawn`, kind, hub: key === 'guest',
     lede: waitN ? 'The screens behind this person\'s home that still wore the old design and had no approved drawing. Each is drawn on the home it folds into. For the owner\'s OK, screen by screen.' : 'The screens behind this person\'s home that still wore the old design and had no approved drawing. Each is drawn on the home it folds into. All are drawn. The 6 Dec approvals are provisional: the owner accepted the checker\'s recommendation without reading. Every screen says so, and from which drawing.',
     r0: [`${need.length} old screens of this person had no approved drawing when this set began.`, `${provN} are provisional: recommendation accepted, not yet reviewed by the owner. ${redrawN ? `${redrawN} frames differ from their answer and are marked to redraw. ` : ''}${waitN ? `${waitN} still wait for the owner's OK. ` : ''}${left.length} are still to draw.`, waitN && !mineN ? `${waitN} drawn here, each from the shipped page, on its approved home and house layout.` : `All ${on.length} are drawn: ${apN ? `${apN} have an older drawing (this set's frame is reference only) and ` : ''}${mineN} are drawn on this board, each question with the checker's recommendation.${ownN ? ` ${ownN} ${key === 'host' ? 'are owner-approved (batch 2)' : 'is the owner\'s own ruling (removed)'}.` : ''}`], target, today, notes });
 }
+
+// ───────── the public demos, drawn to the owner's rulings of 6 Dec (draw-demos.html) ─────────
+const DEMO_PARTS = [
+  ['demos-a.mjs', 'The Papic demo', 'Owner, 6 Dec, own words: <i>"i think papic demo is a good test experience. But the papic demo will give you 5 credits to test it out. register face tag, take a photo."</i> · <i>"photos will not be saved."</i> · <i>"all photos taken should be directly saved to your phone."</i> So: 5 demo credits, counted in credits. Setnayan keeps nothing. Each photo goes straight to the phone that took it as part of the shutter tap, with no save button. On an iPhone the phone\'s own share sheet opens and the person taps "Save Image" once; on Android and a computer the photo downloads at once. A failed save says so, with Try again.'],
+  ['demos-b.mjs', 'The sample event', 'Owner, 6 Dec, own words, on whether the public demos stay: <i>"stay but update it."</i> The sample moves into the public shell. Each persona opens what that person really sees today: the guest Event Hub as it is now, and for the couple the five-tab event. Everything still comes from the fixtures, never a table.'],
+  ['demos-c.mjs', 'The 3D plan demo', 'Owner, 6 Dec, own words: <i>"stay but update it."</i> The demo shows the 3D plan as it looks now. Its QR leg wears the shared token-landing look (W2).'],
+];
+const demoParts = [];
+for (const [file, title, ruling] of DEMO_PARTS) {
+  let screens = [];
+  if (fsd.existsSync(new URL(file, drawDir))) { try { screens = (await import(new URL(file, drawDir))).screens; } catch (e) { earlyProblems.push(`${file} does not load yet: ${String(e.message).slice(0, 80)}`); drawProblems.push(`${file} does not load: ${String(e.message).slice(0, 80)}`); } }
+  demoParts.push({ file, title, ruling, screens });
+}
+const DEMO_TAG = 'Drawn 6 Dec · awaiting owner OK';
+function demosBoard() {
+  const count = { screens: 0, frames: 0, questions: 0 };
+  const one = (s) => {
+    count.screens++;
+    const figs = s.frames.flatMap((fr) => { const fam = fr.fam || 'pub'; return (fam === 'hub' ? [false] : [false, true]).map((dark) => { count.frames++; return frame({ size: fr.size || 'p390', fam, dark, h: fr.h, title: `${fr.label}${fam === 'pub' && dark ? ' · dark' : ''}`, note: `<span class="warn">${DEMO_TAG}</span>${fam === 'pub' && dark ? '<br>Public pages are light only today. This shows the events family, for when dark is added.' : ''}` }, fr.fn(dark)); }); });
+    count.questions += (s.questions || []).length;
+    return `<article class="scr"><div class="flowhead"><h3>${esc(s.name)}</h3>${c(s.url)}<span class="warn">${DEMO_TAG}</span></div>${strip(figs)}
+<dl class="facts two">${s.kept?.length ? `<dt>Keeps</dt><dd>${li(s.kept)}</dd>` : ''}${s.removed?.length ? `<dt>Changes from today's code</dt><dd>${li(s.removed)}</dd>` : ''}${s.sources?.length ? `<dt>Read from the shipped page</dt><dd>${li(s.sources.map((x) => `<span class="mono">${esc(x)}</span>`))}</dd>` : ''}${s.questions?.length ? `<dt>Questions (yes or no)</dt><dd>${li(s.questions)}</dd>` : ''}</dl></article>`;
+  };
+  const parts = demoParts.filter((p) => p.screens.length);
+  const body = parts.map((p) => `<section class="sec"><h2>${esc(p.title)}</h2><p class="apfrom">${p.ruling}</p>${p.screens.map(one).join('')}</section>`).join('');
+  const missing = demoParts.filter((p) => !p.screens.length);
+  const target = `<div class="tal"><span><b>${count.screens}</b> screens</span><span><b>${count.frames}</b> frames, light and dark</span><span><b>${count.questions}</b> yes/no questions</span><span>none approved: every frame awaits the owner's OK</span></div>${body}${missing.length ? section('Not drawn yet', '', `<ul class="ul">${missing.map((p) => `<li>${esc(p.title)}</li>`).join('')}</ul>`) : ''}`;
+  const today = section('What exists today', 'From the audit\'s coverage search and report § 8.6.', `<div class="notes">${ul('None of these three demos had a drawing. The audit\'s coverage note reads "July homepage demo; no drawing".', 'The Papic demo already runs in the ruled order (consent, camera, register, shoot) and already keeps no photo on a server. Today it gives 3 shots, says "shots" in one place, and has a save button on each photo.', '<code>/sample</code> wears the old look: no shell, no page title piece, typed sizes. Its content comes from fixtures only.', '<code>/pa3d/try</code> and its QR leg <code>/3d_plan/demo/[token]</code> predate the current 3D plan and the shared token-landing look.', 'An older frame of the Papic phone leg sits on <a href="draw-guest.html">draw-guest.html</a>. It still draws a "Save" button and is marked to redraw; this board replaces it.')}</div>`);
+  const qs = parts.flatMap((p) => p.screens.flatMap((s) => (s.questions || []).map((q) => `<b>${esc(s.name)}:</b> ${q}`)));
+  const notes = `<h3>What this board is</h3>${ul('Owner, 6 Dec, through the controller: draw the public demos to the two rulings above each section. Fable draws, the owner OKs the drawing, then one build.', `Every frame is tagged "${DEMO_TAG}". Nothing here is approved.`, 'Each screen is drawn from the shipped page (the files are named under it), changed only where a ruling changes it. "Changes from today\'s code" lists those differences for the builder.', 'Approved pieces are copied, not redrawn: the public shell, the token-landing card, the guest Event Hub (1 Dec), the host\'s five tabs (1 and 3 Dec), the one Sheet.', 'Light and dark, at 390 and on a desktop. Public pages are light only in the app today (K2.4); their dark frames show the events family, which the house standard names for when dark is added: the page is flat and only the top block carries the glow.', 'The one typed number is the owner\'s own: 5 demo credits. It is drawn as a read value, because it stays in its one setting.', 'Drawn by three helper sessions, one part each. I looked over every frame on a contact sheet; I did not check each word against the code.')}<h3>Questions for the owner (yes or no)</h3>${qs.length ? ul(...qs) : '<p>None.</p>'}`;
+  return page({ file: 'draw-demos.html', tabTitle: 'Public demos, drawn', title: 'The public demos, drawn', kind: DEMO_TAG, hub: true,
+    lede: 'The three "try it" demos a visitor can open with no account: the Papic demo, the sample event and the 3D plan. The owner ruled on 6 Dec that all three stay and are updated. These are the drawings for that update, for the owner\'s OK.',
+    r0: ['Three public demos, none with a drawing. The sample event and the 3D plan demo still wear the old look.', 'The Papic demo gives 3 shots, not 5 credits, and has a save button on each photo. The sample opens older views than the ones people see today.', `${count.screens} screens drawn to the owner's rulings, ${count.frames} frames, each awaiting the owner's OK.`], target, today, notes });
+}
 export const drawBoards = DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name, fam]) => () => drawBoard(key, name, fam));
 
-export const boards = [index, oldBoard, ...drawBoards, visitor, guest, host, supplier, coordinator, admin, flows];
+export const boards = [index, oldBoard, ...drawBoards, demosBoard, visitor, guest, host, supplier, coordinator, admin, flows];

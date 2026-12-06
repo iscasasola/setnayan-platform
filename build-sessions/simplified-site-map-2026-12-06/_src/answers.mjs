@@ -33,7 +33,7 @@ export const ANSWERS = {
   '/papic/join/[token]': ['Yes. "Shoot from the Setnayan app" stays hidden until a store link is set.', 'Yes. A dead Papic link has no button; the wordmark goes home.'],
   '/[slug]/venue': ['Yes. "Make your avatar" hides for a reader with no personal key.'],
   '/live': ['Yes. The venue TV screen stays dark.'],
-  '/papic/demo/*': ['Yes. An expired Papic demo gets "Try it again", which opens the Papic demo on the front page.', 'open:'],
+  '/papic/demo/*': ['Yes. An expired Papic demo gets "Try it again", which opens the Papic demo on the front page.', 'owner:"all photos taken should be directly saved to your phone." There is no separate save button: every photo goes straight to the phone that took it, as part of the shutter tap. Setnayan keeps nothing.'],
   // host
   [H + 'activity']: ['No. Recent activity shows the category\'s name from the taxonomy, never the raw key in brackets.'],
   [H + 'clearance']: ['Yes. After "Close out the day" the sheet closes onto Today.'],
@@ -86,6 +86,7 @@ export const REDRAW = {
   [H + 'studio/guest-columns']: 'Guest columns are not drawn while the switch and the privacy control are off. When they come on, they belong under Hub.',
   '/pricing': 'Pricing names the first level "Free Event" (3 Dec ruling). The frame says "Free". By the owner\'s ruling of 6 Dec the quiz is removed, so the link "See what Setnayan does for you" goes too.',
   '/live': 'The venue TV screen stays dark. The frame is drawn light.',
+  '/papic/demo/*': 'The owner ruled that every photo saves straight to the phone on the shutter tap, with no Save button. This frame still draws "Save". The demo is drawn again, to the ruling, on draw-demos.html.',
   '/join/[eventId]/connect/confirm': '"This event QR is already assigned to someone" gets "Open my invitation". The frame has nothing to press.',
   '/admin/editorial-review/[editorialId]': 'A failed read gets "Try again". The "Couldn’t read" frame has no button.',
   '/admin/force-majeure/[flagId]': 'The page says "supplier" (a change order in the frame reads "Raised by vendor"), and an unreadable flag says "Couldn’t read this flag" in place, which is not drawn.',
@@ -98,5 +99,5 @@ export const REMOVED = {
 };
 /** Owner rulings of 6 Dec in their own words that a drawing now carries. The drawing itself stays provisional. */
 export const OWNER_SAID = {
-  '/papic/demo/*': 'Owner, 6 Dec, own words: "i think papic demo is a good test experience. But the papic demo will give you 5 credits to test it out. register face tag, take a photo." and "photos will not be saved." So the Papic demo stays, with 5 demo credits (the code says 3 today), counted in credits, and nothing is kept by Setnayan.',
+  '/papic/demo/*': 'Owner, 6 Dec, own words: "i think papic demo is a good test experience. But the papic demo will give you 5 credits to test it out. register face tag, take a photo.", "photos will not be saved." and "all photos taken should be directly saved to your phone." So the Papic demo stays, with 5 demo credits (the code says 3 today), counted in credits. Setnayan keeps nothing, and each photo goes straight to the phone that took it. The demo is drawn to this ruling on draw-demos.html.',
 };

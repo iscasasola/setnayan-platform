@@ -11,6 +11,14 @@ const { screens } = await import(path.resolve(file));
 const fam0 = path.basename(file).startsWith('supplier') ? 'sup' : path.basename(file).startsWith('guest') ? 'hub' : path.basename(file).startsWith('visitor') ? 'pub' : 'ev';
 let html = '';
 for (const s of screens) {
+  if (s.frames) {
+    // demos shape: frames: [{ label, size: 'p390'|'d1280', fam: 'pub'|'ev'|'sup'|'hub', fn: (dark) => html, h }]. Each is drawn light, then dark (hub: light only).
+    for (const k of ['url', 'name', 'sources']) if (!s[k]) throw new Error(`${s.url || '?'}: missing ${k}`);
+    const out = [];
+    for (const fr of s.frames) { const fam = fr.fam || 'pub'; for (const dark of fam === 'hub' ? [false] : [false, true]) out.push(frame({ size: fr.size || 'p390', fam, dark, title: `${fr.label}${fam === 'pub' && dark ? ' · dark' : ''}`, h: fr.h }, fr.fn(dark))); }
+    html += `<h3 style="margin:24px 0 4px">${s.name} <code>${s.url}</code></h3><div class="strip">${out.join('')}</div>`;
+    continue;
+  }
   for (const k of ['url', 'name', 'frame', 'sources']) if (!s[k]) throw new Error(`${s.url || '?'}: missing ${k}`);
   const f = s.fam || fam0;
   const frames = [frame({ size: 'p390', fam: f, title: s.name, h: s.h || 760 }, s.frame(false))];

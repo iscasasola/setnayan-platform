@@ -565,6 +565,14 @@ details.rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .slip{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:18px;display:flex;flex-direction:column;gap:4px}
 .slip .wm{font-weight:800;letter-spacing:.15em;font-size:13px;margin-bottom:8px}
 .slip .amt{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:4px 0 8px}
+/* Public pages in dark: light only today (K2.4). When dark is added the house standard names the EVENTS family, with the glow
+   on the hero's text block or, on a page with no hero, on its top block (.band). These are the events dark values of css.mjs. */
+.app.pub.dark{--page:#121110;--card:#1C1A16;--tile:#26231E;--wash:#302C26;--ink:#F7F4EE;--ink2:#D2CCC1;--ink3:#A49E93;--line:rgb(247 244 238/.16);
+  --acc:#EE8456;--on-acc:#1A120C;--acc-word:#F2A07D;--link:#9DB2CE;--ok:#6FCF97;--warn:#F0B45A;--danger:#F2817A;
+  --sec:#302C26;--scrim:rgb(0 0 0/.55);--glass:rgb(28 26 22/.9);--shadow:none;
+  --glow:radial-gradient(120% 95% at 88% -8%,rgb(238 132 86/.4) 0%,rgb(238 132 86/0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(203 167 102/.16) 0%,rgb(203 167 102/0) 60%)}
+.app.pub.dark .hero{background:var(--glow),var(--card);border:1px solid var(--line)}
+.app.pub.dark .signin{color:var(--ink)}
 .slip.paper{background:#fff;color:#1f1f1f;border-color:#c9c9c9;border-radius:0;--ink3:#666;--line:#d9d9d9}
 </style></head><body><div class="wrap">
 <a class="crumb" href="index.html">← Simplified site map · 6 Dec 2026</a>

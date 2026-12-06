@@ -22,12 +22,17 @@
 > - **Batch 2:** five hub and guest pages, "as drawn". Tagged "Approved 6 Dec".
 > - **D-M7:** one Documents page.
 > - ***"remove pricing quiz"***: `/pricing/plan` is removed and forwards 301 to `/pricing`. Its frames are off the visitor board.
-> - **The Papic demo stays:** *"5 credits to test it out. register face tag, take a photo."* and *"photos will not be saved."*
->   This answers D-P3 for Papic only; `/pa3d/try` and `/sample` stay open.
+> - **The Papic demo stays:** *"5 credits to test it out. register face tag, take a photo."* · *"photos will not be saved."* ·
+>   *"all photos taken should be directly saved to your phone."* Setnayan keeps nothing; each photo goes straight to the phone that
+>   took it, with no save button.
+> - **D-P3, *"stay but update it."*** Every public demo stays. The sample event and the 3D plan demo move to the current look and product.
+>
+> **New board, `draw-demos.html`:** the Papic demo, the sample event and the 3D plan demo, drawn to those rulings. Every frame is tagged
+> "Drawn 6 Dec · awaiting owner OK". Nothing on it is approved.
 >
 > In numbers: all 182 old pages have a drawing or a ruling. 104 were approved before 6 Dec and are unchanged. 6 are the owner's own
 > (the 5 pages of batch 2 and the removed quiz). 72 are provisional: 21 from older drawings and 51 names from this set's drawings
-> (50 screens; Appendix C names one twice). Nine frames differ from their answer; they are marked "Redraw to the answer" and are not redrawn.
+> (50 screens; Appendix C names one twice). Ten frames differ from their answer; they are marked "Redraw to the answer" and are not redrawn.
 > Also from the owner that day: *"Remember the background for dark mode has a theme."*
 
 Open the five `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
@@ -39,10 +44,10 @@ Every board has one switch: **Target · Today · Notes**.
 |---|---|---|---|---|---|---|
 | `draw-supplier.html` | 7 | 0 | 1 | 6 | 0 | 9 of 9 |
 | `draw-host.html` | 39 | 5 (batch 2) | 20 | 14 | 3 | 23 of 23 |
-| `draw-guest.html` | 11 | 0 | 0 | 11 | 2 | 9 of 10, 1 open |
+| `draw-guest.html` | 11 | 0 | 0 | 11 | 3 | 9, and 1 answered by the owner |
 | `draw-visitor.html` | 17 | 1 (the quiz, removed) | 0 | 16 | 1 | 10 of 10 |
 | `draw-admin.html` | 3 | 0 | 0 | 3 | 3 | 15 of 15 |
-| All | 77 | 6 | 21 | 50 | 9 | 66 of 67, 1 open |
+| All | 77 | 6 | 21 | 50 | 10 | 66, and 1 answered by the owner |
 
 Every question on the boards shows the **checker's recommendation** from report § 8.6. The owner accepted these without reading
 them, so none is a reviewed answer. The questions were 95: the 26 screens with older drawings lost theirs (40), D-M7 answered one, and
@@ -51,10 +56,9 @@ one line on `/our-story` was a note, not a question. That left 53 on the first f
 - **`/pricing/plan` is removed** (owner, own words: *"remove pricing quiz"*). It forwards 301 to `/pricing`. Its frames are taken off
   `draw-visitor.html`, and its two questions (the three-question quiz and the old-way block) are superseded and no longer counted.
   The `/pricing` frame still draws the link "See what Setnayan does for you"; that link goes too, and the frame is already marked to redraw.
-- **The Papic demo stays** (owner, own words). On `draw-guest.html` the demo screen reads **5 demo credits** (the code says 3 today;
-  the number stays read from its one setting), always "credits", never "shots", and nothing says the photos are saved to Setnayan.
-  **One question is open for the owner:** the phone's save-to-phone button is left as drawn. If "not saved" means the visitor cannot keep
-  the photo either, that button goes.
+- **The Papic demo stays** (owner, own words). Its older frame on `draw-guest.html` reads 5 demo credits but still draws a "Save"
+  button, so it is marked "Redraw to the answer". The owner answered the save question: *"all photos taken should be directly saved
+  to your phone."* The demo is drawn again, to the rulings, on `draw-demos.html`.
 - **Three recommendations say "read from the live setting (W5), not assumed"** (the guest gift page switch, the live-stream switch, the old
   six-step wizard flag). They are shown as that; nothing is decided by the drawing.
 
@@ -71,7 +75,7 @@ one line on `/our-story` was a note, not a question. That left 53 on the first f
 Each of these is tagged **"Provisional · recommendation accepted, not yet reviewed by the owner"** on its board, and each question
 shows the checker's recommendation. The frames were not changed.
 
-**Nine frames differ from their answer.** Each is marked "Redraw to the answer" and is **not redrawn**. None should be redrawn until
+**Ten frames differ from their answer.** Each is marked "Redraw to the answer" and is **not redrawn**. None should be redrawn until
 the owner has read the recommendation:
 
 | Screen | The checker's recommendation |
@@ -85,6 +89,7 @@ the owner has read the recommendation:
 | Editorial review `/admin/editorial-review/[editorialId]` | A failed read gets "Try again" (the "Couldn't read" frame has no button) |
 | Dispute `/admin/force-majeure/[flagId]` | Says "supplier", never the stored "vendor" (a change order in the frame reads "Raised by vendor"); an unreadable flag says "Couldn't read this flag" in place (not drawn) |
 | Screens map `/admin/ugat/map` | Named "Screens map" and shows every entity type in the code, grouped (the frame is titled "Entity map" and draws nine) |
+| Papic live demo `/papic/demo/*` | The owner's own ruling, not a recommendation: every photo saves straight to the phone, with no Save button (the frame draws "Save"). Drawn again on `draw-demos.html` |
 
 The controller's count was six; the three admin frames are marked too, because their answers also differ from what is drawn.
 I did not check every other answer against its frame.
@@ -183,6 +188,7 @@ Every dark frame on the four boards was measured in Chromium: the page colour, a
 | Board | Shows | Illustrates |
 |---|---|---|
 | `draw-supplier.html` · `draw-host.html` · `draw-guest.html` · `draw-visitor.html` · `draw-admin.html` | **The new drawings.** Every old screen of that person that had no approved drawing, drawn from the shipped page on its approved home, with what it keeps, what it removes, its sources and its questions. | § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
+| `draw-demos.html` | **The public demos, drawn to the owner's rulings of 6 Dec:** the Papic demo, the sample event and the 3D plan demo, at 390 and desktop, light and dark. Awaiting the owner's OK. | D-P3 · W2 |
 | `old-pages.html` | **The full list.** Every screen that still wears the old design (report Appendix C, 182 screens), by person, then by the approved home it folds into. Each row: the address, what it is, the tab it folds into and how it opens, the house template and layout it moves onto, and whether an approved drawing already shows it. A filter shows one person. | § 8.0 · § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
 | `index.html` | Six people, each with the approved drawing of their home, the drawing's path and approval date, and how many addresses map onto it. Then the § 8.3 before and after. | § 8.1 · § 8.3 · W1 (D-W1) · W3 (D-W3) |
 | `visitor.html` | The approved front page (20 Nov), small and tagged Done; then the public pages still old; then the forwards. All 89 public rows. | § 8.1 Visitor · W3 · W8 (D-W8) · D-F1, D-F2, D-F3, D-M1, D-M2 |
@@ -258,7 +264,7 @@ the "Their event" door (its 21 Nov drawing awaits a verdict); a photographer's s
 
 ## Checked
 
-In Chromium (Playwright), all fourteen boards, all three views, at 320 · 375 · 768 · 1280, light and dark: no sideways page scroll, nothing
+In Chromium (Playwright), all fifteen boards, all three views, at 320 · 375 · 768 · 1280, light and dark: no sideways page scroll, nothing
 wider than the screen outside a frame strip, no console error, no outside request. Not checked: a real phone, Safari, Firefox.
 
 ## Found while doing this, said plainly
@@ -295,7 +301,8 @@ wider than the screen outside a frame strip, no console error, no outside reques
 | Q-F4 password | 24 Nov: Google · Apple · "Use email" with a password |
 | Q-F6 quote amount | 21 Nov: quotes are built from service cards |
 | The pricing quiz `/pricing/plan` | 6 Dec, owner's own words, "remove pricing quiz": removed; forwards 301 to `/pricing` |
-| The Papic demo (D-P3, Papic only) | 6 Dec, owner's own words: it stays, with 5 demo credits; its photos are not saved |
+| The Papic demo | 6 Dec, owner's own words: it stays, with 5 demo credits. Setnayan keeps nothing; each photo goes straight to the phone that took it, with no save button |
+| Q-V2 the public demos (D-P3) | 6 Dec, owner's own words, "stay but update it.": every public demo stays; the sample event and the 3D plan demo move to the current look and product |
 | Q-H5 one Documents page (D-M7) | 6 Dec: yes. Contracts, paperwork and orders are sections of Documents; each old address forwards there |
 
 ## Provisional: recommendations accepted on 6 Dec, not yet reviewed by the owner
@@ -315,8 +322,6 @@ to read first.
 
 ## Questions still open (yes or no)
 
-- **Q-V2.** D-P3 is answered for Papic only (owner, 6 Dec: the Papic demo stays). Still open: do `/sample` and `/pa3d/try` stay?
-- **Papic demo, save to phone.** If "photos will not be saved" means the visitor cannot keep the photo either, the phone's save button goes. Yes or no.
 - **Q-V4.** `/papic` and `/pa3d` stay as pages under Features. Yes?
 - **Q-G2.** The venue screens (`/live`, `/live/screen`, `/wall/[eventId]`) stay outside the one link. Yes?
 - **Q-G4.** W1 would open seat, venue and E-Gifts as sheets over the Event Hub. Nothing approved does that today. Draw it? Yes or no.
@@ -334,5 +339,5 @@ to read first.
 **182 drawn · owner-approved: batch 2, D-M7 and the pricing quiz removal · the rest provisional.** The home designs shown here were
 approved before this set, and so were 104 of the old pages. Batch 2, D-M7, the pricing quiz removal and the Papic demo ruling are the
 owner's own words of 6 Dec. The other 72 old-page drawings are provisional: recommendation accepted, not yet reviewed by the owner.
-Still open: the owner's own review (report § 8.7), the Papic save-to-phone question, nine frames to redraw to their answer once
-reviewed, and the owner's yes on the address map, the forwards and each D-W line.
+Still open: the owner's own review (report § 8.7), the owner's OK on the public demos drawn on `draw-demos.html`, ten frames to
+redraw to their answer once reviewed, and the owner's yes on the address map, the forwards and each D-W line.

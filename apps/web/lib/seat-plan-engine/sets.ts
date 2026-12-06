@@ -357,6 +357,40 @@ export function growEndOfFirst(ordered: ReadonlyArray<PiecePose>): FreeEnd {
   return near(plus) <= near(minus) ? 1 : -1;
 }
 
+/**
+ * 🔁 A SERPENTINE FLIPS (owner 6 Dec 2026: *"serpentine can flip its orientation since it has a curve and we can choose to
+ * flip it"*). The whole set is MIRRORED across the line through its two free ends, so the ends stay where they are and
+ * the curve bulges the other way: a Curve opens to the other side, an S-curve becomes its mirror. One piece flips across
+ * the line through its own two tips, in place. Each piece is symmetric about its own axis, so its mirror is a piece again:
+ * its centre is reflected and its axis is reflected (`rot' = 2θ − rot + 180`); its chairs go with it. Flipping twice is
+ * the set as it was. A closed ring (its ends meet) has no line to flip across and is returned as it is.
+ */
+export function serpentineFlipPoses(ordered: ReadonlyArray<PiecePose>): PiecePose[] {
+  if (ordered.length === 0) return [];
+  const first = ordered[0]!;
+  const last = ordered[ordered.length - 1]!;
+  let a: { x: number; y: number };
+  let b: { x: number; y: number };
+  if (ordered.length === 1) [a, b] = pieceEnds(first);
+  else {
+    const ef = pieceEnds(first);
+    a = growEndOfFirst(ordered) === 1 ? ef[1] : ef[0]; // the first piece's end that meets nothing
+    const el = pieceEnds(last);
+    b = freeEndOfLast(ordered) === 1 ? el[0] : el[1];
+  }
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 1e-6) return ordered.map((p) => ({ ...p }));
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  const thetaDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
+  return ordered.map((p) => {
+    const dx = p.x - a.x;
+    const dy = p.y - a.y;
+    const t = dx * ux + dy * uy;
+    return { x: a.x + 2 * t * ux - dx, y: a.y + 2 * t * uy - dy, rot: norm360(2 * thetaDeg - p.rot + 180), scale: p.scale };
+  });
+}
+
 /** Curve or S-curve, read from the first joint of an ordered chain (null for one piece: there is no bend yet). */
 export function serpentineBendOf(ordered: ReadonlyArray<PiecePose>): SerpentineBend | null {
   if (ordered.length < 2) return null;

@@ -20,7 +20,7 @@ const head = (word, count = '', end = '') =>
 const lead = (icon) => `<span style="flex:none;display:grid;place-items:center;width:24px">${ic(icon, 22)}</span>`;
 /** A row whose title may run to two lines (a to-do reads in full). */
 const wrow = ({ t, s = '', icon = '', e = '', chev = false }) =>
-  `<div class="row">${icon ? lead(icon) : ''}<div class="t"><b style="white-space:normal">${t}</b>${s ? `<span>${s}</span>` : ''}</div>${e ? `<div class="e">${e}</div>` : ''}${chev ? ic('chevron-right', 18) : ''}</div>`;
+  `<div class="row">${icon ? lead(icon) : ''}<div class="t"><b style="white-space:normal">${t}</b>${s ? `<span style="white-space:normal">${s}</span>` : ''}</div>${e ? `<div class="e">${e}</div>` : ''}${chev ? ic('chevron-right', 18) : ''}</div>`;
 const trash = (word) => a(ib('trash-2'), K.remove(word), 'aria-label="Remove"');
 const frow = (label, answer, small = '') => `<div class="frow"><div class="l">${label}${small ? `<small>${small}</small>` : ''}</div>${answer}</div>`;
 const ans = (word) => `<span class="ans">${word}</span>`;
@@ -87,7 +87,7 @@ const needs = K.list('h-today-needs', [
 
 const alsoHere = rows(
   a(row({ t: 'Documents', s: 'Paperwork · Supplier contracts · Your services', chev: true }), K.open('h-documents')),
-  a(row({ t: 'Recent activity', s: 'Guests, suppliers, orders and the schedule, newest first', chev: true }), K.open('h-today-activity')),
+  a(row({ t: 'Recent activity', s: 'What changed, newest first', chev: true }), K.open('h-today-activity')),
   a(row({ t: 'Close out the day', s: 'Opens on the day itself', chev: true }), K.open('h-today-clearance')),
   a(row({ t: 'Refer a couple', s: 'Shown while the referral program is on', chev: true }), K.open('h-today-refer')),
   a(row({ t: 'Nikah essentials', s: 'Shown only on a Muslim wedding', chev: true }), K.open('h-today-nikah')),
@@ -228,10 +228,10 @@ ${head('Your expenses', K.count('h-today-bl-exp'), `<span class="q">${php(expTot
 ${K.list('h-today-bl-exp', EXP.map(expRow), { emptyWord: 'No expenses yet.' })}
 ${K.tpl('h-today-exptpl', K.item(`<div class="row"><div class="t"><b>{{v}}</b><span>Your expense · added just now</span></div>${trash('Expense deleted')}</div>`))}`, true)}
 ${view('h-today-bv', 'By category', `<div class="lab">Where the money goes</div>
-${rows(...CATS.map((c) => row({ t: c.cat, s: c.line, eb: php(c.amt), e: share(c.amt) })), row({ t: 'Setnayan', s: '2 purchases · paid in full', eb: K.price() }))}
+${rows(...CATS.map((c) => wrow({ t: c.cat, s: c.line, e: `<b>${php(c.amt)}</b>${share(c.amt)}` })), row({ t: 'Setnayan', s: '2 purchases · paid in full', eb: K.price() }))}
 ${step('h-today-bcat', 1, `<div class="rowf">${q('Nothing booked yet in the other categories.')}<span class="sp"></span>${link('Show them', K.next('h-today-bcat', 2))}</div>`)}
 ${step('h-today-bcat', 2, `${rows(
-    a(row({ t: 'Florist', s: 'Hardin Florals sent a quote · not booked', eb: php(68000), chev: true }), K.go('host:Suppliers')),
+    a(row({ t: 'Florist', s: 'Hardin Florals · quote in', eb: php(68000), chev: true }), K.go('host:Suppliers')),
     a(row({ t: 'Hair and makeup', s: 'Nothing booked yet', chev: true }), K.go('host:Suppliers')),
     a(row({ t: 'Host and emcee', s: 'Nothing booked yet', chev: true }), K.go('host:Suppliers')),
   )}<div class="rowf"><span class="sp"></span>${link('Hide them', K.next('h-today-bcat', 1))}</div>`)}`)}
@@ -340,7 +340,7 @@ const chSheets = CH.map((c, i) => ({
   id: `h-today-sched-ch-${i}`, kind: 'sheet', tab: 'Today', title: c.n,
   body: `${q(`${K.count(`h-today-mom-${i}`)} moments · ${supWord(c).toLowerCase()}`)}
 <div class="card rows">
-${a(frow('Time', ans(c.t ? `${c.t}${c.end ? ` – ${c.end} · ${span(c.t, c.end)}` : ''}` : 'Not set')), K.open('h-today-sched-time'))}
+${a(frow('Time', ans(c.t ? `${c.t}${c.end ? ` – ${c.end}` : ''}` : 'Not set'), c.t && c.end ? span(c.t, c.end) : ''), K.open('h-today-sched-time'))}
 ${frow('Venue', K.select({ id: `h-today-chv-${i}`, options: [S.venue, 'Not set'], on: c.t ? S.venue : 'Not set' }))}
 </div>
 <div class="lab">Event</div>
@@ -366,8 +366,7 @@ ${rows(...[...new Set(CH.flatMap((c) => c.sup))].map((n) => row({ t: n, s: CH.fi
 const schedAdd = {
   id: 'h-today-sched-add', kind: 'sheet', tab: 'Today', title: 'Add a chapter',
   body: `${K.input({ id: 'h-today-sched-what', label: 'What', placeholder: 'Cocktail hour', enter: 'h-today-sched-go' })}
-<div class="g2">${pick('Date', 'h-today-sched-date', [`${S.date} · the day`, 'Fri, Dec 11, 2026', 'Thu, Dec 10, 2026'])}${pick('Venue', 'h-today-sched-venue', [S.venue, 'Not set'])}</div>
-<div class="card pad">${kv('Starts', 'Not set')}${kv('Ends', 'Not set')}</div>
+<div class="card rows">${frow('Date', K.select({ id: 'h-today-sched-date', options: [`${S.dateShort} · the day`, 'Fri, Dec 11', 'Thu, Dec 10'] }))}${frow('Venue', K.select({ id: 'h-today-sched-venue', options: [S.venue, 'Not set'] }))}${frow('Starts', '<b>Not set</b>')}${frow('Ends', '<b>Not set</b>')}</div>
 ${q('A new chapter waits under “Time not set”. Press its Set time and it moves into time order.')}`,
   footer: a(btn('Add chapter', { icon: 'plus', rank: 'main', cls: 'cta' }), 'id="h-today-sched-go"', K.add('h-today-sched-notime', 'h-today-sched-what', 'h-today-sched-tpl'), 'data-at="end"', K.toast('Chapter added', { then: 'close' })),
 };
@@ -383,17 +382,17 @@ const activity = {
   id: 'h-today-activity', kind: 'sheet', tab: 'Today', title: 'Recent activity',
   body: `<div class="lab">Today</div>
 ${rows(
-    a(row({ t: `${S.guests[2].n} added · confirmed attending`, s: '2h ago', chev: true }), K.go('host:Guests')),
-    a(row({ t: 'Supplier added · Hardin Florals (florist)', s: '5h ago', chev: true }), K.go('host:Suppliers')),
+    a(wrow({ t: `${S.guests[2].n} added · confirmed attending`, s: '2h ago', chev: true }), K.go('host:Guests')),
+    a(wrow({ t: 'Supplier added · Hardin Florals (florist)', s: '5h ago', chev: true }), K.go('host:Suppliers')),
   )}
 <div class="lab">Yesterday</div>
 ${rows(
-    a(row({ t: `Order placed · ${PLAN} · ${K.price()}`, s: '1d ago', chev: true }), K.open('h-documents')),
-    a(row({ t: 'Schedule added · First dance', s: '1d ago', chev: true }), K.open('h-today-schedule')),
-    a(row({ t: `${S.guests[6].n} added · awaiting RSVP`, s: '1d ago', chev: true }), K.go('host:Guests')),
+    a(wrow({ t: `Order placed · ${PLAN} · ${K.price()}`, s: '1d ago', chev: true }), K.open('h-documents')),
+    a(wrow({ t: 'Schedule added · First dance', s: '1d ago', chev: true }), K.open('h-today-schedule')),
+    a(wrow({ t: `${S.guests[6].n} added · awaiting RSVP`, s: '1d ago', chev: true }), K.go('host:Guests')),
   )}
 <div class="lab">3 days ago</div>
-${rows(a(row({ t: `Supplier added · ${B[0].n} (catering)`, s: '3d ago', chev: true }), K.go('host:Suppliers')))}`,
+${rows(a(wrow({ t: `Supplier added · ${B[0].n} (catering)`, s: '3d ago', chev: true }), K.go('host:Suppliers')))}`,
 };
 const clearance = {
   id: 'h-today-clearance', kind: 'sheet', tab: 'Today', title: 'Close out the day',
@@ -427,11 +426,11 @@ ${head('Paperwork', '', `<span class="q">Anchored to ${S.date}</span>`)}
 ${rows(a(row({ t: 'Your civil wedding', s: 'What to expect', chev: true }), K.open('h-today-doc-rite')))}
 ${K.list('h-today-doc-paper', DOCS.map((d, i) => K.item(a(row({ t: d.n, s: `Complete by ${d.by}`, e: `<span class="st ${d.tone}" id="h-today-pst-${i}">${d.s}</span>`, chev: true }), K.open(`h-today-doc-paper-${i}`)))), { emptyWord: 'No paperwork to track yet.' })}
 ${head('Supplier contracts')}
-${K.list('h-today-doc-con', CONTRACTS.map((c, i) => K.item(a(row({ t: c.n, s: `From ${c.from} · ${c.date}`, e: st('Visible to couple', 'ok'), chev: true }), K.open(`h-today-doc-con-${i}`)))), { emptyWord: 'No contracts yet.' })}
+${K.list('h-today-doc-con', CONTRACTS.map((c, i) => K.item(a(row({ t: c.n, s: `From ${c.from}`, e: `${st('Visible to couple', 'ok')}<br>${c.date}`, chev: true }), K.open(`h-today-doc-con-${i}`)))), { emptyWord: 'No contracts yet.' })}
 ${head('Your services (orders)')}
 ${K.list('h-today-doc-ord', [
     K.item(a(row({ t: PLAN, s: 'Your plan on this event', e: st('Active', 'ok'), chev: true }), K.open('h-today-plan'))),
-    ...ORDERS.map((o, i) => K.item(a(row({ t: o.n, s: `${K.price()} incl. VAT · ${o.date}`, e: `<span class="st ${o.tone}" id="h-today-ost-${i}">${o.s}</span>`, chev: true }), K.open(`h-today-doc-ord-${i}`)))),
+    ...ORDERS.map((o, i) => K.item(a(row({ t: o.n, s: `${K.price()} incl. VAT`, e: `<span class="st ${o.tone}" id="h-today-ost-${i}">${o.s}</span><br>${o.date}`, chev: true }), K.open(`h-today-doc-ord-${i}`)))),
   ], { emptyWord: 'No orders yet.' })}
 ${K.tpl('h-today-doc-ord-tpl', K.item(`<div class="row"><div class="t"><b>{{v}}</b><span>Custom quote · requested today</span></div><div class="e">${st('Submitted', 'warn')}</div>${trash('Order cancelled.')}</div>`))}`,
   footer: main('New order', 'plus', K.open('h-today-order-new')),
@@ -499,7 +498,7 @@ ${essential('Imam / qadi', 'Add the imam or qadi who will solemnize the nikah.',
 ${K.area({ id: 'h-today-nikah-mahr', label: 'Mahr: the gift to the bride', placeholder: 'It can be money, gold, or something symbolic', rows: 2 })}
 ${q('The mahr is the bride’s alone. Setnayan never charges or processes it. This is just your private record.')}
 ${pick('Walima seating', 'h-today-nikah-seat', ['Mixed seating (most common)', 'Separate men’s and women’s sections', 'Separate spaces / halls'])}
-${rows(a(row({ t: 'Set a guest modesty note in your Mood Board', chev: true }), K.open('h-tools')))}`,
+${rows(a(wrow({ t: 'Set a guest modesty note in your Mood Board', chev: true }), K.open('h-tools')))}`,
   footer: main('Save Nikah details', 'circle-check', K.toast('Nikah details saved', { then: 'close' })),
 };
 const refer = {

@@ -170,7 +170,7 @@ const guestSheet = (g) => {
         frow('Group', K.select({ id: `h-guests-group-${g.i}`, options: ['No group', 'Family', 'Friends', 'Work'], on: g.role ? 'Friends' : 'Family' })),
       ) +
       lab('Seat plan') +
-      card(frow('Table', K.select({ id: `h-guests-table-${g.i}`, options: PLACES, on: g.table || 'Not seated', views: g.seat }), 'Seats moves them as soon as you choose')) +
+      card(frow('Table', K.select({ id: `h-guests-table-${g.i}`, options: PLACES, on: g.table || 'Not seated', views: g.seat }), 'Seats follows this choice')) +
       lab('Additional guests') +
       card(
         K.sw({ label: 'Brings a +1', sub: g.plus ? `Their +1 · ${g.plus}` : 'None · a +1 brings no one', on: Boolean(g.plus) }),
@@ -841,7 +841,7 @@ export const panels = [
         { emptyWord: 'That name isn’t a guest on this event’s list.' },
       ) +
       lab('Suppliers’ scans') +
-      rows(row({ t: '#014 · Ana Reyes', s: 'Photo booth · Studio Uno · QR · 5:42 PM' }), row({ t: '#015 · Daniel Ramos', s: 'Ready · not collected yet · Print station · Tag' })),
+      rows(row({ t: 'No. 14 · Ana Reyes', s: 'Photo booth · Studio Uno · QR · 5:42 PM' }), row({ t: 'No. 15 · Daniel Ramos', s: 'Ready · not collected yet · Print station · Tag' })),
   },
   {
     id: 'h-guests-tea',

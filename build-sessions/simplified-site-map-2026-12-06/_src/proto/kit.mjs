@@ -93,5 +93,22 @@ export const SAMPLE = {
     { n: 'Lente Co.', cat: 'Photo &amp; Video', s: 'In your list' },
     { n: 'Tinig Strings', cat: 'Music', s: 'Booked', agreed: 48000, paid: 48000 },
   ],
+  // The supplier side of the same world: the shop that the supplier console belongs to, and its clients.
+  shop: { n: 'Lira Catering', cat: 'Catering', city: 'Quezon City', owner: 'Lira Mendoza', plan: 'Pro', verified: true,
+    clients: [
+      { n: 'Carmina &amp; Paolo', type: 'Wedding', date: 'Sat, Dec 12, 2026', s: 'Booked', service: 'Filipino buffet', agreed: 280000, paid: 140000 },
+      { n: 'Ana &amp; Miguel', type: 'Wedding', date: 'Sat, Mar 13, 2027', s: 'Asked', service: 'Filipino buffet' },
+      { n: 'Lim family', type: 'Debut', date: 'Sat, Jan 9, 2027', s: 'Booked', service: 'Cocktail spread', agreed: 96000, paid: 30000 },
+      { n: 'Reyes family', type: 'Baptism', date: 'Sun, Jan 17, 2027', s: 'Quote sent', service: 'Merienda table', quote: 42000 },
+      { n: 'Dela Cruz family', type: 'Birthday', date: 'Sat, Nov 28, 2026', s: 'Done', service: 'Filipino buffet', agreed: 64000, paid: 64000 },
+    ],
+    cards: [
+      { n: 'Filipino buffet', s: 'Online', inquiries: 6 },
+      { n: 'Cocktail spread', s: 'Online', inquiries: 2 },
+      { n: 'Merienda table', s: 'Online', inquiries: 1 },
+      { n: 'Lechon carving station', s: 'Offline', inquiries: 0 },
+    ],
+    team: [['Lira Mendoza', 'Owner'], ['Jun Ramos', 'Shop Manager'], ['Tess Lim', 'Account Manager']],
+  },
   schedule: [['2:30 PM', 'Guests arrive'], ['3:00 PM', 'Ceremony'], ['4:30 PM', 'Photos'], ['5:00 PM', 'Reception'], ['7:30 PM', 'First dance']],
 };

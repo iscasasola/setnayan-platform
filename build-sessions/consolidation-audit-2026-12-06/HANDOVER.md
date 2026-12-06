@@ -1,0 +1,88 @@
+# HANDOVER: tonight's fix run (6 Dec 2026), kept current by the controller
+
+> If this account runs out (the owner said: at 98%, document everything and move to a new account), a fresh session
+> starts here. Read this file, then `CLAUDE.md`, then report.md § 9 in this folder. Nothing below needs the owner
+> again: every decision is recorded with the owner's words.
+
+## Who is who
+
+| Session | Job | State |
+|---|---|---|
+| `session_015BPJzjVw1xUQEBTBTBng9P` | **Controller** (this one): consolidation audit #8809, runs tonight's builders, never merges by hand | running |
+| `session_015BPJzjfeAXjaorLYFogj5n` | **Builder A**: suppliers and payments, PRs A1 → A4, go live by auto-merge | started 17:28 UTC |
+| `session_015BPJzh58hcPjFEGoUBZDFR` | **Builder B**: guests, public pages, rulings, admin menu, PRs B1 → B5, go live by auto-merge | started 17:28 UTC |
+| `session_015BPJzhuPbMw9PitgaLDqAi` | **#8833 builder**: event dashboard pages open on top. HELD (draft, do-not-auto-merge) | dark-mode and Hub-door fixes, then the 9 views on the same branch |
+| `session_015BPJzjph8AonRQi61oXzrL` | **Fable**: the prototype on #8813 (never merge) | out of Fable usage until 9 Dec 22:00 UTC; scheduled task `trig_01S1nvLp13k8DdPGWA5xRPEi` wakes it at 22:10 UTC |
+
+**Going live works like this.** A ready PR with no `do-not-auto-merge` label gets auto-merge armed by `.github/workflows/auto-merge.yml`. It merges with a merge commit once every required check passes. `deploy-prod.yml` publishes merged `main` at :07 every 2 hours (`workflow_dispatch` publishes at once). A change is live when `curl -sL https://setnayan.com/api/health` shows its commit.
+
+## Owner rulings tonight (6 Dec, in the controller session, own words or chosen options)
+
+1. "I will leave you to handling these bugs … fix them all and go live", with no questions.
+2. The budget: first "we have 36% to spend", then "let us do local builds … we can deplete all% tonight. if you hit 98% document everything and we transfer to a new account".
+3. **#8833 (event dashboard panels): "Fix, preview, hold".** Fix dark mode and the Hub → Event services door, push `preview/event-dashboard-panels` for the owner, and do NOT go live until the owner walks it. The controller pushes the preview branch.
+4. **"To pay" is one number.** Both the event's Today and its Suppliers tab read `resolveEventMoney` stillOwed, so it counts every payment due.
+5. **A logged payment waits for the supplier's confirm.** The host sees "Logged · waiting for <supplier> to confirm". After the supplier confirms, both sides see Paid.
+6. **Forwards allowed:** `/[slug]/find-my-table` → `/[slug]/find-seat`, and `/waitlist` → `/start` (301, one hop).
+7. Earlier: wait for Fable for all drawings; no other model draws ("Wait for Fable").
+8. Earlier rulings in report § 8.6: the pricing quiz is removed; the Papic demo has 5 shared credits, photos go straight to the phone, and there is no pop-up.
+
+## The fix list and who has it
+
+| # | Fix | Builder · PR | Goes live? |
+|---|---|---|---|
+| 1 | Shop "not verified" line names the booking fee to hosts: remove it | A1 | yes |
+| 2 | Supplier email "open the chat" lands on the client list | A1 | yes |
+| 3 | Supplier notifications and stub chains: one hop; retire 10 stub builders | A1 | yes |
+| 6 | Stub `loading.tsx` flashes a skeleton before the redirect | A1 | yes |
+| 18 | Manpower link still in `lib/vendor-service-tools.ts` | A1 | yes |
+| 11, 12 | Payment logged vs confirmed; one "to pay" (rulings 4 and 5) | A2 | yes |
+| 19c | Every email and notification link built by `lib/routes.ts`, plus a guard | A3 | yes |
+| 19b (supplier) | Full / empty / "Couldn't read" on every supplier loader | A4 | yes |
+| 7 | One shared ErrorState for expired links (5 places) | B1 | yes |
+| 8 | "Open my invitation" on guest dead ends; find-my-table and /waitlist forwards | B1 | yes |
+| 4 | Event Hub editor Plus vs Pro lock agrees (`lib/event-plans.ts`); no forwards | B1 | yes |
+| 13 | Pricing quiz removed, `/pricing/plan` → `/pricing` | B2 | yes |
+| 14 | Papic demo: 5 credits, the word "credits", no pop-up, saves to phone (NOT the camera rebuild) | B2 | yes |
+| 5 | Redirects: no tree dumped on the homepage, non-admin 307 → 301, two-hop chains collapsed | B3 | yes |
+| 15 | Admin has one menu (`lib/admin/admin-pages.ts`); retire `admin-nav-groups.tsx` | B3 | yes |
+| 16 | One price reader (fold `_feature-price.ts` into `lib/v2-catalog.ts`) | B3 | yes |
+| 17 | "Patiktok" left in the Alaala copy | B3 | yes |
+| 19a | One redirect list (`lib/legacy-redirects.ts`) and a guard | B4 | yes |
+| 19b (guest) | Full / empty / "Couldn't read" on guest and public loaders | B5 | yes |
+| 9, 10 | Dark mode on panels; Hub → Event services door | #8833 builder | **held** (preview only) |
+| — | 9 event views inside their tabs | #8833 builder, same branch | **held** |
+
+**Not started, and why:**
+- **Supplier console panels:** a 45-page "open on top" build like #8833. The controller tried to start a builder for it, and this session's permission check refused it as outside the owner's bug-fix ask. Ask the owner before starting it.
+- **Reading the 48 feature switches in production:** not assigned yet.
+- **Admin's 4 new screens, and the visitor and guest prototype:** these wait for Fable (9 Dec).
+
+## Rules every builder was given
+
+- CLAUDE.md, the design-and-wiring rules, and docs/brand.md. RULE 0: skip an item that is already fixed and say so.
+- No migrations. A fix that needs one is skipped and reported.
+- Lanes do not cross:
+  - A owns `lib/routes.ts`, `lib/nav-registry-defaults.ts`, `/vendor-dashboard/**`, the vendor email triggers and the money readers;
+  - B owns redirects, guest and public pages, the admin menu and price readers;
+  - nobody touches `app/dashboard/[eventId]/layout.tsx` or `app/_components/rise/rise-route.tsx` (they are in #8833).
+- Full local proof before each push: local Supabase rehearsal stack, a production build, preflight, a browser walk, and screenshots at 375 light and dark plus desktop.
+- Builders fix their own red CI. They may regenerate a baseline that only their own change made stale, in a separate commit; there is no ship controller tonight.
+- A progress line goes to the controller at each milestone. On a usage warning, a builder pushes, reports the state of each item, and stops.
+
+## Scheduled tasks
+
+- `trig_012P1WCYuLLcVR1sVvB8fYbS`: controller heartbeat at 20:00 UTC 6 Dec. It checks builders, CI and live state, and pushes the #8833 preview.
+- `trig_01S1nvLp13k8DdPGWA5xRPEi`: wakes Fable at 22:10 UTC 9 Dec to finish all drawings.
+
+## How a new account resumes
+
+1. Read this file, then `gh api "repos/iscasasola/setnayan-platform/pulls?state=all&per_page=30"` to see which A and B PRs exist and merged.
+2. For each item above that has no merged PR, start a builder with that item's line from the brief and these rules.
+3. Check live with `curl -sL https://setnayan.com/api/health`.
+4. Never merge #8809, #8813 or #8833.
+
+## Log (newest last)
+
+- 17:28 UTC: Builders A and B started. #8833 builder told to fix dark mode and the Hub door; owner chose "fix, preview, hold".
+- 17:40 UTC: Owner lifted the budget limit. All builders told to do full local proof and send progress lines. A3/A4 and B4/B5 queued. The supplier-panels builder was refused by the permission check and not started.

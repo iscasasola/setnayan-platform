@@ -155,7 +155,7 @@ const reqSheet = (r) => {
     ${r.note ? kv('Their note', r.note) : ''}
     ${kv('Asked by', r.names.length > 1 ? `${r.names.length} shops` : r.shop)}
     ${kv('Cards', r.cards === undefined ? 'Moved with the decision' : `${r.cards} under ${r.cat} › Others`)}
-  </div>${r.names.length > 1 ? `<div class="chips">${r.names.map((n) => `<span class="chip">${n}</span>`).join('')}</div>` : ''}`;
+  </div>${r.names.length > 1 ? note(`The shops: ${r.names.join(' · ')}`) : ''}`;
   if (r.done) {
     return sheet(`req-${r.id}`, `“${r.label}”`, col(
       note(`${r.date} · ${r.shop}`), facts,

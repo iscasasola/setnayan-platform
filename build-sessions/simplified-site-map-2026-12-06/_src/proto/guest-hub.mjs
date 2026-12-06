@@ -156,7 +156,6 @@ const MEALS = ['No preference', 'Beef', 'Chicken', 'Fish', 'Vegetarian', 'Vegan'
 
 // ───────── /[slug]/invite/reply (sheet) with /[slug]/invite/enter as its last step (the guest's own landing: the reply returns here) ─────────
 const replyForm = stack(
-  lab('Your reply'),
   serif('Will you celebrate with us?'),
   K.pills('g-ans', ['Joyfully accepts', 'Regretfully declines']),
   K.view(
@@ -190,6 +189,7 @@ const landing = said(
     ticket(132),
     a(btn('Save my ticket', { icon: 'download', rank: 'main', cls: 'cta' }), K.toast('Saved to your photos')),
     howTo,
+    `<div class="rowf" style="justify-content:center">${a(btn('Keep it handy — add this event to your home screen', { icon: 'smartphone', rank: 'link' }), K.toast('Your phone asks where to add it'))}</div>`,
     `<div class="rowf" style="justify-content:center;gap:16px">${a(btn('Change my reply', { rank: 'link' }), K.next('g-reply', 1))}${a(btn('Open the invitation', { rank: 'link' }), K.next('g-reply', 1), K.close())}</div>`,
   ),
   stack(

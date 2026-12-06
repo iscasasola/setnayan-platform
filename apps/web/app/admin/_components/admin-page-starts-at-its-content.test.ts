@@ -638,7 +638,8 @@ const SENTENCES_THAT_EARNED_THEIR_KEEP: Array<{ file: string; keeps: RegExp; why
  * their sentence points at that the cards do not.
  */
 test('the landing grid’s note slot is used once, for a pointer off the page', () => {
-  const users = ['more/page.tsx', 'directory/page.tsx', 'money/page.tsx'].filter((rel) =>
+  // (`more/page.tsx` left 6 Dec 2026 — /admin/more forwards to Work · All in the middleware.)
+  const users = ['directory/page.tsx', 'money/page.tsx'].filter((rel) =>
     /\bnote=\{/.test(code(read(rel))),
   );
   /* 🛑 THIS LIST IS NOW EMPTY, AND THAT IS THE DELIBERATE UPDATE THE MESSAGE

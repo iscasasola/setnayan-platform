@@ -47,6 +47,7 @@ import {
   Printer,
   RotateCcw,
   RotateCw,
+  FlipHorizontal2,
   Ruler,
   Scan,
   Search,
@@ -204,6 +205,7 @@ import {
   seatCapRefusal,
   serpentineBendOf,
   serpentineChainPoses,
+  serpentineFlipPoses,
   serpentineFitProblem,
   serpentineGrowPoses,
   serpentinePiecesFor,
@@ -3414,8 +3416,48 @@ export function SeatingEditor({
       }
     });
   };
-  const unitRef = useRef({ resizeUnitOf, reshapeSerpentine });
-  unitRef.current = { resizeUnitOf, reshapeSerpentine };
+  /* 🔁 FLIP A SERPENTINE (owner 6 Dec 2026: *"serpentine can flip its orientation since it has a curve and we can choose
+     to flip it"*): the whole set is mirrored across the line through its two ends (`serpentineFlipPoses`), so its ends
+     stay and the curve bulges the other way; one piece flips in place. Every piece is written in one batch, through the
+     one pose write (`commitWeld`), after the same fit check a reshape asks. Flipping again is its undo. */
+  const flipSerpentine = (u: TableDisplayUnit, undoable = true) => {
+    if (!canEdit) return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return;
+    const ordered = orderedUnit(u, rect);
+    const next = serpentineFlipPoses(ordered.map((m) => pxPoseOf(m, rect)));
+    if (next.length !== ordered.length) return;
+    const problem = serpentineFits(u, next, rect);
+    if (problem) {
+      sayRefused(problem);
+      return;
+    }
+    const batch = ordered.map((m, i) => ({
+      tableId: m.table_id,
+      xPct: (next[i]!.x / rect.width) * 100,
+      yPct: (next[i]!.y / rect.height) * 100,
+      rotationDeg: Math.round(next[i]!.rot),
+    }));
+    setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
+    setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
+    const fw = new FormData();
+    fw.set('event_id', eventId);
+    fw.set('lock_id', lock.lockId ?? '');
+    fw.set('poses', JSON.stringify(batch));
+    startTransition(async () => {
+      if ((await runGated(() => commitWeld(fw))) === null) return;
+      if (!undoable) setNotice(`“${u.label}” is flipped back.`);
+      else {
+        const keep = ordered[0]!.table_id;
+        pushUndo({ label: `“${u.label}” is flipped`, undo: async () => {
+          const fresh = unitOfTable(keep);
+          if (fresh) unitRef.current.flipSerpentine(fresh, false);
+        } });
+      }
+    });
+  };
+  const unitRef = useRef({ resizeUnitOf, reshapeSerpentine, flipSerpentine });
+  unitRef.current = { resizeUnitOf, reshapeSerpentine, flipSerpentine };
   /** The seat count of a whole unit — one Counter, the same one a single table wears. */
   const unitSeatsStepper = (u: TableDisplayUnit) => {
     const seated = unitOcc(u).filter((g) => g !== null).length;
@@ -10227,6 +10269,17 @@ export function SeatingEditor({
             className="shrink-0 border border-ink/15"
           />
         ) : null}
+        {/* 🔁 Flip: the set mirrored across its two ends — the curve bulges the other way (`flipSerpentine`). */}
+        <ActionButton
+          tone="neutral"
+          quiet
+          icon={FlipHorizontal2}
+          label="Flip"
+          disabled={!canEdit}
+          onClick={() => flipSerpentine(u)}
+          data-seat-serpentine-flip=""
+          className="shrink-0 !px-2"
+        />
         <PickMenu
           label="Chairs"
           value={sides}

@@ -30,6 +30,7 @@ import { hasTwoNamedPeople } from '@/lib/two-named-people';
 import { splitCoupleNames } from '@/lib/split-names';
 import { getPrimaryColor, sanitizeRolePalette } from '@/lib/mood-board';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
+import { siteMediaServeRefs } from '@/lib/site-media-ref';
 import { fetchV2CustomerCatalogRead } from '@/lib/v2-catalog';
 import { planPricesFrom } from '@/lib/event-plans';
 import { countdownGround, isCountdownShape, namesAtZero, type CountdownShape } from '@/lib/countdown-video';
@@ -150,7 +151,8 @@ export const readCountdownVideoPage = cache(async (eventId: string): Promise<Cou
   }
 
   const ev = eventRes.data as Record<string, unknown>;
-  const ourPhotos = strs(ev.our_photos);
+  // `our_photos` is couple-writable website media: only the public bucket is ever signed (lib/site-media-ref).
+  const ourPhotos = siteMediaServeRefs(ev.our_photos);
   const displayName = typeof ev.display_name === 'string' ? ev.display_name.trim() : '';
   const split = splitCoupleNames(displayName, profile ? hasTwoNamedPeople(profile) : true);
   const look: CountdownLook = {

@@ -17,9 +17,9 @@
  * The still is painted by the SAME painter the MP4 is made with (`CountdownStill`).
  */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowDownWideNarrow, GripVertical, RotateCcw, X } from 'lucide-react';
+import { GripVertical, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { FileUpload } from '@/app/_components/file-upload';
-import { FormRow, FormRows } from '@/app/_components/form-row';
+import { FormRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { ActionButton } from '@/components/action-button';
@@ -211,6 +211,12 @@ export function CountdownMaker({
   const spec = COUNTDOWN_SHAPES[shape];
   const stillUrls = photos.map((p) => urls[p.ref]).filter((u): u is string => typeof u === 'string');
   const failed = typeof save === 'object' ? save.failed : null;
+  const countLine =
+    short > 0
+      ? `Add ${formatCount(short)} more to make the video.`
+      : room > 0
+        ? `Add ${formatCount(room)} more and none repeats.`
+        : 'All in. Each photo shows once.';
 
   return (
     <div className="flex flex-col gap-6" data-countdown-maker="">
@@ -220,16 +226,14 @@ export function CountdownMaker({
             Your photos · {formatCount(photos.length)} of {formatCount(COUNTDOWN_PHOTOS_ASKED)}
           </h2>
           {byHand ? (
-            <ActionButton tone="neutral" icon={ArrowDownWideNarrow} label="Sort by date taken" onClick={sortByDate} data-countdown-sort="" />
+            <ActionButton tone="neutral" icon={SlidersHorizontal} label="Sort by date taken" onClick={sortByDate} data-countdown-sort="" />
           ) : null}
         </div>
         <p className="text-sn-md text-ink/70" data-countdown-count="">
-          {short > 0
-            ? `Add ${formatCount(short)} more to make the video. Each photo shows for 5 seconds; with fewer than ${formatCount(COUNTDOWN_PHOTOS_ASKED)}, they play again in order.`
-            : room > 0
-              ? `Each photo shows for 5 seconds; add ${formatCount(room)} more and none repeats.`
-              : 'All in. Each photo shows once, 5 seconds each.'}{' '}
-          {byHand ? 'Your order.' : 'Oldest first. Drag a photo to move it.'}
+          {countLine} {byHand ? 'Your order.' : 'Oldest first. Drag a photo to move it.'}
+        </p>
+        <p className="text-sn-sm text-ink/60">
+          Each photo shows for 5 seconds. With fewer than {formatCount(COUNTDOWN_PHOTOS_ASKED)}, they play again in order.
         </p>
         {!initial.saved && photos.length > 0 ? (
           <p className="text-sn-sm text-ink/60">We started you with the photos already on your Event Hub.</p>
@@ -248,7 +252,7 @@ export function CountdownMaker({
                 <li
                   key={p.ref}
                   data-countdown-photo={p.ref}
-                  className={`sn-tile relative aspect-square overflow-hidden p-0 ${dragging === p.ref ? 'opacity-60' : ''}`}
+                  className={`relative aspect-square overflow-hidden rounded-md bg-ink/5 ${dragging === p.ref ? 'opacity-60' : ''}`}
                 >
                   {url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -265,20 +269,24 @@ export function CountdownMaker({
                     type="button"
                     data-countdown-grip=""
                     aria-label={`Move photo ${i + 1}. Drag, or use the arrow keys.`}
-                    className="sn-hit absolute bottom-1 left-1 flex h-8 w-8 touch-none items-center justify-center rounded-full bg-frame text-ink shadow-sn-frame"
+                    className="absolute bottom-0 left-0 flex h-11 w-11 touch-none items-center justify-center"
                     onPointerDown={(e) => onGripDown(e, p.ref)}
                     onKeyDown={(e) => onGripKey(e, i)}
                   >
-                    <GripVertical aria-hidden className="h-4 w-4" />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-frame text-ink shadow-sn-frame">
+                      <GripVertical aria-hidden className="h-4 w-4" />
+                    </span>
                   </button>
                   <button
                     type="button"
                     data-countdown-remove=""
                     aria-label={`Remove photo ${i + 1}`}
-                    className="sn-hit absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-frame text-ink shadow-sn-frame"
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center"
                     onClick={() => remove(p.ref)}
                   >
-                    <X aria-hidden className="h-4 w-4" />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-frame text-ink shadow-sn-frame">
+                      <X aria-hidden className="h-4 w-4" />
+                    </span>
                   </button>
                 </li>
               );
@@ -321,16 +329,16 @@ export function CountdownMaker({
             dataAttr="data-countdown-shape"
           />
         </FormRow>
-        <FormRow name="Line above the clock" note={`Optional · up to ${formatCount(COUNTDOWN_CAPTION_MAX)} letters`}>
-          <input
-            className="input-field max-w-56"
-            aria-label="Line above the clock"
-            value={caption}
-            maxLength={COUNTDOWN_CAPTION_MAX}
-            onChange={(e) => change(() => setCaption(e.target.value))}
-            data-countdown-caption=""
-          />
-        </FormRow>
+        <TypedRow
+          name="Line above the clock"
+          value={caption}
+          empty="Add a line"
+          maxLength={COUNTDOWN_CAPTION_MAX}
+          note={`Optional · up to ${formatCount(COUNTDOWN_CAPTION_MAX)} letters`}
+          onType={setCaption}
+          onKeep={(t) => change(() => setCaption(t.trim()))}
+          data="countdown-caption"
+        />
       </FormRows>
 
       <section className="flex flex-col gap-3" aria-labelledby="countdown-still-title">

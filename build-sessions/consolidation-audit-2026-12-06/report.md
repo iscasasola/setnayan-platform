@@ -1326,3 +1326,20 @@ Built with the existing pieces only (`Sheet`, `RiseScreen`, `ActionButton`, the 
 | **Order** | 3 (with the host) | 3 | 2 (after the safety step) | 4 |
 
 Step 1 for everyone, before any of this: old links forward in one hop, screens show "Couldn't read" honestly, emails open the right screen.
+
+### 9.6 Does it keep every feature? (owner: *"Is your plan effective for us. Keeping our features?"*)
+
+**Yes. No feature, table or saved thing is removed.** Measured on the 172 forward rows of `SITE.draft.md`:
+- **133 already forward today** (stubs, "pure redirect stub", no page file). Nothing changes for a person; the plan only gathers them into one list and removes double hops.
+- **11 are the same feature twice** (old public doorway pages such as `/budget`, `/seat-plan`, `/palogo`) and forward to the one Features page of that feature.
+- **28 move a job to where it already lives** (e.g. the 11 old `website/*` and `site-editor/*` pages: the Event Hub maker already draws the same panel; a guest's own page is the same card as the guest peek).
+- **5 merges** move a job first, then forward: `/panood` → Live Watch features page · `/tour/budget` → the sample · `galleries` → Memories · the second "add a guest" form → Guests · `/admin/ask` → Team help.
+- The pricing quiz and the Papic pop-up are the only things taken away, both by the owner's own word (6 Dec).
+
+**Four guards, so nothing is lost by accident** (each PR shows them in its hand-over):
+1. **A merge moves the whole job first.** The second "add a guest" form forwards only after the quick-add sheet has every field it had; the same for every merge and every "one editor" fold: every option of the editor that goes is in the one that stays.
+2. **No live demo goes dark.** `/sample` is switched off in production today. `/papic/try`, `/pa3d/try` and the `/tour/*` pages forward into it **only after** the sample event is switched on with the real camera and the real 3D room in it. Until then they stay as they are.
+3. **Flags are settled, never guessed** (W5). Each of the 48 flag modules is read in production first. A flag that is on stays on (the switch is removed, the feature stays). A flag that is off means the feature is not live today: it is listed for the owner, never deleted or turned on silently. Known unknowns: E-Gifts public page, live-stream streaming, guest columns.
+4. **One chat, one sign-in, one receipt keep every card and step** the old versions had: quotes, dates and payments as chat cards; the "How should we call you?" card; every receipt type.
+
+**Is it effective?** The change a person feels is in the host and supplier pages: about 140 kept host and supplier screens stop being separate pages and open on top of their tab, so every task is one tap from its tab and the back button always goes home. The admin's 83 forwards are mostly in place already, so admin gains little; public pages stay much as they are. The biggest win per hour of work is steps 2 and 3 (supplier, then host).

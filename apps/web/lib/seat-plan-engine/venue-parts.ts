@@ -322,6 +322,28 @@ export function addVenueDoor(rooms: VenueRooms, doors: readonly VenueDoor[], new
 }
 
 /**
+ * 🚇 EVERY FREE SPOT FOR A NEW HALL DOOR — each wall, half a metre at a time, from its middle outward (the order
+ * `addVenueDoor` tries them). A tunnel added where no door is free stands its door at the spot with the most clear floor
+ * (owner 6 Dec 2026: *"if there are no doors add a tunnel on an open space"*), so the caller weighs them all.
+ */
+export function freeDoorSpots(rooms: VenueRooms, doors: readonly VenueDoor[], newId: string): VenueDoor[] {
+  const out: VenueDoor[] = [];
+  for (const wall of ['bottom', 'top', 'left', 'right'] as const) {
+    const len = wallLengthM(rooms, { room: 'hall', wall });
+    if (len < DOOR_WIDTH_M.standard) continue;
+    const mid = len / 2;
+    for (let k = 0; k <= len * 2; k++) {
+      const off = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * 0.5;
+      const at = ((mid + off) / len) * 100;
+      if (at < 0 || at > 100) continue;
+      const d: VenueDoor = { id: newId, kind: 'main', room: 'hall', wall, at: Math.round(at * 10) / 10, widthM: DOOR_WIDTH_M.standard };
+      if (!doorsClash(rooms, doors, d)) out.push(d);
+    }
+  }
+  return out;
+}
+
+/**
  * A hall door on the wall the second room is docked against opens into that room (the Foyer's doors at Cale-Ice).
  * Such a door's tunnel may stand on either side.
  */

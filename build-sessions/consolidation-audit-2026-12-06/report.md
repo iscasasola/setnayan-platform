@@ -648,6 +648,14 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 | F5 "Pay now" before payment, quiet "Print receipt" after | **Yes** | One main button per screen. |
 | F6 the quote amount comes from the service card | **Yes, filled in from the card and changeable** | Suppliers quote custom jobs. The card price is the starting point, read from the catalog, never a number written into the code. |
 
+### 8.6 Old-page drawings the owner approved here (rows to add to the corpus DECISION_LOG)
+
+> These approvals were given in this session. This session cannot push to the specs corpus, so the controller adds each row to `DECISION_LOG.md` as written here.
+
+| Date | Row to add |
+|---|---|
+| 2026-12-06 | ✅ **OWNER — BATCH 1 OF THE OLD PAGES: ALL 11 MEMORIES AND LIVE-STREAM PAGES APPROVED.** Owner picked *"Approve all 11"* on `prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html` (16–17 Nov, a look-only redraw: same page, same words, same order).<br>⇒ Approved pages:<br>· Kept alive `/dashboard/[eventId]/alaala`<br>· Story Assignments `…/alaala/assignments`<br>· Photos to Drive `…/studio/photo-delivery` (its two Sync cards stay)<br>· Thank-You Video `…/memories/thank-you`<br>· Playlist `…/studio/playlist`<br>· Live stream `…/studio/live-studio-control`<br>· Live stream setup, venue check and cameras `…/studio/panood/setup`, `…/setup/venue-check`, `…/cameras`<br>· Memory lane `…/live`<br>· Shared code `…/studio/papic/crew`<br>**Built with:** the 1 Dec event frame and tab order (Today · Guests · Suppliers · Hub · Memories, no count on chat); each back button points where the page lives now (Memories, or Hub › Tools for the services); prices read from `platform_retail_catalog_v2`; the house templates of #8811.<br>The Live stream lock card follows the 🔒 rule (Problem → Solution → preview → price → one button) as drawn. |
+
 ## Appendix A · Every pop-up, with its verdict (from the area passes; identical components grouped)
 
 

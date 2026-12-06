@@ -495,24 +495,25 @@ export const screens = [
     frame: () =>
       dateRise({
         body:
-          `<div class="step" style="padding:8px 4px 0"><h2>Congratulations. Let’s start with your date.</h2>${rows(
-            row({ t: 'I have a date in mind', s: 'Pick from the calendar', chev: true }),
-            row({ t: 'Help me pick a meaningful one', s: 'Four questions, then five date suggestions', chev: true }),
-            row({ t: 'I’m not ready yet', s: 'Come back any time from Today', chev: true }),
-          )}</div>`,
+          air +
+          `<div><div class="h2">Carmina &amp; Paolo — here are your best dates</div>${q('Only pros shown. These all work.')}</div>` +
+          `<div>${lab('Pin a must-have supplier')}<div class="chips" style="margin-top:6px"><span class="chip">${ic('star', 14)}&nbsp;Lira Catering</span><span class="chip">${ic('star', 14)}&nbsp;Harana Band</span></div></div>` +
+          `<div class="card pad"><div class="lab">Our pick · Most suppliers free</div><div class="h2">Jun 12, 2027</div>${q('Saturday')}<div style="margin-top:8px">${kv('Your suppliers', slot('n of n available', 'candidate shortlist'))}${kv('Why this date', 'Wet season · lush greenery · covered venues advised')}${kv('Your budget', `${peso('events_host.estimated_budget_centavos')} budget`)}${kv('Services available', slot('n of n categories', 'marketplace coverage'))}${kv('Time to prepare', slot('n months away', 'prepStatus'))}</div><div style="margin-top:12px">${btn('Lock in Jun 12, 2027', { rank: 'main', cls: 'cta', after: 'arrow-right' })}</div></div>` +
+          rows(
+            row({ t: 'Jun 19, 2027', s: 'Saturday · Most time to plan', chev: true }),
+            row({ t: 'Jul 3, 2027', s: 'Saturday · Most meaningful', chev: true }),
+          ) +
+          `<div>${btn('Pick a different date', { rank: 'link' })} ${btn('Get a meaningful suggestion', { rank: 'link' })}</div>`,
       }),
     states: {
-      'dates you had in mind': () =>
+      'no dates yet': () =>
         dateRise({
           body:
-            `<div><div class="h2">Carmina &amp; Paolo — here are your best dates</div>${q('Only pros shown. These all work.')}</div>` +
-            `<div>${lab('Pin a must-have supplier')}<div class="chips" style="margin-top:6px"><span class="chip">${ic('star', 14)}&nbsp;Lira Catering</span><span class="chip">${ic('star', 14)}&nbsp;Harana Band</span></div></div>` +
-            `<div class="card pad"><div class="lab">Our pick · Most suppliers free</div><div class="h2">Jun 12, 2027</div>${q('Saturday')}<div style="margin-top:8px">${kv('Your suppliers', slot('n of n available', 'candidate shortlist'))}${kv('Why this date', 'Wet season · lush greenery · covered venues advised')}${kv('Your budget', `${peso('events_host.estimated_budget_centavos')} budget`)}${kv('Services available', slot('n of n categories', 'marketplace coverage'))}${kv('Time to prepare', slot('n months away', 'prepStatus'))}</div><div style="margin-top:12px">${btn('Lock in Jun 12, 2027', { rank: 'main', cls: 'cta', after: 'arrow-right' })}</div></div>` +
-            rows(
-              row({ t: 'Jun 19, 2027', s: 'Saturday · Most time to plan', chev: true }),
-              row({ t: 'Jul 3, 2027', s: 'Saturday · Most meaningful', chev: true }),
-            ) +
-            `<div>${btn('Pick a different date', { rank: 'link' })} ${btn('Get a meaningful suggestion', { rank: 'link' })}</div>`,
+            `<div class="step" style="padding:8px 4px 0"><h2>Congratulations. Let’s start with your date.</h2>${rows(
+              row({ t: 'I have a date in mind', s: 'Pick from the calendar', chev: true }),
+              row({ t: 'Help me pick a meaningful one', s: 'Four questions, then five date suggestions', chev: true }),
+              row({ t: 'I’m not ready yet', s: 'Explore the rest of your event first', chev: true }),
+            )}${q('You can come back to this any time from Today.')}</div>`,
         }),
       'guided · step 2': () =>
         dateRise({

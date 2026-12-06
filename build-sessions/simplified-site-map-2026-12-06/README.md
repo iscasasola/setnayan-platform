@@ -9,8 +9,8 @@
 
 ## The prototype (`prototype.html`) · awaiting the owner's OK
 
-One phone, built from the house pieces. **Four parts are in: the host's event dashboard, My Home, the supplier console, and the
-visitor and guest paths.** Admin follows. A switch above the phone changes the person (User · Host · Supplier).
+One phone, built from the house pieces. **Every part is in: the host's event dashboard, My Home, the supplier console, the
+visitor and guest paths, and admin.** A switch above the phone changes the person (User · Host · Supplier · Admin).
 
 - **User** (a visitor, a guest): the front page, Features, Suppliers, Pricing, Articles, Help, with the public header and footer;
   the one sign-in door; Start an event (it lands in the host's event, no account asked); the one sample event with the Papic and 3D
@@ -18,6 +18,9 @@ visitor and guest paths.** Admin follows. A switch above the phone changes the p
 - **Host, the event's five tabs, as shipped and as approved:** Today (3 Dec) · Guests, Hub, Memories (1 Dec) · Suppliers (3 Dec), with
   Chat on the top bar (20 Nov). **My Home:** Home · People · Memories · Discover. **Supplier:** Today · Clients · Service cards · Shop ·
   Portfolio, with chats and the photo menu. Each is built from the shipped page and its approved drawing. Nothing is redesigned.
+- **Admin** (approved 17 Nov): Focus | Full. Focus is one calm screen with the ask box and the money-and-papers counts; Full is
+  Work · Money · People · Catalogue · Insights, each old set of pages folded into one page with one dropdown; Setup sits under the
+  photo. Monochrome, no glow; buttons keep their colour.
 - **Every page behind a screen opens on top of it** and closes back: 519 panels in all (350 half-height panels, 72 full-screen
   tools, 97 full pages; most full pages are public pages and links). Placement follows the site map (`_src/site.mjs`).
 - **Six app pages stay full pages**, to agree with the build: Event Details, one of its fields, the send-invites run, Prints, an open
@@ -28,10 +31,10 @@ visitor and guest paths.** Admin follows. A switch above the phone changes the p
   sample data, shown with a dotted underline. **No Setnayan price is typed:** it reads "₱ —". The pricing quiz is gone.
 - **Dark** puts the glow on the top block only (events glow for the host, Blue Hour for the supplier). Public pages and the Event Hub
   are light only, as shipped.
-- **Screenshots:** `prototype-shots/`, at 375 px (66 files): each host and supplier tab with one panel open, light and dark; the four
-  My Home tabs, light and dark; each public screen and the Event Hub with one panel open, light.
+- **Screenshots:** `prototype-shots/`, at 375 px (90 files): each host, supplier and admin screen with one panel open, light and
+  dark; the four My Home tabs, light and dark; each public screen and the Event Hub with one panel open, light.
 - **How it is made:** `_src/proto/kit.mjs` (the working pieces and the sample world), one module per part (`host-*`, `home-*`,
-  `sup-*`, `user-*`, `guest-*`), `_src/proto/assemble.mjs` (the page and its small script), `_src/proto/check.cjs` (the browser
+  `sup-*`, `user-*`, `guest-*`, `adm-*`), `_src/proto/assemble.mjs` (the page and its small script), `_src/proto/check.cjs` (the browser
   check). The build fails on a door that leads nowhere or an id used twice. No outside request.
 - **Checked in Chromium:** 21 screens; all 519 panels opened and closed back (1313 open-and-close passes, panels inside panels too);
   0 dead controls; no console error; no sideways scroll at 375.

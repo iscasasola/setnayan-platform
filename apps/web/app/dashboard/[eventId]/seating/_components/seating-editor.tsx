@@ -7901,6 +7901,8 @@ export function SeatingEditor({
      Stage showed TWO ✕). That sheet names the piece in its own heading and owns the ✕ — so the dock drawn inside it
      draws neither its name row nor a second ✕. */
   const dockInSheet = inGuests && isPhone;
+  /* 🧰 A PICKED PART'S STEPS, for the slim thumb bar (`partBar`) — filled below when 2D is the room (`roomOnly`). */
+  let partBarParts = null as { glyph: React.ReactNode; name: string | undefined; panel: React.ReactNode; body: React.ReactNode } | null;
   const dockNode: React.ReactNode = (() => {
     if (dockPrimary === null) return null;
     // 🗺 2D is the room: a picked table's verbs are the slim thumb bar (`tableBar`), never a dock or a sheet over the map.
@@ -8193,31 +8195,37 @@ export function SeatingEditor({
     // ── Selected MARKER (§1.4) ──
     if (dockPrimary === 'marker' && selM) {
       const big = isPhone;
-      const actBtn = `inline-flex shrink-0 items-center gap-1 rounded-full border font-medium ${big ? 'h-11 px-3 text-sm' : 'h-11 px-3 text-sm'}`;
+    
       /* 📱 On a phone the marker's two steps are THE shared ActionButton — Done the filled step, as on the table's sheet
          (`PhoneTableDock`) — never a bare bordered box, which in the sheet's column read as a text field (owner 2026-10-29). */
+      /* 🧰 ONE BAR FOR EVERY SELECTED THING (owner 6 Dec 2026, on a booth's bar: *"look at the inconsistent toolbar of
+         the item selected"*). On a computer a part's last two steps are the TABLE's: a divider, then the quiet icon
+         Remove and the quiet icon Done (`!h-11 !w-11`) — never two bordered word-pills of their own size. */
       const removeBtn = big ? (
         <ActionButton tone="danger" icon={Trash2} label="Remove" onClick={removeSelectedMarker} />
       ) : (
-        <button type="button" onClick={removeSelectedMarker} className={`${actBtn} border-danger-300 text-danger-600 hover:bg-danger-50`}>
-          <Trash2 className="h-4 w-4" /> Remove
-        </button>
+        <>
+          <span className="mx-0.5 ml-auto h-6 w-px shrink-0 bg-ink/15" />
+          <ActionButton tone="danger" quiet iconOnly icon={Trash2} label="Remove" onClick={removeSelectedMarker} className="!h-11 !w-11 shrink-0" data-seat-part-remove="" />
+        </>
       );
       const doneBtn = big ? (
         <span className="ml-auto inline-flex">
           <ActionButton tone="brand" main icon={Check} label="Done" onClick={clearSelection} />
         </span>
       ) : (
-        <button type="button" onClick={clearSelection} aria-label="Done" className={`${actBtn} border-ink/15 text-ink/70 hover:bg-ink/5`}>
-          Done
-        </button>
+        <>
+          {/* The stage has no Remove: its Done still stands behind the divider. */}
+          {selM.kind === 'stage' ? <span className="mx-0.5 ml-auto h-6 w-px shrink-0 bg-ink/15" /> : null}
+          <ActionButton tone="neutral" quiet iconOnly icon={X} label="Done" onClick={clearSelection} className="!h-11 !w-11 shrink-0" data-seat-part-done="" />
+        </>
       );
       const seg = (opts: { key: string; label: string; active: boolean; onClick: () => void }[], label: string) => (
-        /* The app's ONE pill selector (owner 2026-10-08) — at the dock's own height: 44 px on a phone, 32 px beside
-           the desktop dock's 32-px buttons. */
+        /* The app's ONE pill selector (owner 2026-10-08) — at its own height, the same on a phone and a computer, beside
+           the bar's 44-px steppers and buttons (a 26-px squeeze here made it the one short thing in the bar). */
         <PillTrack role="group" aria-label={label} className="shrink-0">
           {opts.map((o) => (
-            <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} className={big ? '' : '!min-h-[26px]'}>
+            <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active}>
               {o.label}
             </PillButton>
           ))}
@@ -8247,7 +8255,7 @@ export function SeatingEditor({
         );
         // 🏪 A booked supplier's booth, selected while the Room step is edited: their card is one press from here.
         const cardBtn = roomOnly && boothHasSupplier(b) ? (
-          <ActionButton tone="neutral" icon={Store} label="Supplier" onClick={() => setBoothCardId(b.booth_id)} data-seat-booth-card="" />
+          <ActionButton tone="neutral" icon={Store} label="Supplier" quiet={!big} iconOnly={!big} className={big ? undefined : '!h-11 !w-11 shrink-0'} onClick={() => setBoothCardId(b.booth_id)} data-seat-booth-card="" />
         ) : null;
         const boothRound = b.shape === 'round';
         const setBoothShape = (shape: 'rect' | 'round') => {
@@ -8459,6 +8467,13 @@ export function SeatingEditor({
         );
       }
 
+      /* 🗺 2D is the room: a picked part's steps are the TABLE's slim thumb bar (`partBar`), never a pill floating over
+         the plan (owner 6 Dec 2026: *"look at the inconsistent toolbar of the item selected"* — a table got the card
+         under the plan, a booth a pill whose steps ran out of it and a supplier list lying on the tables). */
+      if (roomOnly) {
+        partBarParts = { glyph, name, panel, body: mBody };
+        return null;
+      }
       return (
         <ContextDock
           variant={isPhone ? sheetVariant : 'dock'}
@@ -10593,6 +10608,29 @@ export function SeatingEditor({
         );
       })()
     : null;
+  /* 🧰 THE PICKED PART'S BAR — the table bar's own card (cream, rounded-2xl, shadow, one wrapping row), so a booth, the
+     dance floor, a sign or the stage reads like a table: its name, its steps, then Remove and Done at the row's end. A
+     part's picker (a booth's supplier list) rides INSIDE the card above the row, scrolling in its own height — never
+     floated over the plan with no ground. */
+  const partBar = partBarParts
+    ? (() => {
+        const pb = partBarParts;
+        return (
+          <div data-seat-part-bar="" className="pointer-events-auto flex min-w-0 flex-col gap-1.5 rounded-2xl bg-cream px-1 py-1.5 shadow-lg">
+            {pb.panel ? <div className="max-h-[40vh] overflow-y-auto [&>*:first-child]:border-t-0">{pb.panel}</div> : null}
+            <div className={`flex min-w-0 flex-wrap items-center gap-1.5 ${pb.panel ? 'border-t border-ink/10 pt-1.5' : ''}`}>
+              {pb.glyph !== undefined || pb.name !== undefined ? (
+                <span className="ml-1 flex min-w-0 max-w-[10rem] shrink items-center gap-1 text-ink/70">
+                  {pb.glyph}
+                  {pb.name !== undefined ? <span className="min-w-0 truncate text-xs font-medium">{pb.name}</span> : null}
+                </span>
+              ) : null}
+              {pb.body}
+            </div>
+          </div>
+        );
+      })()
+    : null;
   /* 🏪 The supplier card a 2D booth opens — the 3D walk's own, inspect-only (no walker here), "View" (they booked them). */
   const boothCardRow = roomOnly && boothCardId ? booths.find((b) => b.booth_id === boothCardId) ?? null : null;
   const boothCard = roomOnly ? (
@@ -10631,7 +10669,7 @@ export function SeatingEditor({
   /* ✋ Over the thumb row: the picked seat's or table's bar — or, with neither picked, the people still to seat (the tray
      under the floor, `seatTray`, Guests › Seats › 2D on a phone). */
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
-  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : tableBar ?? startCard ?? seatTray);
+  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : tableBar ?? partBar ?? startCard ?? seatTray);
   const seatThumb =
     lens && lens.slot
       ? createPortal(

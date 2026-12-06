@@ -11,8 +11,10 @@
  *      on the one desk, and is shown to nobody but its writer. A named comment is never held.
  *   4. "Show it now with my posting name": the writer may go anonymous → named (the hold lifts, the report closes),
  *      never named → anonymous, and can never lift a hold while staying anonymous.
- *   5. The rate limit: NULL settings refuse every post and reply (fail closed); over the owner's number refuses
- *      with `articles_slow_down`; a draft is not a post; Setnayan's own writers are not limited. Asked about another account, the check answers nothing.
+ *   5. The post limit: NULL settings refuse every post (fail closed); over the owner's number refuses with
+ *      `articles_slow_down`; a draft is not a post; Setnayan's own writers are not limited. Asked about another account,
+ *      the check answers nothing. Replies are not counted (owner 6 Dec 2026: a comment waits for an answer, a reply
+ *      under it is unlimited; tests/db/articles-wait-for-a-reply.db.test.ts).
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
@@ -32,8 +34,8 @@ const signUp = (email: string, t: 'vendor' | 'customer') => s.signUp(email, t);
 const refusal = (run: () => Promise<unknown>) => s.refusal(run);
 const post = (uid: string, title: string, body: string, anonymous: boolean, status = 'published'): Promise<Post> =>
   s.post(uid, title, body, anonymous, status);
-const reply = (uid: string, chapterId: string, body: string, anonymous: boolean): Promise<Reply> =>
-  s.reply(uid, chapterId, body, anonymous);
+const reply = (uid: string, chapterId: string, body: string, anonymous: boolean, parentReplyId: string | null = null): Promise<Reply> =>
+  s.reply(uid, chapterId, body, anonymous, parentReplyId);
 const visible = (table: 'creator_chapters' | 'creator_chapter_replies', idCol: string, id: string) => s.visible(table, idCol, id);
 async function reportsFor(targetId: string): Promise<{ reason: string; status: string; reporter: string | null }[]> {
   await asOwner();
@@ -47,6 +49,9 @@ let writer = '';
 let other = '';
 let supplier = '';
 let thread: Post;
+// The post writer's opening comment. Under the owner's comment rule (6 Dec 2026) a person's next comment on a post
+// waits for an answer, while replies under a comment are unlimited, so the many comments below answer this one.
+let base: Reply;
 
 before(async () => {
   replay = await createReplayedDb();
@@ -61,6 +66,7 @@ before(async () => {
   await db.query(`UPDATE public.users SET posting_name = 'maria.plans', public_profile_enabled = TRUE WHERE user_id = $1`, [writer]);
   await db.query(`UPDATE public.users SET posting_name = 'other.one' WHERE user_id = $1`, [other]);
   thread = await post(other, 'Garden or church in Tagaytay for 150 guests?', 'Half our guests are seniors.', false);
+  base = await reply(other, thread.chapter_id, 'Ask me anything about the venues.', false);
 });
 
 after(async () => {
@@ -104,13 +110,13 @@ test('2 · anonymous rows are never handed to a reader, nor to the writer’s pu
 });
 
 test('3 · an anonymous comment that names a supplier is held, files one report, and only its writer sees it', async () => {
-  const byName = await reply(writer, thread.chapter_id, 'Okay naman ang tala studio, pero late sila.', true);
+  const byName = await reply(writer, thread.chapter_id, 'Okay naman ang tala studio, pero late sila.', true, base.reply_id);
   assert.equal(byName.held, true, 'naming the shop (any case) holds it');
-  const byLink = await reply(writer, thread.chapter_id, 'See setnayan.com/tala-studio before you book.', true);
+  const byLink = await reply(writer, thread.chapter_id, 'See setnayan.com/tala-studio before you book.', true, base.reply_id);
   assert.equal(byLink.held, true, 'its setnayan.com link holds it');
-  const otherLink = await reply(writer, thread.chapter_id, 'Try setnayan.com/tala-studios-manila instead.', true);
+  const otherLink = await reply(writer, thread.chapter_id, 'Try setnayan.com/tala-studios-manila instead.', true, base.reply_id);
   assert.equal(otherLink.held, false, 'a different address that only starts the same is not that shop');
-  const named = await reply(other, thread.chapter_id, 'Tala Studio was on time for us.', false);
+  const named = await reply(other, thread.chapter_id, 'Tala Studio was on time for us.', false, base.reply_id);
   assert.equal(named.held, false, 'a named comment is never held — the name stands behind it');
 
   assert.deepEqual(await reportsFor(byName.reply_id), [{ reason: 'names_a_supplier', status: 'open', reporter: null }],
@@ -131,7 +137,7 @@ test('3 · an anonymous comment that names a supplier is held, files one report,
 });
 
 test('4 · show it with my posting name lifts the hold and closes the report; nothing lifts it anonymously', async () => {
-  const held = await reply(writer, thread.chapter_id, 'Tala Studio forgot our album.', true);
+  const held = await reply(writer, thread.chapter_id, 'Tala Studio forgot our album.', true, base.reply_id);
   assert.equal(held.held, true);
 
   // Refused outright (no column grant) or ignored by the guard — either way the hold stands.
@@ -153,14 +159,14 @@ test('4 · show it with my posting name lifts the hold and closes the report; no
   assert.equal(await visible('creator_chapter_replies', 'reply_id', held.reply_id), true, 'readers see it now, named');
   await asOwner();
 
-  const named = await reply(writer, thread.chapter_id, 'Named words stay named.', false);
+  const named = await reply(writer, thread.chapter_id, 'Named words stay named.', false, base.reply_id);
   await asUser(writer);
   await db.query(`UPDATE public.creator_chapter_replies SET posted_anonymously = TRUE WHERE reply_id = $1`, [named.reply_id]);
   await asOwner();
   const back = (await db.query<{ a: boolean }>(`SELECT posted_anonymously AS a FROM public.creator_chapter_replies WHERE reply_id = $1`, [named.reply_id])).rows[0]!;
   assert.equal(back.a, false, 'named never becomes anonymous: readers already saw the name');
 
-  const quiet = await reply(writer, thread.chapter_id, 'Nothing to hold here.', true);
+  const quiet = await reply(writer, thread.chapter_id, 'Nothing to hold here.', true, base.reply_id);
   await asUser(writer);
   await db.query(`UPDATE public.creator_chapter_replies SET body = 'Actually it was Tala Studio.' WHERE reply_id = $1`, [quiet.reply_id]);
   await asOwner();
@@ -168,34 +174,36 @@ test('4 · show it with my posting name lifts the hold and closes the report; no
   assert.equal(edited.h, true, 'an edit that names a supplier is held like a new comment');
 });
 
-test('5 · the rate limit fails closed while unset, refuses over the owner’s number, and leaves drafts and Setnayan alone', async () => {
+test('5 · the post limit fails closed while unset, refuses over the owner’s number, and leaves drafts and Setnayan alone', async () => {
   const person = await signUp('quick@test.local', 'customer');
   await asOwner();
   await db.query(`UPDATE public.users SET posting_name = 'quick.one' WHERE user_id = $1`, [person]);
 
-  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = NULL, articles_replies_per_window = NULL, articles_limit_window_minutes = NULL WHERE id = 1`);
+  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = NULL, articles_limit_window_minutes = NULL WHERE id = 1`);
   assert.match((await refusal(() => post(person, 'First', 'Hello.', false))) ?? '', /articles_limit_not_set/, 'not set → refused, never unlimited');
-  assert.match((await refusal(() => reply(person, thread.chapter_id, 'Hi.', false))) ?? '', /articles_limit_not_set/);
+  const hi = await reply(person, thread.chapter_id, 'Hi.', false);
+  assert.ok(hi.reply_id, 'a comment is not counted: it waits for an answer instead');
   const draft = await post(person, 'A draft', 'Not public yet.', false, 'draft');
   assert.ok(draft.chapter_id, 'a draft is not a public post');
 
-  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 2, articles_replies_per_window = 3, articles_limit_window_minutes = 60 WHERE id = 1`);
+  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 2, articles_limit_window_minutes = 60 WHERE id = 1`);
   await post(person, 'One', 'a', false);
   await post(person, 'Two', 'b', false);
   assert.match((await refusal(() => post(person, 'Three', 'c', false))) ?? '', /articles_slow_down/);
-  await reply(person, thread.chapter_id, '1', false);
-  await reply(person, thread.chapter_id, '2', true);
-  await reply(person, thread.chapter_id, '3', false);
-  assert.match((await refusal(() => reply(person, thread.chapter_id, '4', false))) ?? '', /articles_slow_down/, 'anonymous replies count too');
+  for (const [i, anon] of [[1, false], [2, true], [3, false], [4, false]] as const) {
+    await reply(person, thread.chapter_id, String(i), anon, hi.reply_id);
+  }
 
   // Only ever the caller's own count: another account asking about `person` (now over the limit) learns nothing.
   const nosy = await signUp('nosy@test.local', 'customer');
   await asUser(nosy);
-  const other = (await db.query<{ a: string }>(`SELECT public.article_rate_limit_check($1, 'reply') AS a`, [person])).rows[0]!;
+  const other = (await db.query<{ a: string }>(`SELECT public.article_rate_limit_check($1, 'post') AS a`, [person])).rows[0]!;
   assert.equal(other.a, 'ok', 'a signed-in account cannot learn whether another account posted recently');
   await asUser(person);
-  const own = (await db.query<{ a: string }>(`SELECT public.article_rate_limit_check($1, 'reply') AS a`, [person])).rows[0]!;
+  const own = (await db.query<{ a: string }>(`SELECT public.article_rate_limit_check($1, 'post') AS a`, [person])).rows[0]!;
   assert.equal(own.a, 'slow_down', 'its own count still answers');
+  const replies = (await db.query<{ a: string }>(`SELECT public.article_rate_limit_check($1, 'reply') AS a`, [person])).rows[0]!;
+  assert.equal(replies.a, 'ok', 'replies are never counted');
 
   // Setnayan's own writers (service role, imports, a moderator's fix) are never limited.
   await asOwner();
@@ -203,16 +211,16 @@ test('5 · the rate limit fails closed while unset, refuses over the owner’s n
     `INSERT INTO public.creator_chapter_replies (chapter_id, user_id, body) VALUES ($1, $2, 'From Setnayan')`,
     [thread.chapter_id, person],
   );
-  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 1000, articles_replies_per_window = 1000, articles_limit_window_minutes = 60 WHERE id = 1`);
+  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 1000, articles_limit_window_minutes = 60 WHERE id = 1`);
 });
 
-test('6 · as migrated, the three limits are NULL: no number is typed in the migration', async () => {
+test('6 · as migrated, the two limits are NULL: no number is typed in the migration', async () => {
   const fresh = await createReplayedDb({ articleLimitsAsMigrated: true });
   try {
     const row = (await fresh.db.query<Record<string, number | null>>(
-      `SELECT articles_posts_per_window AS p, articles_replies_per_window AS r, articles_limit_window_minutes AS w
+      `SELECT articles_posts_per_window AS p, articles_limit_window_minutes AS w
          FROM public.platform_settings WHERE id = 1`)).rows[0]!;
-    assert.deepEqual(row, { p: null, r: null, w: null });
+    assert.deepEqual(row, { p: null, w: null });
   } finally {
     await fresh.db.close();
   }

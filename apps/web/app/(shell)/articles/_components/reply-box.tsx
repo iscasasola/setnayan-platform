@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Check, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { normalizePostingName } from '@/lib/article-links';
 import { articleRefusal, type ArticleRefusal } from '@/lib/article-refusals';
@@ -28,6 +28,11 @@ import { PostingAs } from './posting-as';
  * Stage 2 (threads): the same box answers a reply — `parentReplyId` — opened under that reply by its Reply. The
  * database decides whether that reply still takes answers (`article_reply_takes_answers`). The send button sits
  * inside the box, as the drawing's composer does.
+ *
+ * ✏️ EDIT (owner 6 Dec 2026: "you can edit your comment on the first 5 minutes"). With `editing`, the same box holds
+ * the reply's words and saves an update of `body` through the writer's own session. The database refuses an edit after
+ * the first 5 minutes (`articles_edit_window_closed`) and re-checks the hold, as for a new reply. Who the reply is
+ * posted as cannot change here.
  */
 export function ReplyBox({
   chapterId,
@@ -38,6 +43,8 @@ export function ReplyBox({
   parentReplyId = null,
   answering = null,
   onSent,
+  editing = null,
+  onCancel,
 }: {
   chapterId: string;
   signedIn: boolean;
@@ -50,10 +57,14 @@ export function ReplyBox({
   answering?: string | null;
   /** Closes an inline box once its reply is in. */
   onSent?: () => void;
+  /** Edit this reply's words instead of writing a new one. */
+  editing?: { replyId: string; body: string } | null;
+  /** Closes an edit without saving. */
+  onCancel?: () => void;
 }) {
   const router = useRouter();
   const toast = useToast();
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(editing?.body ?? '');
   const [name, setName] = useState('');
   const [anonymous, setAnonymous] = useState(!shopName);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +83,7 @@ export function ReplyBox({
   }
 
   const needsName = !shopName && !anonymous && !myName;
-  const placeholder = answering ? `Reply to ${answering}` : 'Write a reply';
+  const placeholder = editing ? 'Edit your words' : answering ? `Reply to ${answering}` : 'Write a reply';
 
   function submit() {
     const text = body.trim();
@@ -89,6 +100,22 @@ export function ReplyBox({
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id;
       if (!uid) return setError('Your session ended. Sign in again to reply.');
+      if (editing) {
+        const { data: saved, error: editError } = await supabase
+          .from('creator_chapter_replies')
+          .update({ body: text })
+          .eq('reply_id', editing.replyId)
+          .select('reply_id, held_at');
+        if (editError || !saved || saved.length === 0) {
+          const named = articleRefusal(editError?.message);
+          return named ? setRefused(named) : setError('That didn’t save. Try again.');
+        }
+        onSent?.();
+        toast.success(saved[0]?.held_at ? 'Saved. It waits for a quick review.' : 'Saved');
+        // one-render: keep (client-write) — the edit was an update in the browser; re-read so the thread shows the new words.
+        router.refresh();
+        return;
+      }
       if (chosen) {
         const { error: nameError } = await supabase.from('users').update({ posting_name: chosen }).eq('user_id', uid);
         if (nameError) {
@@ -121,7 +148,7 @@ export function ReplyBox({
 
   return (
     <div className="space-y-2">
-      <PostingAs shopName={shopName} postingName={myName} anonymous={anonymous} onChange={setAnonymous} />
+      {editing ? null : <PostingAs shopName={shopName} postingName={myName} anonymous={anonymous} onChange={setAnonymous} />}
       {needsName ? (
         <FormRows width="wide" data="reply-post-as">
           <TypedRow
@@ -151,7 +178,7 @@ export function ReplyBox({
             rows={body.includes('\n') || body.length > 60 ? 4 : 1}
             maxLength={5000}
             placeholder={placeholder}
-            autoFocus={Boolean(parentReplyId)}
+            autoFocus={Boolean(parentReplyId || editing)}
             className="block max-h-40 min-h-10 w-full resize-none bg-transparent py-2 text-base text-ink outline-none placeholder:text-ink/50"
           />
         </label>
@@ -159,13 +186,16 @@ export function ReplyBox({
           tone="brand"
           filled
           iconOnly
-          icon={ArrowUp}
-          label="Send"
+          icon={editing ? Check : ArrowUp}
+          label={editing ? 'Save' : 'Send'}
           type="button"
           onClick={submit}
-          busy={pending ? 'Posting…' : undefined}
+          busy={pending ? (editing ? 'Saving…' : 'Posting…') : undefined}
         />
       </div>
+      {editing && onCancel ? (
+        <ActionButton tone="neutral" quiet icon={X} label="Cancel" type="button" onClick={onCancel} />
+      ) : null}
       {error ? (
         <p role="alert" className="text-sn-base text-danger-700">
           {error}

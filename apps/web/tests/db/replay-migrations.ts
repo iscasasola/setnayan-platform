@@ -370,8 +370,8 @@ export type ReplayOptions = {
    */
   bookingsAsMigrated?: boolean;
   /**
-   * 📰 Keep the three `platform_settings.articles_*` limits exactly as the migrations leave them — NULL, not set, so
-   * every post and reply is refused (20271379713767). Omit for every ordinary run: see the note at the end of
+   * 📰 Keep the `platform_settings.articles_*` limits exactly as the migrations leave them — NULL, not set, so
+   * every public post is refused (20271379713767; replies are not counted since 20271384112618). Omit for every ordinary run: see the note at the end of
    * `createReplayedDb`.
    */
   articleLimitsAsMigrated?: boolean;
@@ -515,8 +515,7 @@ export async function createReplayedDb(opts: ReplayOptions = {}): Promise<Replay
              AND column_name = 'articles_limit_window_minutes'
         ) THEN
           UPDATE public.platform_settings
-             SET articles_posts_per_window = 1000, articles_replies_per_window = 1000,
-                 articles_limit_window_minutes = 60
+             SET articles_posts_per_window = 1000, articles_limit_window_minutes = 60
            WHERE id = 1;
         END IF;
       END $$;

@@ -51,6 +51,18 @@ export function ReplyThread({
 }) {
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const [answering, setAnswering] = useState<string | null>(null);
+  // ✏️ The reply being edited (owner 6 Dec 2026: a reply's words can be edited for its first 5 minutes). The server
+  // gives the writer's own replies `editableUntil`; `now` moves on when the soonest of those ends, so Edit goes away
+  // at the minute the database starts refusing it.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const ends = replies.map((r) => (r.editableUntil ? Date.parse(r.editableUntil) : NaN)).filter((t) => t > now);
+    if (!ends.length) return;
+    const t = window.setTimeout(() => setNow(Date.now()), Math.min(...ends) - now + 50);
+    return () => window.clearTimeout(t);
+  }, [replies, now]);
+  const editable = (r: ArticleReply) => r.editableUntil !== null && Date.parse(r.editableUntil) > now;
   // 🔭 The app-wide reveal (reveal-on-open.ts): a thread a person unfolds, or a reply box they open, glides into view
   // when it runs past the bottom. `opened` is the row just opened; it goes back to null once the reveal has run, so
   // the next open is a new closed → open change.
@@ -112,6 +124,18 @@ export function ReplyThread({
             Reply
           </a>
         )}
+        {editable(r) ? (
+          <button
+            type="button"
+            onClick={() => {
+              setAnswering(null);
+              setEditing(r.replyId);
+            }}
+            className="inline-flex min-h-11 items-center rounded-full px-3 font-medium hover:bg-ink/[0.06] hover:text-ink"
+          >
+            Edit
+          </button>
+        ) : null}
         {save ? (
           <SaveToEvent events={save.events} href={`${articleHref(save.slug)}#reply-${r.replyId}`} text={r.body} postTitle={save.postTitle} />
         ) : null}
@@ -125,6 +149,31 @@ export function ReplyThread({
         )}
         {answerable && !r.mine && !pinned ? <AnswerButton chapterId={chapterId} replyId={r.replyId} marked={r.answer} /> : null}
       </div>
+    );
+  }
+
+  // The words of a shown reply, or, while its writer edits them, the same box holding them.
+  function words(r: ArticleReply, pinned = false) {
+    return editing === r.replyId ? (
+      <div className="mt-1 pb-1">
+        <ReplyBox
+          chapterId={chapterId}
+          signedIn={writer.signedIn}
+          shopName={writer.shopName}
+          postingName={writer.postingName}
+          loginHref={loginHref}
+          editing={{ replyId: r.replyId, body: r.body }}
+          onSent={() => setEditing(null)}
+          onCancel={() => setEditing(null)}
+        />
+      </div>
+    ) : (
+      <>
+        <div className="mt-0.5">
+          <ArticleParagraph text={r.body} />
+        </div>
+        {acts(r, pinned)}
+      </>
     );
   }
 
@@ -164,12 +213,7 @@ export function ReplyThread({
                 <ArticleParagraph text={r.body} />
               </div>
             ) : (
-              <>
-                <div className="mt-0.5">
-                  <ArticleParagraph text={r.body} />
-                </div>
-                {acts(r, true)}
-              </>
+              words(r, true)
             )}
             {box(r)}
           </div>
@@ -240,10 +284,7 @@ export function ReplyThread({
             </div>
           ) : (
             <>
-              <div className="mt-0.5">
-                <ArticleParagraph text={r.body} />
-              </div>
-              {acts(r)}
+              {words(r)}
               {r.namesYourShop && writer.shopName && answering !== r.replyId ? (
                 <button type="button" onClick={() => answer(r.replyId)} className={actionButtonClass('neutral', { extra: 'my-1.5' })}>
                   Reply as {writer.shopName}

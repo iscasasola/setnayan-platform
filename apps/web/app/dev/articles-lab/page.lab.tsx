@@ -14,6 +14,7 @@
  *   ?screen=write-shop also shows the shop lock ("Posting as … · Supplier")
  *   ?screen=answered  Stage 5: the writer's thread — "This answered it" on top, a shop's pinned "Reply from …"
  *   ?screen=named-shop Stage 5: a shop named in a comment sees "Reply as …"
+ *   ?screen=my-comment The owner's comment rule: Edit for 5 minutes; "You commented here already" in place of the box
  *   ?screen=short     Stage 5b: the short version, proof marks, the event line, Save to my event
  *   ?screen=like-mine Stage 5b: the feed's "Like my event" view
  *   ?screen=write-host Stage 5b: Write a post for a host (Add my event, the proof switch under Posting as)
@@ -50,6 +51,7 @@ import {
   LAB_WRITER_SHOP,
   LAB_ANSWERED,
   LAB_NAMED_SHOP_VIEW,
+  LAB_MY_COMMENT,
   LAB_WRITER_CATERER,
   LAB_POLL_VOTED,
   LAB_POLL_OPEN,
@@ -68,6 +70,7 @@ export default async function ArticlesLabPage({ searchParams }: { searchParams: 
   if (screen === 'thread') return <ArticleView res={{ ok: true, data: LAB_THREAD }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'thread-shop') return <ArticleView res={{ ok: true, data: LAB_THREAD }} writer={LAB_WRITER_SHOP} />;
   if (screen === 'answered') return <ArticleView res={{ ok: true, data: LAB_ANSWERED }} writer={LAB_WRITER_FIRST} />;
+  if (screen === 'my-comment') return <ArticleView res={{ ok: true, data: LAB_MY_COMMENT }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'named-shop') return <ArticleView res={{ ok: true, data: LAB_NAMED_SHOP_VIEW }} writer={LAB_WRITER_CATERER} />;
   if (screen === 'poll') return <ArticleView res={{ ok: true, data: LAB_POLL_VOTED }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'poll-open') return <ArticleView res={{ ok: true, data: LAB_POLL_OPEN }} writer={LAB_WRITER_NAMED} />;

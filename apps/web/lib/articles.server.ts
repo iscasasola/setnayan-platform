@@ -40,7 +40,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { onlyPublicArticles } from '@/lib/public-articles';
 import { proofMarkText, type EventLine } from '@/lib/article-event-line';
 import { shortVersionDue, SHORT_VERSION_MIN_REPLIES, type ShortVersionLine } from '@/lib/article-short-version';
-import { pollPercents, sortFeed, takenDownToKeep, threadOrder, type FeedSort, type ThreadSort } from '@/lib/article-thread';
+import { pollPercents, replyEditableUntil, sortFeed, takenDownToKeep, threadOrder, type FeedSort, type ThreadSort } from '@/lib/article-thread';
 
 export type ArticleRead<T> = { ok: true; data: T } | { ok: false };
 
@@ -98,6 +98,8 @@ export type ArticleReply = {
   namesYourShop: boolean;
   /** The writer's proof mark in words (Stage 5b), when they switched it on and their events earn one. */
   proof: string | null;
+  /** The viewer's own comment or reply may be edited until then (5 minutes after posting); null = not theirs, or past. */
+  editableUntil: string | null;
 };
 
 /**
@@ -147,6 +149,12 @@ export type Article = ArticleCard & {
   shortVersion: { lines: ShortVersionLine[] } | null;
   /** The thread has outgrown its short version (or has none yet): the page asks for a new one after it answers. */
   shortVersionDue: boolean;
+  /**
+   * May the signed-in viewer comment on the post now? False while their latest comment waits for someone else's answer
+   * (owner 6 Dec 2026; the database's own rule, `article_may_comment`). Null when signed out or the read was refused:
+   * the box then shows as usual and the database still decides.
+   */
+  viewerMayComment: boolean | null;
 };
 
 export type ArticleSort = FeedSort;
@@ -559,7 +567,7 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
     { userId: article.user_id, anonymous: article.posted_anonymously, at: article.published_at ?? article.updated_at },
     ...live.map((r) => ({ userId: r.user_id, anonymous: r.posted_anonymously, at: r.created_at })),
   ]);
-  const [names, linkCards, postHelpful, replyHelpful, mine, spaces, answerRes, poll, namingRes, marksRes, shortRes] = await Promise.all([
+  const [names, linkCards, postHelpful, replyHelpful, mine, spaces, answerRes, poll, namingRes, marksRes, shortRes, mayRes] = await Promise.all([
     readNames([article, ...live]),
     resolveLinkCards(article.body ?? ''),
     helpfulCounts('chapter_id', [article.chapter_id]),
@@ -574,7 +582,14 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
       : Promise.resolve({ data: [] as string[], error: null }),
     admin.rpc('article_proof_marks', { p_chapter_id: article.chapter_id }),
     admin.from('article_short_versions').select('lines, reply_count, made_at').eq('chapter_id', article.chapter_id).maybeSingle(),
+    // The owner's comment rule, asked of the database for the viewer's own account (the same rule the insert obeys).
+    viewer
+      ? supabase.rpc('article_may_comment', { p_chapter_id: article.chapter_id })
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  if (mayRes.error) logQueryError('articles.articleBySlug (may comment)', mayRes.error);
+  const viewerMayComment = viewer && !mayRes.error && typeof mayRes.data === 'boolean' ? mayRes.data : null;
+  const now = new Date();
   // A refused marks read draws no marks (they are an extra, never a fact a reader relies on); logged, not hidden.
   if (marksRes.error) logQueryError('articles.articleBySlug (proof marks)', marksRes.error);
   const marks = new Map<string, string>();
@@ -637,6 +652,7 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
               rightOfReply: !takenDown && r.right_of_reply,
               namesYourShop: !takenDown && namesYourShop.has(r.reply_id),
               proof: takenDown ? null : marks.get(r.reply_id) ?? null,
+              editableUntil: !takenDown && viewer === r.user_id ? replyEditableUntil(r.created_at, now) : null,
             };
           }),
         };
@@ -669,7 +685,8 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
       poll,
       proof: marks.get('post') ?? null,
       shortVersion: short,
-      shortVersionDue: !article.is_journal && !shortRes.error && shortVersionDue(storedShort, shownReplies, new Date()),
+      shortVersionDue: !article.is_journal && !shortRes.error && shortVersionDue(storedShort, shownReplies, now),
+      viewerMayComment,
     },
   };
 }

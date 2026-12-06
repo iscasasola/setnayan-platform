@@ -5,7 +5,7 @@ People can post and reply on Articles as **Anonymous** (the default) or under th
 - **A shop speaks as the shop.** A supplier account has no Anonymous choice, and the database refuses one.
 - **An anonymous comment that names a supplier is held** (its name, or its setnayan.com link). Only its writer sees it, with the reason and "Show it now with my posting name". It files one report on Admin › User reports, where "Show it" lifts the hold. It never feeds a supplier's reviews, badges or trust; `anonymous-comments-never-feed-supplier-trust.test.ts` holds that.
 - **Admin › User reports** shows the account behind an anonymous held or reported row, for moderation only.
-- **Rate limit.** Three new `platform_settings` columns are the owner's numbers and ship empty. Until they are set, every public post and reply is refused with a plain reason ("Posting is paused for now"). Over the limit, the writer sees "Slow down a little", and their words are kept.
+- **Post limit.** Two `platform_settings` columns are the owner's numbers and ship empty. Until they are set, every public post is refused with a plain reason ("Posting is paused for now"). Over the limit, the writer sees "Slow down a little", and their words are kept. Replies follow the owner's comment rule below instead.
 
 Migration `20271379713767_articles_honest_anonymous_comments.sql` (do-not-auto-merge). DB proof: `tests/db/articles-honest-anonymous-comments.db.test.ts`.
 
@@ -59,4 +59,14 @@ Migration `20271382968264_articles_answers_polls_and_right_of_reply.sql` (do-not
 
 Migration `20271383194147_articles_already_asked_event_line_proof_marks_short_version_saves.sql` (do-not-auto-merge). DB proof: `tests/db/articles-already-asked-event-line-proof-saves.db.test.ts`. Code rules: `lib/articles-already-asked-event-line-proof-saves.test.ts`, `lib/article-event-line.test.ts`, `lib/article-short-version.test.ts`.
 
-SPEC IMPACT: None. This builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The owner's numbers and the reviewer of held comments are asked in the PR, not decided here.
+### The owner's comment rule (6 Dec)
+
+Owner, verbatim: "you cannot comment again until someone else' comments under your comment. replies can be unlimited. you can edit your comment on the first 5 minutes."
+
+- **One comment, then wait.** On one post, a person's next comment waits until someone else answers their latest one. The page says so in place of the comment box: "You commented here already. Once someone answers it, you can comment again. Replies under comments are open." The database refuses the same thing (`articles_wait_for_a_reply`), and both ask one function, `article_may_comment`.
+- **Replies are unlimited.** The per-window reply count is retired; its `platform_settings` column is dropped.
+- **5 minutes to edit.** The writer sees Edit on their own comment or reply for its first 5 minutes. The same box opens with their words; Save or Cancel. After 5 minutes the database refuses (`articles_edit_window_closed`). Showing it with the posting name stays open. An Anonymous edit that names a supplier is held like a new comment.
+
+Migration `20271384112618_articles_wait_for_a_reply_and_five_minute_edits.sql` (do-not-auto-merge). DB proof: `tests/db/articles-wait-for-a-reply.db.test.ts`. Code rules: `lib/articles-wait-for-a-reply.test.ts`.
+
+SPEC IMPACT: The owner's comment rule replaces the reply half of decision 4 of the approved drawing; recorded as a DECISION_LOG row (Setnayan-specs PR #76). Everything else builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The post-limit numbers and the reviewer of held comments are asked in the PR, not decided here.

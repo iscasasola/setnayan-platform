@@ -132,8 +132,10 @@ test('2 · the event line is the writer’s own event, never typed, and fixed at
 
 test('3 · proof marks: off by default, hosted from a past event, booked only where the supplier is named', async () => {
   const thread = await s.post(jose, 'Caterer for a debut?', 'Sino ang maganda?', true);
-  const named = await s.reply(maria, thread.chapter_id, 'Lutong Bahay Catering. Sakto ang serving.', true);
   const plain = await s.reply(maria, thread.chapter_id, 'Book early.', true);
+  // The owner's comment rule (6 Dec 2026): maria comments again once someone else has answered her first comment.
+  await s.reply(jose, thread.chapter_id, 'Gaano kaaga?', false, plain.reply_id);
+  const named = await s.reply(maria, thread.chapter_id, 'Lutong Bahay Catering. Sakto ang serving.', true);
   const marks = async () =>
     (await db.query<{ reply_id: string | null; mark: string; event_type: string }>(
       `SELECT reply_id, mark, event_type FROM public.article_proof_marks($1)`,

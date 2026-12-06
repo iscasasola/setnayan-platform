@@ -41,6 +41,7 @@ function thread(seeds: Seed[]): ArticleReply[] {
     rightOfReply: false,
     namesYourShop: false,
     proof: null,
+    editableUntil: null,
     ...r,
   }));
   const answer = full.find((r) => r.answer)?.replyId ?? null;
@@ -135,6 +136,7 @@ export const LAB_ARTICLE: Article = {
     'The weather service’s season guide: pagasa.dost.gov.ph/climate/climate-of-the-philippines',
   isJournal: true,
   viewerIsAuthor: false,
+  viewerMayComment: null,
   held: false,
   anonymous: false,
   replySort: 'best',
@@ -188,6 +190,7 @@ export const LAB_THREAD: Article = {
     'Has anyone done either? Ano ang hindi ninyo inaasahan on the day?',
   isJournal: false,
   viewerIsAuthor: false,
+  viewerMayComment: null,
   held: false,
   anonymous: true,
   answerReplyId: null,
@@ -207,6 +210,23 @@ export const LAB_THREAD: Article = {
       { replyId: 't5', body: '', byline: { kind: 'anonymous', name: 'Taken down by Setnayan' }, createdAt: ago(1.2 * H), takenDown: true, anonymous: false },
       { replyId: 't6', parentReplyId: 't5', body: 'Kahit ano pa, get the rain plan in writing: which covered area is yours.', byline: { kind: 'person', name: 'pia.plans' }, createdAt: ago(1 * H), helpful: 9 },
       { replyId: 't7', body: 'Okay naman ang Lutong Bahay Catering, pero kulang ang serving sa amin.', byline: { kind: 'anonymous', name: 'Anonymous 3' }, createdAt: ago(0.01 * H), mine: true, held: true },
+    ]),
+  },
+};
+
+/**
+ * The owner's comment rule (6 Dec 2026), as the writer of a 2-minute-old comment sees it: Edit beside it for 3 more
+ * minutes, and in place of the comment box "You commented here already" until someone answers it.
+ */
+export const LAB_MY_COMMENT: Article = {
+  ...LAB_THREAD,
+  viewerMayComment: false,
+  replies: {
+    ok: true,
+    data: thread([
+      { replyId: 't1', body: 'Church kami, tapos garden reception. Best of both, pero i-check ang travel time ng guests sa pagitan.', byline: { kind: 'person', name: 'ninang.bea' }, createdAt: ago(2 * H), helpful: 18 },
+      { replyId: 't4', body: 'Garden lahat. Mas madali sa lolo’t lola: walang lipat, walang traffic sa pagitan.', byline: { kind: 'anonymous', name: 'Anonymous 2' }, createdAt: ago(2.5 * H), helpful: 11 },
+      { replyId: 'm1', body: 'Garden kami rin. Mag-reserve ng tent kahit dry season sa Tagaytay.', byline: { kind: 'anonymous', name: 'Anonymous 3' }, createdAt: ago(2 * 60_000), mine: true, editableUntil: new Date(Date.now() + 3 * 60_000).toISOString() },
     ]),
   },
 };

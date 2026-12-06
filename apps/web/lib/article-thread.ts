@@ -163,3 +163,16 @@ export function pollPercents(choiceCount: number, votes: readonly { choice: numb
   }
   return out;
 }
+
+/**
+ * ✏️ FIVE MINUTES TO EDIT (owner 6 Dec 2026: "you can edit your comment on the first 5 minutes"). The database holds
+ * the same number in `creator_chapter_replies_edit_window` (migration 20271384112618) and refuses a later edit; this
+ * only decides whether Edit is drawn. `lib/articles-wait-for-a-reply.test.ts` keeps the two in step.
+ */
+export const REPLY_EDIT_MINUTES = 5;
+
+/** Until when the writer may still edit a comment or reply posted at `createdAt`; null once the window has closed. */
+export function replyEditableUntil(createdAt: string, now: Date): string | null {
+  const until = new Date(createdAt).getTime() + REPLY_EDIT_MINUTES * 60_000;
+  return Number.isFinite(until) && until > now.getTime() ? new Date(until).toISOString() : null;
+}

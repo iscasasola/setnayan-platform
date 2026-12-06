@@ -17,6 +17,7 @@ import { PollCard } from '../_components/poll-card';
 import { LinkPickMenu } from '@/app/_components/link-pick-menu';
 import { THREAD_SORTS, type ThreadSort } from '@/lib/article-thread';
 import { formatCount } from '@/lib/format-number';
+import { COMMENT_WAITS } from '@/lib/article-refusals';
 import { ReplyThread } from './reply-thread';
 import { feedHref } from '../_components/feed-view';
 
@@ -196,13 +197,21 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
             id="write-a-reply"
             className="sticky bottom-0 -mx-4 mt-4 scroll-mt-24 border-t border-ink/10 bg-page/90 px-4 pb-3 pt-2 backdrop-blur sm:-mx-6 sm:px-6"
           >
-            <ReplyBox
-              chapterId={a.chapterId}
-              signedIn={writer.signedIn}
-              shopName={writer.signedIn ? writer.shopName : null}
-              postingName={myName}
-              loginHref={loginHref}
-            />
+            {/* The owner's rule (6 Dec 2026): one comment, then wait until someone answers it. The database refuses a
+                second one (`articles_wait_for_a_reply`); the page asks the same rule first, so nobody types for nothing. */}
+            {a.viewerMayComment === false ? (
+              <p className="py-2 text-sn-base text-ink/75" data-comment-waits>
+                <span className="font-semibold text-ink">{COMMENT_WAITS.lead}</span> {COMMENT_WAITS.rest}
+              </p>
+            ) : (
+              <ReplyBox
+                chapterId={a.chapterId}
+                signedIn={writer.signedIn}
+                shopName={writer.signedIn ? writer.shopName : null}
+                postingName={myName}
+                loginHref={loginHref}
+              />
+            )}
           </div>
         </section>
       )}

@@ -111,7 +111,8 @@ test('2 · a Helpful vote: one per person, up only, taken back by deleting it, o
 
   const draft = await s.post(writer, 'Not yet', 'A draft.', false, 'draft');
   assert.ok(await s.refusal(() => vote(reader, { chapter_id: draft.chapter_id })), 'a draft takes no votes');
-  const held = await s.reply(third, thread.chapter_id, 'Tala Studio again.', true);
+  // The writer, not `third`: under the owner's comment rule (6 Dec 2026) third's held comment from test 1 still waits.
+  const held = await s.reply(writer, thread.chapter_id, 'Tala Studio again.', true);
   assert.ok(await s.refusal(() => vote(reader, { reply_id: held.reply_id })), 'a held reply takes no votes');
 
   // Taking it back: the voter deletes their own vote; nobody else can.

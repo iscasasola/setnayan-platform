@@ -112,6 +112,15 @@ test('2 · a poll: one vote each, a real choice, open only; locked after the fir
 });
 
 test('3 · a comment naming a shop rings the shop; its first reply under it is its right of reply', async () => {
+  // The owner's comment rule (6 Dec 2026): bea and jose each commented in test 1, so each waits for an answer
+  // before commenting again. The post's writer answers both.
+  await s.asOwner();
+  const waitingOn = (await db.query<{ reply_id: string }>(
+    `SELECT reply_id FROM public.creator_chapter_replies
+      WHERE chapter_id = $1 AND parent_reply_id IS NULL AND user_id = ANY($2::uuid[])`,
+    [thread.chapter_id, [bea, jose]],
+  )).rows;
+  for (const w of waitingOn) await s.reply(maria, thread.chapter_id, 'Salamat!', false, w.reply_id);
   const named = await s.reply(bea, thread.chapter_id, 'Tala Studio did our first look. Sulit!', false);
   await s.asOwner();
   const bell = (await db.query<{ title: string; body: string }>(

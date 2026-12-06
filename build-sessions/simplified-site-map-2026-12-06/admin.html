@@ -498,6 +498,14 @@ details.rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .first{display:block;border:1px solid var(--b-fg);border-radius:12px;padding:16px;text-decoration:none;margin:20px 0 0;max-width:720px}
 .first b{font-size:19px;display:block}.first span{color:var(--b-mute);font-size:14px}
 
+/* a drawn old screen */
+.scr{border-top:1px solid var(--b-line);padding:20px 0 8px;margin-top:20px}
+.scr h3{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0}
+.facts.two{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:8px 20px;max-width:900px;margin-top:4px}
+.facts.two dt{margin:2px 0 0}
+.facts.two ul{margin:0;padding-left:18px}
+@media (max-width:720px){.facts.two{grid-template-columns:1fr;gap:2px}.facts.two dt{margin-top:10px}}
+
 /* ───────── inside the frames ───────── */
 .kt{font:10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:3px 5px;flex:none}
 .surface{flex:1;min-height:120px;border:1px dashed var(--ink3);border-radius:var(--r-md);display:grid;place-items:center;text-align:center;font-size:13px;color:var(--ink3);padding:16px}

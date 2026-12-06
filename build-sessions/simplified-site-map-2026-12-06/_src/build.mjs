@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boards, report, oldRows } from './boards.mjs';
+import { boards, report, oldRows, drawProblems } from './boards.mjs';
 import { TIER } from './old.mjs';
 import { knownUrls } from './site.mjs';
 
@@ -14,6 +14,7 @@ for (const [who, p] of Object.entries(report.placed)) {
   for (const r of p.unplaced) { console.error(`UNPLACED ${who}: ${r.url}`); bad++; }
   for (const u of p.unknown) { console.error(`NOT IN SITE.draft ${who}: ${u}`); bad++; }
 }
+for (const d of drawProblems) { console.error(`DRAW ${d}`); bad++; }
 const known = knownUrls(report.site);
 // Addresses that report § 8 or § 5 names and SITE.draft does not list as a row.
 const FROM_REPORT = new Set(['/signin, /sign-in', '/[slug]/e-gifts', 'launch?open=<row>',

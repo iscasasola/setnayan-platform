@@ -26,6 +26,9 @@ const frow = (label, answer, small = '') => `<div class="frow"><div class="l">${
 const ans = (word) => `<span class="ans">${word}</span>`;
 const pick = (label, id, options, on = options[0]) => `<div class="pf"><span class="lab">${label}</span>${K.select({ id, options, on })}</div>`;
 const link = (word, act, icon = '') => a(btn(word, { rank: 'link', icon }), act);
+/** A view or a step keeps the house 12 px gap between its blocks. */
+const view = (name, label, html, on = false) => K.view(name, label, `<div class="col-g">${html}</div>`, on);
+const step = (name, n, html) => K.step(name, n, `<div class="col-g">${html}</div>`);
 const main = (word, icon, ...acts) => a(btn(word, { icon, rank: 'main', cls: 'cta' }), ...acts);
 
 // ───────── the sample event, read once ─────────
@@ -52,7 +55,7 @@ const supOwed = sum(B, 'owed');
 const expTotal = M.stillOwed - supOwed;
 const EXP = [
   { n: S.venue, cat: 'Venue', amt: expTotal - 14000, date: 'Dec 10', when: 'in 4 days' },
-  { n: 'Wedding rings', cat: 'Attire and accessories', amt: 14000, date: '', when: '' },
+  { n: 'Wedding rings', cat: 'Attire', amt: 14000, date: '', when: '' },
 ];
 if (sum(B, 'agreed') + expTotal !== M.agreed || sum(B, 'paid') !== M.paid || M.agreed !== M.paid + M.stillOwed) throw new Error('host-today: the sample money no longer adds up');
 const HOW = ['GCash', 'Bank transfer', 'Cash', 'Card'];
@@ -93,7 +96,7 @@ const alsoHere = rows(
 export const tab = {
   name: 'Today',
   title: 'Today',
-  sub: `${S.type} · ${S.date} · ${S.venue}`,
+  sub: `${S.type} · ${S.date}`,
   actions: a(ib('settings'), K.open('h-today-details'), 'aria-label="Event Details"'),
   body: `${facts}
 ${head('Needs you today', K.count('h-today-needs', 'open'))}
@@ -145,7 +148,7 @@ const backTo = (n) => link('Back', K.next('h-today-date', n), 'chevron-left');
 const pickDate = {
   id: 'h-today-date', kind: 'rise', tab: 'Today', title: 'Pick your date', sub: `${S.date} · ${S.daysToGo} days to go`,
   body: [
-    K.step('h-today-date', 1, `<div class="card pad col-g"><div class="lab">Your date is set</div><div class="h2">${S.date}</div>${q(heldWord)}<div>${a(btn('Contact support to change it', { icon: 'life-buoy' }), K.toast('Your request to change the date was sent to support.'))}</div></div>
+    step('h-today-date', 1, `<div class="card pad col-g"><div class="lab">Your date is set</div><div class="h2">${S.date}</div>${q(heldWord)}<div>${a(btn('Contact support to change it', { icon: 'life-buoy' }), K.toast('Your request to change the date was sent to support.'))}</div></div>
 <div class="lab">How a date is picked, before a booking holds it</div>
 ${rows(
       a(row({ t: 'I have a date in mind', s: 'Pick from the calendar', chev: true }), K.next('h-today-date', 2)),
@@ -153,28 +156,28 @@ ${rows(
       a(row({ t: 'I’m not ready yet', s: 'Explore the rest of your event first', chev: true }), K.toast(`Your bookings hold ${S.dateShort}. Nothing was changed.`, { then: 'close' })),
     )}
 ${q('You can come back to this any time from Today.')}`),
-    K.step('h-today-date', 2, `<div class="h2">What date are you thinking of?</div>
+    step('h-today-date', 2, `<div class="h2">What date are you thinking of?</div>
 ${K.input({ id: 'h-today-date-cal', label: 'Date', type: 'date', value: '2026-12-12' })}
 <div class="card pad"><div class="lab">Why this date works</div>${kv('Your suppliers', `${B.length} of ${B.length} available`)}${kv('Why this date', 'Cool, dry season')}${kv('Your budget', `${php(M.target)} target`)}${kv('Time to prepare', `${S.daysToGo} days away`)}</div>
 ${main('Lock this date and start planning', 'lock', K.toast(`Your bookings hold ${S.dateShort}. Contact support to change it.`))}
 <div>${backTo(1)}</div>`),
-    K.step('h-today-date', 3, `${stepHead(1, 'Which tradition guides your wedding?', 'Some traditions keep to lucky or holy days.')}
+    step('h-today-date', 3, `${stepHead(1, 'Which tradition guides your wedding?', 'Some traditions keep to lucky or holy days.')}
 ${['Catholic', 'Civil', 'Muslim', 'Chinese', 'Another tradition'].map((w) => opt(w, K.next('h-today-date', 4))).join('')}
 <div>${backTo(1)}</div>`),
-    K.step('h-today-date', 4, `${stepHead(2, 'Indoor, outdoor, or both?', 'Outdoor weddings carry weather considerations we’ll gently account for.')}
+    step('h-today-date', 4, `${stepHead(2, 'Indoor, outdoor, or both?', 'Outdoor weddings carry weather considerations we’ll gently account for.')}
 ${['Indoor', 'Outdoor', 'Mix of both', 'Not decided yet'].map((w) => opt(w, K.next('h-today-date', 5))).join('')}
 <div>${backTo(3)}</div>`),
-    K.step('h-today-date', 5, `${stepHead(3, 'Any dates close to your heart?', 'An anniversary, a birthday, the day you met. Add as many as you like.')}
+    step('h-today-date', 5, `${stepHead(3, 'Any dates close to your heart?', 'An anniversary, a birthday, the day you met. Add as many as you like.')}
 ${K.list('h-today-heart', [K.item(`<div class="row"><div class="t"><b>Dec 12</b><span>The day you met</span></div>${trash('Date removed')}</div>`)], { emptyWord: 'No dates added yet.' })}
 ${K.tpl('h-today-heart-tpl', K.item(`<div class="row"><div class="t"><b>{{v}}</b><span>Close to your heart</span></div>${trash('Date removed')}</div>`))}
 <div class="rowf" style="align-items:flex-end"><div style="flex:1;min-width:0">${K.input({ id: 'h-today-heart-in', label: 'A date and what it means', placeholder: 'Feb 14 · our first date', enter: 'h-today-heart-add' })}</div>${a(ib('plus', 'fill'), 'id="h-today-heart-add" aria-label="Add this date"', K.add('h-today-heart', 'h-today-heart-in', 'h-today-heart-tpl'), 'data-at="end"')}</div>
 ${a(btn('Continue', { rank: 'main', cls: 'cta', after: 'arrow-right' }), K.next('h-today-date', 6))}
 <div>${backTo(4)}</div>`),
-    K.step('h-today-date', 6, `${stepHead(4, 'Is a brother or sister marrying in the same year?', 'Many families avoid two weddings in one year (sukob).')}
+    step('h-today-date', 6, `${stepHead(4, 'Is a brother or sister marrying in the same year?', 'Many families avoid two weddings in one year (sukob).')}
 <div class="card">${K.sw({ label: 'A sibling marries this year', sub: 'We keep your dates apart from theirs' })}</div>
 ${a(btn('See my dates', { rank: 'main', cls: 'cta', after: 'arrow-right' }), K.next('h-today-date', 7))}
 <div>${backTo(5)}</div>`),
-    K.step('h-today-date', 7, `<div class="col-g"><div class="h2">${S.event}, here are your best dates</div>${q('Only pros shown. These all work.')}</div>
+    step('h-today-date', 7, `<div class="col-g"><div class="h2">${S.event}, here are your best dates</div>${q('Only pros shown. These all work.')}</div>
 <div class="card pad col-g"><div class="lab">Our pick · Most suppliers free</div><div class="h2">${S.date}</div>
 <div>${kv('Your suppliers', `${B.length} of ${B.length} available`)}${kv('Meaningful', 'The day you met')}${kv('Why this date', 'Cool, dry season')}${kv('Time to prepare', `${S.daysToGo} days away`)}</div>
 ${main(`Lock in ${S.date}`, 'lock', K.toast(`${S.date} is already your date.`, { then: 'close' }))}</div>
@@ -188,8 +191,8 @@ ${rows(
 
 // ══════════════════════════ BUDGET (shared id h-budget) ══════════════════════════
 const dueRows = [
-  ...B.flatMap((s, i) => s.due.map((d) => ({ ...d, who: s.n, what: `${d.what} · ${s.cat}`, door: `h-today-budget-pay-${i}` }))),
-  ...EXP.filter((e) => e.date).map((e, i) => ({ date: e.date, when: e.when, amt: e.amt, who: e.n, what: `Your expense · ${e.cat}`, door: `h-today-budget-exp-${i}` })),
+  ...B.flatMap((s, i) => s.due.map((d) => ({ ...d, who: s.n, what: d.what, door: `h-today-budget-pay-${i}` }))),
+  ...EXP.filter((e) => e.date).map((e, i) => ({ date: e.date, when: e.when, amt: e.amt, who: e.n, what: 'Your expense', door: `h-today-budget-exp-${i}` })),
 ].sort((x, y) => Number(x.date.split(' ')[1]) - Number(y.date.split(' ')[1]));
 const dueRow = (d) => a(row({ t: d.who, s: `${d.date} · ${d.when} · ${d.what}`, eb: php(d.amt), e: 'Pay ›' }), K.open(d.door));
 const dueSoon = sum(dueRows, 'amt');
@@ -210,10 +213,10 @@ ${K.input({ id: 'h-today-btarget', label: 'Target (₱) · type to change it', v
 ${q(`${php(M.target - M.agreed)} left of target`)}
 </div>
 ${head('Due next', dueRows.length, `<span class="q">${php(dueSoon)} in the next 7 days</span>`)}
-${K.step('h-today-due', 1, `${rows(...dueRows.slice(0, 3).map(dueRow))}${dueRows.length > 3 ? `<div class="rowf">${q(`${dueRows.length - 3} more, to ${dueRows.at(-1).date}`)}<span class="sp"></span>${link(`Show all ${dueRows.length}`, K.next('h-today-due', 2))}</div>` : ''}`)}
-${K.step('h-today-due', 2, `${rows(...dueRows.map(dueRow))}<div class="rowf"><span class="sp"></span>${link('Show fewer', K.next('h-today-due', 1))}</div>`)}
+${step('h-today-due', 1, `${rows(...dueRows.slice(0, 3).map(dueRow))}${dueRows.length > 3 ? `<div class="rowf">${q(`${dueRows.length - 3} more, to ${dueRows.at(-1).date}`)}<span class="sp"></span>${link(`Show all ${dueRows.length}`, K.next('h-today-due', 2))}</div>` : ''}`)}
+${step('h-today-due', 2, `${rows(...dueRows.map(dueRow))}<div class="rowf"><span class="sp"></span>${link('Show fewer', K.next('h-today-due', 1))}</div>`)}
 <div class="rowf">${K.pills('h-today-bv', ['List', 'By category'])}</div>
-${K.view('h-today-bv', 'List', `${K.search('h-today-bl-sup', 'Search booked suppliers')}
+${view('h-today-bv', 'List', `${K.search('h-today-bl-sup', 'Search booked suppliers')}
 ${head('Booked suppliers', K.count('h-today-bl-sup'), `<span class="q">${php(supOwed)} owed</span>`)}
 ${K.list('h-today-bl-sup', B.map((s, i) => K.item(a(row({ t: s.n, s: `${s.cat} · <span id="h-today-bnote-${i}">${s.due[0] ? `next ${s.due[0].date}` : 'paid in full'}</span>`, eb: php(s.agreed), e: s.owed ? `${php(s.owed)} owed` : 'paid ✓' }), K.open(`h-today-budget-sup-${i}`)))), { emptyWord: 'No booked supplier matches that search.' })}
 ${head('Bought on Setnayan', '2')}
@@ -224,10 +227,10 @@ ${rows(
 ${head('Your expenses', K.count('h-today-bl-exp'), `<span class="q">${php(expTotal)} owed</span>`)}
 ${K.list('h-today-bl-exp', EXP.map(expRow), { emptyWord: 'No expenses yet.' })}
 ${K.tpl('h-today-exptpl', K.item(`<div class="row"><div class="t"><b>{{v}}</b><span>Your expense · added just now</span></div>${trash('Expense deleted')}</div>`))}`, true)}
-${K.view('h-today-bv', 'By category', `<div class="lab">Where the money goes</div>
+${view('h-today-bv', 'By category', `<div class="lab">Where the money goes</div>
 ${rows(...CATS.map((c) => row({ t: c.cat, s: c.line, eb: php(c.amt), e: share(c.amt) })), row({ t: 'Setnayan', s: '2 purchases · paid in full', eb: K.price() }))}
-${K.step('h-today-bcat', 1, `<div class="rowf">${q('Nothing booked yet in the other categories.')}<span class="sp"></span>${link('Show them', K.next('h-today-bcat', 2))}</div>`)}
-${K.step('h-today-bcat', 2, `${rows(
+${step('h-today-bcat', 1, `<div class="rowf">${q('Nothing booked yet in the other categories.')}<span class="sp"></span>${link('Show them', K.next('h-today-bcat', 2))}</div>`)}
+${step('h-today-bcat', 2, `${rows(
     a(row({ t: 'Florist', s: 'Hardin Florals sent a quote · not booked', eb: php(68000), chev: true }), K.go('host:Suppliers')),
     a(row({ t: 'Hair and makeup', s: 'Nothing booked yet', chev: true }), K.go('host:Suppliers')),
     a(row({ t: 'Host and emcee', s: 'Nothing booked yet', chev: true }), K.go('host:Suppliers')),
@@ -244,13 +247,14 @@ const payGo = (s, i, p) => a(btn('Record', { icon: 'check', rank: 'main', cls: '
 
 const record = {
   id: 'h-today-budget-record', kind: 'sheet', tab: 'Today', title: 'Record',
-  body: `${frow('For', K.select({ id: 'h-today-rec-for', options: [...B.map((s) => s.n), 'Something else'], views: 'h-today-rec' }), 'A booked supplier records a payment. Something else adds an expense.')}
-${B.map((s, i) => K.view('h-today-rec', s.n, `<div class="col-g"><div class="h3">Record a payment</div>${payFields(s, i, 'r')}${payGo(s, i, 'r')}</div>`, i === 0)).join('')}
-${K.view('h-today-rec', 'Something else', `<div class="col-g"><div class="h3">Add an expense</div>
+  body: `<div class="rowf"><b class="h3">For</b><span class="sp"></span>${K.select({ id: 'h-today-rec-for', options: [...B.map((s) => s.n), 'Something else'], views: 'h-today-rec' })}</div>
+${q('A booked supplier records a payment. Something else adds an expense.')}
+${B.map((s, i) => view('h-today-rec', s.n, `<div class="h3">Record a payment</div>${payFields(s, i, 'r')}${payGo(s, i, 'r')}`, i === 0)).join('')}
+${view('h-today-rec', 'Something else', `<div class="h3">Add an expense</div>
 ${K.input({ id: 'h-today-exp-name', label: 'Name', placeholder: 'Tips for the crew', enter: 'h-today-exp-go' })}
 <div class="g2">${K.input({ id: 'h-today-exp-amt', label: 'Amount (₱)', placeholder: '5,000' })}${K.input({ id: 'h-today-exp-paid', label: 'Paid so far (₱)', placeholder: '0' })}</div>
-<div class="g2">${pick('Category', 'h-today-exp-cat', ['Not decided yet', 'Venue', 'Attire and accessories', 'Transport', 'Tips', 'Other'])}${K.input({ id: 'h-today-exp-due', label: 'Due', placeholder: 'No date' })}</div>
-${a(btn('Add', { icon: 'plus', rank: 'main', cls: 'cta' }), 'id="h-today-exp-go"', K.add('h-today-bl-exp', 'h-today-exp-name', 'h-today-exptpl'), 'data-at="end"', K.toast('Added', { then: 'close' }))}</div>`)}`,
+<div class="g2">${pick('Category', 'h-today-exp-cat', ['Not decided yet', 'Venue', 'Attire', 'Transport', 'Tips', 'Other'])}${K.input({ id: 'h-today-exp-due', label: 'Due', placeholder: 'No date' })}</div>
+${a(btn('Add', { icon: 'plus', rank: 'main', cls: 'cta' }), 'id="h-today-exp-go"', K.add('h-today-bl-exp', 'h-today-exp-name', 'h-today-exptpl'), 'data-at="end"', K.toast('Added', { then: 'close' }))}`)}`,
 };
 
 const supSheets = B.map((s, i) => ({
@@ -273,7 +277,7 @@ const expSheets = EXP.map((e, i) => ({
   id: `h-today-budget-exp-${i}`, kind: 'sheet', tab: 'Today', title: e.n,
   body: `${q(`${e.cat} · edits keep as you type`)}
 <div class="g2">${K.input({ id: `h-today-xamt-${i}`, label: 'Amount (₱)', value: num(e.amt) })}${K.input({ id: `h-today-xpaid-${i}`, label: 'Paid so far (₱)', value: '0' })}</div>
-<div class="g2">${pick('Category', `h-today-xcat-${i}`, ['Not decided yet', 'Venue', 'Attire and accessories', 'Transport', 'Tips', 'Other'], e.cat)}${K.input({ id: `h-today-xdue-${i}`, label: 'Due', value: e.date ? `${e.date}, 2026` : '', placeholder: 'No date' })}</div>`,
+<div class="g2">${pick('Category', `h-today-xcat-${i}`, ['Not decided yet', 'Venue', 'Attire', 'Transport', 'Tips', 'Other'], e.cat)}${K.input({ id: `h-today-xdue-${i}`, label: 'Due', value: e.date ? `${e.date}, 2026` : '', placeholder: 'No date' })}</div>`,
   footer: main('Done', 'check', K.toast('Kept', { then: 'close' })),
 }));
 const budgetMore = {
@@ -311,13 +315,13 @@ const stepRow = (date, t, kind) => K.item(a(wrow({ t, s: `${date} · ${kind}`, i
 const schedule = {
   id: 'h-today-schedule', kind: 'rise', tab: 'Today', title: 'Schedule', sub: `${S.date} · ${S.daysToGo} days to go`,
   body: `<div class="rowf">${K.select({ id: 'h-today-sched-view', options: ['Event Day', 'Planning Stage'], views: 'h-today-sched' })}<span class="sp"></span>${a(btn('1 needs you', { rank: 'link', after: 'chevron-right' }), K.open('h-today-sched-needs'))}</div>
-${K.view('h-today-sched', 'Event Day', `${q(`${K.count('h-today-sched-day')} chapters with a time`)}
+${view('h-today-sched', 'Event Day', `${q(`${K.count('h-today-sched-day')} chapters with a time`)}
 ${K.list('h-today-sched-day', timed.map(([c, i]) => chRow(c, i)), { emptyWord: 'No chapters yet.' })}
 <div class="lab">Time not set · ${K.count('h-today-sched-notime')}</div>
 ${K.list('h-today-sched-notime', untimed.map(([c, i]) => chRow(c, i)), { emptyWord: 'Every chapter has a time.' })}
 ${K.tpl('h-today-sched-tpl', K.item(`<div class="row"><div class="t"><b>{{v}}</b><span>${S.venue}</span><span>No supplier yet · No moments yet</span></div>${a('<span class="chip">Set time</span>', K.open('h-today-sched-time'))}${trash('Chapter deleted')}</div>`))}
 ${rows(a(row({ t: 'Add a chapter', lead: lead('plus'), chev: true }), K.open('h-today-sched-add')))}`, true)}
-${K.view('h-today-sched', 'Planning Stage', `<div class="lab">Chapters before the day · 1</div>
+${view('h-today-sched', 'Planning Stage', `<div class="lab">Chapters before the day · 1</div>
 ${rows(a(`<div class="row"><div class="q" style="flex:none;width:62px"><b>Fri, Dec 11</b><br>2:00 PM</div><div class="t"><b>Final walkthrough</b><span>${S.venue}</span></div>${ic('chevron-right', 18)}</div>`, K.open('h-today-sched-time')))}
 <div class="lab">December 2026 · ${K.count('h-today-steps', 'open')} to do · ${K.count('h-today-steps', 'done')} done</div>
 ${K.list('h-today-steps', [
@@ -518,14 +522,14 @@ const details = {
   id: 'h-today-details', kind: 'page', tab: 'Today', title: 'Event Details',
   body: `<div><div class="h3">${S.hosts.join(' &amp; ')}</div>${q(`${RITE} · ${S.date} · ${S.city}`)}</div>
 <div class="rowf">${K.select({ id: 'h-today-det-fold', options: ['How it looks', 'How it works', 'Your event', 'Guests and money', 'Event access'], on: 'Your event', views: 'h-today-det' })}</div>
-${K.view('h-today-det', 'How it looks', `<div class="card pad">${kv('Font', 'Classic serif')}${kv('Colours', 'Sage and cream')}${kv('Buttons', 'Rounded')}${kv('Cover photo', 'Set')}${kv('Logo', 'C &amp; P')}${kv('Music', notSet)}</div>${open('Open the Event Hub', K.go('host:Hub'))}`)}
-${K.view('h-today-det', 'How it works', `<div class="card rows">
+${view('h-today-det', 'How it looks', `<div class="card pad">${kv('Font', 'Classic serif')}${kv('Colours', 'Sage and cream')}${kv('Buttons', 'Rounded')}${kv('Cover photo', 'Set')}${kv('Logo', 'C &amp; P')}${kv('Music', notSet)}</div>${open('Open the Event Hub', K.go('host:Hub'))}`)}
+${view('h-today-det', 'How it works', `<div class="card rows">
 ${K.sw({ label: 'Guests take photos', sub: 'Papic, from their own phones', on: true })}
 ${K.sw({ label: 'E-Gifts', sub: 'Guests send straight to your account', on: true })}
 ${K.sw({ label: 'Your logo on the QR pass', on: true })}
 ${K.sw({ label: 'RSVP', sub: 'Guests answer from the Event Hub', on: true })}
 </div><div class="card pad">${kv('Event Hub address', 'setnayan.com/carmina-and-paolo')}</div>${open('Open the Event Hub tools', K.open('h-tools'))}`)}
-${K.view('h-today-det', 'Your event', `<div class="lab">The basics</div>
+${view('h-today-det', 'Your event', `<div class="lab">The basics</div>
 ${rows(a(row({ t: 'Names', s: S.hosts.join(' &amp; '), chev: true }), K.open('h-today-field-names')), row({ t: 'Kind of wedding', s: RITE }), row({ t: 'Area', s: S.city }))}
 <div class="lab">Key dates</div>
 ${rows(a(row({ t: 'Date &amp; time', s: `${S.date} · ${S.schedule[1][1]} ${S.schedule[1][0]}`, lead: lead('lock'), chev: true }), K.open('h-today-details-field')), ...S.schedule.slice(0, 4).filter((x, i) => i !== 2).map(([t, n]) => row({ t: n, s: t })))}
@@ -533,7 +537,7 @@ ${rows(a(row({ t: 'Date &amp; time', s: `${S.date} · ${S.schedule[1][1]} ${S.sc
 ${rows(a(row({ t: 'Ceremony and reception', s: `${S.venue} · ${S.city}`, chev: true }), K.open('h-today-field-venues')))}
 <div class="lab">Love Story &amp; message</div>
 <div class="card pad">${kv('Love Story', notSet)}${kv('Special message', notSet)}${kv('What everyone wears', notSet)}</div>`, true)}
-${K.view('h-today-det', 'Guests and money', `<div class="lab">Guests</div>
+${view('h-today-det', 'Guests and money', `<div class="lab">Guests</div>
 <div class="card pad">${kv('On your list', S.guests.length)}${kv('Coming', coming)}</div>${open('Open Guests', K.go('host:Guests'))}
 <div class="lab">Budget</div>
 <div class="card pad">${kv('Target', php(M.target))}${kv('Agreed', php(M.agreed))}${kv('Paid', php(M.paid))}${kv('Still owed', php(M.stillOwed))}</div>${open('Open Budget', K.open('h-budget'))}
@@ -543,7 +547,7 @@ ${K.view('h-today-det', 'Guests and money', `<div class="lab">Guests</div>
 <div class="card rows"><div class="frow"><div class="l">Your plan</div><b>${PLAN}</b></div>${K.sw({ label: 'Plan it myself', sub: 'Setnayan AI steps back' })}</div>${open('Open your plan', K.open('h-today-plan'))}
 <div class="lab">Purchases</div>
 ${open('Open Documents', K.open('h-documents'))}`)}
-${K.view('h-today-det', 'Event access', `${q('Who can open this event, and what each person can change.')}
+${view('h-today-det', 'Event access', `${q('Who can open this event, and what each person can change.')}
 ${K.list('h-today-people', [
     K.item(row({ t: S.hosts[0], s: 'Host · you' })),
     K.item(row({ t: S.hosts[1], s: 'Host' })),

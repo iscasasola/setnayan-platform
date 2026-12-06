@@ -82,7 +82,7 @@ const theDayStage = `<div class="col-g">
 ${scene('edit-schedule', 'Happening now', `<div class="h2">${S.schedule[0][1]}</div>${q(`${S.schedule[0][0]} · next: ${S.schedule[1][1]}, ${S.schedule[1][0]}`)}${q('Runs itself from your Schedule.')}`)}
 ${scene('edit-announce', 'Announcements', `<div class="h3">Parking is at Basement 2</div>${q('Posted by Carmina · shows to every guest')}`)}
 ${rows(
-    a(row({ t: 'Your seat', s: 'Each guest finds their own table · set in Guests', lead: ic('armchair'), chev: true }), K.go('host:Guests')),
+    a(row({ t: 'Your seat', s: 'Each guest finds their own table', lead: ic('armchair'), chev: true }), K.go('host:Guests')),
     open(row({ t: 'Digital pass', s: 'Each guest’s own QR at the door', lead: ic('ticket'), chev: true }), 'invitation'),
     a(row({ t: 'Camera', s: 'Built in · shows when Papic is on', lead: ic('camera'), chev: true }), K.go('host:Memories')),
   )}

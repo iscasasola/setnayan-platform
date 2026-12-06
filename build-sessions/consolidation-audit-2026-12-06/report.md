@@ -1350,3 +1350,19 @@ Shown the word-level prototype, the owner said *"Your prototype is too simple. I
 
 ⇒ **The shipped supplier console (five tabs) and the shipped event dashboard (Today · Guests · Suppliers · Hub · Memories) are the reference.** They are not redrawn or restyled. Every other part is brought to the same feel: the old pages behind them open inside them the way their own panels already do, and My Home, the guest Event Hub and the admin follow the same pattern.
 ⇒ **The prototype is the real app, not a drawing.** The next step is a real-app preview on a `preview/*` branch with test data, made by a builder: the event dashboard's old pages open on top of its five tabs using the shipped pages and the shipped open-on-top pieces (the intercept routes and `@rise` slots already used by Papic, event details, create event and the supplier's service cards). Every button, form and number works because it is the shipped page. Once approved, that code is the build (§ 9.4 step 3). The word-level `prototype.html` on #8813 is set aside.
+
+### 9.8 The counts (owner: *"how many pages will be removed, integrated together, redesigned, and what features will be removed?"*)
+
+The flow, as one picture: `flow-simplified.png` (same folder).
+
+| | Count | What it is |
+|---|---|---|
+| Addresses today | 506 | every page address in the code (`SITE.draft.md`) |
+| **Removed** (become forwards) | **178** | 133 already forward today (nobody notices) · 45 a person can still open today: 11 duplicate public feature pages · 28 whose job already lives on another page (13 old Event Hub editing pages, 4 old tours, 5 admin chains and 6 others) · 5 merges · the pricing quiz |
+| **Integrated together** | **8 pages + 6 doubles** | Pages: `/panood` → Live Watch · `/tour/budget` → the sample · `galleries` → Memories · the second add-a-guest form → Guests · `/admin/ask` → Team help · Contracts + Paperwork + Orders → one Documents page. Doubles: 3 start-an-event flows → 1 · 4 chat builds → 1 · sign up + sign in → 1 door · a quick and a full editor → 1 · 3 receipt looks → 1 · every link with a code → 1 look |
+| **Moved to open on top** (same page, same features) | **123** | 71 host, 52 supplier |
+| **Redesigned now** | **1** | the sample event (old look; owner "stay but update it") |
+| **Redesigned as they are moved** | up to **182** | the screens still in the old look (Appendix C) take the house look when a builder moves them, with the shared pieces, not a new drawing each |
+| **Features removed** | **2** | the pricing quiz · the Papic pop-up (the Papic demo stays) |
+| Not features, also removed | — | "Are you sure?" on undoable things · the /pricing auto-tour pop-up · "coming soon" lines |
+| Switched-off features | listed, not removed | each of the 48 switches is read in production; anything off goes to the owner |

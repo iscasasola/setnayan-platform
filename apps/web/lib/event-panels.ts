@@ -23,6 +23,10 @@ export type EventPanel = { kind: EventPanelKind; title: string };
 
 export const EVENT_PANELS = {
   // ── Today ─────────────────────────────────────────────────────────────
+  // Budget and Schedule open on top from Today's facts (Fable's part 1, #8813 `host-today.mjs`: `kind: 'rise'`; the
+  // controller, 6 Dec: the prototype is newer than the site map's `view` rows and wins).
+  budget: { kind: 'rise', title: 'Budget' },
+  schedule: { kind: 'rise', title: 'Schedule' },
   'find-date': { kind: 'sheet', title: 'Find your date' },
   'date-selection': { kind: 'rise', title: 'Pick your date' },
   activity: { kind: 'sheet', title: 'Activity' },
@@ -35,6 +39,9 @@ export const EVENT_PANELS = {
   nikah: { kind: 'sheet', title: NIKAH_NAME },
   refer: { kind: 'sheet', title: 'Refer a couple' },
   // ── Guests ────────────────────────────────────────────────────────────
+  // People ("Who is here") and Sponsors are rows of Guests that open on top (part 1 `host-guests.mjs`: `kind: 'sheet'`).
+  people: { kind: 'sheet', title: 'Who is here' },
+  sponsors: { kind: 'sheet', title: 'Sponsors' },
   'guests/invite': { kind: 'sheet', title: 'Invite guests' },
   'guests/claims': { kind: 'sheet', title: 'Requests' },
   'guests/souvenirs': { kind: 'sheet', title: 'Souvenir table' },
@@ -88,6 +95,8 @@ export type EventPanelKey = keyof typeof EVENT_PANELS;
  * here or in `EVENT_PANELS`, never silently dropped.
  */
 export const EVENT_PANELS_LEFT_AS_THEY_ARE: Readonly<Record<string, string>> = {
+  hosts:
+    "For the couple and every helper who holds the guest list, Hosts IS the guest list: the page redirects to Guests (`hosts/page.tsx`), and a redirect from inside an intercepted panel leaves an empty sheet. Only a helper without the guest list reads it, as its own page.",
   details:
     "For the couple the address already opens Event settings as a sheet on Today (the page's own redirect, the record moved there); a redirect from inside an intercepted panel leaves an empty sheet. A helper keeps the read-only record as its own page.",
   prints:

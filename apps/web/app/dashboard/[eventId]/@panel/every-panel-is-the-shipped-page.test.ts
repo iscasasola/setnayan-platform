@@ -54,8 +54,13 @@ test('2 · every panel is the shipped page, framed once', () => {
     }
     const layout = src(join(dir, 'layout.tsx'));
     assert.ok(layout.includes(`<EventPanel at="${key}">`), `${key}: the layout does not frame the page as its own panel`);
-    // A layout that gates the page (reads `params`) runs inside the panel; one that only joins slots (Details' `@field`) is not the page.
-    if (existsSync(join(real, 'layout.tsx')) && /params/.test(src(join(real, 'layout.tsx')))) {
+    // The page's own layout (a gate, Schedule's offline guard) runs inside the panel; one that joins parallel slots
+    // (Details' `{ children, field }`) cannot, and is not the page.
+    const props = (/export default (?:async )?function \w+\(\{([^}]*)\}/.exec(existsSync(join(real, 'layout.tsx')) ? src(join(real, 'layout.tsx')) : '')?.[1] ?? '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (props.length > 0 && props.every((x) => x === 'children' || x === 'params')) {
       assert.ok(layout.includes(`import PageLayout from '${rel('layout.tsx')}'`), `${key}: the page's own layout (its gate) is skipped`);
     }
     const loading = join(dir, 'loading.tsx');

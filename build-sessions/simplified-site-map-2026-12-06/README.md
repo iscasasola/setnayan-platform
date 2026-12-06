@@ -10,13 +10,46 @@
 > with their one target, and the flows. Source plan: `build-sessions/consolidation-audit-2026-12-06/report.md` § 8 (W1 to W14)
 > and `SITE.draft.md`.
 
-Open `old-pages.html` for the main job, or `index.html` for the map. Every board has one switch: **Target · Today · Notes**.
+> **Owner, 6 Dec:** *"Let us finish visitor, guest host and supplier first."* So the old screens of those four people that had no
+> approved drawing are now **drawn**, 74 of them, each for the owner's OK. Admin comes after.
+
+Open the four `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
+Every board has one switch: **Target · Today · Notes**.
+
+## The old pages, drawn: supplier, host, guest, visitor
+
+| Board | Screens drawn | Yes/no questions on the board |
+|---|---|---|
+| `draw-supplier.html` | 7 of 7 | 13 |
+| `draw-host.html` | 39 of 39 | 67 |
+| `draw-guest.html` | 11 of 11 | 9 |
+| `draw-visitor.html` | 17 of 17 | 13 |
+
+- **Each screen is drawn from the shipped page.** The files that were read are named under each drawing, with what the drawing keeps and
+  what it removes. It sits on the approved home it folds into and on its house layout. No approved home, tab or menu changes.
+- **No price and no count is typed.** A dashed slot marks a value read at runtime.
+- **Signed-in screens show light and dark; public pages are light only; guest screens show two couple themes.**
+- **Drawn by seven helper sessions, one batch each.** I looked over a contact sheet of every batch and opened one screen in full; I did
+  not check every frame against its page. Each drawing lists its sources so a reviewer can.
+- **Things the helpers could not draw truthfully are said on the board**, as a question or under "Keeps". The main ones:
+  - Host: `studio/guest-columns` is switched off today and is a review queue, not list columns. `/dashboard/creator` is "Your Chapters",
+    not a profile form. Three Live Watch pages belong to the switched-off path. The Live Watch add-on page is drawn as one lock card.
+    "Pick your date" counts its steps two ways in the code.
+  - Guest: `/live` is dark in the app and drawn light. The Papic join link's app-store notice and the crew landing's coordinator-only
+    parts are listed, not drawn.
+  - Supplier: the new-card screen is drawn as the one-form maker; behind a flag the app can still show the older six-step wizard.
+  - Visitor: the three quiz questions on `/pricing/plan` are a proposal (E1 asks for at most three). `/v/[slug]/booth` 404s while its
+    flag is off and only its Back is drawn. `/our-story` is drawn as `/about`, which it forwards to.
+- These 74 are drawings **for approval**. `old-pages.html` now marks each one "Drawn 6 Dec · waits for your OK" and links to it.
+  Still to do: the 3 admin screens with no approved drawing.
+
 
 ## What each board shows
 
 | Board | Shows | Illustrates |
 |---|---|---|
-| `old-pages.html` | **The main board.** Every screen that still wears the old design (report Appendix C, 182 screens), by person, then by the approved home it folds into. Each row: the address, what it is, the tab it folds into and how it opens, the house template and layout it moves onto, and whether an approved drawing already shows it. A filter shows one person. | § 8.0 · § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
+| `draw-supplier.html` · `draw-host.html` · `draw-guest.html` · `draw-visitor.html` | **The new drawings.** Every old screen of that person that had no approved drawing, drawn from the shipped page on its approved home, with what it keeps, what it removes, its sources and its questions. | § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
+| `old-pages.html` | **The full list.** Every screen that still wears the old design (report Appendix C, 182 screens), by person, then by the approved home it folds into. Each row: the address, what it is, the tab it folds into and how it opens, the house template and layout it moves onto, and whether an approved drawing already shows it. A filter shows one person. | § 8.0 · § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
 | `index.html` | Six people, each with the approved drawing of their home, the drawing's path and approval date, and how many addresses map onto it. Then the § 8.3 before and after. | § 8.1 · § 8.3 · W1 (D-W1) · W3 (D-W3) |
 | `visitor.html` | The approved front page (20 Nov), small and tagged Done; then the public pages still old; then the forwards. All 89 public rows. | § 8.1 Visitor · W3 · W8 (D-W8) · D-F1, D-F2, D-F3, D-M1, D-M2 |
 | `guest.html` | The approved guest Event Hub (1 Dec) and its way out and "Leave this event" (3 Dec). All 44 guest rows, with the 17 token links grouped. | § 8.1 Guest · W1 · W2 (D-W2) · W12 (D-W12) · D-F6 |
@@ -32,7 +65,8 @@ W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
 
 ## Still old, no approved drawing
 
-What is left. These are the Appendix C screens with **no approved drawing of the screen itself**. The last column says what exists today:
+These are the Appendix C screens with **no approved drawing of the screen itself**. All of the supplier, host, guest and visitor rows
+below now have a drawing in the `draw-*.html` boards that waits for the owner's OK; the admin rows are still to draw. The last column says what exists today:
 nothing; a drawing that no decision-log row marks approved; or only an approved pattern.
 Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
 a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
@@ -187,7 +221,7 @@ the "Their event" door (its 21 Nov drawing awaits a verdict); a photographer's s
 
 ## Checked
 
-In Chromium (Playwright), all eight boards, all three views, at 320 · 375 · 768 · 1280, light and dark: no sideways page scroll, nothing
+In Chromium (Playwright), all thirteen boards, all three views, at 320 · 375 · 768 · 1280, light and dark: no sideways page scroll, nothing
 wider than the screen outside a frame strip, no console error, no outside request. Not checked: a real phone, Safari, Firefox.
 
 ## Found while doing this, said plainly

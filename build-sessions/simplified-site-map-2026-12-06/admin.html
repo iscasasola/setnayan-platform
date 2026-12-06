@@ -504,7 +504,10 @@ details.rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .facts.two{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:8px 20px;max-width:900px;margin-top:4px}
 .facts.two dt{margin:2px 0 0}
 .facts.two ul{margin:0;padding-left:18px}
-@media (max-width:720px){.facts.two{grid-template-columns:1fr;gap:2px}.facts.two dt{margin-top:10px}}
+.facts.two dd,.facts.two dt{min-width:0}
+.facts.two .mono,.facts.two code,.facts.two li,.notes li,.scr h3{overflow-wrap:anywhere}
+.scr .flowhead{min-width:0}
+@media (max-width:720px){.facts.two{grid-template-columns:minmax(0,1fr);gap:2px}.facts.two dt{margin-top:10px}}
 
 /* ───────── inside the frames ───────── */
 .kt{font:10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:3px 5px;flex:none}

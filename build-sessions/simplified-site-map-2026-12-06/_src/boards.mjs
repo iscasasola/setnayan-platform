@@ -139,6 +139,25 @@ const GUEST_Q = [
 ];
 
 
+// ───────── drawings of the old pages: visitor, guest, host and supplier first (owner, 6 Dec) ─────────
+// Each file in _src/draw/ exports `screens`: one record per old screen that had no approved drawing.
+// A record is drawn from what the shipped page shows (its `sources`), on the approved home it folds into
+// and the house layout it moves onto. Nothing here changes an approved home, tab or menu.
+import fsd from 'node:fs';
+const DRAW_PEOPLE = [['supplier', 'Supplier', 'sup'], ['host', 'Host', 'ev'], ['guest', 'Guest', 'hub'], ['visitor', 'Visitor', 'pub']];
+const drawDir = new URL('./draw/', import.meta.url);
+const drawn = {};
+const earlyProblems = [];
+for (const [key] of DRAW_PEOPLE) {
+  drawn[key] = [];
+  for (const f of fsd.existsSync(drawDir) ? fsd.readdirSync(drawDir).filter((x) => x.startsWith(key) && x.endsWith('.mjs')).sort() : []) {
+    // A helper may still be writing its file: a file that does not load yet is reported, not fatal to the other boards.
+    try { const m = await import(new URL(f, drawDir)); drawn[key].push(...m.screens); } catch (e) { earlyProblems.push(`${f} does not load yet: ${String(e.message).slice(0, 80)}`); }
+  }
+}
+export const drawProblems = [...earlyProblems];
+const DRAWN_AT = new Map(Object.entries(drawn).flatMap(([key, recs]) => recs.map((r) => [r.url, `draw-${key}.html`])));
+
 // ───────── the pages that are still old (report Appendix C) ─────────
 const OLD = oldPages();
 export const oldRows = OLD;
@@ -149,6 +168,8 @@ const coverCell = (r) => {
   const where = cv.drawing ? `<br><code>${esc(cv.drawing)}</code>${cv.frame ? ` · ${esc(cv.frame)}` : ''}` : '';
   const note = cv.note ? `<br>${esc(cv.note)}` : '';
   if (cv.covered === 'yes') return `<span class="dz yes">Drawn · approved ${esc(cv.date)}</span>${where}${note}`;
+  const here = DRAWN_AT.get(r.url);
+  if (here) return `<span class="dz pat">Drawn 6 Dec · waits for your OK</span><br><a href="${here}">${here}</a><br>Before: ${cv.covered === 'no' ? 'nothing' : cv.covered === 'unapproved' ? 'a drawing that was never approved' : 'a pattern only'}.`;
   if (cv.covered === 'unapproved') return `<span class="dz pat">Drawn, not approved</span>${where}${note}`;
   if (cv.covered === 'pattern') return `<span class="dz pat">Pattern only · ${esc(cv.date)}</span>${where}${note}`;
   return `<span class="dz no">Needs a drawing</span>${note}`;
@@ -478,6 +499,7 @@ const index = () => {
 <div><div class="glyph g-link"><i></i></div><b>Deep link</b><span>The old URL stays. It opens the home with that sheet already up.</span></div>
 <div><div class="glyph g-fwd">301</div><b>Forward</b><span>A retired URL goes to its one new home in one hop. Never to the homepage by default.</span></div>
 </div>
+${drawBoards.length ? `<a class="first" href="draw-supplier.html"><b>New: the old pages of supplier, host, guest and visitor, drawn →</b><span>${Object.values(drawn).reduce((n, x) => n + x.length, 0)} screens, each for your OK: <u>draw-supplier.html</u> · <u>draw-host.html</u> · <u>draw-guest.html</u> · <u>draw-visitor.html</u>. Admin comes after.</span></a>` : ''}
 <a class="first" href="old-pages.html"><b>Start here: ${OLD.length} pages are still old →</b><span>${cnt(OLD).yes} already have an approved drawing. ${cnt(OLD).left} do not: ${cnt(OLD).no} have nothing, the rest are drawn but not approved or have only a pattern.</span></a>
 ${section('Six people, one home each', 'Each picture is the approved drawing of that home, not a new design. The small grey line is today\'s count; under it, where the drawing lives and how many addresses map onto it.', `<div class="people">${P.map(person).join('')}</div>`)}
 ${section('What it adds up to', 'From § 8.3. The right column is the audit\'s estimate, to confirm per row.', `<div class="tw"><table class="map"><thead><tr><th></th><th>Today (kept)</th><th>After W1 to W14 <span class="est">estimate</span></th></tr></thead><tbody>
@@ -488,6 +510,7 @@ ${section('What it adds up to', 'From § 8.3. The right column is the audit\'s e
 <tr><td>Feature flags</td><td>48 modules</td><td>only real plan gates, in the plan files</td></tr>
 <tr><td>Screens to draw</td><td>about 26 drawings (§ 7)</td><td>the same 26: simpler, not more</td></tr></tbody></table></div>`)}
 ${section('The boards', '', `<div class="idx">
+${DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name]) => `<a href="draw-${key}.html"><b>${name}: old pages, drawn</b><i>draw-${key}.html</i><span>${drawn[key].length} screens for the owner's OK</span></a>`).join('')}
 <a href="old-pages.html"><b>Pages still old</b><i>old-pages.html</i><span>The main job: every old screen and what is left to draw</span></a>
 <a href="visitor.html"><b>Visitor</b><i>visitor.html</i><span>One top bar, one Start</span></a>
 <a href="guest.html"><b>Guest</b><i>guest.html</i><span>One link, everything on top</span></a>
@@ -508,23 +531,7 @@ ${section('What the numbers mean', '', `<div class="notes">${ul('Of the 172 forw
 };
 
 
-// ───────── drawings of the old pages: visitor, guest, host and supplier first (owner, 6 Dec) ─────────
-// Each file in _src/draw/ exports `screens`: one record per old screen that had no approved drawing.
-// A record is drawn from what the shipped page shows (its `sources`), on the approved home it folds into
-// and the house layout it moves onto. Nothing here changes an approved home, tab or menu.
-import fsd from 'node:fs';
-const DRAW_PEOPLE = [['supplier', 'Supplier', 'sup'], ['host', 'Host', 'ev'], ['guest', 'Guest', 'hub'], ['visitor', 'Visitor', 'pub']];
-const drawDir = new URL('./draw/', import.meta.url);
-const drawn = {};
-const earlyProblems = [];
-for (const [key] of DRAW_PEOPLE) {
-  drawn[key] = [];
-  for (const f of fsd.existsSync(drawDir) ? fsd.readdirSync(drawDir).filter((x) => x.startsWith(key) && x.endsWith('.mjs')).sort() : []) {
-    // A helper may still be writing its file: a file that does not load yet is reported, not fatal to the other boards.
-    try { const m = await import(new URL(f, drawDir)); drawn[key].push(...m.screens); } catch (e) { earlyProblems.push(`${f} does not load yet: ${String(e.message).slice(0, 80)}`); }
-  }
-}
-export const drawProblems = [...earlyProblems];
+
 const li = (xs) => (xs && xs.length ? `<ul>${xs.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
 function drawBoard(key, name, fam) {
   const need = OLD.filter((r) => r.pkey === key && r.cover && r.cover.covered !== 'yes' && !r.dup);

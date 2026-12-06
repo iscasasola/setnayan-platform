@@ -53,7 +53,7 @@ GRANT EXECUTE ON FUNCTION public.article_answer_is_allowed(UUID, UUID) TO authen
 DROP POLICY IF EXISTS article_answers_writer_read ON public.article_answers;
 CREATE POLICY article_answers_writer_read ON public.article_answers
   FOR SELECT TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_answers.chapter_id AND c.user_id = auth.uid()));
+  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_answers.chapter_id AND c.user_id = (SELECT auth.uid())));
 
 DROP POLICY IF EXISTS article_answers_writer_insert ON public.article_answers;
 CREATE POLICY article_answers_writer_insert ON public.article_answers
@@ -63,13 +63,13 @@ CREATE POLICY article_answers_writer_insert ON public.article_answers
 DROP POLICY IF EXISTS article_answers_writer_update ON public.article_answers;
 CREATE POLICY article_answers_writer_update ON public.article_answers
   FOR UPDATE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_answers.chapter_id AND c.user_id = auth.uid()))
+  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_answers.chapter_id AND c.user_id = (SELECT auth.uid())))
   WITH CHECK (public.article_answer_is_allowed(chapter_id, reply_id));
 
 DROP POLICY IF EXISTS article_answers_writer_delete ON public.article_answers;
 CREATE POLICY article_answers_writer_delete ON public.article_answers
   FOR DELETE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_answers.chapter_id AND c.user_id = auth.uid()));
+  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_answers.chapter_id AND c.user_id = (SELECT auth.uid())));
 
 REVOKE ALL ON public.article_answers FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.article_answers TO authenticated;
@@ -118,21 +118,21 @@ COMMENT ON TABLE public.article_poll_votes IS
 DROP POLICY IF EXISTS article_polls_writer_read ON public.article_polls;
 CREATE POLICY article_polls_writer_read ON public.article_polls
   FOR SELECT TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = auth.uid()));
+  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = (SELECT auth.uid())));
 
 DROP POLICY IF EXISTS article_polls_writer_insert ON public.article_polls;
 CREATE POLICY article_polls_writer_insert ON public.article_polls
   FOR INSERT TO authenticated
   WITH CHECK (
     closed_at IS NULL
-    AND EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = auth.uid())
+    AND EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = (SELECT auth.uid()))
   );
 
 DROP POLICY IF EXISTS article_polls_writer_update ON public.article_polls;
 CREATE POLICY article_polls_writer_update ON public.article_polls
   FOR UPDATE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = auth.uid()))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = auth.uid()));
+  USING (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = (SELECT auth.uid())))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.creator_chapters c WHERE c.chapter_id = article_polls.chapter_id AND c.user_id = (SELECT auth.uid())));
 
 REVOKE ALL ON public.article_polls FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.article_polls TO authenticated;
@@ -185,12 +185,12 @@ GRANT EXECUTE ON FUNCTION public.article_poll_takes(UUID, SMALLINT) TO authentic
 DROP POLICY IF EXISTS article_poll_votes_own_read ON public.article_poll_votes;
 CREATE POLICY article_poll_votes_own_read ON public.article_poll_votes
   FOR SELECT TO authenticated
-  USING (user_id = auth.uid());
+  USING (user_id = (SELECT auth.uid()));
 
 DROP POLICY IF EXISTS article_poll_votes_own_insert ON public.article_poll_votes;
 CREATE POLICY article_poll_votes_own_insert ON public.article_poll_votes
   FOR INSERT TO authenticated
-  WITH CHECK (user_id = auth.uid() AND public.article_poll_takes(chapter_id, choice));
+  WITH CHECK (user_id = (SELECT auth.uid()) AND public.article_poll_takes(chapter_id, choice));
 
 REVOKE ALL ON public.article_poll_votes FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON public.article_poll_votes TO authenticated;

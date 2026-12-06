@@ -2,7 +2,8 @@
  * 📰 ARTICLES · STAGE 3 — SPACES AND FOLLOWING, asserted against the DATABASE through real sessions
  * (migration 20271381628477; drawing: Setnayan-specs PR #74, owner 5 Dec 2026 "approve all").
  *
- *   1. The eight spaces are Setnayan's: everyone reads the active ones, nobody writes them from a session.
+ *   1. The eight spaces are Setnayan's: everyone reads them, nobody writes them from a session. A space is never
+ *      switched off (no switch column: the eight are fixed, and a change is a migration).
  *   2. A post sits in one real space; a made-up space is refused.
  *   3. Following: a person follows and unfollows for themselves only, reads only their own follows, and anon reads
  *      nothing.
@@ -55,12 +56,10 @@ test('1 · the eight spaces: everyone reads them, nobody writes them from a sess
   assert.ok(await s.refusal(asMaria(`DELETE FROM public.article_spaces WHERE space_key = 'weddings'`)), 'nor delete one');
 
   await s.asOwner();
-  await db.query(`UPDATE public.article_spaces SET active = FALSE WHERE space_key = 'reunions'`);
-  await s.asAnon();
-  const shown = (await db.query(`SELECT 1 FROM public.article_spaces WHERE space_key = 'reunions'`)).rows.length;
-  assert.equal(shown, 0, 'a retired space is not read');
-  await s.asOwner();
-  await db.query(`UPDATE public.article_spaces SET active = TRUE WHERE space_key = 'reunions'`);
+  const cols = (await db.query<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'article_spaces'`,
+  )).rows.map((r) => r.column_name);
+  assert.ok(!cols.includes('active'), 'no switch nothing can flip (gates-have-handles)');
 });
 
 test('2 · a post sits in one real space', async () => {
@@ -90,12 +89,7 @@ test('3 · following is a person’s own, and private', async () => {
   await follow(jose, 'planning');
   assert.ok(await s.refusal(() => follow(maria, 'weddings')), 'one follow per space');
   assert.ok(await s.refusal(() => follow(jose, 'weddings', maria)), 'nobody follows in another person’s name');
-
-  await s.asOwner();
-  await db.query(`UPDATE public.article_spaces SET active = FALSE WHERE space_key = 'reunions'`);
-  assert.ok(await s.refusal(() => follow(maria, 'reunions')), 'a retired space takes no new follows');
-  await s.asOwner();
-  await db.query(`UPDATE public.article_spaces SET active = TRUE WHERE space_key = 'reunions'`);
+  assert.ok(await s.refusal(() => follow(maria, 'made-up')), 'a made-up space takes no follows');
 
   await s.asUser(jose);
   const seen = (await db.query<{ user_id: string }>(`SELECT user_id FROM public.article_space_follows`)).rows;

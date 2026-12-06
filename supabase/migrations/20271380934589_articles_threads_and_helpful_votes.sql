@@ -124,13 +124,13 @@ COMMENT ON TABLE public.article_helpful_votes IS
 DROP POLICY IF EXISTS article_helpful_votes_own_read ON public.article_helpful_votes;
 CREATE POLICY article_helpful_votes_own_read ON public.article_helpful_votes
   FOR SELECT TO authenticated
-  USING (user_id = auth.uid());
+  USING (user_id = (SELECT auth.uid()));
 
 DROP POLICY IF EXISTS article_helpful_votes_own_insert ON public.article_helpful_votes;
 CREATE POLICY article_helpful_votes_own_insert ON public.article_helpful_votes
   FOR INSERT TO authenticated
   WITH CHECK (
-    user_id = auth.uid()
+    user_id = (SELECT auth.uid())
     AND (
       (chapter_id IS NOT NULL AND public.article_is_open(chapter_id))
       OR (reply_id IS NOT NULL AND public.article_reply_takes_answers(reply_id))
@@ -140,7 +140,7 @@ CREATE POLICY article_helpful_votes_own_insert ON public.article_helpful_votes
 DROP POLICY IF EXISTS article_helpful_votes_own_delete ON public.article_helpful_votes;
 CREATE POLICY article_helpful_votes_own_delete ON public.article_helpful_votes
   FOR DELETE TO authenticated
-  USING (user_id = auth.uid());
+  USING (user_id = (SELECT auth.uid()));
 
 REVOKE ALL ON public.article_helpful_votes FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON public.article_helpful_votes TO authenticated;

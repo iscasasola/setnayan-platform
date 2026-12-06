@@ -14,20 +14,19 @@ CREATE TABLE IF NOT EXISTS public.article_spaces (
   name       TEXT        NOT NULL,
   line       TEXT        NOT NULL,
   sort_order SMALLINT    NOT NULL,
-  active     BOOLEAN     NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 ALTER TABLE public.article_spaces ENABLE ROW LEVEL SECURITY;
 
 COMMENT ON TABLE public.article_spaces IS
-  'The Articles spaces, named by Setnayan (drawing 5 Dec 2026). Public read of the active ones; no user writes.';
+  'The Articles spaces, named by Setnayan (drawing 5 Dec 2026). Public read; no user writes. A space is never switched off: the eight are fixed, and a change is a migration.';
 
--- Public read (anyone, signed in or not): the active spaces. No INSERT/UPDATE/DELETE grant to any client role.
+-- Public read (anyone, signed in or not): every space. No INSERT/UPDATE/DELETE grant to any client role.
 DROP POLICY IF EXISTS article_spaces_public_read ON public.article_spaces;
 CREATE POLICY article_spaces_public_read ON public.article_spaces
   FOR SELECT TO anon, authenticated
-  USING (active);
+  USING (true);
 
 REVOKE ALL ON public.article_spaces FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.article_spaces TO anon, authenticated;
@@ -74,24 +73,24 @@ COMMENT ON TABLE public.article_space_follows IS
   'Which Articles spaces a person follows (drawing 5 Dec 2026: Follow · Feed All · Following). Own rows only; '
   'nobody reads who follows what.';
 
--- Own-row read · own-row insert (an active space only) · own-row delete.
+-- Own-row read · own-row insert (a real space only) · own-row delete.
 DROP POLICY IF EXISTS article_space_follows_own_read ON public.article_space_follows;
 CREATE POLICY article_space_follows_own_read ON public.article_space_follows
   FOR SELECT TO authenticated
-  USING (user_id = auth.uid());
+  USING (user_id = (SELECT auth.uid()));
 
 DROP POLICY IF EXISTS article_space_follows_own_insert ON public.article_space_follows;
 CREATE POLICY article_space_follows_own_insert ON public.article_space_follows
   FOR INSERT TO authenticated
   WITH CHECK (
-    user_id = auth.uid()
-    AND EXISTS (SELECT 1 FROM public.article_spaces s WHERE s.space_key = article_space_follows.space_key AND s.active)
+    user_id = (SELECT auth.uid())
+    AND EXISTS (SELECT 1 FROM public.article_spaces s WHERE s.space_key = article_space_follows.space_key)
   );
 
 DROP POLICY IF EXISTS article_space_follows_own_delete ON public.article_space_follows;
 CREATE POLICY article_space_follows_own_delete ON public.article_space_follows
   FOR DELETE TO authenticated
-  USING (user_id = auth.uid());
+  USING (user_id = (SELECT auth.uid()));
 
 REVOKE ALL ON public.article_space_follows FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON public.article_space_follows TO authenticated;

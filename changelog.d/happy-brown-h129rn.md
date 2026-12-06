@@ -69,4 +69,12 @@ Owner, verbatim: "you cannot comment again until someone else' comments under yo
 
 Migration `20271384112618_articles_wait_for_a_reply_and_five_minute_edits.sql` (do-not-auto-merge). DB proof: `tests/db/articles-wait-for-a-reply.db.test.ts`. Code rules: `lib/articles-wait-for-a-reply.test.ts`.
 
+### Fixes from CI (6 Dec)
+
+- Every Articles row policy now asks `(SELECT auth.uid())` once per statement, not once per row (18 policies).
+- The event-line trigger function can no longer be called by name by any role.
+- `article_spaces.active` is gone: nothing could flip it. The eight spaces are fixed; a change is a migration.
+- The staging-apply check compares `platform_settings` as migrated (the replay's test allowance for posts is not a migration's).
+- The FK-behaviour map lists the four new per-person article tables (all CASCADE on account delete).
+
 SPEC IMPACT: The owner's comment rule replaces the reply half of decision 4 of the approved drawing; recorded as a DECISION_LOG row (Setnayan-specs PR #76). Everything else builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The post-limit numbers and the reviewer of held comments are asked in the PR, not decided here.

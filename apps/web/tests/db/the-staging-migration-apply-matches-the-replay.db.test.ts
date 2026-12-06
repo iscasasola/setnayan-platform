@@ -152,7 +152,9 @@ test('afterwards the ledger holds every version in the checkout, and a second ru
 });
 
 test('the database it builds is the replay’s — schema and admin catalogue', async () => {
-  const replay = await createReplayedDb({ bookingsAsMigrated: true });
+  // Both switches as migrated: the replay sets a test allowance for each on top (replay-migrations.ts), which a real
+  // apply never does, so platform_settings would differ for a reason that is not a migration's.
+  const replay = await createReplayedDb({ bookingsAsMigrated: true, articleLimitsAsMigrated: true });
   try {
     const mine = (await db.query<{ n: number; h: string }>(FINGERPRINT_SQL)).rows[0]!;
     const theirs = (await replay.db.query<{ n: number; h: string }>(FINGERPRINT_SQL)).rows[0]!;

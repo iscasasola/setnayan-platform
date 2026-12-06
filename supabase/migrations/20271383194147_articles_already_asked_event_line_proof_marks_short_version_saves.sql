@@ -140,6 +140,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+-- A trigger function: it fires on the table's writes and is never called by name, so no role may call it.
+REVOKE ALL ON FUNCTION public.creator_chapters_event_line_stamp() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS creator_chapters_event_line_stamp ON public.creator_chapters;
 CREATE TRIGGER creator_chapters_event_line_stamp
   BEFORE INSERT OR UPDATE ON public.creator_chapters

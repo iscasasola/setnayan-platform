@@ -111,7 +111,7 @@ test('2 · supplier spots: numbered chips on the floor, their name on a tap, "Su
   const floor = ed.slice(ed.indexOf('{booths.map((b, bi) => {'), ed.indexOf('const unassigned = b.booth_type', ed.indexOf('{booths.map((b, bi) => {')));
   assert.match(floor, /if \(roomOnly\) \{/);
   assert.match(floor, /<SpotChip\s+spot=\{spot\}\s+named=\{spotNamed === b\.booth_id\}/);
-  assert.match(floor, /onPointerDown=\{press === 'drag' && canEdit \? onBoothPointerDown\(b\.booth_id\) : onTapDown\('booth', b\.booth_id\)\}/, 'the chip lost the booth’s presses');
+  assert.match(floor, /onPointerDown=\{partPress\('booth', b\.booth_id\) === 'drag' && canEdit \? onBoothPointerDown\(b\.booth_id\) : onTapDown\('booth', b\.booth_id\)\}/, 'the chip lost the booth’s presses');
   assert.doesNotMatch(floor, /markerLabel|boothPresenceLabel/, 'Guests’ floor prints the long label again');
   assert.match(ed, /if \(roomOnly && tap\.kind === 'booth'\) nameSpot\(tap\.id\);/, 'a tap on a chip does not name it (phone)');
   assert.match(ed, /if \(d && !d\.moved && roomOnly && d\.kind === 'booth'\) nameSpot\(d\.id\);/, 'a press on a chip does not name it (computer)');

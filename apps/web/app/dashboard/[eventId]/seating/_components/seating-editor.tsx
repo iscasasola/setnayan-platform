@@ -3262,6 +3262,29 @@ export function SeatingEditor({
     });
     return serpentineFitProblem(mine, others, zonesFor(rect), gapPxNow(), venueScaled ? rect : null);
   };
+  /* 💾 A SET'S UNSAVED SPOTS GO WITH ITS CHANGE (owner 6 Dec 2026, Cale-Ice Table 3: *"Serpentine not growing
+     correctly"*). A drag is kept until Save, but a seat change grows a serpentine off where its pieces are DRAWN and saves
+     the new piece at once — so a serpentine dragged into the open and then grown saved its new piece off the unsaved spot,
+     the refresh put the old piece back where it was saved, and the new one stood 5 m away. The members moved but not yet
+     saved are written first, in the same press, so the change and the spots it was worked out from land together. */
+  const unsavedSpotsOf = (members: ReadonlyArray<EventTableRow>) =>
+    members
+      .filter((m) => dirty.has(m.table_id) && positions[m.table_id])
+      .map((m) => ({ tableId: m.table_id, xPct: positions[m.table_id]!.x, yPct: positions[m.table_id]!.y, rotationDeg: Math.round(rotationOf(m)) }));
+  const saveSpotsFirst = async (batch: ReturnType<typeof unsavedSpotsOf>): Promise<boolean> => {
+    if (batch.length === 0) return true;
+    const fw = new FormData();
+    fw.set('event_id', eventId);
+    fw.set('lock_id', lock.lockId ?? '');
+    fw.set('poses', JSON.stringify(batch));
+    if ((await runGated(() => commitWeld(fw))) === null) return false;
+    setDirty((d) => {
+      const n = new Set(d);
+      batch.forEach((b) => n.delete(b.tableId));
+      return n;
+    });
+    return true;
+  };
   const resizeUnit = (u: TableDisplayUnit, total: number, opts: { newcomers?: string[]; sides?: SerpentineSides; undoable?: boolean } = {}) => {
     if (!canEdit) return;
     const kind = unitKindOf(u.members);
@@ -3306,8 +3329,10 @@ export function SeatingEditor({
     if (kind === 'serpentine') fd.set('serpentine_sides', sides);
     if (opts.newcomers?.length) fd.set('seat_guest_ids', JSON.stringify(opts.newcomers));
     const name = u.label;
+    const unsaved = unsavedSpotsOf(ordered);
     startTransition(async () => {
       applyUnitSeatsOpt({ key: u.key, seats: total });
+      if (!(await saveSpotsFirst(unsaved))) return;
       const res = await runGated(() => updateTableType(fd));
       if (!res) return;
       if (saidLocked(res)) return;
@@ -3360,12 +3385,16 @@ export function SeatingEditor({
       sayRefused(problem);
       return;
     }
-    const batch = ordered.slice(1).map((m, i) => ({
-      tableId: m.table_id,
-      xPct: (next[i + 1]!.x / rect.width) * 100,
-      yPct: (next[i + 1]!.y / rect.height) * 100,
-      rotationDeg: Math.round(next[i + 1]!.rot),
-    }));
+    const batch = [
+      // the first piece stays where it is drawn: if that spot is not saved yet, it is written with the rest
+      ...unsavedSpotsOf(ordered.slice(0, 1)),
+      ...ordered.slice(1).map((m, i) => ({
+        tableId: m.table_id,
+        xPct: (next[i + 1]!.x / rect.width) * 100,
+        yPct: (next[i + 1]!.y / rect.height) * 100,
+        rotationDeg: Math.round(next[i + 1]!.rot),
+      })),
+    ];
     setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
     setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
     const fw = new FormData();
@@ -3925,7 +3954,10 @@ export function SeatingEditor({
       const placed: Record<string, LocalPos> = {};
       tables.forEach((t) => {
         if (t.x_pos !== null && t.y_pos !== null) {
-          placed[t.table_id] = relaid[t.table_id] ?? { x: Number(t.x_pos), y: Number(t.y_pos) };
+          // 💾 A table moved but not saved yet keeps the spot it is drawn at: a refresh (any other change saving) put it
+          // back where it was saved while it still counted as unsaved, and a serpentine grown off it came apart (6 Dec 2026).
+          const kept = dirty.has(t.table_id) ? prev[t.table_id] : undefined;
+          placed[t.table_id] = kept ?? relaid[t.table_id] ?? { x: Number(t.x_pos), y: Number(t.y_pos) };
         }
       });
       tables.forEach((t, i) => {
@@ -4013,6 +4045,13 @@ export function SeatingEditor({
      tap on a table SELECTS it and the PICKED table drags — on a phone too (the 2026-10-01 "no drag on a phone" stays for
      everything else: an unpicked table, the elements, the booths). Any other press still pans. */
   const tablePress = (t: EventTableRow): 'tap' | 'drag' => (roomOnly && highlightId === t.table_id ? 'drag' : press);
+  /* 📱 …AND THE PICKED ROOM PART (owner 6 Dec 2026, on his phone in the Room step: *"Room elements still
+     undraggable"*). A part was tap-only on a phone, so the stage, the dance floor, a booth, a standing table or the truss
+     could be selected but never moved there. Now it works like a table: tap it (it is selected, its dock opens), then drag
+     it. An unpicked part still only takes the tap, so a pan or a pinch that starts on one still pans. Whether it may
+     move at all is unchanged: the drag handlers still ask the step (Room) and the editing lock. */
+  const partPress = (kind: MarkerKind, id: string | null = null): 'tap' | 'drag' =>
+    roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : press;
   const onTapDown =
     (kind: NonNullable<typeof tapRef.current>['kind'], id: string) => (e: React.PointerEvent) => {
       tapRef.current = { kind, id, sx: e.clientX, sy: e.clientY };
@@ -5210,7 +5249,7 @@ export function SeatingEditor({
   /** A press on a part: a computer drags it (a tunnel follows its door, so it only selects); a phone taps it. */
   const onVpartPress = (sel: VenuePartSel) => (e: React.PointerEvent) => {
     const key = vpKey(sel);
-    if (press !== 'drag') return onTapDown('vpart', key)(e);
+    if (partPress('vpart', key) !== 'drag') return onTapDown('vpart', key)(e);
     if (stepsOn && seatStep !== 'room') return;
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
@@ -11206,7 +11245,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('dance') : onTapDown('dance', 'dance')}
+                onPointerDown={partPress('dance') === 'drag' ? onMarkerPointerDown('dance') : onTapDown('dance', 'dance')}
                 aria-label={`Dance floor${vparts.danceRaiseM !== null ? `, raised ${vparts.danceRaiseM} metres` : ''} — tap to edit, drag to move`}
                 data-dance-shape={vparts.danceShape}
                 data-dance-raised={vparts.danceRaiseM !== null ? '' : undefined}
@@ -11293,7 +11332,7 @@ export function SeatingEditor({
               />
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
+                onPointerDown={partPress('cocktail') === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
                 aria-label={`${cocktail.label} — tap to edit, drag to move`}
                 className={`pointer-events-auto absolute left-1.5 top-1.5 inline-flex select-none items-center gap-1 rounded-md border bg-cream px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-terracotta shadow-sm ${
                   dragId === '__cocktail__'
@@ -11354,7 +11393,7 @@ export function SeatingEditor({
             </span>
             <button
               type="button"
-              onPointerDown={press === 'drag' ? onMarkerPointerDown('stage') : onTapDown('stage', 'stage')}
+              onPointerDown={partPress('stage') === 'drag' ? onMarkerPointerDown('stage') : onTapDown('stage', 'stage')}
               aria-label="Stage — tap to select, drag to move"
               className={`absolute inset-x-0 top-1/2 min-h-11 -translate-y-1/2 select-none rounded-md ${dragId === '__stage__' ? 'cursor-grabbing' : 'cursor-grab'}`}
               style={{ height: '100%' }}
@@ -11439,7 +11478,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('entrance') : onTapDown('entrance', 'entrance')}
+                onPointerDown={partPress('entrance') === 'drag' ? onMarkerPointerDown('entrance') : onTapDown('entrance', 'entrance')}
                 aria-label="Entrance — tap to edit, drag to move"
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'entrance'
@@ -11465,7 +11504,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('service') : onTapDown('service', 'service')}
+                onPointerDown={partPress('service') === 'drag' ? onMarkerPointerDown('service') : onTapDown('service', 'service')}
                 aria-label="Service entrance — tap to edit, drag to move"
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'service'
@@ -11490,7 +11529,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
+                onPointerDown={partPress('speakers') === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
                 aria-label="Speakers — tap to edit, drag to move"
                 title="Speakers"
                 className={`flex h-11 w-11 select-none items-center justify-center rounded-md border bg-cream/85 text-ink/70 shadow-sm backdrop-blur-sm ${
@@ -11541,7 +11580,7 @@ export function SeatingEditor({
                     spot={spot}
                     named={spotNamed === b.booth_id}
                     picked={(selMarker?.kind === 'booth' && selMarker.id === b.booth_id) || dragId === `__booth_${b.booth_id}__`}
-                    onPointerDown={press === 'drag' && canEdit ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                    onPointerDown={partPress('booth', b.booth_id) === 'drag' && canEdit ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
                   />
                 </div>
               );
@@ -11577,7 +11616,7 @@ export function SeatingEditor({
                     return (
                       <button
                         type="button"
-                        onPointerDown={press === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                        onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
                         aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
                         style={{ width: `${fpW}px`, height: `${b.shape === 'round' ? fpW : fpH}px`, transform: `rotate(${deg}deg)` }}
                         data-booth-shape={b.shape ?? 'rect'}
@@ -11610,7 +11649,7 @@ export function SeatingEditor({
                 ) : (
                   <button
                     type="button"
-                    onPointerDown={press === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                    onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
                     aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
                     data-booth-shape={b.shape ?? 'rect'}
                     className={`flex select-none items-center gap-1.5 ${b.shape === 'round' ? 'rounded-full' : 'rounded-md'} border px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] shadow-sm backdrop-blur-sm ${
@@ -11645,7 +11684,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onSignPointerDown(s.sign_id) : onTapDown('sign', s.sign_id)}
+                onPointerDown={partPress('sign', s.sign_id) === 'drag' ? onSignPointerDown(s.sign_id) : onTapDown('sign', s.sign_id)}
                 aria-label={`${s.label} sign — tap to edit, drag to move`}
                 className={`flex select-none items-center gap-1 rounded-full border bg-cream px-2 py-1 text-[10px] font-semibold text-mulberry shadow-sm ${
                   selMarker?.kind === 'sign' && selMarker.id === s.sign_id

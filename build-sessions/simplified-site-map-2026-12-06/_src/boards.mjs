@@ -516,14 +516,15 @@ import fsd from 'node:fs';
 const DRAW_PEOPLE = [['supplier', 'Supplier', 'sup'], ['host', 'Host', 'ev'], ['guest', 'Guest', 'hub'], ['visitor', 'Visitor', 'pub']];
 const drawDir = new URL('./draw/', import.meta.url);
 const drawn = {};
+const earlyProblems = [];
 for (const [key] of DRAW_PEOPLE) {
   drawn[key] = [];
   for (const f of fsd.existsSync(drawDir) ? fsd.readdirSync(drawDir).filter((x) => x.startsWith(key) && x.endsWith('.mjs')).sort() : []) {
-    const m = await import(new URL(f, drawDir));
-    drawn[key].push(...m.screens);
+    // A helper may still be writing its file: a file that does not load yet is reported, not fatal to the other boards.
+    try { const m = await import(new URL(f, drawDir)); drawn[key].push(...m.screens); } catch (e) { earlyProblems.push(`${f} does not load yet: ${String(e.message).slice(0, 80)}`); }
   }
 }
-export const drawProblems = [];
+export const drawProblems = [...earlyProblems];
 const li = (xs) => (xs && xs.length ? `<ul>${xs.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
 function drawBoard(key, name, fam) {
   const need = OLD.filter((r) => r.pkey === key && r.cover && r.cover.covered !== 'yes' && !r.dup);

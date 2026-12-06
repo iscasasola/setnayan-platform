@@ -128,7 +128,7 @@ export const screens = [
       'apps/web/lib/guests-views.ts',
     ],
     questions: [
-      'Is "as it looks now" the host’s room in Guests › Seats › 3D room, with its row "Guide me · Walk in · View only"? Yes or no.',
+      { q: 'Is "as it looks now" the host’s room in Guests › Seats › 3D room, with its row "Guide me · Walk in · View only"? Yes or no.', owner: '"yes". The 3D demo copies the host’s real 3D room, as drawn.' },
       'Today’s "Their colours: on / off" switch is drawn inside Show, in the View only card. OK? Yes or no.',
       '"Accents" is left out because a visitor cannot save to the sample room. OK? Yes or no.',
       'The View only card is drawn without "Switch to 2D": the demo has no 2D plan. Should the demo get a 2D view too? Yes or no.',

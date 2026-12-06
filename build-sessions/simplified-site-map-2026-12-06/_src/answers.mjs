@@ -86,7 +86,7 @@ export const REDRAW = {
   [H + 'studio/guest-columns']: 'Guest columns are not drawn while the switch and the privacy control are off. When they come on, they belong under Hub.',
   '/pricing': 'Pricing names the first level "Free Event" (3 Dec ruling). The frame says "Free". By the owner\'s ruling of 6 Dec the quiz is removed, so the link "See what Setnayan does for you" goes too.',
   '/live': 'The venue TV screen stays dark. The frame is drawn light.',
-  '/papic/demo/*': 'The owner ruled that every photo saves straight to the phone on the shutter tap, with no Save button. This frame still draws "Save". The demo is drawn again, to the ruling, on draw-demos.html.',
+  '/papic/demo/*': 'The owner ruled that every photo saves straight to the phone on the shutter tap, with no Save button. This frame still draws "Save", and its expired card still points to the home page (the owner removed the Papic pop-up; the card points to the Papic page). The demo is drawn again, to the rulings, on draw-demos.html.',
   '/join/[eventId]/connect/confirm': '"This event QR is already assigned to someone" gets "Open my invitation". The frame has nothing to press.',
   '/admin/editorial-review/[editorialId]': 'A failed read gets "Try again". The "Couldn’t read" frame has no button.',
   '/admin/force-majeure/[flagId]': 'The page says "supplier" (a change order in the frame reads "Raised by vendor"), and an unreadable flag says "Couldn’t read this flag" in place, which is not drawn.',

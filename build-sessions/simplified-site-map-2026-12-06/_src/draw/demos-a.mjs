@@ -1,4 +1,4 @@
-// Demos batch A: the Papic demo. The page with the two codes (/papic/try), its pop-up piece, and the phone leg (/papic/demo/[token]).
+// Demos batch A: the Papic demo. The page with the two codes (/papic/try) and the phone leg (/papic/demo/[token]).
 // Drawn for the owner's OK with the rulings of 6 Dec: 5 demo credits, every photo straight to the phone, Setnayan keeps nothing.
 import { sheet, rows, row, btn, st, slot, toast, ic, pubShell, pubFoot } from '../house-lib.mjs';
 
@@ -63,21 +63,7 @@ const tryPage = (dark, { live = false, overlay = '' } = {}) =>
     overlay,
   });
 
-// The pop-up piece (PapicDemoOverlay): the same demo on the one floating surface. Centred on desktop, a sheet on a phone.
-const popTitle = `<span class="lab" style="display:block;margin-bottom:2px">Papic · live demo</span>Grab a friend and try it live.`;
-const popUp = ({ live }) =>
-  sheet({
-    place: 'cw',
-    auto: true,
-    title: popTitle,
-    body: [
-      quiet('Scan one code each. No app, no sign-up, just your phone’s camera.'),
-      live ? pair(popCode('You', 7, true), popCode('A friend', 31, true)) : pair(popCode('You', 7, false), popCode('A friend', 31, false)),
-      live
-        ? `${lookRow()}${wallCap('You · Your friend', 'Your friend', 'You')}<p class="fine">${LEFT()} The style you pick here bakes into their saves.</p>`
-        : `<p class="fine">This code refreshes every time you open this demo. It expires in ${TTL()}.</p>`,
-    ].join(''),
-  });
+// The pop-up piece (PapicDemoOverlay) was drawn here. Owner, 6 Dec: "remove pop-up". Its frames and helper are gone.
 
 // ───────── record 2 · the phone leg (/papic/demo/[token]) ─────────
 // A link landing: the join-or-accept card. The live demo wears no wordmark and no bottom bar (it is inside the demo, not at a door).
@@ -116,8 +102,6 @@ export const screens = [
     frames: [
       { label: 'The page today · both phones in', size: 'd1280', fn: (dark) => tryPage(dark, { live: true }) },
       { label: 'The page today · on a phone', size: 'p390', h: 830, fn: (dark) => tryPage(dark) },
-      { label: 'The pop-up piece · both phones in (no page opens it today)', size: 'd1280', fn: (dark) => tryPage(dark, { overlay: popUp({ live: true }) }) },
-      { label: 'The pop-up piece · on a phone, just opened', size: 'p390', h: 830, fn: (dark) => tryPage(dark, { overlay: popUp({ live: false }) }) },
     ],
     kept: [
       'What this address shows today: the two codes ON the page (PapicScan), with no button and no pop-up. /papic mounts the same block. Owner, 29 Aug: "we do not want the buttons on this page", "QR codes should be ready for scan".',
@@ -125,15 +109,15 @@ export const screens = [
       'The style row (Orig · Retro · Mono · Cine · Lomo, from PAPIC_STYLES) is set on the big screen. It restyles the photos shown here and the files the phones save.',
       'Photos from the phones show here live with who is in them. They pass from phone to screen and are never stored.',
       'Codes that could not be made say so: "The live codes could not be created just now." with "Try again".',
-      'The pop-up (PapicDemoOverlay) is the same demo on a floating surface: "Grab a friend and try it live.", codes that dim under a tick with "Joined!", and after the first photo the style row, the photos and the credits line. The code shows the same card on a phone; it is drawn as the house Sheet.',
-      'Neither surface has a main button: the codes are the way in.',
+      'The page has no main button: the codes are the way in.',
+      'The demo credits are one count shared by both phones (owner, 6 Dec: "shared"), as DEMO_SHOT_CAP counts today.',
     ],
     removed: [
-      '"n demo shots left" becomes "n demo credits left" on the page and in the pop-up. The unit is always credits.',
-      'The cap is 3 in code today: DEMO_SHOT_CAP, plus two typed 3s in papic-demo-overlay.tsx (useState(3), setRemaining(3)). The ruling is 5, read from DEMO_SHOT_CAP and never typed.',
+      'Owner, 6 Dec: "remove pop-up". The Papic pop-up (PapicDemoOverlay) is removed and its frames are off this board. Retire app/_components/home/papic-demo-overlay.tsx and its pieces; the "Try it now with a friend" words in lib/studio-apps.ts lose their pop-up. The codes stay on the page.',
+      '"n demo shots left" becomes "n demo credits left". The unit is always credits.',
+      'The cap is 3 in code today (DEMO_SHOT_CAP). The ruling is 5, read from DEMO_SHOT_CAP and never typed. The two typed 3s in the pop-up go with the pop-up.',
       '"The photos exist only while this page is open…" becomes "Photos go straight to the phone that took them." Setnayan still keeps nothing.',
       'The closing line loses its "every photo is kept for life" clause in this drawing. The long opening paragraph is cut to its short facts.',
-      'The pop-up’s hand-made card and typed colours go: it wears the one Sheet (centred on desktop).',
     ],
     sources: [
       'apps/web/app/(shell)/papic/try/page.tsx',
@@ -149,8 +133,7 @@ export const screens = [
       'apps/web/lib/demo-sessions.ts',
     ],
     questions: [
-      'No page opens the Papic pop-up today: /papic and /papic/try show the codes on the page, and the home page has no Papic button. Keep the codes on the page and retire the pop-up?',
-      'If the pop-up stays: does the home page get the "Try it now with a friend" button (its words are already in lib/studio-apps.ts) to open it?',
+      { q: 'No page opens the Papic pop-up today: /papic and /papic/try show the codes on the page, and the home page has no Papic button. Keep the codes on the page and retire the pop-up?', owner: '"remove pop-up". The pop-up is removed and the codes stay on the page.' },
       'A phone cannot scan a code on its own screen. On a phone, add an "Open the camera on this phone" link under the "You" code?',
       'The style row is five pills; the house rule makes three or more choices a dropdown. Keep the pill row here?',
     ],
@@ -247,7 +230,7 @@ export const screens = [
       },
     ],
     kept: [
-      'The live demo wears no wordmark and no bottom bar, as shipped: the person is inside the demo, not at a door. An expired link is the shared door card, "This demo link expired."',
+      'The live demo wears no wordmark and no bottom bar, as shipped: the person is inside the demo, not at a door. An expired link is the shared door card, "This demo link expired.", and it points to the Papic page (owner, 6 Dec), not to a home-page tile.',
       'The steps as shipped: consent with "Allow camera & continue", then "Look at the camera" with "Register my face", then "Shoot the moment" with "Take the shot". Camera blocked: "Camera access needed" with "Try again".',
       'The credit is counted on the server before the photo exists (recordDemoShot), one count shared by both phones. The phone already says "credits left".',
       'Faces are matched on the phones; a photo reads "You · Your friend", and an untagged one says why (untaggedReason).',
@@ -280,9 +263,9 @@ export const screens = [
       'On iPhone the hint reads "On iPhone, tap “Save Image” once." OK?',
       'If the person closes the iPhone sheet without saving, show "Not saved" with "Try again"?',
       'A photo that failed to save has already used its credit. "Try again" saves that same photo and uses no new credit. OK?',
-      'The 5 credits are one count shared by both phones, as the cap works today (not 5 each). OK?',
+      { q: 'The 5 credits are one count shared by both phones, as the cap works today (not 5 each). OK?', owner: '"shared". One count for both phones.' },
       'When the credits run out the screen has no next step. Add one link, "See what Papic does"?',
-      'The expired card still points to "the Papic tile on the Setnayan homepage", which is gone. Change it to "the Papic page"?',
+      { q: 'The expired card still points to "the Papic tile on the Setnayan homepage", which is gone. Change it to "the Papic page"?', owner: 'With "remove pop-up": the expired card points to "the Papic page".' },
     ],
   },
 ];

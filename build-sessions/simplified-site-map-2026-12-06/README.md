@@ -148,18 +148,27 @@ tagged "Drawn 6 Dec · awaiting owner OK". None is approved.**
 
 | Part | Screens | What is drawn |
 |---|---|---|
-| The Papic demo | `/papic/try` · `/papic/demo/[token]` | The page with its two QR codes, the style row and the demo credits left; the pop-up piece; the phone steps consent → register face → shoot → saved to the phone; the iPhone share-sheet moment; credits used up; a save that failed |
-| The sample event | `/sample` · `/sample/hub/[guestKey]` · the couple's event | The landing in the public shell; the guest personas' Event Hub (Home, Details, Me); the couple's five-tab event on Today |
+| The Papic demo | `/papic/try` · `/papic/demo/[token]` | The page with its two QR codes, the style row and the demo credits left; the phone steps consent → register face → shoot → saved to the phone; the iPhone share-sheet moment; credits used up; a save that failed |
+| The sample event | `/sample` · `/sample/hub/[guestKey]` · the couple's event | The landing in the public shell; the guest personas' Event Hub (Home, Details, Me); the couple's five-tab event on Today, and its Suppliers tab on My list |
 | The 3D plan demo | `/pa3d/try` · `/3d_plan/demo/[token]` | The page before the tap, the room open with a guest's code, "View only", a failed load; the phone leg straight in, at the seat, walking around, the ended card, a failed read |
 
-- 7 screens and 55 frames, at 390 and on a desktop, light and dark. Public pages are light only in the app today; their dark frames
-  show the events family, with the glow on the top block only. All 25 dark frames were measured: each has exactly one glow block.
-- Each screen lists "Changes from today's code" for the builder, and its yes/no questions (33 in all).
+- 7 screens and 53 frames, at 390 and on a desktop, light and dark. Public pages are light only in the app today; their dark frames
+  show the events family, with the glow on the top block only. All 24 dark frames were measured: each has exactly one glow block.
+- Each screen lists "Changes from today's code" for the builder, and its yes/no questions.
+- **Answered by the owner, 6 Dec, in their own words: *"1. shared 2. remove pop-up 3. yes 4. yes"*** (report § 8.6). They are marked
+  "Owner, 6 Dec" on the board:
+  1. The 5 Papic demo credits are one count shared by both phones.
+  2. The Papic pop-up is removed and the codes stay on the page. Its four frames are off the board, the home-page-button question is
+     dropped, and the expired card points to "the Papic page".
+  3. The sample couple's event gets sample suppliers, a budget and payments as fixtures: never a table, never real money. "To pay"
+     and a Suppliers tab frame now show them. **The amounts are drawn as read slots ("₱ sample amount"), not typed:** the builder
+     writes the fixture amounts. The supplier names on the frame are placeholders.
+  4. The 3D demo copies the host's real 3D room (Guests › Seats › 3D room, "Guide me · Walk in · View only"), as drawn.
+- **27 yes/no questions stay open** (5 are answered: the four above, and the expired-card wording that answer 2 settles).
+  The frames stay "awaiting owner OK".
 - **Found while reading the code, said plainly:**
-  - No page opens the Papic pop-up today. `/papic/try` and `/papic` show the two codes on the page itself. Both forms are drawn and labelled; whether the pop-up is retired is a question.
   - The save helper opens the share sheet on Android too; the ruling wants a download there. On an iPhone the tap can expire before the photo file exists.
-  - The sample has no supplier persona and no address for the couple; the couple's event is drawn under the sample's catch-all address. The fixtures hold no suppliers, budget or payments, so "to pay" is a slot with no source yet.
-  - "As it looks now" for the 3D plan is drawn as the host's Seats › 3D room with its row Guide me · Walk in · View only; that reading is a question.
+  - The sample has no supplier persona and no address for the couple; the couple's event is drawn under the sample's catch-all address.
 - Drawn by three helper sessions. I looked over every frame on a contact sheet; I did not check each word against the code.
 
 ### Documents, with three sections (D-M7 yes, 6 Dec)

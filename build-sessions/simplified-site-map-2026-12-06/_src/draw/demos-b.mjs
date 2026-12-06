@@ -1,6 +1,6 @@
 // Demos B: the sample event (/sample): its landing and each persona's door. Drawn for the owner's OK, not approved.
 // Owner, 6 Dec: "stay but update it." The landing moves into the public shell; each persona opens what that person sees today.
-import { shell, rows, row, btn, st, slot, peso, ic, pubShell, pubFoot, hubShell } from '../house-lib.mjs';
+import { shell, rows, row, btn, ib, st, slot, peso, ic, pubShell, pubFoot, hubShell } from '../house-lib.mjs';
 
 // ───────── the fixtures' own facts (apps/web/lib/sample-event/snapshot.ts). Nothing below is made up. ─────────
 const EVENT = 'Maria and Jose';
@@ -154,6 +154,37 @@ const hubDetails = () =>
     ].join(''),
   });
 
+// Owner, 6 Dec ("3. yes"): the sample couple's event gets sample suppliers, a budget and payments as FIXTURES: never a table,
+// never real money, no catalog price. An amount is still a value read at runtime (from the fixtures, formatted by lib/php.ts), so it
+// is drawn as a read slot: the builder writes the fixture amounts, this drawing types none.
+const SAMPLE_PESO = (what) => slot('₱ sample amount', `${what}: the sample fixtures (lib/sample-event), shaped like resolveEventMoney, formatted by lib/php.ts`);
+// The Suppliers tab is approved (3 Dec, suppliers_simplest: one page with Find and My list) and is NOT redrawn: this frame shows its
+// My list filled from the sample fixtures.
+const coupleSuppliers = () => {
+  const sw = `<span class="ffsw" role="group" aria-label="Find or My list"><span>Find</span><span class="on">My list</span></span>`;
+  const sup = (name, cat, word, tone, money) => row({ t: name, s: cat, e: `${st(word, tone)}${money ? `<br>${money}` : ''}`, chev: true });
+  let h = shell({
+    fam: 'ev',
+    on: 'Suppliers',
+    back: true,
+    title: 'Suppliers',
+    sub: `${DAY()} · ${slot('n quotes in', 'the sample fixtures')} · ${slot('n to pay', 'the sample fixtures')}`,
+    pin: `${sw}<span class="sp"></span>${ib('settings')}`,
+    oneCol: true,
+    list: [
+      rows(
+        sup('Sample caterer', 'Catering', 'Booked', 'ok', `${SAMPLE_PESO('left to pay')} left`),
+        sup('Sample photographer', 'Photo &amp; Video', 'Booked', 'ok', `${SAMPLE_PESO('left to pay')} left`),
+        sup('Sample florist', 'Florist', 'Quote in', 'warn', SAMPLE_PESO('the quote')),
+        sup('Sample host', 'Host / emcee', 'In your list', 'q', ''),
+      ),
+      '<p class="q">Sample suppliers. Nothing you do here is saved.</p>',
+    ].join(''),
+  });
+  h = must(h, 'Carmina &amp; Paolo', EVENT);
+  return must(h, '>CP<', '>MJ<');
+};
+
 // ───────── 3 · the couple's door: the approved five-tab event, with the fixtures' data ─────────
 // Today is approved (3 Dec) and is NOT redrawn: its five facts are listed as rows, each with the sample's value.
 const coupleToday = () => {
@@ -168,7 +199,7 @@ const coupleToday = () => {
       rows(
         row({ t: TOGO(), s: 'days to go', chev: true }),
         row({ t: slot('n guests', 'countsTowardEvent · lib/guests.ts, over the fixture guests'), s: 'coming', chev: true }),
-        row({ t: peso('a sample budget: not in the fixtures yet'), s: 'to pay', chev: true }),
+        row({ t: SAMPLE_PESO('what is still owed'), s: 'to pay', chev: true }),
         row({ t: `Ceremony · ${CEREMONY.at}`, s: 'next on the schedule', chev: true }),
         row({ t: 'Free', s: 'your plan', chev: true }),
       ),
@@ -280,6 +311,7 @@ export const screens = [
     frames: [
       { label: 'Maria and Jose · Today · phone', size: 'p390', fam: 'ev', fn: coupleToday },
       { label: 'Maria and Jose · Today · desktop', size: 'd1280', fam: 'ev', fn: coupleToday },
+      { label: 'Maria and Jose · Suppliers · My list · phone', size: 'p390', fam: 'ev', fn: coupleSuppliers },
     ],
     kept: [
       'The catch-all still answers 404 for every /sample address no page claims. The couple’s page sits beside it and opens through loadSampleOrNotFound().',
@@ -292,8 +324,9 @@ export const screens = [
     removed: [
       'Code today: the couple persona opens NOTHING. Its guestKey is null, the landing does not list it, and no page exists. The ruling makes it open the five-tab event.',
       'A new address is needed for it under /sample (this record uses the catch-all’s address because no other exists).',
-      'The fixtures hold no supplier, no budget and no payment. "To pay" and the Suppliers tab have nothing to read until sample rows are added to lib/sample-event/snapshot.ts. No amount is drawn.',
-      'The Guests, Suppliers, Hub and Memories tabs are not drawn: each wears its approved drawing (1 Dec) with the fixtures’ rows.',
+      'Owner, 6 Dec ("yes"): the fixtures gain sample suppliers, a budget and payments (lib/sample-event/), never a table and never real money. "To pay" and the Suppliers tab read them through the shapes the real pages use: booked is BOOKED_EVENT_VENDOR_STATUSES, totals are shaped like resolveEventMoney, and every peso goes through lib/php.ts. No catalog price is typed into a fixture.',
+      'The amounts are drawn as read slots ("₱ sample amount"): the builder writes the fixture amounts; this drawing types none. The supplier names here are placeholders, not fixture names.',
+      'The Suppliers tab is the approved one (3 Dec: Find and My list) and is shown on My list with the sample rows. The Guests, Hub and Memories tabs are not drawn: each wears its approved drawing (1 Dec) with the fixtures’ rows.',
     ],
     sources: [
       'apps/web/app/sample/[...rest]/page.tsx',
@@ -307,7 +340,7 @@ export const screens = [
     questions: [
       'The couple’s door lands on Today. Yes or no?',
       'Its address: /sample/event, with the five tabs under it. Yes or no?',
-      'Add sample suppliers, a budget and payments to the fixtures, so Suppliers and "to pay" show something? Yes or no (no = those two are left out of the sample).',
+      { q: 'Add sample suppliers, a budget and payments to the fixtures, so Suppliers and "to pay" show something? Yes or no (no = those two are left out of the sample).', owner: '"yes". Sample suppliers, a budget and payments are added as fixtures: never a table, never real money.' },
       'The back arrow on the top bar returns to /sample, as the hub’s exit does. Yes or no?',
       'A visitor has no account: hide the bell and the profile photo in the sample? Yes or no.',
       'Every button that saves keeps its change in the visitor’s browser only, and says so once. Yes or no?',

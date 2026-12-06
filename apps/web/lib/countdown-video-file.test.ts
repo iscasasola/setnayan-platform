@@ -15,7 +15,6 @@ import assert from 'node:assert/strict';
 import {
   countdownDownloadPath,
   countdownReminderDue,
-  countdownVideoFilename,
   countdownVideoKey,
   isCountdownVideoKey,
   isLightsAndSoundBooking,
@@ -39,8 +38,6 @@ test('1 · the upload door takes only a key it could have minted for this event'
   assert.equal(isCountdownVideoKey(null, EVENT), false);
   assert.equal(isCountdownVideoKey(key, 'not-an-event'), false);
   assert.equal(countdownDownloadPath(EVENT), `/api/countdown-video/${EVENT}`);
-  assert.equal(countdownVideoFilename('16:9'), 'countdown-video-16x9.mp4');
-  assert.equal(countdownVideoFilename(null), 'countdown-video.mp4');
 });
 
 const held = (over: Partial<CountdownHeldFile> = {}): CountdownHeldFile => ({

@@ -13,7 +13,7 @@
  *
  * Pure — the server, the sweep, the page and the tests read the same rules.
  */
-import { isCountdownShape, type CountdownShape } from './countdown-video';
+import type { CountdownShape } from './countdown-video';
 import { countdownVideoWindow } from './countdown-video-window';
 
 /** The private bucket the finished file lives in. */
@@ -61,12 +61,6 @@ export function isCountdownVideoKey(key: unknown, eventId: string): key is strin
   const folder = countdownVideoFolder(eventId);
   if (!key.startsWith(folder) || !key.endsWith('.mp4')) return false;
   return UUID.test(key.slice(folder.length, -'.mp4'.length));
-}
-
-/** The name the downloaded file is saved under. */
-export function countdownVideoFilename(shape: CountdownShape | null | undefined): string {
-  const tag = shape && isCountdownShape(shape) ? `-${shape.replace(':', 'x')}` : '';
-  return `countdown-video${tag}.mp4`;
 }
 
 /**

@@ -450,7 +450,7 @@ const openShop = {
     )),
     K.step(G_OPEN, 2, col(
       stepHead('Step 2 of 2', 'Your account'),
-      rows(row({ lead: av(SHOP.owner), t: SHOP.owner, s: 'Signed in as', e: a(btn('Not you?', { rank: 'link' }), K.toast('You would sign in as someone else here. What you typed stays.')) })),
+      rows(row({ lead: dot('user-round'), t: SHOP.owner, s: 'Signed in as', e: a(btn('Not you?', { rank: 'link' }), K.toast('You would sign in as someone else here. What you typed stays.')) })),
       K.input({ id: `${P}-os-role`, label: 'Your role in the shop', value: 'Owner', placeholder: 'Your title' }),
       q('You own the shop either way. This is the title couples see next to your name.'),
       rows(K.sw({ label: 'I agree to the Terms and Privacy Policy.', on: true })),

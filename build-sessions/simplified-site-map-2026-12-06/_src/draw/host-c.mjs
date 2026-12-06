@@ -31,6 +31,12 @@ const flag = ({ type, date, who, status, tone, text, files, foot }) =>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${who}</b>${st(status, tone)}</div>
 <div style="font-size:13px">${text}</div>${files ? `<div class="q">${slot('n', 'evidence_urls')} attachment: <u>file 1</u></div>` : ''}<div class="q">${foot}</div>`);
 
+// ───────── 5 · Orders ─────────
+const orderBlock = (name, status, tone) =>
+  block(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${name}</b>${st(status, tone)}</div>
+<div class="q">${slot('order ID', 'orders.public_id')} · ${slot('reference', 'orders.reference_code')}</div>
+<div style="display:flex;align-items:center;gap:6px">${peso('orders total + VAT, lib/orders formatPhp')}<span class="q">incl. VAT</span>${SP}${ic('chevron-right', 18)}</div>`);
+
 // ───────── 7 · Invitations ─────────
 const guestBlock = ({ name, role, rsvp, sent }) =>
   block(`<div style="display:flex;gap:12px;align-items:center">${qrBox(56)}<div style="flex:1;min-width:0"><b>${name}</b><div class="q">${role}</div><div class="q">RSVP: ${rsvp}</div></div></div>
@@ -54,7 +60,8 @@ const controlBody = (live) =>
   `${monitor(live ? 'Camera 2 · Aisle' : 'Nothing on Channel 1 yet — tap a camera below', live)}
 ${live ? line(btn('End broadcast', { rank: 'main', cls: 'dngr' }), btn('Moment', { icon: 'zap' })) : btn('Go live', { icon: 'radio', rank: 'main', cls: 'cta' })}
 <div class="card">${frow('Guest-pick', sw(false), 'Everyone sees your cut')}</div>
-${line(`<span class="lab">CH 1</span>`, `<span class="chip">Logo</span>`, `<span class="chip">Lower third</span>`, `<span class="chip">Event QR</span>`, SP, btn('Setup', { icon: 'sliders-horizontal' }))}
+${line(lab('Channel 1 overlays'), SP, btn('Setup', { icon: 'sliders-horizontal' }))}
+<div class="chips"><span class="chip">Logo</span><span class="chip">Lower third</span><span class="chip">Event QR</span></div>
 ${lab(`Camera channels · ${slot('n', 'live_studio_roam_zones')} of ${slot('max', 'MAX_ROAM_ZONES')}`)}
 <div class="g2">${tile(1, 'This phone', 'Free · always on Channel 1')}${tile(2, 'Aisle', 'Unlock to broadcast')}</div>
 ${line(btn('Add camera', { icon: 'plus' }), btn('Rehearse free — unlock to broadcast all your cameras', { rank: 'link' }))}`;
@@ -150,7 +157,7 @@ ${lab('Evidence (optional — photos, screenshots, weather alerts, PDFs)')}${dro
 ${line(lab('Government paperwork'), SP, btn('Manage', { rank: 'link' }))}
 ${rows(row({ t: 'Marriage License', s: 'Requested Nov 3, 2026', e: st('Requested', 'warn'), chev: true }), row({ t: 'CENOMAR (you)', s: 'Received Oct 20, 2026', e: st('Received', 'ok'), chev: true }))}
 ${line(lab('Supplier contracts'), SP, btn('See all', { rank: 'link' }))}
-${rows(row({ t: 'Catering agreement', s: 'From Lira Catering · Nov 28, 2026', e: st('Visible to couple', 'ok'), chev: true }))}
+${rows(row({ t: 'Catering agreement', s: 'From Lira Catering', e: `${st('Visible to couple', 'ok')}<br>Nov 28, 2026`, chev: true }))}
 ${lab('Setnayan creations')}
 ${rows(row({ t: 'Save-the-Date Video', s: `${peso('orders total, formatPhp')} · Nov 5, 2026 · Ref ${slot('code', 'orders.reference_code')}`, e: st('Paid', 'ok'), chev: true }))}
 ${line(lab('Order receipts'), SP, btn('See all', { rank: 'link' }))}
@@ -220,7 +227,7 @@ ${lab('Notes (optional)')}${inp('Venue, call time, parking, what to bring...', {
           overlay: sheet({
             title: 'Teardown crew · 11 PM',
             auto: true,
-            body: `<div class="card pad">${kv('Status', st('Crew assigned', 'ok'))}${kv('Cash', `${peso('manpower_gigs.cash_amount_php_centavos')} · paid directly to crew`)}${kv('Accepted by', 'Lira Catering · Dec 1, 8:00 AM')}</div>
+            body: `<div class="card pad">${kv('Status', st('Crew assigned', 'ok'))}${kv('Cash, paid directly to crew', peso('manpower_gigs.cash_amount_php_centavos'))}${kv('Accepted by', 'Lira Catering')}${kv('Accepted', 'Dec 1, 8:00 AM')}</div>
 ${lab('Reason')}${inp('Why are you cancelling?')}`,
             footer: btn('Cancel gig', { cls: 'dngr cta' }),
           }),
@@ -253,11 +260,7 @@ ${lab('Reason')}${inp('Why are you cancelling?')}`,
       hubHome({
         overlay: sheet({
           title: 'Orders',
-          body: rows(
-            row({ t: 'Event Pro', s: 'Your plan on this event', e: st('Active', 'ok') }),
-            row({ t: 'Live Watch', s: `${slot('order ID', 'orders.public_id')} · ${slot('reference', 'orders.reference_code')}`, eb: peso('orders total + VAT, lib/orders formatPhp'), e: `incl. VAT · ${st('Awaiting payment', 'warn')}`, chev: true }),
-            row({ t: 'Save-the-Date Video', s: `${slot('order ID', 'orders.public_id')} · ${slot('reference', 'orders.reference_code')}`, eb: peso('orders total + VAT, lib/orders formatPhp'), e: `incl. VAT · ${st('Paid', 'ok')}`, chev: true }),
-          ),
+          body: `<div class="card rows">${row({ t: 'Event Pro', s: 'Your plan on this event', e: st('Active', 'ok') })}${orderBlock('Live Watch', 'Awaiting payment', 'warn')}${orderBlock('Save-the-Date Video', 'Paid', 'ok')}</div>`,
           footer: btn('New order', { icon: 'plus', rank: 'main', cls: 'cta' }),
         }),
       }),
@@ -473,23 +476,18 @@ ${drop('Choose a video', `We’ll use up to ${slot('n', 'MAX_CLIP_SECONDS')} sec
   {
     url: '/dashboard/[eventId]/studio/panood/setup',
     name: 'Live Watch setup',
-    h: 1000,
+    h: 1060,
     frame: () =>
       hubHome({
         overlay: rise({
           title: 'Live Watch setup<small>Broadcast your wedding live</small>',
           back: true,
-          body: `${rows(
-            row({ t: 'Connect your YouTube channel', s: 'One permission, one-time consent', e: btn('Connect YouTube') }),
-            row({ t: 'Go live', s: 'Creates the broadcast on your channel' }),
-            row({ t: 'YouTube watch URL', s: 'Paste it after you start on YouTube', e: btn('Save watch link') }),
-            row({ t: 'Check the venue’s connection', s: 'Not checked yet.', e: btn('Check the venue') }),
-          )}
+          body: `<div class="card rows">${block(`<b>Connect your YouTube channel</b>${q('One permission, one-time consent. Your broadcast goes live on this channel.')}${line(btn('Connect YouTube', { icon: 'external-link' }))}`)}${block(`<b>Go live</b>${q('One tap creates the live broadcast on your YouTube channel and puts the watch player on your event page.')}`)}${block(`<b>YouTube watch URL</b>${q('Start your broadcast on YouTube, then paste its link.')}${inp('youtube.com/watch?v=…')}${line(btn('Save watch link'))}`)}${block(`<b>Check the venue’s connection</b>${q('Not checked yet.')}${line(btn('Check the venue', { icon: 'wifi' }))}`)}</div>
 ${lab('Your Live Watch broadcast')}
 <div class="card pad">${kv('Where it plays', 'Your event page')}${kv('Coverage', 'No day limit')}${kv('Viewers', 'Unlimited')}${kv('Auto-archive', 'Unlisted on your own channel')}</div>
 ${rows(
-            row({ t: 'The multi-camera control room', s: 'Paid upgrade', e: 'Open the control room', chev: true }),
-            row({ t: 'Animated logo', s: 'On your broadcast', eb: peso('platform_retail_catalog_v2 · Logo &amp; QR part') }),
+            row({ t: 'The multi-camera control room', s: 'Paid upgrade · Open the control room', chev: true }),
+            row({ t: 'Animated logo', s: 'Make it look like a film', eb: peso('platform_retail_catalog_v2 · Logo &amp; QR part') }),
           )}`,
           footer: btn('Go live', { icon: 'radio', rank: 'main', cls: 'cta' }),
         }),
@@ -565,7 +563,7 @@ ${line(btn('Stop', { icon: 'square' }))}`,
           overlay: rise({
             title: 'Venue connection check',
             back: true,
-            body: `<div class="card pad" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><div class="rowf">${st('●', 'ok')}<span class="h2">Good to stream</span></div><div>${slot('n Mbps', 'judgement.averageBps', true)}<div class="q">upload · the stream needs ${slot('n', 'STREAM_FULL_BPS')}</div></div><p>This spot kept up with the full-quality stream the whole time.</p></div>
+            body: `<div class="card pad" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><div class="rowf">${st('', 'ok')}<span class="h2">Good to stream</span></div><div>${slot('n Mbps', 'judgement.averageBps', true)}<div class="q">upload · the stream needs ${slot('n', 'STREAM_FULL_BPS')}</div></div><p>This spot kept up with the full-quality stream the whole time.</p></div>
 <div class="card pad">${kv('Slowest second', slot('n Mbps', 'judgement.slowestBps'))}${kv('Delay', slot('n ms', 'delayMs'))}</div>
 ${q('Checked on Dec 6, 2026 · Garden pavilion: OK. Saved to Live Watch setup.')}`,
             footer: `${btn('Back to setup', { icon: 'arrow-left', rank: 'main', cls: 'cta' })}${btn('Check again', { icon: 'rotate-ccw' })}`,
@@ -598,8 +596,8 @@ ${lab('What you’ll have')}
 <div style="font-size:13px;display:flex;flex-direction:column;gap:4px"><span>One directed Main Stage you cut between cameras with a tap</span><span>Multiple cameras — one per angle, room, or venue</span><span>Guests can pick their own view and switch live</span><span>Cameras join as phones via the event QR — no install, no per-camera fee</span><span>Plays right on your event page, in your colors</span></div>
 ${kv('Live Watch', `${peso('platform_retail_catalog_v2 · LIVE_STUDIO')} per event`)}</div>
 ${rows(
-            row({ t: 'Your YouTube channel', s: 'Your broadcast goes out on your YouTube', e: btn('Connect YouTube') }),
-            row({ t: 'Have Setnayan run the channel', s: 'Optional', eb: peso('platform_retail_catalog_v2 · hosted channel'), chev: true }),
+            row({ t: 'Your YouTube channel', s: 'Your channel', e: btn('Connect YouTube') }),
+            row({ t: 'Have Setnayan run the channel', s: `Optional · ${peso('platform_retail_catalog_v2 · hosted channel')}`, chev: true }),
           )}`,
           footer: `${btn('Add Live Watch', { icon: 'plus', rank: 'main', cls: 'cta' })}${btn('Go live with one camera — included', { after: 'arrow-right' })}`,
         }),
@@ -612,7 +610,7 @@ ${rows(
             auto: true,
             body: `${rows(
               row({ t: 'Your YouTube channel', s: 'Carmina &amp; Paolo', e: btn('Disconnect', { rank: 'link' }) }),
-              row({ t: 'Have Setnayan run the channel', s: 'Optional', eb: peso('platform_retail_catalog_v2 · hosted channel'), chev: true }),
+              row({ t: 'Have Setnayan run the channel', s: `Optional · ${peso('platform_retail_catalog_v2 · hosted channel')}`, chev: true }),
             )}`,
             footer: btn('Open controller', { rank: 'main', cls: 'cta' }),
           }),
@@ -660,7 +658,7 @@ ${rows(
           title: 'Camera operators',
           back: true,
           body: `${line(q(`${slot('n', 'claimed seats')} of ${slot('n', 'panood camera seats')} connected`), SP, btn('Print the QR sheet', { icon: 'printer' }))}
-${rows(row({ t: 'Venue displays', s: 'Any TV, projector or LED wall with a browser', e: 'Open Venue screens', chev: true }))}
+<div class="card">${block(`<b>Venue displays</b>${q('Any TV, projector or LED wall with a browser can show your livestream.')}${line(btn('Open Venue screens', { rank: 'link' }))}`)}</div>
 <div class="card rows">${block(`<div style="display:flex;justify-content:space-between;align-items:center"><b>Camera 1</b>${st('Connected', 'ok')}</div>${q('Someone has this camera and it’s bound to their phone.')}${line(btn('Reissue to someone else', { icon: 'refresh-cw' }))}`)}${block(`<div style="display:flex;justify-content:space-between;align-items:center"><b>Camera 2</b>${st('Open')}</div><div style="display:flex;gap:12px;align-items:center">${qrBox(72)}<div style="flex:1;min-width:0">${lab('Camera link')}${q('Send this to the person holding this camera.')}${line(btn('Copy', { icon: 'copy' }))}</div></div>`)}</div>`,
         }),
       }),
@@ -693,7 +691,6 @@ ${rows(row({ t: 'Venue displays', s: 'Any TV, projector or LED wall with a brows
   {
     url: '/panood/control/[eventId]',
     name: 'Live Watch controller',
-    h: 800,
     frame: () => hubHome({ overlay: controlRise(false) }),
     states: {
       'on air': () => hubHome({ overlay: controlRise(true) }),
@@ -706,7 +703,7 @@ ${rows(row({ t: 'Venue displays', s: 'Any TV, projector or LED wall with a brows
               body: rows(
                 row({ t: 'Your YouTube channel', s: 'Connect', e: btn('Connect YouTube') }),
                 row({ t: 'Where to send your video', s: 'Encoder · RTMP server, stream key, watch URL', chev: true }),
-                row({ t: 'Manage your channels', s: 'Cameras · join QR, rename, default, Add channel', chev: true }),
+                row({ t: 'Manage your channels', s: 'Cameras · join QR, rename, default', chev: true }),
                 row({ t: `Print ${slot('n', 'printable join cards')} join cards`, e: ic('printer', 18) }),
                 row({ t: 'What sits on the broadcast', s: 'Overlays · logo corner, lower third, Event QR', chev: true }),
                 row({ t: 'Screens in the room', s: 'Venue screens', chev: true }),
@@ -743,7 +740,7 @@ ${rows(row({ t: 'Venue displays', s: 'Any TV, projector or LED wall with a brows
       shell({
         fam: 'ev', on: 'Hub', title: 'Print sheet', back: true, noNav: true,
         list: `${q('Press ⌘P (Mac) or Ctrl+P (Windows) to print. Set scale to 100% and margins to None for best results.')}
-${paper(3, [guestCard('Mr. Ana Reyes', 'Principal sponsor'), guestCard('Miguel Santos', 'Guest'), guestCard('Dr. Liza Cruz', 'Principal sponsor'), guestCard('Jose Ramos', 'Best man'), guestCard('Clara Lim', 'Maid of honor'), guestCard('Ben Tan', 'Guest')])}`,
+${paper(3, [guestCard('Mrs. Ana Reyes', 'Principal sponsor'), guestCard('Miguel Santos', 'Guest'), guestCard('Dr. Liza Cruz', 'Principal sponsor'), guestCard('Jose Ramos', 'Best man'), guestCard('Clara Lim', 'Maid of honor'), guestCard('Ben Tan', 'Guest')])}`,
       }),
     states: {
       empty: () =>
@@ -764,7 +761,6 @@ ${paper(3, [guestCard('Mr. Ana Reyes', 'Principal sponsor'), guestCard('Miguel S
   {
     url: '/dashboard/[eventId]/studio/panood/cameras/print',
     name: 'Print camera join cards',
-    h: 820,
     frame: () =>
       shell({
         fam: 'ev', on: 'Hub', title: 'Join cards', back: true, noNav: true,

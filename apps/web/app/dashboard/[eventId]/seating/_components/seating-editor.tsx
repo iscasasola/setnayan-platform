@@ -289,7 +289,7 @@ import { SeatRoomLinkContext, type SeatRoomLink } from './seat-room-link';
 import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, type SeatToastSay, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
-import { RoomSizeSheet } from './room-size-sheet';
+import { RoomSizeSheet, stepWalkway, walkwayMetres, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
 import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { KindMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
@@ -2077,7 +2077,7 @@ export function SeatingEditor({
        `acceptArrange`, the ONE save path (one transaction, one Undo). Booths are no longer re-anchored by a run. */
     const overflowNote =
       overflow.length > 0
-        ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? '' : 's'} couldn't fit cleanly at the ${aisleM.toFixed(1)} m walkway (${formatCount(Object.keys(solved.placed).length)} of ${formatCount(arranging.length)} fit). Try a narrower walkway, fewer tables, or a bigger room.`
+        ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? '' : 's'} couldn't fit cleanly at the ${walkwayMetres(aisleM)} m walkway (${formatCount(Object.keys(solved.placed).length)} of ${formatCount(arranging.length)} fit). Try a narrower walkway, fewer tables, or a bigger room.`
         : '';
     askPreview({ scope, layout, before, note: overflowNote, locked: keep });
   };
@@ -4708,7 +4708,7 @@ export function SeatingEditor({
         : 'another element';
     const message =
       hit.kind === 'tight'
-        ? `Too close to ${name} — needs ${aisleM.toFixed(1)} m clear.`
+        ? `Too close to ${name} — needs ${walkwayMetres(aisleM)} m clear.`
         : `This area intersects with ${name} — please choose a different area.`;
     setDropConfirm({ kind: 'reject', message, ...bubbleAnchor() });
   };
@@ -7236,7 +7236,7 @@ export function SeatingEditor({
       {/* Council verdict § 3 — the one global Walkway width (metric). The clear
           space kept between any two table footprints (chair-back to chair-back).
           Drives live collision + Auto Arrange. Disabled on a free board. */}
-      <MenuCaption>Walkway width</MenuCaption>
+      <MenuCaption>Gap between chairs</MenuCaption>
       <div className="px-3 pb-1.5">
         {venueScaled ? (
           <>
@@ -7266,28 +7266,30 @@ export function SeatingEditor({
             <div className="mt-1.5 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setAisleM((v) => Math.max(0.6, Math.round((v - 0.1) * 10) / 10))}
-                disabled={!canEdit || aisleM <= 0.6}
+                onClick={() => setAisleM((v) => stepWalkway(v, -1))}
+                disabled={!canEdit || aisleM <= WALKWAY_MIN_M}
                 className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/15 text-base text-ink hover:bg-ink/[0.04] disabled:opacity-40"
-                aria-label="Narrower walkway"
+                aria-label="Smaller gap"
               >
                 −
               </button>
               <span className="min-w-[3.5rem] text-center text-xs font-semibold tabular-nums text-ink">
-                {aisleM.toFixed(1)} m
+                {walkwayMetres(aisleM)} m
               </span>
               <button
                 type="button"
-                onClick={() => setAisleM((v) => Math.min(2.0, Math.round((v + 0.1) * 10) / 10))}
-                disabled={!canEdit || aisleM >= 2.0}
+                onClick={() => setAisleM((v) => stepWalkway(v, 1))}
+                disabled={!canEdit || aisleM >= WALKWAY_MAX_M}
                 className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/15 text-base text-ink hover:bg-ink/[0.04] disabled:opacity-40"
-                aria-label="Wider walkway"
+                aria-label="Bigger gap"
               >
                 +
               </button>
             </div>
             <p className="mt-1.5 text-xs leading-snug text-ink/70">
-              {aisleM <= 0.6
+              {aisleM < 0.6
+                ? 'Chairs tuck under the tables — guests step around, staff go another way.'
+                : aisleM <= 0.6
                 ? 'Single-file — staff can’t pass with trays.'
                 : aisleM < 0.95
                   ? 'Room for staff with trays (PH banquet minimum).'
@@ -7320,7 +7322,7 @@ export function SeatingEditor({
       <MenuRow
         icon={Ruler}
         label="Room size…"
-        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · walkway ${aisleM.toFixed(1)} m` : 'Not set yet · tap to set the size and the walkway'}
+        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · chair gap ${walkwayMetres(aisleM)} m` : 'Not set yet · tap to set the size and the chair gap'}
         onClick={() => setShowRoomPanel((v) => !v)}
         disabled={!canEdit || view !== 'plan'}
       />
@@ -10682,7 +10684,7 @@ export function SeatingEditor({
   const phoneFoot =
     isPhone && view === 'plan' && !in3d && !studioSeat ? (
       <PhoneSeatPlanFoot
-        room={venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m${pxPerMeter ? ` · walkway ${aisleM.toFixed(1)} m` : ''}` : roomName}
+        room={venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m${pxPerMeter ? ` · chair gap ${walkwayMetres(aisleM)} m` : ''}` : roomName}
         onOpen3D={!isVenue && process.env.NEXT_PUBLIC_SEATING_3D !== 'false' ? () => onSelectView('3d') : null}
       />
     ) : null;

@@ -394,7 +394,7 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
     ],
   },
   {
-    slug: 'what-zero-commission-means-for-couples',
+    slug: 'how-setnayan-pricing-works-for-hosts',
     cover: '/blog/news.webp',
     coverAlt:
       'A couple planning their wedding together over a laptop and a checklist',
@@ -534,7 +534,7 @@ export const HOOKS_DECNEWS: Record<string, string> = {
     'The nine dawn masses fill every parish at the most prayerful, hopeful time of the Filipino year. Marrying in that same week is possible — and quietly beautiful. Here is what couples should know before they set the date.',
   'why-wedding-planning-should-be-free':
     'Your venue costs money. Your caterer costs money. But the checklist, the guest list, the budget that simply keeps it all from falling apart? Planning on Setnayan is free. Here is why we built it that way.',
-  'what-zero-commission-means-for-couples':
+  'how-setnayan-pricing-works-for-hosts':
     'Pay your suppliers directly. Here is how Setnayan pricing works for hosts.',
   'free-event-hub-how-it-helps':
     'It sounds like a nice-to-have — a pretty page with your date. In practice it answers the hundred questions you would otherwise answer one guest at a time, and counts your RSVPs for you. Here is the real work it does.',

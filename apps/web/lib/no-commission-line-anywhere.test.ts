@@ -32,7 +32,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'lib/journal-edits-after-import.ts': '`from` is the old production wording, on purpose',
 };
 
-// Words, not URLs: the slug `what-zero-commission-means-for-couples` is an address (renaming it is its own change).
+// The pricing post's old slug `what-…-commission-…` stays in lib/journal-move.ts as a forward (hyphens, so not matched).
 const BANNED = /\b(?:0\s?%|zero|no)\s+commission\b|\bcommission[\s-]free\b|Hosts pay 0\s?%/i;
 
 function walk(dir: string, out: string[]): string[] {

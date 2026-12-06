@@ -110,7 +110,7 @@ test('1 · import, then every post-import edit in order: every Journal row reads
   }
 
   // The rulings, read off the rows themselves.
-  const zero = rows.get('what-zero-commission-means-for-couples')!;
+  const zero = rows.get('how-setnayan-pricing-works-for-hosts')!;
   assert.equal(zero.title, 'How Setnayan pricing works for hosts');
   assert.doesNotMatch(zero.body, /booking fee|What suppliers do pay|For Suppliers/i, 'the booking fee is never explained to hosts');
   for (const row of rows.values()) {

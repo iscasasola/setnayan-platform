@@ -7,7 +7,7 @@
 -- `lib/blog-batches/*` carries the same edits and `lib/blog-batches/edits-after-import-2026-12-06.ts` lists them, so
 -- lib/journal-move.test.ts and tests/db/articles-say-only-hosts-pay-0-commission.db.test.ts prove they match.
 --
--- Scope: six rows (is_journal, each slug). Idempotent: each WHERE matches only while the old passage is present,
+-- Scope: six rows (is_journal, each slug), plus the pricing post's slug renamed. Idempotent: each WHERE matches only while the old passage is present,
 -- so a re-run (or a post an admin already rewrote) touches nothing, not even updated_at.
 -- ============================================================================
 
@@ -57,5 +57,17 @@ UPDATE public.creator_chapters
  WHERE is_journal IS TRUE
    AND slug = 'how-to-set-a-wedding-budget-philippines'
    AND position($old$at the start. Hosts pay 0% commission. The price you agree with a supplier is the price you pay.$old$ IN body) > 0;
+
+-- The address said it too: rename the pricing post's slug (its old /articles and /blog addresses forward in the app,
+-- lib/journal-move.ts JOURNAL_SLUG_RENAMES_AFTER_IMPORT). Runs AFTER the body edit above, which is keyed on the old
+-- slug. Idempotent: only while the old slug exists and the new one is free.
+UPDATE public.creator_chapters
+   SET slug = 'how-setnayan-pricing-works-for-hosts',
+       updated_at = now()
+ WHERE is_journal IS TRUE
+   AND slug = 'what-zero-commission-means-for-couples'
+   AND NOT EXISTS (SELECT 1 FROM public.creator_chapters c2 WHERE c2.slug = 'how-setnayan-pricing-works-for-hosts');
+
+UPDATE public.journal_vendor_spotlights SET blog_slug = 'how-setnayan-pricing-works-for-hosts' WHERE blog_slug = 'what-zero-commission-means-for-couples';
 
 COMMIT;

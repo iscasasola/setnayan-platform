@@ -300,14 +300,15 @@ const widgetRow = (w) => {
           : w.need
             ? ['Buy once · works while you stay on a plan', 'q']
             : ['Not installed', 'q'];
-  const install = a(btn('Get', { icon: 'plus' }), K.next(`${P}wb-${w.k}`, 2), K.set(sid, 'Installed', 'ok'), hint('Installed. It is in your widgets.'));
-  const takeOff = a(btn('Remove'), K.next(`${P}wb-${w.k}`, 1), K.set(sid, 'Not installed', 'q'), hint('Removed. Install again is free.'));
+  const name = `${P}wb-${w.k}`;
+  const install = (to) => a(btn('Get', { icon: 'plus' }), K.next(name, to), K.set(sid, 'Installed', 'ok'), hint('Installed. It is in your widgets.'));
+  const takeOff = (to) => a(btn('Remove'), K.next(name, to), K.set(sid, 'Not installed', 'q'), hint('Removed. Install again is free.'));
   const e = locked
     ? lockBtn(w.need)
     : w.state === 'yours'
-      ? swap(`${P}wb-${w.k}`, a(takeOff, K.next(`${P}wb-${w.k}`, 2)).replace(`data-step="${P}wb-${w.k}:1" `, ''), a(install, K.next(`${P}wb-${w.k}`, 1)).replace(`data-step="${P}wb-${w.k}:2" `, ''))
+      ? swap(name, takeOff(2), install(1))
       : w.state === 'get'
-        ? swap(`${P}wb-${w.k}`, install, takeOff)
+        ? swap(name, install(2), takeOff(1))
         : w.state === 'open'
           ? a(btn('Open', { icon: 'arrow-right' }), open(w.k))
           : w.state === 'buy'

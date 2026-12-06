@@ -16,7 +16,9 @@
 // 🔒 The guest's code lives in the queued item only until it is sent (it is what the server checks); a note never
 // keeps it — only the time, the service and what came back.
 
-import { scanNumberLabel, type ScanAnswer } from '@/lib/supplier-scan';
+// TYPE-ONLY on purpose: the daemon is mounted on every page (the Maker too), so a value import of `@/lib/supplier-scan`
+// would put the whole scan module in every first load (`scripts/check-maker-js-budget.mjs`).
+import type { ScanAnswer } from '@/lib/supplier-scan';
 import type { OfflineItem, SyncResult } from '../types';
 
 export type SupplierScanVia = 'qr' | 'nfc';
@@ -99,6 +101,11 @@ function payloadOf(item: OfflineItem): Partial<SupplierScanPayload> {
   return (item.payload ?? {}) as Partial<SupplierScanPayload>;
 }
 
+/** "#0042" — the same label as `scanNumberLabel` in `lib/supplier-scan.ts` (kept here; see the type-only import above). */
+function numberLabel(n: number): string {
+  return `#${String(Math.max(0, Math.trunc(n))).padStart(4, '0')}`;
+}
+
 function clock(iso: string): string {
   try {
     return new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
@@ -176,13 +183,13 @@ export async function syncOneWith(item: OfflineItem, sendClaim: ClaimSender): Pr
       return { ok: true };
     case 'already':
     case 'in_session':
-      note('already', `${who}Scanned at ${clock(at)} · already ${a.outcome === 'in_session' ? 'in this shot' : 'claimed'}${a.number != null ? ` · ${scanNumberLabel(a.number)}` : ''} — nothing new was recorded.`);
+      note('already', `${who}Scanned at ${clock(at)} · already ${a.outcome === 'in_session' ? 'in this shot' : 'claimed'}${a.number != null ? ` · ${numberLabel(a.number)}` : ''} — nothing new was recorded.`);
       return { ok: true };
     case 'not_guest':
       note('refused', `Scanned at ${clock(at)} · not a guest of this event — nothing was recorded.`);
       return { ok: true };
     case 'not_ready':
-      note('refused', `${who}Scanned at ${clock(at)} · ${scanNumberLabel(a.number)} isn’t ready yet — tap Ready on it, then scan them again.`);
+      note('refused', `${who}Scanned at ${clock(at)} · ${numberLabel(a.number)} isn’t ready yet — tap Ready on it, then scan them again.`);
       return { ok: true };
     case 'no_session':
       note('refused', `Scanned at ${clock(at)} · no shot was open — tap New shot, then scan them again.`);

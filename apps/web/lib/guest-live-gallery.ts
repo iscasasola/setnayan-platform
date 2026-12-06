@@ -432,16 +432,9 @@ export async function getGuestOwnShots(eventId: string, guestId: string, limit =
   try {
     // 📷 …and the shots of any camera seat held as THIS guest (`paparazzi_seats.guest_id`): those land in
     // `papic_photos` through the seat lane, never in `papic_guest_captures` (live fault 6 Dec 2026 — see `readOwnShots`).
-    const admin = createAdminClient();
-    const { data: seats, error } = await admin
-      .from('paparazzi_seats')
-      .select('seat_id')
-      .eq('event_id', eventId)
-      .eq('guest_id', guestId);
-    if (error) console.error('[supabase-error] lib/guest-live-gallery.ts · from:paparazzi_seats.select (own)', error);
-    if (error) return null;
-    const seatIds = ((seats ?? []) as Array<{ seat_id: string }>).map((r) => r.seat_id);
-    return await readOwnShots(admin, eventId, { guestId, seatIds }, limit);
+    // Joined through the seat in the SAME round as the guest's own read — never a seat read first: the guest page's
+    // request depth is held (`lib/guest-page-reads.test.ts`).
+    return await readOwnShots(createAdminClient(), eventId, { guestId, seatIds: SEATS_HELD_BY_THIS_GUEST }, limit);
   } catch {
     return null;
   }
@@ -466,10 +459,13 @@ export async function getSeatOwnShots(eventId: string, seatId: string, limit = 1
  * the second. It now reads both with the SAME filters — clean, photo, not hidden — the same blur gate and the same web
  * copy, newest first; `total` is both counts. A refused read of either is `null` (never a short list or a 0).
  */
+/** `readOwnShots`' seat half for a guest: the seats whose `guest_id` is theirs, joined in the same request. */
+export const SEATS_HELD_BY_THIS_GUEST = 'held-by-this-guest' as const;
+
 export async function readOwnShots(
   admin: ReturnType<typeof createAdminClient>,
   eventId: string,
-  who: { guestId: string | null; seatIds: readonly string[] },
+  who: { guestId: string | null; seatIds: readonly string[] | typeof SEATS_HELD_BY_THIS_GUEST },
   limit: number,
 ): Promise<GuestOwnShots | null> {
   const empty = { data: [], error: null, count: 0 };
@@ -486,7 +482,20 @@ export async function readOwnShots(
           .order('captured_at', { ascending: false })
           .limit(limit)
       : Promise.resolve(empty),
-    who.seatIds.length > 0
+    who.seatIds === SEATS_HELD_BY_THIS_GUEST
+      ? who.guestId
+        ? admin
+            .from('papic_photos')
+            .select('photo_id, thumb_r2_key, display_r2_key, captured_at, paparazzi_seats!inner(guest_id)', { count: 'exact' })
+            .eq('event_id', eventId)
+            .eq('paparazzi_seats.guest_id', who.guestId)
+            .eq('moderation_state', 'clean')
+            .eq('photo_type', 'photo')
+            .is('hidden_at', null)
+            .order('captured_at', { ascending: false })
+            .limit(limit)
+        : Promise.resolve(empty)
+      : who.seatIds.length > 0
       ? admin
           .from('papic_photos')
           .select('photo_id, thumb_r2_key, display_r2_key, captured_at', { count: 'exact' })

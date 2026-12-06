@@ -114,6 +114,28 @@ test('a refused read of either half is a failed read — never a short list, nev
   assert.equal(await readOwnShots(guestDown.client, 'ev-1', { guestId: 'g-1', seatIds: ['seat-1'] }, 30), null);
 });
 
+test('the Event Hub reads a guest\'s seat shots in the same round, joined through the seat — and a refused join is a failed read', async () => {
+  const { client, calls } = stubAdmin({
+    papic_guest_captures: { data: [capture('c1', '2026-12-06T09:00:00Z')], error: null, count: 1 },
+    papic_photos: { data: [photo('p1', '2026-12-06T10:00:00Z')], error: null, count: 1 },
+  });
+  const got = await readOwnShots(client, 'ev-1', { guestId: 'g-1', seatIds: (await import('@/lib/guest-live-gallery')).SEATS_HELD_BY_THIS_GUEST }, 30);
+  assert.ok(got, 'the read failed');
+  assert.equal(got.total, 2);
+  const seat = calls.filter((c) => c.table === 'papic_photos');
+  const has = (method: string, args: unknown[]) =>
+    seat.some((c) => c.method === method && JSON.stringify(c.args) === JSON.stringify(args));
+  assert.ok(seat.some((c) => c.method === 'select' && String(c.args[0]).includes('paparazzi_seats!inner(guest_id)')), 'not joined through the seat');
+  assert.ok(has('eq', ['paparazzi_seats.guest_id', 'g-1']), 'not scoped to this guest\'s seats');
+  assert.ok(has('eq', ['event_id', 'ev-1']), 'not scoped to the event');
+  assert.ok(!calls.some((c) => c.table === 'paparazzi_seats'), 'the seats were read first — a round the guest page cannot afford');
+  const down = stubAdmin({
+    papic_guest_captures: { data: [capture('c1', '2026-12-06T09:00:00Z')], error: null, count: 1 },
+    papic_photos: { data: null, error: { message: 'permission denied' }, count: null },
+  });
+  assert.equal(await readOwnShots(down.client, 'ev-1', { guestId: 'g-1', seatIds: (await import('@/lib/guest-live-gallery')).SEATS_HELD_BY_THIS_GUEST }, 30), null);
+});
+
 test('an empty read is a real answer: zero shots, zero total', async () => {
   const { client } = stubAdmin({});
   assert.deepEqual(await readOwnShots(client, 'ev-1', { guestId: 'g-1', seatIds: [] }, 30), { shots: [], total: 0 });

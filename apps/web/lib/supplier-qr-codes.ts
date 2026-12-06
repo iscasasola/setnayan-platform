@@ -78,6 +78,8 @@ export function promoteQrModeOf(raw: unknown): PromoteQrMode {
  * Shop's QR sheet, the Promote page's QR section and every `?mode=` link now open here.
  */
 export const MY_QRS_HREF = '/vendor-dashboard/shop/qrs';
+/** Where the bare `/shop/qrs` address forwards (Promote's My QRs): a door that means "My QRs" goes here in one hop. */
+export const MY_QRS_HOME = '/vendor-dashboard/shop/promote#my-qrs';
 
 /**
  * 🔗 "Name your shop first" lands on the field that makes the web address (final check A5-G4-06): Your details › Name

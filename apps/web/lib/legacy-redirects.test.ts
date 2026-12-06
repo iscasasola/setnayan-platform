@@ -52,7 +52,7 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   ['/admin/event-types/simple_event/profile', '/admin/categories?list=event-types&open=simple_event'],
   ['/admin/event-types/wake/onboarding', '/admin/categories?list=event-types&open=wake'],
   ['/admin/marketing', '/admin/studio'],
-  ['/vendor-dashboard/funnel', '/vendor-dashboard/performance'],
+  ['/vendor-dashboard/funnel', '/vendor-dashboard/shop/business'],
   ['/vendor-dashboard/tax-documents', '/vendor-dashboard'],
   // 🔁 UPDATED ON PURPOSE 2026-11-12: /explore itself forwards to Discover now — one hop, not two.
   // 🔁 UPDATED ON PURPOSE 2026-11-23 (owner "Fix the two leftover forwards too"): Discover's own door, not the bare `/`.

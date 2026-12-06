@@ -18,7 +18,7 @@ import { isReusableBookingsEnabled, type ReuseRequestStatus, type ScopeLine } fr
 import { quoteReuseRequest, declineReuseRequest, type ReuseActionResult } from '@/lib/reusable-bookings.server';
 
 const DISABLED: ReuseActionResult = { status: 'disabled' };
-const REVALIDATE = '/vendor-dashboard/proposals';
+const REVALIDATE = '/vendor-dashboard/customers'; // the quotes fold's page (the `/proposals` stub only forwards)
 
 export type VendorReuseRow = {
   requestId: string;

@@ -142,8 +142,8 @@ function panelHtml(p) {
 }
 
 /** Load the modules (all in this folder, or only the named files) and build the page. Returns { html, problems, stats }. */
-export async function assemble({ only = null, foot = 'Prototype · 6 Dec · awaiting owner OK', notes = '' } = {}) {
-  const files = (only || fs.readdirSync(HERE).filter((f) => /^(host|home|sup|user|guest|adm)-.*\.mjs$/.test(f)).sort()).map((f) => path.resolve(HERE, f));
+export async function assemble({ only = null, skip = null, foot = 'Prototype · 6 Dec · awaiting owner OK', notes = '' } = {}) {
+  const files = (only || fs.readdirSync(HERE).filter((f) => /^(host|home|sup|user|guest|adm)-.*\.mjs$/.test(f) && !(skip && skip.test(f))).sort()).map((f) => path.resolve(HERE, f));
   const tabs = []; const panels = []; const problems = []; let pubFooter = '';
   for (const f of files) {
     let m; try { m = await import(pathToFileURL(f).href); } catch (e) { problems.push(`${path.basename(f)} does not load: ${String(e.message).slice(0, 120)}`); continue; }

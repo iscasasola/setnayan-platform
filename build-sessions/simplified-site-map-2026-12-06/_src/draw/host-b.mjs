@@ -115,7 +115,7 @@ export const screens = [
             `<div class="rowf">${slot('n', 'guests · entry_source self_added_unlisted', true)}<div><div>asked to join</div><div class="q">${slot('n', 'suggestRequestMatch · preMatchFor')} look like people already on your list</div></div></div>` +
             rows(
               openRow(
-                `<b>Bea Lim</b><span>Joyfully accepts · ${slot('n seats', 'readRequestedSeats')} · ${slot('asked when', 'requestAge')}</span><span>${ic('arrow-left-right', 14)} Same as <b style="display:inline">Beatriz Lim</b></span>`,
+                `<b>Bea Lim</b><span>Joyfully accepts · ${slot('n seats', 'readRequestedSeats')} · ${slot('asked when', 'requestAge')}</span><span>Same as <b style="display:inline">Beatriz Lim</b></span>`,
                 `${btn('Accept')}${btn('Decline')}${btn('Link', { rank: 'main' })}`,
               ),
               row({ t: 'Jun Cruz', s: 'Regretfully declines · No one like this on your list', chev: true }),
@@ -244,7 +244,7 @@ export const screens = [
           `<div class="rowf"><div class="q" style="flex:1">${slot('n of n slots filled · n accepted', 'readEventSponsorGuests')}</div>${sel(slot('n pairs', 'PairTargetPicker · Pairs to invite'))}</div>` +
           `<div class="lab">Principal sponsors · Walk 1</div>` +
           rows(
-            row({ t: 'Marcel Reyes-Santos', s: 'Groom’s side · Tito Mike (Mom’s brother)', e: st('Accepted', 'ok'), chev: true }),
+            row({ t: 'Marcel Reyes-Santos', s: 'Groom’s side · Mom’s brother', e: st('Accepted', 'ok'), chev: true }),
             row({ t: 'Corazon Lim', s: 'Bride’s side', e: st('Awaiting reply', 'warn'), chev: true }),
           ) +
           `<div class="lab">Walk 2</div>` +
@@ -270,7 +270,7 @@ export const screens = [
               `<div>${st('Awaiting reply', 'warn')}</div>` +
               `<div><div class="kv"><span>Role</span><span>principal sponsor · Bride’s side</span></div><div class="kv"><span>Walk 1</span><span>walks with Marcel Reyes-Santos</span></div><div class="kv"><span>Contact</span><span>corazon@example.com</span></div></div>` +
               rows(
-                row({ lead: ic('send', 18), t: 'Invite Corazon Lim', s: 'The message, Copy to clipboard, Mark invitation sent', chev: true }),
+                row({ lead: ic('send', 18), t: 'Invite Corazon Lim', s: 'Copy the message, then mark it sent', chev: true }),
                 row({ lead: ic('pencil', 18), t: 'Edit', s: 'Their role and side stay as they are.', chev: true }),
               ),
             footer: `<div class="rowf">${btn('Marked yes', { icon: 'circle-check', rank: 'main' })}${btn('Declined', { icon: 'circle-x' })}</div>`,

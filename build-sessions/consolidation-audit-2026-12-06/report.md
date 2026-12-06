@@ -1273,3 +1273,43 @@ Each screen below moves onto its layout drawing; the drawing is made once. The l
 | Public shop page | `/v/[slug]` · `/v/[slug]/booth` · `/v/[slug]/cached` · `/v/[slug]/story/[eventSlug]` | 4 |
 | Pricing | `/pricing` · `/pricing/plan` | 2 |
 | Chat thread | `/admin/ask` · `/vendor-dashboard/messages/[threadId]` | 2 |
+
+## 9 · The plan (6 Dec, after the owner: *"I think you missed the idea. We want to simplify the app"*)
+
+> This replaces the page-by-page redraw of § 8.6. The 182 old-page drawings and the demo board (#8813) are **parked, not used**: an old page is not redrawn, it becomes a panel on its main page or a forward. Counts are measured from `SITE.draft.md` through Fable's placement (`_src/site.mjs`, #8813): 506 addresses today.
+
+### 9.1 Keep (already approved, already simple)
+- **Visitor:** front page v6 · sign in / sign up · start an event · pricing · supplier directory · articles · help · footer pages.
+- **Host:** My Home · the event's five tabs **Today · Guests · Suppliers · Hub · Memories** · chat on the top bar.
+- **Guest:** one link, the **Event Hub** (`/[slug]`) and its way out; everything else opens on top of it.
+- **Supplier:** five tabs **Today · Clients · Service cards · Shop · Portfolio**; the photo holds Settings, My Home, Sign out.
+- **Admin:** the approved six homes (Focus · Work · Money · People · Catalogue · Insights) plus Setup.
+- **Pay page and receipts.**
+- **All data.** No table, price, reader or saved thing is removed. Old addresses keep working as forwards.
+
+### 9.2 Remove
+- **178 old addresses** become one-hop forwards to their main page (public 24 · guest 3 · host 41 · supplier 27 · admin 83).
+- **The pricing quiz** (`/pricing/plan` → `/pricing`), owner 6 Dec.
+- **The Papic pop-up** and the demo's own phone screens, owner 6 Dec.
+- **Doubles:** 3 start-an-event wizards → 1 · 4 chat builds → 1 · a quick and a full editor for the same thing → 1 · 3 places that hold redirects → 1.
+- **48 feature-flag modules** → only real plan gates (`TIER_CAPS`, `lib/event-plans.ts`).
+- **"Are you sure?"** on anything that can be undone (Undo in the toast instead) · the `/pricing` auto-tour pop-up · "coming soon" lines and helper text that repeats the title.
+
+### 9.3 Include (what each main page holds; each opens as a panel or a full-screen tool on top)
+- **Today:** budget · schedule · documents (contracts, paperwork, orders) · event details · activity.
+- **Guests:** the guest list · seats (2D and 3D) · invites and sending · check-in · import · co-hosts and helpers.
+- **Suppliers:** Find | My list · quotes and contracts · disputes · reviews · crew pay.
+- **Hub:** the Event Hub · invitation · save-the-date · story · **Tools:** Logo Maker, mood board, prints, E-Gifts, live stream, music, video.
+- **Memories:** photos · Papic · thank-you video · download all · the live wall.
+- **Guest Event Hub:** RSVP · seat · gifts · photos · pass.
+- **Supplier Clients:** each client's event · contracts · on the day · fees. **Service cards:** services · packages · requests. **Shop:** profile · team · plan · promote · store · badges. **Portfolio:** collections · albums.
+- **Demos:** one sample event, using the real pages: the real Papic camera (face only, 5 credits shared by both phones, each photo saved to the phone, nothing kept by Setnayan) and the real 3D room. `/papic/try` and `/pa3d/try` forward into it.
+
+### 9.4 Build (in the owner's order; each step is its own PR)
+1. **Safety first, nothing visible:** every old address forwards in one hop · every screen shows full, empty and "Couldn't read" differently · every email and notification opens the right screen.
+2. **Supplier and payments:** old supplier pages move into the five tabs as panels · one look for every link with a token · one receipt look · fewer "Are you sure?".
+3. **Host and guests:** old host pages move into the five tabs as panels · one start-an-event flow · one chat · one sign-in door · one editor per thing.
+4. **Demos:** the one sample event on the real camera and the real 3D room.
+5. **Admin last:** most of its forwards are already in place.
+
+Built with the existing pieces only (`Sheet`, `RiseScreen`, `ActionButton`, the house templates). A panel needs no new drawing. A screen that has no approved drawing and changes how it looks still needs a Fable drawing and the owner's OK first.

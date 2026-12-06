@@ -241,7 +241,9 @@ const sponsorSheet = (s) => ({
   tab: 'Guests',
   title: s.n,
   body:
-    `<div>${kv('Role', `${s.kind} · ${s.side}`)}${s.walk ? kv(s.walk, s.i === 0 ? 'walks with Corazon Lim' : s.i === 1 ? 'walks with Marcel Reyes-Santos' : 'no partner yet') : ''}${kv('Relationship', s.rel)}</div>` +
+    `<div>${kv('Role', `${s.kind} · ${s.side}`)}${s.walk ? kv(s.walk, s.i === 0 ? 'walks with Corazon Lim' : s.i === 1 ? 'walks with Marcel Reyes-Santos' : 'no partner yet') : ''}</div>` +
+    K.input({ id: `h-guests-sprel-${s.i}`, label: 'Relationship (optional)', value: s.rel }) +
+    K.input({ id: `h-guests-spmail-${s.i}`, label: 'Email (optional)', type: 'email', placeholder: 'name@example.com' }) +
     K.area({
       id: `h-guests-spmsg-${s.i}`,
       label: `Invite ${s.n}`,
@@ -252,8 +254,7 @@ const sponsorSheet = (s) => ({
       btn('Mark invitation sent', { icon: 'send' }),
       K.set(s.pill, 'Awaiting reply', 'warn'),
       K.toast(`Marked as sent to ${s.first}`),
-    )}</div>` +
-    rows(a(row({ lead: ic('pencil', 18), t: 'Edit', s: 'Name, relationship, email, phone', chev: true }), K.open('h-guests-sp-add'))),
+    )}</div>`,
   footer: `<div class="rowf">${a(btn('Marked yes', { icon: 'circle-check', rank: 'main' }), K.set(s.pill, 'Accepted', 'ok'), K.toast(`${s.first} accepted. They are added to your guest list.`, { then: 'close' }))}${a(
     btn('Declined', { icon: 'circle-x' }),
     K.set(s.pill, 'Declined', 'bad'),
@@ -771,7 +772,7 @@ export const panels = [
     id: 'h-guests-sp-add',
     kind: 'sheet',
     tab: 'Guests',
-    title: 'Sponsor details',
+    title: 'Add sponsor',
     body:
       K.input({ id: 'h-guests-sp-name', label: 'Full name', placeholder: 'Marcel Reyes-Santos', required: true }) +
       K.input({ id: 'h-guests-sp-rel', label: 'Relationship (optional)', placeholder: 'Mom’s brother' }) +
@@ -931,10 +932,7 @@ export const panels = [
         K.toast('Your camera opens here'),
       )}</div><div>${a(btn('Remove video', { rank: 'link' }), K.toast('Video removed'))}</div></div></div>` +
       card(
-        `<div class="frow" data-toggle role="switch" aria-checked="${shown}">${a(
-          `<div class="l">Show to guests<small>Hidden until you turn this on</small></div>`,
-          '',
-        )}<span class="sw2${shown ? ' on' : ''}"></span></div>`,
+        K.sw({ label: 'Show to guests', sub: 'Hidden until you turn this on', on: shown, id: `h-guests-zshow-${n}` }),
         ...TABLES.map((t) => K.sw({ label: t, sub: 'In this zone', on: t === table })),
       ),
     footer: a(btn('Save tables', { icon: 'check', rank: 'main', cls: 'cta' }), K.toast('Saved', { then: 'close' })),

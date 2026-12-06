@@ -23,10 +23,11 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
  * the house form-dropdown frame (`FORM_PICK_CLASS`) — a bare PickMenu is white-on-white with no edge in light mode.
  */
 
-/** The walkway's range and step, in metres. 🪑 The narrowest is 0.05 m (owner, 6 Dec 2026: *"gap of chairs can be
- *  minimal because the chairs go in so the gaps between chairs can be set to a minimum of 0.05m only"*) — a guest's
- *  chair tucks under the table, so two tables' chairs may all but touch. The default stays 0.6 m (`aisleM`). */
-export const WALKWAY_MIN_M = 0.05;
+/** The walkway's range and step, in metres. 🪑 The narrowest is 0.1 m (owner, 6 Dec 2026: *"gap of chairs can be
+ *  minimal because the chairs go in"*, then *".1m because this is still just an estimate. chairs are usually half way in
+ *  when people are seated not all the way out"*) — the plan is an estimate, so a tenth of a metre is as fine as it goes.
+ *  The default stays 0.6 m (`aisleM`). */
+export const WALKWAY_MIN_M = 0.1;
 export const WALKWAY_MAX_M = 2.0;
 const WALKWAY_STEP_M = 0.1;
 /** The room's typed range, in metres — the shipped inputs' bounds. */
@@ -42,16 +43,15 @@ export function walkwayWords(m: number): { name: string; note: string } {
   return { name: 'Roomy', note: 'Gowns pass easily.' };
 }
 
-/** One step of the walkway, kept to the range: tenths of a metre, and 0.05 m below 0.1 m. */
+/** One step of the walkway, kept to the range: tenths of a metre. */
 export function stepWalkway(m: number, dir: -1 | 1): number {
-  if (dir === 1 && m < 0.1) return 0.1;
   const next = Math.round((m + dir * WALKWAY_STEP_M) * 10) / 10;
   return Math.min(WALKWAY_MAX_M, Math.max(WALKWAY_MIN_M, next));
 }
 
-/** A walkway in metres as words show it: 0.05 m keeps its two places, the rest one. */
+/** A walkway in metres as words show it: to a tenth, the plan's precision. */
 export function walkwayMetres(m: number): string {
-  return m < 0.1 ? m.toFixed(2) : m.toFixed(1);
+  return m.toFixed(1);
 }
 
 /** A typed size the room can take, or null (empty, not a number, out of range). */

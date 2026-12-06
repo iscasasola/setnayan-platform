@@ -7,8 +7,8 @@
  *       "Use this size". The floating "Room size & scale" popover is gone from the editor.
  *   2 · THE WALKWAY LIVES IN IT — the sheet's draft walkway reaches the editor's `aisleM` through `onUse`; ⚙
  *       (`seatSettings`) no longer draws the walkway, and the menus draw it only for a venue's hall (no Room size sheet).
- *   3 · THE WORDS ARE THE DRAWING'S — Chairs in · Tight · Service · Comfortable · Roomy, held to 0.05–2.0 m in 0.1 m steps
- *       (0.05 m below 0.1 m: owner 6 Dec 2026, chairs tuck in); a typed size out of range keeps the button grey and says why.
+ *   3 · THE WORDS ARE THE DRAWING'S — Chairs in · Tight · Service · Comfortable · Roomy, held to 0.1–2.0 m in 0.1 m steps
+ *       (down to 0.1 m: owner 6 Dec 2026, chairs tuck in and the plan is an estimate); a typed size out of range keeps the button grey and says why.
  *
  * Sabotage (each goes red): put the popover back · draw `walkwayBlock` in `seatSettings` · drop `setAisleM` from `onUse` ·
  * let the walkway step past 2.0 m · hold the walkway at 0.6 m again · let a 0 m room through.
@@ -58,14 +58,15 @@ test('3 · the walkway words, range and step are the drawing’s; a bad size is 
   assert.equal(stepWalkway(WALKWAY_MIN_M, -1), WALKWAY_MIN_M);
   assert.equal(stepWalkway(0.9, 1), 1);
   assert.equal(stepWalkway(0.7, -1), 0.6);
-  // 🪑 chairs tuck in (owner 6 Dec 2026): the walkway narrows past 0.6 m, down to 0.05 m and no further
-  assert.equal(WALKWAY_MIN_M, 0.05);
+  // 🪑 chairs tuck in (owner 6 Dec 2026): the walkway narrows past 0.6 m, down to 0.1 m and no further — an estimate
+  assert.equal(WALKWAY_MIN_M, 0.1);
   assert.equal(stepWalkway(0.6, -1), 0.5);
-  assert.equal(stepWalkway(0.1, -1), 0.05);
-  assert.equal(stepWalkway(0.05, 1), 0.1);
-  assert.equal(walkwayWords(0.05).name, 'Chairs in');
+  assert.equal(stepWalkway(0.2, -1), 0.1);
+  assert.equal(stepWalkway(0.1, -1), 0.1);
+  assert.equal(stepWalkway(0.1, 1), 0.2);
+  assert.equal(walkwayWords(0.1).name, 'Chairs in');
   assert.equal(walkwayWords(0.5).name, 'Chairs in');
-  assert.equal(walkwayMetres(0.05), '0.05');
+  assert.equal(walkwayMetres(0.1), '0.1');
   assert.equal(walkwayMetres(0.6), '0.6');
   // owner 6 Dec: "walk way is different" — the table-to-table setting is the gap between chairs, not a walkway
   assert.doesNotMatch(sheet, /Walkway between tables/);

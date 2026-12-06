@@ -1,7 +1,16 @@
+import { EventPanelFromQuery } from '../_components/event-panel-from-query';
+
 /**
- * A soft navigation to the event's Today clears the slot — an unmatched parallel slot would otherwise KEEP an open
- * panel up after a tab tap (the supplier console's `@rise/page.tsx`).
+ * Today's address: the panel its `?panel=` names, or nothing. A soft navigation here with none clears the slot (an
+ * unmatched parallel slot would otherwise KEEP an open intercepted panel up after a tab tap).
  */
-export default function NoPanelOnToday() {
-  return null;
+export default async function PanelOnToday({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { eventId } = await params;
+  return <EventPanelFromQuery eventId={eventId} searchParams={searchParams} />;
 }

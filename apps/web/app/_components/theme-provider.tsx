@@ -88,7 +88,8 @@ export function ThemeProvider({
   const held = useRef<string | null>(null);
   const apply = useCallback(() => {
     const panelOver = document.documentElement.hasAttribute(PANEL_OVER_ATTR);
-    const next = themeAddress(window.location.pathname, before.current, held.current, panelOver);
+    const overAt = document.documentElement.getAttribute(PANEL_OVER_ATTR) || null;
+    const next = themeAddress(window.location.pathname, before.current, held.current, panelOver, overAt);
     held.current = next.held;
     const t = snTheme();
     const dark = t ? t.decide(next.at) : false;

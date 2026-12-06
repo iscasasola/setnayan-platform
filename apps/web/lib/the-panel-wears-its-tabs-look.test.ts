@@ -34,15 +34,18 @@ test('1 · the tab decides while a panel is up, and lets go when it closes', () 
 test('2 · the provider asks with that address, on a screen change and when a panel lands or leaves', () => {
   const p = src('app/_components/theme-provider.tsx');
   assert.match(p, /const panelOver = document\.documentElement\.hasAttribute\(PANEL_OVER_ATTR\);/);
-  assert.match(p, /const next = themeAddress\(window\.location\.pathname, before\.current, held\.current, panelOver\);/);
+  assert.match(p, /const overAt = document\.documentElement\.getAttribute\(PANEL_OVER_ATTR\) \|\| null;/);
+  assert.match(p, /const next = themeAddress\(window\.location\.pathname, before\.current, held\.current, panelOver, overAt\);/);
   assert.match(p, /const dark = t \? t\.decide\(next\.at\) : false;/);
   assert.match(p, /window\.addEventListener\(PANEL_OVER_EVENT, apply\);/);
   assert.match(p, /t\.decide\(held\.current \?\? window\.location\.pathname\)/, 'Automatic flipping drops the tab under an open panel');
 });
 
-test('3 · the event panel marks the root before paint, and tells the provider', () => {
-  const panel = src('app/dashboard/[eventId]/_components/event-panel.tsx');
-  assert.match(panel, /useWearsTheTabsLook\(\);/);
-  assert.match(panel, /useLayoutEffect\(\(\) => \{\s*document\.documentElement\.setAttribute\(PANEL_OVER_ATTR, ''\);\s*window\.dispatchEvent\(new Event\(PANEL_OVER_EVENT\)\);/);
-  assert.match(panel, /removeAttribute\(PANEL_OVER_ATTR\);\s*window\.setTimeout\(\(\) => window\.dispatchEvent\(new Event\(PANEL_OVER_EVENT\)\), 0\);/);
+test('3 · the panel frame marks the root before paint with the tab it knows, and tells the provider', () => {
+  const frame = src('app/_components/panels/panel-frame.tsx');
+  assert.match(frame, /useWearsTheTabsLook\(Boolean\(query\)\);/);
+  assert.match(frame, /useLayoutEffect\(\(\) => \{\s*document\.documentElement\.setAttribute\(PANEL_OVER_ATTR, byQuery \? window\.location\.pathname : ''\);\s*window\.dispatchEvent\(new Event\(PANEL_OVER_EVENT\)\);/);
+  assert.match(frame, /removeAttribute\(PANEL_OVER_ATTR\);\s*window\.setTimeout\(\(\) => window\.dispatchEvent\(new Event\(PANEL_OVER_EVENT\)\), 0\);/);
+  // A panel opened by query names the tab: its own address IS the tab's, whatever the screen before was.
+  assert.deepEqual(themeAddress(`${E}/guests`, `${E}/vendors`, null, true, `${E}/guests`), { at: `${E}/guests`, held: `${E}/guests` });
 });

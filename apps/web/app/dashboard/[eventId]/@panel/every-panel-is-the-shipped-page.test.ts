@@ -1,16 +1,17 @@
 /**
  * GUARD — EVERY PAGE BEHIND A TAB OPENS ON TOP OF IT, AND IS THE SHIPPED PAGE (owner 6 Dec 2026, *"Yes real app
- * preview"*; brief `NEXT_BUILD_event_dashboard_preview.md`, `lib/event-panels.ts`).
+ * preview"*; brief `NEXT_BUILD_event_dashboard_preview.md`, `lib/event-panels.ts`). Vercel caps a deployment at 2048
+ * routes and an intercept folder costs one (the preview of a5fc2806b went over), so a panel opens BY QUERY on the tab's
+ * own address; only the pages that write their own address keep an intercept.
  *
- *   1. The event layout carries the `@panel` slot inside the page's own providers, and the slot clears itself: a
- *      `default`, a `page` (Today), a `[...rest]` catch-all and a loading boundary that draw nothing.
- *   2. Every row of `EVENT_PANELS` has its intercept folder, whose page RE-EXPORTS the shipped page (no second body),
- *      whose layout frames it with `EventPanel at="<key>"`, and which has a loading file.
- *   3. The frame is the shared one: `rise` → `RiseRoute`, `sheet` → the shared `Sheet` that leaves the history to the
- *      route (one Back lands on the tab) and steps back after its close.
- *   4. No intercept exists without a row, and a page the map places on top that does not open there is named, with its
- *      reason, in `EVENT_PANELS_LEFT_AS_THEY_ARE` — never silently dropped.
- *   5. A static address beside an intercepted dynamic one (`orders/new` beside `orders/[orderId]`) loads whole.
+ *   1. The event layout carries the `@panel` slot and the doors inside the page's providers; the slot's pages draw the
+ *      panel a `?panel=` names, or nothing.
+ *   2. Every `query` row resolves to its real page module through the static map — its page, its skeleton, and its
+ *      layout exactly when that layout gates or adds to the page — and every `address` row has its intercept folder,
+ *      which re-exports the shipped page. No other intercept exists.
+ *   3. The pure helpers round-trip every row: a pressed address → `?panel=` → the same row and params.
+ *   4. The frame is the shared one (Sheet / RiseRoute, ✕ back to the tab, the tab's look kept).
+ *   5. A page the map places on top that does not open there is named, with its reason, never silently dropped.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,109 +19,136 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { EVENT_PANELS, EVENT_PANELS_LEFT_AS_THEY_ARE, type EventPanelKey } from '@/lib/event-panels';
+import {
+  EVENT_PANELS,
+  EVENT_PANELS_LEFT_AS_THEY_ARE,
+  eventPanelForPath,
+  eventPanelHref,
+  readEventPanel,
+  type EventPanel,
+  type EventPanelKey,
+} from '@/lib/event-panels';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const EVENT = join(web, 'app/dashboard/[eventId]');
 const SLOT = join(EVENT, '@panel');
 const src = (abs: string) => stripComments(readFileSync(abs, 'utf8'));
 const keys = Object.keys(EVENT_PANELS) as EventPanelKey[];
-
+const byAddress = (k: EventPanelKey) => (EVENT_PANELS[k] as EventPanel).via === 'address';
 const outside = (k: string) => k.startsWith('(...)');
 const realDir = (k: string) => (outside(k) ? join(web, 'app', k.slice('(...)'.length)) : join(EVENT, k));
-const hasPanelBelow = (k: string) => keys.some((o) => o !== k && o.startsWith(`${k}/`));
-const panelDir = (k: string) => join(SLOT, outside(k) ? k : `(.)${k}`, hasPanelBelow(k) ? '(panel)' : '');
+const spec = (k: string) => (outside(k) ? `@/app/${k.slice('(...)'.length)}` : `@/app/dashboard/[eventId]/${k}`);
+const layoutProps = (dir: string) =>
+  (/export default (?:async )?function \w+\(\{([^}]*)\}/.exec(existsSync(join(dir, 'layout.tsx')) ? src(join(dir, 'layout.tsx')) : '')?.[1] ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+const layoutRides = (dir: string) => {
+  const p = layoutProps(dir);
+  return p.length > 0 && p.every((x) => x === 'children' || x === 'params');
+};
 
-test('1 · the event layout carries the slot inside the page providers, and the slot clears itself', () => {
+test('1 · the layout carries the slot and the doors; the slot draws the panel its query names', () => {
   const layout = src(join(EVENT, 'layout.tsx'));
   assert.match(layout, /export default async function EventLayout\(\{ children, panel, params \}: Props\)/);
-  assert.match(layout, /\{panel\}\s*\{children\}\s*<\/HomeCoverWordsProvider>/, 'the panel is not drawn beside the page, inside its providers');
-  for (const f of ['default.tsx', 'page.tsx', 'loading.tsx', '[...rest]/page.tsx']) {
-    assert.match(src(join(SLOT, f)), /return null;/, `@panel/${f} draws something`);
+  assert.match(layout, /\{panel\}\s*<EventPanelDoors eventId=\{eventId\} \/>\s*\{children\}\s*<\/HomeCoverWordsProvider>/);
+  for (const f of ['default.tsx', 'loading.tsx']) assert.match(src(join(SLOT, f)), /return null;/, `@panel/${f} draws something`);
+  for (const f of ['page.tsx', '[...rest]/page.tsx']) {
+    assert.match(src(join(SLOT, f)), /<EventPanelFromQuery eventId=\{eventId\} searchParams=\{searchParams\} \/>/, `@panel/${f}`);
   }
+  const q = src(join(EVENT, '_components/event-panel-from-query.tsx'));
+  assert.match(q, /const open = readEventPanel\(search\[EVENT_PANEL_PARAM\], eventId\);/);
+  assert.match(q, /<EventPanel at=\{open\.key\} byQuery>\s*<PanelPage modules=\{modules\} params=\{open\.params\} search=\{open\.search\} \/>/);
 });
 
-test('2 · every panel is the shipped page, framed once', () => {
+test('2 · every row is the real page: query rows through the map, address rows through their intercept', () => {
+  const map = src(join(EVENT, '_components/event-panel-pages.ts'));
   for (const key of keys) {
-    const real = realDir(key);
-    const dir = panelDir(key);
-    assert.ok(existsSync(join(real, 'page.tsx')), `${key}: no shipped page`);
-    const rel = (f: string) => relative(dir, join(real, f)).replace(/\.tsx$/, '');
-    const page = src(join(dir, 'page.tsx')).trim();
-    assert.match(page, /^export \{ default(, dynamic)? \} from '[^']+';$/, `${key}: the panel page is not a bare re-export`);
-    assert.ok(page.includes(`from '${rel('page.tsx')}'`), `${key}: the panel re-exports another page`);
-    if (/^export const dynamic\b/m.test(readFileSync(join(real, 'page.tsx'), 'utf8'))) {
-      assert.match(page, /export \{ default, dynamic \}/, `${key}: the page's dynamic setting is dropped in the panel`);
+    const dir = realDir(key);
+    assert.ok(existsSync(join(dir, 'page.tsx')), `${key}: no shipped page`);
+    const row = new RegExp(`^  '${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}': \\{ (.*) \\},$`, 'm').exec(map);
+    if (byAddress(key)) {
+      assert.equal(row, null, `${key}: an address panel is in the query map too`);
+      const folder = join(SLOT, outside(key) ? key : `(.)${key}`);
+      const rel = (f: string) => relative(folder, join(dir, f)).replace(/\.tsx$/, '');
+      assert.match(src(join(folder, 'page.tsx')).trim(), new RegExp(`^export \\{ default(, dynamic)? \\} from '${rel('page.tsx').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}';$`), `${key}: not the shipped page`);
+      assert.ok(src(join(folder, 'layout.tsx')).includes(`<EventPanel at="${key}">`), `${key}: not framed as its own panel`);
+      if (layoutRides(dir)) assert.ok(src(join(folder, 'layout.tsx')).includes(`import PageLayout from '${rel('layout.tsx')}'`), `${key}: its own layout is skipped`);
+      assert.ok(existsSync(join(folder, 'loading.tsx')), `${key}: no loading file`);
+      continue;
     }
-    const layout = src(join(dir, 'layout.tsx'));
-    assert.ok(layout.includes(`<EventPanel at="${key}">`), `${key}: the layout does not frame the page as its own panel`);
-    // The page's own layout (a gate, Schedule's offline guard) runs inside the panel; one that joins parallel slots
-    // (Details' `{ children, field }`) cannot, and is not the page.
-    const props = (/export default (?:async )?function \w+\(\{([^}]*)\}/.exec(existsSync(join(real, 'layout.tsx')) ? src(join(real, 'layout.tsx')) : '')?.[1] ?? '')
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean);
-    if (props.length > 0 && props.every((x) => x === 'children' || x === 'params')) {
-      assert.ok(layout.includes(`import PageLayout from '${rel('layout.tsx')}'`), `${key}: the page's own layout (its gate) is skipped`);
-    }
-    const loading = join(dir, 'loading.tsx');
-    assert.ok(existsSync(loading), `${key}: no loading file — the panel would wait for the whole page to stand`);
-    if (existsSync(join(real, 'loading.tsx'))) {
-      assert.equal(src(loading).trim(), `export { default } from '${rel('loading.tsx')}';`, `${key}: not the page's own skeleton`);
-    }
+    assert.ok(row, `${key}: no module in EVENT_PANEL_PAGES — the panel would draw nothing`);
+    const parts = row?.[1] ?? '';
+    assert.ok(parts.includes(`page: () => import('${spec(key)}/page')`), `${key}: the map imports another page`);
+    assert.equal(parts.includes(`loading: () => import('${spec(key)}/loading')`), existsSync(join(dir, 'loading.tsx')), `${key}: its skeleton is skipped or invented`);
+    assert.equal(parts.includes(`layout: () => import('${spec(key)}/layout')`), layoutRides(dir), `${key}: its own layout is skipped or a slot-joining one rides`);
   }
-});
-
-test('3 · the frame is the shared one, and a sheet leaves the history to the route', () => {
-  const panel = src(join(EVENT, '_components/event-panel.tsx'));
-  assert.match(panel, /if \(panel\.kind === 'rise'\) \{\s*return \(\s*<RiseRoute title=\{panel\.title\} data=\{data\}>/);
-  // A risen page keeps the event layout's page column (the same wrapper classes), so it never touches the screen's edge.
-  const column = /<div className="(mx-auto w-full px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8)">\{children\}<\/div>\s*<\/RiseRoute>/.exec(panel)?.[1];
-  assert.ok(column, 'a risen page lost its page column');
-  assert.ok(src(join(EVENT, 'layout.tsx')).includes(`<div className="${column}">`), 'the risen column is not the event layout\'s own');
-  assert.match(panel, /<Sheet open=\{open\} onClose=\{close\} labelledById=\{id\} title=\{title\} wide backCloses=\{false\}>/);
-  assert.match(panel, /setOpen\(false\);\s*window\.setTimeout\(\(\) => router\.back\(\), RISE_CLOSE_MS\);/, 'the sheet does not close, then return to the tab');
-  for (const k of keys) assert.ok(EVENT_PANELS[k].title.trim().length > 0, `${k}: no title`);
-  // A late router commit can wipe the risen screen's history mark (the check-in desk at 1440): ✕ must still land.
-  const route = src(join(web, 'app/_components/rise/rise-route.tsx'));
-  assert.match(
-    route,
-    /if \(!st\?\.\[LAYER_MARK\]\) \{\s*const here = window\.location\.pathname;\s*window\.addEventListener\('popstate', \(\) => window\.location\.pathname === here && router\.back\(\), \{ once: true \}\);/,
-    'a risen page whose mark was wiped stays up after ✕',
-  );
-});
-
-test('4 · no intercept without a row; every page left as it is is named with its reason', () => {
-  const found: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const abs = join(dir, name);
-      if (statSync(abs).isDirectory()) walk(abs);
-      else if (name === 'page.tsx') found.push(relative(SLOT, dir));
+  // No intercept folder without an address row: each one is a route Vercel counts.
+  const intercepts: string[] = [];
+  const walk = (d: string) => {
+    for (const n of readdirSync(d)) {
+      const a = join(d, n);
+      if (statSync(a).isDirectory()) walk(a);
+      else if (n === 'page.tsx') intercepts.push(relative(SLOT, d));
     }
   };
   walk(SLOT);
-  const expected = new Set(keys.map((k) => relative(SLOT, panelDir(k))));
-  const resets = new Set(['', '[...rest]', '(.)orders/new']);
-  for (const f of found) assert.ok(expected.has(f) || resets.has(f), `@panel/${f}: an intercept with no row in EVENT_PANELS`);
+  const allowed = new Set(['', '[...rest]', ...keys.filter(byAddress).map((k) => (outside(k) ? k : `(.)${k}`))]);
+  for (const f of intercepts) assert.ok(allowed.has(f), `@panel/${f}: an intercept route with no address row (each costs a Vercel route)`);
+  assert.ok(keys.filter(byAddress).length <= 6, 'more than a handful of intercept routes — open them by query');
+});
+
+test('3 · the pure helpers round-trip every query row', () => {
+  const E = 'e0e0e0e0-0000-4000-8000-000000000001';
+  for (const key of keys) {
+    const fill = (k: string) => k.replace(/^\(\.\.\.\)/, '').replace(/\[(\w+)\]/g, (_m, n: string) => `${n}-1`);
+    const path = outside(key) ? `/${fill(key)}` : `/dashboard/${E}/${fill(key)}`;
+    const hit = eventPanelForPath(path, '?x=1', E);
+    if (byAddress(key)) {
+      assert.equal(hit, null, `${key}: an address panel was taken by the query doors`);
+      continue;
+    }
+    assert.ok(hit, `${key}: a press on its address does not open it`);
+    assert.equal(hit!.key, key);
+    const href = eventPanelHref(`/dashboard/${E}/guests`, 'gview=list', hit!.value);
+    const q = new URL(href, 'https://x.test').searchParams;
+    assert.equal(q.get('gview'), 'list', 'the tab lost its own query');
+    const back = readEventPanel(q.get('panel') ?? undefined, E);
+    assert.equal(back?.key, key, `${key}: ?panel= does not read back as itself`);
+    assert.equal(back?.params.eventId, E);
+    for (const m of key.matchAll(/\[(\w+)\]/g)) assert.equal(back?.params[m[1] ?? ''], `${m[1]}-1`);
+    assert.deepEqual(back?.search, { x: '1' }, `${key}: the page's own search is lost`);
+  }
+  // The tabs and other pages are never taken.
+  for (const p of ['', '/guests', '/vendors', '/launch', '/memories', '/guests/new', '/orders/new/x']) assert.equal(eventPanelForPath(`/dashboard/${E}${p}`, '', E), null, p);
+  assert.equal(eventPanelForPath('/dashboard/another/guests/invite', '', E), null, 'another event');
+});
+
+test('4 · the frame is the shared one: Sheet or RiseRoute, ✕ back to the tab, the tab’s look kept', () => {
+  const frame = src(join(web, 'app/_components/panels/panel-frame.tsx'));
+  assert.match(frame, /<RiseRoute key=\{round\} title=\{title\} data=\{data\} onLeave=\{query \? home : undefined\}>\s*<div className=\{column\}>\{children\}<\/div>/);
+  assert.match(frame, /<SheetRoute key=\{round\} title=\{title\} data=\{data\} home=\{home\}>/);
+  // A frame that has LEFT opens again for the next address it is drawn for (Back from Contracts to Documents).
+  assert.match(frame, /useEffect\(\(\) => \{\s*if \(!left\.current\) return;\s*left\.current = false;\s*setRound\(\(n\) => n \+ 1\);\s*\}, \[address\]\);/);
+  assert.match(frame, /const home = \(\): boolean => \{\s*left\.current = true;/);
+  // ✕ on a panel loaded on its own goes to the tab — decided at close, from the address as it then is.
+  assert.match(frame, /if \(!here\.searchParams\.has\(query\) \|\| panelOpenedHere\(here\.pathname \+ here\.search\)\) return false;\s*here\.searchParams\.delete\(query\);\s*router\.replace\(here\.pathname \+ here\.search \+ here\.hash, \{ scroll: false \}\);/);
+  assert.match(frame, /<Sheet open=\{open\} onClose=\{close\} labelledById=\{id\} title=\{title\} wide backCloses=\{false\}>/);
+  assert.match(frame, /setOpen\(false\);\s*window\.setTimeout\(\(\) => home\(\) \|\| router\.back\(\), RISE_CLOSE_MS\);/);
+  assert.match(frame, /document\.documentElement\.setAttribute\(PANEL_OVER_ATTR, byQuery \? window\.location\.pathname : ''\);/);
+  const panel = src(join(EVENT, '_components/event-panel.tsx'));
+  const column = /const EVENT_PAGE_COLUMN = '([^']+)';/.exec(panel)?.[1];
+  assert.ok(column && src(join(EVENT, 'layout.tsx')).includes(`<div className="${column}">`), 'a risen page lost the event layout’s page column');
+  const route = src(join(web, 'app/_components/rise/rise-route.tsx'));
+  assert.match(route, /if \(onLeave\?\.\(\)\) return;/);
+  // A late router commit can wipe the risen screen's mark (the check-in desk at 1440): ✕ still lands — by path AND search.
+  assert.match(route, /const here = window\.location\.pathname \+ window\.location\.search;\s*window\.addEventListener\('popstate', \(\) => window\.location\.pathname \+ window\.location\.search === here && router\.back\(\), \{ once: true \}\);/);
+  for (const k of keys) assert.ok(EVENT_PANELS[k].title.trim().length > 0, `${k}: no title`);
+});
+
+test('5 · every page left as it is is named with its reason', () => {
   for (const [k, why] of Object.entries(EVENT_PANELS_LEFT_AS_THEY_ARE)) {
     assert.ok(!(k in EVENT_PANELS), `${k}: both a panel and left as it is`);
     assert.ok(why.length > 40, `${k}: no reason given`);
-  }
-});
-
-test('5 · a static address beside an intercepted dynamic one loads whole', () => {
-  assert.ok(existsSync(join(EVENT, 'orders/new/page.tsx')));
-  assert.match(src(join(SLOT, '(.)orders/new/page.tsx')), /return <LoadWhole \/>;/);
-  for (const k of keys) {
-    const m = /^(.*)\/\[[^\]]+\]$/.exec(k);
-    const base = m?.[1];
-    if (!base || outside(k)) continue;
-    const parent = join(EVENT, base);
-    for (const name of readdirSync(parent)) {
-      if (name.startsWith('[') || name.startsWith('_') || !statSync(join(parent, name)).isDirectory()) continue;
-      if (!existsSync(join(parent, name, 'page.tsx'))) continue;
-      assert.ok(existsSync(join(SLOT, `(.)${base}`, name, 'page.tsx')), `${base}/${name}: swallowed by the ${k} panel`);
-    }
   }
 });

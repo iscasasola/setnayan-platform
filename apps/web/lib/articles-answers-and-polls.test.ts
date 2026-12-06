@@ -53,5 +53,7 @@ test('4 · a poll that will not save takes its post back', () => {
   const src = read('app/dashboard/(account)/creator/actions.ts');
   const fn = src.slice(src.indexOf('async function postArticle('), src.indexOf('function readArticlePoll('));
   assert.match(fn, /\.from\('article_polls'\)\s*\.insert\(/);
-  assert.match(fn, /if \(pollError\) \{\s*await supabase\.from\('creator_chapters'\)\.delete\(\)\.eq\('chapter_id', data\.chapter_id as string\)\.eq\('user_id', userId\);/);
+  assert.match(fn, /if \(pollError\) \{\s*const \{ error: undoError \} = await supabase\.from\('creator_chapters'\)\.delete\(\)\.eq\('chapter_id', data\.chapter_id as string\)\.eq\('user_id', userId\);/);
+  // If the post cannot be taken back, the writer is told it is up — never "nothing was posted".
+  assert.match(fn, /if \(undoError\) \{[\s\S]*?fail\('Your post is up, but its poll didn’t save\.', WRITE_SHEET\);/);
 });

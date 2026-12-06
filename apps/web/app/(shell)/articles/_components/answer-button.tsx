@@ -26,6 +26,7 @@ export function AnswerButton({ chapterId, replyId, marked }: { chapterId: string
         : await supabase.from('article_answers').upsert({ chapter_id: chapterId, reply_id: replyId }, { onConflict: 'chapter_id' });
       if (error) return toast.error('That didn’t go through. Try again.');
       toast.success(marked ? 'Unmarked' : 'Marked. It moves to the top.');
+      // one-render: keep (client-write) — the mark was a write in the browser; re-read so the thread re-orders from the server.
       router.refresh();
     });
   }

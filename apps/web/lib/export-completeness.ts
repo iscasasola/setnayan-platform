@@ -139,6 +139,7 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'article_helpful_votes', decision: 'exported', as: 'article_helpful_votes' },
   { table: 'article_space_follows', decision: 'exported', as: 'article_spaces_followed' },
   { table: 'article_reply_email_optins', decision: 'exported', as: 'article_reply_emails_asked_for' },
+  { table: 'article_poll_votes', decision: 'exported', as: 'article_poll_votes' },
   { table: 'discount_code_eligible_users', decision: 'exported', as: 'vouchers_you_were_offered' },
   { table: 'event_moderators', decision: 'exported', as: 'cohost_roles' },
   { table: 'event_preparation_items', decision: 'exported', as: 'prep_items_added' },

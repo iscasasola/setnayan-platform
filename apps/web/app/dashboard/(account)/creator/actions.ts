@@ -295,7 +295,12 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
       .from('article_polls')
       .insert({ chapter_id: data.chapter_id as string, question: poll.question, choices: poll.choices });
     if (pollError) {
-      await supabase.from('creator_chapters').delete().eq('chapter_id', data.chapter_id as string).eq('user_id', userId);
+      const { error: undoError } = await supabase.from('creator_chapters').delete().eq('chapter_id', data.chapter_id as string).eq('user_id', userId);
+      if (undoError) {
+        // The post could not be taken back: it is up without its poll, and the writer is told so, not that nothing posted.
+        console.error('[supabase-error] creator/actions.ts · from:creator_chapters.delete (poll undo)', undoError);
+        fail('Your post is up, but its poll didn’t save.', WRITE_SHEET);
+      }
       fail('Your poll didn’t save, so nothing was posted. Please try again.', WRITE_SHEET);
     }
   }

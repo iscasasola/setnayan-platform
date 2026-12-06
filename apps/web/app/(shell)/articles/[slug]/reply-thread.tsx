@@ -229,12 +229,7 @@ export function ReplyThread({
             {r.proof ? <ProofMark text={r.proof} /> : null}
             <span aria-hidden>·</span>
             <span>{articleWhen(r.createdAt)}</span>
-            {r.answer ? (
-              <span className="inline-flex basis-full items-center gap-1 font-semibold text-success-700" data-the-answer>
-                <CircleCheck aria-hidden className="h-4 w-4" strokeWidth={2} />
-                This answered it
-              </span>
-            ) : null}
+            {r.answer ? <TheAnswer /> : null}
           </p>
           {r.takenDown ? (
             <p className="mt-0.5 text-sn-base italic text-ink/60">It broke the house rules.</p>
@@ -271,5 +266,15 @@ export function ReplyThread({
     <ul className="mt-1">
       {roots.map((r) => reply(r, 0))}
     </ul>
+  );
+}
+
+/** ✓ "This answered it" on the reply the post's writer marked (screen 27). */
+function TheAnswer() {
+  return (
+    <span className="inline-flex basis-full items-center gap-1 font-semibold text-success-700" data-the-answer>
+      <CircleCheck aria-hidden className="h-4 w-4" strokeWidth={2} />
+      This answered it
+    </span>
   );
 }

@@ -49,6 +49,7 @@ export function PollCard({
         return toast.error(/row-level|policy/i.test(error.message) ? 'This poll is closed.' : 'Your vote didn’t go through. Try again.');
       }
       toast.success('Voted');
+      // one-render: keep (client-write) — the vote was an insert in the browser; re-read so the server counts the percents.
       router.refresh();
     });
   }
@@ -66,6 +67,7 @@ export function PollCard({
       const { error } = await supabase.from('article_polls').update({ closed_at: new Date().toISOString() }).eq('chapter_id', chapterId);
       if (error) return toast.error('That didn’t go through. Try again.');
       toast.success('Poll closed');
+      // one-render: keep (client-write) — the close was a write in the browser; re-read so the card shows the results.
       router.refresh();
     });
   }

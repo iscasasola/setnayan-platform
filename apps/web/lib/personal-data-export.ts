@@ -961,6 +961,7 @@ export async function buildPersonalDataExport(
     articleVotesRes,
     articleFollowsRes,
     articleEmailRes,
+    articlePollVotesRes,
     voucherEligibilityRes,
     cohostRolesRes,
     prepItemsRes,
@@ -1094,6 +1095,12 @@ export async function buildPersonalDataExport(
       .from('article_reply_email_optins')
       .select('created_at')
       .eq('user_id', user.id),
+    // Their votes on Articles polls (Articles Stage 5) — their own picks, voter-scoped.
+    supabase
+      .from('article_poll_votes')
+      .select('chapter_id, choice, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
     // Vouchers an admin made them eligible for (a targeting list they are on).
     // The admin who added them is not selected.
     supabase
@@ -1336,6 +1343,7 @@ export async function buildPersonalDataExport(
   const articleVotes = listOutcome('article_helpful_votes', articleVotesRes);
   const articleFollows = listOutcome('article_spaces_followed', articleFollowsRes);
   const articleEmail = listOutcome('article_reply_emails_asked_for', articleEmailRes);
+  const articlePollVotes = listOutcome('article_poll_votes', articlePollVotesRes);
   const voucherEligibility = listOutcome('vouchers_you_were_offered', voucherEligibilityRes);
   const cohostRoles = listOutcome('cohost_roles', cohostRolesRes);
   const prepItems = listOutcome('prep_items_added', prepItemsRes);
@@ -1496,6 +1504,7 @@ export async function buildPersonalDataExport(
     articleVotes,
     articleFollows,
     articleEmail,
+    articlePollVotes,
     voucherEligibility,
     cohostRoles,
     prepItems,
@@ -1694,6 +1703,7 @@ export async function buildPersonalDataExport(
     article_helpful_votes: articleVotes.rows,
     article_spaces_followed: articleFollows.rows,
     article_reply_emails_asked_for: articleEmail.rows,
+    article_poll_votes: articlePollVotes.rows,
     vouchers_you_were_offered: voucherEligibility.rows,
     // Co-host and coordinator roles you were given on other people's events.
     cohost_roles: cohostRoles.rows,

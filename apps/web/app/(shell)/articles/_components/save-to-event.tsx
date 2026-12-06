@@ -3,7 +3,7 @@
 import { useId, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Bookmark, Check, ChevronRight } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { planningRowAction } from '@/app/dashboard/[eventId]/checklist-actions';
 import { Sheet } from '@/app/_components/sheet';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { actionButtonClass } from '@/components/action-button-class';
@@ -19,9 +19,9 @@ export type SaveEvent = { id: string; name: string; type: string };
  * it as a task on the event's Checklist (Planning › To do), carrying the way back to the post. Several events: pick
  * one first. Then "Saved to Checklist" with Done and Open Checklist.
  *
- * 🔑 NO NEW SERVER ACTION. The task is a row in `event_checklist_items`, written through the host's own session (RLS:
- * the event's couple seat writes its checklist); `source_href` holds the way back and the database accepts only an
- * /articles/ address (migration 20271383194147).
+ * 🔑 NO NEW SERVER ACTION. The plan's one writer, `planningRowAction` (`op=save-task`), adds the row to
+ * `event_checklist_items` through the host's own session (RLS: the event's couple seat; a limited helper is refused);
+ * `source_href` holds the way back and the database accepts only an /articles/ address (migration 20271383194147).
  */
 export function SaveToEvent({
   events,
@@ -52,9 +52,13 @@ export function SaveToEvent({
   function save() {
     if (!event) return;
     start(async () => {
-      const supabase = createClient();
-      const { error } = await supabase.from('event_checklist_items').insert({ event_id: event.id, title, source_href: href });
-      if (error) return toast.error('That didn’t save. Try again.');
+      const form = new FormData();
+      form.set('op', 'save-task');
+      form.set('event_id', event.id);
+      form.set('title', title);
+      form.set('source_href', href);
+      const res = await planningRowAction(form).catch(() => ({ ok: false as const, error: 'That didn’t save. Try again.' }));
+      if (!res.ok) return toast.error(res.error);
       setSaved(event.id);
     });
   }

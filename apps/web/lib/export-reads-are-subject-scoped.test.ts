@@ -132,6 +132,8 @@ const ANCHORS: Record<string, RegExp> = {
   article_helpful_votes: eqUid('user_id'),
   article_space_follows: eqUid('user_id'),
   article_reply_email_optins: eqUid('user_id'),
+  article_poll_votes: eqUid('user_id'),
+
   discount_code_eligible_users: eqUid('user_id'),
   event_moderators: eqUid('user_id'), // the role holder — never the inviter
   founder_seats: eqUid('user_id'),

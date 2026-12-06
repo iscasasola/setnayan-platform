@@ -57,11 +57,18 @@ test('3 · the short version is stored and shown only after its lines are checke
   }
 });
 
-test('4 · Save to my event writes a Checklist task through the host’s own session, with the way back', () => {
+test('4 · Save to my event goes through the plan’s one writer, with the way back', () => {
   const save = read(`${ART}/save-to-event.tsx`);
   assert.match(save, /^'use client';/);
-  assert.match(save, /supabase\.from\('event_checklist_items'\)\.insert\(\{ event_id: event\.id, title, source_href: href \}\)/);
-  assert.doesNotMatch(save, /'use server'|createAdminClient/);
+  assert.match(save, /form\.set\('op', 'save-task'\);/);
+  assert.match(save, /form\.set\('source_href', href\);/);
+  assert.match(save, /await planningRowAction\(form\)/);
+  assert.doesNotMatch(save, /from\('event_checklist_items'\)|createAdminClient/, 'a second writer of the plan’s tasks');
+  const act = read('app/dashboard/[eventId]/checklist-actions.ts');
+  assert.match(act, /if \(op === 'save-task' && typeof eventId === 'string' && eventId\.length > 0\) return saveTaskFromArticles\(eventId, formData\);/);
+  assert.match(act, /\.insert\(\{ event_id: eventId, title, source_href: rawHref \}\)/);
+  // The helper check runs before any op, so a limited helper cannot save into the plan.
+  assert.ok(act.indexOf('limitedHelperRefusal(formData.get') < act.indexOf("op === 'save-task'"));
   const prep = read('lib/preparation.ts');
   assert.match(prep, /href: r\.source_href \?\? checklistItemHref\(/, 'the saved task lost its way back to the post');
 });

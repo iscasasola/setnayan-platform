@@ -13,7 +13,7 @@
 | `session_015BPJzh58hcPjFEGoUBZDFR` | **Builder B**: guests, public pages, rulings, admin menu, PRs B1 → B5, go live by auto-merge | started 17:28 UTC |
 | `session_015BPJzhuPbMw9PitgaLDqAi` | **#8833 builder**: event dashboard pages open on top. HELD (draft, do-not-auto-merge) | dark-mode and Hub-door fixes, then the 9 views on the same branch |
 | `session_015BPJzhfs16QkmVcCvr1J2W` | **Builder D**: supplier console pages open on top (owner: "build the supplier panels too"). HELD: draft, do-not-auto-merge; the controller pushes preview/supplier-console-panels | started 18:23 UTC |
-| `session_015BPJzjph8AonRQi61oXzrL` | **Fable**: the prototype on #8813 (never merge) | out of Fable usage until 9 Dec 22:00 UTC; scheduled task `trig_01S1nvLp13k8DdPGWA5xRPEi` wakes it at 22:10 UTC |
+| `session_015BPJzjph8AonRQi61oXzrL` | **Fable**: the prototype on #8813 (never merge) | all 4 parts in (#8813 @ 8b2dbf883: 27 screens, 710 panels, 0 dead controls); now paused, nothing further started |
 
 **Going live works like this.** A ready PR with no `do-not-auto-merge` label gets auto-merge armed by `.github/workflows/auto-merge.yml`. It merges with a merge commit once every required check passes. `deploy-prod.yml` publishes merged `main` at :07 every 2 hours (`workflow_dispatch` publishes at once). A change is live when `curl -sL https://setnayan.com/api/health` shows its commit.
 
@@ -97,3 +97,4 @@
   - each hand-over reports the route count before and after;
   - B4 (moving next.config redirects to middleware) frees routes, so it is brought forward.
 - 18:32 UTC: Owner paused all Fable tasks; only work that needs no new Fable drawing continues. Fable's wake-up task is disabled. A, B, the #8833 builder and D continue: they build from drawings that already exist.
+- 19:25 UTC: Fable finished prototype part 4 (admin) on #8813 @ 8b2dbf883, after the owner told it directly to continue on Opus 5.5. Admin is Focus | Full with Work, Money, People, Catalogue, Insights. 22 yes/no questions are open for the owner (7 new). Screens sent to the owner. Fable is paused.

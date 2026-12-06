@@ -140,7 +140,7 @@ ${LOOKS.map(([l, blurb], i) => K.view(`${P}look`, l, q(blurb), i === 0)).join(''
     p('<b>Nothing here is kept.</b> Photos go straight to the phone that took them.'),
     q('These codes are new every time this page opens.'),
   ),
-  [CAP + 1].map((n) => K.step(CR, n, `<div class="card pad col-g">${h2('This demo’s credits have run out.')}${q('Everybody here shares one set of credits.')}<div class="rowf" style="flex-wrap:wrap">${a(btn('Open a new demo', { icon: 'rotate-ccw' }), K.next(CR, 1), K.toast(`A new demo: ${creditWord(CAP)}`))}</div></div>`)).join(''),
+  [CAP + 1].map((n) => K.step(CR, n, `<div class="card pad col-g">${h2('This demo’s credits have run out.')}${q('Everybody here shares one set of credits. Your photos are on your phones.')}<div class="rowf" style="flex-wrap:wrap">${a(btn('Start an event', { icon: 'plus' }), K.open('user-start'))}${a(btn('Open a new demo', { icon: 'rotate-ccw' }), K.next(CR, 1), K.toast(`A new demo: ${creditWord(CAP)}`))}</div></div>`)).join(''),
   `<div>${q('This is the real thing, in miniature.')}${link('See what Papic does', K.open(`${P}papic`))}</div>`,
 ]);
 

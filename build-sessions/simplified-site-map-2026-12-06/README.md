@@ -21,7 +21,7 @@ visitor and guest paths, and admin.** A switch above the phone changes the perso
 - **Admin** (approved 17 Nov): Focus | Full. Focus is one calm screen with the ask box and the money-and-papers counts; Full is
   Work · Money · People · Catalogue · Insights, each old set of pages folded into one page with one dropdown; Setup sits under the
   photo. Monochrome, no glow; buttons keep their colour.
-- **Every page behind a screen opens on top of it** and closes back: 519 panels in all (350 half-height panels, 72 full-screen
+- **Every page behind a screen opens on top of it** and closes back: 710 panels in all (532 half-height panels, 81 full-screen
   tools, 97 full pages; most full pages are public pages and links). Placement follows the site map (`_src/site.mjs`).
 - **Six app pages stay full pages**, to agree with the build: Event Details, one of its fields, the send-invites run, Prints, an open
   chat, and the live-stream control room. They have Back.
@@ -36,7 +36,7 @@ visitor and guest paths, and admin.** A switch above the phone changes the perso
 - **How it is made:** `_src/proto/kit.mjs` (the working pieces and the sample world), one module per part (`host-*`, `home-*`,
   `sup-*`, `user-*`, `guest-*`, `adm-*`), `_src/proto/assemble.mjs` (the page and its small script), `_src/proto/check.cjs` (the browser
   check). The build fails on a door that leads nowhere or an id used twice. No outside request.
-- **Checked in Chromium:** 21 screens; all 519 panels opened and closed back (1313 open-and-close passes, panels inside panels too);
+- **Checked in Chromium:** 27 screens; all 710 panels opened and closed back (1715 open-and-close passes, panels inside panels too);
   0 dead controls; no console error; no sideways scroll at 375.
 - **Said plainly:**
   - Totals do not add up again after you type a payment or a target. Nothing is saved: a reload starts over.

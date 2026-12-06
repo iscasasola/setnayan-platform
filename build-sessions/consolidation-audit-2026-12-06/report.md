@@ -1343,3 +1343,10 @@ Step 1 for everyone, before any of this: old links forward in one hop, screens s
 4. **One chat, one sign-in, one receipt keep every card and step** the old versions had: quotes, dates and payments as chat cards; the "How should we call you?" card; every receipt type.
 
 **Is it effective?** The change a person feels is in the host and supplier pages: about 120 host and supplier screens (71 host, 52 supplier: panels, full tools and views) stop being separate pages and open on top of their tab, so every task is one tap from its tab and the back button always goes home. The admin's 83 forwards are mostly in place already, so admin gains little; public pages stay much as they are. The biggest win per hour of work is steps 2 and 3 (supplier, then host).
+
+### 9.7 The feel to copy (owner, own words, 6 Dec)
+
+Shown the word-level prototype, the owner said *"Your prototype is too simple. It still needs to be functional as is"*, then *"I like how supplier and event dashboard feels"*.
+
+⇒ **The shipped supplier console (five tabs) and the shipped event dashboard (Today · Guests · Suppliers · Hub · Memories) are the reference.** They are not redrawn or restyled. Every other part is brought to the same feel: the old pages behind them open inside them the way their own panels already do, and My Home, the guest Event Hub and the admin follow the same pattern.
+⇒ **The prototype is the real app, not a drawing.** The next step is a real-app preview on a `preview/*` branch with test data, made by a builder: the event dashboard's old pages open on top of its five tabs using the shipped pages and the shipped open-on-top pieces (the intercept routes and `@rise` slots already used by Papic, event details, create event and the supplier's service cards). Every button, form and number works because it is the shipped page. Once approved, that code is the build (§ 9.4 step 3). The word-level `prototype.html` on #8813 is set aside.

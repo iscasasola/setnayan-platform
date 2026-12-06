@@ -1,15 +1,13 @@
-import { notFound, redirect } from 'next/navigation';
 import { CalendarClock, Gem } from 'lucide-react';
-import { getCurrentUser } from '@/lib/auth';
-import { viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { gateCountdownVideo } from './gate';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { ActionButton } from '@/components/action-button';
-import { countdownVideoHref } from '@/lib/memories-keepsakes';
 import { readCountdownVideoPage } from '@/lib/countdown-video.server';
 import { PLAN_NAME, planScreenHref } from '@/lib/plan-buy-doors';
 import { formatPhp } from '@/lib/php';
 import { formatLongDate } from '@/lib/format-date';
+import { formatCount } from '@/lib/format-number';
 import { routes } from '@/lib/routes';
 import { COUNTDOWN_PHOTOS_ASKED, COUNTDOWN_SECONDS } from '@/lib/countdown-video';
 import { CountdownMaker } from './_components/countdown-maker';
@@ -39,10 +37,8 @@ const MINUTES = COUNTDOWN_SECONDS / 60;
  */
 export default async function CountdownVideoPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const user = await getCurrentUser();
-  if (!user) redirect(`/login?next=${countdownVideoHref(eventId)}`);
-  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`).
-  if (!(await viewerHostsThisEvent(eventId))) notFound();
+  // 🚪 Sign-in and host are decided by `./layout.tsx` before `./loading.tsx` streams (`./gate.ts`); this is the same answer.
+  await gateCountdownVideo(eventId);
 
   const read = await readCountdownVideoPage(eventId);
 
@@ -63,9 +59,9 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
           </p>
           <p className="text-sn-md text-ink/70">
             <b className="font-semibold text-ink/80">Solution · </b>
-            {MINUTES} minutes of your photos on that screen: {COUNTDOWN_PHOTOS_ASKED} instant prints, a big clock, then your
-            names. Made on your laptop, ready for your lights-and-sounds supplier.
+            {formatCount(MINUTES)} minutes of your photos on that screen: {formatCount(COUNTDOWN_PHOTOS_ASKED)} prints, a clock, your names.
           </p>
+          <p className="text-sn-md text-ink/70">Made on your laptop, ready for your lights and sounds supplier.</p>
           <CountdownStill
             shape="16:9"
             photoUrls={read.previewUrls}
@@ -83,7 +79,7 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
                 : 'Couldn’t read the price'}
           </p>
           <div>
-            <ActionButton tone="brand" icon={Gem} label={`Get ${PLAN_NAME.ultra}`} href={planScreenHref(eventId, 'ultra')} data-countdown-get-ultra="" />
+            <ActionButton tone="brand" icon={<Gem aria-hidden />} label={`Get ${PLAN_NAME.ultra}`} href={planScreenHref(eventId, 'ultra')} data-countdown-get-ultra="" />
           </div>
         </div>
       ) : read.window.state === 'no-date' ? (
@@ -93,15 +89,16 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
             The countdown video opens one month before your date. Your event has no set day yet.
           </p>
           <div>
-            <ActionButton tone="brand" icon={CalendarClock} label="Set your date" href={routes.dashboard.details(eventId)} />
+            <ActionButton tone="brand" icon={<CalendarClock aria-hidden />} label="Set your date" href={routes.dashboard.details(eventId)} />
           </div>
         </div>
       ) : read.window.state === 'not-yet' ? (
         <div className="sn-frame flex flex-col gap-3 p-4" data-countdown-not-yet="">
           <p className="text-sn-lg font-semibold text-ink">Opens on {formatLongDate(read.window.opensOn)}</p>
           <p className="text-sn-md text-ink/70">
-            One month before your date. If your date moves, this moves with it. Here is how it will look with your photos.
+            One month before your date. If your date moves, this moves with it.
           </p>
+          <p className="text-sn-md text-ink/70">Here is how it will look with your photos.</p>
           <CountdownStill
             shape={read.setup.shape}
             photoUrls={read.setup.photos.map((p) => read.photoUrls[p.ref]).filter((u): u is string => typeof u === 'string')}

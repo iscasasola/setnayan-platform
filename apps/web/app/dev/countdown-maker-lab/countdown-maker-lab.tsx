@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CountdownMaker } from '@/app/dashboard/[eventId]/memories/countdown/_components/countdown-maker';
 import type { CountdownPhoto } from '@/lib/countdown-video-photos';
+import { countdownGround } from '@/lib/countdown-video';
 
 const LAB_EVENT = '00000000-0000-4000-8000-000000000000';
 
@@ -44,7 +45,7 @@ export function CountdownMakerLab({ photos }: { photos: number }) {
       initial={{ photos: data.list, orderedByHand: false, caption: null, shape: '16:9', saved: true }}
       photoUrls={data.urls}
       galleryRead
-      ground="#B7C4A8"
+      ground={countdownGround(null)}
       names={['Ana', 'Ben']}
     />
   );

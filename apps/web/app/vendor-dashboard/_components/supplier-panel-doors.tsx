@@ -3,7 +3,6 @@
 import { useCallback } from 'react';
 import { usePanelDoors } from '@/app/_components/panels/use-panel-doors';
 import { SUPPLIER_PANEL_PARAM, supplierPanelForPath, supplierPanelHref } from '@/lib/supplier-panels';
-import { notePanelPress } from './supplier-panel-scroll';
 
 /**
  * 🚪 The console's doors to a page that opens on top (`lib/supplier-panels.ts`, opened by query): a press on any
@@ -15,9 +14,7 @@ export function SupplierPanelDoors() {
     if (!hit) return null;
     const here = new URL(window.location.href);
     here.searchParams.delete(SUPPLIER_PANEL_PARAM);
-    const href = supplierPanelHref(here.pathname, here.searchParams.toString(), hit.value);
-    notePanelPress(href);
-    return href;
+    return supplierPanelHref(here.pathname, here.searchParams.toString(), hit.value);
   }, []);
   usePanelDoors(toPanel);
   return null;

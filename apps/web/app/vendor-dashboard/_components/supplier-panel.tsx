@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { PanelFrame } from '@/app/_components/panels/panel-frame';
 import { SUPPLIER_PANEL_PARAM, SUPPLIER_PANELS, supplierPanelData, type SupplierPanelKey } from '@/lib/supplier-panels';
-import { useKeepsTheTabsScroll } from './supplier-panel-scroll';
 
 /**
  * 🗂 A SUPPLIER PAGE OPEN ON TOP OF ITS TAB (owner 6 Dec 2026, "build the supplier panels too"; `lib/supplier-panels.ts`).
@@ -16,7 +15,6 @@ const SUPPLIER_PAGE_COLUMN = 'w-full';
 
 export function SupplierPanel({ at, byQuery = false, children }: { at: SupplierPanelKey; byQuery?: boolean; children: ReactNode }) {
   const panel = SUPPLIER_PANELS[at];
-  useKeepsTheTabsScroll(byQuery);
   return (
     <PanelFrame
       kind={panel.kind}

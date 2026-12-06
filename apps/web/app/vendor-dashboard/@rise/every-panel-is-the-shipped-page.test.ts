@@ -125,10 +125,9 @@ test('4 · the frame is the shared one, and every page left as it is is named wi
   const panel = src(join(VD, '_components/supplier-panel.tsx'));
   assert.match(panel, /<PanelFrame\s+kind=\{panel\.kind\}\s+title=\{panel\.title\}\s+data=\{supplierPanelData\(at\)\}\s+query=\{byQuery \? SUPPLIER_PANEL_PARAM : undefined\}/);
   for (const k of keys) assert.ok(SUPPLIER_PANELS[k].title.trim().length > 0, `${k}: no title`);
-  // The tab keeps its scroll: the press notes it, the panel puts it back before the Sheet's lock reads it.
-  assert.match(panel, /useKeepsTheTabsScroll\(byQuery\);/);
-  assert.match(src(join(VD, '_components/supplier-panel-doors.tsx')), /notePanelPress\(href\);\s*return href;/);
-  assert.match(src(join(VD, '_components/supplier-panel-scroll.ts')), /useLayoutEffect\(\(\) => \{[\s\S]*queueMicrotask\(\(\) => \{\s*if \(window\.scrollY !== p\.y\) window\.scrollTo/);
+  // The tab keeps its place: the shared frame puts it back (`useKeepsTheTabsPlace`, panel-frame.tsx), never a local copy.
+  assert.match(src(join(web, 'app/_components/panels/panel-frame.tsx')), /useKeepsTheTabsPlace\(\);/);
+  assert.ok(!existsSync(join(VD, '_components/supplier-panel-scroll.ts')), 'a second copy of the scroll fix');
   for (const [k, why] of Object.entries(SUPPLIER_PANELS_LEFT_AS_THEY_ARE)) {
     assert.ok(!(k in SUPPLIER_PANELS), `${k}: both a panel and left as it is`);
     assert.ok(why.length > 40, `${k}: no reason given`);

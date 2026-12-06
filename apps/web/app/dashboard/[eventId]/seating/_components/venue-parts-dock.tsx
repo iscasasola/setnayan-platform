@@ -89,7 +89,7 @@ export function VenuePartsDock({
   const seg = (opts: { key: string; label: string; active: boolean; onClick: () => void }[], label: string) => (
     <PillTrack role="group" aria-label={label} className="shrink-0">
       {opts.map((o) => (
-        <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} disabled={!canEdit} className={big ? '' : '!min-h-[26px]'}>
+        <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} disabled={!canEdit}>
           {o.label}
         </PillButton>
       ))}

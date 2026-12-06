@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { SendHorizontal } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { normalizePostingName } from '@/lib/article-links';
 import { articleRefusal, type ArticleRefusal } from '@/lib/article-refusals';
@@ -24,6 +24,10 @@ import { PostingAs } from './posting-as';
  *
  * Posting as Anonymous is the default (drawing: "Anonymous, by default"). A shop always replies as the shop. A
  * person who picks their posting name and has none yet chooses it here, once.
+ *
+ * Stage 2 (threads): the same box answers a reply — `parentReplyId` — opened under that reply by its Reply. The
+ * database decides whether that reply still takes answers (`article_reply_takes_answers`). The send button sits
+ * inside the box, as the drawing's composer does.
  */
 export function ReplyBox({
   chapterId,
@@ -31,12 +35,21 @@ export function ReplyBox({
   shopName,
   postingName,
   loginHref,
+  parentReplyId = null,
+  answering = null,
+  onSent,
 }: {
   chapterId: string;
   signedIn: boolean;
   shopName: string | null;
   postingName: string | null;
   loginHref: string;
+  /** The reply this one answers; null answers the post. */
+  parentReplyId?: string | null;
+  /** The name shown in the box: "Reply to Anonymous 2". */
+  answering?: string | null;
+  /** Closes an inline box once its reply is in. */
+  onSent?: () => void;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -59,6 +72,7 @@ export function ReplyBox({
   }
 
   const needsName = !shopName && !anonymous && !myName;
+  const placeholder = answering ? `Reply to ${answering}` : 'Write a reply';
 
   function submit() {
     const text = body.trim();
@@ -84,7 +98,13 @@ export function ReplyBox({
       }
       const { data, error: insertError } = await supabase
         .from('creator_chapter_replies')
-        .insert({ chapter_id: chapterId, user_id: uid, body: text, posted_anonymously: !shopName && anonymous })
+        .insert({
+          chapter_id: chapterId,
+          user_id: uid,
+          body: text,
+          posted_anonymously: !shopName && anonymous,
+          parent_reply_id: parentReplyId,
+        })
         .select('reply_id, held_at')
         .single();
       if (insertError || !data) {
@@ -92,6 +112,7 @@ export function ReplyBox({
         return named ? setRefused(named) : setError('That didn’t post. Try again.');
       }
       setBody('');
+      onSent?.();
       if (data.held_at) toast.info('Sent for a quick review');
       // one-render: keep (client-write) — the reply was an insert in the browser; re-read so it joins the thread with its Anonymous number.
       router.refresh();
@@ -121,31 +142,35 @@ export function ReplyBox({
           <span className="font-semibold text-ink">{refused.lead}</span> {refused.rest}
         </p>
       ) : null}
-      <label className="block">
-        <span className="sr-only">Write a reply</span>
-        <textarea // field-ok: a reply composer — the chat composer's template (type, send), not a form row
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          rows={3}
-          maxLength={5000}
-          placeholder="Write a reply"
-          className="input-field"
+      <div className="flex items-end gap-1 rounded-2xl border border-ink/15 bg-raised py-1 pl-4 pr-1 focus-within:border-ink/40"> {/* no-card-ok: the reply composer — a text field with its Send inside, not a frame */}
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">{placeholder}</span>
+          <textarea // field-ok: a reply composer — the chat composer's template (type, send), not a form row
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            rows={body.includes('\n') || body.length > 60 ? 4 : 1}
+            maxLength={5000}
+            placeholder={placeholder}
+            autoFocus={Boolean(parentReplyId)}
+            className="block max-h-40 min-h-10 w-full resize-none bg-transparent py-2 text-base text-ink outline-none placeholder:text-ink/50"
+          />
+        </label>
+        <ActionButton
+          tone="brand"
+          filled
+          iconOnly
+          icon={ArrowUp}
+          label="Send"
+          type="button"
+          onClick={submit}
+          busy={pending ? 'Posting…' : undefined}
         />
-      </label>
+      </div>
       {error ? (
         <p role="alert" className="text-sn-base text-danger-700">
           {error}
         </p>
       ) : null}
-      <ActionButton
-        tone="brand"
-        main
-        icon={SendHorizontal}
-        label="Reply"
-        type="button"
-        onClick={submit}
-        busy={pending ? 'Posting…' : undefined}
-      />
     </div>
   );
 }

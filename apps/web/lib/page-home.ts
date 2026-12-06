@@ -170,6 +170,9 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   // Compare's home is Discover's supplier view since /explore folded into Discover (2026-11-12, DECISION_LOG
   // "DISCOVER WITH SUPPLIERS — PROTOTYPE APPROVED"): its old parent `/explore` now only redirects.
   '/explore/compare': { home: '/?browse=1', label: 'Suppliers' },
+  // Articles Stage 4: a posting name's page and a shop's page both come back to the feed.
+  '/articles/by/[name]': { home: '/articles', label: 'Articles' },
+  '/articles/shop/[slug]': { home: '/articles', label: 'Articles' },
   /* ── account ─────────────────────────────────────────────────────────────────────────────────────── */
   // L6 (R8): API keys retired at launch — the address forwards to the dashboard, so its home is the dashboard.
   '/dashboard/api-keys': { home: '/dashboard' },

@@ -8,7 +8,8 @@ import { JOURNAL_BYLINE } from '@/lib/journal-move';
 
 export type Byline =
   | { kind: 'journal'; name: string }
-  | { kind: 'shop'; name: string }
+  /** `slug` opens the shop's own Articles page (Stage 4); absent where the shop's address was not read. */
+  | { kind: 'shop'; name: string; slug?: string }
   | { kind: 'person'; name: string }
   /** Articles Stage 1 (owner 5 Dec 2026): "Anonymous 1", "Anonymous 2" — one number per person inside one post. */
   | { kind: 'anonymous'; name: string };
@@ -43,7 +44,7 @@ export function anonymousNumbers(
 /** One byline from the facts that decide it. Pure, so the feed, the page and the tests agree. */
 export function bylineFor(
   row: { is_journal: boolean; posted_as_vendor_id: string | null; user_id: string; posted_anonymously?: boolean },
-  names: { shops: Map<string, string>; people: Map<string, string | null> },
+  names: { shops: Map<string, string>; people: Map<string, string | null>; shopSlugs?: Map<string, string> },
   anonymous?: Map<string, number>,
 ): Byline {
   // A shop never posts anonymously (the database refuses it), so a shop's row is always its shop.
@@ -52,7 +53,8 @@ export function bylineFor(
   }
   if (row.posted_as_vendor_id) {
     const shop = names.shops.get(row.posted_as_vendor_id);
-    if (shop) return { kind: 'shop', name: shop };
+    const slug = names.shopSlugs?.get(row.posted_as_vendor_id);
+    if (shop) return slug ? { kind: 'shop', name: shop, slug } : { kind: 'shop', name: shop };
   }
   if (row.is_journal) return { kind: 'journal', name: JOURNAL_BYLINE };
   return { kind: 'person', name: names.people.get(row.user_id) || UNNAMED_MEMBER };

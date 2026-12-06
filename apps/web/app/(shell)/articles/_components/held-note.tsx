@@ -2,11 +2,9 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { normalizePostingName } from '@/lib/article-links';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
-import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 
 /**
@@ -93,16 +91,16 @@ export function HeldNote({
           {error}
         </p>
       ) : null}
-      <div className="mt-2">
-        <ActionButton
-          tone="info"
-          icon={UserRound}
-          label="Show it now with my posting name"
-          type="button"
-          onClick={showWithMyName}
-          busy={pending ? 'Showing…' : undefined}
-        />
-      </div>
+      {/* The drawing's text link (screen 20): a held note sits in a reply's narrow column at 375 px. */}
+      <button
+        type="button"
+        onClick={showWithMyName}
+        disabled={pending}
+        aria-busy={pending || undefined}
+        className="mt-1 inline-flex min-h-11 items-center text-left text-sn-base font-semibold text-link underline underline-offset-2"
+      >
+        {pending ? 'Showing…' : askName ? 'Show it with this name' : 'Show it now with my posting name'}
+      </button>
     </div>
   );
 }

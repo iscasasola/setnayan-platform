@@ -12,16 +12,31 @@
  *   ?screen=thread    Stage 1: an Anonymous thread; the reader's own held reply ("Waiting for review")
  *   ?screen=held-post Stage 1: the writer's own post, held because it names a supplier
  *   ?screen=write-shop also shows the shop lock ("Posting as … · Supplier")
+ *   ?screen=feed-signed-out  Stage 2: the feed signed out (a Helpful press asks to sign in)
+ *   ?screen=space            Stage 3: one space — its head, house rule and Follow
+ *   ?screen=space-empty      Stage 3: a space with no posts yet
+ *   ?screen=following-none   Stage 3: Following, with no space followed yet
+ *   ?screen=person           Stage 4: a posting name's page (Posts · Replies)
+ *   ?screen=person-replies   Stage 4: the same page, its Replies
+ *   ?screen=me               Stage 4: your own page — the Anonymous list only you see, and "Email me too"
+ *   ?screen=shop-page        Stage 4: a shop's page (Supplier mark · See the shop)
+ *   ?screen=person-refused   Stage 4: the page's read was refused
+ *   (thread) Stage 2 also draws three levels, the Writer tag, a "Taken down by Setnayan" marker and the votes
  */
 import { notFound } from 'next/navigation';
 import { ArticlesFeedView } from '@/app/(shell)/articles/_components/feed-view';
 import { ArticleView } from '@/app/(shell)/articles/[slug]/article-view';
 import { WriteSheet } from '@/app/(shell)/articles/_components/write-sheet';
+import { ArticlesPersonView } from '@/app/(shell)/articles/_components/person-view';
 import {
   LAB_ARTICLE,
   LAB_FEED,
   LAB_HELD_POST,
+  LAB_ME,
+  LAB_PERSON,
+  LAB_SHOP_PAGE,
   LAB_SIGNED_OUT,
+  LAB_SPACES,
   LAB_TAGS,
   LAB_THREAD,
   LAB_WRITER_FIRST,
@@ -38,16 +53,51 @@ export default async function ArticlesLabPage({ searchParams }: { searchParams: 
   if (screen === 'thread-shop') return <ArticleView res={{ ok: true, data: LAB_THREAD }} writer={LAB_WRITER_SHOP} />;
   if (screen === 'held-post') return <ArticleView res={{ ok: true, data: LAB_HELD_POST }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'signed-out') return <ArticleView res={{ ok: true, data: LAB_ARTICLE }} writer={LAB_SIGNED_OUT} />;
-  if (screen === 'refused') return <ArticlesFeedView res={{ ok: false }} tag={null} sort="newest" />;
+  const names = new Map(LAB_SPACES.map((sp) => [sp.key, sp.name]));
+  if (screen === 'person' || screen === 'person-replies')
+    return (
+      <ArticlesPersonView
+        res={{ ok: true, data: LAB_PERSON }}
+        here="/articles/by/ninang.bea"
+        list={screen === 'person' ? 'posts' : 'replies'}
+        spaceNames={names}
+      />
+    );
+  if (screen === 'me')
+    return <ArticlesPersonView res={{ ok: true, data: LAB_ME }} here="/articles/by/me" list="anonymous" spaceNames={names} />;
+  if (screen === 'shop-page')
+    return <ArticlesPersonView res={{ ok: true, data: LAB_SHOP_PAGE }} here="/articles/shop/tala-studio" list="posts" spaceNames={names} />;
+  if (screen === 'person-refused')
+    return <ArticlesPersonView res={{ ok: false }} here="/articles/by/ninang.bea" list="posts" spaceNames={names} />;
+  const all = { space: null, view: 'all', tag: null, sort: 'hot' } as const;
+  const feed = (articles = LAB_FEED, following: string[] | null = ['weddings', 'budget']) =>
+    ({ ok: true, data: { articles, tags: LAB_TAGS, spaces: LAB_SPACES, following } }) as const;
+  if (screen === 'refused') return <ArticlesFeedView res={{ ok: false }} query={all} signedIn />;
+  if (screen === 'feed-signed-out') return <ArticlesFeedView res={feed(LAB_FEED, null)} query={all} signedIn={false} />;
+  if (screen === 'space')
+    return (
+      <ArticlesFeedView
+        res={feed(LAB_FEED.filter((a) => a.spaceKey === 'weddings'))}
+        query={{ ...all, space: 'weddings' }}
+        signedIn
+      />
+    );
+  if (screen === 'space-empty') return <ArticlesFeedView res={feed([])} query={{ ...all, space: 'debuts' }} signedIn />;
+  if (screen === 'following-none') return <ArticlesFeedView res={feed([], [])} query={{ ...all, view: 'following' }} signedIn />;
   if (screen === 'write' || screen === 'write-shop') {
     const w = screen === 'write' ? LAB_WRITER_FIRST : LAB_WRITER_SHOP;
     return (
       <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-4 sm:px-6">
         <div>
-          <WriteSheet shopName={w.signedIn ? w.shopName : null} postingName={w.signedIn ? w.postingName : null} error={null} />
+          <WriteSheet
+            shopName={w.signedIn ? w.shopName : null}
+            postingName={w.signedIn ? w.postingName : null}
+            spaces={LAB_SPACES}
+            error={null}
+          />
         </div>
       </main>
     );
   }
-  return <ArticlesFeedView res={{ ok: true, data: { articles: LAB_FEED, tags: LAB_TAGS } }} tag={null} sort="newest" />;
+  return <ArticlesFeedView res={feed()} query={all} signedIn />;
 }

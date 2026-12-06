@@ -243,6 +243,10 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
   const body = normalizeChapterBody(formData.get('body'));
   if (!body) fail('Write your post first.', WRITE_SHEET);
   const tags = normalizeTags(formData.getAll('tags').flatMap((t) => (typeof t === 'string' ? t.split(',') : [])));
+  // Stage 3: every post sits in one of Setnayan's spaces (the foreign key refuses a made-up one).
+  const rawSpace = formData.get('space_key');
+  const spaceKey = typeof rawSpace === 'string' && /^[a-z][a-z-]{1,30}$/.test(rawSpace) ? rawSpace : null;
+  if (!spaceKey) fail('Choose a space first.', WRITE_SHEET);
 
   // Stage 1 (5 Dec 2026): Anonymous or the posting name. The database refuses an anonymous post from a shop and
   // holds one that names a supplier — this only passes the writer's choice on.
@@ -268,6 +272,7 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
       status: 'published',
       published_at: new Date().toISOString(),
       posted_anonymously: anonymous,
+      space_key: spaceKey,
     })
     .select('slug')
     .single();

@@ -43,11 +43,26 @@ test('an admin notice never reaches sendEmail — the bell and the push still ca
   assert.match(src, /emitAdminNotice\(args: Omit<EmitNotificationArgs, 'adminNotice'>\)[\s\S]{0,120}emitNotification\(\{ \.\.\.args, adminNotice: true \}\)/);
   const gate = src.indexOf('if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args)) {');
   assert.ok(gate > 0, 'the email gate no longer withholds an admin notice');
-  const sends = [...src.matchAll(/\bsendEmail\(\{/g)].map((m) => m.index!);
-  assert.equal(sends.length, 1, 'a second email path in emitNotification — it must sit behind the same gate');
   const push = src.indexOf('isAnyPushConfigured() && pushDecision(type');
-  assert.ok(sends[0]! > gate && sends[0]! < push, 'the one sendEmail is outside the admin-notice gate');
   assert.ok(push > gate, 'the push must still run for an admin notice (push is unchanged)');
+  // emitNotification reaches the one email sender ONLY behind the gate…
+  const emitAt = src.indexOf('export async function emitNotification(');
+  const emit = src.slice(emitAt, src.indexOf('\nexport ', emitAt + 1));
+  const calls = [...src.matchAll(/\bsendNoticeEmail\(\{/g)].map((m) => m.index!);
+  assert.equal(emit.split('sendNoticeEmail(').length - 1, 1, 'a second email path in emitNotification — it must sit behind the same gate');
+  assert.ok(calls.some((at) => at > gate && at < push), 'the one call to the email sender is outside the admin-notice gate');
+  // …and that sender is the only place in the file that sends.
+  const sends = [...src.matchAll(/\bsendEmail\(\{/g)].map((m) => m.index!);
+  const senderAt = src.indexOf('export async function sendNoticeEmail(');
+  assert.equal(sends.length, 1, 'a second sendEmail in notification-emit.ts');
+  assert.ok(senderAt > -1 && sends[0]! > senderAt, 'the one sendEmail is not inside sendNoticeEmail');
+  // Anywhere else that calls the sender writes to a person, never to the admins (today: Articles "Email me too").
+  const others: string[] = [];
+  for (const file of [...walk(join(WEB, 'lib')), ...walk(join(WEB, 'app'))]) {
+    if (file.endsWith('notification-emit.ts') || file.endsWith('.test.ts')) continue;
+    if (/\bsendNoticeEmail\(/.test(readFileSync(file, 'utf8'))) others.push(relative(WEB, file));
+  }
+  assert.deepEqual(others, ['lib/article-replies-to-you.server.ts'], 'a new caller of sendNoticeEmail — check it never emails an admin notice');
 });
 
 test('every admin fan-out sends through emitAdminNotice', () => {

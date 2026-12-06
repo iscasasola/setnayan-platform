@@ -1106,6 +1106,21 @@ export const SUBJECT_ROW_DELETES: ReadonlyArray<{
     why: 'CASCADE + NOT NULL. A reply under an article (Build 2, 2026-11-17) is the subject’s own words; it goes with the account. The article it answered stays, its other replies stay.',
   },
   {
+    table: 'article_helpful_votes',
+    column: 'user_id',
+    why: '⬆ CASCADE + NOT NULL — a Helpful vote is this person\u2019s own pick on an article or a reply (Articles Stage 2, migration 20271380934589). It goes with them; the score drops by one and the post stays.',
+  },
+  {
+    table: 'article_space_follows',
+    column: 'user_id',
+    why: '🧭 CASCADE + NOT NULL — which Articles spaces this person follows (Articles Stage 3, migration 20271381628477). It is about their own feed and nobody else reads it; it goes with them.',
+  },
+  {
+    table: 'article_reply_email_optins',
+    column: 'user_id',
+    why: '📧 CASCADE (the primary key) — this person\u2019s own "Email me too" on Articles replies (Articles Stage 4, migration 20271382571649). Nobody else reads it; it goes with them.',
+  },
+  {
     table: 'lead_token_holds',
     column: 'holder_user_id',
     why: 'CASCADE + NOT NULL. A hold the subject personally placed; it expires on its own and holds no counterparty record.',

@@ -19,75 +19,22 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
-import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { articleSessions, type Post, type Reply } from './article-sessions';
 
 let replay: ReplayResult;
 let db: PGlite;
-
-async function asOwner(): Promise<void> {
-  await db.exec(`RESET ROLE`).catch(() => {});
-  await setAuthUid(db, null);
-  await db.query(`SELECT set_config('request.jwt.claim.role', '', false)`);
-}
-async function asUser(uid: string): Promise<void> {
-  await asOwner();
-  await setAuthUid(db, uid);
-  await db.query(`SELECT set_config('request.jwt.claim.role', 'authenticated', false)`);
-  await db.exec(`SET ROLE authenticated`);
-}
-async function asAnon(): Promise<void> {
-  await asOwner();
-  await db.query(`SELECT set_config('request.jwt.claim.role', 'anon', false)`);
-  await db.exec(`SET ROLE anon`);
-}
-async function signUp(email: string, accountType: 'vendor' | 'customer'): Promise<string> {
-  await asOwner();
-  const r = await db.query<{ id: string }>(
-    `INSERT INTO auth.users (email, raw_user_meta_data)
-     VALUES ($1, jsonb_build_object('account_type', $2::text)) RETURNING id`,
-    [email, accountType],
-  );
-  return r.rows[0]!.id;
-}
-/** The database's own refusal text, or null when the statement went through. */
-async function refusal(run: () => Promise<unknown>): Promise<string | null> {
-  try {
-    await run();
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  } finally {
-    await asOwner();
-  }
-}
-
-type Post = { chapter_id: string; public_id: string; held: boolean };
-async function post(uid: string, title: string, body: string, anonymous: boolean, status = 'published'): Promise<Post> {
-  await asUser(uid);
-  const r = await db.query<Post>(
-    `INSERT INTO public.creator_chapters (user_id, title, kind, body, status, published_at, posted_anonymously)
-     VALUES ($1, $2, 'wedding', $3, $4, now() - interval '1 minute', $5)
-     RETURNING chapter_id, public_id, held_at IS NOT NULL AS held`,
-    [uid, title, body, status, anonymous],
-  );
-  await asOwner();
-  return r.rows[0]!;
-}
-type Reply = { reply_id: string; held: boolean };
-async function reply(uid: string, chapterId: string, body: string, anonymous: boolean): Promise<Reply> {
-  await asUser(uid);
-  const r = await db.query<Reply>(
-    `INSERT INTO public.creator_chapter_replies (chapter_id, user_id, body, posted_anonymously)
-     VALUES ($1, $2, $3, $4) RETURNING reply_id, held_at IS NOT NULL AS held`,
-    [chapterId, uid, body, anonymous],
-  );
-  await asOwner();
-  return r.rows[0]!;
-}
-async function visible(table: 'creator_chapters' | 'creator_chapter_replies', idCol: string, id: string): Promise<boolean> {
-  const r = await db.query(`SELECT 1 FROM public.${table} WHERE ${idCol} = $1`, [id]);
-  return r.rows.length === 1;
-}
+let s: ReturnType<typeof articleSessions>;
+const asOwner = () => s.asOwner();
+const asUser = (uid: string) => s.asUser(uid);
+const asAnon = () => s.asAnon();
+const signUp = (email: string, t: 'vendor' | 'customer') => s.signUp(email, t);
+const refusal = (run: () => Promise<unknown>) => s.refusal(run);
+const post = (uid: string, title: string, body: string, anonymous: boolean, status = 'published'): Promise<Post> =>
+  s.post(uid, title, body, anonymous, status);
+const reply = (uid: string, chapterId: string, body: string, anonymous: boolean): Promise<Reply> =>
+  s.reply(uid, chapterId, body, anonymous);
+const visible = (table: 'creator_chapters' | 'creator_chapter_replies', idCol: string, id: string) => s.visible(table, idCol, id);
 async function reportsFor(targetId: string): Promise<{ reason: string; status: string; reporter: string | null }[]> {
   await asOwner();
   return (await db.query<{ reason: string; status: string; reporter: string | null }>(
@@ -104,6 +51,7 @@ let thread: Post;
 before(async () => {
   replay = await createReplayedDb();
   db = replay.db;
+  s = articleSessions(db);
   await db.exec(`SET TIME ZONE 'UTC'`);
   writer = await signUp('writer@test.local', 'customer');
   other = await signUp('other@test.local', 'customer');

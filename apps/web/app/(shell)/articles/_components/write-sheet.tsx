@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { findPostLinks, normalizePostingName, normalizeTags } from '@/lib/article-links';
 import { CHAPTER_BODY_MAX, PUBLIC_POSTS_ARE_FINDABLE } from '@/lib/creator-chapters';
-import { FormRows, TypedRow } from '@/app/_components/form-row';
+import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
+import type { ArticleSpace } from '@/lib/articles.server';
 import { createChapter } from '@/app/dashboard/(account)/creator/actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { StayForm } from '@/app/_components/stay-form';
@@ -17,6 +18,7 @@ import { PostingAs } from './posting-as';
  *
  *   · Posting as Anonymous ▾ (Stage 1, 5 Dec 2026: anonymous by default). A shop always posts as the shop.
  *   · Your posting name — only when the writer picks it and has none yet.
+ *   · Space (Stage 3, Required) — one of Setnayan's eight; from inside a space it is already picked.
  *   · Title · Tags (up to 3) · Your post
  *   · Your links — each link the writer typed, as it will show: a setnayan.com link gets a card (read later from
  *     our own data); an outside link is "shown as text". Nothing is fetched while typing.
@@ -25,12 +27,17 @@ import { PostingAs } from './posting-as';
 export function WriteSheet({
   shopName,
   postingName,
+  spaces,
+  space: pickedSpace = null,
   error,
 }: {
   shopName: string | null;
   postingName: string | null;
+  spaces: ArticleSpace[];
+  space?: string | null;
   error: string | null;
 }) {
+  const [space, setSpace] = useState<string | null>(pickedSpace);
   const [body, setBody] = useState('');
   const [tagText, setTagText] = useState('');
   const links = useMemo(() => findPostLinks(body), [body]);
@@ -43,6 +50,7 @@ export function WriteSheet({
     <StayForm door="accCreator.createChapter" action={createChapter} className="space-y-4" data-write-sheet>
       <input type="hidden" name="surface" value="articles" />
       <input type="hidden" name="posted_anonymously" value={!shopName && anonymous ? '1' : '0'} />
+      <input type="hidden" name="space_key" value={space ?? ''} />
       {/* The sheet's head, as drawn: ✕ · the title · Post — Post sits where the thumb finishes, not under the form. */}
       <div className="flex items-center gap-2">
         <Link href="/articles" aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-ink/[0.06]">
@@ -71,6 +79,16 @@ export function WriteSheet({
             onKeep={keep}
           />
         ) : null}
+        <ChosenRow
+          name="Space"
+          // The house's own "Required" under the name (form-row's RowName), gone once a space is picked.
+          line={space ? null : <span className="text-sn-xs font-bold text-sn-accent">Required</span>}
+          value={space}
+          options={spaces.map((sp) => ({ key: sp.key, label: sp.name }))}
+          onPick={setSpace}
+          buttonText={space ? undefined : 'Choose a space'}
+          data="write-space"
+        />
         <TypedRow
           name="Title"
           value=""

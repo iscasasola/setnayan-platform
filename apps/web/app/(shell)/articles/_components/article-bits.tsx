@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { BadgeCheck } from 'lucide-react';
 import type { Byline, LinkCard } from '@/lib/articles.server';
 import { segmentParagraph } from '@/lib/article-links';
+import { UNNAMED_MEMBER } from '@/lib/article-byline';
+import { postingNameHref, shopArticlesHref } from '@/lib/journal-move';
 
 /**
  * Small, server-rendered pieces shared by the feed and the article page (drawing v15 · Articles · An article).
@@ -24,21 +26,36 @@ export function articleWhen(iso: string | null, now: Date = new Date(), dated = 
 /**
  * The writer's name — a shop wears the Supplier mark; Setnayan's own posts read `JOURNAL_BYLINE` ("Setnayan"); an
  * anonymous writer reads "Anonymous 1". `you` adds the small "You" the writer alone sees on their own words.
+ * A posting name opens its own page, a shop its Articles page (Stage 4); "Anonymous" and an unnamed member open nothing.
  */
 export function BylineName({ byline, you = false }: { byline: Byline; you?: boolean }) {
-  return (
-    <span className={`inline-flex items-center gap-1 font-medium ${byline.kind === 'journal' ? 'text-mulberry' : 'text-ink'}`}>
+  const href =
+    byline.kind === 'person' && byline.name !== UNNAMED_MEMBER
+      ? postingNameHref(byline.name)
+      : byline.kind === 'shop' && byline.slug
+        ? shopArticlesHref(byline.slug)
+        : null;
+  const face = (
+    <>
       {byline.name}
       {you ? (
         <span className="rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-sn-xs font-semibold text-ink/80">You</span>
       ) : null}
       {byline.kind === 'shop' ? (
-        <span className="inline-flex items-center gap-0.5 rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-[11px] font-semibold text-ink/80">
+        <span className="inline-flex items-center gap-0.5 rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-sn-xs font-semibold text-ink/80">
           <BadgeCheck aria-hidden className="h-3 w-3" strokeWidth={2} />
           Supplier
         </span>
       ) : null}
-    </span>
+    </>
+  );
+  const look = `inline-flex items-center gap-1 font-medium ${byline.kind === 'journal' ? 'text-mulberry' : 'text-ink'}`;
+  return href ? (
+    <Link href={href} className={`${look} hover:underline`}>
+      {face}
+    </Link>
+  ) : (
+    <span className={look}>{face}</span>
   );
 }
 
@@ -50,7 +67,7 @@ export function TagChips({ tags }: { tags: string[] }) {
         <Link
           key={t}
           href={`/articles?tag=${encodeURIComponent(t)}`}
-          className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-[12px] font-medium text-ink/80 hover:bg-ink/[0.1]"
+          className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-sn-sm font-medium text-ink/80 hover:bg-ink/[0.1]"
         >
           {t}
         </Link>
@@ -62,7 +79,7 @@ export function TagChips({ tags }: { tags: string[] }) {
 /** One paragraph, with setnayan.com links made clickable and outside links left as words. */
 export function ArticleParagraph({ text }: { text: string }) {
   return (
-    <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink/90">
+    <p className="whitespace-pre-line text-sn-lg leading-relaxed text-ink/90">
       <Segments text={text} />
     </p>
   );
@@ -113,9 +130,9 @@ export function LinkCardView({ card }: { card: LinkCard }) {
         </span>
       )}
       <span className="min-w-0">
-        <span className="block text-[12px] text-ink/70">{card.kind === 'shop' ? 'Shop' : 'Article'} · setnayan.com</span>
+        <span className="block text-sn-sm text-ink/70">{card.kind === 'shop' ? 'Shop' : 'Article'} · setnayan.com</span>
         <span className="block truncate text-sm font-semibold text-ink">{card.title}</span>
-        {card.line ? <span className="block truncate text-[12px] text-ink/70">{card.line}</span> : null}
+        {card.line ? <span className="block truncate text-sn-sm text-ink/70">{card.line}</span> : null}
       </span>
     </Link>
   );

@@ -65,6 +65,7 @@ token_* | map-backlog — token burn bands and grant log; vendor wallet plumbing
 comp_grants | map-backlog — comp and unlimited-use grants issued by admin
 moodboard_* | map-backlog — mood board asset library
 creator_chapters | map-backlog — creator profile chapters
+article_* | map-backlog — Articles like Reddit (2026-12-05 drawing, Stages 2–3): Helpful votes, Setnayan's eight spaces and who follows them — the community side of creator_chapters, which is itself on this backlog; they join the map with it
 couple_* | map-backlog — couple brief and intake records
 budget_* | map-backlog — budget allocation config and bands
 coordinator_access_* | map-backlog — coordinator access consent records (the propose-not-execute model)

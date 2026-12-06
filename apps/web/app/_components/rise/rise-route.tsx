@@ -69,6 +69,14 @@ export function RiseRoute({
   const router = useRouter();
   const leave = () => {
     const st = window.history.state as Record<string, unknown> | null;
+    /* 🩹 A late commit of the streamed page can rewrite the screen's own entry after RiseScreen marked it (Next drops
+       custom history state on that write — measured on the event dashboard's check-in desk at 1440 px, 6 Dec 2026). ✕
+       then finds no mark, so one Back only pops that unmarked entry and the address stays on the risen page: step once
+       more. The entry under a risen page is always another address, so this never steps past where it was opened. */
+    if (!st?.[LAYER_MARK]) {
+      const here = window.location.pathname;
+      window.addEventListener('popstate', () => window.location.pathname === here && router.back(), { once: true });
+    }
     // Our own entry is still on top: closed by a tab re-tap, not by ✕ / Back — step over both entries at once.
     if (st?.[LAYER_MARK]) window.history.go(-2);
     else router.back();

@@ -76,6 +76,13 @@ test('3 · the frame is the shared one, and a sheet leaves the history to the ro
   assert.match(panel, /<Sheet open=\{open\} onClose=\{close\} labelledById=\{id\} title=\{title\} wide backCloses=\{false\}>/);
   assert.match(panel, /setOpen\(false\);\s*window\.setTimeout\(\(\) => router\.back\(\), RISE_CLOSE_MS\);/, 'the sheet does not close, then return to the tab');
   for (const k of keys) assert.ok(EVENT_PANELS[k].title.trim().length > 0, `${k}: no title`);
+  // A late router commit can wipe the risen screen's history mark (the check-in desk at 1440): ✕ must still land.
+  const route = src(join(web, 'app/_components/rise/rise-route.tsx'));
+  assert.match(
+    route,
+    /if \(!st\?\.\[LAYER_MARK\]\) \{\s*const here = window\.location\.pathname;\s*window\.addEventListener\('popstate', \(\) => window\.location\.pathname === here && router\.back\(\), \{ once: true \}\);/,
+    'a risen page whose mark was wiped stays up after ✕',
+  );
 });
 
 test('4 · no intercept without a row; every page left as it is is named with its reason', () => {

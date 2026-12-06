@@ -553,7 +553,7 @@ ${K.list('h-today-people', [
     K.item(`<div class="row"><div class="t"><b>${S.guests[5].n}</b><span>Helper · Guests: Edit · Seats: View</span></div>${trash(`${S.guests[5].n} removed`)}</div>`),
   ], { emptyWord: 'Nobody has access yet.' })}
 ${K.tpl('h-today-people-tpl', K.item(`<div class="row"><div class="t"><b>{{v}}</b><span>Helper · invited · waiting for them to accept</span></div>${trash('Invite withdrawn')}</div>`))}
-${K.input({ id: 'h-today-people-in', label: 'Invite a helper by email', type: 'email', placeholder: 'name@email.com', enter: 'h-today-people-add' })}
+${K.input({ id: 'h-today-people-in', label: 'Invite a helper by email', type: 'email', placeholder: 'name@example.com', enter: 'h-today-people-add' })}
 <div>${a(btn('Send invite', { icon: 'send' }), 'id="h-today-people-add"', K.add('h-today-people', 'h-today-people-in', 'h-today-people-tpl'), 'data-at="end"', K.toast('Invite sent by email'))}</div>
 ${rows(a(row({ t: 'Put this away', s: 'Off your active list. Nothing is deleted.', chev: true }), K.open('h-today-putaway')))}`)}`,
 };

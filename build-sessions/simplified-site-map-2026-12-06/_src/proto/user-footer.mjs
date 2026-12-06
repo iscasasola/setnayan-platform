@@ -52,7 +52,7 @@ ${fgroup('Company', [
     ['Help center', K.go('user:Help')],
     ['For suppliers', K.open('user-for-suppliers')],
     ['For coordinators', K.open('user-o-for-coordinators')],
-    ['For storytellers', K.go('user:Articles')],
+    ['For storytellers', K.open('user-a-creators')],
     ['Plan your wedding', K.open('user-start')],
   ])}
 ${fgroup('Legal', [

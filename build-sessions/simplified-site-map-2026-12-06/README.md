@@ -9,40 +9,42 @@
 
 ## The prototype (`prototype.html`) · awaiting the owner's OK
 
-One phone, built from the house pieces. **Three parts are in: the host's event dashboard, My Home, and the supplier console.** The
-visitor and guest paths, then admin, follow in that order. A switch above the phone changes the person (Host · Supplier).
+One phone, built from the house pieces. **Four parts are in: the host's event dashboard, My Home, the supplier console, and the
+visitor and guest paths.** Admin follows. A switch above the phone changes the person (User · Host · Supplier).
 
+- **User** (a visitor, a guest): the front page, Features, Suppliers, Pricing, Articles, Help, with the public header and footer;
+  the one sign-in door; Start an event (it lands in the host's event, no account asked); the one sample event with the Papic and 3D
+  demos; the guest's Event Hub (Ana Reyes's link); the links people receive in one look; pay and one receipt look.
 - **Host, the event's five tabs, as shipped and as approved:** Today (3 Dec) · Guests, Hub, Memories (1 Dec) · Suppliers (3 Dec), with
   Chat on the top bar (20 Nov). **My Home:** Home · People · Memories · Discover. **Supplier:** Today · Clients · Service cards · Shop ·
   Portfolio, with chats and the photo menu. Each is built from the shipped page and its approved drawing. Nothing is redesigned.
-- **Every page behind a tab opens on top of it** and closes back to the same tab: 396 panels in all (312 half-height panels,
-  67 full-screen tools, 17 full pages). Placement follows the site map (`_src/site.mjs`), which the code builder also follows.
-- **Six pages stay full pages**, to agree with the build: Event Details, one of its fields, the send-invites run, Prints, an open
+- **Every page behind a screen opens on top of it** and closes back: 519 panels in all (350 half-height panels, 72 full-screen
+  tools, 97 full pages; most full pages are public pages and links). Placement follows the site map (`_src/site.mjs`).
+- **Six app pages stay full pages**, to agree with the build: Event Details, one of its fields, the send-invites run, Prints, an open
   chat, and the live-stream control room. They have Back.
 - **It works:** forms take typing and say what is missing, switches switch, searches filter, lists add and remove with Undo, live
-  counts follow (mark a guest coming and "coming" goes up), a quote can be locked in chat, a to-do can be ticked, a supplier can
-  confirm a payment received and put a service card online or offline.
-- **One sample world** runs through every tab and both sides: the host's event booked the supplier's shop, so names, dates and
-  amounts agree. Its own money is sample data, shown with a dotted underline. **No Setnayan price is typed:** it reads "₱ —".
-- **Dark** puts the glow on the top block only (events glow for the host, Blue Hour for the supplier). A Dark switch sits above the
-  phone and in the photo menu.
-- **Screenshots:** `prototype-shots/`, at 375 px, light and dark (48 files): each host tab and each supplier tab with one panel open
-  per tab, and the four My Home tabs.
-- **How it is made:** `_src/proto/kit.mjs` (the working pieces and the sample world), one module per tab (`_src/proto/host-*.mjs`,
-  `home-myhome.mjs`, `sup-*.mjs`), `_src/proto/assemble.mjs` (the page and its small script), `_src/proto/check.cjs` (the browser
+  counts follow, a quote can be locked in chat, a guest's reply changes the Event Hub, the demo camera uses up its 5 shared credits.
+- **One sample world** runs through every screen: the host's event booked the supplier's shop and invited the guest. Its own money is
+  sample data, shown with a dotted underline. **No Setnayan price is typed:** it reads "₱ —". The pricing quiz is gone.
+- **Dark** puts the glow on the top block only (events glow for the host, Blue Hour for the supplier). Public pages and the Event Hub
+  are light only, as shipped.
+- **Screenshots:** `prototype-shots/`, at 375 px (66 files): each host and supplier tab with one panel open, light and dark; the four
+  My Home tabs, light and dark; each public screen and the Event Hub with one panel open, light.
+- **How it is made:** `_src/proto/kit.mjs` (the working pieces and the sample world), one module per part (`host-*`, `home-*`,
+  `sup-*`, `user-*`, `guest-*`), `_src/proto/assemble.mjs` (the page and its small script), `_src/proto/check.cjs` (the browser
   check). The build fails on a door that leads nowhere or an id used twice. No outside request.
-- **Checked in Chromium:** 14 screens; all 396 panels opened and closed back (918 open-and-close passes, panels inside panels too);
+- **Checked in Chromium:** 21 screens; all 519 panels opened and closed back (1313 open-and-close passes, panels inside panels too);
   0 dead controls; no console error; no sideways scroll at 375.
 - **Said plainly:**
   - Totals do not add up again after you type a payment or a target. Nothing is saved: a reload starts over.
   - The 3D room, the camera and the photos are grey blocks.
   - On Suppliers, "Your set", Compare and sort from the approved 3 Dec drawing are not built yet.
-  - Seven retired or switched-off pages are left out of Hub › Tools (Music Maker, Patiktok and the old live-stream setup). The
-    supplier's Manpower page is left out too: it is switched off.
+  - Seven retired or switched-off pages are left out of Hub › Tools, and the supplier's Manpower page; "not a place" addresses
+    (cached copies, catch-alls) are not screens.
   - On supplier Clients only "Show" filters the list. Supplier Today asks to confirm a reservation fee the host's side shows as paid.
   - The plan limits on the supplier's Plan panel are copied from the shipped limits file as it stood on 6 Dec; the build reads them.
-  - Each tab was built by a helper session from the shipped code and the approved drawing. I checked every tab and one panel per tab
-    by eye and every panel by machine; I did not compare each panel's words with the code.
+  - Each part was built by a helper session from the shipped code and the approved drawing. I checked every screen and one panel per
+    screen by eye and every panel by machine; I did not compare each panel's words with the code.
 - **What was placed differently, and the questions for the owner,** are under the phone on the page itself.
 
 > Owner, 5 Dec: *"we want to simplify the whole website."* Owner to the controller: *"have fable draw the simplified site map."*

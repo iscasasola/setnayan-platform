@@ -703,7 +703,7 @@ function demosBoard() {
     r0: ['Three public demos, none with a drawing. The sample event and the 3D plan demo still wear the old look.', 'The Papic demo gives 3 shots, not 5 credits, and has a save button on each photo. The sample opens older views than the ones people see today.', `${count.screens} screens drawn to the owner's rulings, ${count.frames} frames, each awaiting the owner's OK.`], target, today, notes });
 }
 // The working prototype (prototype.html): assembled from _src/proto/*.mjs. Its guards (a door that leads nowhere, an id used twice) fail the build.
-const protoBuilt = await assemble({ notes: PROTO_NOTES });
+const protoBuilt = await assemble({ notes: PROTO_NOTES, skip: /^adm-/ }); // admin joins once its part is checked
 for (const x of protoBuilt.problems) drawProblems.push(`prototype: ${x}`);
 export const protoStats = protoBuilt.stats;
 const prototype = () => ({ file: 'prototype.html', html: protoBuilt.html });

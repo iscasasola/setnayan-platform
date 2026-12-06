@@ -43,7 +43,7 @@ const cover = `<div class="hcover" style="padding-top:16px;padding-bottom:12px">
 // ───────── Home: the one page (Home's scenes → Details' scenes → the entourage → Story → the footer) ─────────
 const replyCard = cardC(
   said(`${serif('You’re coming ✓', true)}${q(`2 seats · you and ${PLUS}`, true)}`, `${serif('You can’t make it', true)}${q('Thank you for letting us know.', true)}`),
-  a(btn('Change my reply', { icon: 'pencil' }), K.open('g-reply')),
+  a(btn('Change my reply', { icon: 'pencil' }), K.next('g-reply', 1), K.open('g-reply')),
 );
 const home = stack(
   replyCard,
@@ -115,7 +115,7 @@ const me = stack(
   cardC(serif(ME.table, true), a(btn('Find your seat', { icon: 'map' }), K.open('g-find-seat'))),
   cardC(
     said(`${serif('You’re coming ✓', true)}${q('2 seats', true)}`, `${serif('You can’t make it', true)}${q('Changed your plans?', true)}`),
-    a(btn('Change my reply', { icon: 'pencil' }), K.open('g-reply')),
+    a(btn('Change my reply', { icon: 'pencil' }), K.next('g-reply', 1), K.open('g-reply')),
   ),
   lab('Your guests'),
   rows(`<div class="row">${ic('user-round')}<div class="t"><b>${PLUS}</b><span>Coming with you</span></div>${a(btn('Send their invite', { icon: 'send' }), K.toast(`${PLUS.split(' ')[0]}’s invite link is copied. Send it in any chat.`))}</div>`),

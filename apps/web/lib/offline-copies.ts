@@ -67,8 +67,8 @@ const EVENT_ID = /^[A-Za-z0-9-]{8,64}$/;
 /**
  * The page shapes a copy may be kept for — and no others. Exact addresses (a query only where it is part of the shape):
  *   coordinator · `/dashboard/<event>` (Home › Today) and `/dashboard/<event>/guests/checkin` (the Check-in desk)
- *   supplier    · `/vendor-dashboard/on-the-day` (Hub) and `/vendor-dashboard/on-the-day/live/<event>` (the event's
- *                 console, where the scanner lives — and the crew's day: crew see only the Hub)
+ *   supplier    · `/vendor-dashboard/on-the-day` (Hub), `/vendor-dashboard/on-the-day/live/<event>` (the event's
+ *                 console — and the crew's day: crew see only the Hub) and its Scanner view (`…?view=scanner`)
  * A supplier who runs the hosts' check-in also keeps that event's Check-in desk (the same coordinator address).
  *
  * 📅 YOUR SCHEDULE (owner-approved 5 Nov, the schedule plan's "each person's day: Your schedule, saved for no signal"):
@@ -82,6 +82,9 @@ export const OFFLINE_COPY_SHAPES = [
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/guests\/checkin$/,
   /^\/vendor-dashboard\/on-the-day$/,
   /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})$/,
+  // 🎟 The console's Scanner view — a supplier handing out an item to each guest scans here, and a no-signal venue is
+  // exactly where it must still open (owner 23 Nov: "Scanner … must work offline: the app does not function without it").
+  /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})\?view=scanner$/,
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/schedule$/,
   /^\/vendor-dashboard\/clients\/([A-Za-z0-9-]{8,64})\?tab=schedule$/,
 ] as const;
@@ -256,7 +259,7 @@ export function coordinatorOfflinePaths(eventId: string, opts: { checkin: boolea
 export function supplierOfflinePaths(eventId: string, opts: { checkin: boolean; liveToday?: boolean }): string[] {
   if (!EVENT_ID.test(eventId)) return [];
   const out = ['/vendor-dashboard/on-the-day'];
-  if (opts.liveToday !== false) out.push(`/vendor-dashboard/on-the-day/live/${eventId}`);
+  if (opts.liveToday !== false) out.push(`/vendor-dashboard/on-the-day/live/${eventId}`, `/vendor-dashboard/on-the-day/live/${eventId}?view=scanner`);
   if (opts.checkin) out.push(`/dashboard/${eventId}/guests/checkin`);
   return out;
 }

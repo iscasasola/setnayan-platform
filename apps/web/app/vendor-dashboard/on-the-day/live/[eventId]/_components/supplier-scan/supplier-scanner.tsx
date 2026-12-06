@@ -9,8 +9,13 @@
  *   ✓ #0042 · Claimed 142 of 176   ·   Already claimed · #0017   ·   Not a guest of this event
  *
  * 🔢 Count only — a name shows only when the scan action read it under this person's own access (a coordinator the
- * hosts approved). 📶 No signal → "No signal · Nothing was recorded": the number is the database's, so a scan that
- * did not reach it is not a claim, and nothing is queued to pretend otherwise.
+ * hosts approved).
+ * 📶 NO SIGNAL (owner 2026-10-28 EV3 "scans … QUEUE offline and sync later; double claims surfaced, never lost";
+ * 2026-11-23 "Scanner … must work offline"): the scan is KEPT on this phone, on the shipped offline daemon's
+ * `supplier_scan` queue (`lib/offline/supplier-scan-queue.ts` — the Check-in desk's shape, never a second queue) →
+ * "✓ Saved on this phone". The number is still the database's: it is given when the scan is sent, and "Already
+ * claimed" / "Not a guest of this event" come back then under "Needs a look". The same guest twice for one service on
+ * this phone is caught at once ("Already saved on this phone"). Ready, New shot and Done need internet (R15 grey).
  *
  * The camera half is the shared `useLiveQrScan` (one camera at a time on iOS; it comes back when iOS takes it); the
  * tag half is the shared `useNfcTagReader`; a tag and a QR are judged by the ONE parser (`guestTokenFromTag` →
@@ -19,7 +24,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CameraOff, Nfc, ScanLine } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Camera, CameraOff, CircleCheck, CircleDot, Nfc, ScanLine } from 'lucide-react';
+import { formatCount } from '@/lib/format-number';
+import type { QueuedSupplierScan, SupplierScanNote } from '@/lib/offline/supplier-scan-queue';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { Explain } from '@/app/_components/explain';
 import { ActionButton } from '@/components/action-button';
@@ -48,12 +56,20 @@ import { Sk } from '@/components/skeletons';
 
 type Tally = ScanTally | null;
 
+// The daemon-backed queue, loaded on first need — none of it is in the console's first load.
+const offlineQueue = () => import('@/lib/offline/supplier-scan-queue');
+const browserOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 export function SupplierClaimScanner({
   eventId,
   services,
+  viewer = null,
   initialAnswer = null,
   labNumbers = null,
 }: {
+  /** The signed-in account (its user id) — the offline queue keeps and sends only this account's scans. None (the dev
+   *  lab) → a scan with no signal is not kept, and says so. */
+  viewer?: string | null;
   /** The dev lab's "Your numbers", drawn open (its frames only). */
   labNumbers?: ScanNumberRow[] | null;
   eventId: string;
@@ -72,26 +88,140 @@ export function SupplierClaimScanner({
       ]),
     ),
   );
+  // A fresh server answer (the refresh after saved scans were sent) brings the database's counts — take them.
+  const firstServices = useRef(services);
+  useEffect(() => {
+    if (firstServices.current === services) return;
+    firstServices.current = services;
+    setTallies((all) => ({ ...all, ...Object.fromEntries(services.filter((s) => s.tally).map((s) => [s.coverageId, s.tally])) }));
+  }, [services]);
   const tally = tallies[service.coverageId] ?? null;
   const [answer, setAnswer] = useState<ScanAnswer | null>(initialAnswer);
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+
+  // 📶 The offline queue: this account's scans still waiting on this phone, what came back when they were sent, and
+  // whether the last pass got through.
+  const [queued, setQueued] = useState<QueuedSupplierScan[]>([]);
+  const [notes, setNotes] = useState<SupplierScanNote[]>([]);
+  const [online, setOnline] = useState(true);
+  const [sent, setSent] = useState<number | null>(null);
+  const sending = useRef(false);
+
+  const refreshQueue = useCallback(async () => {
+    if (!viewer) return 0;
+    const q = await offlineQueue();
+    const items = await q.queuedSupplierScans(viewer, eventId);
+    setQueued(items);
+    setNotes(q.readSupplierScanNotes(viewer, eventId));
+    return items.length;
+  }, [viewer, eventId]);
+
+  const sendQueued = useCallback(async () => {
+    if (!viewer || sending.current || browserOffline()) return;
+    sending.current = true;
+    try {
+      const q = await offlineQueue();
+      const waiting = (await q.queuedSupplierScans(viewer, eventId)).length;
+      if (waiting === 0) return;
+      const n = await q.sendQueuedSupplierScans(viewer);
+      const left = await refreshQueue();
+      if (left < waiting) {
+        setOnline(true);
+        setSent(n);
+        // The counts moved on the server while this phone was away — read them again (the page's own answer).
+        router.refresh();
+      }
+    } catch {
+      // Still no way through — the scans stay on this phone for the next try.
+    } finally {
+      sending.current = false;
+    }
+  }, [viewer, eventId, refreshQueue, router]);
+
+  useEffect(() => {
+    if (!viewer) return;
+    setOnline(!browserOffline());
+    void refreshQueue()
+      .then((n) => (n > 0 ? sendQueued() : undefined))
+      .catch(() => undefined);
+    const back = () => {
+      setOnline(true);
+      void sendQueued();
+    };
+    const gone = () => setOnline(false);
+    window.addEventListener('online', back);
+    window.addEventListener('offline', gone);
+    return () => {
+      window.removeEventListener('online', back);
+      window.removeEventListener('offline', gone);
+    };
+  }, [viewer, refreshQueue, sendQueued]);
+
+  const dismissNote = useCallback(
+    async (itemId: string) => {
+      if (!viewer) return;
+      const q = await offlineQueue();
+      q.dismissSupplierScanNote(viewer, itemId);
+      setNotes(q.readSupplierScanNotes(viewer, eventId));
+    },
+    [viewer, eventId],
+  );
+
+  /** No signal: keep the scan on this phone — never a silent loss. */
+  const keep = useCallback(
+    async (token: string, via: 'qr' | 'nfc') => {
+      setOnline(false);
+      if (!viewer) {
+        setAnswer({ outcome: 'no_signal' });
+        return;
+      }
+      try {
+        const q = await offlineQueue();
+        const waiting = await q.queuedSupplierScans(viewer, eventId);
+        // Unlimited counts every scan; every other mode counts a guest once per service until it is sent.
+        if (service.mode !== 'unlimited' && waiting.some((w) => w.coverageId === service.coverageId && w.token === token)) {
+          setAnswer({ outcome: 'kept_again' });
+          return;
+        }
+        const kept = await q.queueSupplierScan({ viewer, eventId, coverageId: service.coverageId, service: service.label, token, via });
+        const all = [...waiting, kept];
+        setQueued(all);
+        setSent(null);
+        setAnswer({ outcome: 'kept', waiting: all.length });
+      } catch {
+        // 🔑 Never a silent loss: if this phone cannot even keep it (private window, storage full), say so.
+        setAnswer({ outcome: 'no_signal' });
+      }
+    },
+    [viewer, eventId, service.coverageId, service.label, service.mode],
+  );
 
   const send = useCallback(
     async (raw: string, via: 'qr' | 'nfc') => {
       if (busyRef.current) return;
-      if (!parseGuestQrPayload(raw)) {
+      const token = parseGuestQrPayload(raw);
+      if (!token) {
         setAnswer({ outcome: 'unreadable' });
-        return;
-      }
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setAnswer({ outcome: 'no_signal' });
         return;
       }
       busyRef.current = true;
       setBusy(true);
       try {
-        const reply = await supplierScan({ op: 'claim', eventId, coverageId: service.coverageId, raw, via });
+        if (browserOffline()) {
+          await keep(token, via);
+          return;
+        }
+        let reply: Awaited<ReturnType<typeof supplierScan>>;
+        try {
+          reply = await supplierScan({ op: 'claim', eventId, coverageId: service.coverageId, raw: token, via });
+        } catch {
+          // The request did not get through — whatever the browser says about its connection. Keep it.
+          await keep(token, via);
+          return;
+        }
+        setOnline(true);
         const a: ScanAnswer = reply.op === 'claim' ? reply.result : { outcome: 'refused', message: 'Something stopped the scan. Try again.' };
         setAnswer(a.outcome === 'already' || a.outcome === 'added' ? { ...a, mode: service.mode } : a);
         // The count moves with the answer — a save never resets the screen.
@@ -114,15 +244,14 @@ export function SupplierClaimScanner({
                         : t;
           return { ...all, [service.coverageId]: next };
         });
-      } catch {
-        // The request did not get through — whatever the browser says about its connection.
-        setAnswer({ outcome: 'no_signal' });
+        // A scan got through — anything this phone kept goes now too.
+        if (queued.length > 0) void sendQueued();
       } finally {
         busyRef.current = false;
         setBusy(false);
       }
     },
-    [eventId, service.coverageId],
+    [eventId, service.coverageId, service.mode, keep, queued.length, sendQueued],
   );
 
   const { scanning, cameraError, videoRef, start, stop } = useLiveQrScan((raw) => send(raw, 'qr'), { repeatAfterMs: 2500 });
@@ -175,6 +304,50 @@ export function SupplierClaimScanner({
           You see the number and the guest’s first name. The mode is set once per service, under Shop › Services.
         </Explain>
       </div>
+
+      {/* 📶 THE QUEUE LINE — the Check-in desk's words: "● No signal · N scans saved on this phone" → "✓ Back online ·
+          N sent". Shown only when there is something to say. */}
+      {viewer && !online ? (
+        <p role="status" data-supplier-scan-queue="offline" className="flex items-center gap-1.5 text-[13.5px] font-semibold text-warn-800">
+          <CircleDot aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
+          No signal · {queued.length === 0 ? 'scans will be saved on this phone' : `${formatCount(queued.length)} scan${queued.length === 1 ? '' : 's'} saved on this phone`}
+        </p>
+      ) : viewer && queued.length > 0 ? (
+        <p role="status" data-supplier-scan-queue="waiting" className="flex items-center gap-1.5 text-[13.5px] font-semibold text-warn-800">
+          <CircleDot aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
+          {formatCount(queued.length)} scan{queued.length === 1 ? '' : 's'} saved on this phone · sending when Setnayan answers
+        </p>
+      ) : sent !== null ? (
+        <p role="status" data-supplier-scan-queue="sent" className="flex items-center gap-1.5 text-[13.5px] font-semibold text-success-700">
+          <CircleCheck aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
+          Back online · {formatCount(sent)} sent
+        </p>
+      ) : null}
+
+      {/* 🔎 NEEDS A LOOK — what came back when the saved scans were sent: a guest already claimed (by another phone, or
+          before the signal went), not a guest of this event, or refused by the live check. Never dropped silently. */}
+      {notes.length > 0 ? (
+        <section aria-label="Needs a look" data-supplier-scan-notes="" className="space-y-1">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink/70">Needs a look</h3>
+          <ul className="divide-y divide-ink/10">
+            {notes.map((n) => (
+              <li key={n.itemId} className="flex items-start gap-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-ink">{n.service}</span>
+                  <span className="block text-xs text-ink/70">{n.detail}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void dismissNote(n.itemId)}
+                  className="min-h-11 shrink-0 rounded-lg border border-ink/15 px-3 text-sm font-medium text-ink/75"
+                >
+                  OK
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* The closed page: the last number and the count (prototype frame B). */}
       {!scanning ? (

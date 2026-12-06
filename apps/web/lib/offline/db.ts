@@ -29,7 +29,8 @@ import {
 const DB_NAME = 'setnayan_offline';
 // 2 (EV3, 2026-10-28): the `checkin_queue` store joins. The upgrade below only CREATES a store that is missing, so a
 // phone on version 1 keeps every queued item it holds.
-const DB_VERSION = 2;
+// 3 (2026-12-07): the `supplier_scan_queue` store joins (the supplier's claim scanner) — the same rule.
+const DB_VERSION = 3;
 
 /**
  * Per-service store name. `${service}_queue` keeps each queue's IDB

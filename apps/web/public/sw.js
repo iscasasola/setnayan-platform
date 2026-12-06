@@ -755,6 +755,8 @@ const OFFLINE_COPY_SHAPES = [
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/guests\/checkin$/,
   /^\/vendor-dashboard\/on-the-day$/,
   /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})$/,
+  // 🎟 the console's Scanner view — the scanner must open at a no-signal venue
+  /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})\?view=scanner$/,
   // 📅 YOUR SCHEDULE — each person's own day: the hosts' / coordinator's Schedule, a supplier's (a Host/MC's)
   // Customer › Schedule, a guest's Event Hub › Me (its owner is the SLUG; a reserved first segment is never a guest's).
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/schedule$/,

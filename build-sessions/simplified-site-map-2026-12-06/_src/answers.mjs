@@ -55,9 +55,12 @@ export const ANSWERS = {
   '/open-shop/invite': ['Yes. Share is the main button and Done is neutral.'],
   '/vendor-dashboard/services/new/[category]': ['Yes. Add a service stays one form.', `Not decided here. Whether the old six-step wizard is off for good is ${W5}`],
 };
-/** Three answers change a drawing. The frame is marked, and is NOT redrawn yet (controller, 6 Dec). */
+/** Answers that differ from the drawn frame. Each frame is marked, and is NOT redrawn yet (controller, 6 Dec: "so every frame that differs from its answer says so"). */
 export const REDRAW = {
   [H + 'sponsors']: 'Sponsors become a filter on the one guest list (25 Nov rule), not a third Guests · Seats choice.',
   [H + 'documents']: 'Documents folds into Today, not Suppliers.',
   [H + 'studio/guest-columns']: 'Guest columns are not drawn while the switch and the privacy control are off. When they come on, they belong under Hub.',
+  '/pricing': 'Pricing names the first level "Free Event" (3 Dec ruling). The frame says "Free".',
+  '/live': 'The venue TV screen stays dark. The frame is drawn light.',
+  '/join/[eventId]/connect/confirm': '"This event QR is already assigned to someone" gets "Open my invitation". The frame has nothing to press.',
 };

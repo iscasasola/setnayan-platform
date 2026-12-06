@@ -153,7 +153,7 @@ const GUEST_Q = [
 // A record is drawn from what the shipped page shows (its `sources`), on the approved home it folds into
 // and the house layout it moves onto. Nothing here changes an approved home, tab or menu.
 import fsd from 'node:fs';
-const DRAW_PEOPLE = [['supplier', 'Supplier', 'sup'], ['host', 'Host', 'ev'], ['guest', 'Guest', 'hub'], ['visitor', 'Visitor', 'pub']];
+const DRAW_PEOPLE = [['supplier', 'Supplier', 'sup'], ['host', 'Host', 'ev'], ['guest', 'Guest', 'hub'], ['visitor', 'Visitor', 'pub'], ['admin', 'Admin', 'adm']];
 const drawDir = new URL('./draw/', import.meta.url);
 const drawn = {};
 const earlyProblems = [];
@@ -172,7 +172,7 @@ const OLD = oldPages();
 export const oldRows = OLD;
 // Owner, 6 Dec (report § 8.6): the drawings of this set that waited are approved, with the checker's answers.
 const PERSON_AT = new Map(Object.entries(drawn).flatMap(([key, recs]) => recs.map((r) => [r.url, key])));
-for (const r of OLD) if (r.cover && r.cover.covered !== 'yes' && DRAWN_AT.has(r.url)) r.cover = { ...r.cover, was: r.cover.covered, covered: 'yes', from: 'here', here: DRAWN_AT.get(r.url), date: '6 Dec 2026', words: PICKED[PERSON_AT.get(r.url)] };
+for (const r of OLD) if (r.cover && r.cover.covered !== 'yes' && DRAWN_AT.has(r.url) && PICKED[PERSON_AT.get(r.url)]) r.cover = { ...r.cover, was: r.cover.covered, covered: 'yes', from: 'here', here: DRAWN_AT.get(r.url), date: '6 Dec 2026', words: PICKED[PERSON_AT.get(r.url)] };
 // Appendix C names one screen twice (the crew join link): the second name reads as the first.
 for (const r of OLD) if (r.dup) { const b = OLD.find((x) => !x.dup && x.base === r.base); if (b) r.cover = b.cover; }
 const PEOPLE5 = [['visitor', 'Visitor'], ['guest', 'Guest'], ['host', 'Host'], ['supplier', 'Supplier'], ['admin', 'Admin']];
@@ -528,7 +528,7 @@ ${section('What it adds up to', 'From § 8.3. The right column is the audit\'s e
 <tr><td>Feature flags</td><td>48 modules</td><td>only real plan gates, in the plan files</td></tr>
 <tr><td>Screens to draw</td><td>about 26 drawings (§ 7)</td><td>the same 26: simpler, not more</td></tr></tbody></table></div>`)}
 ${section('The boards', '', `<div class="idx">
-${DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name]) => `<a href="draw-${key}.html"><b>${name}: old pages, drawn</b><i>draw-${key}.html</i><span>${drawn[key].length} screens for the owner's OK</span></a>`).join('')}
+${DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name]) => `<a href="draw-${key}.html"><b>${name}: old pages, drawn</b><i>draw-${key}.html</i><span>${drawn[key].length} screens${PICKED[key] ? ', approved 6 Dec' : ' for the owner\'s OK'}</span></a>`).join('')}
 <a href="old-pages.html"><b>Pages still old</b><i>old-pages.html</i><span>The main job: every old screen and what is left to draw</span></a>
 <a href="visitor.html"><b>Visitor</b><i>visitor.html</i><span>One top bar, one Start</span></a>
 <a href="guest.html"><b>Guest</b><i>guest.html</i><span>One link, everything on top</span></a>
@@ -583,10 +583,11 @@ function drawBoard(key, name, fam) {
     const ref = ap ? 'Reference only. The approved drawing is the older file.' : redraw ? '<span class="warn">Redraw to the answer</span><br>Not redrawn yet. This frame shows the drawing before the answer.' : '';
     const refDark = ap ? 'Reference only. Dark is built to the house dark standard, whatever the older drawing shows (report § 8.6).' : ref;
     const fo = (o) => ({ size: 'p390', h: s.h || 760, ...o });
-    const frames = f === 'pub' ? [frame(fo({ fam: 'pub', title, note: ref }), s.frame(false))]
+    const frames = s.grid ? Object.entries(s.grid).flatMap(([label, fn]) => [['p390', false], ['p390', true], ['d1280', false], ['d1280', true]].map(([size, dark]) => frame({ size, fam: f, dark, title: `${title} · ${label}`, h: size === 'p390' ? s.h || 800 : 760 }, fn(dark, size))))
+      : f === 'pub' ? [frame(fo({ fam: 'pub', title, note: ref }), s.frame(false))]
       : f === 'hub' ? [frame(fo({ fam: 'hub', title, note: ref }), s.frame(false)), frame(fo({ fam: 'hub2', title: `${title}, a second couple's theme`, note: ref }), s.frame(false))]
         : [frame(fo({ fam: f, title, note: ref }), s.frame(false)), frame(fo({ fam: f, dark: true, title, note: refDark }), s.frame(true))];
-    for (const [label, fn] of Object.entries(s.states || {})) frames.push(frame(fo({ fam: f === 'hub' ? 'hub' : f, title: `${title} · ${label}`, note: ref }), fn(false)));
+    if (!s.grid) for (const [label, fn] of Object.entries(s.states || {})) frames.push(frame(fo({ fam: f === 'hub' ? 'hub' : f, title: `${title} · ${label}`, note: ref }), fn(false)));
     const had = cv.was === 'no' || cv.covered === 'no' ? 'Nothing' : `Only a pattern: <code>${esc(cv.drawing)}</code>`;
     const foldDd = `${esc(r.group)}${sec ? ' › Documents' : ''} ${k(r.kind === 'fwd' ? 'view' : r.kind)}${sec ? `<br>Ruled 6 Dec, D-M7 yes: the ${esc(sec)} section of ${c(DOCUMENTS)}. This address forwards to that section, 301, one hop.` : ''}`;
     const tag = ap || mine ? `<span class="ok">Approved ${esc(cv.date)}</span>${redraw ? '<span class="warn">Redraw to the answer</span>' : ''}` : '<span class="warn">Waits for your OK</span>';
@@ -610,9 +611,9 @@ function drawBoard(key, name, fam) {
   const mineN = on.filter((s) => state(s) === 'here').length;
   const waitN = on.filter((s) => state(s) === 'wait').length;
   const redrawN = on.filter((s) => state(s) === 'here' && REDRAW[s.url]).length;
-  const all = on.filter((s) => state(s) !== 'older').flatMap((s) => qa(s).map((x) => ({ ...x, name: s.name })));
+  const all = on.filter((s) => state(s) !== 'older').flatMap((s) => qa(s).map((x) => ({ ...x, name: s.name, wait: state(s) === 'wait' })));
   const answered = all.filter((x) => x.a).length;
-  const open = all.filter((x) => !x.note && !x.a);
+  const open = all.filter((x) => !x.note && !x.a && !x.wait);
   const gDesc = (g, xs) => (g === DOCS_G
     ? `Owner, 6 Dec, D-M7: <i>"Yes, one Documents page."</i> Contracts, paperwork and orders stop being pages of their own. Each is a section of Documents, and its old address forwards to that section (301, one hop). The three sections are approved from their older drawings. Documents itself is approved from this set's drawing, and by its answer it folds into ${esc(docsHome)}, not Suppliers: its frame is to be redrawn there.`
     : `${xs.length} screens that fold into this approved home. The home itself does not change.`);
@@ -626,12 +627,13 @@ ${left.length ? section('Not drawn yet', 'Still on the list, with the reason whe
     ...(mineN ? [`Owner, 6 Dec (report § 8.6): "${esc(PICKED[key])}". The other ${mineN} are approved from the drawing on this board, with the checker's answers. Each question now shows its answer, and where an answer differs from the frame the answer wins.`] : []),
     ...(redrawN ? [`${redrawN} answers change a drawing. Those frames are marked "Redraw to the answer" and are not redrawn yet: ${on.filter((s) => state(s) === 'here' && REDRAW[s.url]).map((s) => esc(s.name)).join(' · ')}.`] : []),
   ];
-  const qaNotes = all.length ? `<p>${answered} answered${open.length ? `, ${open.length} with no answer in report § 8.6` : ''}.</p>${ul(...all.map((x) => (x.note ? `<b>${esc(x.name)}:</b> ${x.note}` : `<b>${esc(x.name)}:</b> ${x.q}<br><b class="ans">${x.a ? `Answer: ${esc(x.a)}` : 'No answer in report § 8.6.'}</b>`)))}` : '<p>None.</p>';
-  const notes = `<h3>What this board is</h3>${ul('Owner, 6 Dec: <i>"Let us finish visitor, guest host and supplier first."</i> These are the old screens of this person that had no approved drawing, each drawn from the shipped page.', ...apNote, 'Each screen is drawn from what the shipped page shows today (the files are named under each drawing), on the approved home it folds into and on its house layout (PR #8811). Nothing is added that the page does not do.', 'No approved home, tab or menu changes. No price is typed: a dashed slot marks a value read at runtime.', 'Light and dark are shown for signed-in screens. Dark follows the house dark standard: the page is flat and only the top block carries the family glow. Public pages and link doors are light only today (K2.4). Guest screens wear the couple\'s theme, shown in two themes, and never the app glow.', 'Empty, failed-read and loading states follow the screen\'s layout board in PR #8811 unless a state is drawn here.')}<h3>${waitN ? 'Questions for the owner (yes or no)' : 'The questions, with the answers of 6 Dec'}</h3>${qaNotes}`;
+  const qaNotes = !all.length ? '<p>None.</p>' : waitN ? `<p>${all.length} questions, on the ${waitN} screens that wait for an OK.</p>${ul(...all.map((x) => `<b>${esc(x.name)}:</b> ${x.q}`))}`
+    : `<p>${answered} answered${open.length ? `, ${open.length} with no answer in report § 8.6` : ''}.</p>${ul(...all.map((x) => (x.note ? `<b>${esc(x.name)}:</b> ${x.note}` : `<b>${esc(x.name)}:</b> ${x.q}<br><b class="ans">${x.a ? `Answer: ${esc(x.a)}` : 'No answer in report § 8.6.'}</b>`)))}`;
+  const notes = `<h3>What this board is</h3>${ul(key === 'admin' ? 'Owner, 6 Dec, through the controller: draw the 3 admin screens. The other 65 old admin screens are already covered by approved drawings. These three wait for the owner\'s OK.' : 'Owner, 6 Dec: <i>"Let us finish visitor, guest host and supplier first."</i> These are the old screens of this person that had no approved drawing, each drawn from the shipped page.', ...apNote, 'Each screen is drawn from what the shipped page shows today (the files are named under each drawing), on the approved home it folds into and on its house layout (PR #8811). Nothing is added that the page does not do.', 'No approved home, tab or menu changes. No price is typed: a dashed slot marks a value read at runtime.', key === 'admin' ? 'Each screen is shown full, empty and "Couldn\'t read", at 390 and at 1280, light and dark. Admin is monochrome; in dark it carries no glow (the house dark standard). The frame is the approved admin one: five tabs (13 Nov), Focus | Full in the top bar (14 Nov), the 17 Nov regroup.' : 'Light and dark are shown for signed-in screens. Dark follows the house dark standard: the page is flat and only the top block carries the family glow. Public pages and link doors are light only today (K2.4). Guest screens wear the couple\'s theme, shown in two themes, and never the app glow.', 'Empty, failed-read and loading states follow the screen\'s layout board in PR #8811 unless a state is drawn here.')}<h3>${waitN ? 'Questions for the owner (yes or no)' : 'The questions, with the answers of 6 Dec'}</h3>${qaNotes}`;
   const kind = waitN ? `${waitN} wait for OK` : `${apN + mineN} of ${need.length} approved 6 Dec`;
   return page({ file: `draw-${key}.html`, tabTitle: `${name}: old pages, drawn`, title: `${name}: the old pages, drawn`, kind, hub: key === 'guest',
-    lede: 'The screens behind this person\'s home that still wore the old design and had no approved drawing. Each is drawn on the home it folds into. The owner approved them on 6 Dec; every screen says from which drawing.',
-    r0: [`${need.length} old screens of this person had no approved drawing when this set began.`, `${redrawN ? `${redrawN} approved drawings are to be redrawn to their answer. ` : ''}${waitN ? `${waitN} still wait for the owner's OK. ` : ''}${left.length} are still to draw.`, `Approved 6 Dec: ${apN ? `${apN} from their older drawings (this set's frame is reference only) and ` : ''}${mineN} from the drawing on this board, with the answers.`], target, today, notes });
+    lede: waitN ? 'The screens behind this person\'s home that still wore the old design and had no approved drawing. Each is drawn on the home it folds into. For the owner\'s OK, screen by screen.' : 'The screens behind this person\'s home that still wore the old design and had no approved drawing. Each is drawn on the home it folds into. The owner approved them on 6 Dec; every screen says from which drawing.',
+    r0: [`${need.length} old screens of this person had no approved drawing when this set began.`, `${redrawN ? `${redrawN} approved drawings are to be redrawn to their answer. ` : ''}${waitN ? `${waitN} still wait for the owner's OK. ` : ''}${left.length} are still to draw.`, waitN && !mineN ? `${waitN} drawn here, each from the shipped page, on its approved home and house layout.` : `Approved 6 Dec: ${apN ? `${apN} from their older drawings (this set's frame is reference only) and ` : ''}${mineN} from the drawing on this board, with the answers.`], target, today, notes });
 }
 export const drawBoards = DRAW_PEOPLE.filter(([key]) => drawn[key].length).map(([key, name, fam]) => () => drawBoard(key, name, fam));
 

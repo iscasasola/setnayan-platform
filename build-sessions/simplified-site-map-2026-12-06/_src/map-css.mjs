@@ -144,6 +144,32 @@ details.rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .apfrom{margin:8px 0 0;padding:8px 12px;border-left:2px solid var(--b-ok);font-size:13px;line-height:1.5;color:var(--b-mute);max-width:880px;overflow-wrap:anywhere}
 .apfrom b{color:var(--b-fg)}
 .apfrom.re{border-left-color:var(--b-warn)}
+/* the record layout's own rules, copied from PR #8811 (layouts-a.mjs, LA_CSS) */
+@container (min-width:600px){.row.la-on,.fold.la-on{background:var(--tile)}}
+.la-it{display:flex;align-items:center;gap:12px;padding:8px 0}
+.la-it+.la-it{border-top:1px solid var(--line)}
+.la-it .t{flex:1;min-width:0}
+.la-it .t b{display:block;font-weight:600;font-size:14px}
+.la-it .t>span{display:block;font-size:13px;color:var(--ink3)}
+.la-head{margin-top:10px;flex-wrap:wrap;row-gap:10px;color:var(--ink)}
+.la-folds>.fold-b{border-top:0}
+.la-folds .fold>svg,.la-folds .fold>span>svg{color:var(--ink3)}
+.kv b small,.kv small{font-weight:400;color:var(--ink3);font-size:12px}
+.kv b{text-align:right}
+/* admin drawings: Focus | Full and two-or-three view pills; the entity map */
+.ffsw{display:inline-flex;flex:none;background:var(--sec);border-radius:999px;padding:3px;font-size:13px;font-weight:600}
+.ffsw span{padding:7px 12px;border-radius:999px;color:var(--ink3);white-space:nowrap}
+.ffsw .on{background:var(--card);color:var(--ink)}
+.ugstage{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+@container (min-width:1000px){.ugstage{flex-direction:row}.ugstage .ugc{flex:1}.ugstage .ugcard{width:340px;flex:none}}
+.ugc{position:relative;min-height:300px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);overflow:hidden}
+.ugc svg{position:absolute;inset:0;width:100%;height:100%}
+.ugc line{stroke:var(--ink3);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.55}
+.ugc line.ok{stroke:var(--ok);opacity:1;stroke-width:1.5}
+.ugn{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:var(--r-sm);background:var(--page);border:1px solid var(--line);font-size:12px;white-space:nowrap}
+.ugn b{font-weight:600}
+.ugn span{color:var(--ink3);font-size:11px}
+.ugn.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .ans{font-weight:600;color:var(--b-ok)}
 .flowhead .warn+.warn,.flowhead .ok+.warn{margin-left:0}
 @media (max-width:720px){.facts.two{grid-template-columns:minmax(0,1fr);gap:2px}.facts.two dt{margin-top:10px}}

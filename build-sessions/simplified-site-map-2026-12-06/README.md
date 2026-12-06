@@ -18,7 +18,7 @@
 > host 14, supplier 6). **D-M7 is yes**: *"Yes, one Documents page."* And: *"Remember the background for dark mode has a theme."*
 > Three answers change a drawing; those frames are marked **"Redraw to the answer"** and are not redrawn yet.
 
-Open the four `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
+Open the five `draw-*.html` boards for the new drawings, `old-pages.html` for the full list, or `index.html` for the map.
 Every board has one switch: **Target · Today · Notes**.
 
 ## The old pages, drawn: supplier, host, guest, visitor
@@ -27,9 +27,9 @@ Every board has one switch: **Target · Today · Notes**.
 |---|---|---|---|---|---|
 | `draw-supplier.html` | 7 | 1 | 6 | 0 | 9 of 9 |
 | `draw-host.html` | 39 | 25 | 14 | 3 | 23 of 23 |
-| `draw-guest.html` | 11 | 0 | 11 | 0 | 9 of 9 |
-| `draw-visitor.html` | 17 | 0 | 17 | 0 | 11 of 12 |
-| All | 74 | 26 | 48 | 3 | 52 of 53 |
+| `draw-guest.html` | 11 | 0 | 11 | 2 | 9 of 9 |
+| `draw-visitor.html` | 17 | 0 | 17 | 1 | 11 of 12 |
+| All | 74 | 26 | 48 | 6 | 52 of 53 |
 
 Every question on the boards now shows its answer from report § 8.6. The questions were 95: the 26 screens approved from older
 drawings lost theirs (40), D-M7 answered one, and one line on `/our-story` was a note, not a question. That leaves 53.
@@ -49,17 +49,20 @@ drawings lost theirs (40), D-M7 answered one, and one line on `/our-story` was a
 | Supplier | "Approve 6, my answers" | 6 |
 
 Each of these is tagged **"Approved 6 Dec"** on its board, and each question is replaced by its answer. Where an answer differs from
-the frame, **the answer wins**; the frame was not changed. Three I know differ: Pricing says "Free Event" (the frame says "Free"),
-the venue TV screen `/live` stays dark (it is drawn light), and an already-assigned event QR gets "Open my invitation" (the frame has
-nothing to press). I did not check every other answer against its frame.
+the frame, **the answer wins**; the frame was not changed.
 
-**Three answers change a drawing.** Their frames are marked "Redraw to the answer" and are **not redrawn yet**:
+**Six frames differ from their answer.** Each is marked "Redraw to the answer" and is **not redrawn yet**:
 
 | Screen | The answer |
 |---|---|
 | Sponsors `/dashboard/[eventId]/sponsors` | A filter on the one guest list (25 Nov rule), not a third Guests · Seats choice |
 | Documents `/dashboard/[eventId]/documents` | Folds into Today, not Suppliers |
 | Guest columns `/dashboard/[eventId]/studio/guest-columns` | Not drawn while the switch and the privacy control are off; when they come on, they belong under Hub |
+| Pricing `/pricing` | Names the first level "Free Event" (the frame says "Free") |
+| The venue TV screen `/live` | Stays dark (the frame is drawn light) |
+| Save this invitation? `/join/[eventId]/connect/confirm` | An already-assigned event QR gets "Open my invitation" (the frame has nothing to press) |
+
+I did not check every other answer against its frame.
 
 The site map follows the answers: Documents and its three sections now sit under Today, and Guest columns is held under Hub.
 
@@ -80,6 +83,28 @@ Host addresses above sit under `/dashboard/[eventId]/`.
 
 - **One thing for the controller, from § 8.6:** the approved Invitation page keeps its own "Your monogram" editor and the words
   "Your invitation site". Both clash with `docs/brand.md`. It is flagged on the board and must be reconciled before the build.
+
+### Admin: the last three, drawn (`draw-admin.html`)
+
+Owner, 6 Dec, through the controller: draw the 3 admin screens; the other 65 old admin screens are already covered by approved drawings.
+These three **wait for the owner's OK** and carry 15 yes/no questions.
+
+| Screen | Drawn as | Questions |
+|---|---|---|
+| `/admin/editorial-review/[editorialId]` | A record with folds, opened from its Work queue row. Each flag is a fold | 4 |
+| `/admin/force-majeure/[flagId]` | A record with folds, opened from its Work queue row | 6 |
+| `/admin/ugat/map` | A full-screen tool under Catalogue, from the existing "Screens map" door row | 5 |
+
+- **Each is drawn from the shipped page:** the same fields, the same actions and the same words. The files read are named under each drawing.
+- **Each shows full, empty and "Couldn't read",** at 390 and at 1280, light and dark: 12 frames a screen.
+- **The frame is the approved admin one** (five tabs 13 Nov, Focus | Full in the top bar 14 Nov, the 17 Nov regroup) in the house admin look:
+  monochrome, and no glow in dark. All 18 dark frames were measured: none paints a glow.
+- **Where the drawing changes a control's form, the board asks:** the six dispute outcomes become one dropdown; "Take ownership" becomes
+  the head's main button; the flags and the sections become folds; the entity map's search becomes an icon and its own colours go.
+- **Found while reading the pages, each asked as a question:** the dispute record formats a change order's amount in the page, not through
+  `lib/php.ts`; it prints the stored word "vendor"; a failed read of the flag itself throws to the error page; the entity map lists more
+  entity types in code than the nine drawn.
+- Not drawn: the entity map's Joints and Fields views, its search results, its audit-finding card and the rows of a table.
 
 ### Documents, with three sections (D-M7 yes, 6 Dec)
 
@@ -121,14 +146,14 @@ Every dark frame on the four boards was measured in Chromium: the page colour, a
 - All 74 read "Approved 6 Dec 2026" on `old-pages.html`: 26 with the older file, 48 with a link to this set's board.
   Its tallies say 49, not 48, for this set: Appendix C names the crew join link twice, so that one screen is counted twice
   (182 names: 179 with an approved drawing, 3 without).
-  Still to do: the 3 admin screens with no approved drawing, and the 3 redraws.
+  Still to do: the owner's OK on the 3 admin drawings, and the 6 redraws.
 
 
 ## What each board shows
 
 | Board | Shows | Illustrates |
 |---|---|---|
-| `draw-supplier.html` · `draw-host.html` · `draw-guest.html` · `draw-visitor.html` | **The new drawings.** Every old screen of that person that had no approved drawing, drawn from the shipped page on its approved home, with what it keeps, what it removes, its sources and its questions. | § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
+| `draw-supplier.html` · `draw-host.html` · `draw-guest.html` · `draw-visitor.html` · `draw-admin.html` | **The new drawings.** Every old screen of that person that had no approved drawing, drawn from the shipped page on its approved home, with what it keeps, what it removes, its sources and its questions. | § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
 | `old-pages.html` | **The full list.** Every screen that still wears the old design (report Appendix C, 182 screens), by person, then by the approved home it folds into. Each row: the address, what it is, the tab it folds into and how it opens, the house template and layout it moves onto, and whether an approved drawing already shows it. A filter shows one person. | § 8.0 · § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
 | `index.html` | Six people, each with the approved drawing of their home, the drawing's path and approval date, and how many addresses map onto it. Then the § 8.3 before and after. | § 8.1 · § 8.3 · W1 (D-W1) · W3 (D-W3) |
 | `visitor.html` | The approved front page (20 Nov), small and tagged Done; then the public pages still old; then the forwards. All 89 public rows. | § 8.1 Visitor · W3 · W8 (D-W8) · D-F1, D-F2, D-F3, D-M1, D-M2 |
@@ -146,7 +171,8 @@ W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
 ## Still old, no approved drawing
 
 These are the Appendix C screens with **no approved drawing of the screen itself**: 3 of 182, all admin, after the approvals of 6 Dec.
-The last column says what exists today: nothing, or only an approved pattern.
+Each now has a drawing on `draw-admin.html` that waits for the owner's OK. The last column says what existed before: nothing, or only
+an approved pattern.
 Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
 a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
 The full list, with the screens that are already drawn, is `old-pages.html`.
@@ -216,7 +242,7 @@ the "Their event" door (its 21 Nov drawing awaits a verdict); a photographer's s
 
 ## Checked
 
-In Chromium (Playwright), all thirteen boards, all three views, at 320 · 375 · 768 · 1280, light and dark: no sideways page scroll, nothing
+In Chromium (Playwright), all fourteen boards, all three views, at 320 · 375 · 768 · 1280, light and dark: no sideways page scroll, nothing
 wider than the screen outside a frame strip, no console error, no outside request. Not checked: a real phone, Safari, Firefox.
 
 ## Found while doing this, said plainly
@@ -277,5 +303,5 @@ wider than the screen outside a frame strip, no console error, no outside reques
 
 The home designs shown here were approved before this set. On 6 Dec the owner approved all 74 old pages of the visitor, the guest, the
 host and the supplier (report § 8.6; the rows wait to be added to the corpus `DECISION_LOG.md` by the controller). Still open: three
-frames to redraw to their answer, the 3 admin screens, one unanswered question, and the owner's yes on the address map, the forwards
+frames to redraw to their answer, the owner's OK on the 3 admin drawings (15 questions), one unanswered question, and the owner's yes on the address map, the forwards
 and each D-W line.

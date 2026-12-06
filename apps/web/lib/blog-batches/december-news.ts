@@ -400,7 +400,7 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       'A couple planning their wedding together over a laptop and a checklist',
     title: 'How Setnayan pricing works for hosts',
     excerpt:
-      'Hosts pay 0% commission. Here is what that means for the price you agree with a supplier.',
+      'You pay your suppliers directly. Here is what that means for the price you agree with a supplier.',
     category: 'news',
     author: 'Setnayan Editorial',
     publishedAt: '2026-10-28',
@@ -408,7 +408,7 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
     blocks: [
       {
         type: 'p',
-        text: 'When you book a wedding supplier through a platform, it is fair to wonder how the platform makes its money, and whether some of it is hidden inside the price you pay. On Setnayan the answer for hosts is short. Hosts pay 0% commission. Here is what that means for you, from the first quote to the last payment.',
+        text: 'When you book a wedding supplier through a platform, it is fair to wonder how the platform makes its money, and whether some of it is hidden inside the price you pay. On Setnayan the answer for hosts is short: you pay your suppliers directly, and Setnayan adds nothing to the price. Here is what that means for you, from the first quote to the last payment.',
       },
       {
         type: 'h2',
@@ -535,7 +535,7 @@ export const HOOKS_DECNEWS: Record<string, string> = {
   'why-wedding-planning-should-be-free':
     'Your venue costs money. Your caterer costs money. But the checklist, the guest list, the budget that simply keeps it all from falling apart? Planning on Setnayan is free. Here is why we built it that way.',
   'what-zero-commission-means-for-couples':
-    'Pay your suppliers directly. Hosts pay 0% commission. Here is how Setnayan pricing works for hosts.',
+    'Pay your suppliers directly. Here is how Setnayan pricing works for hosts.',
   'free-event-hub-how-it-helps':
     'It sounds like a nice-to-have — a pretty page with your date. In practice it answers the hundred questions you would otherwise answer one guest at a time, and counts your RSVPs for you. Here is the real work it does.',
 };

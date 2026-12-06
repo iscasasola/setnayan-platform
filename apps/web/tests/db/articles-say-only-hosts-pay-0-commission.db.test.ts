@@ -1,5 +1,6 @@
 /**
- * LIVE ARTICLES SAY ONLY "HOSTS PAY 0% COMMISSION." · THE TEST STORY LEAVES — DB verification (executed).
+ * LIVE ARTICLES SAY NO COMMISSION LINE (6 Dec 2026: even "Hosts pay 0% commission." is retired) · THE TEST STORY
+ * LEAVES — DB verification (executed). The file keeps its old name so its history stays findable.
  *
  * Owner rulings 27 Nov 2026 (content finalization, rows L · A · B, P6 and P33). The Journal posts are rows in
  * `creator_chapters`, written once by the applied import 20271355899662, so every later correction is a NEW
@@ -115,9 +116,8 @@ test('1 · import, then every post-import edit in order: every Journal row reads
   for (const row of rows.values()) {
     const text = `${row.title}\n${row.body}`;
     assert.doesNotMatch(text, /zero commission|commission-free|no booking commission|no commission|with 0% commission/i, `${row.slug}: 0% wording other than the one sentence`);
-    for (const m of text.matchAll(/[^.\n•]*0% commission[^.\n]*\.?/g)) {
-      assert.equal(m[0].trim(), 'Hosts pay 0% commission.', `${row.slug}: "${m[0].trim()}" is not the exact sentence`);
-    }
+    // Owner 6 Dec 2026: "never use those lines" — the one allowed sentence is retired too.
+    assert.doesNotMatch(text, /0\s?% commission/i, `${row.slug}: "0% commission" is back (retired 6 Dec 2026)`);
     assert.doesNotMatch(text, /stays free|never have to pay|never required to buy/i, `${row.slug}: a free-forever promise`);
     assert.doesNotMatch(text, /\bcelebrations?\b/i, `${row.slug}: "celebration" outside a brand line`);
   }

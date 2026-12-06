@@ -18,8 +18,8 @@
  * old "coming, once our privacy sign-off is complete" FAQ line is gone (4 Dec 2026).
  *
  * 🧾 WORDS PER docs/brand.md (audit 4 Dec 2026): every event type, not weddings
- * only (the wedding paperwork is named as the wedding case); the only commission
- * line is the exact "Hosts pay 0% commission."; and it says which plans carry the
+ * only (the wedding paperwork is named as the wedding case); no commission line at
+ * all (owner 6 Dec 2026 retired "Hosts pay 0% commission."); and it says which plans carry the
  * AI — Event Pro and Event Ultra, or the single on its own (DECISION_LOG
  * 2026-11-28; PLAN_RULINGS_2026-11-18 ruling 34) — with the prices left to
  * /pricing, which reads the catalogue. Held by `setnayan-ai-page-words.test.ts`.
@@ -275,7 +275,7 @@ export default function SetnayanAiLandingPage() {
       faq={FAQ}
       closing={{
         heading: 'Let it watch your back',
-        body: 'Planning on Setnayan is free — guest list, RSVP, seating, budget, and your Event Hub. Setnayan AI is the paid brain that watches your suppliers so you don’t have to. It comes with Event Pro and Event Ultra, or add it on its own to one event. Hosts pay 0% commission.',
+        body: 'Planning on Setnayan is free — guest list, RSVP, seating, budget, and your Event Hub. Setnayan AI is the paid brain that watches your suppliers so you don’t have to. It comes with Event Pro and Event Ultra, or add it on its own to one event.',
         href: routes.start(),
         label: 'Start planning · free',
       }}

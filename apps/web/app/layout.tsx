@@ -355,8 +355,8 @@ const vidaloka = localFont({
 // 🏷 2026-11-20 — BOTH ARE BRAND LINES NOW (owner, "Yes, brand lines"; specs
 // SETNAYAN_FOR_SEARCH_AND_AI_2026-11-20.md §12): the title says "celebration" (allowed by
 // NAME in lib/the-app-says-event-in-plain-words.test.ts) and the description is the
-// ruled line, word for word — "Hosts pay 0% commission", never a bare "0% commission"
-// a supplier could read as theirs. Both are pinned exactly by
+// ruled line (it once carried "Hosts pay 0% commission"; the owner retired every commission
+// line on 6 Dec 2026 — never put one back). Both are pinned exactly by
 // lib/public-copy-is-not-wedding-only.test.ts.
 const SITE_TITLE = 'Setnayan · The home of every Filipino celebration';
 const SITE_DESCRIPTION =

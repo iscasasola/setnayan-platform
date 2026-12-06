@@ -2,8 +2,9 @@
  * /setnayan-ai says what Setnayan AI is, in the house words (audit 4 Dec 2026).
  *
  * The page was live with three faults no other guard could see:
- *   1. "0% supplier commission" — docs/brand.md allows ONE commission line, the exact sentence
- *      "Hosts pay 0% commission." (DECISION_LOG 20 Nov; /pricing and the articles say the same).
+ *   1. "0% supplier commission". Since 6 Dec 2026 NO commission line is allowed at all: the owner
+ *      retired "Hosts pay 0% commission." ("saying 0% commission for hosts is wrong" — other sites charge
+ *      hosts nothing either, and hosts do pay for event plans; specs DECISION_LOG 6 Dec 2026).
  *   2. Weddings only — the title, the hero and the steps sold one event type, though the AI and the
  *      plans that carry it cover every event type.
  *   3. It never said which plans include the AI: Event Pro and Event Ultra, or bought on its own
@@ -22,12 +23,8 @@ import { studioDescription } from '@/lib/studio-apps';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const page = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
-const RULED = 'Hosts pay 0% commission.';
-
-test('1 · the only commission words are the ruled sentence, word for word', () => {
-  assert.ok(page.includes(RULED), `the closing no longer says "${RULED}"`);
-  const rest = page.split(RULED).join('');
-  assert.doesNotMatch(rest, /\b0\s?%|commission/i, 'a second commission wording is back — only the exact ruled sentence is allowed');
+test('1 · no commission words at all (owner 6 Dec 2026: "never use those lines")', () => {
+  assert.doesNotMatch(page, /\b0\s?%|commission/i, 'a commission line is back — the owner retired every one on 6 Dec 2026');
 });
 
 test('2 · it sells the AI for every event, not one type', () => {

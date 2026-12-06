@@ -91,9 +91,9 @@ export const metadata = {
   },
 };
 
-/* SoftwareApplication JSON-LD. `offers` at ₱0: browsing is free and the
-   platform takes 0% commission — the honest machine-readable form, the same
-   one the other free doorways use. */
+/* SoftwareApplication JSON-LD. `offers` at ₱0: browsing is free — the honest
+   machine-readable form, the same one the other free doorways use. (No
+   commission line in any copy: owner 6 Dec 2026.) */
 const APP_LD = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',

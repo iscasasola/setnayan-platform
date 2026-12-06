@@ -109,9 +109,11 @@ export default async function VendorRecommendationsPage({ searchParams }: Props)
   //    `videography` maps to the `photo_video` tile; recommendations key off
   //    the tile, so two photo/video acts see the same map.
   let tileIds: string[] = [];
+  let taxFailed = false;
   if (taxRead) {
     // Read in the batch above — only when the shop lists services, as before.
-    const { data: taxRows } = taxRead;
+    const { data: taxRows, error: taxError } = taxRead;
+    taxFailed = Boolean(taxError);
     tileIds = Array.from(
       new Set(
         ((taxRows ?? []) as { tile_id: string | null }[])
@@ -122,7 +124,7 @@ export default async function VendorRecommendationsPage({ searchParams }: Props)
   }
 
   // 🪪 A refused read is said, never "no recommendations" (final check A5-G6-10).
-  const firstReadFailed = Boolean(sentError) || Boolean(taxRead?.error);
+  const firstReadFailed = Boolean(sentError) || taxFailed;
 
   // No leaves with a tile → nothing to recommend. Render the empty state.
   if (firstReadFailed || tileIds.length === 0) {

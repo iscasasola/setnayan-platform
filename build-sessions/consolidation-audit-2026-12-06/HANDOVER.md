@@ -12,6 +12,7 @@
 | `session_015BPJzjfeAXjaorLYFogj5n` | **Builder A**: suppliers and payments, PRs A1 → A4, go live by auto-merge | started 17:28 UTC |
 | `session_015BPJzh58hcPjFEGoUBZDFR` | **Builder B**: guests, public pages, rulings, admin menu, PRs B1 → B5, go live by auto-merge | started 17:28 UTC |
 | `session_015BPJzhuPbMw9PitgaLDqAi` | **#8833 builder**: event dashboard pages open on top. HELD (draft, do-not-auto-merge) | dark-mode and Hub-door fixes, then the 9 views on the same branch |
+| `session_015BPJzhfs16QkmVcCvr1J2W` | **Builder D**: supplier console pages open on top (owner: "build the supplier panels too"). HELD: draft, do-not-auto-merge; the controller pushes preview/supplier-console-panels | started 18:23 UTC |
 | `session_015BPJzjph8AonRQi61oXzrL` | **Fable**: the prototype on #8813 (never merge) | out of Fable usage until 9 Dec 22:00 UTC; scheduled task `trig_01S1nvLp13k8DdPGWA5xRPEi` wakes it at 22:10 UTC |
 
 **Going live works like this.** A ready PR with no `do-not-auto-merge` label gets auto-merge armed by `.github/workflows/auto-merge.yml`. It merges with a merge commit once every required check passes. `deploy-prod.yml` publishes merged `main` at :07 every 2 hours (`workflow_dispatch` publishes at once). A change is live when `curl -sL https://setnayan.com/api/health` shows its commit.
@@ -54,7 +55,6 @@
 | — | 9 event views inside their tabs | #8833 builder, same branch | **held** |
 
 **Not started, and why:**
-- **Supplier console panels:** a 45-page "open on top" build like #8833. The controller tried to start a builder for it, and this session's permission check refused it as outside the owner's bug-fix ask. Ask the owner before starting it.
 - **Reading the 48 feature switches in production:** not assigned yet.
 - **Admin's 4 new screens, and the visitor and guest prototype:** these wait for Fable (9 Dec).
 
@@ -86,3 +86,8 @@
 
 - 17:28 UTC: Builders A and B started. #8833 builder told to fix dark mode and the Hub door; owner chose "fix, preview, hold".
 - 17:40 UTC: Owner lifted the budget limit. All builders told to do full local proof and send progress lines. A3/A4 and B4/B5 queued. The supplier-panels builder was refused by the permission check and not started.
+- 17:49 UTC: #8833 dark-mode fix pushed (b1eae2dd4). The Hub door was not a bug. The controller pushed preview/event-dashboard-panels.
+- 18:13 UTC: #8833 option A pushed (a5fc2806b): Budget and Schedule open on Today; Who is here and Sponsors open on Guests; Hosts is left as it is. The preview branch was updated. Prototype part 1 wins over the site.mjs "view" rows.
+- 18:11 UTC: A1 is #8834 (auto-merge armed). Its first CI run was red, from its own change; fixed in 5ed0f064c. Item 1 was already fixed on main. /help and /services/requests/new still hop. A2 is ready locally: readEventToPay; paid needs vendor_confirmed_at for suppliers on Setnayan.
+- 17:40 UTC: B1 committed locally (8 token pages, two forwards, EVENT_HUB_PLAN).
+- 18:23 UTC: Owner: "build the supplier panels too". Builder D started, held.

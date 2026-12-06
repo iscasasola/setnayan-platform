@@ -25,7 +25,8 @@ function sample(i: number): string {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
-export function CountdownMakerLab({ photos }: { photos: number }) {
+/** `?file=` none · held · deleted, `?suppliers=` a count or `unread` — the render block's states, on sample data. */
+export function CountdownMakerLab({ photos, file, suppliers }: { photos: number; file: string; suppliers: string }) {
   const [data, setData] = useState<{ list: CountdownPhoto[]; urls: Record<string, string> } | null>(null);
   useEffect(() => {
     const list: CountdownPhoto[] = [];
@@ -46,6 +47,26 @@ export function CountdownMakerLab({ photos }: { photos: number }) {
       galleryRead
       ground="#B7C4A8"
       names={['Ana', 'Ben']}
+      file={
+        file === 'held'
+          ? { kind: 'held', shape: '16:9', bytes: 23_400_000, madeAt: null, downloadHref: '#lab-download' }
+          : file === 'deleted'
+            ? { kind: 'deleted', deletedAt: '2026-12-01T00:00:00Z' }
+            : { kind: 'none' }
+      }
+      suppliers={
+        suppliers === 'unread'
+          ? { rows: [], ok: false }
+          : {
+              ok: true,
+              rows: Array.from({ length: Math.max(0, Math.min(3, Number(suppliers) || 0)) }, (_, i) => ({
+                vendorProfileId: `lab-supplier-${i + 1}`,
+                name: ['Liwanag Lights & Sounds', 'Tunog Events', 'Ilaw Productions'][i] ?? 'Lab supplier',
+                sent: i === 1,
+              })),
+            }
+      }
+      lastDay="2026-12-20"
     />
   );
 }

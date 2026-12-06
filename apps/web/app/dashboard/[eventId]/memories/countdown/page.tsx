@@ -115,7 +115,8 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
         <div className="sn-frame flex flex-col gap-2 p-4" data-countdown-ended="">
           <p className="text-sn-lg font-semibold text-ink">Your event day has passed</p>
           <p className="text-sn-md text-ink/70">
-            The countdown video was for {formatLongDate(read.window.lastDay)}. Your photos stay in Memories.
+            The countdown video was for {formatLongDate(read.window.lastDay)}.
+            {read.file.kind === 'none' ? '' : ' Its file is removed after the day, as planned.'} Your photos stay in Memories.
           </p>
         </div>
       ) : (
@@ -126,6 +127,9 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
           galleryRead={read.galleryRead}
           ground={read.look.ground}
           names={read.look.names}
+          file={read.file}
+          suppliers={read.suppliers}
+          lastDay={read.window.lastDay}
         />
       )}
     </div>

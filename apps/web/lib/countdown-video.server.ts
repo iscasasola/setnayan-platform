@@ -34,6 +34,8 @@ import { fetchV2CustomerCatalogRead } from '@/lib/v2-catalog';
 import { planPricesFrom } from '@/lib/event-plans';
 import { countdownGround, isCountdownShape, namesAtZero, type CountdownShape } from '@/lib/countdown-video';
 import { countdownVideoWindow, type CountdownWindow } from '@/lib/countdown-video-window';
+import { countdownDownloadPath, type CountdownFile, type CountdownSupplier } from '@/lib/countdown-video-file';
+import { readCountdownSuppliers } from '@/lib/countdown-video-file.server';
 import {
   cleanCountdownPhotos,
   prefillCountdownPhotos,
@@ -80,6 +82,9 @@ export type CountdownPageRead =
       /** False = the Story gallery's photos could not be read; the grid opens without them and says so. */
       galleryRead: boolean;
       look: CountdownLook;
+      file: CountdownFile;
+      /** The booked lights-and-sounds suppliers on Setnayan. `ok: false` = not read, NOT "none booked". */
+      suppliers: { rows: CountdownSupplier[]; ok: boolean };
     };
 
 /** How many photos the lock's still shows — the widest board's prints. */
@@ -102,7 +107,8 @@ async function signAll(refs: readonly string[]): Promise<Record<string, string>>
 
 const EVENT_COLUMNS =
   'event_id, display_name, event_date, event_end_date, event_date_precision, role_palette, our_photos';
-const SETUP_COLUMNS = 'photos, ordered_by_hand, caption, shape';
+const SETUP_COLUMNS =
+  'photos, ordered_by_hand, caption, shape, video_r2_key, video_shape, video_bytes, rendered_at, video_deleted_at, sent_to';
 
 const strs = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s.trim().length > 0) : [];
@@ -188,6 +194,24 @@ export const readCountdownVideoPage = cache(async (eventId: string): Promise<Cou
         saved: false,
       };
 
+  const file: CountdownFile =
+    row && typeof row.video_r2_key === 'string' && row.video_r2_key
+      ? {
+          kind: 'held',
+          shape: isCountdownShape(row.video_shape) ? row.video_shape : null,
+          bytes: typeof row.video_bytes === 'number' ? row.video_bytes : row.video_bytes != null ? Number(row.video_bytes) : null,
+          madeAt: typeof row.rendered_at === 'string' ? row.rendered_at : null,
+          downloadHref: countdownDownloadPath(eventId),
+        }
+      : row && typeof row.video_deleted_at === 'string'
+        ? { kind: 'deleted', deletedAt: row.video_deleted_at }
+        : { kind: 'none' };
+  const sentTo = row ? strs(row.sent_to) : [];
+  const [photoUrls, suppliers] = await Promise.all([
+    signAll(setup.photos.map((p) => p.ref)),
+    readCountdownSuppliers(supabase, eventId, sentTo),
+  ]);
+
   return {
     kind: 'ultra',
     window: countdownVideoWindow({
@@ -197,8 +221,10 @@ export const readCountdownVideoPage = cache(async (eventId: string): Promise<Cou
       today: manilaTodayISO(),
     }),
     setup,
-    photoUrls: await signAll(setup.photos.map((p) => p.ref)),
+    photoUrls,
     galleryRead: gallery.ok,
     look,
+    file,
+    suppliers,
   };
 });

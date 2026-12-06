@@ -11,7 +11,8 @@
  *   · order = date taken, oldest first; the couple drags a photo to move it (and the list is theirs from then on);
  *   · one screen shape per video (`PickMenu`: Wide 16:9 · Classic 4:3 · Tall 9:16); an optional line above the clock
  *     (no default words);
- *   · every change saves itself (`POST /api/countdown-video/[eventId]`, op `save`); a refusal is said, with Try again.
+ *   · every change saves itself (`POST /api/countdown-video/[eventId]`, op `save`); a refusal is said, with Try again;
+ *   · the video is made, kept, downloaded and sent below (`CountdownRender`).
  *
  * The still is painted by the SAME painter the MP4 is made with (`CountdownStill`).
  */
@@ -43,7 +44,9 @@ import {
   sortByTakenAt,
   type CountdownPhoto,
 } from '@/lib/countdown-video-photos';
+import { countdownDownloadPath, type CountdownFile, type CountdownSupplier } from '@/lib/countdown-video-file';
 import { CountdownStill } from './countdown-still';
+import { CountdownRender } from './countdown-render';
 
 type Moment = 'clock' | 'final' | 'names';
 /** The instant each preview shows: the full board under the clock · the big numeral · the names after 0:00. */
@@ -62,9 +65,23 @@ export type CountdownMakerProps = {
   galleryRead: boolean;
   ground: string;
   names: string[];
+  /** The finished file and who can be sent it (the make, the download and the send live in `CountdownRender`). */
+  file: CountdownFile;
+  suppliers: { rows: CountdownSupplier[]; ok: boolean };
+  lastDay: string;
 };
 
-export function CountdownMaker({ eventId, initial, photoUrls, galleryRead, ground, names }: CountdownMakerProps) {
+export function CountdownMaker({
+  eventId,
+  initial,
+  photoUrls,
+  galleryRead,
+  ground,
+  names,
+  file,
+  suppliers,
+  lastDay,
+}: CountdownMakerProps) {
   const toast = useToast();
   const [photos, setPhotos] = useState<CountdownPhoto[]>(initial.photos);
   const [byHand, setByHand] = useState(initial.orderedByHand);
@@ -83,7 +100,7 @@ export function CountdownMaker({ eventId, initial, photoUrls, galleryRead, groun
     const s = latest.current;
     setSave('saving');
     try {
-      const res = await fetch(`/api/countdown-video/${eventId}`, {
+      const res = await fetch(countdownDownloadPath(eventId), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -353,6 +370,19 @@ export function CountdownMaker({ eventId, initial, photoUrls, galleryRead, groun
           <ActionButton tone="warn" icon={RotateCcw} label="Try again" onClick={() => void send()} />
         </div>
       ) : null}
+
+      <CountdownRender
+        eventId={eventId}
+        shape={shape}
+        photoUrls={stillUrls}
+        photoCount={photos.length}
+        ground={ground}
+        caption={caption.trim() ? caption.trim() : null}
+        names={names}
+        file={file}
+        suppliers={suppliers}
+        lastDay={lastDay}
+      />
     </div>
   );
 }

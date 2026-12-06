@@ -612,6 +612,11 @@ export type NotificationType =
      Sent by `lib/papic-originals-reminder.ts`, once per stage per host. ⚠ IN-APP ONLY (owner: no new emails): NOT on
      EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271304032942. */
   | 'papic_originals_reminder'
+  /* ⏳ THE COUNTDOWN VIDEO IS DELETED AFTER THE EVENT DAY (owner, planning session 7 Dec 2026): the Event Ultra countdown
+     video's file is kept only until the event day ends; each host is told once, from the day before, to download their
+     copy. Sent by `lib/countdown-video-sweep.ts`. ⚠ IN-APP ONLY (the email allowlist is frozen —
+     lib/the-email-allowlist-is-frozen.test.ts): NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271381387520. */
+  | 'countdown_video_expiring'
   /* ❓ QUESTIONS FOR THE COUPLE — EVERY SUPPLIER (owner 2026-11-04, "Yes, every supplier"): a supplier sent their
      question set into the event from the chat ＋; each host is told, linking to that supplier's room where they answer.
      Sent by `app/vendor-dashboard/messages/[threadId]/questions-actions.ts`. ⚠ IN-APP ONLY (no new emails): NOT on
@@ -795,6 +800,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   schedule_ask_answered: 'A supplier answered your ask',
   supplier_where_asked: 'A supplier picked their chapters',
   papic_originals_reminder: 'Keep your original photos',
+  countdown_video_expiring: 'Download your countdown video',
   supplier_questions_sent: 'A supplier sent you questions',
   supplier_report: 'A supplier sent a report',
   service_card_shared: 'A supplier shared a service card',
@@ -1058,6 +1064,8 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   coordinator_reminded_payment: 'bg-warn-100 text-warn-900',
   // A deadline on the couple's own originals → the action-needed amber.
   papic_originals_reminder: 'bg-warn-100 text-warn-900',
+  // A file about to be deleted → the action-needed amber, like the originals reminder.
+  countdown_video_expiring: 'bg-warn-100 text-warn-900',
   // A supplier waits on the couple's answers → the action-needed amber, like every other ask.
   supplier_questions_sent: 'bg-warn-100 text-warn-900',
   // A report waits on an admin → the action-needed amber, like every other ask.
@@ -1387,6 +1395,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   schedule_ask_answered: 'calendar',
   supplier_where_asked: 'calendar',
   papic_originals_reminder: 'image',
+  countdown_video_expiring: 'image',
   supplier_questions_sent: 'message',
   supplier_report: 'message',
   service_card_shared: 'message',

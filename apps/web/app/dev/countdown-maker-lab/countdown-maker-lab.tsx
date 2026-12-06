@@ -1,0 +1,51 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { CountdownMaker } from '@/app/dashboard/[eventId]/memories/countdown/_components/countdown-maker';
+import type { CountdownPhoto } from '@/lib/countdown-video-photos';
+
+const LAB_EVENT = '00000000-0000-4000-8000-000000000000';
+
+/** Drawn stand-in photos: soft gradients, numbered (a lab has no storage). */
+function sample(i: number): string {
+  const c = document.createElement('canvas');
+  c.width = i % 3 === 0 ? 600 : 800;
+  c.height = i % 3 === 0 ? 800 : 540;
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, c.width, c.height);
+  grad.addColorStop(0, `hsl(${(i * 37) % 360} 45% 62%)`);
+  grad.addColorStop(1, `hsl(${(i * 37 + 60) % 360} 40% 38%)`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.font = '600 160px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(i + 1), c.width / 2, c.height / 2);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+export function CountdownMakerLab({ photos }: { photos: number }) {
+  const [data, setData] = useState<{ list: CountdownPhoto[]; urls: Record<string, string> } | null>(null);
+  useEffect(() => {
+    const list: CountdownPhoto[] = [];
+    const urls: Record<string, string> = {};
+    for (let i = 0; i < photos; i++) {
+      const ref = `r2://setnayan-media/events/${LAB_EVENT}/countdown-photos/sample-${i + 1}.jpg`;
+      list.push({ ref, takenAt: new Date(Date.UTC(2019, 0, 1 + i * 20)).toISOString() });
+      urls[ref] = sample(i);
+    }
+    setData({ list, urls });
+  }, [photos]);
+  if (!data) return null;
+  return (
+    <CountdownMaker
+      eventId={LAB_EVENT}
+      initial={{ photos: data.list, orderedByHand: false, caption: null, shape: '16:9', saved: true }}
+      photoUrls={data.urls}
+      galleryRead
+      ground="#B7C4A8"
+      names={['Ana', 'Ben']}
+    />
+  );
+}

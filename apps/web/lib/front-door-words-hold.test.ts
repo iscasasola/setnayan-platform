@@ -24,7 +24,6 @@ const FILES = [
   'app/(shell)/suppliers/_landing.tsx',
   'app/(shell)/about/page.tsx',
   'app/(shell)/tl/about/page.tsx',
-  'app/(shell)/waitlist/page.tsx',
   'app/(shell)/creators/page.tsx',
   'app/(shell)/palogo/page.tsx',
   // L9 section P (27 Nov): the host pages whose commission line was fixed.

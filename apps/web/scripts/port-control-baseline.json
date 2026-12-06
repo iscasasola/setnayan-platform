@@ -470,7 +470,6 @@
         "_components/molten-monogram-inline.tsx",
         "_components/molten-monogram-reveal.tsx",
         "_components/monogram-mark.tsx",
-        "_components/more-search.tsx",
         "_components/motion-mounts.tsx",
         "_components/native-bridge.tsx",
         "_components/native-oauth-buttons.tsx",
@@ -857,9 +856,13 @@
         "respondAmendmentFromChat",
         "respondAppointment",
         "respondToProposal",
+        "routes.dashboard.addOns.moodBoard.index",
         "routes.dashboard.addOns.playlist",
         "routes.dashboard.detail",
+        "routes.dashboard.messages.detail",
         "routes.dashboard.schedule",
+        "routes.dashboard.vendors.index",
+        "routes.dashboard.vendors.workspace",
         "routes.filter",
         "routes.help.guide",
         "routes.help.topic",
@@ -867,6 +870,8 @@
         "routes.join",
         "routes.onboarding.wedding",
         "routes.start",
+        "routes.vendorDashboard.clients.detail",
+        "routes.vendorDashboard.index",
         "saveAction",
         "sendCustomProposalFromChat",
         "setVendorCapturesHidden",
@@ -2365,7 +2370,6 @@
         "features/_PageBody.tsx",
         "features/_coming-chip.tsx",
         "features/_feature-page.tsx",
-        "features/_feature-price.ts",
         "features/_icons.ts",
         "features/_plans-view.tsx",
         "features/_row-sheet.tsx",
@@ -3457,7 +3461,9 @@
         "action",
         "arrivalAction",
         "joinAction",
+        "routes.dashboard.guests.detail",
         "routes.dashboard.guests.index",
+        "routes.dashboard.invitation.index",
         "routes.dashboard.seating.index",
         "toggle",
         "toggleBlur",
@@ -4504,11 +4510,10 @@
         "admin/_components/admin-destinations.ts",
         "admin/_components/admin-frame.ts",
         "admin/_components/admin-mode-toggle.tsx",
-        "admin/_components/admin-nav-descriptions.ts",
-        "admin/_components/admin-nav-groups.tsx",
         "admin/_components/admin-rail-context.tsx",
         "admin/_components/admin-search-box.tsx",
         "admin/_components/admin-search-open-event.ts",
+        "admin/_components/admin-search-words.ts",
         "admin/_components/admin-tab-rows.tsx",
         "admin/_components/ask-actions.ts",
         "admin/_components/avatar-confirm.tsx",
@@ -4522,7 +4527,6 @@
         "admin/_components/focus-row.tsx",
         "admin/_components/kpi-stat-card.tsx",
         "admin/_components/merged-view.ts",
-        "admin/_components/mobile-landing-grid.tsx",
         "admin/_components/posted-field-row.tsx",
         "admin/_components/read-failed.tsx",
         "admin/_components/record-kit.tsx",
@@ -4539,87 +4543,9 @@
       ],
       "destinations": [
         "/admin",
-        "/admin/account-deletions",
-        "/admin/accounts?tab=demo-vendors",
-        "/admin/accounts?tab=events",
-        "/admin/accounts?tab=users",
-        "/admin/accounts?tab=vendors",
-        "/admin/accounts?tab=venues",
-        "/admin/app-performance",
-        "/admin/app-performance?tab=connection-logs",
-        "/admin/app-performance?tab=funnels",
-        "/admin/app-performance?tab=growth",
-        "/admin/app-performance?tab=intelligence",
-        "/admin/app-performance?tab=offline",
-        "/admin/app-performance?tab=operations",
-        "/admin/app-performance?tab=seo",
-        "/admin/app-performance?tab=visits",
-        "/admin/approvals",
         "/admin/ask",
-        "/admin/background-videos",
-        "/admin/booking-fees",
-        "/admin/budget-planner",
-        "/admin/business",
-        "/admin/categories",
-        "/admin/chat-flags",
-        "/admin/colours",
-        "/admin/completions",
-        "/admin/corrections",
-        "/admin/data-privacy",
-        "/admin/demand",
-        "/admin/disputes",
-        "/admin/editorial-review",
         "/admin/email-delivery",
-        "/admin/event-deletions",
-        "/admin/force-majeure",
-        "/admin/founder-seats",
-        "/admin/fraud",
-        "/admin/gifts",
-        "/admin/help",
-        "/admin/hub-music",
-        "/admin/integrations",
-        "/admin/integrity-watch",
-        "/admin/launch-offer",
-        "/admin/live-studio-channels",
-        "/admin/pakanta",
-        "/admin/papic-storage",
-        "/admin/pax-changes",
-        "/admin/payment-options",
-        "/admin/payments",
-        "/admin/payouts",
-        "/admin/pricing?tab=price-bands",
-        "/admin/pricing?tab=pricing",
-        "/admin/receipts",
-        "/admin/repost-watch",
-        "/admin/reviews",
-        "/admin/search-memory",
-        "/admin/secrets",
-        "/admin/settings/payment-methods",
         "/admin/settings?tab=notifications",
-        "/admin/studio?tab=discount-codes",
-        "/admin/studio?tab=journal-spotlights",
-        "/admin/studio?tab=moodboard-library",
-        "/admin/studio?tab=patiktok",
-        "/admin/studio?tab=real-stories",
-        "/admin/studio?tab=recaps",
-        "/admin/studio?tab=referrals",
-        "/admin/studio?tab=reveal-studio",
-        "/admin/studio?tab=social-queue",
-        "/admin/studio?tab=songs",
-        "/admin/studio?tab=spotlight-awards",
-        "/admin/studio?tab=website",
-        "/admin/subscriptions",
-        "/admin/switches",
-        "/admin/ugat/map",
-        "/admin/ugat?tab=brain",
-        "/admin/ugat?tab=menus",
-        "/admin/ugat?tab=onboarding",
-        "/admin/user-reports",
-        "/admin/vendor-partnerships",
-        "/admin/vendor-recommendations",
-        "/admin/verification-docs",
-        "/admin/verify",
-        "/admin/website-media",
         "/admin/work",
         "/admin?ask=badges",
         "/admin?ask=papers",
@@ -4670,10 +4596,8 @@
         "HTMLInputElement",
         "Icon",
         "InfoTip",
-        "LandingCard",
         "Link",
         "MenuSettingsButton",
-        "MoreSearch",
         "Notice",
         "OverlayBackdrop",
         "P",
@@ -5514,6 +5438,8 @@
       "destinations": [],
       "actions": [
         "forceCompleteVendor",
+        "routes.dashboard.vendors.review",
+        "routes.vendorDashboard.clients.detail",
         "upholdNonDelivery"
       ],
       "blocks": [
@@ -5601,7 +5527,8 @@
       "actions": [
         "applyCorrectionRequest",
         "correctShopAddress",
-        "declineCorrectionRequest"
+        "declineCorrectionRequest",
+        "routes.vendorDashboard.shop.index"
       ],
       "blocks": [
         "ConfirmForm",
@@ -5715,7 +5642,9 @@
       "destinations": [
         "/admin/demo-vendors/inquiries/[seg]"
       ],
-      "actions": [],
+      "actions": [
+        "routes.dashboard.vendors.index"
+      ],
       "blocks": [
         "ConsoleTable",
         "DemoThread",
@@ -5846,6 +5775,7 @@
       "actions": [
         "bookingFeeDispute",
         "resolveDispute",
+        "routes.dashboard.vendors.workspace",
         "settleDepositDispute",
         "settlePaymentDispute"
       ],
@@ -5899,7 +5829,9 @@
         "admin/editorial-review/[editorialId]/page.tsx"
       ],
       "destinations": [],
-      "actions": [],
+      "actions": [
+        "routes.dashboard.story"
+      ],
       "blocks": [
         "EditForm",
         "FlagCard",
@@ -5939,7 +5871,8 @@
       "destinations": [],
       "actions": [
         "approveEventDeletion",
-        "rejectEventDeletion"
+        "rejectEventDeletion",
+        "routes.dashboard.index"
       ],
       "blocks": [
         "InfoTip",
@@ -5997,7 +5930,9 @@
       "destinations": [
         "/admin/force-majeure/[seg]"
       ],
-      "actions": [],
+      "actions": [
+        "routes.dashboard.disputes"
+      ],
       "blocks": [
         "ActionButton",
         "ConsoleTable",
@@ -6479,17 +6414,6 @@
         "PalettePreview",
         "RandomMoodboardPrompt",
         "ScreenFindingsPanel"
-      ]
-    },
-    "/admin/more": {
-      "files": [
-        "admin/more/loading.tsx",
-        "admin/more/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": [
-        "MobileLandingGrid"
       ]
     },
     "/admin/notifications": {
@@ -7093,6 +7017,7 @@
         "rescanAllRepostWatch",
         "resolveQrMediaFlag",
         "resolveRepostFlag",
+        "routes.vendorDashboard.shop.index",
         "saveCardClaimWords",
         "scanQrMediaGuard"
       ],
@@ -8106,6 +8031,7 @@
         "openApplicationDocument",
         "rejectApplication",
         "revokeVerificationBypass",
+        "routes.vendorDashboard.index",
         "runVendorDeepSearchAction",
         "saveManualDossierAction",
         "setApplicationInReview",
@@ -8399,6 +8325,7 @@
         "declineCreatorOffer",
         "deleteChapter",
         "linkCreatorOfferDeliverable",
+        "routes.vendorDashboard.creators",
         "setChapterAudience",
         "updateChapter"
       ],
@@ -8602,6 +8529,7 @@
         "null",
         "proposeSamahanConnection",
         "revokeHandoverLink",
+        "routes.dashboard.index",
         "setDependentSharing"
       ],
       "blocks": [
@@ -9080,8 +9008,10 @@
         "logPayment",
         "planNextYearEvent",
         "routes.dashboard.accessRequests",
+        "routes.dashboard.addOns.moodBoard.index",
         "routes.dashboard.eventServices",
         "routes.dashboard.vendors.index",
+        "routes.vendorDashboard.index",
         "savePatiktokBoothTemplates",
         "updatePaxSettings",
         "useDate"
@@ -9920,6 +9850,7 @@
       "destinations": [],
       "actions": [
         "fileForceMajeureFlag",
+        "routes.admin.forceMajeure.detail",
         "routes.vendorDashboard.customersBookings"
       ],
       "blocks": [
@@ -12898,6 +12829,7 @@
         "/v/[seg]"
       ],
       "actions": [
+        "routes.vendorDashboard.clients.moodBoard",
         "submit"
       ],
       "blocks": [
@@ -13730,7 +13662,10 @@
         "routes.dashboard.eventServices",
         "routes.dashboard.messages.detail",
         "routes.dashboard.vendors.findCategory",
-        "routes.vendorDashboard.customersBookings"
+        "routes.dashboard.vendors.review",
+        "routes.vendorDashboard.clients.detail",
+        "routes.vendorDashboard.customersBookings",
+        "routes.vendorDashboard.index"
       ],
       "blocks": [
         "AccordionBuildButton",
@@ -14015,6 +13950,8 @@
         "coupleConfirmReceived",
         "coupleReportNonDelivery",
         "recommendVendor",
+        "routes.vendorDashboard.clients.editorialMedia",
+        "routes.vendorDashboard.website",
         "submitCoupleReview",
         "submitReviewAppeal"
       ],
@@ -15044,6 +14981,7 @@
       "actions": [
         "action",
         "findMe",
+        "routes.dashboard.guests.claims",
         "selfAction"
       ],
       "blocks": [
@@ -17745,9 +17683,12 @@
         "routes.dashboard.budget",
         "routes.dashboard.details",
         "routes.dashboard.guests.index",
+        "routes.dashboard.index",
         "routes.dashboard.launch",
         "routes.dashboard.schedule",
         "routes.dashboard.vendors.index",
+        "routes.dashboard.vendors.review",
+        "routes.dashboard.vendors.workspace",
         "routes.vendorDashboard.clients.detail",
         "routes.vendorDashboard.customersList",
         "routes.vendorDashboard.shop.store.item",
@@ -18402,6 +18343,7 @@
       ],
       "actions": [
         "path",
+        "routes.dashboard.creator",
         "routes.vendorDashboard.subscription",
         "sendCreatorOffer"
       ],
@@ -19391,6 +19333,7 @@
         "MediaRecorder",
         "MoveButtons",
         "MyLine",
+        "NeedsInternetGuard",
         "NumberRow",
         "OrderedListTool",
         "OwnCapturesView",

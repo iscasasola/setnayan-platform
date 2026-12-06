@@ -8,5 +8,5 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default function Redirect() {
-  redirect('/admin/email-delivery');
+  redirect('/admin/switches?view=email'); // one hop (6 Dec 2026): /admin/email-delivery only forwards there again
 }

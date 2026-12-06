@@ -804,7 +804,7 @@ const nextConfig: NextConfig = {
       { source: '/tl/how-it-works', destination: '/tl/features', permanent: true },
       // 🖼 The supplier's Portfolio lives at /vendor-dashboard/collections; the word a supplier types is "portfolio"
       // (walk 13 Nov 2026, F-W1-64: /vendor-dashboard/portfolio was a 404). Temporary, exact source only.
-      { source: '/vendor-dashboard/portfolio', destination: '/vendor-dashboard/collections', permanent: false },
+      { source: '/vendor-dashboard/portfolio', destination: '/vendor-dashboard/collections', permanent: true }, // 6 Dec 2026: permanent
       /*
         ⚠ `/why-setnayan` HAD NO TAGLISH TWIN — it was English-only, which is
         part of why it was merged: the frame now HAS a Taglish edition it never
@@ -815,8 +815,10 @@ const nextConfig: NextConfig = {
       { source: '/why-setnayan', destination: '/features', permanent: true },
       // 2026-11-16 — the stories hub is retired and forwards to Discover (owner, DECISION_LOG "RETIRED ADDRESSES
       // FORWARD"), so the older /weddings address goes STRAIGHT there: one hop, never via the stories hub.
-      { source: '/weddings', destination: '/', permanent: true },
-      { source: '/weddings/:slug', destination: '/', permanent: true },
+      // 6 Dec 2026 (consolidation audit § 0: "3 rules that dump a tree on the homepage") — the comment above always
+      // meant Discover; the rule said the bare `/`. Both now land on Discover's own door, as /realstories does.
+      { source: '/weddings', destination: '/?discover=1', permanent: true },
+      { source: '/weddings/:slug', destination: '/?discover=1', permanent: true },
       // 2026-07-05 — vendor BENEFITS page renamed `/for-vendors` → `/vendors`
       // (owner routing change). Permanent (308) so already-indexed URLs,
       // bookmarks, email links, and QR codes carry their ranking to the new
@@ -844,7 +846,9 @@ const nextConfig: NextConfig = {
       // standalone page once chapter volume outgrows the shelf — a permanent
       // redirect would be cached against that promotion.
       // 2026-11-16 — the stories hub it pointed into is retired (forwards to Discover), so it goes straight there.
-      { source: '/storytellers', destination: '/', permanent: false },
+      // 6 Dec 2026 (consolidation audit § 0 / SITE.draft): /creators is the page that replaced the storytellers shelf, so
+      // the word lands there, permanently — never on the bare homepage.
+      { source: '/storytellers', destination: '/creators', permanent: true },
       // 2026-07-25 — Live Studio route rename: the customer-facing surface moved
       // from `/studio/live-studio-roam` → `/studio/live-studio-control` (owner:
       // "one unified controller, not Cast-vs-Roam"). Redirect the old path (detail
@@ -854,12 +858,12 @@ const nextConfig: NextConfig = {
       {
         source: '/dashboard/:eventId/studio/live-studio-roam/:path*',
         destination: '/dashboard/:eventId/studio/live-studio-control/:path*',
-        permanent: false,
+        permanent: true, // 6 Dec 2026: the rename is final (consolidation audit)
       },
       {
         source: '/dashboard/:eventId/studio/live-studio-roam',
         destination: '/dashboard/:eventId/studio/live-studio-control',
-        permanent: false,
+        permanent: true, // 6 Dec 2026: the rename is final (consolidation audit)
       },
     ];
   },

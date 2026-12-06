@@ -15,7 +15,7 @@ const WEB = join(import.meta.dirname, '..');
 const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 test('F-W1-64 · /vendor-dashboard/portfolio goes to the Portfolio', () => {
-  assert.match(code('next.config.ts'), /\{ source: '\/vendor-dashboard\/portfolio', destination: '\/vendor-dashboard\/collections', permanent: false \}/);
+  assert.match(code('next.config.ts'), /\{ source: '\/vendor-dashboard\/portfolio', destination: '\/vendor-dashboard\/collections', permanent: true \}/); // permanent since 6 Dec 2026
 });
 
 test('F-W1-72 · "Also mark this supplier delivered" starts unticked and waits for the day', () => {

@@ -77,7 +77,6 @@ export const routes = {
     intelligence: () => `/admin/app-performance?tab=intelligence`,
     money: () => `/admin/money`,
     moodboardLibrary: () => `/admin/moodboard-library`,
-    more: () => `/admin/more`,
     notifications: () => `/admin/email-delivery`,
     offline: () => `/admin/app-performance?tab=offline`,
     onboarding: () => `/admin/ugat?tab=onboarding`,

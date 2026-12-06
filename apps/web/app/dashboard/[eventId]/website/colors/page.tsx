@@ -18,5 +18,5 @@ export default async function AbsorbedSettingRoute({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
-  redirect(`/dashboard/${eventId}/website/editor?open=colors`);
+  redirect(`/dashboard/${eventId}/launch?open=colors`); // one hop (consolidation audit 6 Dec): website/editor forwarded again
 }

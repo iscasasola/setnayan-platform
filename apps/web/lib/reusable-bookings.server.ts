@@ -13,6 +13,7 @@ import { isMarketplaceVendorBookable } from '@/lib/vendor-verification';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { emitNotification } from '@/lib/notification-emit';
 import { isBookedStatus } from '@/lib/booked-status';
+import { routes } from '@/lib/routes';
 
 /**
  * Reusable Locked Bookings — the DB-touching wrappers. Composes the pure rules
@@ -178,7 +179,7 @@ export async function createReuseRequest(
       type: 'vendor_inquiry_received',
       title: 'A past client wants to book you again',
       body: 'They asked to re-book your service for a new event. Open it to re-quote or decline.',
-      relatedUrl: '/vendor-dashboard/proposals',
+      relatedUrl: routes.vendorDashboard.customersQuotes(),
       eventId: args.targetEventId,
     });
   }

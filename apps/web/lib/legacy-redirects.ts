@@ -110,7 +110,7 @@ const FIXED: readonly (readonly [from: string, to: string])[] = [
   ['/admin/wedding-traditions', '/admin/categories?list=religions'], // retired 2026-10-02
   ['/admin/wedding-types', '/admin/categories?list=religions'], //  retired 2026-10-02
   ['/admin/marketing', '/admin/studio'], //                       retired 2026-07-04
-  ['/vendor-dashboard/funnel', '/vendor-dashboard/performance'], // retired 2026-07-02
+  ['/vendor-dashboard/funnel', '/vendor-dashboard/shop/business'], // retired 2026-07-02 (straight to Business, not via /performance)
   ['/vendor-dashboard/tax-documents', '/vendor-dashboard'], //     retired 2026-05-29
   // 🗞✂ The supplier-side Real Stories stub, retired with Real Stories (owner 2026-11-16, DECISION_LOG "THE BLOG AND
   // REAL STORIES ARE RETIRED" + "RETIRED ADDRESSES FORWARD").

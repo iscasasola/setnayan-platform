@@ -650,6 +650,12 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 
 ### 8.6 Old-page drawings the owner approved here (rows to add to the corpus DECISION_LOG)
 
+> ⚠ **PROVISIONAL, NOT REVIEWED (owner, 6 Dec: *"i only used your recommendation but i never read them"*).** Every "Approve … my answers (Recommended)" below was the owner accepting the checker's recommendation without reading the drawings or the answers. Two are the exception: batch 2 ("as drawn") and D-M7 (one Documents page), which the owner picked themselves.
+> - **Do not add these rows to `DECISION_LOG.md` as approvals.**
+> - **Do not start a build from them.**
+> - Each batch needs the owner's own review first. Section 8.7 lists the answers that most need the owner's eyes.
+> - The rows stay here only as the checker's recommendations.
+
 > These approvals were given in this session. This session cannot push to the specs corpus, so the controller adds each row to `DECISION_LOG.md` as written here.
 
 > **Dark mode applies to every row below (owner, 6 Dec: *"Remember the background for dark mode has a theme"*).** Every approved page is built in dark to `DARK_MODE_STANDARD_2026-11-20.md` and HOUSE_DESIGN_STANDARD K2, whatever its drawing shows:
@@ -673,6 +679,23 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 | 2026-12-06 | ✅ **OWNER — SUPPLIER: THE 6 REMAINING OLD SUPPLIER PAGES APPROVED, WITH THE CHECKER'S ANSWERS.** Owner picked *"Approve 6, my answers"* on `build-sessions/simplified-site-map-2026-12-06/draw-supplier.html` (#8813). The answers:<br>· Your details is one list (Name and logo · What you do · Where you work · Contact · About · Deep Search · How clients pay you · Something wrong?) in a sheet over Shop, with no picker.<br>· Deep Search has one way in: its row opens the Deep Search sheet.<br>· The page's three figures live on the Shop tab only.<br>· The mood board opens one fold at a time; "Back to event brief" goes and ✕ is the only way out.<br>· There is one Live switch, the one on the Service cards list.<br>· On "Invite shops you trust", Share is the main button and Done is neutral.<br>· Add a service stays one form.<br>· Whether the old six-step wizard is off for good is read from the live flag (W5), not assumed. |
 | 2026-12-06 | ✅ **OWNER — ADMIN: THE LAST 3 OLD PAGES APPROVED, WITH THE CHECKER'S 15 ANSWERS. EVERY ONE OF THE 182 OLD PAGES NOW HAS AN APPROVED DRAWING.** Owner picked *"Approve all 3, my answers"* on `build-sessions/simplified-site-map-2026-12-06/draw-admin.html` (#8813). The answers:<br>**Editorial review** `/admin/editorial-review/[editorialId]`: flags open as folds, one at a time; "Save rewrite" is neutral, so "Unlock for couple" is the one main button; a failed read gets "Try again"; the top bar's back is the only back.<br>**Dispute** `/admin/force-majeure/[flagId]`: "Take ownership" is the head's main button; the six outcomes are one dropdown with one notes box; a change-order amount goes through `lib/php.ts`; the page says "supplier", never the stored "vendor"; an unreadable flag says "Couldn't read this flag" in place, never throws; the title is **"Dispute"**, matching the host's page.<br>**Screens map** `/admin/ugat/map`: it is named "Screens map" (the approved Catalogue drawing); it shows every entity type in the code, grouped; on a phone the node card sits under the map; search is an icon until pressed; it uses admin monochrome, with ok, warn and danger only for edge states. |
 | 2026-12-06 | ✅ **OWNER — THE PRICING QUIZ RESULT DROPS THE "OLD WAY" BLOCK.** Owner picked *"Drop the old-way block"*. ⇒ `/pricing/plan` ends on the plan, its price from the catalog and one button. This answers the last open visitor question. |
+
+### 8.7 What the owner should read first (the recommendations that change the most)
+
+These are the recommendations accepted without reading that most change what people see, what money does, or a word rule. Each is a yes/no for the owner's own review:
+
+1. **Sponsors become a filter on the one guest list**, not a third Guests · Seats choice (host).
+2. **Documents sits under Today**, and Contracts, Paperwork and Orders become its sections (D-M7 was the owner's own pick; the Today placement was the checker's).
+3. **Manpower:** the host types what they pay their own crew, read by the one budget reader (money a person types).
+4. **Batch 1 Live stream:** the locked card is approved as drawn, without a new lock-card drawing.
+5. **Visitor:** drop the "Everywhere else, they watch. Here, they book." headline.
+6. **Visitor:** the pricing quiz drops its old-way block and asks only 3 questions.
+7. **`/vendor/claim` is renamed `/supplier/claim`**, with a forward from emailed links.
+8. **Guest:** "Try it again" on an expired Papic demo (this assumes public demos survive D-P3, which is still open).
+9. **Admin:** the dispute record is titled "Dispute"; the map is named "Screens map".
+10. **Batch 2, page 3** (owner's own pick, "as drawn"): it keeps "Your monogram" and "invitation site", which clash with `docs/brand.md`.
+
+The rest are small (button weight, one fold at a time, house wording for errors) and follow the house standard either way.
 
 ## Appendix A · Every pop-up, with its verdict (from the area passes; identical components grouped)
 

@@ -208,6 +208,7 @@ import {
   serpentineFlipPoses,
   serpentineFitProblem,
   serpentineGrowPoses,
+  serpentineIsWhole,
   turnToFit,
   turnsToFit,
   serpentinePiecesFor,
@@ -334,6 +335,7 @@ import {
   addDivider,
   addVenueDoor,
   doorIsShared,
+  freeDoorSpots,
   legacyDoorColumns,
   moveDivider,
   doorsClash,
@@ -352,6 +354,7 @@ import {
   venuePartZonesPct,
   venueRoomsOf,
   type VenuePartsState,
+  type VenueDoor,
   type VenueRooms,
 } from '@/lib/seat-plan-engine';
 import { SeatPlanPortal } from './seat-plan-slots';
@@ -3115,6 +3118,36 @@ export function SeatingEditor({
     if (!canEdit) return;
     const lockId = lock.lockId ?? '';
     const ids = Object.keys(nextRot);
+    /* 🐍 A SERPENTINE IS SAVED WHOLE OR NOT AT ALL (owner 6 Dec 2026, Cale-Ice: *"they do not link properly"* · *"why
+       does it intersect with itself?"*). Table 1 was saved with its four pieces turned 15° past the spots they stood
+       at — every joint open 0.6 m, and the next drop refused for hitting itself. Before a set's spots and angles are
+       written, the engine checks its pieces still meet end to end (`serpentineIsWhole`); a broken one is never saved —
+       the set goes back to where it was saved and says so. */
+    const members = ids.map((id) => tables.find((t) => t.table_id === id)).filter((t): t is EventTableRow => !!t);
+    if (venueScaled && members.length > 1 && members.every((t) => shapeHintFor(t.table_type) === 'serpentine')) {
+      const whole = serpentineIsWhole(
+        members.map((t) => ({
+          x: ((nextPos[t.table_id]?.x ?? Number(t.x_pos)) / 100) * roomM.w,
+          y: ((nextPos[t.table_id]?.y ?? Number(t.y_pos)) / 100) * roomM.d,
+          rot: nextRot[t.table_id] ?? rotationOf(t),
+          scale: M_PER_PX,
+        })),
+      );
+      if (!whole) {
+        setPositions((p) => {
+          const n = { ...p };
+          for (const t of members) n[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
+          return n;
+        });
+        setRotById((m) => {
+          const n = { ...m };
+          for (const t of members) delete n[t.table_id];
+          return n;
+        });
+        sayRefused('That turn would pull the serpentine’s pieces apart, so it was not saved. It is back where it was.');
+        return;
+      }
+    }
     startTransition(async () => {
       await runGated(async () => {
         for (const id of ids) {
@@ -4125,8 +4158,40 @@ export function SeatingEditor({
      could be selected but never moved there. Now it works like a table: tap it (it is selected, its dock opens), then drag
      it. An unpicked part still only takes the tap, so a pan or a pinch that starts on one still pans. Whether it may
      move at all is unchanged: the drag handlers still ask the step (Room) and the editing lock. */
+  /* 🛋 A PICKED FOYER IS EDITED WHERE IT IS (owner 6 Dec 2026: *"when foyer is picked, it should be editable on that
+     area"*). Picking the second room (its label) opens it: every part standing in it — a booth, a sign, the speakers, a
+     standing table, coffee table or chair, a door on its wall — drags at once, no pick first, in any step. It stays
+     open while what is picked is the foyer or a part in it; picking anything else, or nothing, closes it. */
+  const inFoyerAt = (x: number, y: number): boolean =>
+    cocktail.enabled && Math.abs(x - cocktail.x) <= cocktail.w / 2 && Math.abs(y - cocktail.y) <= cocktail.h / 2;
+  const standsInFoyer = (kind: MarkerKind, id: string | null): boolean => {
+    if (kind === 'booth') {
+      const b = booths.find((o) => o.booth_id === id);
+      return !!b && inFoyerAt(Number(b.x_pos), Number(b.y_pos));
+    }
+    if (kind === 'sign') {
+      const g = signs.find((o) => o.sign_id === id);
+      return !!g && inFoyerAt(Number(g.x_pos), Number(g.y_pos));
+    }
+    if (kind === 'speakers') return speakers.enabled && inFoyerAt(speakers.x, speakers.y);
+    if (kind === 'vpart') {
+      const v = vpSelOf(id);
+      if (!v) return false;
+      if (v.kind === 'door') return vparts.doors.some((o) => o.id === v.id && o.room === 'second');
+      const st = v.kind === 'standing' ? vparts.standing.find((o) => o.id === v.id) : v.kind === 'truss' ? vparts.trusses.find((o) => o.id === v.id) : undefined;
+      return !!st && inFoyerAt(st.x, st.y);
+    }
+    return false;
+  };
+  const [foyerOpen, setFoyerOpen] = useState(false);
+  useEffect(() => {
+    if (selMarker?.kind === 'cocktail') setFoyerOpen(true);
+    else if (!selMarker || !standsInFoyer(selMarker.kind, selMarker.id)) setFoyerOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of what is picked opens or closes it
+  }, [selMarker]);
+  const foyerHolds = (kind: MarkerKind, id: string | null): boolean => roomOnly && foyerOpen && standsInFoyer(kind, id);
   const partPress = (kind: MarkerKind, id: string | null = null): 'tap' | 'drag' =>
-    roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : press;
+    roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : foyerHolds(kind, id) ? 'drag' : press;
   const onTapDown =
     (kind: NonNullable<typeof tapRef.current>['kind'], id: string) => (e: React.PointerEvent) => {
       tapRef.current = { kind, id, sx: e.clientX, sy: e.clientY };
@@ -4221,7 +4286,7 @@ export function SeatingEditor({
   // Drag the floor-plan elements (same pointer model as a table hub).
   const onMarkerPointerDown =
     (kind: 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail') => (e: React.PointerEvent) => {
-      if (stepsOn && seatStep !== 'room') return; // the tap says where to go (runTap)
+      if (stepsOn && seatStep !== 'room' && !(kind === 'speakers' && foyerHolds('speakers', null))) return; // the tap says where to go (runTap)
       if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: floor-plan markers aren't draggable.
       if (pickedId) {
         // Don't seat onto a marker, and don't start a pan.
@@ -4246,7 +4311,7 @@ export function SeatingEditor({
   // Drag a vendor booth — same pointer model; it drops wherever it is let go, in the hall or the second room (owner
   // 6 Dec 2026 — no wall snap mid-drag, see the move handler).
   const onBoothPointerDown = (boothId: string) => (e: React.PointerEvent) => {
-    if (stepsOn && seatStep !== 'room') return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('booth', boothId)) return;
     if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: booths aren't draggable.
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -4262,7 +4327,7 @@ export function SeatingEditor({
   };
 
   const onSignPointerDown = (signId: string) => (e: React.PointerEvent) => {
-    if (stepsOn && seatStep !== 'room') return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('sign', signId)) return;
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -4829,7 +4894,11 @@ export function SeatingEditor({
         const p = inRooms({ loX, hiX: venueScaled && bsz ? 100 - loX : hi, loY, hiY: venueScaled && bsz ? 100 - loY : hi });
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
-        moveVpart(d.id, x, y);
+        /* 🚪 A FOYER PART MOVES IN THE FOYER (owner 6 Dec 2026: *"Still cannot move items in foyer"*). The standing tables
+           and a door on a foyer wall stand in the second room, below the hall (y past 100 %). The hall clamp (2–98 %)
+           pulled every step of theirs back into the hall, so they never moved; their clamp is the hall AND that room. */
+        const p = inRooms();
+        moveVpart(d.id, p.x, p.y);
       } else if (d.kind === 'sign') {
         const p = inRooms();
         setSigns((ss) => ss.map((s) => (s.sign_id === d.id ? { ...s, x_pos: p.x, y_pos: p.y } : s)));
@@ -5338,6 +5407,62 @@ export function SeatingEditor({
     if (hit) return showRejectDrop(hit, true);
     commitVparts(next);
   };
+  /* 🚇 A TUNNEL, FROM A DOOR OR ON OPEN WALL (owner 6 Dec 2026: *"on the door they can tap to link a tunnel or if there
+     are no doors add a tunnel on an open space"*).
+     · `doorId` — the door's own "Add tunnel": the tunnel leads to THAT door (a Service door becomes a Main door — guests
+       walk through it — and the plan says so).
+     · `null` — Add › Tunnel: a free Main door first; with none, a NEW door stands at the open spot on the hall's walls
+       with the most clear floor, and the tunnel leads to it — the door and the tunnel in one change (one Undo).
+     Either way the side and length are the longest clear floor in front of the door, up to the standard 6 m. */
+  const addTunnelAt = (doorId: string | null) => {
+    const cur = vpartsRef.current;
+    const rooms = vroomsNow();
+    const tunnelFor = (d: VenueDoor, doors: VenueDoor[]) => {
+      let best: VenuePartsState['tunnels'][number] | null = null;
+      for (const side of doorIsShared(rooms, d) ? (['out', 'in'] as const) : (['in'] as const)) {
+        const t = { id: newVpId('tunnel'), doorId: d.id, side, widthM: TUNNEL_M.standardWidth, lengthM: Math.min(TUNNEL_M.standardLength, tunnelMaxLengthM(rooms, d, { side })) };
+        while (t.lengthM >= TUNNEL_M.minLength && vpartsCoverTable({ ...cur, doors, tunnels: [...cur.tunnels, t] })) t.lengthM -= 0.5;
+        if (t.lengthM >= TUNNEL_M.minLength && (!best || t.lengthM > best.lengthM)) best = t;
+      }
+      return best;
+    };
+    const commitTunnel = (doors: VenueDoor[], t: VenuePartsState['tunnels'][number], words: string | null) => {
+      commitVparts({ ...cur, doors, tunnels: [...cur.tunnels, t] });
+      const short = t.lengthM < TUNNEL_M.standardLength ? `It starts ${t.lengthM} m long: that is the clear floor in front of that door.` : null;
+      const say = [words, short].filter(Boolean).join(' ');
+      if (say) setNotice(say);
+      return selectMarker('vpart', vpKey({ kind: 'tunnel', id: t.id }));
+    };
+    if (doorId) {
+      const d = cur.doors.find((x) => x.id === doorId);
+      if (!d) return;
+      const had = cur.tunnels.find((t) => t.doorId === d.id);
+      if (had) return selectMarker('vpart', vpKey({ kind: 'tunnel', id: had.id }));
+      const main: VenueDoor = d.kind === 'main' ? d : { ...d, kind: 'main' };
+      const doors = cur.doors.map((x) => (x.id === d.id ? main : x));
+      const t = tunnelFor(main, doors);
+      if (!t) return sayRefused('No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      return commitTunnel(doors, t, d.kind === 'main' ? null : 'It is a Main door now: guests walk through the tunnel to it.');
+    }
+    // The free Main door with the longest clear floor.
+    let best: VenuePartsState['tunnels'][number] | null = null;
+    for (const d of cur.doors) {
+      if (d.kind !== 'main' || cur.tunnels.some((t) => t.doorId === d.id)) continue;
+      const t = tunnelFor(d, cur.doors);
+      if (t && (!best || t.lengthM > best.lengthM)) best = t;
+    }
+    if (best) return commitTunnel(cur.doors, best, null);
+    // No free door: a new one on open wall, where the floor in front is clearest (the first full-length spot wins).
+    let pick: { door: VenueDoor; t: VenuePartsState['tunnels'][number] } | null = null;
+    for (const spot of freeDoorSpots(rooms, cur.doors, newVpId('door'))) {
+      const doors = [...cur.doors, spot];
+      const t = tunnelFor(spot, doors);
+      if (t && (!pick || t.lengthM > pick.t.lengthM)) pick = { door: spot, t };
+      if (pick && pick.t.lengthM >= TUNNEL_M.standardLength) break;
+    }
+    if (!pick) return sayRefused('No open wall with clear floor for a tunnel. Clear some floor beside a wall first.');
+    return commitTunnel([...cur.doors, pick.door], pick.t, 'A door was added for it on open wall: move it along the wall from the door’s bar.');
+  };
   const addVpart = (k: 'door' | 'divider' | 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss') => {
     const cur = vpartsRef.current;
     const rooms = vroomsNow();
@@ -5355,23 +5480,7 @@ export function SeatingEditor({
       setNotice('Section divider added. Name the sections in Room size.');
       return selectMarker('vpart', vpKey({ kind: 'divider', id }));
     }
-    if (k === 'tunnel') {
-      const free = cur.doors.filter((d) => d.kind === 'main' && !cur.tunnels.some((t) => t.doorId === d.id));
-      if (free.length === 0) return sayRefused('A tunnel leads to a Main door. Add a door first.');
-      // The door and side with the longest clear floor, up to the standard 6 m.
-      let best: VenuePartsState['tunnels'][number] | null = null;
-      for (const d of free) {
-        for (const side of doorIsShared(rooms, d) ? (['out', 'in'] as const) : (['in'] as const)) {
-          const t = { id: newVpId('tunnel'), doorId: d.id, side, widthM: TUNNEL_M.standardWidth, lengthM: Math.min(TUNNEL_M.standardLength, tunnelMaxLengthM(rooms, d, { side })) };
-          while (t.lengthM >= TUNNEL_M.minLength && vpartsCoverTable({ ...cur, tunnels: [...cur.tunnels, t] })) t.lengthM -= 0.5;
-          if (t.lengthM >= TUNNEL_M.minLength && (!best || t.lengthM > best.lengthM)) best = t;
-        }
-      }
-      if (!best) return sayRefused('No door has clear floor for a tunnel. Clear the floor in front of a Main door first.');
-      commitVparts({ ...cur, tunnels: [...cur.tunnels, best] });
-      if (best.lengthM < TUNNEL_M.standardLength) setNotice(`It starts ${best.lengthM} m long: that is the clear floor in front of that door.`);
-      return selectMarker('vpart', vpKey({ kind: 'tunnel', id: best.id }));
-    }
+    if (k === 'tunnel') return addTunnelAt(null);
     if (k === 'standing' || k === 'coffee' || k === 'chair') {
       // In the second room when there is one (the Foyer's high tables, its lounge), else the hall's middle; the first
       // free spot. A coffee table or a chair is the same part with its kind (`floorPieceOf`).
@@ -5453,7 +5562,7 @@ export function SeatingEditor({
   const onVpartPress = (sel: VenuePartSel) => (e: React.PointerEvent) => {
     const key = vpKey(sel);
     if (partPress('vpart', key) !== 'drag') return onTapDown('vpart', key)(e);
-    if (stepsOn && seatStep !== 'room') return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('vpart', key)) return;
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -7901,6 +8010,8 @@ export function SeatingEditor({
      Stage showed TWO ✕). That sheet names the piece in its own heading and owns the ✕ — so the dock drawn inside it
      draws neither its name row nor a second ✕. */
   const dockInSheet = inGuests && isPhone;
+  /* 🧰 A PICKED PART'S STEPS, for the slim thumb bar (`partBar`) — filled below when 2D is the room (`roomOnly`). */
+  let partBarParts = null as { glyph: React.ReactNode; name: string | undefined; panel: React.ReactNode; body: React.ReactNode } | null;
   const dockNode: React.ReactNode = (() => {
     if (dockPrimary === null) return null;
     // 🗺 2D is the room: a picked table's verbs are the slim thumb bar (`tableBar`), never a dock or a sheet over the map.
@@ -8193,31 +8304,37 @@ export function SeatingEditor({
     // ── Selected MARKER (§1.4) ──
     if (dockPrimary === 'marker' && selM) {
       const big = isPhone;
-      const actBtn = `inline-flex shrink-0 items-center gap-1 rounded-full border font-medium ${big ? 'h-11 px-3 text-sm' : 'h-11 px-3 text-sm'}`;
+    
       /* 📱 On a phone the marker's two steps are THE shared ActionButton — Done the filled step, as on the table's sheet
          (`PhoneTableDock`) — never a bare bordered box, which in the sheet's column read as a text field (owner 2026-10-29). */
+      /* 🧰 ONE BAR FOR EVERY SELECTED THING (owner 6 Dec 2026, on a booth's bar: *"look at the inconsistent toolbar of
+         the item selected"*). On a computer a part's last two steps are the TABLE's: a divider, then the quiet icon
+         Remove and the quiet icon Done (`!h-11 !w-11`) — never two bordered word-pills of their own size. */
       const removeBtn = big ? (
         <ActionButton tone="danger" icon={Trash2} label="Remove" onClick={removeSelectedMarker} />
       ) : (
-        <button type="button" onClick={removeSelectedMarker} className={`${actBtn} border-danger-300 text-danger-600 hover:bg-danger-50`}>
-          <Trash2 className="h-4 w-4" /> Remove
-        </button>
+        <>
+          <span className="mx-0.5 ml-auto h-6 w-px shrink-0 bg-ink/15" />
+          <ActionButton tone="danger" quiet iconOnly icon={Trash2} label="Remove" onClick={removeSelectedMarker} className="!h-11 !w-11 shrink-0" data-seat-part-remove="" />
+        </>
       );
       const doneBtn = big ? (
         <span className="ml-auto inline-flex">
           <ActionButton tone="brand" main icon={Check} label="Done" onClick={clearSelection} />
         </span>
       ) : (
-        <button type="button" onClick={clearSelection} aria-label="Done" className={`${actBtn} border-ink/15 text-ink/70 hover:bg-ink/5`}>
-          Done
-        </button>
+        <>
+          {/* The stage has no Remove: its Done still stands behind the divider. */}
+          {selM.kind === 'stage' ? <span className="mx-0.5 ml-auto h-6 w-px shrink-0 bg-ink/15" /> : null}
+          <ActionButton tone="neutral" quiet iconOnly icon={X} label="Done" onClick={clearSelection} className="!h-11 !w-11 shrink-0" data-seat-part-done="" />
+        </>
       );
       const seg = (opts: { key: string; label: string; active: boolean; onClick: () => void }[], label: string) => (
-        /* The app's ONE pill selector (owner 2026-10-08) — at the dock's own height: 44 px on a phone, 32 px beside
-           the desktop dock's 32-px buttons. */
+        /* The app's ONE pill selector (owner 2026-10-08) — at its own height, the same on a phone and a computer, beside
+           the bar's 44-px steppers and buttons (a 26-px squeeze here made it the one short thing in the bar). */
         <PillTrack role="group" aria-label={label} className="shrink-0">
           {opts.map((o) => (
-            <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} className={big ? '' : '!min-h-[26px]'}>
+            <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active}>
               {o.label}
             </PillButton>
           ))}
@@ -8247,7 +8364,7 @@ export function SeatingEditor({
         );
         // 🏪 A booked supplier's booth, selected while the Room step is edited: their card is one press from here.
         const cardBtn = roomOnly && boothHasSupplier(b) ? (
-          <ActionButton tone="neutral" icon={Store} label="Supplier" onClick={() => setBoothCardId(b.booth_id)} data-seat-booth-card="" />
+          <ActionButton tone="neutral" icon={Store} label="Supplier" quiet={!big} iconOnly={!big} className={big ? undefined : '!h-11 !w-11 shrink-0'} onClick={() => setBoothCardId(b.booth_id)} data-seat-booth-card="" />
         ) : null;
         const boothRound = b.shape === 'round';
         const setBoothShape = (shape: 'rect' | 'round') => {
@@ -8287,6 +8404,7 @@ export function SeatingEditor({
               onChange={changeVparts}
               onRefuse={sayRefused}
               onAddStanding={addStandingBeside}
+              onAddTunnel={addTunnelAt}
             />
             {removeBtn}
             {doneBtn}
@@ -8459,6 +8577,13 @@ export function SeatingEditor({
         );
       }
 
+      /* 🗺 2D is the room: a picked part's steps are the TABLE's slim thumb bar (`partBar`), never a pill floating over
+         the plan (owner 6 Dec 2026: *"look at the inconsistent toolbar of the item selected"* — a table got the card
+         under the plan, a booth a pill whose steps ran out of it and a supplier list lying on the tables). */
+      if (roomOnly) {
+        partBarParts = { glyph, name, panel, body: mBody };
+        return null;
+      }
       return (
         <ContextDock
           variant={isPhone ? sheetVariant : 'dock'}
@@ -10593,6 +10718,29 @@ export function SeatingEditor({
         );
       })()
     : null;
+  /* 🧰 THE PICKED PART'S BAR — the table bar's own card (cream, rounded-2xl, shadow, one wrapping row), so a booth, the
+     dance floor, a sign or the stage reads like a table: its name, its steps, then Remove and Done at the row's end. A
+     part's picker (a booth's supplier list) rides INSIDE the card above the row, scrolling in its own height — never
+     floated over the plan with no ground. */
+  const partBar = partBarParts
+    ? (() => {
+        const pb = partBarParts;
+        return (
+          <div data-seat-part-bar="" className="pointer-events-auto flex min-w-0 flex-col gap-1.5 rounded-2xl bg-cream px-1 py-1.5 shadow-lg">
+            {pb.panel ? <div className="max-h-[40vh] overflow-y-auto [&>*:first-child]:border-t-0">{pb.panel}</div> : null}
+            <div className={`flex min-w-0 flex-wrap items-center gap-1.5 ${pb.panel ? 'border-t border-ink/10 pt-1.5' : ''}`}>
+              {pb.glyph !== undefined || pb.name !== undefined ? (
+                <span className="ml-1 flex min-w-0 max-w-[10rem] shrink items-center gap-1 text-ink/70">
+                  {pb.glyph}
+                  {pb.name !== undefined ? <span className="min-w-0 truncate text-xs font-medium">{pb.name}</span> : null}
+                </span>
+              ) : null}
+              {pb.body}
+            </div>
+          </div>
+        );
+      })()
+    : null;
   /* 🏪 The supplier card a 2D booth opens — the 3D walk's own, inspect-only (no walker here), "View" (they booked them). */
   const boothCardRow = roomOnly && boothCardId ? booths.find((b) => b.booth_id === boothCardId) ?? null : null;
   const boothCard = roomOnly ? (
@@ -10602,7 +10750,7 @@ export function SeatingEditor({
      room · Empty" — the words that replace the top row's sofa / person / target icons on 2D. It reserves its own height
      like everything else over the thumb row. The zoom is in the thumb row now, so the line runs to the right edge.
      🏪 "Supplier spots · N" ends it when the floor has any: its list is who is where, and a pick names that chip. */
-  const floorSpots = supplierSpots(booths);
+  const floorSpots = supplierSpots(booths, venueScaled ? roomM : undefined);
   const seatLegend =
     roomOnly && tables.length > 0 && !addingTable ? (
       <OverThumbRow mark="legend">
@@ -10631,7 +10779,7 @@ export function SeatingEditor({
   /* ✋ Over the thumb row: the picked seat's or table's bar — or, with neither picked, the people still to seat (the tray
      under the floor, `seatTray`, Guests › Seats › 2D on a phone). */
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
-  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : tableBar ?? startCard ?? seatTray);
+  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : tableBar ?? partBar ?? startCard ?? seatTray);
   const seatThumb =
     lens && lens.slot
       ? createPortal(
@@ -12561,8 +12709,37 @@ export function SeatingEditor({
             const z = zoomRef.current;
             const cx = (pos.x / 100) * rect.width * z + panRef.current.x;
             const cy = (pos.y / 100) * rect.height * z + panRef.current.y;
+            /* 🪧 THE CARD STANDS CLEAR OF THE TABLE (owner 6 Dec 2026, a 4-piece serpentine: *"the black part
+               intersects"*). It sat 6 px over the ONE piece tapped, so on a joined set it covered the other pieces, their
+               chairs and the turn dot. It now stands over the whole set — each piece's TURNED height, chairs included —
+               and over the turn dot when that shows; with no room above, it hangs under the set instead. */
+            const ppmZ = (metricPpm ? M_PER_PX * metricPpm : 1) * z;
+            let unitTop = Infinity;
+            let unitBottom = -Infinity;
+            let unitX = 0;
+            let unitN = 0;
+            for (const id of groupMemberIds(st.table_id)) {
+              const mt = tables.find((t) => t.table_id === id);
+              const mp = positions[id];
+              if (!mt || !mp) continue;
+              const g = rowGeometry(mt);
+              const th = (rotationOf(mt) * Math.PI) / 180;
+              const hy = metricPpm ? (Math.abs((g.box.w / 2) * Math.sin(th)) + Math.abs((g.box.h / 2) * Math.cos(th))) * ppmZ : 20;
+              const my = (mp.y / 100) * rect.height * z + panRef.current.y;
+              unitTop = Math.min(unitTop, my - hy);
+              unitBottom = Math.max(unitBottom, my + hy);
+              unitX += (mp.x / 100) * rect.width * z + panRef.current.x;
+              unitN += 1;
+            }
+            if (!unitN) return null;
+            const cardX = unitX / unitN;
+            // The turn dot (a 44 px press, 30 px over the tapped piece) shows where the plan can be edited.
+            const dotShows = canEdit && (!isPhone || (stepsOn && seatStep === 'tables'));
             const geo = rowGeometry(st);
-            const half = metricPpm ? M_PER_PX * metricPpm * (geo.box.h / 2) * z : 20;
+            const dotTop = cy - (geo.box.h / 2) * ppmZ - 30 - 22;
+            const above = Math.min(unitTop, dotShows ? dotTop : unitTop) - 6;
+            const below = unitBottom + 6;
+            const flip = above < 110 && below + 110 < rect.height;
             const { occ, cap } = tipSeatsOf(st);
             const who = occ.flatMap((g) => (g ? [g.name.trim().split(/\s+/)[0] ?? g.name] : []));
             const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === st.table_id));
@@ -12576,8 +12753,9 @@ export function SeatingEditor({
                   onSelectView('list');
                 }}
                 aria-label={`${nameOf(st)}, ${formatCount(who.length)} of ${formatCount(cap)} seated — open this table`}
-                className="sn-press absolute z-[32] flex min-h-11 max-w-[min(260px,70vw)] -translate-x-1/2 -translate-y-full items-center gap-2 rounded-xl bg-ink px-3 py-1.5 text-left text-cream shadow-lg"
-                style={{ left: cx, top: cy - half - 6 }}
+                data-plan-table-names-at={flip ? 'below' : 'above'}
+                className={`sn-press absolute z-[32] flex min-h-11 max-w-[min(260px,70vw)] -translate-x-1/2 ${flip ? '' : '-translate-y-full'} items-center gap-2 rounded-xl bg-ink px-3 py-1.5 text-left text-cream shadow-lg`}
+                style={{ left: Math.max(10, Math.min(rect.width - 10, cardX)), top: flip ? below : above }}
               >
                 <span className="min-w-0 flex-1">
                   <b className="block text-[13px] font-semibold leading-tight">

@@ -97,7 +97,7 @@ const ticket = (p) =>
   `<div class="col-g ctr">${lab('Your ticket')}<div style="display:flex;gap:14px;align-items:center;text-align:left"><div class="ph" style="width:84px;height:112px;flex:none"><span class="pl">ticket</span></div><div><div class="hserif" style="font-size:19px">${p.name}</div><div class="q" style="font-size:14px">Show this at the door.</div></div></div><div class="rowf" style="justify-content:center">${btn('Save my ticket', { icon: 'download' })}${btn('Copy link', { icon: 'copy' })}</div></div>`;
 const seat = (p) =>
   part('Your table', p.table, `${p.seat} · with ${p.mates} and ${slot('n more', 'sampleSeat().tablemates · lib/sample-event/hub.ts')}`) +
-  `<div class="ph" style="height:132px"><span class="pl">The seat plan · your table marked YOU</span></div>`;
+  `<div class="ph" style="height:110px"><span class="pl">The seat plan · your table marked YOU</span></div>`;
 
 const hubMe = (p) =>
   hub({
@@ -124,7 +124,7 @@ const DAY_ONLY = [
   ['The reveal', 'The couple’s opening, the moment the day begins.', 'Reveal · Event Pro'],
 ];
 const dayOnly = rows(
-  DAY_ONLY.map(([t, s, pro]) => row({ t: pro ? `${t} ${st(pro, 'acc')}` : t, s: wrap(s), e: '<span style="display:block;width:76px">Opens on the wedding day</span>' })),
+  DAY_ONLY.map(([t, s, pro]) => row({ t: pro ? `${t} ${st(pro, 'acc')}` : t, s: wrap(s), e: '<span style="display:block;width:100px">Opens on the wedding day</span>' })),
 );
 const hubHome = () =>
   hub({
@@ -137,7 +137,6 @@ const hubDetails = () =>
   hub({
     on: 'Details',
     body: [
-      MARK(),
       '<div class="lab">The program</div>',
       rows(
         row({ t: 'Ceremony', s: wrap(`${CEREMONY.place} · starts with The Wedding March`), eb: CEREMONY.at }),
@@ -148,7 +147,7 @@ const hubDetails = () =>
       rows(
         row({ t: 'Principal Sponsors', s: wrap('Eduardo Reyes · Corazon Reyes · Ramon Aquino · Teresita Aquino') }),
         row({ t: 'Best Man · Maid of Honor', s: 'Daniel Ramos · Ana Santos' }),
-        row({ t: slot('n more groups', 'sampleMarch() · in walking order'), s: 'Secondary sponsors, bridesmaids and groomsmen, bearers, flower girl' , chev: true }),
+        row({ t: slot('n more groups', 'sampleMarch() · in walking order'), s: wrap('Secondary sponsors, bridesmaids and groomsmen, bearers, flower girl'), chev: true }),
       ),
       '<div class="lab">Dress code</div>',
       `<div class="card pad col-g" style="gap:8px"><div class="h3">Garden formal in ivory, blush and plum</div><div class="chips"><span class="chip">Ivory</span><span class="chip">Blush</span><span class="chip">Plum</span><span class="chip">Gold</span></div></div>`,
@@ -231,9 +230,9 @@ export const screens = [
     frames: [
       { label: 'The bride’s cousin · Home', size: 'p390', fam: 'hub', fn: hubHome },
       { label: 'The bride’s cousin · Details', size: 'p390', fam: 'hub', fn: hubDetails },
-      { label: 'The bride’s cousin · Me', size: 'p390', fam: 'hub', h: 900, fn: () => hubMe(COUSIN) },
-      { label: 'The bride’s sister · Me', size: 'p390', fam: 'hub', h: 900, fn: () => hubMe(SISTER) },
-      { label: 'The bride’s cousin · Home · desktop', size: 'd1280', fam: 'hub', fn: hubHome },
+      { label: 'The bride’s cousin · Me', size: 'p390', fam: 'hub', h: 1040, fn: () => hubMe(COUSIN) },
+      { label: 'The bride’s sister · Me', size: 'p390', fam: 'hub', h: 1040, fn: () => hubMe(SISTER) },
+      { label: 'The bride’s cousin · Home · desktop', size: 'd1280', fam: 'hub', h: 800, fn: hubHome },
     ],
     kept: [
       'Every part the page mounts today, drawn by the shipped Hub parts: the greeting, the ticket, Your role · What to wear · Arrive by · Coming with you, Your table with the seat plan, The program, The entourage in march order, Dress code, and The Day.',

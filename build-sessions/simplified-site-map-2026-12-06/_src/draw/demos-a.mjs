@@ -12,7 +12,7 @@ const TTL = () => slot('20 minutes', 'DEMO_SESSION_TTL_MINUTES in lib/demo-sessi
 // ───────── local pieces (house classes only) ─────────
 const main = (word, icon) => btn(word, { rank: 'main', cls: 'web', icon });
 const quiet = (word) => `<p class="q">${word}</p>`;
-const off = (html) => `<div style="opacity:.5;display:flex;flex-direction:column">${html}</div>`;
+const off = (html) => `<div style="opacity:.6;display:flex;flex-direction:column">${html}</div>`;
 
 // A stand-in QR code. A code stays dark on white in both modes so a phone can read it.
 const qr = (seed) => {
@@ -40,6 +40,8 @@ const lookRow = (on = 'Orig') =>
   `<div class="chips" style="justify-content:center;flex-wrap:nowrap;gap:6px">${LOOKS.map((l) => `<span class="chip" style="padding:0 10px${l === on ? ';background:var(--ink);color:var(--page);font-weight:600' : ''}">${l}</span>`).join('')}</div>`;
 const shot = (who, h = 96) => `<div class="ph photo" style="height:${h}px"><span class="pl">${who}</span></div>`;
 const wall = (cols, ...who) => `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:8px">${who.map((w) => shot(w)).join('')}</div>`;
+// In the pop-up the names sit under each photo (shipped figcaption).
+const wallCap = (...who) => `<div style="display:grid;grid-template-columns:repeat(${who.length},1fr);gap:8px">${who.map((w) => `<div><div class="ph photo" style="height:84px"></div><div class="q" style="font-size:11px;text-align:center;margin-top:4px">${w}</div></div>`).join('')}</div>`;
 
 // ───────── record 1 · the page (/papic/try) ─────────
 const tryTop = (dark) =>
@@ -52,7 +54,7 @@ const scanBlock = ({ live }) =>
       : pair(pageCode('You', 7, 'Ready to scan', false), pageCode('A friend', 31, 'Ready to scan', false))
   }${lookRow()}<p class="q" style="text-align:center">Clean &amp; true — a touch more pop</p>${
     live
-      ? `${wall(4, 'You · A friend', 'A friend', 'You')}<p class="q">${LEFT()}</p>`
+      ? `${wall(4, 'You · A friend', 'A friend', 'You', 'You · A friend')}<p class="q">${LEFT()}</p>`
       : quiet(`These codes are new every time this page loads. They expire in ${TTL()}.`)
   }${KEPT_LINE}</div>`;
 const tryPage = (dark, { live = false, overlay = '' } = {}) =>
@@ -72,7 +74,7 @@ const popUp = ({ live }) =>
       quiet('Scan one code each. No app, no sign-up, just your phone’s camera.'),
       live ? pair(popCode('You', 7, true), popCode('A friend', 31, true)) : pair(popCode('You', 7, false), popCode('A friend', 31, false)),
       live
-        ? `${lookRow()}${wall(3, 'You · Your friend', 'Your friend', 'You')}<p class="fine">${LEFT()} The style you pick here bakes into their saves.</p>`
+        ? `${lookRow()}${wallCap('You · Your friend', 'Your friend', 'You')}<p class="fine">${LEFT()} The style you pick here bakes into their saves.</p>`
         : `<p class="fine">This code refreshes every time you open this demo. It expires in ${TTL()}.</p>`,
     ].join(''),
   });
@@ -103,7 +105,7 @@ const iosSheet = (dark) => {
   const r = (word, icon, on = false) =>
     `<div style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;${on ? `font-weight:700;border-radius:12px;box-shadow:inset 0 0 0 2px ${c.ink}` : ''}"><span style="flex:1">${word}</span>${on ? `<span style="font-size:12px;font-weight:500;color:${c.q}">tap once</span>` : ''}${ic(icon, 20)}</div>`;
   const hair = `<div style="height:1px;background:${c.line};margin-left:16px"></div>`;
-  return `<div style="position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;background:rgb(0 0 0/.34)"><div style="align-self:center;margin-bottom:8px"><span class="kt" style="background:${c.bg};color:${c.ink};border-color:${c.line}">The phone’s own share sheet · not Setnayan</span></div><div style="background:${c.bg};color:${c.ink};border-radius:14px 14px 0 0;padding:8px 16px 28px;display:flex;flex-direction:column;gap:12px;font:15px/1.3 system-ui,-apple-system,sans-serif"><div style="width:36px;height:5px;border-radius:9px;background:${c.line};margin:0 auto"></div><div style="display:flex;align-items:center;gap:12px"><div style="flex:none;width:44px;height:44px;border-radius:8px;background:${c.row}"></div><div style="flex:1;min-width:0"><div style="font-weight:600">papic-demo-orig</div><div style="font-size:13px;color:${c.q}">JPEG Image</div></div>${ic('x', 20)}</div><div style="background:${c.row};border-radius:12px">${r('Copy', 'copy')}${hair}${r('Save Image', 'download', true)}${hair}${r('Save to Files', 'folder')}</div></div></div>`;
+  return `<div style="position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;background:rgb(0 0 0/.2)"><div style="align-self:center;margin-bottom:8px"><span class="kt" style="background:${c.bg};color:${c.ink};border-color:${c.line}">The phone’s own share sheet · not Setnayan</span></div><div style="background:${c.bg};color:${c.ink};border-radius:14px 14px 0 0;padding:8px 16px 28px;display:flex;flex-direction:column;gap:12px;font:15px/1.3 system-ui,-apple-system,sans-serif"><div style="width:36px;height:5px;border-radius:9px;background:${c.line};margin:0 auto"></div><div style="display:flex;align-items:center;gap:12px"><div style="flex:none;width:44px;height:44px;border-radius:8px;background:${c.row}"></div><div style="flex:1;min-width:0"><div style="font-weight:600">papic-demo-orig</div><div style="font-size:13px;color:${c.q}">JPEG Image</div></div>${ic('x', 20)}</div><div style="background:${c.row};border-radius:12px">${r('Copy', 'copy')}${hair}${r('Save Image', 'download', true)}${hair}${r('Save to Files', 'folder')}</div></div></div>`;
 };
 
 export const screens = [
@@ -112,10 +114,10 @@ export const screens = [
     url: '/papic/try',
     name: 'Try Papic with a friend',
     frames: [
-      { label: 'The page today · both phones in', size: 'd1280', h: 840, fn: (dark) => tryPage(dark, { live: true }) },
-      { label: 'The page today · on a phone', size: 'p390', h: 880, fn: (dark) => tryPage(dark) },
-      { label: 'The pop-up piece · both phones in (no page opens it today)', size: 'd1280', h: 840, fn: (dark) => tryPage(dark, { overlay: popUp({ live: true }) }) },
-      { label: 'The pop-up piece · on a phone, just opened', size: 'p390', h: 880, fn: (dark) => tryPage(dark, { overlay: popUp({ live: false }) }) },
+      { label: 'The page today · both phones in', size: 'd1280', fn: (dark) => tryPage(dark, { live: true }) },
+      { label: 'The page today · on a phone', size: 'p390', h: 830, fn: (dark) => tryPage(dark) },
+      { label: 'The pop-up piece · both phones in (no page opens it today)', size: 'd1280', fn: (dark) => tryPage(dark, { overlay: popUp({ live: true }) }) },
+      { label: 'The pop-up piece · on a phone, just opened', size: 'p390', h: 830, fn: (dark) => tryPage(dark, { overlay: popUp({ live: false }) }) },
     ],
     kept: [
       'What this address shows today: the two codes ON the page (PapicScan), with no button and no pop-up. /papic mounts the same block. Owner, 29 Aug: "we do not want the buttons on this page", "QR codes should be ready for scan".',
@@ -162,7 +164,7 @@ export const screens = [
       {
         label: '1 · Consent',
         size: 'p390',
-        h: 600,
+        h: 520,
         fn: () =>
           leg({
             top: `${ic('shield-check', 28)}${h1('Turn your phone into a camera')}${lede('A live demo of Setnayan Papic. No sign-up, no real event.')}`,
@@ -178,7 +180,7 @@ export const screens = [
       {
         label: '2 · Register your face',
         size: 'p390',
-        h: 660,
+        h: 610,
         fn: () =>
           leg({
             top: `${h1('Look at the camera')}${lede('Your face is registered for this demo only. It is never saved.')}`,
@@ -189,6 +191,7 @@ export const screens = [
       {
         label: '3 · Shoot',
         size: 'p390',
+        h: 690,
         fn: () =>
           leg({
             top: shootTop(LEFT()),
@@ -199,6 +202,7 @@ export const screens = [
       {
         label: '4 · Saved to the phone (Android, desktop: downloaded at once)',
         size: 'p390',
+        h: 700,
         fn: () =>
           leg({
             top: shootTop(LEFT()),
@@ -210,6 +214,7 @@ export const screens = [
       {
         label: '5 · iPhone: the phone’s own sheet, tap "Save Image" once',
         size: 'p390',
+        h: 700,
         fn: (dark) =>
           leg({
             top: shootTop(LEFT(), 'On iPhone, tap “Save Image” once.'),
@@ -221,6 +226,7 @@ export const screens = [
       {
         label: '6 · Credits used up',
         size: 'p390',
+        h: 730,
         fn: () =>
           leg({
             top: shootTop(`<span class="q" style="font-weight:600;white-space:nowrap">Demo roll used up</span>`),
@@ -231,6 +237,7 @@ export const screens = [
       {
         label: '7 · A save that failed',
         size: 'p390',
+        h: 690,
         fn: () =>
           leg({
             top: shootTop(LEFT()),

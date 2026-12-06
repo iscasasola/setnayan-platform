@@ -336,7 +336,7 @@ import {
   DANCE_HEIGHT_M,
   sectionBounds,
   roomRectOf,
-  STANDING_TABLE_M,
+  floorPieceOf,
   TRUSS_STANDARD_M,
   TUNNEL_M,
   tunnelMaxLengthM,
@@ -383,6 +383,13 @@ const CARD_LOOK_STORE = 'seating:card-look';
 const SLIDE_MAX_M = 1.5;
 /** 🪑 A serpentine piece is checked for room at its fullest (6 chairs, both sides), so a later seat never crowds it. */
 const SERPENTINE_FIT_CAP = 6;
+/** 👁 How light a thing outside the step's focus is drawn (Room · Tables · People — owner 6 Dec 2026). */
+const STEP_FADE = 0.35;
+/** The same lightness for every room part at once — one class on the world layer, so no part can be missed: the
+ *  editor's own parts carry `data-room-part`; the six venue parts carry `data-venue-part` on their presses, and the
+ *  pieces drawn BESIDE a press (a standing table's disc, a door's bar on the wall, a section's name) their own marks. */
+const ROOM_PARTS_FADED =
+  '[&_[data-room-part]]:opacity-[0.35] [&_[data-venue-part]]:opacity-[0.35] [&_[data-venue-standing]]:opacity-[0.35] [&_[data-venue-door-bar]]:opacity-[0.35] [&_[data-venue-section]]:opacity-[0.35]';
 
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
@@ -614,8 +621,12 @@ function layoutRectOf(el: HTMLElement, ref: HTMLElement = el): { left: number; t
  * cocktail room belong to an event. */
 const VENUE_ADD_KINDS: ReadonlySet<string> = new Set(['table', 'entrance', 'service']);
 /** 🏛 The Room step's rows for the six venue parts (drawing 5 Dec: "In the room" then "On the walls"). */
-const VENUE_PART_ROWS: ReadonlyArray<{ key: 'standing' | 'tunnel' | 'truss' | 'door' | 'divider'; label: string }> = [
+const VENUE_PART_ROWS: ReadonlyArray<{ key: 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss' | 'door' | 'divider'; label: string }> = [
   { key: 'standing', label: 'Standing table' },
+  // 🛋 Owner 6 Dec 2026 ("allow to add … chairs, stand tables, coffee table (for hotels)" → the couple's seat plan,
+  // Room step): the same free-standing part as a standing table, another kind (`FLOOR_PIECES`). Never a seat.
+  { key: 'coffee', label: 'Coffee table' },
+  { key: 'chair', label: 'Chair' },
   { key: 'tunnel', label: 'Tunnel' },
   { key: 'truss', label: 'Truss · ceiling design' },
   { key: 'door', label: 'Door' },
@@ -3251,6 +3262,29 @@ export function SeatingEditor({
     });
     return serpentineFitProblem(mine, others, zonesFor(rect), gapPxNow(), venueScaled ? rect : null);
   };
+  /* 💾 A SET'S UNSAVED SPOTS GO WITH ITS CHANGE (owner 6 Dec 2026, Cale-Ice Table 3: *"Serpentine not growing
+     correctly"*). A drag is kept until Save, but a seat change grows a serpentine off where its pieces are DRAWN and saves
+     the new piece at once — so a serpentine dragged into the open and then grown saved its new piece off the unsaved spot,
+     the refresh put the old piece back where it was saved, and the new one stood 5 m away. The members moved but not yet
+     saved are written first, in the same press, so the change and the spots it was worked out from land together. */
+  const unsavedSpotsOf = (members: ReadonlyArray<EventTableRow>) =>
+    members
+      .filter((m) => dirty.has(m.table_id) && positions[m.table_id])
+      .map((m) => ({ tableId: m.table_id, xPct: positions[m.table_id]!.x, yPct: positions[m.table_id]!.y, rotationDeg: Math.round(rotationOf(m)) }));
+  const saveSpotsFirst = async (batch: ReturnType<typeof unsavedSpotsOf>): Promise<boolean> => {
+    if (batch.length === 0) return true;
+    const fw = new FormData();
+    fw.set('event_id', eventId);
+    fw.set('lock_id', lock.lockId ?? '');
+    fw.set('poses', JSON.stringify(batch));
+    if ((await runGated(() => commitWeld(fw))) === null) return false;
+    setDirty((d) => {
+      const n = new Set(d);
+      batch.forEach((b) => n.delete(b.tableId));
+      return n;
+    });
+    return true;
+  };
   const resizeUnit = (u: TableDisplayUnit, total: number, opts: { newcomers?: string[]; sides?: SerpentineSides; undoable?: boolean } = {}) => {
     if (!canEdit) return;
     const kind = unitKindOf(u.members);
@@ -3295,8 +3329,10 @@ export function SeatingEditor({
     if (kind === 'serpentine') fd.set('serpentine_sides', sides);
     if (opts.newcomers?.length) fd.set('seat_guest_ids', JSON.stringify(opts.newcomers));
     const name = u.label;
+    const unsaved = unsavedSpotsOf(ordered);
     startTransition(async () => {
       applyUnitSeatsOpt({ key: u.key, seats: total });
+      if (!(await saveSpotsFirst(unsaved))) return;
       const res = await runGated(() => updateTableType(fd));
       if (!res) return;
       if (saidLocked(res)) return;
@@ -3349,12 +3385,16 @@ export function SeatingEditor({
       sayRefused(problem);
       return;
     }
-    const batch = ordered.slice(1).map((m, i) => ({
-      tableId: m.table_id,
-      xPct: (next[i + 1]!.x / rect.width) * 100,
-      yPct: (next[i + 1]!.y / rect.height) * 100,
-      rotationDeg: Math.round(next[i + 1]!.rot),
-    }));
+    const batch = [
+      // the first piece stays where it is drawn: if that spot is not saved yet, it is written with the rest
+      ...unsavedSpotsOf(ordered.slice(0, 1)),
+      ...ordered.slice(1).map((m, i) => ({
+        tableId: m.table_id,
+        xPct: (next[i + 1]!.x / rect.width) * 100,
+        yPct: (next[i + 1]!.y / rect.height) * 100,
+        rotationDeg: Math.round(next[i + 1]!.rot),
+      })),
+    ];
     setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
     setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
     const fw = new FormData();
@@ -3914,7 +3954,10 @@ export function SeatingEditor({
       const placed: Record<string, LocalPos> = {};
       tables.forEach((t) => {
         if (t.x_pos !== null && t.y_pos !== null) {
-          placed[t.table_id] = relaid[t.table_id] ?? { x: Number(t.x_pos), y: Number(t.y_pos) };
+          // 💾 A table moved but not saved yet keeps the spot it is drawn at: a refresh (any other change saving) put it
+          // back where it was saved while it still counted as unsaved, and a serpentine grown off it came apart (6 Dec 2026).
+          const kept = dirty.has(t.table_id) ? prev[t.table_id] : undefined;
+          placed[t.table_id] = kept ?? relaid[t.table_id] ?? { x: Number(t.x_pos), y: Number(t.y_pos) };
         }
       });
       tables.forEach((t, i) => {
@@ -4002,6 +4045,13 @@ export function SeatingEditor({
      tap on a table SELECTS it and the PICKED table drags — on a phone too (the 2026-10-01 "no drag on a phone" stays for
      everything else: an unpicked table, the elements, the booths). Any other press still pans. */
   const tablePress = (t: EventTableRow): 'tap' | 'drag' => (roomOnly && highlightId === t.table_id ? 'drag' : press);
+  /* 📱 …AND THE PICKED ROOM PART (owner 6 Dec 2026, on his phone in the Room step: *"Room elements still
+     undraggable"*). A part was tap-only on a phone, so the stage, the dance floor, a booth, a standing table or the truss
+     could be selected but never moved there. Now it works like a table: tap it (it is selected, its dock opens), then drag
+     it. An unpicked part still only takes the tap, so a pan or a pinch that starts on one still pans. Whether it may
+     move at all is unchanged: the drag handlers still ask the step (Room) and the editing lock. */
+  const partPress = (kind: MarkerKind, id: string | null = null): 'tap' | 'drag' =>
+    roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : press;
   const onTapDown =
     (kind: NonNullable<typeof tapRef.current>['kind'], id: string) => (e: React.PointerEvent) => {
       tapRef.current = { kind, id, sx: e.clientX, sy: e.clientY };
@@ -4118,9 +4168,8 @@ export function SeatingEditor({
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     };
 
-  // Drag a vendor booth — same pointer model, but the move handler runs the
-  // hardcoded perimeter snap (clampBoothToPerimeter) on every frame, so a
-  // booth can only travel along the legal wall band.
+  // Drag a vendor booth — same pointer model; it drops wherever it is let go, in the hall or the second room (owner
+  // 6 Dec 2026 — no wall snap mid-drag, see the move handler).
   const onBoothPointerDown = (boothId: string) => (e: React.PointerEvent) => {
     if (stepsOn && seatStep !== 'room') return;
     if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: booths aren't draggable.
@@ -4583,22 +4632,20 @@ export function SeatingEditor({
       } else if (d.kind === 'speakers') {
         setSpeakers((sp) => ({ ...sp, x, y }));
       } else if (d.kind === 'booth') {
-        // In a SIZED room the perimeter rules run live: snap to the nearest
-        // legal wall position, clear of the stage wall, door corridors and
-        // other booths. In a FREE venue (garden / open field) there are no
-        // walls to hug — the booth drops wherever it's dragged (board-clamped,
-        // like a table). Owner-directed 2026-06-13.
-        // Inside the cocktail room a booth places FREELY (it's a no-wall second
-        // room); elsewhere in a sized venue it snaps to the reception perimeter.
-        const p =
-          venueScaled && !inCocktail(x, y)
-            ? clampBoothToPerimeter(
-                x,
-                y,
-                boothFp(),
-                booths.filter((b) => b.booth_id !== d.id).map((b) => ({ x: b.x_pos, y: b.y_pos })),
-              )
-            : { x, y };
+        /* 🏪 A ROOM PART DRAGS ANYWHERE (owner 6 Dec 2026: *"the room elements should drag anywhere, not just walls"*).
+           It used to snap to the reception's wall band on every frame (`clampBoothToPerimeter`, owner 2026-06-13), so a
+           quartet, a mobile bar or a cake table in the middle of the hall jumped back to a wall the moment it moved. It
+           now drops where it is let go, inside the board, in a sized room as in a free one. A NEW part still starts on a
+           wall (`addBooth`) and Auto arrange still re-anchors (both use the clamp); only the hand decides mid-room. */
+        // The board clamp above stops at the hall (2–98 %); a part may also stand in the second room, which can sit
+        // OUTSIDE the hall (a foyer below it), so its box widens the clamp for booths only.
+        const rawX = (((sx - panRef.current.x) / zoomRef.current) / rect.width) * 100;
+        const rawY = (((sy - panRef.current.y) / zoomRef.current) / rect.height) * 100;
+        const c = cocktail.enabled ? cocktail : null;
+        const p = {
+          x: Math.max(c ? Math.min(lo, c.x - c.w / 2) : lo, Math.min(c ? Math.max(hi, c.x + c.w / 2) : hi, rawX)),
+          y: Math.max(c ? Math.min(lo, c.y - c.h / 2) : lo, Math.min(c ? Math.max(hi, c.y + c.h / 2) : hi, rawY)),
+        };
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
         moveVpart(d.id, x, y);
@@ -5039,7 +5086,8 @@ export function SeatingEditor({
     const was = vpartsRef.current;
     for (const st of next.standing) {
       if (was.standing.some((o) => o.id === st.id && o.x === st.x && o.y === st.y)) continue;
-      const hit = partCoversTable('booth', null, { x: st.x, y: st.y }, { w: STANDING_TABLE_M, l: STANDING_TABLE_M });
+      const piece = floorPieceOf(st);
+      const hit = partCoversTable('booth', null, { x: st.x, y: st.y }, { w: piece.w, l: piece.l });
       if (hit) return hit;
     }
     const byId = new Map(next.doors.map((x) => [x.id, x]));
@@ -5087,7 +5135,7 @@ export function SeatingEditor({
     if (hit) return showRejectDrop(hit);
     commitVparts(next);
   };
-  const addVpart = (k: 'door' | 'divider' | 'standing' | 'tunnel' | 'truss') => {
+  const addVpart = (k: 'door' | 'divider' | 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss') => {
     const cur = vpartsRef.current;
     const rooms = vroomsNow();
     if (k === 'door') {
@@ -5121,8 +5169,10 @@ export function SeatingEditor({
       if (best.lengthM < TUNNEL_M.standardLength) setNotice(`It starts ${best.lengthM} m long: that is the clear floor in front of that door.`);
       return selectMarker('vpart', vpKey({ kind: 'tunnel', id: best.id }));
     }
-    if (k === 'standing') {
-      // In the second room when there is one (the Foyer's high tables), else the hall's middle; the first free spot.
+    if (k === 'standing' || k === 'coffee' || k === 'chair') {
+      // In the second room when there is one (the Foyer's high tables, its lounge), else the hall's middle; the first
+      // free spot. A coffee table or a chair is the same part with its kind (`floorPieceOf`).
+      const kind = k === 'standing' ? null : k;
       const R = rooms.second ?? rooms.hall;
       const W = rooms.box.w;
       const D = rooms.box.d;
@@ -5135,7 +5185,7 @@ export function SeatingEditor({
           const ym = cy + Math.sin(ang) * ring * 1.2;
           if (xm < R.x + 0.4 || xm > R.x + R.w - 0.4 || ym < R.y + 0.4 || ym > R.y + R.h - 0.4) continue;
           if (cur.standing.some((o) => Math.hypot((o.x / 100) * W - xm, (o.y / 100) * D - ym) < 1.2)) continue;
-          const st = { id: newVpId('standing'), x: (xm / W) * 100, y: (ym / D) * 100 };
+          const st = { id: newVpId(k), x: (xm / W) * 100, y: (ym / D) * 100, ...(kind ? { kind } : {}) };
           const next = { ...cur, standing: [...cur.standing, st] };
           if (vpartsCoverTable(next)) continue;
           commitVparts(next);
@@ -5149,14 +5199,15 @@ export function SeatingEditor({
     commitVparts({ ...cur, trusses: [...cur.trusses, tr] });
     return selectMarker('vpart', vpKey({ kind: 'truss', id: tr.id }));
   };
-  /** "One more" standing table beside the selected one. */
+  /** "One more" beside the selected one — the same kind (a standing table, a coffee table or a chair). */
   const addStandingBeside = (id: string) => {
     const cur = vpartsRef.current;
     const o = cur.standing.find((x) => x.id === id);
     if (!o) return;
     const W = vroomsNow().box.w;
-    for (const dx of [1.6, -1.6, 3.2, -3.2]) {
-      const st = { id: newVpId('standing'), x: o.x + (dx / W) * 100, y: o.y };
+    const step = floorPieceOf(o).w + 0.8;
+    for (const dx of [step, -step, 2 * step, -2 * step]) {
+      const st = { id: newVpId(o.kind ?? 'standing'), x: o.x + (dx / W) * 100, y: o.y, ...(o.kind ? { kind: o.kind } : {}) };
       if (cur.standing.some((q) => Math.abs(q.x - st.x) < 1e-6 && Math.abs(q.y - st.y) < 1e-6)) continue;
       const next = { ...cur, standing: [...cur.standing, st] };
       if (vpartsCoverTable(next)) continue;
@@ -5185,8 +5236,9 @@ export function SeatingEditor({
       next = { ...cur, tunnels: cur.tunnels.filter((t) => t.id !== sel.id) };
       words = 'Tunnel removed.';
     } else if (sel.kind === 'standing') {
+      const gone = cur.standing.find((t) => t.id === sel.id);
       next = { ...cur, standing: cur.standing.filter((t) => t.id !== sel.id) };
-      words = 'Standing table removed.';
+      words = `${gone ? floorPieceOf(gone).label : 'Standing table'} removed.`;
     } else {
       next = { ...cur, trusses: cur.trusses.filter((t) => t.id !== sel.id) };
       words = 'Truss removed.';
@@ -5197,7 +5249,7 @@ export function SeatingEditor({
   /** A press on a part: a computer drags it (a tunnel follows its door, so it only selects); a phone taps it. */
   const onVpartPress = (sel: VenuePartSel) => (e: React.PointerEvent) => {
     const key = vpKey(sel);
-    if (press !== 'drag') return onTapDown('vpart', key)(e);
+    if (partPress('vpart', key) !== 'drag') return onTapDown('vpart', key)(e);
     if (stepsOn && seatStep !== 'room') return;
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
@@ -5707,6 +5759,19 @@ export function SeatingEditor({
   const roomOnly = inGuests && !in3d && view === 'plan';
   /** 🏪 The Room step while editing: a booked supplier's booth is a part to size and move (controller, 3 Dec). */
   const roomPartsEditing = stepsOn && seatStep === 'room' && canEdit;
+  /* 👁 EACH STEP SHOWS ITS OWN THINGS; THE REST GOES LIGHT (owner 6 Dec 2026: *"when on tables, room elements look
+     lighter (transparent). then when on room, elements look normal but tables look lighter"* · *"on people only have
+     the tables that accept people be visible and the rest transparent"*). Room: the parts at full strength, every table
+     light. Tables: the tables, the parts light. People: only a table with a free seat (a serpentine counts all its
+     pieces' seats), every full table and every part light. Look only — what a step can press is unchanged. */
+  const roomPartsFaded = stepsOn && roomOnly && seatStep !== 'room';
+  const tableFaded = (t: EventTableRow): boolean => {
+    if (!stepsOn || !roomOnly) return false;
+    if (seatStep === 'room') return true;
+    if (seatStep !== 'people') return false;
+    const { occ, cap } = tipSeatsOf(t);
+    return occ.filter(Boolean).length >= cap;
+  };
   /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
      under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
   const onSeatList = inGuests && !in3d && view === 'list';
@@ -9510,7 +9575,7 @@ export function SeatingEditor({
     if (k === 'sign') return addSign();
     if (k === 'booth') return addBooth();
     if (k === 'buffet') return addBooth({ type: 'custom', label: 'Buffet' });
-    if (k === 'door' || k === 'divider' || k === 'standing' || k === 'tunnel' || k === 'truss') return addVpart(k);
+    if (k === 'door' || k === 'divider' || k === 'standing' || k === 'coffee' || k === 'chair' || k === 'tunnel' || k === 'truss') return addVpart(k);
   };
   const addBar =
     inGuests && addingTable && canEdit ? (
@@ -10308,7 +10373,10 @@ export function SeatingEditor({
               <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-ink/20" />Empty</span>
             </>
           )}
-          {floorSpots.length > 0 ? <span className="pointer-events-auto ml-auto shrink-0"><SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /></span> : null}
+          {/* 🏪 THE ROOM'S PARTS ARE LISTED IN ROOM ONLY (owner 6 Dec 2026: *"tables are for tables only, room will be the
+              other elements"*). In Tables the list of buffets, live cooking, screens… read as things to add there; the
+              parts stay drawn on the floor (tables are placed around them), only their list waits for the Room step. */}
+          {floorSpots.length > 0 && (!stepsOn || seatStep === 'room') ? <span className="pointer-events-auto ml-auto shrink-0"><SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /></span> : null}
         </p>
       </OverThumbRow>
     ) : null;
@@ -11026,7 +11094,7 @@ export function SeatingEditor({
               the drop point. Shared component with the 3D lab. */}
           <DropConfirmBubble state={dropConfirm} onConfirm={onDropConfirm} onCancel={onDropCancel} />
           {/* world layer — pan/zoom applied to its transform directly via refs */}
-          <div ref={worldRef} className="absolute inset-0 will-change-transform" style={{ transformOrigin: '0 0' }}>
+          <div ref={worldRef} className={`absolute inset-0 will-change-transform ${roomPartsFaded ? ROOM_PARTS_FADED : ''}`} style={{ transformOrigin: '0 0' }}>
           {/* room outline (walls) + metric labels, when a venue size is set.
               🖼 In Guests (owner 2026-10-29, "remove it" — R4 slice 6): no rounded outline on the frameless floor; the edge
               is drawn only for a FIXED room (the couple's own saved size — then it is a wall), square, never for the
@@ -11166,7 +11234,7 @@ export function SeatingEditor({
               under the tables so it reads as floor, not furniture. */}
           {dance.enabled ? (
             <div
-              className="absolute z-[5] [container-type:size]"
+              className="absolute z-[5] [container-type:size]" data-room-part=""
               style={{
                 left: `${dance.x}%`,
                 top: `${dance.y}%`,
@@ -11177,7 +11245,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('dance') : onTapDown('dance', 'dance')}
+                onPointerDown={partPress('dance') === 'drag' ? onMarkerPointerDown('dance') : onTapDown('dance', 'dance')}
                 aria-label={`Dance floor${vparts.danceRaiseM !== null ? `, raised ${vparts.danceRaiseM} metres` : ''} — tap to edit, drag to move`}
                 data-dance-shape={vparts.danceShape}
                 data-dance-raised={vparts.danceRaiseM !== null ? '' : undefined}
@@ -11225,7 +11293,7 @@ export function SeatingEditor({
           {cocktail.enabled && cocktail.linked && entrance.enabled ? (
             <svg
               aria-hidden
-              className="pointer-events-none absolute inset-0 z-[3] h-full w-full overflow-visible text-terracotta"
+              className="pointer-events-none absolute inset-0 z-[3] h-full w-full overflow-visible text-terracotta" data-room-part=""
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
             >
@@ -11246,7 +11314,7 @@ export function SeatingEditor({
 
           {cocktail.enabled ? (
             <div
-              className="pointer-events-none absolute z-[4]"
+              className="pointer-events-none absolute z-[4]" data-room-part=""
               style={{
                 left: `${cocktail.x}%`,
                 top: `${cocktail.y}%`,
@@ -11264,7 +11332,7 @@ export function SeatingEditor({
               />
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
+                onPointerDown={partPress('cocktail') === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
                 aria-label={`${cocktail.label} — tap to edit, drag to move`}
                 className={`pointer-events-auto absolute left-1.5 top-1.5 inline-flex select-none items-center gap-1 rounded-md border bg-cream px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-terracotta shadow-sm ${
                   dragId === '__cocktail__'
@@ -11300,6 +11368,7 @@ export function SeatingEditor({
           {isVenue ? null : (
           <div
             className="absolute z-10"
+            data-room-part=""
             style={{
               left: `${stage.x}%`,
               top: `${stage.y}%`,
@@ -11324,7 +11393,7 @@ export function SeatingEditor({
             </span>
             <button
               type="button"
-              onPointerDown={press === 'drag' ? onMarkerPointerDown('stage') : onTapDown('stage', 'stage')}
+              onPointerDown={partPress('stage') === 'drag' ? onMarkerPointerDown('stage') : onTapDown('stage', 'stage')}
               aria-label="Stage — tap to select, drag to move"
               className={`absolute inset-x-0 top-1/2 min-h-11 -translate-y-1/2 select-none rounded-md ${dragId === '__stage__' ? 'cursor-grabbing' : 'cursor-grab'}`}
               style={{ height: '100%' }}
@@ -11409,7 +11478,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('entrance') : onTapDown('entrance', 'entrance')}
+                onPointerDown={partPress('entrance') === 'drag' ? onMarkerPointerDown('entrance') : onTapDown('entrance', 'entrance')}
                 aria-label="Entrance — tap to edit, drag to move"
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'entrance'
@@ -11435,7 +11504,7 @@ export function SeatingEditor({
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('service') : onTapDown('service', 'service')}
+                onPointerDown={partPress('service') === 'drag' ? onMarkerPointerDown('service') : onTapDown('service', 'service')}
                 aria-label="Service entrance — tap to edit, drag to move"
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'service'
@@ -11456,11 +11525,11 @@ export function SeatingEditor({
             <div
               className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${speakers.x}%`, top: `${speakers.y}%` }}
-              data-seat-speakers=""
+              data-seat-speakers="" data-room-part=""
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
+                onPointerDown={partPress('speakers') === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
                 aria-label="Speakers — tap to edit, drag to move"
                 title="Speakers"
                 className={`flex h-11 w-11 select-none items-center justify-center rounded-md border bg-cream/85 text-ink/70 shadow-sm backdrop-blur-sm ${
@@ -11491,7 +11560,7 @@ export function SeatingEditor({
                 <div
                   key={f.key}
                   aria-hidden
-                  data-seat-part-footprint={f.key}
+                  data-seat-part-footprint={f.key} data-room-part=""
                   className="pointer-events-none absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-dashed border-ink/35 bg-ink/[0.04]"
                   style={{ left: `${f.x}%`, top: `${f.y}%`, width: f.sz.w * pxPerMeter, height: Math.max(2, f.sz.l * pxPerMeter) }}
                 />
@@ -11506,12 +11575,12 @@ export function SeatingEditor({
             if (roomOnly) {
               const spot = floorSpots[bi]!;
               return (
-                <div key={b.booth_id} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${b.x_pos}%`, top: `${b.y_pos}%` }}>
+                <div key={b.booth_id} data-room-part="" className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${b.x_pos}%`, top: `${b.y_pos}%` }}>
                   <SpotChip
                     spot={spot}
                     named={spotNamed === b.booth_id}
                     picked={(selMarker?.kind === 'booth' && selMarker.id === b.booth_id) || dragId === `__booth_${b.booth_id}__`}
-                    onPointerDown={press === 'drag' && canEdit ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                    onPointerDown={partPress('booth', b.booth_id) === 'drag' && canEdit ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
                   />
                 </div>
               );
@@ -11525,6 +11594,7 @@ export function SeatingEditor({
             return (
               <div
                 key={b.booth_id}
+                data-room-part=""
                 className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
                 style={{ left: `${b.x_pos}%`, top: `${b.y_pos}%` }}
               >
@@ -11546,8 +11616,8 @@ export function SeatingEditor({
                     return (
                       <button
                         type="button"
-                        onPointerDown={press === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
-                        aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag along the walls`}
+                        onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                        aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
                         style={{ width: `${fpW}px`, height: `${b.shape === 'round' ? fpW : fpH}px`, transform: `rotate(${deg}deg)` }}
                         data-booth-shape={b.shape ?? 'rect'}
                         className={`relative block select-none ${b.shape === 'round' ? 'rounded-full' : 'rounded-sm'} border shadow-sm backdrop-blur-sm ${
@@ -11579,7 +11649,7 @@ export function SeatingEditor({
                 ) : (
                   <button
                     type="button"
-                    onPointerDown={press === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                    onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
                     aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
                     data-booth-shape={b.shape ?? 'rect'}
                     className={`flex select-none items-center gap-1.5 ${b.shape === 'round' ? 'rounded-full' : 'rounded-md'} border px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] shadow-sm backdrop-blur-sm ${
@@ -11608,12 +11678,13 @@ export function SeatingEditor({
           {signs.map((s) => (
             <div
               key={s.sign_id}
+              data-room-part=""
               className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${s.x_pos}%`, top: `${s.y_pos}%` }}
             >
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onSignPointerDown(s.sign_id) : onTapDown('sign', s.sign_id)}
+                onPointerDown={partPress('sign', s.sign_id) === 'drag' ? onSignPointerDown(s.sign_id) : onTapDown('sign', s.sign_id)}
                 aria-label={`${s.label} sign — tap to edit, drag to move`}
                 className={`flex select-none items-center gap-1 rounded-full border bg-cream px-2 py-1 text-[10px] font-semibold text-mulberry shadow-sm ${
                   selMarker?.kind === 'sign' && selMarker.id === s.sign_id
@@ -11823,7 +11894,9 @@ export function SeatingEditor({
                         : 'left 280ms cubic-bezier(0.2,0.7,0.2,1), top 280ms cubic-bezier(0.2,0.7,0.2,1)'
                       : 'left 140ms ease, top 140ms ease',
                   zIndex: dragging ? 30 : 20,
+                  ...(tableFaded(t) ? { opacity: STEP_FADE } : null),
                 }}
+                data-plan-table-faded={tableFaded(t) ? '' : undefined}
               >
                 {/* warm-red invalid-drop ring — while this table (or its unit) is
                     dragged over an oracle-rejected pose, so the "no room here"

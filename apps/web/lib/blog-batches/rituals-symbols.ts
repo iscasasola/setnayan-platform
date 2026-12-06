@@ -4,7 +4,7 @@ import type { BlogArticle } from '@/lib/blog';
 // explainers on the meaning, history, and lived practice of Filipino wedding
 // customs. Culture pieces lead with meaning, then the practical "how to include
 // it". Benefits only — never implementation detail; durable Setnayan facts only
-// (free planning workspace, 0% commission, free Event Hub), no SKU prices.
+// (free planning workspace, free Event Hub), no SKU prices.
 
 export const ARTICLES_RITUALS: BlogArticle[] = [
   {

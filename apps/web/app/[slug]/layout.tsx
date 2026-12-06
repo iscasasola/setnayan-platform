@@ -11,6 +11,7 @@ import { fixedSceneStyleOf } from '@/lib/fixed-scene-style-of';
 import { loadEventShell, loadGuestLook, type GuestLook } from './_lib/loaders';
 import { withGuestReadLimitQuiet } from '@/lib/read-limit';
 import { forwardOldSubPage } from './_lib/forward-old-sub-page';
+import '@/app/papic/guest/_components/papic-challenges.css';
 
 /**
  * /[slug] guest-tree layout — the editorial-typography scope, the ONE place the

@@ -17,12 +17,12 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 import {
   DOOR_WIDTH_M,
   PLAN_WALL_TO_SHOP,
-  STANDING_TABLE_M,
   TUNNEL_M,
   TRUSS_STANDARD_M,
   doorIsShared,
   doorWidthM,
   doorsClash,
+  floorPieceOf,
   halfM,
   moveDivider,
   moveDoorAlong,
@@ -52,7 +52,10 @@ export function venuePartName(sel: VenuePartSel, parts: VenuePartsState, secondN
     return i >= 0 ? `Between ${n[i]} and ${n[i + 1]}` : 'Section divider';
   }
   if (sel.kind === 'tunnel') return 'Tunnel';
-  if (sel.kind === 'standing') return 'Standing table';
+  if (sel.kind === 'standing') {
+    const s = parts.standing.find((x) => x.id === sel.id);
+    return s ? floorPieceOf(s).label : 'Standing table';
+  }
   void secondName;
   return 'Truss · ceiling design';
 }
@@ -290,12 +293,16 @@ export function VenuePartsDock({
     );
   }
 
-  // ── (3) a standing table ──
+  // ── (3) a standing table, a coffee table or a loose chair (owner 6 Dec 2026) ──
   if (sel.kind === 'standing') {
+    const s = parts.standing.find((x) => x.id === sel.id);
+    const p = floorPieceOf(s ?? {});
+    const size = p.shape === 'round' ? `${fmtM(p.w)} m across` : `${fmtM(p.w)} × ${fmtM(p.l)} m`;
+    const what = p.kind === 'standing' ? 'no chairs' : p.kind === 'coffee' ? 'for a lounge' : 'a loose chair';
     return (
       <>
         <span className={big ? 'min-w-0 flex-1 text-sn-md text-ink/70' : 'px-1 text-sn-xs text-ink/70'}>
-          {fmtM(STANDING_TABLE_M)} m across · no chairs · not counted as seats · never auto-seated
+          {size} · {what} · not counted as seats · never auto-seated
         </span>
         <ActionButton tone="neutral" icon={Plus} label="One more" onClick={() => onAddStanding(sel.id)} disabled={!canEdit} />
       </>

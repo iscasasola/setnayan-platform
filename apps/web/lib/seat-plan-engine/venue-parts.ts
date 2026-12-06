@@ -10,6 +10,9 @@
  *                       second room, a point along it — today's Entrance + Service
  *                       door are its first two (read, never rewritten)
  *   (3) standing table  round 0.8 m, no chairs: never a seat, never auto-seated        `standingTablesOf`
+ *                       — and, the same part (owner 6 Dec 2026, "allow to add … chairs, stand tables, coffee
+ *                       table (for hotels)"), a COFFEE TABLE 1.2 × 0.6 m or a loose CHAIR 0.5 m: never a seat
+ *                       either (a lounge, not the seat plan's count)                    `floorPieceOf`
  *   (4) round shapes    a booth or the dance floor is Rectangle or Round ("Across");    `partShapeOf`, `danceRaiseOf`
  *                       the dance floor can be Raised, 0.1–1 m
  *   (5) tunnel          Width 1.5–6 m, Length 2 m up to the room's depth, joined to a  `floorTunnelsOf`, `tunnelRect`
@@ -66,7 +69,25 @@ export type HallDivider = { id: string; /** percent across the hall, left → ri
 /** Names run left to right, one more than the dividers. */
 export type HallSections = { dividers: HallDivider[]; names: string[] };
 
-export type StandingTable = { id: string; x: number; y: number };
+/** 🛋 What a free-standing piece is (owner 6 Dec 2026): a standing (cocktail) table, a coffee table, or a loose chair.
+ *  All three are the one stored list (`standing_tables`); a piece with no kind is a standing table (every one saved
+ *  before 6 Dec). None is ever a seat: the plan's seats are its tables' chairs. */
+export type FloorPieceKind = 'standing' | 'coffee' | 'chair';
+export type StandingTable = { id: string; x: number; y: number; kind?: FloorPieceKind };
+
+/** Each piece's size in metres and its shape. A coffee table is the long way across. */
+export const FLOOR_PIECES: Readonly<Record<FloorPieceKind, { label: string; w: number; l: number; shape: PartShape; hint: string }>> = {
+  standing: { label: 'Standing table', w: STANDING_TABLE_M, l: STANDING_TABLE_M, shape: 'round', hint: 'm across · no chairs' },
+  coffee: { label: 'Coffee table', w: 1.2, l: 0.6, shape: 'rect', hint: 'm · for a lounge' },
+  chair: { label: 'Chair', w: 0.5, l: 0.5, shape: 'rect', hint: 'm · a loose chair' },
+};
+const FLOOR_PIECE_KINDS: readonly FloorPieceKind[] = ['standing', 'coffee', 'chair'];
+export const isFloorPieceKind = (v: unknown): v is FloorPieceKind => FLOOR_PIECE_KINDS.includes(v as FloorPieceKind);
+/** A piece's kind, its size and its shape — a piece saved with no kind (or an unknown one) is a standing table. */
+export function floorPieceOf(t: Pick<StandingTable, 'kind'>): { kind: FloorPieceKind } & (typeof FLOOR_PIECES)[FloorPieceKind] {
+  const kind = isFloorPieceKind(t.kind) ? t.kind : 'standing';
+  return { kind, ...FLOOR_PIECES[kind] };
+}
 
 /** 'in' = inside its door's room; 'out' = outside it (a door the hall shares with the second room: in that room). */
 export type TunnelSide = 'in' | 'out';
@@ -532,7 +553,17 @@ export function standingTablesOf(raw: unknown): StandingTable[] {
   const list = listOf(raw) ?? [];
   return list
     .slice(0, VENUE_PART_MAX.standing)
-    .map((r, i): StandingTable | null => (isObj(r) ? { id: id(r.id, `standing-${i + 1}`), x: pctPlace(r.x, 50), y: pctPlace(r.y, 50) } : null))
+    .map((r, i): StandingTable | null =>
+      isObj(r)
+        ? {
+            id: id(r.id, `standing-${i + 1}`),
+            x: pctPlace(r.x, 50),
+            y: pctPlace(r.y, 50),
+            // Only a coffee table or a chair says what it is; a standing table stays exactly as it was stored.
+            ...(r.kind === 'coffee' || r.kind === 'chair' ? { kind: r.kind } : {}),
+          }
+        : null,
+    )
     .filter((t): t is StandingTable => t !== null);
 }
 
@@ -621,7 +652,8 @@ export function venuePartObstaclesM(
 ): Array<{ kind: VenuePartKind; id: string; shape: ShapeM }> {
   const out: Array<{ kind: VenuePartKind; id: string; shape: ShapeM }> = [];
   for (const s of parts.standing) {
-    out.push({ kind: 'standing', id: s.id, shape: shapeAtPct(rooms.box, s.x, s.y, STANDING_TABLE_M, STANDING_TABLE_M, 'round') });
+    const p = floorPieceOf(s);
+    out.push({ kind: 'standing', id: s.id, shape: shapeAtPct(rooms.box, s.x, s.y, p.w, p.l, p.shape) });
   }
   const byId = new Map(parts.doors.map((d) => [d.id, d]));
   for (const t of parts.tunnels) {

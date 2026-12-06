@@ -28,6 +28,7 @@ import { fetchSeatChallenges } from '@/lib/papic-games';
 import { fetchPauseState, isPaused } from '@/lib/papic-challenge-pause';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { SeatCameraClosed } from './_components/seat-camera-closed';
+import '@/app/papic/guest/_components/papic-challenges.css';
 
 // Papic · seat capture (public, claimer-only)
 //

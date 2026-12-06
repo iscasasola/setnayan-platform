@@ -144,6 +144,10 @@ const summary = (v: View) => `${v.calls} requests, ${v.depth} deep\n  ${v.steps.
 // the brief forbids all three). The guest-page reads' own `event_members` reads are the CALLER's rows under RLS (a guest sees none).
 // Kept to ONE read per event per render (`cache()`d by event, started beside the guest read), so no view got deeper. A failed read
 // falls back to the typed name and logs `linked-profile-names: … graceful_degrade`.
+// 📷 2026-12-05: +1 request on the two views where a guest's Papic camera is live (coldWithOrders, invitedWithOrders): the
+// guest's answer to "Can the hosts feature your shots?" (`readGuestShareChoice`, asked once before the camera opens). It
+// rides the SAME Promise.all as the camera's quota / terms / block / style reads, so no view got deeper (7 and 6 held).
+// It cannot ride an existing read: the answer is its own append-only table, and the quota is an RPC.
 const PINNED: Record<(typeof VIEWS)[number], { calls: number; depth: number }> = {
   coldInvitedOnTheDay: { calls: 25, depth: 6 },
   strangerBeforeTheDay: { calls: 4, depth: 3 },
@@ -153,9 +157,9 @@ const PINNED: Record<(typeof VIEWS)[number], { calls: number; depth: number }> =
   hostCanvas: { calls: 12, depth: 3 },
   freshAfterAWrite: { calls: 13, depth: 4 },
   warmAgainAfterTheWrite: { calls: 4, depth: 3 },
-  coldWithOrders: { calls: 29, depth: 7 },
+  coldWithOrders: { calls: 30, depth: 7 },
   strangerWithOrders: { calls: 8, depth: 6 },
-  invitedWithOrders: { calls: 20, depth: 6 },
+  invitedWithOrders: { calls: 21, depth: 6 },
 };
 
 const views = () => VIEWS.map((name) => [name, REPORT[name]] as const);

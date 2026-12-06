@@ -9,11 +9,11 @@
  * A failed read says so; an article that is not public (draft, taken down, no such address) is a 404.
  */
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { after } from 'next/server';
 import { makeShortVersion } from '@/lib/article-short-version.server';
 import { articleBySlug, writerState, type ArticleReply } from '@/lib/articles.server';
-import { articleHref } from '@/lib/journal-move';
+import { articleHref, JOURNAL_SLUG_RENAMES_AFTER_IMPORT } from '@/lib/journal-move';
 import { articleMetaDescription, articleStructuredData, jsonLdText } from '@/lib/articles-index';
 import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { threadSortOf } from '@/lib/article-thread';
@@ -62,6 +62,10 @@ function asComment(r: ArticleReply) {
 
 export default async function ArticlePage({ params, searchParams }: Props) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
+  // A Journal post renamed after the import (owner 6 Dec 2026: no "zero commission" in an address): the old
+  // address, saved or indexed, lands on the new one.
+  const moved = JOURNAL_SLUG_RENAMES_AFTER_IMPORT[slug];
+  if (moved) permanentRedirect(articleHref(moved.to));
   // Sort · Best (default) · New, the thread's own address word (drawing screen 04).
   const [res, writer] = await Promise.all([articleBySlug(slug, { replySort: threadSortOf(sp.sort) }), writerState()]);
   if (res.ok && !res.data) notFound();

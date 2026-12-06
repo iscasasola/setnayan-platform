@@ -1,5 +1,5 @@
 // Assembles the working prototype from the modules in this folder. One 390 px phone; real house pieces; every tap does something.
-// A module (host-*.mjs, home-*.mjs, sup-*.mjs, user-*.mjs, adm-*.mjs) exports:
+// A module (host-*.mjs, home-*.mjs, sup-*.mjs, user-*.mjs, guest-*.mjs, adm-*.mjs) exports:
 //   export const tab    = { group, name, icon, title, sub, pin, body, thumb }   // one main screen (optional)
 //   export const panels = [{ id, kind: 'sheet' | 'rise' | 'page', tab, title, sub, body, footer, action }]
 // Panels open ON TOP of whatever is showing and close back to it. 'page' is one of the few that stay a full page (it has Back).
@@ -18,6 +18,7 @@ const GROUPS = {
   home: { who: 'Host', fam: 'ev', nav: ['Home', 'People', 'Memories', 'Discover'], files: 'home-' },
   sup: { who: 'Supplier', fam: 'sup', nav: ['Today', 'Clients', 'Service cards', 'Shop', 'Portfolio'], files: 'sup-' },
   user: { who: 'User', fam: 'pub', nav: [], files: 'user-' },
+  guest: { who: 'User', fam: 'hub', nav: [], files: 'guest-' },
   adm: { who: 'Admin', fam: 'adm', nav: ['Work', 'Money', 'People', 'Catalogue', 'Insights'], files: 'adm-' },
 };
 const SHORT = { 'Service cards': 'Cards' };
@@ -142,13 +143,14 @@ function panelHtml(p) {
 
 /** Load the modules (all in this folder, or only the named files) and build the page. Returns { html, problems, stats }. */
 export async function assemble({ only = null, foot = 'Prototype · 6 Dec · awaiting owner OK', notes = '' } = {}) {
-  const files = (only || fs.readdirSync(HERE).filter((f) => /^(host|home|sup|user|adm)-.*\.mjs$/.test(f)).sort()).map((f) => path.resolve(HERE, f));
-  const tabs = []; const panels = []; const problems = [];
+  const files = (only || fs.readdirSync(HERE).filter((f) => /^(host|home|sup|user|guest|adm)-.*\.mjs$/.test(f)).sort()).map((f) => path.resolve(HERE, f));
+  const tabs = []; const panels = []; const problems = []; let pubFooter = '';
   for (const f of files) {
     let m; try { m = await import(pathToFileURL(f).href); } catch (e) { problems.push(`${path.basename(f)} does not load: ${String(e.message).slice(0, 120)}`); continue; }
     const key = Object.keys(GROUPS).find((k) => path.basename(f).startsWith(GROUPS[k].files));
     for (const t of [].concat(m.tab || [], m.tabs || [])) tabs.push({ ...t, group: t.group || key, file: path.basename(f) });
     for (const p of m.panels || []) panels.push({ ...p, group: key, file: path.basename(f) });
+    if (key === 'user' && m.footer) pubFooter = m.footer; // the public footer, shown at the bottom of every public screen
   }
   const have = new Set(tabs.map((t) => `${t.group}:${t.name}`));
   const hasPanel = (id) => panels.some((p) => p.id === id);
@@ -156,7 +158,7 @@ export async function assemble({ only = null, foot = 'Prototype · 6 Dec · awai
   const acct = (key) => ({ id: `${key}-account`, kind: 'sheet', group: key, title: key === 'sup' ? 'Lira Catering' : 'Carmina Reyes', body: `${rows(
     ...(have.has('home:Home') ? [K.a(row({ t: 'My Home', s: 'Every event you are part of', chev: true }), K.go('home:Home'))] : []),
     `<div class="frow" data-dark role="switch"><div class="l">Dark<small>Appearance</small></div><span class="sw2"></span></div>`,
-    K.a(row({ t: 'Sign out', chev: true }), K.toast('This is a prototype: you stay signed in.', { then: 'close' })))}` });
+    have.has('user:Front page') ? K.a(row({ t: 'Sign out', chev: true }), K.go('user:Front page')) : K.a(row({ t: 'Sign out', chev: true }), K.toast('This is a prototype: you stay signed in.', { then: 'close' })))}` });
   const bell = (key, lines) => ({ id: `${key}-bell`, kind: 'sheet', group: key, title: 'Notifications', body: rows(...lines.map(([t, s, to]) => K.a(row({ t, s, chev: true }), to))) });
   if (have.has('host:Today')) {
     panels.push(acct('h'), bell('h', [
@@ -165,6 +167,19 @@ export async function assemble({ only = null, foot = 'Prototype · 6 Dec · awai
       ['Your second payment to Lira Catering is due', 'Today · Dec 9', K.go('host:Today')],
       ['Three guests have not replied', 'Guests · yesterday', K.go('host:Guests')]]));
   }
+  // The public menu (the ☰ of the public header): every public screen, the doors a visitor has, and Start an event.
+  if (tabs.some((t) => t.group === 'user')) {
+    const PUB = ['Front page', 'Features', 'Suppliers', 'Pricing', 'Articles', 'Help'];
+    const door = (id, t, s2) => (hasPanel(id) ? [K.a(row({ t, s: s2, chev: true }), K.open(id))] : []);
+    panels.push({ id: 'user-menu', kind: 'sheet', group: 'user', title: 'Menu', body: `${rows(
+      ...PUB.filter((n) => have.has(`user:${n}`)).map((n) => K.a(row({ t: n === 'Front page' ? 'Home' : n, chev: true }), K.go(`user:${n}`))),
+      ...door('user-for-suppliers', 'For suppliers', 'Open your shop on Setnayan'),
+      ...door('user-sample', 'See a sample event', 'Carmina &amp; Paolo, with sample suppliers and money'))}
+<div class="lab" style="margin-top:16px">Arriving by a link · prototype only</div>${rows(
+      ...(have.has('guest:Event Hub') ? [K.a(row({ t: 'Open an invite as a guest', s: 'A guest never signs in: one link opens the Event Hub', chev: true }), K.go('guest:Event Hub'))] : []),
+      ...door('g-links', 'Links people receive', 'Invite, join, crew, claim: one look'))}`,
+      footer: hasPanel('user-start') ? K.a(K.btn('Start an event', { icon: 'plus', rank: 'main', cls: 'cta' }), K.open('user-start')) : '' });
+  }
   if (have.has('sup:Today')) panels.push(...(hasPanel('sup-photo') ? [] : [acct('sup')]), bell('sup', [['Carmina &amp; Paolo asked about Dec 12', 'Clients · today', K.go('sup:Clients')], ['Your business permit ends soon', 'Shop · this week', K.go('sup:Shop')]]));
   const screens = tabs.map((t, n) => {
     const g = GROUPS[t.group]; const id = `${t.group}:${t.name}`;
@@ -172,9 +187,11 @@ export async function assemble({ only = null, foot = 'Prototype · 6 Dec · awai
     if (t.group === 'host') top = bar(`${have.has('home:Home') ? `<span class="ib" data-go="home:Home" aria-label="Back to My Home">${ic('chevron-left')}</span>` : ''}<div class="ctx"><span>${K.SAMPLE.event}</span></div>`, `${hasPanel('h-chat') ? `<span class="ib" data-open="h-chat" aria-label="Chat">${ic('message-circle')}</span>` : ''}<span class="ib" data-open="h-bell" aria-label="Notifications">${ic('bell')}</span><span class="av" data-open="h-account">CR</span>`);
     else if (t.group === 'home') top = bar(`<span class="wm">SETNAYAN</span>`, `${hasPanel('home-notifications') ? `<span class="ib" data-open="home-notifications" aria-label="Notifications">${ic('bell')}</span>` : hasPanel('h-bell') ? `<span class="ib" data-open="h-bell" aria-label="Notifications">${ic('bell')}</span>` : ''}${hasPanel('home-photo') ? `<span class="av" data-open="home-photo">CR</span>` : hasPanel('h-account') ? `<span class="av" data-open="h-account">CR</span>` : ''}`);
     else if (t.group === 'sup') top = bar(`<span class="wm">SETNAYAN</span>`, `${hasPanel('sup-chats') ? `<span class="ib" data-open="sup-chats" aria-label="Chats">${ic('message-square')}</span>` : ''}<span class="ib" data-open="sup-bell" aria-label="Notifications">${ic('bell')}</span><span class="av" data-open="${hasPanel('sup-photo') ? 'sup-photo' : 'sup-account'}">LC</span>`);
+    else if (t.group === 'adm') top = bar(`<span class="wm">SETNAYAN</span>`, `<span class="ffsw" role="group" aria-label="Focus or Full"><span${have.has('adm:Focus') ? ' data-go="adm:Focus"' : ''}${t.name === 'Focus' ? ' class="on"' : ''}>Focus</span><span${have.has('adm:Work') ? ' data-go="adm:Work"' : ''}${t.name === 'Focus' ? '' : ' class="on"'}>Full</span></span>${hasPanel('adm-photo') ? `<span class="av" data-open="adm-photo">AD</span>` : ''}`);
+    else if (t.group === 'user') top = t.top || `<div class="pbar"><span class="ib menu-b" data-open="user-menu" aria-label="Menu">${ic('menu')}</span><span class="wm"${have.has('user:Front page') ? ' data-go="user:Front page"' : ''}>SETNAYAN</span><span class="sp"></span>${hasPanel('user-signin') ? `<span class="signin" data-open="user-signin">Sign in</span>` : ''}</div>`;
     else top = t.top || '';
     const mast = t.title ? `<div class="mast"><h1>${t.title}</h1>${t.actions ? `<div class="rowf">${t.actions}</div>` : ''}${t.sub ? `<div class="sub">${t.sub}</div>` : ''}</div>` : '';
-    return `<div class="pscr app ${g.fam} light" data-id="${id}" data-who="${g.who}"${t.first || (t.group === 'host' && t.name === 'Today') ? ' data-first="1"' : ''} hidden><div class="col">${top || mast ? `<div class="band">${top}${mast}</div>` : ''}${t.pin ? `<div class="pin">${t.pin}</div>` : ''}<div class="main pscrollv">${t.body}</div>${t.thumb ? `<div class="thumb">${t.thumb}</div>` : ''}${t.noNav ? '' : navBar(g, t.group, t.name, have)}</div></div>`;
+    return `<div class="pscr app ${g.fam} light" data-id="${id}" data-who="${g.who}"${t.first || (t.group === 'host' && t.name === 'Today') || (t.group === 'user' && t.name === 'Front page') || (t.group === 'adm' && t.name === 'Focus') ? ' data-first="1"' : ''} hidden><div class="col">${top || mast ? `<div class="band">${top}${mast}</div>` : ''}${t.pin ? `<div class="pin">${t.pin}</div>` : ''}<div class="main pscrollv">${t.body}${t.group === 'user' && !t.noFooter ? pubFooter : ''}</div>${t.thumb ? `<div class="thumb">${t.thumb}</div>` : ''}${t.nav || ''}${t.noNav || (t.group === 'adm' && t.name === 'Focus') ? '' : navBar(g, t.group, t.name, have)}</div></div>`;
   });
   // One layer of panels per family, so a panel wears the colours of the person it belongs to.
   const layers = [...new Set(panels.map((p) => GROUPS[p.group === 'h' ? 'host' : p.group]?.fam || 'ev'))].map((fam) => `<div class="player app ${fam} light">${panels.filter((p) => (GROUPS[p.group === 'h' ? 'host' : p.group]?.fam || 'ev') === fam).map(panelHtml).join('')}</div>`).join('');

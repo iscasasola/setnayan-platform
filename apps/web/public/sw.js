@@ -296,7 +296,6 @@ const RESERVED = new Set([
   'palogo',
   'panood',
   'papic',
-  'patiktok',
   'pawebsite',
   'pay',
   'pricing',

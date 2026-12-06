@@ -15,6 +15,7 @@
  * The admin half ("the admin can approve with three") is held in `lib/verification-checks.test.ts`, beside the
  * check it exercises; the paired-papers shape in `lib/verification-pairs.test.ts`.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -132,10 +133,10 @@ test('5 · the retired guide is gone from Help, and its address forwards to the 
   for (const s of DOC_SLOTS.filter((x) => REQUIRED_DOC_SLOT_KEYS.has(x.key) && x.key !== 'government_id')) {
     assert.ok(s.guideSlug && findHelpArticle(s.guideSlug), `${s.key} lost its guide`);
   }
-  const config = stripComments(read('next.config.ts'));
-  assert.match(
-    config,
-    /source:\s*'\/help\/how-to-prepare-bank-account-proof',\s*destination:\s*'\/help\/how-are-vendors-verified',\s*permanent:\s*true/,
+  // 6 Dec 2026 (B4): a row of the one middleware list (308, permanent), not a next.config rule.
+  assert.equal(
+    legacyRedirectTarget('/help/how-to-prepare-bank-account-proof'),
+    '/help/how-are-vendors-verified',
     'the old guide address no longer forwards to the verification help',
   );
   // The forward lands on a real answer, and that answer names the three papers.

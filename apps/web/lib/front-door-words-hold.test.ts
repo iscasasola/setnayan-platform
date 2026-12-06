@@ -11,6 +11,7 @@
  * L9 section P (27 Nov): /for-suppliers' "Free to stay" and "Free stays free" and Home's "Suppliers you can trust." were
  * ruled out by the owner and are held below.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -128,10 +129,10 @@ test('🔒 L9 P9 · P24 · P25: /terms says who pays what; /about names no "cut"
 });
 
 test('🔒 L9 P29 · P30: /monogram redirects to /palogo and the help slugs say supplier', () => {
-  const cfg = readFileSync(join(process.cwd(), 'next.config.ts'), 'utf8');
-  assert.match(cfg, /\{ source: '\/monogram', destination: '\/palogo', permanent: true \}/);
+  // 6 Dec 2026 (B4): the forwards are rows of the one middleware list (308), not next.config rules.
+  assert.equal(legacyRedirectTarget('/monogram'), '/palogo');
   for (const slug of ['verified-filipino-wedding-vendors-no-commission', 'sign-up-as-vendor', 'track-vendor', 'start-thread-with-vendor']) {
     assert.ok(!src('lib/help/topics-existing.ts').includes(`slug: '${slug}'`), `${slug}: a "vendor" slug is back`);
-    assert.match(cfg, new RegExp(`source: '/help/${slug}'`), `${slug}: the old address has no redirect`);
+    assert.ok(legacyRedirectTarget(`/help/${slug}`), `${slug}: the old address has no redirect`);
   }
 });

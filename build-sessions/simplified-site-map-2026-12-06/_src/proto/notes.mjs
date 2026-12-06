@@ -2,14 +2,14 @@
 export const PROTO_NOTES = `<div class="pnotes">
 <h2>What this is</h2>
 <ul>
-<li>Four parts are in, working. <b>User</b> (a visitor, a guest): the front page, Features, Suppliers, Pricing, Articles, Help, the one sign-in door, Start an event, the one sample event, the guest's Event Hub, the links people receive, pay and receipts. <b>Host:</b> the event's five tabs Today · Guests · Suppliers · Hub · Memories with Chat on the top bar, and My Home (Home · People · Memories · Discover). <b>Supplier:</b> Today · Clients · Service cards · Shop · Portfolio, with chats and the photo menu.</li>
+<li>Every part is in, working. <b>Admin:</b> Focus | Full, with Work · Money · People · Catalogue · Insights and Setup under the photo. <b>User</b> (a visitor, a guest): the front page, Features, Suppliers, Pricing, Articles, Help, the one sign-in door, Start an event, the one sample event, the guest's Event Hub, the links people receive, pay and receipts. <b>Host:</b> the event's five tabs Today · Guests · Suppliers · Hub · Memories with Chat on the top bar, and My Home (Home · People · Memories · Discover). <b>Supplier:</b> Today · Clients · Service cards · Shop · Portfolio, with chats and the photo menu.</li>
 <li>Every page behind a tab opens on top of it, as a half-height panel or a full-screen tool, and closes back to the same tab.</li>
 <li>Each tab is built from the shipped page and its approved drawing, with the house pieces. Nothing is redesigned. Forms take typing, switches switch, lists add, search and undo.</li>
 <li>One sample event runs through every tab. Its own money (budget, quotes, payments) is sample data, with a dotted underline. A Setnayan price is never typed: it reads "₱ —".</li>
 <li>Six pages stay full pages, as in the build: Event Details, one of its fields, the send-invites run, Prints, an open chat, and the live-stream control room. They have Back.</li>
 <li>The same sample world runs through both sides: the host's event booked the supplier's shop, so the two chats and the two sets of numbers agree.</li>
 <li>Public pages and the guest's Event Hub are light only, as shipped: the Dark switch leaves them as they are. A guest never signs in.</li>
-<li>Next: admin.</li>
+<li>Admin is monochrome with no glow, as the house standard says.</li>
 </ul>
 <h2>Placed differently from the site map, and why</h2>
 <ul>
@@ -32,6 +32,12 @@ export const PROTO_NOTES = `<div class="pnotes">
 <li><b>Sample event:</b> one page, with doors into the host's event, the guest's Event Hub, the Papic camera (5 demo credits shared by both phones, each photo saved to the phone, no pop-up) and the 3D room. The old try-it pages open these.</li>
 <li><b>Guest's Event Hub:</b> the pass is its own sheet ("Your ticket"); the print address is the printed keepsake, as shipped. "Everyone's photos" is the shared pool; credits show on the camera. The venue address is the 3D room; map and directions sit on Home. Screens at the venue open from a prototype-only row on Me.</li>
 <li><b>Links people receive:</b> one look for every link with a code. Joining ends in My Home. After paying, the receipt opens. Each link has a prototype-only switch to show its "ended" state.</li>
+<li><b>Admin Focus:</b> no bottom bar. Each money or papers count opens its oldest card; the ask box answers in place.</li>
+<li><b>Admin Work:</b> one Kind dropdown holds All, every queue, and Messages (help messages with the supplier-demo inquiries). The Refunds and Payouts tiles open the payment approval card. "Unlock for couple" shows only once every flag is resolved.</li>
+<li><b>Admin Money:</b> four views, each with one dropdown: To approve, Records (receipts folded in), Prices, Offers &amp; gifts. The drawing's words are used: "Fees owed", "Badges &amp; seals".</li>
+<li><b>Admin People:</b> one picker over Look up, Papers and Ties. A paper is approved or rejected on the shop's Three papers card; the ID documents page only views. The shop editor opens from an unclaimed shop, as shipped.</li>
+<li><b>Admin Catalogue:</b> three views, each with one "What" dropdown: Services, Studio, How the app finds things. The Screens map sits inside the Entity map as a pill. Patiktok is left out (switched off).</li>
+<li><b>Admin Insights:</b> one dropdown; it adds four of the shipped page's own sections (Problems, Slow loads, Browser blocks, Interconnections). Charts are grey blocks; one measured number shows the honest "Couldn't read" state.</li>
 </ul>
 <h2>Not real here, said plainly</h2>
 <ul>
@@ -42,6 +48,7 @@ export const PROTO_NOTES = `<div class="pnotes">
 <li>Supplier Clients: only "Show" filters the list; the other filters change nothing here. Supplier Today asks to confirm a reservation fee that the host's side shows as paid.</li>
 <li>Supplier shop story is an Ultra tool; the sample shop is Pro. A guest review needs door check-in; the sample event is still six days away. Both are shown anyway.</li>
 <li>The pay page's "Check again" stands in for its automatic check. The Papic order link is switched off in the shipped app.</li>
+<li>Admin: a status change has no Undo here (removals do). The person record has no sign-in method, because the shipped page has none. The Secrets view follows the approved drawing; the shipped page was not read. Keys are never shown.</li>
 <li>Guest import is drawn open; the shipped page is closed until its date. Bulk select on Guests is not drawn.</li>
 </ul>
 <h2>Questions for the owner (yes or no)</h2>
@@ -61,5 +68,12 @@ export const PROTO_NOTES = `<div class="pnotes">
 <li>Articles: add the search the drawing has? The shipped page has none.</li>
 <li>A seat, camera, order or claim link names no event today. Should the one link look name who sent it?</li>
 <li>Footer: keep the Data Protection Officer's email address in it?</li>
+<li>Admin Insights: keep the Offline daemon view hidden until the daemon is live?</li>
+<li>Admin Work: keep the Payouts tile, though the shipped app gives it no new work?</li>
+<li>Admin Work: show "Unlock for couple" only once every flag is resolved?</li>
+<li>Admin Catalogue: keep the Screens map inside the Entity map?</li>
+<li>Admin Catalogue: remove Patiktok from Studio for good?</li>
+<li>Admin People: Show &amp; sort only shows (the shipped page has no sort). OK?</li>
+<li>Admin Money: payout amounts and revenue lines depend on Setnayan's fee, so they read "₱ —". OK?</li>
 </ol>
 </div>`;

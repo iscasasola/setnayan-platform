@@ -4158,8 +4158,40 @@ export function SeatingEditor({
      could be selected but never moved there. Now it works like a table: tap it (it is selected, its dock opens), then drag
      it. An unpicked part still only takes the tap, so a pan or a pinch that starts on one still pans. Whether it may
      move at all is unchanged: the drag handlers still ask the step (Room) and the editing lock. */
+  /* 🛋 A PICKED FOYER IS EDITED WHERE IT IS (owner 6 Dec 2026: *"when foyer is picked, it should be editable on that
+     area"*). Picking the second room (its label) opens it: every part standing in it — a booth, a sign, the speakers, a
+     standing table, coffee table or chair, a door on its wall — drags at once, no pick first, in any step. It stays
+     open while what is picked is the foyer or a part in it; picking anything else, or nothing, closes it. */
+  const inFoyerAt = (x: number, y: number): boolean =>
+    cocktail.enabled && Math.abs(x - cocktail.x) <= cocktail.w / 2 && Math.abs(y - cocktail.y) <= cocktail.h / 2;
+  const standsInFoyer = (kind: MarkerKind, id: string | null): boolean => {
+    if (kind === 'booth') {
+      const b = booths.find((o) => o.booth_id === id);
+      return !!b && inFoyerAt(Number(b.x_pos), Number(b.y_pos));
+    }
+    if (kind === 'sign') {
+      const g = signs.find((o) => o.sign_id === id);
+      return !!g && inFoyerAt(Number(g.x_pos), Number(g.y_pos));
+    }
+    if (kind === 'speakers') return speakers.enabled && inFoyerAt(speakers.x, speakers.y);
+    if (kind === 'vpart') {
+      const v = vpSelOf(id);
+      if (!v) return false;
+      if (v.kind === 'door') return vparts.doors.some((o) => o.id === v.id && o.room === 'second');
+      const st = v.kind === 'standing' ? vparts.standing.find((o) => o.id === v.id) : v.kind === 'truss' ? vparts.trusses.find((o) => o.id === v.id) : undefined;
+      return !!st && inFoyerAt(st.x, st.y);
+    }
+    return false;
+  };
+  const [foyerOpen, setFoyerOpen] = useState(false);
+  useEffect(() => {
+    if (selMarker?.kind === 'cocktail') setFoyerOpen(true);
+    else if (!selMarker || !standsInFoyer(selMarker.kind, selMarker.id)) setFoyerOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of what is picked opens or closes it
+  }, [selMarker]);
+  const foyerHolds = (kind: MarkerKind, id: string | null): boolean => roomOnly && foyerOpen && standsInFoyer(kind, id);
   const partPress = (kind: MarkerKind, id: string | null = null): 'tap' | 'drag' =>
-    roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : press;
+    roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : foyerHolds(kind, id) ? 'drag' : press;
   const onTapDown =
     (kind: NonNullable<typeof tapRef.current>['kind'], id: string) => (e: React.PointerEvent) => {
       tapRef.current = { kind, id, sx: e.clientX, sy: e.clientY };
@@ -4254,7 +4286,7 @@ export function SeatingEditor({
   // Drag the floor-plan elements (same pointer model as a table hub).
   const onMarkerPointerDown =
     (kind: 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail') => (e: React.PointerEvent) => {
-      if (stepsOn && seatStep !== 'room') return; // the tap says where to go (runTap)
+      if (stepsOn && seatStep !== 'room' && !(kind === 'speakers' && foyerHolds('speakers', null))) return; // the tap says where to go (runTap)
       if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: floor-plan markers aren't draggable.
       if (pickedId) {
         // Don't seat onto a marker, and don't start a pan.
@@ -4279,7 +4311,7 @@ export function SeatingEditor({
   // Drag a vendor booth — same pointer model; it drops wherever it is let go, in the hall or the second room (owner
   // 6 Dec 2026 — no wall snap mid-drag, see the move handler).
   const onBoothPointerDown = (boothId: string) => (e: React.PointerEvent) => {
-    if (stepsOn && seatStep !== 'room') return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('booth', boothId)) return;
     if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: booths aren't draggable.
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -4295,7 +4327,7 @@ export function SeatingEditor({
   };
 
   const onSignPointerDown = (signId: string) => (e: React.PointerEvent) => {
-    if (stepsOn && seatStep !== 'room') return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('sign', signId)) return;
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -4862,7 +4894,11 @@ export function SeatingEditor({
         const p = inRooms({ loX, hiX: venueScaled && bsz ? 100 - loX : hi, loY, hiY: venueScaled && bsz ? 100 - loY : hi });
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
-        moveVpart(d.id, x, y);
+        /* 🚪 A FOYER PART MOVES IN THE FOYER (owner 6 Dec 2026: *"Still cannot move items in foyer"*). The standing tables
+           and a door on a foyer wall stand in the second room, below the hall (y past 100 %). The hall clamp (2–98 %)
+           pulled every step of theirs back into the hall, so they never moved; their clamp is the hall AND that room. */
+        const p = inRooms();
+        moveVpart(d.id, p.x, p.y);
       } else if (d.kind === 'sign') {
         const p = inRooms();
         setSigns((ss) => ss.map((s) => (s.sign_id === d.id ? { ...s, x_pos: p.x, y_pos: p.y } : s)));
@@ -5526,7 +5562,7 @@ export function SeatingEditor({
   const onVpartPress = (sel: VenuePartSel) => (e: React.PointerEvent) => {
     const key = vpKey(sel);
     if (partPress('vpart', key) !== 'drag') return onTapDown('vpart', key)(e);
-    if (stepsOn && seatStep !== 'room') return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('vpart', key)) return;
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
       e.stopPropagation();

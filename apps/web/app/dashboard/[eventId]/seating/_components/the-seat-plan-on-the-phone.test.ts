@@ -76,7 +76,7 @@ test('1 · no drag on a phone: a press is a tap below 768 px, and every plan pre
   }
   /* 📱 …and the PICKED room part (owner 6 Dec 2026, *"Room elements still undraggable"*): tap it, then drag it — the
      table's rule, the same shape. Every other part still asks planPress. */
-  assert.match(ed, /const partPress = \(kind: MarkerKind, id: string \| null = null\): 'tap' \| 'drag' =>\s*roomOnly && selMarker !== null && selMarker\.kind === kind && selMarker\.id === id \? 'drag' : press;/);
+  assert.match(ed, /const partPress = \(kind: MarkerKind, id: string \| null = null\): 'tap' \| 'drag' =>\s*roomOnly && selMarker !== null && selMarker\.kind === kind && selMarker\.id === id \? 'drag' : foyerHolds\(kind, id\) \? 'drag' : press;/);
   assert.match(ed, /if \(partPress\('vpart', key\) !== 'drag'\) return onTapDown\('vpart', key\)\(e\);/, 'a venue part (standing table, truss, door) is not behind the picked-part rule');
   assert.doesNotMatch(ed, /press === 'drag'(?: && canEdit)? \? on(Marker|Booth|Sign)PointerDown\(/, 'a part still ignores the picked-part rule on a phone');
   /* 🗺 One exception (owner 2026-11-01, "SEATS 2D IS THE ROOM": *"impossible for me to move the table"*): in Guests ›

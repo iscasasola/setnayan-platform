@@ -1,7 +1,8 @@
 # Facebook ad videos: 10 approaches for suppliers, 10 for hosts (PLAN, 6 Dec 2026)
 
 > Owner, verbatim: *"The video session could start making videos about suppliers or host/users. And give multiple approaches since on ads we can have up to 10 videos for each as a/b?"*
-> Status: **PLAN ONLY. Nothing is rendered.** It waits for the owner's word. Builder: the video session (the one that made the App Store previews).
+> **Owner approved 6 Dec 2026** ("Yes" to the full recommendation, via the controller): waves of 6 in one group per audience, `MAX_GROUP_ADS` stays 6; the 10 host lines as written; S5 and H9 kept with their tags; H4 only if the Event Hub live stage renders from sample data on main, else H11 (Wave 2); `utm_content` later, separately.
+> Status: **Wave 1 in build** (S1, S3, S4, S6, S7, S9 · H1, H2, H3, H6, H7, H9). Wave 2 waits for the controller's word. Builder: the video session (the one that made the App Store previews).
 
 ## 0 · Verdict first
 

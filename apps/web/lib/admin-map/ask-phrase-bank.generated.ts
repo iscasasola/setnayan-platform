@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:phrases
 //
 // The ⌘K box's phrase bank: every phrase and the ONE place its first row must open.
-// 1683 phrases — 340 page names · 342 job phrasings · 986 keyword-table phrasings · 15 misspellings.
+// 1792 phrases — 428 page names · 363 job phrasings · 986 keyword-table phrasings · 15 misspellings.
 // ask-phrase-bank.test.ts fails if this drifts from buildPhraseBank(), and holds the box's accuracy over it.
 
 import { parsePhraseBank } from './ask-phrase-bank';
@@ -10,114 +10,182 @@ import { parsePhraseBank } from './ask-phrase-bank';
 // One phrase per line: phrase · expected place · source. Read with parsePhraseBank (a text block keeps the type checker
 // from expanding 1,600+ object literals into one union type).
 export const ASK_PHRASE_BANK = parsePhraseBank(`
-today	/admin	page
-open today	/admin	page
-where is today	/admin	page
-hanapin today	/admin	page
-all work	/admin/work	page
-open all work	/admin/work	page
-where is all work	/admin/work	page
-hanapin all work	/admin/work	page
-disputes	/admin/disputes	page
-open disputes	/admin/disputes	page
-where is disputes	/admin/disputes	page
-hanapin disputes	/admin/disputes	page
-pax changes	/admin/pax-changes	page
-open pax changes	/admin/pax-changes	page
-where is pax changes	/admin/pax-changes	page
-hanapin pax changes	/admin/pax-changes	page
-force majeure	/admin/force-majeure	page
-open force majeure	/admin/force-majeure	page
-where is force majeure	/admin/force-majeure	page
-hanapin force majeure	/admin/force-majeure	page
-completions	/admin/completions	page
-open completions	/admin/completions	page
-where is completions	/admin/completions	page
-hanapin completions	/admin/completions	page
-reviews	/admin/reviews	page
-open reviews	/admin/reviews	page
-where is reviews	/admin/reviews	page
-hanapin reviews	/admin/reviews	page
-account deletions	/admin/account-deletions	page
-open account deletions	/admin/account-deletions	page
-where is account deletions	/admin/account-deletions	page
-hanapin account deletions	/admin/account-deletions	page
-event removals	/admin/event-deletions	page
-open event removals	/admin/event-deletions	page
-where is event removals	/admin/event-deletions	page
-hanapin event removals	/admin/event-deletions	page
-user reports	/admin/user-reports	page
-open user reports	/admin/user-reports	page
-where is user reports	/admin/user-reports	page
-hanapin user reports	/admin/user-reports	page
-chat contact flags	/admin/chat-flags	page
-open chat contact flags	/admin/chat-flags	page
-where is chat contact flags	/admin/chat-flags	page
-hanapin chat contact flags	/admin/chat-flags	page
-repost watch	/admin/repost-watch	page
-open repost watch	/admin/repost-watch	page
-where is repost watch	/admin/repost-watch	page
-hanapin repost watch	/admin/repost-watch	page
-profile corrections	/admin/corrections	page
-open profile corrections	/admin/corrections	page
-where is profile corrections	/admin/corrections	page
-hanapin profile corrections	/admin/corrections	page
-data privacy & npc filing	/admin/data-privacy	page
-open data privacy & npc filing	/admin/data-privacy	page
-where is data privacy & npc filing	/admin/data-privacy	page
-hanapin data privacy & npc filing	/admin/data-privacy	page
-integrity watch	/admin/integrity-watch	page
-open integrity watch	/admin/integrity-watch	page
-where is integrity watch	/admin/integrity-watch	page
-hanapin integrity watch	/admin/integrity-watch	page
-fraud queue	/admin/fraud	page
-open fraud queue	/admin/fraud	page
-where is fraud queue	/admin/fraud	page
-hanapin fraud queue	/admin/fraud	page
-approvals	/admin/approvals	page
-open approvals	/admin/approvals	page
-where is approvals	/admin/approvals	page
-hanapin approvals	/admin/approvals	page
-music maker queue	/admin/pakanta	page
-open music maker queue	/admin/pakanta	page
-where is music maker queue	/admin/pakanta	page
-hanapin music maker queue	/admin/pakanta	page
-editorial review	/admin/editorial-review	page
-open editorial review	/admin/editorial-review	page
-where is editorial review	/admin/editorial-review	page
-hanapin editorial review	/admin/editorial-review	page
-messages	/admin/help	page
-open messages	/admin/help	page
-where is messages	/admin/help	page
-hanapin messages	/admin/help	page
-verify	/admin/verify	page
-open verify	/admin/verify	page
-where is verify	/admin/verify	page
-hanapin verify	/admin/verify	page
-id documents	/admin/verification-docs	page
-open id documents	/admin/verification-docs	page
-where is id documents	/admin/verification-docs	page
-hanapin id documents	/admin/verification-docs	page
-suppliers	/admin/accounts?tab=vendors	page
-open suppliers	/admin/accounts?tab=vendors	page
-where is suppliers	/admin/accounts?tab=vendors	page
-hanapin suppliers	/admin/accounts?tab=vendors	page
-partnerships	/admin/vendor-partnerships	page
-open partnerships	/admin/vendor-partnerships	page
-where is partnerships	/admin/vendor-partnerships	page
-hanapin partnerships	/admin/vendor-partnerships	page
-users	/admin/accounts?tab=users	page
-open users	/admin/accounts?tab=users	page
-where is users	/admin/accounts?tab=users	page
-hanapin users	/admin/accounts?tab=users	page
-founder seats	/admin/founder-seats	page
-open founder seats	/admin/founder-seats	page
-where is founder seats	/admin/founder-seats	page
-hanapin founder seats	/admin/founder-seats	page
-gifts	/admin/gifts	page
-open gifts	/admin/gifts	page
-where is gifts	/admin/gifts	page
-hanapin gifts	/admin/gifts	page
+focus home	/admin	page
+open focus home	/admin	page
+where is focus home	/admin	page
+hanapin focus home	/admin	page
+all	/admin/work?view=all	page
+open all	/admin/work?view=all	page
+where is all	/admin/work?view=all	page
+hanapin all	/admin/work?view=all	page
+approvals	/admin/work?view=approvals	page
+open approvals	/admin/work?view=approvals	page
+where is approvals	/admin/work?view=approvals	page
+hanapin approvals	/admin/work?view=approvals	page
+completions	/admin/work?view=completions	page
+open completions	/admin/work?view=completions	page
+where is completions	/admin/work?view=completions	page
+hanapin completions	/admin/work?view=completions	page
+pax changes	/admin/work?view=pax-changes	page
+open pax changes	/admin/work?view=pax-changes	page
+where is pax changes	/admin/work?view=pax-changes	page
+hanapin pax changes	/admin/work?view=pax-changes	page
+profile corrections	/admin/work?view=corrections	page
+open profile corrections	/admin/work?view=corrections	page
+where is profile corrections	/admin/work?view=corrections	page
+hanapin profile corrections	/admin/work?view=corrections	page
+force majeure	/admin/work?view=force-majeure	page
+open force majeure	/admin/work?view=force-majeure	page
+where is force majeure	/admin/work?view=force-majeure	page
+hanapin force majeure	/admin/work?view=force-majeure	page
+music maker	/admin/work?view=music-maker	page
+open music maker	/admin/work?view=music-maker	page
+where is music maker	/admin/work?view=music-maker	page
+hanapin music maker	/admin/work?view=music-maker	page
+user reports	/admin/work?view=user-reports	page
+open user reports	/admin/work?view=user-reports	page
+where is user reports	/admin/work?view=user-reports	page
+hanapin user reports	/admin/work?view=user-reports	page
+disputes	/admin/work?view=disputes	page
+open disputes	/admin/work?view=disputes	page
+where is disputes	/admin/work?view=disputes	page
+hanapin disputes	/admin/work?view=disputes	page
+fraud	/admin/work?view=fraud	page
+open fraud	/admin/work?view=fraud	page
+where is fraud	/admin/work?view=fraud	page
+hanapin fraud	/admin/work?view=fraud	page
+chat flags	/admin/work?view=chat-flags	page
+open chat flags	/admin/work?view=chat-flags	page
+where is chat flags	/admin/work?view=chat-flags	page
+hanapin chat flags	/admin/work?view=chat-flags	page
+repost watch	/admin/work?view=repost	page
+open repost watch	/admin/work?view=repost	page
+where is repost watch	/admin/work?view=repost	page
+hanapin repost watch	/admin/work?view=repost	page
+integrity watch	/admin/work?view=integrity	page
+open integrity watch	/admin/work?view=integrity	page
+where is integrity watch	/admin/work?view=integrity	page
+hanapin integrity watch	/admin/work?view=integrity	page
+review appeals	/admin/work?view=reviews	page
+open review appeals	/admin/work?view=reviews	page
+where is review appeals	/admin/work?view=reviews	page
+hanapin review appeals	/admin/work?view=reviews	page
+editorial	/admin/work?view=editorial	page
+open editorial	/admin/work?view=editorial	page
+where is editorial	/admin/work?view=editorial	page
+hanapin editorial	/admin/work?view=editorial	page
+account deletions	/admin/work?view=account-deletions	page
+open account deletions	/admin/work?view=account-deletions	page
+where is account deletions	/admin/work?view=account-deletions	page
+hanapin account deletions	/admin/work?view=account-deletions	page
+event removals	/admin/work?view=event-removals	page
+open event removals	/admin/work?view=event-removals	page
+where is event removals	/admin/work?view=event-removals	page
+hanapin event removals	/admin/work?view=event-removals	page
+help messages	/admin/help	page
+open help messages	/admin/help	page
+where is help messages	/admin/help	page
+hanapin help messages	/admin/help	page
+demo-shop inquiries	/admin/help?view=demo-inquiries	page
+open demo-shop inquiries	/admin/help?view=demo-inquiries	page
+where is demo-shop inquiries	/admin/help?view=demo-inquiries	page
+hanapin demo-shop inquiries	/admin/help?view=demo-inquiries	page
+team help	/admin/help/guides	page
+open team help	/admin/help/guides	page
+where is team help	/admin/help/guides	page
+hanapin team help	/admin/help/guides	page
+payments to confirm	/admin/payments	page
+open payments to confirm	/admin/payments	page
+where is payments to confirm	/admin/payments	page
+hanapin payments to confirm	/admin/payments	page
+refunds	/admin/payments?view=refunds	page
+open refunds	/admin/payments?view=refunds	page
+where is refunds	/admin/payments?view=refunds	page
+hanapin refunds	/admin/payments?view=refunds	page
+payouts	/admin/payments?view=payouts	page
+open payouts	/admin/payments?view=payouts	page
+where is payouts	/admin/payments?view=payouts	page
+hanapin payouts	/admin/payments?view=payouts	page
+fees owed	/admin/payments?view=fees	page
+open fees owed	/admin/payments?view=fees	page
+where is fees owed	/admin/payments?view=fees	page
+hanapin fees owed	/admin/payments?view=fees	page
+payment options	/admin/payments?view=payment-options	page
+open payment options	/admin/payments?view=payment-options	page
+where is payment options	/admin/payments?view=payment-options	page
+hanapin payment options	/admin/payments?view=payment-options	page
+subscriptions	/admin/payments?view=subscriptions	page
+open subscriptions	/admin/payments?view=subscriptions	page
+where is subscriptions	/admin/payments?view=subscriptions	page
+hanapin subscriptions	/admin/payments?view=subscriptions	page
+everything	/admin/money?view=everything	page
+open everything	/admin/money?view=everything	page
+where is everything	/admin/money?view=everything	page
+hanapin everything	/admin/money?view=everything	page
+receipts	/admin/money?view=receipts	page
+open receipts	/admin/money?view=receipts	page
+where is receipts	/admin/money?view=receipts	page
+hanapin receipts	/admin/money?view=receipts	page
+prices	/admin/pricing	page
+open prices	/admin/pricing	page
+where is prices	/admin/pricing	page
+hanapin prices	/admin/pricing	page
+ai prices	/admin/pricing?tab=setnayan-ai	page
+open ai prices	/admin/pricing?tab=setnayan-ai	page
+where is ai prices	/admin/pricing?tab=setnayan-ai	page
+hanapin ai prices	/admin/pricing?tab=setnayan-ai	page
+papic shots	/admin/pricing?tab=papic-shots	page
+open papic shots	/admin/pricing?tab=papic-shots	page
+where is papic shots	/admin/pricing?tab=papic-shots	page
+hanapin papic shots	/admin/pricing?tab=papic-shots	page
+bands	/admin/pricing?tab=price-bands	page
+open bands	/admin/pricing?tab=price-bands	page
+where is bands	/admin/pricing?tab=price-bands	page
+hanapin bands	/admin/pricing?tab=price-bands	page
+free windows	/admin/pricing?tab=free-windows	page
+open free windows	/admin/pricing?tab=free-windows	page
+where is free windows	/admin/pricing?tab=free-windows	page
+hanapin free windows	/admin/pricing?tab=free-windows	page
+plan contents	/admin/pricing?tab=plan-contents	page
+open plan contents	/admin/pricing?tab=plan-contents	page
+where is plan contents	/admin/pricing?tab=plan-contents	page
+hanapin plan contents	/admin/pricing?tab=plan-contents	page
+launch offer	/admin/offers	page
+open launch offer	/admin/offers	page
+where is launch offer	/admin/offers	page
+hanapin launch offer	/admin/offers	page
+discount codes	/admin/offers?view=discount-codes	page
+open discount codes	/admin/offers?view=discount-codes	page
+where is discount codes	/admin/offers?view=discount-codes	page
+hanapin discount codes	/admin/offers?view=discount-codes	page
+referrals	/admin/offers?view=referrals	page
+open referrals	/admin/offers?view=referrals	page
+where is referrals	/admin/offers?view=referrals	page
+hanapin referrals	/admin/offers?view=referrals	page
+gifts & comps	/admin/offers?view=gifts	page
+open gifts & comps	/admin/offers?view=gifts	page
+where is gifts & comps	/admin/offers?view=gifts	page
+hanapin gifts & comps	/admin/offers?view=gifts	page
+founder seats	/admin/offers?view=founder-seats	page
+open founder seats	/admin/offers?view=founder-seats	page
+where is founder seats	/admin/offers?view=founder-seats	page
+hanapin founder seats	/admin/offers?view=founder-seats	page
+badges & seals	/admin/offers?view=badges	page
+open badges & seals	/admin/offers?view=badges	page
+where is badges & seals	/admin/offers?view=badges	page
+hanapin badges & seals	/admin/offers?view=badges	page
+everyone	/admin/accounts	page
+open everyone	/admin/accounts	page
+where is everyone	/admin/accounts	page
+hanapin everyone	/admin/accounts	page
+people	/admin/accounts?tab=users	page
+open people	/admin/accounts?tab=users	page
+where is people	/admin/accounts?tab=users	page
+hanapin people	/admin/accounts?tab=users	page
+shops	/admin/accounts?tab=vendors	page
+open shops	/admin/accounts?tab=vendors	page
+where is shops	/admin/accounts?tab=vendors	page
+hanapin shops	/admin/accounts?tab=vendors	page
 events	/admin/accounts?tab=events	page
 open events	/admin/accounts?tab=events	page
 where is events	/admin/accounts?tab=events	page
@@ -126,267 +194,275 @@ venues	/admin/accounts?tab=venues	page
 open venues	/admin/accounts?tab=venues	page
 where is venues	/admin/accounts?tab=venues	page
 hanapin venues	/admin/accounts?tab=venues	page
+demo shops	/admin/accounts?tab=demo-vendors	page
+open demo shops	/admin/accounts?tab=demo-vendors	page
+where is demo shops	/admin/accounts?tab=demo-vendors	page
+hanapin demo shops	/admin/accounts?tab=demo-vendors	page
+three papers (shops)	/admin/verify	page
+open three papers (shops)	/admin/verify	page
+where is three papers (shops)	/admin/verify	page
+hanapin three papers (shops)	/admin/verify	page
+id documents	/admin/verification-docs	page
+open id documents	/admin/verification-docs	page
+where is id documents	/admin/verification-docs	page
+hanapin id documents	/admin/verification-docs	page
+partnerships	/admin/vendor-partnerships	page
+open partnerships	/admin/vendor-partnerships	page
+where is partnerships	/admin/vendor-partnerships	page
+hanapin partnerships	/admin/vendor-partnerships	page
+recommendations	/admin/vendor-partnerships?view=recommendations	page
+open recommendations	/admin/vendor-partnerships?view=recommendations	page
+where is recommendations	/admin/vendor-partnerships?view=recommendations	page
+hanapin recommendations	/admin/vendor-partnerships?view=recommendations	page
+categories	/admin/categories	page
+open categories	/admin/categories	page
+where is categories	/admin/categories	page
+hanapin categories	/admin/categories	page
+event types	/admin/categories?list=event-types	page
+open event types	/admin/categories?list=event-types	page
+where is event types	/admin/categories?list=event-types	page
+hanapin event types	/admin/categories?list=event-types	page
+religions	/admin/categories?list=religions	page
+open religions	/admin/categories?list=religions	page
+where is religions	/admin/categories?list=religions	page
+hanapin religions	/admin/categories?list=religions	page
+hub tools	/admin/categories?list=hub-tools	page
+open hub tools	/admin/categories?list=hub-tools	page
+where is hub tools	/admin/categories?list=hub-tools	page
+hanapin hub tools	/admin/categories?list=hub-tools	page
+requests	/admin/categories/requests	page
+open requests	/admin/categories/requests	page
+where is requests	/admin/categories/requests	page
+hanapin requests	/admin/categories/requests	page
+budget benchmarks	/admin/budget-planner	page
+open budget benchmarks	/admin/budget-planner	page
+where is budget benchmarks	/admin/budget-planner	page
+hanapin budget benchmarks	/admin/budget-planner	page
 website	/admin/studio?tab=website	page
 open website	/admin/studio?tab=website	page
 where is website	/admin/studio?tab=website	page
 hanapin website	/admin/studio?tab=website	page
-background videos	/admin/background-videos	page
-open background videos	/admin/background-videos	page
-where is background videos	/admin/background-videos	page
-hanapin background videos	/admin/background-videos	page
-website media	/admin/website-media	page
-open website media	/admin/website-media	page
-where is website media	/admin/website-media	page
-hanapin website media	/admin/website-media	page
-event hub music	/admin/hub-music	page
-open event hub music	/admin/hub-music	page
-where is event hub music	/admin/hub-music	page
-hanapin event hub music	/admin/hub-music	page
 reveal studio	/admin/studio?tab=reveal-studio	page
 open reveal studio	/admin/studio?tab=reveal-studio	page
 where is reveal studio	/admin/studio?tab=reveal-studio	page
 hanapin reveal studio	/admin/studio?tab=reveal-studio	page
-real stories	/admin/studio?tab=real-stories	page
-open real stories	/admin/studio?tab=real-stories	page
-where is real stories	/admin/studio?tab=real-stories	page
-hanapin real stories	/admin/studio?tab=real-stories	page
-recaps	/admin/studio?tab=recaps	page
-open recaps	/admin/studio?tab=recaps	page
-where is recaps	/admin/studio?tab=recaps	page
-hanapin recaps	/admin/studio?tab=recaps	page
 patiktok	/admin/studio?tab=patiktok	page
 open patiktok	/admin/studio?tab=patiktok	page
 where is patiktok	/admin/studio?tab=patiktok	page
 hanapin patiktok	/admin/studio?tab=patiktok	page
+inspiration	/admin/studio?tab=moodboard-library	page
+open inspiration	/admin/studio?tab=moodboard-library	page
+where is inspiration	/admin/studio?tab=moodboard-library	page
+hanapin inspiration	/admin/studio?tab=moodboard-library	page
+front-door videos	/admin/studio?tab=background-videos	page
+open front-door videos	/admin/studio?tab=background-videos	page
+where is front-door videos	/admin/studio?tab=background-videos	page
+hanapin front-door videos	/admin/studio?tab=background-videos	page
+website media	/admin/studio?tab=website-media	page
+open website media	/admin/studio?tab=website-media	page
+where is website media	/admin/studio?tab=website-media	page
+hanapin website media	/admin/studio?tab=website-media	page
+hub music	/admin/studio?tab=hub-music	page
+open hub music	/admin/studio?tab=hub-music	page
+where is hub music	/admin/studio?tab=hub-music	page
+hanapin hub music	/admin/studio?tab=hub-music	page
 songs	/admin/studio?tab=songs	page
 open songs	/admin/studio?tab=songs	page
 where is songs	/admin/studio?tab=songs	page
 hanapin songs	/admin/studio?tab=songs	page
-moodboard library	/admin/studio?tab=moodboard-library	page
-open moodboard library	/admin/studio?tab=moodboard-library	page
-where is moodboard library	/admin/studio?tab=moodboard-library	page
-hanapin moodboard library	/admin/studio?tab=moodboard-library	page
-social queue	/admin/studio?tab=social-queue	page
-open social queue	/admin/studio?tab=social-queue	page
-where is social queue	/admin/studio?tab=social-queue	page
-hanapin social queue	/admin/studio?tab=social-queue	page
-spotlight awards	/admin/studio?tab=spotlight-awards	page
-open spotlight awards	/admin/studio?tab=spotlight-awards	page
-where is spotlight awards	/admin/studio?tab=spotlight-awards	page
-hanapin spotlight awards	/admin/studio?tab=spotlight-awards	page
+fabric types	/admin/studio?tab=fabric-types	page
+open fabric types	/admin/studio?tab=fabric-types	page
+where is fabric types	/admin/studio?tab=fabric-types	page
+hanapin fabric types	/admin/studio?tab=fabric-types	page
+makers	/admin/studio?tab=makers	page
+open makers	/admin/studio?tab=makers	page
+where is makers	/admin/studio?tab=makers	page
+hanapin makers	/admin/studio?tab=makers	page
+real stories	/admin/studio?tab=real-stories	page
+open real stories	/admin/studio?tab=real-stories	page
+where is real stories	/admin/studio?tab=real-stories	page
+hanapin real stories	/admin/studio?tab=real-stories	page
+storytellers	/admin/studio?tab=storytellers	page
+open storytellers	/admin/studio?tab=storytellers	page
+where is storytellers	/admin/studio?tab=storytellers	page
+hanapin storytellers	/admin/studio?tab=storytellers	page
+recaps	/admin/studio?tab=recaps	page
+open recaps	/admin/studio?tab=recaps	page
+where is recaps	/admin/studio?tab=recaps	page
+hanapin recaps	/admin/studio?tab=recaps	page
 journal spotlights	/admin/studio?tab=journal-spotlights	page
 open journal spotlights	/admin/studio?tab=journal-spotlights	page
 where is journal spotlights	/admin/studio?tab=journal-spotlights	page
 hanapin journal spotlights	/admin/studio?tab=journal-spotlights	page
-categories & event types	/admin/categories	page
-open categories & event types	/admin/categories	page
-where is categories & event types	/admin/categories	page
-hanapin categories & event types	/admin/categories	page
-onboarding	/admin/ugat?tab=onboarding	page
-open onboarding	/admin/ugat?tab=onboarding	page
-where is onboarding	/admin/ugat?tab=onboarding	page
-hanapin onboarding	/admin/ugat?tab=onboarding	page
-setnayan ai brain	/admin/ugat?tab=brain	page
-open setnayan ai brain	/admin/ugat?tab=brain	page
-where is setnayan ai brain	/admin/ugat?tab=brain	page
-hanapin setnayan ai brain	/admin/ugat?tab=brain	page
-menus & icons	/admin/ugat?tab=menus	page
-open menus & icons	/admin/ugat?tab=menus	page
-where is menus & icons	/admin/ugat?tab=menus	page
-hanapin menus & icons	/admin/ugat?tab=menus	page
-entity map	/admin/ugat/map	page
-open entity map	/admin/ugat/map	page
-where is entity map	/admin/ugat/map	page
-hanapin entity map	/admin/ugat/map	page
-search memory	/admin/search-memory	page
-open search memory	/admin/search-memory	page
-where is search memory	/admin/search-memory	page
-hanapin search memory	/admin/search-memory	page
-demo suppliers	/admin/accounts?tab=demo-vendors	page
-open demo suppliers	/admin/accounts?tab=demo-vendors	page
-where is demo suppliers	/admin/accounts?tab=demo-vendors	page
-hanapin demo suppliers	/admin/accounts?tab=demo-vendors	page
-demo mode	/admin/switches	page
-open demo mode	/admin/switches	page
-where is demo mode	/admin/switches	page
-hanapin demo mode	/admin/switches	page
-settings	/admin/business	page
-open settings	/admin/business	page
-where is settings	/admin/business	page
-hanapin settings	/admin/business	page
-colours	/admin/colours	page
-open colours	/admin/colours	page
-where is colours	/admin/colours	page
-hanapin colours	/admin/colours	page
-compliance	/admin/business#compliance	page
-open compliance	/admin/business#compliance	page
-where is compliance	/admin/business#compliance	page
-hanapin compliance	/admin/business#compliance	page
-notifications	/admin/email-delivery	page
-open notifications	/admin/email-delivery	page
-where is notifications	/admin/email-delivery	page
-hanapin notifications	/admin/email-delivery	page
-integrations	/admin/integrations	page
-open integrations	/admin/integrations	page
-where is integrations	/admin/integrations	page
-hanapin integrations	/admin/integrations	page
-secrets & rotation	/admin/secrets	page
-open secrets & rotation	/admin/secrets	page
-where is secrets & rotation	/admin/secrets	page
-hanapin secrets & rotation	/admin/secrets	page
-budget planner	/admin/budget-planner	page
-open budget planner	/admin/budget-planner	page
-where is budget planner	/admin/budget-planner	page
-hanapin budget planner	/admin/budget-planner	page
-papic storage	/admin/papic-storage	page
-open papic storage	/admin/papic-storage	page
-where is papic storage	/admin/papic-storage	page
-hanapin papic storage	/admin/papic-storage	page
-my account	/dashboard/profile	page
-open my account	/dashboard/profile	page
-where is my account	/dashboard/profile	page
-hanapin my account	/dashboard/profile	page
-numbers	/admin/app-performance	page
-open numbers	/admin/app-performance	page
-where is numbers	/admin/app-performance	page
-hanapin numbers	/admin/app-performance	page
+social queue	/admin/studio?tab=social-queue	page
+open social queue	/admin/studio?tab=social-queue	page
+where is social queue	/admin/studio?tab=social-queue	page
+hanapin social queue	/admin/studio?tab=social-queue	page
+facebook ads	/admin/studio?tab=facebook-ads	page
+open facebook ads	/admin/studio?tab=facebook-ads	page
+where is facebook ads	/admin/studio?tab=facebook-ads	page
+hanapin facebook ads	/admin/studio?tab=facebook-ads	page
+menus & icons	/admin/ugat	page
+open menus & icons	/admin/ugat	page
+where is menus & icons	/admin/ugat	page
+hanapin menus & icons	/admin/ugat	page
+screens map	/admin/ugat?tab=screens	page
+open screens map	/admin/ugat?tab=screens	page
+where is screens map	/admin/ugat?tab=screens	page
+hanapin screens map	/admin/ugat?tab=screens	page
+onboarding questions	/admin/ugat?tab=onboarding	page
+open onboarding questions	/admin/ugat?tab=onboarding	page
+where is onboarding questions	/admin/ugat?tab=onboarding	page
+hanapin onboarding questions	/admin/ugat?tab=onboarding	page
+search settings	/admin/ugat?tab=search	page
+open search settings	/admin/ugat?tab=search	page
+where is search settings	/admin/ugat?tab=search	page
+hanapin search settings	/admin/ugat?tab=search	page
+ai brain (old)	/admin/ugat?tab=brain	page
+open ai brain (old)	/admin/ugat?tab=brain	page
+where is ai brain (old)	/admin/ugat?tab=brain	page
+hanapin ai brain (old)	/admin/ugat?tab=brain	page
+overview	/admin/app-performance?tab=overview	page
+open overview	/admin/app-performance?tab=overview	page
+where is overview	/admin/app-performance?tab=overview	page
+hanapin overview	/admin/app-performance?tab=overview	page
 visits	/admin/app-performance?tab=visits	page
 open visits	/admin/app-performance?tab=visits	page
 where is visits	/admin/app-performance?tab=visits	page
 hanapin visits	/admin/app-performance?tab=visits	page
-growth	/admin/app-performance?tab=growth	page
-open growth	/admin/app-performance?tab=growth	page
-where is growth	/admin/app-performance?tab=growth	page
-hanapin growth	/admin/app-performance?tab=growth	page
-intelligence	/admin/app-performance?tab=intelligence	page
-open intelligence	/admin/app-performance?tab=intelligence	page
-where is intelligence	/admin/app-performance?tab=intelligence	page
-hanapin intelligence	/admin/app-performance?tab=intelligence	page
-demand radar	/admin/demand	page
-open demand radar	/admin/demand	page
-where is demand radar	/admin/demand	page
-hanapin demand radar	/admin/demand	page
-seo & geo	/admin/app-performance?tab=seo	page
-open seo & geo	/admin/app-performance?tab=seo	page
-where is seo & geo	/admin/app-performance?tab=seo	page
-hanapin seo & geo	/admin/app-performance?tab=seo	page
+sign-ups & growth	/admin/app-performance?tab=growth	page
+open sign-ups & growth	/admin/app-performance?tab=growth	page
+where is sign-ups & growth	/admin/app-performance?tab=growth	page
+hanapin sign-ups & growth	/admin/app-performance?tab=growth	page
 funnels	/admin/app-performance?tab=funnels	page
 open funnels	/admin/app-performance?tab=funnels	page
 where is funnels	/admin/app-performance?tab=funnels	page
 hanapin funnels	/admin/app-performance?tab=funnels	page
-operations & hiring	/admin/app-performance?tab=operations	page
-open operations & hiring	/admin/app-performance?tab=operations	page
-where is operations & hiring	/admin/app-performance?tab=operations	page
-hanapin operations & hiring	/admin/app-performance?tab=operations	page
+intelligence	/admin/app-performance?tab=intelligence	page
+open intelligence	/admin/app-performance?tab=intelligence	page
+where is intelligence	/admin/app-performance?tab=intelligence	page
+hanapin intelligence	/admin/app-performance?tab=intelligence	page
+seo & geo	/admin/app-performance?tab=seo	page
+open seo & geo	/admin/app-performance?tab=seo	page
+where is seo & geo	/admin/app-performance?tab=seo	page
+hanapin seo & geo	/admin/app-performance?tab=seo	page
+demand	/admin/app-performance?tab=demand	page
+open demand	/admin/app-performance?tab=demand	page
+where is demand	/admin/app-performance?tab=demand	page
+hanapin demand	/admin/app-performance?tab=demand	page
 problems	/admin/app-performance?tab=connection-logs	page
 open problems	/admin/app-performance?tab=connection-logs	page
 where is problems	/admin/app-performance?tab=connection-logs	page
 hanapin problems	/admin/app-performance?tab=connection-logs	page
+slow loads	/admin/app-performance?tab=slow-loads	page
+open slow loads	/admin/app-performance?tab=slow-loads	page
+where is slow loads	/admin/app-performance?tab=slow-loads	page
+hanapin slow loads	/admin/app-performance?tab=slow-loads	page
+browser blocks	/admin/app-performance?tab=browser-blocks	page
+open browser blocks	/admin/app-performance?tab=browser-blocks	page
+where is browser blocks	/admin/app-performance?tab=browser-blocks	page
+hanapin browser blocks	/admin/app-performance?tab=browser-blocks	page
+interconnections	/admin/app-performance?tab=interconnections	page
+open interconnections	/admin/app-performance?tab=interconnections	page
+where is interconnections	/admin/app-performance?tab=interconnections	page
+hanapin interconnections	/admin/app-performance?tab=interconnections	page
 offline daemon	/admin/app-performance?tab=offline	page
 open offline daemon	/admin/app-performance?tab=offline	page
 where is offline daemon	/admin/app-performance?tab=offline	page
 hanapin offline daemon	/admin/app-performance?tab=offline	page
-payments	/admin/payments	page
-open payments	/admin/payments	page
-where is payments	/admin/payments	page
-hanapin payments	/admin/payments	page
-fees owed	/admin/booking-fees	page
-open fees owed	/admin/booking-fees	page
-where is fees owed	/admin/booking-fees	page
-hanapin fees owed	/admin/booking-fees	page
-launch offer	/admin/launch-offer	page
-open launch offer	/admin/launch-offer	page
-where is launch offer	/admin/launch-offer	page
-hanapin launch offer	/admin/launch-offer	page
-payouts	/admin/payouts	page
-open payouts	/admin/payouts	page
-where is payouts	/admin/payouts	page
-hanapin payouts	/admin/payouts	page
-subscriptions	/admin/subscriptions	page
-open subscriptions	/admin/subscriptions	page
-where is subscriptions	/admin/subscriptions	page
-hanapin subscriptions	/admin/subscriptions	page
-payment options	/admin/payment-options	page
-open payment options	/admin/payment-options	page
-where is payment options	/admin/payment-options	page
-hanapin payment options	/admin/payment-options	page
-receipts	/admin/receipts	page
-open receipts	/admin/receipts	page
-where is receipts	/admin/receipts	page
-hanapin receipts	/admin/receipts	page
-payment methods	/admin/settings/payment-methods	page
-open payment methods	/admin/settings/payment-methods	page
-where is payment methods	/admin/settings/payment-methods	page
-hanapin payment methods	/admin/settings/payment-methods	page
-pricing	/admin/pricing?tab=pricing	page
-open pricing	/admin/pricing?tab=pricing	page
-where is pricing	/admin/pricing?tab=pricing	page
-hanapin pricing	/admin/pricing?tab=pricing	page
-price bands	/admin/pricing?tab=price-bands	page
-open price bands	/admin/pricing?tab=price-bands	page
-where is price bands	/admin/pricing?tab=price-bands	page
-hanapin price bands	/admin/pricing?tab=price-bands	page
-discount codes	/admin/studio?tab=discount-codes	page
-open discount codes	/admin/studio?tab=discount-codes	page
-where is discount codes	/admin/studio?tab=discount-codes	page
-hanapin discount codes	/admin/studio?tab=discount-codes	page
-referrals	/admin/studio?tab=referrals	page
-open referrals	/admin/studio?tab=referrals	page
-where is referrals	/admin/studio?tab=referrals	page
-hanapin referrals	/admin/studio?tab=referrals	page
-supplier recommendations	/admin/vendor-recommendations	page
-open supplier recommendations	/admin/vendor-recommendations	page
-where is supplier recommendations	/admin/vendor-recommendations	page
-hanapin supplier recommendations	/admin/vendor-recommendations	page
+expenses & hiring	/admin/app-performance?tab=operations	page
+open expenses & hiring	/admin/app-performance?tab=operations	page
+where is expenses & hiring	/admin/app-performance?tab=operations	page
+hanapin expenses & hiring	/admin/app-performance?tab=operations	page
+papic storage	/admin/app-performance?tab=papic-storage	page
+open papic storage	/admin/app-performance?tab=papic-storage	page
+where is papic storage	/admin/app-performance?tab=papic-storage	page
+hanapin papic storage	/admin/app-performance?tab=papic-storage	page
+team & permissions	/admin/team	page
+open team & permissions	/admin/team	page
+where is team & permissions	/admin/team	page
+hanapin team & permissions	/admin/team	page
+admin log	/admin/admin-log	page
+open admin log	/admin/admin-log	page
+where is admin log	/admin/admin-log	page
+hanapin admin log	/admin/admin-log	page
+switches · demo mode	/admin/switches	page
+open switches · demo mode	/admin/switches	page
+where is switches · demo mode	/admin/switches	page
+hanapin switches · demo mode	/admin/switches	page
+email delivery	/admin/switches?view=email	page
+open email delivery	/admin/switches?view=email	page
+where is email delivery	/admin/switches?view=email	page
+hanapin email delivery	/admin/switches?view=email	page
+colours	/admin/switches?view=colours	page
+open colours	/admin/switches?view=colours	page
+where is colours	/admin/switches?view=colours	page
+hanapin colours	/admin/switches?view=colours	page
+business & compliance	/admin/business	page
+open business & compliance	/admin/business	page
+where is business & compliance	/admin/business	page
+hanapin business & compliance	/admin/business	page
+receiving accounts (gcash · bdo qr)	/admin/business?view=accounts	page
+open receiving accounts (gcash · bdo qr)	/admin/business?view=accounts	page
+where is receiving accounts (gcash · bdo qr)	/admin/business?view=accounts	page
+hanapin receiving accounts (gcash · bdo qr)	/admin/business?view=accounts	page
+secrets	/admin/business?view=secrets	page
+open secrets	/admin/business?view=secrets	page
+where is secrets	/admin/business?view=secrets	page
+hanapin secrets	/admin/business?view=secrets	page
+integrations	/admin/business?view=integrations	page
+open integrations	/admin/business?view=integrations	page
+where is integrations	/admin/business?view=integrations	page
+hanapin integrations	/admin/business?view=integrations	page
+privacy & npc filing	/admin/business?view=privacy	page
+open privacy & npc filing	/admin/business?view=privacy	page
+where is privacy & npc filing	/admin/business?view=privacy	page
+hanapin privacy & npc filing	/admin/business?view=privacy	page
+data sheet	/admin/business?view=data-sheet	page
+open data sheet	/admin/business?view=data-sheet	page
+where is data sheet	/admin/business?view=data-sheet	page
+hanapin data sheet	/admin/business?view=data-sheet	page
+what can i ask? + a4	/admin/ask	page
+open what can i ask? + a4	/admin/ask	page
+where is what can i ask? + a4	/admin/ask	page
+hanapin what can i ask? + a4	/admin/ask	page
+my account	/dashboard/profile	page
+open my account	/dashboard/profile	page
+where is my account	/dashboard/profile	page
+hanapin my account	/dashboard/profile	page
 suppliers’ badge progress	/admin?ask=badges	page
 open suppliers’ badge progress	/admin?ask=badges	page
 where is suppliers’ badge progress	/admin?ask=badges	page
 hanapin suppliers’ badge progress	/admin?ask=badges	page
-payments to confirm	/admin?ask=payments	page
-open payments to confirm	/admin?ask=payments	page
-where is payments to confirm	/admin?ask=payments	page
-hanapin payments to confirm	/admin?ask=payments	page
 papers to verify	/admin?ask=papers	page
 open papers to verify	/admin?ask=papers	page
 where is papers to verify	/admin?ask=papers	page
 hanapin papers to verify	/admin?ask=papers	page
 account hold	/admin/accounts?tab=users	job
-add award manually	/admin/studio?tab=spotlight-awards	job
-create award manually	/admin/studio?tab=spotlight-awards	job
-new award manually	/admin/studio?tab=spotlight-awards	job
-make award manually	/admin/studio?tab=spotlight-awards	job
-start award manually	/admin/studio?tab=spotlight-awards	job
-invite award manually	/admin/studio?tab=spotlight-awards	job
-setup award manually	/admin/studio?tab=spotlight-awards	job
-gawa award manually	/admin/studio?tab=spotlight-awards	job
-gumawa award manually	/admin/studio?tab=spotlight-awards	job
-magdagdag award manually	/admin/studio?tab=spotlight-awards	job
-dagdag award manually	/admin/studio?tab=spotlight-awards	job
-idagdag award manually	/admin/studio?tab=spotlight-awards	job
-add eligible user	/admin/studio?tab=discount-codes	job
-create eligible user	/admin/studio?tab=discount-codes	job
-new eligible user	/admin/studio?tab=discount-codes	job
-make eligible user	/admin/studio?tab=discount-codes	job
-start eligible user	/admin/studio?tab=discount-codes	job
-invite eligible user	/admin/studio?tab=discount-codes	job
-setup eligible user	/admin/studio?tab=discount-codes	job
-gawa eligible user	/admin/studio?tab=discount-codes	job
-gumawa eligible user	/admin/studio?tab=discount-codes	job
-magdagdag eligible user	/admin/studio?tab=discount-codes	job
-dagdag eligible user	/admin/studio?tab=discount-codes	job
-idagdag eligible user	/admin/studio?tab=discount-codes	job
-add expense	/admin/app-performance	job
-create expense	/admin/app-performance	job
-new expense	/admin/app-performance	job
-make expense	/admin/app-performance	job
-start expense	/admin/app-performance	job
-invite expense	/admin/app-performance	job
-setup expense	/admin/app-performance	job
-gawa expense	/admin/app-performance	job
-gumawa expense	/admin/app-performance	job
-magdagdag expense	/admin/app-performance	job
-dagdag expense	/admin/app-performance	job
-idagdag expense	/admin/app-performance	job
+add award manually	/admin/offers	job
+create award manually	/admin/offers	job
+new award manually	/admin/offers	job
+make award manually	/admin/offers	job
+start award manually	/admin/offers	job
+invite award manually	/admin/offers	job
+setup award manually	/admin/offers	job
+gawa award manually	/admin/offers	job
+gumawa award manually	/admin/offers	job
+magdagdag award manually	/admin/offers	job
+dagdag award manually	/admin/offers	job
+idagdag award manually	/admin/offers	job
+add eligible user	/admin/offers	job
+create eligible user	/admin/offers	job
+new eligible user	/admin/offers	job
+make eligible user	/admin/offers	job
+start eligible user	/admin/offers	job
+invite eligible user	/admin/offers	job
+setup eligible user	/admin/offers	job
+gawa eligible user	/admin/offers	job
+gumawa eligible user	/admin/offers	job
+magdagdag eligible user	/admin/offers	job
+dagdag eligible user	/admin/offers	job
+idagdag eligible user	/admin/offers	job
 add leaf attribute field	/admin/categories	job
 create leaf attribute field	/admin/categories	job
 new leaf attribute field	/admin/categories	job
@@ -411,18 +487,18 @@ gumawa leaf attribute option	/admin/categories	job
 magdagdag leaf attribute option	/admin/categories	job
 dagdag leaf attribute option	/admin/categories	job
 idagdag leaf attribute option	/admin/categories	job
-add recommendation	/admin/vendor-recommendations	job
-create recommendation	/admin/vendor-recommendations	job
-new recommendation	/admin/vendor-recommendations	job
-make recommendation	/admin/vendor-recommendations	job
-start recommendation	/admin/vendor-recommendations	job
-invite recommendation	/admin/vendor-recommendations	job
-setup recommendation	/admin/vendor-recommendations	job
-gawa recommendation	/admin/vendor-recommendations	job
-gumawa recommendation	/admin/vendor-recommendations	job
-magdagdag recommendation	/admin/vendor-recommendations	job
-dagdag recommendation	/admin/vendor-recommendations	job
-idagdag recommendation	/admin/vendor-recommendations	job
+add recommendation	/admin/vendor-partnerships?view=recommendations	job
+create recommendation	/admin/vendor-partnerships?view=recommendations	job
+new recommendation	/admin/vendor-partnerships?view=recommendations	job
+make recommendation	/admin/vendor-partnerships?view=recommendations	job
+start recommendation	/admin/vendor-partnerships?view=recommendations	job
+invite recommendation	/admin/vendor-partnerships?view=recommendations	job
+setup recommendation	/admin/vendor-partnerships?view=recommendations	job
+gawa recommendation	/admin/vendor-partnerships?view=recommendations	job
+gumawa recommendation	/admin/vendor-partnerships?view=recommendations	job
+magdagdag recommendation	/admin/vendor-partnerships?view=recommendations	job
+dagdag recommendation	/admin/vendor-partnerships?view=recommendations	job
+idagdag recommendation	/admin/vendor-partnerships?view=recommendations	job
 add refinement option	/admin/categories	job
 create refinement option	/admin/categories	job
 new refinement option	/admin/categories	job
@@ -447,28 +523,27 @@ gumawa trade alias	/admin/categories	job
 magdagdag trade alias	/admin/categories	job
 dagdag trade alias	/admin/categories	job
 idagdag trade alias	/admin/categories	job
-admin decline inquiry	/admin/demo-vendors/inquiries	job
-admin reply as vendor	/admin/demo-vendors/inquiries	job
+admin decline inquiry	/admin/help	job
+admin reply as vendor	/admin/help	job
 admin takedown recap	/admin/studio?tab=recaps	job
-admin team act	/admin/approvals	job
-agree to request from work list	/admin/work	job
-apply correction request	/admin/corrections	job
-approve and delete	/admin/account-deletions	job
-approve event deletion	/admin/event-deletions	job
+admin team act	/admin/work?view=all	job
+agree to request from work list	/admin/work?view=all	job
+apply correction request	/admin/work?view=all	job
+approve and delete	/admin/work?view=all	job
+approve event deletion	/admin/work?view=all	job
 approve payment	/admin/payments	job
-approve payment from work list	/admin/work	job
-approve request	/admin/approvals	job
-approve subscription	/admin/subscriptions	job
+approve payment from work list	/admin/work?view=all	job
+approve request	/admin/work?view=all	job
+approve subscription	/admin/payments?view=subscriptions	job
 approve trade alias	/admin/categories	job
-attach receipt	/admin/app-performance	job
 blacklist user	/admin/accounts?tab=users	job
-clear db secret	/admin/secrets	job
-clear integration secret	/admin/integrations	job
+clear db secret	/admin/business?view=secrets	job
+clear integration secret	/admin/business?view=secrets	job
 clear last minute start	/admin/categories	job
-clear o auth secret	/admin/integrations	job
+clear o auth secret	/admin/business?view=secrets	job
 confirm order total	/admin/payments	job
 confirm user email	/admin/accounts?tab=users	job
-correct shop address	/admin/corrections	job
+correct shop address	/admin/work?view=all	job
 create admin vendor invite	/admin/accounts?tab=vendors	job
 add admin vendor invite	/admin/accounts?tab=vendors	job
 new admin vendor invite	/admin/accounts?tab=vendors	job
@@ -493,30 +568,30 @@ gumawa canonical leaf	/admin/categories	job
 magdagdag canonical leaf	/admin/categories	job
 dagdag canonical leaf	/admin/categories	job
 idagdag canonical leaf	/admin/categories	job
-create discount code	/admin/studio?tab=discount-codes	job
-add discount code	/admin/studio?tab=discount-codes	job
-new discount code	/admin/studio?tab=discount-codes	job
-make discount code	/admin/studio?tab=discount-codes	job
-start discount code	/admin/studio?tab=discount-codes	job
-invite discount code	/admin/studio?tab=discount-codes	job
-setup discount code	/admin/studio?tab=discount-codes	job
-gawa discount code	/admin/studio?tab=discount-codes	job
-gumawa discount code	/admin/studio?tab=discount-codes	job
-magdagdag discount code	/admin/studio?tab=discount-codes	job
-dagdag discount code	/admin/studio?tab=discount-codes	job
-idagdag discount code	/admin/studio?tab=discount-codes	job
-create event type roster	/admin/categories	job
-add event type roster	/admin/categories	job
-new event type roster	/admin/categories	job
-make event type roster	/admin/categories	job
-start event type roster	/admin/categories	job
-invite event type roster	/admin/categories	job
-setup event type roster	/admin/categories	job
-gawa event type roster	/admin/categories	job
-gumawa event type roster	/admin/categories	job
-magdagdag event type roster	/admin/categories	job
-dagdag event type roster	/admin/categories	job
-idagdag event type roster	/admin/categories	job
+create discount code	/admin/offers?view=discount-codes	job
+add discount code	/admin/offers?view=discount-codes	job
+new discount code	/admin/offers?view=discount-codes	job
+make discount code	/admin/offers?view=discount-codes	job
+start discount code	/admin/offers?view=discount-codes	job
+invite discount code	/admin/offers?view=discount-codes	job
+setup discount code	/admin/offers?view=discount-codes	job
+gawa discount code	/admin/offers?view=discount-codes	job
+gumawa discount code	/admin/offers?view=discount-codes	job
+magdagdag discount code	/admin/offers?view=discount-codes	job
+dagdag discount code	/admin/offers?view=discount-codes	job
+idagdag discount code	/admin/offers?view=discount-codes	job
+create event type roster	/admin/categories?list=event-types	job
+add event type roster	/admin/categories?list=event-types	job
+new event type roster	/admin/categories?list=event-types	job
+make event type roster	/admin/categories?list=event-types	job
+start event type roster	/admin/categories?list=event-types	job
+invite event type roster	/admin/categories?list=event-types	job
+setup event type roster	/admin/categories?list=event-types	job
+gawa event type roster	/admin/categories?list=event-types	job
+gumawa event type roster	/admin/categories?list=event-types	job
+magdagdag event type roster	/admin/categories?list=event-types	job
+dagdag event type roster	/admin/categories?list=event-types	job
+idagdag event type roster	/admin/categories?list=event-types	job
 create faith vocab	/admin/categories	job
 add faith vocab	/admin/categories	job
 new faith vocab	/admin/categories	job
@@ -529,6 +604,18 @@ gumawa faith vocab	/admin/categories	job
 magdagdag faith vocab	/admin/categories	job
 dagdag faith vocab	/admin/categories	job
 idagdag faith vocab	/admin/categories	job
+create free window	/admin/pricing?tab=free-windows	job
+add free window	/admin/pricing?tab=free-windows	job
+new free window	/admin/pricing?tab=free-windows	job
+make free window	/admin/pricing?tab=free-windows	job
+start free window	/admin/pricing?tab=free-windows	job
+invite free window	/admin/pricing?tab=free-windows	job
+setup free window	/admin/pricing?tab=free-windows	job
+gawa free window	/admin/pricing?tab=free-windows	job
+gumawa free window	/admin/pricing?tab=free-windows	job
+magdagdag free window	/admin/pricing?tab=free-windows	job
+dagdag free window	/admin/pricing?tab=free-windows	job
+idagdag free window	/admin/pricing?tab=free-windows	job
 create taxonomy node	/admin/categories	job
 add taxonomy node	/admin/categories	job
 new taxonomy node	/admin/categories	job
@@ -542,155 +629,177 @@ magdagdag taxonomy node	/admin/categories	job
 dagdag taxonomy node	/admin/categories	job
 idagdag taxonomy node	/admin/categories	job
 decide service request	/admin/categories	job
-decline correction request	/admin/corrections	job
+decline correction request	/admin/work?view=all	job
 delete event	/admin/accounts?tab=events	job
-delete recommendation	/admin/vendor-recommendations	job
+delete free window	/admin/pricing?tab=free-windows	job
+delete recommendation	/admin/vendor-partnerships?view=recommendations	job
 delete song	/admin/studio?tab=songs	job
 delete tradition item	/admin/categories	job
 delete user	/admin/accounts?tab=users	job
 delete venue	/admin/accounts?tab=venues	job
 delete verification doc	/admin/verification-docs	job
-disable discount code	/admin/studio?tab=discount-codes	job
-dismiss review flag	/admin/reviews	job
-dismiss vendor signals	/admin/fraud	job
-enable discount code	/admin/studio?tab=discount-codes	job
-escalate appeal	/admin/reviews	job
-force complete vendor	/admin/completions	job
+disable discount code	/admin/offers?view=discount-codes	job
+dismiss review flag	/admin/work?view=all	job
+dismiss vendor signals	/admin/work?view=all	job
+enable discount code	/admin/offers?view=discount-codes	job
+escalate appeal	/admin/work?view=all	job
+force complete vendor	/admin/work?view=all	job
 force sign out user	/admin/accounts?tab=users	job
 form suggestions	/admin/categories	job
-grant founder seat	/admin/founder-seats	job
-initiate fraud wipe ban	/admin/fraud	job
+grant founder seat	/admin/offers?view=founder-seats	job
+initiate fraud wipe ban	/admin/work?view=fraud	job
 issue comp grant	/admin/accounts?tab=users	job
 issue vendor sku comp	/admin/accounts?tab=vendors	job
 map category request	/admin/categories	job
 map write form	/admin/categories	job
-mark rotated	/admin/secrets	job
+mark rotated	/admin/business	job
 merge songs	/admin/studio?tab=songs	job
 moderate service card	/admin/accounts?tab=vendors	job
-override publish review	/admin/reviews	job
+override publish review	/admin/work?view=all	job
 promote category request	/admin/categories	job
-publish review from work list	/admin/work	job
-refund order	/admin/payments	job
-reject appeal	/admin/reviews	job
-reject event deletion	/admin/event-deletions	job
+publish review from work list	/admin/work?view=all	job
+reactivate bundle row	/admin/pricing	job
+reactivate retail row	/admin/pricing	job
+reactivate vendor row	/admin/pricing	job
+refund order	/admin/payments?view=refunds	job
+reject appeal	/admin/work?view=all	job
+reject event deletion	/admin/work?view=all	job
 reject payment	/admin/payments	job
-reject request	/admin/account-deletions	job
-reject subscription	/admin/subscriptions	job
+reject request	/admin/work?view=all	job
+reject subscription	/admin/payments?view=subscriptions	job
 reject trade alias	/admin/categories	job
-relabel event type vocab	/admin/categories	job
+relabel event type vocab	/admin/categories?list=event-types	job
 relabel faith vocab	/admin/categories	job
 relabel leaf attribute field	/admin/categories	job
-release payout hold	/admin/payments	job
+release payout hold	/admin/payments?view=payouts	job
 remap canonical	/admin/categories	job
-remove award	/admin/studio?tab=spotlight-awards	job
-remove eligible user	/admin/studio?tab=discount-codes	job
+remove award	/admin/offers	job
+remove eligible user	/admin/offers	job
 remove merchant qr	/admin/business	job
+remove retail row for good	/admin/pricing	job
 rename canonical service	/admin/categories	job
 rename taxonomy node	/admin/categories	job
-reorder event type vocab	/admin/categories	job
+reorder event type vocab	/admin/categories?list=event-types	job
 reorder faith vocab	/admin/categories	job
 request payment resubmit	/admin/payments	job
-request privileged grant	/admin/approvals	job
+request plan contents change	/admin/pricing?tab=plan-contents	job
+request privileged grant	/admin/work?view=all	job
 reread payment receipt	/admin/payments	job
 reset onboarding spec	/admin/categories	job
 reset user password	/admin/accounts?tab=users	job
 resolve category request	/admin/categories	job
-resolve chat flag	/admin/chat-flags	job
-resolve dispute	/admin/disputes	job
-resolve feedback	/admin/vendor-recommendations	job
-resolve flag	/admin/force-majeure	job
-resolve integrity flag	/admin/integrity-watch	job
-resolve qr media flag	/admin/repost-watch	job
-resolve report	/admin/user-reports	job
-resolve repost flag	/admin/repost-watch	job
+resolve chat flag	/admin/work?view=chat-flags	job
+resolve dispute	/admin/work?view=disputes	job
+resolve feedback	/admin/vendor-partnerships	job
+resolve flag	/admin/work?view=all	job
+resolve integrity flag	/admin/work?view=all	job
+resolve qr media flag	/admin/work?view=all	job
+resolve report	/admin/work?view=all	job
+resolve repost flag	/admin/work?view=all	job
+retire bundle row	/admin/pricing	job
 retire leaf attribute field	/admin/categories	job
 retire leaf attribute option	/admin/categories	job
+retire retail row	/admin/pricing	job
+retire vendor row	/admin/pricing	job
 revoke admin vendor invite	/admin/accounts?tab=vendors	job
-revoke badge fee waiver	/admin/gifts	job
+revoke badge fee waiver	/admin/offers	job
 revoke comp grant	/admin/accounts?tab=users	job
-revoke founder seat	/admin/founder-seats	job
+revoke founder seat	/admin/offers?view=founder-seats	job
 save admin digest	/admin/business	job
-save app colours	/admin/colours	job
+save ai band price	/admin/pricing	job
+save app colours	/admin/switches?view=colours	job
+save booking fee schedule	/admin/pricing	job
+save bundle row	/admin/pricing	job
 save business identity	/admin/business	job
-save card claim words	/admin/repost-watch	job
+save card claim words	/admin/work?view=all	job
 save evergreen item	/admin/studio?tab=social-queue	job
-save fee review min	/admin/booking-fees	job
-save gift limit pct	/admin/gifts	job
-save integration secret	/admin/integrations	job
-save launch offer	/admin/launch-offer	job
+save fee review min	/admin/payments	job
+save gift limit pct	/admin/offers	job
+save integration secret	/admin/business?view=secrets	job
+save launch offer	/admin/offers	job
 save loader appearance	/admin/business	job
-save load target	/admin/app-performance	job
-save maya config	/admin/integrations	job
-save o auth config	/admin/integrations	job
-save o auth field	/admin/integrations	job
+save maya config	/admin/business	job
+save o auth config	/admin/business	job
+save o auth field	/admin/business	job
+save papic product price	/admin/pricing	job
+save papic type sizing	/admin/pricing	job
 save payment instruments	/admin/business	job
-save resend config	/admin/integrations	job
+save resend config	/admin/business	job
+save retail row	/admin/pricing	job
+save signup discount	/admin/pricing	job
 save unclaimed vendor profile	/admin/accounts?tab=vendors	job
-seo console	/admin/app-performance	job
-set ai paywall	/admin/integrations	job
-set bookings open	/admin/booking-fees	job
+save vendor row	/admin/pricing	job
+set ai paywall	/admin/business	job
+set bookings open	/admin/payments	job
 set category hidden	/admin/categories	job
-set category hub tools	/admin/categories	job
+set category hub tools	/admin/categories?list=hub-tools	job
 set category icon	/admin/categories	job
 set category photo	/admin/categories	job
-set data privacy control	/admin/data-privacy	job
+set channel cap	/admin/switches	job
+set channel label	/admin/switches	job
+set channel status	/admin/switches	job
+set channel verified	/admin/switches	job
+set chapter featured	/admin/studio?tab=website	job
+set chapter rank	/admin/studio?tab=website	job
+set data privacy control	/admin/business	job
 set event face mode	/admin/accounts?tab=events	job
-set event type status	/admin/categories	job
+set event type band	/admin/pricing?tab=price-bands	job
+set event type status	/admin/categories?list=event-types	job
 set faith asked on	/admin/categories	job
 set faith launch status	/admin/categories	job
 set faith launch threshold	/admin/categories	job
 set faith vocab status	/admin/categories	job
-set folder event type offered	/admin/categories	job
+set folder event type offered	/admin/categories?list=event-types	job
+set free window active	/admin/pricing?tab=free-windows	job
 set help message status	/admin/help	job
 set last minute start	/admin/categories	job
-set referral program enabled	/admin/studio?tab=referrals	job
-set service event types	/admin/categories	job
+set referral program enabled	/admin/offers?view=referrals	job
+set service event types	/admin/categories?list=event-types	job
 set service faith	/admin/categories	job
 set service flag	/admin/categories	job
 set service secondary tiles	/admin/categories	job
 set showcase featured	/admin/studio?tab=real-stories	job
 set showcase rank	/admin/studio?tab=real-stories	job
 set song curated	/admin/studio?tab=songs	job
-set tile event type offered	/admin/categories	job
-settle chat flag from work list	/admin/work	job
-settle correction from work list	/admin/work	job
-settle deposit dispute	/admin/disputes	job
-settle help from work list	/admin/work	job
-settle payment dispute	/admin/disputes	job
-settle payment option from work list	/admin/work	job
-settle subscription from work list	/admin/work	job
+set tile event type offered	/admin/categories?list=event-types	job
+settle chat flag from work list	/admin/work?view=chat-flags	job
+settle correction from work list	/admin/work?view=all	job
+settle deposit dispute	/admin/work?view=disputes	job
+settle help from work list	/admin/work?view=all	job
+settle payment dispute	/admin/work?view=disputes	job
+settle payment option from work list	/admin/work?view=all	job
+settle subscription from work list	/admin/work?view=all	job
 settle verification from work list	/admin/verify	job
 set vendor founding supplier	/admin/accounts?tab=vendors	job
 set vendor tier	/admin/accounts?tab=vendors	job
-take ownership	/admin/force-majeure	job
-toggle homepage featured	/admin/studio?tab=spotlight-awards	job
+take ownership	/admin/work?view=all	job
+toggle homepage featured	/admin/offers	job
 toggle team member	/admin/accounts?tab=users	job
 unblacklist email	/admin/accounts?tab=users	job
-unsuspend vendor	/admin/fraud	job
+unsuspend vendor	/admin/work?view=all	job
 unteach trade alias	/admin/categories	job
 update allocation config	/admin/budget-planner	job
 update budget band	/admin/budget-planner	job
-update db secret	/admin/secrets	job
-update discount code	/admin/studio?tab=discount-codes	job
-update event type for whom	/admin/categories	job
-update event type presentation	/admin/categories	job
+update db secret	/admin/business?view=secrets	job
+update discount code	/admin/offers?view=discount-codes	job
+update event type for whom	/admin/categories?list=event-types	job
+update event type presentation	/admin/categories?list=event-types	job
 update leaf benchmark	/admin/budget-planner	job
 update onboarding music	/admin/ugat?tab=onboarding	job
 update planning deadline	/admin/categories	job
 update publish settings	/admin/studio?tab=social-queue	job
-update recommendation	/admin/vendor-recommendations	job
+update recommendation	/admin/vendor-partnerships?view=recommendations	job
 update refinement leaf	/admin/categories	job
 update refinement option	/admin/categories	job
-update vercel secret	/admin/secrets	job
-uphold non delivery	/admin/completions	job
+update vercel secret	/admin/business?view=secrets	job
+uphold non delivery	/admin/work?view=all	job
 upload asset	/admin/studio?tab=moodboard-library	job
 upload brand icon	/admin/business	job
 upload merchant qr	/admin/business	job
-upload slot icon	/admin/ugat?tab=menus	job
-upsert event type profile	/admin/categories	job
+upload slot icon	/admin/ugat	job
+upsert event type profile	/admin/categories?list=event-types	job
 upsert onboarding spec	/admin/categories	job
 upsert tradition item	/admin/categories	job
-view receipt	/admin/app-performance	job
 view verification doc	/admin/verification-docs	job
 add a new service	/admin/categories	keyword
 create a new service	/admin/categories	keyword
@@ -979,209 +1088,209 @@ nasaan the free-window	/admin/pricing?tab=free-windows	keyword
 buksan the free-window	/admin/pricing?tab=free-windows	keyword
 tingnan the free-window	/admin/pricing?tab=free-windows	keyword
 ipakita the free-window	/admin/pricing?tab=free-windows	keyword
-add a new launch-offer	/admin/launch-offer	keyword
-create a new launch-offer	/admin/launch-offer	keyword
-new a new launch-offer	/admin/launch-offer	keyword
-make a new launch-offer	/admin/launch-offer	keyword
-start a new launch-offer	/admin/launch-offer	keyword
-invite a new launch-offer	/admin/launch-offer	keyword
-setup a new launch-offer	/admin/launch-offer	keyword
-gawa a new launch-offer	/admin/launch-offer	keyword
-gumawa a new launch-offer	/admin/launch-offer	keyword
-magdagdag a new launch-offer	/admin/launch-offer	keyword
-dagdag a new launch-offer	/admin/launch-offer	keyword
-idagdag a new launch-offer	/admin/launch-offer	keyword
-change the launch-offer	/admin/launch-offer	keyword
-edit the launch-offer	/admin/launch-offer	keyword
-update the launch-offer	/admin/launch-offer	keyword
-set the launch-offer	/admin/launch-offer	keyword
-adjust the launch-offer	/admin/launch-offer	keyword
-raise the launch-offer	/admin/launch-offer	keyword
-lower the launch-offer	/admin/launch-offer	keyword
-rename the launch-offer	/admin/launch-offer	keyword
-fix the launch-offer	/admin/launch-offer	keyword
-modify the launch-offer	/admin/launch-offer	keyword
-palitan the launch-offer	/admin/launch-offer	keyword
-baguhin the launch-offer	/admin/launch-offer	keyword
-ayusin the launch-offer	/admin/launch-offer	keyword
-itaas the launch-offer	/admin/launch-offer	keyword
-ibaba the launch-offer	/admin/launch-offer	keyword
-find the launch-offer	/admin/launch-offer	keyword
-show the launch-offer	/admin/launch-offer	keyword
-open the launch-offer	/admin/launch-offer	keyword
-go the launch-offer	/admin/launch-offer	keyword
-see the launch-offer	/admin/launch-offer	keyword
-view the launch-offer	/admin/launch-offer	keyword
-check the launch-offer	/admin/launch-offer	keyword
-where the launch-offer	/admin/launch-offer	keyword
-hanapin the launch-offer	/admin/launch-offer	keyword
-nasaan the launch-offer	/admin/launch-offer	keyword
-buksan the launch-offer	/admin/launch-offer	keyword
-tingnan the launch-offer	/admin/launch-offer	keyword
-ipakita the launch-offer	/admin/launch-offer	keyword
-add a new promo	/admin/studio?tab=discount-codes	keyword
-create a new promo	/admin/studio?tab=discount-codes	keyword
-new a new promo	/admin/studio?tab=discount-codes	keyword
-make a new promo	/admin/studio?tab=discount-codes	keyword
-start a new promo	/admin/studio?tab=discount-codes	keyword
-invite a new promo	/admin/studio?tab=discount-codes	keyword
-setup a new promo	/admin/studio?tab=discount-codes	keyword
-gawa a new promo	/admin/studio?tab=discount-codes	keyword
-gumawa a new promo	/admin/studio?tab=discount-codes	keyword
-magdagdag a new promo	/admin/studio?tab=discount-codes	keyword
-dagdag a new promo	/admin/studio?tab=discount-codes	keyword
-idagdag a new promo	/admin/studio?tab=discount-codes	keyword
-add a new promos	/admin/studio?tab=discount-codes	keyword
-add a new promotion	/admin/studio?tab=discount-codes	keyword
-add a new promotions	/admin/studio?tab=discount-codes	keyword
-add a new discount	/admin/studio?tab=discount-codes	keyword
-add a new discounts	/admin/studio?tab=discount-codes	keyword
-add a new voucher	/admin/studio?tab=discount-codes	keyword
-add a new vouchers	/admin/studio?tab=discount-codes	keyword
-add a new coupon	/admin/studio?tab=discount-codes	keyword
-add a new coupons	/admin/studio?tab=discount-codes	keyword
-add a new code	/admin/studio?tab=discount-codes	keyword
-add a new codes	/admin/studio?tab=discount-codes	keyword
-add a new sale	/admin/studio?tab=discount-codes	keyword
-add a new sales	/admin/studio?tab=discount-codes	keyword
-change the promo	/admin/studio?tab=discount-codes	keyword
-edit the promo	/admin/studio?tab=discount-codes	keyword
-update the promo	/admin/studio?tab=discount-codes	keyword
-set the promo	/admin/studio?tab=discount-codes	keyword
-adjust the promo	/admin/studio?tab=discount-codes	keyword
-raise the promo	/admin/studio?tab=discount-codes	keyword
-lower the promo	/admin/studio?tab=discount-codes	keyword
-rename the promo	/admin/studio?tab=discount-codes	keyword
-fix the promo	/admin/studio?tab=discount-codes	keyword
-modify the promo	/admin/studio?tab=discount-codes	keyword
-palitan the promo	/admin/studio?tab=discount-codes	keyword
-baguhin the promo	/admin/studio?tab=discount-codes	keyword
-ayusin the promo	/admin/studio?tab=discount-codes	keyword
-itaas the promo	/admin/studio?tab=discount-codes	keyword
-ibaba the promo	/admin/studio?tab=discount-codes	keyword
-change the promos	/admin/studio?tab=discount-codes	keyword
-change the promotion	/admin/studio?tab=discount-codes	keyword
-change the promotions	/admin/studio?tab=discount-codes	keyword
-change the discount	/admin/studio?tab=discount-codes	keyword
-change the discounts	/admin/studio?tab=discount-codes	keyword
-change the voucher	/admin/studio?tab=discount-codes	keyword
-change the vouchers	/admin/studio?tab=discount-codes	keyword
-change the coupon	/admin/studio?tab=discount-codes	keyword
-change the coupons	/admin/studio?tab=discount-codes	keyword
-change the code	/admin/studio?tab=discount-codes	keyword
-change the codes	/admin/studio?tab=discount-codes	keyword
-change the sale	/admin/studio?tab=discount-codes	keyword
-change the sales	/admin/studio?tab=discount-codes	keyword
-find the promo	/admin/studio?tab=discount-codes	keyword
-show the promo	/admin/studio?tab=discount-codes	keyword
-open the promo	/admin/studio?tab=discount-codes	keyword
-go the promo	/admin/studio?tab=discount-codes	keyword
-see the promo	/admin/studio?tab=discount-codes	keyword
-view the promo	/admin/studio?tab=discount-codes	keyword
-check the promo	/admin/studio?tab=discount-codes	keyword
-where the promo	/admin/studio?tab=discount-codes	keyword
-hanapin the promo	/admin/studio?tab=discount-codes	keyword
-nasaan the promo	/admin/studio?tab=discount-codes	keyword
-buksan the promo	/admin/studio?tab=discount-codes	keyword
-tingnan the promo	/admin/studio?tab=discount-codes	keyword
-ipakita the promo	/admin/studio?tab=discount-codes	keyword
-find the promos	/admin/studio?tab=discount-codes	keyword
-find the promotion	/admin/studio?tab=discount-codes	keyword
-find the promotions	/admin/studio?tab=discount-codes	keyword
-find the discount	/admin/studio?tab=discount-codes	keyword
-find the discounts	/admin/studio?tab=discount-codes	keyword
-find the voucher	/admin/studio?tab=discount-codes	keyword
-find the vouchers	/admin/studio?tab=discount-codes	keyword
-find the coupon	/admin/studio?tab=discount-codes	keyword
-find the coupons	/admin/studio?tab=discount-codes	keyword
-find the code	/admin/studio?tab=discount-codes	keyword
-find the codes	/admin/studio?tab=discount-codes	keyword
-find the sale	/admin/studio?tab=discount-codes	keyword
-find the sales	/admin/studio?tab=discount-codes	keyword
-remove the promo	/admin/studio?tab=discount-codes	keyword
-delete the promo	/admin/studio?tab=discount-codes	keyword
-disable the promo	/admin/studio?tab=discount-codes	keyword
-deactivate the promo	/admin/studio?tab=discount-codes	keyword
-hide the promo	/admin/studio?tab=discount-codes	keyword
-off the promo	/admin/studio?tab=discount-codes	keyword
-tanggalin the promo	/admin/studio?tab=discount-codes	keyword
-burahin the promo	/admin/studio?tab=discount-codes	keyword
-patayin the promo	/admin/studio?tab=discount-codes	keyword
-alisin the promo	/admin/studio?tab=discount-codes	keyword
-remove the promos	/admin/studio?tab=discount-codes	keyword
-remove the promotion	/admin/studio?tab=discount-codes	keyword
-remove the promotions	/admin/studio?tab=discount-codes	keyword
-remove the discount	/admin/studio?tab=discount-codes	keyword
-remove the discounts	/admin/studio?tab=discount-codes	keyword
-remove the voucher	/admin/studio?tab=discount-codes	keyword
-remove the vouchers	/admin/studio?tab=discount-codes	keyword
-remove the coupon	/admin/studio?tab=discount-codes	keyword
-remove the coupons	/admin/studio?tab=discount-codes	keyword
-remove the code	/admin/studio?tab=discount-codes	keyword
-remove the codes	/admin/studio?tab=discount-codes	keyword
-remove the sale	/admin/studio?tab=discount-codes	keyword
-remove the sales	/admin/studio?tab=discount-codes	keyword
-add a new price	/admin/pricing?tab=pricing	keyword
-create a new price	/admin/pricing?tab=pricing	keyword
-new a new price	/admin/pricing?tab=pricing	keyword
-make a new price	/admin/pricing?tab=pricing	keyword
-start a new price	/admin/pricing?tab=pricing	keyword
-invite a new price	/admin/pricing?tab=pricing	keyword
-setup a new price	/admin/pricing?tab=pricing	keyword
-gawa a new price	/admin/pricing?tab=pricing	keyword
-gumawa a new price	/admin/pricing?tab=pricing	keyword
-magdagdag a new price	/admin/pricing?tab=pricing	keyword
-dagdag a new price	/admin/pricing?tab=pricing	keyword
-idagdag a new price	/admin/pricing?tab=pricing	keyword
-add a new prices	/admin/pricing?tab=pricing	keyword
-add a new pricing	/admin/pricing?tab=pricing	keyword
-add a new presyo	/admin/pricing?tab=pricing	keyword
-add a new rate	/admin/pricing?tab=pricing	keyword
-add a new rates	/admin/pricing?tab=pricing	keyword
-add a new sku	/admin/pricing?tab=pricing	keyword
-add a new skus	/admin/pricing?tab=pricing	keyword
-change the price	/admin/pricing?tab=pricing	keyword
-edit the price	/admin/pricing?tab=pricing	keyword
-update the price	/admin/pricing?tab=pricing	keyword
-set the price	/admin/pricing?tab=pricing	keyword
-adjust the price	/admin/pricing?tab=pricing	keyword
-raise the price	/admin/pricing?tab=pricing	keyword
-lower the price	/admin/pricing?tab=pricing	keyword
-rename the price	/admin/pricing?tab=pricing	keyword
-fix the price	/admin/pricing?tab=pricing	keyword
-modify the price	/admin/pricing?tab=pricing	keyword
-palitan the price	/admin/pricing?tab=pricing	keyword
-baguhin the price	/admin/pricing?tab=pricing	keyword
-ayusin the price	/admin/pricing?tab=pricing	keyword
-itaas the price	/admin/pricing?tab=pricing	keyword
-ibaba the price	/admin/pricing?tab=pricing	keyword
-change the prices	/admin/pricing?tab=pricing	keyword
-change the pricing	/admin/pricing?tab=pricing	keyword
-change the presyo	/admin/pricing?tab=pricing	keyword
-change the rate	/admin/pricing?tab=pricing	keyword
-change the rates	/admin/pricing?tab=pricing	keyword
-change the sku	/admin/pricing?tab=pricing	keyword
-change the skus	/admin/pricing?tab=pricing	keyword
-find the price	/admin/pricing?tab=pricing	keyword
-show the price	/admin/pricing?tab=pricing	keyword
-open the price	/admin/pricing?tab=pricing	keyword
-go the price	/admin/pricing?tab=pricing	keyword
-see the price	/admin/pricing?tab=pricing	keyword
-view the price	/admin/pricing?tab=pricing	keyword
-check the price	/admin/pricing?tab=pricing	keyword
-where the price	/admin/pricing?tab=pricing	keyword
-hanapin the price	/admin/pricing?tab=pricing	keyword
-nasaan the price	/admin/pricing?tab=pricing	keyword
-buksan the price	/admin/pricing?tab=pricing	keyword
-tingnan the price	/admin/pricing?tab=pricing	keyword
-ipakita the price	/admin/pricing?tab=pricing	keyword
-find the prices	/admin/pricing?tab=pricing	keyword
-find the pricing	/admin/pricing?tab=pricing	keyword
-find the presyo	/admin/pricing?tab=pricing	keyword
-find the rate	/admin/pricing?tab=pricing	keyword
-find the rates	/admin/pricing?tab=pricing	keyword
-find the sku	/admin/pricing?tab=pricing	keyword
-find the skus	/admin/pricing?tab=pricing	keyword
+add a new launch-offer	/admin/offers	keyword
+create a new launch-offer	/admin/offers	keyword
+new a new launch-offer	/admin/offers	keyword
+make a new launch-offer	/admin/offers	keyword
+start a new launch-offer	/admin/offers	keyword
+invite a new launch-offer	/admin/offers	keyword
+setup a new launch-offer	/admin/offers	keyword
+gawa a new launch-offer	/admin/offers	keyword
+gumawa a new launch-offer	/admin/offers	keyword
+magdagdag a new launch-offer	/admin/offers	keyword
+dagdag a new launch-offer	/admin/offers	keyword
+idagdag a new launch-offer	/admin/offers	keyword
+change the launch-offer	/admin/offers	keyword
+edit the launch-offer	/admin/offers	keyword
+update the launch-offer	/admin/offers	keyword
+set the launch-offer	/admin/offers	keyword
+adjust the launch-offer	/admin/offers	keyword
+raise the launch-offer	/admin/offers	keyword
+lower the launch-offer	/admin/offers	keyword
+rename the launch-offer	/admin/offers	keyword
+fix the launch-offer	/admin/offers	keyword
+modify the launch-offer	/admin/offers	keyword
+palitan the launch-offer	/admin/offers	keyword
+baguhin the launch-offer	/admin/offers	keyword
+ayusin the launch-offer	/admin/offers	keyword
+itaas the launch-offer	/admin/offers	keyword
+ibaba the launch-offer	/admin/offers	keyword
+find the launch-offer	/admin/offers	keyword
+show the launch-offer	/admin/offers	keyword
+open the launch-offer	/admin/offers	keyword
+go the launch-offer	/admin/offers	keyword
+see the launch-offer	/admin/offers	keyword
+view the launch-offer	/admin/offers	keyword
+check the launch-offer	/admin/offers	keyword
+where the launch-offer	/admin/offers	keyword
+hanapin the launch-offer	/admin/offers	keyword
+nasaan the launch-offer	/admin/offers	keyword
+buksan the launch-offer	/admin/offers	keyword
+tingnan the launch-offer	/admin/offers	keyword
+ipakita the launch-offer	/admin/offers	keyword
+add a new promo	/admin/offers?view=discount-codes	keyword
+create a new promo	/admin/offers?view=discount-codes	keyword
+new a new promo	/admin/offers?view=discount-codes	keyword
+make a new promo	/admin/offers?view=discount-codes	keyword
+start a new promo	/admin/offers?view=discount-codes	keyword
+invite a new promo	/admin/offers?view=discount-codes	keyword
+setup a new promo	/admin/offers?view=discount-codes	keyword
+gawa a new promo	/admin/offers?view=discount-codes	keyword
+gumawa a new promo	/admin/offers?view=discount-codes	keyword
+magdagdag a new promo	/admin/offers?view=discount-codes	keyword
+dagdag a new promo	/admin/offers?view=discount-codes	keyword
+idagdag a new promo	/admin/offers?view=discount-codes	keyword
+add a new promos	/admin/offers?view=discount-codes	keyword
+add a new promotion	/admin/offers?view=discount-codes	keyword
+add a new promotions	/admin/offers?view=discount-codes	keyword
+add a new discount	/admin/offers?view=discount-codes	keyword
+add a new discounts	/admin/offers?view=discount-codes	keyword
+add a new voucher	/admin/offers?view=discount-codes	keyword
+add a new vouchers	/admin/offers?view=discount-codes	keyword
+add a new coupon	/admin/offers?view=discount-codes	keyword
+add a new coupons	/admin/offers?view=discount-codes	keyword
+add a new code	/admin/offers?view=discount-codes	keyword
+add a new codes	/admin/offers?view=discount-codes	keyword
+add a new sale	/admin/offers?view=discount-codes	keyword
+add a new sales	/admin/offers?view=discount-codes	keyword
+change the promo	/admin/offers?view=discount-codes	keyword
+edit the promo	/admin/offers?view=discount-codes	keyword
+update the promo	/admin/offers?view=discount-codes	keyword
+set the promo	/admin/offers?view=discount-codes	keyword
+adjust the promo	/admin/offers?view=discount-codes	keyword
+raise the promo	/admin/offers?view=discount-codes	keyword
+lower the promo	/admin/offers?view=discount-codes	keyword
+rename the promo	/admin/offers?view=discount-codes	keyword
+fix the promo	/admin/offers?view=discount-codes	keyword
+modify the promo	/admin/offers?view=discount-codes	keyword
+palitan the promo	/admin/offers?view=discount-codes	keyword
+baguhin the promo	/admin/offers?view=discount-codes	keyword
+ayusin the promo	/admin/offers?view=discount-codes	keyword
+itaas the promo	/admin/offers?view=discount-codes	keyword
+ibaba the promo	/admin/offers?view=discount-codes	keyword
+change the promos	/admin/offers?view=discount-codes	keyword
+change the promotion	/admin/offers?view=discount-codes	keyword
+change the promotions	/admin/offers?view=discount-codes	keyword
+change the discount	/admin/offers?view=discount-codes	keyword
+change the discounts	/admin/offers?view=discount-codes	keyword
+change the voucher	/admin/offers?view=discount-codes	keyword
+change the vouchers	/admin/offers?view=discount-codes	keyword
+change the coupon	/admin/offers?view=discount-codes	keyword
+change the coupons	/admin/offers?view=discount-codes	keyword
+change the code	/admin/offers?view=discount-codes	keyword
+change the codes	/admin/offers?view=discount-codes	keyword
+change the sale	/admin/offers?view=discount-codes	keyword
+change the sales	/admin/offers?view=discount-codes	keyword
+find the promo	/admin/offers?view=discount-codes	keyword
+show the promo	/admin/offers?view=discount-codes	keyword
+open the promo	/admin/offers?view=discount-codes	keyword
+go the promo	/admin/offers?view=discount-codes	keyword
+see the promo	/admin/offers?view=discount-codes	keyword
+view the promo	/admin/offers?view=discount-codes	keyword
+check the promo	/admin/offers?view=discount-codes	keyword
+where the promo	/admin/offers?view=discount-codes	keyword
+hanapin the promo	/admin/offers?view=discount-codes	keyword
+nasaan the promo	/admin/offers?view=discount-codes	keyword
+buksan the promo	/admin/offers?view=discount-codes	keyword
+tingnan the promo	/admin/offers?view=discount-codes	keyword
+ipakita the promo	/admin/offers?view=discount-codes	keyword
+find the promos	/admin/offers?view=discount-codes	keyword
+find the promotion	/admin/offers?view=discount-codes	keyword
+find the promotions	/admin/offers?view=discount-codes	keyword
+find the discount	/admin/offers?view=discount-codes	keyword
+find the discounts	/admin/offers?view=discount-codes	keyword
+find the voucher	/admin/offers?view=discount-codes	keyword
+find the vouchers	/admin/offers?view=discount-codes	keyword
+find the coupon	/admin/offers?view=discount-codes	keyword
+find the coupons	/admin/offers?view=discount-codes	keyword
+find the code	/admin/offers?view=discount-codes	keyword
+find the codes	/admin/offers?view=discount-codes	keyword
+find the sale	/admin/offers?view=discount-codes	keyword
+find the sales	/admin/offers?view=discount-codes	keyword
+remove the promo	/admin/offers?view=discount-codes	keyword
+delete the promo	/admin/offers?view=discount-codes	keyword
+disable the promo	/admin/offers?view=discount-codes	keyword
+deactivate the promo	/admin/offers?view=discount-codes	keyword
+hide the promo	/admin/offers?view=discount-codes	keyword
+off the promo	/admin/offers?view=discount-codes	keyword
+tanggalin the promo	/admin/offers?view=discount-codes	keyword
+burahin the promo	/admin/offers?view=discount-codes	keyword
+patayin the promo	/admin/offers?view=discount-codes	keyword
+alisin the promo	/admin/offers?view=discount-codes	keyword
+remove the promos	/admin/offers?view=discount-codes	keyword
+remove the promotion	/admin/offers?view=discount-codes	keyword
+remove the promotions	/admin/offers?view=discount-codes	keyword
+remove the discount	/admin/offers?view=discount-codes	keyword
+remove the discounts	/admin/offers?view=discount-codes	keyword
+remove the voucher	/admin/offers?view=discount-codes	keyword
+remove the vouchers	/admin/offers?view=discount-codes	keyword
+remove the coupon	/admin/offers?view=discount-codes	keyword
+remove the coupons	/admin/offers?view=discount-codes	keyword
+remove the code	/admin/offers?view=discount-codes	keyword
+remove the codes	/admin/offers?view=discount-codes	keyword
+remove the sale	/admin/offers?view=discount-codes	keyword
+remove the sales	/admin/offers?view=discount-codes	keyword
+add a new price	/admin/pricing	keyword
+create a new price	/admin/pricing	keyword
+new a new price	/admin/pricing	keyword
+make a new price	/admin/pricing	keyword
+start a new price	/admin/pricing	keyword
+invite a new price	/admin/pricing	keyword
+setup a new price	/admin/pricing	keyword
+gawa a new price	/admin/pricing	keyword
+gumawa a new price	/admin/pricing	keyword
+magdagdag a new price	/admin/pricing	keyword
+dagdag a new price	/admin/pricing	keyword
+idagdag a new price	/admin/pricing	keyword
+add a new prices	/admin/pricing	keyword
+add a new pricing	/admin/pricing	keyword
+add a new presyo	/admin/pricing	keyword
+add a new rate	/admin/pricing	keyword
+add a new rates	/admin/pricing	keyword
+add a new sku	/admin/pricing	keyword
+add a new skus	/admin/pricing	keyword
+change the price	/admin/pricing	keyword
+edit the price	/admin/pricing	keyword
+update the price	/admin/pricing	keyword
+set the price	/admin/pricing	keyword
+adjust the price	/admin/pricing	keyword
+raise the price	/admin/pricing	keyword
+lower the price	/admin/pricing	keyword
+rename the price	/admin/pricing	keyword
+fix the price	/admin/pricing	keyword
+modify the price	/admin/pricing	keyword
+palitan the price	/admin/pricing	keyword
+baguhin the price	/admin/pricing	keyword
+ayusin the price	/admin/pricing	keyword
+itaas the price	/admin/pricing	keyword
+ibaba the price	/admin/pricing	keyword
+change the prices	/admin/pricing	keyword
+change the pricing	/admin/pricing	keyword
+change the presyo	/admin/pricing	keyword
+change the rate	/admin/pricing	keyword
+change the rates	/admin/pricing	keyword
+change the sku	/admin/pricing	keyword
+change the skus	/admin/pricing	keyword
+find the price	/admin/pricing	keyword
+show the price	/admin/pricing	keyword
+open the price	/admin/pricing	keyword
+go the price	/admin/pricing	keyword
+see the price	/admin/pricing	keyword
+view the price	/admin/pricing	keyword
+check the price	/admin/pricing	keyword
+where the price	/admin/pricing	keyword
+hanapin the price	/admin/pricing	keyword
+nasaan the price	/admin/pricing	keyword
+buksan the price	/admin/pricing	keyword
+tingnan the price	/admin/pricing	keyword
+ipakita the price	/admin/pricing	keyword
+find the prices	/admin/pricing	keyword
+find the pricing	/admin/pricing	keyword
+find the presyo	/admin/pricing	keyword
+find the rate	/admin/pricing	keyword
+find the rates	/admin/pricing	keyword
+find the sku	/admin/pricing	keyword
+find the skus	/admin/pricing	keyword
 find the payment	/admin/payments	keyword
 show the payment	/admin/payments	keyword
 open the payment	/admin/payments	keyword
@@ -1237,43 +1346,43 @@ change the proof	/admin/payments	keyword
 change the proofs	/admin/payments	keyword
 change the bayad	/admin/payments	keyword
 change the screenshot	/admin/payments	keyword
-find the fee	/admin/booking-fees	keyword
-show the fee	/admin/booking-fees	keyword
-open the fee	/admin/booking-fees	keyword
-go the fee	/admin/booking-fees	keyword
-see the fee	/admin/booking-fees	keyword
-view the fee	/admin/booking-fees	keyword
-check the fee	/admin/booking-fees	keyword
-where the fee	/admin/booking-fees	keyword
-hanapin the fee	/admin/booking-fees	keyword
-nasaan the fee	/admin/booking-fees	keyword
-buksan the fee	/admin/booking-fees	keyword
-tingnan the fee	/admin/booking-fees	keyword
-ipakita the fee	/admin/booking-fees	keyword
-find the fees	/admin/booking-fees	keyword
-approve the fee	/admin/booking-fees	keyword
-confirm the fee	/admin/booking-fees	keyword
-decline the fee	/admin/booking-fees	keyword
-reject the fee	/admin/booking-fees	keyword
-aprubahan the fee	/admin/booking-fees	keyword
-kumpirmahin the fee	/admin/booking-fees	keyword
-approve the fees	/admin/booking-fees	keyword
-change the fee	/admin/booking-fees	keyword
-edit the fee	/admin/booking-fees	keyword
-update the fee	/admin/booking-fees	keyword
-set the fee	/admin/booking-fees	keyword
-adjust the fee	/admin/booking-fees	keyword
-raise the fee	/admin/booking-fees	keyword
-lower the fee	/admin/booking-fees	keyword
-rename the fee	/admin/booking-fees	keyword
-fix the fee	/admin/booking-fees	keyword
-modify the fee	/admin/booking-fees	keyword
-palitan the fee	/admin/booking-fees	keyword
-baguhin the fee	/admin/booking-fees	keyword
-ayusin the fee	/admin/booking-fees	keyword
-itaas the fee	/admin/booking-fees	keyword
-ibaba the fee	/admin/booking-fees	keyword
-change the fees	/admin/booking-fees	keyword
+find the fee	/admin/payments?view=fees	keyword
+show the fee	/admin/payments?view=fees	keyword
+open the fee	/admin/payments?view=fees	keyword
+go the fee	/admin/payments?view=fees	keyword
+see the fee	/admin/payments?view=fees	keyword
+view the fee	/admin/payments?view=fees	keyword
+check the fee	/admin/payments?view=fees	keyword
+where the fee	/admin/payments?view=fees	keyword
+hanapin the fee	/admin/payments?view=fees	keyword
+nasaan the fee	/admin/payments?view=fees	keyword
+buksan the fee	/admin/payments?view=fees	keyword
+tingnan the fee	/admin/payments?view=fees	keyword
+ipakita the fee	/admin/payments?view=fees	keyword
+find the fees	/admin/payments?view=fees	keyword
+approve the fee	/admin/payments?view=fees	keyword
+confirm the fee	/admin/payments?view=fees	keyword
+decline the fee	/admin/payments?view=fees	keyword
+reject the fee	/admin/payments?view=fees	keyword
+aprubahan the fee	/admin/payments?view=fees	keyword
+kumpirmahin the fee	/admin/payments?view=fees	keyword
+approve the fees	/admin/payments?view=fees	keyword
+change the fee	/admin/payments?view=fees	keyword
+edit the fee	/admin/payments?view=fees	keyword
+update the fee	/admin/payments?view=fees	keyword
+set the fee	/admin/payments?view=fees	keyword
+adjust the fee	/admin/payments?view=fees	keyword
+raise the fee	/admin/payments?view=fees	keyword
+lower the fee	/admin/payments?view=fees	keyword
+rename the fee	/admin/payments?view=fees	keyword
+fix the fee	/admin/payments?view=fees	keyword
+modify the fee	/admin/payments?view=fees	keyword
+palitan the fee	/admin/payments?view=fees	keyword
+baguhin the fee	/admin/payments?view=fees	keyword
+ayusin the fee	/admin/payments?view=fees	keyword
+itaas the fee	/admin/payments?view=fees	keyword
+ibaba the fee	/admin/payments?view=fees	keyword
+change the fees	/admin/payments?view=fees	keyword
 add a new venue	/admin/accounts?tab=venues	keyword
 create a new venue	/admin/accounts?tab=venues	keyword
 new a new venue	/admin/accounts?tab=venues	keyword
@@ -1635,60 +1744,60 @@ ipakita the partnership	/admin/vendor-partnerships	keyword
 find the partnerships	/admin/vendor-partnerships	keyword
 find the partner	/admin/vendor-partnerships	keyword
 find the partners	/admin/vendor-partnerships	keyword
-add a new recommendation	/admin/vendor-recommendations	keyword
-create a new recommendation	/admin/vendor-recommendations	keyword
-new a new recommendation	/admin/vendor-recommendations	keyword
-make a new recommendation	/admin/vendor-recommendations	keyword
-start a new recommendation	/admin/vendor-recommendations	keyword
-invite a new recommendation	/admin/vendor-recommendations	keyword
-setup a new recommendation	/admin/vendor-recommendations	keyword
-gawa a new recommendation	/admin/vendor-recommendations	keyword
-gumawa a new recommendation	/admin/vendor-recommendations	keyword
-magdagdag a new recommendation	/admin/vendor-recommendations	keyword
-dagdag a new recommendation	/admin/vendor-recommendations	keyword
-idagdag a new recommendation	/admin/vendor-recommendations	keyword
-add a new recommendations	/admin/vendor-recommendations	keyword
-change the recommendation	/admin/vendor-recommendations	keyword
-edit the recommendation	/admin/vendor-recommendations	keyword
-update the recommendation	/admin/vendor-recommendations	keyword
-set the recommendation	/admin/vendor-recommendations	keyword
-adjust the recommendation	/admin/vendor-recommendations	keyword
-raise the recommendation	/admin/vendor-recommendations	keyword
-lower the recommendation	/admin/vendor-recommendations	keyword
-rename the recommendation	/admin/vendor-recommendations	keyword
-fix the recommendation	/admin/vendor-recommendations	keyword
-modify the recommendation	/admin/vendor-recommendations	keyword
-palitan the recommendation	/admin/vendor-recommendations	keyword
-baguhin the recommendation	/admin/vendor-recommendations	keyword
-ayusin the recommendation	/admin/vendor-recommendations	keyword
-itaas the recommendation	/admin/vendor-recommendations	keyword
-ibaba the recommendation	/admin/vendor-recommendations	keyword
-change the recommendations	/admin/vendor-recommendations	keyword
-find the recommendation	/admin/vendor-recommendations	keyword
-show the recommendation	/admin/vendor-recommendations	keyword
-open the recommendation	/admin/vendor-recommendations	keyword
-go the recommendation	/admin/vendor-recommendations	keyword
-see the recommendation	/admin/vendor-recommendations	keyword
-view the recommendation	/admin/vendor-recommendations	keyword
-check the recommendation	/admin/vendor-recommendations	keyword
-where the recommendation	/admin/vendor-recommendations	keyword
-hanapin the recommendation	/admin/vendor-recommendations	keyword
-nasaan the recommendation	/admin/vendor-recommendations	keyword
-buksan the recommendation	/admin/vendor-recommendations	keyword
-tingnan the recommendation	/admin/vendor-recommendations	keyword
-ipakita the recommendation	/admin/vendor-recommendations	keyword
-find the recommendations	/admin/vendor-recommendations	keyword
-change pricelist	/admin/pricing?tab=pricing	typo
-update the pricelist	/admin/pricing?tab=pricing	typo
-open price list	/admin/pricing?tab=pricing	typo
+add a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+create a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+new a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+make a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+start a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+invite a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+setup a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+gawa a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+gumawa a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+magdagdag a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+dagdag a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+idagdag a new recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+add a new recommendations	/admin/vendor-partnerships?view=recommendations	keyword
+change the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+edit the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+update the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+set the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+adjust the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+raise the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+lower the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+rename the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+fix the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+modify the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+palitan the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+baguhin the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+ayusin the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+itaas the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+ibaba the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+change the recommendations	/admin/vendor-partnerships?view=recommendations	keyword
+find the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+show the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+open the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+go the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+see the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+view the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+check the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+where the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+hanapin the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+nasaan the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+buksan the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+tingnan the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+ipakita the recommendation	/admin/vendor-partnerships?view=recommendations	keyword
+find the recommendations	/admin/vendor-partnerships?view=recommendations	keyword
+change pricelist	/admin/pricing	typo
+update the pricelist	/admin/pricing	typo
+open price list	/admin/pricing	typo
 add a service to the catalouge	/admin/categories	typo
 add category to catelog	/admin/categories	typo
-make a promocode	/admin/studio?tab=discount-codes	typo
-create a vocher	/admin/studio?tab=discount-codes	typo
+make a promocode	/admin/offers?view=discount-codes	typo
+create a vocher	/admin/offers?view=discount-codes	typo
 find a supplyer	/admin/accounts?tab=vendors	typo
 check payement proof	/admin/payments	typo
-palitan presyo	/admin/pricing?tab=pricing	typo
-gawa ng promo	/admin/studio?tab=discount-codes	typo
+palitan presyo	/admin/pricing	typo
+gawa ng promo	/admin/offers?view=discount-codes	typo
 dagdag service	/admin/categories	typo
 hanapin bayad	/admin/payments	typo
 nasaan ang mga supplier	/admin/accounts?tab=vendors	typo

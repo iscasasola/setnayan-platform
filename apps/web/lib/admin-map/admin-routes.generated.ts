@@ -3,7 +3,7 @@
 //
 // Every place inside /admin a person can land, scanned from the route tree.
 // 106 destinations (70 real pages, 36 redirect stubs)
-// as of 2a16d35186. admin-map-is-generated.test.ts fails if this drifts from the tree.
+// as of 856c03990. admin-map-is-generated.test.ts fails if this drifts from the tree.
 
 import type { AdminRoute } from './scan-admin-routes';
 
@@ -24,19 +24,19 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/accounts",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/addons",
     "kind": "redirect",
     "redirectsTo": "/admin/pricing",
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/admin-log",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/app-performance",
@@ -54,7 +54,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/ask",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/background-videos",
@@ -90,7 +90,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/catalogue",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/categories",
@@ -102,7 +102,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/categories/requests",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/chat-flags",
@@ -132,7 +132,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/compliance/data-sheet",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/connection-logs",
@@ -168,13 +168,13 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/demo-vendors/inquiries",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/directory",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/discount-codes",
@@ -186,7 +186,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/discount-codes/new",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/disputes",
@@ -264,7 +264,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/help/guides",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/hub-music",
@@ -276,7 +276,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/insights",
     "kind": "redirect",
     "redirectsTo": "/admin/app-performance",
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/integrations",
@@ -324,7 +324,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/money",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/moodboard-library",
@@ -336,25 +336,25 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/more",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/notifications",
     "kind": "redirect",
-    "redirectsTo": "/admin/email-delivery",
-    "inMenuSource": false
+    "redirectsTo": "/admin/switches?view=email",
+    "inMenuSource": true
   },
   {
     "path": "/admin/npc-readiness",
     "kind": "redirect",
-    "redirectsTo": "/admin/data-privacy?tab=checklist",
-    "inMenuSource": false
+    "redirectsTo": "/admin/business?view=privacy&tab=checklist",
+    "inMenuSource": true
   },
   {
     "path": "/admin/offers",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/offline",
@@ -414,7 +414,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/payments/supplier-refunds",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/payouts",
@@ -432,13 +432,13 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/pricing",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/queues",
     "kind": "redirect",
     "redirectsTo": "/admin/work",
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/real-stories",
@@ -504,13 +504,13 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/settings",
     "kind": "redirect",
     "redirectsTo": "/admin/business",
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/settings/demo-mode",
     "kind": "redirect",
     "redirectsTo": "/admin/switches",
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/settings/payment-methods",
@@ -540,7 +540,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/studio",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/subscriptions",
@@ -558,13 +558,13 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/team",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/ugat",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/ugat/map",
@@ -612,7 +612,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/venues/new",
     "kind": "page",
     "redirectsTo": null,
-    "inMenuSource": false
+    "inMenuSource": true
   },
   {
     "path": "/admin/verification-docs",

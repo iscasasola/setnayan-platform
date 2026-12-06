@@ -190,7 +190,8 @@ export const SUPPLIER_FACEBOOK_SERIES: readonly SupplierPost[] = [
   },
   {
     n: 20,
-    lines: ["No booking fee on clients you bring.", "Hosts pay 0% commission."],
+    // Owner 6 Dec 2026: "never use those lines" — "Hosts pay 0% commission." retired.
+    lines: ["No booking fee on clients you bring."],
     link: '/for-suppliers',
     from: "/marketing/2026-11-23/for-suppliers/still-clients.webp",
   },

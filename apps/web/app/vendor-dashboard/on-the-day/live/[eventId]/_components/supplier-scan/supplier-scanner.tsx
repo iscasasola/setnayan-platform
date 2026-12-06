@@ -131,6 +131,7 @@ export function SupplierClaimScanner({
         setOnline(true);
         setSent(n);
         // The counts moved on the server while this phone was away — read them again (the page's own answer).
+        // one-render: keep (retry) — the offline daemon sent kept scans through its own handler; no server action here rendered.
         router.refresh();
       }
     } catch {

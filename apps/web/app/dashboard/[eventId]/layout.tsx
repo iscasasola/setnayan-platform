@@ -76,6 +76,9 @@ const LAYOUT_EVENT_COLUMNS =
 
 type Props = {
   children: React.ReactNode;
+  /** 🗂 A page behind a tab, opened ON TOP of the tab it was tapped from — `@panel/(.)…` (`lib/event-panels.ts`).
+   *  Null when nothing is open; a hard load of the address draws the whole page in `children`. */
+  panel: React.ReactNode;
   params: Promise<{ eventId: string }>;
 };
 
@@ -117,7 +120,7 @@ type Props = {
  * in-flow comments at the membership check + the 5th-hotfix Promise. Every
  * shell slice has been chrome only; no server-side semantics changed.
  */
-export default async function EventLayout({ children, params }: Props) {
+export default async function EventLayout({ children, panel, params }: Props) {
   const { eventId } = await params;
   const user = await getCurrentUser();
   if (!user) redirect(loginRedirectPath(`/dashboard/${eventId}`));
@@ -897,6 +900,9 @@ export default async function EventLayout({ children, params }: Props) {
                     ),
                   )}
                 >
+                  {/* 🗂 Inside the same providers as the page, so a page opened on top reads the same context. It portals
+                      over the tab, so standing before the page draws nothing in its place. */}
+                  {panel}
                   {children}
                 </HomeCoverWordsProvider>
                 </EventTeamPresence>

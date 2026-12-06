@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boards, report, oldRows, drawProblems, drawStats } from './boards.mjs';
+import { boards, report, oldRows, drawProblems, drawStats, protoStats } from './boards.mjs';
 import { TIER } from './old.mjs';
 import { knownUrls } from './site.mjs';
 
@@ -53,4 +53,5 @@ if (fs.existsSync(readme)) {
 }
 console.log('still old, no approved drawing:', need.length, 'of', oldRows.length);
 console.log('draw boards:', JSON.stringify(drawStats));
+console.log('prototype:', JSON.stringify(protoStats));
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }

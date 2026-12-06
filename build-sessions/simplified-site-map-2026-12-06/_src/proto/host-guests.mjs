@@ -146,7 +146,7 @@ export const tab = {
 const guestSheet = (g) => {
   const invite =
     g.s === 'toinvite'
-      ? a(btn('Send invite', { icon: 'send', rank: 'main', cls: 'cta' }), K.set(g.pill, STATUS.noreply[0], 'warn'), K.toast(`Invite sent to ${g.first}`, { then: 'close' }))
+      ? a(btn('Send invite', { icon: 'send', rank: 'main', cls: 'cta' }), K.set(g.pill, STATUS.noreply[0], 'warn', 'noreply'), K.toast(`Invite sent to ${g.first}`, { then: 'close' }))
       : g.s === 'noreply'
         ? a(btn('Send again', { icon: 'send', rank: 'main', cls: 'cta' }), K.toast(`Invite sent again to ${g.first}`, { then: 'close' }))
         : a(btn(`Share ${g.first}’s invitation`, { icon: 'share', rank: 'main', cls: 'cta' }), K.toast('Invitation link copied', { then: 'close' }));
@@ -158,9 +158,9 @@ const guestSheet = (g) => {
     body:
       q(g.facts) +
       lab('Reply') +
-      `<div class="rowf">${a(btn('Coming', { icon: 'check' }), K.set(g.pill, 'Coming', 'ok'), K.toast(`${g.first} is marked coming`, { then: 'close' }))}${a(
+      `<div class="rowf">${a(btn('Coming', { icon: 'check' }), K.set(g.pill, 'Coming', 'ok', 'coming'), K.toast(`${g.first} is marked coming`, { then: 'close' }))}${a(
         btn('Can’t come', { icon: 'x' }),
-        K.set(g.pill, 'Can’t come', 'bad'),
+        K.set(g.pill, 'Can’t come', 'bad', 'declined'),
         K.toast(`${g.first} is marked as not coming`, { then: 'close' }),
       )}</div>` +
       lab('Role and group') +
@@ -182,7 +182,7 @@ const guestSheet = (g) => {
       K.area({ id: `h-guests-note-${g.i}`, label: 'Private note · only you', placeholder: `Only you and your co-hosts see this. ${g.first} never sees it.`, rows: 2 }) +
       rows(
         a(row({ lead: ic('link', 18), t: 'Copy invitation link', s: 'Their own link and QR' }), K.toast('Invitation link copied')),
-        a(row({ lead: ic('rotate-ccw', 18), t: 'Reset reply', s: 'Their link, QR and seat stay' }), K.set(g.pill, STATUS.noreply[0], 'warn'), K.toast(`${g.first}’s reply is cleared`, { then: 'close' })),
+        a(row({ lead: ic('rotate-ccw', 18), t: 'Reset reply', s: 'Their link, QR and seat stay' }), K.set(g.pill, STATUS.noreply[0], 'warn', 'noreply'), K.toast(`${g.first}’s reply is cleared`, { then: 'close' })),
       ),
     footer: invite,
   };
@@ -207,7 +207,7 @@ const run = ({ id, name, title, sub, people, verb, done }) => {
         `<div class="rowf">${a(btn('Copy message', { icon: 'copy' }), K.toast(`Copied. Paste it to ${g.first} in Messenger or Viber.`))}${a(btn('Send in an app', { icon: 'share' }), K.toast('Your phone’s share menu opens here'))}</div>`,
         a(
           btn('Mark as sent', { icon: 'check', rank: 'main', cls: 'cta' }),
-          K.set(g.pill, STATUS.noreply[0], 'warn'),
+          K.set(g.pill, STATUS.noreply[0], 'warn', 'noreply'),
           K.next(name, k + 2),
           K.toast(`${verb} ${g.first}`),
         ),

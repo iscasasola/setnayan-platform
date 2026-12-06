@@ -16,8 +16,9 @@ export const open = (panelId) => `data-open="${panelId}"`;
 export const close = () => 'data-close';
 /** Show a toast. undo: the toast offers Undo (it reverts a remove or a switch). then: 'close' closes the top panel after. */
 export const toast = (text, { undo = false, then = '' } = {}) => `data-toast="${esc(text).replace(/"/g, '&quot;')}"${undo ? ' data-undo' : ''}${then ? ` data-then="${then}"` : ''}`;
-/** Set the text of an element by id (a status word, a total). tone: ok | warn | bad | q sets the status tone too. */
-export const set = (targetId, text, tone = '') => `data-set="${targetId}" data-val="${esc(text).replace(/"/g, '&quot;')}"${tone ? ` data-tone="${tone}"` : ''}`;
+/** Set the text of an element by id (a status word, a total). tone: ok | warn | bad | q sets the status tone too.
+ *  sKey: when the element sits in a list row, the row's status key becomes this, so the live counts follow. */
+export const set = (targetId, text, tone = '', sKey = '') => `data-set="${targetId}" data-val="${esc(text).replace(/"/g, '&quot;')}"${tone ? ` data-tone="${tone}"` : ''}${sKey ? ` data-s-to="${sKey}"` : ''}`;
 /** Remove the row this control sits in ([data-item]), with an Undo toast. */
 export const remove = (word = 'Removed') => `data-remove="${esc(word)}"`;
 /** Tick the row this control sits in (a to-do): toggles its done state. */

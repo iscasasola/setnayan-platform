@@ -45,13 +45,13 @@ const SHOPS = [
 const ALL = 'All categories';
 // The 8 display folders of the approved drawing, with everyday words the search knows.
 const CATS = [
-  { c: 'Catering', folder: 'Food & drinks', words: 'food, handaan, lechon', booked: true },
-  { c: 'Cakes & Desserts', folder: 'Food & drinks', words: 'cake, sweets, matamis' },
-  { c: 'Photo & Video', folder: 'Photo & video', words: 'pictures, film, litrato', booked: true },
-  { c: 'Hair & Make-up (HMUA)', folder: 'Your look', words: 'make-up, MUA, ayos' },
   { c: 'Florist', folder: 'Styling & flowers', words: 'flowers, bulaklak' },
+  { c: 'Hair & Make-up (HMUA)', folder: 'Your look', words: 'make-up, MUA, ayos' },
   { c: 'Live Band & Singers', folder: 'Program & people', words: 'band, kanta, music' },
   { c: 'Lights & Sounds', folder: 'Program & people', words: 'lights, sound, ilaw' },
+  { c: 'Cakes & Desserts', folder: 'Food & drinks', words: 'cake, sweets, matamis' },
+  { c: 'Catering', folder: 'Food & drinks', words: 'food, handaan, lechon', booked: true },
+  { c: 'Photo & Video', folder: 'Photo & video', words: 'pictures, film, litrato', booked: true },
 ];
 const ckey = (c) => (c === ALL ? 'all' : c.toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, ''));
 const flist = (c) => `h-sup-f-${ckey(c)}`;
@@ -75,7 +75,7 @@ const catView = (c) => {
   const shops = c === ALL ? SHOPS : SHOPS.filter((s) => s.cat === c);
   return K.view('h-sup-cat', c, col(
     K.search(flist(c), c === ALL ? 'Search suppliers or a name' : `Search in ${c}`),
-    line(a(`<span class="sel">${E(c)}${ic('chevron-down', 16)}</span>`, K.open('h-sup-categories')), SP, `<span class="q">${K.count(flist(c))} found · free on ${DAY} first</span>`),
+    line(a(`<span class="sel">${E(c)}${ic('chevron-down', 16)}</span>`, K.open('h-sup-categories')), SP, `<span class="q">${K.count(flist(c))} free on ${DAY}</span>`),
     c === ALL ? stillNeed : '',
     c === 'Florist' ? inspiration : '',
     `<div data-list="${flist(c)}" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">${shops.map(findCard).join('')}<p class="q pempty" data-empty="${flist(c)}" style="grid-column:1/-1" hidden>No supplier matches that. Try another word, or add your own below.</p></div>`,
@@ -91,10 +91,10 @@ const findView = col(...[ALL, ...CATS.map((c) => c.c)].map(catView), sources);
 // ───────── My list ─────────
 const BOOKED = [
   { k: 'lira', ...sup('Lira Catering'), cat: 'Catering', phone: '0917 555 0142', pkg: 'Wedding buffet · 5 mains', inc: ['A buffet with 5 mains', 'Waiters and a head waiter', 'Tables, chairs and linens', 'A drinks station'], not: ['Lechon'], extras: 'Mobile bar · Live pasta station', choices: ['Beef caldereta', 'Chicken inasal', 'Pancit canton'],
-    lines: [['Wedding buffet · 5 mains', 250000], ['Waiters and setup', 30000]], plan: [['First payment · reservation fee', 140000, 'Paid Oct 2', 'paid'], ['Second payment', 45000, 'Due Dec 9', 'due'], ['Final balance', 95000, 'Due Dec 11', 'open']],
+    lines: [['Wedding buffet · 5 mains', 250000], ['Waiters and setup', 30000]], plan: [['Reservation fee', 140000, 'Paid Oct 2', 'paid'], ['Second payment', 45000, 'Due Dec 9', 'due'], ['Final balance', 95000, 'Due Dec 11', 'open']],
     sched: [['Dec 12 · 12:00 PM', 'Ingress and kitchen setup'], ['Dec 12 · 5:00 PM', 'Reception service'], ['Dec 12 · 10:00 PM', 'Pack-up']], files: [['Menu-final.pdf', 'From the chat · Nov 30']], contract: 'Catering services agreement', crew: 12 },
   { k: 'studio', ...sup('Studio Uno'), cat: 'Photo & Video', phone: '0918 555 0177', pkg: 'Full-day photo and video', inc: ['2 photographers · 1 videographer', '10 hours on the day', '400+ edited photos', 'A same-day edit video'], not: ['Drone shots'], extras: 'Printed album · Drone shots', choices: ['Same-day edit video'],
-    lines: [['Full-day photo and video', 100000], ['Same-day edit video', 20000]], plan: [['First payment · reservation fee', 60000, 'Paid Sep 20', 'paid'], ['Final balance', 60000, 'Due Dec 11', 'due']],
+    lines: [['Full-day photo and video', 100000], ['Same-day edit video', 20000]], plan: [['Reservation fee', 60000, 'Paid Sep 20', 'paid'], ['Final balance', 60000, 'Due Dec 11', 'due']],
     sched: [['Dec 12 · 1:00 PM', 'Preparations coverage'], ['Dec 12 · 3:00 PM', 'Ceremony'], ['Dec 12 · 4:30 PM', 'Photos']], files: [['Shot-list.pdf', 'From the chat · Nov 22']], contract: 'Photo and video contract', crew: 4, handover: true },
   { k: 'tinig', ...sup('Tinig Strings'), cat: 'Music', phone: '0919 555 0125', pkg: 'String quartet · 2 sets', inc: ['4 players', 'Ceremony music', 'Cocktail hour music', 'Their own sound system'], not: [], extras: 'A third set for dinner', choices: ['First dance: At Last'],
     lines: [['String quartet · 2 sets', 48000]], plan: [['Full payment', 48000, 'Paid Nov 15', 'paid']],
@@ -126,7 +126,7 @@ ${rows(
 export const tab = {
   name: TAB,
   title: 'Suppliers',
-  sub: `${DATE} · ${S.city} · <b>${K.count('h-sup-mine', 'quote')} quote in</b> · <b>${K.count('h-sup-due')} to pay</b>`,
+  sub: `${DATE} · ${S.city} · <b>${K.count('h-sup-mine', 'quote')}&nbsp;quote&nbsp;in</b> · <b>${K.count('h-sup-due')}&nbsp;to&nbsp;pay</b>`,
   pin: `${K.pills('h-sup-v', ['Find', 'My list'])}<span class="q">${K.count('h-sup-all')} in your list</span>${SP}${a(ib('settings'), K.open('h-sup-more'), 'aria-label="More in Suppliers"')}`,
   body: K.view('h-sup-v', 'Find', findView, true) + K.view('h-sup-v', 'My list', myView),
 };

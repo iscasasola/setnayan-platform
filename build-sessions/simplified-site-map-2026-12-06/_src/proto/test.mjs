@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { assemble } from './assemble.mjs';
 const [out, ...only] = process.argv.slice(2);
-const { html, problems, stats } = await assemble({ only });
+const { html, problems, stats } = await assemble({ only: only.length ? only : null });
 fs.writeFileSync(out, html);
 console.log(JSON.stringify(stats));
 for (const p of problems) console.log('PROBLEM', p);

@@ -424,7 +424,7 @@ const documents = {
 ${head('Paperwork', '', `<span class="q">Anchored to ${S.date}</span>`)}
 <div class="card pad">${kv('Received', `${DOCS.filter((d) => d.s === 'Received').length} of ${DOCS.length}`)}${kv('In progress', DOCS.filter((d) => d.tone === 'warn').length)}${kv('Overdue', '0')}${kv('License status', '—')}</div>
 ${rows(a(row({ t: 'Your civil wedding', s: 'What to expect', chev: true }), K.open('h-today-doc-rite')))}
-${K.list('h-today-doc-paper', DOCS.map((d, i) => K.item(a(row({ t: d.n, s: `Complete by ${d.by}`, e: `<span class="st ${d.tone}" id="h-today-pst-${i}">${d.s}</span>`, chev: true }), K.open(`h-today-doc-paper-${i}`)))), { emptyWord: 'No paperwork to track yet.' })}
+${K.list('h-today-doc-paper', DOCS.map((d, i) => K.item(a(wrow({ t: d.n, s: `Complete by ${d.by}`, e: `<span class="st ${d.tone}" id="h-today-pst-${i}">${d.s}</span>`, chev: true }), K.open(`h-today-doc-paper-${i}`)))), { emptyWord: 'No paperwork to track yet.' })}
 ${head('Supplier contracts')}
 ${K.list('h-today-doc-con', CONTRACTS.map((c, i) => K.item(a(row({ t: c.n, s: `From ${c.from}`, e: `${st('Visible to couple', 'ok')}<br>${c.date}`, chev: true }), K.open(`h-today-doc-con-${i}`)))), { emptyWord: 'No contracts yet.' })}
 ${head('Your services (orders)')}
@@ -441,7 +441,7 @@ const docSheets = DOCS.map((d, i) => {
     id: `h-today-doc-paper-${i}`, kind: 'sheet', tab: 'Today', title: d.n,
     body: `<div class="card pad">${kv('Complete by', `${d.by}, 2026`)}${kv('Processing time', d.time)}${kv('Status', d.s)}</div>
 <div><div class="lab">Where to go</div>${q(d.where)}</div>
-${d.psa ? `<div>${a(btn('Open PSA portal', { icon: 'external-link' }), K.toast('The PSA site opens in your browser.'))}</div>` : ''}
+${d.psa ? `<div>${a(btn('Open PSA portal', { icon: 'external-link' }), K.toast('The PSA portal opens in your browser.'))}</div>` : ''}
 ${K.input({ id: `h-today-doc-ref-${i}`, label: 'Tracking reference', placeholder: 'PSA order # or batch number' })}
 <div class="card">${frow('Scan', a(btn('Upload scan', { icon: 'upload' }), K.toast('Scan saved')), 'PDF or photo, up to 20 MB')}</div>
 ${K.area({ id: `h-today-doc-note-${i}`, label: 'Notes (private)', placeholder: 'Only you and your partner see this', rows: 2 })}`,

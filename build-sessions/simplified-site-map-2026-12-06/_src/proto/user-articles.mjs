@@ -105,7 +105,7 @@ const POSTS = [
 ];
 const artId = (p) => `user-a-article-${p.key}`;
 const repList = (p) => `user-a-replies-${p.key}`;
-const inName = (b) => `<span style="font-weight:600;color:var(--ink)">${b.name}</span>${b.kind === 'shop' ? ` <span class="badge">Supplier</span>` : ''}`;
+const inName = (b) => `<span style="font-weight:600;color:var(--ink)">${b.name}</span>${b.kind === 'shop' ? ` <span class="lab">${ic('badge-check', 12)} Supplier</span>` : ''}`;
 
 const feedRow = (p) =>
   K.item(
@@ -361,7 +361,7 @@ const TOPICS = [
     key: 'guests',
     name: 'Guest list',
     line: 'Add guests, their roles and plus-ones.',
-    guides: ['guests', 'seat-plan'],
+    guides: ['guests'],
     answers: [
       ['How plus-ones work', 'Pick how many plus-ones a guest may bring and Setnayan adds a seat for each one, listed with their guest, with its own QR code. Until it is named it reads as the guest’s +1. The guest can name them on their reply, or the +1 names themselves the first time they open their invitation.'],
       ['Share an invite link', 'Each guest has their own invitation link and QR. On Guests, tap a guest’s Invite to copy their link or a ready message, or to share the message with their ticket.'],
@@ -537,13 +537,13 @@ const messageRow = rows(a(row({ t: 'Message us', s: 'A person from Setnayan repl
 const helpBody = `<div class="col-g" style="padding-top:8px">
 <h1 class="hero-n">Help</h1>
 ${quiet('Ask it your way. English or Tagalog.')}
-<div class="rowf">${K.search('user-a-help-answers', 'Ask a question')}</div>
+${K.search('user-a-help-answers', 'Ask a question')}
 ${K.list(
   'user-a-help-answers',
-  ABOUT.answers.map((x) => K.item(a(wrow({ top: `Help · ${ABOUT.name}`, t: x[0] }), K.open(helpPageId(x[2]))))),
+  ABOUT.answers.slice(0, 4).map((x) => K.item(a(wrow({ top: `Help · ${ABOUT.name}`, t: x[0] }), K.open(helpPageId(x[2]))))),
   { emptyWord: 'We don’t have an answer for that yet. Questions we can’t answer yet go to the team, so we can write one.' },
 )}
-<div class="card pad col-g"><div class="lab">Prototype only · Help answers for the account that is active. The app has no switch.</div>${K.pills('user-a-help-who', ['Signed out', 'Signed in'])}</div>
+<div class="rowf" style="flex-wrap:wrap">${K.pills('user-a-help-who', ['Signed out', 'Signed in'])}<span class="lab" style="flex:1;min-width:150px">Prototype only. Help answers for the active account; the app has no switch.</span></div>
 ${K.view(
   'user-a-help-who',
   'Signed out',

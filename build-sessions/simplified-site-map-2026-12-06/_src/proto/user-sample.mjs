@@ -25,6 +25,8 @@ const stepI = (name, n, html) => inl(K.step(name, n, html));
 const stepG = (name, n, ...parts) => K.step(name, n, sec(...parts));
 const photo = (word, h = 160) => `<div class="ph photo" style="height:${h}px"><span class="pl">${word}</span></div>`;
 const hair = '<div style="border-top:1px solid var(--line)"></div>';
+/** A page's body: ONE wrapper that never shrinks, so a hero or a picture block keeps its height while the page scrolls. */
+const page = (parts, extra = 'flex:none') => `<div class="col-g" style="${extra};gap:20px">${parts.join('')}</div>`;
 /** A stand-in for a QR code: the house QR icon in a box. Never a hand-drawn code. */
 const qr = (s = 96) => `<span style="flex:none;width:${s}px;height:${s}px;display:grid;place-items:center;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);color:var(--ink)">${ic('qr-code', Math.round(s * 0.66))}</span>`;
 /** A fold that opens and closes by itself (a native disclosure). */
@@ -58,7 +60,7 @@ const supRow = (s) =>
     e: s.s === 'Booked' ? `${st('Booked', 'ok')}<br>${leftToPay(s) ? `${K.peso(leftToPay(s))} left` : 'Paid in full'}` : s.s === 'Quote in' ? `${st('Quote in', 'warn')}<br>${K.peso(s.quote)}` : st(s.s, 'q'),
   });
 const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
-const sampleBody = [
+const sampleBody = page([
   sec(
     `<div class="rowf">${st('Sample event', 'acc')}<span class="sp"></span><span class="q">${S.daysToGo} days to go</span></div>`,
     `<h1 class="hero-n">${S.event}</h1>`,
@@ -98,7 +100,7 @@ const sampleBody = [
       a(row({ t: 'Live Watch demo: a phone camera', s: wrap('The link a scanned Live Watch code opens.'), chev: true }), K.next(LIVE, 1), K.open(`${P}panood-demo`)),
     ),
   ),
-].join('');
+]);
 
 // ══════════════════════════════════════ 2 · the Papic demo (/papic/try forwards here) ══════════════════════════════════════
 const CAP = 5; // the demo credits (owner, 6 Dec). ONE count for both phones; the build reads it from DEMO_SHOT_CAP.
@@ -117,7 +119,7 @@ const shots = (n, cols = 3) => `<div style="display:grid;grid-template-columns:r
 const openPhone = (which) => [K.next(PH, which === 'you' ? 1 : 2), K.set(`${P}st-${which}`, 'Joined', 'acc'), K.open(`${P}papic-phone`)];
 const code = (word, which, pressable) =>
   `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">${pressable ? a(qr(120), 'role="button"', label(`Open the camera as ${word}`), ...openPhone(which)) : qr(120)}<b>${word}</b>${a(st('Ready to scan', 'q'), `id="${P}st-${which}"`)}</div>`;
-const papicDemoBody = [
+const papicDemoBody = page([
   sec('<h1 class="hero-n">Try it with whoever is next to you.</h1>', p('Two codes, two phones. Scan one each. No app, no sign-up.')),
   `<div class="card pad col-g">
 <div style="display:flex;justify-content:center;gap:24px">${code('You', 'you', false)}${code('A friend', 'friend', true)}</div>
@@ -126,7 +128,7 @@ ${a(btn('Open the camera on this phone', { icon: 'camera', rank: 'main', cls: 'c
 ${q('A second phone joins by scanning the code or opening the link. Prototype: tap the friend’s code to be that phone.', 'text-align:center')}
 </div>`,
   `<div class="card pad col-g">
-<div class="rowf" style="align-items:baseline">${STEPS.map((n) => stepI(CR, n, `<b class="hero-n">${leftAt(n)}</b>`)).join('')}<span>demo credits left</span></div>
+${STEPS.map((n) => K.step(CR, n, `<div class="rowf" style="align-items:baseline"><b class="hero-n">${leftAt(n)}</b><span>demo credit${leftAt(n) === 1 ? '' : 's'} left</span></div>`)).join('')}
 ${q('One count, shared by both phones. A photo from either phone takes one.')}
 ${hair}
 <div class="rowf"><span style="flex:1">Look</span>${K.select({ id: `${P}look`, options: LOOKS.map(([l]) => l), views: `${P}look` })}</div>
@@ -138,15 +140,15 @@ ${LOOKS.map(([l, blurb], i) => K.view(`${P}look`, l, q(blurb), i === 0)).join(''
     p('<b>Nothing here is kept.</b> Photos go straight to the phone that took them.'),
     q('These codes are new every time this page opens.'),
   ),
-  STEPS.slice(-1).map((n) => K.step(CR, n, `<div class="card pad col-g">${h2('This demo’s credits have run out.')}${q('Everybody here shares one set of credits.')}<div class="rowf" style="flex-wrap:wrap">${a(btn('Open a new demo', { icon: 'rotate-ccw' }), K.next(CR, 1), K.toast(`A new demo: ${creditWord(CAP)}`))}</div></div>`)).join(''),
+  [CAP + 1].map((n) => K.step(CR, n, `<div class="card pad col-g">${h2('This demo’s credits have run out.')}${q('Everybody here shares one set of credits.')}<div class="rowf" style="flex-wrap:wrap">${a(btn('Open a new demo', { icon: 'rotate-ccw' }), K.next(CR, 1), K.toast(`A new demo: ${creditWord(CAP)}`))}</div></div>`)).join(''),
   `<div>${q('This is the real thing, in miniature.')}${link('See what Papic does', K.open(`${P}papic`))}</div>`,
-].join('');
+]);
 
 // ───────── the phone leg (/papic/demo/[token]): THE ONE PAPIC CAMERA in a demo mode, with the real face step ─────────
 // The camera is a dark surface in light and in dark, as shipped. Drawn with the house tokens turned over: ink behind, page in front.
 const GLASS = 'background:var(--scrim);color:var(--page);border:1px solid var(--ink3)';
 const camIb = (icon, ...attrs) => a(ib(icon), `style="${GLASS}"`, ...attrs);
-const camPill = (html) => `<span style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:var(--r-full);${GLASS}"><small>${html}</small></span>`;
+const camPill = (html, icon = '') => `<span style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:var(--r-full);${GLASS}">${icon ? ic(icon, 14) : ''}<small>${html}</small></span>`;
 const fill = 'flex:1;min-height:0;display:flex;flex-direction:column';
 const camStep = (n, html) => a(K.step(PH, n, html), `style="${fill}"`);
 
@@ -192,7 +194,7 @@ const ranOut = `<div style="display:flex;flex-direction:column;align-items:cente
 <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px">${a(btn('Start an event', { icon: 'plus', rank: 'main' }), K.open('user-start'))}${a(link('Open a new demo', K.next(CR, 1), K.toast(`A new demo: ${creditWord(CAP)}`)), 'style="color:var(--page)"')}</div></div>`;
 const camera = camStep(
   3,
-  `<div style="display:flex;align-items:center;gap:8px;padding:12px 16px">${camIb('x', K.close(), label('Leave the camera'))}<span class="sp"></span>${camPill(`${ic('image', 14)}${STEPS.map((n) => stepI(CR, n, n > CAP ? 'No demo credits left' : creditWord(leftAt(n)))).join('')}`)}</div>
+  `<div style="display:flex;align-items:center;gap:8px;padding:12px 16px">${camIb('x', K.close(), label('Leave the camera'))}<span class="sp"></span>${camPill(STEPS.map((n) => stepI(CR, n, n > CAP ? 'No demo credits left' : creditWord(leftAt(n)))).join(''), 'image')}</div>
 <div style="position:relative;flex:1;min-height:330px;display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--ink2)">
 ${gridLines}
 <div class="rowf">${K.step(GRID, 1, camIb('grid-3x3', K.next(GRID, 2), label('Show the grid')))}${K.step(GRID, 2, a(ib('grid-3x3', 'fill'), K.next(GRID, 1), label('Hide the grid')))}<span class="sp"></span>${K.pills(LENS, ['Selfie', 'Main'], 'Main')}</div>
@@ -203,7 +205,7 @@ ${K.step(CR, CAP + 1, ranOut)}
 <div style="display:flex;justify-content:center">${K.pills(ZOOM, ['.5×', '1×', '2×'], '1×')}</div>
 </div>
 <div style="display:flex;flex-direction:column;gap:10px;padding:12px 16px 20px">
-<small style="text-align:center">${K.view(MODE, 'Photo', 'Each photo saves straight to this phone. Setnayan keeps none.', true)}${K.view(MODE, 'Snippet', 'A Snippet is a ten-second video. This demo takes photos only.')}</small>
+<div style="text-align:center"><small>${K.view(MODE, 'Photo', 'Each photo saves straight to this phone. Setnayan keeps none.', true)}${K.view(MODE, 'Snippet', 'A Snippet is a ten-second video. This demo takes photos only.')}</small></div>
 <div class="rowf" style="justify-content:flex-end">${K.pills(MODE, ['Photo', 'Snippet'])}${camIb('info', K.toast('Photo: one still. Snippet: a ten-second video.'), label('About Photo and Snippet'))}</div>
 ${STEPS.map(controls).join('')}
 </div>`,
@@ -245,7 +247,7 @@ const view2d = sec(
   `<div class="card pad col-g"><div class="lab">The seat plan · 2D</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${TABLES.map((t) => `<div style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--r-full);background:var(--tile)"><b>${t}</b><span class="q">${K.count(`${P}t-${t.replace(/\D+/g, '')}`)} seated</span></div>`).join('')}</div></div>`,
   q('The sample plan is read only. Nothing a visitor does here is saved.'),
 );
-const demo3dBody = [
+const demo3dBody = page([
   sec(lab('3D Plan · live demo'), '<h1 class="hero-n">Stand in a sample reception.</h1>', p(`This is ${S.event}’s sample room: their tables, their seats, their colours. Walk it, or tap anyone seated to open the room from that guest’s own chair.`)),
   `<div class="rowf">${K.pills(DIM, ['2D', '3D'], '3D')}<span class="sp"></span>${K.select({ id: `${P}tbl-pick`, options: TBL_OPTS, views: TBL })}</div>`,
   K.view(DIM, '3D', view3d, true),
@@ -257,16 +259,16 @@ const demo3dBody = [
     K.view(TBL, 'Not seated yet', unseated),
   ),
   `<div>${q('This is what 3D Plan does with your own seating plan.')}<div class="rowf" style="flex-wrap:wrap">${link('Read what it’s for', K.open(`${P}pa3d`))}${link('Start planning free', K.open('user-start'))}</div></div>`,
-].join('');
+]);
 
-const code3dBody = `<div class="rowf" style="gap:16px;align-items:flex-start">${qr(104)}<div class="col-g" style="flex:1;min-width:0;gap:6px"><div class="h2">${who3d((g) => g.n)}</div>${q(who3d((g) => g.table))}${p('Point your phone at this and the room opens from their seat. This is exactly what a guest gets.')}</div></div>${q('A new code every tap.')}`;
+const code3dBody = `<div class="rowf" style="gap:16px;align-items:flex-start">${qr(104)}<div class="col-g" style="flex:1;min-width:0;gap:6px"><div class="h2">${who3d((g) => g.n)}</div><div class="q">${who3d((g) => g.table)}</div>${p('Point your phone at this and the room opens from their seat. This is exactly what a guest gets.')}</div></div>${q('A new code every tap.')}`;
 
 // ───────── the 3D phone leg (/3d_plan/demo/[token]): a link that works goes straight into the room as that guest ─────────
 const say = (icon, word) => `<div class="rowf" style="justify-content:center"><b class="rowf">${ic(icon, 16)}<span>${word}</span></b></div>`;
-const link3dBody = `<div class="ph" style="flex:1;min-height:340px"><span class="pl">The 3D room · ${S.event}’s seat plan</span></div>
-${stepG(LEG, 1, `<p style="text-align:center">Hi <b>${who3d((g) => g.n)}</b>. This is ${S.event}’s room.</p>`, a(btn('Where am I seated?', { rank: 'main', cls: 'cta' }), K.next(LEG, 2), K.toast('Walking you in…')), a(btn('Walk around', { icon: 'footprints', cls: 'cta' }), K.next(LEG, 3)))}
+const link3dBody = `<div class="col-g" style="flex:1 0 auto"><div class="ph" style="flex:1;min-height:320px"><span class="pl">The 3D room · ${S.event}’s seat plan</span></div>
+${stepG(LEG, 1, `<div style="text-align:center">Hi ${who3d((g) => `<b>${g.n}</b>`)}. This is ${S.event}’s room.</div>`, a(btn('Where am I seated?', { rank: 'main', cls: 'cta' }), K.next(LEG, 2), K.toast('Walking you in…')), a(btn('Walk around', { icon: 'footprints', cls: 'cta' }), K.next(LEG, 3)))}
 ${stepG(LEG, 2, say('map-pin', `You’re at ${who3d((g) => g.table)}`), q('A sample guest, on a sample table. Guests get this on the day when their hosts share the seat plan.', 'text-align:center'), a(btn('Walk around', { icon: 'footprints', cls: 'cta' }), K.next(LEG, 3)))}
-${stepG(LEG, 3, say('footprints', 'Tap the floor to walk · swipe to look around'), q('Tap a booth to meet the supplier.', 'text-align:center'), a(btn(`Back to my seat · ${who3d((g) => g.table)}`, { icon: 'map-pin', rank: 'main', cls: 'cta' }), K.next(LEG, 2)))}`;
+${stepG(LEG, 3, say('footprints', 'Tap the floor to walk · swipe to look around'), q('Tap a booth to meet the supplier.', 'text-align:center'), a(btn(`Back to my seat · ${who3d((g) => g.table)}`, { icon: 'map-pin', rank: 'main', cls: 'cta' }), K.next(LEG, 2)))}</div>`;
 
 // ══════════════════════════════════════ 4 · /panood/demo/[token]: the Live Watch demo link ══════════════════════════════════════
 const player = (word) => `<div class="ph" style="aspect-ratio:16/9"><span class="pl" style="top:10px;bottom:auto">${word}</span></div>`;
@@ -339,10 +341,10 @@ const PAPIC_FAQ = [
   ['Will this upset our photographer?', 'It shouldn’t — Papic is not pointed at the work they do. Your photographer composes the shots that matter, and Papic covers the rest of the room while they do it.'],
   ['How long can we shoot for?', 'Cameras can open months before the day, so the engagement shoot and the rehearsal are already in there.'],
 ];
-const papicBody = [
+const papicBody = page([
   pubHero({ h1: 'Every guest goes home with their own photos.', photo: 'A toast, from a guest’s own seat', short: true }),
   sec(tickLine('Many bookings come with free Papic photos as a Setnayan gift.'), tickLine('No app. No account.'), tickLine('Yours for life.')),
-  `<div class="card pad col-g">${lab('Try it in the sample event')}${h2('Two codes. Two phones. Right now.')}${p('Scan one each, with someone next to you. Each phone reads its own face, and the photos you take of each other come back knowing who is in them.')}<div style="display:flex;justify-content:center;gap:24px">${qr(88)}${qr(88)}</div>${q('Sending this to someone?')}<div class="rowf" style="flex-wrap:wrap">${link('setnayan.com/papic/try', K.open(`${P}papic-demo`))}<span class="q">opens straight to the codes.</span></div></div>`,
+  `<div class="card pad col-g">${lab('Try it in the sample event')}${h2('Two codes. Two phones. Right now.')}${p('Scan one each, with someone next to you. Each phone reads its own face, and the photos you take of each other come back knowing who is in them.')}<div style="display:flex;justify-content:center;gap:24px">${qr(88)}${qr(88)}</div>${q('Sending this to someone? This address opens straight to the codes.')}<div>${link('setnayan.com/papic/try', K.open(`${P}papic-demo`))}</div></div>`,
   sec(lab('The app itself'), h2('This is all of it.'), `<div class="rowf" style="gap:16px;align-items:center"><div class="ph" style="flex:none;width:110px;height:200px"><span class="pl">The camera, running</span></div>${p('There is nothing to install and nothing to set up. A guest points their phone at a code and the camera is already open — <b>this is the whole thing they ever see.</b>')}</div>`),
   numbered([
     ['01', 'Your guests become the crew', '', 'A toast, from a guest’s seat'],
@@ -374,7 +376,7 @@ const papicBody = [
   ),
   sec(h2('Questions, answered'), `<div>${hair}${PAPIC_FAQ.map(([qq, an]) => fold(qq, q(an))).join('')}</div>`),
   q('Papic lives on the Event Hub you already have, beside the guest list, the RSVP and the seating, and every photo it takes is kept for life.'),
-].join('');
+]);
 
 // ══════════════════════════════════════ 6 · /pa3d: the public page of 3D Plan ══════════════════════════════════════
 const PA3D_PARTS = [
@@ -396,9 +398,9 @@ const PA3D_FAQ = [
   ['Can I show it to other people?', 'Yes. Walk your coordinator, your family, or your stylist through the exact room, so everyone pictures the same day before it arrives.'],
   ['Does my guest need anything special to view it?', 'No special device and no install — it runs right in the browser.'],
 ];
-const pa3dBody = [
+const pa3dBody = page([
   pubHero({ h1: 'Walk your reception before it’s built.', sub: 'This is the night. You get to stand in it first.', photo: 'A reception, laid and lit', short: true }),
-  `<div class="card pad col-g">${lab('Try it in the sample event')}<div class="ph" style="height:150px;display:grid;place-items:center"><span class="pl">The 3D room · ${S.event}’s seat plan</span>${ic('box', 34)}</div>${q('The room opens in the sample event, with its tables and seats.')}<div class="rowf" style="flex-wrap:wrap">${q('Sending this to someone?')}${link('setnayan.com/pa3d/try', K.open(`${P}3d-demo`))}</div></div>`,
+  `<div class="card pad col-g">${lab('Try it in the sample event')}<div class="ph" style="height:150px;display:grid;place-items:center"><span class="pl">The 3D room · ${S.event}’s seat plan</span>${ic('box', 34)}</div>${q('The room opens in the sample event, with its tables and seats.')}${q('Sending this to someone? This address opens straight to the room.')}<div>${link('setnayan.com/pa3d/try', K.open(`${P}3d-demo`))}</div></div>`,
   sec(
     lab('Nothing new to build'),
     h2('Your reception, standing up from what you already made.'),
@@ -417,7 +419,7 @@ const pa3dBody = [
   ),
   sec(photo('Guests raising a toast', 170), h2('Your guests find their own seat.'), p('No app, no account, no line at the entrance squinting at a board. Tap any seated guest in the sample room and you’ll get the exact code one of them would.')),
   sec(h2('Questions, answered'), `<div>${hair}${PA3D_FAQ.map(([qq, an]) => fold(qq, q(an))).join('')}</div>`),
-].join('');
+]);
 
 // ══════════════════════════════════════ the panels ══════════════════════════════════════
 export const panels = [

@@ -60,11 +60,11 @@
 | `/panood` | public | marketing | MERGE INTO /features/live-watch | `/features/live-watch` | Same feature; move the control-room demo button, then 301. |
 | `/panood/demo/[token]` | public | demo | KEEP |  | QR camera leg of the Live Watch demo. |
 | `/papic` | public | marketing | KEEP |  | Papic product+price page (catalog reads, demo); feature page points here. |
-| `/papic/try` | public | demo | KEEP |  | Pasteable link to the same Papic demo. |
+| `/papic/try` | public | demo | KEEP |  | Pasteable link to the same Papic demo. Owner, 6 Dec: it stays; 5 credits (register face, take a photo, tagged); photos are not saved. |
 | `/patiktok` | public | marketing | FORWARD-ONLY | `/features` | Retired product; already forwards. |
 | `/pawebsite` | public | marketing | FORWARD-ONLY | `/features/event-hub` | Same feature twice; old DoorwayPage, own canonical. Copy says "site" (word rule). |
 | `/pricing` | public | pricing | KEEP |  | The one couples price page; remove the auto-tour (E2). |
-| `/pricing/plan` | public | pricing | KEEP |  | Quiz stays; cut to 3 questions then the price (E1). |
+| `/pricing/plan` | public | pricing | FORWARD → `/pricing` |  | Owner, 6 Dec: "remove pricing quiz". 301 to `/pricing`. |
 | `/privacy` | public | legal | KEEP |  | Legal; add a jump PickMenu. |
 | `/privacy/google-access` | public | legal | KEEP |  | Google OAuth disclosure page. |
 | `/refunds` | public | legal | KEEP |  | Legal. |

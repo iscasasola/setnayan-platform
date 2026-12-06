@@ -20,8 +20,8 @@ Every board has one switch: **Target · Today · Notes**.
 
 | Board | Screens drawn | Yes/no questions on the board |
 |---|---|---|
-| `draw-supplier.html` | 7 of 7 | 13 |
-| `draw-host.html` | 39 of 39 | 67 |
+| `draw-supplier.html` | 7 of 7 | 10 |
+| `draw-host.html` | 39 of 39 | 63 |
 | `draw-guest.html` | 11 of 11 | 9 |
 | `draw-visitor.html` | 17 of 17 | 13 |
 

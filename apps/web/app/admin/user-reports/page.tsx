@@ -629,7 +629,7 @@ export default async function AdminUserReportsPage({
                         <form action={resolveReport}>
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="show" />
-                          <SubmitButton className={actionButtonClass('ok', { main: true })} pendingLabel="Showing…">
+                          <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Showing…">
                             <Eye aria-hidden strokeWidth={2} /> <span className="lbl">Show it</span>
                           </SubmitButton>
                         </form>
@@ -639,7 +639,7 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className={actionButtonClass('danger')}
+                            className={actionButtonClass('neutral')}
                             pendingLabel="Hiding…"
                           >
                             <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Hide content</span>
@@ -656,7 +656,7 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className={actionButtonClass('danger')}
+                            className={actionButtonClass('neutral')}
                             pendingLabel="Removing…"
                           >
                             <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the article down</span>
@@ -668,7 +668,7 @@ export default async function AdminUserReportsPage({
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="hide" />
                           <SubmitButton
-                            className={actionButtonClass('danger')}
+                            className={actionButtonClass('neutral')}
                             pendingLabel="Removing…"
                           >
                             <EyeOff aria-hidden strokeWidth={2} /> <span className="lbl">Take the reply down</span>
@@ -694,7 +694,7 @@ export default async function AdminUserReportsPage({
                         <input type="hidden" name="report_id" value={r.report_id} />
                         <input type="hidden" name="action" value="escalate" />
                         <SubmitButton
-                          className={actionButtonClass('warn')}
+                          className={actionButtonClass('neutral', { quiet: true })}
                           pendingLabel="Escalating…"
                         >
                           <ArrowUpRight aria-hidden strokeWidth={2} /> <span className="lbl">Escalate</span>

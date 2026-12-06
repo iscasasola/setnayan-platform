@@ -30,6 +30,7 @@ const sect = (title, lede, ...parts) => col(sh(title), lede ? q(lede) : '', ...p
 const main = (word, icon, ...act) => a(btn(word, { icon, rank: 'main', cls: 'cta' }), ...act);
 const second = (word, icon, ...act) => a(btn(word, { icon, cls: 'cta' }), ...act);
 const link = (word, icon, ...act) => a(btn(word, { icon, rank: 'link' }), ...act);
+const num = (n) => `<b class="lab" style="flex:none;width:20px;text-align:center">${n}</b>`;
 const center = (...p) => `<div class="rowf" style="justify-content:center;flex-wrap:wrap">${p.join('')}</div>`;
 
 // ───────── the public footer (reskin-footer.tsx: Explore · Company · Legal, then the base line) ─────────
@@ -186,7 +187,7 @@ const forCoordinators = page(
     lab('Trusted partners'),
     sh('Invite the suppliers you trust.'),
     q('Suppliers who join show on your shop page, under Trusted by.'),
-    rows(row({ t: 'Name your shop', s: 'The coordination services come first.', lead: `<span class="av">1</span>` }), row({ t: 'Add your first service card', lead: `<span class="av">2</span>` }), row({ t: 'Share your link', s: 'With the suppliers you trust.', lead: `<span class="av">3</span>` })),
+    rows(row({ t: 'Name your shop', s: 'The coordination services come first.', lead: num(1) }), row({ t: 'Add your first service card', lead: num(2) }), row({ t: 'Share your link', s: 'With the suppliers you trust.', lead: num(3) })),
     fine('Only invite those you trust.'),
   ),
 );
@@ -272,10 +273,10 @@ const download = page(
   col(
     sh('Install'),
     rows(
-      row({ t: 'Download', s: 'It lands in your Downloads folder.', lead: `<span class="av">1</span>` }),
-      row({ t: 'Open the .dmg', s: 'Double-click the file.', lead: `<span class="av">2</span>` }),
-      row({ t: 'Drag to Applications', s: 'Drop the Setnayan icon onto the shortcut.', lead: `<span class="av">3</span>` }),
-      row({ t: 'Open it', s: 'Sign in once. It remembers you next time.', lead: `<span class="av">4</span>` }),
+      row({ t: 'Download', s: 'It lands in your Downloads folder.', lead: num(1) }),
+      row({ t: 'Open the .dmg', s: 'Double-click the file.', lead: num(2) }),
+      row({ t: 'Drag to Applications', s: 'Drop the Setnayan icon onto the shortcut.', lead: num(3) }),
+      row({ t: 'Open it', s: 'Sign in once. It remembers you next time.', lead: num(4) }),
     ),
   ),
   col(
@@ -514,7 +515,7 @@ const MSGS = [
   me('Daniel, please bring the rings. Bea has the veil and the cord.'),
   them('Daniel', 'Got it. See you all on Saturday!'),
 ];
-const person = (n, kind) => K.item(row({ t: n, s: kind, lead: `<span class="av">${n.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span>` }));
+const person = (n, kind) => K.item(row({ t: n, s: kind, lead: ic('user') }));
 const PEOPLE = [['Carmina Reyes', 'Host · you'], ['Paolo Santos', 'Host'], [`Lira Mendoza · ${S.shop.n}`, 'Supplier'], ['Daniel Ramos', 'Guest'], ['Bea Villanueva', 'Guest']];
 const MORE = [['Miguel Santos', 'Guest'], ['Jun Ramos · Studio Uno', 'Supplier']];
 const candidate = ([n, kind], i) =>

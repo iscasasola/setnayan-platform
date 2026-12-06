@@ -2779,14 +2779,6 @@
         "PapicScan"
       ]
     },
-    "/(shell)/patiktok": {
-      "files": [
-        "(shell)/patiktok/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
-    },
     "/(shell)/pawebsite": {
       "files": [
         "(shell)/pawebsite/loading.tsx",
@@ -8175,16 +8167,6 @@
         "WorkRowHead"
       ]
     },
-    "/api/v1": {
-      "files": [
-        "api/v1/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [
-        "routes.dashboard.index"
-      ],
-      "blocks": []
-    },
     "/claim/[token]": {
       "files": [
         "claim/[token]/actions.ts",
@@ -8210,16 +8192,6 @@
         "LinkNotActive",
         "SubmitButton"
       ]
-    },
-    "/dashboard/(account)/api-keys": {
-      "files": [
-        "dashboard/(account)/api-keys/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [
-        "routes.dashboard.index"
-      ],
-      "blocks": []
     },
     "/dashboard/(account)/billing": {
       "files": [
@@ -8810,14 +8782,6 @@
         "FrontDoorResults",
         "PageMasthead"
       ]
-    },
-    "/dashboard/(account)/year": {
-      "files": [
-        "dashboard/(account)/year/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
     },
     "/dashboard/[eventId]": {
       "files": [
@@ -9603,14 +9567,6 @@
         "UndoToastHost"
       ]
     },
-    "/dashboard/[eventId]/checklist": {
-      "files": [
-        "dashboard/[eventId]/checklist/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
-    },
     "/dashboard/[eventId]/clearance": {
       "files": [
         "dashboard/[eventId]/clearance/actions.ts",
@@ -9819,15 +9775,6 @@
       "blocks": [
         "RecordFieldSlot"
       ]
-    },
-    "/dashboard/[eventId]/details/change": {
-      "files": [
-        "dashboard/[eventId]/details/change/loading.tsx",
-        "dashboard/[eventId]/details/change/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
     },
     "/dashboard/[eventId]/details/field/[row]": {
       "files": [
@@ -11734,15 +11681,6 @@
         "VectorStudio"
       ]
     },
-    "/dashboard/[eventId]/more": {
-      "files": [
-        "dashboard/[eventId]/more/loading.tsx",
-        "dashboard/[eventId]/more/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
-    },
     "/dashboard/[eventId]/nikah": {
       "files": [
         "dashboard/[eventId]/nikah/loading.tsx",
@@ -11765,10 +11703,11 @@
         "dashboard/[eventId]/orders/page.tsx"
       ],
       "destinations": [
-        "/dashboard/[seg]/orders/[seg]",
-        "/dashboard/[seg]/orders/new"
+        "/dashboard/[seg]/orders/[seg]"
       ],
-      "actions": [],
+      "actions": [
+        "routes.dashboard.eventServices"
+      ],
       "blocks": [
         "BackButton",
         "Link",
@@ -11795,17 +11734,6 @@
         "Stat",
         "SubmitButton"
       ]
-    },
-    "/dashboard/[eventId]/orders/new": {
-      "files": [
-        "dashboard/[eventId]/orders/new/loading.tsx",
-        "dashboard/[eventId]/orders/new/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [
-        "routes.dashboard.eventServices"
-      ],
-      "blocks": []
     },
     "/dashboard/[eventId]/pabuya": {
       "files": [
@@ -11904,14 +11832,6 @@
         "PageMasthead",
         "ReadRefusedNotice"
       ]
-    },
-    "/dashboard/[eventId]/plan3d": {
-      "files": [
-        "dashboard/[eventId]/plan3d/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
     },
     "/dashboard/[eventId]/prints": {
       "files": [
@@ -12443,91 +12363,6 @@
         "ReadRefusedNotice",
         "SaveState",
         "Size"
-      ]
-    },
-    "/dashboard/[eventId]/seating/lab": {
-      "files": [
-        "dashboard/[eventId]/seating/lab/_components/accents-sheet.tsx",
-        "dashboard/[eventId]/seating/lab/_components/room-view-tools.tsx",
-        "dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx",
-        "dashboard/[eventId]/seating/lab/_components/seating-lab-loader.tsx",
-        "dashboard/[eventId]/seating/lab/_components/seating-room.tsx",
-        "dashboard/[eventId]/seating/lab/page.tsx"
-      ],
-      "destinations": [
-        "/dashboard/[seg]/seating/chart",
-        "/dashboard/[seg]/seating/print"
-      ],
-      "actions": [],
-      "blocks": [
-        "AccentsSheet",
-        "ActionButton",
-        "BoothVendorCard",
-        "CameraMoveBroadcaster",
-        "CameraRig",
-        "Canvas",
-        "CarminaRoom",
-        "CinematicPass",
-        "ContextLostNotice",
-        "Crowd",
-        "DanceFloorMural",
-        "DancerToken",
-        "DemandTail",
-        "DustMotes",
-        "EmoteBubbles",
-        "Figure",
-        "FigureSpec",
-        "GhostBooths",
-        "Grid",
-        "HTMLDivElement",
-        "InstancedChairs",
-        "InstancedSeatedCrowd",
-        "Lab3DBooth",
-        "Lab3DCocktail",
-        "Lab3DPalette",
-        "LabBoothHitTarget",
-        "LocalPlayer",
-        "LookPad",
-        "MonogramPlane",
-        "MouseEvent",
-        "MoverToken",
-        "OrbitControls",
-        "PickMenu",
-        "PlanPoster",
-        "ReadRefusedNotice",
-        "RemotePlayers",
-        "Rise",
-        "RoomBuilding",
-        "RoomGlide",
-        "RoomLockLine",
-        "RoomReady",
-        "RoomShell",
-        "RoomViewTools",
-        "SceneLighting",
-        "SeatedAvatar",
-        "SeatingLab3D",
-        "SeatingLabLoader",
-        "Sheet",
-        "SitController",
-        "StringLights",
-        "Suspense",
-        "SwitchRow",
-        "THREE.CanvasTexture",
-        "THREE.Group",
-        "THREE.Mesh",
-        "THREE.MeshBasicMaterial",
-        "THREE.Vector3",
-        "TableMesh",
-        "Vec2",
-        "VenueDecor",
-        "VenueFixtures",
-        "VenueShell",
-        "VipTableMark",
-        "WalkController",
-        "WalkInput",
-        "WalkStick",
-        "Walker",
-        "WalkerState"
       ]
     },
     "/dashboard/[eventId]/seating/walkthrough": {
@@ -13193,14 +13028,6 @@
       "actions": [],
       "blocks": []
     },
-    "/dashboard/[eventId]/studio/papic/crew/print": {
-      "files": [
-        "dashboard/[eventId]/studio/papic/crew/print/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
-    },
     "/dashboard/[eventId]/studio/papic/moderation": {
       "files": [
         "dashboard/[eventId]/studio/papic/moderation/_components/kwento-queue-controls.tsx",
@@ -13517,21 +13344,6 @@
         "WaxSealConfig",
         "WaxSealGLState",
         "WaxStampMaker"
-      ]
-    },
-    "/dashboard/[eventId]/studio/setnayan-ai": {
-      "files": [
-        "dashboard/[eventId]/studio/setnayan-ai/_components/setnayan-ai-value-copy.ts",
-        "dashboard/[eventId]/studio/setnayan-ai/_components/setnayan-ai-value.tsx",
-        "dashboard/[eventId]/studio/setnayan-ai/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [
-        "routes.dashboard.eventServices"
-      ],
-      "blocks": [
-        "ReadRefusedNotice",
-        "Spotlights"
       ]
     },
     "/dashboard/[eventId]/studio/website-pro": {
@@ -14200,61 +14012,6 @@
         "VendorPackageItemRow"
       ]
     },
-    "/dashboard/[eventId]/website": {
-      "files": [
-        "dashboard/[eventId]/website/_components/apply-pro-sheet-lazy.tsx",
-        "dashboard/[eventId]/website/_components/apply-pro-sheet.tsx",
-        "dashboard/[eventId]/website/_components/hub-draft-bar.tsx",
-        "dashboard/[eventId]/website/_components/hub-draft-button.tsx",
-        "dashboard/[eventId]/website/_components/hub-draft-dock.tsx",
-        "dashboard/[eventId]/website/_components/hub-draft-field.tsx",
-        "dashboard/[eventId]/website/_components/hub-history-sheet.tsx",
-        "dashboard/[eventId]/website/_components/maker-go-live.tsx",
-        "dashboard/[eventId]/website/_components/maker-open-reset.ts",
-        "dashboard/[eventId]/website/_components/maker-press-apply.ts",
-        "dashboard/[eventId]/website/_components/website-pro-lock.tsx",
-        "dashboard/[eventId]/website/hub-draft-actions.ts",
-        "dashboard/[eventId]/website/loading.tsx",
-        "dashboard/[eventId]/website/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": [
-        "ActionButton",
-        "ApplyProSheet",
-        "DraftButton",
-        "GoLive",
-        "HTMLDivElement",
-        "HistorySheetModule",
-        "HubDraftActionResult",
-        "HubDraftBarLive",
-        "HubDraftIntent",
-        "HubDraftRebased",
-        "HubDraftToolbar",
-        "IconPill",
-        "InfoTip",
-        "Link",
-        "MakerGoLive",
-        "MakerPressApplyDetail",
-        "MakerSaveStatus",
-        "MiniTour",
-        "OutcomeLine",
-        "PaidMark",
-        "PanelPlace",
-        "ResultLine",
-        "RiseRect",
-        "UndoRunner"
-      ]
-    },
-    "/dashboard/[eventId]/website/colors": {
-      "files": [
-        "dashboard/[eventId]/website/colors/actions.ts",
-        "dashboard/[eventId]/website/colors/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
-    },
     "/dashboard/[eventId]/website/editor": {
       "files": [
         "dashboard/[eventId]/website/editor/_components/accent-row.tsx",
@@ -14569,14 +14326,6 @@
         "WordsReturnTo"
       ]
     },
-    "/dashboard/[eventId]/website/editorial": {
-      "files": [
-        "dashboard/[eventId]/website/editorial/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
-    },
     "/dashboard/[eventId]/website/hero-photo": {
       "files": [
         "dashboard/[eventId]/website/hero-photo/actions.ts",
@@ -14800,15 +14549,6 @@
         "WebsiteProLock"
       ]
     },
-    "/dashboard/[eventId]/website/special-message": {
-      "files": [
-        "dashboard/[eventId]/website/special-message/actions.ts",
-        "dashboard/[eventId]/website/special-message/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
-    },
     "/dashboard/[eventId]/website/stories": {
       "files": [
         "dashboard/[eventId]/website/stories/actions.ts",
@@ -14828,15 +14568,6 @@
         "SafeForm",
         "SubmitButton"
       ]
-    },
-    "/dashboard/[eventId]/website/what-to-bring": {
-      "files": [
-        "dashboard/[eventId]/website/what-to-bring/actions.ts",
-        "dashboard/[eventId]/website/what-to-bring/page.tsx"
-      ],
-      "destinations": [],
-      "actions": [],
-      "blocks": []
     },
     "/dashboard/[eventId]/website/widgets": {
       "files": [
@@ -20537,6 +20268,7 @@
         "PushToggle",
         "QrCard",
         "ReachMap",
+        "ReadFailedNote",
         "RegNumberClaim",
         "RenewalStateCard",
         "RequestOnlyRow",
@@ -21090,6 +20822,7 @@
         "PlanScreen",
         "PlanSearch",
         "PlanSheet",
+        "ReadFailedNote",
         "RiseScreen",
         "Sheet",
         "ShopNotice",

@@ -233,7 +233,6 @@ export const ROUTE_RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'palogo',
   'panood',
   'papic',
-  'patiktok',
   'pawebsite',
   'pay',
   'pricing',

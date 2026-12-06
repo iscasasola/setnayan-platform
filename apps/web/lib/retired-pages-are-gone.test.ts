@@ -4,6 +4,7 @@
  * one. R2 (the Setnayan AI buy page) forwards to the event's plans page; R8 (API keys, the API reference) forwards to
  * the dashboard; R5 (the 3D seating lab address) forwards to Guests › Seats › 3D, whose room component it used to hold.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -25,23 +26,22 @@ const GONE: ReadonlyArray<[string, string]> = [
   ['R9', 'app/papic/lightcheck/page.tsx'],
 ];
 
-const FORWARDS: ReadonlyArray<[string, string, RegExp]> = [
-  ['R2', 'app/dashboard/[eventId]/studio/setnayan-ai/page.tsx', /permanentRedirect\(routes\.dashboard\.eventServices\(eventId, 'ai'\)\)/],
-  ['R5', 'app/dashboard/[eventId]/seating/lab/page.tsx', /permanentRedirect\(guestsViewHref\(eventId, 'seats', \{ seat: '3d' \}\)\)/],
-  ['R8', 'app/dashboard/(account)/api-keys/page.tsx', /permanentRedirect\(routes\.dashboard\.index\(\)\)/],
-  ['R8', 'app/api/v1/page.tsx', /permanentRedirect\(routes\.dashboard\.index\(\)\)/],
+/** 6 Dec 2026 (B4): these forwards are rows of the one middleware list now — the old address, then where it lands. */
+const FORWARDS: ReadonlyArray<[string, string, string, string]> = [
+  ['R2', 'app/dashboard/[eventId]/studio/setnayan-ai/page.tsx', '/dashboard/E1/studio/setnayan-ai', '/dashboard/E1/studio/website-pro?add=ai'],
+  ['R5', 'app/dashboard/[eventId]/seating/lab/page.tsx', '/dashboard/E1/seating/lab', '/dashboard/E1/guests?gview=seats&seat=3d'],
+  ['R8', 'app/dashboard/(account)/api-keys/page.tsx', '/dashboard/api-keys', '/dashboard'],
+  ['R8', 'app/api/v1/page.tsx', '/api/v1', '/dashboard'],
 ];
 
 test('R1 · R3 · R4 · R6 · R7 · R9 — the page is gone', () => {
   for (const [r, page] of GONE) assert.equal(has(page), false, `${r}: ${page} is back`);
 });
 
-test('R2 · R5 · R8 — the old address forwards PERMANENTLY to its new home, and draws nothing else', () => {
-  for (const [r, page, to] of FORWARDS) {
-    assert.ok(has(page), `${r}: ${page} is gone — an old link would 404`);
-    const s = src(page);
-    assert.match(s, to, `${r}: ${page} does not forward to its new home`);
-    assert.doesNotMatch(s, /<[A-Z]|return \(/, `${r}: ${page} draws a page again`);
+test('R2 · R5 · R8 — the old address forwards PERMANENTLY to its new home (the middleware list, 308), and draws nothing', () => {
+  for (const [r, page, from, to] of FORWARDS) {
+    assert.equal(legacyRedirectTarget(from), to, `${r}: ${from} does not forward to its new home`);
+    assert.equal(has(page), false, `${r}: ${page} is a page again — the forward is a row of lib/legacy-redirects.ts`);
   }
 });
 

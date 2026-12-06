@@ -226,7 +226,6 @@ export const routes = {
     },
     upload: () => `/api/upload`,
     v1: {
-      index: () => `/api/v1`,
       admin: {
         siteWidgets: {
           detail: (widgetId: string) => `/api/v1/admin/site-widgets/${widgetId}`,
@@ -352,7 +351,6 @@ export const routes = {
     budget: (eventId: string) => `/dashboard/${eventId}/budget`,
     /** The Hub (the Maker) — the hosts' "Hub" tab. */
     launch: (eventId: string) => `/dashboard/${eventId}/launch`,
-    checklist: (eventId: string) => `/dashboard/${eventId}/checklist`,
     contracts: {
       index: (eventId: string) => `/dashboard/${eventId}/contracts`,
       detail: (eventId: string, contractId: string) => `/dashboard/${eventId}/contracts/${contractId}`,
@@ -387,7 +385,6 @@ export const routes = {
     /** The event's Memories — its photos and videos (the album is Memories; the Papic page is gone). */
     memories: (eventId: string) => `/dashboard/${eventId}/memories`,
     monogram: (eventId: string) => `/dashboard/${eventId}/monogram`,
-    more: (eventId: string) => `/dashboard/${eventId}/more`,
     /**
      * The Story maker. `step` opens one of its steps by the hash it already reads (`STORY_STEPS` in
      * `story/_components/story-rail.tsx`): `'publish'` is the publish step, where the clear desk and the consent tick live.
@@ -399,7 +396,6 @@ export const routes = {
     orders: {
       index: (eventId: string) => `/dashboard/${eventId}/orders`,
       detail: (eventId: string, orderId: string) => `/dashboard/${eventId}/orders/${orderId}`,
-      new: (eventId: string) => `/dashboard/${eventId}/orders/new`,
     },
     paperwork: (eventId: string) => `/dashboard/${eventId}/paperwork`,
     /** Where the host answers a coordinator's ask for access (2026-07-27). */
@@ -433,14 +429,11 @@ export const routes = {
       workspace: (eventId: string, vendorId: string) => `/dashboard/${eventId}/vendors/${vendorId}/workspace`,
     },
     website: {
-      index: (eventId: string) => `/dashboard/${eventId}/website`,
       heroPhoto: (eventId: string) => `/dashboard/${eventId}/website/hero-photo`,
       ourPhotos: (eventId: string) => `/dashboard/${eventId}/website/our-photos`,
       photoMoments: (eventId: string) => `/dashboard/${eventId}/website/photo-moments`,
       privacy: (eventId: string) => `/dashboard/${eventId}/website/privacy`,
       siteChrome: (eventId: string) => `/dashboard/${eventId}/website/site-chrome`,
-      specialMessage: (eventId: string) => `/dashboard/${eventId}/website/special-message`,
-      whatToBring: (eventId: string) => `/dashboard/${eventId}/website/what-to-bring`,
       widgets: (eventId: string) => `/dashboard/${eventId}/website/widgets`,
     },
   },

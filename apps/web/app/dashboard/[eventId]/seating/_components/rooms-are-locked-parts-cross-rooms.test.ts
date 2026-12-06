@@ -24,12 +24,12 @@ test('1 · rooms are locked outside the venue editor', () => {
 });
 
 test('2 · a part moves into the second room and back', () => {
-  const helper = ed.slice(ed.indexOf('const inRooms = () => {'), ed.indexOf("if (d.kind === 'table') {", ed.indexOf('const inRooms = () => {')));
+  const helper = ed.slice(ed.indexOf('const inRooms = ('), ed.indexOf("if (d.kind === 'table') {", ed.indexOf('const inRooms = (')));
   assert.match(helper, /c\.x - c\.w \/ 2/, 'the clamp is not widened by the second room');
   assert.match(helper, /inSecond:/);
   assert.match(ed, /const p = r\.inSecond \? r : venueScaled \? snapRectToWalls\(x, y, stage\.w, stage\.h\)/, 'the stage cannot enter the second room');
   assert.match(ed, /const p = r\.inSecond \? r : venueScaled \? snapRectToWalls\(x, y, dance\.w, dance\.h\)/, 'the dance floor cannot enter the second room');
-  assert.match(ed, /const p = inRooms\(\);\s*setBooths/, 'a booth cannot enter the second room');
+  assert.match(ed, /const p = inRooms\(\{ loX, hiX: [^\n]+\);\s*setBooths/, 'a booth cannot enter the second room');
   assert.match(ed, /const p = inRooms\(\);\s*setSpeakers/, 'the speakers cannot enter the second room');
   assert.match(ed, /const p = inRooms\(\);\s*setSigns/, 'a sign cannot enter the second room');
 });

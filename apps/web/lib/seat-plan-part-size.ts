@@ -48,10 +48,24 @@ export function canStepPartSize(current: number, dir: 1 | -1): boolean {
   return dir === 1 ? current < PART_SIZE_MAX_M : current > PART_SIZE_MIN_M;
 }
 
+/** A length in metres to the nearest 10 cm, without a trailing ".0": 8 · 8.4 · 0.5. */
+export function metresWord(n: number): string {
+  const r = Math.round(n * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
+
+/**
+ * 📐 A BOXED PART SAYS ITS SIZE ON THE FLOOR (owner 6 Dec 2026: *"room boxed elements can have measurements"*): the
+ * words drawn on the stage, the dance floor, the cocktail area, a booth's footprint and the truss — "8 × 4 m", or
+ * "6 m across" for a round one. The same words its row and its counters use.
+ */
+export function boxSizeWords(w: number, l: number, round = false): string {
+  return round ? `${metresWord(w)} m across` : `${metresWord(w)} × ${metresWord(l)} m`;
+}
+
 /** "2 × 1 m" / "3 m wide": how a part's size is said on its row. */
 export function partSizeWords(kind: SizedPart, size: { w: number; l: number }): string {
-  const m = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-  return partHasLength(kind) ? `${m(size.w)} × ${m(size.l)} m` : `${m(size.w)} m wide`;
+  return partHasLength(kind) ? boxSizeWords(size.w, size.l) : `${metresWord(size.w)} m wide`;
 }
 
 /**

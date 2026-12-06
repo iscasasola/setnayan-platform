@@ -3232,6 +3232,9 @@ export type OracleZone = {
   /** ⭕ A round part (a Round dance floor or booth, a standing table — venue parts, 5 Dec 2026): checked as the circle
    *  inside its box (radius half the shorter side), never the box's corners. */
   round?: boolean;
+  /** 🪑 The clear space a TABLE keeps from this part, in px. Absent = the walkway between tables (`OracleParams.gapPx`).
+   *  Owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"* — the editor stamps every room part with it. */
+  gapPx?: number;
 };
 
 // The stage platform expressed as a sweetheart-exempt no-go zone, in the world
@@ -3482,7 +3485,13 @@ export type Violation = {
 };
 
 export type OracleWorld = { others: WorldPose[]; zones: OracleZone[] };
-export type OracleParams = { gapPx: number };
+export type OracleParams = {
+  /** The clear space between two tables (chair back to chair back), in px. */
+  gapPx: number;
+  /** The clear space between two room PARTS, in px. Absent = `gapPx`. Owner, 6 Dec 2026: *"for room, no gaps are needed
+   *  from wall and other room"* — the editor passes 0. */
+  partsGapPx?: number;
+};
 
 // Rotation slack for the joint-adjacency test — a hair looser than the strict
 // snap tolerance so sub-pixel float drift on a persisted joint never turns a
@@ -3560,8 +3569,9 @@ export function checkPlacement(
       violations.push({ otherId: null, zoneId: z.id, kind: 'overlap', depthPx: body });
       continue;
     }
-    if (gap > 0) {
-      const infl = footprintsOverlap(fp, fz, gap);
+    const zg = Math.max(0, z.gapPx ?? gap);
+    if (zg > 0) {
+      const infl = footprintsOverlap(fp, fz, zg);
       if (infl > 0) violations.push({ otherId: null, zoneId: z.id, kind: 'tight', depthPx: infl });
     }
   }
@@ -3740,7 +3750,9 @@ export function zoneDropViolation(
   params: OracleParams,
 ): DropHit | null {
   const fz = zoneFootprint(movedZone);
-  const gap = params.gapPx;
+  // 🪑 A table keeps the PART's gap (`movedZone.gapPx`), another part keeps `partsGapPx`; each falls back to the walkway.
+  const gap = Math.max(0, movedZone.gapPx ?? params.gapPx);
+  const partsGap = Math.max(0, params.partsGapPx ?? params.gapPx);
   for (const t of tables) {
     if (movedZone.sweetheartExempt && t.shape === 'sweetheart') continue;
     const ft = obbOf(t);
@@ -3750,7 +3762,7 @@ export function zoneDropViolation(
   for (const z of otherZones) {
     const fo = zoneFootprint(z);
     if (footprintsOverlap(fz, fo, 0) > 0) return { otherId: null, zoneId: z.id, kind: 'overlap' };
-    if (gap > 0 && footprintsOverlap(fz, fo, gap) > 0) return { otherId: null, zoneId: z.id, kind: 'tight' };
+    if (partsGap > 0 && footprintsOverlap(fz, fo, partsGap) > 0) return { otherId: null, zoneId: z.id, kind: 'tight' };
   }
   return null;
 }

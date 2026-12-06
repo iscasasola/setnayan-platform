@@ -100,7 +100,7 @@ import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form
 import { GUEST_SEAT_VIEWS, GUEST_SEAT_VIEW_LABEL, GUEST_SEAT_VIEW_SHORT, parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
-import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
+import { boxSizeWords, canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
 import { maxSeatsOfType, squareCounter } from '@/lib/seat-plan-square';
 import {
@@ -206,6 +206,8 @@ import {
   serpentineChainPoses,
   serpentineFitProblem,
   serpentineGrowPoses,
+  turnToFit,
+  turnsToFit,
   serpentinePiecesFor,
   unitKindOf,
   type PiecePose,
@@ -289,7 +291,7 @@ import { SeatRoomLinkContext, type SeatRoomLink } from './seat-room-link';
 import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, type SeatToastSay, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
-import { RoomSizeSheet } from './room-size-sheet';
+import { PART_TABLE_GAP_M, RoomSizeSheet, stepWalkway, walkwayMetres, WALKWAY_DEFAULT_M, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
 import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { KindMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
@@ -849,6 +851,18 @@ export function SeatingEditor({
   //    transition (~280 ms) instead of the usual 140 ms so the bounce-back reads
   //    as a deliberate refusal (instant under reduced motion).
   const dragStartRef = useRef<Record<string, LocalPos> | null>(null);
+  /* 🔄 THE TURN A DRAG GAVE (owner 6 Dec 2026: *"when a long,serpentine or any table is being drag, it should be able to
+     auto rotate to fit in spaces"*). Taken once per drag: the angle the table was picked up at (`from`), each member's
+     angle before the drag (`prev`, so a refused or cancelled drop puts every one back), a joined set's layout at the
+     start (`snap`, so a set turns round its own middle), and the turn shown now (`rot` — an angle for one table, a turn
+     for a set; null = none). `turnToFit` (lib/seat-plan-engine) picks it: none while the table fits as it is. */
+  const dragTurnRef = useRef<{
+    id: string;
+    from: number;
+    rot: number | null;
+    prev: Record<string, number | undefined>;
+    snap: GroupSnap | null;
+  } | null>(null);
   const [dragInvalid, setDragInvalid] = useState(false);
   const [snapBackIds, setSnapBackIds] = useState<ReadonlySet<string>>(() => new Set());
   // Universal confirm-on-drop (owner 2026-07-17 · Confirm-on-drop + universal
@@ -1223,12 +1237,12 @@ export function SeatingEditor({
 
   // Council verdict § 3 — the one global "Walkway width" (metric), the clear
   // space kept between any two table footprints (chair-back to chair-back).
-  // Defaults to the legacy 0.6 m so no saved room turns red on upgrade (the
-  // 2026-07-11 grandfather rule + § 9.4 sign-off). Raising it enforces a wider
-  // aisle live. Session-scoped in V1 (persisting needs an additive
-  // event_floor_plan.aisle_m column — owner-open, out of the no-schema-change
-  // scope of this PR). New rooms are nudged to Service 0.9 m via the control.
-  const [aisleM, setAisleM] = useState(0.6);
+  // 🪑 Opens at 0.1 m, the smallest (owner 6 Dec 2026: "let us just set the gaps to almost 0.05m for tables", then
+  // "okay 0.1m" — chairs sit half-way in once guests are seated, and the plan is an estimate). It was 0.6 m; a smaller
+  // gap only ever clears a saved room, never turns one red. Raising it enforces a wider aisle live. Session-scoped in V1
+  // (persisting needs an additive event_floor_plan.aisle_m column — owner-open). A room PART keeps its own, smaller gap
+  // from a table (`PART_TABLE_GAP_M`, stamped on every zone in `zonesFor`), not this one.
+  const [aisleM, setAisleM] = useState(WALKWAY_DEFAULT_M);
   // Read-only mount audit (§ 6): tables with persisted overlaps at load — surfaced
   // as a dismissible pill, never auto-rearranged. { tableId → worst grade }.
   const [mountAudit, setMountAudit] = useState<Map<string, 'overlap' | 'tight'>>(new Map());
@@ -2083,7 +2097,7 @@ export function SeatingEditor({
        `acceptArrange`, the ONE save path (one transaction, one Undo). Booths are no longer re-anchored by a run. */
     const overflowNote =
       overflow.length > 0
-        ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? '' : 's'} couldn't fit cleanly at the ${aisleM.toFixed(1)} m walkway (${formatCount(Object.keys(solved.placed).length)} of ${formatCount(arranging.length)} fit). Try a narrower walkway, fewer tables, or a bigger room.`
+        ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? '' : 's'} couldn't fit cleanly at the ${walkwayMetres(aisleM)} m walkway (${formatCount(Object.keys(solved.placed).length)} of ${formatCount(arranging.length)} fit). Try a narrower walkway, fewer tables, or a bigger room.`
         : '';
     askPreview({ scope, layout, before, note: overflowNote, locked: keep });
   };
@@ -2968,6 +2982,16 @@ export function SeatingEditor({
   // angle once it leaves 1.4× the catch radius (verdict § 1 root cause 6 —
   // otherwise a free-position wedge persists a phantom chain angle).
   const serpSnapRotRef = useRef<{ id: string; rot: number; cx: number; cy: number; r: number } | null>(null);
+  /** 🔄 A drag's turn taken back: every member to the angle it had before the drag. */
+  const undoDragTurn = (dt: { prev: Record<string, number | undefined> }) =>
+    setRotById((m) => {
+      const n = { ...m };
+      for (const [id, v] of Object.entries(dt.prev)) {
+        if (v === undefined) delete n[id];
+        else n[id] = v;
+      }
+      return n;
+    });
 
   const angleDeg = (cx: number, cy: number, px: number, py: number) =>
     (Math.atan2(py - cy, px - cx) * 180) / Math.PI;
@@ -3631,7 +3655,9 @@ export function SeatingEditor({
         out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
       });
     }
-    return out;
+    // 🪑 A table keeps 0.05 m from every room part, not the walkway between tables (owner 6 Dec 2026: "for room elements
+    // to table there is 0.05m gap"). A free board has no metres, so it keeps the board's own gap.
+    return pxPerMeter ? out.map((z) => ({ ...z, gapPx: PART_TABLE_GAP_M * pxPerMeter })) : out;
   };
   // All OTHER table poses (posFor yields each table's %-position, or null to
   // skip one while the auto-place pass is still deciding).
@@ -4372,8 +4398,17 @@ export function SeatingEditor({
             start[id] = positions[id] ?? defaultGrid(i, tables.length, !venueScaled);
           }
           dragStartRef.current = start;
+          const grabbed = tables.find((t) => t.table_id === d.id);
+          dragTurnRef.current = {
+            id: d.id,
+            from: grabbed ? rotationOf(grabbed) : 0,
+            rot: null,
+            prev: Object.fromEntries(unit.map((id) => [id, rotById[id]])),
+            snap: unit.length > 1 && rect && rect.width > 0 ? groupSnap(unit, rect) : null,
+          };
         } else {
           dragStartRef.current = null;
+          dragTurnRef.current = null;
         }
         setDragInvalid(false);
         setSnapBackIds((s) => (s.size ? new Set() : s)); // a fresh drag clears any prior snap-back
@@ -4392,13 +4427,14 @@ export function SeatingEditor({
          freely to another room"*). The board clamp above stops at the hall (2–98 %); the second room (the cocktail area —
          a foyer below the hall) can sit OUTSIDE it, so a part's clamp is the hall AND that room's box. Tables keep the
          hall's clamp: the second room holds no tables. */
-      const inRooms = () => {
+      const inRooms = (b?: { loX: number; hiX: number; loY: number; hiY: number }) => {
         const rawX = (((sx - panRef.current.x) / zoomRef.current) / rect.width) * 100;
         const rawY = (((sy - panRef.current.y) / zoomRef.current) / rect.height) * 100;
         const c = cocktail.enabled ? cocktail : null;
+        const loX = b?.loX ?? lo, hiX = b?.hiX ?? hi, loY = b?.loY ?? lo, hiY = b?.hiY ?? hi;
         return {
-          x: Math.max(c ? Math.min(lo, c.x - c.w / 2) : lo, Math.min(c ? Math.max(hi, c.x + c.w / 2) : hi, rawX)),
-          y: Math.max(c ? Math.min(lo, c.y - c.h / 2) : lo, Math.min(c ? Math.max(hi, c.y + c.h / 2) : hi, rawY)),
+          x: Math.max(c ? Math.min(loX, c.x - c.w / 2) : loX, Math.min(c ? Math.max(hiX, c.x + c.w / 2) : hiX, rawX)),
+          y: Math.max(c ? Math.min(loY, c.y - c.h / 2) : loY, Math.min(c ? Math.max(hiY, c.y + c.h / 2) : hiY, rawY)),
           inSecond: !!c && Math.abs(rawX - c.x) <= c.w / 2 && Math.abs(rawY - c.y) <= c.h / 2,
         };
       };
@@ -4409,6 +4445,65 @@ export function SeatingEditor({
         // delta is clamped so no member leaves the board, keeping it rigid.
         const unit = groupMemberIds(d.id);
         if (unit.length > 1) {
+          /* 🔄 A JOINED SET (a serpentine wave, a run of long tables) TURNS AS ONE TO FIT. Laid from its start layout
+             every frame: the grabbed piece follows the pointer, kept inside the walls as before; where the set does not
+             fit as it is, it turns round its own middle by the smallest turn that does. A set with the sweetheart table
+             in it keeps its angle (the couple face the guests). Alt drags it free, unturned. */
+          const dt = dragTurnRef.current;
+          const turnable = unit.every((id) => {
+            const m = tables.find((o) => o.table_id === id);
+            return !m || shapeHintFor(m.table_type) !== 'sweetheart';
+          });
+          const g = dt?.snap?.pts.find((p) => p.id === d.id);
+          if (venueScaled && dt && dt.id === d.id && dt.snap && g && !e.altKey && turnable) {
+            const s = dt.snap;
+            let tx = (x / 100) * s.rectW - g.px;
+            let ty = (y / 100) * s.rectH - g.py;
+            for (const p of s.pts) {
+              tx = Math.max((lo / 100) * s.rectW - p.px, Math.min((hi / 100) * s.rectW - p.px, tx));
+              ty = Math.max((lo / 100) * s.rectH - p.py, Math.min((hi / 100) * s.rectH - p.py, ty));
+            }
+            const layout = (turn: number) =>
+              s.pts.map((p) => {
+                const r = rotatePoint({ x: p.px - s.cx, y: p.py - s.cy }, turn);
+                return {
+                  id: p.id,
+                  x: ((s.cx + tx + r.x) / s.rectW) * 100,
+                  y: ((s.cy + ty + r.y) / s.rectH) * 100,
+                  rot: normDeg(p.rot0 + turn),
+                };
+              });
+            const rectWH = { width: s.rectW, height: s.rectH };
+            const memberSet = new Set(unit);
+            const others = tables
+              .filter((o) => !memberSet.has(o.table_id))
+              .map((o) => {
+                const op = positions[o.table_id] ?? defaultGrid(tables.indexOf(o), tables.length, !venueScaled);
+                return poseAt(o, op.x, op.y, rectWH);
+              });
+            const zones = zonesFor(rectWH);
+            const fits = (turn: number) =>
+              layout(turn).every((m) => {
+                if (m.x < lo || m.x > hi || m.y < lo || m.y > hi) return false;
+                const t = tables.find((o) => o.table_id === m.id);
+                return !t || checkPlacement({ ...poseAt(t, m.x, m.y, rectWH), rot: m.rot }, { others, zones }, { gapPx: gapPxNow() }).valid;
+              });
+            const turn = turnToFit(0, fits, dt.rot);
+            const shown = turn ?? 0;
+            const laid = layout(shown);
+            setPositions((p) => {
+              const n = { ...p };
+              for (const m of laid) n[m.id] = { x: m.x, y: m.y };
+              return n;
+            });
+            if (shown !== (dt.rot ?? 0)) {
+              dt.rot = shown === 0 ? null : shown;
+              setRotById((m) => ({ ...m, ...Object.fromEntries(laid.map((l) => [l.id, l.rot])) }));
+            }
+            setDragInvalid((cur) => (cur === (turn === null) ? cur : turn === null));
+            guidesRef.current = { x: null, y: null };
+            return;
+          }
           const posOf = (id: string) => {
             const i = tables.findIndex((t) => t.table_id === id);
             return positions[id] ?? defaultGrid(i, tables.length, !venueScaled);
@@ -4553,6 +4648,8 @@ export function SeatingEditor({
               checkPlacement(ghostPose, { others: thirdParties, zones: zonesFor(rect) }, { gapPx: gapPxNow() }).valid;
             if (ghostOk) {
               guidesRef.current = { x: null, y: null };
+              // 🔄 A weld sets the angle itself; any turn this drag gave gives way to it.
+              if (dragTurnRef.current?.id === d.id) dragTurnRef.current.rot = null;
               if (snap.rot !== undefined) {
                 serpSnapRotRef.current = { id: d.id, rot: snap.rot, cx: snap.x, cy: snap.y, r: catchR };
                 if (rotationOf(movingEarly) !== snap.rot) {
@@ -4631,7 +4728,24 @@ export function SeatingEditor({
         setPositions((p) => ({ ...p, [d.id]: { x: ax, y: ay } }));
         if (venueScaled && movingEarly) {
           const world = { others: othersFor(movingEarly, rect, posFor), zones: zonesFor(rect) };
-          const valid = checkPlacement(poseAt(movingEarly, ax, ay, rect), world, { gapPx: gapPxNow() }).valid;
+          const at = poseAt(movingEarly, ax, ay, rect);
+          const fitsAt = (deg: number) => checkPlacement({ ...at, rot: deg }, world, { gapPx: gapPxNow() }).valid;
+          /* 🔄 A TABLE TURNS ITSELF TO FIT (owner 6 Dec 2026). Where it does not fit at the angle it was picked up at, it is
+             drawn at the smallest turn that does (`turnToFit`), and back at its own angle once that fits again. Round and
+             sweetheart tables never turn; a weld's angle and Alt (drag free) leave it alone. */
+          const dt = dragTurnRef.current;
+          let valid: boolean;
+          if (dt && dt.id === d.id && !e.altKey && turnsToFit(movingShape) && serpSnapRotRef.current?.id !== d.id) {
+            const deg = turnToFit(dt.from, fitsAt, dt.rot);
+            const shown = deg ?? dt.from;
+            if (shown !== (dt.rot ?? dt.from)) {
+              dt.rot = shown === dt.from ? null : shown;
+              setRotById((m) => ({ ...m, [d.id]: shown }));
+            }
+            valid = deg !== null;
+          } else {
+            valid = fitsAt(at.rot);
+          }
           setDragInvalid((cur) => (cur === !valid ? cur : !valid));
         } else if (dragInvalid) {
           setDragInvalid(false);
@@ -4663,7 +4777,13 @@ export function SeatingEditor({
            wall (`addBooth`) and Auto arrange still re-anchors (both use the clamp); only the hand decides mid-room. */
         // The board clamp above stops at the hall (2–98 %); a part may also stand in the second room, which can sit
         // OUTSIDE the hall (a foyer below it), so its box widens the clamp for booths only.
-        const p = inRooms();
+        // 🧱 In a measured room a part stands FLUSH on a wall (owner 6 Dec 2026: "no gaps are needed from wall"): its
+        // centre is held by its own half-size, so its edge can touch the wall — not by the board's 2 % inset.
+        const bm = booths.find((x) => x.booth_id === d.id);
+        const bsz = bm ? partSizeOf('booth', { w: bm.width_m, l: bm.length_m }) : null;
+        const loX = venueScaled && bsz ? Math.min(50, (bsz.w / venue.width) * 50) : lo;
+        const loY = venueScaled && bsz ? Math.min(50, (bsz.l / venue.length) * 50) : lo;
+        const p = inRooms({ loX, hiX: venueScaled && bsz ? 100 - loX : hi, loY, hiY: venueScaled && bsz ? 100 - loY : hi });
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
         moveVpart(d.id, x, y);
@@ -4716,7 +4836,8 @@ export function SeatingEditor({
     pendingDropRef.current = { commit, revert };
     setDropConfirm({ kind: 'confirm', ...bubbleAnchor() });
   };
-  const showRejectDrop = (hit: DropHit) => {
+  /** `partGap`: the refused move was a room part's (it keeps `PART_TABLE_GAP_M` from a table, not the walkway). */
+  const showRejectDrop = (hit: DropHit, partGap = false) => {
     pendingDropRef.current = null;
     const name = hit.otherId
       ? shownNames.get(hit.otherId) ?? 'another table'
@@ -4725,7 +4846,7 @@ export function SeatingEditor({
         : 'another element';
     const message =
       hit.kind === 'tight'
-        ? `Too close to ${name} — needs ${aisleM.toFixed(1)} m clear.`
+        ? `Too close to ${name} — needs ${partGap || hit.zoneId ? PART_TABLE_GAP_M.toFixed(2) : walkwayMetres(aisleM)} m clear.`
         : `This area intersects with ${name} — please choose a different area.`;
     setDropConfirm({ kind: 'reject', message, ...bubbleAnchor() });
   };
@@ -4798,10 +4919,14 @@ export function SeatingEditor({
     serpSnapRotRef.current = null;
     const weld = weldRef.current;
     weldRef.current = null;
+    const dragTurn = dragTurnRef.current;
+    dragTurnRef.current = null;
     if (d?.moved && d.kind !== 'vpart') {
       if (d.kind === 'table') {
         // A linked unit moved as one — every member's position changed.
         const moved = groupMemberIds(d.id);
+        // 🔄 The turn this drag gave, if any: kept with the drop, taken back with a refusal or a cancel.
+        const turned = dragTurn && dragTurn.id === d.id && dragTurn.rot !== null && !weld ? dragTurn : null;
         // SNAP-BACK DROP RULE (owner 2026-07-17 · "undroppable when overlap").
         // Validate the RELEASE through the shared `dropAccepted` oracle. A WELD
         // snap is a sanctioned join (valid by construction) → always drops. In a
@@ -4859,6 +4984,7 @@ export function SeatingEditor({
             });
           }
           setDragInvalid(false);
+          if (turned) undoDragTurn(turned);
           setSnapBackIds(new Set(moved));
           showRejectDrop(dropHit);
           // Drop the kit-ease flag once the bounce-back has played (instant under
@@ -4929,9 +5055,24 @@ export function SeatingEditor({
               if (serpRot && serpRot.id === d.id) {
                 const t = tables.find((x) => x.table_id === d.id);
                 if (t && (t.rotation_deg ?? 0) !== serpRot.rot) commitRotation(d.id, serpRot.rot);
+              } else if (turned) {
+                /* 🔄 The turn is saved WITH the spot it fits at, in one write per table — saved alone, a reload before
+                   Save would draw the table turned at its old spot (the reason the weld and a set's turn do the same). */
+                const nextPos: Record<string, LocalPos> = {};
+                const nextRot: Record<string, number> = {};
+                for (const id of moved) {
+                  const t = tables.find((x) => x.table_id === id);
+                  const at = positions[id];
+                  if (t && at) {
+                    nextPos[id] = at;
+                    nextRot[id] = rotationOf(t);
+                  }
+                }
+                persistGroupTransform(nextPos, nextRot);
               }
             },
             () => {
+              if (turned) undoDragTurn(turned);
               if (startPositions) {
                 setPositions((p) => {
                   const n = { ...p };
@@ -4980,7 +5121,8 @@ export function SeatingEditor({
           });
           // The second room is a ROOM for a part (it may stand in it), never an obstacle; it stays one for tables.
           const otherZones = zonesFor(rectWH).filter((z) => z.id !== mz.id && z.id !== 'cocktail');
-          zoneHit = zoneDropViolation(mz, tablePoses, otherZones, { gapPx: gapPxNow() });
+          // 🪑 The part keeps 0.05 m from a table (its stamped gap) and none from another part (owner 6 Dec 2026).
+          zoneHit = zoneDropViolation(pxPerMeter ? { ...mz, gapPx: PART_TABLE_GAP_M * pxPerMeter } : mz, tablePoses, otherZones, { gapPx: gapPxNow(), partsGapPx: 0 });
         } else if (venueScaled && rectM && rectM.width > 0 && (d.kind === 'booth' || d.kind === 'sign' || d.kind === 'speakers')) {
           // 📐 A PART NEVER COVERS A TABLE (Room step): a booth, and a sized sign or speakers, are checked by the same
           // oracle as the stage — against the tables only (parts may stand beside each other).
@@ -5002,7 +5144,7 @@ export function SeatingEditor({
             else if (d.kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
             else if (d.kind === 'sign') setSigns((ss) => ss.map((x) => (x.sign_id === d.id ? { ...x, x_pos: p.x, y_pos: p.y } : x)));
           }
-          showRejectDrop(zoneHit);
+          showRejectDrop(zoneHit, true);
         } else {
           // Valid → confirm-on-drop. The marker is already at the drop spot
           // (optimistic during drag); ✓ marks the layer dirty, ✗ returns it.
@@ -5150,7 +5292,7 @@ export function SeatingEditor({
   /** A change from a part's dock: checked against the tables first. */
   const changeVparts = (next: VenuePartsState) => {
     const hit = vpartsCoverTable(next);
-    if (hit) return showRejectDrop(hit);
+    if (hit) return showRejectDrop(hit, true);
     commitVparts(next);
   };
   const addVpart = (k: 'door' | 'divider' | 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss') => {
@@ -5323,7 +5465,7 @@ export function SeatingEditor({
     vpartsRef.current = saved;
     if (hit) {
       setVparts(start);
-      return showRejectDrop(hit);
+      return showRejectDrop(hit, true);
     }
     askConfirmDrop(
       () => commitVparts(vpartsRef.current),
@@ -5639,7 +5781,8 @@ export function SeatingEditor({
       const p = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
       return poseAt(t, p.x, p.y, rectWH);
     });
-    return zoneDropViolation(zone, poses, [], { gapPx: 0 });
+    // 🪑 A part keeps 0.05 m from a table (owner 6 Dec 2026), and none from another part (none are checked here).
+    return zoneDropViolation({ ...zone, gapPx: PART_TABLE_GAP_M * pxPerMeter }, poses, [], { gapPx: 0, partsGapPx: 0 });
   };
   const PART_WORD: Record<SizedPart, string> = { booth: 'booth', sign: 'sign', speakers: 'speakers', entrance: 'entrance', service: 'service door' };
   /** One ½ m step on one side of the selected part — refused, with the table it would cover, when it would cover one. */
@@ -7254,7 +7397,7 @@ export function SeatingEditor({
       {/* Council verdict § 3 — the one global Walkway width (metric). The clear
           space kept between any two table footprints (chair-back to chair-back).
           Drives live collision + Auto Arrange. Disabled on a free board. */}
-      <MenuCaption>Walkway width</MenuCaption>
+      <MenuCaption>Gap between chairs</MenuCaption>
       <div className="px-3 pb-1.5">
         {venueScaled ? (
           <>
@@ -7284,28 +7427,30 @@ export function SeatingEditor({
             <div className="mt-1.5 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setAisleM((v) => Math.max(0.6, Math.round((v - 0.1) * 10) / 10))}
-                disabled={!canEdit || aisleM <= 0.6}
+                onClick={() => setAisleM((v) => stepWalkway(v, -1))}
+                disabled={!canEdit || aisleM <= WALKWAY_MIN_M}
                 className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/15 text-base text-ink hover:bg-ink/[0.04] disabled:opacity-40"
-                aria-label="Narrower walkway"
+                aria-label="Smaller gap"
               >
                 −
               </button>
               <span className="min-w-[3.5rem] text-center text-xs font-semibold tabular-nums text-ink">
-                {aisleM.toFixed(1)} m
+                {walkwayMetres(aisleM)} m
               </span>
               <button
                 type="button"
-                onClick={() => setAisleM((v) => Math.min(2.0, Math.round((v + 0.1) * 10) / 10))}
-                disabled={!canEdit || aisleM >= 2.0}
+                onClick={() => setAisleM((v) => stepWalkway(v, 1))}
+                disabled={!canEdit || aisleM >= WALKWAY_MAX_M}
                 className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/15 text-base text-ink hover:bg-ink/[0.04] disabled:opacity-40"
-                aria-label="Wider walkway"
+                aria-label="Bigger gap"
               >
                 +
               </button>
             </div>
             <p className="mt-1.5 text-xs leading-snug text-ink/70">
-              {aisleM <= 0.6
+              {aisleM < 0.6
+                ? 'Chairs tuck under the tables — guests step around, staff go another way.'
+                : aisleM <= 0.6
                 ? 'Single-file — staff can’t pass with trays.'
                 : aisleM < 0.95
                   ? 'Room for staff with trays (PH banquet minimum).'
@@ -7338,7 +7483,7 @@ export function SeatingEditor({
       <MenuRow
         icon={Ruler}
         label="Room size…"
-        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · walkway ${aisleM.toFixed(1)} m` : 'Not set yet · tap to set the size and the walkway'}
+        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · chair gap ${walkwayMetres(aisleM)} m` : 'Not set yet · tap to set the size and the chair gap'}
         onClick={() => setShowRoomPanel((v) => !v)}
         disabled={!canEdit || view !== 'plan'}
       />
@@ -10710,7 +10855,7 @@ export function SeatingEditor({
   const phoneFoot =
     isPhone && view === 'plan' && !in3d && !studioSeat ? (
       <PhoneSeatPlanFoot
-        room={venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m${pxPerMeter ? ` · walkway ${aisleM.toFixed(1)} m` : ''}` : roomName}
+        room={venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m${pxPerMeter ? ` · chair gap ${walkwayMetres(aisleM)} m` : ''}` : roomName}
         onOpen3D={!isVenue && process.env.NEXT_PUBLIC_SEATING_3D !== 'false' ? () => onSelectView('3d') : null}
       />
     ) : null;
@@ -11288,6 +11433,14 @@ export function SeatingEditor({
                 {/* The words fit the floor as drawn: a phone's small floor says "Dance", a roomy one the whole name and its height. */}
                 <span className="[@container(min-width:96px)]:hidden">Dance</span>
                 <span className="hidden [@container(min-width:96px)]:inline">Dance floor</span>
+                {/* 📐 Its size: across for a round floor, width × length for a rectangle (a sized room only). */}
+                {venueScaled ? (
+                  <span className="hidden [@container(min-width:64px)]:contents">
+                    <span data-part-size="dance" className="hidden font-sans text-sn-2xs font-medium normal-case tabular-nums tracking-normal [@container(min-height:36px)]:inline">
+                      {boxSizeWords((dance.w / 100) * venue.width, (dance.h / 100) * venue.length, vparts.danceShape === 'round')}
+                    </span>
+                  </span>
+                ) : null}
                 {vparts.danceRaiseM !== null ? (
                   <span className="hidden font-sans text-sn-2xs normal-case tracking-normal [@container(min-width:96px)]:inline">Raised {vparts.danceRaiseM} m</span>
                 ) : null}
@@ -11370,6 +11523,11 @@ export function SeatingEditor({
               >
                 <Martini className="h-3 w-3" />
                 {cocktail.label}
+                {venueScaled ? (
+                  <span data-part-size="cocktail" className="font-sans font-medium normal-case tabular-nums tracking-normal text-ink/60">
+                    · {boxSizeWords((cocktail.w / 100) * venue.width, (cocktail.h / 100) * venue.length)}
+                  </span>
+                ) : null}
               </button>
               {/* Ambient link toggle + × deleted — the worded
                   [With entrance | Separate] segmented + Remove live in the dock
@@ -11409,7 +11567,7 @@ export function SeatingEditor({
                 press below is see-through, so on a phone the stage never grows over the dance floor in front of it. */}
             <span
               aria-hidden
-              className={`pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden rounded-md border bg-cream/85 font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-ink/70 shadow-sm backdrop-blur-sm [container-type:size] ${
+              className={`pointer-events-none absolute inset-0 flex select-none flex-col items-center justify-center overflow-hidden rounded-md border bg-cream/85 font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-ink/70 shadow-sm backdrop-blur-sm [container-type:size] ${
                 selMarker?.kind === 'stage'
                   ? 'border-terracotta ring-2 ring-terracotta/25'
                   : dragId === '__stage__'
@@ -11418,6 +11576,12 @@ export function SeatingEditor({
               }`}
             >
               <span className="hidden [@container(min-height:14px)]:inline">Stage</span>
+              {/* 📐 Its size, under its word, once the card is tall enough for a second line (a sized room only). */}
+              {venueScaled ? (
+                <span data-part-size="stage" className="hidden font-sans text-sn-2xs font-medium normal-case tabular-nums tracking-normal text-ink/60 [@container(min-height:36px)]:inline">
+                  {boxSizeWords((stage.w / 100) * venue.width, (stage.h / 100) * venue.length)}
+                </span>
+              ) : null}
             </span>
             <button
               type="button"
@@ -11579,11 +11743,11 @@ export function SeatingEditor({
               given a size. Look only: the marker above it takes the presses. A door's strip is its width on the wall. */}
           {pxPerMeter
             ? [
-                ...booths.map((b) => ({ key: `b-${b.booth_id}`, x: b.x_pos, y: b.y_pos, sz: partSizeOf('booth', { w: b.width_m, l: b.length_m }) })),
-                ...signs.filter((sg) => sg.width_m != null).map((sg) => ({ key: `s-${sg.sign_id}`, x: sg.x_pos, y: sg.y_pos, sz: partSizeOf('sign', { w: sg.width_m, l: sg.length_m }) })),
-                ...(speakers.enabled && floorSizes.speakers.w !== null ? [{ key: 'speakers', x: speakers.x, y: speakers.y, sz: partSizeOf('speakers', floorSizes.speakers) }] : []),
-                ...(entrance.enabled && floorSizes.entrance.w !== null ? [{ key: 'entrance', x: entrance.x, y: entrance.y, sz: { w: floorSizes.entrance.w, l: 0.4 } }] : []),
-                ...(serviceDoor.enabled && floorSizes.service.w !== null ? [{ key: 'service', x: serviceDoor.x, y: serviceDoor.y, sz: { w: floorSizes.service.w, l: 0.4 } }] : []),
+                ...booths.map((b) => ({ key: `b-${b.booth_id}`, boxed: true, x: b.x_pos, y: b.y_pos, sz: partSizeOf('booth', { w: b.width_m, l: b.length_m }) })),
+                ...signs.filter((sg) => sg.width_m != null).map((sg) => ({ key: `s-${sg.sign_id}`, boxed: true, x: sg.x_pos, y: sg.y_pos, sz: partSizeOf('sign', { w: sg.width_m, l: sg.length_m }) })),
+                ...(speakers.enabled && floorSizes.speakers.w !== null ? [{ key: 'speakers', boxed: true, x: speakers.x, y: speakers.y, sz: partSizeOf('speakers', floorSizes.speakers) }] : []),
+                ...(entrance.enabled && floorSizes.entrance.w !== null ? [{ key: 'entrance', boxed: false, x: entrance.x, y: entrance.y, sz: { w: floorSizes.entrance.w, l: 0.4 } }] : []),
+                ...(serviceDoor.enabled && floorSizes.service.w !== null ? [{ key: 'service', boxed: false, x: serviceDoor.x, y: serviceDoor.y, sz: { w: floorSizes.service.w, l: 0.4 } }] : []),
               ].map((f) => (
                 <div
                   key={f.key}
@@ -11591,7 +11755,15 @@ export function SeatingEditor({
                   data-seat-part-footprint={f.key} data-room-part=""
                   className="pointer-events-none absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-dashed border-ink/35 bg-ink/[0.04]"
                   style={{ left: `${f.x}%`, top: `${f.y}%`, width: f.sz.w * pxPerMeter, height: Math.max(2, f.sz.l * pxPerMeter) }}
-                />
+                >
+                  {/* 📐 A boxed part says its size just under its box, where its name chip (centred on it) never covers it. A
+                      door's strip is part of the wall: its width is on its row. */}
+                  {f.boxed ? (
+                    <span data-part-size={f.key} className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap rounded bg-cream/85 px-1 text-sn-3xs font-medium tabular-nums text-ink/60">
+                      {boxSizeWords(f.sz.w, f.sz.l)}
+                    </span>
+                  ) : null}
+                </div>
               ))
             : null}
 

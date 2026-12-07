@@ -48,7 +48,7 @@ function rpcError(message: string | undefined): string {
 
 // 🔒 No room write here (owner 6 Dec 2026: "rooms are locked by venue"). `setCocktailArea` — the supplier's drag and
 // resize of the room, posted even on a tap of its name, which shrank a full-width foyer to 96 % — is gone, and the
-// database refuses `vendor_set_cocktail_area` with rooms_locked (migration 20271381157723). Booths and signs move IN it.
+// database no longer has `vendor_set_cocktail_area` (dropped by migration 20271381157723). Booths and signs move IN it.
 
 export async function upsertCocktailBooth(
   eventId: string,

@@ -88,8 +88,8 @@ const nearestEdge = (px: number, py: number, rm: Room) => ({
 
 /* 🔒 ROOMS ARE LOCKED BY THE VENUE (owner 6 Dec 2026: *"they keep getting misplaced. rooms are locked by venue."*). The
    couple's editor keeps no drag or resize on a room (`roomsLocked`, seating-editor.tsx); neither does this one. A
-   supplier places booths and signs IN the room; the room's place and size are the venue's, and the database refuses a
-   supplier's room write (`vendor_set_cocktail_area` → rooms_locked). A tap on the room's name posts nothing. */
+   supplier places booths and signs IN the room; the room's place and size are the venue's, and the supplier's room
+   write (`vendor_set_cocktail_area`) is dropped from the database. A tap on the room's name posts nothing. */
 type Drag =
   | { kind: 'booth'; id: string; sx: number; sy: number; ox: number; oy: number; prevX: number; prevY: number; moved?: boolean }
   | { kind: 'sign'; id: string; sx: number; sy: number; ox: number; oy: number; prevX: number; prevY: number; moved?: boolean };

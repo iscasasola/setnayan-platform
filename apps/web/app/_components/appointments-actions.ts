@@ -45,6 +45,7 @@ import {
 import { datetimeLocalToIso } from '@/lib/schedule';
 import { revalidationTarget } from '@/lib/return-path';
 import { safeNext } from '@/lib/safe-next';
+import { routes } from '@/lib/routes';
 
 function str(v: FormDataEntryValue | null, max = 200): string | null {
   if (typeof v !== 'string') return null;
@@ -119,7 +120,7 @@ async function notifyOtherParty(opts: {
   try {
     const admin = createAdminClient();
     if (opts.party === 'couple') {
-      let relatedUrl = `/dashboard/${opts.eventId}/vendors`;
+      let relatedUrl = routes.dashboard.vendors.index(opts.eventId);
       if (opts.vendorProfileId) {
         const { data: evRow } = await admin
           .from('event_vendors')
@@ -129,7 +130,7 @@ async function notifyOtherParty(opts: {
           .maybeSingle();
         const eventVendorId = (evRow as { vendor_id?: string } | null)?.vendor_id ?? null;
         if (eventVendorId) {
-          relatedUrl = `/dashboard/${opts.eventId}/vendors/${eventVendorId}/workspace?tab=schedule`;
+          relatedUrl = `${routes.dashboard.vendors.workspace(opts.eventId, eventVendorId)}?tab=schedule`;
         }
       }
       const { data: members } = await admin
@@ -161,7 +162,7 @@ async function notifyOtherParty(opts: {
           type: notificationType,
           title: opts.title,
           body: opts.body,
-          relatedUrl: `/vendor-dashboard/clients/${opts.eventId}`,
+          relatedUrl: routes.vendorDashboard.clients.detail(opts.eventId),
         });
       }
     }

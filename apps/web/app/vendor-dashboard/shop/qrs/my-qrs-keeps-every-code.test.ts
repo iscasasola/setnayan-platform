@@ -101,7 +101,10 @@ test('3 · "QR designs" has a real door, and no empty "From your widgets" group 
 test('4 · every old way in opens My QRs', () => {
   // The cover's QR sheet (Promote's "My QRs" tab where the tabs ship) is the one body, which IS the My QRs list.
   // RE-AIMED (five tabs): the face's QR sheet left; the Promote tile and the old address both open My QRs.
-  assert.match(OLD_QRS, /const MY_QRS_HOME = '\/vendor-dashboard\/shop\/promote#my-qrs';[\s\S]*redirect\(MY_QRS_HOME\)/, '/shop/qrs no longer lands on My QRs');
+  assert.match(read('lib/supplier-qr-codes.ts'), /export const MY_QRS_HOME = '\/vendor-dashboard\/shop\/promote#my-qrs';/);
+  assert.match(OLD_QRS, /redirect\(MY_QRS_HOME\)/, '/shop/qrs no longer lands on My QRs');
+  // 🔗 A code page with no web address yet lands on My QRs in ONE hop, never through the /shop/qrs stub.
+  assert.match(read('app/vendor-dashboard/shop/qrs/[code]/page.tsx'), /redirect\(MY_QRS_HOME\)/);
   assert.match(PAGE, /<PromoteBody search=\{search\} part="all"/);
   assert.match(read('app/vendor-dashboard/shop/_components/shop-sections.ts'), /if \(sheet === 'qr'\) return `\$\{SHOP_TOOL_HREF\.promote\}#my-qrs`;/, 'an old ?sheet=qr link lands nowhere');
   const body = read('app/vendor-dashboard/shop/promote/_components/promote-body.tsx');

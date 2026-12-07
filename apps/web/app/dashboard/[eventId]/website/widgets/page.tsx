@@ -31,6 +31,7 @@ import {
 import { SubmitButton } from '@/app/_components/submit-button';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { PaidMark } from '@/app/_components/paid-mark';
+import { EVENT_HUB_PLAN_NAME, EVENT_HUB_PLAN_WORD } from '@/lib/event-plans';
 import { paidMarkLabel, paidMarkState, type PaidMarkState } from '@/lib/paid-mark';
 import { eventCoupleWebsiteProActive } from '@/lib/couple-website-pro';
 import { isStoreShellRequest } from '@/lib/request-platform';
@@ -480,7 +481,7 @@ function WidgetRow({
             </span>
           ) : null}
           {row.tier === 'pro' && proMark ? (
-            <PaidMark state={proMark} word="PLUS" label={paidMarkLabel(proMark, 'Event Plus')} text="Pro" size="xs" />
+            <PaidMark state={proMark} word={EVENT_HUB_PLAN_WORD} label={paidMarkLabel(proMark, EVENT_HUB_PLAN_NAME)} size="xs" />
           ) : null}
         </div>
         {/* ⚠ THE HOST'S OWN WORD, NOT ALWAYS "wedding". Five of the sixteen

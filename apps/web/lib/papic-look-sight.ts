@@ -16,7 +16,8 @@
  *      only, so a person never smears.
  *
  *   2. THE PERSON OUTLINE (every look, every event) — MediaPipe's selfie segmenter,
- *      run on a small copy of the CLEAN frame, upsampled to a 0..1 mask. It finds the
+ *      run on a small copy of the CLEAN frame: a 0..1 mask at 256 px, which the develop
+ *      worker scales to the frame (never the page — live fault 6 Dec 2026). It finds the
  *      SHAPE of people only: no face is recognised, nothing is stored, nothing leaves
  *      the phone, and the mask is dropped once the photo is developed. The privacy
  *      page says exactly that (choice 5). It loads lazily from the same CDN pair the
@@ -31,6 +32,7 @@
  */
 
 import type { ImageSegmenter as ImageSegmenterType } from '@mediapipe/tasks-vision';
+import type { SmallPlane } from '@/lib/papic-upscale';
 
 const SEGMENTER_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
@@ -66,10 +68,15 @@ export function warmLookSight(): void {
 }
 
 /**
- * The 0..1 person mask of a CLEAN frame, at the frame's full size — or null (no model,
- * no people found, any failure). Read BEFORE the look runs.
+ * The 0..1 person mask of a CLEAN frame, at the SEGMENTER'S OWN SIZE (≤ 256 px long side) — or null (no model, no
+ * people found, any failure). Read BEFORE the look runs.
+ *
+ * ⚡ SMALL ON PURPOSE (live fault 6 Dec 2026, the owner's iPhone: the ✕ "lags and doesnt want to be pressed" after a
+ * shot). This used to blow the mask up to the full frame here — a full-size canvas, a full-size read-back and a loop
+ * over all ~3.7 M pixels into a Float32Array, on the page's one thread, after every photo. The develop worker now
+ * scales it (`upscaleMask`, lib/papic-photo-styles.ts); the page touches 256 px only.
  */
-export async function personMaskFor(frame: HTMLCanvasElement): Promise<Float32Array | null> {
+export async function personMaskFor(frame: HTMLCanvasElement): Promise<SmallPlane<Float32Array> | null> {
   const w = frame.width;
   const h = frame.height;
   if (!w || !h) return null;
@@ -84,6 +91,8 @@ export async function personMaskFor(frame: HTMLCanvasElement): Promise<Float32Ar
     small.height = sh;
     small.getContext('2d')?.drawImage(frame, 0, 0, sw, sh);
     const result = seg.segment(small);
+    small.width = 0;
+    small.height = 0;
     const conf = result.confidenceMasks?.[0];
     if (!conf) {
       result.close();
@@ -92,35 +101,17 @@ export async function personMaskFor(frame: HTMLCanvasElement): Promise<Float32Ar
     const mw = conf.width;
     const mh = conf.height;
     const m = conf.getAsFloat32Array();
-    const img = new ImageData(mw, mh);
+    // Copied out before `close()` frees it — in 8-bit steps, exactly the values the old full-size read-back gave.
+    const data = new Float32Array(mw * mh);
     let any = 0;
     for (let j = 0; j < mw * mh; j += 1) {
       const v = Math.round((m[j] ?? 0) * 255);
       if (v > 150) any += 1;
-      img.data[j * 4] = v;
-      img.data[j * 4 + 3] = 255;
+      data[j] = v / 255;
     }
     result.close();
     if (any < mw * mh * 0.01) return null; // nobody in frame — the looks' no-person versions
-    // Upsample with the browser's smoothing (a GPU scale), then read the red channel back once.
-    const tiny = document.createElement('canvas');
-    tiny.width = mw;
-    tiny.height = mh;
-    tiny.getContext('2d')?.putImageData(img, 0, 0);
-    const big = document.createElement('canvas');
-    big.width = w;
-    big.height = h;
-    const bc = big.getContext('2d', { willReadFrequently: true });
-    if (!bc) return null;
-    bc.imageSmoothingEnabled = true;
-    bc.imageSmoothingQuality = 'high';
-    bc.drawImage(tiny, 0, 0, w, h);
-    const px = bc.getImageData(0, 0, w, h).data;
-    big.width = 0;
-    big.height = 0;
-    const out = new Float32Array(w * h);
-    for (let j = 0; j < out.length; j += 1) out[j] = px[j * 4]! / 255;
-    return out;
+    return { data, w: mw, h: mh };
   } catch {
     return null;
   }
@@ -156,12 +147,14 @@ type VideoWithFrameCallback = HTMLVideoElement & {
 
 /**
  * Retro's drag: the brightest of the next live frames, cropped like the photo,
- * as full-size RGBA — or null when the phone gave too few frames.
+ * as HALF-size RGBA (the develop worker scales it to the frame — `upscaleRgba`;
+ * live fault 6 Dec 2026: no full-size read-back on the page) — or null when the
+ * phone gave too few frames.
  */
 export function shutterTrail(
   video: HTMLVideoElement,
   crop: { sx: number; sy: number; sw: number; sh: number },
-): Promise<Uint8ClampedArray | null> {
+): Promise<SmallPlane<Uint8ClampedArray> | null> {
   return new Promise((resolve) => {
     const { sx, sy, sw, sh } = crop;
     const half = document.createElement('canvas');
@@ -188,17 +181,11 @@ export function shutterTrail(
         return resolve(null);
       }
       try {
-        const full = document.createElement('canvas');
-        full.width = sw;
-        full.height = sh;
-        const fc = full.getContext('2d', { willReadFrequently: true });
-        if (!fc) return resolve(null);
-        fc.imageSmoothingEnabled = true;
-        fc.drawImage(half, 0, 0, sw, sh);
-        const data = fc.getImageData(0, 0, sw, sh).data;
-        full.width = 0;
+        const tw = half.width;
+        const th = half.height;
+        const data = hc.getImageData(0, 0, tw, th).data;
         half.width = 0;
-        resolve(data);
+        resolve({ data, w: tw, h: th });
       } catch {
         resolve(null);
       }

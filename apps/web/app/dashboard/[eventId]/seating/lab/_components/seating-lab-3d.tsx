@@ -1425,6 +1425,14 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           minPolarAngle={mode === 'build' ? 0.05 : 0.18}
           maxPolarAngle={mode === 'build' ? ROOM_VIEW_TILT + 0.2 : Math.PI / 2 - 0.04}
           target={[0, 0.5, 0]}
+          /* 🗺 THE ROOM MOVES LIKE A MAP (owner 6 Dec 2026: *"single tap drag should move where the center point is like
+             waze. two fingers pinch to change angles and tilt and zoom."*). One finger slides the centre point across the
+             floor (a pan along the ground, never up into the air); two fingers pinch to zoom and drag to turn and tilt.
+             The mouse matches: drag to move, right-drag to turn and tilt, the wheel zooms. It was the other way round
+             (one finger turned the room, two moved it). */
+          screenSpacePanning={false}
+          touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+          mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
         />
       </Canvas>
       ) : null}

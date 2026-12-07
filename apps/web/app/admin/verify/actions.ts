@@ -53,6 +53,7 @@ import { clearHomeShelf } from '@/lib/home-shelf-clear';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { grantVerificationPlanReward } from '@/lib/verification-plan-reward.server';
 import { applyApplicationDecision } from '@/lib/verification-decision.server';
+import { routes } from '@/lib/routes';
 
 /** A8·E-9: back to the surface, tab and shop the press came from, with this press's flash. */
 async function verifyBack(flash: Record<string, string>): Promise<never> {
@@ -266,7 +267,7 @@ async function transitionVendorVisibility(opts: {
         body: live
           ? 'Couples can find you and send enquiries now. Add your services and packages so they can see what you offer.'
           : 'Your shop has been taken off the marketplace. Open your dashboard to see what is needed.',
-        relatedUrl: '/vendor-dashboard',
+        relatedUrl: routes.vendorDashboard.index(),
       });
     }
   } catch (e) {

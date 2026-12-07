@@ -2,6 +2,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isEmailConfigured, sendEmail } from '@/lib/email';
 import { renderBrandedEmail } from '@/lib/email-template';
+import { routes } from '@/lib/routes';
 
 // Iteration 0017 PR4 — "your Patiktok reel is ready" delivery email.
 //
@@ -48,7 +49,7 @@ export async function sendPatiktokReelReadyEmail(input: {
     if (!to) return;
     const name = ((userRow?.display_name as string | null) ?? '').trim();
 
-    const link = `${APP_URL}/dashboard/${input.eventId}/studio/patiktok`;
+    const link = `${APP_URL}${routes.dashboard.addOns.patiktok.index(input.eventId)}`;
     const reel = (input.templateName ?? '').trim() || 'Patiktok reel';
     const subject = 'Your Patiktok reel is ready 🎬';
     const text =

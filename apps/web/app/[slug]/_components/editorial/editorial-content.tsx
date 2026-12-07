@@ -1027,9 +1027,10 @@ export async function EditorialContent({
         </div>
 
         {/* 📊 STATISTICS — its own scene, in its style (it was a slim sidebar).
-            Drawn when there is a count to show; the couple alone sees it wait. */}
-        {isOn('byTheNumbers') && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) ? marker('numbers') : null}
-        {isOn('byTheNumbers') && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) && styleOf('numbers') ? (
+            Drawn when there is a count to show; the couple alone sees it wait.
+            Refused guest counts keep the whole scene off: its figures would print as zeros. */}
+        {isOn('byTheNumbers') && !data.metrics.guestsUnread && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) ? marker('numbers') : null}
+        {isOn('byTheNumbers') && !data.metrics.guestsUnread && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) && styleOf('numbers') ? (
           <PostEventSceneFrame scene="numbers" style={styleOf('numbers')!} css={cssOf('numbers')} fx={fxOf('numbers')}>
             <StatisticsScene
               style={styleOf('numbers')!}

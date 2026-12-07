@@ -27,6 +27,7 @@
  */
 import { formatLongDate, formatLongTimestamp } from './format-date';
 import { formatCount } from './format-number';
+import { routes } from '@/lib/routes';
 
 /** What `answer_claim_access_request` returned as `found_you`, made safe. Anything unreadable is NOT found. */
 export type FoundYouAnswer =
@@ -69,7 +70,7 @@ export function foundYouLeadNotice(args: {
     body:
       `They first opened your page here on ${formatLongTimestamp(args.firstFoundAt)} and looked ${times(args.viewCount)} ` +
       `before adding you to ${event}. Keep your chat, quotes and payments here.`,
-    relatedUrl: `/vendor-dashboard/clients/${args.eventId}`,
+    relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
   };
 }
 

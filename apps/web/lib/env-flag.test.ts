@@ -158,7 +158,7 @@ const CONVERTED: ReadonlyArray<readonly [string, readonly string[]]> = [
     ['NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED', 'NEXT_PUBLIC_OAUTH_APPLE_ENABLED', 'NEXT_PUBLIC_OAUTH_FACEBOOK_ENABLED'],
   ],
   ['app/_components/plan3d/use-plan3d-room.ts', ['NEXT_PUBLIC_PLAN3D_SHARED_ROOM']],
-  ['app/admin/_components/admin-nav-groups.tsx', ['NEXT_PUBLIC_LIVE_STUDIO_ROAM_ENABLED']],
+  ['lib/admin/admin-pages.ts', ['NEXT_PUBLIC_LIVE_STUDIO_ROAM_ENABLED']], // the live menu (the legacy admin-nav-groups.tsx retired 6 Dec 2026)
   ['app/admin/integrations/page.tsx', ['SETNAYAN_AI_PAYWALL_ENABLED']],
   ['app/admin/offline/_components/offline-diagnostic.tsx', ['NEXT_PUBLIC_OFFLINE_DAEMON_ENABLED']],
   /* 🔄 MOVED 2026-08-21. The nav builder no longer reads NEXT_PUBLIC_SUITE

@@ -25,6 +25,7 @@
  *   &share=ask|yes|no  🔒 the guest's saved "feature your shots?" answer (ask = never answered: the question first)
  *   &fake=1         🧪 a drawn camera + the prototype's ten challenges (lab-fakes.ts; &paused=1, &up=hang|off|memory|bad|lost)
  *   ?lane=seat-closed&gate=not_started|closed|put_away  📷 the door a seat camera draws instead of a shutter
+ *   ?lane=hub&fake=1&up=hang|ok|fail  📤 the Event Hub's one sending line (`PapicSendLine`), a sender only (6 Dec 2026)
  *   (the "Not sent · Try again" chip: the walk answers /api/papic/seat-capture with a fault and hands `__lab.saveShot` a shot)
  */
 import { LabPageSpotlight } from '@/app/dev/_components/lab-page-spotlight';
@@ -33,6 +34,7 @@ import { notFound } from 'next/navigation';
 import { LabCamera } from './lab-camera';
 import { LabChallenges, LabHostTiles } from './lab-challenges';
 import { LabPhoneReview } from './lab-phone-review';
+import { LabHubLine } from './lab-hub-line';
 import { SeatCameraClosed } from '@/app/papic/seat/[token]/_components/seat-camera-closed';
 import { seatGateWords } from '@/lib/papic-guest-gate-words';
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -47,6 +49,7 @@ export default async function PapicCameraLabPage({
   if (sp.lane === 'challenges') return <LabChallenges />;
   if (sp.lane === 'host-tiles') return <LabHostTiles />;
   if (sp.lane === 'phone-review') return <LabPhoneReview />;
+  if (sp.lane === 'hub') return <LabHubLine shots={2} />;
   if (sp.lane === 'seat-closed') {
     const gate = sp.gate === 'closed' ? 'closed' : sp.gate === 'put_away' ? 'put_away' : 'not_started';
     return <SeatCameraClosed words={seatGateWords(gate, '2026-12-18', 'Indalecio & Claire')} hubSlug="lab" />;

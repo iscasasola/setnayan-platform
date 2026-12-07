@@ -20,6 +20,7 @@ import {
   type ProposalBrief,
 } from '@/lib/proposal-merge';
 import { resolveVendorCategory } from '@/lib/vendor-packages';
+import { routes } from '@/lib/routes';
 
 /**
  * Proposal auto-fill — Vendor Portal data-link program ③ (corpus
@@ -34,7 +35,11 @@ import { resolveVendorCategory } from '@/lib/vendor-packages';
  * stage proposals are parked pending the owner's proposal=answer ruling.
  */
 
-const BACK = '/vendor-dashboard/proposals';
+// 🔗 Quotes live on My Customers' quotes fold (where the retired `/proposals` address forwards): land there in one hop.
+const HUB = '/vendor-dashboard/customers';
+function back(notice?: string): string {
+  return `${HUB}?tab=proposals${notice ? `&notice=${notice}` : ''}#customer-tools`;
+}
 
 export async function saveTemplate(formData: FormData) {
   const supabase = await createClient();
@@ -49,7 +54,7 @@ export async function saveTemplate(formData: FormData) {
   const body = String(formData.get('body') ?? '').slice(0, 20000);
   const terms = String(formData.get('terms') ?? '').slice(0, 20000);
   const packageId = String(formData.get('default_package_id') ?? '');
-  if (!name) redirect(`${BACK}?notice=template_needs_name`);
+  if (!name) redirect(back('template_needs_name'));
 
   const { error } = await supabase.from('vendor_proposal_templates').insert({
     vendor_profile_id: profile.vendor_profile_id,
@@ -60,8 +65,8 @@ export async function saveTemplate(formData: FormData) {
   });
   if (error) console.error('[supabase-error] app/vendor-dashboard/proposals/actions.ts · from:vendor_proposal_templates.insert', error);
 
-  revalidatePath(BACK);
-  redirect(`${BACK}?notice=${error ? 'save_failed' : 'template_saved'}`);
+  revalidatePath(HUB);
+  redirect(back(error ? 'save_failed' : 'template_saved'));
 }
 
 /**
@@ -82,7 +87,7 @@ export async function deleteTemplate(templateId: string): Promise<{ ok: true } |
     console.error('[supabase-error] app/vendor-dashboard/proposals/actions.ts · from:vendor_proposal_templates.delete', error);
     return { ok: false, error: 'Could not delete that template.' };
   }
-  revalidatePath(BACK);
+  revalidatePath(HUB);
   return { ok: true };
 }
 
@@ -100,7 +105,7 @@ export async function createProposal(formData: FormData) {
   const packageIdRaw = String(formData.get('package_id') ?? '');
   const totalPhpRaw = Number(formData.get('total_php'));
   const validUntil = String(formData.get('valid_until') ?? '');
-  if (!eventId || !templateId) redirect(`${BACK}?notice=pick_event_and_template`);
+  if (!eventId || !templateId) redirect(back('pick_event_and_template'));
 
   // 1 · Template (RLS: own org only).
   const { data: template } = await supabase
@@ -108,14 +113,14 @@ export async function createProposal(formData: FormData) {
     .select('template_id, template_name, body, terms, default_package_id')
     .eq('template_id', templateId)
     .maybeSingle();
-  if (!template) redirect(`${BACK}?notice=pick_event_and_template`);
+  if (!template) redirect(back('pick_event_and_template'));
 
   // 2 · Event brief — the booked-gated aggregate read. An error here means
   // the org isn't booked on this event; the INSERT policy would also refuse.
   const { data: briefData, error: briefError } = await supabase.rpc('get_vendor_event_brief', {
     p_event_id: eventId,
   });
-  if (briefError || !briefData) redirect(`${BACK}?notice=not_booked`);
+  if (briefError || !briefData) redirect(back('not_booked'));
 
   // 🧪 A demo shop never quotes a real event; a real shop never quotes a demo event (owner 2026-11-06,
   // lib/demo-scope.ts). The trigger `refuse_demo_cross_booking` on vendor_proposals is the backstop.
@@ -124,7 +129,7 @@ export async function createProposal(formData: FormData) {
     vendorProfileId: profile.vendor_profile_id,
   });
   if (demoRefusal) {
-    redirect(`${BACK}?notice=${demoRefusal === DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY ? 'demo_event' : 'demo_shop'}`);
+    redirect(back(`${demoRefusal === DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY ? 'demo_event' : 'demo_shop'}`));
   }
   const brief = briefData as ProposalBrief;
 
@@ -178,8 +183,8 @@ export async function createProposal(formData: FormData) {
     .select('public_id')
     .single();
 
-  if (error || !inserted) redirect(`${BACK}?notice=save_failed`);
-  revalidatePath(BACK);
+  if (error || !inserted) redirect(back('save_failed'));
+  revalidatePath(HUB);
   redirect(`/proposals/${inserted.public_id}`);
 }
 
@@ -264,7 +269,7 @@ export async function sendProposal(formData: FormData) {
   }
 
   revalidatePath(`/proposals/${publicId}`);
-  revalidatePath(BACK);
+  revalidatePath(HUB);
   redirect(`/proposals/${publicId}${error ? '?notice=send_failed' : ''}`);
 }
 
@@ -278,8 +283,8 @@ export async function deleteDraftProposal(formData: FormData) {
   const proposalId = String(formData.get('proposal_id') ?? '');
   // RLS: drafts of the caller's own org only.
   await supabase.from('vendor_proposals').delete().eq('proposal_id', proposalId).eq('status', 'draft');
-  revalidatePath(BACK);
-  redirect(BACK);
+  revalidatePath(HUB);
+  redirect(back());
 }
 
 export async function respondToProposal(formData: FormData) {
@@ -414,7 +419,7 @@ async function tellSupplierQuoteAnswered(proposalId: string, response: QuoteAnsw
     body: notice.body,
     // The conversation holds the quote card and its answer; the quotes list is
     // the fallback for a quote that somehow has no thread.
-    relatedUrl: threadId ? supplierChatHref(row.event_id, threadId) : '/vendor-dashboard/proposals',
+    relatedUrl: threadId ? supplierChatHref(row.event_id, threadId) : routes.vendorDashboard.customersQuotes(),
     // Which event this notice belongs to — a supplier-side link carries none.
     eventId: row.event_id,
   });

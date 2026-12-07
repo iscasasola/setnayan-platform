@@ -44,6 +44,7 @@
 import type { PickedClientPage } from './upcoming-schedule-door';
 import type { ChatTopic } from './topic-icons';
 import { SHARE_ROW_LABEL, SHARE_ROW_LINE } from './chat-tool-share';
+import { routes } from '@/lib/routes';
 
 export type PlusCardKind =
   | 'quote'
@@ -119,7 +120,7 @@ export const AFTER_BOOKING = 'After booking';
 /** ＋ FINAL: an unverified shop — every tile locked, the fix said once at the top of the tray. */
 export const PLUS_TRAY_UNVERIFIED = 'Chat tools open once your shop is verified.';
 export const PLUS_TRAY_UNVERIFIED_CTA = 'Get verified';
-export const PLUS_TRAY_VERIFY_HREF = '/vendor-dashboard/verify';
+export const PLUS_TRAY_VERIFY_HREF = routes.vendorDashboard.verify();
 /** Every version over no quote yet: there is no history to open. */
 export const NO_VERSIONS_YET = 'After your first quote';
 

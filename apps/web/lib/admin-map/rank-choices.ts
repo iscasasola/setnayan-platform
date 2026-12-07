@@ -94,7 +94,7 @@ import { jobPrefillIsRead } from './prefill-consumers';
 // 159 on the merge with main's 158 (#7693 Catalogue Home + this PR's /admin/help/guides; re-measured with the test on the merged tree 2026-11-22).
 // 161 since #7585 (admin slice 2 — areas × levels, DECISION_LOG 2026-11-13) on main's 159: two more PAGES, Admin › Team and
 // Admin › Admin log — every page must still reach the model, so the rule above, raised by two.
-export const MODEL_CHOICE_CAP = 161; // +1 for /admin/offers, +3 for the Focus ask answers (admin reorg v7/v10), +1 Catalogue Home (#7693), +1 /admin/help/guides (#7614), +2 Team + Admin log (#7585).
+export const MODEL_CHOICE_CAP = 172; // +11 (6 Dec 2026): ⌘K reads the live menu, one choice per view (Fabric types, Makers, Team help and the views the shadow list never named), and the map keeps the Catalogue and People landings and the two new-item forms. Earlier: +1 for /admin/offers, +3 for the Focus ask answers (admin reorg v7/v10), +1 Catalogue Home (#7693), +1 /admin/help/guides (#7614), +2 Team + Admin log (#7585).
 // 141 → 142 on 2026-10-02, measured with the probe this docblock describes:
 // "Categories & event types" folded six admin pages into one (88 pages now)
 // and the -y/-ies match let the owner's word "category" reach every job on

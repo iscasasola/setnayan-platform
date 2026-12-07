@@ -825,7 +825,12 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     });
   })();
   const dateDemandRead = (async () => {
-    const { data: event } = await eventRead;
+    const { data: event, error: eventError } = await eventRead;
+    // Refused, the event's date is unknown: no "others want this date" line at all — never a count of none.
+    if (eventError) {
+      logQueryError('vendorThread.event', eventError, { threadId }, 'graceful_degrade');
+      return null;
+    }
     /*
       WHO ELSE WANTS THIS DATE (owner: *"Target date for vendors will show who
       are also inquiring for that day so they do not need to browse their
@@ -895,7 +900,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // The budget bands for STEP 1 OF THE QUOTE (see there, below) — only when the
   // event names a band, so it chains on the event read.
   const budgetBandsRead = (async () => {
-    const { data: event } = await eventRead;
+    // Refused (said once, by the date-demand read above), no band is named, so step 1 of the quote asks for none.
+    const { data: event, error: eventError } = await eventRead;
+    if (eventError) return [];
     return event?.budget_band
       ? await fetchBudgetBands(paxAdmin).catch((): Awaited<ReturnType<typeof fetchBudgetBands>> => [])
       : [];
@@ -961,11 +968,12 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // and this page already refused anyone but this thread's supplier (notFound
   // above); the read is scoped to their own profile on this event.
   const bookedMoneyRead = (async () => {
-    const { data: event } = await eventRead;
+    // Refused (logged by the date-demand read above), the money step reads with no event date: it dates nothing.
+    const { data: event, error: eventError } = await eventRead;
     return readBookedMoney(paxAdmin, {
       eventId: thread.event_id,
       vendorProfileId: profile.vendor_profile_id,
-      eventDate: event?.event_date ?? null,
+      eventDate: eventError ? null : (event?.event_date ?? null),
       viewer: 'vendor',
       otherName: 'the couple',
     });

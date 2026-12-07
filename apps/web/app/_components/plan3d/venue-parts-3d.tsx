@@ -247,9 +247,12 @@ function SectionName({ section }: { section: Section3D }) {
   );
 }
 
-/** The name drawn once on a canvas: ink on a soft paper pill. Null where there is no canvas (a server render). */
+/**
+ * The name drawn once on a canvas: ink on a soft paper pill. Only ever called inside the R3F `<Canvas>`, which mounts
+ * its children in the browser alone (as `venue-objects.tsx`' promo texture is), so `document` is always there; null
+ * only where the browser hands back no 2D context.
+ */
 function sectionNameTexture(name: string): { tex: THREE.CanvasTexture; aspect: number } | null {
-  if (typeof document === 'undefined') return null;
   const text = name.toUpperCase();
   const H = 96;
   const font = '600 52px system-ui, -apple-system, sans-serif';

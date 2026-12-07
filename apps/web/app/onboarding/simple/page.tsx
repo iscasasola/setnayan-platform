@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 import { EVENT_DATE_FLOOR_MESSAGE, eventDateMinFor } from '@/lib/event-date-floor';
 import { viewerIsInternal } from '@/lib/view-as-free.server';
 import { manilaToday } from '@/lib/std-views';
@@ -91,6 +92,8 @@ export default async function SimpleOnboardingPage({
       <header className={setupView ? 'mb-4 space-y-2' : 'mb-8 space-y-2'}>
         {/* The brand line (owner 2026-10-21, "make sure there is Setnayan") — the same one every first-run screen carries. */}
         <FirstRunBrand color="rgb(var(--color-ink))" size={13} className="pb-1" />
+        {/* 👣 First-run step record (lib/first-run-steps.ts): the type they picked, once the page has drawn. */}
+        <FirstRunStepSeen step="type_picked" detail="simple_event" eventType="simple_event" />
         <Link
           href="/dashboard/create-event"
           className="font-mono text-xs uppercase tracking-[0.2em] text-ink/50 hover:text-terracotta"

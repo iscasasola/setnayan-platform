@@ -26,7 +26,7 @@ const WORD = /^[a-z0-9-]{3,32}$/;
 const KEPT_TABS: ReadonlySet<string> = new Set(GUEST_HUB_TABS_KEPT);
 const KEPT_ROOMS: ReadonlySet<string> = new Set([...GUEST_HUB_ROOMS_KEPT, GUEST_HUB_ANSWER]);
 
-/** A guest's Event Hub address, read: its event, what follows the event (`''`, `?tab=me`, `/find-my-table`…), and
+/** A guest's Event Hub address, read: its event, what follows the event (`''`, `?tab=me`, `/find-seat`…), and
  *  the ONE key its copy is kept under — the bare form, `/<event><suffix>`, whichever form was asked. */
 export type GuestHubAddress = { event: string; suffix: string; key: string; nested: boolean };
 

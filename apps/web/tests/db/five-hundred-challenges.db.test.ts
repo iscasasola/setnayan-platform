@@ -102,10 +102,10 @@ async function promptsFor(eventId: string, side: 'bride' | 'groom' | 'both'): Pr
 test('the library holds every row the pool module declares, and nothing else', async () => {
   const rows = await db.query<{
     library_id: number; slug: string; category: string; title: string;
-    prompt: string; capture_kind: string; mission_type: string;
+    prompt: string; capture_kind: string; clip_seconds: number | null; mission_type: string;
     priority_rank: number | null; event_types: string[] | null;
     moment_keys: string[] | null;
-  }>(`SELECT library_id, slug, category, title, prompt, capture_kind, mission_type,
+  }>(`SELECT library_id, slug, category, title, prompt, capture_kind, clip_seconds, mission_type,
              priority_rank, event_types, moment_keys
         FROM public.papic_challenge_library ORDER BY library_id`);
 
@@ -122,6 +122,8 @@ test('the library holds every row the pool module declares, and nothing else', a
     assert.equal(got.title, want.title, `title drift at ${want.slug}`);
     assert.equal(got.prompt, want.prompt, `prompt drift at ${want.slug}`);
     assert.equal(got.capture_kind, want.captureKind, `capture_kind drift at ${want.slug}`);
+    assert.equal(got.clip_seconds === null ? null : Number(got.clip_seconds),
+      want.clipSeconds, `clip_seconds drift at ${want.slug}`);
     assert.equal(got.mission_type, want.missionType, `mission_type drift at ${want.slug}`);
     assert.equal(got.priority_rank === null ? null : Number(got.priority_rank),
       want.priorityRank, `rank drift at ${want.slug}`);
@@ -157,6 +159,20 @@ test('the old 1..99 ceiling is gone, and a four-digit id is accepted', async () 
     'the new upper bound must still refuse something',
   );
   await db.query(`DELETE FROM public.papic_challenge_library WHERE library_id = 9999`);
+});
+
+test('a clip must carry 5 or 10 seconds, and a photo none (owner, 2026-12-05)', async () => {
+  // Proven by use, like the ceiling above: each CHECK must refuse something.
+  const probe = (kind: string, secs: number | null) => db.query(
+    `INSERT INTO public.papic_challenge_library
+       (library_id, slug, category, title, prompt, capture_kind, clip_seconds, mission_type)
+     VALUES (9998, 'clip-probe', 'selfie', 'Probe', 'A probe row.', $1, $2, 'prompt')`,
+    [kind, secs]);
+  await assert.rejects(() => probe('clip', null), /clip_has_seconds/, 'a clip with no length must be refused');
+  await assert.rejects(() => probe('photo', 10), /clip_has_seconds/, 'a photo with a length must be refused');
+  await assert.rejects(() => probe('clip', 7), /clip_seconds_check/, 'only 5 or 10 seconds');
+  await probe('clip', 5);
+  await db.query(`DELETE FROM public.papic_challenge_library WHERE library_id = 9998`);
 });
 
 // ── 2 · THE BOARD KNOWS WHAT KIND OF PARTY IT IS ───────────────────────────

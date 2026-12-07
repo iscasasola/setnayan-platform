@@ -8,6 +8,7 @@
  * have passed on a component rendering an empty list, so these assert the KEYS
  * and the MOUNT separately.
  */
+import { adminViewHref } from '@/lib/admin/admin-pages';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,28 +21,27 @@ const code = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 const tile = code(read('_components/what-you-change.tsx'));
-const nav = code(read('_components/admin-nav-groups.tsx'));
 // The jobs left the Work landing with the old Overview (13 Nov 2026) and live on
 // Insights › Overview now, where the approved drawing draws them.
 const home = code(read('app-performance/_surfaces/admin-totals-surface.tsx'));
 
-/** Every `key: '…'` that sits on a nav ITEM (8-space indent), not a group. */
-function navItemKeys(src: string): Set<string> {
-  return new Set(
-    [...src.matchAll(/^ {8}key: '([a-z0-9-]+)',$/gm)].map((m) => m[1]!),
-  );
-}
-
-test('every tile resolves to a nav item that exists', () => {
-  const keys = [...tile.matchAll(/\{ key: '([a-z0-9-]+)'/g)].map((m) => m[1]!);
-  assert.equal(keys.length, 6, `expected six jobs, found ${keys.length}`);
-  const known = navItemKeys(nav);
-  const dead = keys.filter((k) => !known.has(k));
+test('every tile resolves to a view of the live menu', () => {
+  // 6 Dec 2026: the tiles name a `page:view` of ADMIN_MERGED_PAGES (the legacy shadow menu retired).
+  const views = [...tile.matchAll(/view: '([a-z0-9-]+:[a-z0-9-]+)'/g)].map((m) => m[1]!);
+  assert.equal(views.length, 6, `expected six jobs, found ${views.length}`);
+  const dead = views.filter((v) => {
+    try {
+      adminViewHref(v);
+      return false;
+    } catch {
+      return true;
+    }
+  });
   assert.deepEqual(
     dead,
     [],
-    `these tiles point at nav keys that no longer exist: ${dead.join(', ')}. ` +
-      'A tile whose key is gone throws at render — fix the key, do not delete the check.',
+    `these tiles point at views that no longer exist: ${dead.join(', ')}. ` +
+      'A tile whose view is gone throws at render — fix the key, do not delete the check.',
   );
 });
 
@@ -55,9 +55,9 @@ test('the tiles never re-type a destination', () => {
   // Two copies of an href always drift. Everything routes through hrefFor().
   assert.ok(
     !/href="\/admin\//.test(tile) && !/href: '\/admin\//.test(tile),
-    'a tile hardcodes an /admin path — derive it from ADMIN_NAV_GROUPS by key instead',
+    'a tile hardcodes an /admin path — derive it from the live menu by `page:view` instead',
   );
-  assert.match(tile, /href=\{hrefFor\(key\)\}/);
+  assert.match(tile, /href=\{hrefFor\(view\)\}/);
 });
 
 test('gold stays a rule and an icon, never text', () => {

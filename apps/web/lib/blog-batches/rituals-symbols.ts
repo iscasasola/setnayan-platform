@@ -4,7 +4,7 @@ import type { BlogArticle } from '@/lib/blog';
 // explainers on the meaning, history, and lived practice of Filipino wedding
 // customs. Culture pieces lead with meaning, then the practical "how to include
 // it". Benefits only — never implementation detail; durable Setnayan facts only
-// (free planning workspace, 0% commission, free Event Hub), no SKU prices.
+// (free planning workspace, free Event Hub), no SKU prices.
 
 export const ARTICLES_RITUALS: BlogArticle[] = [
   {
@@ -25,19 +25,19 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The veil: clothed as one',
+        text: 'What does the veil mean at a Filipino wedding?',
       },
       {
         type: 'p',
-        text: 'The veil is a single length of cloth, usually white or ivory, draped to cover the bride\'s head and the groom\'s shoulders at the same time. Two veil sponsors step forward to pin it in place while the couple kneels, and for a few seconds the two of them are joined under one piece of fabric. The image is plain and powerful: two separate people, now clothed as one. Many families read it as health, protection, and the sheltering of the home they are about to build — a covering that says the couple will face whatever comes together, under the same roof, sharing the same shelter.',
+        text: 'Two separate people, now clothed as one. The veil is a single length of cloth, usually white or ivory, draped to cover the bride\'s head and the groom\'s shoulders at the same time. Two veil sponsors step forward to pin it in place while the couple kneels, and for a few seconds the two of them are joined under one piece of fabric. The image is plain and powerful. Many families also read it as health, protection, and the sheltering of the home they are about to build — a covering that says the couple will face whatever comes together, under the same roof, sharing the same shelter.',
       },
       {
         type: 'h2',
-        text: 'The cord: a union without end',
+        text: 'What does the cord mean?',
       },
       {
         type: 'p',
-        text: 'After the veil, the cord sponsors loop a single cord over the couple\'s shoulders in a figure eight — the yugal. Often it is a decorative rope, sometimes a string of sampaguita or other flowers, sometimes beads, occasionally a rosary chosen for its meaning. Whatever the material, the shape is the message. A figure eight has no beginning and no end; it is the line of infinity, laid gently across two pairs of shoulders. And notice that it binds loosely, never tightly — a union freely entered, held by choice rather than by force. The couple can lean toward each other within it, which is rather the point.',
+        text: 'A union without end. After the veil, the cord sponsors loop a single cord over the couple\'s shoulders in a figure eight — the yugal. Often it is a decorative rope, sometimes a string of sampaguita or other flowers, sometimes beads, occasionally a rosary chosen for its meaning. Whatever the material, the shape is the message. A figure eight has no beginning and no end; it is the line of infinity, laid gently across two pairs of shoulders. And notice that it binds loosely, never tightly — a union freely entered, held by choice rather than by force. The couple can lean toward each other within it, which is rather the point.',
       },
       {
         type: 'quote',
@@ -45,11 +45,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The arrhae: thirteen coins, one promise',
+        text: 'What do the 13 coins, the arrhae, mean?',
       },
       {
         type: 'p',
-        text: 'Then come the coins. The groom takes the arrhae — 13 coins, blessed by the officiant — and pours them into the bride\'s open, cupped hands, sometimes passing them back and forth between the two of them first. It is a pledge of provision: a promise that what he has, he places in her care and in the care of the household they are starting. The number 13 carries its own quiet weight, often linked to the months of the year or to abundance. Many couples now treat the rite as a shared vow rather than a one-way gift, both partners committing aloud, with their hands, to provide for and trust each other.',
+        text: 'They are a pledge of provision: a promise that what the groom has, he places in the bride\'s care and in the care of the household they are starting. The groom takes the arrhae — 13 coins, blessed by the officiant — and pours them into her open, cupped hands, sometimes passing them back and forth between the two of them first. The number 13 carries its own quiet weight, often linked to the months of the year or to abundance. Many couples now treat the rite as a shared vow rather than a one-way gift, both partners committing aloud, with their hands, to provide for and trust each other.',
       },
       {
         type: 'ul',
@@ -62,11 +62,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How to make them yours',
+        text: 'How do you include these rites in your ceremony?',
       },
       {
         type: 'p',
-        text: 'If you are planning a ceremony with these rites, decide early who will perform each one — the veil, cord, and coin sponsors belong to your entourage and deserve to be asked in person, not by group chat. Coordinate the order with your officiant, since parishes differ, and walk through it once at the rehearsal so no one is unsure where to stand. Brief your photo-and-video team specifically so they catch the moment the cord settles and the coins fall; these are the frames couples treasure most, and they happen only once. And if a rite does not fit your faith or your story, leave it out with a clear conscience. Not every couple does every one, and a wedding is no less married, and no less meaningful, for it.',
+        text: 'Choose your sponsors early and confirm the order with your officiant. The veil, cord, and coin sponsors belong to your entourage and deserve to be asked in person, not by group chat. Parishes differ, so walk through it once at the rehearsal so no one is unsure where to stand. Brief your photo-and-video team specifically so they catch the moment the cord settles and the coins fall; these are the frames couples treasure most, and they happen only once. And if a rite does not fit your faith or your story, leave it out with a clear conscience. Not every couple does every one, and a wedding is no less married, and no less meaningful, for it.',
       },
       {
         type: 'cta',
@@ -94,11 +94,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What it is really for',
+        text: 'What is the money dance for?',
       },
       {
         type: 'p',
-        text: 'On the surface, the money dance is a gift. Underneath, it is a blessing. Each pinned bill is a guest saying, out loud and with their own hands, "I want your life together to be abundant." For couples starting a household, the cash is a practical send-off — a cushion for the honeymoon, a help with the first months of married life, or simply a thank-you that lands where the couple needs it. But the deeper meaning is the line itself: the visible, dancing proof that an entire community is invested in this marriage working. You cannot fake a line that long, and you do not forget standing in it.',
+        text: 'It is a gift and a blessing at once. On the surface, the money dance is a gift. Underneath, it is a blessing. Each pinned bill is a guest saying, out loud and with their own hands, "I want your life together to be abundant." For couples starting a household, the cash is a practical send-off — a cushion for the honeymoon, a help with the first months of married life, or simply a thank-you that lands where the couple needs it. But the deeper meaning is the line itself: the visible, dancing proof that an entire community is invested in this marriage working. You cannot fake a line that long, and you do not forget standing in it.',
       },
       {
         type: 'quote',
@@ -106,15 +106,15 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Where it comes from',
+        text: 'Where did the money dance come from?',
       },
       {
         type: 'p',
-        text: 'The money dance is not uniquely Filipino — versions appear at weddings across many cultures and communities — and in the Philippines it has become a beloved reception fixture that families have made warmly their own. The exact origins are blended and hard to pin to a single source, so it is best understood as a shared custom carried in and adapted over time, rather than a tradition with one tidy birthplace. However it arrived, the spirit has stayed remarkably consistent wherever it is done: prosperity, generosity, and a public, joyful show of support for the newlyweds.',
+        text: 'From no single place: the money dance is not uniquely Filipino — versions appear at weddings across many cultures and communities — and in the Philippines it has become a beloved reception fixture that families have made warmly their own. The exact origins are blended and hard to pin to a single source, so it is best understood as a shared custom carried in and adapted over time, rather than a tradition with one tidy birthplace. However it arrived, the spirit has stayed remarkably consistent wherever it is done: prosperity, generosity, and a public, joyful show of support for the newlyweds.',
       },
       {
         type: 'h2',
-        text: 'How it usually unfolds',
+        text: 'How does the money dance work?',
       },
       {
         type: 'ul',
@@ -127,21 +127,26 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'If you want to include it',
+        text: 'How do you plan a money dance?',
       },
       {
         type: 'p',
         text: 'Tell your host and your band or DJ in advance, and pick a song with a good long runtime — or a medley — so the line never outruns the music. Assign two reliable people to manage the pinning and the collecting so neither the couple nor the gown gets fussed over, and so the money is gathered and kept safe rather than left in someone\'s pocket. A small heads-up on your Event Hub or from the host helps guests come prepared, since not everyone carries cash these days. Above all, keep it light: the money dance is meant to feel like a party, not a transaction.',
       },
       {
-        type: 'p',
-        text: 'And if the money dance is not your style, skip it without a second thought. Many couples do, swapping in a first dance, a same-day-edit video, a heartfelt toast, or simply more time on the floor with their guests. The point of the reception is joy, and there is more than one way to dance it. The tradition is generous precisely because it is freely given — so only do it if it feels like yours.',
+        type: 'h2',
+        text: 'Do you have to have a money dance?',
       },
       {
+        type: 'p',
+        text: 'No — if the money dance is not your style, skip it without a second thought. Many couples do, swapping in a first dance, a same-day-edit video, a heartfelt toast, or simply more time on the floor with their guests. The point of the reception is joy, and there is more than one way to dance it. The tradition is generous precisely because it is freely given — so only do it if it feels like yours.',
+      },
+      // Restructured 2026-12-05: a tagged moment shows in the supplier's run-of-show — lib/supplier-schedule.ts; emcee script — lib/stage-script.ts.
+      {
         type: 'cta',
-        text: 'Plan your reception program, guest list, and budget in one free workspace. Hosts pay 0% commission.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Plan your reception program, money dance and all, as one run-of-show your host and suppliers read from.',
+        href: '/features/schedule',
+        label: 'See the schedule',
       },
     ],
   },
@@ -164,11 +169,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What the doves mean',
+        text: 'What does releasing doves mean at a wedding?',
       },
       {
         type: 'p',
-        text: 'Doves have long stood for peace, purity, and fidelity, and at a wedding they carry all three meanings at once. Releasing two together — and watching them choose to fly off in the same direction — reads as a hope that the couple will move through life that way: in harmony, faithful to each other, and free. For many families it is also a blessing for a long and peaceful marriage, the birds carrying the couple\'s hopes upward where everyone gathered can see them go. There is an old, comforting idea, too, that a mated pair of doves stays together for life — so two of them, released as one, become a living wish that the marriage will do the same. The symbolism is gentle but unmistakable, which is exactly why it photographs so beautifully and lands so deeply with everyone watching.',
+        text: 'Peace, purity, and fidelity — doves have long stood for all three, and at a wedding they carry them at once. Releasing two together — and watching them choose to fly off in the same direction — reads as a hope that the couple will move through life that way: in harmony, faithful to each other, and free. For many families it is also a blessing for a long and peaceful marriage, the birds carrying the couple\'s hopes upward where everyone gathered can see them go. There is an old, comforting idea, too, that a mated pair of doves stays together for life — so two of them, released as one, become a living wish that the marriage will do the same. The symbolism is gentle but unmistakable, which is exactly why it photographs so beautifully and lands so deeply with everyone watching.',
       },
       {
         type: 'quote',
@@ -176,19 +181,19 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'When it happens',
+        text: 'When does the dove release happen?',
       },
       {
         type: 'p',
-        text: 'The release usually lands at a natural high point in the day: just after the couple emerges from the ceremony into the sunlight, or as a flourish during the reception program. Customs vary by family and region, and timing is often chosen for the best light and the biggest audience. Some couples choose butterflies instead of doves — a softer, equally lovely alternative that carries the same spirit of harmony and new beginnings, and that suits gardens and daytime weddings beautifully. Either way, the meaning is the same: a fragile, living thing set free as a symbol of a fresh start.',
+        text: 'Usually at a natural high point in the day: just after the couple emerges from the ceremony into the sunlight, or as a flourish during the reception program. Customs vary by family and region, and timing is often chosen for the best light and the biggest audience. Some couples choose butterflies instead of doves — a softer, equally lovely alternative that carries the same spirit of harmony and new beginnings, and that suits gardens and daytime weddings beautifully. Either way, the meaning is the same: a fragile, living thing set free as a symbol of a fresh start.',
       },
       {
         type: 'h2',
-        text: 'Doing it kindly and well',
+        text: 'How do you do a dove release kindly?',
       },
       {
         type: 'p',
-        text: 'A dove release only works as a happy moment if it is done with care for the birds, so the choice of handler matters more than anything else.',
+        text: 'Start with the handler. A dove release only works as a happy moment if it is done with care for the birds, so the choice of handler matters more than anything else.',
       },
       {
         type: 'ul',
@@ -201,11 +206,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'If it is not for you',
+        text: 'What can you do instead of a dove release?',
       },
       {
         type: 'p',
-        text: 'Plenty of couples skip the dove release for cost, logistics, weather, animal-welfare concerns, or simple preference, and there are graceful stand-ins that give you the same lift of a shared, photogenic moment — a sparkler send-off as the night ends, a bubble exit, a confetti or petal toss, or a flight of paper cranes folded by your entourage in the weeks before. The tradition is about the wish, not the mechanism, and no part of being married depends on whether a bird ever leaves your hands. Choose the version that feels most like you and your story, brief your suppliers on the timing, and let the meaning carry the moment rather than the props.',
+        text: 'A sparkler send-off as the night ends, a bubble exit, a confetti or petal toss, or a flight of paper cranes folded by your entourage in the weeks before — graceful stand-ins that give you the same lift of a shared, photogenic moment. Plenty of couples skip the dove release for cost, logistics, weather, animal-welfare concerns, or simple preference. The tradition is about the wish, not the mechanism, and no part of being married depends on whether a bird ever leaves your hands. Choose the version that feels most like you and your story, brief your suppliers on the timing, and let the meaning carry the moment rather than the props.',
       },
       {
         type: 'cta',
@@ -233,11 +238,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What the flame is saying',
+        text: 'What does the unity candle mean?',
       },
       {
         type: 'p',
-        text: 'The two outer candles stand for the partners as they are on the morning of the wedding: two separate lives, two families, two histories, two flames burning on their own. The centre candle is what they become together. In Catholic and Christian ceremonies the lit candles also signify the light of God\'s presence in the marriage — a reminder that the couple does not walk forward alone, and that their union is held by something larger than the two of them. The candle sponsors who light the outer flames are part of the secondary sponsors, chosen as people the couple want close to their marriage. And when the two flames finally meet at the single wick, the message is gentle and clear: joined, yes, but never erased. It is a vow you can watch happen, in real time, in a single point of light.',
+        text: 'Two lives joined into one, yet never erased. The two outer candles stand for the partners as they are on the morning of the wedding: two separate lives, two families, two histories, two flames burning on their own. The centre candle is what they become together. In Catholic and Christian ceremonies the lit candles also signify the light of God\'s presence in the marriage — a reminder that the couple does not walk forward alone, and that their union is held by something larger than the two of them. The candle sponsors who light the outer flames are part of the secondary sponsors, chosen as people the couple want close to their marriage. And when the two flames finally meet at the single wick, it is a vow you can watch happen, in real time, in a single point of light.',
       },
       {
         type: 'quote',
@@ -245,19 +250,19 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Two flames, still burning',
+        text: 'Are the side candles blown out afterward?',
       },
       {
         type: 'p',
-        text: 'Here is the detail couples tend to love most, and the one many guests miss: in a great many versions of the rite, the two side candles are not blown out after the centre is lit. They keep burning beside the new flame. The reading is tender — yes, two lives become one shared life, but each person remains fully themselves within it. The marriage is a third light added to the room, not the snuffing of the other two. A husband does not stop being who he is, and a wife does not disappear into the union; they simply build a new, shared brightness between them.',
+        text: 'In a great many versions of the rite, no: the two side candles keep burning beside the new flame. It is the detail couples tend to love most, and the one many guests miss. The reading is tender — yes, two lives become one shared life, but each person remains fully themselves within it. The marriage is a third light added to the room, not the snuffing of the other two. A husband does not stop being who he is, and a wife does not disappear into the union; they simply build a new, shared brightness between them.',
       },
       {
         type: 'h2',
-        text: 'How it usually plays out',
+        text: 'Who lights the unity candle?',
       },
       {
         type: 'p',
-        text: 'The exact handling varies by parish and family, but the general shape is familiar across most ceremonies.',
+        text: 'The candle sponsors light the two outer candles, and the couple, or in some families their mothers, light the centre one. The exact handling varies by parish and family, but the general shape is familiar across most ceremonies.',
       },
       {
         type: 'ul',
@@ -270,7 +275,7 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Making it personal',
+        text: 'How can you make the unity candle personal?',
       },
       {
         type: 'p',
@@ -302,11 +307,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why it matters',
+        text: 'Why does pamamanhikan matter?',
       },
       {
         type: 'p',
-        text: 'A Filipino wedding is rarely just two people getting married; it is two families joining, and pamamanhikan honours that truth from the very start. By coming to the bride\'s home and sitting at her family\'s table, the groom\'s side shows respect and serious intent — they are not asking for a favour by text, they are showing up in person. The elders on both sides get to know one another before the whirlwind of planning begins, while everyone is still relaxed and there is nothing to negotiate yet. It softens what could be awkward into something gracious: a relationship started over food, which is the most Filipino way to start anything at all.',
+        text: 'Because a Filipino wedding is rarely just two people getting married; it is two families joining, and pamamanhikan honours that truth from the very start. By coming to the bride\'s home and sitting at her family\'s table, the groom\'s side shows respect and serious intent — they are not asking for a favour by text, they are showing up in person. The elders on both sides get to know one another before the whirlwind of planning begins, while everyone is still relaxed and there is nothing to negotiate yet. It softens what could be awkward into something gracious: a relationship started over food, which is the most Filipino way to start anything at all.',
       },
       {
         type: 'quote',
@@ -314,11 +319,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How it usually goes',
+        text: 'What happens at a pamamanhikan?',
       },
       {
         type: 'p',
-        text: 'Customs vary by family and region, but the shape is familiar across the country. The groom\'s family visits the bride\'s home, often bringing food, dessert, or a thoughtful gift as a sign of respect — arriving empty-handed is a misstep to avoid. There is conversation, a shared meal, and at some gracious point the blessing is asked and given, sometimes formally and sometimes simply in the warmth of the evening. From there the talk can drift, naturally and without pressure, toward the practical: a rough date, who would like to host what, and how the two families might share the wedding.',
+        text: 'The groom\'s family visits the bride\'s home, often bringing food, dessert, or a thoughtful gift as a sign of respect, and asks for the family\'s blessing over a shared meal. Customs vary by family and region, but the shape is familiar across the country, and arriving empty-handed is a misstep to avoid. There is conversation, a shared meal, and at some gracious point the blessing is asked and given, sometimes formally and sometimes simply in the warmth of the evening. From there the talk can drift, naturally and without pressure, toward the practical: a rough date, who would like to host what, and how the two families might share the wedding.',
       },
       {
         type: 'ul',
@@ -331,21 +336,25 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Making it comfortable',
+        text: 'How do you keep a pamamanhikan comfortable?',
       },
       {
         type: 'p',
         text: 'Keep it relaxed. Pamamanhikan is meant to build warmth, not pressure, so let the food and the conversation lead and save the detailed spreadsheet talk for a later, separate sit-down once everyone is at ease with each other. A little preparation helps — let both sets of parents know roughly what to expect, and brief the couple to step in gently if a topic gets heavy. If your families live far apart, a video call or a meal on neutral ground can stand in perfectly well; the gesture of meeting matters more than the venue.',
       },
       {
+        type: 'h2',
+        text: 'Do you have to do a formal pamamanhikan?',
+      },
+      {
         type: 'p',
-        text: 'And remember that not every couple does a formal pamamanhikan. Modern families often fold it into the engagement dinner, or skip the formality entirely while keeping the spirit — making sure both families have genuinely met and felt welcomed before the planning begins. What matters is not the ritual\'s exact form but its purpose: two families, seen and joined, before the first deposit is ever paid.',
+        text: 'No — not every couple does a formal pamamanhikan. Modern families often fold it into the engagement dinner, or skip the formality entirely while keeping the spirit — making sure both families have genuinely met and felt welcomed before the planning begins. What matters is not the ritual\'s exact form but its purpose: two families, seen and joined, before the first deposit is ever paid.',
       },
       {
         type: 'cta',
-        text: 'Once the families have met, keep the whole plan — guests, budget, timeline — in one free workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Once the families have talked about sharing costs, see how the budget keeps every agreed and paid amount in one place.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -367,11 +376,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What it is, and what it is not',
+        text: 'Is a despedida de soltera the same as a bachelorette party?',
       },
       {
         type: 'p',
-        text: 'It is easy to mistake despedida de soltera for a bachelorette party, but the feel is genuinely different. Where a bachelorette is often a friends-led night out built around fun, the despedida is typically a family-centred dinner — warmer, more sentimental, and usually organised by the bride\'s parents or relatives rather than her barkada. The focus is gratitude and blessing: a chance to honour the bride, gather the family she grew up in, and mark the transition with grace rather than a wild party. Some brides have both, on different nights, and there is nothing contradictory in that — one for the heart, one for the laughs.',
+        text: 'No, the feel is genuinely different, though it is easy to mistake one for the other. Where a bachelorette is often a friends-led night out built around fun, the despedida is typically a family-centred dinner — warmer, more sentimental, and usually organised by the bride\'s parents or relatives rather than her barkada. The focus is gratitude and blessing: a chance to honour the bride, gather the family she grew up in, and mark the transition with grace rather than a wild party. Some brides have both, on different nights, and there is nothing contradictory in that — one for the heart, one for the laughs.',
       },
       {
         type: 'quote',
@@ -379,11 +388,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How it usually unfolds',
+        text: 'What happens at a despedida de soltera?',
       },
       {
         type: 'p',
-        text: 'There is no single script, and the warmth matters far more than the format, but most despedidas follow a gentle, familiar rhythm.',
+        text: 'A family dinner in the bride\'s honour, with toasts, memories, and small gifts. There is no single script, and the warmth matters far more than the format, but most despedidas follow a gentle, familiar rhythm.',
       },
       {
         type: 'ul',
@@ -396,7 +405,7 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'If you want to host one',
+        text: 'How do you host a despedida de soltera?',
       },
       {
         type: 'p',
@@ -407,14 +416,18 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
         text: 'A few small touches make the night sing without turning it into a production. A short slideshow of the bride growing up, a place for her parents to say a few unhurried words, or a simple round-the-table sharing of one memory each can turn a nice dinner into one nobody forgets. Keep the guest list to people who genuinely know and love her, so the room stays warm rather than performative.',
       },
       {
+        type: 'h2',
+        text: 'Does every bride need a despedida?',
+      },
+      {
         type: 'p',
-        text: 'And remember that not every wedding includes a despedida de soltera. It is a beautiful option, never an obligation, and there is no rule anywhere that says a bride must be feted before her wedding for the marriage to be blessed. Host one only if it would bring your family real joy — and if you do, let it be unhurried, honest, and a little tearful. Those, by every account, are usually the best ones.',
+        text: 'No. Not every wedding includes a despedida de soltera. It is a beautiful option, never an obligation, and there is no rule anywhere that says a bride must be feted before her wedding for the marriage to be blessed. Host one only if it would bring your family real joy — and if you do, let it be unhurried, honest, and a little tearful. Those, by every account, are usually the best ones.',
       },
       {
         type: 'cta',
-        text: 'From the despedida to the day itself, keep every guest list and date in one free workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'From the despedida to the day itself, see how one guest list keeps every name and reply in one place.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -436,11 +449,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Where pamahiin come from',
+        text: 'Where do Filipino wedding superstitions come from?',
       },
       {
         type: 'p',
-        text: 'Pamahiin are folk beliefs, handed down through families rather than written in any official rulebook, and they vary widely from province to province and household to household — what is iron law in one town is unheard of in the next. Most are not really about fate so much as care. They are an older generation\'s way of wishing the couple a smooth, abundant, conflict-free life, dressed up as a warning so the wish has teeth. Read them that way and even the sternest ones soften into something that sounds a lot like love. Behind "do not do that" is almost always "I want nothing bad to touch you."',
+        text: 'From families, not from any rulebook: pamahiin are folk beliefs handed down through the generations, and they vary widely from province to province and household to household — what is iron law in one town is unheard of in the next. Most are not really about fate so much as care. They are an older generation\'s way of wishing the couple a smooth, abundant, conflict-free life, dressed up as a warning so the wish has teeth. Read them that way and even the sternest ones soften into something that sounds a lot like love. Behind "do not do that" is almost always "I want nothing bad to touch you."',
       },
       {
         type: 'quote',
@@ -448,7 +461,7 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Some you may hear',
+        text: 'What are the common Filipino wedding superstitions?',
       },
       {
         type: 'p',
@@ -467,15 +480,15 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How to hold them lightly',
+        text: 'Do you have to follow the pamahiin?',
       },
       {
         type: 'p',
-        text: 'You do not have to choose between "believe everything" and "believe nothing." Many couples honour the pamahiin that matter to their elders — it costs little to space out a sibling\'s wedding or to keep the finished gown for the day itself — and quietly let the rest go. If a relative raises one that genuinely conflicts with your plans, treat it as care rather than command. A warm "we hear you, and here is what we have decided to do" usually keeps the peace far better than a debate about whether it is true. The beliefs vary by family and region, so when in doubt, ask the elder who raised it what it means to them; you will often learn a small family story you would have missed otherwise.',
+        text: 'No, and you do not have to choose between "believe everything" and "believe nothing." Many couples honour the pamahiin that matter to their elders — it costs little to space out a sibling\'s wedding or to keep the finished gown for the day itself — and quietly let the rest go. If a relative raises one that genuinely conflicts with your plans, treat it as care rather than command. A warm "we hear you, and here is what we have decided to do" usually keeps the peace far better than a debate about whether it is true. The beliefs vary by family and region, so when in doubt, ask the elder who raised it what it means to them; you will often learn a small family story you would have missed otherwise.',
       },
       {
         type: 'h2',
-        text: 'The point underneath',
+        text: 'What do the pamahiin really mean?',
       },
       {
         type: 'p',
@@ -507,11 +520,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why cash is welcome',
+        text: 'Is cash a good wedding gift in the Philippines?',
       },
       {
         type: 'p',
-        text: 'A Filipino wedding is also the start of a household, and many couples are genuinely helped by money toward the honeymoon, the first home, or even the wedding\'s own remaining costs. Cash lets the couple direct the help exactly where they need it most, with no risk of a duplicate appliance or a vase that never gets used. It is given discreetly — usually in an envelope, often handed to a designated family member or dropped into a gift box near the entrance — and it is no less heartfelt than a wrapped present chosen with care. The money dance, where guests pin bills to the dancing couple, is simply this same generous instinct turned into a joyful ritual.',
+        text: 'Yes. A Filipino wedding is also the start of a household, and many couples are genuinely helped by money toward the honeymoon, the first home, or even the wedding\'s own remaining costs. Cash lets the couple direct the help exactly where they need it most, with no risk of a duplicate appliance or a vase that never gets used. It is given discreetly — usually in an envelope, often handed to a designated family member or dropped into a gift box near the entrance — and it is no less heartfelt than a wrapped present chosen with care. The money dance, where guests pin bills to the dancing couple, is simply this same generous instinct turned into a joyful ritual.',
       },
       {
         type: 'quote',
@@ -519,15 +532,15 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'A word on the word "abuloy"',
+        text: 'Should you call a wedding gift "abuloy"?',
       },
       {
         type: 'p',
-        text: 'You may hear the term abuloy used loosely for any monetary contribution, but it is worth a careful note. Strictly, abuloy most often refers to a donation given to help with funeral expenses, so many families instinctively avoid it for a happy occasion like a wedding. For a wedding, "cash gift," "monetary gift," or simply a gift envelope is the safer and warmer phrasing. When in doubt, follow the couple\'s own wording on the invitation or Event Hub — if they have asked for help toward their honeymoon, use the words they used.',
+        text: 'Better not. You may hear the term abuloy used loosely for any monetary contribution, but it is worth a careful note. Strictly, abuloy most often refers to a donation given to help with funeral expenses, so many families instinctively avoid it for a happy occasion like a wedding. For a wedding, "cash gift," "monetary gift," or simply a gift envelope is the safer and warmer phrasing. When in doubt, follow the couple\'s own wording on the invitation or Event Hub — if they have asked for help toward their honeymoon, use the words they used.',
       },
       {
         type: 'h2',
-        text: 'How much to give',
+        text: 'How much should you give?',
       },
       {
         type: 'p',
@@ -544,17 +557,18 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'For couples receiving',
+        text: 'How should couples receive cash gifts?',
       },
+      // Restructured 2026-12-05: the guest sends to the couple's own handles, Setnayan never holds money — EGIFT_METHOD_KINDS in lib/egift-kinds.ts.
       {
         type: 'p',
-        text: 'Make it easy and gracious for your guests. A simple, well-placed gift box or a discreet, kindly worded line on your Event Hub saves everyone the guessing and the last-minute scramble. Assign a trusted, level-headed person to safekeep envelopes during the reception, so nothing is lost in the happy chaos of the night. And whatever comes in, thank every guest personally afterward — a short, specific note matters far more than the amount, and it is the part guests actually remember. Generosity given well deserves gratitude given well in return.',
+        text: 'Make it easy and gracious for your guests. A simple, well-placed gift box or a discreet, kindly worded line on your Event Hub saves everyone the guessing and the last-minute scramble. Assign a trusted, level-headed person to safekeep envelopes during the reception, so nothing is lost in the happy chaos of the night. On Setnayan, E-Gifts shows guests your own GCash, Maya, bank, or PayPal details from your Event Hub, so a gift can go straight to you; Setnayan never holds the money. And whatever comes in, thank every guest personally afterward — a short, specific note matters far more than the amount, and it is the part guests actually remember. Generosity given well deserves gratitude given well in return.',
       },
       {
         type: 'cta',
-        text: 'A free Setnayan Event Hub lets you share gift details gracefully and collect RSVPs in one place.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how E-Gifts lets guests send a gift straight to your own account from your Event Hub.',
+        href: '/features/e-gifts',
+        label: 'See E-Gifts',
       },
     ],
   },
@@ -576,7 +590,7 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'More than a ride',
+        text: 'What is the bridal car really for?',
       },
       {
         type: 'p',
@@ -588,11 +602,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Planning the bridal car',
+        text: 'What should you check before booking a bridal car?',
       },
       {
         type: 'p',
-        text: 'The romance of the bridal car rests on a few unglamorous but essential details — get these right and the rest takes care of itself.',
+        text: 'Reliability, decor, room for the gown, and air-conditioning. The romance of the bridal car rests on a few unglamorous but essential details — get these right and the rest takes care of itself.',
       },
       {
         type: 'ul',
@@ -605,19 +619,19 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Planning the motorcade',
+        text: 'How do you plan a wedding motorcade?',
       },
       {
         type: 'p',
-        text: 'A convoy is wonderful, and very easy to underestimate. Map the route in advance, accounting for real traffic at your real time of day rather than the empty-road version in your head, and pad the timeline generously — a motorcade moves only as fast as its slowest car, and there is always a slowest car. Appoint a clear lead vehicle and a tail vehicle so no one gets separated or lost, share the route and a contact number with every driver beforehand, and consider whether your particular route or city needs any permits or coordination with local authorities. Customs vary by region, so check what is usual and what is allowed where you are marrying.',
+        text: 'Map the route in advance and pad the timeline generously. A convoy is wonderful, and very easy to underestimate, so account for real traffic at your real time of day rather than the empty-road version in your head — a motorcade moves only as fast as its slowest car, and there is always a slowest car. Appoint a clear lead vehicle and a tail vehicle so no one gets separated or lost, share the route and a contact number with every driver beforehand, and consider whether your particular route or city needs any permits or coordination with local authorities. Customs vary by region, so check what is usual and what is allowed where you are marrying.',
       },
       {
         type: 'h2',
-        text: 'Keeping the day on time',
+        text: 'How do you keep the car and convoy from running the day late?',
       },
       {
         type: 'p',
-        text: 'The car and the convoy are exactly where wedding timelines quietly slip, so build the travel into your day-of schedule with honest buffers, not best-case ones, and brief your coordinator and photo-and-video team on the full route and any planned photo stops. And if a full motorcade feels like more than you want to manage, a single, beautifully prepared bridal car does the job with all the grace you need — the romance never required the whole convoy. Choose the version that fits your day, and leave room in the clock for both.',
+        text: 'Build the travel into your day-of schedule with honest buffers, not best-case ones. The car and the convoy are exactly where wedding timelines quietly slip, so brief your coordinator and photo-and-video team on the full route and any planned photo stops. And if a full motorcade feels like more than you want to manage, a single, beautifully prepared bridal car does the job with all the grace you need — the romance never required the whole convoy. Choose the version that fits your day, and leave room in the clock for both.',
       },
       {
         type: 'cta',
@@ -645,11 +659,11 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The ceremony',
+        text: 'What is the order of a Filipino wedding ceremony?',
       },
       {
         type: 'p',
-        text: 'The ceremony is the heart of the day, and in a church or religious setting it follows a fairly set order that most guests can feel even if they could not name it. The processional brings in the entourage in turn — the principal sponsors, the bearers, the secondary sponsors, the maid of honour and best man — building to the bride\'s entrance on the arm of a parent. Then come the readings, the vows, and the exchange of rings, and in many Filipino ceremonies the symbolic rites that follow: the candle for God\'s presence, the veil to clothe the couple as one, the cord drawn in a figure eight for everlasting union, and the giving of the 13 arrhae coins as a pledge to provide. Finally a pronouncement, a kiss, and the recessional send the newly married couple back up the aisle and out into the light, usually to the loudest music of the day.',
+        text: 'Processional, readings, vows and rings, the symbolic rites, then the recessional. The ceremony is the heart of the day, and in a church or religious setting it follows a fairly set order that most guests can feel even if they could not name it. The processional brings in the entourage in turn — the principal sponsors, the bearers, the secondary sponsors, the maid of honour and best man — building to the bride\'s entrance on the arm of a parent. Then come the readings, the vows, and the exchange of rings, and in many Filipino ceremonies the symbolic rites that follow: the candle for God\'s presence, the veil to clothe the couple as one, the cord drawn in a figure eight for everlasting union, and the giving of the 13 arrhae coins as a pledge to provide. Finally a pronouncement, a kiss, and the recessional send the newly married couple back up the aisle and out into the light, usually to the loudest music of the day.',
       },
       {
         type: 'quote',
@@ -657,19 +671,19 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The transition',
+        text: 'What happens between the ceremony and the reception?',
       },
       {
         type: 'p',
-        text: 'Between the ceremony and the reception sits a stretch that couples almost always under-plan: photos, travel, and guest arrival. The couple and entourage take their portraits while guests make their way to the reception venue, often greeted on arrival with cocktails, light bites, or a cosy lounge area so no one is left standing around. Building honest time into this gap — including the bridal car or full motorcade between venues, and the real traffic of the day — is what keeps the whole evening from quietly running late before dinner has even started.',
+        text: 'Photos, travel, and guest arrival — a stretch that couples almost always under-plan. The couple and entourage take their portraits while guests make their way to the reception venue, often greeted on arrival with cocktails, light bites, or a cosy lounge area so no one is left standing around. Building honest time into this gap — including the bridal car or full motorcade between venues, and the real traffic of the day — is what keeps the whole evening from quietly running late before dinner has even started.',
       },
       {
         type: 'h2',
-        text: 'The reception',
+        text: 'What is the order of a Filipino wedding reception?',
       },
       {
         type: 'p',
-        text: 'The reception is where the program flow really earns its keep, guided steadily by the host or emcee. A typical order welcomes the couple with a grand entrance, moves through dinner at an unhurried pace, and threads the milestones between courses so there is always something happening — but never so much that guests cannot eat, talk, and breathe.',
+        text: 'A grand entrance, dinner at an unhurried pace, and the milestones threaded between courses, guided steadily by the host or emcee, so there is always something happening — but never so much that guests cannot eat, talk, and breathe.',
       },
       {
         type: 'ul',
@@ -683,17 +697,18 @@ export const ARTICLES_RITUALS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Building your own flow',
+        text: 'How do you build your own program?',
       },
+      // Restructured 2026-12-05: audience per moment (guests see Everyone only) — lib/schedule-audience.ts; a move carries every later part — lib/change-the-schedule.ts.
       {
         type: 'p',
-        text: 'Use this as a skeleton, then make it unmistakably yours — add a same-day-edit video, a surprise dance number, or a quiet tribute to someone who could not be there; trim anything that does not fit your day or your faith. Write the running order down clearly, share it with your host, coordinator, and photo-and-video team, and give every segment a rough time so the call sheet lines up. The couples whose weddings feel effortless are simply the ones who planned the flow carefully in advance. Then, on the day itself, you get to forget the timeline entirely and just be present — which is, after all, the whole point of planning it so well.',
+        text: 'Use this as a skeleton, then make it unmistakably yours — add a same-day-edit video, a surprise dance number, or a quiet tribute to someone who could not be there; trim anything that does not fit your day or your faith. Write the running order down clearly, share it with your host, coordinator, and photo-and-video team, and give every segment a rough time so the call sheet lines up. On Setnayan, the Schedule holds that running order: each moment has a time, a place, and who it is for, guests see only the moments meant for everyone, and when one part runs late, every part after it moves with it. The couples whose weddings feel effortless are simply the ones who planned the flow carefully in advance. Then, on the day itself, you get to forget the timeline entirely and just be present — which is, after all, the whole point of planning it so well.',
       },
       {
         type: 'cta',
-        text: 'Build your program, schedule, and supplier call times in one free workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Schedule keeps your program and supplier call times on one run-of-show.',
+        href: '/features/schedule',
+        label: 'See the schedule',
       },
     ],
   },

@@ -10,6 +10,12 @@
  *                       second room, a point along it — today's Entrance + Service
  *                       door are its first two (read, never rewritten)
  *   (3) standing table  round 0.8 m, no chairs: never a seat, never auto-seated        `standingTablesOf`
+ *                       — and, the same part (owner 6 Dec 2026, "allow to add … chairs, stand tables, coffee
+ *                       table (for hotels)"), a COFFEE TABLE 1.2 × 0.6 m or a loose CHAIR 0.5 m: never a seat
+ *                       either (a lounge, not the seat plan's count)                    `floorPieceOf`
+ *                       — a coffee table turns a quarter (7 Dec 2026), stored `rot: 90` `turnFloorPiece`
+ *                       and slid in off a wall so it stays inside its room            `turnFloorPieceInRoom`
+ *                       — and a dragged piece stays inside the room it is let go in   `keepFloorPieceInRoom`
  *   (4) round shapes    a booth or the dance floor is Rectangle or Round ("Across");    `partShapeOf`, `danceRaiseOf`
  *                       the dance floor can be Raised, 0.1–1 m
  *   (5) tunnel          Width 1.5–6 m, Length 2 m up to the room's depth, joined to a  `floorTunnelsOf`, `tunnelRect`
@@ -66,7 +72,110 @@ export type HallDivider = { id: string; /** percent across the hall, left → ri
 /** Names run left to right, one more than the dividers. */
 export type HallSections = { dividers: HallDivider[]; names: string[] };
 
-export type StandingTable = { id: string; x: number; y: number };
+/** 🛋 What a free-standing piece is (owner 6 Dec 2026): a standing (cocktail) table, a coffee table, or a loose chair.
+ *  All three are the one stored list (`standing_tables`); a piece with no kind is a standing table (every one saved
+ *  before 6 Dec). None is ever a seat: the plan's seats are its tables' chairs. */
+export type FloorPieceKind = 'standing' | 'coffee' | 'chair';
+/** 🔄 How a piece stands: 0 = as `FLOOR_PIECES` draws it (a coffee table the long way across), 90 = a quarter turn
+ *  (the long way down the room). Stored only when 90, so an unturned piece is stored exactly as before. */
+export type FloorPieceTurn = 0 | 90;
+export type StandingTable = { id: string; x: number; y: number; kind?: FloorPieceKind; rot?: FloorPieceTurn };
+
+/** Each piece's size in metres and its shape, unturned. A coffee table is the long way across. */
+export const FLOOR_PIECES: Readonly<Record<FloorPieceKind, { label: string; w: number; l: number; shape: PartShape; hint: string }>> = {
+  standing: { label: 'Standing table', w: STANDING_TABLE_M, l: STANDING_TABLE_M, shape: 'round', hint: 'm across · no chairs' },
+  coffee: { label: 'Coffee table', w: 1.2, l: 0.6, shape: 'rect', hint: 'm · for a lounge' },
+  chair: { label: 'Chair', w: 0.5, l: 0.5, shape: 'rect', hint: 'm · a loose chair' },
+};
+const FLOOR_PIECE_KINDS: readonly FloorPieceKind[] = ['standing', 'coffee', 'chair'];
+export const isFloorPieceKind = (v: unknown): v is FloorPieceKind => FLOOR_PIECE_KINDS.includes(v as FloorPieceKind);
+const kindOf = (v: unknown): FloorPieceKind => (isFloorPieceKind(v) ? v : 'standing');
+/** 🔄 A piece turns when a quarter turn changes the floor it takes: a rectangle longer one way (the coffee table, owner
+ *  6 Dec 2026 "Still open: turning a coffee table"). A round standing table never; a chair is square and has one way
+ *  to face in every view (its back to the stage), so it stays as it is. */
+export function floorPieceTurns(t: Pick<StandingTable, 'kind'>): boolean {
+  const p = FLOOR_PIECES[kindOf(t.kind)];
+  return p.shape === 'rect' && p.w !== p.l;
+}
+/**
+ * A piece's kind, its size and its shape — a piece saved with no kind (or an unknown one) is a standing table. `w` is
+ * across the room and `l` down it AS IT STANDS: a turned coffee table is 0.6 × 1.2 m. Every reader of a piece's floor
+ * (the 2D layer, the no-overlap check, Auto arrange, the 3D and the A3 print) takes its size from here, so a turn is
+ * one fact read everywhere.
+ */
+export function floorPieceOf(
+  t: Pick<StandingTable, 'kind' | 'rot'>,
+): { kind: FloorPieceKind; rot: FloorPieceTurn } & (typeof FLOOR_PIECES)[FloorPieceKind] {
+  const kind = kindOf(t.kind);
+  const p = FLOOR_PIECES[kind];
+  return t.rot === 90 && floorPieceTurns({ kind }) ? { kind, rot: 90, ...p, w: p.l, l: p.w } : { kind, rot: 0, ...p };
+}
+/** The piece a quarter turn later (a turned one turns back). A piece that does not turn comes back as it was. */
+export function turnFloorPiece(t: StandingTable): StandingTable {
+  if (!floorPieceTurns(t)) return t;
+  if (t.rot !== 90) return { ...t, rot: 90 };
+  const back: StandingTable = { id: t.id, x: t.x, y: t.y };
+  if (t.kind) back.kind = t.kind;
+  return back;
+}
+/**
+ * 🔄 The turn as the dock makes it: a quarter turn, with the piece slid just enough that its turned floor stays inside
+ * the room it stands in (the hall, or the second room when its centre is there), the way a booth slides inward as it
+ * grows (`keepPartInRoom`). Without it a coffee table against the back wall, turned 0.6 × 1.2 m, pokes 0.3 m through
+ * the wall. A piece well inside turns exactly where it stands; one standing in neither room turns where it stands.
+ */
+export function turnFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): StandingTable {
+  const next = turnFloorPiece(t);
+  const { w: W, d: D } = rooms.box;
+  if (next === t || !(W > 0 && D > 0)) return next;
+  const R = roomHoldingPiece(rooms, t);
+  return R ? slidePieceInto(rooms, next, R) : next;
+}
+/**
+ * 🧱 A DRAGGED PIECE NEVER LEAVES ITS ROOM (7 Dec 2026, the seat-plan audit's U16: the drag only held a piece to the
+ * board's -80..180 % band, so a standing table, a coffee table or a chair could be let go half through a wall, or in
+ * the gap beside a foyer narrower than the hall — in no room at all). The room it is dropped in is the one its centre
+ * is in, the hall or the second room; a centre in neither goes to the nearer of the two. Then it slides in just enough
+ * that its floor as it stands (`floorPieceOf`, turned or not) is inside that room's walls — the turn's own slide
+ * (`turnFloorPieceInRoom`), so a piece crosses from the hall to the foyer whole and never stops astride the wall.
+ * A piece well inside keeps its place to the last digit. 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts
+ */
+export function keepFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): StandingTable {
+  const { w: W, d: D } = rooms.box;
+  if (!(W > 0 && D > 0)) return t;
+  return slidePieceInto(rooms, t, roomHoldingPiece(rooms, t) ?? nearerRoom(rooms, t));
+}
+/** The room a piece's centre stands in — the hall first (a shared wall belongs to it), then the second room — or null. */
+function roomHoldingPiece(rooms: VenueRooms, t: Pick<StandingTable, 'x' | 'y'>): RectM | null {
+  const xm = (t.x / 100) * rooms.box.w;
+  const ym = (t.y / 100) * rooms.box.d;
+  const holds = (R: RectM | null): R is RectM => R !== null && xm >= R.x && xm <= R.x + R.w && ym >= R.y && ym <= R.y + R.h;
+  return holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
+}
+/** For a centre in no room: the room whose walls are nearer (the hall on a tie). */
+function nearerRoom(rooms: VenueRooms, t: Pick<StandingTable, 'x' | 'y'>): RectM {
+  const xm = (t.x / 100) * rooms.box.w;
+  const ym = (t.y / 100) * rooms.box.d;
+  const off = (R: RectM) => Math.hypot(Math.max(R.x - xm, 0, xm - (R.x + R.w)), Math.max(R.y - ym, 0, ym - (R.y + R.h)));
+  return rooms.second && off(rooms.second) < off(rooms.hall) ? rooms.second : rooms.hall;
+}
+/** Slide a piece just enough that its floor is inside `R` (centred in it when the room is narrower than the piece). */
+function slidePieceInto(rooms: VenueRooms, t: StandingTable, R: RectM): StandingTable {
+  const { w: W, d: D } = rooms.box;
+  const xm = (t.x / 100) * W;
+  const ym = (t.y / 100) * D;
+  const p = floorPieceOf(t);
+  const slide = (at: number, lo: number, span: number, half: number) =>
+    span < 2 * half ? lo + span / 2 : Math.min(lo + span - half, Math.max(lo + half, at));
+  const nx = slide(xm, R.x, R.w, p.w / 2);
+  const ny = slide(ym, R.y, R.h, p.l / 2);
+  // Only a side that moved is rewritten, so a piece well inside keeps its stored place to the last digit.
+  return nx === xm && ny === ym ? t : { ...t, ...(nx !== xm ? { x: (nx / W) * 100 } : {}), ...(ny !== ym ? { y: (ny / D) * 100 } : {}) };
+}
+/** The same piece on the same floor: one place and one turn (a turned piece takes other floor, even unmoved). */
+export function floorPieceUnmoved(was: StandingTable, now: StandingTable): boolean {
+  return was.id === now.id && was.x === now.x && was.y === now.y && floorPieceOf(was).rot === floorPieceOf(now).rot;
+}
 
 /** 'in' = inside its door's room; 'out' = outside it (a door the hall shares with the second room: in that room). */
 export type TunnelSide = 'in' | 'out';
@@ -106,6 +215,11 @@ function listOf(raw: unknown): unknown[] | null {
 }
 /** Canvas percent for a part's place: the second room may sit outside the hall (the cocktail_x band). */
 const pctPlace = (v: unknown, fallback: number) => clamp(num(v) ?? fallback, -80, 180);
+/** A stored turn in degrees that is an odd quarter (90, 270, -90 …): the piece stands the other way. */
+const isQuarterTurn = (v: unknown) => {
+  const n = num(v);
+  return n !== null && Math.abs(((n % 180) + 180) % 180 - 90) < 1e-9;
+};
 
 // ── (4) Round shapes + the raised dance floor ───────────────────────────────
 
@@ -298,6 +412,28 @@ export function addVenueDoor(rooms: VenueRooms, doors: readonly VenueDoor[], new
     }
   }
   return null;
+}
+
+/**
+ * 🚇 EVERY FREE SPOT FOR A NEW HALL DOOR — each wall, half a metre at a time, from its middle outward (the order
+ * `addVenueDoor` tries them). A tunnel added where no door is free stands its door at the spot with the most clear floor
+ * (owner 6 Dec 2026: *"if there are no doors add a tunnel on an open space"*), so the caller weighs them all.
+ */
+export function freeDoorSpots(rooms: VenueRooms, doors: readonly VenueDoor[], newId: string): VenueDoor[] {
+  const out: VenueDoor[] = [];
+  for (const wall of ['bottom', 'top', 'left', 'right'] as const) {
+    const len = wallLengthM(rooms, { room: 'hall', wall });
+    if (len < DOOR_WIDTH_M.standard) continue;
+    const mid = len / 2;
+    for (let k = 0; k <= len * 2; k++) {
+      const off = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * 0.5;
+      const at = ((mid + off) / len) * 100;
+      if (at < 0 || at > 100) continue;
+      const d: VenueDoor = { id: newId, kind: 'main', room: 'hall', wall, at: Math.round(at * 10) / 10, widthM: DOOR_WIDTH_M.standard };
+      if (!doorsClash(rooms, doors, d)) out.push(d);
+    }
+  }
+  return out;
 }
 
 /**
@@ -532,7 +668,20 @@ export function standingTablesOf(raw: unknown): StandingTable[] {
   const list = listOf(raw) ?? [];
   return list
     .slice(0, VENUE_PART_MAX.standing)
-    .map((r, i): StandingTable | null => (isObj(r) ? { id: id(r.id, `standing-${i + 1}`), x: pctPlace(r.x, 50), y: pctPlace(r.y, 50) } : null))
+    .map((r, i): StandingTable | null =>
+      isObj(r)
+        ? {
+            id: id(r.id, `standing-${i + 1}`),
+            x: pctPlace(r.x, 50),
+            y: pctPlace(r.y, 50),
+            // Only a coffee table or a chair says what it is; a standing table stays exactly as it was stored.
+            ...(r.kind === 'coffee' || r.kind === 'chair' ? { kind: r.kind } : {}),
+            // 🔄 A quarter turn (any odd quarter: 90, 270, -90) is kept on a piece that turns; 0 or a half turn takes
+            // the same floor as unturned and is not stored.
+            ...(floorPieceTurns({ kind: kindOf(r.kind) }) && isQuarterTurn(r.rot) ? { rot: 90 as const } : {}),
+          }
+        : null,
+    )
     .filter((t): t is StandingTable => t !== null);
 }
 
@@ -621,7 +770,8 @@ export function venuePartObstaclesM(
 ): Array<{ kind: VenuePartKind; id: string; shape: ShapeM }> {
   const out: Array<{ kind: VenuePartKind; id: string; shape: ShapeM }> = [];
   for (const s of parts.standing) {
-    out.push({ kind: 'standing', id: s.id, shape: shapeAtPct(rooms.box, s.x, s.y, STANDING_TABLE_M, STANDING_TABLE_M, 'round') });
+    const p = floorPieceOf(s);
+    out.push({ kind: 'standing', id: s.id, shape: shapeAtPct(rooms.box, s.x, s.y, p.w, p.l, p.shape) });
   }
   const byId = new Map(parts.doors.map((d) => [d.id, d]));
   for (const t of parts.tunnels) {
@@ -659,7 +809,7 @@ export type VenuePartsFloor = LegacyDoorFields & {
  * scaled to px (the 2D drop check `zonesFor` and Auto arrange `solveAutoLayout` both push these). A round standing
  * table rides as its bounding box (the oracle's zones are boxes). Never the truss.
  */
-export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: number; y: number; w: number; h: number }> {
+export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: number; y: number; w: number; h: number; round?: boolean }> {
   const rooms = venueRoomsOf(fp);
   const obstacles = venuePartObstaclesM(rooms, {
     doors: floorDoorsOf(fp),
@@ -672,7 +822,9 @@ export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: n
       o.shape.kind === 'circle'
         ? { x: o.shape.cx - o.shape.r, y: o.shape.cy - o.shape.r, w: o.shape.r * 2, h: o.shape.r * 2 }
         : o.shape;
-    return { id: `${o.kind}-${o.id}`, x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100, w: (r.w / W) * 100, h: (r.h / D) * 100 };
+    const zone = { id: `${o.kind}-${o.id}`, x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100, w: (r.w / W) * 100, h: (r.h / D) * 100 };
+    // A round part is checked as a circle (drawing § 4), never its box.
+    return o.shape.kind === 'circle' ? { ...zone, round: true } : zone;
   });
 }
 

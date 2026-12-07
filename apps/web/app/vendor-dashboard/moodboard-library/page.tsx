@@ -92,7 +92,9 @@ export default async function StylistMoodboardLibraryPage() {
   const colorRangesByAsset = new Map<string, ColorRangeMap>();
   const rangesRes = settledValue(rangesRead);
   if (rangesRes) {
-    const { data: ranges } = rangesRes;
+    const { data: ranges, error: rangesError } = rangesRes;
+    // A refused read of the tagged colour regions is not "nothing tagged": the editor would offer to tag them again.
+    if (rangesError) throw new Error(`moodboard-library: could not read your colour tags (${rangesError.message})`);
     for (const r of ranges ?? []) {
       const existing = colorRangesByAsset.get(r.asset_id) ?? {};
       existing[r.slot_id] = {
@@ -132,7 +134,9 @@ export default async function StylistMoodboardLibraryPage() {
   // editor from `assets` below — it already carries asset_subtype,
   // source_event_id and retired_at, so a second account-wide query here would
   // only compute a number the per-category quota no longer uses.
-  const { data: tierRow } = settledValue(tierRead);
+  const { data: tierRow, error: tierError } = settledValue(tierRead);
+  // A refused plan read would state the Free cap to a paying shop — the dashboard's error screen says try again instead.
+  if (tierError) throw new Error(`moodboard-library: could not read your plan (${tierError.message})`);
   const cap = tierCaps(
     (tierRow as { tier_state?: string | null } | null)?.tier_state ?? null,
   ).galleryBackCatalogPhotosPerCategory;

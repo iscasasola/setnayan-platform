@@ -40,10 +40,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ADMIN_NAV_GROUPS } from './admin-nav-groups';
 import { ADMIN_TABS } from '@/lib/admin/admin-tabs';
 import { ADMIN_BOTTOM_NAV_ITEMS } from './admin-bottom-nav';
-import { ADMIN_NAV_ALIASES } from './admin-nav-descriptions';
+import { buildDestinations } from './admin-destinations';
 import { NAV_SLOT_DEFAULTS } from '@/lib/nav-registry-defaults';
 import { readdirSync, statSync } from 'node:fs';
 
@@ -148,22 +147,15 @@ test('5 · a bottom-nav slot may not disagree with the tab it overlays', () => {
  * have returned nothing with no clue why. Rule 8 is what keeps that honest.
  * ─────────────────────────────────────────────────────────────────────────── */
 
-test('6 · a sidebar registry slot may not disagree with the item it overlays', () => {
-  const byKey = new Map<string, string>();
-  for (const g of ADMIN_NAV_GROUPS) for (const it of g.items) byKey.set(it.key, it.label);
-
-  const conflicts = NAV_SLOT_DEFAULTS.filter((s) => s.key.startsWith('admin.sidebar.'))
-    .map((s) => ({ s, code: byKey.get(s.key.slice('admin.sidebar.'.length)) }))
-    .filter(({ s, code }) => code !== undefined && code !== s.label)
-    .map(({ s, code }) => `${s.key}: registry "${s.label}" overrides code "${code}"`);
-
-  assert.deepEqual(
-    conflicts,
-    [],
-    'the desktop sidebar overlays the slot label on top of the item label, so a ' +
-      'stale default here silently out-ranks a correct rename — the same ' +
-      'mechanism that made the whole menu recut invisible. Fix the registry.',
-  );
+test('6 · no admin surface reads a retired sidebar slot — the legacy menu it overlaid is gone', () => {
+  // The sidebar's slots (`admin.sidebar.*`) overlaid the legacy shadow menu's labels. That menu retired 6 Dec 2026
+  // (consolidation audit § 2.5): the live menu (`ADMIN_MERGED_PAGES`) names every place itself, so a slot read again
+  // would be a second copy of a name — the very split this file exists to catch.
+  const readers = adminSourceFiles(join(__dirname, '..'))
+    .filter((f) => codeOnly(readFileSync(f, 'utf8')).includes("'admin.sidebar."))
+    .map((f) => f.split('/app/admin/')[1]);
+  assert.deepEqual(readers, [], 'an admin surface reads a retired sidebar slot');
+  assert.ok(NAV_SLOT_DEFAULTS.some((s) => s.key.startsWith('admin.bottom-nav.')), 'the registry was not read');
 });
 
 /** Names the six menus carried BEFORE the 2026-08-25 recut. This is a CLOSED
@@ -231,9 +223,11 @@ test('8 · a renamed menu item keeps its old name findable', () => {
     { key: 'overview', oldName: 'overview' },
     { key: 'app-performance', oldName: 'app performance' },
   ];
-  const lost = RENAMED.filter(
-    ({ key, oldName }) => !(ADMIN_NAV_ALIASES[key] ?? '').toLowerCase().includes(oldName),
-  ).map(({ key, oldName }) => `${key}: "${oldName}" is no longer searchable`);
+  // 6 Dec 2026: the words ride on the live menu's destinations (admin-search-words.ts), so ask ⌘K's own haystacks.
+  const hay = buildDestinations().filter((d) => d.source === 'menu').map((d) => d.hay).join(' | ');
+  const lost = RENAMED.filter(({ oldName }) => !hay.includes(oldName)).map(
+    ({ key, oldName }) => `${key}: "${oldName}" is no longer searchable`,
+  );
 
   assert.deepEqual(
     lost,

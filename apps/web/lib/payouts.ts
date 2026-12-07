@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { emitNotification } from '@/lib/notification-emit';
 import { formatCentavosPhp } from './php';
+import { routes } from '@/lib/routes';
 
 /**
  * Vendor Payout dispatcher (spec corpus lock 2026-05-16).
@@ -676,7 +677,7 @@ async function notifyVendorPayout(
       type: 'vendor_payout_update',
       title: args.title,
       body: args.body,
-      relatedUrl: '/vendor-dashboard/earnings',
+      relatedUrl: routes.vendorDashboard.customersPayday(),
     });
   } catch (e) {
     console.error('[payouts] vendor payout notify failed:', e);

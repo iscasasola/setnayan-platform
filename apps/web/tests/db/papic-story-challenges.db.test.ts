@@ -100,8 +100,9 @@ after(async () => {
 test('the four story challenges exist, are active, and are clip-answered', async () => {
   const r = await db.query<{
     slug: string; capture_kind: string; is_active: boolean; priority_rank: number | null; prompt: string;
+    clip_seconds: number | null;
   }>(
-    `SELECT slug, capture_kind, is_active, priority_rank, prompt
+    `SELECT slug, capture_kind, is_active, priority_rank, prompt, clip_seconds
        FROM public.papic_challenge_library
       WHERE slug = ANY($1) ORDER BY priority_rank`,
     [[...STORY_SLUGS]],
@@ -113,10 +114,10 @@ test('the four story challenges exist, are active, and are clip-answered', async
     // cap is 10s. If this ever becomes 'photo' the question is unanswerable.
     assert.equal(row.capture_kind, 'clip', `${row.slug} must be answered to camera`);
     assert.ok(row.prompt.includes('{who}'), `${row.slug} must carry the side token`);
-    // The ten seconds must be stated in the prompt itself — the recorder stops
-    // at 10s regardless, so a prompt that does not say so cuts the guest off
-    // mid-sentence while telling them they succeeded.
-    assert.match(row.prompt, /Ten seconds/, `${row.slug} must tell the guest the length`);
+    // The length is on the ROW now, not in the sentence (owner, 2026-12-05):
+    // a live challenge locks the camera to clip_seconds and shows it, so the
+    // guest is told the length without the prompt saying "ten seconds".
+    assert.ok(row.clip_seconds === 5 || row.clip_seconds === 10, `${row.slug} must carry its clip length`);
   }
 });
 
@@ -255,15 +256,18 @@ test('the story set covers BOTH kinds — the one they know, and the two of them
   assert.ok((by.get('stories_couple') ?? 0) >= 8, 'couple stories present');
 });
 
-test('every story is clip-answered, says ten seconds, and asks for nothing unsafe', async () => {
-  const r = await db.query<{ slug: string; prompt: string; capture_kind: string }>(
-    `SELECT slug, prompt, capture_kind FROM public.papic_challenge_library
+test('every story is clip-answered, carries its length, and asks for nothing unsafe', async () => {
+  // The length used to be required IN the sentence ("Ten seconds"). Retired by
+  // the owner 2026-12-05: a live challenge locks the camera to clip_seconds and
+  // shows it, so the length is held on the row instead.
+  const r = await db.query<{ slug: string; prompt: string; capture_kind: string; clip_seconds: number | null }>(
+    `SELECT slug, prompt, capture_kind, clip_seconds FROM public.papic_challenge_library
       WHERE category IN ('stories','stories_couple')`,
   );
   assert.ok(r.rows.length >= 20, 'the full story set is seeded');
   for (const row of r.rows) {
     assert.equal(row.capture_kind, 'clip', `${row.slug} must be answered to camera`);
-    assert.match(row.prompt, /[Tt]en seconds/, `${row.slug} must state the length`);
+    assert.ok(row.clip_seconds === 5 || row.clip_seconds === 10, `${row.slug} must carry its clip length`);
     for (const bad of UNSAFE_STORY_ASKS) {
       assert.ok(!bad.test(row.prompt), `${row.slug} invites an unsafe answer (${bad})`);
     }

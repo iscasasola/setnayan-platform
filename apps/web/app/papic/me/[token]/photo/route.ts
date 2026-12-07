@@ -80,7 +80,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
 
   const idCol = src === 'seat' ? 'photo_id' : 'capture_id';
   const typeCol = src === 'seat' ? 'photo_type' : 'media_type';
-  const { data: row } = await admin
+  const { data: row, error: rowErr } = await admin
     .from(sourceTable)
     .select(`r2_object_key, display_r2_key, full_res_dropped_at, ${typeCol}`)
     .eq(idCol, id)
@@ -88,6 +88,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
     .eq('moderation_state', 'clean')
     .is('hidden_at', null)
     .maybeSingle();
+  // 🧾 A refused read is "try again", not "this photo is gone".
+  if (rowErr) {
+    console.error('[supabase-error] app/papic/me/[token]/photo/route.ts · from:source.select', rowErr);
+    return NextResponse.json({ error: 'did_not_load' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
   if (!row) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
   const rec = row as Record<string, unknown>;

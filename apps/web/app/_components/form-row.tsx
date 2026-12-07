@@ -171,6 +171,7 @@ function RowName({
   nameId,
   mark,
   line,
+  trail,
 }: {
   name: string;
   about?: FormRowAbout | null;
@@ -178,6 +179,8 @@ function RowName({
   nameId?: string;
   mark?: ReactNode;
   line?: ReactNode;
+  /** Something small at the right end of the name's line (a boxed field's n/max, `countsAt="name"`). */
+  trail?: ReactNode;
 }) {
   return (
     <span data-form-row-name="" className="sn-row-name flex min-w-0 flex-1 items-center">
@@ -206,6 +209,7 @@ function RowName({
           {about.words}
         </Explain>
       ) : null}
+      {trail ? <span className="ml-auto pl-2">{trail}</span> : null}
     </span>
   );
 }
@@ -467,6 +471,7 @@ export function TypedRow({
   fieldName,
   boxed = false,
   counts = false,
+  countsAt = 'box',
   readOnly = false,
 }: {
   /**
@@ -477,6 +482,9 @@ export function TypedRow({
   readOnly?: boolean;
   /** 🔢 A `boxed` one-line field shows "n/max" inside its box, at rest and open (the chat Poll's question, #7489). */
   counts?: boolean;
+  /** Where the n/max sits: inside the box (default), or right-aligned on the name's line, a long box too (the Papic
+   *  "Write a challenge" drawing: "Title … 0/30", "Challenge … 0/90"). */
+  countsAt?: 'box' | 'name';
   /**
    * Inside a `<form>`: the name this row's kept words are POSTED under (see `lib/tell-the-form.ts`). A hidden input carries them; keeping
    * them (tap out · Enter) tells the form once; an Undo's `sn-restore` puts them back on screen. Absent = posts nothing.
@@ -717,6 +725,7 @@ export function TypedRow({
   const wrong = state.kind === 'wrong';
   const failed = state.kind === 'failed';
   const editing = mode !== 'shut';
+  const nameCount = counts && countsAt === 'name' ? <FieldCount n={words.length} max={maxLength} /> : null;
   return (
     <div
       {...attrs}
@@ -748,6 +757,7 @@ export function TypedRow({
           autoComplete={autoComplete}
           boxed={boxed}
           counts={counts}
+          countsAt={countsAt}
           entersAdd={Boolean(onEnter)}
           leaving={mode === 'leaving'}
           onwards={onwards}
@@ -772,7 +782,7 @@ export function TypedRow({
         </div>
       ) : boxed && !long ? (
         <div key={`box-${back}`} data-form-row-back={back > 0 ? '' : undefined} data-form-row-boxed="line" className="flex flex-col gap-[5px] pb-3 pt-2.5">
-          <RowName name={name} about={about} needed={needed} nameId={nameId} />
+          <RowName name={name} about={about} needed={needed} nameId={nameId} trail={nameCount} />
           <button
             className={`sn-press sn-press-ring flex h-12 w-full min-w-0 items-center gap-2 rounded-xl border bg-white px-[14px] text-left text-[16px] dark:bg-raised ${
               wrong || failed ? 'border-danger-700' : needed ? 'border-sn-accent ring-[3px] ring-sn-accent/15' : 'border-ink/15'
@@ -788,13 +798,13 @@ export function TypedRow({
             <span data-form-row-words="" className={`min-w-0 flex-1 truncate ${words ? 'text-ink' : 'text-ink/45'}`}>
               {words || placeholder || empty}
             </span>
-            {counts ? <FieldCount n={words.length} max={maxLength} /> : null}
+            {counts && countsAt === 'box' ? <FieldCount n={words.length} max={maxLength} /> : null}
             {state.kind === 'saved' ? <Check aria-hidden data-form-row-mark="tick" className={`${MARK} text-success-700`} strokeWidth={2.6} /> : null}
           </button>
         </div>
       ) : long && boxed ? (
         <div key={`box-${back}`} data-form-row-back={back > 0 ? '' : undefined} data-form-row-boxed="" className="flex flex-col gap-2 pb-3 pt-2.5">
-          <RowName name={name} about={about} needed={needed} nameId={nameId} />
+          <RowName name={name} about={about} needed={needed} nameId={nameId} trail={nameCount} />
           <button
             className={`sn-press sn-press-ring min-h-[76px] w-full rounded-2xl border bg-white px-[18px] py-3 text-left text-[15px] leading-snug dark:bg-raised ${
               wrong || failed ? 'border-danger-700' : needed ? 'border-sn-accent ring-[3px] ring-sn-accent/15' : 'border-ink/15'
@@ -875,6 +885,7 @@ export function FormRowField({
   autoComplete,
   boxed = false,
   counts = false,
+  countsAt = 'box',
   entersAdd = false,
   leaving,
   onwards = false,
@@ -904,6 +915,7 @@ export function FormRowField({
   boxed?: boolean;
   /** 🔢 Show "n/max" inside the box (the row's `counts`). */
   counts?: boolean;
+  countsAt?: 'box' | 'name';
   leaving: boolean;
   onEnd: (exit: FieldExit, typed: string) => void;
   onGone: () => void;
@@ -1021,6 +1033,7 @@ export function FormRowField({
           <span id={nameId} className="min-w-0 text-[12px] font-bold text-sn-accent">
             {name}
           </span>
+          {counts && countsAt === 'name' ? <span className="ml-auto">{<FieldCount n={text.length} max={maxLength} />}</span> : null}
           {x}
         </span>
         {/* The box IS the field: a message cannot be a pill, so it wears the large corner. */}
@@ -1055,15 +1068,18 @@ export function FormRowField({
        was; Enter and a tap-out keep it. */
     return (
       <div ref={wrap} data-form-row-field="boxed" data-leaving={leaving ? '' : undefined} onAnimationEnd={gone} className="sn-row-field flex flex-col gap-[5px] pb-3 pt-2.5">
-        <span id={nameId} className="text-[15px] font-medium leading-tight text-ink">
-          {name}
+        <span className="flex items-baseline justify-between gap-2">
+          <span id={nameId} className="text-[15px] font-medium leading-tight text-ink">
+            {name}
+          </span>
+          {counts && countsAt === 'name' ? <FieldCount n={text.length} max={maxLength} /> : null}
         </span>
         <span
           data-form-row-box=""
           className={`flex h-12 w-full min-w-0 items-center gap-1.5 rounded-xl border border-sn-accent bg-white pl-[14px] ${clears ? 'pr-1.5' : 'pr-[14px]'} dark:bg-raised ring-[3px] ring-sn-accent/15`} // no-card-ok: the open text field's own frame (its <input> sits inside with the ✕) — a control, never a container
         >
           {lineField}
-          {counts ? <FieldCount n={text.length} max={maxLength} /> : null}
+          {counts && countsAt === 'box' ? <FieldCount n={text.length} max={maxLength} /> : null}
           {clears ? (
             <ClearButton
               label={`Clear ${name}`}

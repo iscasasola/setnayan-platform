@@ -5,6 +5,7 @@ import { GLOBAL_SETTINGS_TAGS } from '@/lib/global-settings-tags';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitAdminNotice } from '@/lib/notification-emit';
 import { insertFaultLog } from '@/lib/telemetry/fault-log';
+import { routes } from '@/lib/routes';
 
 /**
  * 💳 MAYA WOULD NOT OPEN — tell the admins ONCE (owner 2026-11-21, DECISION_LOG "BDO QR IS NOT AN OPTION — ONLY THE
@@ -57,7 +58,7 @@ export async function noteMayaBusy(reason: string, orderId: string): Promise<voi
           type: 'payment_rail_down',
           title: 'Maya is not opening — payers are on the BDO QR',
           body: `Maya's checkout would not open (${reason.slice(0, 120)}). Payers are being sent to the BDO QR, which you approve by hand. Check the Maya keys and Maya's status.`,
-          relatedUrl: '/admin/integrations',
+          relatedUrl: routes.admin.integrations(),
         }),
       ),
     );

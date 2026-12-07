@@ -914,7 +914,7 @@ export async function approvePaymentCore(args: {
     // Retired 2026-05-28 V2 cutover — Setnayan Pay 5% convenience fee is
     // retired entirely; Setnayan is now a software publisher, not a
     // marketplace intermediary, and vendor bookings settle directly
-    // off-platform with 0% commission. This dispatcher stays wired for any
+    // off-platform. This dispatcher stays wired for any
     // legacy orders still carrying vendor_profile_id; new V2 orders won't
     // route through it.
     try {

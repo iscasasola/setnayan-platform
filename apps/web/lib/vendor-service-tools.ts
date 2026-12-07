@@ -34,7 +34,6 @@ import {
   Flower2,
   Gem,
   Gift,
-  HardHat,
   Lightbulb,
   Mail,
   Map,
@@ -161,7 +160,6 @@ export type SpecialistTool = {
  *   /vendor-dashboard/moodboard-library — the stylist moodboard designer
  *   /vendor-dashboard/repertoire        — the music-act song bank / setlist
  *   /vendor-dashboard/on-the-day        — the category-tuned day-of console
- *   /vendor-dashboard/manpower          — host-paid crew gigs on linked events
  */
 export const SPECIALIST_TOOLS: ReadonlyArray<SpecialistTool> = [
   {
@@ -212,32 +210,8 @@ export const SPECIALIST_TOOLS: ReadonlyArray<SpecialistTool> = [
   // 📣 'recaps' (Event recaps → /vendor-dashboard/recaps) left this catalog 2026-11-06 (owner, "ONE HOME FOR EVERY
   // PROMOTE TOOL"): recaps are shared from Shop › Promote › Share your work, and the old route forwards there — a
   // second door from Services would be the "jump to another menu" the ruling removes.
-  {
-    key: 'manpower',
-    title: 'Manpower gigs',
-    description:
-      'Pick up host-paid crew assignments on events you’re already linked to.',
-    href: '/vendor-dashboard/manpower',
-    icon: HardHat,
-    // Crew-heavy service categories that deploy people on the day — the vendors
-    // most likely to accept a manpower gig. Broad but service-scoped, so a
-    // pure-product vendor (rings, invitations) doesn't see an irrelevant tool.
-    categories: [
-      'photographer',
-      'videographer',
-      'catering',
-      'host_emcee',
-      'band_dj',
-      'planner_coordinator',
-      'makeup_artist',
-      'hair_stylist',
-      'security',
-      'lights_and_sound',
-      'reception_decor',
-      'photobooth',
-      'mobile_bar',
-    ],
-  },
+  // 🦺 'manpower' (Manpower gigs) left this catalog 2026-12-06: the owner ruled on 9 Nov that it has no door
+  // ("Remove manpower gigs lets not deal with this first"); the page stays reachable by its address only.
 ];
 
 /**

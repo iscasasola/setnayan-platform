@@ -54,6 +54,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { agreeGiftCodesOrPrefill, recordAgreeGifts } from '@/lib/agree-gifts.server';
 import { giftStoreHref } from '@/lib/agree-gifts';
+import { routes } from '@/lib/routes';
 
 /**
  * Vendor Suggest flow on the shared day-of timeline — feature-access program
@@ -145,7 +146,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
         type: 'review_request',
         title: `${ev.vendor_name ?? 'Your supplier'} marked their service complete`,
         body: 'Confirm you received everything to unlock your review and photos.',
-        relatedUrl: `/dashboard/${eventId}/vendors/${ev.vendor_id}/review`,
+        relatedUrl: routes.dashboard.vendors.review(eventId, ev.vendor_id),
       });
     }
   }
@@ -215,7 +216,7 @@ export async function vendorAcknowledgeDeposit(formData: FormData) {
           type: 'payment_confirmed',
           title: `${vendorName} confirmed your payment`,
           body: 'Your date is locked in — the supplier confirmed they received your payment.',
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -346,7 +347,7 @@ export async function vendorRejectDeposit(formData: FormData) {
           body: reason
             ? `Reason: “${reason}” — re-submit your first payment proof from the supplier workspace.`
             : 'They couldn’t confirm the payment — re-submit your first payment proof from the supplier workspace.',
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -1208,7 +1209,7 @@ export async function vendorPostHandover(formData: FormData) {
           type: 'schedule_suggestion',
           title: `${vendorName} delivered your handover`,
           body: `${label ? `${label.slice(0, 100)} — ` : ''}open the supplier to confirm receipt.`,
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -1235,7 +1236,7 @@ export async function vendorPostHandover(formData: FormData) {
 // COUPLE-raised order via the single-winner accept/decline RPCs (which also
 // enforce ownership and, on accept, settle the delta into the budget ledger).
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION: delta_amount_php is a vendor-entered PHP
+// OFF-PLATFORM MONEY: delta_amount_php is a vendor-entered PHP
 // figure (signed: +add-on / −removal). No money moves through Setnayan.
 // ==========================================================================
 
@@ -1344,7 +1345,7 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
           type: 'change_order_proposed',
           title: notice.title,
           body: notice.body,
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -1761,7 +1762,7 @@ export async function vendorAgreeToLock(formData: FormData) {
               type: 'lock_request_agreed',
               title: 'Your date is set',
               body: `That leaves one day everyone you are booking can make, so your date is now ${formatCandidateDate(narrowedDate)}.`,
-              relatedUrl: `/dashboard/${eventId}/vendors`,
+              relatedUrl: routes.dashboard.vendors.index(eventId),
             });
           }
           continue;
@@ -1777,7 +1778,7 @@ export async function vendorAgreeToLock(formData: FormData) {
           body: narrowedDate
             ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. They will send you their payment details next.`
             : `${vendorName} agreed to your booking. They will send you their payment details next.`,
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {
@@ -1903,7 +1904,7 @@ export async function vendorDeclineLock(formData: FormData) {
           body: reason
             ? `${vendorName} said: "${reason}" — you can pick someone else for this.`
             : `${vendorName} turned down this booking. You can pick someone else for this.`,
-          relatedUrl: `/dashboard/${eventId}/vendors`,
+          relatedUrl: routes.dashboard.vendors.index(eventId),
         });
       }
     } catch (e) {
@@ -2038,7 +2039,7 @@ async function answerDeletionRequest(formData: FormData, agree: boolean) {
           body: agree
             ? 'You can remove this event now.'
             : reason ?? 'They did not give a reason.',
-          relatedUrl: '/dashboard',
+          relatedUrl: routes.dashboard.index(),
           // Which event: the link is account-level, so the email is told here.
           eventId,
         });
@@ -2253,7 +2254,7 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
           // out what, which is the shape this repo already fixed once on the
           // Papic studio banner that named no figure.
           body: note ? `${formatPhp(amount)} — ${note}` : formatPhp(amount),
-          relatedUrl: `/dashboard/${eventId}/vendors/${eventVendorId}/workspace?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
         });
       }
     } catch (e) {

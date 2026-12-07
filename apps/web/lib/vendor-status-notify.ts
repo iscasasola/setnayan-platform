@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitAdminNotice, emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 /**
  * Cross-account notification helpers for the vendor VERIFICATION + ACCOUNT
@@ -62,7 +63,7 @@ export async function notifyAdminsApplicationSubmitted(args: {
           type: 'vendor_status_change',
           title: `Verification submitted · ${name}`,
           body: `${name} submitted a verification application${typeLabel}. The 5-business-day review SLA has started — review it in the queue.`,
-          relatedUrl: '/admin/verify',
+          relatedUrl: routes.admin.verify(),
         }),
       ),
     );
@@ -158,17 +159,16 @@ export async function notifyVendorStatusChange(args: {
       body: copy.body,
       /*
         A listing decision sends them to My Shop, where the listing state and
-        its controls actually live. The verification decisions keep
-        `/vendor-dashboard/verify` — which is itself now a redirect to
-        `/vendor-dashboard/profile#docs` (Your details › Your documents, step 5),
-        so the verification ones land on the papers, open.
+        its controls actually live. The verification decisions land straight on
+        Your details › Your documents (`routes.vendorDashboard.verify()`), the
+        papers, open: no hop through the retired `/verify` stub.
       */
       relatedUrl:
         args.decision === 'listed' ||
         args.decision === 'hidden' ||
         args.decision === 'unpublished'
           ? '/vendor-dashboard/shop'
-          : '/vendor-dashboard/verify',
+          : routes.vendorDashboard.verify(),
     });
   } catch (e) {
     console.error('[vendor-status] vendor status-change notify failed:', e);

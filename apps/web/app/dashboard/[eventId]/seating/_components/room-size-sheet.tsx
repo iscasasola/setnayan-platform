@@ -23,8 +23,17 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
  * the house form-dropdown frame (`FORM_PICK_CLASS`) — a bare PickMenu is white-on-white with no edge in light mode.
  */
 
-/** The walkway's range and step, in metres — the shipped − / + (0.6 single file … 2.0). */
-export const WALKWAY_MIN_M = 0.6;
+/** The walkway's range and step, in metres. 🪑 The narrowest is 0.1 m (owner, 6 Dec 2026: *"gap of chairs can be
+ *  minimal because the chairs go in"*, then *".1m because this is still just an estimate. chairs are usually half way in
+ *  when people are seated not all the way out"*) — the plan is an estimate, so a tenth of a metre is as fine as it goes.
+ *  It opens at the minimum (`WALKWAY_DEFAULT_M`). */
+export const WALKWAY_MIN_M = 0.1;
+/** 🪑 Where the gap starts: as small as it goes (owner, 6 Dec 2026: *"let us just set the gaps to almost 0.05m for
+ *  tables"*, then *"okay 0.1m"*). Every plan opens here; the presets and − / + widen it. */
+export const WALKWAY_DEFAULT_M = WALKWAY_MIN_M;
+/** 🪑 The clear space between a table and a ROOM PART (0.05 m, owner 6 Dec 2026). It lives in `lib/seating` beside the
+ *  oracle, so Auto arrange (`solveAutoLayout`) keeps the same gap as a hand drop; re-exported here for the editor. */
+export { PART_TABLE_GAP_M } from '@/lib/seating';
 export const WALKWAY_MAX_M = 2.0;
 const WALKWAY_STEP_M = 0.1;
 /** The room's typed range, in metres — the shipped inputs' bounds. */
@@ -33,16 +42,22 @@ const ROOM_MAX_M = 500;
 
 /** The walkway's name and what it means, in the drawing's words. */
 export function walkwayWords(m: number): { name: string; note: string } {
+  if (m < 0.6) return { name: 'Chairs in', note: 'Chairs tuck under the tables — guests step around, staff go another way.' };
   if (m <= 0.6) return { name: 'Tight', note: 'Single file — staff can’t pass with trays.' };
   if (m < 0.95) return { name: 'Service', note: 'Room for staff with trays.' };
   if (m < 1.5) return { name: 'Comfortable', note: 'Easy for guests and staff.' };
   return { name: 'Roomy', note: 'Gowns pass easily.' };
 }
 
-/** One step of the walkway, kept to the range and to one decimal. */
+/** One step of the walkway, kept to the range: tenths of a metre. */
 export function stepWalkway(m: number, dir: -1 | 1): number {
   const next = Math.round((m + dir * WALKWAY_STEP_M) * 10) / 10;
   return Math.min(WALKWAY_MAX_M, Math.max(WALKWAY_MIN_M, next));
+}
+
+/** A walkway in metres as words show it: to a tenth, the plan's precision. */
+export function walkwayMetres(m: number): string {
+  return m.toFixed(1);
 }
 
 /** A typed size the room can take, or null (empty, not a number, out of range). */
@@ -157,20 +172,20 @@ export function RoomSizeSheet({
           </p>
         ) : null}
 
-        <p className={caption}>Walkway between tables</p>
+        <p className={caption}>Gap between chairs</p>
         <FormRows data="seat-room-walkway">
-          <FormRow name={words.name} line={words.note} data="walkway" attrs={{ 'data-walkway-m': walk.toFixed(1) }}>
+          <FormRow name={words.name} line={words.note} data="walkway" attrs={{ 'data-walkway-m': walkwayMetres(walk) }}>
             <span className="inline-flex flex-none items-center gap-2">
               <Counter
-                label="Walkway between tables, in metres"
+                label="Gap between chairs, in metres"
                 data="walkway"
                 value={walk}
                 onLess={() => setWalk((m) => stepWalkway(m, -1))}
                 onMore={() => setWalk((m) => stepWalkway(m, 1))}
                 lessDisabled={walk <= WALKWAY_MIN_M}
                 moreDisabled={walk >= WALKWAY_MAX_M}
-                lessLabel={walk <= WALKWAY_MIN_M ? `Already the narrowest (${WALKWAY_MIN_M.toFixed(1)} m)` : 'Narrower walkway'}
-                moreLabel={walk >= WALKWAY_MAX_M ? `Already the widest (${WALKWAY_MAX_M.toFixed(1)} m)` : 'Wider walkway'}
+                lessLabel={walk <= WALKWAY_MIN_M ? `Already the smallest (${walkwayMetres(WALKWAY_MIN_M)} m)` : 'Smaller gap'}
+                moreLabel={walk >= WALKWAY_MAX_M ? `Already the biggest (${WALKWAY_MAX_M.toFixed(1)} m)` : 'Bigger gap'}
               />
               <span aria-hidden className="text-sn-md font-semibold text-ink/70">m</span>
             </span>

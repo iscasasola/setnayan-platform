@@ -9,6 +9,8 @@ import { Wordmark } from './brand-marks';
 import { Celebrate } from './celebrate';
 import { freeBandFrom, ringFor, ringWhileUnlit, skipEnds, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
 import { markSpotlightLaterThisVisit } from '@/lib/spotlight-later';
+import { FIRST_RUN_TOUR_KEY } from '@/lib/first-run-steps';
+import { sendFirstRunStep } from './first-run-beacon';
 
 /**
  * 🔦 THE SPOTLIGHT TOUR — the approved look, copied from the corpus sample
@@ -309,10 +311,15 @@ export function SpotlightTour({
     return () => document.documentElement.removeAttribute('data-tour-running');
   }, [lit]);
 
+  /* 👣 First-run step record (lib/first-run-steps.ts): the host tour's first run only — each step lit, then Done or
+     Skip. Fire-and-forget beacons; the tour never waits for one. */
+  const recordsFirstRun = record && tourKey === FIRST_RUN_TOUR_KEY;
+  const skippedRef = useRef(false);
   const finish = useCallback(() => {
     setBox(null);
     setDone(true);
     writeProgress(tourKey, null);
+    if (recordsFirstRun && !skippedRef.current) sendFirstRunStep({ step: 'spotlight_done' });
     if (record && !untilTicked) {
       /* 📵 The tour is already ending: a record that could not be written (no signal, a 5xx) must not take
          the page with it. It is simply offered once more on the next visit. */
@@ -325,6 +332,10 @@ export function SpotlightTour({
      closes. The one exception is the tick-box card (owner 12 Nov, "shows until ticked"): it is the only place the tour
      can be ticked away, so Skip still leads there (`skipEnds`, lib/spotlight-geometry.ts). */
   const skip = useCallback(() => {
+    if (recordsFirstRun) {
+      skippedRef.current = true;
+      sendFirstRunStep({ step: 'spotlight_skipped' });
+    }
     if (skipEnds(untilTicked) === 'card') {
       finish();
       return;
@@ -333,7 +344,7 @@ export function SpotlightTour({
     writeProgress(tourKey, null);
     if (record) completeAction(tourKey).catch(() => {});
     onClose();
-  }, [completeAction, finish, onClose, record, tourKey, untilTicked]);
+  }, [completeAction, finish, onClose, record, tourKey, untilTicked, recordsFirstRun]);
 
   /** The last card's button (and Escape on it): a ticked box records the tour; an unticked one waits for next visit. */
   const closeDone = useCallback(() => {
@@ -518,6 +529,9 @@ export function SpotlightTour({
   // A newly lit step: the tip pops in, focus moves to Next, the hand glides in and taps.
   const boxRef = useRef(box);
   boxRef.current = box;
+  useEffect(() => {
+    if (recordsFirstRun && litFor >= 0) sendFirstRunStep({ step: 'spotlight_step', detail: litFor + 1 });
+  }, [recordsFirstRun, litFor]);
   useEffect(() => {
     const box = boxRef.current;
     if (litFor < 0 || !box) return;

@@ -17,6 +17,7 @@
 import { dayMonth, formatLongTimestamp } from './format-date';
 import { formatCount } from './format-number';
 import { manilaDayOf } from './not-available';
+import { routes } from '@/lib/routes';
 
 export type BookingFeeDisputeStatus = 'auto_accepted' | 'under_review' | 'accepted' | 'rejected';
 
@@ -106,7 +107,7 @@ export function disputeOpenedAdminNotice(shopName: string | null): { title: stri
   return {
     title: `${who} disputed a booking fee`,
     body: 'This is not their first dispute, so it waits for review. The receipts are on the disputes page.',
-    relatedUrl: '/admin/disputes#fee-disputes',
+    relatedUrl: `${routes.admin.disputes()}#fee-disputes`,
   };
 }
 

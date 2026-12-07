@@ -59,7 +59,7 @@ async function newWorld(opts: { thread?: boolean } = {}): Promise<World> {
   const eventId = (
     await db.query<{ event_id: string }>(
       `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision)
-       VALUES ('A celebration', 'birthday', DATE '2026-12-12', 'day') RETURNING event_id`,
+       VALUES ('A celebration', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60, 'day') RETURNING event_id`,
     )
   ).rows[0]!.event_id;
   await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'couple')`, [eventId, host]);
@@ -84,6 +84,11 @@ async function newWorld(opts: { thread?: boolean } = {}): Promise<World> {
 }
 
 type Line = { body: string; created_at: string };
+/** The event's own day as `YYYY-MM-DD` — schedule times are built on it, so they float with the event. */
+async function eventDay(w: World): Promise<string> {
+  return (await db.query<{ d: string }>(`SELECT event_date::text AS d FROM public.events WHERE event_id = $1`, [w.eventId])).rows[0]!.d;
+}
+
 async function systemLines(w: World): Promise<Line[]> {
   if (!w.threadId) return [];
   return (
@@ -170,16 +175,17 @@ test('3 · a review already posted is never asked for again', async () => {
 
 test('4 · the first crew named posts one line; an unnamed task and a hand-added supplier post none', async () => {
   const w = await newWorld();
+  const day = await eventDay(w);
   const chapter = (
     await db.query<{ block_id: string }>(
-      `INSERT INTO public.event_schedule_blocks (event_id, label, start_at) VALUES ($1,'Reception','2026-12-12T18:00:00Z') RETURNING block_id`,
+      `INSERT INTO public.event_schedule_blocks (event_id, label, start_at) VALUES ($1,'Reception','${day}T18:00:00Z') RETURNING block_id`,
       [w.eventId],
     )
   ).rows[0]!.block_id;
   const moment = (
     await db.query<{ block_id: string }>(
       `INSERT INTO public.event_schedule_blocks (event_id, label, start_at, end_at, parent_block_id)
-       VALUES ($1,'Setup','2026-12-12T13:00:00Z','2026-12-12T15:00:00Z',$2) RETURNING block_id`,
+       VALUES ($1,'Setup','${day}T13:00:00Z','${day}T15:00:00Z',$2) RETURNING block_id`,
       [w.eventId, chapter],
     )
   ).rows[0]!.block_id;
@@ -202,9 +208,9 @@ test('4 · the first crew named posts one line; an unnamed task and a hand-added
   await task({ block_id: moment, vendor_id: byHand, crew: 'Kitchen', what: 'Cooks' });
   assert.equal((await bodies(w)).filter(dayCrewFromLine).length, 0);
 
-  await task({ block_id: moment, vendor_id: w.booking, crew: 'Jun Reyes', what: 'Lights tech', call_at: '2026-12-12T12:00:00Z' });
+  await task({ block_id: moment, vendor_id: w.booking, crew: 'Jun Reyes', what: 'Lights tech', call_at: `${day}T12:00:00Z` });
   await task({ block_id: moment, vendor_id: w.booking, crew: 'Paolo Cruz', what: 'Sound engineer' });
-  await task({ block_id: moment, vendor_id: w.booking, crew: 'jun reyes', what: 'Rigger', call_at: '2026-12-12T12:30:00Z' });
+  await task({ block_id: moment, vendor_id: w.booking, crew: 'jun reyes', what: 'Rigger', call_at: `${day}T12:30:00Z` });
   const all = await bodies(w);
   assert.equal(all.filter((x) => x === DAY_CREW_LINE).length, 1, 'said once, however many crews are named');
   assert.equal(streamLineKind(DAY_CREW_LINE), 'crew');
@@ -226,8 +232,8 @@ test('4 · the first crew named posts one line; an unnamed task and a hand-added
       ['Paolo Cruz', ['Sound engineer']],
     ],
   );
-  assert.equal(Date.parse(crew.firstArrival!), Date.parse('2026-12-12T12:00:00Z'));
-  assert.equal(Date.parse(crew.members[1]!.arriveAt!), Date.parse('2026-12-12T13:00:00Z'), 'no call time of their own → they arrive with the moment');
+  assert.equal(Date.parse(crew.firstArrival!), Date.parse(`${day}T12:00:00Z`));
+  assert.equal(Date.parse(crew.members[1]!.arriveAt!), Date.parse(`${day}T13:00:00Z`), 'no call time of their own → they arrive with the moment');
 });
 
 test('5 · a confirmed payment’s line finds its own row — the receipt’s figures are the rows’', async () => {
@@ -281,12 +287,13 @@ test('5 · a confirmed payment’s line finds its own row — the receipt’s fi
 
 test('6 · with no conversation to say it in, the delivery, the confirmation and the schedule still land', async () => {
   const w = await newWorld({ thread: false });
+  const day = await eventDay(w);
   const h = await deliver(w, 'note', 'Thank you');
   await confirm(h);
   const status = (await db.query<{ status: string }>(`SELECT status FROM public.booking_handovers WHERE handover_id = $1`, [h])).rows[0]!.status;
   assert.equal(status, 'acknowledged');
   const block = (
-    await db.query<{ block_id: string }>(`INSERT INTO public.event_schedule_blocks (event_id, label, start_at) VALUES ($1,'Day','2026-12-12T10:00:00Z') RETURNING block_id`, [w.eventId])
+    await db.query<{ block_id: string }>(`INSERT INTO public.event_schedule_blocks (event_id, label, start_at) VALUES ($1,'Day','${day}T10:00:00Z') RETURNING block_id`, [w.eventId])
   ).rows[0]!.block_id;
   await db.query(`INSERT INTO public.event_schedule_tasks (block_id, vendor_id, crew, what) VALUES ($1,$2,'Team A','Setup')`, [block, w.booking]);
   const n = (await db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM public.event_schedule_tasks WHERE vendor_id = $1`, [w.booking])).rows[0]!.n;

@@ -3355,14 +3355,15 @@ export async function SiteBody({
               formalName={placeCardName(guest, eventNameStyle)}
               nameStyle={hubElementInlineStyle(heroCanvas.elements?.names)}
             />
-            {/* 🧭 "See the venue map →" — the walk from the door to this table (`/find-my-table`). It lived only on
+            {/* 🧭 "See the venue map →" — the walk from the door to this table (`/find-seat`; the old `/find-my-table` forwards
+                there, owner 6 Dec). It lived only on
                 `/[slug]/hub`'s seat tile; one bar per stage (20 Nov 2026) took that screen away, so the door moves
                 here, beside the same table, rather than leaving the map unreachable. Not on the Maker's canvas, and
                 only behind the seat rule (`seatPassActive` — `guestsMaySeeSeatsFor`), never a door to a "not yet" page. */}
             {isEditorCanvas || !seatPassActive ? null : (
               <p className="mt-2 text-center">
                 <Link
-                  href={`${publicEventPath(event.slug)}/find-my-table`}
+                  href={`${publicEventPath(event.slug)}/find-seat`}
                   className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-ink/80 underline decoration-ink/30 underline-offset-4 hover:text-ink"
                 >
                   See the venue map
@@ -3866,6 +3867,7 @@ export async function SiteBody({
                   eventName={event.display_name}
                   eventId={event.event_id}
                   uploadOwner={papicGuest.uploadOwner}
+                  shareChoice={papicGuest.shareChoice}
                   initialRemaining={papicGuest.initialRemaining}
                   remainingUnread={papicGuest.remainingUnread === true}
                   total={papicGuest.total}

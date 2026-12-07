@@ -247,7 +247,7 @@ test('no address that needs internet is a page the guest’s saved copy keeps �
 test('the guard is mounted on the guest Event Hub and on the couple’s offline pages — never in the dashboard layout', () => {
   const app = path.join(import.meta.dirname, '..', 'app');
   const read = (p: string) => readFileSync(path.join(app, p), 'utf8');
-  for (const p of ['[slug]/layout.tsx', 'dashboard/[eventId]/page.tsx', 'dashboard/[eventId]/schedule/layout.tsx', 'dashboard/[eventId]/guests/checkin/page.tsx']) {
+  for (const p of ['[slug]/layout.tsx', 'dashboard/[eventId]/page.tsx', 'dashboard/[eventId]/schedule/layout.tsx', 'dashboard/[eventId]/guests/checkin/page.tsx', 'vendor-dashboard/on-the-day/live/[eventId]/page.tsx']) {
     assert.match(read(p), /<NeedsInternetGuard \/>/, `${p} does not mount the guard`);
   }
   // The Maker draws schedule/page.tsx whole and loads the dashboard layouts: the guard stays out of all three.

@@ -45,6 +45,8 @@ import {
 } from '@/lib/event-needs';
 import { SIMPLE_NEEDS_FIELD, SIMPLE_SETUP_FIELD } from './simple-setup-field';
 import { SimpleSuppliersOnContext } from './papic-step-fields';
+import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
+import { firstRunScreen } from '@/lib/first-run-steps';
 
 type Props = {
   /** NULL = the type is not admitted to the engine: the form is yesterday's, unpaced. */
@@ -66,6 +68,8 @@ export function SimpleSetupFlow({ view, steps, start, finish, label = 'event', m
   if (!view) {
     return (
       <>
+        {/* 👣 First-run step record (lib/first-run-steps.ts): the one-form flow is one screen. */}
+        <FirstRunStepSeen step="wizard" detail={firstRunScreen('simple_event', 'form')} eventType="simple_event" />
         {start}
         {finish}
       </>
@@ -113,8 +117,12 @@ function Paced({ view, steps, finish, label, marketplace, dateExempt = false }: 
     setStep((s) => Math.min(last, s + 1));
   }
 
+  // 👣 First-run step record (lib/first-run-steps.ts): each paced screen as it is reached.
+  const screenId = step === 0 ? 'needs' : card ?? 'finish';
+
   return (
     <>
+      <FirstRunStepSeen step="wizard" detail={firstRunScreen(view.eventType, screenId)} eventType={view.eventType} />
       <input type="hidden" name={SIMPLE_SETUP_FIELD} value={JSON.stringify(posted)} />
       <input type="hidden" name={SIMPLE_NEEDS_FIELD} value={JSON.stringify(needs)} />
       <div

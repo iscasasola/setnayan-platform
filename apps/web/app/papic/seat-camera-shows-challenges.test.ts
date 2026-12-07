@@ -26,7 +26,7 @@ import type { GuestMissionRow } from '@/lib/papic-missions';
   const Mod = require('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
-    if (request === 'server-only' || request === 'client-only') return {};
+    if (request === 'server-only' || request === 'client-only' || request.endsWith('.css')) return {};
     return load.call(this, request, ...rest);
   };
 }
@@ -131,7 +131,7 @@ test('2 · the camera in seat mode draws the challenge pill from the board its p
   };
   const withBoard = renderToStaticMarkup(React.createElement(PapicGuestCapture, { ...props, seatChallenges: board } as never));
   assert.match(withBoard, /data-camera-challenge/, 'the seat camera drew no challenge pill while its event has one');
-  assert.match(withBoard, /Challenges · 1/);
+  assert.match(withBoard, /Challenges · <b>1 left<\/b>/);
   const none = renderToStaticMarkup(React.createElement(PapicGuestCapture, { ...props, seatChallenges: null } as never));
   assert.doesNotMatch(none, /data-camera-challenge/, 'a board that could not be read drew a pill');
 });

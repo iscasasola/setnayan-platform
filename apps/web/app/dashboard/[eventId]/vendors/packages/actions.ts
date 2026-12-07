@@ -42,6 +42,7 @@ import {
 } from '@/lib/vendor-packages';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { demoBookingRefusal } from '@/lib/demo-scope';
+import { routes } from '@/lib/routes';
 
 /**
  * Vendor package server actions (owner directive 2026-05-22) — cascade-
@@ -281,8 +282,8 @@ export async function lockPackage(
   //   1. SAME VENDOR ONLY. The catalogue query is scoped to this package's
   //      vendor_profile_id, so credit can never be spent against a different
   //      vendor's service — that would be Setnayan moving money between two
-  //      businesses, which this model explicitly does not do (0% commission,
-  //      vendors settle off-platform).
+  //      businesses, which this model explicitly does not do (vendors settle
+  //      off-platform).
   //   2. THE PRICE COMES FROM THE DB. The client sends service ids and
   //      quantities only. `credit_price_centavos` is the vendor's COMMITTED
   //      price; NULL means not purchasable with credit, and the engine then
@@ -682,7 +683,7 @@ export async function lockPackage(
           type: 'lock_request_received',
           title: `${who} ${agree(who, 'wants', 'want')} to book your ${pkg.package_name}`,
           body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
-          relatedUrl: '/vendor-dashboard',
+          relatedUrl: routes.vendorDashboard.index(),
           eventId,
         });
       }

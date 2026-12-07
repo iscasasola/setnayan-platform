@@ -29,8 +29,10 @@ import {
   seatGlide,
   shortestTurn,
   takeSeatGlide,
+  topPoseOnPlan,
   topViewDistance,
   type GlideLayer,
+  type GlidePlanBox,
 } from '@/lib/seat-plan-glide';
 
 const RISE_GROUPS: [Set<THREE.Group>, Set<THREE.Group>, Set<THREE.Group>, Set<THREE.Group>] = [new Set(), new Set(), new Set(), new Set()];
@@ -69,6 +71,7 @@ function poseOf(position: THREE.Vector3, target: THREE.Vector3): GlidePose {
  */
 export function RoomGlide({
   room,
+  planBox,
   reduced,
   glidingRef,
   rest,
@@ -77,6 +80,9 @@ export function RoomGlide({
   roomBox = '[data-seat-room-wall]',
 }: {
   room: { w: number; d: number };
+  /** Where the 2D plan's room box stands in this 3D world, when it is not the whole room centred (a grown free board,
+   *  `freeBoard3D`). Absent = the room itself, centred. */
+  planBox?: GlidePlanBox;
   reduced: boolean;
   glidingRef: { current: boolean };
   /** Where the camera rests at the end of the glide in, for a view `aspect` (width / height) wide. It looks at (0, 0.5, 0). */
@@ -103,8 +109,8 @@ export function RoomGlide({
     camMs: number;
   } | null>(null);
   const dark = useRef<THREE.Color | null>(null);
-  const live = useRef({ rest, restTarget, room, reduced, size, controls });
-  live.current = { rest, restTarget, room, reduced, size, controls };
+  const live = useRef({ rest, restTarget, room, planBox, reduced, size, controls });
+  live.current = { rest, restTarget, room, planBox, reduced, size, controls };
 
   const wrapper = useCallback(() => gl.domElement.closest(`[${layerAttr}]`) as HTMLElement | null, [gl, layerAttr]);
   const cream = useCallback(() => {
@@ -119,22 +125,17 @@ export function RoomGlide({
   const backdrop = useCallback(() => (scene.background instanceof THREE.Color ? scene.background : null), [scene]);
   /* 📐 The top view lands ON the 2D plan's room box, measured on screen (owner walk, 4 Dec: a fitted guess drew the room
      ~25 % bigger than the plan, so the cross-fade jumped). Its width gives the scale, its centre the offset — so the
-     2D plan's own zoom and pan are matched too. With no box on screen, the room is fitted to the canvas. */
+     2D plan's own zoom and pan are matched too. With no box on screen, the room is fitted to the canvas.
+     🧭 On a grown free board the 2D box is only part of the 3D room, off its centre: the scale and the pan are read
+     against that box (`planBox`, `topPoseOnPlan`), never the grown room, or the top view lands small and shifted. */
   const topPose = useCallback((): GlidePose => {
-    const { room: r, size: sz } = live.current;
+    const { room: r, planBox: pb, size: sz } = live.current;
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 42;
-    const tanHalf = Math.tan((fov * Math.PI) / 360);
     const w = wrapper();
     const box = (w?.parentElement ?? document).querySelector(roomBox);
-    const c = gl.domElement.getBoundingClientRect();
-    if (box && c.height > 0) {
-      const b = box.getBoundingClientRect();
-      const px = b.width / r.w;
-      if (px > 0.5 && b.height > 0) {
-        const dx = b.left + b.width / 2 - (c.left + c.width / 2);
-        const dy = b.top + b.height / 2 - (c.top + c.height / 2);
-        return { az: 0, pol: 0, dist: c.height / 2 / px / tanHalf, target: new THREE.Vector3(-dx / px, 0, -dy / px) };
-      }
+    if (box) {
+      const onPlan = topPoseOnPlan(box.getBoundingClientRect(), gl.domElement.getBoundingClientRect(), pb ?? { w: r.w, d: r.d, centre: { x: 0, z: 0 } }, fov);
+      if (onPlan) return { az: 0, pol: 0, dist: onPlan.dist, target: new THREE.Vector3(onPlan.target.x, 0, onPlan.target.z) };
     }
     return { az: 0, pol: 0, dist: topViewDistance(r, sz.width, sz.height, fov), target: new THREE.Vector3(0, 0, 0) };
   }, [camera, gl, wrapper, roomBox]);

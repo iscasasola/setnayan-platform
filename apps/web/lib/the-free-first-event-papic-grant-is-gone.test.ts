@@ -48,13 +48,12 @@ const rel = (file: string) => relative(WEB, file).split('\\').join('/');
 /**
  * ⏳ HELD BY OTHER SESSIONS — the only files allowed to still name the old
  * condition, until their own PRs land. This list may only shrink.
- *   · `app/(shell)/pricing/page.tsx`, `app/(shell)/pricing/plan/_plan-steps.ts` — the L9 public-pages session.
+ *   · `app/(shell)/pricing/page.tsx` — the L9 public-pages session.
  *   · `lib/llms-txt.ts` — PR #8423.
  *   · `lib/papic-free-credit-promise.ts` — the deprecated constant those two import.
  */
 const HELD_ELSEWHERE = new Set([
   'app/(shell)/pricing/page.tsx',
-  'app/(shell)/pricing/plan/_plan-steps.ts',
   'lib/llms-txt.ts',
   'lib/papic-free-credit-promise.ts',
 ]);

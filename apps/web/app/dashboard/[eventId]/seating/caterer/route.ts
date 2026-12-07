@@ -2,7 +2,7 @@ import { bytesStream } from '@/lib/stream-file';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { guestListNotGivenResponse, guestListUnreadResponse } from '@/lib/guest-list-unread-response';
-import { GUEST_NAMES_NOT_GIVEN, NOT_GIVEN_HERE, guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { GUEST_NAMES_NOT_GIVEN, NOT_GIVEN_HERE, SEAT_PLAN_NOT_GIVEN, SEATS_NOT_GIVEN_HERE, guestNamesWithheld, seatPlanWithheld } from '@/lib/guest-names-not-given';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { fetchGuestsByEventMeasured, guestDisplayName, MEAL_LABELS, type GuestRow, type MealPreference } from '@/lib/guests';
 import { fetchAssignments, fetchTables } from '@/lib/seating';
@@ -62,20 +62,25 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     .maybeSingle();
   if (!event) return new NextResponse('Event not found', { status: 404 });
 
-  const [tablesRead, assignments, guestsRead, nameGroups, viewer] = await Promise.all([
+  const [tablesRead, assignmentsRead, guestsRead, nameGroups, viewer] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     fetchGuestsByEventMeasured(supabase, eventId),
     readTableNameGroups(supabase, eventId),
     fetchEventViewer(supabase, eventId, user.id),
   ]);
-  // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
-  const tables = withDisplayNames(tablesRead, shownNamesFrom(nameGroups, tablesRead, assignments));
   // 🔌 A refused guest read is never a caterer's sheet of 0 guests (audit #14).
   if (!guestsRead.measured) return guestListUnreadResponse();
   // 🙈 A helper the host did not give the guest list: no guest is counted or named, and every part of the sheet says why.
   const withheld = guestNamesWithheld(viewer);
   const guests: GuestRow[] = withheld ? [] : guestsRead.rows;
+  // 🪑 A helper given the guest list but not the seat plan: their table and seat reads are refused as zero rows, which
+  // put every guest under "Not seated yet". No table is read off what is left, and the sheet says why instead.
+  const seatsWithheld = seatPlanWithheld(viewer);
+  const assignments = seatsWithheld ? [] : assignmentsRead;
+  const tablesSeen = seatsWithheld ? [] : tablesRead;
+  // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
+  const tables = withDisplayNames(tablesSeen, shownNamesFrom(nameGroups, tablesSeen, assignments));
 
   // The caterer counts ATTENDING guests only; unseated attendees still eat, so
   // they land in an explicit "Not seated yet" bucket rather than vanishing.
@@ -101,7 +106,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const tid = tableOfGuest.get(guestId);
     return tid ? unitKeyOfTable.get(tid) ?? UNSEATED : UNSEATED;
   };
-  const labelOfUnit = (key: string) => (key === UNSEATED ? 'Not seated yet' : unitLabelByKey.get(key) ?? 'Table');
+  const labelOfUnit = (key: string) => (key === UNSEATED ? (seatsWithheld ? SEATS_NOT_GIVEN_HERE : 'Not seated yet') : unitLabelByKey.get(key) ?? 'Table');
+  /** "Per table" with nothing in it: why. */
+  const noTablesWords = withheld ? NOT_GIVEN_HERE : seatsWithheld ? SEATS_NOT_GIVEN_HERE : 'No one seated yet.';
 
   const mealOf = (m: string | null): string => MEAL_LABELS[(m ?? 'no_preference') as MealPreference] ?? 'No preference';
 
@@ -156,7 +163,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       subtitle: [event.display_name || 'Wedding', dateLabel].filter(Boolean).join(' · '),
       summary: withheld
         ? GUEST_NAMES_NOT_GIVEN
-        : `${formatCount(attending.length)} confirmed${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative (pending replies)` : ''} · meal counts are confirmed guests only`,
+        : `${formatCount(attending.length)} confirmed${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative (pending replies)` : ''} · meal counts are confirmed guests only${seatsWithheld ? ` · ${SEAT_PLAN_NOT_GIVEN}` : ''}`,
       sections: [
         {
           heading: 'Totals',
@@ -174,26 +181,39 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
             { label: 'Guests', width: 0.12, align: 'center' },
             { label: 'Meals', width: 0.62, wrap: true },
           ],
-          rows: unitKeysPdf
-            .map((key) => ({ key, members: attending.filter((g) => unitOf(g.guest_id) === key) }))
-            .filter((u) => u.members.length > 0)
-            .map((u) => ({
-              cells: [labelOfUnit(u.key), String(u.members.length), countMeals(u.members).map(([meal, n]) => `${n}× ${meal}`).join(' · ')],
-            })),
-          empty: withheld ? NOT_GIVEN_HERE : 'No one seated yet.',
+          rows: seatsWithheld
+            ? []
+            : unitKeysPdf
+                .map((key) => ({ key, members: attending.filter((g) => unitOf(g.guest_id) === key) }))
+                .filter((u) => u.members.length > 0)
+                .map((u) => ({
+                  cells: [labelOfUnit(u.key), String(u.members.length), countMeals(u.members).map(([meal, n]) => `${n}× ${meal}`).join(' · ')],
+                })),
+          empty: noTablesWords,
         },
-        {
-          heading: 'All dietary restrictions',
-          columns: [
-            { label: 'Guest', width: 0.32 },
-            { label: 'Table', width: 0.2 },
-            { label: 'Restriction', width: 0.48, wrap: true },
-          ],
-          rows: attending
-            .filter((g) => g.dietary_restrictions)
-            .map((g) => ({ cells: [guestDisplayName(g), labelOfUnit(unitOf(g.guest_id)), g.dietary_restrictions!] })),
-          empty: withheld ? NOT_GIVEN_HERE : 'None recorded.',
-        },
+        // 🪑 Without the seat plan the list has no Table column — never a column of "Not seated yet".
+        seatsWithheld
+          ? {
+              heading: 'All dietary restrictions',
+              columns: [
+                { label: 'Guest', width: 0.4 },
+                { label: 'Restriction', width: 0.6, wrap: true },
+              ],
+              rows: attending.filter((g) => g.dietary_restrictions).map((g) => ({ cells: [guestDisplayName(g), g.dietary_restrictions!] })),
+              empty: withheld ? NOT_GIVEN_HERE : 'None recorded.',
+            }
+          : {
+              heading: 'All dietary restrictions',
+              columns: [
+                { label: 'Guest', width: 0.32 },
+                { label: 'Table', width: 0.2 },
+                { label: 'Restriction', width: 0.48, wrap: true },
+              ],
+              rows: attending
+                .filter((g) => g.dietary_restrictions)
+                .map((g) => ({ cells: [guestDisplayName(g), labelOfUnit(unitOf(g.guest_id)), g.dietary_restrictions!] })),
+              empty: withheld ? NOT_GIVEN_HERE : 'None recorded.',
+            },
       ],
     });
     if (format === 'preview') {
@@ -231,7 +251,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
 
   // Per-unit breakdown: meal counts + dietary notes per table.
   const unitKeys = [...new Set([...tables.map((t) => t.link_group_id ?? t.table_id), UNSEATED])];
-  const unitSections = unitKeys
+  const unitSections = (seatsWithheld ? [] : unitKeys)
     .map((key) => {
       const members = attending.filter((g) => unitOf(g.guest_id) === key);
       if (members.length === 0) return '';
@@ -258,7 +278,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     .filter((g) => g.dietary_restrictions)
     .map(
       (g) =>
-        `<li><strong>${esc(guestDisplayName(g))}</strong> (${esc(labelOfUnit(unitOf(g.guest_id)))}) — ${esc(
+        `<li><strong>${esc(guestDisplayName(g))}</strong>${seatsWithheld ? '' : ` (${esc(labelOfUnit(unitOf(g.guest_id)))})`} — ${esc(
           g.dietary_restrictions!,
         )}</li>`,
     )
@@ -316,11 +336,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     <h1>Caterer meal counts</h1>
     <p class="sub">${esc(event.display_name || 'Wedding')}${dateStr ? ` · ${esc(dateStr)}` : ''} · ${
       withheld ? `<span data-names-not-given="">${esc(GUEST_NAMES_NOT_GIVEN)}</span>` : `${formatCount(attending.length)} confirmed${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative` : ''}`
-    }</p>
+    }${seatsWithheld && !withheld ? ` · <span data-seat-plan-not-given="">${esc(SEAT_PLAN_NOT_GIVEN)}</span>` : ''}</p>
     <h2>Totals</h2>
     <table><tbody>${totalRows || `<tr><td class="meal">${withheld ? esc(NOT_GIVEN_HERE) : 'No attending guests yet.'}</td></tr>`}</tbody></table>
     <h2>Per table</h2>
-    ${unitSections || `<p class="muted">${withheld ? esc(NOT_GIVEN_HERE) : 'No one seated yet.'}</p>`}
+    ${unitSections || `<p class="muted">${esc(noTablesWords)}</p>`}
     <h2>All dietary restrictions</h2>
     ${allDiets ? `<ul class="all">${allDiets}</ul>` : `<p class="muted">${withheld ? esc(NOT_GIVEN_HERE) : 'None recorded.'}</p>`}
   </section></div>

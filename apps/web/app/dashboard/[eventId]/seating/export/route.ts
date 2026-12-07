@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveEventQrLook } from '@/lib/qr-look.server';
 import { guestListUnreadResponse } from '@/lib/guest-list-unread-response';
+import { guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { fetchGuestsByEventMeasured, guestPrintName } from '@/lib/guests';
 import { fetchAssignments, fetchBooths, fetchFloorPlan, fetchSigns, fetchTables } from '@/lib/seating';
 import { withDisplayNames } from '@/lib/table-auto-name';
@@ -56,7 +58,7 @@ export async function GET(
   // 🪑 The A3 seat plan (owner 2026-10-01): the SAME layout as the 2D and 3D
   // plan — every placed element (booths and signs included), every table with
   // its chairs, who sits where, and who still needs a seat.
-  const [tablesRead, assignments, nameGroups, guestsRead, floorPlan, booths, signs, roleSet] = await Promise.all([
+  const [tablesRead, assignments, nameGroups, guestsRead, floorPlan, booths, signs, roleSet, viewer] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     readTableNameGroups(supabase, eventId),
@@ -65,12 +67,18 @@ export async function GET(
     fetchBooths(supabase, eventId, { brandedReader: createAdminClient() }),
     fetchSigns(supabase, eventId),
     resolveRoleSetForEvent(eventId),
+    fetchEventViewer(supabase, eventId, user.id),
   ]);
   // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
   const tables = withDisplayNames(tablesRead, shownNamesFrom(nameGroups, tablesRead, assignments));
   // 🔌 A refused guest read is never a seat plan of empty tables (audit #14).
   if (!guestsRead.measured) return guestListUnreadResponse();
-  const guests = guestsRead.rows;
+  // 🙈 A helper the hosts gave the seat plan but not the guest list (`guestNamesWithheld`, the Seat plan page's own
+  // question): their guest read is refused as ZERO ROWS, so the sheet printed every chair "open", "0 seated" and an
+  // empty legend — a wedding nobody was seated at. The room and the tables still print; no name does, and the sheet
+  // says why (`namesWithheld`, lib/seating-pdf.ts).
+  const withheld = guestNamesWithheld(viewer);
+  const guests = withheld ? [] : guestsRead.rows;
 
   const pdfGuests: SeatingPdfGuest[] = guests.map((g) => ({
     guest_id: g.guest_id,
@@ -145,6 +153,7 @@ export async function GET(
     coupleRoles: roleSet.coupleRoles,
     palette: flatHexPalette,
     logoPng,
+    namesWithheld: withheld,
     // The Event Hub code in the event's look (lib/qr-look.ts), like every print.
     qrLook: await resolveEventQrLook(createAdminClient(), eventId, event),
   });

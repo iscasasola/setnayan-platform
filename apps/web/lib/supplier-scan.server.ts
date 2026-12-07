@@ -128,6 +128,12 @@ export type GuestScanNumber = {
   at: string;
   /** Ordered → Received: 'ordered' (being prepared) · 'ready' (claim it now) · 'received'. Souvenirs are received. */
   state: 'ordered' | 'ready' | 'received';
+  /** The service scanned (`vendor_coverages.id`) — the claim stub this number belongs to. Null on an old desk row. */
+  coverageId: string | null;
+  /** The scanner's mode when it was scanned (a souvenir desk row reads 'once'). */
+  mode: string;
+  /** When an Ordered → Received item was handed over; null otherwise. */
+  receivedAt: string | null;
 };
 
 /**
@@ -141,7 +147,7 @@ export async function readGuestScanNumbers(eventId: string, guestId: string): Pr
     const [claims, souvenirs] = await Promise.all([
       admin
         .from('supplier_scan_claims')
-        .select('scan_number, claimed_at, coverage_id, vendor_profile_id, state')
+        .select('scan_number, claimed_at, coverage_id, vendor_profile_id, state, mode, received_at')
         .eq('event_id', eventId)
         .eq('guest_id', guestId),
       admin
@@ -161,6 +167,8 @@ export async function readGuestScanNumbers(eventId: string, guestId: string): Pr
       coverage_id: number | string | null;
       vendor_profile_id: string | null;
       state?: 'ordered' | 'ready' | 'received';
+      mode?: string;
+      received_at?: string | null;
     };
     const rows = [...((claims.data ?? []) as Row[]), ...((souvenirs.data ?? []) as Row[])];
     if (rows.length === 0) return [];
@@ -186,6 +194,9 @@ export async function readGuestScanNumbers(eventId: string, guestId: string): Pr
         shop: r.vendor_profile_id ? (shopName.get(r.vendor_profile_id) ?? null) : null,
         at: r.claimed_at,
         state: r.state ?? ('received' as const),
+        coverageId: r.coverage_id != null ? String(r.coverage_id) : null,
+        mode: r.mode ?? 'once',
+        receivedAt: r.received_at ?? null,
       }))
       .sort((a, b) => b.at.localeCompare(a.at));
   } catch (err) {

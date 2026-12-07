@@ -2642,8 +2642,8 @@ async function invitationBody({
     {seatPassActive ? (
       <SeatDoorLine slug={event.slug ?? slug} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} className="mb-3" />
     ) : null}
-    {/* 🎟 The same "Your number" card Live carries, on Me (supplier scan prototype frame E). */}
-    <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} className="mb-6" />
+    {/* 🎟 The same claim stubs Live carries, on Me (claim stubs drawing 2026-12-07, frame B). */}
+    <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} venueTz={venueTz} className="mb-6" />
     <GuestMe
       plain={me.inMe}
       name={

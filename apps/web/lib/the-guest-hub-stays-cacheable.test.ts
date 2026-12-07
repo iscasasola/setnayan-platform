@@ -418,6 +418,11 @@ const TIMERS: Record<string, { count: number; network: boolean; why: string }> =
     network: true,
     why: 'the seat finder re-asks on a pulse change (fallback 45 s, visible only)',
   },
+  'app/[slug]/_components/claim-stub-list.tsx': {
+    count: 1,
+    network: false,
+    why: 'a 60 s clock that turns a timed claim stub Open → Ends soon → Closed from the copy it has; only when a stub has a time',
+  },
   'app/[slug]/_components/countdown.tsx': { count: 1, network: false, why: 'a 1 s countdown clock' },
   'app/[slug]/_components/hub-scrub-engine.ts': { count: 1, network: false, why: 'the scrub animation’s pulse' },
   'app/[slug]/_components/reply-panel.tsx': { count: 1, network: false, why: 'watches the side panel’s frame (150 ms, no network)' },

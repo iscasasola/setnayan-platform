@@ -1,65 +1,71 @@
-import { readGuestReviewAsks, readGuestScanNumbers, type GuestReviewAsk, type GuestScanNumber } from '@/lib/supplier-scan.server';
-import { ScanReviewAsk } from './scan-review-ask';
-import { guestNumberStateWords, scanNumberLabel } from '@/lib/supplier-scan';
+import { readGuestReviewAsks, type GuestReviewAsk } from '@/lib/supplier-scan.server';
+import { readGuestClaimStubs } from '@/lib/guest-claim-stubs.server';
+import type { ClaimStub } from '@/lib/claim-stubs';
 import { SIMULATED_GUEST_ID } from '@/lib/simulated-guest-preview';
+import { ScanReviewAsk } from './scan-review-ask';
+import { ClaimStubList } from './claim-stub-list';
+import { SeatReloadButton } from './seat-reload-button';
 
 /**
- * 🎟 "YOUR NUMBER #0042 · Photo booth" — the guest's quiet card on their own Event Hub (approved prototype
- * `supplier_scan_2026-10-03_fable.html`, frame E: "one quiet card under Now — Your number #0042 … No popup, no banner.
- * The same card is in Me"). The SAME number the supplier's scanner showed, so a print or a giveaway matches a person
- * without anyone saying a name (DECISION_LOG 2026-09-25 "EVERY SUPPLIER SCAN GETS A SHARED SEQUENCE NUMBER").
+ * 🎟 THE GUEST'S CLAIM STUBS on their own Event Hub (approved drawing `qr_ticket_and_event_day_2026-12-07_fable.html`,
+ * frame B; owner "OK all", 7 Dec 2026). It grew from "Your number #0042" (`supplier_scan_2026-10-03_fable.html`,
+ * frame E): every booked service with its scanner on is a stub — "To claim" before the booth, then the SAME number
+ * the supplier's scanner showed (DECISION_LOG 2026-09-25 "EVERY SUPPLIER SCAN GETS A SHARED SEQUENCE NUMBER").
  *
- * Draws nothing when the guest has no number, when the read failed (a guest is never told "no number" about a read
- * that did not happen), in the Maker's canvas, and for the sample guest. The guest is the one the page already
- * resolved from their pass — this never takes an id from the browser.
+ * Draws nothing when the event has no stub to give, in the Maker's canvas, and for the sample guest. A read that
+ * failed says so with Try again — never an empty list, which would read as "nothing to claim". The guest is the one
+ * the page already resolved from their pass — this never takes an id from the browser.
  */
 export async function YourNumberCard({
   eventId,
   guestId,
+  venueTz,
   preview = false,
   className = '',
 }: {
   eventId: string;
   guestId: string;
+  /** The venue's time zone (`eventTimezoneFromCoords`): claim times and a timed stub's end are on its clock. */
+  venueTz: string;
   /** The Maker's canvas (`isEditorCanvas`). */
   preview?: boolean;
   className?: string;
 }) {
   if (preview || guestId === SIMULATED_GUEST_ID) return null;
-  const [numbers, asks] = await Promise.all([readGuestScanNumbers(eventId, guestId), readGuestReviewAsks(eventId, guestId)]);
-  if (!numbers || numbers.length === 0) return null;
-  return <YourNumberCardView numbers={numbers} asks={asks ?? []} eventId={eventId} className={className} />;
+  const [stubs, asks] = await Promise.all([readGuestClaimStubs(eventId, guestId, venueTz), readGuestReviewAsks(eventId, guestId)]);
+  if (stubs && stubs.length === 0 && !asks?.length) return null;
+  return <YourNumberCardView stubs={stubs} asks={asks ?? []} eventId={eventId} nowMs={Date.now()} className={className} />;
 }
 
-/** The card as drawn, from numbers already read (the dev lab draws it from fixtures). */
+/** The stubs as drawn, from what was already read (the dev lab draws them from fixtures). */
 export function YourNumberCardView({
-  numbers,
+  stubs,
   asks = [],
   eventId = '',
+  nowMs,
   className = '',
 }: {
-  numbers: GuestScanNumber[];
+  /** null = the read failed. */
+  stubs: ClaimStub[] | null;
   /** ⭐ Slice 5 — the shops this guest received from and has not reviewed or skipped yet: "How was the Photo booth?". */
   asks?: GuestReviewAsk[];
   eventId?: string;
+  nowMs: number;
   className?: string;
 }) {
   return (
-    <section aria-label="Your number" className={className} data-your-number="">
-      <ul className="space-y-2">
-        {numbers.map((n) => (
-          <li key={`${n.number}-${n.service}-${n.at}`} className="text-center">
-            <span className="block text-[12px] uppercase tracking-[0.16em] text-ink/55">Your number</span>
-            <span className="block font-pahina text-3xl font-light tabular-nums text-ink">{scanNumberLabel(n.number)}</span>
-            <span className="block text-[13.5px] text-ink/65">{[n.service, n.shop].filter(Boolean).join(' · ')}</span>
-            {guestNumberStateWords(n.state) ? (
-              <span className={`block text-[13px] ${n.state === 'ready' ? 'font-medium text-ink' : 'text-ink/55'}`} data-your-number-state={n.state}>
-                {guestNumberStateWords(n.state)}
-              </span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+    <div className={className} data-your-number="">
+      {stubs === null ? (
+        <section aria-label="Your stubs" data-claim-stubs="unread">
+          <h2 className="pb-1 text-sn-xs font-bold uppercase tracking-[0.14em] text-ink/65">Your stubs</h2>
+          <p role="status" className="text-sn-md text-ink/65">
+            Couldn&rsquo;t read your stubs. Your QR still works at every booth.
+          </p>
+          <SeatReloadButton label="Try again" />
+        </section>
+      ) : stubs.length > 0 ? (
+        <ClaimStubList stubs={stubs} nowMs={nowMs} />
+      ) : null}
       {asks.length > 0 ? (
         <div className="mt-6 space-y-6">
           {asks.map((a) => (
@@ -67,6 +73,6 @@ export function YourNumberCardView({
           ))}
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

@@ -64,7 +64,7 @@
  *                     skip asks waiting on the floor, 2026-11-05)
  *                     🎟 &scan=on|two|fresh|unread the supplier claim scanner · &answer=claimed|already|souvenir-desk|not|
  *                     nosignal|name its result line (2026-11-04)
- *   ?s=scan-guest     🎟 the guest's "Your number #0042" card (&two=1) · ?s=scan-couple the couple's Suppliers' scans
+ *   ?s=scan-guest     🎟 the guest's claim stubs (&stubs=all|arrival|unread) · ?s=scan-couple the couple's Suppliers' scans
  *                     (&state=empty|unread) — `scan-lab.tsx`
  *   ?s=schedule       🤝 the supplier's part of the schedule (Step 4b, `schedule-lab.tsx`): + My moment · My times · Suggest ·
  *                     Take back · Seen · Confirm my times; &state=week|confirmed|auto|seen|unlinked|fail · 🏛 venue|held (venue hours) · 🚗 clash|clashfail
@@ -332,7 +332,7 @@ function TodayLab({ state, toast, earned }: { state: TodayState; toast: string |
 export default async function SupplierLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ hero?: string; shop?: string; win?: string; thumb?: string; s?: string; toast?: string; q?: string; lane?: string; add?: string; open?: string; next?: string; mpage?: string; easy?: string; sup?: string; who?: string; draft?: string; library?: string; view?: string; sent?: string; rail?: string; logo?: string; gift?: string; invited?: string; shell?: string; wallet?: string; port?: string; spot?: string; none?: string; unread?: string; cohost?: string; asked?: string; coarse?: string; at?: string; docs?: string; gbb?: string; earned?: string; door?: string; block?: string; gear?: string; fail?: string; seg?: string; ev?: string; state?: string; skip?: string; card?: string; domains?: string; scan?: string; answer?: string; two?: string; review?: string; numbers?: string; place?: string; code?: string; verified?: string; locked?: string; v2?: string; cards?: string; tomorrow?: string; wrap?: string; old?: string }>;
+  searchParams: Promise<{ hero?: string; shop?: string; win?: string; thumb?: string; s?: string; toast?: string; q?: string; lane?: string; add?: string; open?: string; next?: string; mpage?: string; easy?: string; sup?: string; who?: string; draft?: string; library?: string; view?: string; sent?: string; rail?: string; logo?: string; gift?: string; invited?: string; shell?: string; wallet?: string; port?: string; spot?: string; none?: string; unread?: string; cohost?: string; asked?: string; coarse?: string; at?: string; docs?: string; gbb?: string; earned?: string; door?: string; block?: string; gear?: string; fail?: string; seg?: string; ev?: string; state?: string; skip?: string; card?: string; domains?: string; scan?: string; answer?: string; two?: string; stubs?: string; review?: string; numbers?: string; place?: string; code?: string; verified?: string; locked?: string; v2?: string; cards?: string; tomorrow?: string; wrap?: string; old?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -393,8 +393,8 @@ export default async function SupplierLabPage({
     return <PhotoMarkLab verified={q.verified === '1'} specs={specs} />;
   }
   if (q.s === 'scan-guest' || q.s === 'scan-couple') {
-    /* 🎟 The supplier claim scanner's guest card and the couple's list (2026-11-04) — `scan-lab.tsx`; &two=1 · &state=… */
-    return <ScanLab side={q.s === 'scan-couple' ? 'couple' : 'guest'} two={q.two} state={q.state} review={q.review} />;
+    /* 🎟 The supplier claim scanner's guest card and the couple's list (2026-11-04) — `scan-lab.tsx`; &stubs=… · &state=… */
+    return <ScanLab side={q.s === 'scan-couple' ? 'couple' : 'guest'} stubs={q.stubs} state={q.state} review={q.review} />;
   }
   if (q.s === 'crew-phone') {
     /* 📱 The crew phone's screens (owner 2026-10-29) — no shell: crew never see the supplier's frame. */

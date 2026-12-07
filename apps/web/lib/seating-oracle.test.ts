@@ -651,6 +651,120 @@ test('solveAutoLayout: a 54 × 18 m hall takes all 25 round tens — full rows, 
   const big = solveAutoLayout({ tables: many, floorPlan: floor, rect, footprintOf: solverFootprint(ppm), aisleM, pxPerMeter: ppm });
   assert.ok(Object.keys(big.placed).length >= 52, `only ${Object.keys(big.placed).length} of 60 fit`);
   assert.equal(Object.keys(big.placed).length + big.unplaced.length, 60, 'every table placed or in the tray');
+
+  // And at the 0.1 m walkway the editor starts with (6 Dec): all 25 again.
+  const tight = solveAutoLayout({ tables: Array.from({ length: 25 }, () => row('round_10', 10)), floorPlan: floor, rect, footprintOf: solverFootprint(ppm), aisleM: 0.1, pxPerMeter: ppm });
+  assert.equal(Object.keys(tight.placed).length, 25, 'all 25 at the 0.1 m walkway');
+  assert.deepEqual(tight.unplaced, []);
+});
+
+/** Solve the way the editor does for a fresh run (nothing kept), then prove every placement is legal against every other
+ *  table, the stage and `extraZones`, and keeps one walkway from every wall. Returns the solver's result. */
+function solveAndCheck(
+  tables: EventTableRow[],
+  floor: typeof DEFAULT_FLOOR_PLAN,
+  rect: { width: number; height: number },
+  ppm: number,
+  aisleM: number,
+  extraZones: OracleZone[] = [],
+) {
+  const res = solveAutoLayout({
+    tables,
+    floorPlan: floor,
+    rect,
+    footprintOf: solverFootprint(ppm),
+    aisleM,
+    pxPerMeter: ppm,
+    booths: extraZones.map(({ x, y, w, h }) => ({ x, y, w, h })),
+    keepPlaced: new Set<string>(),
+  });
+  const gapPx = aisleM * ppm;
+  const poses: WorldPose[] = tables
+    .filter((t) => res.placed[t.table_id])
+    .map((t) => {
+      const p = res.placed[t.table_id]!;
+      const geo = tableGeometry(shapeHintFor(t.table_type), t.capacity);
+      const f = footprintPx(t, ppm);
+      return {
+        tableId: t.table_id,
+        shape: shapeHintFor(t.table_type),
+        capacity: t.capacity,
+        x: (p.x / 100) * rect.width,
+        y: (p.y / 100) * rect.height,
+        rot: t.rotation_deg ?? 0,
+        scale: f.w / geo.box.w,
+        linkGroupId: t.link_group_id ?? null,
+      };
+    });
+  const zones = [stageZone(floor, rect), ...extraZones];
+  for (const p of poses) {
+    const verdict = checkPlacement(p, { others: poses, zones }, { gapPx });
+    assert.equal(verdict.valid, true, `${p.tableId} at ${p.x.toFixed(1)},${p.y.toFixed(1)} breaks the oracle`);
+    const t = tables.find((x) => x.table_id === p.tableId)!;
+    const f = footprintPx(t, ppm);
+    assert.ok(p.x - f.w / 2 >= gapPx - 1e-6 && p.x + f.w / 2 <= rect.width - gapPx + 1e-6, `${p.tableId} crosses a side wall`);
+    assert.ok(p.y - f.h / 2 >= gapPx - 1e-6 && p.y + f.h / 2 <= rect.height - gapPx + 1e-6, `${p.tableId} crosses an end wall`);
+  }
+  const placedIds = Object.keys(res.placed);
+  assert.equal(placedIds.length + res.unplaced.length, tables.length, 'every table placed or in the tray, once');
+  for (const id of res.unplaced) assert.equal(placedIds.includes(id), false, `${id} is both placed and in the tray`);
+  return res;
+}
+
+// 🪑 NO TABLE HOLDS UP THE QUEUE. A table that misses its row waits for the next one at the HEAD of the queue, and every
+// row starts with the head. So a table that can never stand anywhere used to head every row alone, fail, and come back,
+// and nothing behind it was ever tried. It now goes straight to the Unplaced tray and the rest fill the room.
+test('solveAutoLayout: a table wider or deeper than the room holds up no one — the tables behind it still fill the room', () => {
+  const ppm = 20;
+  // An 8 × 12 m hall. Three linked long banquets with no spot yet are laid single file (3 × 3.75 m = 11.25 m), wider
+  // than the 7.8 m between the walls; six long banquets come after them, two to a row, and the hall holds three rows.
+  // Before this guard: 0 of 9 placed. Spending even one row on the chain first would leave room for only 4 of the 6.
+  const narrow = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 8, venue_length_m: 12 };
+  const chain = [0, 1, 2].map((i) => row('long_banquet_10', 10, { link_group_id: 'too-wide', sort_order: i }));
+  const six = Array.from({ length: 6 }, (_, i) => row('long_banquet_10', 10, { sort_order: 10 + i }));
+  const wide = solveAndCheck([...chain, ...six], narrow, { width: 8 * ppm, height: 12 * ppm }, ppm, 0.1);
+  for (const t of six) assert.ok(wide.placed[t.table_id], `${t.table_label} is placed`);
+  for (const t of chain) assert.ok(wide.unplaced.includes(t.table_id), `${t.table_label} (the too-wide chain) is in the tray`);
+
+  // A 9 × 12 m hall with the stage on the left wall, so rows run away from it along the 9 m. A long banquet for 30
+  // (9.35 m) heads the queue: deeper than the room. Before this guard its row's depth ran past the far wall, the rows
+  // ended after one, and only 3 of the 8 banquets behind it were placed.
+  const stageLeft = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 9, venue_length_m: 12, stage_x: 5, stage_y: 50, stage_w: 6, stage_h: 30 };
+  const thirty = row('long_banquet_10', 30, { sort_order: 0 });
+  const eight = Array.from({ length: 8 }, (_, i) => row('long_banquet_10', 10, { sort_order: 1 + i }));
+  const deep = solveAndCheck([thirty, ...eight], stageLeft, { width: 9 * ppm, height: 12 * ppm }, ppm, 0.1);
+  for (const t of eight) assert.ok(deep.placed[t.table_id], `${t.table_label} is placed`);
+  assert.deepEqual(deep.unplaced, [thirty.table_id], 'only the banquet for 30 goes to the tray');
+});
+
+test('solveAutoLayout: a table that fits the room but finds no spot waits one row at most — it never fills every row', () => {
+  const ppm = 20;
+  const floor = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 10, venue_length_m: 30 };
+  const rect = { width: 10 * ppm, height: 30 * ppm };
+  const rounds = (n: number) => Array.from({ length: n }, (_, i) => row('round_10', 10, { sort_order: 10 + i }));
+
+  // A 1 m run of booths down the middle of a 10 × 30 m hall. Three linked round tens (9.3 m) fit between the walls but
+  // never beside the booths, and are too wide to share a row: they had the whole row to themselves, so they go to the
+  // tray after it, and all 12 round tens behind them are placed.
+  const spine1: OracleZone = { id: 'spine', x: 5 * ppm, y: 15 * ppm, w: 1 * ppm, h: 30 * ppm };
+  const trio = [0, 1, 2].map((i) => row('round_10', 10, { link_group_id: 'trio', sort_order: i }));
+  const twelve = rounds(12);
+  const alone = solveAndCheck([...trio, ...twelve], floor, rect, ppm, 0.1, [spine1]);
+  for (const t of twelve) assert.ok(alone.placed[t.table_id], `${t.table_label} is placed`);
+  for (const t of trio) assert.ok(alone.unplaced.includes(t.table_id), `${t.table_label} (the trio) is in the tray`);
+
+  // A 2 m run leaves 4 m a side. Two family heads for 10 (4.03 m each) share a row but can never stand on either side.
+  // Waiting without end, the pair filled every row together and placed 0 of 16; waiting one row, they cost one extra
+  // row, and at least 12 of the 14 round tens behind them are placed (14 with no family heads at all).
+  const spine2: OracleZone = { id: 'spine', x: 5 * ppm, y: 15 * ppm, w: 2 * ppm, h: 30 * ppm };
+  const heads = [0, 1].map((i) => row('family_head_14', 10, { sort_order: i }));
+  const fourteen = rounds(14);
+  const pair = solveAndCheck([...heads, ...fourteen], floor, rect, ppm, 0.1, [spine2]);
+  for (const t of heads) assert.ok(pair.unplaced.includes(t.table_id), `${t.table_label} (a family head) is in the tray`);
+  const roundsPlaced = fourteen.filter((t) => pair.placed[t.table_id]).length;
+  assert.ok(roundsPlaced >= 12, `only ${roundsPlaced} of the 14 round tens were placed`);
+  const control = solveAndCheck(rounds(14), floor, rect, ppm, 0.1, [spine2]);
+  assert.equal(Object.keys(control.placed).length, 14, 'with no family heads all 14 round tens fit');
 });
 
 // 🪑 Owner, 6 Dec 2026: "for room, no gaps are needed from wall and other room. but for room elements to table there is

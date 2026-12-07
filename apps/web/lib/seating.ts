@@ -4558,9 +4558,27 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
     // Room for n slots = n × (table + walkway) − the walkway after the last one (the free board keeps its old sum).
     const roomBreadth = metricRoom ? edgeHi - edgeLo + slotGapPct.gw : HI - LO;
 
+    // 🪑 NO TABLE HOLDS UP THE QUEUE. A deferred unit goes back to the HEAD of the queue, and the greedy fill below
+    // always takes the head. So a unit that can never be placed would head every row, fail, and come back, and no
+    // table behind it would ever be tried (an 8 m hall placed 0 of 9 where the old solver placed 6). Three guards:
+    //  1. A unit wider or deeper than the room between its walls (chairs included, one walkway at each wall) can never
+    //     stand anywhere: a single file of linked tables, a long banquet for 30. It goes straight to the Unplaced tray.
+    //     (A too-deep one would also set its row's depth past the far wall and end the rows after one.)
+    //  2. A unit that had a whole row to itself while others waited behind it, and still found no slot, goes to the
+    //     tray: waiting again would spend the next row on it alone too.
+    //  3. Any other unit that finds no slot waits at most MAX_ROWS_WAITED rows. Without a cap, two wide tables that
+    //     share a row and never fit would fill every row together (0 of 16 placed). Measured on a 60-room sweep and the
+    //     tests' rooms: 1 places as many tables as waiting without end, 0 loses tables a later row would have taken,
+    //     and 2 only spends more rows on a pair that never fits.
+    const neverFits = (unit: SolveUnit) =>
+      metricRoom && (breadthOf(unit) > edgeHi - edgeLo || depthOf(unit) > 100 - 2 * pctD(wallPx));
+    for (const unit of ordered) if (neverFits(unit)) for (const m of unit.members) unplaced.push(m.table_id);
+    const MAX_ROWS_WAITED = 1;
+    const rowsWaited = new Map<string, number>();
+
     // Units wait here in priority order. A unit that finds no slot in its row is DEFERRED to the next row, not
-    // dropped: only what is still waiting when the rows run off the far wall goes to the Unplaced tray.
-    let queue = ordered;
+    // dropped: only what is still waiting when the rows run off the far wall goes to the tray (and the guards above).
+    let queue = ordered.filter((unit) => !neverFits(unit));
     while (queue.length > 0) {
       // Greedy fill: how many upcoming units fit across the room breadth?
       const rowUnits: SolveUnit[] = [];
@@ -4611,6 +4629,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
 
       // Per-slot verification + alternate-slot scan.
       const deferred: SolveUnit[] = [];
+      const aloneWhileOthersWait = rowUnits.length === 1 && queue.length > 1; // guard 2
       for (let k = 0; k < rowUnits.length; k++) {
         const unit = rowUnits[k]!;
         const offset = offsets[k]!;
@@ -4634,7 +4653,12 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
             }
           }
         }
-        if (!done) deferred.push(unit);
+        if (!done) {
+          const waited = (rowsWaited.get(unit.id) ?? 0) + 1;
+          rowsWaited.set(unit.id, waited);
+          if (aloneWhileOthersWait || waited > MAX_ROWS_WAITED) for (const m of unit.members) unplaced.push(m.table_id);
+          else deferred.push(unit);
+        }
       }
       queue = [...deferred, ...queue.slice(rowUnits.length)];
       rowStart = depthClamped + rowSign * (rowDepth / 2);

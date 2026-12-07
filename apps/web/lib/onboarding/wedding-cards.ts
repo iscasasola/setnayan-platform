@@ -31,8 +31,8 @@ export type WeddingCardId = (typeof WEDDING_CARD_IDS)[number];
 export const WEDDING_ENGINE_CARDS = ['setup_photo', 'setup_look'] as const;
 
 /**
- * 🧭 THE APPROVED ORDER (prototype A, "1 of 7" … "7 of 7", then the Event Hub
- * look). `date` is the shipped hot-date calendar screen — never redrawn
+ * 🧭 THE ORDER — since 7 Dec 2026 the guided first login's three questions (below). Until then it was
+ * prototype A ("1 of 7" … "7 of 7", then the Event Hub look). `date` is the shipped hot-date calendar screen — never redrawn
  * (DECISION_LOG "ONBOARDING'S WHEN IS IT? IS THE SHIPPED HOT-DATE CALENDAR").
  * `account` sits where it always sat: before anything is saved.
  *
@@ -40,7 +40,28 @@ export const WEDDING_ENGINE_CARDS = ['setup_photo', 'setup_look'] as const;
  *   B · your Event Hub: cover photo · theme · colours
  *   C · make it yours: the services step (Pro · Setnayan AI · Papic, one bill)
  */
-export const WEDDING_FLOW_ORDER = [
+export const WEDDING_FLOW_ORDER = ['w_names', 'date', 'w_area', 'account'] as const;
+
+/**
+ * 🧭 THE GUIDED FIRST LOGIN (owner 7 Dec 2026, DECISION_LOG "A GUIDED FIRST LOGIN" + "THE 8 QUESTIONS"; drawing
+ * `guided_first_login_2026-12-07` § Steps 3–5): the wedding asks THREE questions — names · date · area — and the
+ * area's "Create my event" makes it (`account` is met only by a no-account host, at save). Everything else the flow
+ * used to ask is now derived or a "Needs you today" row on Home, each opening its page at that exact field:
+ *
+ *   w_eventname ............ derived from the names (`weddingEventName`); renamed any time in the Event Hub Maker
+ *   w_kind ................. row "Pick your ceremony" — until answered, the DB's "not picked yet"
+ *   w_pax .................. row "About how many guests?" — until answered, no count (never the starting size)
+ *   w_budget ............... row "Set your budget" — until answered, no target (Budget says "Not set")
+ *   setup_photo ............ row "Add a cover photo" — until answered, the theme's own picture
+ *   setup_look + w_colours . row "Choose your look" — until answered, the default look and its colours
+ *   services_step .......... out of the run — offered where it is used (Event Hub, Memories)
+ *   congrats ............... replaced by the once-only Welcome on Home (`host_spotlight_v1`)
+ *
+ * The cards themselves are kept (`WEDDING_CARD_IDS`, the shell's sections): nothing is deleted, they are simply not
+ * walked. `WEDDING_SCREENS_BEFORE_THE_RUN` is the order they were walked in, so the admin funnel still orders the
+ * step records written before 7 Dec.
+ */
+export const WEDDING_SCREENS_BEFORE_THE_RUN = [
   'w_names',
   // Lane P (owner 10 Nov: "we want the event name to be set on the onboarding") — right after the names it is written from.
   'w_eventname',

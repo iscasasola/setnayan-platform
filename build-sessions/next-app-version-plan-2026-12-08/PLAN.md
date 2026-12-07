@@ -258,12 +258,14 @@ Xcode archive while the Mac is busy with the Blender render (until about 06:25).
 
 ## 8 · Not verified (said plainly)
 
+Verified after the first draft: `NEXT_PUBLIC_APPLE_IAP_ENABLED` is `true` in Vercel Production (the owner read it on
+8 Dec; set 25 Nov). The plan door needs it on, and nothing in this plan changes it.
+
+Still not verified:
+
 - **App Store Connect itself:** no session read it. The products, names, prices, group status, sandbox testers and
   agreements come from the 22 Nov notes, not from App Store Connect.
 - **Whether 1.0.1 has been Released** after approval.
-- **`NEXT_PUBLIC_APPLE_IAP_ENABLED`:** the owner's Vercel screenshot (8 Dec) shows it **set in Production** (updated 25
-  Nov) and in Preview for `preview/final-check`. The value is masked, so "on" is inferred, not read: 1.0 was approved
-  selling In-App Purchase, which needs it on. The plan door needs it on, and nothing in this plan changes it.
 - **The supplier-plan purchase path end to end with Apple:** never run, since no build has carried `/4`. Code and unit
   tests only.
 - **Level 1:** whether WebKit keeps the page's JavaScript running during `beginBackgroundTask`. Unknown until a device

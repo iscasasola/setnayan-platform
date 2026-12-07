@@ -353,18 +353,19 @@ async function startFromBookedHall(
   if (floorErr) throw new Error(floorErr.message);
 
   // 🍸 The venue's built-in bars, as booths: once (a second start finds them already there), within the booth cap. A bar
-  // that does not land is said, never dropped in silence — the hall's tables and floor are in either way.
-  let barsNotAdded = 0;
+  // that does not land — no free spot on the hall's walls (`barsLeftOut`), the cap, a failed write — is said, never
+  // dropped in silence; the hall's tables and floor are in either way.
+  let barsNotAdded = onto.barsLeftOut;
   if (onto.bars.length > 0) {
     if (boothsRead.error) {
       logQueryError('seating.startFromBookedHall.booths', boothsRead.error, { event_id: eventId }, 'graceful_degrade');
-      barsNotAdded = onto.bars.length;
+      barsNotAdded += onto.bars.length;
     } else {
       const have = (boothsRead.data ?? []) as { booth_type: string; label: string }[];
       const already = have.filter((b) => b.booth_type === 'mobile_bar' && b.label === HALL_BAR_LABEL).length;
       const want = onto.bars.slice(already);
       const add = want.slice(0, Math.max(0, MAX_BOOTHS - have.length));
-      barsNotAdded = want.length - add.length;
+      barsNotAdded += want.length - add.length;
       if (add.length > 0) {
         const { error: barErr } = await supabase
           .from('event_floor_booths')

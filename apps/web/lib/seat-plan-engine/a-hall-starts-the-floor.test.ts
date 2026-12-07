@@ -17,10 +17,13 @@
  *   7 · A hall with no size writes no size; a hall with no doors writes no door list, tunnel list or entrance column.
  *   8 · The venue's built-in stage stands against its wall where the venue's own review drew it; a hall with none leaves
  *       the couple's stage alone.
- *   9 · A built-in bar arrives as a booth, beside the stage, never on it.
+ *   9 · A built-in bar arrives as a booth, beside the stage, never on it — nor in a doorway, nor on another bar: its
+ *       wall's free spot, else a side wall's, else it is left out and counted (a stage wider than half its wall, a door
+ *       at back·right, four bars on one wall).
  *  10 · Nothing of theirs goes in silence: the words said back.
  *  11 · The wiring: the floor is read before the first write (unread → refused, nothing written), the hall's merge is
  *       what is written, the editor says `told`, and the hall reader carries the fixed things.
+ *  12 · The card promises only what arrives: "Stage, doors and …" only when the hall brings a stage and doors.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +32,8 @@ import { join } from 'node:path';
 import { DEFAULT_FLOOR_PLAN } from '@/lib/seating';
 import { drawPlan, type FloorPlanRead } from '@/lib/floor-plan-read';
 import { HALL_BAR_LABEL, hallFloorForEvent, hallTablesForEvent, hallTableType, hallToldWords, type FloorBeforeHall, type HallPlan } from './hall-to-event';
-import { floorDoorsOf, floorTunnelsOf } from './venue-parts';
+import { doorFrontRect, floorDoorsOf, floorTunnelsOf, venueRoomsOf, type RectM } from './venue-parts';
+import { hallPlacedWords } from '@/app/dashboard/[eventId]/seating/_components/seat-floor-start';
 import type { ShopAreaPlan } from './plan';
 
 const hall: ShopAreaPlan = {
@@ -222,9 +226,16 @@ test("8 · the venue's built-in stage stands against its wall, where its own rev
   }
   const back = hallFloorForEvent({ ...hall, fixed: [{ kind: 'stage', w: 8, l: 3, wall: 'back' }] }, EMPTY).floor;
   assert.deepEqual([back.stage_x, back.stage_y, back.stage_w, back.stage_h], [50, 7.5, 26.7, 15], 'an 8 × 3 m stage on a 30 × 20 m back wall');
-  // Read with no size: the couple's own stage (24 % × 7 % of 30 × 20 m = 7.2 × 1.4 m), its long side along the wall.
+  // Read with no size: the couple's own stage — 24 % × 7 % of THEIR room (no size yet: the 20 × 30 m board) = 4.8 × 2.1 m —
+  // its long side along the wall: 2.1 m of the hall's 30 m across, 4.8 m of its 20 m down.
   const side = hallFloorForEvent({ ...hall, fixed: [{ kind: 'stage', wall: 'left' }] }, EMPTY).floor;
-  assert.deepEqual([side.stage_x, side.stage_y, side.stage_w, side.stage_h], [2.3, 50, 4.7, 36]);
+  assert.deepEqual([side.stage_x, side.stage_y, side.stage_w, side.stage_h], [3.5, 50, 7, 24]);
+  // Their stage's metres are of the room they drew, never rescaled by the hall's: 6 × 2 m in a 20 × 15 m room stays
+  // 6 × 2 m in a 40 × 30 m hall (it was once 12 × 4 m — their percents read against the hall).
+  const theirRoom: FloorBeforeHall = { ...EMPTY, venue_width_m: 20, venue_length_m: 15, stage_w: 30, stage_h: (2 / 15) * 100 };
+  const big = hallFloorForEvent({ ...hall, room: { widthM: 40, lengthM: 30 }, fixed: [{ kind: 'stage' }] }, theirRoom).floor;
+  assert.ok(Math.abs((big.stage_w! / 100) * 40 - 6) < 0.1, `their stage stays 6 m long (got ${(big.stage_w! / 100) * 40})`);
+  assert.ok(Math.abs((big.stage_h! / 100) * 30 - 2) < 0.1, `their stage stays 2 m deep (got ${(big.stage_h! / 100) * 30})`);
   const none = hallFloorForEvent({ ...hall, fixed: [{ kind: 'pillar' }] }, EMPTY).floor;
   for (const k of ['stage_x', 'stage_y', 'stage_w', 'stage_h'] as const) assert.equal(k in none, false, 'no built-in stage: the couple’s stays');
 });
@@ -242,7 +253,55 @@ test('9 · a built-in bar arrives as a booth, beside the stage, never on it', ()
   assert.deepEqual([first!.x_pos, first!.y_pos, first!.width_m, first!.length_m], [80, 2.5, 2, 1]);
   // A 6 × 1 m bar on the left wall lies along it: 1 m across the room, 6 m down it.
   assert.deepEqual([second!.x_pos, second!.y_pos, second!.width_m, second!.length_m], [1.7, 50, 1, 6]);
+
+  // A stage longer than half its wall (12 m of a 15 m back wall) takes all three spots there: the bar goes to a side
+  // wall — never back to the middle, on the stage.
+  const narrow: HallPlan = { ...hall, room: { widthM: 15, lengthM: 20 }, doors: [{ id: 'd1', kind: 'main', wall: 'front', along: 'middle' }] };
+  const wide = hallFloorForEvent({ ...narrow, fixed: [{ kind: 'stage', w: 12, l: 3, wall: 'back' }, { kind: 'bar' }] }, EMPTY);
+  assert.equal(wide.bars.length, 1);
+  assert.equal(wide.barsLeftOut, 0);
+  assert.deepEqual([wide.bars[0]!.x_pos, wide.bars[0]!.y_pos, wide.bars[0]!.width_m, wide.bars[0]!.length_m], [3.3, 50, 1, 2], 'on the left wall, beside it');
+  assertClear(wide, { widthM: 15, lengthM: 20 });
+
+  // A Service door at back·right (the kitchen) is the bar's right spot: it takes the left one, never the doorway.
+  const kitchen: HallPlan = { ...hall, doors: [{ id: 'd1', kind: 'main', wall: 'front', along: 'middle' }, { id: 'k', kind: 'service', wall: 'back', along: 'right' }] };
+  const k = hallFloorForEvent({ ...kitchen, fixed: [{ kind: 'stage', w: 8, l: 3 }, { kind: 'bar' }] }, EMPTY);
+  assert.deepEqual([k.bars[0]!.x_pos, k.bars[0]!.y_pos], [20, 2.5], 'beside the stage on its left, clear of the kitchen door');
+  assertClear(k, { widthM: 30, lengthM: 20 });
+
+  // No built-in stage: the couple's own (their default, top middle) is still the stage the bar must not stand on.
+  const theirs = hallFloorForEvent({ ...kitchen, fixed: [{ kind: 'bar' }] }, EMPTY);
+  assert.notEqual(theirs.bars[0]!.x_pos, 50, 'the bar stood on the couple’s own stage');
+  assertClear(theirs, { widthM: 30, lengthM: 20 });
+
+  // Four bars on one wall never stack; a bar with no free spot anywhere is left out and COUNTED, so the couple is told.
+  const four = hallFloorForEvent({ ...kitchen, fixed: [{ kind: 'stage', w: 8, l: 3 }, { kind: 'bar' }, { kind: 'bar' }, { kind: 'bar' }, { kind: 'bar' }] }, EMPTY);
+  assert.equal(four.bars.length + four.barsLeftOut, 4);
+  assert.equal(new Set(four.bars.map((b) => `${b.x_pos}:${b.y_pos}`)).size, four.bars.length, 'two bars on one spot');
+  assertClear(four, { widthM: 30, lengthM: 20 });
+  const many = hallFloorForEvent({ ...narrow, fixed: [{ kind: 'stage', w: 12, l: 3 }, ...Array.from({ length: 12 }, () => ({ kind: 'bar' as const, w: 6, l: 1 }))] }, EMPTY);
+  assert.ok(many.barsLeftOut > 0, 'a full hall left no bar out');
+  assert.equal(many.bars.length + many.barsLeftOut, 12);
+  assertClear(many, { widthM: 15, lengthM: 20 });
+  assert.match(hallToldWords({ doors: 0, tunnels: 0, barsNotAdded: many.barsLeftOut }) ?? '', /built-in bars could not be added/);
 });
+
+/** Every bar stands clear of the stage, of every hall doorway's keep-clear box, and of every other bar. */
+function assertClear(r: ReturnType<typeof hallFloorForEvent>, room: { widthM: number; lengthM: number }) {
+  const box = { w: room.widthM, d: room.lengthM };
+  const rect = (x: number, y: number, wM: number, lM: number): RectM => ({ x: (x / 100) * box.w - wM / 2, y: (y / 100) * box.d - lM / 2, w: wM, h: lM });
+  const meet = (a: RectM, b: RectM) => a.x < b.x + b.w - 0.02 && b.x < a.x + a.w - 0.02 && a.y < b.y + b.h - 0.02 && b.y < a.y + a.h - 0.02;
+  const f = r.floor;
+  const stage = rect(f.stage_x ?? DEFAULT_FLOOR_PLAN.stage_x, f.stage_y ?? DEFAULT_FLOOR_PLAN.stage_y, ((f.stage_w ?? DEFAULT_FLOOR_PLAN.stage_w) / 100) * box.w, ((f.stage_h ?? DEFAULT_FLOOR_PLAN.stage_h) / 100) * box.d);
+  const rooms = venueRoomsOf({ venue_width_m: box.w, venue_length_m: box.d });
+  const doors = floorDoorsOf({ ...DEFAULT_FLOOR_PLAN, doors: f.doors }).filter((d) => d.room === 'hall');
+  const bars = r.bars.map((b) => rect(b.x_pos, b.y_pos, b.width_m!, b.length_m!));
+  bars.forEach((b, i) => {
+    assert.ok(!meet(b, stage), `bar ${i + 1} stands on the stage`);
+    for (const d of doors) assert.ok(!meet(b, doorFrontRect(rooms, d)!), `bar ${i + 1} stands in the ${d.wall} ${d.at} % doorway`);
+    bars.forEach((o, j) => assert.ok(j === i || !meet(b, o), `bars ${i + 1} and ${j + 1} stack`));
+  });
+}
 
 test('10 · nothing of theirs goes in silence', () => {
   assert.equal(hallToldWords({ doors: 0, tunnels: 0, barsNotAdded: 0 }), null);
@@ -266,10 +325,25 @@ test('11 · the wiring: the floor is read first, its merge is written, the edito
   assert.match(fn, /\.upsert\(\{ event_id: eventId, \.\.\.onto\.floor,/, 'what is written is the merge onto their floor');
   assert.match(fn, /told: hallToldWords\(\{ \.\.\.onto\.replaced, barsNotAdded \}\)/, 'what of theirs went is said back');
   assert.match(fn, /b\.label === HALL_BAR_LABEL/, 'a second start never adds the bar twice');
+  assert.match(fn, /let barsNotAdded = onto\.barsLeftOut;/, 'a bar with no free spot is said, not dropped');
   const ed = readFileSync(join(web, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
   assert.match(ed, /const told = res\.told \? ` · \$\{res\.told\}` : '';/);
   assert.match(ed, /tables'\} placed\$\{told\}`/, 'the floor note carries it');
   const reader = readFileSync(join(web, 'lib/booked-hall.server.ts'), 'utf8');
   assert.match(reader, /space_length_m, space_details'/, 'the hall reader reads the fixed things');
   assert.match(reader, /cleanDetails\('hall', pool\.space_details\)\.fixed/);
+});
+
+test('12 · the card promises only what arrives — a stage and doors only when the hall brings them', () => {
+  assert.equal(hallPlacedWords({ tables: 6, stage: true, doors: true }), 'Stage, doors and 6 tables are already placed.');
+  assert.equal(hallPlacedWords({ tables: 6, doors: true }), 'Doors and 6 tables are already placed.', 'a hall drawn in Spaces has no stage');
+  assert.equal(hallPlacedWords({ tables: 1, stage: true }), 'Stage and 1 table are already placed.');
+  assert.equal(hallPlacedWords({ tables: 1 }), '1 table is already placed.');
+  const web = join(__dirname, '..', '..');
+  const page = readFileSync(join(web, 'app/dashboard/[eventId]/seating/page.tsx'), 'utf8');
+  assert.match(page, /stage: \(bookedHall\.plan\.fixed \?\? \[\]\)\.some\(\(f\) => f\.kind === 'stage'\)/, 'the page says whether the stage arrives');
+  assert.match(page, /doors: bookedHall\.plan\.doors\.length > 0/, 'the page says whether doors arrive');
+  const card = readFileSync(join(web, 'app/dashboard/[eventId]/seating/_components/seat-floor-start.tsx'), 'utf8');
+  assert.match(card, /\{hallPlacedWords\(hall\)\}/);
+  assert.doesNotMatch(card, />\s*Stage, doors and \{/, 'the card promises a stage and doors again, whatever the hall brings');
 });

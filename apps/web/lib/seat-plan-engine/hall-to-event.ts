@@ -22,7 +22,9 @@
  *   · a tunnel follows the editor's own write rule (`venuePartsFrom`): one whose Main door is gone goes with it — told;
  *   · a hall with no size, or no doors, writes no size and no door list: never a null or an empty list over theirs;
  *   · the venue's built-in STAGE (`space_details.fixed`, read from its floor plan) stands against its wall, as the
- *     venue's own review drew it (`drawPlan`, lib/floor-plan-read.ts), and each built-in BAR arrives as a booth.
+ *     venue's own review drew it (`drawPlan`, lib/floor-plan-read.ts), and each built-in BAR arrives as a booth — on a
+ *     free spot of its wall or a side wall, never on the stage, in a doorway or on another bar; with none free it is
+ *     left out and the couple is told.
  *
  * Pure: no request, no React. 🔒 lib/seat-plan-engine/a-hall-starts-the-floor.test.ts
  */
@@ -34,14 +36,17 @@ import type { FloorPlanRow } from '@/lib/seating';
 import { roomBoxM, type TableType } from './geometry';
 import { alongToAt, SHOP_WALL_TO_PLAN, type ShopAreaPlan } from './plan';
 import {
+  doorFrontRect,
   doorsClash,
   doorWidthM,
   floorDoorsOf,
   floorTunnelsOf,
   legacyDoorColumns,
+  tunnelRect,
   VENUE_PART_MAX,
   venueRoomsOf,
   wallLengthM,
+  type RectM,
   type Tunnel,
   type VenueDoor,
   type VenueRooms,
@@ -87,6 +92,8 @@ export type FloorBeforeHall = Pick<
   | 'service_entrance_x'
   | 'service_entrance_y'
   | 'service_entrance_width_m'
+  | 'stage_x'
+  | 'stage_y'
   | 'stage_w'
   | 'stage_h'
   | 'cocktail_enabled'
@@ -133,6 +140,9 @@ export type HallOntoFloor = {
   floor: HallFloorFields;
   bars: HallBarBooth[];
   replaced: { doors: number; tunnels: number };
+  /** Built-in bars with no free spot on the hall's walls (every spot on a stage, a doorway or another bar): left out,
+   *  and counted so "Start from this hall" says so (`hallToldWords`' `barsNotAdded`) — never stood on the stage. */
+  barsLeftOut: number;
 };
 
 const LABEL_MAX = 64;
@@ -208,8 +218,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /**
  * A box against one wall of the room, as the venue's own floor-plan review draws a stage or a bar (`drawPlan`,
  * lib/floor-plan-read.ts): at most 80 % of the wall long and 30 % of the room deep, its middle `at` percent along the
- * wall (kept whole inside it). Returns the centre and size in percent of the hall canvas, and its metres left → right
- * (`wM`) and top → bottom (`lM`), with its span along the wall.
+ * wall (kept whole inside it). Returns the centre and size in percent of the hall canvas, its metres left → right
+ * (`wM`) and top → bottom (`lM`), and the box itself in metres from the hall's top-left corner (`m`).
  */
 function againstWall(box: { w: number; d: number }, wall: PlanWall, lenM: number, depM: number, at: number) {
   const side = wall === 'left' || wall === 'right';
@@ -222,8 +232,18 @@ function againstWall(box: { w: number; d: number }, wall: PlanWall, lenM: number
   const cy = wall === 'top' ? dep / 2 : wall === 'bottom' ? box.d - dep / 2 : c;
   const wM = side ? dep : len;
   const lM = side ? len : dep;
-  return { x: pct1(cx / box.w), y: pct1(cy / box.d), w: pct1(wM / box.w), h: pct1(lM / box.d), wM, lM, span: [c - len / 2, c + len / 2] as const };
+  const m: RectM = { x: cx - wM / 2, y: cy - lM / 2, w: wM, h: lM };
+  return { x: pct1(cx / box.w), y: pct1(cy / box.d), w: pct1(wM / box.w), h: pct1(lM / box.d), wM, lM, m };
 }
+
+/** Two boxes in metres that overlap (touching is not overlapping). */
+const rectsMeet = (a: RectM, b: RectM) =>
+  a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+
+/** Where a built-in bar may stand: its own wall first, then the hall's side walls (never the front, where guests come in
+ *  — unless the venue read it there). On each, the storage's three spots: middle, right, left. */
+const BAR_SPOTS = [50, 80, 20] as const;
+const barWalls = (wall: PlanWall): PlanWall[] => [wall, ...(['left', 'right'] as const).filter((w) => w !== wall)];
 
 /** The wall a fixed thing stands on: the one the plan named, else the back wall (where the review draws it). */
 const wallOf = (f: HallFixedThing): PlanWall => SHOP_WALL_TO_PLAN[f.wall ?? 'back'];
@@ -254,6 +274,8 @@ export function hallFloorForEvent(p: HallPlan, before: FloorBeforeHall): HallOnt
 
   // The doors: the venue's hall doors, the couple's doors where they meet them, and the couple's foyer doors. A hall the
   // venue drew with no doors writes no door list at all (the couple's stay, tunnels and all).
+  // `onFloor` is what stands in the room once the hall is in — where a built-in bar must not go.
+  const onFloor: { doors: VenueDoor[]; tunnels: Tunnel[] } = { doors: floorDoorsOf(before), tunnels: floorTunnelsOf(before) };
   const venue = hallDoorsOf(p);
   if (venue.length > 0) {
     const theirs = floorDoorsOf(before);
@@ -308,44 +330,77 @@ export function hallFloorForEvent(p: HallPlan, before: FloorBeforeHall): HallOnt
     replaced.tunnels = tunnels.length - stay.length;
     floor.doors = list.map(storedDoor);
     floor.tunnels = stay.map(storedTunnel);
+    onFloor.doors = list;
+    onFloor.tunnels = stay;
     // The legacy Entrance / Service columns follow the list (the editor's own write, `legacyDoorColumns`) — so an
     // Entrance that was a Walk-through is no longer one once its tunnel is gone.
     Object.assign(floor, legacyDoorColumns(list, stay));
   }
 
-  // The stage: against its wall, at the size the venue read — or, read with no size, at the couple's own stage's size,
-  // its long side along that wall. A hall with no built-in stage leaves the couple's stage where they put it.
+  // The stage: against its wall, at the size the venue read — or, read with no size, at the couple's own stage's size
+  // (in metres of THEIR room — its percents were of the room they drew, not the hall's), its long side along that wall.
+  // A hall with no built-in stage leaves the couple's stage where they put it.
   const box = roomBoxM(size);
-  const used = new Map<PlanWall, Array<readonly [number, number]>>();
+  const taken: RectM[] = [];
   const stage = (p.fixed ?? []).find((f) => f.kind === 'stage');
   if (stage) {
-    const ownW = (before.stage_w / 100) * box.w;
-    const ownL = (before.stage_h / 100) * box.d;
-    const wall = wallOf(stage);
-    const r = againstWall(box, wall, stage.w ?? Math.max(ownW, ownL), stage.l ?? Math.min(ownW, ownL), 50);
+    const ownBox = roomBoxM(before);
+    const ownW = (before.stage_w / 100) * ownBox.w;
+    const ownL = (before.stage_h / 100) * ownBox.d;
+    const r = againstWall(box, wallOf(stage), stage.w ?? Math.max(ownW, ownL), stage.l ?? Math.min(ownW, ownL), 50);
     floor.stage_x = clamp(r.x, 0, 100);
     floor.stage_y = clamp(r.y, 0, 100);
     floor.stage_w = clamp(r.w, 2, 100);
     floor.stage_h = clamp(r.h, 2, 100);
-    used.set(wall, [r.span]);
+    taken.push(r.m);
+  } else {
+    // Their own stage stays, at its percents of the room as it now stands.
+    const w = (before.stage_w / 100) * box.w;
+    const h = (before.stage_h / 100) * box.d;
+    taken.push({ x: (before.stage_x / 100) * box.w - w / 2, y: (before.stage_y / 100) * box.d - h / 2, w, h });
+  }
+  // Every doorway of the hall keeps its keep-clear box (`doorFrontRect` — a kitchen door too), and a tunnel its floor.
+  for (const d of onFloor.doors) {
+    if (d.room !== 'hall') continue;
+    const r = doorFrontRect(rooms, d);
+    if (r) taken.push(r);
+  }
+  const doorById = new Map(onFloor.doors.map((d) => [d.id, d]));
+  for (const t of onFloor.tunnels) {
+    const d = doorById.get(t.doorId);
+    const r = d ? tunnelRect(rooms, d, t) : null;
+    if (r) taken.push(r);
   }
 
   // Each built-in bar: a booth against its wall, at the size read (else a booth's own footprint, along the wall), on the
-  // first of the wall's three spots — middle, right, left (the storage's `along`) — that the stage or another bar does
-  // not already take.
+  // first spot — middle, right, left (the storage's `along`) of its wall, then of the side walls — that no stage,
+  // doorway, tunnel or other bar takes. With no free spot it is LEFT OUT and counted: never stood on the stage or in
+  // a door (the old fallback put it back in the middle — on any stage longer than about half its wall).
   const footprint = PART_DEFAULT_M.booth;
-  const bars: HallBarBooth[] = (p.fixed ?? [])
-    .filter((f) => f.kind === 'bar')
-    .map((f): HallBarBooth => {
-      const wall = wallOf(f);
-      const taken = used.get(wall) ?? [];
-      const at = (spot: number) => againstWall(box, wall, f.w ?? footprint.w, f.l ?? footprint.l ?? footprint.w, spot);
-      const r = [50, 80, 20].map(at).find((c) => taken.every(([a, b]) => c.span[1] <= a || c.span[0] >= b)) ?? at(50);
-      used.set(wall, [...taken, r.span]);
-      return { booth_type: 'mobile_bar', label: HALL_BAR_LABEL, x_pos: r.x, y_pos: r.y, zone: 'reception', width_m: partSizeM(r.wM), length_m: partSizeM(r.lM) };
-    });
+  const bars: HallBarBooth[] = [];
+  let barsLeftOut = 0;
+  for (const f of p.fixed ?? []) {
+    if (f.kind !== 'bar') continue;
+    let spot: ReturnType<typeof againstWall> | null = null;
+    for (const wall of barWalls(wallOf(f))) {
+      for (const at of BAR_SPOTS) {
+        const c = againstWall(box, wall, f.w ?? footprint.w, f.l ?? footprint.l ?? footprint.w, at);
+        if (taken.every((t) => !rectsMeet(c.m, t))) {
+          spot = c;
+          break;
+        }
+      }
+      if (spot) break;
+    }
+    if (!spot) {
+      barsLeftOut += 1;
+      continue;
+    }
+    taken.push(spot.m);
+    bars.push({ booth_type: 'mobile_bar', label: HALL_BAR_LABEL, x_pos: spot.x, y_pos: spot.y, zone: 'reception', width_m: partSizeM(spot.wM), length_m: partSizeM(spot.lM) });
+  }
 
-  return { floor, bars, replaced };
+  return { floor, bars, replaced, barsLeftOut };
 }
 
 /**

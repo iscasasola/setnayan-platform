@@ -313,6 +313,12 @@ test('8 · the supplier\'s page draws every part on Cale-Ice — and an older re
   assert.equal(count(html, /data-seat-plan-booth-shape=/g), 3, 'a booth\'s footprint is not drawn');
   assert.match(html, /data-seat-plan-booth-shape="round"/, 'the round booth is drawn square');
   assert.match(html, />Poco</, 'the foyer booth is not on the map');
+  // Its pin is placed on the FRAME (inside its bottom tenth), never at its hall percent (145 %, off the map).
+  const pin = html.match(/style="left:clamp\(14px, ([\d.]+)%[^"]*;top:clamp\(21px, ([\d.]+)%[^"]*" title="Poco"/);
+  assert.ok(pin, 'the foyer booth\'s pin is not drawn');
+  const f = supplierMapOf(CALE_ICE).frame;
+  near(Number(pin[1]), frameLeft(f, 28.541), 'Poco\'s pin is not on the frame', 1e-6);
+  near(Number(pin[2]), frameTop(f, 145.432), 'Poco\'s pin is not on the frame', 1e-6);
   assert.doesNotMatch(html, />Entrance<|>Service</, 'the old Entrance / Service pills are drawn over the saved doors');
   // The hall's own box on the frame holds the poster: its walls and tables are the engine's.
   assert.match(html, /data-seat-plan-hall=""[^>]*><svg[^>]*data-plan-poster=""/, 'the poster is not in the hall\'s box');

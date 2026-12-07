@@ -34,10 +34,8 @@
 --       full-width foyer (Cale-Ice: `cocktail_w` 100) shrank it to 96 %. The
 --       app no longer calls it (the room drag, the resize grip and the
 --       tap-to-save are gone, and the server action is no longer exported).
---       The database now refuses it too — `rooms_locked` — because a page that
---       hides a control is not a gate (`seal_the_brief_in_sql`). The caps check
---       still runs FIRST, so a stranger is refused exactly as before
---       (`not_a_vendor` / `not_booked` / `vendor_edit_off` / `not_arranger`).
+--       The database drops it too, because a page that hides a control is not a
+--       gate (`seal_the_brief_in_sql`), and a function with no caller is one.
 --
 --   (4) `get_vendor_cocktail_editor` sends what the supplier must see to place a
 --       booth in that foyer: the saved doors (`doors` — a door on the foyer's
@@ -141,30 +139,11 @@ BEGIN
 END;
 $$;
 
--- 3 ── rooms are locked by the venue: a supplier never moves or resizes one ----
-CREATE OR REPLACE FUNCTION public.vendor_set_cocktail_area(
-  p_event_id UUID, p_x NUMERIC, p_y NUMERIC, p_w NUMERIC, p_h NUMERIC, p_label TEXT
-)
-RETURNS VOID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_caps RECORD;
-BEGIN
-  -- The gate runs first, as it always did: a stranger is refused for who they are.
-  SELECT * INTO v_caps FROM public._cocktail_vendor_caps(p_event_id);
-  IF NOT v_caps.can_arrange THEN
-    RAISE EXCEPTION 'not_arranger' USING ERRCODE = '42501';
-  END IF;
-  -- 🔒 Owner, 6 Dec 2026: "rooms are locked by venue". Nothing is written.
-  RAISE EXCEPTION 'rooms_locked' USING ERRCODE = '42501';
-END;
-$$;
-
-COMMENT ON FUNCTION public.vendor_set_cocktail_area(UUID, NUMERIC, NUMERIC, NUMERIC, NUMERIC, TEXT) IS
-  'Retired 7 Dec 2026 (owner 6 Dec: "rooms are locked by venue"): always refuses with rooms_locked after the usual caps gate, and writes nothing. Only the venue''s own editor moves or sizes a room; the couple types its size in the Room size sheet.';
+-- 3 ── rooms are locked by the venue: the supplier's room write is dropped ----------
+-- Its only caller is gone (no room drag, no resize grip, no tap-to-save, no exported action), and a function nobody
+-- calls is a door left open (`ugat-both-ends`: "call it, or drop the function"). Dropping it is the stronger lock: a
+-- supplier has no way left to move or size a room. Only the venue's own editor does; the couple types its size.
+DROP FUNCTION IF EXISTS public.vendor_set_cocktail_area(UUID, NUMERIC, NUMERIC, NUMERIC, NUMERIC, TEXT);
 
 -- 4 ── get_vendor_cocktail_editor — the foyer's doors, pieces and booth shapes ----
 -- Body VERBATIM from 20271236283573_seal_the_brief_in_sql.sql (fee guard kept), plus

@@ -17,7 +17,7 @@
  *       editor's read carries the parts and keeps its fee guard.
  *
  * SABOTAGE: frame on the hall alone → 1 RED · put `startRoom` / the resize grip / `setCocktailArea` back → 4 RED ·
- * clamp a sign to 0–100 in `parseSignsPayload` → 5 RED · restore the UPDATE in `vendor_set_cocktail_area` → 6 RED.
+ * clamp a sign to 0–100 in `parseSignsPayload` → 5 RED · take the DROP of `vendor_set_cocktail_area` out → 6 RED.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -209,15 +209,20 @@ function latestBody(fn: string): { file: string; body: string } {
   throw new Error(`no migration defines public.${fn}`);
 }
 
-test('6 · the newest SQL: signs in the room band, the room write refused, the parts read, the fee guard kept', () => {
+test('6 · the newest SQL: signs in the room band, the room write dropped, the parts read, the fee guard kept', () => {
   for (const fn of ['vendor_move_sign', 'vendor_upsert_sign']) {
     const { file, body } = latestBody(fn);
     assert.match(body, /GREATEST\(-80, LEAST\(180, p_y\)\)/, `${fn} (${file}) holds a supplier's sign to the hall again`);
     assert.doesNotMatch(body, /GREATEST\(0, LEAST\(100/, `${fn} (${file})`);
   }
-  const area = latestBody('vendor_set_cocktail_area');
-  assert.match(area.body, /_cocktail_vendor_caps\(p_event_id\)[\s\S]*not_arranger[\s\S]*RAISE EXCEPTION 'rooms_locked'/, `${area.file}: the gate first, then the lock`);
-  assert.doesNotMatch(area.body, /UPDATE\s+public\.event_floor_plan/i, `${area.file}: a supplier writes the room again`);
+  // The supplier's room write is dropped: the newest migration that names it drops it, and none recreates it after.
+  const naming = FILES.filter((f) => /vendor_set_cocktail_area/.test(readFileSync(join(MIGRATIONS, f), 'utf8').replace(/--[^\n]*/g, '')));
+  const last = naming[naming.length - 1]!;
+  assert.match(
+    readFileSync(join(MIGRATIONS, last), 'utf8').replace(/--[^\n]*/g, ''),
+    /DROP FUNCTION IF EXISTS public\.vendor_set_cocktail_area\(/,
+    `${last}: a supplier can write the room again`,
+  );
 
   const ed = latestBody('get_vendor_cocktail_editor');
   assert.match(ed.body, /vendor_event_fee_gate_stage\(p_event_id, TRUE\) <> 'unlocked'/, `${ed.file} dropped the fee guard`);

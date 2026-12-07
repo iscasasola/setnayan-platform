@@ -8,12 +8,12 @@
  * On a Cale-Ice-like plan (hall 54 × 18 m, a full-width foyer 54 × 8 m BELOW the hall, `cocktail_y` ≈ 122):
  *   · a sign saved at y 120 (in the foyer) is kept — the 0..100 CHECK refused it; -80..180 now, past that refused;
  *   · a booked stylist (ARRANGE tier) moves and adds a sign IN the foyer and it stays there (the RPCs clamped to 100);
- *   · the same stylist's room write is refused with rooms_locked, and the foyer keeps `cocktail_w` 100 (it was 96 after
- *     one tap on the room's name); a booth-tier supplier is still refused for who they are (`not_arranger`) first;
+ *   · the supplier's room write (`vendor_set_cocktail_area`, whose 96 % clamp shrank a full-width foyer after one tap
+ *     on the room's name) no longer exists, so no supplier can move or size a room, and the foyer keeps `cocktail_w` 100;
  *   · the editor's read carries the doors, the free-standing pieces with their kind, and each booth's shape and size.
  *
  * SABOTAGE: put the 0..100 CHECK back → the y 120 sign is refused · clamp `vendor_move_sign` to 100 → it reads 100 ·
- * restore the UPDATE in `vendor_set_cocktail_area` → cocktail_w reads 96 · drop `'doors'` from the read → RED.
+ * take the DROP of `vendor_set_cocktail_area` out → it exists again · drop `'doors'` from the read → RED.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
@@ -156,17 +156,14 @@ test('the stylist moves a sign into the foyer and adds one there, and both stay'
   assert.deepEqual([Number(held.rows[0]!.x_pos), Number(held.rows[0]!.y_pos)], [180, -80], 'held to the room band');
 });
 
-test('rooms are locked by the venue: the stylist\'s room write is refused and the foyer keeps its full width', async () => {
-  const r = await as<null>('reception_decor', `SELECT public.vendor_set_cocktail_area($1, 50, $2, 100, $3, 'Foyer') AS r`, [eventId, FOYER_Y, FOYER_H]);
-  assert.ok(!r.ok, 'a supplier wrote the room');
-  assert.match(errOf(r), /rooms_locked/);
+test('rooms are locked by the venue: the supplier\'s room write is gone and the foyer keeps its full width', async () => {
+  const fn = await db.query<{ p: string | null }>(
+    `SELECT to_regprocedure('public.vendor_set_cocktail_area(uuid,numeric,numeric,numeric,numeric,text)')::text AS p`,
+  );
+  assert.equal(fn.rows[0]!.p, null, 'a supplier can write the room again');
   const fp = await db.query<{ cocktail_w: string; cocktail_y: string }>(`SELECT cocktail_w, cocktail_y FROM public.event_floor_plan WHERE event_id = $1`, [eventId]);
   assert.equal(Number(fp.rows[0]!.cocktail_w), 100, 'the full-width foyer shrank');
   assert.equal(Number(fp.rows[0]!.cocktail_y), FOYER_Y, 'the foyer moved');
-
-  // The gate still answers first: a booth-tier supplier is refused for who they are, as before.
-  const booth = await as<null>('mobile_bar', `SELECT public.vendor_set_cocktail_area($1, 50, 50, 50, 50, 'x') AS r`, [eventId]);
-  assert.match(errOf(booth), /not_arranger/);
 });
 
 test('the editor\'s read carries the doors, the pieces with their kind, and each booth\'s shape and size', async () => {

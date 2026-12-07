@@ -22,13 +22,13 @@ the supplier's cocktail editor could not show that foyer at all, while still let
   made smaller is still drawn, and its supplier can drag it back in.
 - 🔒 **The supplier cannot move the room.** The room drag and the resize grip are gone, and a tap on the room's name posts
   nothing. That tap used to call `vendor_set_cocktail_area`, whose 96 % width clamp shrank a full-width foyer from 100 %
-  to 96 %. The `setCocktailArea` server action is no longer exported (one route fewer), and the database refuses the RPC
-  with `rooms_locked` after its usual gate, because a hidden button is not a lock.
+  to 96 %. The `setCocktailArea` server action is no longer exported (one route fewer), and the migration drops the RPC
+  itself: a hidden button is not a lock, and a function nobody calls is a door left open.
 - 🧪 Lab: `/dev/supplier-set-two-lab?s=cocktail-foyer` shows a Cale-Ice-like plan (hall 54 × 18 m, foyer 54 × 8 m below).
 - Guards: `lib/the-supplier-sees-the-foyer-it-cannot-move.test.ts` (the frame on the Cale-Ice sample, the drag maths,
   the parts read through the engine, no room drag or room write, and the newest SQL) and
   `tests/db/the-foyer-keeps-its-signs-and-its-room.db.test.ts` (against the replayed migrations: a sign at y 120 is kept,
-  the stylist's sign moves into the foyer and stays, the room write is refused and the foyer keeps `cocktail_w` 100, and
+  the stylist's sign moves into the foyer and stays, the room write no longer exists and the foyer keeps `cocktail_w` 100, and
   the read carries the parts). The C-8 guard in `app/the-low-audit-findings-stay-fixed.test.ts` now checks that the
   retired resize grip stays gone.
 

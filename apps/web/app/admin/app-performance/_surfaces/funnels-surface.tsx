@@ -66,7 +66,7 @@ type Step = {
   count: number;
 };
 
-type Funnel = {
+export type Funnel = {
   key: string;
   title: string;
   blurb: string;
@@ -354,7 +354,8 @@ async function orderPipelineFunnel(
   );
 }
 
-function FunnelTable({ funnel }: { funnel: Funnel }) {
+/** One funnel's table — exported for the dev lab only (`/dev/first-run-funnel-lab`), which draws it on fixtures. */
+export function FunnelTable({ funnel }: { funnel: Funnel }) {
   const steps = funnel.steps;
   const maxCount = Math.max(1, ...(steps ?? []).map((s) => s.count));
   return (

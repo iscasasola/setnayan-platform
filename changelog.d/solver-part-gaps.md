@@ -25,6 +25,8 @@ Measured with a throwaway sweep of the real solver (not in the repo). It judges 
 
 At 0.1 m the 30 × 20 m hall places 4 fewer than before. Before, 4 of its 39 stood on booths.
 
+**The gain is over all rooms, not in every room.** A reviewer ran a second sweep: 150 rooms, half with the stage on a side wall, some tables turned 30°, 45° or 90°, at 0.1, 0.6 and 0.9 m. Auto arrange placed 1908 tables there, against 1812 on main. But 6 of the 150 rooms placed 1 table fewer than main. Those are crowded rooms, mostly with the stage on a side wall. The cause is the first row moving to 0.05 m from the stage. Every row then sits closer to the stage, so the rows meet the dance floor at different points, and the solver fills each row from one end without looking back. Every placement was legal in both versions. A second solve to keep the better of the two would fix those rooms, but it would bring back the cost this change removes, so it is not done.
+
 - 🔒 `lib/seating-oracle.test.ts`:
   - a row between two wall booths holds three at 0.9 m, as a hand drop does;
   - the first row is 0.05 m from the stage, and later rows are still 1.2 m apart;

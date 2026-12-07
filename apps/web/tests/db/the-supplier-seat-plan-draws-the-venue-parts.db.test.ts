@@ -11,22 +11,27 @@
  *   2 · a plan that never saved a part sends NULL doors / tunnels / sections and empty lists (drawn as before);
  *   3 · the answer carries no new guest data: the same keys as before plus the layout ones, and no guest's name;
  *   4 · every gate still refuses, unchanged: a supplier not booked (`not_booked`), a booked category that is not on the
- *       floor (`category_not_floor`), a plan not yet shown (`not_published`).
+ *       floor (`category_not_floor`), a plan not yet shown (`not_published`);
+ *   5 · a plan that saved parts but never a door / tunnel list sends its old Entrance as the couple set it — a
+ *       Walk-through of its depth, at its own width — and the Service door's width; the supplier's reader
+ *       (`supplierMapOf`) draws that tunnel and those widths from the answer itself, as the hosts' plan does.
  *
  * SABOTAGE (proved red once): drop the `'standing'` line from the migration → 1 RED · drop the dance floor's
- * `'shape'` → 1 RED.
+ * `'shape'` → 1 RED · drop the entrance's `'kind'` → 5 RED.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { supplierMapOf, type Plan } from '@/lib/supplier-seat-plan';
 
 let replay: ReplayResult;
 let db: ReplayResult['db'];
 let partsEvent = '';
 let plainEvent = '';
 let hiddenEvent = '';
+let walkEvent = '';
 const uidOf = new Map<string, string>();
 
 const DOORS = [
@@ -96,6 +101,7 @@ before(async () => {
   partsEvent = await newEvent('Cale & Ice', true);
   plainEvent = await newEvent('Bea & Paolo', true);
   hiddenEvent = await newEvent('Ana & Miguel', false);
+  walkEvent = await newEvent('Rica & Jun', true);
 
   await db.query(
     `UPDATE public.event_floor_plan
@@ -127,7 +133,21 @@ before(async () => {
     [partsEvent, g.rows[0]!.guest_id],
   );
 
-  await supplier('caterer', 'catering', [partsEvent, plainEvent, hiddenEvent]);
+  // The old Entrance set to Walk-through, 4 m wide and 5 m deep, and a 3 m Service door; then sections saved, so the
+  // plan has parts but its doors and tunnels lists stay NULL.
+  await db.query(
+    `UPDATE public.event_floor_plan
+        SET venue_width_m = 30, venue_length_m = 20,
+            entrance_enabled = TRUE, entrance_x = 50, entrance_y = 100,
+            entrance_kind = 'tunnel', entrance_depth_m = 5, entrance_width_m = 4,
+            service_entrance_enabled = TRUE, service_entrance_x = 20, service_entrance_y = 0,
+            service_entrance_width_m = 3,
+            hall_sections = $2::jsonb
+      WHERE event_id = $1`,
+    [walkEvent, JSON.stringify(SECTIONS)],
+  );
+
+  await supplier('caterer', 'catering', [partsEvent, plainEvent, hiddenEvent, walkEvent]);
   await supplier('crewmeals', 'crew_meals', [partsEvent]);
   await supplier('stranger', 'catering', []);
 });
@@ -224,4 +244,24 @@ test('4 · every gate still refuses: not booked, a category off the floor, a pla
   assert.match(String(await planAs('stranger', partsEvent)), /not_booked/, 'a supplier not booked opened the plan');
   assert.match(String(await planAs('crewmeals', partsEvent)), /category_not_floor/, 'a crew-meals supplier opened the plan');
   assert.match(String(await planAs('caterer', hiddenEvent)), /not_published/, 'a plan not yet shown opened');
+});
+
+test('5 · the old Walk-through Entrance and the old doors\' widths reach the supplier, and its map draws them', async () => {
+  const p = await planAs('caterer', walkEvent);
+  assert.equal(typeof p, 'object', `the caterer was refused: ${String(p)}`);
+  const a = p as Answer & { entrance: Record<string, unknown> | null; service_entrance: Record<string, unknown> | null };
+  assert.equal(a.doors, null, 'the plan never saved a door list');
+  assert.equal(a.tunnels, null, 'the plan never saved a tunnel list');
+  assert.deepEqual(Object.keys(a.entrance ?? {}).sort(), ['depth_m', 'kind', 'width_m', 'x', 'y'], 'the old Entrance is not sent whole (layout only)');
+  assert.deepEqual([a.entrance?.kind, Number(a.entrance?.depth_m), Number(a.entrance?.width_m)], ['tunnel', 5, 4]);
+  assert.deepEqual(Object.keys(a.service_entrance ?? {}).sort(), ['width_m', 'x', 'y'], 'the old Service door is not sent whole (layout only)');
+  assert.equal(Number(a.service_entrance?.width_m), 3);
+  // The answer itself, read by the supplier's page: the Walk-through is drawn as a tunnel and each door at its width.
+  const m = supplierMapOf(a as unknown as Plan);
+  assert.ok(m.parts, 'a plan with saved sections drew no parts');
+  assert.equal(m.parts.tunnels.length, 1, 'the old Walk-through Entrance is not drawn as a tunnel');
+  assert.equal(m.parts.tunnels[0]!.lengthM, 5, 'the Walk-through is not its own depth');
+  const span = (id: string) => m.parts!.doors.find((d) => d.id === id)?.span;
+  assert.ok(Math.abs((span('entrance') ?? 0) - (4 / 30) * 100) < 1e-6, `the Entrance is not 4 m wide: ${span('entrance')}`);
+  assert.ok(Math.abs((span('service') ?? 0) - (3 / 30) * 100) < 1e-6, `the Service door is not 3 m wide: ${span('service')}`);
 });

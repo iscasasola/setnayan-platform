@@ -44,6 +44,16 @@ function fmtWindowTime(iso: string | null): string | null {
  */
 const onMap = (pct: number, px: number) => `clamp(${px}px, ${pct}%, calc(100% - ${px}px))`;
 
+/**
+ * 🏛 Near a side a pin's name hangs inward, as the guest's map hangs a stall (`wayfinding-map.tsx`): its edge lines up
+ * with the circle's, so the map's edge never cuts it. The circle itself stays on its spot.
+ */
+function pinNameHang(left: number): string {
+  if (left < 18) return 'translate-x-[calc(50%_-_14px)]';
+  if (left > 82) return '-translate-x-[calc(50%_-_14px)]';
+  return '';
+}
+
 function PinMarker({ o, left, top }: { o: PlanObject; left: number; top: number }) {
   return (
     <div
@@ -61,7 +71,10 @@ function PinMarker({ o, left, top }: { o: PlanObject; left: number; top: number 
       >
         {o.is_mine ? 'YOU' : '•'}
       </span>
-      <span className="mt-0.5 max-w-24 truncate rounded bg-[rgb(var(--sn-frame-bg))] px-1 text-sn-3xs font-semibold leading-tight text-ink">
+      <span
+        data-pin-name=""
+        className={`mt-0.5 max-w-24 truncate rounded bg-[rgb(var(--sn-frame-bg))] px-1 text-sn-3xs font-semibold leading-tight text-ink ${pinNameHang(left)}`}
+      >
         {o.label}
       </span>
     </div>
@@ -171,9 +184,10 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
           data-seat-plan-frame={f.minX < 0 || f.minY < 0 || f.maxX > 100 || f.maxY > 100 ? 'hall-and-room' : 'hall'}
         >
           {/* A7-16: the walls, doors and tables are the engine's own drawing — the hosts' picture, chairs filled as seated.
-              It fills the hall's own box on the frame, so a room beside it never squeezes it. */}
+              It fills the hall's own box on the frame, so a room beside it never squeezes it. A table a free board left
+              past the walls is drawn there (the frame holds it, as the A3 does), never cut at the hall's box. */}
           <div className="absolute" style={box(0, 0, 100, 100)} data-seat-plan-hall="">
-            <PlanPoster plan={drawn} roomName="Reception room" seated={seatedById} className="absolute inset-0 h-full w-full text-ink/70" />
+            <PlanPoster plan={drawn} roomName="Reception room" seated={seatedById} className="absolute inset-0 h-full w-full overflow-visible text-ink/70" />
           </div>
           {/* (1) The hall's sections: a line at each divider (dashed open, solid closed); the names are over the map. */}
           {parts?.dividers.map((dv) => (
@@ -197,13 +211,24 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
             <div
               data-dance-shape={dance.round ? 'round' : 'rect'}
               data-dance-raised={dance.raiseM !== null ? '' : undefined}
-              className={`absolute flex flex-col items-center justify-center text-sn-3xs font-bold uppercase tracking-wider text-[color:var(--m-slate-2)] ${
+              className={`absolute flex flex-col items-center justify-center text-sn-3xs font-bold uppercase tracking-wider text-[color:var(--m-slate-2)] [container-type:size] ${
                 dance.round ? 'rounded-full' : 'rounded-[var(--m-r-sm)]'
               } ${dance.raiseM !== null ? 'border-2 border-[color:var(--m-line)] bg-[color:var(--surface-soft)] shadow-[var(--sn-frame-shadow-tile)]' : 'border border-dashed border-[color:var(--m-line)]'}`}
               style={box(dance.x, dance.y, dance.w, dance.h)}
             >
-              Dance floor
-              {dance.raiseM !== null ? <span className="font-semibold normal-case tracking-normal">Raised {dance.raiseM} m</span> : null}
+              {/* The words fit the floor as drawn, as the hosts' plan words it: a phone's small floor says "Dance", a
+                  roomy one the whole name and its height — never words spilling over the tables beside it. */}
+              <span data-dance-words="short" className="[@container(min-width:96px)]:hidden">
+                Dance
+              </span>
+              <span data-dance-words="long" className="hidden [@container(min-width:96px)]:inline">
+                Dance floor
+              </span>
+              {dance.raiseM !== null ? (
+                <span data-dance-words="raised" className="hidden font-semibold normal-case tracking-normal [@container(min-width:96px)]:inline">
+                  Raised {dance.raiseM} m
+                </span>
+              ) : null}
             </div>
           ) : null}
           {entranceAt ? (
@@ -230,7 +255,9 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
               {cocktail.label}
             </div>
           ) : null}
-          {/* (5) Tunnels: two side walls and a roof line, a rib every metre — clearly not a door. */}
+          {/* (5) Tunnels, as the hosts' plan draws them (`venue-parts-layer.tsx`, drawing v4): two side walls, a rib every
+              metre, the roof's dashed ridge down its length — clearly not a door; its name and size run along it once
+              the drawn walk is long enough to hold them. */}
           {parts?.tunnels.map((t) => (
             <div
               key={t.id}
@@ -240,6 +267,13 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
               style={box(t.x, t.y, t.w, t.h)}
             >
               <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${t.w} ${t.h}`} preserveAspectRatio="none">
+                {Array.from({ length: Math.max(0, Math.ceil(t.lengthM) - 1) }, (_, i) => (i + 1) / t.lengthM).map((at) =>
+                  t.along === 'y' ? (
+                    <line key={at} data-tunnel-rib="" x1={0} y1={at * t.h} x2={t.w} y2={at * t.h} vectorEffect="non-scaling-stroke" strokeWidth={1} className="stroke-ink/25" />
+                  ) : (
+                    <line key={at} data-tunnel-rib="" x1={at * t.w} y1={0} x2={at * t.w} y2={t.h} vectorEffect="non-scaling-stroke" strokeWidth={1} className="stroke-ink/25" />
+                  ),
+                )}
                 {t.along === 'y' ? (
                   <>
                     <line x1={0} y1={0} x2={0} y2={t.h} vectorEffect="non-scaling-stroke" strokeWidth={3} className="stroke-ink/70" />
@@ -254,9 +288,23 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
                   </>
                 )}
               </svg>
+              {/* The size is a second line under the word, so the label is as long as its longer line and stays inside
+                  the walk (beside the word it ran ~93 px — past an 87 px tunnel and under its door's mark). */}
               <span className="absolute inset-0 flex items-center justify-center">
-                <span className={`hidden whitespace-nowrap rounded-sm bg-[rgb(var(--sn-frame-bg))] px-1 text-sn-3xs font-semibold uppercase tracking-wide text-terracotta ${t.along === 'y' ? '-rotate-90 [@container(min-height:48px)]:inline' : '[@container(min-width:48px)]:inline'}`}>
-                  Tunnel
+                <span
+                  className={`hidden flex-col items-center whitespace-nowrap rounded-sm bg-[rgb(var(--sn-frame-bg))] px-1 text-sn-3xs font-semibold uppercase leading-tight tracking-wide text-terracotta ${
+                    t.along === 'y' ? '-rotate-90 [@container(min-height:48px)]:flex' : '[@container(min-width:48px)]:flex'
+                  }`}
+                >
+                  <span>Tunnel</span>
+                  <span
+                    data-tunnel-size=""
+                    className={`hidden normal-case tabular-nums text-ink/70 ${
+                      t.along === 'y' ? '[@container(min-height:72px)_and_(min-width:28px)]:block' : '[@container(min-width:72px)_and_(min-height:28px)]:block'
+                    }`}
+                  >
+                    {`${t.widthM} × ${t.lengthM} m`}
+                  </span>
                 </span>
               </span>
             </div>
@@ -290,7 +338,10 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
               />
             ) : null;
           })}
-          {/* (2) Every door, on its wall at its width — a Main door in the accent, a Service door in ink, its mark on it. */}
+          {/* (2) Every door, on its wall at its width — a Main door in the accent, a Service door in ink, its mark on it.
+              Over the other suppliers' booth pins (z-[5]), as the hosts' plan keeps every door on top: a caterer's
+              Service door is never hidden under the LED wall's pin. Only this supplier's own pin (z-10) is above it.
+              A door on the outermost wall keeps its whole bar on the map, as its mark does (`onMap`). */}
           {parts?.doors.map((d) => {
             const main = d.kind === 'main';
             const Icon = main ? DoorOpen : Truck;
@@ -300,18 +351,19 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
                   aria-hidden
                   data-seat-plan-part="door"
                   data-door-kind={d.kind}
-                  className={`pointer-events-none absolute block ${main ? 'bg-sn-accent' : 'bg-ink/60'}`}
+                  className={`pointer-events-none absolute z-[5] block ${main ? 'bg-sn-accent' : 'bg-ink/60'}`}
                   style={
                     d.horizontal
-                      ? { left: `${L(d.x - d.span / 2)}%`, top: `${T(d.y)}%`, width: `${Wd(d.span)}%`, height: 4, transform: 'translateY(-50%)' }
-                      : { left: `${L(d.x)}%`, top: `${T(d.y - d.span / 2)}%`, height: `${Ht(d.span)}%`, width: 4, transform: 'translateX(-50%)' }
+                      ? { left: `${L(d.x - d.span / 2)}%`, top: onMap(T(d.y), 2), width: `${Wd(d.span)}%`, height: 4, transform: 'translateY(-50%)' }
+                      : { left: onMap(L(d.x), 2), top: `${T(d.y - d.span / 2)}%`, height: `${Ht(d.span)}%`, width: 4, transform: 'translateX(-50%)' }
                   }
                 />
                 <span
                   role="img"
                   aria-label={main ? 'Main door' : 'Service door'}
                   title={main ? 'Main door' : 'Service door'}
-                  className="absolute inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[color:var(--m-line)] bg-[rgb(var(--sn-frame-bg))] p-0.5"
+                  data-door-chip=""
+                  className="absolute z-[5] inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[color:var(--m-line)] bg-[rgb(var(--sn-frame-bg))] p-0.5"
                   style={{ left: onMap(L(d.x), 10), top: onMap(T(d.y), 10) }}
                 >
                   <Icon aria-hidden className={`h-3 w-3 ${main ? 'text-sn-accent' : 'text-ink/60'}`} />

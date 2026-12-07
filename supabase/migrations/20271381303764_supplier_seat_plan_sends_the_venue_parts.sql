@@ -18,6 +18,10 @@
 --                      20271381157723). Drawn only: a standing piece is never a seat and never counted.
 --     'trusses'        the truss frames overhead (`event_floor_plan.trusses`)
 --     'dance'          gains 'shape' (rect | round), 'raised' and 'height_m'
+--     'entrance'       gains 'kind' (door | tunnel), 'depth_m' and 'width_m'; 'service_entrance' gains 'width_m' — the
+--                      old doors as the couple set them, which the engine's readers draw when a plan saved parts but
+--                      never a door or tunnel list (`event_floor_plan.entrance_kind` · `entrance_depth_m` ·
+--                      `entrance_width_m` · `service_entrance_width_m`)
 --     each object      gains 'shape', 'width_m' and 'length_m' (the booth's own footprint — the same keys
 --                      `get_vendor_cocktail_editor` sends for a booth)
 --
@@ -190,10 +194,17 @@ BEGIN
       'height_m', v_plan.dance_height_m
     ) ELSE NULL END,
     'entrance', CASE WHEN v_plan.entrance_enabled THEN jsonb_build_object(
-      'x', v_plan.entrance_x, 'y', v_plan.entrance_y
+      'x', v_plan.entrance_x, 'y', v_plan.entrance_y,
+      -- 🏛 U12: the old Entrance as the couple set it — a door or a Walk-through of its depth, at its own width — for a
+      -- plan that saved parts but never a door / tunnel list (the engine's readers draw it from these, as the A3 does).
+      'kind', v_plan.entrance_kind,
+      'depth_m', v_plan.entrance_depth_m,
+      'width_m', v_plan.entrance_width_m
     ) ELSE NULL END,
     'service_entrance', CASE WHEN v_plan.service_entrance_enabled THEN jsonb_build_object(
-      'x', v_plan.service_entrance_x, 'y', v_plan.service_entrance_y
+      'x', v_plan.service_entrance_x, 'y', v_plan.service_entrance_y,
+      -- 🏛 U12: the old Service door's own width (NULL = the standard width).
+      'width_m', v_plan.service_entrance_width_m
     ) ELSE NULL END,
     'cocktail', CASE WHEN v_plan.cocktail_enabled THEN jsonb_build_object(
       'label', v_plan.cocktail_label,

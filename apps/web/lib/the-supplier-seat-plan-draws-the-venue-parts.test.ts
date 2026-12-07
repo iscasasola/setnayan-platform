@@ -16,7 +16,17 @@
  *   5 · each booth's footprint is its own size and shape;
  *   6 · an older read (none of the new fields) draws exactly as before: no part, a flat rectangle, the pin alone;
  *   7 · the parts come through the A3's and the 3D room's own reader (`savedVenueParts`), and the frame and the doors
- *       through the supplier foyer's (`lib/supplier-cocktail-room.ts`) — never a second shape.
+ *       through the supplier foyer's (`lib/supplier-cocktail-room.ts`) — never a second shape;
+ *   9 · every door is drawn over the other suppliers' booth pins (the hosts' plan keeps its doors on top), under only
+ *       this supplier's own pin;
+ *  10 · the dance floor's words fit the floor as drawn — "Dance" on a phone's small floor, the name and its height once
+ *       it has room — as the hosts' plan words it;
+ *  11 · the tunnel has a rib every metre and says its size, as the hosts' plan draws it;
+ *  12 · near a side a pin's name hangs inward, so the map's edge never cuts it;
+ *  13 · a table a free board left past the walls is inside the frame, and the poster draws it there;
+ *  14 · a plan that saved parts but never a door / tunnel list draws its old Walk-through as a tunnel and its old doors
+ *       at their own widths (the hosts' readers' own fields); an older read without them draws a door at the standard
+ *       width, as before.
  *
  * The fixture is the Cale-Ice plan as `get_vendor_seat_plan` (20271381303764) sends it: the Quezon Ballroom 42.93 ×
  * 14.7 m, a 43 × 7 m foyer below its front wall, twelve doors, one tunnel, eleven standing tables, one truss, three
@@ -25,7 +35,10 @@
  * SABOTAGE (each proved red once): frame without the booths and parts (drop `points` from `cocktailFrameOf`) → 1 RED ·
  * frame on the hall alone (no cocktail room either) → 1, 8 RED · keep the legacy doors in `supplierPlanOf` when the
  * list is saved → 2 RED · drop the tunnel's `tunnelRect` → 3 RED · draw the dance floor as its box (no `acrossM`) →
- * 4 RED · read footprints for an older read too (drop the `shape === undefined` skip) → 6 RED.
+ * 4 RED · read footprints for an older read too (drop the `shape === undefined` skip) → 6 RED · drop the door chip's
+ * `z-[5]` → 9 RED · drop the dance floor's `[container-type:size]` → 10 RED · drop the tunnel's ribs → 11 RED · drop
+ * `pinNameHang` → 12 RED · drop `tableReachOf` from the frame's points → 13 RED · send `entrance_kind: 'door'` again →
+ * 14 RED.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +46,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DEFAULT_ROOM_M, planAspect } from '@/lib/seat-plan-engine';
+import { DEFAULT_ROOM_M, planAspect, planFootprintM, planRoomM } from '@/lib/seat-plan-engine';
 import { stripComments } from '@/lib/strip-comments';
 import { frameLeft, frameTop } from '@/lib/supplier-cocktail-room';
 import { supplierMapOf, supplierPlanOf, type Plan, type PlanObject } from '@/lib/supplier-seat-plan';
@@ -119,6 +132,10 @@ const CALE_ICE: Plan = {
   ],
   trusses: [{ x: 48.897, y: 52.222, id: 'truss-vip', from: 'stylist', width_m: 15.5, length_m: 13.0 }],
 };
+
+/** The supplier's page, rendered for a plan. */
+const draw = (plan: Plan) => renderToStaticMarkup(React.createElement(SeatPlanBody, { eventId: 'e', eventName: 'Cale-Ice', plan }));
+const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 
 /** The same plan as an older read: none of the fields 20271381303764 adds. */
 function olderRead(p: Plan): Plan {
@@ -296,8 +313,6 @@ test('7 · one reader, one drawing: the A3\'s parts reader and the supplier foye
 });
 
 test('8 · the supplier\'s page draws every part on Cale-Ice — and an older read draws none, as before', () => {
-  const draw = (plan: Plan) => renderToStaticMarkup(React.createElement(SeatPlanBody, { eventId: 'e', eventName: 'Cale-Ice', plan }));
-  const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
   const html = draw(CALE_ICE);
   const parts = (kind: string) => count(html, new RegExp(`data-seat-plan-part="${kind}"`, 'g'));
   assert.deepEqual(
@@ -329,4 +344,132 @@ test('8 · the supplier\'s page draws every part on Cale-Ice — and an older re
   assert.match(before, /data-dance-shape="rect"/);
   assert.match(before, />Entrance</, 'an older read lost its Entrance');
   assert.match(before, />Service</, 'an older read lost its Service door');
+});
+
+/** A class list's z-index (`z-10`, `z-[5]`), or 0 for none — the stacking a browser paints by. */
+const zOf = (cls: string) => {
+  const m = cls.match(/(?:^|\s)z-(?:\[(\d+)\]|(\d+))(?=\s|$)/);
+  return m ? Number(m[1] ?? m[2]) : 0;
+};
+
+test('9 · every door is drawn over the other suppliers\' pins, under only this supplier\'s own', () => {
+  // On Cale-Ice at 1024 px the Q2 Service door sat wholly under the "LED wall" pin and the foyer's left door under the
+  // "Massage Area" pin; at 375 px all three Service doors were hidden. The hosts' plan keeps every door on top.
+  const html = draw(CALE_ICE);
+  const chips = [...html.matchAll(/<span role="img" aria-label="(?:Main|Service) door"[^>]*class="([^"]*)"/g)].map((m) => zOf(m[1]!));
+  const barTags = [...html.matchAll(/data-seat-plan-part="door"[^>]*class="([^"]*)" style="([^"]*)"/g)];
+  const bars = barTags.map((m) => zOf(m[1]!));
+  const pins = [...html.matchAll(/<div class="([^"]*)" style="left:clamp\(14px[^"]*" title="([^"]*)"/g)].map((m) => ({ z: zOf(m[1]!), title: m[2]! }));
+  assert.equal(chips.length, 12, 'not every door has its mark');
+  assert.equal(bars.length, 12);
+  assert.equal(pins.length, CALE_ICE.objects.length, 'not every booth has its pin');
+  const mine = pins.filter((p) => p.title === 'Poco');
+  const others = pins.filter((p) => p.title !== 'Poco');
+  assert.equal(mine.length, 1);
+  const top = Math.max(...others.map((p) => p.z));
+  for (const z of [...chips, ...bars]) {
+    assert.ok(z > top, `a door (z ${z}) is drawn under another supplier's pin (z ${top})`);
+    assert.ok(z < mine[0]!.z, `a door (z ${z}) covers this supplier's own pin (z ${mine[0]!.z})`);
+  }
+  // A door on the map's outermost wall lost half its 4 px bar to the map's edge: each bar is held whole on the map.
+  for (const m of barTags) assert.match(m[2]!, /(?:^|;)(?:top|left):clamp\(2px, [\d.]+%, calc\(100% - 2px\)\)/, `a door's bar can be cut by the map's edge: ${m[2]}`);
+});
+
+test('10 · the dance floor\'s words fit the floor as drawn, as the hosts\' plan words it', () => {
+  // At 375 px the round floor is ~36 px across: "DANCE / FLOOR / Raised / 0.3 m" wrapped to four lines and spilled
+  // over the tables beside it. The box is a size container; the long words show only once it is 96 px wide.
+  const html = draw(CALE_ICE);
+  const floor = html.match(/<div data-dance-shape="round" data-dance-raised="" class="([^"]*)" style="[^"]*">((?:(?!<\/div>).)*)<\/div>/);
+  assert.ok(floor, 'the dance floor is not drawn');
+  assert.match(floor[1]!, /(?:^|\s)\[container-type:size\](?:\s|$)/, 'the dance floor is not a size container: its words cannot fit it');
+  const words = [...floor[2]!.matchAll(/<span data-dance-words="(\w+)" class="([^"]*)">([^<]*)<\/span>/g)].map((m) => ({ key: m[1]!, cls: m[2]!, text: m[3]! }));
+  assert.deepEqual(words.map((w) => [w.key, w.text]), [['short', 'Dance'], ['long', 'Dance floor'], ['raised', 'Raised 0.3 m']]);
+  assert.match(words[0]!.cls, /\[@container\(min-width:96px\)\]:hidden/, 'the short word stays on a roomy floor');
+  for (const w of words.slice(1)) {
+    assert.match(w.cls, /(?:^|\s)hidden(?:\s|$)/, `"${w.text}" shows on a phone's small floor`);
+    assert.match(w.cls, /\[@container\(min-width:96px\)\]:inline/, `"${w.text}" never shows on a roomy floor`);
+  }
+  assert.doesNotMatch(floor[2]!.replace(/<span[^>]*>[^<]*<\/span>/g, ''), /\S/, 'a word on the dance floor is outside its fitted spans');
+});
+
+test('11 · the tunnel has a rib every metre and says its size, as the hosts\' plan draws it', () => {
+  const html = draw(CALE_ICE);
+  const tunnel = html.match(/data-seat-plan-part="tunnel"((?:(?!<\/div>).)*)<\/div>/);
+  assert.ok(tunnel, 'the tunnel is not drawn');
+  // 4.5 m long: a rib at 1, 2, 3 and 4 m.
+  assert.equal(count(tunnel[1]!, /data-tunnel-rib=""/g), 4, 'the 4.5 m tunnel does not have a rib every metre');
+  const t = supplierMapOf(CALE_ICE).parts!.tunnels[0]!;
+  const ys = [...tunnel[1]!.matchAll(/data-tunnel-rib="" x1="0" y1="([\d.]+)"/g)].map((m) => Number(m[1]));
+  ys.forEach((y, i) => near(y, ((i + 1) / 4.5) * t.h, `rib ${i + 1} is not ${i + 1} m along`, 1e-6));
+  assert.match(tunnel[1]!, /data-tunnel-size="" class="[^"]*">3\.5 × 4\.5 m</, 'the tunnel does not say its size');
+  // Its size is a second line under the word, shown once the walk is long and wide enough to hold both lines inside.
+  assert.match(tunnel[1]!, /data-tunnel-size="" class="hidden [^"]*\[@container\(min-height:72px\)_and_\(min-width:28px\)\]:block"/, 'the size line shows where it cannot fit');
+  // A 6 m tunnel: five ribs.
+  const six = draw({ ...CALE_ICE, tunnels: [{ ...(CALE_ICE.tunnels as Array<Record<string, unknown>>)[0]!, length_m: 6 }] });
+  assert.equal(count(six, /data-tunnel-rib=""/g), 5);
+});
+
+test('12 · near a side a pin\'s name hangs inward, so the map\'s edge never cuts it', () => {
+  // At 375 px the foyer's "Registration Table" (x 104 % of the hall, at the frame's right) had its name cut ~16 px.
+  const edge = booth({ object_id: 'buffet', label: 'Buffet', x: 1.5, y: 50 });
+  const html = draw({ ...CALE_ICE, objects: [...CALE_ICE.objects, edge] });
+  const nameCls = (label: string) => html.match(new RegExp(`<span data-pin-name="" class="([^"]*)">${label}</span>`))?.[1] ?? '';
+  const f = supplierMapOf({ ...CALE_ICE, objects: [...CALE_ICE.objects, edge] }).frame;
+  assert.ok(frameLeft(f, 103.986) > 82 && frameLeft(f, 1.5) < 18, 'the fixture no longer stands at the sides');
+  assert.match(nameCls('Registration Table'), /(?:^|\s)-translate-x-\[calc\(50%_-_14px\)\](?:\s|$)/, 'a name at the right edge is cut');
+  assert.match(nameCls('Buffet'), /(?:^|\s)translate-x-\[calc\(50%_-_14px\)\](?:\s|$)/, 'a name at the left edge is cut');
+  assert.doesNotMatch(nameCls('Cake'), /translate-x/, 'a name in the middle of the map is moved off its pin');
+});
+
+test('13 · a table a free board left past the walls is inside the frame, and the poster draws it there', () => {
+  // lib/seating.ts contract § 1: a table's place may exceed 0–100 (free auto-grow); the A3 print grows for it.
+  const t = (table_id: string, x: number, y: number): Plan['tables'][number] => ({
+    table_id, label: table_id, table_type: 'round_10', capacity: 10, x, y, rotation_deg: 0, sort_order: 1, seated: 0, meal_counts: null,
+  });
+  const free: Plan = {
+    ...olderRead(CALE_ICE),
+    venue: { width_m: null, length_m: null },
+    cocktail: null,
+    dance: null,
+    tables: [t('T3', 20, 115), t('T4', 80, 118), t('T5', -12, 60)],
+    objects: [booth({ object_id: 'mine', label: 'Mine', x: 50, y: 125, is_mine: true })],
+  };
+  const { frame: f } = supplierMapOf(free);
+  const drawn = supplierPlanOf(free);
+  const room = planRoomM(drawn.room);
+  for (const d of drawn.tables) {
+    const rx = (planFootprintM(d) / 2 / room.widthM) * 100;
+    const ry = (planFootprintM(d) / 2 / room.depthM) * 100;
+    for (const [x, y] of [[d.x! - rx, d.y! - ry], [d.x! + rx, d.y! + ry]] as const) {
+      const l = frameLeft(f, x);
+      const top = frameTop(f, y);
+      assert.ok(l >= -1e-9 && l <= 100 + 1e-9 && top >= -1e-9 && top <= 100 + 1e-9, `${d.id} is cut off the map: ${l} %, ${top} %`);
+    }
+  }
+  // The poster draws past the hall's own box (an svg clips at its box unless told not to).
+  assert.match(draw(free), /<svg[^>]*class="[^"]*(?:^|\s)overflow-visible(?:\s|")[^>]*data-plan-poster=""/, 'the poster clips a table past the walls');
+  // A sized hall whose tables stand inside it keeps the hall as its frame (test 6): the tables never grow it for nothing.
+});
+
+test('14 · the old Walk-through Entrance and the old doors\' widths are drawn as the hosts\' plan draws them', () => {
+  const p: Plan = {
+    ...olderRead(CALE_ICE),
+    cocktail: null,
+    objects: [],
+    hall_sections: CALE_ICE.hall_sections,
+    doors: null,
+    tunnels: null,
+    entrance: { x: 50, y: 100, kind: 'tunnel', depth_m: 5, width_m: 4 },
+    service_entrance: { x: 20, y: 0, width_m: 3 },
+  };
+  const m = supplierMapOf(p);
+  assert.ok(m.parts);
+  assert.equal(m.parts.tunnels.length, 1, 'the old Walk-through Entrance is not drawn as a tunnel');
+  assert.equal(m.parts.tunnels[0]!.lengthM, 5);
+  near(m.parts.doors.find((d) => d.id === 'entrance')!.span, (4 / W) * 100, 'the Entrance is not its own 4 m');
+  near(m.parts.doors.find((d) => d.id === 'service')!.span, (3 / W) * 100, 'the Service door is not its own 3 m');
+  // An older read sent none of them: a door at the standard 2 m, no tunnel — as before.
+  const old = supplierMapOf({ ...p, entrance: { x: 50, y: 100 }, service_entrance: { x: 20, y: 0 } });
+  assert.equal(old.parts!.tunnels.length, 0);
+  near(old.parts!.doors.find((d) => d.id === 'entrance')!.span, (2 / W) * 100, 'an older read\'s Entrance is not the standard width');
 });

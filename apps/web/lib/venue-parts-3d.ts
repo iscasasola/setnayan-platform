@@ -176,9 +176,11 @@ export function savedVenueParts(fp: {
   entrance_y?: number;
   entrance_kind?: string;
   entrance_depth_m?: number;
+  entrance_width_m?: number | null;
   service_entrance_enabled?: boolean;
   service_entrance_x?: number;
   service_entrance_y?: number;
+  service_entrance_width_m?: number | null;
   cocktail_enabled?: boolean;
   cocktail_x?: number;
   cocktail_y?: number;

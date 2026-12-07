@@ -8,7 +8,11 @@ import {
   danceRaiseOf,
   partShapeOf,
   planAspect,
+  planFootprintM,
   planFromSeating,
+  planRoomM,
+  planTableGeometry,
+  planTablePositions,
   roomBoxM,
   sectionBounds,
   tunnelRect,
@@ -132,12 +136,16 @@ function venuePartsOfPlan(plan: Plan) {
     entrance_enabled: plan.entrance !== null,
     entrance_x: plan.entrance?.x ?? 50,
     entrance_y: plan.entrance?.y ?? 100,
-    // Not sent: an old Walk-through entrance (a plan that never saved a tunnel list) is not drawn here — it never was.
-    entrance_kind: 'door',
-    entrance_depth_m: 0,
+    // The old Entrance as the couple set it — a Walk-through (a tunnel of its depth) or a door, at its own width — for
+    // a plan that saved parts but never a door or tunnel list: the engine's readers draw it as the hosts' plan does.
+    // An older read sent none: a door at the standard width, as before.
+    entrance_kind: plan.entrance?.kind ?? 'door',
+    entrance_depth_m: plan.entrance?.depth_m ?? 0,
+    entrance_width_m: plan.entrance?.width_m ?? null,
     service_entrance_enabled: plan.service_entrance !== null,
     service_entrance_x: plan.service_entrance?.x ?? 50,
     service_entrance_y: plan.service_entrance?.y ?? 100,
+    service_entrance_width_m: plan.service_entrance?.width_m ?? null,
     cocktail_enabled: plan.cocktail !== null,
     cocktail_x: plan.cocktail?.x,
     cocktail_y: plan.cocktail?.y,
@@ -259,10 +267,37 @@ export function supplierMapOf(plan: Plan): SupplierMap {
     for (const t of parts.trusses) points.push(...corners(t));
     for (const d of parts.doors) points.push({ x: d.x, y: d.y });
   }
+  points.push(...tableReachOf(plan));
   const f = cocktailFrameOf({ venue: plan.venue, cocktail: plan.cocktail ?? HALL_BOX, points });
   const room = { widthM: plan.venue.width_m, depthM: plan.venue.length_m };
   const frame: CocktailFrame = { ...f, aspect: planAspect(room) * ((f.maxX - f.minX) / (f.maxY - f.minY)) };
   return { frame, parts, dance, booths };
+}
+
+/**
+ * 🪑 Every placed table's reach, chairs included, as the poster draws it (its box at the one scale, turned by its
+ * rotation): the two corners of the box that holds it, in hall percent. A free board may leave a table past the walls
+ * (lib/seating.ts contract § 1: "Values may exceed 0–100"); the A3 print grows its drawn area for it, so the map does too.
+ */
+function tableReachOf(plan: Plan): Array<{ x: number; y: number }> {
+  const drawn = supplierPlanOf(plan);
+  const room = planRoomM(drawn.room);
+  const at = planTablePositions(drawn.tables);
+  return drawn.tables.flatMap((t, i) => {
+    const g = planTableGeometry(t);
+    const wM = planFootprintM(t);
+    const hM = (wM * g.box.h) / g.box.w;
+    const turn = ((t.rotationDeg ?? 0) * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(turn));
+    const sin = Math.abs(Math.sin(turn));
+    const halfX = ((wM * cos + hM * sin) / 2 / room.widthM) * 100;
+    const halfY = ((wM * sin + hM * cos) / 2 / room.depthM) * 100;
+    const p = at[i]!;
+    return [
+      { x: p.x - halfX, y: p.y - halfY },
+      { x: p.x + halfX, y: p.y + halfY },
+    ];
+  });
 }
 
 export type PlanObject = {
@@ -305,8 +340,10 @@ export type Plan = {
     raised?: boolean | null;
     height_m?: number | null;
   } | null;
-  entrance: { x: number; y: number } | null;
-  service_entrance: { x: number; y: number } | null;
+  /** 🏛 U12: the old Entrance's `kind` (door | tunnel), Walk-through `depth_m` and `width_m`; the Service door's
+   *  `width_m`. Absent on an older read → a door at the standard width. */
+  entrance: { x: number; y: number; kind?: string | null; depth_m?: number | null; width_m?: number | null } | null;
+  service_entrance: { x: number; y: number; width_m?: number | null } | null;
   cocktail: PlanCocktail | null;
   dietary_included: boolean;
   tables: PlanTable[];

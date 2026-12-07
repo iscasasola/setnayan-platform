@@ -241,10 +241,6 @@ export type VendorBranchRow = {
   review_reason: string | null;
 };
 
-/** The columns every branch read selects — one list, so no reader forgets the review. */
-export const VENDOR_BRANCH_COLUMNS =
-  'branch_id,parent_vendor_profile_id,branch_label,branch_city,branch_radius_km,branch_latitude,branch_longitude,branch_address,branch_subscription_active,included_in_plan,created_at,cancelled_at,review_state,review_submitted_at,reviewed_at,review_reason';
-
 export type VendorBranchView = VendorBranchRow & {
   status: BranchStatus;
   /** Reference code on the latest activation order — shown to the vendor to pay. */
@@ -349,7 +345,9 @@ export async function fetchVendorBranches(
 ): Promise<VendorBranchView[]> {
   const { data, error } = await supabase
     .from('vendor_branches')
-    .select(VENDOR_BRANCH_COLUMNS)
+    .select(
+      'branch_id,parent_vendor_profile_id,branch_label,branch_city,branch_radius_km,branch_latitude,branch_longitude,branch_address,branch_subscription_active,included_in_plan,created_at,cancelled_at,review_state,review_submitted_at,reviewed_at,review_reason',
+    )
     .eq('parent_vendor_profile_id', vendorProfileId)
     .order('created_at', { ascending: true });
   if (error) throw new Error(`fetchVendorBranches failed: ${error.message}`);

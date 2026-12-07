@@ -117,10 +117,11 @@ export function VenueParts3D({
 function FloorPiece({ piece: s, palette }: { piece: Standing3D; palette: Lab3DPalette }) {
   const metal = { roughness: 0.35, metalness: 0.7 } as const;
   if (s.kind === 'chair') {
-    // The room's own chair — the instanced seat and back every table wears — its back to the room's foot, so whoever
-    // sits looks up the room toward the stage. Centred in its 0.5 m square.
+    // The room's own chair — the instanced seat and back every table wears — centred in its 0.5 m square, turned half
+    // round so its back stands where 2D draws it: on its top edge (`border-t-4` in venue-parts-layer.tsx), toward the
+    // stage (-z). A chair cannot be turned yet, so the two views must agree on this one way.
     return (
-      <group position={[s.at.x, 0, s.at.z]}>
+      <group position={[s.at.x, 0, s.at.z]} rotation={[0, Math.PI, 0]}>
         <mesh geometry={CHAIR_SEAT_GEO} position={[0, CHAIR_SEAT_Y, 0]} raycast={noRay} castShadow receiveShadow>
           <meshStandardMaterial color={palette.wall} roughness={0.6} />
         </mesh>

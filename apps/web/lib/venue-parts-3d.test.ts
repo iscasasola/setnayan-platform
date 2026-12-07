@@ -8,13 +8,14 @@
  *   · the truss stopping a walking guest (it hangs overhead), or a standing table a guest walks through;
  *   · a coffee table or a loose chair (owner 6 Dec 2026) drawn as a bar-height round table, or walked through;
  *   · a short, wide tunnel turned across its own door; the old Entrance's posts left standing in a parts room;
- *   · a 3D room that draws the parts ON TOP of the old Entrance instead of in its place (two tunnels at one door).
+ *   · a 3D room that draws the parts ON TOP of the old Entrance instead of in its place (two tunnels at one door);
+ *   · a loose chair whose back points one way in 2D and the other in 3D.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FLOOR_PIECES, STANDING_TABLE_M, venuePartsStateOf, venueRoomsOf } from '@/lib/seat-plan-engine';
+import { FLOOR_PIECES, STANDING_TABLE_M, pctToWorldM, venuePartsStateOf, venueRoomsOf } from '@/lib/seat-plan-engine';
 import { floorObstacles, type Lab3DFloor } from '@/lib/seating-3d';
 import { stripComments } from '@/lib/strip-comments';
 import { COFFEE_TABLE_HEIGHT_M, STANDING_TABLE_HEIGHT_M, doorPosts3D, savedVenueParts, venuePartObstacles3D, venueParts3D } from './venue-parts-3d';
@@ -148,6 +149,23 @@ test('a coffee table and a loose chair stand as themselves — the engine’s ow
   assert.match(scene, /if \(s\.kind === 'chair'\)[\s\S]*?geometry=\{CHAIR_SEAT_GEO\}[\s\S]*?geometry=\{CHAIR_BACK_GEO\}/, 'a loose chair is not the room’s own chair');
   assert.match(scene, /if \(!s\.round\)[\s\S]*?position=\{\[0, COFFEE_TABLE_HEIGHT_M, 0\]\}[\s\S]*?<boxGeometry args=\{\[s\.w, 0\.04, s\.d\]\} \/>/, 'a coffee table is not a low top at its own size');
   assert.doesNotMatch(scene, /InstancedChairs|chairPlacements/, 'chairs are drawn round a piece that is never a seat');
+});
+
+test('a loose chair faces the same way in 3D as in 2D — its back toward the stage', () => {
+  // 2D draws a loose chair's back as its thick TOP edge: up the page, toward the stage.
+  const layer = stripComments(readFileSync(join(__dirname, '../app/dashboard/[eventId]/seating/_components/venue-parts-layer.tsx'), 'utf8'));
+  assert.match(layer, /p\.kind === 'chair' \? 'rounded-sm border-t-4'/, '2D no longer draws a chair’s back on its top edge — turn the 3D chair to match');
+  // The room's chair has its back at +z (CHAIR_BACK_LOCAL), and +z is the room's foot (pctToWorldM: a larger y% is a
+  // larger z). So the 3D chair must be turned half round, its back to -z, toward the stage.
+  const chairs = stripComments(readFileSync(join(__dirname, '../app/_components/plan3d/instanced-chairs.tsx'), 'utf8'));
+  assert.match(chairs, /CHAIR_BACK_LOCAL = new THREE\.Vector3\([^,]+, [^,]+, CHAIR_M\.seatD \/ 2\)/, 'the room’s chair no longer has its back at +z — re-check which way the loose chair turns');
+  assert.ok(pctToWorldM(50, 10, ROOM).z < pctToWorldM(50, 90, ROOM).z, 'the stage end is no longer -z');
+  const scene = stripComments(readFileSync(join(__dirname, '../app/_components/plan3d/venue-parts-3d.tsx'), 'utf8'));
+  assert.match(
+    scene,
+    /if \(s\.kind === 'chair'\) \{\s*return \(\s*<group position=\{\[s\.at\.x, 0, s\.at\.z\]\} rotation=\{\[0, Math\.PI, 0\]\}>/,
+    'the 3D loose chair has its back to the room’s foot while 2D draws it toward the stage',
+  );
 });
 
 test('a guest never walks through a coffee table’s end (its footprint, not a 0.8 m disc)', () => {

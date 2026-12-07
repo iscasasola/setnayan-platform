@@ -10,17 +10,20 @@
  *   3. a 3D room or the print that sizes a piece itself instead of through `floorPieceOf` (so a turned coffee table,
  *      when it comes, would draw one way in 2D and another here);
  *   4. a word on the sheet cut short ("SERV…" on a 2 m Service door, "SE…" in a round booth) or covered by a part
- *      drawn after it.
+ *      drawn after it;
+ *   6. a door's word pushed off the plan into the paper's edge (a left-wall Service door printed its word 8 pt from the
+ *      edge, where an office printer cannot reach: "ERVICE"), or into the names beside the plan;
+ *   7. a round booth printed across its length when 2D draws (and clears tables around) a circle across its width.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PDFPage } from 'pdf-lib';
+import { PDFDocument, PDFPage, StandardFonts } from 'pdf-lib';
 import { FLOOR_PIECES, STANDING_TABLE_M } from '@/lib/seat-plan-engine';
 import { DEFAULT_FLOOR_PLAN, type FloorPlanRow } from '@/lib/seating';
 import { stripComments } from '@/lib/strip-comments';
-import { buildSeatingPdf, venuePartsPrint } from './seating-pdf';
+import { A3_LANDSCAPE, buildSeatingPdf, venuePartsPrint } from './seating-pdf';
 
 const HALL_D = 18;
 const FOYER_D = 8;
@@ -90,10 +93,14 @@ test('3 · the 3D and the print size a piece only through the engine’s floorPi
   }
 });
 
-type Op = { op: 'text'; text: string; x: number; y: number; size: number } | { op: 'fill'; x0: number; y0: number; x1: number; y1: number };
+type Op = { op: 'text'; text: string; x: number; y: number; size: number } | { op: 'fill'; x0: number; y0: number; x1: number; y1: number; round?: true };
 
 /** Every word page 1 draws and every filled shape, in drawing order (page y is up). */
-async function drawnOps(floorPlan: FloorPlanRow, booths: Parameters<typeof buildSeatingPdf>[0]['booths']): Promise<Op[]> {
+async function drawnOps(
+  floorPlan: FloorPlanRow,
+  booths: Parameters<typeof buildSeatingPdf>[0]['booths'],
+  guests: Parameters<typeof buildSeatingPdf>[0]['guests'] = [],
+): Promise<Op[]> {
   const ops: Op[] = [];
   let page: PDFPage | null = null;
   const P = PDFPage.prototype;
@@ -116,7 +123,7 @@ async function drawnOps(floorPlan: FloorPlanRow, booths: Parameters<typeof build
     const y = o.y ?? 0;
     const rx = Number(o.xScale ?? 0);
     const ry = Number(o.yScale ?? 0);
-    if (this === page && o.color) ops.push({ op: 'fill', x0: x - rx, y0: y - ry, x1: x + rx, y1: y + ry });
+    if (this === page && o.color) ops.push({ op: 'fill', x0: x - rx, y0: y - ry, x1: x + rx, y1: y + ry, round: true });
     return saved.drawEllipse.call(this, o);
   };
   try {
@@ -126,7 +133,7 @@ async function drawnOps(floorPlan: FloorPlanRow, booths: Parameters<typeof build
       event: { display_name: 'Ana & Ben', slug: null, event_date: '2026-12-12', monogram_text: 'A · B', monogram_color: '#a8843f' },
       tables: [],
       assignments: [],
-      guests: [],
+      guests,
       floorPlan,
       booths,
       signs: [],
@@ -169,4 +176,66 @@ test('5 · a plan that never saved a part prints its Entrance and Service door a
   const words = ops.flatMap((o) => (o.op === 'text' ? [o.text] : []));
   assert.ok(words.includes('WALK-THROUGH') && words.includes('SERVICE'), 'an older plan lost its Entrance or Service door');
   assert.ok(!words.includes('MAIN') && !words.includes('TUNNEL'), 'an older plan prints parts it never saved');
+});
+
+/** The sheet's own margin (seating-pdf.ts `MARGIN`): an office A3 printer cannot reach the outer ~12 pt of the paper. */
+const PAPER_MARGIN = 34;
+
+test('6 · a door’s word printed outside its wall stays on the paper and clear of the names beside the plan', async () => {
+  const doc = await PDFDocument.create();
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  // A wide hall (the plan is as wide as the page lets it be), a Service door on each side wall, and one on the front
+  // wall right by its corner; one unseated guest puts the names column beside the plan.
+  for (const [w, d] of [
+    [40, 15],
+    [20, 30],
+  ] as const) {
+    const fp = {
+      ...DEFAULT_FLOOR_PLAN,
+      venue_width_m: w,
+      venue_length_m: d,
+      dance_enabled: false,
+      cocktail_enabled: false,
+      doors: [
+        { id: 'l', kind: 'service', room: 'hall', wall: 'left', at: 50, widthM: 2 },
+        { id: 'r', kind: 'service', room: 'hall', wall: 'right', at: 50, widthM: 2 },
+        { id: 't', kind: 'service', room: 'hall', wall: 'top', at: 2, widthM: 0.8 },
+      ],
+      tunnels: [],
+      hall_sections: { dividers: [{ id: 'a', at: 30, open: true }], names: ['West', 'East'] },
+      standing_tables: [],
+      trusses: [],
+    } as FloorPlanRow;
+    const ops = await drawnOps(fp, [], [{ guest_id: 'g1', name: 'Lola Remedios', role: null, rsvp_status: 'attending' }]);
+    const texts = ops.flatMap((o) => (o.op === 'text' ? [o] : []));
+    const services = texts.filter((o) => o.text === 'SERVICE');
+    assert.equal(services.length, 3, `${w} × ${d} m: a Service door lost its word`);
+    for (const o of texts) {
+      assert.ok(o.x >= PAPER_MARGIN - 0.01, `${w} × ${d} m: "${o.text}" starts ${o.x.toFixed(1)} pt from the paper’s edge — off the printable sheet`);
+    }
+    // The names column starts with the unseated box; no door word reaches into the gap before it.
+    const names = texts.find((o) => o.text.startsWith('UNSEATED'));
+    assert.ok(names, 'the unseated box is not beside the plan');
+    for (const o of services) {
+      const right = o.x + bold.widthOfTextAtSize(o.text, o.size);
+      assert.ok(right <= names.x - 14, `${w} × ${d} m: a Service door’s word ends ${(names.x - right).toFixed(1)} pt from the names beside the plan`);
+    }
+  }
+});
+
+test('7 · a round booth prints across its width, the one size 2D draws it at', async () => {
+  const fp = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 30, venue_length_m: 20, dance_enabled: false, cocktail_enabled: false } as FloorPlanRow;
+  const booth = { label: 'Buffet', event_vendor_id: 'v1', zone: 'reception', width_m: 2, shape: 'round' } as const;
+  const ops = await drawnOps(fp, [
+    { ...booth, booth_id: 'b1', x_pos: 30, y_pos: 50, length_m: 2 },
+    // A buffet line (2 m wide, 4 m long) switched to Round: still a 2 m circle, as 2D draws and clears it.
+    { ...booth, booth_id: 'b2', x_pos: 70, y_pos: 50, length_m: 4 },
+  ]);
+  // The round shapes on the plan: between the header (its monogram is a circle) and the footer (its seat key).
+  const bodyTop = A3_LANDSCAPE.h - PAPER_MARGIN - 74;
+  const bodyBottom = PAPER_MARGIN + 30;
+  const circles = ops.flatMap((o) => (o.op === 'fill' && o.round && o.y1 < bodyTop && o.y0 > bodyBottom ? [{ w: o.x1 - o.x0, h: o.y1 - o.y0 }] : []));
+  assert.equal(circles.length, 2, 'the two round booths are not both on the sheet');
+  for (const c of circles) assert.ok(Math.abs(c.w - c.h) < 1e-6, 'a round booth prints as an oval');
+  assert.ok(Math.abs(circles[0]!.w - circles[1]!.w) < 1e-6, `a 2 × 4 m round booth prints ${(circles[1]!.w / circles[0]!.w).toFixed(2)}× the 2 m circle 2D draws`);
 });

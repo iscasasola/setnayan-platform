@@ -346,7 +346,8 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const c = pct(b.x_pos, b.y_pos);
     const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
     const round = b.shape === 'round';
-    const across = Math.max(sz.w, sz.l);
+    // A round booth's one size, "Across", is its width — the 2D editor draws and clears tables around that circle.
+    const across = sz.w;
     els.push({ cx: c.x, cy: c.y, w: round ? across : sz.w, h: round ? across : sz.l, label: boothPresenceLabel(b).toUpperCase(), round });
   }
   for (const s of input.signs) {
@@ -373,6 +374,50 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   });
   for (const e of els) grow(e.cx - e.w / 2, e.cy - e.h / 2, e.cx + e.w / 2, e.cy + e.h / 2);
 
+  /**
+   * ✂🚫 A part's word is never cut (shot 14 of the six-parts PR printed "SERV…" and "SE…"): the largest size from
+   * `start` down to `PLAN_LABEL_MIN_PT` at which it fits whole, or null when even the smallest does not.
+   */
+  const fitSize = (text: string, maxW: number, start: number): number | null => {
+    const t = safe(text);
+    for (let size = Math.max(start, PLAN_LABEL_MIN_PT); size >= PLAN_LABEL_MIN_PT - 1e-9; size = Math.round((size - 0.25) * 100) / 100) {
+      if (bold.widthOfTextAtSize(t, size) <= maxW) return size;
+    }
+    return null;
+  };
+  /** A door's word beside it, outside its wall (5.5 pt, as a side-wall door always printed). */
+  const TAG_PT = 5.5;
+  /**
+   * 🚪 A door's word goes IN the door at this size when it fits whole along it, at `kk` points per metre; null puts it
+   * outside its wall. A side-wall door is a 0.6 m sliver, so its word is always outside.
+   */
+  const doorWordInside = (e: PlanPrintEl, kk: number): number | null =>
+    !e.door || e.door.wall === 'left' || e.door.wall === 'right' ? null : fitSize(e.label, e.w * kk - 4, Math.min(8, e.h * kk * 0.5));
+  /**
+   * 🖨 How far (points) the door words printed outside their walls reach past the drawn area's left and right edges, at
+   * `kk` points per metre. A Service door on the left wall put its word 8 pt from the paper's edge — inside the ~12 pt
+   * an office printer cannot reach, so the sheet read "ERVICE". The page keeps this much room beside the plan.
+   * It only grows as `kk` shrinks (a door sits closer to the edge, and a word that fitted in its door no longer does).
+   */
+  const doorWordReach = (kk: number) => {
+    let left = 0;
+    let right = 0;
+    for (const e of els) {
+      if (!e.door || doorWordInside(e, kk) !== null) continue;
+      const tw = bold.widthOfTextAtSize(safe(e.label), TAG_PT);
+      const fromLeft = (e.cx - minX) * kk; // the door's centre, from the drawn area's left edge
+      const toRight = (maxX - e.cx) * kk;
+      const half = (e.w * kk) / 2;
+      if (e.door.wall === 'left') left = Math.max(left, 2 + tw - (fromLeft - half));
+      else if (e.door.wall === 'right') right = Math.max(right, 2 + tw - (toRight - half));
+      else {
+        left = Math.max(left, tw / 2 - fromLeft);
+        right = Math.max(right, tw / 2 - toRight);
+      }
+    }
+    return { left, right };
+  };
+
   // ── Page frame
   const headerH = 74;
   const footerH = 30;
@@ -383,10 +428,15 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   // into the header rule (`sectionNameLift` below says how high they sit).
   const sectionRoom = parts && sectionBounds(parts.sections).length > 0 ? 8 : 0;
   const planMaxH = bodyTop - bodyBottom - sectionRoom;
-  const k = Math.min(planMaxW / (maxX - minX), planMaxH / (maxY - minY)); // points per metre
+  const scaleWith = (gutter: { left: number; right: number }) =>
+    Math.min((planMaxW - gutter.left - gutter.right) / (maxX - minX), planMaxH / (maxY - minY)); // points per metre
+  // 🚪 The door words' room beside the plan: measured at the smallest scale the plan could take (every word outside,
+  // at its widest reach), so the scale it does take — never smaller — needs no more than this.
+  const doorGutter = doorWordReach(scaleWith(doorWordReach(0)));
+  const k = scaleWith(doorGutter);
   const planW = (maxX - minX) * k;
   const planH = (maxY - minY) * k;
-  const ox = MARGIN;
+  const ox = MARGIN + doorGutter.left;
   const oy = bodyTop - sectionRoom - (planMaxH - planH) / 2; // top of the drawn area (y-up page)
   const X = (xm: number) => ox + (xm - minX) * k;
   const Y = (ym: number) => oy - (ym - minY) * k;
@@ -462,17 +512,6 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const w = f.widthOfTextAtSize(t, size);
     page.drawText(t, { x: cx - w / 2, y: cy - size * 0.34, size, font: f, color });
   };
-  /**
-   * ✂🚫 A part's word is never cut (shot 14 of the six-parts PR printed "SERV…" and "SE…"): the largest size from
-   * `start` down to `PLAN_LABEL_MIN_PT` at which it fits whole, or null when even the smallest does not.
-   */
-  const fitSize = (text: string, maxW: number, start: number): number | null => {
-    const t = safe(text);
-    for (let size = Math.max(start, PLAN_LABEL_MIN_PT); size >= PLAN_LABEL_MIN_PT - 1e-9; size = Math.round((size - 0.25) * 100) / 100) {
-      if (bold.widthOfTextAtSize(t, size) <= maxW) return size;
-    }
-    return null;
-  };
   /** A word inside a part: whole at the largest size that fits; shortened only when even the smallest cannot hold it. */
   const fittedLabel = (text: string, cx: number, cy: (size: number) => number, start: number, maxW: number): number => {
     const fit = fitSize(text, maxW, start);
@@ -502,8 +541,6 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const size = fittedLabel(e.label, X(e.cx), (z) => Y(e.cy) + (e.sub ? z * 0.6 : 0), start, maxW);
     if (e.sub) fittedLabel(e.sub, X(e.cx), () => Y(e.cy) - size * 0.7, size - 2, maxW);
   };
-  /** A door's word beside it, outside its wall (5.5 pt, as a side-wall door always printed). */
-  const TAG_PT = 5.5;
   let topWallDoor = false;
   let topWallTag = false;
   for (const e of els) {
@@ -561,11 +598,10 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     });
     if (e.door) {
       // 🚪 A door's word: in the door when it fits whole along it (a side-wall door is a 0.6 m sliver, so never);
-      // else outside its wall, beside the door — never cut.
+      // else outside its wall, beside the door — never cut, and inside the room `doorGutter` kept for it.
       const wall = e.door.wall;
-      const side = wall === 'left' || wall === 'right';
       if (wall === 'top') topWallDoor = true;
-      const inside = side ? null : fitSize(e.label, e.w * k - 4, Math.min(8, e.h * k * 0.5));
+      const inside = doorWordInside(e, k);
       if (inside !== null) {
         label(page1, e.label, X(e.cx), Y(e.cy), inside, bold, theme.soft);
         continue;
@@ -688,7 +724,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
 
   let page = page1;
   // The legend starts right beside the room as drawn (a tall room leaves more width for names).
-  let colLeft = ox + planW + 28;
+  let colLeft = ox + planW + doorGutter.right + 28;
   let colX = colLeft;
   let y = bodyTop;
   const pageCols = () => Math.floor((W - MARGIN - colLeft + GAP) / (COL_W + GAP));

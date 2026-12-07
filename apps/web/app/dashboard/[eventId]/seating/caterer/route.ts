@@ -1,8 +1,10 @@
 import { bytesStream } from '@/lib/stream-file';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { guestListUnreadResponse } from '@/lib/guest-list-unread-response';
-import { fetchGuestsByEventMeasured, guestDisplayName, MEAL_LABELS, type MealPreference } from '@/lib/guests';
+import { guestListNotGivenResponse, guestListUnreadResponse } from '@/lib/guest-list-unread-response';
+import { GUEST_NAMES_NOT_GIVEN, NOT_GIVEN_HERE, guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { fetchEventViewer } from '@/lib/event-viewer.server';
+import { fetchGuestsByEventMeasured, guestDisplayName, MEAL_LABELS, type GuestRow, type MealPreference } from '@/lib/guests';
 import { fetchAssignments, fetchTables } from '@/lib/seating';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { readTableNameGroups, shownNamesFrom } from '@/lib/table-auto-name.server';
@@ -47,11 +49,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // to sit here named the wrong audience. `events_moderator_read` admits every
   // accepted delegate, so a helper reaches this route; what they get back from
   // the guest read depends on whether the couple granted them the guest list,
-  // and a refusal arrives as zero rows with no error. A delegate holding the
-  // seat plan alone therefore downloads a complete-looking, empty document.
-  // Left as it is deliberately: refusing on `guest_list` would also strip the
-  // floor plan and the table signs from somebody the couple DID give the seat
-  // plan to, and that widening is not what the owner ruled on.
+  // and a refusal arrives as zero rows with no error.
+  // 🙈 So the route ASKS (`guestNamesWithheld` — the Seat plan page's own
+  // question, lib/guest-names-not-given.ts): a helper holding the seat plan
+  // alone gets the sheet with one line saying why it is empty — never
+  // "0 confirmed · No attending guests yet". The spreadsheet is nothing but
+  // guest rows, so for them it is not made, and its answer says why.
   const { data: event } = await supabase
     .from('events')
     .select('display_name, event_date, slug')
@@ -59,17 +62,20 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     .maybeSingle();
   if (!event) return new NextResponse('Event not found', { status: 404 });
 
-  const [tablesRead, assignments, guestsRead, nameGroups] = await Promise.all([
+  const [tablesRead, assignments, guestsRead, nameGroups, viewer] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     fetchGuestsByEventMeasured(supabase, eventId),
     readTableNameGroups(supabase, eventId),
+    fetchEventViewer(supabase, eventId, user.id),
   ]);
   // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
   const tables = withDisplayNames(tablesRead, shownNamesFrom(nameGroups, tablesRead, assignments));
   // 🔌 A refused guest read is never a caterer's sheet of 0 guests (audit #14).
   if (!guestsRead.measured) return guestListUnreadResponse();
-  const guests = guestsRead.rows;
+  // 🙈 A helper the host did not give the guest list: no guest is counted or named, and every part of the sheet says why.
+  const withheld = guestNamesWithheld(viewer);
+  const guests: GuestRow[] = withheld ? [] : guestsRead.rows;
 
   // The caterer counts ATTENDING guests only; unseated attendees still eat, so
   // they land in an explicit "Not seated yet" bucket rather than vanishing.
@@ -101,6 +107,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
 
   // CSV: one row per attending guest.
   if (wantCsv) {
+    // 🙈 One row per guest is all this file is: without the guest list there is nothing to make — said, never a header of nobody.
+    if (withheld) return guestListNotGivenResponse();
     const header = 'Guest,Table,Meal,Dietary restrictions';
     const rows = attending
       .map((g) =>
@@ -146,7 +154,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       piece: 'caterer-report',
       title: 'Caterer meal counts',
       subtitle: [event.display_name || 'Wedding', dateLabel].filter(Boolean).join(' · '),
-      summary: `${formatCount(attending.length)} confirmed${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative (pending replies)` : ''} · meal counts are confirmed guests only`,
+      summary: withheld
+        ? GUEST_NAMES_NOT_GIVEN
+        : `${formatCount(attending.length)} confirmed${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative (pending replies)` : ''} · meal counts are confirmed guests only`,
       sections: [
         {
           heading: 'Totals',
@@ -155,7 +165,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
             { label: 'Count', width: 0.25, align: 'right' },
           ],
           rows: countMeals(attending).map(([meal, n]) => ({ cells: [meal, String(n)] })),
-          empty: 'No attending guests yet.',
+          empty: withheld ? NOT_GIVEN_HERE : 'No attending guests yet.',
         },
         {
           heading: 'Per table',
@@ -170,7 +180,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
             .map((u) => ({
               cells: [labelOfUnit(u.key), String(u.members.length), countMeals(u.members).map(([meal, n]) => `${n}× ${meal}`).join(' · ')],
             })),
-          empty: 'No one seated yet.',
+          empty: withheld ? NOT_GIVEN_HERE : 'No one seated yet.',
         },
         {
           heading: 'All dietary restrictions',
@@ -182,7 +192,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
           rows: attending
             .filter((g) => g.dietary_restrictions)
             .map((g) => ({ cells: [guestDisplayName(g), labelOfUnit(unitOf(g.guest_id)), g.dietary_restrictions!] })),
-          empty: 'None recorded.',
+          empty: withheld ? NOT_GIVEN_HERE : 'None recorded.',
         },
       ],
     });
@@ -194,7 +204,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
         headers: {
           'Content-Type': 'image/svg+xml; charset=utf-8',
           'Cache-Control': 'private, max-age=60',
-          ...printPaperHeader({ pages: docs.length, page, how: PAPER_HOW.caterer(attending.length, docs.length), empty: attending.length === 0 ? 'yes' : null }),
+          // 🙈 "Nobody has said yes yet" is not known to a printer who was not given the guest list.
+          ...printPaperHeader({ pages: docs.length, page, how: PAPER_HOW.caterer(attending.length, docs.length), empty: attending.length === 0 && !withheld ? 'yes' : null }),
         },
       });
     }
@@ -297,19 +308,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     <a href="/dashboard/${esc(eventId)}/seating">← Back to seating</a>
     <span style="color:var(--muted);font-size:12px;">Meal counts = confirmed guests${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative (pending replies)` : ''} · linked tables count as one</span>
     <span>
-      <a href="/dashboard/${esc(eventId)}/seating/caterer?format=csv">Download CSV</a>
+      ${withheld ? '' : `<a href="/dashboard/${esc(eventId)}/seating/caterer?format=csv">Download CSV</a>`}
       <button type="button" onclick="window.print()">Print / Save as PDF</button>
     </span>
   </div>
   <div class="doc"><section class="sheet">
     <h1>Caterer meal counts</h1>
-    <p class="sub">${esc(event.display_name || 'Wedding')}${dateStr ? ` · ${esc(dateStr)}` : ''} · ${formatCount(attending.length)} confirmed${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative` : ''}</p>
+    <p class="sub">${esc(event.display_name || 'Wedding')}${dateStr ? ` · ${esc(dateStr)}` : ''} · ${
+      withheld ? `<span data-names-not-given="">${esc(GUEST_NAMES_NOT_GIVEN)}</span>` : `${formatCount(attending.length)} confirmed${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative` : ''}`
+    }</p>
     <h2>Totals</h2>
-    <table><tbody>${totalRows || '<tr><td class="meal">No attending guests yet.</td></tr>'}</tbody></table>
+    <table><tbody>${totalRows || `<tr><td class="meal">${withheld ? esc(NOT_GIVEN_HERE) : 'No attending guests yet.'}</td></tr>`}</tbody></table>
     <h2>Per table</h2>
-    ${unitSections || '<p class="muted">No one seated yet.</p>'}
+    ${unitSections || `<p class="muted">${withheld ? esc(NOT_GIVEN_HERE) : 'No one seated yet.'}</p>`}
     <h2>All dietary restrictions</h2>
-    ${allDiets ? `<ul class="all">${allDiets}</ul>` : '<p class="muted">None recorded.</p>'}
+    ${allDiets ? `<ul class="all">${allDiets}</ul>` : `<p class="muted">${withheld ? esc(NOT_GIVEN_HERE) : 'None recorded.'}</p>`}
   </section></div>
 </body></html>`;
 

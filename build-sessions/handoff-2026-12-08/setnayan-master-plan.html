@@ -1,0 +1,232 @@
+<title>Setnayan Master Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: one 760px reading column; a phase rail runs down the left like a wedding programme's order of events. */
+:root{
+  --bg:#FBFAF8; --surface:#FFFFFF; --ink:#1F1B18; --muted:#6B625B; --line:#E6E0DA;
+  --accent:#B5543A; --accent-soft:#F6E7E1; --ok:#2F7A4F; --ok-soft:#E3F1E8; --wait:#9A6B12; --wait-soft:#F7EED9; --owner:#C2541B; --owner-soft:#FBE7DA;
+  --display:"Fraunces",Georgia,serif; --body:"Inter",system-ui,-apple-system,sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#171413; --surface:#211D1B; --ink:#F1ECE7; --muted:#A99F97; --line:#36302C;
+  --accent:#E08A6E; --accent-soft:#3A2620; --ok:#6CC490; --ok-soft:#1E3227; --wait:#E0B25A; --wait-soft:#352B17; --owner:#F09A62; --owner-soft:#3B2617; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#171413; --surface:#211D1B; --ink:#F1ECE7; --muted:#A99F97; --line:#36302C;
+  --accent:#E08A6E; --accent-soft:#3A2620; --ok:#6CC490; --ok-soft:#1E3227; --wait:#E0B25A; --wait-soft:#352B17; --owner:#F09A62; --owner-soft:#3B2617; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--body)}
+.wrap{max-width:760px;margin:0 auto;padding-block:40px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:40px}
+h1,h2{font-family:var(--display);font-weight:600;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:2.1rem;line-height:1.15}
+h2{font-size:1.35rem;margin-bottom:12px}
+h3{font-size:1rem;margin:0}
+p{margin:0}
+.lede{color:var(--muted);max-width:62ch;margin-top:8px}
+.eyebrow{font:500 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+code{font-family:var(--mono);font-size:.84em;background:var(--accent-soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+section{display:flex;flex-direction:column;gap:12px}
+.chip{display:inline-block;font:500 11px/1 var(--body);letter-spacing:.04em;padding:5px 8px;border-radius:999px;white-space:nowrap}
+.c-ok{background:var(--ok-soft);color:var(--ok)} .c-wait{background:var(--wait-soft);color:var(--wait)} .c-owner{background:var(--owner-soft);color:var(--owner)}
+/* priority strip */
+.prio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.prio div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.prio div:first-child{border-color:var(--accent);background:var(--accent-soft)}
+.prio b{font:600 1.4rem/1 var(--display);color:var(--accent)}
+.prio span{font-size:13px;line-height:1.35}
+@media (max-width:560px){.prio{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* phase rail */
+.rail{display:flex;flex-direction:column}
+.ph{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px}
+.dot{display:flex;flex-direction:column;align-items:center}
+.dot i{font:600 13px/1 var(--mono);font-style:normal;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--accent);color:var(--accent);background:var(--bg)}
+.dot::after{content:"";flex:1;width:1.5px;background:var(--line);margin-block:4px}
+.ph:last-child .dot::after{display:none}
+.ph .body{padding-bottom:22px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ph .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ph ul{margin:0;padding-left:18px;color:var(--ink)} .ph li{margin:2px 0}
+.gate{font-size:13px;color:var(--muted)} .gate b{color:var(--ink);font-weight:600}
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.2 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+td:first-child{font-weight:600;white-space:nowrap}
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rules div{border-top:2px solid var(--accent);padding-top:8px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.rules p{font-size:13.5px;color:var(--muted)}
+@media (max-width:560px){.rules{grid-template-columns:1fr}}
+/* chain */
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.chain span{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.chain em{color:var(--muted);font-style:normal}
+.list{margin:0;padding-left:18px} .list li{margin:4px 0}
+.foot{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Setnayan · plan of record · 6 Dec 2026</div>
+  <h1>Setnayan Master Plan</h1>
+  <p class="lede">The plan the new account runs, in order: what goes first, what each phase must prove before the next starts, the rules every screen follows, and what is waiting on the owner. The repo copy is <code>build-sessions/MASTER-PLAN-2026-12-06.md</code>.</p>
+</header>
+
+<section>
+  <h2>Owner's order</h2>
+  <div class="prio">
+    <div><b>1</b><span>Submit App Store 1.0.1 (it ships once the Papic camera is live)</span></div>
+    <div><b>2</b><span>The remaining builds and lanes</span></div>
+    <div><b>3</b><span>Document every change</span></div>
+    <div><b>4</b><span>The consolidation session</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Where things stand right now</h2>
+  <div class="tbl"><table>
+    <tr><th>Item</th><th>State</th><th>Next</th></tr>
+    <tr><td>Live site</td><td><span class="chip c-wait">6a3d507</span></td><td>One release after the camera PRs merge</td></tr>
+    <tr><td>#8781 challenge list</td><td><span class="chip c-wait">CI running</span></td><td>Migration GO pinned to blob <code>191b73bc</code>; merges itself</td></tr>
+    <tr><td>#8785 Papic camera</td><td><span class="chip c-wait">CI running</span></td><td>Conflicts fixed 6 Dec (<code>0cc9247d67</code>); the watcher merges it once green</td></tr>
+    <tr><td>#8787 host tiles</td><td><span class="chip c-wait">CI running</span></td><td>Watcher points it at main, then merges it once green</td></tr>
+    <tr><td>App Store 1.0.1</td><td><span class="chip c-owner">Held</span></td><td>Once the camera is live: owner adds the header and iPad videos, then submit with the Couples page</td></tr>
+    <tr><td>#8788</td><td><span class="chip c-wait">CI running</span></td><td>Must be live before 24 Dec 08:00 Manila</td></tr>
+    <tr><td>#8779 → #8780 seat plan</td><td><span class="chip c-wait">B running</span></td><td>B merges itself; then update C with main, review it, arm it</td></tr>
+    <tr><td>#8795 review-stats</td><td><span class="chip c-owner">Needs GO</span></td><td>Merge main in, Ship review, then the owner's migration GO</td></tr>
+    <tr><td>#8807 booking-fee copy</td><td><span class="chip c-ok">Armed</span></td><td>Goes live at the next release</td></tr>
+    <tr><td>Design audits</td><td><span class="chip c-ok">8 of 8 in</span></td><td>Six areas plus the links and motion checkers: #8798 to #8806</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>The phases</h2>
+  <div class="rail">
+    <div class="ph"><div class="dot"><i>0</i></div><div class="body">
+      <div class="top"><h3>Start</h3></div>
+      <ul><li>Rename to "Setnayan controller setup". Read the master plan and the handoff.</li><li>Re-measure everything: <code>/api/health</code>, the open PRs, the audit branches.</li></ul>
+    </div></div>
+    <div class="ph"><div class="dot"><i>1</i></div><div class="body">
+      <div class="top"><h3>Finish what is in flight</h3><span class="chip c-wait">priorities 1 and 2</span></div>
+      <ul><li>Camera chain (#8781, #8785, #8787), then one release, then submit App Store 1.0.1.</li><li>#8788 before 24 Dec · #8783 #8797 #8789 #8791 #8792 #8805 #8807 · seat plan B then C · #8795 GO.</li><li>Lanes restart from their briefs: seat plan · Papic · Play Store (the signed build expires about 31 Dec) · ads · offline · SEO/GEO · articles.</li></ul>
+      <p class="gate"><b>Gate:</b> all of it is live, or parked with a reason.</p>
+    </div></div>
+    <div class="ph"><div class="dot"><i>D</i></div><div class="body">
+      <div class="top"><h3>Document every change</h3><span class="chip c-wait">priority 3</span></div>
+      <ul><li>Collect the changelog fragments into CHANGELOG, refresh STATUS, and add the decision-log rows.</li></ul>
+      <p class="gate"><b>Gate:</b> the record matches what is live.</p>
+    </div></div>
+    <div class="ph"><div class="dot"><i>2</i></div><div class="body">
+      <div class="top"><h3>Consolidation checker</h3><span class="chip c-owner">owner approves</span></div>
+      <ul><li>Read-only. A verdict for every page and pop-up, judged per template: keep · merge · forward · delete.</li><li>Inputs: the 8 audits, the screens map, Ugat, the admin pages. Output: a draft SITE.md.</li></ul>
+      <p class="gate"><b>Gate:</b> the owner approves the verdicts.</p>
+    </div></div>
+    <div class="ph"><div class="dot"><i>3</i></div><div class="body">
+      <div class="top"><h3>The six files</h3></div>
+      <ul><li>PRODUCT · AGENTS · DESIGN (with a tokens file) · SITE · MAP · redirects. Plus CODEOWNERS and decision records.</li></ul>
+      <p class="gate"><b>Gate:</b> they are in the repo and CLAUDE.md loads them.</p>
+    </div></div>
+    <div class="ph"><div class="dot"><i>4</i></div><div class="body">
+      <div class="top"><h3>Switch on the checks</h3></div>
+      <ul><li>A new page with no SITE row fails. So do raw colours, odd sizes, homemade pop-ups and odd speeds, and loose docs at the root.</li></ul>
+      <p class="gate"><b>Gate:</b> each check fails a deliberately broken test PR.</p>
+    </div></div>
+    <div class="ph"><div class="dot"><i>5</i></div><div class="body">
+      <div class="top"><h3>Fix-once design wins and speed</h3><span class="chip c-owner">E1–E10 first</span></div>
+      <ul><li>Press motion · PickMenu and InfoTip meet K3 · one confirm sheet · one error state · bell motion · public pages cached · batched reads · one main button per screen.</li></ul>
+    </div></div>
+    <div class="ph"><div class="dot"><i>6</i></div><div class="body">
+      <div class="top"><h3>Clean folder layout</h3></div>
+      <ul><li>Route groups: public · auth · host · supplier · guest · admin. URLs never change. One area per PR.</li></ul>
+      <p class="gate"><b>Gate:</b> every URL answers the same before and after.</p>
+    </div></div>
+    <div class="ph"><div class="dot"><i>7</i></div><div class="body">
+      <div class="top"><h3>Remove what misleads</h3><span class="chip c-owner">owner approves</span></div>
+      <ul><li>Duplicate pages (each with a 301 redirect) · dead code via Knip · stale docs to <code>docs/history/</code>.</li></ul>
+    </div></div>
+    <div class="ph"><div class="dot"><i>8</i></div><div class="body">
+      <div class="top"><h3>Redraw the old-design templates</h3></div>
+      <ul><li>About 222 pages across public, guest, couple, admin and supplier. Fable draws each template, then one batch build per area.</li></ul>
+    </div></div>
+  </div>
+</section>
+
+<section>
+  <h2>How anything new is added</h2>
+  <div class="chain"><span>Idea</span><em>→</em><span>PRODUCT check</span><em>→</em><span>Lane (AGENTS)</span><em>→</em><span>Template (SITE)</span><em>→</em><span>Rules (DESIGN)</span><em>→</em><span>Map link</span><em>→</em><span>Batch build</span><em>→</em><span>Five checks</span><em>→</em><span>One release</span></div>
+</section>
+
+<section>
+  <h2>The six files</h2>
+  <div class="tbl"><table>
+    <tr><th>File</th><th>Holds</th><th>Built from</th></tr>
+    <tr><td>PRODUCT.md</td><td>Why: the pillars, house beliefs and role journeys. Every idea is checked against it.</td><td><code>docs/SETNAYAN_MASTER_BRIEF.md</code></td></tr>
+    <tr><td>AGENTS.md</td><td>Lanes, who touches what, who merges, naming, and the batch build rule</td><td>BUILD_SESSIONS · CONTROLLER_BRAIN · think-and-build · 5 memory notes</td></tr>
+    <tr><td>DESIGN.md + tokens</td><td>The rules, plus every colour, size and speed (W3C token format)</td><td>HOUSE_DESIGN_STANDARD (this repo becomes the master)</td></tr>
+    <tr><td>SITE.md</td><td>Each URL's template, lane, verdict and redirect</td><td>Phase 2 output</td></tr>
+    <tr><td>MAP.md</td><td>How to read the Ugat map</td><td><code>lib/ugat/graph.ts</code></td></tr>
+    <tr><td>redirects.ts</td><td>Every old URL and its new URL (301, one-to-one)</td><td>The 36 redirect stubs</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>Rules every screen follows</h2>
+  <div class="rules">
+    <div><h3>Improve, never recode</h3><p>Where the data is already right, change only the look. Routes, actions and map links stay.</p></div>
+    <div><h3>Simplest for everybody</h3><p>Guest, user, host, supplier, admin: fewest steps, buttons and words.</p></div>
+    <div><h3>No placeholders</h3><p>Show only what a person needs to act or read.</p></div>
+    <div><h3>Screen templates</h3><p>Judge each template once (full, empty, failed). Never page by page per account.</p></div>
+    <div><h3>K1 · One main button</h3><p>At most one filled button per screen, sheet or card.</p></div>
+    <div><h3>K2 · Dark keeps the glow</h3><p>A flat page, with the colour glow on the top block.</p></div>
+    <div><h3>K3 · Pop-ups dim and lock</h3><p>One backdrop. The page behind is locked. A tap outside closes the pop-up.</p></div>
+    <div><h3>K4 · Step by step</h3><p>One question per step, a named button at the thumb, "2 of 4", saves as it goes.</p></div>
+    <div><h3>K5 · Every screen size</h3><p>Bar phone first; foldable closed and open; tablet two panes; desktop full width.</p></div>
+    <div><h3>Batch build</h3><p>Collect changes, one build per area, five checks, one release.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Decisions answered on 6 Dec</h2>
+  <div class="tbl"><table>
+    <tr><th>Question</th><th>Answer</th></tr>
+    <tr><td>Offline C (#8765)</td><td>Stays limited to the 5 places (24 Nov ruling). Not on for everyone.</td></tr>
+    <tr><td>/testw2walkcakes</td><td>A test shop. The owner flags it as a test account in admin (one click).</td></tr>
+    <tr><td>Design master</td><td>This repo holds the master copy of the design rules.</td></tr>
+    <tr><td>E1 pricing quiz</td><td>At most 3 questions, then the price.</td></tr>
+    <tr><td>E2 pricing tour</td><td>Remove the automatic first-visit tour.</td></tr>
+    <tr><td>E3 /suppliers</td><td>Show the real verified shops.</td></tr>
+    <tr><td>E4 empty demos</td><td>Hide their doors until real sample data ships.</td></tr>
+    <tr><td>E5 dead routes</td><td>Remove their doors. Tradition pages show only for events with that tradition.</td></tr>
+    <tr><td>E6 lock cards</td><td>One plan per card, read from the catalogue.</td></tr>
+    <tr><td>E7 Event page door</td><td>Opens the guest view of the event page. Fix the stuck load.</td></tr>
+    <tr><td>E8 guest dead ends</td><td>One "Open my invitation" button.</td></tr>
+    <tr><td>E9 dark mode</td><td>On every host page.</td></tr>
+    <tr><td>E10 admin dangers</td><td>Under one "Account actions" menu, each through the confirm sheet.</td></tr>
+  </table></div>
+  <h2 style="margin-top:12px">Still waiting on the owner</h2>
+  <ul class="list">
+    <li>Add the App Store header and iPad videos once the camera is live.</li>
+    <li>The Vercel "Needs Attention" badges: read what the badge says.</li>
+    <li>#8795 migration GO, after the Ship review.</li>
+    <li>The consolidation verdicts (Phase 2).</li>
+    <li>Local drive cleanup, about 17 GB.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Done on 6 Dec</h2>
+  <ul class="list">
+    <li>Released 6a3d507 (#8776 #8775 #8784 #8764 #8777). #8794 (test dates) merged, and the waiting PRs were brought up to date with main.</li>
+    <li>Staging copy repaired: 10 of 10 sign-ins restored, kit PR #8805.</li>
+    <li>All six design audits and both checkers landed, and were compiled into the design plan.</li>
+    <li>#8807: couples no longer see the booking fee in the "Not verified" ⓘ.</li>
+    <li>#8785's conflicts fixed and the screens list regenerated; #8787 updated.</li>
+    <li>K4 and K5 locked in the specs repo (<code>ea85a906</code>, <code>a237749a</code>).</li>
+    <li>Freed about 25 GB of disk (old copies, caches, logs), and shut down the iOS Simulator to free memory.</li>
+  </ul>
+</section>
+
+<p class="foot">Source files: <code>build-sessions/MASTER-PLAN-2026-12-06.md</code> (the order) · <code>build-sessions/HANDOFF-CONTINUE-2026-12-06.md</code> (the state) · <code>build-sessions/DESIGN-PLAN-DRAFT-2026-12-06.md</code> (the design findings). Backups are in <code>~/.setnayan-final-check/</code>. Re-measure before acting on any line.</p>
+
+</div>

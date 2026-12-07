@@ -92,6 +92,7 @@ import {
 } from './seating-frame';
 import { DropConfirmBubble, type DropConfirmState } from './drop-confirm-bubble';
 import { ActionButton, EqualRow } from '@/components/action-button';
+import { chipClass } from '@/app/_components/chip-classes';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '../../guests/_components/undo-toast';
@@ -7930,7 +7931,7 @@ export function SeatingEditor({
                         <button
                           type="submit"
                           aria-label={`${g.label}: not needed`}
-                          className="sn-press inline-flex items-center gap-1 rounded-full border border-ink/15 px-2.5 py-1 text-xs text-ink hover:bg-ink/[0.04]"
+                          className={`${chipClass(false)} gap-1.5`}
                         >
                           {g.label}
                           <X className="h-3 w-3 text-ink/70" strokeWidth={2} aria-hidden />

@@ -10,6 +10,58 @@
 
 ---
 
+## 0 · The owner's answers (8 Dec 2026): every question is answered
+
+The owner answered in this session, on the question cards. **Every answer is the recommendation in § 2.** Nothing was changed from it.
+
+**How they were asked, said plainly.** Questions 1–33 were asked in six groups, each card listing every item and its recommendation, with the choices "Yes, as recommended" · "Ask me one by one" · "No, hold all". The owner chose "as recommended" for all six and never asked for one by one. Question 34 and the eight unread answers were each asked on their own.
+
+| Group | Questions | The owner's pick |
+|---|---|---|
+| Host | 1–6 | "Yes, as recommended" |
+| Supplier | 7–11 | "Yes, as recommended" |
+| Public website | 12–15 | "Yes, as recommended" |
+| Admin | 16–25 | "Yes, as recommended" |
+| Guest and pop-ups | 26–28 | "Yes, all three" |
+| Doubles across the site | 29–33 | "Yes, all five" |
+| Resume Fable's drawings | 34 | "Yes, resume" |
+
+**What that means, line by line**
+
+- **Yes:** 2, 3, 4, 5, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34.
+- **Yes, but only after the owner walks the preview:** 1 (#8833) and 7 (#8843). The walk has not happened. Neither goes live before it.
+- **Not yet:** 6 (the 4 old Live Watch setup pages wait for the roam switch to be read in production) and 24 (Payments "Approve N selected" stays until a builder proves it is the same action as Work's).
+- **No:** 11 (`/vendor-dashboard/*` is not renamed now).
+
+**Conditions that came with a yes and still hold**
+
+- 4 and 9: the page that goes forwards only after the page that stays has every field (4) or shows the same albums (9).
+- 8, 29, 30, 32: a Fable drawing and the owner's OK come before any build.
+- 13: the control-room demo moves before `/panood` forwards.
+- 14 and 15: no forward before the sample event is updated and switched on. 15 is last.
+- 19: Fabric types and Makers join the main admin menu before the Studio rail goes.
+- 29: waits for the guided first login (#8863) to land.
+- 31: a switch that is off is brought to the owner. It is never switched on or deleted silently.
+
+**The eight answers accepted unread on 6 Dec: each now read and answered on its own**
+
+| # | Question | The owner's pick |
+|---|---|---|
+| 1 | Sponsors are a filter on the one guest list | "Yes, a filter" |
+| 2 | Documents opens from Today or from Suppliers | "Today" |
+| 3 | The host may type what they pay their own crew, counted by the one budget reader | "Yes" |
+| 4 | The locked Live stream card is built as drawn on 16 Nov | "Yes, as drawn" |
+| 5 | Drop the headline "Everywhere else, they watch. Here, they book." | "Yes, drop it" |
+| 6 | "Try it again" on an expired Papic demo | "Yes" |
+| 7 | Admin: the record is titled "Dispute" and the map is named "Screens map" | "Yes, both" |
+| 8 | The Invitation page says Logo and Event Hub, not "Your monogram" and "Your invitation site" | "Yes, change the words" |
+
+**Still the owner's, and not answered by this:** the walk of the two held previews (#8833, then #8843) · each Fable drawing as it arrives · the list of switched-off features that question 31 produces · the rest of the 6 Dec batch approvals in the draft's § 8.6, which only these eight lines of were re-asked.
+
+**For the controller.** These are owner rulings, so they need a row in the specs corpus `DECISION_LOG.md` before any build starts from them. This session did not write to the corpus. A row can cite this section and PR #8867. The approved target is the right-hand column of the table in § 1: **309 keep · 176 forward · 21 merge · 0 delete.**
+
+---
+
 ## 1 · One-page summary
 
 **The count.** 506 addresses were judged on 6 Dec. Verdicts are per template, never per account.

@@ -54,6 +54,7 @@ import { loadRoleNames } from '@/lib/role-names.server';
 import { roleSeatingLabels } from '@/lib/role-seating-labels';
 import { setSeatingAutoplace, setSeatingGroupAdjacency } from './actions';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
+import { readGhostBoothChoice } from '@/lib/ghost-booths.server';
 import SeatingLabPage from './lab/_components/seating-room';
 import { SeatPlanInGuests } from './_components/seat-plan-in-guests';
 
@@ -191,13 +192,23 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   /* 🪑 SEATS FOLLOW THE INVITATION (owner 2026-11-02): a guest taken off every seated chapter ("after party only") is
      not offered a seat. That read refused → everyone is offered, as before (the arranging actions stop instead). */
   /* 🏛 START FROM THIS HALL (owner 7 Dec 2026): on an EMPTY floor, the hall this event booked — as its venue drew it in
-     Spaces — is offered as the floor's first step (`seat-floor-start.tsx`). Read in the same round as the chapter; a
-     floor with tables never reads it. A refused read offers nothing (the empty floor's own buttons stay). */
+     Spaces — is offered as the floor's first step (`seat-floor-start.tsx`). ↩ On a floor WITH tables the same hall is
+     what "Put the venue's layout back" brings back (the Tables step's menu, drawing 2026-11-20 § 10), so it is read
+     either way, in the same round as the chapter. A refused read offers neither (the floor's own buttons stay). */
   const [{ noSeat, chapter: seatChapter }, bookedHall] = await Promise.all([
     readSeatPlanChapter(supabase, eventId),
-    tables.length === 0 ? readBookedHall(createAdminClient(), eventId).catch(() => null) : Promise.resolve(null),
+    readBookedHall(createAdminClient(), eventId).catch(() => null),
   ]);
-  const venueHall = bookedHall ? { shop: bookedHall.shop, name: bookedHall.plan.name, tables: bookedHall.plan.tables.length } : null;
+  // The card says only what the hall brings: a stage when its floor plan read one, doors when the venue drew any.
+  const venueHall = bookedHall
+    ? {
+        shop: bookedHall.shop,
+        name: bookedHall.plan.name,
+        tables: bookedHall.plan.tables.length,
+        stage: (bookedHall.plan.fixed ?? []).some((f) => f.kind === 'stage'),
+        doors: bookedHall.plan.doors.length > 0,
+      }
+    : null;
   const guests = noSeat && noSeat.size > 0 ? guestsRead.rows.filter((g) => !noSeat.has(g.guest_id)) : guestsRead.rows;
   if (avatarCount.error) logQueryError('SeatingPage.avatars', avatarCount.error, { event_id: eventId }, 'graceful_degrade');
   const eventFacts = eventRow.data as { slug?: string | null; timezone?: string | null } | null;
@@ -305,11 +316,17 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       ?.seating_group_adjacency ?? true;
   // 🏷 "Show supplier suggestions in 3D" — the ghost booths' one switch, in the seat settings since the room became
   // view-only (owner 2026-10-30). Read only while the flag is on; a refused read draws no switch (never a false Off).
+  // Under it, each suggestion's "Not needed" (owner-locked 2026-07-08, "per-booth dismissible"): listed only from a
+  // booking list that was READ by someone who reads all of it (`readGhostBoothChoice` — the room's own read, asked once).
+  // "Show the N you hid again" counts only the hidden ones that would come back (`restorable`): one booked since never does.
   let ghostBoothsEnabled: boolean | undefined;
+  let ghostBoothSuggestions: { category: string; label: string }[] | null = null;
+  let ghostBoothsHidden = 0;
   if (PLAN3D_BOOTH_ADS_ENABLED) {
-    const gb = await supabase.from('event_floor_plan').select('ghost_booths_enabled').eq('event_id', eventId).maybeSingle();
-    if (gb.error) logQueryError('SeatingPage.ghostBooths', gb.error, { event_id: eventId }, 'graceful_degrade');
-    else ghostBoothsEnabled = (gb.data?.ghost_booths_enabled as boolean | null | undefined) ?? true;
+    const gb = await readGhostBoothChoice(supabase, eventId, viewer, 'SeatingPage');
+    ghostBoothsEnabled = gb.enabled ?? undefined;
+    ghostBoothSuggestions = gb.suggest ? gb.suggest.map((c) => ({ category: c.category, label: c.label })) : null;
+    ghostBoothsHidden = gb.restorable?.length ?? 0;
   }
   const nonDeclinedCount = headcountForBasis(guestStats, 'invited');
   const totalSeats = tables.reduce(
@@ -414,6 +431,8 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       setSeatingAutoplace={setSeatingAutoplace}
       setSeatingGroupAdjacency={setSeatingGroupAdjacency}
       ghostBoothsEnabled={ghostBoothsEnabled}
+      ghostBoothSuggestions={ghostBoothSuggestions}
+      ghostBoothsHidden={ghostBoothsHidden}
       /* 🔌 The page's own read seeds the first paint; after a change the editor asks `dryRun(eventId)` again. */
       dryRun={{ first: dryRun }}
       initialView={initialView}

@@ -28,7 +28,11 @@
 
 import { useEffect } from 'react';
 
-import { registerSyncDaemon, triggerSyncNow } from '@/lib/offline/sync-daemon';
+// 📦 The daemon (its queues, its IndexedDB and every service's handler) is loaded by import() AFTER the page has drawn,
+// never in the first load: this mount sits in the ROOT layout, so a static import put the whole offline engine in every
+// page's first JavaScript — the Event Hub Maker's included (`scripts/check-maker-js-budget.mjs`). Nothing waits on it:
+// Background Sync is armed a moment later, and a `TRIGGER_SYNC` that arrives first simply waits for the same load.
+const loadSyncDaemon = () => import('@/lib/offline/sync-daemon');
 
 export function OfflineDaemonMount() {
   useEffect(() => {
@@ -41,9 +45,13 @@ export function OfflineDaemonMount() {
     // `navigator.serviceWorker.ready`). Best-effort — it no-ops on browsers
     // that don't support the Background Sync API (Safari, Firefox).
     const setupPromise = (async () => {
+      const { registerSyncDaemon } = await loadSyncDaemon();
       if (cancelled) return;
       await registerSyncDaemon();
-    })();
+    })().catch(() => {
+      // The chunk could not load (offline on a first visit, a deploy swapped it): best-effort, as the sync itself is —
+      // the next page open arms it again.
+    });
 
     // Listen for `TRIGGER_SYNC` from the SW when Background Sync wakes
     // it up. Each tab gets the message; whichever tab runs it first
@@ -56,7 +64,9 @@ export function OfflineDaemonMount() {
         // Fire-and-forget — `triggerSyncNow()` is itself best-effort
         // and never throws on bad input. Errors get surfaced in the
         // admin diagnostic, not via uncaught promise rejections.
-        void triggerSyncNow();
+        void loadSyncDaemon()
+          .then(({ triggerSyncNow }) => triggerSyncNow())
+          .catch(() => undefined);
       }
     };
     navigator.serviceWorker.addEventListener('message', onMessage);

@@ -62,7 +62,6 @@ app/vendor-dashboard/clients/[eventId]/cocktail/actions.ts › moveCocktailBooth
 app/vendor-dashboard/clients/[eventId]/cocktail/actions.ts › moveSign
 app/vendor-dashboard/clients/[eventId]/cocktail/actions.ts › setBoothPoster
 app/vendor-dashboard/clients/[eventId]/cocktail/actions.ts › setBoothStudioContent
-app/vendor-dashboard/clients/[eventId]/cocktail/actions.ts › setCocktailArea
 app/vendor-dashboard/clients/[eventId]/cocktail/actions.ts › upsertCocktailBooth
 app/vendor-dashboard/clients/[eventId]/cocktail/actions.ts › upsertSign
 app/vendor-dashboard/clients/[eventId]/editorial-media/actions.ts › deleteVendorEditorialMedia

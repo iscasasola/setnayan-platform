@@ -60,6 +60,9 @@ test('1 · the wedding run is nine steps: five before Home, four counted stops o
   assert.match(read('app/signup/you/_components/you-card.tsx'), /<FirstRunStepLine step=\{firstRunStepNumber\(\{ at: 'you' \}\)\} total=\{WEDDING_RUN_TOTAL\}/);
   assert.match(read('app/dashboard/(account)/create-event/_components/new-event-head.tsx'), /<FirstRunStepLine step=\{firstRunStepNumber\(\{ at: 'type' \}\)\}/);
   assert.match(read('app/onboarding/wedding/_components/onboarding-shell.tsx'), /weddingRunStep\(activeId\)/);
+  // One counter (drawing § The run): on the run's questions the wizard's own top bar is not drawn beside the line.
+  assert.match(read('app/onboarding/wedding/_components/onboarding-shell.tsx'), /className="bar" hidden=\{runPlace !== null\}/);
+  assert.match(read('app/onboarding/[type]/_components/generic-onboarding.tsx'), /className="h-1 w-full bg-ink\/5" hidden=\{run\}/);
   // The Terms sheet is not a step: it carries no step line.
   assert.doesNotMatch(read('app/_components/terms-reaccept/terms-reaccept-sheet.tsx'), /FirstRunStepLine|Step \d of/);
 });

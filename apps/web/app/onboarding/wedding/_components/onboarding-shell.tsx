@@ -3119,7 +3119,9 @@ export function OnboardingShell({
             ) : null}
           </div>
           {activeId === 'welcome' && !momentsActive && <div className="brandtag">Wedding planning, simplified</div>}
-          <div className="bar" style={momentsActive ? { visibility: 'hidden' } : undefined}>
+          {/* 🧭 On the run's three questions the card's "Step N of 9" line and bar is the one count (drawing § The run:
+              "One counter"), so this second bar is not drawn. */}
+          <div className="bar" hidden={runPlace !== null} style={momentsActive ? { visibility: 'hidden' } : undefined}>
             <div className="barfill" style={{ width: `${((stepClamped + 1) / seq.length) * 100}%` }} />
           </div>
           {/* THE MIRROR — pinned live wedding-website preview ribbon (never in the scrollable

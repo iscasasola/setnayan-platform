@@ -64,6 +64,7 @@ export default async function YouLabPage({ searchParams }: { searchParams: Promi
         <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8" data-you-lab="picker">
           <NewEventHead nothingBehind={sp.behind !== '1'} samahan={null} />
           <EventTypePicker
+            firstRun={sp.behind !== '1'}
             types={types}
             budgetBands={budgetBands}
             subjects={[

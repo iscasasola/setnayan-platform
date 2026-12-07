@@ -202,14 +202,13 @@ code under `apps/`, so the app has never asked anyone.
     `SKStoreReviewController.requestReview(in:)` on iOS 15 (the minimum stays 15.0);
   - resolves `{ asked: true }` or `{ asked: false, reason }`. It **never** says whether a prompt appeared or what was
     rated, because Apple doesn't tell us.
-- **Once per version:** a `UserDefaults` flag keyed by `CFBundleShortVersionString`, plus an in-memory flag for the
-  session. A second call in the same version resolves `{ asked: false, reason: 'already_this_version' }` and never
-  reaches StoreKit. The flag lives on the native side, so clearing the web view's storage can't reset it. Apple's own
-  cap (3 prompts per 365 days; the person can turn prompts off) is the outer limit.
+- **Never twice in one session:** an in-memory flag in the plugin. A second call in the same app session resolves
+  `{ asked: false, reason: 'already_this_session' }` and never reaches StoreKit. Apple's own cap (at most 3 prompts per
+  365 days; the person can turn prompts off) is the outer limit.
 - **Web:** one small reader, `apps/web/lib/native-review.ts`. It copies `lib/iap/native-store.ts`'s
   `capacitor()` / `nativePromise` check: iOS store shell only. It also needs a new user-agent token,
   **`SetnayanReview/1`**, added to the iOS `appendUserAgent` in `apps/mobile/capacitor.config.ts`, so 1.0 and 1.0.1
-  builds are never called. It is fire-and-forget: it never awaits on a user's path and never shows anything. A failure
+  builds are never called. It is fire-and-forget: it never blocks anything the person is doing and never shows anything. A failure
   is swallowed silently, because there is nothing to tell the person.
 - **Nowhere else:** the website, the PWA, the Mac and Windows desktop app, and Android get nothing (Android has no
   token and no plugin method).
@@ -217,21 +216,50 @@ code under `apps/`, so the app has never asked anyone.
   rewards or nudges a rating. Only Apple's own sheet, at a moment of success. Never on launch, never after an error,
   never after a refusal, a cancel or a failed save.
 
-**Success moments to trigger it (the call runs only on the SUCCESS answer of each):**
+**The trigger (owner, 8 Dec: *"we want them to rate for every successful event. if they have not rated the app yet."*):**
 
-| # | Moment | Where (anchor) | Why / why not |
-|---|---|---|---|
-| **R1 (recommended)** | **A host books a supplier**: the booking is confirmed | server `bookVendorAtChatLock` (`lib/chat-lock-booking.server.ts`); the prompt fires in the app's client where that success answer lands | The host's clearest "it worked" moment, and only a host books (`CLAUDE.md` § 4). It is rare and real, so it never feels like nagging |
-| R2 | **Papic: every shot is sent** ("All saved") | `app/papic/_components/papic-send-line.tsx` / `upload-chip.tsx` when the queue empties | A happy moment, but it fires during the event, often mid-celebration. Most guests use the web link, not the app, so it mostly reaches hosts with a seat camera |
-| R3 | **Invitations sent** to the guest list | `SendInviteActions` (`app/dashboard/[eventId]/guests/_components/send-invite.tsx`) on a successful send | A real planning milestone, but it can repeat for every batch. The once-per-version flag covers that |
+- **Once per successful event.** The first time the person opens the iPhone app after their event counts as
+  successful, we ask once.
+- **"Successful" uses the ONE existing reader, no new column (RULE 0):** `isFinishedEvent` in `lib/event-board.ts`,
+  the same reader that puts an event on My Home's Finished shelf. Its date test is
+  `(events.event_end_date ?? events.event_date) < manilaTodayISO()`: the locked date, never a candidate day, and a
+  Manila calendar day, not UTC.
+  - **Plus `events.archived` is not true.** `isFinishedEvent` also counts an archived event as finished, but an archived
+    event may be one the host gave up on, which is no moment to ask. So the prompt needs the date half true AND
+    `archived` false.
+  - There is **no** event status column for "finished": prod `events` has none. `date_status` and
+    `photo_delivery_status` are not that, so nothing else is read.
+- **Already asked for this event:** a key on the device, `localStorage['setnayan.rate-asked.<events.public_id>']`,
+  written the moment the call is made. The same event never asks twice.
+  - It is written even when Apple shows nothing, because we can't tell. One open asks for at most one event (the most
+    recently finished one). A second finished event asks on a later open.
+  - Events that finished before 1.1 count too, by the owner's words. Each asks once.
+- **Who:** the event's **host**: the couple and co-hosts, `event_members.member_type = 'couple'` (`EventWithRole` in
+  `lib/events.ts`). Never a guest, and never on the guest Event Hub.
+  - *Suppliers for a completed booking:* **owner to confirm.** Not assumed and not built. If yes, the same rule would
+    use the booked event's date (`BOOKED_EVENT_VENDOR_STATUSES`) and the supplier's own device key.
+- **"If they have not rated yet": the app CANNOT know this, so nobody builds a "has rated" flag.** StoreKit never tells
+  the app whether a person rated, and Apple alone decides whether the sheet appears: at most 3 times in 365 days, and
+  normally not again for a person who already rated this app. So we **ask** once per successful event, and **Apple
+  suppresses** it for people who already rated. Any "has rated" field in our code or database would be a guess shown as
+  a fact (`CLAUDE.md` § 5.4, honest states).
+- **Where it runs:** in the app's signed-in My Home, which already reads the person's events (`fetchUserEventsOrReconnect`,
+  `lib/events.ts`). A small client piece checks the events it already has. It adds **no new read** and calls
+  `lib/native-review.ts` only when the token, the host role, the finished-and-not-archived test and the missing device
+  key all hold. It never runs on launch before the page is shown, and never on an error page or a failed read: a
+  failed events read asks nothing.
 
 **Build:** one native + web PR, in **1.1**, with A2. It touches the same `capacitor.config.ts` line (`SetnayanIAP/4`
-+ `SetnayanReview/1` together) and the same tests file family. A guard test: the token is iOS-only (the Android
-global user-agent never claims it), and no call site exists outside the chosen moment.
++ `SetnayanReview/1` together) and the same tests file family. Guard tests:
+- the token is iOS-only (the Android global user-agent never claims it);
+- the only call site is the My Home check;
+- the "successful" test imports `isFinishedEvent` and never re-computes the date;
+- no "has rated" field exists anywhere.
 
 **Proof:**
 - On a development build, Apple shows the sheet every time (it never submits).
-- On TestFlight, Apple **never** shows it, so TestFlight proves only that nothing breaks and the flag holds.
+- On TestFlight, Apple **never** shows it, so TestFlight proves only that nothing breaks and the per-event key holds:
+  one ask per finished event, none for an archived or future event, none for a guest.
 - The real prompt is seen only on the App Store build.
 
 ## 4 · Store videos and screenshots
@@ -277,7 +305,7 @@ setnayan", DECISION_LOG 24 Nov) is met. It needs:
 | A1 | App Store Connect renames, prices check, sandbox tester (§ 3) | Owner, App Store Connect | before 1.1 | Q3, Q4 |
 | A2 | `SetnayanIAP/4` + version 1.1 (12) + the two tests | **Native** (one PR, `apps/mobile` + 2 tests) | **1.1** | Q2 |
 | A3 | TestFlight proof: buy · upgrade · downgrade · cancel with a test shop | test | 1.1 | A1, A2 |
-| A5 | Apple's rating prompt (§ 3A): `requestReview` in `SetnayanStorePlugin.swift`, `lib/native-review.ts`, token `SetnayanReview/1`, one trigger | **Native** + its web reader (inert without the token) | **1.1** | Q13 |
+| A5 | Apple's rating prompt (§ 3A): `requestReview` in `SetnayanStorePlugin.swift`, `lib/native-review.ts`, token `SetnayanReview/1`, once per successful event (§ 3A) | **Native** + its web reader (inert without the token) | **1.1** | owner decided 8 Dec |
 | A4 | Upload the re-filmed previews; What's New; an In-App Event "Major update" for supplier plans | Owner, App Store Connect | 1.1 | Q8 |
 | B1 | Papic (b) server half: `papic_pending_records` migration, `stage` op, `/api/papic/landed`, sweep job 0, shared record function, longer app-lane TTL | **Web-only** (inert until a build announces `SetnayanBackgroundSend/1`) | any time | Q1 (migration GO) |
 | B2 | Papic web half: the replayer hands one job per shot phase to the plugin when present | **Web-only** (inert without the plugin) | any time | B1 |
@@ -310,7 +338,7 @@ Xcode archive while the Mac is busy with the Blender render (until about 06:25).
 | **Q10** | Supnayan icon: pick **a** (shop), **b** (bell) or **c** (kit) from specs `prototypes/supnayan_icon_2026-11-24/` | your pick |
 | **Q11** | Supnayan sells the supplier plans **itself** (its own subscriptions, same catalogue prices), so Apple doesn't refuse it under 3.1.3(b)? | **Yes** |
 | **Q12** | Discard the old `apple-build-9` worktree (build 9; only Xcode's re-sort and a minimum-iOS change), keeping minimum iOS at 15.0? | **Yes** |
-| **Q13** | Apple's rating prompt fires once, after **a host books a supplier** (R1), not after Papic "All saved" (R2) or invitations sent (R3)? | **Yes (R1)** |
+| ~~Q13~~ | **Decided by the owner, 8 Dec:** ask once per successful event (§ 3A). Not a question any more. Still open within it: should **suppliers** also be asked after a completed booking? (owner to confirm) | — |
 
 ## 8 · Not verified (said plainly)
 
@@ -333,7 +361,9 @@ Still not verified:
 - **Android:** nothing in this plan was checked on Android.
 - **Rating prompt (§ 3A):**
   - The 0-ratings count is the controller's read of Apple's public lookup, not mine.
-  - The client component where `bookVendorAtChatLock`'s success lands (R1) is not yet named to the file.
+  - The exact My Home file for the check is not yet named. The reader it reuses (`fetchUserEventsOrReconnect`) is.
+  - That `event_members.member_type = 'couple'` covers co-hosts as well as the couple: read from the `EventWithRole`
+    type, not from data.
   - That Apple's sheet shows over the Capacitor web view's scene is expected, not run.
   - Apple decides whether the sheet appears at all, and tells us nothing.
 - I did not run the test suite. This PR changes no code.

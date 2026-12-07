@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { readBookedHall } from '@/lib/booked-hall.server';
+import { hallFloorForEvent, hallTablesForEvent } from '@/lib/seat-plan-engine/hall-to-event';
 import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { applyReconcileForEvent } from '@/lib/seating-reconcile';
 import { isChineseWedding } from '@/lib/chinese-wedding';
@@ -168,6 +171,9 @@ function isValidTableType(value: unknown): value is TableType {
 
 export async function createTable(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
+  // 🏛 "Start from this hall" rides here (`from_hall`): it makes the floor's first tables, and every exported server
+  // action is a Vercel route at its ceiling (lint-server-action-budget.mjs).
+  if (formData.get('from_hall') === '1') return startFromBookedHall(formData);
   const eventId = formData.get('event_id');
   const label = formData.get('table_label');
   const type = formData.get('table_type');
@@ -288,6 +294,53 @@ export async function createTable(formData: FormData) {
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
   return { tableId: (created?.table_id as string | undefined) ?? null };
+}
+
+/**
+ * 🏛 START FROM THIS HALL (owner 7 Dec 2026: *"the vendors could also prefill the seatplan so the guests can just fill
+ * up the chairs"*). The hall this event booked, as its venue drew it in Spaces (`readBookedHall`), becomes the empty
+ * floor in ONE press: every table at its spot and turn (`hallTablesForEvent`), the room's size and its doors
+ * (`hallFloorForEvent`). Nothing else on the floor is touched, and nobody is seated.
+ *
+ * Refused (nothing written) when: the editor lock is not held · the floor already has a table (it only ever starts an
+ * empty floor) · no booked hall can be read. The hall is read HERE, never taken from the page, so what lands is what
+ * the venue drew.
+ */
+const HALL_REFUSED = {
+  notEmpty: 'Your floor already has tables, so the hall was not brought in. It only starts an empty floor.',
+  unread: 'Your venue’s hall could not be read, so nothing changed. Try again in a moment.',
+} as const;
+async function startFromBookedHall(formData: FormData): Promise<{ tableId: null; hallTables: number; refused: string | null }> {
+  const eventId = formData.get('event_id');
+  if (typeof eventId !== 'string' || eventId.length === 0) throw new Error('Invalid input');
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
+
+  const { count, error: countErr } = await supabase.from('event_tables').select('table_id', { count: 'exact', head: true }).eq('event_id', eventId);
+  if (countErr) throw new Error(countErr.message);
+  // Said back as a value (a thrown message is hidden in production): the editor shows it, nothing was written.
+  if ((count ?? 0) > 0) return { tableId: null, hallTables: 0, refused: HALL_REFUSED.notEmpty };
+
+  const hall = await readBookedHall(createAdminClient(), eventId);
+  if (!hall) return { tableId: null, hallTables: 0, refused: HALL_REFUSED.unread };
+
+  const rows = hallTablesForEvent(hall.plan).map((t) => ({ event_id: eventId, ...t }));
+  const { error: insErr } = await supabase.from('event_tables').insert(rows);
+  if (insErr) throw new Error(insErr.message);
+
+  const { error: floorErr } = await supabase
+    .from('event_floor_plan')
+    .upsert({ event_id: eventId, ...hallFloorForEvent(hall.plan), updated_at: new Date().toISOString() }, { onConflict: 'event_id' });
+  if (floorErr) throw new Error(floorErr.message);
+
+  await applyReconcileForEvent(supabase, eventId);
+  await refreshSeatingLock(supabase, lockIdFrom(formData));
+  revalidatePath(`/dashboard/${eventId}/seating`);
+  return { tableId: null, hallTables: rows.length, refused: null };
 }
 
 export async function deleteTable(formData: FormData): Promise<SeatLockedRefusal | void> {

@@ -27,6 +27,9 @@ test('every route that draws the camera or its tiles imports the sheet', () => {
     'app/[slug]/layout.tsx',
     'app/dashboard/[eventId]/memories/page.tsx',
     'app/dev/papic-camera-lab/page.lab.tsx',
+    // 🎟 The supplier's claim scanner wears the camera's scanner, full screen (drawing supplier_scan_camera_2026-12-07).
+    'app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx',
+    'app/dev/supplier-lab/page.lab.tsx',
   ]) {
     assert.ok(read(route).includes(SHEET), `${route} does not import papic-challenges.css`);
   }

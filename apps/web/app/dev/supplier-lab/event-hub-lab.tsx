@@ -8,6 +8,7 @@
  */
 import { EventHubBar, EventHubCounts } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/event-hub-bar';
 import { EventHubAnnounce, EventHubScanner } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/event-hub-views';
+import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
 import { FloorClock } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-clock';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
 import { ScheduleUpdater } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-command/schedule-updater';
@@ -17,6 +18,8 @@ import type { EventYouRun } from '@/lib/events-you-run';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
 import type { EventScanService } from '@/lib/supplier-scan.server';
 import type { ScanAnswer, ScanNumberRow } from '@/lib/supplier-scan';
+import type { SupplierScanNote } from '@/lib/offline/supplier-scan-queue';
+import type { ComponentProps } from 'react';
 
 const at = (hhmm: string) => `2026-12-18T${hhmm}:00Z`; // the venue's wall clock in a UTC column
 const block = (id: string, hhmm: string, label: string, run_state: RunOfShowBlock['run_state']): RunOfShowBlock => ({
@@ -58,6 +61,8 @@ const RUN = {
  */
 const SCAN_SERVICES: Record<string, EventScanService[] | 'unreadable'> = {
   on: [{ coverageId: 1, label: 'Photo booth', mode: 'once', tally: { claimed: 41, total: 118, lastNumber: 41, souvenir: false, ordered: 0, ready: 0, served: 0, unique: 0, sessions: 0, open: null } }],
+  // The drawing's service (`supplier_scan_camera_2026-12-07_fable.html`): Souvenir / Giveaways in Once, 96 of 118.
+  souvenir: [{ coverageId: 2, label: 'Souvenir / Giveaways', mode: 'once', tally: { claimed: 96, total: 118, lastNumber: 88, souvenir: true, ordered: 0, ready: 0, served: 0, unique: 0, sessions: 0, open: null } }],
   two: [
     { coverageId: 1, label: 'Photo booth', mode: 'once', tally: { claimed: 41, total: 118, lastNumber: 41, souvenir: false, ordered: 0, ready: 0, served: 0, unique: 0, sessions: 0, open: null } },
     { coverageId: 2, label: 'Souvenir / Giveaways', mode: 'once', tally: { claimed: 96, total: 118, lastNumber: 88, souvenir: true, ordered: 0, ready: 0, served: 0, unique: 0, sessions: 0, open: null } },
@@ -77,6 +82,8 @@ const SCAN_SERVICES: Record<string, EventScanService[] | 'unreadable'> = {
 const SCAN_ANSWERS: Record<string, ScanAnswer> = {
   claimed: { outcome: 'claimed', number: 42, claimed: 42, total: 118 },
   already: { outcome: 'already', number: 17 },
+  unreadable: { outcome: 'unreadable' },
+  'drawing-claimed': { outcome: 'claimed', number: 89, claimed: 97, total: 118 },
   'souvenir-desk': { outcome: 'already', number: null },
   not: { outcome: 'not_guest' },
   nosignal: { outcome: 'no_signal' },
@@ -105,6 +112,29 @@ const LAB_NUMBERS: ScanNumberRow[] = [
 ];
 
 /**
+ * 📷 `&cam=` — the scanner's full-screen camera (drawing `supplier_scan_camera_2026-12-07_fable.html`), drawn open with
+ * no camera behind it. Flags, comma-joined: `1` open · `checking` the grey chip · `offline` no signal, 3 kept ·
+ * `sent` back online, 3 sent, 2 need a look · `listening` Read a tag pressed · `iphone` a phone that can't read tags ·
+ * `nocam` no camera access · `page` the camera down (the page after sending). A phone that reads tags unless `iphone`. Press Your numbers, ⓘ or the pill to open a sheet.
+ */
+const LAB_NOTES: SupplierScanNote[] = [
+  { itemId: 'n1', viewer: 'lab', eventId: 'ic', coverageId: 2, service: 'Souvenir / Giveaways', scannedAt: at2('19:42'), kind: 'already', detail: 'Scanned at 7:42 PM · already claimed · #0017 — nothing new was recorded.' },
+  { itemId: 'n2', viewer: 'lab', eventId: 'ic', coverageId: 2, service: 'Souvenir / Giveaways', scannedAt: at2('19:44'), kind: 'refused', detail: 'Scanned at 7:44 PM · not a guest of this event — nothing was recorded.' },
+];
+function camLab(cam: string | undefined): ComponentProps<typeof EventHubScanner>['scanLab'] {
+  if (!cam) return null;
+  const f = new Set(cam.split(','));
+  return {
+    open: !f.has('page'),
+    noCamera: f.has('nocam'),
+    nfc: f.has('iphone') ? 'iphone-browser' : f.has('listening') ? 'listening' : 'reads',
+    checking: f.has('checking'),
+    queue: f.has('offline') ? { kind: 'offline', waiting: 3 } : f.has('sent') ? { kind: 'sent', sent: 3 } : null,
+    notes: f.has('sent') ? LAB_NOTES : [],
+  };
+}
+
+/**
  * 🗓 The run of show after a Change the schedule (2026-11-04): `moved` = Guests arrive moved later 10 min, the parts after
  * it with it; `skipped` = Processional skipped. Fixtures only — the lab's Move / Skip write nothing (no database here).
  */
@@ -116,11 +146,14 @@ function blocksAfter(state: string | undefined): RunOfShowBlock[] {
   return BLOCKS;
 }
 
-export function EventHubLab({ view: rawView, scan, answer, numbers, state }: { view?: string; scan?: string; answer?: string; numbers?: string; state?: string }) {
+export function EventHubLab({ view: rawView, scan, answer, numbers, state, cam }: { view?: string; scan?: string; answer?: string; numbers?: string; state?: string; cam?: string }) {
   const view = eventHubViewOf(rawView);
   const blocks = blocksAfter(state);
   return (
-    <div className="min-h-screen bg-paper" data-supplier-lab="event-hub">
+    // The supplier's blue look, as the live page wears it (the supplier shell's `data-supplier-look`).
+    <div className="min-h-screen bg-paper" data-supplier-lab="event-hub" data-supplier-look="">
+      {/* the live page's "Needs internet" guard (frame `numbers-offline`: Ready greys with no signal) */}
+      <NeedsInternetGuard />
       <section className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6" data-event-hub-view={view}>
         <div>
           <EventHubBar
@@ -148,6 +181,7 @@ export function EventHubLab({ view: rawView, scan, answer, numbers, state }: { v
             scan={scan ? (SCAN_SERVICES[scan] ?? []) : []}
             scanAnswer={answer ? (SCAN_ANSWERS[answer] ?? null) : null}
             scanNumbers={numbers === '1' ? LAB_NUMBERS : null}
+            scanLab={camLab(cam)}
           />
         ) : view === 'announce' ? (
           <EventHubAnnounce

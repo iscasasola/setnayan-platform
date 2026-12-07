@@ -1,4 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
+// 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
+// its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
+import '@/app/papic/guest/_components/papic-challenges.css';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { eventTilesForBooking } from '@/lib/vendor-event-roles';
 import { redirect } from 'next/navigation';

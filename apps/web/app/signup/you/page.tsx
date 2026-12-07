@@ -112,6 +112,7 @@ export default async function YouPage({ searchParams }: { searchParams: SearchPa
       email={user.email ?? null}
       me={me}
       photoDisplayMap={photoDisplayMap}
+      recordSteps
     />
   );
 }

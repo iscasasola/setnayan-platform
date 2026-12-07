@@ -178,7 +178,8 @@ export function VenuePartsLayer({
       })}
 
       {/* (3) Standing tables (round, 0.8 m), coffee tables (1.2 × 0.6 m) and loose chairs (0.5 m) — owner 6 Dec 2026:
-          drawn at their size, pressed through a 44 px target. A chair is a small square with its back drawn thicker. */}
+          drawn at their size, pressed through a 44 px target. A chair is a small square with its back drawn thicker.
+          A turned coffee table (7 Dec) is drawn 0.6 × 1.2 m: `floorPieceOf` hands over the size as it stands. */}
       {parts.standing.map((s) => {
         const on = isSel('standing', s.id);
         const p = floorPieceOf(s);
@@ -188,6 +189,7 @@ export function VenuePartsLayer({
               aria-hidden
               data-venue-standing=""
               data-floor-piece={p.kind}
+              data-floor-piece-turned={p.rot === 90 ? '' : undefined}
               className={`absolute z-[5] block border-2 bg-cream ${p.shape === 'round' ? 'rounded-full' : p.kind === 'chair' ? 'rounded-sm border-t-4' : 'rounded-sm'} ${on ? 'border-terracotta ring-2 ring-terracotta/30' : 'border-mulberry/60'}`}
               style={{ left: `${s.x - px(p.w) / 2}%`, top: `${s.y - py(p.l) / 2}%`, width: `${px(p.w)}%`, height: `${py(p.l)}%` }}
             />

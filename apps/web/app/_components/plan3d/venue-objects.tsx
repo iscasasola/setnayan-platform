@@ -537,6 +537,18 @@ export function SetnayanBoothSign({ w }: { w: number }) {
   );
 }
 
+/** ⭕ A Round booth (venue part 4, 5 Dec 2026): a low round island under the booth, its footprint's long side across. */
+function RoundBoothIsland({ booth, room, palette }: { booth: Lab3DBooth; room: Room; palette: Lab3DPalette }) {
+  const pos = pctToWorld(booth.xPct, booth.yPct, room);
+  const r = Math.max(BOOTH_FOOTPRINT_M.w, BOOTH_FOOTPRINT_M.d) / 2 + 0.2;
+  return (
+    <mesh position={[pos.x, 0.025, pos.z]} raycast={() => null} receiveShadow data-booth-round="">
+      <cylinderGeometry args={[r, r, 0.05, 48]} />
+      <meshStandardMaterial color={palette.accent} roughness={0.5} metalness={0.3} />
+    </mesh>
+  );
+}
+
 /** A vendor booth. Booth-template kit (2026-07-08): when the booked vendor's
  *  category (or the booth type) resolves a catalog template — all 57
  *  taxonomy leaves now do — the full chassis + props + staff-mascot build
@@ -1025,7 +1037,10 @@ export function VenueFixtures({
         <SceneObjectMesh key={o.id} object={o} room={room} palette={palette} />
       ))}
       {booths.map((b) => (
-        <BoothMesh key={b.id} booth={b} room={room} palette={palette} quality={quality} />
+        <group key={b.id}>
+          <BoothMesh booth={b} room={room} palette={palette} quality={quality} />
+          {b.shape === 'round' ? <RoundBoothIsland booth={b} room={room} palette={palette} /> : null}
+        </group>
       ))}
       {signs.map((s) => (
         <SignMesh key={s.id} sign={s} room={room} palette={palette} />

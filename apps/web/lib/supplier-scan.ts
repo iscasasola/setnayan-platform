@@ -115,6 +115,11 @@ export type ScanAnswer =
   | { outcome: 'not_guest' }
   | { outcome: 'unreadable' }
   | { outcome: 'no_signal' }
+  // 📶 No signal, and the scan is KEPT on this phone (the daemon's `supplier_scan` queue) — it gets its number when it
+  // is sent; "Already claimed" and "Not a guest" come back then, under "Needs a look", never dropped.
+  | { outcome: 'kept'; waiting: number }
+  // The same guest is already waiting to send for this service on this phone — nothing new is kept.
+  | { outcome: 'kept_again' }
   | { outcome: 'refused'; message: string };
 
 export type ScanWords = { tone: 'ok' | 'warn' | 'quiet'; title: string; line: string | null };
@@ -175,6 +180,14 @@ export function scanAnswerWords(a: ScanAnswer): ScanWords {
       return { tone: 'quiet', title: 'That code isn’t a guest’s invitation', line: 'Scan the QR on their invitation or pass.' };
     case 'no_signal':
       return { tone: 'warn', title: 'No signal', line: 'Nothing was recorded. Scan them again when the signal is back.' };
+    case 'kept':
+      return {
+        tone: 'ok',
+        title: '✓ Saved on this phone',
+        line: `No signal · their number comes when you’re back online${a.waiting > 1 ? ` · ${formatCount(a.waiting)} waiting` : ''}`,
+      };
+    case 'kept_again':
+      return { tone: 'warn', title: 'Already saved on this phone', line: 'They’re waiting to send for this service — nothing new was saved.' };
     case 'refused':
       return { tone: 'warn', title: 'Not recorded', line: a.message };
   }

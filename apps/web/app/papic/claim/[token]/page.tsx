@@ -8,6 +8,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
 import { papicSeatAnonEnabled } from '@/lib/papic-seats';
 import { isPlaceholderEmail } from '@/lib/anon-onboarding';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { DoorShell, DoorNotice } from '@/app/_components/door/door-shell';
 import { VENUE_DOOR_STATE, VENUE_DOOR_THROTTLED_MESSAGE } from '@/lib/venue-door-throttle';
 
@@ -93,18 +94,12 @@ export default async function PapicClaimPage({ params, searchParams }: Props) {
   // Invalid / expired (a soft error is retryable above).
   if (state === 'invalid' || arrival === 'invalid') {
     return (
-      <DoorShell
-        tone="dead_end"
-        eyebrow={
-          <>
-            <CircleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Papic seat
-          </>
-        }
+      <LinkNotActive
         title="This link isn't active."
-        sub="The host may have reissued this seat. Ask them for your latest claim link and try again."
-      >
-      </DoorShell>
+        broke="The host may have reissued this seat."
+        survived="Photos already taken from this seat are kept."
+        todo="Ask the host for your latest claim link, then open it."
+      />
     );
   }
 

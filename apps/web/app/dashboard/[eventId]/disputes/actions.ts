@@ -140,7 +140,7 @@ export async function fileForceMajeureFlag(formData: FormData) {
             body: `${FLAG_TYPE_LABEL[flagType]} — ${summary}${
               summary.length === 140 ? '…' : ''
             }`,
-            relatedUrl: `/admin/force-majeure/${flagId}`,
+            relatedUrl: routes.admin.forceMajeure.detail(flagId),
           }),
         ),
       );

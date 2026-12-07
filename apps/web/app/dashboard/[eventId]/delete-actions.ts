@@ -27,6 +27,7 @@ import { emitNotification } from '@/lib/notification-emit';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { routes } from '@/lib/routes';
 
 /**
  * delete-actions.ts — removing a celebration for good.
@@ -838,7 +839,7 @@ export async function askSuppliersToAgree(
             type: 'deletion_request_received',
             title: 'An event you were paid for is being removed',
             body: 'The couple has asked whether you agree. Nothing is removed until you answer.',
-            relatedUrl: '/vendor-dashboard',
+            relatedUrl: routes.vendorDashboard.index(),
             // Which event: a supplier-side link carries none, so the email is told here.
             eventId,
           });

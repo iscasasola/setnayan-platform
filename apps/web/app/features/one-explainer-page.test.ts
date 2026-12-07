@@ -15,6 +15,7 @@
  * Every assertion was mutation-checked: the rule was broken on purpose and the
  * test confirmed RED before being trusted.
  */
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -72,13 +73,10 @@ test('every retired URL still resolves, permanently', () => {
   // MUTATION: delete any one redirect → this fails.
   // A retired page with no redirect is a 404 that nobody notices until an
   // indexed link or a bookmark is pressed.
+  // 6 Dec 2026 (B4): rows of the one middleware list — the middleware answers them 308 (lib/legacy-redirects.test.ts).
   for (const source of ['/how-it-works', '/tl/how-it-works', '/why-setnayan']) {
-    const re = new RegExp(
-      `source:\\s*'${source.replace(/\//g, '\\/')}'[^}]*permanent:\\s*true`,
-    );
-    assert.match(
-      NEXT_CODE,
-      re,
+    assert.ok(
+      legacyRedirectTarget(source),
       `${source} must 308 — a retired URL that stops redirecting loses its ranking and 404s`,
     );
   }
@@ -93,9 +91,9 @@ test('the TAGLISH twin lands on the TAGLISH page', () => {
     reciprocity the pair depends on. It is also the single easiest mistake to
     make here, because '/features' is the right answer for the other two.
   */
-  assert.match(
-    NEXT_CODE,
-    /source:\s*'\/tl\/how-it-works',\s*destination:\s*'\/tl\/features'/,
+  assert.equal(
+    legacyRedirectTarget('/tl/how-it-works'),
+    '/tl/features',
     '/tl/how-it-works must go to /tl/features, never to the English /features',
   );
 });

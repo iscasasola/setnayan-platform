@@ -177,18 +177,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     sortOrder: 2,
   },
   {
-    key: "public.guest.find-my-table",
-    scope: "public",
-    area: "guest-experience",
-    route: "/guests/find-my-table",
-    label: "Find my table",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "MapPin",
-    customRef: null,
-    sortOrder: 0,
-  },
-  {
     key: "public.guest.find-seat",
     scope: "public",
     area: "guest-experience",

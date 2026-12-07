@@ -2153,13 +2153,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           anchor: 'pricing-prices',
           title: 'Add only what you want',
           body: 'Every price in one list, paid once for the event and everyone on it.',
-          hint: 'Press Next',
         },
-        {
-          anchor: 'pricing-quiz',
-          title: 'See what it does for you',
-          body: 'Answer a few questions and get your event, priced — in under a minute.',
-        },
+        // (The quiz step left 6 Dec 2026 — owner: "remove pricing quiz"; /pricing/plan forwards to /pricing.)
       ],
       finale: {
         title: 'You’re set',

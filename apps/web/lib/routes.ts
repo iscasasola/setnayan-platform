@@ -70,11 +70,13 @@ export const routes = {
       export: () => `/admin/growth/export`,
     },
     help: () => `/admin/help`,
+    integrations: () => `/admin/integrations`,
+    corrections: () => `/admin/corrections`,
+    chatFlags: () => `/admin/chat-flags`,
     insights: () => `/admin/insights`,
     intelligence: () => `/admin/app-performance?tab=intelligence`,
     money: () => `/admin/money`,
     moodboardLibrary: () => `/admin/moodboard-library`,
-    more: () => `/admin/more`,
     notifications: () => `/admin/email-delivery`,
     offline: () => `/admin/app-performance?tab=offline`,
     onboarding: () => `/admin/ugat?tab=onboarding`,
@@ -224,7 +226,6 @@ export const routes = {
     },
     upload: () => `/api/upload`,
     v1: {
-      index: () => `/api/v1`,
       admin: {
         siteWidgets: {
           detail: (widgetId: string) => `/api/v1/admin/site-widgets/${widgetId}`,
@@ -350,7 +351,6 @@ export const routes = {
     budget: (eventId: string) => `/dashboard/${eventId}/budget`,
     /** The Hub (the Maker) — the hosts' "Hub" tab. */
     launch: (eventId: string) => `/dashboard/${eventId}/launch`,
-    checklist: (eventId: string) => `/dashboard/${eventId}/checklist`,
     contracts: {
       index: (eventId: string) => `/dashboard/${eventId}/contracts`,
       detail: (eventId: string, contractId: string) => `/dashboard/${eventId}/contracts/${contractId}`,
@@ -385,17 +385,17 @@ export const routes = {
     /** The event's Memories — its photos and videos (the album is Memories; the Papic page is gone). */
     memories: (eventId: string) => `/dashboard/${eventId}/memories`,
     monogram: (eventId: string) => `/dashboard/${eventId}/monogram`,
-    more: (eventId: string) => `/dashboard/${eventId}/more`,
     /**
      * The Story maker. `step` opens one of its steps by the hash it already reads (`STORY_STEPS` in
      * `story/_components/story-rail.tsx`): `'publish'` is the publish step, where the clear desk and the consent tick live.
      */
     story: (eventId: string, step?: 'publish') => `/dashboard/${eventId}/story${step ? `#${step}` : ''}`,
     notifications: () => `/dashboard/notifications`,
+    /** The account's creator page (`app/dashboard/(account)/creator`): offers from suppliers land here. */
+    creator: () => `/dashboard/creator`,
     orders: {
       index: (eventId: string) => `/dashboard/${eventId}/orders`,
       detail: (eventId: string, orderId: string) => `/dashboard/${eventId}/orders/${orderId}`,
-      new: (eventId: string) => `/dashboard/${eventId}/orders/new`,
     },
     paperwork: (eventId: string) => `/dashboard/${eventId}/paperwork`,
     /** Where the host answers a coordinator's ask for access (2026-07-27). */
@@ -429,14 +429,11 @@ export const routes = {
       workspace: (eventId: string, vendorId: string) => `/dashboard/${eventId}/vendors/${vendorId}/workspace`,
     },
     website: {
-      index: (eventId: string) => `/dashboard/${eventId}/website`,
       heroPhoto: (eventId: string) => `/dashboard/${eventId}/website/hero-photo`,
       ourPhotos: (eventId: string) => `/dashboard/${eventId}/website/our-photos`,
       photoMoments: (eventId: string) => `/dashboard/${eventId}/website/photo-moments`,
       privacy: (eventId: string) => `/dashboard/${eventId}/website/privacy`,
       siteChrome: (eventId: string) => `/dashboard/${eventId}/website/site-chrome`,
-      specialMessage: (eventId: string) => `/dashboard/${eventId}/website/special-message`,
-      whatToBring: (eventId: string) => `/dashboard/${eventId}/website/what-to-bring`,
       widgets: (eventId: string) => `/dashboard/${eventId}/website/widgets`,
     },
   },
@@ -451,7 +448,6 @@ export const routes = {
   /** The public Live Watch page — where "Try the control room with two phones" opens a fresh demo (A1-032). */
   liveWatch: () => `/panood`,
   guest: {
-    findMyTable: (slug: string) => `/${slug}/find-my-table`,
     findSeat: (slug: string) => `/${slug}/find-seat`,
     home: (slug: string) => `/${slug}`,
     livePulse: (slug: string) => `/${slug}/live-pulse`,
@@ -559,6 +555,8 @@ export const routes = {
       /** 💬 One booking's chat, opened on its Chat page (what the stub-free email "open the chat" link lands on). */
       chat: (eventId: string) => `/vendor-dashboard/clients/${eventId}?tab=chat`,
       cocktail: (eventId: string) => `/vendor-dashboard/clients/${eventId}/cocktail`,
+      editorialMedia: (eventId: string) => `/vendor-dashboard/clients/${eventId}/editorial-media`,
+      moodBoard: (eventId: string) => `/vendor-dashboard/clients/${eventId}/mood-board`,
       detail: (eventId: string) => `/vendor-dashboard/clients/${eventId}`,
       productionSheet: (eventId: string) => `/vendor-dashboard/clients/${eventId}/production-sheet`,
       seatPlan: (eventId: string) => `/vendor-dashboard/clients/${eventId}/seat-plan`,
@@ -583,6 +581,9 @@ export const routes = {
     },
     // 🔎 Deep Search: the shop's included searches and their results (owner 2026-11-22, "Deep Search 1 a month").
     deepSearch: () => `/vendor-dashboard/deep-search`,
+    collections: () => `/vendor-dashboard/collections`,
+    creators: () => `/vendor-dashboard/creators`,
+    partnerships: () => `/vendor-dashboard/partnerships`,
     messages: {
       index: () => `/vendor-dashboard/messages`,
       // Every way into a conversation lands on the picked client's Chat (lib/upcoming-schedule-door.ts).
@@ -629,7 +630,6 @@ export const routes = {
     verify: () => `/vendor-dashboard/profile#docs`,
     website: () => `/vendor-dashboard/website`,
   },
-  waitlist: () => `/waitlist`,
   wall: {
     detail: (eventId: string) => `/wall/${eventId}`,
   },

@@ -5,7 +5,7 @@ import { paidMarkLabel } from '@/lib/paid-mark';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { hubPartPrices } from '@/lib/couple-website-pro';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { PLAN_NAME } from '@/lib/plan-buy-doors';
+import { EVENT_HUB_PLAN_NAME } from '@/lib/event-plans';
 
 /**
  * WebsiteProLock — the couple-facing "locked" state for a website editor that
@@ -69,7 +69,7 @@ export async function WebsiteProLock({
      never type it"). `hubPartPrices` is the render's ONE read of those rows (`askedOnce`), already asked by every
      Maker and Pro page; an unread title falls back to the plan list's name, never a blank button. */
   // 🏛 A locked Hub part is Event Plus's — the whole Event Hub (owner 20 Nov) — by Plus's own title.
-  const planName = (await hubPartPrices(createAdminClient()).catch(() => null))?.everythingTitle ?? PLAN_NAME.plus;
+  const planName = (await hubPartPrices(createAdminClient()).catch(() => null))?.everythingTitle ?? EVENT_HUB_PLAN_NAME;
 
   const card = (
     <div className="rounded-card bg-[var(--m-paper-2)] p-4 sm:p-6">

@@ -62,6 +62,8 @@ import { starterTilesFor } from '@/lib/supplier-find';
 import { readFindGrid } from '@/lib/find-grid.server';
 import { readFindCategories } from '@/lib/find-categories.server';
 import { buildMyList, listWaitsWords, quoteOf } from '@/lib/my-list';
+import { readEventToPay } from '@/lib/event-to-pay.server';
+import { owedVendorIdsOf } from '@/lib/budget-truth';
 import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
 import { FindGrid } from './_components/find-grid';
 import { SetsControl } from './_components/sets-sheet';
@@ -514,6 +516,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       : null;
   const livePaxRead = startRead(resolveLivePax(supabase, eventId));
   const unreadChatsRead = startRead(readUnreadChatCountsByThread(supabase, user.id));
+  // 🔢 "To pay" is ONE number (owner 6 Dec 2026): the SAME reader as the event's Today, started with the page's reads.
+  const toPayRead = startRead(readEventToPay(supabase, eventId, user.id));
   const savedBuildsRead = isBudgetBuildEnabled()
     ? startRead(
         supabase
@@ -2692,6 +2696,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       .map((x) => x.vendorId);
 
     // 🛒 MY LIST (drawing S7): the bench's own folders and standings, one line per supplier (`lib/my-list.ts`).
+    const toPay = await toPayRead;
     const listView = buildMyList({
       eventId,
       folders: shortlistFolders,
@@ -2703,6 +2708,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
           )
         : {},
+      // …and every booking with money still owed, from the one money reader (only a host pays).
+      owedVendorIds: viewer.isCouple ? owedVendorIdsOf(toPay.money) : undefined,
       starredVendorIds: new Set([...buildPicksByGroup.values()].flat()),
       // Owner 13 Nov 2026 — a supplier taken on the committed day reads "Taken on Dec 12" (the prototype's words).
       takenOnLabel: planPrecision === 'day' ? takenOnWords(planDate) : null,
@@ -2856,7 +2863,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             />
           }
           listCount={listView.count}
-          waitsLine={listWaitsWords(listView)}
+          waitsLine={listWaitsWords(listView, toPay.now)}
         />
       </LastSeenCapture>
       {/* 💡 C · "Your inspiration board", whole — the shipped board in the house sheet, over Find (reorg R5). */}

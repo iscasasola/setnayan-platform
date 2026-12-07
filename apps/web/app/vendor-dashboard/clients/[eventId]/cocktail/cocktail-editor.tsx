@@ -1,20 +1,33 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { TypedRow, FormRows } from '@/app/_components/form-row';
 import { PartNote, setTwo } from '@/app/vendor-dashboard/_components/set-two/parts';
 import { SupplierThumbRow } from '@/app/vendor-dashboard/_components/supplier-thumb-row';
-import { Check, ChevronDown, Info, Martini, Maximize2, Navigation, Pencil, Plus, RotateCw, Signpost, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Info, Lock, Martini, Navigation, Pencil, Plus, RotateCw, Signpost, Trash2, X } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { BOOTH_CATALOG, type BoothType } from '@/lib/seating';
 import {
+  boothFootprintOf,
+  cocktailDoorsOf,
+  cocktailFrameOf,
+  cocktailPiecesOf,
+  frameHeight,
+  frameLeft,
+  frameTop,
+  frameWidth,
+  newSignSpot,
+  planDX,
+  planDY,
+  signInFrame,
+} from '@/lib/supplier-cocktail-room';
+import {
   deleteCocktailBooth,
   deleteSign,
   moveCocktailBooth,
   moveSign,
-  setCocktailArea,
   upsertCocktailBooth,
   upsertSign,
 } from './actions';
@@ -28,6 +41,10 @@ type Booth = {
   y: number;
   is_mine: boolean;
   vendor_name: string | null;
+  /** The couple's shape and size for it (Room step): round is one size across. Absent from an older payload. */
+  shape?: string | null;
+  width_m?: number | null;
+  length_m?: number | null;
 };
 
 type Sign = { sign_id: string; label: string; x: number; y: number; rotation_deg: number };
@@ -53,6 +70,10 @@ export type CocktailEditorData = {
   }>;
   booths: Booth[];
   signs: Sign[];
+  /** The saved doors (`event_floor_plan.doors`, raw): null = the plan never saved a list. Read by the seat plan engine. */
+  doors?: unknown;
+  /** The free-standing pieces (`event_floor_plan.standing_tables`, raw, each with its kind). */
+  standing?: unknown;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -65,9 +86,11 @@ const nearestEdge = (px: number, py: number, rm: Room) => ({
   y: clamp(py, rm.y - rm.h / 2, rm.y + rm.h / 2),
 });
 
+/* 🔒 ROOMS ARE LOCKED BY THE VENUE (owner 6 Dec 2026: *"they keep getting misplaced. rooms are locked by venue."*). The
+   couple's editor keeps no drag or resize on a room (`roomsLocked`, seating-editor.tsx); neither does this one. A
+   supplier places booths and signs IN the room; the room's place and size are the venue's, and the database refuses a
+   supplier's room write (`vendor_set_cocktail_area` → rooms_locked). A tap on the room's name posts nothing. */
 type Drag =
-  | { kind: 'room'; sx: number; sy: number; ox: number; oy: number; prev: Room }
-  | { kind: 'resize'; sx: number; sy: number; ow: number; oh: number; ox: number; oy: number; prev: Room }
   | { kind: 'booth'; id: string; sx: number; sy: number; ox: number; oy: number; prevX: number; prevY: number; moved?: boolean }
   | { kind: 'sign'; id: string; sx: number; sy: number; ox: number; oy: number; prevX: number; prevY: number; moved?: boolean };
 
@@ -75,7 +98,7 @@ type Drag =
 const TAP_SLOP_PX = 4;
 
 export function CocktailEditor({ eventId, data }: { eventId: string; data: CocktailEditorData }) {
-  const [room, setRoom] = useState<Room>(data.cocktail);
+  const room: Room = data.cocktail;
   const [booths, setBooths] = useState<Booth[]>(data.booths);
   const [signs, setSigns] = useState<Sign[]>(data.signs);
   const [notice, setNotice] = useState<string | null>(null);
@@ -87,14 +110,26 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
   const offeringsTitleId = useId();
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
-  const roomRef = useRef<Room>(room);
-  roomRef.current = room;
   const signsRef = useRef<Sign[]>(signs);
   signsRef.current = signs;
 
-  const aspect =
-    data.venue.width_m && data.venue.length_m ? data.venue.width_m / data.venue.length_m : 4 / 3;
   const canArrange = data.can_arrange;
+
+  /* 🚪 THE FOYER IS SEEN WHOLE (7 Dec 2026). The second room can sit OUTSIDE the hall — a foyer below its front wall, at
+     y past 100 % (Cale-Ice). The canvas was the hall alone and clipped it, with every booth in it. It is now framed on
+     the hall AND the room (the A3 print's approach), and the doors, the standing pieces and the booths' shapes the
+     couple drew are drawn read-only. Read once from the page's data, so the frame never jumps under a drag. */
+  const doors = useMemo(() => cocktailDoorsOf(data.doors, data.venue, data.cocktail), [data.doors, data.venue, data.cocktail]);
+  const pieces = useMemo(() => cocktailPiecesOf(data.standing, data.venue), [data.standing, data.venue]);
+  const frame = useMemo(
+    () => cocktailFrameOf({ venue: data.venue, cocktail: data.cocktail, points: [...data.signs, ...pieces] }),
+    [data.venue, data.cocktail, data.signs, pieces],
+  );
+  const L = (x: number) => frameLeft(frame, x);
+  const T = (y: number) => frameTop(frame, y);
+  const Wd = (w: number) => frameWidth(frame, w);
+  const Ht = (h: number) => frameHeight(frame, h);
+  const hallInFrame = frame.minX < 0 || frame.minY < 0 || frame.maxX > 100 || frame.maxY > 100;
 
   const rectPct = (clientX: number, clientY: number) => {
     const r = canvasRef.current?.getBoundingClientRect();
@@ -117,23 +152,15 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
       if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < TAP_SLOP_PX) return;
       d.moved = true;
     }
-    const dx = ((e.clientX - d.sx) / p.r.width) * 100;
-    const dy = ((e.clientY - d.sy) / p.r.height) * 100;
-    if (d.kind === 'room') {
-      // Match the server band (vendor_set_cocktail_area clamps [-80,180]) so a
-      // couple-docked room living just outside a reception wall isn't snapped
-      // back on-canvas (and persisted) the instant a vendor grabs the handle.
-      setRoom((rm) => ({ ...rm, x: clamp(d.ox + dx, -80, 180), y: clamp(d.oy + dy, -80, 180) }));
-    } else if (d.kind === 'resize') {
-      const w = clamp(d.ow + dx, 4, 96);
-      const h = clamp(d.oh + dy, 3, 96);
-      setRoom((rm) => ({ ...rm, w, h, x: d.ox + (w - d.ow) / 2, y: d.oy + (h - d.oh) / 2 }));
-    } else if (d.kind === 'sign') {
-      const x = clamp(d.ox + dx, 0, 100);
-      const y = clamp(d.oy + dy, 0, 100);
+    // The pointer's travel on the canvas, as travel on the plan (the canvas is the hall AND the room).
+    const dx = planDX(frame, ((e.clientX - d.sx) / p.r.width) * 100);
+    const dy = planDY(frame, ((e.clientY - d.sy) / p.r.height) * 100);
+    if (d.kind === 'sign') {
+      // A sign goes anywhere on the drawn plan — the hall or the foyer below it (the room band, the table's CHECK).
+      const { x, y } = signInFrame(frame, d.ox + dx, d.oy + dy);
       setSigns((ss) => ss.map((s) => (s.sign_id === d.id ? { ...s, x, y } : s)));
     } else {
-      const pos = intoRoom(d.ox + dx, d.oy + dy, roomRef.current);
+      const pos = intoRoom(d.ox + dx, d.oy + dy, room);
       setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x: pos.x, y: pos.y } : b)));
     }
   };
@@ -142,14 +169,7 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
-    if (d.kind === 'room' || d.kind === 'resize') {
-      const rm = roomRef.current;
-      const res = await setCocktailArea(eventId, rm.x, rm.y, rm.w, rm.h, rm.label);
-      if (!res.ok) {
-        setRoom(d.prev);
-        setNotice(res.error);
-      }
-    } else if (d.kind === 'sign') {
+    if (d.kind === 'sign') {
       const s = signsRef.current.find((x) => x.sign_id === d.id);
       if (!s) return;
       // A tap, not a drag: the sign's sheet (its name, Rotate, Remove) — the drawing's "a sign opens the same small sheet".
@@ -178,19 +198,6 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
     }
   };
 
-  const startRoom = (e: React.PointerEvent) => {
-    if (!canArrange) return;
-    e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragRef.current = { kind: 'room', sx: e.clientX, sy: e.clientY, ox: room.x, oy: room.y, prev: room };
-  };
-  const startResize = (e: React.PointerEvent) => {
-    if (!canArrange) return;
-    e.preventDefault();
-    e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragRef.current = { kind: 'resize', sx: e.clientX, sy: e.clientY, ow: room.w, oh: room.h, ox: room.x, oy: room.y, prev: room };
-  };
   const startBooth = (b: Booth) => (e: React.PointerEvent) => {
     if (!(b.is_mine || canArrange)) return;
     e.preventDefault();
@@ -303,8 +310,7 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
   const addSign = async () => {
     if (!canArrange) return;
     setNotice(null);
-    const x = room.x;
-    const y = clamp(room.y + room.h / 2 + 4, 0, 100);
+    const { x, y } = newSignSpot(frame, room);
     const res = await upsertSign(eventId, null, 'Restrooms', x, y, 0);
     if (!res.ok || !res.signId) {
       setNotice(res.ok ? 'Could not add the sign.' : res.error);
@@ -328,15 +334,26 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
         </PartNote>
       ) : null}
 
-      {/* Blueprint canvas — one shared plan; reception is read-only context */}
+      {/* Blueprint canvas — one shared plan; reception is read-only context. Framed on the hall AND the cocktail room, so
+          a foyer below the hall is seen whole (`frame`). */}
       <div
         ref={canvasRef}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        data-cocktail-frame={hallInFrame ? 'hall-and-room' : 'hall'}
         className="relative mx-3 mt-2 w-auto touch-none overflow-hidden rounded-[var(--m-r-md)] bg-[rgb(var(--sn-frame-bg))] shadow-[var(--sn-frame-shadow-tile)] tab:mx-0"
-        style={{ aspectRatio: `${aspect}` }}
+        style={{ aspectRatio: `${frame.aspect}` }}
       >
+        {/* the hall's own walls — drawn once the canvas also holds a room outside it */}
+        {hallInFrame ? (
+          <div
+            aria-hidden
+            data-cocktail-hall=""
+            className="pointer-events-none absolute border border-ink/15"
+            style={{ left: `${L(0)}%`, top: `${T(0)}%`, width: `${Wd(100)}%`, height: `${Ht(100)}%` }}
+          />
+        ) : null}
         {/* read-only doorway connector — only when the couple has docked this room
             to the venue entrance. Vendors never toggle the link; this is context. */}
         {room.linked && data.entrance ? (
@@ -350,10 +367,10 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
               const edge = nearestEdge(data.entrance.x, data.entrance.y, room);
               return (
                 <line
-                  x1={data.entrance.x}
-                  y1={data.entrance.y}
-                  x2={edge.x}
-                  y2={edge.y}
+                  x1={L(data.entrance.x)}
+                  y1={T(data.entrance.y)}
+                  x2={L(edge.x)}
+                  y2={T(edge.y)}
                   stroke="rgb(var(--sn-accent))"
                   strokeWidth={0.6}
                   strokeDasharray="2 1.5"
@@ -369,7 +386,7 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
           <div
             aria-hidden
             className="pointer-events-none absolute z-0 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--sn-frame-bg))] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sn-accent shadow-sm"
-            style={{ left: `${data.entrance.x}%`, top: `${data.entrance.y}%` }}
+            style={{ left: `${L(data.entrance.x)}%`, top: `${T(data.entrance.y)}%` }}
           >
             Entrance
           </div>
@@ -378,10 +395,10 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
         <div
           className="absolute flex items-center justify-center rounded-lg bg-[color:var(--surface-soft)] text-[10px] font-bold uppercase tracking-wider text-[rgb(var(--color-link))]"
           style={{
-            left: `${data.stage.x - data.stage.w / 2}%`,
-            top: `${data.stage.y - data.stage.h / 2}%`,
-            width: `${data.stage.w}%`,
-            height: `${data.stage.h}%`,
+            left: `${L(data.stage.x - data.stage.w / 2)}%`,
+            top: `${T(data.stage.y - data.stage.h / 2)}%`,
+            width: `${Wd(data.stage.w)}%`,
+            height: `${Ht(data.stage.h)}%`,
           }}
         >
           Stage
@@ -390,10 +407,10 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
           <div
             className="absolute rounded-md border border-dashed border-ink/15"
             style={{
-              left: `${data.dance.x - data.dance.w / 2}%`,
-              top: `${data.dance.y - data.dance.h / 2}%`,
-              width: `${data.dance.w}%`,
-              height: `${data.dance.h}%`,
+              left: `${L(data.dance.x - data.dance.w / 2)}%`,
+              top: `${T(data.dance.y - data.dance.h / 2)}%`,
+              width: `${Wd(data.dance.w)}%`,
+              height: `${Ht(data.dance.h)}%`,
             }}
           />
         ) : null}
@@ -406,44 +423,80 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
               className={`absolute flex h-[7%] min-h-7 w-[7%] min-w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-[color:var(--m-paper-2)] text-[10px] font-bold text-[color:var(--m-slate-2)] ${
                 isRound(t.table_type) ? 'rounded-full' : 'rounded'
               }`}
-              style={{ left: `${t.x}%`, top: `${t.y}%` }}
+              style={{ left: `${L(t.x ?? 0)}%`, top: `${T(t.y ?? 0)}%` }}
               title={`${t.label} · ${t.seated} seated`}
             >
               {t.label}
             </div>
           ))}
 
-        {/* cocktail room — container (pointer-events-none body) */}
+        {/* cocktail room — locked by the venue: no drag, no resize grip, nothing posted on a tap (owner 6 Dec 2026) */}
         <div
           className="pointer-events-none absolute"
           style={{
-            left: `${room.x - room.w / 2}%`,
-            top: `${room.y - room.h / 2}%`,
-            width: `${room.w}%`,
-            height: `${room.h}%`,
+            left: `${L(room.x - room.w / 2)}%`,
+            top: `${T(room.y - room.h / 2)}%`,
+            width: `${Wd(room.w)}%`,
+            height: `${Ht(room.h)}%`,
           }}
         >
           <div className="h-full w-full rounded-[var(--m-r-md)] border-2 border-dashed border-sn-accent bg-[color:var(--surface-soft)] opacity-95" />
           <span
-            onPointerDown={startRoom}
-            className={`pointer-events-auto absolute left-1.5 top-1.5 inline-flex select-none items-center gap-1 rounded-[var(--m-r-sm)] bg-[rgb(var(--sn-frame-bg))] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-sn-accent ${
-              canArrange ? 'cursor-grab' : ''
-            }`}
+            data-room-locked="cocktail"
+            title="The venue's room: its place and size are locked"
+            className="pointer-events-auto absolute left-1.5 top-1.5 inline-flex select-none items-center gap-1 rounded-[var(--m-r-sm)] bg-[rgb(var(--sn-frame-bg))] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-sn-accent"
           >
-            <Martini className="h-3 w-3" />
+            <Martini aria-hidden className="h-3 w-3" />
             {room.label}
+            <Lock aria-hidden className="h-2.5 w-2.5 opacity-70" />
           </span>
-          {canArrange ? (
-            <button
-              type="button"
-              onPointerDown={startResize}
-              aria-label="Resize cocktail area"
-              className="sn-hit-2d pointer-events-auto absolute -bottom-2 -right-2 flex h-[22px] !min-h-0 w-[22px] !min-w-0 cursor-nwse-resize items-center justify-center rounded-full border-[3px] border-[rgb(var(--sn-frame-bg))] bg-sn-accent text-sn-on-accent"
-            >
-              <Maximize2 className="h-2.5 w-2.5 rotate-90" />
-            </button>
-          ) : null}
         </div>
+
+        {/* the couple's free-standing pieces (standing table · coffee table · chair) — read-only, at their own size */}
+        {pieces.map((pc) => (
+          <span
+            key={pc.id}
+            aria-hidden
+            data-cocktail-piece={pc.kind}
+            title={pc.label}
+            className={`pointer-events-none absolute block min-h-1.5 min-w-1.5 -translate-x-1/2 -translate-y-1/2 border-2 border-ink/30 bg-[rgb(var(--sn-frame-bg))] ${
+              pc.shape === 'round' ? 'rounded-full' : pc.kind === 'chair' ? 'rounded-sm border-t-4' : 'rounded-sm'
+            }`}
+            style={{ left: `${L(pc.x)}%`, top: `${T(pc.y)}%`, width: `${Wd(pc.w)}%`, height: `${Ht(pc.h)}%` }}
+          />
+        ))}
+
+        {/* the doors on their walls, at their width — a Main door in the accent, a Service door in ink. Read-only: they say
+            where guests walk in, so a booth keeps their mouths clear. */}
+        {doors.map((d) => (
+          <span
+            key={d.id}
+            aria-hidden
+            data-cocktail-door={d.kind}
+            className={`pointer-events-none absolute z-[5] block ${d.kind === 'main' ? 'bg-sn-accent' : 'bg-ink/60'}`}
+            style={
+              d.horizontal
+                ? { left: `${L(d.x - d.span / 2)}%`, top: `${T(d.y)}%`, width: `${Wd(d.span)}%`, height: 4, transform: 'translateY(-50%)' }
+                : { left: `${L(d.x)}%`, top: `${T(d.y - d.span / 2)}%`, height: `${Ht(d.span)}%`, width: 4, transform: 'translateX(-50%)' }
+            }
+          />
+        ))}
+
+        {/* each booth's footprint — the couple's size and shape (round is one size across), read-only, under its name */}
+        {booths.map((b) => {
+          const fp = boothFootprintOf(b, data.venue);
+          return fp ? (
+            <span
+              key={`fp-${b.booth_id}`}
+              aria-hidden
+              data-cocktail-booth-shape={fp.shape}
+              className={`pointer-events-none absolute block -translate-x-1/2 -translate-y-1/2 border border-ink/25 bg-[color:var(--m-paper-2)] ${
+                fp.shape === 'round' ? 'rounded-full' : 'rounded-sm'
+              }`}
+              style={{ left: `${L(b.x)}%`, top: `${T(b.y)}%`, width: `${Wd(fp.w)}%`, height: `${Ht(fp.h)}%` }}
+            />
+          ) : null;
+        })}
 
         {/* booths — yours wears the accent and the pen; a tap opens its sheet, a drag places it */}
         {booths.map((b) => {
@@ -452,7 +505,7 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
             <div
               key={b.booth_id}
               className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${b.x}%`, top: `${b.y}%` }}
+              style={{ left: `${L(b.x)}%`, top: `${T(b.y)}%` }}
             >
               <span
                 onPointerDown={startBooth(b)}
@@ -474,12 +527,13 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
           );
         })}
 
-        {/* wayfinding signs — ARRANGE-tier editable (a tap opens its sheet); booth-tier sees them read-only */}
+        {/* wayfinding signs — ARRANGE-tier editable (a tap opens its sheet); booth-tier sees them read-only. A sign may
+            stand in the hall or in the foyer below it. */}
         {signs.map((s) => (
           <div
             key={s.sign_id}
             className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: `${s.x}%`, top: `${s.y}%` }}
+            style={{ left: `${L(s.x)}%`, top: `${T(s.y)}%` }}
           >
             <span
               onPointerDown={canArrange ? startSign(s) : undefined}
@@ -501,7 +555,7 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
 
       <p className="px-4 pt-2 text-[13px] text-[color:var(--m-slate-2)] tab:px-1">
         {canArrange
-          ? 'Drag the room, the corner grip to resize, booths to place them, and signs to point guests.'
+          ? 'Drag booths to place them and signs to point guests. The room itself is the venue’s: its place and size stay put.'
           : 'Drag your booth to place it inside the room.'}
       </p>
       <p className="px-4 pt-2 text-[13px] text-[color:var(--m-slate-2)] tab:px-1">

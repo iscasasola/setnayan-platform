@@ -94,6 +94,36 @@ const COCKTAIL: CocktailEditorData = {
   ],
   signs: [{ sign_id: 's1', label: 'Restrooms', x: 47, y: 20, rotation_deg: 0 }],
 } as unknown as CocktailEditorData;
+/** 🚪 A Cale-Ice-like plan (lab sample): hall 54 × 18 m, a full-width Foyer 54 × 8 m BELOW it, booths, a sign, standing
+ *  pieces and doors in the foyer — the room the supplier's editor used to clip. Percent of the hall, sizes in metres. */
+const FOYER_Y = 100 + (4 / 18) * 100;
+const COCKTAIL_FOYER: CocktailEditorData = {
+  ...COCKTAIL,
+  venue: { width_m: 54, length_m: 18 },
+  cocktail: { label: 'Foyer', linked: false, x: 50, y: FOYER_Y, w: 100, h: (8 / 18) * 100 },
+  stage: { x: 50, y: 8, w: (10 / 54) * 100, h: (3 / 18) * 100 },
+  tables: [...tables(6, 20, 30), ...tables(6, 66, 30)],
+  booths: [
+    { booth_id: 'f1', booth_type: 'mobile_bar', label: 'Tipsy Fella', offerings: null, x: 26.5, y: 106.9, is_mine: false, vendor_name: 'Tipsy Fella', shape: 'rect', width_m: 3.5, length_m: 1 },
+    { booth_id: 'f2', booth_type: 'dessert_station', label: 'Latte Bar', offerings: null, x: 60, y: 108, is_mine: true, vendor_name: null, shape: 'round', width_m: 2, length_m: null },
+    { booth_id: 'f3', booth_type: 'registration_desk', label: 'Front Desk', offerings: null, x: 84, y: 136, is_mine: false, vendor_name: null },
+  ],
+  signs: [{ sign_id: 'fs1', label: 'Restrooms', x: 12, y: 132, rotation_deg: 270 }],
+  doors: [
+    { id: 'q3-door', kind: 'main', room: 'hall', wall: 'bottom', at: 16.2, width_m: 2 },
+    { id: 'q2-door-a', kind: 'main', room: 'hall', wall: 'bottom', at: 44.1, width_m: 2 },
+    { id: 'q1-door-a', kind: 'main', room: 'hall', wall: 'bottom', at: 83.5, width_m: 2 },
+    { id: 'foyer-west', kind: 'main', room: 'second', wall: 'left', at: 50, width_m: 2 },
+    { id: 'svc', kind: 'service', room: 'hall', wall: 'top', at: 92, width_m: 2 },
+  ],
+  standing: [
+    { id: 's1', x: 36, y: 118 },
+    { id: 's2', x: 40, y: 128 },
+    { id: 'c1', x: 70, y: 128, kind: 'coffee' },
+    { id: 'ch1', x: 67, y: 132, kind: 'chair' },
+    { id: 'ch2', x: 73, y: 132, kind: 'chair' },
+  ],
+} as unknown as CocktailEditorData;
 /** Two flat sample photos (4×5 PNGs) — a warm one and a cool one, standing in for real shots. */
 const P1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAFCAIAAADtz9qMAAAAFElEQVR4nGPcMK+NAQaYGJAAkRwAdNwB3i2pS2oAAAAASUVORK5CYII=';
 const P2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAFCAIAAADtz9qMAAAAFElEQVR4nGNsmLSGAQaYGJAAkRwAbxwByKHL0xAAAAAASUVORK5CYII=';
@@ -240,6 +270,7 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
     ),
   },
   cocktail: { label: 'Cocktail area · arranging the room', draw: () => <CocktailBody eventId={EV} eventName={NAME} plan={COCKTAIL} /> },
+  'cocktail-foyer': { label: 'Cocktail area · a foyer below the hall (locked room)', draw: () => <CocktailBody eventId={EV} eventName={NAME} plan={COCKTAIL_FOYER} /> },
   'cocktail-booth': {
     label: 'Cocktail area · your booth only',
     draw: () => <CocktailBody eventId={EV} eventName={NAME} plan={{ ...COCKTAIL, can_arrange: false } as CocktailEditorData} />,

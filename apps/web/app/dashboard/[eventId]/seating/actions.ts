@@ -16,7 +16,7 @@ import { MOODBOARD_STYLE_FAMILIES, type MoodboardStyleFamily } from '@/lib/moodb
 import { PILOT_DECOR_ZONES, type DecorLayerCatalog } from '@/lib/reception-decor-layers';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
 import { changedFields, mergeFromBase, MERGE_BASE_FIELD, TWO_SCREENS_NOTE } from '@/lib/merge-from-base';
-import { floorPlanRowFrom, partSizeM, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
+import { clampPlacePct, floorPlanRowFrom, partSizeM, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
 import { floorItemsThisScreenChanged } from '@/lib/floor-items-merge';
 import { SeatingLockError } from './seating-lock-error';
 import { floorPlanOrStop, guestsOrStop, keepApartOrStop, membershipsOrStop } from '@/lib/seating-inputs';
@@ -2761,8 +2761,10 @@ function parseSignsPayload(raw: unknown): SignPayload[] {
     return {
       sign_id: typeof o.sign_id === 'string' && o.sign_id.length > 0 ? o.sign_id : null,
       label: label || 'Sign',
-      x_pos: Math.max(0, Math.min(100, x)),
-      y_pos: Math.max(0, Math.min(100, y)),
+      // 🚪 A sign may stand in the second room, below the hall (owner 6 Dec 2026, "the elements on a room can be dragged
+      // freely to another room"): the room band -80..180, the event_floor_signs CHECK's, never the hall's 0–100.
+      x_pos: clampPlacePct(x),
+      y_pos: clampPlacePct(y),
       rotation_deg: Number.isFinite(rot) ? ((rot % 360) + 360) % 360 : 0,
       sort_order: i,
       ...sizeFieldsOf(o),

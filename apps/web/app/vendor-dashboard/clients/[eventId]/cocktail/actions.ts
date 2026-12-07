@@ -22,7 +22,7 @@ function rpcError(message: string | undefined): string {
   // Map the RPC's RAISE codes to friendly copy; default to a generic line.
   switch (message) {
     case 'not_arranger':
-      return 'Only the stylist / decor team can resize the room or edit signs.';
+      return 'Only the stylist / decor team can edit signs.';
     case 'not_your_booth':
       return 'You can only move your own booth.';
     case 'vendor_edit_off':
@@ -46,25 +46,9 @@ function rpcError(message: string | undefined): string {
   }
 }
 
-export async function setCocktailArea(
-  eventId: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  label: string,
-): Promise<Result> {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('vendor_set_cocktail_area', {
-    p_event_id: eventId,
-    p_x: x,
-    p_y: y,
-    p_w: w,
-    p_h: h,
-    p_label: label,
-  });
-  return error ? { ok: false, error: rpcError(error.message) } : { ok: true };
-}
+// 🔒 No room write here (owner 6 Dec 2026: "rooms are locked by venue"). `setCocktailArea` — the supplier's drag and
+// resize of the room, posted even on a tap of its name, which shrank a full-width foyer to 96 % — is gone, and the
+// database refuses `vendor_set_cocktail_area` with rooms_locked (migration 20271381157723). Booths and signs move IN it.
 
 export async function upsertCocktailBooth(
   eventId: string,

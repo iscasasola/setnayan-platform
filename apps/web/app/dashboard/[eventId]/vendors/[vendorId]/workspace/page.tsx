@@ -1278,7 +1278,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // never a bare read of the column (DEPOSIT-TRUTH, 2026-09-19).
   const paidSoFarPhp = vendorBudgetSummary
     ? vendorBudgetSummary.paidTotal
-    : paidToVendorPhp([], ev.deposit_paid_php);
+    : paidToVendorPhp([], ev.deposit_paid_php, ev.marketplace_vendor_id != null);
   const paidSoFarFormatted = paidSoFarPhp > 0 ? formatPHP(paidSoFarPhp) : null;
 
   // 3-line total = Service + Transport + Food allowance (the Costing form).

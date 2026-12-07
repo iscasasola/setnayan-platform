@@ -239,11 +239,7 @@ export const STUDIO_APPS: readonly StudioApp[] = [
     href: '/papic',
     description:
       'Papic turns your guests into your photo crew. Everyone shoots, every photo finds the people in it, and each guest goes home with their own Memories. The candid moments one photographer can’t be everywhere for, delivered to everyone.',
-    demo: {
-      id: 'papic-demo',
-      label: 'Try it now with a friend',
-      sublabel: 'Two phones, one minute. No app, no sign-up — nothing is saved.',
-    },
+    // No `demo` pop-up (owner 6 Dec 2026: "remove pop-up"): /papic and /papic/try draw the two codes on the page.
     addOnKey: 'papic',
   },
   {

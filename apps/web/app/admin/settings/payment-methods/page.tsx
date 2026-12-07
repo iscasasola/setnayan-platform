@@ -448,7 +448,7 @@ export default async function PaymentMethodsAdminPage({ searchParams }: Props) {
             read-only historical view.</span> Setnayan Pay is no longer the
             checkout rail. Setnayan is now a software publisher — customer SKUs
             sell at sticker price with no convenience fee, and supplier bookings
-            settle directly off-platform with 0% commission. The rows below stay
+            settle directly off-platform. The rows below stay
             for audit only; new V2 orders don&apos;t consult this table.
           </p>
         </header>

@@ -172,7 +172,6 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/explore/compare': { home: '/?browse=1', label: 'Suppliers' },
   /* ── account ─────────────────────────────────────────────────────────────────────────────────────── */
   // L6 (R8): API keys retired at launch — the address forwards to the dashboard, so its home is the dashboard.
-  '/dashboard/api-keys': { home: '/dashboard' },
   // Groups live in People since the People & Groups merge — `/dashboard/samahan` is the retired index.
   '/dashboard/samahan': { home: '/dashboard?seg=people&view=samahan' },
   '/dashboard/samahan/**': { home: '/dashboard?seg=people&view=samahan' },
@@ -260,7 +259,6 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/suppliers/[event]/[category]': { home: '/suppliers' },
   '/tl/*': { home: '/' },
   // L6 (R8): the API reference retired with API keys — the address forwards to the dashboard.
-  '/api/v1': { home: '/dashboard' },
   // Each works out its back per visit — who sent you (`lib/pay-back-link.ts`, `lib/proposal-back.ts`).
   '/pay/[reference]': { none: 'computed', by: 'lib/pay-back-link.ts' },
   '/proposals/[publicId]': { none: 'computed', by: 'lib/proposal-back.ts' },

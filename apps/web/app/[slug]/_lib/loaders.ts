@@ -8,6 +8,7 @@
 //
 // The benefit is PER-REQUEST dedup + orchestrator shrinkage, NOT cross-route
 // sharing — do NOT import these loaders from other routes (`cache()` scopes to
+import { readGuestShareChoice } from '@/lib/papic-share-choice';
 import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
 import { venueSceneUrl } from '@/lib/your-seat-room';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
@@ -1862,7 +1863,7 @@ export const loadGuestContext = cache(
     // ONE declaration of this shape, in ./types — see GuestPapicCamera.
     let papicGuest: GuestPapicCamera | null = null;
     if (papicGuestActive) {
-      const [quota, { data: ugcRow }, { data: blockRow }, { data: styleRow }] =
+      const [quota, { data: ugcRow }, { data: blockRow }, { data: styleRow }, shareChoice] =
         await Promise.all([
           fetchGuestQuota(admin, event.event_id, guest.guest_id),
           // The terms flag rode in with their row; read on its own only when it could not.
@@ -1889,6 +1890,8 @@ export const loadGuestContext = cache(
               .eq('event_id', event.event_id)
               .maybeSingle(),
           ),
+          // 🔒 "Can the hosts feature your shots?" — asked once, before the camera opens (owner 5 Dec 2026).
+          readGuestShareChoice(admin, guest.guest_id),
         ]);
       if (!blockRow) {
         papicGuest = {
@@ -1900,6 +1903,7 @@ export const loadGuestContext = cache(
             return { dressPro, photoMark: photoMarkOfEvent(event, dressPro) };
           })()),
           uploadOwner: papicOwnerTag('guest', guest.guest_id, event.event_id),
+          shareChoice,
           initialRemaining: quota.remaining,
           remainingUnread: quota.countUnread === true,
           total: quota.total,

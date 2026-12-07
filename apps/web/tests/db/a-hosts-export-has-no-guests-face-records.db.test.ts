@@ -68,7 +68,7 @@ async function newUser(email: string): Promise<string> {
 async function newEvent(name: string, coupleId: string): Promise<string> {
   const e = await db.query<{ event_id: string }>(
     `INSERT INTO public.events (display_name, event_type, event_date)
-     VALUES ($1,'birthday', DATE '2026-12-12') RETURNING event_id`,
+     VALUES ($1,'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60) RETURNING event_id`,
     [name],
   );
   const eventId = e.rows[0]!.event_id;

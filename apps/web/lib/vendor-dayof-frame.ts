@@ -74,12 +74,13 @@ import {
   type VendorSpecializationSet,
 } from '@/lib/vendor-specialization-gate';
 import { TIER_LABEL } from '@/lib/vendor-tier-caps';
+import { routes } from '@/lib/routes';
 
 /** Where a vendor starts an upgrade. The one canonical route (the same href the
  *  subscription surfaces and every other vendor upsell already point at). */
 export const SPECIALIZATION_UPGRADE_HREF = '/vendor-dashboard/subscription';
 /** Where a shop gets Verified — the door for a free desk held back until then. */
-export const SPECIALIZATION_VERIFY_HREF = '/vendor-dashboard/verify';
+export const SPECIALIZATION_VERIFY_HREF = routes.vendorDashboard.verify();
 
 /**
  * The state of the specialization section. Three values, and every one of them

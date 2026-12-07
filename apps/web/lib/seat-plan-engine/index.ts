@@ -30,3 +30,4 @@ export * from './occupants';
 export * from './rows';
 export * from './sets';
 export * from './venue-parts';
+export * from './turn-to-fit';

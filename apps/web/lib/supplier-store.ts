@@ -708,10 +708,10 @@ export function widgetPlaces(tool: SpecializedTool): WidgetPlace[] {
   // Shot list and Issues log sit with each booked event on On the day.
   if (tool.door.kind === 'day_console') return [{ ...hub, line: 'With each booked event, on On the day' }, own];
   // Production sheet · Hand over · Seat plan: on each booked client's page.
-  if (tool.door.kind === 'client_page') return [{ key: 'clients', place: 'Your clients', line: 'On each booked client’s page', href: vd.clients.index() }, own];
+  if (tool.door.kind === 'client_page') return [{ key: 'clients', place: 'Your clients', line: 'On each booked client’s page', href: vd.customersList() }, own];
   if (tool.key === 'song_bank') return [{ key: 'songs', place: 'Your songs', line: 'The songs you play, kept for your shop page', href: vd.repertoire() }, own];
   // Papic challenge and the 3D plan work on a booked client's page.
-  return [{ key: 'clients', place: 'Your clients', line: 'On a booked client’s page', href: vd.clients.index() }, own];
+  return [{ key: 'clients', place: 'Your clients', line: 'On a booked client’s page', href: vd.customersList() }, own];
 }
 
 // ── 🟢 THE CARD GATE (DECISION_LOG 3a2419fd, owner 23 Nov via the controller) ──────────────────────────────────

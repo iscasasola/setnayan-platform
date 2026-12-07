@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { scanEditorial, type ScanFlag } from '@/lib/editorial-scan';
 import { emitNotification } from '@/lib/notification-emit';
+import { routes } from '@/lib/routes';
 
 /**
  * Notify the couple (every couple-type event member of the editorial's event)
@@ -45,7 +46,7 @@ async function notifyCoupleEditorialDecision(
           type: 'editorial_decision',
           title,
           body,
-          relatedUrl: `/dashboard/${eventId}/story`,
+          relatedUrl: routes.dashboard.story(eventId),
         }),
       ),
     );

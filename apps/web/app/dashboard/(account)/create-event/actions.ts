@@ -26,6 +26,7 @@ import { hasInPlanningWeddingForUser } from './wedding-guard';
 import { getBlockingLifeEvent } from './life-event-guard';
 import { resolvePick } from '@/app/onboarding/wedding/_data/wedding-cities';
 import { accountMayNotCreateEvents } from '@/lib/vendor-event-creation';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 /* Retired 2026-05-28 V2 cutover */
 // V1 imported startConciergeTrial + CONCIERGE_ENABLED here to route
@@ -526,6 +527,8 @@ export async function createWeddingEvent(formData: FormData) {
     }
     return redirect('/dashboard/create-event?error=create_failed');
   }
+  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
+  recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: event_type });
 
   /* Retired 2026-05-28 V2 cutover */
   // V1 had two extra redirect branches here: 'trial' invoked

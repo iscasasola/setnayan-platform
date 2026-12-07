@@ -24,7 +24,11 @@ import { isUnavailableOnDate } from './bench-card-actions';
 import { askEndedOf, askLine, coupleAskEndedLine } from './booking-ask-words';
 import type { LockRequestState } from './lock-request-state';
 import { routes } from './routes';
-import { formatPhp } from './php';
+import { formatPhp, formatPhpRounded } from './php';
+import type { HomeMoneyRead } from './home-facts';
+
+/** A refused money read on the Suppliers tab: said, never ₱0. */
+export const TO_PAY_UNREAD = 'Couldn’t read what’s to pay';
 import { formatCount } from './format-number';
 import { joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
 
@@ -166,7 +170,8 @@ export function listHrefOf(args: {
   payHref: string | null;
 }): string {
   const { eventId, state, v } = args;
-  if (state === 'to_pay' && args.payHref) return args.payHref;
+  // Something still owed with no reservation fee due: the booking's own payments, where every payment due is.
+  if (state === 'to_pay') return args.payHref ?? routes.dashboard.vendors.workspace(eventId, v.vendorId);
   if (state === 'booked') return routes.dashboard.vendors.workspace(eventId, v.vendorId);
   if (v.threadId) return routes.dashboard.messages.detail(eventId, v.threadId);
   return args.cardHref ?? v.href;
@@ -178,6 +183,9 @@ export function buildMyList(args: {
   standings: Readonly<Record<string, SupplierStanding>>;
   /** vendor_id → the Pay page (`teamRows`' own pay action — the one derivation). */
   payHrefByVendorId: Readonly<Record<string, string>>;
+  /** 🔢 Bookings with money still owed, from the ONE money reader (`owedVendorIdsOf`, `lib/event-to-pay.server.ts`):
+   *  every payment due, not only a reservation fee (owner 6 Dec 2026). Absent → only the Pay links mark a row. */
+  owedVendorIds?: ReadonlySet<string>;
   /** The ★ picks (`event_build_picks`). */
   starredVendorIds: ReadonlySet<string>;
   /** vendor_id → the grown card's address (`?service=`), when the supplier has a card. */
@@ -201,7 +209,7 @@ export function buildMyList(args: {
         seen.add(v.vendorId);
         const standing = args.standings[v.vendorId];
         const payHref = args.payHrefByVendorId[v.vendorId] ?? null;
-        const state = listStateOf({ v, standing, payDue: payHref != null });
+        const state = listStateOf({ v, standing, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) });
         const locked = state === 'booked' || state === 'to_pay';
         const row: ListRow = {
           vendorId: v.vendorId,
@@ -269,13 +277,19 @@ export function askWords(hasSet: boolean, n: number): string {
 }
 
 /** The facts line under the title: "2 quotes in · 1 to pay" — read from the rows My list draws. Nothing waiting → null. */
-export function listWaitsWords(view: Pick<MyListView, 'groups'>): string | null {
+/**
+ * "2 quotes in · ₱… to pay". 🔢 "To pay" is ONE number (owner 6 Dec 2026): the SAME figure as the event's Today —
+ * `readEventToPay` (`resolveEventMoney` → `stillOwed`), formatted the same way — never a count of rows here.
+ * `toPay`: the reader's `now` ('hidden' = not shared → absent; null = the read failed → said, never ₱0).
+ */
+export function listWaitsWords(view: Pick<MyListView, 'groups'>, toPay: HomeMoneyRead): string | null {
   const rows = view.groups.flatMap((g) => g.rows);
   const quotes = rows.filter((r) => r.state === 'quote_in').length;
-  const pay = rows.filter((r) => r.state === 'to_pay').length;
+  const pay =
+    toPay === 'hidden' ? null : toPay === null ? TO_PAY_UNREAD : toPay.owing > 0 ? `${formatPhpRounded(toPay.owing)} to pay` : null;
   const parts = [
     quotes > 0 ? `${formatCount(quotes)} ${quotes === 1 ? 'quote' : 'quotes'} in` : null,
-    pay > 0 ? `${formatCount(pay)} to pay` : null,
+    pay,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : null;
 }

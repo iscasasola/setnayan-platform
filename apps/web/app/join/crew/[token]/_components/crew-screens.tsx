@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { Home, Hourglass, LogIn, QrCode, RotateCw, ShieldCheck } from 'lucide-react';
 import { HubRunOfShow } from '@/app/vendor-dashboard/on-the-day/_components/hub-screen';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
-import { CREW_NO_SCANNER_LINE, CREW_ROLE_LABEL, crewRoleOpens, crewToolsWords, type CrewRole } from '@/lib/crew-pass';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
+import { CREW_NO_SCANNER_LINE, CREW_STATUS_WORDS, CREW_ROLE_LABEL, crewRoleOpens, crewToolsWords, type CrewRole } from '@/lib/crew-pass';
 import { CrewJoinForm } from './crew-name-form';
 import { InfoTip } from '@/app/_components/info-tip';
 
@@ -57,6 +58,20 @@ export function CrewStatus({ title, line, waiting = false, children }: { title: 
         {children ?? (waiting ? null : <ActionButton tone="neutral" icon={<Home aria-hidden strokeWidth={1.9} />} label="Go to Setnayan" href="/" />)}
       </div>
     </CrewFrame>
+  );
+}
+
+/** A crew QR that opens nothing — the one shared dead-link card (`LinkNotActive`); its way on says "Go to Setnayan" (owner, guest answer 4). */
+export function CrewDeadLink() {
+  const words = CREW_STATUS_WORDS.invalid;
+  return (
+    <LinkNotActive
+      title={words.title}
+      broke="The shop may have replaced this crew QR."
+      survived="Nothing on this phone changed."
+      todo={words.line}
+      action={<ActionButton tone="neutral" icon={<Home aria-hidden strokeWidth={1.9} />} label="Go to Setnayan" href="/" />}
+    />
   );
 }
 

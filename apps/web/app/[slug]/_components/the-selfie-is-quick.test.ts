@@ -93,7 +93,8 @@ test('a face in the background does not refuse a selfie; two people in the oval 
 
 test('both cameras keep the one 9:16 frame the viewfinder shows; a clip shows the whole frame it records', () => {
   // The photo: the 9:16 centre of the frame (at the guest camera's digital 2× too) — lib/papic-viewfinder-crop.ts.
-  assert.match(GUEST, /papicFrameCrop\(\{ width: w, height: h \}, crop\)/);
+  // A third argument (the frame turned sideways) is allowed; the 9:16 crop and the 2× crop are not optional.
+  assert.match(GUEST, /papicFrameCrop\(\{ width: w, height: h \}, crop(?:, [\w.]+)?\)/);
   assert.match(GUEST, /ctx\.drawImage\(video, sx, sy, sw, sh, 0, 0, sw, sh\);/);
   assert.doesNotMatch(GUEST, /viewfinderCrop|getBoundingClientRect\(\)[^;]*\bcrop\b/, 'a photo is cut to the screen box again');
   // The picture: a 9:16 box (16:9 sideways), the camera object-cover inside it — the same region.

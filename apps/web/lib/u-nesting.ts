@@ -79,7 +79,7 @@ export function userNestingRewritePath(pathname: string): string | null {
  * against the folder tree by `u-nesting.test.ts`, so a new event page cannot be added without joining this list.
  */
 export const EVENT_SUB_ROUTES: ReadonlySet<string> = new Set([
-  'announcement', 'avatar', 'cached', 'everyone', 'find-my-table', 'find-seat', 'hub', 'icon', 'invite',
+  'announcement', 'avatar', 'cached', 'everyone', 'find-seat', 'hub', 'icon', 'invite',
   'live-pulse', 'live-wall', 'manifest.webmanifest', 'open-as-pass', 'pabuya', 'print', 'recap', 'redeem',
   'request', 'seat', 'sign-out', 'venue', 'welcome',
 ]);

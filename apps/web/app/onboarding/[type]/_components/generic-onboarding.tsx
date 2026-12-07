@@ -50,6 +50,8 @@ import type { Sex } from '@/lib/event-anchor';
 import { resolvePersona, type ExpAxis } from '@/app/onboarding/wedding/_data/experience-personas';
 import { PH_REGIONS } from '@/lib/regions';
 import { commitOnboardingEvent } from '@/app/onboarding/_shared/commit-event';
+import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
+import { firstRunScreen } from '@/lib/first-run-steps';
 import { mintTurnstileToken } from '@/lib/turnstile-client';
 import type { GenericOnboardingPayload } from '@/lib/onboarding/types';
 import {
@@ -1904,6 +1906,10 @@ export function GenericOnboarding(props: Props) {
 
   return (
     <main className="flex min-h-screen flex-col bg-page">
+      {/* 👣 First-run step record (lib/first-run-steps.ts): the type they picked, then each screen as it is reached —
+          a fire-and-forget beacon, signed-in only. */}
+      <FirstRunStepSeen step="type_picked" detail={eventType} eventType={eventType} when={authed} />
+      <FirstRunStepSeen step="wizard" detail={firstRunScreen(eventType, screen)} eventType={eventType} when={authed} />
       {/* Brand lockup — the Setnayan mark + wordmark, so the non-wedding onboarding
           carries the brand from the first screen (the "brand visible" onboarding rule),
           matching the wedding flow's header. Gold mark + mono champagne wordmark. */}

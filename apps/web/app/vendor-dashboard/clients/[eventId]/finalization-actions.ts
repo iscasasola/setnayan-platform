@@ -27,6 +27,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { renderPartLabel } from '@/lib/moodboard-finalization';
 import type { NotificationType } from '@/lib/notifications';
+import { routes } from '@/lib/routes';
 
 export type VendorFinalizationResult =
   | { status: 'ok' }
@@ -181,7 +182,7 @@ async function notifyCouple(
         type: note.type,
         title: note.title,
         body: note.body,
-        relatedUrl: `/dashboard/${eventId}/studio/mood-board#palette`,
+        relatedUrl: `${routes.dashboard.addOns.moodBoard.index(eventId)}#palette`,
       });
     }
 

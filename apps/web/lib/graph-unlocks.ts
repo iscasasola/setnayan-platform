@@ -36,6 +36,7 @@ import { SHOP_BADGE_KEYS, SHOP_BADGE_STEPS, TIER_KEYS, tierName, type ShopBadgeK
 import { BADGE_REWARDS, paidTiers } from './badge-rewards';
 import { PHP_PER_GIFT_POINT } from './gift-points';
 import { formatPhp } from './php';
+import { routes } from '@/lib/routes';
 
 /** The five shop badges — J0's `ShopBadgeKey` itself (lib/badge-tiers.ts), never a second list. */
 export type UnlockBadge = ShopBadgeKey;
@@ -235,7 +236,7 @@ export function giftsRec(g: GiftsToBookings | null, more: GiftsRecFacts = { gift
     impact: high ? 'high' : 'medium',
     impactLabel: high ? 'High impact' : 'Medium impact',
     ctaLabel: 'Give a gift',
-    ctaHref: '/vendor-dashboard/shop/promote',
+    ctaHref: routes.vendorDashboard.shop.promote(),
     weight: high ? 80 : 50,
   };
 }

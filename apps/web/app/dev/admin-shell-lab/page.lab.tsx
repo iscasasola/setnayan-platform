@@ -16,6 +16,10 @@
  *   ?counts=fail                       every queue unread → "—", "Couldn't count — not the same as none"
  *   ?counts=empty                      every queue zero → "Nothing waiting", no badge
  *   ?at=/admin&mode=focus              Focus rows (L7 · D2): a list row goes to its page in one tap; a request row opens in place
+ *   ?at=/admin/app-performance?tab=funnels&body=first-run
+ *                                      Insights › Funnels' "First run (new hosts)" table — the REAL `FunnelTable` on fixture
+ *                                      counts (the page reads `admin_first_run_funnel`, lib/admin/first-run.ts); add
+ *                                      `&fail=1` for a refused read: "Couldn't read", never a column of zeroes
  *
  * The page body is a placeholder: this slice changes only the shell around each page, never the page — EXCEPT
  * Work › All (`?at=/admin`), which since slice 1b (13 Nov, "we do not want the old page") draws the REAL work list
@@ -37,6 +41,8 @@ import { ADMIN_QUEUE_META } from '@/lib/admin/queue-counts';
 import { BASE_ROWS } from '@/lib/admin/work-rows';
 import { QueuesTriageFeed, type TriageItem } from '@/app/admin/queues/_components/queues-triage-feed';
 import { FocusList, FocusRow } from '@/app/admin/_components/focus-row';
+import { FunnelTable, type Funnel } from '@/app/admin/app-performance/_surfaces/funnels-surface';
+import { firstRunStepLabel, type FirstRunStep } from '@/lib/first-run-steps';
 
 const ACCOUNT = { signedIn: true, initials: 'SA', shopName: null, isAdmin: true } as const;
 
@@ -116,7 +122,11 @@ export default async function AdminShellLab({
       >
         <div className="sn-vt-page pb-[calc(env(safe-area-inset-bottom)+92px+var(--sn-thumb-room,0px))] lg:pb-0">
           <AdminPinnedRow queueCounts={allCounts} at={at} />
-          {place?.kind === 'landing' ? (
+          {sp.body === 'first-run' ? (
+            <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6" data-lab-first-run="">
+              <FunnelTable funnel={labFirstRunFunnel(sp.fail === '1')} />
+            </div>
+          ) : place?.kind === 'landing' ? (
             <TabLanding tab={place.tab.key as 'work'} digest={digest} />
           ) : sp.mode === 'focus' ? (
             <section aria-label="Needs you" className="mx-auto mt-3 w-full max-w-[760px]" data-lab-focus="">
@@ -212,3 +222,34 @@ const LAB_FOCUS_ROWS = [
     goes: false,
   },
 ];
+
+/** Fixture counts for "First run (new hosts)" — eight host sign-ups, shaped like the week the owner measured (5 of 8 left early). */
+const LAB_FIRST_RUN: ReadonlyArray<[FirstRunStep, string, number]> = [
+  ['signed_up', '', 8],
+  ['you_card_seen', '', 8],
+  ['you_card_done', '', 4],
+  ['you_card_later', '', 2],
+  ['terms_sheet_seen', '', 1],
+  ['terms_accepted', '', 1],
+  ['type_picker_seen', '', 6],
+  ['type_picked', 'wedding', 4],
+  ['wizard', 'wedding.w_names', 4],
+  ['wizard', 'wedding.date', 3],
+  ['event_created', '', 3],
+  ['event_home_seen', '', 3],
+  ['spotlight_step', '1', 3],
+  ['spotlight_done', '', 1],
+  ['spotlight_skipped', '', 2],
+  ['love_story_saved', '', 0],
+];
+
+/** The funnel exactly as `FunnelsSurface` hands it to `FunnelTable`; `fail` is the refused read. */
+function labFirstRunFunnel(fail: boolean): Funnel {
+  return {
+    key: 'first_run',
+    title: 'First run (new hosts)',
+    blurb: 'Host accounts that signed up in this range, and how many reached each first-run screen. Test and internal accounts are left out.',
+    steps: fail ? null : LAB_FIRST_RUN.map(([step, detail, count]) => ({ label: firstRunStepLabel(step, detail), count })),
+    error: fail ? { message: 'permission denied for function admin_first_run_funnel' } : null,
+  };
+}

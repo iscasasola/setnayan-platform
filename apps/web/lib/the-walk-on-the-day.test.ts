@@ -23,7 +23,11 @@ test('F-W1-77 · before saving opens, the strip says when it starts — never a 
 
 test('F-W1-77 · the live console is asked for only on the booked day (before it, the page redirects and every save failed)', () => {
   assert.deepEqual(supplierOfflinePaths(E, { checkin: false, liveToday: false }), ['/vendor-dashboard/on-the-day']);
-  assert.deepEqual(supplierOfflinePaths(E, { checkin: false }), ['/vendor-dashboard/on-the-day', `/vendor-dashboard/on-the-day/live/${E}`]);
+  assert.deepEqual(supplierOfflinePaths(E, { checkin: false }), [
+    '/vendor-dashboard/on-the-day',
+    `/vendor-dashboard/on-the-day/live/${E}`,
+    `/vendor-dashboard/on-the-day/live/${E}?view=scanner`,
+  ]);
   assert.match(read('app/vendor-dashboard/on-the-day/page.tsx'), /liveToday=\{booking\?\.bookedDate === today\}/);
 });
 

@@ -220,7 +220,7 @@ export const ADMIN_TAB_MAP: readonly AdminTabEntry[] = [
     tab: 'avatar',
     note: 'Secrets & integrations — the Setnayan-owned YouTube channel pool and its Google grants.',
   },
-  { route: '/admin/notifications', tab: 'avatar', stubTo: '/admin/email-delivery', note: 'Email delivery.' },
+  { route: '/admin/notifications', tab: 'avatar', stubTo: '/admin/switches?view=email', note: 'Email delivery — the merged view, one hop (6 Dec 2026).' },
   {
     route: '/admin/email-delivery',
     tab: 'avatar',
@@ -246,7 +246,7 @@ export const ADMIN_TAB_MAP: readonly AdminTabEntry[] = [
   {
     route: '/admin/npc-readiness',
     tab: 'avatar',
-    stubTo: '/admin/data-privacy?tab=checklist',
+    stubTo: '/admin/business?view=privacy&tab=checklist', // one hop (6 Dec 2026)
   },
   { route: '/admin/data-privacy', tab: 'avatar', note: 'Follows npc-readiness, which forwards here.' },
   { route: '/admin/compliance', tab: 'avatar', stubTo: '/admin/business' },
@@ -258,12 +258,7 @@ export const ADMIN_TAB_MAP: readonly AdminTabEntry[] = [
   },
 
   // ── RETIRE — keeps working until the five tabs replace it ────────────────
-  {
-    route: '/admin/more',
-    tab: 'retire',
-    retire: 'later',
-    note: 'The live More tab today. Goes once the five tabs exist.',
-  },
+  // (`/admin/more` left 6 Dec 2026: its page is gone; the middleware forwards it to Work · All — lib/admin/admin-pages.ts.)
   {
     route: '/admin/directory',
     tab: 'retire',

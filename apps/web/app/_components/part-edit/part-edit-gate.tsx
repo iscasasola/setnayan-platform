@@ -18,7 +18,8 @@
  *
  * The server decides every claim (migration 20271360932916); this only asks and draws.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   FREE_MOMENT_MS,
@@ -37,6 +38,10 @@ import { usePartEditorLock } from './use-part-editor-lock';
 import { DraftOnLatestCard, KeptChange, PartEditBar } from './part-edit-bar-lazy';
 import s from './part-edit.module.css';
 import { readDirtyFields, readLatestValues, resetDirtyFields, writeFieldValues } from './dirty-fields';
+import { holdReadOnly } from './read-only-around';
+
+/** A part's own seat for the bar, under its pinned row (Guests). Without one the bar sits above the body. */
+const BAR_SLOT = '[data-part-edit-bar-slot]';
 import { useEventMe } from '@/app/dashboard/[eventId]/_components/event-team-presence';
 
 type Kept = { by: string; items: DraftItem[] };
@@ -194,13 +199,42 @@ export function PartEditGate({
     bar = <PartEditBar tone="free" words={freeWords(part, freeFrom)} />;
   }
 
+  // 📌 The part's own seat for the bar (Guests: under its pinned row, which is FIXED under the shell bar — a bar drawn
+  //    above the body landed under that row and left the row's holder as an empty gap; owner's phone, 6 Dec 2026).
+  const [slot, setSlot] = useState<Element | null>(null);
+  //    Found on the first paint, and again if the part's screen draws (or re-draws) its seat later.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const find = () => setSlot((prev) => {
+      const next = body.querySelector(BAR_SLOT);
+      return next === prev ? prev : next;
+    });
+    find();
+    let frame = 0;
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => ((frame = 0), find()));
+    }) : null;
+    mo?.observe(body, { childList: true, subtree: true });
+    return () => {
+      mo?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  // Read-only while somebody else holds it — around what the part keeps free (its pinned row), never the row itself.
+  const readOnly = locked && !draft;
+  useEffect(() => {
+    const body = bodyRef.current;
+    return body ? holdReadOnly(body, readOnly) : undefined;
+  }, [readOnly]);
+
   return (
     <div data-part-edit={part} data-part-edit-state={lock.state.status}>
-      {bar}
+      {slot ? (bar ? createPortal(bar, slot) : null) : bar}
       <div
         ref={bodyRef}
-        className={[className, locked && !draft ? s.readOnly : ''].filter(Boolean).join(' ') || undefined}
-        inert={locked && !draft ? true : undefined}
+        className={[className, s.body].filter(Boolean).join(' ')}
         onInputCapture={onEdit}
         onChangeCapture={onEdit}
         onSubmitCapture={onEdit}

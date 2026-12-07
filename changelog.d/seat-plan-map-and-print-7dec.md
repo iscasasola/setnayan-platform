@@ -40,6 +40,14 @@ The owner asked to "double check and finish all that we need for seat plan". The
 - The diet list drops its Table column, and the spreadsheet's Table cell says why.
 - No table is named even if a read lets one through. The couple's files are unchanged.
 
+**After review: no word on the A3 crosses another, even when the speakers stand in the way** (`lib/seating-pdf.ts`).
+- The "SPEAKERS" word printed beside its small box was checked only against the parts printed after it. No booth, sign or stage was ever in its way, so on the real Cale-Ice sheet, speakers set in the foyer printed their word across the words of the two booths beside them (Tipsy Fella and Latte Bar), and speakers set on the stage ran into "STAGE".
+- It now prints last of the room's words (`tagsLast`), clear of every word already printed (`planWords`: booths, "STAGE", doors, section names), of the tables' names, counts and chairs, and of every other part. A part it stands on (the stage, the foyer) or under (the truss) counts only by its edge line. It may also slide a little along under or over its box.
+- When "STAGE" had no clear height left (speakers standing in the one band above the sweetheart), it fell back to the stage's middle, across "Sweetheart". It now slides sideways along that band (`clearWordAt`). When nothing anywhere is clear, it takes the spot that crosses a table's name least (`leastCrossed`), never simply the middle.
+- A part with nothing on it still prints its word exactly where it always did. The real Cale-Ice sheet (speakers off) is unchanged.
+
+**And the A3's thumbnail matches its file** (`seating/export/route.ts`, `lib/print-paper.ts`). For a helper not given the guest list, the Studio › Prints thumbnail still filled the seated chairs and its line said "N seated", while the A3 it previews prints every chair empty. Now the thumbnail draws every chair empty and its line says "guest names not shown".
+
 Guards:
 - `apps/web/lib/a-foyer-booth-moves-no-table.test.ts` renders the map.
 - `apps/web/lib/the-a3-prints-speakers-and-keeps-words-apart.test.ts` reads the words and shapes the sheet draws.
@@ -47,6 +55,8 @@ Guards:
 
 Each was seen failing with its fix undone.
 
-Not done here: the speakers in 3D. That is owner question O7 (the 6 Dec "Add to the room with pictures" BUILD_NOTE).
+Not done here:
+- The speakers in 3D. That is owner question O7 (the 6 Dec "Add to the room with pictures" BUILD_NOTE).
+- A booth in the foyer is left off the guest's 2D hall map (it stays in 3D), so its supplier card can be tapped only in 3D. Pinning foyer booths at the hall's edge with an "in the foyer" mark is the owner's call.
 
 SPEC IMPACT: None. This finishes surfaces the seat-plan decisions already name (the guest map grows into the 3D room, every part prints on the A3, a print says why it has no names). No product rule changes and no new screen.

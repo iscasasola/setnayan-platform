@@ -113,15 +113,16 @@ export async function GET(
   // shows (owner 2026-09-25, "PRINTS & TICKETS HOLDS EVERY PRINT": every free
   // print shows a real preview). Same tables, same fit, same shapes as the PDF.
   if (new URL(req.url).searchParams.get('format') === 'preview') {
+    // 🙈 Not given the guest list: the thumbnail is the file it previews — every chair empty, no count of who sits.
     const seated = new Map<string, number>();
-    for (const a of assignments) seated.set(a.table_id, (seated.get(a.table_id) ?? 0) + 1);
+    if (!withheld) for (const a of assignments) seated.set(a.table_id, (seated.get(a.table_id) ?? 0) + 1);
     return new NextResponse(seatPlanPreviewSvg({ tables, floorPlan, seatedByTable: seated, mode, palette: flatHexPalette }), {
       status: 200,
       headers: {
         'Content-Type': 'image/svg+xml; charset=utf-8',
         'Cache-Control': 'private, max-age=60',
         /* 📄 One A3 page; how many tables and seats it shows (Studio › Prints' preview, owner 2026-10-14). */
-        ...printPaperHeader({ pages: 1, page: 1, how: PAPER_HOW.seatPlan(tables.length, assignments.length), empty: tables.length === 0 ? 'tables' : null }),
+        ...printPaperHeader({ pages: 1, page: 1, how: PAPER_HOW.seatPlan(tables.length, withheld ? null : assignments.length), empty: tables.length === 0 ? 'tables' : null }),
       },
     });
   }

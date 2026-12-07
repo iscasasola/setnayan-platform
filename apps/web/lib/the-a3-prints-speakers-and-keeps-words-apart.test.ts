@@ -4,16 +4,22 @@
  *
  * What fails here if somebody breaks it:
  *   1. the Speakers part (the Room step's "＋ Speakers") is missing from the sheet, cut ("SP…"), or printed at another
- *      size than the editor saved — including speakers standing in the foyer below the hall;
+ *      size than the editor saved — including speakers standing in the foyer below the hall; or its word, printed
+ *      beside its small box, crosses another word: a booth's beside it in the foyer, "STAGE" when it stands on the
+ *      stage (the first build checked it only against the parts printed AFTER it, so neither was ever in its way);
  *   2. a table standing on the stage prints its name across "STAGE" (the real Cale-Ice A3 printed "Sweet…" over it):
  *      both words whole and apart, the truss's frame across the stage crossing neither — and a stage with nothing on
- *      it prints its word exactly where it always did;
+ *      it prints its word exactly where it always did — and STILL apart when a speaker takes the one height "STAGE"
+ *      had left (it fell back to the stage's middle, across the sweetheart's name);
  *   3. a sheet printed by a helper the hosts did not give the guest list prints a name, a count of nobody ("0 seated",
  *      "0/12", an "open seat" on every chair, an UNSEATED box), or does not say why.
  *
- * SABOTAGE (seen RED, then restored): the speakers' `els.push` removed (1 fails); `clearWordY` returning `mid` always
+ * SABOTAGE (seen RED, then restored): the speakers' `els.push` removed (1 fails); `clearWordAt` returning `mid` always
  * (2 fails: "STAGE" and the sweetheart's name cross each other); `chairlessSide` never asked (2 fails: the name is cut
- * to "Sweet…"); `namesWithheld` ignored (`const withheld = false` — 3 fails: the summary does not say why).
+ * to "Sweet…"); `namesWithheld` ignored (`const withheld = false` — 3 fails: the summary does not say why); the tag
+ * placed against no word printed before it (`planWords` left out of its tiers — 1 fails: "SPEAKERS" crosses "TIPSY
+ * FELLA" and "LATTE BAR"); `clearWordAt` searching heights only, falling back to the middle (1 fails: "STAGE" crosses
+ * "Sweetheart" and its count when the speakers stand in its band).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -151,6 +157,43 @@ test('2 · a table standing on the stage: "STAGE" and the table’s name both pr
   const empty = (await drawn({ tables: [] })).words.find((w) => w.text === 'STAGE')!;
   const withTable = (await drawn({ tables: [tbl({ table_id: 't1', x_pos: 50, y_pos: 70 })] })).words.find((w) => w.text === 'STAGE')!;
   assert.equal(withTable.y, empty.y, 'a stage with nothing on it moved its word');
+});
+
+/** Two booked booths side by side in the foyer below the hall — Cale-Ice's Tipsy Fella and Latte Bar. */
+const booth = (booth_id: string, label: string, x_pos: number, width_m: number) =>
+  ({ booth_id, label, x_pos, y_pos: 106, width_m, length_m: 1, shape: 'rect', event_vendor_id: `ev-${booth_id}`, zone: 'reception' }) as const;
+const FOYER_BOOTHS = [booth('b1', 'Tipsy Fella', 30, 3.5), booth('b2', 'Latte Bar', 42, 3)];
+/** The truss over the dance floor, its top edge reaching across the stage — as on Cale-Ice. */
+const TRUSS = { trusses: [{ id: 'tr', x: 50, y: 50, widthM: 14, lengthM: 17, from: 'standard' }] } as Partial<FloorPlanRow>;
+/** Every other word on the same page whose ink a word's ink crosses. */
+const crossings = (words: Word[], w: Word) => words.filter((o) => o !== w && o.page === w.page && cross(inkOf(w), inkOf(o))).map((o) => `"${o.text}"`);
+
+test('1 · the speakers’ word crosses no other word — a booth’s beside it, "STAGE" over it — and "STAGE" keeps clear of the sweetheart when the speakers take its band', async () => {
+  const speakers = (x: number, y: number) => ({ speakers_enabled: true, speakers_x: x, speakers_y: y });
+  // A stage 2.4 m deep: with the sweetheart on it, "STAGE" has ONE clear height left, over the couple's name.
+  const shallow: FloorPlanRow = { ...ROOM, stage_h: 12 };
+  // That height, in the hall's own % — where a speaker standing in it takes it.
+  const band = await (async () => {
+    const { words, rects } = await drawn({ floorPlan: shallow, tables: [SWEETHEART] });
+    const wall = rects.filter((r) => r.page === 0).sort((a, b) => b.w - a.w).find((r) => Math.abs(r.w / r.h - 30 / 20) < 1e-6)!;
+    const s = words.find((w) => w.text === 'STAGE')!;
+    const cx = s.x + s.font!.widthOfTextAtSize(s.text, s.size) / 2;
+    const cy = s.y + s.size * 0.34;
+    return { x: ((cx - wall.x) / wall.w) * 100, y: ((wall.y + wall.h - cy) / wall.h) * 100 };
+  })();
+  const cases: Array<[string, Partial<SeatingPdfInput>]> = [
+    ['between two booths in the foyer, touching one', { floorPlan: { ...ROOM, ...speakers(36, 109) }, booths: FOYER_BOOTHS }],
+    ['on the stage behind the sweetheart', { floorPlan: { ...ROOM, ...speakers(54, 9.5) }, tables: [SWEETHEART] }],
+    ['on the stage behind the sweetheart, under the truss', { floorPlan: { ...ROOM, ...TRUSS, ...speakers(54, 9.5) } as FloorPlanRow, tables: [SWEETHEART] }],
+    ['on the stage beside the sweetheart', { floorPlan: { ...ROOM, ...speakers(44, 14) }, tables: [SWEETHEART] }],
+    ['in the one height "STAGE" had left', { floorPlan: { ...shallow, ...speakers(band.x, band.y) }, tables: [SWEETHEART] }],
+  ];
+  for (const [where, over] of cases) {
+    const { words } = await drawn(over);
+    assert.equal(words.filter((w) => w.text === 'SPEAKERS').length, 1, `speakers ${where}: "SPEAKERS" is not on the sheet, whole, once`);
+    const focus = words.filter((w) => w.page === 0 && (w.text === 'SPEAKERS' || w.text === 'STAGE' || (w.text === 'Sweetheart' && w.size < 10)));
+    for (const w of focus) assert.deepEqual(crossings(words, w), [], `speakers ${where}: "${w.text}" crosses another word`);
+  }
 });
 
 test('2 · a name too long for its table prints whole on the side with no chair', () => {

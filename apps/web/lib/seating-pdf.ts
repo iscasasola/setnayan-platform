@@ -258,8 +258,33 @@ function boxOf(points: ReadonlyArray<{ x: number; y: number }>): PageBox {
   );
 }
 
-function boxesOverlap(a: PageBox, b: PageBox): boolean {
-  return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/** How much of `a` lies over the boxes in `marks`, in square points — 0 exactly when it crosses none of them. */
+function overlapArea(a: PageBox, marks: ReadonlyArray<PageBox>): number {
+  let area = 0;
+  for (const m of marks) area += Math.max(0, Math.min(a.x1, m.x1) - Math.max(a.x0, m.x0)) * Math.max(0, Math.min(a.y1, m.y1) - Math.max(a.y0, m.y0));
+  return area;
+}
+
+/**
+ * 🎤 WHERE A WORD GOES: the first spot, in the order given, that crosses nothing in any tier; when every spot crosses
+ * something, the one that crosses the WORST tier least (`tiers` worst first — a table's name before a chair, a chair
+ * before a part), the earlier spot on a tie. Never simply the first spot: falling back to the middle put "STAGE" across
+ * the sweetheart's name the moment a speaker stood in its one clear band. Null only when there is no spot at all.
+ */
+function leastCrossed<T>(spots: Iterable<T>, boxOf: (spot: T) => PageBox, tiers: ReadonlyArray<ReadonlyArray<PageBox>>): T | null {
+  let best: { spot: T; cost: number[] } | null = null;
+  for (const spot of spots) {
+    const b = boxOf(spot);
+    const cost = tiers.map((t) => overlapArea(b, t));
+    if (cost.every((c) => c === 0)) return spot;
+    if (!best) {
+      best = { spot, cost };
+      continue;
+    }
+    const n = cost.findIndex((c, i) => c !== best!.cost[i]);
+    if (n >= 0 && cost[n]! < best.cost[n]!) best = { spot, cost };
+  }
+  return best?.spot ?? null;
 }
 
 /** Where a word's letters reach: its capitals over the centre, a descender under the baseline. */
@@ -570,6 +595,8 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     borderColor: theme.ink,
     borderWidth: 1.4,
   });
+  /** 🔊 Every word printed on the plan so far, where its letters reach — a word placed last stands clear of them all. */
+  const planWords: PageBox[] = [];
   /**
    * A label INSIDE a drawn shape — a floor element ("Stage") or a table's own name in its circle. These are not guest
    * names, and a shape's width is fixed by the room's scale, so a too-long one is shortened here; the table's FULL name
@@ -580,6 +607,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     if (maxW) while (t.length > 3 && f.widthOfTextAtSize(t, size) > maxW) t = `${t.slice(0, -2)}…`.replace('……', '…');
     const w = f.widthOfTextAtSize(t, size);
     page.drawText(t, { x: cx - w / 2, y: cy - size * 0.34, size, font: f, color });
+    if (page === page1) planWords.push({ x0: cx - w / 2, x1: cx + w / 2, y0: cy - size * 0.59, y1: cy + size * 0.41 });
   };
   /** A word inside a part: whole at the largest size that fits; shortened only when even the smallest cannot hold it. */
   const fittedLabel = (text: string, cx: number, cy: (size: number) => number, start: number, maxW: number): number => {
@@ -593,6 +621,8 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const t = safe(text);
     const tw = bold.widthOfTextAtSize(t, size);
     page1.drawText(t, { x: cx + size * 0.34, y: cy - tw / 2, size, font: bold, color: theme.soft, rotate: degrees(90) });
+    // Turned a quarter: its capitals reach left of the centre, its descenders right.
+    planWords.push({ x0: cx - size * 0.41, x1: cx + size * 0.59, y0: cy - tw / 2, y1: cy + tw / 2 });
   };
 
   // ── The tables' own marks, worked out BEFORE the room's parts are drawn, so a part's word is placed clear of them.
@@ -655,52 +685,68 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const tw = bold.widthOfTextAtSize(safe(text), size);
     return [{ text, mx, my, size, tw, box: { x0: mx - tw / 2 - 4, x1: mx + tw / 2 + 4, y0: my - size * 0.75, y1: my + size * 0.75 } }];
   });
-  const tableMarks: PageBox[] = [...tablePlan.flatMap((p) => [p.ink, ...p.words.map((w) => wordBox(w, safe))]), ...unitTags.map((u) => u.box)];
+  /** Every table's words — its name, its count, a linked unit's tag: no part's word ever prints across one. */
+  const tableWords: PageBox[] = [...tablePlan.flatMap((p) => p.words.map((w) => wordBox(w, safe))), ...unitTags.map((u) => u.box)];
+  /** Every table's body and chairs. */
+  const tableInk: PageBox[] = tablePlan.map((p) => p.ink);
 
   /** A part's box on the page. */
   const partBox = (f: PlanPrintEl): PageBox => ({ x0: X(f.cx - f.w / 2), x1: X(f.cx + f.w / 2), y0: Y(f.cy + f.h / 2), y1: Y(f.cy - f.h / 2) });
+  /** A part's outline alone — its four edges, a point to spare: the truss's frame drawn over the floor, a stage's edge. */
+  const frameOf = (b: PageBox, t = 1): PageBox[] => [
+    { ...b, y0: b.y0 - t, y1: b.y0 + t },
+    { ...b, y0: b.y1 - t, y1: b.y1 + t },
+    { ...b, x0: b.x0 - t, x1: b.x0 + t },
+    { ...b, x0: b.x1 - t, x1: b.x1 + t },
+  ];
   /** The order the parts print in: 🚪 doors last (see the loop below). */
   const drawn = [...els.filter((x) => !x.door), ...els.filter((x) => x.door)];
   /**
-   * What a part's word must not cross: every table's marks; the frame of anything overhead (the truss's outline is
-   * drawn over the floor); and any part printed AFTER it, which would cover the word (a booth standing on the stage).
+   * What a part's word must not cross, WORST FIRST: [0] every table's words; [1] every table's chairs and body, and the
+   * frame of anything overhead (the truss's outline is drawn over the floor); [2] any part printed AFTER it, which would
+   * cover the word (a booth standing on the stage, the speakers).
    */
-  const wordObstacles = (e: PlanPrintEl): PageBox[] => {
+  const wordObstacles = (e: PlanPrintEl): PageBox[][] => {
     const at = drawn.indexOf(e);
-    const out: PageBox[] = [...tableMarks];
+    const lines: PageBox[] = [...tableInk];
+    const later: PageBox[] = [];
     drawn.forEach((f, n) => {
       if (f === e) return;
-      const b = partBox(f);
-      if (f.overhead) {
-        const t = 1; // the frame's line, with a point to spare
-        out.push({ ...b, y0: b.y0 - t, y1: b.y0 + t }, { ...b, y0: b.y1 - t, y1: b.y1 + t }, { ...b, x0: b.x0 - t, x1: b.x0 + t }, { ...b, x0: b.x1 - t, x1: b.x1 + t });
-      } else if (n > at) out.push(b);
+      if (f.overhead) lines.push(...frameOf(partBox(f)));
+      else if (n > at) later.push(partBox(f));
     });
-    return out;
+    return [tableWords, lines, later];
   };
   /**
    * 🎤 A PART'S WORD STANDS WHERE NOTHING ELSE DOES (Cale-Ice's A3: the sweetheart table stands on the stage, and its
    * name printed across "STAGE"). In the part's middle when that is clear — every part with nothing on it prints
-   * exactly where it always did — else at the clear height nearest its middle, inside the part and whole; a part with
-   * no clear height keeps its middle, as before. A round part (the dance floor) keeps its middle.
+   * exactly where it always did — else at the clear height nearest its middle, else (every height taken: a speaker
+   * standing in the one band left) slid sideways along it, always inside the part and whole. When nothing anywhere is
+   * clear it takes the spot that crosses the worst kind least (`leastCrossed`) — NEVER simply its middle, which put
+   * "STAGE" back across the sweetheart's name the moment one speaker stood in its band. A round part (the dance floor)
+   * keeps its middle.
    */
-  const clearWordY = (e: PlanPrintEl, size: number): number => {
-    const mid = Y(e.cy);
+  const clearWordAt = (e: PlanPrintEl, size: number): { x: number; y: number } => {
+    const mid = { x: X(e.cx), y: Y(e.cy) };
     if (e.round || e.sub) return mid;
     const tw = bold.widthOfTextAtSize(safe(e.label), size);
-    const boxAt = (y: number): PageBox => ({ x0: X(e.cx) - tw / 2 - 1, x1: X(e.cx) + tw / 2 + 1, y0: y - size * 0.59, y1: y + size * 0.41 });
-    const obstacles = wordObstacles(e);
-    const clear = (b: PageBox) => !obstacles.some((m) => boxesOverlap(b, m));
-    if (clear(boxAt(mid))) return mid;
-    const { y0: bottom, y1: top } = partBox(e);
-    for (let d = 0.5; d <= (top - bottom) / 2; d += 0.5) {
-      for (const y of [mid + d, mid - d]) {
-        const b = boxAt(y);
-        if (b.y1 <= top - 1 && b.y0 >= bottom + 1 && clear(b)) return y;
+    const boxAt = (p: { x: number; y: number }): PageBox => ({ x0: p.x - tw / 2 - 1, x1: p.x + tw / 2 + 1, y0: p.y - size * 0.59, y1: p.y + size * 0.41 });
+    const { x0: left, x1: right, y0: bottom, y1: top } = partBox(e);
+    const ys = [mid.y];
+    for (let d = 0.5; d <= (top - bottom) / 2; d += 0.5) ys.push(mid.y + d, mid.y - d);
+    const xs = [mid.x];
+    for (let d = 2; d <= (right - left) / 2; d += 2) xs.push(mid.x + d, mid.x - d);
+    const spots = [mid];
+    for (const x of xs) {
+      for (const y of ys) {
+        const b = boxAt({ x, y });
+        if (b.y1 <= top - 1 && b.y0 >= bottom + 1 && b.x0 >= left + 1 && b.x1 <= right - 1) spots.push({ x, y });
       }
     }
-    return mid;
+    return leastCrossed(spots, boxAt, wordObstacles(e)) ?? mid;
   };
+  /** 🔊 The small parts whose words print beside them (`tag`), placed once every other word on the plan stands. */
+  const tagsLast: PlanPrintEl[] = [];
   /**
    * A part's name in its middle, and its second line (a raised dance floor's height) under it. A tall, narrow part
    * (a buffet line, a screen on a side wall) whose name does not fit across it reads it up its length instead.
@@ -716,24 +762,13 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     }
     const fit = fitSize(e.label, maxW, start);
     if (fit === null && e.tag) {
-      // 🔊 Too small to hold its word: the word prints whole beside it — under it or over it (toward the plan's middle
-      // first), else to its right or left — on the first side clear of everything around it, kept on the drawn area.
-      const tw = bold.widthOfTextAtSize(safe(e.label), TAG_PT);
-      const b = partBox(e);
-      const onPlan = (x: number) => Math.min(Math.max(x, ox + tw / 2), ox + planW - tw / 2);
-      const under = { x: onPlan(X(e.cx)), y: b.y0 - 2 - TAG_PT * 0.41 };
-      const over = { x: onPlan(X(e.cx)), y: b.y1 + 2 + TAG_PT * 0.59 };
-      const sides = [...(e.cy <= (minY + maxY) / 2 ? [under, over] : [over, under]), { x: b.x1 + 2 + tw / 2, y: Y(e.cy) }, { x: b.x0 - 2 - tw / 2, y: Y(e.cy) }];
-      const obstacles = wordObstacles(e);
-      const at =
-        sides.find((p) => p.x - tw / 2 >= ox && p.x + tw / 2 <= ox + planW && !obstacles.some((m) => boxesOverlap({ x0: p.x - tw / 2, x1: p.x + tw / 2, y0: p.y - TAG_PT * 0.59, y1: p.y + TAG_PT * 0.41 }, m))) ??
-        sides[0]!;
-      label(page1, e.label, at.x, at.y, TAG_PT, bold, theme.soft);
+      // 🔊 Too small to hold its word: it prints whole BESIDE the part, after every other part's word (`tagsLast`).
+      tagsLast.push(e);
       return;
     }
-    const at = fit === null ? Y(e.cy) : clearWordY(e, fit);
-    const size = fittedLabel(e.label, X(e.cx), (z) => at + (e.sub ? z * 0.6 : 0), start, maxW);
-    if (e.sub) fittedLabel(e.sub, X(e.cx), () => at - size * 0.7, size - 2, maxW);
+    const at = fit === null ? { x: X(e.cx), y: Y(e.cy) } : clearWordAt(e, fit);
+    const size = fittedLabel(e.label, at.x, (z) => at.y + (e.sub ? z * 0.6 : 0), start, maxW);
+    if (e.sub) fittedLabel(e.sub, at.x, () => at.y - size * 0.7, size - 2, maxW);
   };
   let topWallDoor = false;
   let topWallTag = false;
@@ -835,6 +870,42 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
       const xm = (((b.x0 + b.x1) / 2) / 100) * room.w;
       fittedLabel(b.name.toUpperCase(), X(xm), () => Y(0) + sectionNameLift, 7, ((b.x1 - b.x0) / 100) * room.w * k - 4);
     }
+  }
+
+  // 🔊 A small part's word (the speakers: a 1 m box is ~4 mm on the sheet) prints whole BESIDE it — under it or over it
+  // (toward the plan's middle first), else to its right or left, else slid along under or over — and LAST of the room's
+  // words, so it is placed clear of every word already standing: a booth's beside it, "STAGE" over it, a door's outside
+  // its wall, a section's name — and of the tables' words and chairs, which print next. It crosses no other part either,
+  // except one it stands ON (the stage, the foyer) or under (the truss), whose edge line alone it keeps off. Kept on the
+  // drawn area. Nothing clear anywhere: the spot that crosses a word least (`leastCrossed`).
+  for (const e of tagsLast) {
+    const tw = bold.widthOfTextAtSize(safe(e.label), TAG_PT);
+    const b = partBox(e);
+    const onPlan = (x: number) => Math.min(Math.max(x, ox + tw / 2), ox + planW - tw / 2);
+    const under = (dx: number) => ({ x: onPlan(X(e.cx) + dx), y: b.y0 - 2 - TAG_PT * 0.41 });
+    const over = (dx: number) => ({ x: onPlan(X(e.cx) + dx), y: b.y1 + 2 + TAG_PT * 0.59 });
+    const [first, second] = e.cy <= (minY + maxY) / 2 ? [under, over] : [over, under];
+    const spots = [first(0), second(0), { x: b.x1 + 2 + tw / 2, y: Y(e.cy) }, { x: b.x0 - 2 - tw / 2, y: Y(e.cy) }];
+    for (const dx of [tw / 4, -tw / 4, tw / 2, -tw / 2]) spots.push(first(dx), second(dx));
+    const standsOn = (c: PageBox) => c.x0 <= b.x0 && b.x1 <= c.x1 && c.y0 <= b.y0 && b.y1 <= c.y1;
+    const shapes: PageBox[] = [...tableInk];
+    for (const f of drawn) {
+      if (f === e) continue;
+      const c = partBox(f);
+      if (f.overhead || standsOn(c)) shapes.push(...frameOf(c));
+      else shapes.push(c);
+    }
+    for (const dv of parts?.sections.dividers ?? []) {
+      const xm = X((dv.at / 100) * room.w);
+      shapes.push({ x0: xm - 1, x1: xm + 1, y0: Y(room.d), y1: Y(0) });
+    }
+    const at =
+      leastCrossed(
+        spots.filter((p) => p.x - tw / 2 >= ox && p.x + tw / 2 <= ox + planW),
+        (p) => ({ x0: p.x - tw / 2, x1: p.x + tw / 2, y0: p.y - TAG_PT * 0.59, y1: p.y + TAG_PT * 0.41 }),
+        [[...planWords, ...tableWords], shapes],
+      ) ?? spots[0]!;
+    label(page1, e.label, at.x, at.y, TAG_PT, bold, theme.soft);
   }
 
   tables.forEach((t, i) => {

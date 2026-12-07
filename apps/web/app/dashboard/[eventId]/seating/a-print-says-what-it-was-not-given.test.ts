@@ -8,7 +8,9 @@
  *   d · THE A3 SEAT PLAN (`seating/export`, drawn by lib/seating-pdf.ts). A helper given the seat plan but not the guest
  *       list reads ZERO guest rows (RLS, no error), so the sheet printed every chair "open", "0 seated · 0 unseated" and
  *       a legend of "open seat". Now it prints the room and every table, no name and no count of nobody, and says why
- *       (`GUEST_NAMES_NOT_GIVEN`) — whatever the guest read let through.
+ *       (`GUEST_NAMES_NOT_GIVEN`) — whatever the guest read let through. Its thumbnail in Studio › Prints
+ *       (`?format=preview`) is the file it previews: every chair empty, and the line under the paper says the names
+ *       are not shown instead of "N seated".
  *   e · THE CATERER'S SHEET for the reverse helper: given the guest list but NOT the seat plan. Their table and seat reads
  *       are refused the same silent way, so every guest landed under "Not seated yet". Now the meals still count (the
  *       guest list WAS given) and every part that would name a table says the seat plan was not shared
@@ -18,7 +20,8 @@
  *
  * SABOTAGE (seen RED, then restored): `const withheld = false` in export/route.ts (d fails: "the A3 does not say why
  * it has no names"); `const seatsWithheld = false` in caterer/route.ts (e fails: "the caterer sheet does not say why it
- * has no tables").
+ * has no tables"); the preview filling chairs from the assignments whoever asks (d fails: "the helper's thumbnail fills
+ * a chair the A3 itself prints empty").
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,6 +35,7 @@ import {
   seatPlanWithheld,
 } from '@/lib/guest-names-not-given';
 import type { PrintDoc } from '@/lib/print-layout';
+import { PRINT_PAPER_HEADER, parsePrintPaper } from '@/lib/print-paper';
 
 const EVENT = '11111111-2222-4333-8444-555555555555';
 const ANA = '00000000-0000-4000-8000-000000000101';
@@ -156,13 +160,13 @@ function words(docs: readonly PrintDoc[]): string[] {
 }
 const says = (docs: readonly PrintDoc[], s: string) => words(docs).some((w) => w.includes(s));
 
-async function call(route: 'export' | 'caterer', query: string): Promise<{ status: number; body: string }> {
+async function call(route: 'export' | 'caterer', query: string): Promise<{ status: number; body: string; how: string | null }> {
   const { GET } = route === 'export' ? await import('./export/route') : await import('./caterer/route');
   state.docs = [];
   state.words = [];
   const res = await GET(new Request(`https://x.test/dashboard/${EVENT}/seating/${route}${query}`), { params: Promise.resolve({ eventId: EVENT }) });
   const type = res.headers.get('content-type') ?? '';
-  return { status: res.status, body: type.includes('pdf') ? '' : await res.text() };
+  return { status: res.status, body: type.includes('pdf') ? '' : await res.text(), how: parsePrintPaper(res.headers.get(PRINT_PAPER_HEADER))?.how ?? null };
 }
 /** d's helper: the seat plan, not the guest list — their guest read is zero rows. */
 const asSeatHelper = () => Object.assign(state, { member: 'coordinator', perms: SEAT_ONLY, guestRows: [], tableRows: TABLES, seatRows: SEATS });
@@ -191,6 +195,18 @@ test('d · the A3 seat plan for a helper not given the guest list: the room and 
   state.guestRows = ROWS;
   await call('export', '?mode=blueprint');
   assert.ok(!state.words.some((w) => w.includes('Abad') || w.includes('Cruz')), 'a name printed on the helper’s A3');
+
+  // Its thumbnail in Studio › Prints is the file it previews: every chair empty, and no "N seated" under the paper.
+  const preview = await call('export', '?format=preview');
+  assert.equal(preview.status, 200, preview.body);
+  assert.ok(preview.how && !/\bseated\b/.test(preview.how) && preview.how.includes('names not shown'), `the A3 thumbnail’s line still counts who sits: "${preview.how}"`);
+  asCouple();
+  const couplePreview = await call('export', '?format=preview');
+  assert.ok(couplePreview.how?.includes('2 seated'), `the couple’s A3 thumbnail lost its count: "${couplePreview.how}"`);
+  const chairs = (svg: string) => [...svg.matchAll(/<circle [^>]*stroke-width="0\.5"\/>/g)].map((m) => m[0]);
+  const fills = (svg: string) => new Set(chairs(svg).map((c) => /fill="([^"]+)"/.exec(c)![1]));
+  assert.equal(fills(couplePreview.body).size, 2, 'the couple’s thumbnail does not fill the seated chairs');
+  assert.equal(fills(preview.body).size, 1, 'the helper’s thumbnail fills a chair the A3 itself prints empty');
 
   asCouple();
   await call('export', '');

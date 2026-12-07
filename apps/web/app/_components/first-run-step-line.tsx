@@ -1,4 +1,3 @@
-import { formatCount } from '@/lib/format-number';
 import { firstRunStepWords } from '@/lib/first-run-path';
 
 /**
@@ -12,7 +11,7 @@ import { firstRunStepWords } from '@/lib/first-run-path';
  */
 export function FirstRunStepLine({ step, total, className }: { step: number; total: number; className?: string }) {
   if (!(step >= 1 && total >= step)) return null;
-  const words = firstRunStepWords(step, total).replace(/\d+/g, (d) => formatCount(Number(d)));
+  const words = firstRunStepWords(step, total);
   return (
     <div className={className} data-first-run-step={step} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <span

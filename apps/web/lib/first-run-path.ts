@@ -1,6 +1,7 @@
 import type { FirstRunStep } from '@/lib/first-run-steps';
 import type { LoveStoryMoment } from '@/lib/love-story-moments';
 import { eventNameExample } from '@/lib/onboarding/asked-once';
+import { formatCount } from '@/lib/format-number';
 
 /**
  * 🧭 THE GUIDED FIRST LOGIN — ONE PATH, ONE COUNT (DECISION_LOG 2026-12-07 "A GUIDED FIRST LOGIN" + "THE 8 QUESTIONS";
@@ -42,9 +43,9 @@ export function firstRunStepNumber(place: FirstRunPlace): number {
   return 3 + Math.max(0, Math.min(2, place.index));
 }
 
-/** "Step 3 of 9". */
+/** "Step 3 of 9" — each number through `formatCount`, the one way a count is printed. */
 export function firstRunStepWords(step: number, total: number): string {
-  return `Step ${step} of ${total}`;
+  return `Step ${formatCount(step)} of ${formatCount(total)}`;
 }
 
 /** The wedding screen's step, or null for a screen that is not one of the run's three questions. */

@@ -162,6 +162,9 @@ export function placeGhostBooths(cats: readonly GhostBoothCategory[], occupied: 
  *  · `dismissed` the categories marked "Not needed" (only real ghost categories count); null when not read.
  *  · `suggest`   not booked and not "Not needed", in domain order — the switch is NOT applied here, so the settings
  *                can still list them; null unless BOTH reads answered AND this viewer reads every booking.
+ *  · `restorable` the "Not needed" ones that "Show again" would bring back — hidden AND not booked since; null exactly
+ *                when `suggest` is. A hidden category the couple has since booked never returns as a booth, so counting
+ *                it offered a "Show the one you hid again" that changed nothing (Cale-Ice hid Florist, then booked it).
  *
  * A caller draws a ghost booth only from a non-null `suggest` with `enabled === true`.
  */
@@ -169,6 +172,7 @@ export type GhostBoothChoice = {
   enabled: boolean | null;
   dismissed: VendorCategory[] | null;
   suggest: GhostBoothCategory[] | null;
+  restorable: GhostBoothCategory[] | null;
 };
 
 export function ghostBoothChoice(input: {
@@ -188,11 +192,18 @@ export function ghostBoothChoice(input: {
     ? (Array.isArray(stored) ? stored : []).filter((c): c is VendorCategory => typeof c === 'string' && domain.has(c))
     : null;
   const bookingsRead = !input.bookings.error && input.bookings.rows !== null && input.viewerReadsBookings;
-  if (!bookingsRead || dismissed === null) return { enabled, dismissed, suggest: null };
+  if (!bookingsRead || dismissed === null) return { enabled, dismissed, suggest: null, restorable: null };
   const booked = (input.bookings.rows ?? [])
     .map((r) => r.category)
     .filter((c): c is VendorCategory => typeof c === 'string' && c.length > 0);
-  return { enabled, dismissed, suggest: unbookedGhostCategories({ bookedCategories: booked, dismissed, enabled: true }) };
+  const hidden = new Set<string>(dismissed);
+  const unbooked = unbookedGhostCategories({ bookedCategories: booked, dismissed: [], enabled: true });
+  return {
+    enabled,
+    dismissed,
+    suggest: unbooked.filter((c) => !hidden.has(c.category)),
+    restorable: unbooked.filter((c) => hidden.has(c.category)),
+  };
 }
 
 /** Is `value` one of the ghost-booth categories? (The "Not needed" write takes nothing else.) */

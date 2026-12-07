@@ -14,7 +14,8 @@
  * room, the settings and the writes go through it. Each claim is anchored per file.
  * SABOTAGES (7 Dec 2026, each run → red → restored): the room fed `choice.suggest ?? []` regardless of a read → RED ·
  * `viewerReadsBookings: true` hard-coded in the reader → RED · the dismiss read's `if (readError) throw` removed → RED ·
- * the `ghost=dismiss` delegation removed from `setGhostBoothsEnabled` → RED.
+ * the `ghost=dismiss` delegation removed from `setGhostBoothsEnabled` → RED · the page counting `gb.dismissed?.length`
+ * for "Show the N you hid again" (Cale-Ice's hidden Florist is booked, so the link changed nothing) → RED.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,6 +61,8 @@ test('the settings list "Not needed" only from the same read, and the switch onl
   assert.match(PAGE, /readGhostBoothChoice\(supabase, eventId, viewer, 'SeatingPage'\)/);
   assert.match(PAGE, /ghostBoothsEnabled = gb\.enabled \?\? undefined;/, 'an unread switch draws no switch, never a false Off');
   assert.match(PAGE, /ghostBoothSuggestions = gb\.suggest \?/, 'an unread booking list lists nothing');
+  assert.match(PAGE, /ghostBoothsHidden = gb\.restorable\?\.length \?\? 0;/, '"Show the N you hid" counts only the ones that would come back');
+  assert.doesNotMatch(PAGE, /gb\.dismissed\?\.length/, 'a hidden category booked since is counted again — the link would change nothing');
   assert.match(EDITOR, /ghostBoothsEnabled === true && \(ghostBoothSuggestions\?\.length \|\| ghostBoothsHidden > 0\)/);
   const at = EDITOR.indexOf('data-ghost-booths-not-needed');
   assert.ok(at > -1, 'the "Not needed" block moved — this guard is blind');
@@ -68,6 +71,7 @@ test('the settings list "Not needed" only from the same read, and the switch onl
   assert.match(block, /name="ghost" value="dismiss"/);
   assert.match(block, /name="category" value=\{g\.category\}/);
   assert.match(block, /name="ghost" value="restore"/, 'the hidden ones can be brought back');
+  assert.doesNotMatch(block, /take it out of the room/, 'the room draws only the suggestions that find a free wall — a chip may name one it never drew');
 });
 
 test('"Not needed" and "Show again" are reached through the existing export — no new route', () => {

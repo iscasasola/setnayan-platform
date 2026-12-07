@@ -540,7 +540,7 @@ type Props = {
    * reads all of it): nothing is listed, because a list from an unread booking list would offer what they booked.
    */
   ghostBoothSuggestions?: { category: string; label: string }[] | null;
-  /** How many the couple marked "Not needed" — "Show the N you hid" brings them back. */
+  /** How many the couple marked "Not needed" that "Show the N you hid" would bring back — never one they booked since. */
   ghostBoothsHidden?: number;
   /** Initial view — 'list' when the lab's mirrored segment links here (?view=list). */
   initialView?: 'plan' | 'list';
@@ -7920,7 +7920,7 @@ export function SeatingEditor({
             <div className="px-4 pb-2" data-ghost-booths-not-needed="">
               {ghostBoothSuggestions?.length ? (
                 <>
-                  <p className="text-xs leading-snug text-ink/70">Not needed? Tap one to take it out of the room.</p>
+                  <p className="text-xs leading-snug text-ink/70">Not needed? Tap one and we stop suggesting it.</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {ghostBoothSuggestions.map((g) => (
                       <form key={g.category} action={setGhostBoothsEnabled}>

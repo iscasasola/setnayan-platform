@@ -170,7 +170,11 @@ test('placedGhostBooths: off toggle → none; crowded perimeter → capped by fr
 
 const READ_OK = { error: null };
 const REFUSED = { message: 'permission denied for table event_vendors', code: '42501' };
-/** Cale-Ice's real bookings, read from production 7 Dec 2026 (photographer, florist, band, emcee, photobooth, bar, decor and makeup among them). */
+/**
+ * Cale-Ice's real supplier list, read from production 7 Dec 2026 — every row counts as taken, whatever its status: venue,
+ * florist and reception decor are 'contracted'; photographer, emcee, band, makeup, photobooth, bar and misc are
+ * 'considering' (being weighed, not booked — but on the list, so a booth telling them to go and find one is still wrong).
+ */
 const CALE_ICE_BOOKED = ['venue', 'photographer', 'florist', 'host_emcee', 'band_dj', 'makeup_artist', 'photobooth', 'mobile_bar', 'reception_decor', 'misc']
   .map((category) => ({ category }));
 
@@ -181,6 +185,7 @@ test('a REFUSED booking read suggests nothing — never every category as "STILL
     viewerReadsBookings: true,
   });
   assert.equal(c.suggest, null, 'an unread booking list is not an empty one');
+  assert.equal(c.restorable, null, 'nor can it say which hidden ones would come back');
   assert.equal(c.enabled, true, 'the switch was read, so it is still said');
 });
 
@@ -208,7 +213,7 @@ test('a REFUSED prefs read: no switch state, no hidden list, and no suggestions 
     prefs: { row: null, error: REFUSED },
     viewerReadsBookings: true,
   });
-  assert.deepEqual(c, { enabled: null, dismissed: null, suggest: null });
+  assert.deepEqual(c, { enabled: null, dismissed: null, suggest: null, restorable: null });
 });
 
 test('both read, nothing booked, no row yet → on, nothing hidden, the whole domain', () => {
@@ -232,6 +237,18 @@ test('measured: booked and "Not needed" both drop out; the switch is reported, n
   }
   assert.ok(!suggested.includes('catering'), 'catering was marked Not needed');
   assert.deepEqual(suggested, ['videographer', 'cake_maker', 'hair_stylist']);
+  assert.deepEqual(c.restorable!.map((g) => g.category), ['catering'], 'Show again brings back catering, not the booked florist');
+});
+
+test('Cale-Ice as read: Florist hidden and since booked → nothing to "Show again" (the link would change nothing)', () => {
+  const c = ghostBoothChoice({
+    bookings: { rows: CALE_ICE_BOOKED, ...READ_OK },
+    prefs: { row: { ghost_booths_enabled: false, ghost_booths_dismissed: ['florist'] }, ...READ_OK },
+    viewerReadsBookings: true,
+  });
+  assert.deepEqual(c.dismissed, ['florist'], 'the hidden list is still reported as stored');
+  assert.deepEqual(c.restorable, [], 'a hidden category the couple booked since never returns as a booth');
+  assert.deepEqual(c.suggest!.map((g) => g.category), ['catering', 'videographer', 'cake_maker', 'hair_stylist']);
 });
 
 test('isGhostBoothCategory: only the domain passes (the "Not needed" write takes nothing else)', () => {

@@ -317,6 +317,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   // view-only (owner 2026-10-30). Read only while the flag is on; a refused read draws no switch (never a false Off).
   // Under it, each suggestion's "Not needed" (owner-locked 2026-07-08, "per-booth dismissible"): listed only from a
   // booking list that was READ by someone who reads all of it (`readGhostBoothChoice` — the room's own read, asked once).
+  // "Show the N you hid again" counts only the hidden ones that would come back (`restorable`): one booked since never does.
   let ghostBoothsEnabled: boolean | undefined;
   let ghostBoothSuggestions: { category: string; label: string }[] | null = null;
   let ghostBoothsHidden = 0;
@@ -324,7 +325,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
     const gb = await readGhostBoothChoice(supabase, eventId, viewer, 'SeatingPage');
     ghostBoothsEnabled = gb.enabled ?? undefined;
     ghostBoothSuggestions = gb.suggest ? gb.suggest.map((c) => ({ category: c.category, label: c.label })) : null;
-    ghostBoothsHidden = gb.dismissed?.length ?? 0;
+    ghostBoothsHidden = gb.restorable?.length ?? 0;
   }
   const nonDeclinedCount = headcountForBasis(guestStats, 'invited');
   const totalSeats = tables.reduce(

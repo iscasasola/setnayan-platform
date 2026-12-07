@@ -40,6 +40,9 @@ export type PresenceMeta = {
   lockHolderId?: string | null;
   lockHolderLabel?: string | null;
   lockHeartbeatAt?: string | null;
+  /** 🪟 Which open of the plan this entry is, and when it claimed the edit (`seating-other-windows.ts`). */
+  window?: string | null;
+  editSince?: string | null;
 };
 
 // Same earthy accents as guest groups — deterministic per user id.
@@ -75,7 +78,10 @@ export function nextPeers(
   const next = new Map<string, PresencePeer>();
   for (const [key, metas] of Object.entries(state)) {
     if (key === meId) continue;
-    const meta = metas?.[0];
+    // 🪟 One person can have the plan open in two windows (a tab, their phone) — one entry each. The one that holds the
+    // edit speaks for them: the other only looks, and reading IT would lose the holder's live heartbeat, so a co-planner
+    // would be offered a false "Take over" 90 s later.
+    const meta = metas?.find((m) => m?.lockHolderId) ?? metas?.[0];
     if (!meta) continue;
     const old = prev.get(key);
     next.set(key, {

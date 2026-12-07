@@ -17,6 +17,8 @@ import { isTierAtLeast } from '@/lib/vendor-tier-caps';
 import type { MonogramConfig } from '@/lib/monogram';
 import type { RolePalette } from '@/lib/mood-board';
 import { hashId } from '@/lib/figure-rig';
+import type { VenuePartsState, VenueRooms } from './seat-plan-engine/venue-parts';
+import { venueParts3D, venuePartObstacles3D } from './venue-parts-3d';
 // Shared projection API (contract v2 · Sync verdict 2026-07-16 · § 3). The
 // geometry authority is lib/seating.ts; this module holds thin 3D adapters and
 // RE-EXPORTS so plan3d/stage/dance/booth consumers keep compiling untouched.
@@ -153,8 +155,15 @@ export type Lab3DFloor = {
   venueLengthM: number | null;
   stage: { xPct: number; yPct: number; wPct: number; hPct: number };
   entrance: { enabled: boolean; xPct: number; yPct: number; kind: 'door' | 'tunnel'; depthM: number };
-  dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number };
+  /** `shape` / `raiseM`: venue part 4 (5 Dec 2026) — Round, and Raised 0.1–1 m. Absent = the flat rectangle as before. */
+  dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number; shape?: 'rect' | 'round'; raiseM?: number | null };
   published: boolean;
+  /**
+   * 🏛 The six venue parts the couple placed in 2D (doors, tunnels, standing tables, truss…), read once through the
+   * engine's `venuePartsStateOf`, with the rooms they stand in. Absent (a demo room, an older floor) = nothing extra.
+   * Drawn by `venue-parts-3d.tsx` through `lib/venue-parts-3d.ts`.
+   */
+  venueParts?: { parts: VenuePartsState; rooms: VenueRooms } | null;
 };
 
 export type RsvpStatus = 'attending' | 'pending' | 'maybe' | 'declined';
@@ -1166,7 +1175,9 @@ export function floorObstacles(
   // step-in never stand THROUGH them. The 1.1 m gap between posts stays a
   // legal channel (0.7 m clear at r 0.2 — wider than a chair corridor), and
   // the scripted walk's start point at the frame centre remains outside both.
-  if (floor.entrance.enabled) {
+  // 🏛 A floor with saved venue parts draws its doors from them instead (`venue-parts-3d.tsx`), so their own posts
+  // stand in below (`venuePartObstacles3D`) — never this frame's, which is not drawn there.
+  if (floor.entrance.enabled && !floor.venueParts) {
     const e = pctToWorld(floor.entrance.xPct, floor.entrance.yPct, room);
     obs.push({ c: { x: e.x - 0.55, z: e.z }, r: 0.2 }, { c: { x: e.x + 0.55, z: e.z }, r: 0.2 });
   }
@@ -1180,6 +1191,9 @@ export function floorObstacles(
       r: Math.max(danceW, danceD) / 2 + 0.4,
     });
   }
+  // 🏛 The venue parts a guest walks around: each free-standing piece at its own size, each door's posts and each
+  // tunnel's side walls (never the truss overhead).
+  obs.push(...venuePartObstacles3D(venueParts3D(floor.venueParts, room)));
   return obs;
 }
 
@@ -1394,6 +1408,8 @@ export type Lab3DBooth = {
    *  fetched server-side per surface via `fetchBoothCardItems`. Null / absent
    *  → the card shows the free-text offerings line only. */
   cardItems?: BoothCardItem[] | null;
+  /** ⭕ Venue part 4 (5 Dec 2026): a Round booth stands on a round island. Absent = the rectangle as before. */
+  shape?: 'rect' | 'round';
 };
 
 /** A wayfinding sign (percent canvas). `rotationDeg` = the arrow heading. */

@@ -169,6 +169,7 @@ import { PLAN3D_BOOTH_ADS_ENABLED, type GhostBooth3D } from '@/lib/ghost-booths'
 import { boothHitVolume, templateBoothObstacles } from '@/app/_components/plan3d/kit/booth-templates';
 import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
+import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
 import { formatCount } from '@/lib/format-number';
 import { PHONE_3D, canvasDpr } from '@/lib/phone-gpu-budget';
 import {
@@ -1907,6 +1908,7 @@ function RoomShell({
           rolePalette={rolePalette}
           monogram={Math.hypot(dance.x, dance.z) > medSize * 0.35 ? monogram : null}
           y={0.02}
+          platformColor={palette.stage ?? palette.wall}
         />
       ) : null}
 
@@ -1945,7 +1947,11 @@ function RoomShell({
           doorway frame; a 'tunnel' (UI: Walk-through) renders two side walls +
           a lintel running INWARD from the wall by the couple's depth (clamped by
           coldSparkFrame so it never pushes through the far wall), open inward. */}
-      {floor.entrance.enabled && floor.entrance.kind === 'tunnel'
+      {/* 🏛 A floor with saved venue parts draws every door and tunnel from them (drawing 5 Dec 2026); the
+          entrance is their first Main door, so the walk still starts there. */}
+      {floor.venueParts ? (
+        <VenueParts3D floor={floor} room={room} palette={palette} />
+      ) : floor.entrance.enabled && floor.entrance.kind === 'tunnel'
         ? (() => {
             const frame = coldSparkFrame(entrance, room);
             // Honour the couple's depth, but never exceed the frame's clamped

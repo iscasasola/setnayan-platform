@@ -13,6 +13,8 @@
  *                       — and, the same part (owner 6 Dec 2026, "allow to add … chairs, stand tables, coffee
  *                       table (for hotels)"), a COFFEE TABLE 1.2 × 0.6 m or a loose CHAIR 0.5 m: never a seat
  *                       either (a lounge, not the seat plan's count)                    `floorPieceOf`
+ *                       — a coffee table turns a quarter (7 Dec 2026), stored `rot: 90` `turnFloorPiece`
+ *                       and slid in off a wall so it stays inside its room            `turnFloorPieceInRoom`
  *   (4) round shapes    a booth or the dance floor is Rectangle or Round ("Across");    `partShapeOf`, `danceRaiseOf`
  *                       the dance floor can be Raised, 0.1–1 m
  *   (5) tunnel          Width 1.5–6 m, Length 2 m up to the room's depth, joined to a  `floorTunnelsOf`, `tunnelRect`
@@ -73,9 +75,12 @@ export type HallSections = { dividers: HallDivider[]; names: string[] };
  *  All three are the one stored list (`standing_tables`); a piece with no kind is a standing table (every one saved
  *  before 6 Dec). None is ever a seat: the plan's seats are its tables' chairs. */
 export type FloorPieceKind = 'standing' | 'coffee' | 'chair';
-export type StandingTable = { id: string; x: number; y: number; kind?: FloorPieceKind };
+/** 🔄 How a piece stands: 0 = as `FLOOR_PIECES` draws it (a coffee table the long way across), 90 = a quarter turn
+ *  (the long way down the room). Stored only when 90, so an unturned piece is stored exactly as before. */
+export type FloorPieceTurn = 0 | 90;
+export type StandingTable = { id: string; x: number; y: number; kind?: FloorPieceKind; rot?: FloorPieceTurn };
 
-/** Each piece's size in metres and its shape. A coffee table is the long way across. */
+/** Each piece's size in metres and its shape, unturned. A coffee table is the long way across. */
 export const FLOOR_PIECES: Readonly<Record<FloorPieceKind, { label: string; w: number; l: number; shape: PartShape; hint: string }>> = {
   standing: { label: 'Standing table', w: STANDING_TABLE_M, l: STANDING_TABLE_M, shape: 'round', hint: 'm across · no chairs' },
   coffee: { label: 'Coffee table', w: 1.2, l: 0.6, shape: 'rect', hint: 'm · for a lounge' },
@@ -83,10 +88,61 @@ export const FLOOR_PIECES: Readonly<Record<FloorPieceKind, { label: string; w: n
 };
 const FLOOR_PIECE_KINDS: readonly FloorPieceKind[] = ['standing', 'coffee', 'chair'];
 export const isFloorPieceKind = (v: unknown): v is FloorPieceKind => FLOOR_PIECE_KINDS.includes(v as FloorPieceKind);
-/** A piece's kind, its size and its shape — a piece saved with no kind (or an unknown one) is a standing table. */
-export function floorPieceOf(t: Pick<StandingTable, 'kind'>): { kind: FloorPieceKind } & (typeof FLOOR_PIECES)[FloorPieceKind] {
-  const kind = isFloorPieceKind(t.kind) ? t.kind : 'standing';
-  return { kind, ...FLOOR_PIECES[kind] };
+const kindOf = (v: unknown): FloorPieceKind => (isFloorPieceKind(v) ? v : 'standing');
+/** 🔄 A piece turns when a quarter turn changes the floor it takes: a rectangle longer one way (the coffee table, owner
+ *  6 Dec 2026 "Still open: turning a coffee table"). A round standing table never; a chair is square and has one way
+ *  to face in every view (its back to the stage), so it stays as it is. */
+export function floorPieceTurns(t: Pick<StandingTable, 'kind'>): boolean {
+  const p = FLOOR_PIECES[kindOf(t.kind)];
+  return p.shape === 'rect' && p.w !== p.l;
+}
+/**
+ * A piece's kind, its size and its shape — a piece saved with no kind (or an unknown one) is a standing table. `w` is
+ * across the room and `l` down it AS IT STANDS: a turned coffee table is 0.6 × 1.2 m. Every reader of a piece's floor
+ * (the 2D layer, the no-overlap check, Auto arrange, the 3D and the A3 print) takes its size from here, so a turn is
+ * one fact read everywhere.
+ */
+export function floorPieceOf(
+  t: Pick<StandingTable, 'kind' | 'rot'>,
+): { kind: FloorPieceKind; rot: FloorPieceTurn } & (typeof FLOOR_PIECES)[FloorPieceKind] {
+  const kind = kindOf(t.kind);
+  const p = FLOOR_PIECES[kind];
+  return t.rot === 90 && floorPieceTurns({ kind }) ? { kind, rot: 90, ...p, w: p.l, l: p.w } : { kind, rot: 0, ...p };
+}
+/** The piece a quarter turn later (a turned one turns back). A piece that does not turn comes back as it was. */
+export function turnFloorPiece(t: StandingTable): StandingTable {
+  if (!floorPieceTurns(t)) return t;
+  if (t.rot !== 90) return { ...t, rot: 90 };
+  const back: StandingTable = { id: t.id, x: t.x, y: t.y };
+  if (t.kind) back.kind = t.kind;
+  return back;
+}
+/**
+ * 🔄 The turn as the dock makes it: a quarter turn, with the piece slid just enough that its turned floor stays inside
+ * the room it stands in (the hall, or the second room when its centre is there), the way a booth slides inward as it
+ * grows (`keepPartInRoom`). Without it a coffee table against the back wall, turned 0.6 × 1.2 m, pokes 0.3 m through
+ * the wall. A piece well inside turns exactly where it stands; one standing in neither room turns where it stands.
+ */
+export function turnFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): StandingTable {
+  const next = turnFloorPiece(t);
+  const { w: W, d: D } = rooms.box;
+  if (next === t || !(W > 0 && D > 0)) return next;
+  const xm = (t.x / 100) * W;
+  const ym = (t.y / 100) * D;
+  const holds = (R: RectM | null): R is RectM => R !== null && xm >= R.x && xm <= R.x + R.w && ym >= R.y && ym <= R.y + R.h;
+  const R = holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
+  if (!R) return next;
+  const p = floorPieceOf(next);
+  const slide = (at: number, lo: number, span: number, half: number) =>
+    span < 2 * half ? lo + span / 2 : Math.min(lo + span - half, Math.max(lo + half, at));
+  const nx = slide(xm, R.x, R.w, p.w / 2);
+  const ny = slide(ym, R.y, R.h, p.l / 2);
+  // Only a side that moved is rewritten, so a piece well inside keeps its stored place to the last digit.
+  return { ...next, ...(nx !== xm ? { x: (nx / W) * 100 } : {}), ...(ny !== ym ? { y: (ny / D) * 100 } : {}) };
+}
+/** The same piece on the same floor: one place and one turn (a turned piece takes other floor, even unmoved). */
+export function floorPieceUnmoved(was: StandingTable, now: StandingTable): boolean {
+  return was.id === now.id && was.x === now.x && was.y === now.y && floorPieceOf(was).rot === floorPieceOf(now).rot;
 }
 
 /** 'in' = inside its door's room; 'out' = outside it (a door the hall shares with the second room: in that room). */
@@ -127,6 +183,11 @@ function listOf(raw: unknown): unknown[] | null {
 }
 /** Canvas percent for a part's place: the second room may sit outside the hall (the cocktail_x band). */
 const pctPlace = (v: unknown, fallback: number) => clamp(num(v) ?? fallback, -80, 180);
+/** A stored turn in degrees that is an odd quarter (90, 270, -90 …): the piece stands the other way. */
+const isQuarterTurn = (v: unknown) => {
+  const n = num(v);
+  return n !== null && Math.abs(((n % 180) + 180) % 180 - 90) < 1e-9;
+};
 
 // ── (4) Round shapes + the raised dance floor ───────────────────────────────
 
@@ -583,6 +644,9 @@ export function standingTablesOf(raw: unknown): StandingTable[] {
             y: pctPlace(r.y, 50),
             // Only a coffee table or a chair says what it is; a standing table stays exactly as it was stored.
             ...(r.kind === 'coffee' || r.kind === 'chair' ? { kind: r.kind } : {}),
+            // 🔄 A quarter turn (any odd quarter: 90, 270, -90) is kept on a piece that turns; 0 or a half turn takes
+            // the same floor as unturned and is not stored.
+            ...(floorPieceTurns({ kind: kindOf(r.kind) }) && isQuarterTurn(r.rot) ? { rot: 90 as const } : {}),
           }
         : null,
     )

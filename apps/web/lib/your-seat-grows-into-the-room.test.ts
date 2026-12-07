@@ -186,3 +186,19 @@ test('10 · the YOU pin never sits on another table’s name; a short table’s 
   assert.match(map, /return youPinSide\(q, others, room \? room\.w \/ room\.d : 4 \/ 3\);/);
   assert.match(map, /\[overflow-wrap:anywhere\] \[hyphens:auto\] \$\{shape === 'sweetheart' \? 'text-\[0\.625rem\]' : 'text-xs'\}/, '"Sweetheart" is cut to "Sweetl" again');
 });
+
+test('11 · the seat picture reads every column the map draws — the hall’s sections and the truss among them', () => {
+  // Drawing `seat_plan_venue_parts_2026-12-05`: sections and the truss are drawn on "the guest's map". The map's room
+  // (`roomShapeOf`) is fed by ONE select, shared by /find-seat and the hub's Your table: a column it reads that the select
+  // does not name arrives undefined, and the map silently draws no section and no truss — no error anywhere.
+  const select = /const SEAT_VIEW_AND_ROOM = '([^']+)';/.exec(read('lib/your-seat-picture.server.ts'))?.[1];
+  assert.ok(select, 'the seat picture no longer names its columns in SEAT_VIEW_AND_ROOM');
+  const named = new Set(select.split(',').map((c) => c.trim()));
+  for (const c of ['hall_sections', 'trusses']) assert.ok(named.has(c), `the seat picture does not read ${c}`);
+  const room = read('lib/your-seat-room.ts');
+  const body = room.slice(room.indexOf('export function roomShapeOf'), room.indexOf('export function venueSceneUrl'));
+  const reads = [...new Set([...body.matchAll(/\brow\.([a-z_]+)/g)].map((m) => m[1]!))];
+  assert.ok(reads.includes('hall_sections') && reads.includes('trusses'), 'the map no longer reads the sections or the truss');
+  const missing = reads.filter((c) => !named.has(c));
+  assert.deepEqual(missing, [], `the map reads columns the seat picture never selects: ${missing.join(', ')}`);
+});

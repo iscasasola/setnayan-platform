@@ -197,7 +197,16 @@ export default async function SeatingPage({ params, searchParams }: Props) {
     readSeatPlanChapter(supabase, eventId),
     tables.length === 0 ? readBookedHall(createAdminClient(), eventId).catch(() => null) : Promise.resolve(null),
   ]);
-  const venueHall = bookedHall ? { shop: bookedHall.shop, name: bookedHall.plan.name, tables: bookedHall.plan.tables.length } : null;
+  // The card says only what the hall brings: a stage when its floor plan read one, doors when the venue drew any.
+  const venueHall = bookedHall
+    ? {
+        shop: bookedHall.shop,
+        name: bookedHall.plan.name,
+        tables: bookedHall.plan.tables.length,
+        stage: (bookedHall.plan.fixed ?? []).some((f) => f.kind === 'stage'),
+        doors: bookedHall.plan.doors.length > 0,
+      }
+    : null;
   const guests = noSeat && noSeat.size > 0 ? guestsRead.rows.filter((g) => !noSeat.has(g.guest_id)) : guestsRead.rows;
   if (avatarCount.error) logQueryError('SeatingPage.avatars', avatarCount.error, { event_id: eventId }, 'graceful_degrade');
   const eventFacts = eventRow.data as { slug?: string | null; timezone?: string | null } | null;

@@ -18,9 +18,11 @@
  *   9 · The wiring: createTable's `from_hall` path (no new action), the lock asked first, NOBODY unseated unnamed, the
  *       Tables step's line, the sheet that names them, one lasting Undo; the drag runs `keepFloorPieceInRoom`.
  *
- * SABOTAGES (each run → red → restored with `git checkout --`, 7 Dec 2026): `moveVpart` back to the bare clamp → 9 ·
- * the `pinned` refusal removed → 9 and lib/every-seat-write-asks-the-lock.test.ts · the `ask` gate removed → 9 ·
- * `keepFloorPieceInRoom` returning `t` → 8.
+ * SABOTAGES (each run on the commit → red → restored with `git checkout --`, 7 Dec 2026): `moveVpart` back to the
+ * bare clamp → 9 · `keepFloorPieceInRoom` returning `t` → 8 · the `pinned` refusal never firing → 9 and
+ * lib/every-seat-write-asks-the-lock.test.ts · the `ask` gate never firing → 9 · the Undo's `if (blocked)` never
+ * firing → 9 · `layoutUndoBlocked` blind to a table joined since → 6 · a joined set reshaped like a venue table → 2 ·
+ * the toast's `lasting` dropped → 9.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';

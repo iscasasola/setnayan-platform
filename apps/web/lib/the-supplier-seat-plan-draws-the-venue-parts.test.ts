@@ -22,10 +22,10 @@
  * 14.7 m, a 43 × 7 m foyer below its front wall, twelve doors, one tunnel, eleven standing tables, one truss, three
  * sections and a round dance floor raised 0.3 m.
  *
- * SABOTAGE (each proved red once): frame on the hall alone (drop `points` from `cocktailFrameOf`) → 1 RED · keep the
- * legacy doors in `supplierPlanOf` when the list is saved → 2 RED · drop the tunnel's `tunnelRect` → 3 RED · draw the
- * dance floor as its box (no `acrossM`) → 4 RED · read footprints for an older read too (drop the `shape === undefined`
- * skip) → 6 RED.
+ * SABOTAGE (each proved red once): frame without the booths and parts (drop `points` from `cocktailFrameOf`) → 1 RED ·
+ * frame on the hall alone (no cocktail room either) → 1, 8 RED · keep the legacy doors in `supplierPlanOf` when the
+ * list is saved → 2 RED · drop the tunnel's `tunnelRect` → 3 RED · draw the dance floor as its box (no `acrossM`) →
+ * 4 RED · read footprints for an older read too (drop the `shape === undefined` skip) → 6 RED.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -161,6 +161,15 @@ test('1 · the frame is the hall AND the foyer — a foyer booth and its footpri
   // Poco (y 145 % of the hall) sat at 145 % of the old hall-only map — off it. It is now inside the bottom tenth.
   const top = frameTop(f, 145.432);
   assert.ok(top > 90 && top < 100, `Poco is drawn at ${top} % of the map`);
+  // A booth left OUTSIDE both rooms (the couple made the foyer smaller after it was placed) is still drawn whole.
+  const lost = booth({ object_id: 'lost', label: 'Photo wall', zone: 'cocktail', x: 4, y: 155, width_m: 2, length_m: 1 });
+  const g = supplierMapOf({ ...CALE_ICE, objects: [...CALE_ICE.objects, lost] });
+  const lostFp = g.booths.lost!;
+  for (const [x, y] of [[lost.x - lostFp.w / 2, lost.y - lostFp.h / 2], [lost.x + lostFp.w / 2, lost.y + lostFp.h / 2]] as const) {
+    const l = frameLeft(g.frame, x);
+    const t = frameTop(g.frame, y);
+    assert.ok(l >= -1e-9 && l <= 100 + 1e-9 && t >= -1e-9 && t <= 100 + 1e-9, `a booth outside both rooms is clipped: ${l} %, ${t} %`);
+  }
   // The frame's shape is the engine's room grown by the same ratio, so the hall inside it keeps its true shape.
   near(f.aspect, planAspect({ widthM: W, depthM: D }) * ((f.maxX - f.minX) / (f.maxY - f.minY)), 'the frame is not the room\'s shape');
 });

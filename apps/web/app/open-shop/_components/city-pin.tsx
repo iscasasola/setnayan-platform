@@ -628,7 +628,7 @@ export function CityPin({
         maxLength={200}
         placeholder={located ? 'City, province, country or address' : 'Type your address'}
         className={located ? 'input-field pr-12' : 'input-field'}
-        autoComplete={located ? 'address-level2' : 'street-address'}
+        autoComplete="street-address"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'open-shop-err-location' : undefined}
       />
@@ -770,7 +770,7 @@ export function CityPin({
 
       {/* 📍 `located`: what the door posts. The city only once confirmed (or kept as typed when the lookup FAILED); the
           address only for an address or a pin — never the words of an area ("quezon" is not an address). */}
-      {located && postedCity ? <input type="hidden" id="open-shop-location_city" name="location_city" value={postedCity} /> : null}
+      {located && postedCity ? <input type="hidden" id="open-shop-location_city" name="location_city" autoComplete="address-level2" value={postedCity} /> : null}
       {located && confirmed && !areaAsk && address.trim() ? <input type="hidden" name="hq_address" value={address.trim()} /> : null}
 
       {/* Asked only while the City box is EMPTY — "type your city above" beside a city already there reads as wrong. */}

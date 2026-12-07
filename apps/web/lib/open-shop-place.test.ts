@@ -106,7 +106,7 @@ test('4 · the city the door posts — never typed words nobody confirmed while 
 
 test('5 · CityPin wires it: posts through the rule, says a failure honestly, asks the area question', () => {
   assert.match(CITY_PIN, /const postedCity = locatedCity\(\{ confirmed, city, failed, hasPin: Boolean\(pin\), typed: address \}\);/);
-  assert.match(CITY_PIN, /\{located && postedCity \? <input type="hidden" id="open-shop-location_city" name="location_city" value=\{postedCity\} \/> : null\}/);
+  assert.match(CITY_PIN, /\{located && postedCity \? <input type="hidden" id="open-shop-location_city" name="location_city" autoComplete="address-level2" value=\{postedCity\} \/> : null\}/);
   // The visible boxes post nothing of their own on the door.
   assert.match(CITY_PIN, /name=\{located \? undefined : 'location_city'\}/);
   assert.match(CITY_PIN, /name=\{located \? undefined : 'hq_address'\}/);

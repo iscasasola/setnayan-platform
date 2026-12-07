@@ -5,7 +5,7 @@
  *   1 · a countdown upload spends exactly `PAPIC_COUNTDOWN_PHOTO_COST` (1); a library hand upload still spends 3;
  *   2 · only a hand-added upload in a seat's `countdown/` folder becomes 'countdown' — a camera shot, a library upload,
  *       another folder and a clip are never discounted;
- *   3 · both seams price through the ONE refinement (`papicCountdownSource`) after the shipped split; the presign
+ *   3 · the record prices through the ONE countdown step (`papicCountdownPrice`) after the shipped split; the presign
  *       refuses a countdown upload it cannot check and puts the file in the folder the record prices by;
  *   4 · the spend and the photo row stay one atomic RPC: the countdown door records through `recordSeatCapture` and
  *       never writes `papic_photos` or reserves credits itself;
@@ -18,13 +18,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stripComments } from './strip-comments';
 import {
   isPapicCountdownKey,
   PAPIC_COUNTDOWN_PHOTO_COST,
   PAPIC_UPLOAD_MULTIPLIER,
   papicCaptureCost,
   papicClipCostFloor,
-  papicCountdownSource,
+  papicCountdownPrice,
 } from './papic-cameras-pure';
 import { PAPIC_UPLOADS_CAMERA_INDEX, papicSeatCaptureSource } from './papic-cameras';
 import { countdownCreditsLine, countdownPhotoCost, countdownSpend } from './countdown-video-credits';
@@ -40,7 +41,7 @@ const LIBRARY_KEY = `r2://setnayan-media/papic/event-${EV}/seat-${SEAT}/1b2-uplo
 
 /** What the record seam charges, exactly as `recordSeatCapture` composes it. */
 const charge = (seatIndex: number | null, addedByHand: boolean, key: string, kind: 'photo' | 'clip' = 'photo', ms: number | null = null) =>
-  papicCaptureCost(kind, ms, papicCountdownSource(papicSeatCaptureSource(seatIndex, addedByHand), key));
+  papicCountdownPrice(papicCaptureCost(kind, ms, papicSeatCaptureSource(seatIndex, addedByHand)), kind, addedByHand, key);
 
 test('1 · a countdown upload spends exactly 1; a library hand upload still spends 3', () => {
   assert.equal(PAPIC_COUNTDOWN_PHOTO_COST, 1, 'the owner said "1 credit"');
@@ -53,10 +54,13 @@ test('1 · a countdown upload spends exactly 1; a library hand upload still spen
 
 test('2 · only a hand-added upload in a countdown folder is discounted — never a camera shot, a clip or another folder', () => {
   assert.equal(charge(HOST_SEAT_INDEX, false, COUNTDOWN_KEY), papicCaptureCost('photo', null, 'camera'), 'a live shot became a countdown price');
-  // The source itself, not only the price (a camera photo and a countdown photo both cost 1 today).
-  assert.equal(papicCountdownSource('camera', COUNTDOWN_KEY), 'camera', 'a camera shot in the countdown folder became a countdown upload');
-  assert.equal(papicCountdownSource('upload', COUNTDOWN_KEY), 'countdown');
-  assert.equal(papicCountdownSource('upload', LIBRARY_KEY), 'upload');
+  // The step itself, on prices it must leave alone (a camera photo and a countdown photo both cost 1 today, so these
+  // ask the step with a dearer price): never for a live shot, a clip or another folder — and it never raises a price.
+  assert.equal(papicCountdownPrice(7, 'photo', false, COUNTDOWN_KEY), 7, 'a live shot in the countdown folder was re-priced');
+  assert.equal(papicCountdownPrice(7, 'clip', true, COUNTDOWN_KEY), 7, 'a clip in the countdown folder was re-priced');
+  assert.equal(papicCountdownPrice(7, 'photo', true, LIBRARY_KEY), 7, 'a library upload was re-priced');
+  assert.equal(papicCountdownPrice(7, 'photo', true, COUNTDOWN_KEY), PAPIC_COUNTDOWN_PHOTO_COST);
+  assert.equal(papicCountdownPrice(0, 'photo', true, COUNTDOWN_KEY), 0, 'the countdown step raised a price');
   assert.equal(charge(HOST_SEAT_INDEX, false, COUNTDOWN_KEY, 'clip', 2_000), papicCaptureCost('clip', 2_000, 'camera'), 'a live clip was charged as an upload');
   for (const seat of [1, 100, 200, null]) {
     assert.equal(charge(seat, true, COUNTDOWN_KEY), papicCaptureCost('photo', null, 'camera'), `a non-host seat ${seat} changed price`);
@@ -77,14 +81,17 @@ test('2 · only a hand-added upload in a countdown folder is discounted — neve
   ]) assert.ok(!isPapicCountdownKey(k), k);
 });
 
-const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+/** The repo's one comment stripper (lib/strip-comments.ts), so prose about a construct is never matched as it. */
+const strip = stripComments;
 
-test('3 · both seams price through the one refinement; the presign checks the countdown and picks the folder', () => {
+test('3 · the record prices through the one countdown step; the presign checks the countdown and picks the folder', () => {
   const record = strip(code('app/papic/actions.ts'));
+  // The shipped split stays first and word for word (the-sheet-and-the-server-share-one-ladder pins it); the countdown
+  // price is one step after it, on the price it gave.
   assert.match(
     record,
-    /papicCountdownSource\(\s*papicSeatCaptureSource\(typeof seat\.seat_index === 'number' \? seat\.seat_index : null, addedByHand === true\),\s*cleanKey,\s*\)/,
-    'the record step no longer prices a countdown key through papicCountdownSource',
+    /papicSeatCaptureSource\(typeof seat\.seat_index === 'number' \? seat\.seat_index : null, addedByHand === true\),\s*\);\s*meterCost = papicCountdownPrice\(meterCost, kind === 'clip' \? 'clip' : 'photo', addedByHand === true, cleanKey\);/,
+    'the record step no longer prices a countdown photo through papicCountdownPrice',
   );
   const presign = strip(code('app/api/upload/route.ts'));
   const branch = presign.slice(presign.indexOf("body.papicFor === 'countdown'"));
@@ -92,7 +99,7 @@ test('3 · both seams price through the one refinement; the presign checks the c
   assert.match(branch, /captureSource !== 'upload' \|\| cameraKind !== 'photo'/, 'a camera shot or a clip can ask for the countdown price');
   assert.match(branch, /await countdownUploadsOpen\(seat\.event_id as string\)/, 'the presign stopped checking the countdown is open');
   assert.match(branch, /open !== 'open'/);
-  assert.match(presign, /const priceSource = countdownUpload \? 'countdown' : captureSource;/);
+  assert.match(branch, /countdownUpload = true;\s*cost = papicCaptureCost\(cameraKind, null, 'countdown'\);/, 'the presign gate stopped pricing a countdown photo by its own source');
   assert.match(presign, /seat-\$\{seat\.seat_id\}\$\{countdownUpload \? `\/\$\{PAPIC_COUNTDOWN_FOLDER\}` : ''\}/, 'the countdown file is not put in the folder the record prices by');
   assert.match(code('lib/upload-send.ts'), /\.\.\.\(job\.papicFor === 'countdown' \? \{ papicFor: 'countdown' \} : \{\}\)/);
 });
@@ -104,7 +111,8 @@ test('4 · the spend and the row stay one atomic RPC — the countdown door only
   assert.doesNotMatch(door, /papic_photos|papic_record_seat_capture|papic_reserve_capture_split|createAdminClient/, 'the countdown door writes or spends on its own');
   // A photo reaches the countdown only after its record succeeded (no row → no countdown photo, no orphan in the list).
   const go = door.slice(door.indexOf('const go = async'));
-  assert.ok(go.indexOf('const res = await record(') < go.indexOf('onAdded('), 'a photo is added before its credit was spent');
+  // (A photo the couple already has joins for free through the library's own ref — lib/countdown-video-dupes.test.ts.)
+  assert.ok(go.indexOf('const res = await record(') < go.indexOf('onAdded({ ref: sent.ref'), 'an uploaded photo is added before its credit was spent');
   assert.match(go, /if \(!res\.ok\) \{[\s\S]*?continue;\s*\}/, 'a refused record still reaches the countdown');
 });
 

@@ -3,8 +3,8 @@
 The owner, on 7 Dec 2026: *"so these are 60 photos. which will be like 60 credits with render feature. since event ultra has papic credits, they can upload their photos safely."* Asked "1 credit or 3", the owner answered on 8 Dec: *"1 credit"*. That is a named exception to the 2026-10-26 ×3 upload rule, for the countdown only.
 
 - **The price, in one place.** `PAPIC_COUNTDOWN_PHOTO_COST` (1) sits next to `PAPIC_UPLOAD_MULTIPLIER` in `lib/papic-cameras-pure.ts`, with the owner's words and the date.
-  - A new capture source, `'countdown'`, is given only by `papicCountdownSource`. It applies to a hand-added photo whose key is in the seat's `countdown/` folder.
-  - Both seams price through it after the shipped host split, which is unchanged. Every other hand upload (Memories' Add photos) keeps ×3. A camera shot and a clip are never discounted.
+  - The record prices a hand-added photo whose key is in the seat's `countdown/` folder at the countdown price, through `papicCountdownPrice`. The step comes after the shipped host split, which stays word for word, and it never raises a price (`Math.min`).
+  - The presign prices that photo by the same source, only after it checked that the split is `'upload'`. Every other hand upload (Memories' Add photos) keeps ×3. A camera shot and a clip are never discounted.
 - **The same atomic spend-and-row path.** No new meter.
   - The presign (`/api/upload`, `papicFor: 'countdown'`) takes only a host camera's hand-added photo. It checks Event Ultra and the open countdown window (`countdownUploadsOpen`), refuses with a code when the countdown is closed or unreadable, and puts the file in `papic/event-<id>/seat-<id>/countdown/`.
   - The record (`recordSeatCapture` → `papic_record_seat_capture`) spends the credit and writes the photo row together, or neither.
@@ -17,7 +17,8 @@ The owner, on 7 Dec 2026: *"so these are 60 photos. which will be like 60 credit
   - The balance is the presign gate's own read (`papic_capture_points_available`, `readCountdownUploadSeat`), which never mints a camera.
 - **Guards:** `lib/countdown-video-credits.test.ts` (6 tests), each sabotaged red once and restored.
   - A countdown upload spends exactly 1, and a library hand upload still spends 3. Only a hand-added countdown-folder photo is discounted.
-  - Both seams use the one refinement, and the presign checks the countdown.
+  - The record uses the one countdown step, which never raises a price, and the presign checks the countdown.
+  - The countdown door is the fourth capture recorder in `the-uploads-switch-is-real`. It goes through the same seat gate (`papicManualUploadsClosed`) on the presign and on the record.
   - The countdown door records only through `recordSeatCapture`, and a photo joins the list only after its record succeeds.
   - Free picks stay free, and the honest unread line.
   - `a-hosts-live-shot-costs-the-camera-price.test.ts` and `the-meter-is-the-only-door.test.ts` are unchanged and green.

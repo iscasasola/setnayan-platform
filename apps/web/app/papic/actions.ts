@@ -35,7 +35,7 @@ import {
   isPaidCameraTier,
   papicCameraOrderPaid,
   papicCaptureCost,
-  papicCountdownSource,
+  papicCountdownPrice,
   papicSeatCaptureSource,
 } from '@/lib/papic-cameras';
 import { papicManualUploadsClosed } from '@/lib/papic-uploads-open';
@@ -558,16 +558,14 @@ export async function recordSeatCapture(
       // PAPIC_UPLOAD_MULTIPLIER (owner 2026-10-26). 📷 A host's LIVE shot on that same seat → the camera price
       // (owner 2026-11-22, "Make it 1."). The split is `papicSeatCaptureSource`.
       // ⏳ A hand-added PHOTO whose key the upload route put in the seat's countdown folder (it checked the countdown
-      // is open first) → `PAPIC_COUNTDOWN_PHOTO_COST` (owner 8 Dec 2026, "1 credit"). `papicCountdownSource` only ever
-      // narrows an 'upload'; a camera shot or a library upload keeps its price.
+      // is open first) → `PAPIC_COUNTDOWN_PHOTO_COST` (owner 8 Dec 2026, "1 credit"). `papicCountdownPrice` only ever
+      // lowers a hand-added photo's price; a camera shot, a clip or a library upload keeps its price.
       meterCost = papicCaptureCost(
         kind === 'clip' ? 'clip' : 'photo',
         durationMs,
-        papicCountdownSource(
-          papicSeatCaptureSource(typeof seat.seat_index === 'number' ? seat.seat_index : null, addedByHand === true),
-          cleanKey,
-        ),
+        papicSeatCaptureSource(typeof seat.seat_index === 'number' ? seat.seat_index : null, addedByHand === true),
       );
+      meterCost = papicCountdownPrice(meterCost, kind === 'clip' ? 'clip' : 'photo', addedByHand === true, cleanKey);
     }
   }
 

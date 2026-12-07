@@ -59,8 +59,8 @@ export const PAPIC_UPLOAD_MULTIPLIER = 3;
  * ⏳ A PHOTO UPLOADED FOR THE EVENT ULTRA COUNTDOWN VIDEO COSTS 1 CREDIT — A NAMED EXCEPTION TO THE ×3 RULE ABOVE
  * (owner, 8 Dec 2026, asked "1 credit or 3": *"1 credit"*; DECISION_LOG "COUNTDOWN VIDEO" → "1 credit, not 3").
  * Countdown photos only: every other hand upload (Memories' Add photos) keeps × `PAPIC_UPLOAD_MULTIPLIER`, and a clip is
- * never a countdown upload. The source is `'countdown'`, given ONLY by `papicCountdownSource` to a hand-added photo
- * whose key the upload route put in the seat's `countdown/` folder (it checks the countdown is open first).
+ * never a countdown upload. The source `'countdown'` prices ONLY a hand-added photo whose key the upload route put in
+ * the seat's `countdown/` folder (it checks the countdown is open first) — `papicCountdownPrice`, at the record step.
  */
 export const PAPIC_COUNTDOWN_PHOTO_COST = 1;
 
@@ -80,12 +80,16 @@ export function isPapicCountdownKey(key: string): boolean {
 }
 
 /**
- * The price source at both seams, after the shipped host split (`papicSeatCaptureSource`): a hand-added upload whose
- * key is in the countdown folder is `'countdown'`; everything else keeps the source it had. Only an `'upload'` can
- * become `'countdown'`, so a camera shot is never cheapened and a library upload is never discounted.
+ * The record step's countdown price, applied to the price the shipped host split already gave (`papicSeatCaptureSource`
+ * → `papicCaptureCost`, untouched): a PHOTO added by hand whose key is in a seat's `countdown/` folder costs
+ * `papicCaptureCost('photo', null, 'countdown')` — and never MORE than it already did (`Math.min`). So a host's
+ * countdown upload drops from ×3 to 1, a library upload keeps ×3, a clip and a live shot keep their price, and no
+ * seat can ever be made dearer by the folder its key names. The `countdown/` folder is granted only by `/api/upload`,
+ * after it checked the seat's split is `'upload'`, Event Ultra and the open countdown.
  */
-export function papicCountdownSource(source: PapicCaptureSource, key: string): PapicCaptureSource {
-  return source === 'upload' && isPapicCountdownKey(key) ? 'countdown' : source;
+export function papicCountdownPrice(cost: number, kind: 'photo' | 'clip', addedByHand: boolean, key: string): number {
+  if (!addedByHand || kind !== 'photo' || !isPapicCountdownKey(key)) return cost;
+  return Math.min(cost, papicCaptureCost('photo', null, 'countdown'));
 }
 
 /**

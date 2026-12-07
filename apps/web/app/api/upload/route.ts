@@ -483,6 +483,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         // 📤 ADDED BY HAND (the Uploads camera) = the camera price × PAPIC_UPLOAD_MULTIPLIER (owner 2026-10-26) — the
         // source is the seat this route resolved from the token, the same answer the record step charges with.
         const captureSource = papicSeatCaptureSource(seat.seat_index as number | null, body.papicAdded === true);
+        let cost =
+          cameraKind === 'clip'
+            ? papicClipCostFloor(captureSource)
+            : papicCaptureCost(cameraKind, null, captureSource);
         // ⏳ FOR THE COUNTDOWN VIDEO: a host camera's hand-added PHOTO, while the countdown is open → its own price
         // (owner 8 Dec 2026, "1 credit"). Anything else that asks is refused with a code, never quietly priced ×3.
         if (body.papicFor === 'countdown') {
@@ -502,12 +506,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             );
           }
           countdownUpload = true;
+          cost = papicCaptureCost(cameraKind, null, 'countdown');
         }
-        const priceSource = countdownUpload ? 'countdown' : captureSource;
-        const cost =
-          cameraKind === 'clip'
-            ? papicClipCostFloor(priceSource)
-            : papicCaptureCost(cameraKind, null, priceSource);
         let seatGate: PointsGateVerdict = 'allow';
         {
           try {

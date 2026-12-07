@@ -86,4 +86,12 @@ The page was drawn against a stand-in database with a held reply, a held Anonymo
 - **A held article** now reads "held, not shown yet", not "no longer published". The empty view uses `EmptyState`.
 - **The moderator's Show it, proven in the database.** `tests/db/articles-honest-anonymous-comments.db.test.ts` test 7 runs, as the service role, the exact writes `resolveReport` makes. The hold lifts, the comment stays Anonymous, the report is actioned, and a shown post takes replies.
 
+### Carried over from PR #8816 (7 Dec)
+
+#8816 built Stage 1 separately. Two of its pieces were missing here and now come along, on this PR's columns:
+
+- **A supplier no longer sees a person's anonymous posts counted as theirs.** The *Creators* list on the supplier side (`fetchEligibleCreators`) and the admin's creator numbers (`fetchInfluencerAnalyticsForAdmin`) leave out anonymous and held posts. Before, someone whose only posts were anonymous showed up as a creator.
+- **Admin › Settings sets the post limit.** Two fields: "posts one account may publish in the window" and "the window, in minutes". Both are blank until the owner fills them; while either is blank, posting stays paused and the help line says so. A refused read locks only these two fields.
+- The feed's "Write a post" door is written as an address again, so the Ugat map sees the way into `/articles/write`.
+
 SPEC IMPACT: The owner's comment rule replaces the reply half of decision 4 of the approved drawing; recorded as a DECISION_LOG row (Setnayan-specs PR #76). Everything else builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The post-limit numbers and the reviewer of held comments are asked in the PR, not decided here.

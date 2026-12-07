@@ -37,11 +37,6 @@ export function feedHref(q: FeedQuery): string {
   return s ? `/articles?${s}` : '/articles';
 }
 
-/** Write a post, from inside a space: the space is already picked (drawing screen 09). */
-function writeHref(space: string | null): string {
-  return space ? `/articles/write?space=${encodeURIComponent(space)}` : '/articles/write';
-}
-
 export function ArticlesFeedView({
   res,
   query,
@@ -68,7 +63,9 @@ export function ArticlesFeedView({
   ];
   const sortOptions = FEED_SORTS.map((o) => ({ key: o.key, label: o.label, href: feedHref({ ...query, sort: o.key }) }));
   const sortName = FEED_SORTS.find((o) => o.key === sort)?.label ?? 'Hot';
-  const write = writeHref(space);
+  // Write a post, from inside a space: the space is already picked (drawing screen 09). Written as an address here, not
+  // through a helper, so the Ugat map sees the door into /articles/write.
+  const writeHref = space ? `/articles/write?space=${encodeURIComponent(space)}` : '/articles/write';
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-4 sm:px-6 lg:grid lg:max-w-5xl lg:grid-cols-3 lg:gap-8">
@@ -108,7 +105,7 @@ export function ArticlesFeedView({
               ) : null}
               {/* Desktop: in the head. A phone: at the thumb, below. */}
               <div className="hidden sm:block">
-                <Link href={write} className={actionButtonClass('brand', { main: true })}>
+                <Link href={writeHref} className={actionButtonClass('brand', { main: true })}>
                   <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
                   Write a post
                 </Link>
@@ -142,7 +139,7 @@ export function ArticlesFeedView({
           <LinkPickMenu label="Sort" value={sort} options={sortOptions} buttonText={`Sort · ${sortName}`} />
           {current ? (
             <div className="ml-auto hidden sm:block">
-              <Link href={write} className={actionButtonClass('brand', { main: true })}>
+              <Link href={writeHref} className={actionButtonClass('brand', { main: true })}>
                 <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
                 Write a post
               </Link>
@@ -187,7 +184,7 @@ export function ArticlesFeedView({
               title={current ? `No posts in ${current.name} yet` : tag ? `No posts tagged “${tag}”` : 'No posts yet'}
               blurb={current ? 'Start the first one. It shows here at once.' : 'Be the first. A post shows here at once.'}
               action={
-                <Link href={write} className={actionButtonClass('brand', { main: true })}>
+                <Link href={writeHref} className={actionButtonClass('brand', { main: true })}>
                   <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
                   Write a post
                 </Link>
@@ -200,7 +197,7 @@ export function ArticlesFeedView({
         <p className="mt-6 text-sn-sm text-ink/70">{PUBLIC_POSTS_ARE_FINDABLE}</p>
         {/* At the thumb on a phone (drawing screen 02). */}
         <div className="sticky bottom-0 -mx-4 mt-4 bg-page/90 px-4 pb-3 pt-2 backdrop-blur sm:hidden">
-          <Link href={write} className={actionButtonClass('brand', { main: true, extra: 'w-full justify-center' })}>
+          <Link href={writeHref} className={actionButtonClass('brand', { main: true, extra: 'w-full justify-center' })}>
             <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
             Write a post
           </Link>

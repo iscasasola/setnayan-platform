@@ -344,6 +344,7 @@ import {
   sectionBounds,
   roomRectOf,
   floorPieceOf,
+  floorPieceUnmoved,
   TRUSS_STANDARD_M,
   TUNNEL_M,
   tunnelMaxLengthM,
@@ -5379,7 +5380,7 @@ export function SeatingEditor({
     const D = rooms.box.d;
     const was = vpartsRef.current;
     for (const st of next.standing) {
-      if (was.standing.some((o) => o.id === st.id && o.x === st.x && o.y === st.y)) continue;
+      if (was.standing.some((o) => floorPieceUnmoved(o, st))) continue; // a turned piece is checked at its turned size
       const piece = floorPieceOf(st);
       const hit = partCoversTable('booth', null, { x: st.x, y: st.y }, { w: piece.w, l: piece.l });
       if (hit) return hit;
@@ -5541,7 +5542,7 @@ export function SeatingEditor({
     const W = vroomsNow().box.w;
     const step = floorPieceOf(o).w + 0.8;
     for (const dx of [step, -step, 2 * step, -2 * step]) {
-      const st = { id: newVpId(o.kind ?? 'standing'), x: o.x + (dx / W) * 100, y: o.y, ...(o.kind ? { kind: o.kind } : {}) };
+      const st = { id: newVpId(o.kind ?? 'standing'), x: o.x + (dx / W) * 100, y: o.y, ...(o.kind ? { kind: o.kind } : {}), ...(o.rot ? { rot: o.rot } : {}) };
       if (cur.standing.some((q) => Math.abs(q.x - st.x) < 1e-6 && Math.abs(q.y - st.y) < 1e-6)) continue;
       const next = { ...cur, standing: [...cur.standing, st] };
       if (vpartsCoverTable(next)) continue;

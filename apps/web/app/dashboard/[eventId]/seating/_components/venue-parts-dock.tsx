@@ -9,7 +9,7 @@
  * Not drawn on purpose: the truss's "Ask your stylist" — the stylist's sending side is a later build (DECISION_LOG
  * 2026-12-05), so a press would reach nothing. The dock says where the size came from instead.
  */
-import { ChevronRight, Plus, Ruler } from 'lucide-react';
+import { ChevronRight, Plus, RotateCw, Ruler } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Counter } from '@/app/_components/counter';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
@@ -23,11 +23,13 @@ import {
   doorWidthM,
   doorsClash,
   floorPieceOf,
+  floorPieceTurns,
   halfM,
   moveDivider,
   moveDoorAlong,
   tunnelMaxLengthM,
   tunnelSizeProblem,
+  turnFloorPiece,
   wallLengthM,
   type PlanWall,
   type VenueDoor,
@@ -312,6 +314,7 @@ export function VenuePartsDock({
   if (sel.kind === 'standing') {
     const s = parts.standing.find((x) => x.id === sel.id);
     const p = floorPieceOf(s ?? {});
+    // Across × down the room as it stands: a turned coffee table reads 0.6 × 1.2 m.
     const size = p.shape === 'round' ? `${fmtM(p.w)} m across` : `${fmtM(p.w)} × ${fmtM(p.l)} m`;
     const what = p.kind === 'standing' ? 'no chairs' : p.kind === 'coffee' ? 'for a lounge' : 'a loose chair';
     return (
@@ -319,6 +322,21 @@ export function VenuePartsDock({
         <span className={big ? 'min-w-0 flex-1 text-sn-md text-ink/70' : 'px-1 text-sn-xs text-ink/70'}>
           {size} · {what} · not counted as seats · never auto-seated
         </span>
+        {/* 🔄 TURN A COFFEE TABLE (DECISION_LOG 2026-12-06 "Still open: turning a coffee table"): a quarter turn, again
+            to turn it back. The editor checks the turned floor against the tables first and says which one it would
+            cover (`onChange` = its no-overlap check). */}
+        {s && floorPieceTurns(s) ? (
+          <ActionButton
+            tone="neutral"
+            icon={RotateCw}
+            label="Turn"
+            name={p.rot === 90 ? `Turn the ${p.label.toLowerCase()} back` : `Turn the ${p.label.toLowerCase()} a quarter`}
+            disabled={!canEdit}
+            onClick={() => onChange({ ...parts, standing: parts.standing.map((x) => (x.id === s.id ? turnFloorPiece(x) : x)) })}
+            data-venue-standing-turn={String(p.rot)}
+            className="shrink-0"
+          />
+        ) : null}
         <ActionButton tone="neutral" icon={Plus} label="One more" onClick={() => onAddStanding(sel.id)} disabled={!canEdit} />
       </>
     );

@@ -17,8 +17,9 @@
  * SABOTAGE (seen RED, then restored): the speakers' `els.push` removed (1 fails); `clearWordAt` returning `mid` always
  * (2 fails: "STAGE" and the sweetheart's name cross each other); `chairlessSide` never asked (2 fails: the name is cut
  * to "Sweet…"); `namesWithheld` ignored (`const withheld = false` — 3 fails: the summary does not say why); the tag
- * placed against no word printed before it (`planWords` left out of its tiers — 1 fails: "SPEAKERS" crosses "TIPSY
- * FELLA" and "LATTE BAR"); `clearWordAt` searching heights only, falling back to the middle (1 fails: "STAGE" crosses
+ * placed against no word printed before it (`planWords` left out of its tiers — 1 fails: on the stage, "SPEAKERS"
+ * prints across "STAGE"; and the first build's tag, checked only against later parts, failed the foyer case: across
+ * both booths' words); `clearWordAt` searching heights only, falling back to the middle (1 fails: "STAGE" crosses
  * "Sweetheart" and its count when the speakers stand in its band).
  */
 import { test } from 'node:test';

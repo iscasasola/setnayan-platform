@@ -104,3 +104,21 @@
 - 21:43 UTC: #8833 query-panel rework d45eaea21 (47 panels by ?panel=, 5 address intercepts; ~+25 Vercel routes over main). preview/event-dashboard-panels fast-forwarded to it; **Vercel preview READY** (dpl_CrzSk8egxptH4ZjgohB4Pq9fzyeE). Link sent to the owner only. HELD for the owner's walk. Builder D converting #8843 onto the same mechanism; the controller pushes preview/supplier-console-panels when its sha lands (fast-forward only; force push is refused).
 - 23:12 UTC: **LIVE @ 8386d5b** (controller dispatched; the 22:07 cron skipped too): B2 #8840, A4 #8842, B3 #8844, B5 #8847 on top of the 20:26 set. Checked: /weddings → /?discover=1, /storytellers → /creators (308), /admin/more → /admin/work?view=all (admin stays 307 by design). Builder A finished; Builder B has only B4 #8848 left (baselines by the controller at 8cbedf48b, CI running).
 - 23:12 UTC: Previews for the owner (HELD): event dashboard at 774eef7c4 (shared scroll fix, READY); supplier console at f68a40fda (shared scroll fix, 1907 routes, building). Creating a preview branch on an existing sha did NOT trigger Vercel; a fast-forward to a new commit did. Before either merges, regenerate screens.generated.json for both (#8843's only red guard).
+- 00:2x UTC 7 Dec: **LIVE @ 58608c4**: B4 #8848 (one redirect list, routes 1883 → 1839). Checked /waitlist, /pricing/plan, /storytellers forward in one 308. **Every go-live item on the fix list is live.** Builders A and B finished and stopped.
+- **What is left:** the two HELD previews, waiting for the owner's walk.
+  - event dashboard: #8833 @ 774eef7c4;
+  - supplier console: #8843 @ f68a40fda, stacked on #8833.
+
+  On the owner's "ship it":
+  1. Regenerate screens.generated.json for both (#8843's only red guard).
+  2. Take both PRs out of draft and remove do-not-auto-merge, #8833 first, then #8843 (rebased on main).
+  3. Dispatch deploy-prod.
+
+  Leftovers, not started:
+  - /help and /services/requests/new still hop;
+  - B5's softer story reads and the wall hero counter;
+  - move TryAgain to a shared folder;
+  - reading the 48 feature switches in production;
+  - the first-panel-after-sign-in 24 px scroll offset on Documents.
+
+  The heartbeat is stopped; nothing is in flight.

@@ -15,11 +15,15 @@
  *      `articles_slow_down`; a draft is not a post; Setnayan's own writers are not limited. Asked about another account,
  *      the check answers nothing. Replies are not counted (owner 6 Dec 2026: a comment waits for an answer, a reply
  *      under it is unlimited; tests/db/articles-wait-for-a-reply.db.test.ts).
+ *   7. The moderator's "Show it" (Admin › User reports): the service role lifts the hold and stamps the report; the
+ *      comment stays Anonymous.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
 import { articleSessions, type Post, type Reply } from './article-sessions';
@@ -224,4 +228,47 @@ test('6 · as migrated, the two limits are NULL: no number is typed in the migra
   } finally {
     await fresh.db.close();
   }
+});
+
+test('7 · the moderator’s Show it, as the service role: the hold lifts, it stays Anonymous, the report is actioned', async () => {
+  // The exact writes of `resolveReport` (app/admin/user-reports/actions.ts, action `show`) through the admin client.
+  const action = readFileSync(join(__dirname, '../../app/admin/user-reports/actions.ts'), 'utf8');
+  assert.match(action, /from\('creator_chapters'\)\.update\(\{ held_at: null \}\)\.eq\('public_id', report\.target_id/);
+  assert.match(action, /from\('creator_chapter_replies'\)\.update\(\{ held_at: null \}\)\.eq\('reply_id', report\.target_id/);
+  assert.match(action, /show: 'actioned'/);
+  const show = async (targetType: 'chapter' | 'chapter_reply', targetId: string) => {
+    await db.exec('SET ROLE service_role');
+    const target =
+      targetType === 'chapter'
+        ? await db.query(`UPDATE public.creator_chapters SET held_at = NULL WHERE public_id = $1 RETURNING 1`, [targetId])
+        : await db.query(`UPDATE public.creator_chapter_replies SET held_at = NULL WHERE reply_id = $1 RETURNING 1`, [targetId]);
+    assert.equal(target.rows.length, 1, 'the target row is found and written');
+    const stamped = await db.query(
+      `UPDATE public.user_reports SET status = 'actioned', action_taken = 'Shown after a quick look by a Setnayan moderator.',
+              reviewed_at = now() WHERE target_id = $1 AND reason = 'names_a_supplier' RETURNING 1`,
+      [targetId],
+    );
+    assert.equal(stamped.rows.length, 1, 'its one report is stamped');
+    await asOwner();
+  };
+
+  const held = await reply(writer, thread.chapter_id, 'Tala Studio, sakto ang oras nila.', true, base.reply_id);
+  assert.equal(held.held, true);
+  await show('chapter_reply', held.reply_id);
+  const r = (await db.query<{ h: boolean; a: boolean; removed: boolean }>(
+    `SELECT held_at IS NOT NULL AS h, posted_anonymously AS a, removed_at IS NOT NULL AS removed
+       FROM public.creator_chapter_replies WHERE reply_id = $1`, [held.reply_id])).rows[0]!;
+  assert.deepEqual(r, { h: false, a: true, removed: false }, 'shown, and still Anonymous: the moderator never names the writer');
+  assert.deepEqual((await reportsFor(held.reply_id)).map((x) => x.status), ['actioned']);
+  await asUser(other);
+  assert.equal(await visible('creator_chapter_replies', 'reply_id', held.reply_id), false,
+    'still never handed to another session raw: the app reads it server-side, without the account');
+  await asOwner();
+
+  const heldPost = await post(writer, 'Tala Studio for a garden wedding?', 'Kumusta sila sa ulan?', true);
+  assert.equal(heldPost.held, true);
+  await show('chapter', heldPost.public_id);
+  const open = (await db.query<{ o: boolean }>(`SELECT public.article_is_open($1) AS o`, [heldPost.chapter_id])).rows[0]!.o;
+  assert.equal(open, true, 'a shown post is open to replies');
+  assert.equal((await refusal(() => reply(other, heldPost.chapter_id, 'Maayos sila sa amin.', false))), null, 'and takes one');
 });

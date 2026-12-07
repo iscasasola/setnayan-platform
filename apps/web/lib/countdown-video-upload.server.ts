@@ -7,6 +7,10 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { countdownVideoWindow } from '@/lib/countdown-video-window';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { hostCameraSeat, readHostCamera } from '@/lib/papic-cameras';
+import { displayUrlForStoredAsset } from '@/lib/uploads';
+import { resolveStillRef } from '@/lib/papic-display-ref';
+import { countdownRefAllowed } from '@/lib/countdown-video-photos';
+import { COUNTDOWN_LIBRARY_CHECKED, type CountdownLibraryPhoto, type CountdownLibraryRead } from '@/lib/countdown-video-dupes';
 
 /**
  * ⏳ MAY A PHOTO BE UPLOADED FOR THE COUNTDOWN VIDEO RIGHT NOW? (owner, 8 Dec 2026: a countdown upload costs 1 Papic
@@ -81,5 +85,55 @@ export async function readCountdownUploadSeat(eventId: string, userId: string): 
     return { token, pot: typeof left === 'number' ? Math.max(0, left) : null };
   } catch {
     return { token: null, pot: null };
+  }
+}
+
+/**
+ * ⏳ The event's Papic library photos a new countdown pick is checked against BEFORE it is uploaded (the duplicate check,
+ * lib/countdown-video-dupes.ts): a photo the couple already has is offered for free instead of spending a credit.
+ *
+ *   · photos only (not clips), shown (not hidden), clean, original still kept, newest first, at most
+ *     `COUNTDOWN_LIBRARY_CHECKED`; only ones the countdown may use (`countdownRefAllowed`: the event's own library);
+ *   · read as the couple (`eventEntitlementClient`, RLS), like the rest of the page;
+ *   · each is printed in the browser from its small copy (`resolveStillRef`: the 320 px thumb when it exists) and drawn
+ *     in the countdown from its original, signed as every countdown photo is.
+ *
+ * `ok: false` = the read failed: the page says the library could not be checked, never "nothing matches". Never throws.
+ */
+export async function readCountdownLibrary(eventId: string): Promise<CountdownLibraryRead> {
+  try {
+    const supabase = await eventEntitlementClient(eventId);
+    const { data, error } = await supabase
+      .from('papic_photos')
+      .select('r2_object_key, thumb_r2_key, display_r2_key, tile_r2_key, photo_type, full_res_dropped_at, captured_at')
+      .eq('event_id', eventId)
+      .eq('photo_type', 'photo')
+      .is('hidden_at', null)
+      .is('full_res_dropped_at', null)
+      .eq('moderation_state', 'clean')
+      .order('captured_at', { ascending: false })
+      .limit(COUNTDOWN_LIBRARY_CHECKED);
+    if (error) {
+      logQueryError('readCountdownLibrary', error, { event_id: eventId }, 'graceful_degrade');
+      return { ok: false, photos: [] };
+    }
+    const rows = ((data ?? []) as Record<string, unknown>[]).filter(
+      (r) => typeof r.r2_object_key === 'string' && countdownRefAllowed(r.r2_object_key, eventId, []),
+    );
+    const photos = await Promise.all(
+      rows.map(async (r): Promise<CountdownLibraryPhoto | null> => {
+        const ref = r.r2_object_key as string;
+        const still = resolveStillRef(r as Parameters<typeof resolveStillRef>[0]) ?? ref;
+        const [thumbUrl, url] = await Promise.all([
+          displayUrlForStoredAsset(still).catch(() => null),
+          displayUrlForStoredAsset(ref).catch(() => null),
+        ]);
+        if (!thumbUrl || !url) return null;
+        return { ref, thumbUrl, url, takenAt: typeof r.captured_at === 'string' ? r.captured_at : null };
+      }),
+    );
+    return { ok: true, photos: photos.filter((p): p is CountdownLibraryPhoto => p !== null) };
+  } catch {
+    return { ok: false, photos: [] };
   }
 }

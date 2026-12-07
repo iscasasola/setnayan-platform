@@ -22,6 +22,8 @@ export default async function CountdownMakerLabPage({
         file={sp.file ?? 'none'}
         suppliers={sp.suppliers ?? '1'}
         pot={sp.pot ?? '940'}
+        real={sp.real === '1'}
+        library={sp.library ?? 'read'}
       />
     </main>
   );

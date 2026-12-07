@@ -8,7 +8,9 @@
  *     Setnayan (the Event Hub's and the Story gallery's);
  *   · more are added through `CountdownUpload`, many at once — each NEW photo costs Papic credits and lands in the
  *     event's Papic library (owner 8 Dec 2026, "1 credit"; the spend is said before anything is sent), shrunk on the
- *     device to about 1600 px, its date taken read from the photo itself first;
+ *     device to about 1600 px, its date taken read from the photo itself first; each pick is checked first against
+ *     the 60 and the library (lib/countdown-video-dupes.ts): a photo already in is not added twice, one already in
+ *     the library is used for free, a look-alike is the couple's call;
  *   · order = date taken, oldest first; the couple drags a photo to move it (and the list is theirs from then on);
  *   · one screen shape per video (`PickMenu`: Wide 16:9 · Classic 4:3 · Tall 9:16); an optional line above the clock
  *     (no default words);
@@ -46,6 +48,7 @@ import { countdownDownloadPath, type CountdownFile, type CountdownSupplier } fro
 import { CountdownStill } from './countdown-still';
 import { CountdownRender } from './countdown-render';
 import { CountdownUpload, type CountdownAdded } from './countdown-upload';
+import type { CountdownLibraryRead } from '@/lib/countdown-video-dupes';
 
 type Moment = 'clock' | 'final' | 'names';
 /** The instant each preview shows: the full board under the clock · the big numeral · the names after 0:00. */
@@ -70,6 +73,8 @@ export type CountdownMakerProps = {
   lastDay: string;
   /** This host's camera for new photos, and what it can still spend (null = couldn't read). */
   upload: { token: string | null; pot: number | null };
+  /** The event's Papic library photos a new pick is checked against before it is uploaded (one already there is free). */
+  library: CountdownLibraryRead;
   /** The shipped Get more credits door, or null where none is offered. */
   buy: ReactNode;
 };
@@ -85,6 +90,7 @@ export function CountdownMaker({
   suppliers,
   lastDay,
   upload,
+  library,
   buy,
 }: CountdownMakerProps) {
   const toast = useToast();
@@ -303,6 +309,8 @@ export function CountdownMaker({
             pot={upload.pot}
             buy={buy}
             room={room}
+            list={photos.map((p) => ({ ref: p.ref, url: urls[p.ref] ?? null }))}
+            library={library}
             onAdded={added}
           />
         ) : null}

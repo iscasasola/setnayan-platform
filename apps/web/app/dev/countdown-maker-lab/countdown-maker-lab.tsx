@@ -26,8 +26,31 @@ function sample(i: number): string {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
-/** `?file=` none · held · deleted, `?suppliers=` a count or `unread`, `?pot=` credits left or `unread` — on sample data. */
-export function CountdownMakerLab({ photos, file, suppliers, pot = '940' }: { photos: number; file: string; suppliers: string; pot?: string }) {
+/** Real photos for the duplicate check (`?real=1`): two join the countdown, two sit in the Papic library. */
+const REAL_IN_LIST = ['jack-jill-g1', 'john-jane-g3'];
+const REAL_IN_LIBRARY = ['maria-juan-g2', 'peter-mary-g1'];
+const realUrl = (name: string) => `/realstories/${name}.jpg`;
+
+/**
+ * `?file=` none · held · deleted, `?suppliers=` a count or `unread`, `?pot=` credits left or `unread`, `?real=1` real
+ * photos in the list and the library (the duplicate check), `?library=unread` a library that could not be read — on
+ * sample data.
+ */
+export function CountdownMakerLab({
+  photos,
+  file,
+  suppliers,
+  pot = '940',
+  real = false,
+  library = 'read',
+}: {
+  photos: number;
+  file: string;
+  suppliers: string;
+  pot?: string;
+  real?: boolean;
+  library?: string;
+}) {
   const [data, setData] = useState<{ list: CountdownPhoto[]; urls: Record<string, string> } | null>(null);
   useEffect(() => {
     const list: CountdownPhoto[] = [];
@@ -37,8 +60,15 @@ export function CountdownMakerLab({ photos, file, suppliers, pot = '940' }: { ph
       list.push({ ref, takenAt: new Date(Date.UTC(2019, 0, 1 + i * 20)).toISOString() });
       urls[ref] = sample(i);
     }
+    if (real) {
+      for (const name of REAL_IN_LIST) {
+        const ref = `r2://setnayan-media/papic/event-${LAB_EVENT}/seat-lab/countdown/${name}.jpg`;
+        list.push({ ref, takenAt: null });
+        urls[ref] = realUrl(name);
+      }
+    }
     setData({ list, urls });
-  }, [photos]);
+  }, [photos, real]);
   if (!data) return null;
   return (
     <CountdownMaker
@@ -69,6 +99,19 @@ export function CountdownMakerLab({ photos, file, suppliers, pot = '940' }: { ph
       }
       lastDay="2026-12-20"
       upload={{ token: 'lab-token', pot: pot === 'unread' ? null : Number(pot) || 0 }}
+      library={
+        library === 'unread'
+          ? { ok: false, photos: [] }
+          : {
+              ok: true,
+              photos: (real ? REAL_IN_LIBRARY : []).map((name) => ({
+                ref: `r2://setnayan-media/papic/event-${LAB_EVENT}/seat-lab/${name}.jpg`,
+                thumbUrl: realUrl(name),
+                url: realUrl(name),
+                takenAt: null,
+              })),
+            }
+      }
       buy={<p className="text-sn-sm text-ink/70" data-lab-buy="">Get more credits (the lab’s stand-in door)</p>}
     />
   );

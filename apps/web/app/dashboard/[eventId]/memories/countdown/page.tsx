@@ -4,7 +4,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { ActionButton } from '@/components/action-button';
 import { readCountdownVideoPage } from '@/lib/countdown-video.server';
-import { readCountdownUploadSeat } from '@/lib/countdown-video-upload.server';
+import { readCountdownLibrary, readCountdownUploadSeat } from '@/lib/countdown-video-upload.server';
 import { getIapGate } from '@/lib/request-platform';
 import { IapPapicSheet } from '@/app/_components/iap/iap-papic-sheet';
 import { PLAN_NAME, planScreenHref } from '@/lib/plan-buy-doors';
@@ -44,10 +44,12 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
   const { user } = await gateCountdownVideo(eventId);
 
   // One batch: the page's read, this host's camera + what it can still spend (new photos cost Papic credits, owner
-  // 8 Dec 2026), and which Get more credits door this surface offers.
-  const [read, upload, iap] = await Promise.all([
+  // 8 Dec 2026), the library photos a new pick is checked against (one the couple already has is free), and which Get
+  // more credits door this surface offers.
+  const [read, upload, library, iap] = await Promise.all([
     readCountdownVideoPage(eventId),
     readCountdownUploadSeat(eventId, user.id),
+    readCountdownLibrary(eventId),
     getIapGate(),
   ]);
   // The ONE Get more credits, as Memories offers it: Apple's sheet in the app, Event services on the web, none in an
@@ -144,6 +146,7 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
           suppliers={read.suppliers}
           lastDay={read.window.lastDay}
           upload={upload}
+          library={library}
           buy={buy}
         />
       )}

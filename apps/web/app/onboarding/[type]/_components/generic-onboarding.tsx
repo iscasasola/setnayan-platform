@@ -52,6 +52,8 @@ import { PH_REGIONS } from '@/lib/regions';
 import { commitOnboardingEvent } from '@/app/onboarding/_shared/commit-event';
 import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 import { firstRunScreen } from '@/lib/first-run-steps';
+import { FirstRunStepLine } from '@/app/_components/first-run-step-line';
+import { OTHER_RUN_TOTAL, otherRunEventName, otherRunStep } from '@/lib/first-run-path';
 import { mintTurnstileToken } from '@/lib/turnstile-client';
 import type { GenericOnboardingPayload } from '@/lib/onboarding/types';
 import {
@@ -127,6 +129,13 @@ type Props = {
   authed: boolean;
   anonEnabled: boolean;
   resume: boolean;
+  /**
+   * 🧭 THE GUIDED FIRST LOGIN (DECISION_LOG 2026-12-07; drawing `guided_first_login_2026-12-07` § Other types): a
+   * signed-in account with no event yet. The wizard then asks three questions — who or what · when · where — as
+   * Steps 3–5 of 5 (`lib/first-run-path.ts`), and the last one makes the event. The page reads it; absent = the
+   * shipped wizard.
+   */
+  firstRun?: boolean;
   /**
    * Optional internal return path (vendor-invite claim loop). When a 0-event
    * couple is sent here from /vendor-invite/[slug] to create their first event,
@@ -267,6 +276,7 @@ export function GenericOnboarding(props: Props) {
     quizAxes,
     authed,
     resume,
+    firstRun = false,
     nextPath = null,
     prefill = EMPTY_PREFILL,
   selfBirthdayAge = null,
@@ -284,6 +294,8 @@ export function GenericOnboarding(props: Props) {
     vendorFree = false,
   } = props;
   const engine = setupView !== null;
+  // 🧭 The guided first login's three questions (`firstRun`); a no-account visitor never is on it (step 1 is the You card).
+  const run = firstRun && authed;
   const router = useRouter();
   const today = todayISO ?? new Date().toISOString().slice(0, 10);
   const draftKey = `setnayan_onboarding_generic_${eventType}_draft_v1`;
@@ -497,10 +509,11 @@ export function GenericOnboarding(props: Props) {
         services: Boolean(servicesStepView),
         setupSteps,
         needs: engine ? { only: needsOnly, guestList: needs.guestList } : null,
+        run,
       }),
     [
       engine, questions, axisIds, specialtyFields, prefillDetails, servicesStepView,
-      asksHonoree, isAnniversary, showRecurToggle, setupSteps, needsOnly, needs.guestList,
+      asksHonoree, isAnniversary, showRecurToggle, setupSteps, needsOnly, needs.guestList, run,
     ],
   );
 
@@ -1067,7 +1080,14 @@ export function GenericOnboarding(props: Props) {
     const forWhom = axes.for_whom;
     const payload: GenericOnboardingPayload = {
       eventType,
-      displayName: displayName.trim() || `Our ${eventWord || 'Event'}`,
+      // 🧭 In the run a celebrant type asks WHO, not the event's name: the name is written from theirs (or the
+      // account holder's own, for "This one's yours"), never typed for them — renamed any time in Event Details.
+      displayName:
+        displayName.trim() ||
+        (run && asksHonoree
+          ? otherRunEventName({ eventType, label, who: honoree.trim() || (momentForSelf ? selfName : null), age: knownBirthdayAge })
+          : null) ||
+        `Our ${eventWord || 'Event'}`,
       honoreeLabel: asksHonoree ? honoree.trim() || null : carriedLink?.name ?? null,
       honoreeDependentId: asksHonoree ? honoreeDependentId : carriedLink?.dependentId ?? null,
       // ⚖ Who it is for (owner 2026-11-23). For you = the account holder's own blank slot; a typed name is someone
@@ -1091,7 +1111,8 @@ export function GenericOnboarding(props: Props) {
       region: region || null,
       venueLatitude: null,
       venueLongitude: null,
-      pax: pax ? Number(pax) : null,
+      // 🧭 The run never asks the guest count: the type's starting size is never committed as their answer.
+      pax: run ? null : pax ? Number(pax) : null,
       budgetBand: null,
       budgetAmountCentavos: null,
       // The calendar's own answer. `dateValue` (the day-chip pick) still counts
@@ -1198,7 +1219,8 @@ export function GenericOnboarding(props: Props) {
         // The guests card picks the landing (`setupLanding`): a way to add
         // them opens the Guest list; "later" lands on Home.
         router.replace(
-          res.paymentPath ?? (nextPath ? withNewInquireEvent(nextPath, res.eventId) : null) ?? setupLanding(res.eventId, engine && setupAnswers ? needsSetup(setupAnswers) : null),
+          // 🧭 The run lands on Home, where the once-only Welcome carries "You're set" (its setup cards were not walked).
+          res.paymentPath ?? (nextPath ? withNewInquireEvent(nextPath, res.eventId) : null) ?? setupLanding(res.eventId, engine && setupAnswers && !run ? needsSetup(setupAnswers) : null),
         );
         return;
       }
@@ -1265,6 +1287,23 @@ export function GenericOnboarding(props: Props) {
   const Title = ({ children }: { children: React.ReactNode }) => (
     <h1 className="font-serif text-[28px] font-medium italic leading-[1.12] text-ink sm:text-4xl">{children}</h1>
   );
+
+  /** Why the final button did not make the event — under the congrats screen, or under the run's last question. */
+  const commitNote =
+    error === 'sign_in' ? (
+      <p className="mt-4 text-sm text-mulberry">
+        Please{' '}
+        <a
+          className="underline"
+          href={`/login?next=${encodeURIComponent(`/onboarding/${eventType}?resume=1`)}`}
+        >
+          sign in
+        </a>{' '}
+        to save your plan — we’ll bring you right back.
+      </p>
+    ) : error ? (
+      <p className="mt-4 text-sm text-mulberry">{error}</p>
+    ) : null;
 
   function renderScreen() {
     if (screen === 'needs' && setupView && setupAnswers) {
@@ -1883,25 +1922,14 @@ export function GenericOnboarding(props: Props) {
             ? `We’ll open your page${authed ? '' : ' — no account needed to start'}. Take whatever time you need with it.`
             : `We’ll set up your dashboard${authed ? '' : ' — no account needed to start'}.`}
         </p>
-        {error === 'sign_in' ? (
-          <p className="mt-4 text-sm text-mulberry">
-            Please{' '}
-            <a
-              className="underline"
-              href={`/login?next=${encodeURIComponent(`/onboarding/${eventType}?resume=1`)}`}
-            >
-              sign in
-            </a>{' '}
-            to save your plan — we’ll bring you right back.
-          </p>
-        ) : error ? (
-          <p className="mt-4 text-sm text-mulberry">{error}</p>
-        ) : null}
+        {commitNote}
       </div>
     );
   }
 
-  const isLast = screen === 'congrats';
+  // 🧭 In the run the last of the three questions makes the event (drawing § Steps 3–5: "Create my event").
+  const isLast = run ? step === screens.length - 1 : screen === 'congrats';
+  const runStep = run ? otherRunStep(screen) : null;
   const exit = onboardingExit(authed);
 
   return (
@@ -1942,8 +1970,8 @@ export function GenericOnboarding(props: Props) {
         <FirstRunBrand color="rgb(var(--color-ink))" size={13} />
       </header>
 
-      {/* progress */}
-      <div className="h-1 w-full bg-ink/5">
+      {/* progress — in the run the step line below is the one count (drawing: "One counter") */}
+      <div className="h-1 w-full bg-ink/5" hidden={run}>
         <div
           className="h-full bg-mulberry transition-all"
           style={{ width: `${Math.round(((step + 1) / screens.length) * 100)}%` }}
@@ -1953,13 +1981,17 @@ export function GenericOnboarding(props: Props) {
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-10">
         {/* "n of N" on every question once the engine runs (the approved phone
             design); the setup cards print their own. */}
-        {engine && screen !== 'welcome' && screen !== 'congrats' && screen !== 'needs' && !screen.startsWith('setup_') ? (
+        {/* 🧭 The guided first login: "Step 3 of 5" and its bar, in place of "n of N" (`lib/first-run-path.ts`). */}
+        {runStep !== null ? (
+          <FirstRunStepLine step={runStep} total={OTHER_RUN_TOTAL} className="mb-3" />
+        ) : engine && screen !== 'welcome' && screen !== 'congrats' && screen !== 'needs' && !screen.startsWith('setup_') ? (
           <p className="mb-2 font-mono text-xs uppercase tracking-[0.2em] text-ink/70">
             {screens.filter((s) => s !== 'welcome' && s !== 'congrats' && s !== 'needs').indexOf(screen) + 1} of{' '}
             {screens.filter((s) => s !== 'welcome' && s !== 'congrats' && s !== 'needs').length}
           </p>
         ) : null}
         {renderScreen()}
+        {run && isLast ? commitNote : null}
       </div>
 
       {/* nav — absent on "What do you need?", whose button sits under its rows (frame 3) */}
@@ -1974,8 +2006,13 @@ export function GenericOnboarding(props: Props) {
               isLast
                 ? {
                     onClick: () => void handleCreate(),
-                    disabled: committing,
-                    label: blockedTerminal ? 'Go to my dashboard' : committing ? 'Creating…' : `Create my ${label.toLowerCase()}`,
+                    // The run's last question is still a question: "Create my event" waits for its answer.
+                    disabled: committing || (run && !blockedTerminal && !canContinue),
+                    label: blockedTerminal
+                      ? 'Go to my dashboard'
+                      : committing
+                        ? 'Creating…'
+                        : run ? 'Create my event' : `Create my ${label.toLowerCase()}`,
                   }
                 : { onClick: () => go(1), disabled: !canContinue, label: 'Continue' }
             }

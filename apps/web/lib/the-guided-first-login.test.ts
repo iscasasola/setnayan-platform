@@ -24,6 +24,9 @@ import {
   firstRunStepNumber,
   firstRunTotal,
   loveStoryKept,
+  otherRunEventName,
+  otherRunScreens,
+  otherRunStep,
   momentHasWords,
   weddingRunStep,
 } from './first-run-path';
@@ -32,6 +35,7 @@ import { buildEventToday } from './event-today';
 import { fixtureControl } from './home-control-fixture';
 import { homeToday, homeWaiting } from '@/app/dashboard/[eventId]/_components/home-control-faces';
 import { WEDDING_FLOW_ORDER } from './onboarding/wedding-cards';
+import { genericFlowScreens } from './onboarding/flow-config';
 import { stripComments } from './strip-comments';
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
@@ -167,4 +171,52 @@ test('6 · Guests and Suppliers are out of the first run, and still in "Show me 
   assert.deepEqual(REPLAY.filter(theirs).map((s) => s.anchor), ['tab-guests', 'guests-add', 'guests-setup', 'tab-vendors', 'suppliers-find']);
   assert.equal(REPLAY.some((s) => s.welcome || s.run === 'first'), false, 'a replay replays the run’s once-only stops');
   assert.equal(FIRST.some((s) => s.anchor === 'create-event'), false, 'the run makes the event before Home — no create-event stop');
+});
+
+test('7 · any other type asks THREE questions in the run — who or what · when · where — then makes the event', () => {
+  // Drawing § Other types: a debut, birthday, christening or gender reveal asks WHO (the celebrant's screen); a
+  // celebration, travel or tournament asks WHAT (its name); a corporate event asks the company (the same screen).
+  assert.deepEqual(otherRunScreens(true), ['honoree', 'date', 'region']);
+  assert.deepEqual(otherRunScreens(false), ['name', 'date', 'region']);
+  assert.deepEqual(otherRunScreens(true).map((s) => otherRunStep(s)), [3, 4, 5]);
+  assert.equal(otherRunStep('welcome'), null, 'a screen outside the three is counted');
+
+  // The generic wizard's ONE screen list walks exactly those three in the run, whatever else the type would ask.
+  const base = {
+    engine: true,
+    asksHonoree: true,
+    isAnniversary: false,
+    showRecurToggle: true,
+    typeQuestionIds: ['vibe'],
+    hasSpecialty: true,
+    axisIds: ['feel', 'effort'],
+    services: true,
+    setupSteps: ['setup_guests', 'setup_photo', 'setup_look'] as never,
+    needs: { only: false, guestList: true },
+  };
+  for (const engine of [true, false]) {
+    for (const asksHonoree of [true, false]) {
+      const run = genericFlowScreens({ ...base, engine, asksHonoree, isAnniversary: !asksHonoree, run: true });
+      assert.deepEqual(run, otherRunScreens(asksHonoree), `engine ${engine} · honoree ${asksHonoree} asks more than three`);
+    }
+  }
+  // Outside the run nothing changes: the shipped list still holds its other screens.
+  assert.ok(genericFlowScreens({ ...base, run: false }).includes('congrats'));
+  assert.ok(genericFlowScreens({ ...base, engine: false }).includes('pax'));
+
+  // The event's name, when the run asked WHO and not WHAT: the celebrant's own, never a typed-in guess.
+  assert.equal(otherRunEventName({ eventType: 'debut', label: 'Debut', who: 'Maria' }), 'Maria’s Debut');
+  assert.equal(otherRunEventName({ eventType: 'birthday', label: 'Birthday', who: 'Lola Rosa', age: 80 }), 'Lola Rosa turns 80');
+  assert.equal(otherRunEventName({ eventType: 'corporate', label: 'Corporate', who: ' Acme ' }), 'Acme’s Corporate');
+  assert.equal(otherRunEventName({ eventType: 'debut', label: 'Debut', who: '  ' }), null, 'a blank name is no name');
+
+  // The wizard draws the run's own count (Step 3–5 of 5) and ends on "Create my event"; the page turns the run on
+  // only for a signed-in account with no event yet (the same count the type picker's `nothingBehind` reads).
+  const wizard = stripComments(read('app/onboarding/[type]/_components/generic-onboarding.tsx'));
+  assert.match(wizard, /<FirstRunStepLine step=\{runStep\} total=\{OTHER_RUN_TOTAL\}/);
+  assert.match(wizard, /run \? 'Create my event'/);
+  assert.match(wizard, /pax: run \? null :/, 'the run commits a guest count it never asked');
+  const page = read('app/onboarding/[type]/page.tsx');
+  assert.match(page, /from\('event_members'\)\s*\.select\('event_id', \{ count: 'exact', head: true \}\)\s*\.eq\('user_id', user\.id\)/);
+  assert.match(page, /firstRun=\{firstRun\}/);
 });

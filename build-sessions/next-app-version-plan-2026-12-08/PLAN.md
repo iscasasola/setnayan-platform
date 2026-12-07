@@ -1,6 +1,9 @@
 # The next app version after 1.0.1: one plan for the owner's OK (8 Dec 2026)
 
-> **PLAN ONLY. Nothing is built until the owner OKs it.** Owner, 8 Dec: *"we can now start creating the updates for
+> **DECIDED 8 Dec** (specs DECISION_LOG `81c8fee1`): Q1–Q12 approved as recommended, Q5 answered, Q10 (Supnayan icon)
+> still open. The 1.1 build brief is § 9. Nothing is built yet; the controller assigns builders.
+>
+> **Nothing is built until the controller assigns builders.** Owner, 8 Dec: *"we can now start creating the updates for
 > the next version that were halted"*. Re-measured on 8 Dec against `origin/main` @ `9f66c3c120`; production serves
 > `bd9af9d` (`/api/health`). Prices are never written here: each one is named by its catalogue row.
 
@@ -236,15 +239,31 @@ code under `apps/`, so the app has never asked anyone.
   - Events that finished before 1.1 count too, by the owner's words. Each asks once.
 - **Who:** the event's **host**: the couple and co-hosts, `event_members.member_type = 'couple'` (`EventWithRole` in
   `lib/events.ts`). Never a guest, and never on the guest Event Hub.
-  - *Suppliers for a completed booking:* **owner to confirm.** Not assumed and not built. If yes, the same rule would
-    use the booked event's date (`BOOKED_EVENT_VENDOR_STATUSES`) and the supplier's own device key.
+- **Suppliers too (owner, 8 Dec: *"Suppliers too"*):** a supplier is asked after a **completed booking**, at most once
+  per booking.
+  - **"Completed" uses the ONE existing predicate, no new column (RULE 0):** `rowReadsCompleted` in
+    `lib/vendor-thread-stage.ts`, which the supplier's Bookings list and the thread pill already use. It reads
+    `event_vendors.completion_status` in (`confirmed`, `auto_confirmed`), or `event_vendors.customer_confirmed_received_at`
+    set, or `event_vendors.status` in (`delivered`, `complete`). The couple-side auto-flip writes `delivered` 24 h after
+    the event.
+  - **Plus `event_vendors.completion_disputed_at` is null.** A disputed booking is no moment to ask (the same kind of
+    extra clause as `archived` above).
+  - **Device key:** `localStorage['setnayan.rate-asked.booking.<event_vendors.public_id>']`. That column exists in
+    prod (checked 8 Dec).
+  - **Who:** the signed-in supplier whose shop holds the booking, in the Setnayan iPhone app. Supnayan gets the same
+    rule when it ships, under its own App Store record.
+  - **Where:** the supplier's Bookings surface (`app/vendor-dashboard/bookings/surface.tsx`), which already reads these
+    rows and asks `rowReadsCompleted` of each, so there is no new read. If the builder finds the supplier home reads
+    the same rows, mount it there instead, still with no new read.
+  - **One ask per app session** across both roles: a person who is a host and a supplier is still asked at most once
+    per open.
 - **"If they have not rated yet": the app CANNOT know this, so nobody builds a "has rated" flag.** StoreKit never tells
   the app whether a person rated, and Apple alone decides whether the sheet appears: at most 3 times in 365 days, and
   normally not again for a person who already rated this app. So we **ask** once per successful event, and **Apple
   suppresses** it for people who already rated. Any "has rated" field in our code or database would be a guess shown as
   a fact (`CLAUDE.md` § 5.4, honest states).
-- **Where it runs:** in the app's signed-in My Home, which already reads the person's events (`fetchUserEventsOrReconnect`,
-  `lib/events.ts`). A small client piece checks the events it already has. It adds **no new read** and calls
+- **Where it runs (host):** in the app's signed-in My Home, `app/(hub)/dashboard/page.tsx`, which already reads the
+  person's events (`fetchUserEventsOrReconnect`, `lib/events.ts`). A small client piece checks the events it already has. It adds **no new read** and calls
   `lib/native-review.ts` only when the token, the host role, the finished-and-not-archived test and the missing device
   key all hold. It never runs on launch before the page is shown, and never on an error page or a failed read: a
   failed events read asks nothing.
@@ -252,7 +271,8 @@ code under `apps/`, so the app has never asked anyone.
 **Build:** one native + web PR, in **1.1**, with A2. It touches the same `capacitor.config.ts` line (`SetnayanIAP/4`
 + `SetnayanReview/1` together) and the same tests file family. Guard tests:
 - the token is iOS-only (the Android global user-agent never claims it);
-- the only call site is the My Home check;
+- the only call sites are the My Home check and the supplier Bookings check;
+- the supplier check imports `rowReadsCompleted` and never re-computes "completed";
 - the "successful" test imports `isFinishedEvent` and never re-computes the date;
 - no "has rated" field exists anywhere.
 
@@ -322,23 +342,23 @@ opens.
 **One app version at a time:** each submit needs the owner's Archive approval and Submit, and no session builds an
 Xcode archive while the Mac is busy with the Blender render (until about 06:25).
 
-## 7 · The owner's decisions (yes/no, with my recommendation)
+## 7 · The owner's decisions (decided 8 Dec; specs DECISION_LOG `81c8fee1`)
 
-| Q | Question | Recommend |
+| Q | Question | Owner's answer |
 |---|---|---|
-| **Q1** | Papic background sending: should the **server record a shot when it lands** (option b), with one new table `papic_pending_records` (a migration: your GO)? | **Yes** |
-| **Q2** | Split the work: **1.1 = supplier plans + the new previews** now, and **1.2 = Papic background sending** once it's proven on your iPhone? | **Yes** |
-| **Q3** | In App Store Connect, rename the 3 subscriptions to the 23 Nov sizes (**Plus 50 GB · Pro 256 GB · Ultra 1 TB**) and drop "All tools" from Plus (its tools are Pro and Ultra only)? | **Yes** |
-| **Q4** | Is each subscription's Philippines price in App Store Connect still equal to its catalogue row (values in the controller's message)? If not, do you set the App Store price to match the catalogue? | **Yes, match the catalogue** |
-| **Q5** | Has Apple's Small Business Program email (15%) arrived? Information only; it changes no code. | n/a |
-| **Q6** | Papic background sending on **Android later**, not in the same release, because the Play app isn't live yet? | **Yes (later)** |
-| **Q7** | **Don't hold 1.1 for screenshots.** Retake them once, after #8833 and the look fixes are live, and ship them with the version after? | **Yes** |
-| **Q8** | Upload the re-filmed iPhone and iPad previews (new Papic camera) with 1.1? | **Yes** |
-| **Q9** | Un-park #8289 (Supnayan) now as planned, and build it after 1.1 is approved? | **Yes** |
-| **Q10** | Supnayan icon: pick **a** (shop), **b** (bell) or **c** (kit) from specs `prototypes/supnayan_icon_2026-11-24/` | your pick |
-| **Q11** | Supnayan sells the supplier plans **itself** (its own subscriptions, same catalogue prices), so Apple doesn't refuse it under 3.1.3(b)? | **Yes** |
-| **Q12** | Discard the old `apple-build-9` worktree (build 9; only Xcode's re-sort and a minimum-iOS change), keeping minimum iOS at 15.0? | **Yes** |
-| ~~Q13~~ | **Decided by the owner, 8 Dec:** ask once per successful event (§ 3A). Not a question any more. Still open within it: should **suppliers** also be asked after a completed booking? (owner to confirm) | — |
+| **Q1** | Papic (b): the server records a shot when it lands, with the new table `papic_pending_records` | ✅ **Yes.** The migration still needs its **own GO, pinned to the blob**, once that PR exists (1.2 work) |
+| **Q2** | Split: 1.1 = supplier plans + the new previews (+ the rating prompt); 1.2 = Papic background sending | ✅ **Yes** |
+| **Q3** | Rename the 3 subscriptions to Plus 50 GB · Pro 256 GB · Ultra 1 TB; drop "All tools" from Plus | ✅ **Yes** (owner does it in App Store Connect, § 9) |
+| **Q4** | The App Store Connect PH prices equal the catalogue rows; if not, match the catalogue | ✅ **Yes, match the catalogue** (owner checks, § 9) |
+| **Q5** | Small Business Program email arrived? | ✅ **"Yes, it arrived"**: Apple keeps 15% |
+| **Q6** | Papic background sending on Android later | ✅ **Yes (later)** |
+| **Q7** | Don't hold 1.1 for screenshots; retake after #8833 + look fixes, for the version after | ✅ **Yes** |
+| **Q8** | Upload the re-filmed iPhone + iPad previews with 1.1 | ✅ **Yes** (owner drags them in, § 9) |
+| **Q9** | Un-park #8289 (Supnayan) as planned; build after 1.1 is approved | ✅ **Yes** |
+| **Q10** | Supnayan icon: a (shop) · b (bell) · c (kit) | ⏳ **Open.** The controller sent him the three and will relay his pick |
+| **Q11** | Supnayan sells the supplier plans itself (its own subscriptions, same catalogue prices) | ✅ **Yes** |
+| **Q12** | Discard the `apple-build-9` worktree; minimum iOS stays 15.0 | ✅ **Yes** (cleanup is the controller's call; no builder touches it) |
+| Rating | Ask once per successful event (hosts) **and** once per completed booking (suppliers) | ✅ **Owner, 8 Dec:** *"we want them to rate for every successful event…"* · *"Suppliers too"* (§ 3A) |
 
 ## 8 · Not verified (said plainly)
 
@@ -361,9 +381,98 @@ Still not verified:
 - **Android:** nothing in this plan was checked on Android.
 - **Rating prompt (§ 3A):**
   - The 0-ratings count is the controller's read of Apple's public lookup, not mine.
-  - The exact My Home file for the check is not yet named. The reader it reuses (`fetchUserEventsOrReconnect`) is.
+  - My Home is `app/(hub)/dashboard/page.tsx` (it calls `fetchUserEventsOrReconnect`). Whether it already holds
+    `event_end_date` and `archived` for each event, or the builder must widen its select (still one read), is not
+    checked.
+  - Whether the supplier's landing page reads booking completion (a better mount point than Bookings) is not checked.
+  - `app/vendor-dashboard/bookings/surface.tsx` does **not** name `public_id` or `completion_disputed_at` today (grep,
+    8 Dec). The builder widens the select it already makes (still one read) or reads them in the batched read that
+    feeds it. Where exactly is not checked.
   - That `event_members.member_type = 'couple'` covers co-hosts as well as the couple: read from the `EventWithRole`
     type, not from data.
   - That Apple's sheet shows over the Capacitor web view's scene is expected, not run.
   - Apple decides whether the sheet appears at all, and tells us nothing.
 - I did not run the test suite. This PR changes no code.
+
+## 9 · BUILD BRIEF: 1.1 (build 12) only
+
+> Scope: the supplier plans in the app (`SetnayanIAP/4`) + Apple's rating prompt + the new store previews. **Not**
+> Papic background sending (1.2), **not** Supnayan, **not** screenshots. Builder: **Opus 5.5, one local session**
+> (it needs this Mac's Xcode to compile; **no Xcode build while the Blender render runs, until about 06:25**). Read
+> § 3 and § 3A first; they are the spec.
+
+### 9.1 · One PR: `feat(app 1.1): supplier plans in the app + Apple's rating prompt` (native + web)
+
+There is **no drawing** to match: the app adds no screen of ours. The plan door is shipped (`apple-plan-door.tsx`), and
+the rating sheet is Apple's own.
+
+| # | File | Change |
+|---|---|---|
+| 1 | `apps/mobile/capacitor.config.ts` | iOS `appendUserAgent` → `SetnayanApp SetnayanSignIn/1 SetnayanIAP/4 SetnayanPush/1 SetnayanReview/1`. Update the comment block (`/4` = 1.1 carries the "Supplier plans" group; `SetnayanReview/1` = `requestReview`). Android's global `appendUserAgent` is **unchanged** |
+| 2 | `apps/mobile/ios/App/App.xcodeproj/project.pbxproj` | Both App configurations: `CURRENT_PROJECT_VERSION = 12`, `MARKETING_VERSION = 1.1`. `IPHONEOS_DEPLOYMENT_TARGET` stays `15.0` (Q12) |
+| 3 | `apps/mobile/ios/App/App/SetnayanStorePlugin.swift` | Add `CAPPluginMethod(name: "requestReview", …)`: the active foreground `UIWindowScene`, then `AppStore.requestReview(in:)` on iOS 16+ or `SKStoreReviewController.requestReview(in:)` on 15. An in-memory once-per-session flag. Resolve `{ asked }` / `{ asked: false, reason }`. Never reject on a missing scene: resolve `asked: false` |
+| 4 | `apps/web/lib/native-review.ts` (**new**) | `hasNativeReview(ua)` (`SetnayanReview/1`+), the `capacitor()` / `nativePromise` check copied from `lib/iap/native-store.ts` (iOS only), and `askForRatingOnce(key)`: checks and writes `localStorage[key]`, then fire-and-forget `requestReview`. All errors are swallowed |
+| 5 | `apps/web/app/(hub)/dashboard/_components/rate-after-event.tsx` (**new**, client) + mount in `app/(hub)/dashboard/page.tsx` | Gets the events My Home **already read** as props. Picks the most recently finished event where `member_type === 'couple'`, the date half of `isFinishedEvent` is true and `archived` is false, and no device key exists. Key: `setnayan.rate-asked.<public_id>`. Renders nothing. A failed events read → not mounted |
+| 6 | `apps/web/app/vendor-dashboard/bookings/_components/rate-after-booking.tsx` (**new**, client) + mount in `bookings/surface.tsx` | The same, for the rows the surface already read: `rowReadsCompleted(row)` and `completion_disputed_at == null`. Key: `setnayan.rate-asked.booking.<event_vendors.public_id>`. Renders nothing |
+| 7 | `apps/web/lib/iap/supplier-plans-wait-for-their-version.test.ts` | Test 2: the build on main now announces `/4`, so assert `hasStoreSubscriptions(ua) === true`. Rename the test to say 1.1 sells the plans; 1.0/1.0.1 tokens `/1`–`/3` still never do |
+| 8 | `apps/web/lib/the-app-opens-what-apple-sells.test.ts` | The `appendUserAgent` regex → `SetnayanIAP\/4`. Keep the build-5 `/1` refusals |
+| 9 | `apps/web/lib/the-android-app-matches-the-iphone.test.ts` | Also assert that the Android global user-agent never claims `SetnayanReview` |
+| 10 | `apps/web/lib/native-review.test.ts` (**new**) | Guards: iOS-only token; the only two call sites (#5, #6); #5 imports `isFinishedEvent` / `manilaTodayISO` and #6 imports `rowReadsCompleted` (no re-computed date or "completed"); no `hasRated` / `has_rated` / `rated_at` anywhere under `apps/`; no "Rate us" copy. Sabotage each guard once (break → red → restore), and list the runs in the PR body |
+| 11 | `changelog.d/app-1-1-plans-and-rating.md` | `SPEC IMPACT:` a DECISION_LOG row exists (`81c8fee1`); none new |
+
+**Not touched:** `lib/iap/supplier-plans.ts`, `iap-gate.ts`, `iap-actions.ts`, `apple-plan-door.tsx` and the
+notifications route. They are already built for `/4`, so changing them is out of scope; if one is wrong, raise it,
+don't fix it in this PR. No migration, no server action, no baseline (`screens.generated.json` is Ship's).
+
+**Preflight:** full `pnpm preflight` from `apps/web`, plus an Xcode Simulator build of scheme `App` (Debug), which
+shows the rating sheet every time in a development build. Hand over to Ship with `#N @ sha · what · overlapping files`.
+The web half is **inert on live** until build 12 is in people's hands (every check keys on the new tokens), so it may
+merge before Apple approves.
+
+### 9.2 · Order
+
+1. **Owner, App Store Connect, now (no build needed):**
+   - **Q3:** rename and re-describe the three "Supplier plans" subscriptions to Plus 50 GB · Pro 256 GB · Ultra 1 TB,
+     with "All tools" off Plus. A session drafts the exact Display Name (≤ 30) and Description (≤ 45) on request.
+   - **Q4:** open each subscription's price and check the Philippines point equals its `vendor_billing_catalog` row
+     (`solo_vendor_monthly`, `pro_vendor_monthly`, `enterprise_vendor_monthly`). The controller holds the values read
+     on 8 Dec. If one differs, the owner sets the App Store price to match the catalogue.
+   - **Sandbox tester:** Users and Access › Sandbox › ＋, a fresh email that is never the owner's Apple ID.
+2. **Builder:** the § 9.1 PR (after 06:25 for the Xcode part). Then Ship merges and deploys.
+3. **Archive build 12** on this Mac (a session prepares it; the owner approves the upload) → TestFlight.
+4. **🔴 Real iPhone, TestFlight** (the owner holds the phone and does every sign-in; sessions never type passwords):
+   - Settings › App Store › Sandbox Account = the sandbox tester. Sign in to Setnayan as a **test shop**, never the
+     owner's own shop or account.
+   - Shop ⚙ › Plan and billing: buy Plus → upgrade to Pro (lands now) → downgrade to Plus (lands at renewal) → cancel in
+     Settings › Apple ID › Subscriptions. After each step, the plan limits follow within a minute and Admin's row
+     shows channel App Store. This is the spec's never-run "done means".
+   - Screenshot Apple's purchase sheet once per subscription: these are the **review screenshots** for step 5.
+   - Rating: TestFlight **never** shows Apple's sheet, so check only that nothing breaks. A finished test event and a
+     completed test booking each write their device key once, and a second open asks nothing.
+   - The Simulator (not TestFlight) is where the sheet itself is seen, in a Debug build.
+5. **Owner, App Store Connect, version 1.1:**
+   - Add the "Supplier plans" group to the version (the first subscription must ride a new version). Attach one
+     review screenshot per subscription.
+   - **Q8:** drag in the previews from specs branch `store-assets/rerender-2026-12-05` @ `2282dde3`,
+     `0052_native_apps_delivery/store_assets_2026-12-05/out/`:
+     - `preview-iphone-886x1920.mp4` (6.9" and 6.3" slots);
+     - `preview-ipad-1200x1600.mp4` (iPad 13", cover frame **00:06.5**).
+
+     Both are over the 10 MB browser limit, so the owner drags them.
+   - Review notes: the path to the plan door (Shop ⚙ › Plan and billing) and a test supplier account with a shop. A
+     session drafts them as `build-sessions/APPLE-REVIEW-NOTES-1.1.md` (local) on request.
+   - Confirm the Terms of Use (EULA) link (Apple requires it for subscriptions).
+   - "What's New": supplier plans in the app. Optionally, an In-App Event "Major update".
+   - Pick build 12 → **Submit**, Release = **Manual**.
+6. After approval, the owner presses Release. "Live" for the app = the App Store shows 1.1. Then Supnayan (§ 5)
+   resumes.
+
+### 9.3 · Who does what
+
+| Step | Session | Owner |
+|---|---|---|
+| App Store Connect renames, price check, sandbox tester, version setup, previews, notes, Submit, Release | drafts text on request | ✅ does it |
+| § 9.1 PR | ✅ Opus builder | — |
+| Merge, deploy, live check | ✅ Ship | — |
+| Archive build 12 | ✅ prepares it | ✅ approves the upload |
+| TestFlight sandbox walk (§ 9.2 step 4) | ✅ guides it, reads Admin + logs | ✅ holds the iPhone, signs in with the sandbox tester and the test shop |

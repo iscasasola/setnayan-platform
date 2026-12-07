@@ -38,37 +38,37 @@ test('the card posts to saveYou, and nothing else', () => {
   assert.equal(count(CARD, /<form\b/), 1, 'a second form on the card would post to something else');
 });
 
-test('every field the card writes is on the form, by the profile page’s own names', () => {
+test('the card posts the name only — the rest moved to Profile (guided first login, DECISION_LOG 2026-12-07)', () => {
   // A raw box posts by `name`; a Field-template row (`TypedRow`) by `fieldName` — both are what the form posts.
   const posted = new Set([...`${PAGE}\n${NAME_FIELD}`.matchAll(/\b(?:name|fieldName)=(?:"([^"]+)"|\{([^}]+)\})/g)].map((m) => m[1] ?? m[2]));
-  for (const n of ['display_name', 'phone', 'profile_photo_url', 'next', 'public_summary_consent']) {
-    assert.ok(posted.has(n), `${n} is not posted by the You card`);
+  for (const n of ['display_name', 'next']) assert.ok(posted.has(n), `${n} is not posted by the You card`);
+  // The photo, the @name, the formal name and the phone are asked later, on the profile page; none is posted here,
+  // so `planYouCard` (which patches only what a form carries) leaves any saved value alone.
+  for (const n of ['phone', 'profile_photo_url', 'slug', 'public_summary_consent', 'f', 'PRESENCE_MARKERS.profile_photo_url']) {
+    assert.ok(!posted.has(n), `${n} is back on the You card`);
   }
-  // the formal name renders from the SAME list the profile page uses
-  assert.ok(posted.has('f'), 'the formal-name parts must render from FORMAL_NAME_FIELDS (name={f})');
+  assert.doesNotMatch(CARD, /<AccountNameField\b|<ProfilePhotoField\b|FORMAL_NAME_FIELDS/);
+  // …and the profile page still asks every one of them.
+  const PROFILE = strip(readFileSync('app/dashboard/(account)/profile/page.tsx', 'utf8'));
+  assert.match(PROFILE, /phone/);
   assert.ok(FORMAL_NAME_FIELDS.length === 5);
-  // the photo presence marker rides with the photo control
-  assert.ok(posted.has('PRESENCE_MARKERS.profile_photo_url'), 'the photo needs its presence marker');
   assert.equal(PRESENCE_MARKERS.profile_photo_url, 'has_profile_photo_url');
-  // the @name posts from the client field, as `slug`, like the profile page's editor
-  assert.match(FIELD, /\bfieldName="slug"/);
-});
-
-test('the @name field renders ONLY while the account has none — renames stay on the profile page', () => {
-  assert.match(PAGE, /\{currentSlug === null \? \(\s*<AccountNameField/);
-  assert.match(PAGE, /Privacy › Public profile/, 'an account with an @name is pointed at the one rename path');
-  // and the action never writes a slug over an existing one
+  // The action keeps its one rule for an @name a form does carry (it never writes over an existing one).
   assert.match(ACTIONS, /planYouCard\(formData, \{\s*slug:/);
+  void FIELD;
 });
 
-test('the showcase consent is a checkbox, couples only, unticked (interim home — build 2 moves it per event)', () => {
-  const tag = /<input\b[^>]*name="public_summary_consent"[^>]*>/.exec(PAGE)?.[0] ?? '';
-  assert.ok(tag, 'no consent checkbox on the You card');
-  assert.match(tag, /type="checkbox"/);
-  assert.doesNotMatch(tag, /defaultChecked|checked=\{true\}/, 'it must start unticked');
-  assert.match(PAGE, /\{asksConsent \? \(/, 'the consent block must be gated');
-  assert.match(PAGE, /me\.account_type !== 'vendor' && !me\.public_summary_consent_at/, 'couples only, and only while unanswered');
-  assert.doesNotMatch(PAGE, /my wedding/i, 'the sentence must not assume a wedding — 17 event types (owner 2026-09-22)');
+test('the Discover tick left the card: off by default, switched on in the Event Hub privacy settings', () => {
+  assert.doesNotMatch(PAGE, /public_summary_consent/, 'the consent tick is back on the You card');
+  const PRIVACY = strip(readFileSync('app/dashboard/[eventId]/website/privacy/page.tsx', 'utf8'));
+  assert.match(PRIVACY, /setShowcaseConsent/, 'the Event Hub privacy page no longer holds the switch');
+});
+
+test('Continue names what happens, and the step line replaces the "You" eyebrow', () => {
+  assert.match(CARD, /<SubmitButton\b[^>]*>\s*Continue\b/);
+  assert.match(CARD, /<FirstRunStepLine step=\{firstRunStepNumber\(\{ at: 'you' \}\)\}/);
+  assert.doesNotMatch(CARD, /hr-ov-eyebrow/);
+  assert.doesNotMatch(CARD, /everything here lives under Profile/, 'the footnote is cut');
 });
 
 test('a signed-out visitor is sent to /signup, and Later goes exactly where Done goes', () => {

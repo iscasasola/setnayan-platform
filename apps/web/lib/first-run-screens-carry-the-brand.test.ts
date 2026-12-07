@@ -55,10 +55,10 @@ test('1 · every first-run screen draws the shipped wordmark', () => {
   assert.ok(wiz.indexOf('<FirstRunBrand') > 0 && wiz.indexOf('<FirstRunBrand') < wiz.indexOf('role="progressbar"'), 'the brand line is inside one step');
   // The onboarding header no longer hand-draws a copy of the mark.
   assert.doesNotMatch(read('app/onboarding/[type]/_components/generic-onboarding.tsx'), /fill="#cb9e4b"/, 'a hand-drawn mark is back');
-  // The You card puts it ABOVE the eyebrow.
+  // The You card puts it ABOVE the run's step line (the step line replaced the "You" eyebrow, 7 Dec 2026).
   for (const f of ['app/signup/you/_components/you-card.tsx']) {
     const s = read(f);
-    assert.ok(s.indexOf('<FirstRunBrand') < s.indexOf('className="hr-ov-eyebrow"'), `${f}: the brand line is not above the eyebrow`);
+    assert.ok(s.indexOf('<FirstRunBrand') > 0 && s.indexOf('<FirstRunBrand') < s.indexOf('<FirstRunStepLine'), `${f}: the brand line is not above the step line`);
   }
 });
 

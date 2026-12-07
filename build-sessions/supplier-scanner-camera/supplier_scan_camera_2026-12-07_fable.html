@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Supplier scanner, in the camera's look</title>
+<style>
+/* TOKENS BY JOB. Two sets, both shipped:
+   1 · the supplier look (apps/web/app/vendor-dashboard/_components/supplier-look.css, 2027 values): the page and the sheets.
+       light = blue #1F5FD6 on the #EEF2F8 wash · dark = navy #0B1F4D, gold #F2B86B main button, the glow on the top block only.
+   2 · the camera's chrome (apps/web/app/papic/guest/_components/papic-challenges.css, --color-cam-*): always dark, the
+       same in both themes, so it is declared once and never re-set for dark.
+   Scales: space 4·8·12·16·24 · radius 4·8·12·22·999 · type 11·12·13·14·15·17·19·22·30 (+ the shipped 36 px Fraunces number)
+   · motion Tap 100 · Quick 200 · Release 280 · Move 320 · Sheen 1.4 s · Settle · Spring (the shipped --sn-m-spring). */
+:root{
+  --page:#EEF2F8; --card:#FFFFFF; --ink:#101B30; --ink-2:#566275; --ink-3:#6B7789; --line:#E1E7F0; --soft:#D9E6FF;
+  --wash:rgba(16,27,48,.06); --accent:#1F5FD6; --on-accent:#FFFFFF; --accent-word:#175AB9; --ok:#2B744A; --warn:#8A5A00;
+  --warn-wash:rgba(138,90,0,.1); --glow:none; --scrim:rgba(16,27,48,.42);
+  --float:0 -1px 2px rgba(16,27,48,.06),0 -14px 32px -14px rgba(16,27,48,.38);
+}
+@media (prefers-color-scheme:dark){:root{
+  --page:#0B1F4D; --card:#152854; --ink:#EEF2F8; --ink-2:#B4BECE; --ink-3:#9AA6B9; --line:#283A62; --soft:#283A62;
+  --wash:rgba(238,242,248,.08); --accent:#F2B86B; --on-accent:#0B1F4D; --accent-word:#F2B86B; --ok:#6FCF97; --warn:#F2A93B;
+  --warn-wash:rgba(242,169,59,.14); --scrim:rgba(0,0,0,.55); --float:none;
+  --glow:radial-gradient(120% 95% at 88% -8%,rgb(31 95 214 / .4) 0%,rgb(31 95 214 / 0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(242 184 107 / .16) 0%,rgb(242 184 107 / 0) 60%);
+}}
+.t-light{
+  --page:#EEF2F8; --card:#FFFFFF; --ink:#101B30; --ink-2:#566275; --ink-3:#6B7789; --line:#E1E7F0; --soft:#D9E6FF;
+  --wash:rgba(16,27,48,.06); --accent:#1F5FD6; --on-accent:#FFFFFF; --accent-word:#175AB9; --ok:#2B744A; --warn:#8A5A00;
+  --warn-wash:rgba(138,90,0,.1); --glow:none; --scrim:rgba(16,27,48,.42);
+  --float:0 -1px 2px rgba(16,27,48,.06),0 -14px 32px -14px rgba(16,27,48,.38);
+}
+.t-dark{
+  --page:#0B1F4D; --card:#152854; --ink:#EEF2F8; --ink-2:#B4BECE; --ink-3:#9AA6B9; --line:#283A62; --soft:#283A62;
+  --wash:rgba(238,242,248,.08); --accent:#F2B86B; --on-accent:#0B1F4D; --accent-word:#F2B86B; --ok:#6FCF97; --warn:#F2A93B;
+  --warn-wash:rgba(242,169,59,.14); --scrim:rgba(0,0,0,.55); --float:none;
+  --glow:radial-gradient(120% 95% at 88% -8%,rgb(31 95 214 / .4) 0%,rgb(31 95 214 / 0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(242 184 107 / .16) 0%,rgb(242 184 107 / 0) 60%);
+}
+:root{
+  /* the camera's chrome: one set, both themes */
+  --cam-ink:#1F1D1A; --cream:#F5F0E8; --cream-90:rgba(245,240,232,.9); --cream-72:rgba(245,240,232,.72); --cream-18:rgba(245,240,232,.18);
+  --cam-glass:rgba(245,240,232,.12); --cam-veil:rgba(31,29,26,.72); --cam-shade:rgba(31,29,26,.6); --cam-on:#1A120C;
+  --cam-ok:#7FCF9F; --cam-scan:#FFD978; --cam-warn:#E0B58A;
+  /* today's video box (the shipped bg-black/55 chips), for the Now frame only */
+  --now-box:#000; --now-chip:rgba(0,0,0,.55); --now-word:#FFF;
+  /* scales */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px;
+  --r-xs:4px; --r-sm:8px; --r-md:12px; --r-lg:22px; --r-full:999px;
+  --t-tap:100ms; --t-quick:200ms; --t-release:280ms; --t-move:320ms; --t-sheen:1400ms; --t-load-wait:150ms;
+  --e-settle:cubic-bezier(.2,.8,.2,1);
+  --e-spring:linear(0,0.062,0.204,0.379,0.551,0.704,0.827,0.919,0.983,1.022,1.042,1.05,1.048,1.042,1.034,1.025,1.017,1.01,1.005,1.002,0.999,0.998,0.998,0.998,0.998,0.998,1);
+  --sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --num:"Fraunces",Georgia,"Times New Roman",serif;
+  --mono:ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:default;-webkit-tap-highlight-color:transparent}
+svg.i{display:block;width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* ══ THE BOARD (the drawing's own page) ══ */
+.wrap{max-width:1320px;margin:0 auto;padding:var(--s6) var(--s4) 64px}
+.eyebrow{font-size:12px;font-weight:600;color:var(--ink-3)}
+h1{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:var(--s1) 0 var(--s2)}
+h2{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.01em;margin:0 0 var(--s1)}
+.lede{margin:0;max-width:70ch;color:var(--ink-2)}
+section.blk{margin-top:40px}
+code{font-family:var(--mono);font-size:12px;color:var(--accent-word);overflow-wrap:anywhere}
+.jump{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
+.jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--s3);border-radius:var(--r-full);background:var(--wash);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none}
+.note{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s4);max-width:900px;margin-top:var(--s3)}
+.note h3{font-size:17px;font-weight:700;margin:0 0 var(--s2)}
+.note ul,.note ol{margin:0;padding-left:20px;display:grid;gap:var(--s2);font-size:14px}
+.note li{color:var(--ink-2)} .note li b{color:var(--ink)}
+.q{border-left:3px solid var(--accent)}
+.q p{margin:var(--s1) 0 0;font-size:14px;color:var(--ink-2);max-width:70ch}
+.tablew{overflow-x:auto;margin-top:var(--s3);background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);max-width:1100px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:var(--s2) var(--s3);vertical-align:middle;border-top:1px solid var(--line)}
+th{font-size:12px;color:var(--ink-3);font-weight:600;border-top:0}
+td{color:var(--ink-2)} td b{color:var(--ink)}
+.figs{display:flex;flex-wrap:wrap;gap:32px var(--s6);margin-top:var(--s4);align-items:flex-start}
+.fig{margin:0;width:min(375px,100%);scroll-margin-top:var(--s4)}
+.fig.two{width:min(774px,100%)}
+.fig figcaption{margin-bottom:var(--s2);font-size:13px;color:var(--ink-2);min-height:58px}
+.fig figcaption b{color:var(--ink);font-size:15px}
+.fig figcaption span{display:block}
+.phones{display:flex;flex-wrap:wrap;gap:var(--s6)}
+.ph{position:relative;width:min(375px,100%)}
+.tl{display:block;font-size:12px;font-weight:600;color:var(--ink-3);margin-bottom:var(--s1)}
+.chipbed{position:relative;display:inline-block;background:var(--cam-ink);padding:var(--s2);border-radius:var(--r-md)}
+.chipbed .conf{position:static;transform:none;animation:none;max-width:320px}
+.chipbed.q{padding:var(--s3) var(--s4)}
+.nistrip{display:grid;gap:var(--s3);padding:var(--s4);margin-top:var(--s3);max-width:900px;background:var(--page);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-md)}
+.nistrip>div{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
+@media (max-width:440px){
+  .figs{margin-inline:calc(var(--s4) * -1)}
+  .fig figcaption,.tl{padding-inline:var(--s4)}
+  .phone{border-radius:0}
+  .nistrip>div{grid-template-columns:1fr}
+}
+
+/* ══ THE PHONE ══ */
+.phone{position:relative;width:100%;height:812px;background:var(--cam-ink);color:var(--cream);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 0 0 1px var(--line);font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums;isolation:isolate}
+.homebar{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:var(--cream-72);transform:translateX(-50%);z-index:90;pointer-events:none}
+.phone.pg .homebar,.phone.split .homebar,.phone:has(.sheet) .homebar{background:var(--ink-3)}
+.cam{position:absolute;inset:0;display:flex;flex-direction:column;container-type:inline-size}
+@container (max-width:340px){.x.none{display:none}.hgroup{justify-content:flex-start;padding-left:var(--s2)}}
+
+/* top bar: (nothing · × · Finish) · the service pill · ⓘ   — the camera's .hdr, .x and its pill */
+.hdr{height:98px;padding:44px var(--s2) 0;display:flex;align-items:center;gap:var(--s1);flex:none;position:relative;z-index:30}
+.x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.x i{width:40px;height:40px;border-radius:50%;background:var(--cam-glass);display:grid;place-items:center}
+.x.none{visibility:hidden}
+.tx{height:44px;padding:0 var(--s2);font-size:15px;font-weight:600;color:var(--cream);flex:none;display:inline-flex;align-items:center}
+.hgroup{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+.svc{height:44px;display:inline-flex;align-items:center;min-width:0;max-width:100%}
+.svc i{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 var(--s3);border-radius:var(--r-full);background:var(--cam-glass);font-style:normal;font-size:13px;font-weight:600;white-space:nowrap;min-width:0;max-width:100%}
+.svc .lbl{overflow:hidden;text-overflow:ellipsis;color:var(--cream-72)}
+.svc .lbl b{color:var(--cream);font-weight:700}
+.svc svg.dd{width:14px;height:14px;color:var(--cream-72)}
+
+/* the viewfinder */
+.vf{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--cam-ink)}
+.scene{position:absolute;inset:0;background:
+  radial-gradient(60px 60px at 18% 14%,rgba(255,214,150,.75),transparent 70%),
+  radial-gradient(40px 40px at 46% 8%,rgba(255,224,170,.7),transparent 70%),
+  radial-gradient(50px 50px at 72% 12%,rgba(255,205,140,.6),transparent 70%),
+  radial-gradient(30px 30px at 88% 22%,rgba(255,230,180,.6),transparent 70%),
+  radial-gradient(160px 120px at 50% 62%,rgba(255,200,150,.28),transparent 70%),
+  linear-gradient(180deg,#1a1410 0%,#2a1c17 34%,#4a2e25 58%,#7a5440 78%,#2a201b 100%)}
+/* a stand-in for the guest's QR, held inside the window */
+.qr{position:absolute;left:50%;top:calc(50% - 20px);width:136px;height:136px;margin:-68px 0 0 -68px;border-radius:var(--r-sm);border:10px solid var(--cream);transform:rotate(-3deg);
+  background:repeating-conic-gradient(var(--cam-ink) 0 25%,var(--cream) 0 50%) 0 0/29px 29px,var(--cream)}
+
+/* the scanner (the camera's .pc-scan, word for word, plus the tones) */
+.scan{position:absolute;inset:0;z-index:7;overflow:hidden;pointer-events:none}
+.swin{position:absolute;left:50%;top:calc(50% - 20px);width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:var(--r-md);box-shadow:0 0 0 2000px var(--cam-shade)}
+.swin i{position:absolute;width:26px;height:26px;border:0 solid var(--cam-scan)}
+.swin i:nth-child(1){left:-2px;top:-2px;border-left-width:3px;border-top-width:3px;border-top-left-radius:var(--r-sm)}
+.swin i:nth-child(2){right:-2px;top:-2px;border-right-width:3px;border-top-width:3px;border-top-right-radius:var(--r-sm)}
+.swin i:nth-child(3){left:-2px;bottom:-2px;border-left-width:3px;border-bottom-width:3px;border-bottom-left-radius:var(--r-sm)}
+.swin i:nth-child(4){right:-2px;bottom:-2px;border-right-width:3px;border-bottom-width:3px;border-bottom-right-radius:var(--r-sm)}
+.swin b{position:absolute;left:10px;right:10px;top:50%;height:2px;background:var(--cam-scan);box-shadow:0 0 12px var(--cam-scan);animation:sweep var(--t-sheen) var(--e-settle) infinite alternate}
+@keyframes sweep{from{transform:translateY(-100px)}to{transform:translateY(100px)}}
+.swin.hit{animation:scanhit var(--t-move) var(--e-spring)}
+@keyframes scanhit{from{transform:scale(.93)}to{transform:none}}
+.swin.warn i{border-color:var(--cam-warn)}
+.swin.warn b{display:none}
+
+/* the result chip: the camera's .pc-sconf, one step larger (15 / 700 in a 40 px pill) because it is the screen's one key fact */
+.conf{position:absolute;left:50%;top:var(--s3);transform:translateX(-50%);margin:0;display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 24px);min-height:40px;padding:var(--s2) 14px;border-radius:var(--r-lg);background:var(--cam-veil);font-size:15px;font-weight:700;line-height:1.25;color:var(--cream);animation:dropin var(--t-move) var(--e-spring) both}
+.conf svg.i{width:18px;height:18px}
+.conf.ok svg.i{color:var(--cam-ok)}
+.conf.warn{color:var(--cam-warn)}
+.conf.quiet svg.i{color:var(--cream-72)}
+@keyframes dropin{from{transform:translate(-50%,-24px) scale(.9);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+/* checking: the chip's own shape, grey, with the one allowed loop (the sheen); it waits 150 ms before it shows */
+.conf.ghost{width:208px;animation:fadein var(--t-quick) var(--e-settle) var(--t-load-wait) backwards}
+.conf.ghost i{position:relative;display:block;flex:1;height:14px;border-radius:var(--r-full);background:var(--cam-glass);overflow:hidden}
+.conf.ghost i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--cream-18),transparent);animation:sheen var(--t-sheen) linear infinite}
+@keyframes sheen{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.scap{position:absolute;left:var(--s6);right:var(--s6);top:calc(50% + 102px);margin:0;text-align:center;text-wrap:balance;font-size:14px;font-weight:500;line-height:1.35;color:var(--cream-90)}
+.cnt{position:absolute;right:14px;bottom:14px;font-family:var(--mono);font-size:11px;color:var(--cream-72)}
+.cnt.l{left:14px;right:auto}
+
+/* no camera: said plainly, with the way forward */
+.vf.denied{display:grid;place-items:center}
+.nocam{max-width:272px;display:grid;justify-items:center;gap:var(--s4);text-align:center}
+.nocam svg.big{width:40px;height:40px;color:var(--cream-72)}
+.nocam p{margin:0;font-size:15px;font-weight:600;line-height:1.4;color:var(--cream)}
+.glassbtn{display:inline-flex;align-items:center;gap:var(--s2);height:44px;padding:0 var(--s4);border-radius:var(--r-full);background:var(--cam-glass);color:var(--cream);font-size:14px;font-weight:700}
+
+/* under the viewfinder: the queue line · Your numbers / Done / Read a tag · the NFC line */
+.low{flex:none;position:relative;z-index:20;background:var(--cam-ink);padding:0 var(--s4) 28px}
+.qrow{height:44px;display:flex;align-items:center;justify-content:center}
+.qline{margin:0;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:1.3;color:var(--cream)}
+.qline svg.i{width:16px;height:16px}
+.qline.warn{color:var(--cam-warn)}
+.qline.ok{color:var(--cam-ok)}
+.shrow{position:relative;height:88px;display:flex;align-items:center;justify-content:center}
+.nums,.tag{position:absolute;top:50%;margin-top:-26px;width:52px;height:52px;display:grid;place-items:center;color:var(--cream)}
+.nums{left:4px} .tag{right:4px}
+.nums i{width:48px;height:48px;border-radius:var(--r-md);box-shadow:inset 0 0 0 2px var(--cream-72);background:var(--cam-glass);display:grid;place-items:center}
+.tag i{width:48px;height:48px;border-radius:50%;background:var(--cam-glass);display:grid;place-items:center}
+.nums svg.i,.tag svg.i{width:24px;height:24px}
+.tag[aria-pressed="true"] i{background:var(--cream);color:var(--cam-ink)}
+.nums em{position:absolute;right:-4px;top:-4px;min-width:22px;height:22px;padding:0 6px;border-radius:var(--r-full);background:var(--cam-warn);color:var(--cam-on);font-size:12px;font-weight:800;font-style:normal;display:grid;place-items:center;box-shadow:0 0 0 2px var(--cam-ink)}
+/* Done: the camera's shutter in its tagging state */
+.shutter{width:72px;height:72px;border-radius:50%;background:var(--cream);border:4px solid var(--cream);box-shadow:0 0 0 6px var(--cream-18);display:grid;place-items:center;color:var(--cam-ink)}
+.donemark{display:grid;justify-items:center;font-size:11px;font-weight:800;letter-spacing:.04em;line-height:1.1;text-transform:uppercase}
+.donemark svg.i{width:26px;height:26px;stroke-width:2.25}
+.hint{margin:6px 0 0;min-height:34px;text-align:center;text-wrap:balance;font-size:12px;line-height:1.4;color:var(--cream-72)}
+
+/* ══ THE SHEETS (the house Sheet, in the supplier look; one backdrop that dims, blurs and locks) ══ */
+.backdrop{position:absolute;inset:0;z-index:45;background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;z-index:50;background:var(--card);color:var(--ink);border-radius:var(--r-lg) var(--r-lg) 0 0;display:flex;flex-direction:column;box-shadow:var(--float);overflow:hidden}
+.sheet{container-type:inline-size}
+.sheet.half{height:60%} .sheet.tall{height:86%}
+.sheet-head{flex:none;padding:var(--s2) var(--s4) var(--s3);background:var(--glow),var(--card)}
+.grab{display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto var(--s2)}
+.sh-title{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
+.sh-title h3{font-size:19px;font-weight:700;line-height:1.2;margin:0}
+.sh-sub{margin:2px 0 0;font-size:13px;color:var(--ink-2)}
+.close{width:44px;height:44px;display:grid;place-items:center;flex:none;margin-right:calc(var(--s2) * -1)}
+.close i{width:36px;height:36px;border-radius:50%;background:var(--wash);display:grid;place-items:center}
+.close svg.i{width:18px;height:18px}
+.sbody{flex:1;min-height:0;overflow:hidden;padding:0 var(--s4) var(--s6)}
+.sfoot{flex:none;padding:var(--s3) var(--s4) 28px;border-top:1px solid var(--line)}
+/* Needs a look: the one tinted block; rows are one list with hairlines */
+.look{margin:var(--s1) 0 var(--s3);padding:var(--s3) var(--s3) var(--s1);border-radius:var(--r-md);background:var(--warn-wash)}
+.look h4{display:flex;align-items:center;gap:6px;margin:0 0 var(--s1);font-size:13px;font-weight:700;color:var(--warn)}
+.look h4 svg.i{width:16px;height:16px}
+.look ul{list-style:none;margin:0;padding:0}
+.look li{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) 0}
+.look li+li{border-top:1px solid var(--line)}
+.look li>span{flex:1;min-width:0}
+.look b{display:block;font-size:14px;font-weight:600;color:var(--ink)}
+.look small{display:block;font-size:13px;line-height:1.4;color:var(--ink-2)}
+.okbtn{flex:none;min-height:44px;padding:0 var(--s4);border-radius:var(--r-full);box-shadow:inset 0 0 0 1px var(--ink-3);font-size:14px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center}
+/* Your numbers: tap a row and it opens in place */
+.nlist{list-style:none;margin:0;padding:0}
+.nrow+.nrow{border-top:1px solid var(--line)}
+.nhead{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:var(--s2) 0}
+.nhead .no{width:64px;flex:none;font-family:var(--num);font-size:19px;color:var(--ink)}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm small{display:block;font-size:13px;color:var(--ink-2)}
+.nm small.strong{font-weight:600;color:var(--ink)}
+svg.chev{width:16px;height:16px;color:var(--accent-word)}
+.nrow.open svg.chev{transform:rotate(90deg)}
+.nopen{display:grid;gap:var(--s2);justify-items:start;padding:0 0 var(--s3) 76px}
+@container (max-width:340px){.nopen{padding-left:0}}
+.nopen p{margin:0;font-size:13px;color:var(--ink-2)}
+.nopen .main{width:auto;min-height:44px;padding:0 20px;font-size:15px}
+/* the service list (PickMenu, risen as a sheet) */
+.menu{list-style:none;margin:0;padding:0}
+.menu li{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:52px;font-size:15px;font-weight:500;color:var(--ink)}
+.menu li+li{border-top:1px solid var(--line)}
+.menu li[aria-selected="true"]{font-weight:700}
+.menu svg.i{width:18px;height:18px;color:var(--accent-word)}
+.prose p{margin:0 0 var(--s3);font-size:14px;line-height:1.5;color:var(--ink-2)}
+.prose h4{margin:var(--s4) 0 var(--s2);font-size:15px;font-weight:700;color:var(--ink)}
+.prose .here{display:flex;gap:var(--s2);align-items:flex-start;font-weight:600;color:var(--ink)}
+.prose .here svg.i{width:16px;height:16px;margin-top:3px;color:var(--accent-word)}
+
+/* the one main button (ActionButton tone=brand main) and R15's "Needs internet" (grey, in place, says so) */
+.main{display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;min-height:52px;padding:0 var(--s6);border-radius:var(--r-full);background:var(--accent);color:var(--on-accent);font-size:17px;font-weight:700;white-space:nowrap}
+.main.ni{filter:grayscale(1);opacity:.55}
+.main .niw{font-weight:600}
+.second{display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;min-height:44px;border-radius:var(--r-full);background:var(--wash);color:var(--ink);font-size:15px;font-weight:600}
+.big{font-family:var(--num);font-weight:300;font-size:36px;line-height:1;letter-spacing:-.02em}
+
+/* ══ 7 DEC FRAMES, in the look (structure as approved) ══ */
+.panel{flex:none;background:var(--page);color:var(--ink);padding-bottom:var(--s3)}
+.shot{margin:var(--s4) var(--s4) 0;padding:var(--s4);background:var(--glow),var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.shot-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3)}
+.shot-head .g{font-size:15px;font-weight:600;color:var(--ink-2);text-align:right}
+.prints{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);padding-top:var(--s3);border-top:1px solid var(--line)}
+.prints .l{flex:1;font-size:15px;font-weight:600}
+.prints b{width:32px;text-align:center;font-size:19px;font-weight:700}
+.step{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;color:var(--ink)}
+.panel .dock{padding:var(--s3) var(--s4) 20px}
+.over{position:absolute;z-index:8;left:0;right:0;bottom:0;padding:56px var(--s4) 32px;display:grid;gap:var(--s3);color:var(--cream);background:linear-gradient(180deg,transparent,var(--cam-veil) 44%)}
+.ov-row{display:flex;align-items:baseline;gap:var(--s3)}
+.ov-row .g{font-size:17px;font-weight:600}
+.over .tally{margin:-6px 0 0;font-size:13px;font-weight:500;color:var(--cream-90)}
+
+/* ══ THE PAGE BEHIND (frame B) and TODAY ══ */
+.phone.pg{background:var(--page);color:var(--ink)}
+.pgin{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:44px}
+.pgtop{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s4);min-height:60px;flex:none}
+.rb{width:44px;height:44px;border-radius:50%;background:var(--soft);display:grid;place-items:center;flex:none}
+.ttl{font-size:15px;font-weight:600}
+.pgcol{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 var(--s4)}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:48px;padding:0 var(--s4);margin-bottom:var(--s3);background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);font-size:15px;font-weight:600}
+.pick svg.i{width:16px;height:16px;color:var(--ink-2)}
+.hero{padding:var(--s4);background:var(--glow),var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.hero p{margin:0}
+.svcl{font-size:15px;color:var(--ink-2)} .svcl b{color:var(--ink);font-weight:700}
+.hero .big{margin-top:var(--s4)}
+.hero small{display:block;margin-top:var(--s1);font-size:13px;color:var(--ink-3)}
+.hero .tally{margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--line);font-size:14px;font-weight:600}
+.pq{display:flex;align-items:center;gap:6px;margin:var(--s3) 0 0;font-size:13px;font-weight:600}
+.pq svg.i{width:16px;height:16px}
+.pq.ok{color:var(--ok)}
+.pnotes .look{margin:var(--s2) 0 0}
+.prow{display:flex;align-items:center;gap:var(--s3);min-height:56px;margin-top:var(--s3);padding:0 var(--s4);background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);font-size:15px}
+.prow b{flex:1;font-weight:600}
+.prow>svg.i:first-child{color:var(--ink-2)}
+.nfcl{display:flex;align-items:flex-start;gap:var(--s2);margin:var(--s3) 0 0;font-size:13px;line-height:1.4;color:var(--ink-2)}
+.nfcl>svg.i{width:16px;height:16px;margin-top:2px;color:var(--accent-word)}
+.nfcl>span:nth-of-type(1){flex:1}
+.ib{flex:none;color:var(--ink-3)} .ib svg.i{width:18px;height:18px}
+.fill{flex:1}
+.pgcol .dock{display:grid;gap:var(--s2);padding:var(--s3) 0 28px}
+/* today's open scanner (supplier-scanner.tsx as shipped): a 3:4 box in the page */
+.phone.now{height:auto}
+.phone.now .pgin{position:static;padding-bottom:40px}
+.nowhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.nowhead p{margin:0;font-size:16px;color:var(--ink-2)} .nowhead b{color:var(--ink);font-weight:600}
+.nowbox{position:relative;margin-top:var(--s4);aspect-ratio:3/4;border-radius:var(--r-md);overflow:hidden;background:var(--now-box)}
+.nchip{position:absolute;left:var(--s3);top:var(--s3);padding:var(--s1) var(--s3);border-radius:var(--r-full);background:var(--now-chip);color:var(--now-word);font-size:12px}
+.ntally{position:absolute;left:0;right:0;bottom:0;margin:0;padding:var(--s3);text-align:right;font-size:14px;color:var(--now-word);background:linear-gradient(0deg,var(--now-chip),transparent)}
+.nowans{margin:var(--s4) 0 0;min-height:56px} .nowans b{font-size:18px;font-weight:600;color:var(--ok)}
+.nowacts{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.nbtn{display:inline-flex;align-items:center;gap:var(--s2);min-height:40px;padding:0 var(--s4);border-radius:var(--r-full);background:var(--wash);font-size:14px;font-weight:600}
+.nbtn svg.i{width:18px;height:18px}
+
+/* one frame alone, for proofs: ?f=<name>&theme=dark&w=320 (the page reads fully without this) */
+body.solo{background:var(--cam-ink)}
+body.solo .wrap{padding:0;max-width:none}
+body.solo .wrap>*:not(.keep),body.solo .keep:not(.leaf)>*:not(.keep),body.solo figcaption,body.solo .tl{display:none}
+body.solo .keep{display:block;margin:0;width:auto}
+body.solo .ph.leaf{width:var(--solo-w,100vw)}
+body.solo .phone{border-radius:0;box-shadow:none;height:var(--solo-h,100vh)}
+body.solo .phone.now{height:auto;min-height:100vh}
+
+@media (prefers-reduced-motion:reduce){.swin b,.swin.hit,.conf,.conf.ghost i::after{animation:none}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="eyebrow">Drawing · 8 Dec 2026 · Fable · waiting for the owner's OK · nothing is built</span>
+  <h1>Supplier scanner, in the camera's look</h1>
+  <p class="lede">The owner, 7 Dec: “you have our camera page. we want the scanner to perform and show its controls and make it similar to the camera page.” The supplier's claim scanner opens full screen and wears the Papic camera's scanner: the dimmed viewfinder, the yellow window with its sweeping line, the chip that drops in, the count bottom right. Every function it has today stays.</p>
+  <div class="note">
+    <ul>
+      <li><b>The camera is always dark.</b> Like the Papic camera, its chrome is the same in light and dark, so the camera frames are drawn once. The sheets and the page behind follow the supplier look, and are drawn in light <b>and</b> dark.</li>
+      <li><b>This page needs no script.</b> Every frame is on the page. For one frame alone: <code>?f=claimed</code>, and <code>&amp;theme=dark</code> or <code>&amp;w=320</code>.</li>
+      <li><b>It extends, it does not redraw.</b> The camera's scanner is the shipped <code>TagScannerOverlay</code>. Group session and Roaming keep the shape approved on 7 Dec (<code>prototypes/supplier_scan_group_vs_roaming_2026-12-07/</code>); only their viewfinder wears the new look.</li>
+    </ul>
+  </div>
+  <nav class="jump" aria-label="Frames"><a href="#ready">ready</a><a href="#checking">checking</a><a href="#claimed">claimed</a><a href="#already">already</a><a href="#not-guest">not-guest</a><a href="#unreadable">unreadable</a><a href="#offline-kept">offline-kept</a><a href="#kept-again">kept-again</a><a href="#sent">sent</a><a href="#nfc-on">nfc-on</a><a href="#no-nfc">no-nfc</a><a href="#no-camera">no-camera</a><a href="#needs-a-look">needs-a-look</a><a href="#switch-service">switch-service</a><a href="#numbers">numbers</a><a href="#numbers-offline">numbers-offline</a><a href="#about">about</a><a href="#closed">closed</a><a href="#closed-notes">closed-notes</a><a href="#group">group</a><a href="#roaming">roaming</a><a href="#now">now</a></nav>
+</header>
+
+<section class="blk">
+  <h2>Now beside Proposed</h2>
+  <p class="lede">The same moment: a guest's souvenir was just claimed.</p>
+  <div class="figs"><figure class="fig two" id="now" data-f="now"><figcaption><b>Now beside Proposed</b> <code>now</code><span>Left: today’s scanner, redrawn from the shipped code (not a screenshot). Right: the same moment in the camera’s look.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Now</span><div class="phone pg t-light"><div class="pgin">
+      <div class="pgtop"><span class="rb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span><span class="ttl">Scanner</span></div>
+      <div class="pgcol">
+        <div class="pick"><span>Souvenir / Giveaways</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+        <div class="nowhead"><p><b>Souvenir / Giveaways</b> · Once</p><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span></div>
+        <div class="nowbox"><div class="scene"></div><span class="nchip">Souvenir / Giveaways · Once</span><p class="ntally">Claimed 97 of 118</p></div>
+        <p class="nowans"><b>✓ #0089 · Claimed 97 of 118</b></p>
+        <div class="nowacts"><span class="nbtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.564 14.558a3 3 0 1 1-4.122-4.121"/><path d="m2 2 20 20"/><path d="M20 20H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 .819-.175"/><path d="M9.695 4.024A2 2 0 0 1 10.004 4h3.993a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v7.344"/></svg>Done</span><span class="nbtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg>Read a tag</span></div>
+        <div class="prow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg><b>Your numbers</b><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+        <p class="nfcl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>NFC is on — a guest can tap their tag instead of showing the QR.</span><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span></p>
+      </div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Proposed</span><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin hit" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>#0089 · Claimed 97 of 118</span></p>
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 97 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure></div>
+</section>
+
+<section class="blk">
+  <h2>The camera, frame by frame</h2>
+  <p class="lede">Top: the service and its mode, and the ⓘ. Under the viewfinder: Your numbers, Done, Read a tag. Done is the one way out, at the thumb.</p>
+  <div class="figs"><figure class="fig" id="ready" data-f="ready"><figcaption><b>Ready</b> <code>ready</code><span>The viewfinder fills the screen. The line sweeps inside the window. The count sits bottom right.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="checking" data-f="checking"><figcaption><b>Checking</b> <code>checking</code><span>While Setnayan answers: the chip’s own shape in grey, no spinner. It waits 150 ms before it shows.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        <p class="conf ghost" aria-busy="true"><span class="sr">Checking…</span><i></i></p>
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="claimed" data-f="claimed"><figcaption><b>Claimed</b> <code>claimed</code><span>The chip drops in and the window pulses once. The count moves with it.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin hit" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>#0089 · Claimed 97 of 118</span></p>
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 97 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="already" data-f="already"><figcaption><b>Already claimed</b> <code>already</code><span>Warn tone: the corners turn the soft warn colour. No pulse. The count does not move.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin warn" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Already claimed · #0017</span></p>
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="not-guest" data-f="not-guest"><figcaption><b>Not a guest</b> <code>not-guest</code><span>The second line takes the caption’s place, like the camera’s “why it tagged nobody”.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin warn" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Not a guest of this event</span></p>
+        <p class="scap">Nothing was recorded.</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="unreadable" data-f="unreadable"><figcaption><b>Unreadable</b> <code>unreadable</code><span>Quiet tone: cream words, the corners stay yellow.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf quiet" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>That code isn’t a guest’s invitation</span></p>
+        <p class="scap">Scan the QR on their invitation or pass.</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="offline-kept" data-f="offline-kept"><figcaption><b>No signal · kept</b> <code>offline-kept</code><span>The scan is saved. The queue line holds the row above Done until everything is sent.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin hit" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Saved on this phone</span></p>
+        <p class="scap">No signal · their number comes when you’re back online · 3 waiting</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"><p class="qline warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></svg><span>No signal · 3 scans saved on this phone</span></p></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="kept-again" data-f="kept-again"><figcaption><b>Kept again</b> <code>kept-again</code><span>The same guest twice for one service on this phone, caught at once.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin warn" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Already saved on this phone</span></p>
+        <p class="scap">They’re waiting to send for this service — nothing new was saved.</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"><p class="qline warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></svg><span>No signal · 3 scans saved on this phone</span></p></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="sent" data-f="sent"><figcaption><b>Back online · sent</b> <code>sent</code><span>The line turns green. Two scans came back with a problem: the badge on Your numbers says so.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 97 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"><p class="qline ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>Back online · 3 sent</span></p></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers · 2 need a look"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i><em>2</em></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="nfc-on" data-f="nfc-on"><figcaption><b>Reading tags</b> <code>nfc-on</code><span>Read a tag is pressed: the button fills and “NFC on” shows bottom left. The camera keeps scanning.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        <span class="cnt l">NFC on</span>
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="true" aria-label="Stop tags"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="no-nfc" data-f="no-nfc"><figcaption><b>A phone that can’t read tags</b> <code>no-nfc</code><span>No Read a tag button. The line under Done says why and what works here.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        
+      </div>
+      <p class="hint">iPhone browsers can’t read NFC tags. Use the QR camera here, or tap tags in the Setnayan app.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig" id="no-camera" data-f="no-camera"><figcaption><b>No camera</b> <code>no-camera</code><span>The shipped line, said plainly. Try again asks for the camera again. Read a tag still works on a phone that reads tags.</span></figcaption><div class="phones"><div class="ph" data-t="light"><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf denied"><div class="nocam"><svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.564 14.558a3 3 0 1 1-4.122-4.121"/><path d="m2 2 20 20"/><path d="M20 20H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 .819-.175"/><path d="M9.695 4.024A2 2 0 0 1 10.004 4h3.993a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v7.344"/></svg><p>No camera access. Check the browser’s permission for this site.</p><button type="button" class="glassbtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Try again</button></div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><i class="homebar"></i></div></div></div></figure></div>
+</section>
+
+<section class="blk">
+  <h2>The sheets</h2>
+  <p class="lede">Each one rises from its button, at half height on a phone. The camera behind dims, blurs and cannot be pressed. Light and dark.</p>
+  <div class="figs"><figure class="fig two" id="needs-a-look" data-f="needs-a-look"><figcaption><b>Needs a look</b> <code>needs-a-look</code><span>Your numbers rises from its button. What came back with a problem sits on top. OK clears a row.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 97 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"><p class="qline ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>Back online · 3 sent</span></p></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers · 2 need a look"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i><em>2</em></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet half" role="dialog" aria-label="Your numbers"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Your numbers</h3><p class="sh-sub">Souvenir / Giveaways · Once</p></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><section class="look" aria-label="Needs a look"><h4><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Needs a look</h4><ul>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:42 PM · already claimed · #0017 — nothing new was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:44 PM · not a guest of this event — nothing was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+</ul></section><ul class="nlist"><li class="nrow"><div class="nhead"><span class="no">#0089</span><span class="nm"><b>1 guest · 7:46 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0088</span><span class="nm"><b>1 guest · 7:41 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0087</span><span class="nm"><b>1 guest · 7:39 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li></ul></div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone t-dark"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 97 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"><p class="qline ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>Back online · 3 sent</span></p></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers · 2 need a look"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i><em>2</em></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet half" role="dialog" aria-label="Your numbers"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Your numbers</h3><p class="sh-sub">Souvenir / Giveaways · Once</p></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><section class="look" aria-label="Needs a look"><h4><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Needs a look</h4><ul>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:42 PM · already claimed · #0017 — nothing new was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:44 PM · not a guest of this event — nothing was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+</ul></section><ul class="nlist"><li class="nrow"><div class="nhead"><span class="no">#0089</span><span class="nm"><b>1 guest · 7:46 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0088</span><span class="nm"><b>1 guest · 7:41 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0087</span><span class="nm"><b>1 guest · 7:39 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li></ul></div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig two" id="switch-service" data-f="switch-service"><figcaption><b>Switch service</b> <code>switch-service</code><span>The pill at the top opens the shipped service list. Picking one closes the reader and scans for that service.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet" role="dialog" aria-label="Which service you are scanning for"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Which service you are scanning for</h3></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><ul class="menu" role="listbox">
+  <li role="option" aria-selected="true"><span>Souvenir / Giveaways</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></li>
+  <li role="option" aria-selected="false"><span>Photo booth</span></li>
+  <li role="option" aria-selected="false"><span>Photo booth prints</span></li>
+</ul></div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone t-dark"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet" role="dialog" aria-label="Which service you are scanning for"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Which service you are scanning for</h3></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><ul class="menu" role="listbox">
+  <li role="option" aria-selected="true"><span>Souvenir / Giveaways</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></li>
+  <li role="option" aria-selected="false"><span>Photo booth</span></li>
+  <li role="option" aria-selected="false"><span>Photo booth prints</span></li>
+</ul></div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig two" id="numbers" data-f="numbers"><figcaption><b>Your numbers · Ready</b> <code>numbers</code><span>A row opens in place. Ready is the sheet’s one main button.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Photo booth prints</b> · Ordered → Received</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Ordered 12 · Ready 3 · Received 20 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet half" role="dialog" aria-label="Your numbers"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Your numbers</h3><p class="sh-sub">Photo booth prints · Ordered → Received</p></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><ul class="nlist"><li class="nrow open"><div class="nhead"><span class="no">#0038</span><span class="nm"><b>1 guest · 8:05 PM</b><small class="">Ordered</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div><div class="nopen"><p>Ordered 8:05 PM</p><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready</button></div></li><li class="nrow"><div class="nhead"><span class="no">#0037</span><span class="nm"><b>3 guests · 3 prints · 7:41 PM</b><small class="strong">Ready · waiting</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0036</span><span class="nm"><b>2 guests · 2 prints · 7:36 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0035</span><span class="nm"><b>5 guests · 5 prints · 7:30 PM</b><small class="">3 of 5 received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li></ul></div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone t-dark"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Photo booth prints</b> · Ordered → Received</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Ordered 12 · Ready 3 · Received 20 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet half" role="dialog" aria-label="Your numbers"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Your numbers</h3><p class="sh-sub">Photo booth prints · Ordered → Received</p></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><ul class="nlist"><li class="nrow open"><div class="nhead"><span class="no">#0038</span><span class="nm"><b>1 guest · 8:05 PM</b><small class="">Ordered</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div><div class="nopen"><p>Ordered 8:05 PM</p><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready</button></div></li><li class="nrow"><div class="nhead"><span class="no">#0037</span><span class="nm"><b>3 guests · 3 prints · 7:41 PM</b><small class="strong">Ready · waiting</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0036</span><span class="nm"><b>2 guests · 2 prints · 7:36 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0035</span><span class="nm"><b>5 guests · 5 prints · 7:30 PM</b><small class="">3 of 5 received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li></ul></div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig two" id="numbers-offline" data-f="numbers-offline"><figcaption><b>Ready with no signal</b> <code>numbers-offline</code><span>Ready needs Setnayan: it greys and says “Needs internet”, the shipped look.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Photo booth prints</b> · Ordered → Received</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Ordered 12 · Ready 3 · Received 20 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"><p class="qline warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></svg><span>No signal · scans will be saved on this phone</span></p></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet half" role="dialog" aria-label="Your numbers"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Your numbers</h3><p class="sh-sub">Photo booth prints · Ordered → Received</p></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><ul class="nlist"><li class="nrow open"><div class="nhead"><span class="no">#0038</span><span class="nm"><b>1 guest · 8:05 PM</b><small class="">Ordered</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div><div class="nopen"><p>Ordered 8:05 PM</p><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready<span class="niw">· Needs internet</span></button></div></li><li class="nrow"><div class="nhead"><span class="no">#0037</span><span class="nm"><b>3 guests · 3 prints · 7:41 PM</b><small class="strong">Ready · waiting</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0036</span><span class="nm"><b>2 guests · 2 prints · 7:36 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0035</span><span class="nm"><b>5 guests · 5 prints · 7:30 PM</b><small class="">3 of 5 received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li></ul></div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone t-dark"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Photo booth prints</b> · Ordered → Received</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Ordered 12 · Ready 3 · Received 20 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"><p class="qline warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></svg><span>No signal · scans will be saved on this phone</span></p></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet half" role="dialog" aria-label="Your numbers"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Your numbers</h3><p class="sh-sub">Photo booth prints · Ordered → Received</p></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody"><ul class="nlist"><li class="nrow open"><div class="nhead"><span class="no">#0038</span><span class="nm"><b>1 guest · 8:05 PM</b><small class="">Ordered</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div><div class="nopen"><p>Ordered 8:05 PM</p><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready<span class="niw">· Needs internet</span></button></div></li><li class="nrow"><div class="nhead"><span class="no">#0037</span><span class="nm"><b>3 guests · 3 prints · 7:41 PM</b><small class="strong">Ready · waiting</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0036</span><span class="nm"><b>2 guests · 2 prints · 7:36 PM</b><small class="">Received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li><li class="nrow"><div class="nhead"><span class="no">#0035</span><span class="nm"><b>5 guests · 5 prints · 7:30 PM</b><small class="">3 of 5 received</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div></li></ul></div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig two" id="about" data-f="about"><figcaption><b>About the scanner</b> <code>about</code><span>The ⓘ at the top right. Today’s two ⓘ notes (Scanner · QR and NFC) in one sheet, word for word.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone t-light"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet tall" role="dialog" aria-label="About the scanner"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Scanner</h3></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody prose"><p>Each guest you scan gets the next number — the same number shows on the guests’ page. In Once, a guest is counted one time; a second scan says “Already claimed”. In Ordered → Received, the first scan orders, Ready on the number tells the guest it is waiting, and the second scan hands it over. In Unlimited, every scan counts with a new number. In Group session, tap New shot, scan everyone in the photo — they share one number — then Done with the prints; Ready tells each of them, and each pickup scan counts “3 of 5 claimed”. Roaming is the same with no station: New shot, scan the guests in frame, then take the photo. You see the number and the guest’s first name. The mode is set once per service, under Shop › Services.</p><h4>QR and NFC</h4><p class="here"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>NFC is on — a guest can tap their tag instead of showing the QR.</span></p><p>A guest’s NFC tag holds the same link as their QR, so a tap and a scan count the same. Reads tags: the Setnayan app on iPhone and Android, and Chrome on Android. Cannot: Safari or Chrome on an iPhone, and computers. On those, use the QR camera.</p></div><div class="sfoot"><button type="button" class="main">Got it</button></div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone t-dark"><div class="cam"><div class="hdr"><span class="x none"></span><div class="hgroup"><button type="button" class="svc" aria-haspopup="dialog" aria-label="Which service you are scanning for"><i><span class="lbl"><b>Souvenir / Giveaways</b> · Once</span><svg class="i dd" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></i></button></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div>
+      <div class="scan">
+        <div class="swin sweep" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        
+        <p class="scap">Point at the QR on a guest’s invitation or pass</p>
+        
+        <span class="cnt">Claimed 96 of 118</span>
+      </div></div><div class="low">
+      <div class="qrow"></div>
+      <div class="shrow">
+        <button type="button" class="nums" aria-label="Your numbers"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></i></button>
+        <button type="button" class="shutter"><span class="donemark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span></button>
+        <button type="button" class="tag" aria-pressed="false" aria-label="Read a tag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg></i></button>
+      </div>
+      <p class="hint">NFC is on — a guest can tap their tag instead of showing the QR.</p>
+    </div></div><div class="backdrop"></div><div class="sheet tall" role="dialog" aria-label="About the scanner"><div class="sheet-head"><i class="grab"></i><div class="sh-title"><div><h3>Scanner</h3></div><button type="button" class="close" aria-label="Close"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button></div></div><div class="sbody prose"><p>Each guest you scan gets the next number — the same number shows on the guests’ page. In Once, a guest is counted one time; a second scan says “Already claimed”. In Ordered → Received, the first scan orders, Ready on the number tells the guest it is waiting, and the second scan hands it over. In Unlimited, every scan counts with a new number. In Group session, tap New shot, scan everyone in the photo — they share one number — then Done with the prints; Ready tells each of them, and each pickup scan counts “3 of 5 claimed”. Roaming is the same with no station: New shot, scan the guests in frame, then take the photo. You see the number and the guest’s first name. The mode is set once per service, under Shop › Services.</p><h4>QR and NFC</h4><p class="here"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>NFC is on — a guest can tap their tag instead of showing the QR.</span></p><p>A guest’s NFC tag holds the same link as their QR, so a tap and a scan count the same. Reads tags: the Setnayan app on iPhone and Android, and Chrome on Android. Cannot: Safari or Chrome on an iPhone, and computers. On those, use the QR camera.</p></div><div class="sfoot"><button type="button" class="main">Got it</button></div></div><i class="homebar"></i></div></div></div></figure></div>
+</section>
+
+<section class="blk">
+  <h2>The page behind</h2>
+  <p class="lede">The Scanner view of the supplier's Event Hub, with the camera down. It is the way in, and it is not redesigned here.</p>
+  <div class="figs"><figure class="fig two" id="closed" data-f="closed"><figcaption><b>The page behind</b> <code>closed</code><span>Unchanged. Start scanning now opens the camera full screen. Dark keeps the glow on the top block.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone pg t-light"><div class="pgin">
+    <div class="pgtop"><span class="rb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span><span class="ttl">Scanner</span></div>
+    <div class="pgcol">
+      <div class="pick"><span>Souvenir / Giveaways</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="hero"><p class="svcl"><b>Souvenir / Giveaways</b> · Once</p><p class="big">#0089</p><small>last</small><p class="tally">Claimed 97 of 118</p></div>
+      
+      <div class="prow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg><b>Your numbers</b><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+      <p class="nfcl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>NFC is on — a guest can tap their tag instead of showing the QR.</span><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span></p>
+      <div class="fill"></div>
+      <div class="dock"><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Start scanning</button><button type="button" class="second"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg>Read a tag</button></div>
+    </div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone pg t-dark"><div class="pgin">
+    <div class="pgtop"><span class="rb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span><span class="ttl">Scanner</span></div>
+    <div class="pgcol">
+      <div class="pick"><span>Souvenir / Giveaways</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="hero"><p class="svcl"><b>Souvenir / Giveaways</b> · Once</p><p class="big">#0089</p><small>last</small><p class="tally">Claimed 97 of 118</p></div>
+      
+      <div class="prow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg><b>Your numbers</b><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+      <p class="nfcl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>NFC is on — a guest can tap their tag instead of showing the QR.</span><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span></p>
+      <div class="fill"></div>
+      <div class="dock"><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Start scanning</button><button type="button" class="second"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg>Read a tag</button></div>
+    </div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig two" id="closed-notes" data-f="closed-notes"><figcaption><b>The page, after sending</b> <code>closed-notes</code><span>With the camera down, the queue line and Needs a look show on the page, as today.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone pg t-light"><div class="pgin">
+    <div class="pgtop"><span class="rb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span><span class="ttl">Scanner</span></div>
+    <div class="pgcol">
+      <div class="pick"><span>Souvenir / Giveaways</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="hero"><p class="svcl"><b>Souvenir / Giveaways</b> · Once</p><p class="big">#0089</p><small>last</small><p class="tally">Claimed 97 of 118</p></div>
+      <p class="pq ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Back online · 3 sent</p><div class="pnotes"><section class="look" aria-label="Needs a look"><h4><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Needs a look</h4><ul>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:42 PM · already claimed · #0017 — nothing new was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:44 PM · not a guest of this event — nothing was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+</ul></section></div>
+      <div class="prow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg><b>Your numbers</b><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+      <p class="nfcl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>NFC is on — a guest can tap their tag instead of showing the QR.</span><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span></p>
+      <div class="fill"></div>
+      <div class="dock"><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Start scanning</button><button type="button" class="second"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg>Read a tag</button></div>
+    </div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone pg t-dark"><div class="pgin">
+    <div class="pgtop"><span class="rb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span><span class="ttl">Scanner</span></div>
+    <div class="pgcol">
+      <div class="pick"><span>Souvenir / Giveaways</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="hero"><p class="svcl"><b>Souvenir / Giveaways</b> · Once</p><p class="big">#0089</p><small>last</small><p class="tally">Claimed 97 of 118</p></div>
+      <p class="pq ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Back online · 3 sent</p><div class="pnotes"><section class="look" aria-label="Needs a look"><h4><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Needs a look</h4><ul>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:42 PM · already claimed · #0017 — nothing new was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+  <li><span><b>Souvenir / Giveaways</b><small>Scanned at 7:44 PM · not a guest of this event — nothing was recorded.</small></span><button type="button" class="okbtn">OK</button></li>
+</ul></section></div>
+      <div class="prow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg><b>Your numbers</b><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+      <p class="nfcl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>NFC is on — a guest can tap their tag instead of showing the QR.</span><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span></p>
+      <div class="fill"></div>
+      <div class="dock"><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Start scanning</button><button type="button" class="second"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg>Read a tag</button></div>
+    </div></div><i class="homebar"></i></div></div></div></figure></div>
+</section>
+
+<section class="blk">
+  <h2>Group session and Roaming, in the same look</h2>
+  <p class="lede">The 7 Dec drawing stands: its layout, its buttons and its words. These two frames only swap the white square for the camera's window, and move the answer from under the square to the chip at the top.</p>
+  <div class="figs"><figure class="fig two" id="group" data-f="group"><figcaption><b>Group session</b> <code>group</code><span>The 7 Dec station, as approved: camera above, the shot below, Done at the thumb. Only the viewfinder wears the new look.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone t-light split"><div class="cam"><div class="hdr"><button type="button" class="x" aria-label="Close the camera"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button><div class="hgroup"><span class="svc"><i><span class="lbl"><b>Photo booth</b> · Group session</span></i></span></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin hit" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Added</span></p>
+        <p class="scap"></p>
+        
+        <span class="cnt">Shots 41 · Ready 6 · Claimed 88</span>
+      </div></div><div class="panel"><div class="shot"><div class="shot-head"><span class="big">#0107</span><span class="g">3 guests in this shot</span></div>
+  <div class="prints"><span class="l">Prints</span><button type="button" class="step" aria-label="One print fewer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><b>3</b><button type="button" class="step" aria-label="One print more"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+  <div class="dock"><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button></div></div></div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone t-dark split"><div class="cam"><div class="hdr"><button type="button" class="x" aria-label="Close the camera"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i></button><div class="hgroup"><span class="svc"><i><span class="lbl"><b>Photo booth</b> · Group session</span></i></span></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin hit" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Added</span></p>
+        <p class="scap"></p>
+        
+        <span class="cnt">Shots 41 · Ready 6 · Claimed 88</span>
+      </div></div><div class="panel"><div class="shot"><div class="shot-head"><span class="big">#0107</span><span class="g">3 guests in this shot</span></div>
+  <div class="prints"><span class="l">Prints</span><button type="button" class="step" aria-label="One print fewer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><b>3</b><button type="button" class="step" aria-label="One print more"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+  <div class="dock"><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button></div></div></div><i class="homebar"></i></div></div></div></figure>
+<figure class="fig two" id="roaming" data-f="roaming"><figcaption><b>Roaming</b> <code>roaming</code><span>The 7 Dec camera, as approved: the number on the camera, Next group at the thumb, a quiet Finish. No Prints.</span></figcaption><div class="phones"><div class="ph" data-t="light"><span class="tl">Light</span><div class="phone t-light"><div class="cam"><div class="hdr"><button type="button" class="tx">Finish</button><div class="hgroup"><span class="svc"><i><span class="lbl"><b>Photo & video</b> · Roaming</span></i></span></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin hit" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Added</span></p>
+        <p class="scap"></p>
+        
+        
+      </div><div class="over"><div class="ov-row"><span class="big">#0231</span><span class="g">2 guests</span></div><p class="tally">Shots 64 · Ready 8 · Claimed 57</p><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Next group</button></div></div> </div><i class="homebar"></i></div></div><div class="ph" data-t="dark"><span class="tl">Dark</span><div class="phone t-dark"><div class="cam"><div class="hdr"><button type="button" class="tx">Finish</button><div class="hgroup"><span class="svc"><i><span class="lbl"><b>Photo & video</b> · Roaming</span></i></span></div><button type="button" class="x" aria-label="About the scanner"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></i></button></div><div class="vf"><div class="scene"></div><i class="qr"></i>
+      <div class="scan">
+        <div class="swin hit" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        
+        <p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Added</span></p>
+        <p class="scap"></p>
+        
+        
+      </div><div class="over"><div class="ov-row"><span class="big">#0231</span><span class="g">2 guests</span></div><p class="tally">Shots 64 · Ready 8 · Claimed 57</p><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Next group</button></div></div> </div><i class="homebar"></i></div></div></div></figure></div>
+</section>
+
+<section class="blk">
+  <h2>Every answer, in the chip</h2>
+  <p class="lede">The words are the shipped ones (<code>scanAnswerWords</code>), unchanged. The headline goes in the chip. Its second line, when there is one, takes the caption's place under the window. The ✓ is the chip's icon.</p>
+  <div class="tablew"><table><thead><tr><th>Answer</th><th>The chip</th><th>The caption’s line</th></tr></thead><tbody><tr><td><code>claimed</code></td><td><div class="chipbed"><p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>#0042 · Claimed 42 of 118</span></p></div></td><td>— (a host-approved coordinator sees the name: “Ana Reyes”)</td></tr><tr><td><code>ordered</code></td><td><div class="chipbed"><p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Ordered · #0042</span></p></div></td><td>Tap Ready on the number when it’s done — the guest is told.</td></tr><tr><td><code>not_ready</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Not ready yet · #0042</span></p></div></td><td>Tap Ready on the number first, then scan again to hand it over.</td></tr><tr><td><code>received</code></td><td><div class="chipbed"><p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Received · #0042</span></p></div></td><td>Received 21 of 118</td></tr><tr><td><code>served</code></td><td><div class="chipbed"><p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>#0215 · Served 215</span></p></div></td><td>96 guests so far</td></tr><tr><td><code>added (7 Dec)</code></td><td><div class="chipbed"><p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Added</span></p></div></td><td>—</td></tr><tr><td><code>in_session</code></td><td><div class="chipbed"><p class="conf quiet" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>Already in #0107 · 3 guests</span></p></div></td><td>—</td></tr><tr><td><code>picked_up</code></td><td><div class="chipbed"><p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>#0107 · 3 of 5 claimed</span></p></div></td><td>—</td></tr><tr><td><code>no_session</code></td><td><div class="chipbed"><p class="conf quiet" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>No shot open</span></p></div></td><td>Tap New shot before the photo, or wait until their number is Ready.</td></tr><tr><td><code>already</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Already claimed · #0017</span></p></div></td><td>—</td></tr><tr><td><code>already (couple’s desk)</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Already claimed</span></p></div></td><td>Handed out at the couple’s own desk.</td></tr><tr><td><code>already (Ordered → Received)</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Already received · #0017</span></p></div></td><td>—</td></tr><tr><td><code>not_guest</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Not a guest of this event</span></p></div></td><td>Nothing was recorded.</td></tr><tr><td><code>unreadable</code></td><td><div class="chipbed"><p class="conf quiet" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>That code isn’t a guest’s invitation</span></p></div></td><td>Scan the QR on their invitation or pass.</td></tr><tr><td><code>no_signal (could not be kept)</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>No signal</span></p></div></td><td>Nothing was recorded. Scan them again when the signal is back.</td></tr><tr><td><code>kept</code></td><td><div class="chipbed"><p class="conf ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Saved on this phone</span></p></div></td><td>No signal · their number comes when you’re back online · 3 waiting</td></tr><tr><td><code>kept_again</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Already saved on this phone</span></p></div></td><td>They’re waiting to send for this service — nothing new was saved.</td></tr><tr><td><code>refused</code></td><td><div class="chipbed"><p class="conf warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Not recorded</span></p></div></td><td>This service’s scanner is off. Switch it on under Shop › Services.</td></tr></tbody></table></div>
+</section>
+
+<section class="blk">
+  <h2>The queue line</h2>
+  <p class="lede">The shipped words, in the row above Done. Shown only when there is something to say.</p>
+  <div class="tablew"><table><thead><tr><th>When</th><th>The line above Done</th></tr></thead><tbody><tr><td>No signal, nothing saved yet</td><td><div class="chipbed q"><p class="qline warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></svg><span>No signal · scans will be saved on this phone</span></p></div></td></tr><tr><td>No signal, scans saved</td><td><div class="chipbed q"><p class="qline warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></svg><span>No signal · 3 scans saved on this phone</span></p></div></td></tr><tr><td>Signal back, still sending</td><td><div class="chipbed q"><p class="qline warn" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></svg><span>3 scans saved on this phone · sending when Setnayan answers</span></p></div></td></tr><tr><td>All sent</td><td><div class="chipbed q"><p class="qline ok" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>Back online · 3 sent</span></p></div></td></tr></tbody></table></div>
+</section>
+
+<section class="blk">
+  <h2>Buttons that need internet</h2>
+  <p class="lede">A scan works with no signal. Ready, New shot, Done (a shot) and Next group do not: they stay in place, grey, and say so. This is the shipped “Needs internet” look. Left: with signal. Right: without.</p>
+  <div class="nistrip t-light"><span class="tl">Light</span>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready<span class="niw">· Needs internet</span></button></div>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>New shot</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>New shot<span class="niw">· Needs internet</span></button></div>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done<span class="niw">· Needs internet</span></button></div>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Next group</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Next group<span class="niw">· Needs internet</span></button></div></div><div class="nistrip t-dark"><span class="tl">Dark</span>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>Ready<span class="niw">· Needs internet</span></button></div>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>New shot</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>New shot<span class="niw">· Needs internet</span></button></div>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done<span class="niw">· Needs internet</span></button></div>
+  <div><button type="button" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Next group</button><button type="button" class="main ni" aria-disabled="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Next group<span class="niw">· Needs internet</span></button></div></div>
+</section>
+
+<section class="blk">
+  <h2>What changes against today</h2>
+  <div class="tablew"><table>
+    <thead><tr><th></th><th>Today</th><th>This drawing</th></tr></thead>
+    <tbody>
+      <tr><td><b>Shape</b></td><td>A 3:4 video box inside the page. The result, the buttons and the lists sit under it; the page scrolls.</td><td>Full screen. Nothing scrolls. The page stays behind.</td></tr>
+      <tr><td><b>Where to point</b></td><td>No guide on the video.</td><td>The camera's 220 × 220 window, yellow corners, sweeping line. The whole frame is still read; the window is a guide.</td></tr>
+      <tr><td><b>The result</b></td><td>One line of 18 px words under the box.</td><td>A chip that drops in at the top of the viewfinder, and the window answers: a pulse for a good scan, soft warn corners for a refused one.</td></tr>
+      <tr><td><b>The count</b></td><td>Bottom of the video box.</td><td>Bottom right of the viewfinder, in the camera's small mono.</td></tr>
+      <tr><td><b>Service</b></td><td>A dropdown above everything.</td><td>The pill at the top (“Souvenir / Giveaways · Once ▾”). It opens the same list as a sheet. With one service it is not a button and has no ▾.</td></tr>
+      <tr><td><b>No signal</b></td><td>A line above the video box, and a list on the page.</td><td>The line sits in the row above Done. Needs a look sits on top of Your numbers, with a count on its button.</td></tr>
+      <tr><td><b>Way out</b></td><td>A Done button under the box.</td><td>The round Done at the thumb (the camera's own, from tagging).</td></tr>
+      <tr><td><b>Read a tag</b></td><td>A button beside Done. “Stop tags” while it listens. “NFC on” chip on the video.</td><td>The round button on the right. It fills while it listens. “NFC on” shows bottom left.</td></tr>
+      <tr><td><b>No camera</b></td><td>One warn line on the page.</td><td>The same line in the viewfinder, with Try again. Read a tag stays.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="blk">
+  <h2>What it removes</h2>
+  <div class="note"><ul>
+    <li><b>From the 3 Oct approval</b> (<code>supplier_scan_2026-10-03_fable.html</code>, frames C and C′): the 3:4 video box inside the page, its chips on the video, and the result line under it, for Once, Ordered → Received and Unlimited.</li>
+    <li><b>From the 7 Dec approval</b> (Group session and Roaming): the white corner square, and the answer under the square. Everything else of that drawing stays.</li>
+    <li><b>From the page:</b> the two ⓘ notes (“Scanner”, “QR and NFC”) become one sheet. The words are the same.</li>
+    <li><b>No function is removed.</b> The list below says where each one went.</li>
+  </ul></div>
+</section>
+
+<section class="blk">
+  <h2>Where each shipped function lives now</h2>
+  <div class="tablew"><table>
+    <thead><tr><th>Today (<code>supplier-scanner.tsx</code>)</th><th>In this drawing</th><th>Frame</th></tr></thead>
+    <tbody>
+      <tr><td>Service dropdown (<code>PickMenu</code>, 2 or more services)</td><td>The top pill, opening the same list as a sheet</td><td><code>switch-service</code></td></tr>
+      <tr><td>Service · mode title, and the ⓘ “Scanner”</td><td>The top pill, and the ⓘ top right</td><td><code>ready</code> · <code>about</code></td></tr>
+      <tr><td>The queue line (no signal · saved · sending · sent)</td><td>The row above Done; on the page when the camera is down</td><td><code>offline-kept</code> · <code>sent</code> · <code>closed-notes</code></td></tr>
+      <tr><td>Needs a look, with OK on each row</td><td>The top block of Your numbers, a count on its button; on the page when the camera is down</td><td><code>needs-a-look</code> · <code>closed-notes</code></td></tr>
+      <tr><td>The last number and the count (camera down)</td><td>Unchanged, on the page</td><td><code>closed</code></td></tr>
+      <tr><td>The count on the video</td><td>Bottom right of the viewfinder</td><td>every camera frame</td></tr>
+      <tr><td>The one result line, and its tones</td><td>The chip, and the caption's line</td><td><code>claimed</code> … <code>kept-again</code></td></tr>
+      <tr><td>The shimmer while it checks</td><td>The chip's own shape, grey</td><td><code>checking</code></td></tr>
+      <tr><td>The camera error line</td><td>In the viewfinder, with Try again</td><td><code>no-camera</code></td></tr>
+      <tr><td>The tag reader's failure lines (<code>nfcReadFailureCopy</code>)</td><td>The caption's line under the window, until the next scan</td><td>not drawn alone</td></tr>
+      <tr><td>Start scanning</td><td>Unchanged, on the page. It opens the camera full screen</td><td><code>closed</code></td></tr>
+      <tr><td>Done (close the camera and the reader)</td><td>The round Done at the thumb</td><td>every camera frame</td></tr>
+      <tr><td>Read a tag · Stop tags · “NFC on”</td><td>The round button on the right; also on the page, as today</td><td><code>nfc-on</code> · <code>no-nfc</code></td></tr>
+      <tr><td>Your numbers, and Ready on a number</td><td>The square button on the left, as a sheet; also on the page, as today</td><td><code>numbers</code> · <code>numbers-offline</code></td></tr>
+      <tr><td>The NFC line, and the ⓘ “QR and NFC”</td><td>The line under Done; the device table in the ⓘ sheet</td><td><code>ready</code> · <code>no-nfc</code> · <code>about</code></td></tr>
+      <tr><td>New shot · Prints · Done · Next group · Finish</td><td>As approved on 7 Dec</td><td><code>group</code> · <code>roaming</code></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><ul>
+    <li><b>Could not fit:</b> nothing. One thing is thinner than today: in Group session and Roaming, Your numbers and Read a tag stay on the page behind the camera, as the 7 Dec drawing left them. They are not on those two cameras.</li>
+    <li><b>Not offered today, so not drawn:</b> typing a guest's code by hand. With no camera, a phone that also cannot read tags has no other way to scan. See the questions below.</li>
+  </ul></div>
+</section>
+
+<section class="blk">
+  <h2>Where it departs from the camera drawing</h2>
+  <p class="lede">Against <code>papic_challenges_fun_2026-12-05_fable.html</code> (v13) and the shipped <code>.pc-scan</code> styles. The window, the corners, the sweep, the drop-in, the count and the round Done are reused as they are.</p>
+  <div class="note"><ul>
+    <li><b>The chip is one step larger:</b> 15 px bold in a 40 px pill (the camera's is 13 px in 32). It is the screen's one key fact and is read at arm's length. It may wrap to two lines at 320 px.</li>
+    <li><b>The chip has three tones.</b> The camera only confirms. Here: ok (green tick), warn (soft warn words and corners, no pulse), quiet (cream).</li>
+    <li><b>The caption is one line.</b> No bold title and no small photo beside it: the top pill already names the service.</li>
+    <li><b>The row above Done</b> is where the camera keeps PHOTO · SNIPPET. Here it holds the queue line, and is empty when there is nothing to say (the camera empties it too while tagging).</li>
+    <li><b>Left of Done</b> is Your numbers (the camera has the last shot there, opening My shots). <b>Right of Done</b> is Read a tag (the camera has Flip).</li>
+    <li><b>No × at the top left.</b> Done is the one way out. Group session keeps its × and Roaming its Finish, as approved on 7 Dec.</li>
+    <li><b>No zoom pills and no shutter.</b> The scanner has neither today.</li>
+    <li><b>The sheets wear the supplier look</b> (blue in light, navy and gold in dark), not the couple's colours.</li>
+  </ul></div>
+</section>
+
+<section class="blk">
+  <h2>Motion</h2>
+  <div class="note"><ul>
+    <li><b>The camera opens:</b> full screen rise (<code>RiseScreen</code>), Move 320, Settle. The window scales in from 1.14, Move 320, Spring.</li>
+    <li><b>A good scan:</b> the window pulses once from 0.93 (Move 320, Spring) and the chip drops in from 24 px above (Move 320, Spring).</li>
+    <li><b>A refused scan:</b> the chip drops in the same way; the corners change colour in Quick 200. Nothing shakes.</li>
+    <li><b>The sweep line:</b> the one loop, Sheen 1.4 s, Settle, back and forth. Transform only.</li>
+    <li><b>Checking:</b> the grey chip waits 150 ms before it shows, and stays at least 400 ms once shown.</li>
+    <li><b>Sheets:</b> the house Sheet: rise in Move 320, Spring; the backdrop fades in Quick 200.</li>
+    <li><b>Presses:</b> scale 0.92 on the round buttons in Tap 100, back in Release 280. Controls do not dance.</li>
+    <li><b>Reduced motion:</b> the sweep, the pulse and the drop-in stop; the chip simply appears.</li>
+  </ul></div>
+</section>
+
+<section class="blk">
+  <h2>For the owner: two function questions</h2>
+  <div class="note q">
+    <h3>1 · With no camera, should a supplier be able to type a guest's code?</h3>
+    <p>Today there is no typing. If the camera is blocked and the phone cannot read tags, the supplier cannot scan at all until the camera is allowed. Typing would be a new function. This drawing does not add it.</p>
+  </div>
+  <div class="note q">
+    <h3>2 · Should a scan give a short buzz or a beep?</h3>
+    <p>You asked for the scanner to “perform”. A buzz on a good scan and a different one on a refused scan would let a supplier keep their eyes on the queue of guests. It is new, so it is not in this drawing.</p>
+  </div>
+</section>
+
+<section class="blk">
+  <h2>Look calls made here (say if any is wrong)</h2>
+  <div class="note"><ul>
+    <li><b>The chip stays</b> until the next scan or Done, as today's result line does. It does not time out.</li>
+    <li><b>Done is the only exit</b> for Once, Ordered → Received and Unlimited. The back gesture closes the camera too.</li>
+    <li><b>Needs a look lives in Your numbers</b>, not in a sheet of its own: one button, one sheet. Its rows name their service, because they can come from any service at this event.</li>
+    <li><b>New words: two.</b> The caption “Point at the QR on a guest's invitation or pass”, and “Try again” on the no-camera frame. Every other word on these screens is shipped.</li>
+    <li><b>The camera's chrome stays warm</b> (the Papic camera's ink and cream) inside the blue supplier area, so the two cameras are one family.</li>
+    <li><b>Dark:</b> the glow sits on each sheet's head and on the page's top card. The camera has none.</li>
+  </ul></div>
+</section>
+
+<section class="blk">
+  <h2>For the builder, after the OK</h2>
+  <div class="note"><ul>
+    <li><b>Change, do not copy:</b> <code>apps/web/app/vendor-dashboard/on-the-day/live/[eventId]/_components/supplier-scan/supplier-scanner.tsx</code>. The open state rises full screen (<code>RiseScreen</code>); the closed state stays the page.</li>
+    <li><b>One scanner look, one source:</b> reuse <code>.pc-scan</code> · <code>.pc-swin</code> · <code>.pc-sconf</code> · <code>.pc-scap</code> · <code>.pc-scnt</code> and the <code>--color-cam-*</code> tokens from <code>apps/web/app/papic/guest/_components/papic-challenges.css</code>. Move the scanner block to a shared place both cameras import; do not paste a second copy.</li>
+    <li><b>Words:</b> <code>scanAnswerWords</code>, <code>tallyWords</code>, <code>nfcLine</code>, <code>NFC_DEVICE_TABLE</code>, <code>NO_CAMERA_ACCESS</code>, <code>nfcReadFailureCopy</code> in <code>apps/web/lib/</code>, unchanged. The chip draws the ✓ as its icon and drops the leading “✓ ” from the title.</li>
+    <li><b>Pieces:</b> the house <code>Sheet</code> for the three sheets, <code>PickMenu</code> for the service list, <code>ActionButton</code> for Ready, <code>Sk</code> for the checking chip, the shipped “Needs internet” marks (<code>data-needs-internet</code>).</li>
+    <li><b>Keep the hooks the guard reads:</b> <code>data-supplier-scan-queue</code>, <code>data-supplier-scan-notes</code>, <code>data-supplier-scan-answer</code>, <code>data-supplier-scan-nfc-line</code> (<code>the-supplier-scanner-keeps-scans-offline.test.ts</code>), and the dev lab frames at <code>/dev/supplier-lab?s=event-hub&amp;view=scanner</code>.</li>
+    <li><b>Build order:</b> the 7 Dec Group session and Roaming build is not done yet. Build both drawings together, or this one first for the three one-guest modes.</li>
+    <li><b>No new table, column or server action.</b> “Try again” calls the camera's own <code>start</code>.</li>
+  </ul></div>
+</section>
+
+<section class="blk">
+  <h2>Proof, and what is not checked</h2>
+  <div class="note"><ul>
+    <li><b>Checked:</b> every frame opened in a browser at 375 px, and the camera at 320 px; sheets and the page in light and dark.</li>
+    <li><b>Not checked:</b> on a real phone. The viewfinder here is a painted stand-in, not a live camera.</li>
+    <li><b>Not drawn: very short phones.</b> Where the viewfinder is under about 400 px tall (a 568 px phone), the window needs to shrink to 180 px so the chip and the caption never cover it. The builder checks this at 320 × 568.</li>
+    <li><b>“Now” is redrawn</b> from the shipped code, not a screenshot: no dev server was run for this drawing.</li>
+    <li><b>Read from:</b> platform <code>origin/main</code> at <code>bd9af9dd89</code>; the camera drawing <code>prototypes/papic_challenges_fun_2026-12-05_fable.html</code> (v13).</li>
+  </ul></div>
+</section>
+</div>
+<script>
+/* Optional. The drawing reads fully with no script; this only shows one frame alone for proofs:
+   ?f=<frame>&theme=light|dark&w=<px>&h=<px> */
+(function(){
+  var q=new URLSearchParams(location.search),f=q.get('f');
+  if(!f)return;
+  var fig=document.querySelector('[data-f="'+f+'"]');
+  if(!fig)return;
+  var phs=fig.querySelectorAll('.ph'),leaf=phs[0],t=q.get('theme');
+  for(var i=0;i<phs.length;i++){if(phs[i].getAttribute('data-t')===t)leaf=phs[i];}
+  if(q.get('side')==='now')leaf=phs[0];
+  if(q.get('side')==='proposed')leaf=phs[phs.length-1];
+  leaf.classList.add('keep','leaf');
+  for(var el=leaf.parentElement;el&&!el.classList.contains('wrap');el=el.parentElement)el.classList.add('keep');
+  if(q.get('w'))document.body.style.setProperty('--solo-w',q.get('w')+'px');
+  if(q.get('h'))document.body.style.setProperty('--solo-h',q.get('h')+'px');
+  document.body.classList.add('solo');
+})();
+
+</script>
+</body>
+</html>

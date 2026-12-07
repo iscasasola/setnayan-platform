@@ -29,6 +29,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { formatCount } from '@/lib/format-number';
 import { FirstRunStepLine } from '@/app/_components/first-run-step-line';
+import { FirstRunResumeStrip } from '@/app/_components/first-run-resume-strip';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { Check, ImagePlus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -69,7 +70,7 @@ export function SetupFrame({
    * 🧭 THE GUIDED FIRST LOGIN (drawing `guided_first_login_2026-12-07` § Steps 3–5): the run's "Step N of 9" and bar
    * replace "n of N", the card's one line moves into its ⓘ, and "You can change this anytime" is cut (K4.7).
    */
-  run?: { step: number; total: number } | null;
+  run?: { step: number; total: number; pickup?: string | null } | null;
   skin: SetupView['skin'];
   n: number;
   total: number;
@@ -85,6 +86,7 @@ export function SetupFrame({
   const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div data-setup-card={dataCard} data-skin={skin}>
+      {run?.pickup ? <FirstRunResumeStrip where={run.pickup} /> : null}
       {run ? (
         <FirstRunStepLine step={run.step} total={run.total} />
       ) : (

@@ -70,6 +70,8 @@ export type FirstRunResume = {
 export const FIRST_RUN_PICKER_PATH = '/dashboard/create-event';
 export const FIRST_RUN_WEDDING_PATH = '/onboarding/wedding';
 export const FIRST_RUN_YOU_PATH = '/signup/you';
+/** The query a resumed sign-in lands with: the page draws "Pick up where you left off" (`FirstRunResumeStrip`). */
+export const FIRST_RUN_RESUME_PARAM = 'pickup';
 
 const SCREEN_WORDS: Record<string, string> = { w_names: 'names', date: 'date', w_area: 'area', account: 'save' };
 

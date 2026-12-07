@@ -88,7 +88,7 @@ type Props = {
   n: number;
   total: number;
   /** 🧭 The guided first login's place: "Step N of 9" in place of "n of N" (`SetupFrame`'s `run`). */
-  run?: { step: number; total: number } | null;
+  run?: { step: number; total: number; pickup?: string | null } | null;
   /** Faiths the admin has switched on (`wedding_type_launch_status`); null = read failed. */
   activeFaiths: string[] | null;
   budgetBands: readonly BudgetBand[];

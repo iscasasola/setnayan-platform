@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
+import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
 import { stampLastLogin } from '@/lib/login-activity';
 import { rateLimit } from '@/lib/rate-limit';
 import { sendPasswordRecoveryLink, sendSignInLink } from '@/lib/password-recovery-link';
@@ -177,14 +178,22 @@ async function exchangeCredentials(formData: FormData): Promise<
   // 🏠 22 Nov 2026 — a sign-in that named nowhere of its own opens the person's profile page, Home; a supplier's on
   // Shop. The account type is read only for that case (a named `next` is honoured as given and never needs it).
   let accountType: string | null = null;
+  let userId: string | null = null;
   if (rawNext === '/') {
     const { data: auth } = await supabase.auth.getUser();
-    if (auth.user?.id) {
-      const { data: row } = await supabase.from('users').select('account_type').eq('user_id', auth.user.id).maybeSingle();
+    userId = auth.user?.id ?? null;
+    if (userId) {
+      const { data: row } = await supabase.from('users').select('account_type').eq('user_id', userId).maybeSingle();
       accountType = (row?.account_type as string | null | undefined) ?? null;
     }
   }
-  const destination = signInDestination(rawNext, accountType);
+  let destination = signInDestination(rawNext, accountType);
+  // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the account's own step record,
+  // so another device resumes too (drawing `guided_first_login_2026-12-07` § Resume). Only for a sign-in that named
+  // nowhere: a real `next` is honoured as given.
+  if (rawNext === '/' && accountType === 'customer' && userId) {
+    destination = await firstRunResumeLanding(supabase, userId, destination);
+  }
 
   return { ok: true, destination };
 }

@@ -5,6 +5,7 @@ import { recordSignupSource } from '@/lib/signup-source.server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
+import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
 import { stampLastLogin } from '@/lib/login-activity';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
@@ -230,6 +231,9 @@ export async function GET(request: NextRequest) {
       // (owner 22 Nov 2026, "start on their profile page"; W1-B25 kept a supplier off the Events board). `fallbackNext`
       // above could not know the account type; this is the same one rule with it.
       if (rawNext === '/') landing = landingForAccount(rawNext, accountType);
+      // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the same one rule as the
+      // password door (`firstRunResumeLanding`). A brand-new account still meets the You card below first.
+      if (rawNext === '/' && accountType === 'customer') landing = await firstRunResumeLanding(supabase, userId, landing);
       if (
         accountType === 'customer' &&
         !isEventConnectNext(fallbackNext) &&

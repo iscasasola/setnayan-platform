@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-type SearchParams = Promise<{ next?: string; error?: string }>;
+type SearchParams = Promise<{ next?: string; error?: string; pickup?: string }>;
 
 export default async function YouPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
@@ -94,6 +94,7 @@ export default async function YouPage({ searchParams }: { searchParams: SearchPa
       errorMessage={errorMessage}
       me={me}
       recordSteps
+      pickup={params.pickup === '1'}
     />
   );
 }

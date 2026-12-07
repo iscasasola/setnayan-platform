@@ -115,8 +115,9 @@ test('3 · the welcome shows once, and is not one of the steps', () => {
   assert.equal(welcome[0]!.anchor, 'home-today', 'the welcome does not ring Today\'s list');
   assert.match(welcome[0]!.title, /\{name\}/);
   const i = steps.indexOf(welcome[0]!);
-  assert.equal(steps[i + 1]!.title, 'Start here, every time', 'the shipped step does not follow the welcome');
-  assert.equal(spotlightSteps(steps, true).length, steps.length, 'the first run skips the welcome');
+  // 🧭 The guided first login (7 Dec 2026): after the welcome the first run walks the setup rows (Step 6 of 9).
+  assert.equal(steps[i + 1]!.title, 'The rest of your setup', 'the run\'s setup step does not follow the welcome');
+  assert.ok(spotlightSteps(steps, true).includes(welcome[0]!), 'the first run skips the welcome');
   assert.equal(spotlightSteps(steps, false).filter((s) => s.welcome).length, 0, 'a replay shows the welcome again');
   const mount = read('app/_components/spotlight-mount.tsx');
   assert.match(mount, /steps=\{spotlightSteps\(script\.steps, run\.record\)\}/, 'the mount does not drop the welcome on a replay');
@@ -124,7 +125,7 @@ test('3 · the welcome shows once, and is not one of the steps', () => {
   assert.match(mount, /if \(!seen(?: && [^{]+)?\)\s*(?:\{[\s\S]{0,240}?)?setRun\(\{ record: true,/, 'the first run is no longer the recorded one');
   const engine = read('app/_components/spotlight-tour.tsx');
   // Counted by `spotlightCount` since 2026-10-22 (a dropped step is not a step either) — which skips the welcome.
-  assert.match(engine, /const \{ n: shownN, of: counted \} = spotlightCount\(steps, i, dropped\);/, 'the engine no longer counts "Step N of M" with spotlightCount');
+  assert.match(engine, /const \{ n: rawN, of: rawOf \} = spotlightCount\(steps, i, dropped\);/, 'the engine no longer counts "Step N of M" with spotlightCount');
   assert.equal(spotlightCount(steps, steps.length - 1, new Set()).of, steps.filter((s) => !s.welcome).length, 'the welcome is counted in "Step N of M"');
   assert.match(engine, /step\.welcome \? 'Welcome' : `Step \$\{formatCount\(shownN\)\} of \$\{formatCount\(counted\)\}`/);
   assert.match(engine, /<Wordmark size=\{18\}/, 'the welcome does not carry the larger mark');

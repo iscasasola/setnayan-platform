@@ -1139,6 +1139,7 @@ const ANALYZING_STAGES = [
 export function OnboardingShell({
   authed,
   resume,
+  pickup = false,
   activeFaiths = null,
   religionDefault = null,
   pricing,
@@ -1162,6 +1163,9 @@ export function OnboardingShell({
   dateExempt?: boolean;
   authed: boolean;
   resume: boolean;
+  /** 🧭 A sign-in landed here to resume the guided first login (`?pickup=1`, the account's own step record): the
+   *  screen it opens on says "Pick up where you left off" (drawing § Resume). */
+  pickup?: boolean;
   /** Date-anchor model: the user's profile religion (already validated against
    *  activeFaiths by the page). Pre-selects the faith when they choose a
    *  Religious wedding; null = no pre-select. Never overrides a resumed draft. */
@@ -1557,7 +1561,16 @@ export function OnboardingShell({
   // 🧭 THE GUIDED FIRST LOGIN (DECISION_LOG 2026-12-07): on the approved flow the three questions are Steps 3–5 of
   // the run's 9 (`lib/first-run-path.ts`) — one count, never "n of N" beside it.
   const runStep = approvedFlow ? weddingRunStep(activeId) : null;
-  const runPlace = runStep === null ? null : { step: runStep, total: WEDDING_RUN_TOTAL };
+  // 🧭 Resume (drawing § Resume): the screen a resumed sign-in opens on carries the strip, with what they already gave.
+  const [pickupAt, setPickupAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (pickup && hydrated && pickupAt === null) setPickupAt(state.step);
+  }, [pickup, hydrated, pickupAt, state.step]);
+  const pickupWhere =
+    pickupAt !== null && pickupAt === state.step
+      ? ['Wedding', joinCoupleNames(state.brideFirstName, state.groomFirstName)].filter(Boolean).join(' · ')
+      : null;
+  const runPlace = runStep === null ? null : { step: runStep, total: WEDDING_RUN_TOTAL, pickup: pickupWhere };
 
   /* PR-4 refine queues — pure derivations of state.picks (the basics in canonical BASIC
      order, the extras in flat-taxonomy order; each filtered to picked ∩ has-a-REFINEMENTS-

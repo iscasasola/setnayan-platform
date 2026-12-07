@@ -21,6 +21,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { FirstRunBrand } from '@/app/_components/first-run-brand';
 import { FirstRunOnPress, FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 import { FirstRunStepLine } from '@/app/_components/first-run-step-line';
+import { FirstRunResumeStrip } from '@/app/_components/first-run-resume-strip';
 import { firstRunStepNumber, WEDDING_RUN_TOTAL } from '@/lib/first-run-path';
 import { DisplayNameField } from './display-name-field';
 import { FormRows } from '@/app/_components/form-row';
@@ -38,6 +39,7 @@ export function YouCard({
   errorMessage,
   me,
   recordSteps = false,
+  pickup = false,
 }: {
   /** `saveYou` on the page; the lab's plain address (a GET back to itself) so a lab press saves nothing. */
   action: string | ((formData: FormData) => void | Promise<void>);
@@ -46,6 +48,8 @@ export function YouCard({
   me: YouCardMe;
   /** 👣 The page records the first-run steps (`lib/first-run-steps.ts`); the lab never does. */
   recordSteps?: boolean;
+  /** 🧭 A resumed sign-in landed here (`?pickup=1`): "Pick up where you left off" above the step line. */
+  pickup?: boolean;
 }) {
   const displayName = me.display_name ?? '';
 
@@ -55,6 +59,7 @@ export function YouCard({
         <div className="hr-ov-card sn-signin-terra" style={{ maxWidth: 460 }}>
           <FirstRunBrand className="hr-si-brand" />
           <FirstRunStepSeen step="you_card_seen" when={recordSteps} />
+          {pickup ? <FirstRunResumeStrip where="Your name" /> : null}
           {/* Before a type is picked the run is counted as a wedding's (`firstRunTotal(null)`). */}
           <FirstRunStepLine step={firstRunStepNumber({ at: 'you' })} total={WEDDING_RUN_TOTAL} />
           <h1 className="hr-ov-title">How should we call you?</h1>

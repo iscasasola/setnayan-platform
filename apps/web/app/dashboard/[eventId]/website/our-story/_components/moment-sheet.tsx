@@ -84,13 +84,13 @@ export function MomentSheet({
   triggerClassName,
   opensFor,
   run = false,
-  triggerTour,
+  tour,
 }: {
   /** 🧭 The guided first login's Love Story (`?run=1`): When + the two voices, the rest under "More details", and a
       new moment starts as "How we met" (drawing § Steps 8–9). */
   run?: boolean;
   /** The spotlight anchor on the trigger (`story-add`, the run's step 8). */
-  triggerTour?: string;
+  tour?: string;
   /** Throws = the moment was NOT kept; its message says why (the Maker's instant scrapbook, `love-story-live.tsx`). */
   action: (formData: FormData) => void | Promise<void>;
   /** The whole list, for the live "Will sit in". */
@@ -602,7 +602,7 @@ export function MomentSheet({
         type="button"
         aria-expanded={inMaker ? open : undefined}
         className={triggerClassName}
-        data-tour={triggerTour}
+        data-tour={tour}
         onClick={
           inMaker && open
             ? () => setOpen(false)

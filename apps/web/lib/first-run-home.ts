@@ -41,10 +41,6 @@ export type FirstRunHomeRead =
 /** A guided-plan step's state as Home's guide read it (`readHomeGuide`); null = not read / not for this viewer. */
 export type FirstRunGuideStates = { hero: 'done' | 'left' | 'check' | null; theme: 'done' | 'left' | 'check' | null } | null;
 
-/** The tour anchors the rows carry (`lib/tours.ts` host_spotlight_v1, steps 6 and 7). */
-export const FIRST_RUN_SETUP_ANCHOR = 'home-setup';
-export const FIRST_RUN_LOVE_STORY_ANCHOR = 'home-love-story';
-
 /** The Love Story page; in the run, its standalone page (the Maker would pause the run's stops). */
 export function loveStoryRowHref(eventId: string, runOn: boolean): string {
   return `/dashboard/${eventId}/website/our-story${runOn ? '?run=1' : ''}`;
@@ -67,7 +63,8 @@ export function firstRunHomeRows(i: {
   const rows: EventTodayAsk[] = [];
   const setup = (r: Omit<EventTodayAsk, 'tour' | 'href'> & { href: string; verb: string }): EventTodayAsk => {
     const { verb, ...row } = r;
-    return { ...row, tour: FIRST_RUN_SETUP_ANCHOR, door: { label: verb, href: r.href } };
+    // The tour anchors (`lib/tours.ts` host_spotlight_v1, steps 6 and 7) — drawn by `EventTodayRowItem` as data-tour.
+    return { ...row, tour: 'home-setup', door: { label: verb, href: r.href } };
   };
 
   if (!read.loveStoryKept) {
@@ -78,7 +75,7 @@ export function firstRunHomeRows(i: {
       icon: 'hub',
       href: loveStoryRowHref(e, read.runOn),
       page: 'Love Story',
-      tour: FIRST_RUN_LOVE_STORY_ANCHOR,
+      tour: 'home-love-story',
       jump: true,
       pin: true,
     });

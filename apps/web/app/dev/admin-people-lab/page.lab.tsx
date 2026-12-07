@@ -83,7 +83,12 @@ function Person({ fail }: { fail: boolean }) {
         }
       />
       <div className="mt-3">
-        <RecordFacts items={[['Account lifecycle', <span key="l">Signed up → Onboarded → First event → <b>First purchase</b> → <span className="text-ink/45">Active</span></span>]]} />
+        <RecordFacts
+          items={[
+            ['Account lifecycle', <span key="l">Signed up → Onboarded → First event → <b>First purchase</b> → <span className="text-ink/45">Active</span></span>],
+            ['Reached', <span key="r" data-testid="first-run-reached">{fail ? 'Couldn’t read' : 'Setup screen · wedding.date · Dec 7, 2026'}</span>],
+          ]}
+        />
       </div>
       <RecordFolds>
         <RecordFold title="Profile" summary="customer · onboarding completed" defaultOpen>

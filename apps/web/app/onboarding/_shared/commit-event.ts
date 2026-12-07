@@ -32,6 +32,7 @@ import {
 } from '@/lib/honoree-dependent-link';
 import type { GenericOnboardingPayload, GenericCommitResult } from '@/lib/onboarding/types';
 import { accountMayNotCreateEvents } from '@/lib/vendor-event-creation';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 export async function commitOnboardingEvent(
   payload: GenericOnboardingPayload,
@@ -243,6 +244,8 @@ export async function commitOnboardingEvent(
     console.error('[commitOnboardingEvent] event_members INSERT failed:', memberError.message);
     return { ok: false, error: memberError.message };
   }
+  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
+  recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: payload.eventType });
 
   // ── what the couple picked on the Papic services step (owner 2026-08-11) ──
   // LAST, and deliberately so: the event, its ownership row and BOTH free

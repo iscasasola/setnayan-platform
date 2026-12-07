@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import { redirect } from 'next/navigation';
 import { Plus, Receipt } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
@@ -74,7 +75,7 @@ export default async function CoupleOrdersPage({ params, searchParams }: Props) 
         actions={
           storeShell ? undefined : (
             <Link
-              href={`/dashboard/${eventId}/orders/new`}
+              href={routes.dashboard.eventServices(eventId)}
               className="button-primary inline-flex items-center gap-2"
             >
               <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />

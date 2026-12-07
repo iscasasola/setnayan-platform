@@ -3,7 +3,7 @@
  * a person can actually land.
  *
  * ── WHY THIS EXISTS ─────────────────────────────────────────────────────────
- * The ⌘K palette searches `ADMIN_NAV_GROUPS` — a hand-curated menu. Its own
+ * The ⌘K palette searches the live menu (`ADMIN_MERGED_PAGES`, lib/admin/admin-pages.ts; the legacy `ADMIN_NAV_GROUPS` retired 6 Dec 2026). Its own
  * docblock says it "indexes all 108 admin surfaces"; it indexes the menu, and
  * the menu is smaller than the tree. A page that nobody added to a menu is
  * reachable only by knowing its URL, which is the same as unreachable.
@@ -163,7 +163,8 @@ export function scanAdminRoutes(adminRoot: string, navGroupsFile?: string): Admi
   let menuSource = '';
   try {
     menuSource = stripComments(
-      readFileSync(navGroupsFile ?? join(adminRoot, '_components/admin-nav-groups.tsx'), 'utf8'),
+      // The live menu (6 Dec 2026): the legacy shadow list `_components/admin-nav-groups.tsx` retired.
+      readFileSync(navGroupsFile ?? join(adminRoot, '../../lib/admin/admin-pages.ts'), 'utf8'),
     );
   } catch {
     /* no menu file — treat nothing as mentioned */

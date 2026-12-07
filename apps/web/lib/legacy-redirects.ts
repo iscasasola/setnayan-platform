@@ -57,7 +57,7 @@ const EVENT_SCOPED: readonly (readonly [from: string, to: string])[] = [
   ['design', MORE_MENU],
   ['today', ''], //                           retired 2026-06-03 → the event hub
   ['studio/animated-monogram', 'monogram'], // retired 2026-06-25
-  ['website/launch', 'website/editor'], //    retired 2026-07-25
+  ['website/launch', 'launch'], //            retired 2026-07-25; straight to the Maker (website/editor forwards there)
   // 🧭 The full-page More Services (owner 2026-10-02, tracker d1: "remove the
   // old page — the More menu is the one place; old links forward"). `/suite`
   // was the page; `/studio` was its predecessor and had redirected to it.
@@ -74,8 +74,24 @@ const EVENT_SCOPED: readonly (readonly [from: string, to: string])[] = [
   // 📖 The Editorial PRO buy page (no door since 2026-07-22, when it became bundle-only). Owner 2026-09-25 E4: *"fix the
   // 'Editorial PRO' copy"*; 2026-11-20: Post Event became the event's Story, made in the Story Maker. Old links land there.
   ['studio/editorial-pro', 'story'],
-  // (`details/change` is a real page again, 2026-10-02 — Event settings save
-  // live, so they cannot sit in the Maker. Its redirect from #6280 is gone.)
+  // 📋 B4 · ONE LIST (6 Dec 2026, consolidation audit § 0 item 4): the event pages whose `page.tsx` only forwarded.
+  // Each was a deployed route against Vercel's cap; each lands where its stub sent it, in one hop. The folders that
+  // still hold live parts (website/*, seating/lab/_components, setnayan-ai/_components, colors' actions) keep them.
+  ['checklist', 'schedule?view=preparation&filter=todo'], // planningTodoHref (lib/checklist-anchor.ts)
+  ['details/change', 'details/field/area'],
+  ['more', ''],
+  ['orders/new', 'studio/website-pro'], //                  routes.dashboard.eventServices
+  ['plan3d', 'guests?gview=seats&seat=3d'], //               guestsViewHref(…, 'seats', { seat: '3d' })
+  ['seating/lab', 'guests?gview=seats&seat=3d'],
+  ['studio/papic/crew/print', 'studio/papic/crew/poster'],
+  ['studio/setnayan-ai', 'studio/website-pro?add=ai'], //    routes.dashboard.eventServices(…, 'ai')
+  ['website', 'launch'],
+  ['website/editorial', 'story'],
+  ['website/colors', 'launch?open=colors'],
+  ['website/special-message', 'launch?open=special-message'],
+  ['website/what-to-bring', 'launch?open=what-to-bring'],
+  // (`details/change` was a real page again 2026-10-02; it has since become a one-line forward to
+  // `details/field/area`, so it is a row above.)
 ];
 
 /**
@@ -118,6 +134,17 @@ const FIXED: readonly (readonly [from: string, to: string])[] = [
   // ⏳ The pre-launch waitlist ("We're live, no waitlist"), reachable only from the sitemap — owner 2026-12-06 (consolidation
   // audit § 2.7): it forwards to the start of planning, and its sitemap row is gone.
   ['/waitlist', '/start'],
+  // 🧮 The pricing questionnaire (25 Oct) — owner 2026-12-06, verbatim: "remove pricing quiz". /pricing alone shows the
+  // plans, each with its PlanBuyCta door.
+  ['/pricing/plan', '/pricing'],
+  // 📋 B4 · ONE LIST (6 Dec 2026): stub pages that only forwarded, and the `next.config.ts` rules whose target carries a
+  // query of its own (these never read the visitor's).
+  ['/patiktok', '/features'], //  a retired product's old address (owner 20 Nov); the word stays reserved (DB half)
+  ['/api/v1', '/dashboard'], //   no public API in V1 (25 Nov); its route handlers stay
+  ['/dashboard/api-keys', '/dashboard'],
+  ['/dashboard/year', '/dashboard?seg=events#worth-planning'],
+  ['/weddings', '/?discover=1'], // the retired stories hub's older address → Discover's own door
+  ['/storytellers', '/creators'],
 ];
 
 /**
@@ -140,7 +167,35 @@ const KEEPS_QUERY: ReadonlyMap<string, string> = new Map([
   // still lands where it was going. Held by `lib/legacy-redirects.test.ts`.
   ['/signin', '/login'],
   ['/sign-in', '/login'],
+  // 📋 B4 · ONE LIST (6 Dec 2026): the former `next.config.ts` redirects() rules. A config rule passes the visitor's
+  // query through, so these keep it too — an ad's `?utm_…` still arrives. Each was a route against the cap.
+  ['/help/papic-pool-vs-papic-one', '/help/papic-giving-a-camera-its-own-shots'],
+  ['/help/how-to-prepare-bank-account-proof', '/help/how-are-vendors-verified'],
+  ['/help/verified-filipino-wedding-vendors-no-commission', '/help/verified-filipino-wedding-suppliers'],
+  ['/help/sign-up-as-vendor', '/help/sign-up-as-supplier'],
+  ['/help/track-vendor', '/help/track-supplier'],
+  ['/help/start-thread-with-vendor', '/help/start-thread-with-supplier'],
+  ['/monogram', '/palogo'],
+  ['/how-it-works', '/features'],
+  ['/tl/how-it-works', '/tl/features'],
+  ['/why-setnayan', '/features'],
+  ['/for-vendors', '/for-suppliers'],
+  ['/vendors', '/for-suppliers'],
+  ['/vendor-dashboard/portfolio', '/vendor-dashboard/collections'],
 ]);
+
+/**
+ * 📋 B4 · PATTERN ROWS (6 Dec 2026). The old addresses with a segment of their own, each to its one target:
+ *   · `/weddings/<slug>` — retired stories → Discover's door (was `next.config`);
+ *   · `/dashboard/<id>/studio/live-studio-roam[/…]` → `…/live-studio-control[/…]`, the rename (was `next.config`).
+ * ⚠ `/pakanta` and `/site-editor/*` stay stub PAGES on purpose: their folder is what keeps the word reserved for event
+ * and shop addresses (`ROUTE_RESERVED_SLUGS` is generated from the folders); moving them here would free the word, and
+ * reserving it otherwise needs a migration (`DB_MIRRORED_RESERVED_SLUGS`).
+ */
+const PATTERN_FORWARDS: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
+  [/^\/weddings\/[^/]+$/, () => '/?discover=1'],
+  [/^\/dashboard\/([^/]+)\/studio\/live-studio-roam(\/.*)?$/, (m) => `/dashboard/${m[1]}/studio/live-studio-control${m[2] ?? ''}`],
+];
 
 /**
  * 📷 THE PAPIC PAGE (`/dashboard/<id>/studio/papic`, removed 2026-10-26 — owner: *"that papic frame with toggle, place
@@ -350,6 +405,10 @@ export const LEGACY_REDIRECT_OLD_PATHS: readonly string[] = [
   '/blog',
   '/blog/<anything>',
   '/<slug>/find-my-table',
+  '/weddings/<slug>',
+  '/dashboard/<eventId>/studio/live-studio-roam',
+  '/dashboard/<eventId>/studio/live-studio-roam/<anything>',
+
   '/admin/event-types/<type>/categories',
   '/admin/event-types/<type>/profile',
   '/admin/event-types/<type>/onboarding',
@@ -382,6 +441,15 @@ export function legacyRedirectTarget(pathname: string, search = ''): string | nu
 
   const root = EVENT_ROOT_RE.exec(path);
   if (root) return search ? oldPapicCardTarget(root[1]!, search) : null;
+
+  for (const [re, to] of PATTERN_FORWARDS) {
+    const m = re.exec(path);
+    if (m) {
+      const target = to(m);
+      // A rule that came from next.config kept the visitor's query; these do too, where the target has none.
+      return search && search !== '?' && !target.includes('?') ? `${target}${search.startsWith('?') ? search : `?${search}`}` : target;
+    }
+  }
 
   const findTable = FIND_MY_TABLE_RE.exec(path);
   if (findTable) return `/${findTable[1]}/find-seat`;

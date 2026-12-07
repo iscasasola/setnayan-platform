@@ -741,126 +741,16 @@ const nextConfig: NextConfig = {
   // files in public/ are served directly by Next.js; the rewrite is a
   // URL-only remap so a deep-link in marketing email or social card lands
   // on the right slide deck without a 404 + redirect dance.
-  // 2026-06-14 — Real Weddings showcase renamed /weddings → /realstories (retired 2026-11-16, see below)
-  // (owner "rename it as /realstories"). 301-redirect the old paths so the
-  // already-indexed `/weddings` URLs consolidate their ranking to the new path
-  // and any in-flight nav links still pointing at `/weddings` (the nav PR #1391
-  // was open at rename time) keep working instead of 404-ing.
   async redirects() {
+    // 📋 ONE REDIRECT LIST (6 Dec 2026, consolidation audit § 0 item 4; controller B4). Every old public, host and
+    // supplier address forwards from the middleware list `lib/legacy-redirects.ts` — a middleware forward is not a
+    // Vercel route, and the project sits near the 2,048-route cap. Only the one admin row stays here, temporary on
+    // purpose (owner question D-R2). Do NOT add a rule: `lib/legacy-redirects.test.ts` fails a new one.
     return [
       // F-A-19 (admin walk 13 Nov 2026): `/admin/vendors/verification` was read as a shop id by
       // `/admin/vendors/[vendorProfileId]` and drew a soft 404. The one verification address is /admin/verify
       // (owner-approved). Temporary, exact source only.
       { source: '/admin/vendors/verification', destination: '/admin/verify', permanent: false },
-      // 2026-08-11 — Papic became ONE product, so the help article
-      // 'Papic Pool or Papic One — which one do I want?' answers a question that
-      // no longer exists. It was rewritten (how do I make sure one person never
-      // runs out?) under an accurate slug; this carries any bookmark or indexed
-      // link to the new answer instead of a 404.
-      {
-        source: '/help/papic-pool-vs-papic-one',
-        destination: '/help/papic-giving-a-camera-its-own-shots',
-        permanent: true,
-      },
-      // 2026-11-14 — the bank account proof is no longer a verification paper
-      // (owner, DECISION_LOG f69ec167: "delete bank account proof. we do not
-      // need that. just the 3. DTI/SEC, BIR, Mayor's/Business Permit"). Its
-      // guide was removed; the address is kept and lands on the verification
-      // answer, which names the three papers, instead of a 404. (It pointed at
-      // /help#getting-verified until main split lib/help.ts into lib/help/*.ts,
-      // which put that section out of the root map's sight.)
-      {
-        source: '/help/how-to-prepare-bank-account-proof',
-        destination: '/help/how-are-vendors-verified',
-        permanent: true,
-      },
-      // 2026-11-27 — L9 P30 (docs/brand.md word rule: "supplier", never "vendor" in a reader-visible URL). Four help
-      // answers took supplier slugs; the old addresses land on the same answer instead of a 404.
-      { source: '/help/verified-filipino-wedding-vendors-no-commission', destination: '/help/verified-filipino-wedding-suppliers', permanent: true },
-      { source: '/help/sign-up-as-vendor', destination: '/help/sign-up-as-supplier', permanent: true },
-      { source: '/help/track-vendor', destination: '/help/track-supplier', permanent: true },
-      { source: '/help/start-thread-with-vendor', destination: '/help/start-thread-with-supplier', permanent: true },
-      // 2026-11-27 — L9 P29 (owner): the word rule says Logo Maker, never Monogram, so the public Logo Maker preview
-      // lives at /palogo; /monogram answers with a server redirect there.
-      { source: '/monogram', destination: '/palogo', permanent: true },
-      /*
-        2026-09-01 — THREE EXPLAINERS BECAME ONE. `/why-setnayan`,
-        `/how-it-works` and `/features` each answered part of "what is this and
-        what does it do", and only `/features` had the bilingual dictionary
-        architecture. The other two folded into it as sections, so these carry
-        their ranking, bookmarks, and any indexed link to the merged page
-        instead of a 404.
-
-        🔑 THE TAGLISH TWIN GOES TO THE TAGLISH PAGE. `/tl/how-it-works` must
-        land on `/tl/features`, NOT `/features` — sending a Taglish reader to
-        the English page is a locale regression that reads as a bug, and it
-        would break the EN↔TL hreflang reciprocity the pair depends on.
-
-        Permanent (308) so the ranking transfers. EXACT sources only: none of
-        these had subpaths, and a `:path*` catch-all would swallow future
-        routes nested under them.
-      */
-      { source: '/how-it-works', destination: '/features', permanent: true },
-      { source: '/tl/how-it-works', destination: '/tl/features', permanent: true },
-      // 🖼 The supplier's Portfolio lives at /vendor-dashboard/collections; the word a supplier types is "portfolio"
-      // (walk 13 Nov 2026, F-W1-64: /vendor-dashboard/portfolio was a 404). Temporary, exact source only.
-      { source: '/vendor-dashboard/portfolio', destination: '/vendor-dashboard/collections', permanent: false },
-      /*
-        ⚠ `/why-setnayan` HAD NO TAGLISH TWIN — it was English-only, which is
-        part of why it was merged: the frame now HAS a Taglish edition it never
-        had. There is deliberately no `/tl/why-setnayan` rule below, because
-        that URL never existed and inventing a redirect for it would advertise
-        a page nobody can have linked to.
-      */
-      { source: '/why-setnayan', destination: '/features', permanent: true },
-      // 2026-11-16 — the stories hub is retired and forwards to Discover (owner, DECISION_LOG "RETIRED ADDRESSES
-      // FORWARD"), so the older /weddings address goes STRAIGHT there: one hop, never via the stories hub.
-      { source: '/weddings', destination: '/', permanent: true },
-      { source: '/weddings/:slug', destination: '/', permanent: true },
-      // 2026-07-05 — vendor BENEFITS page renamed `/for-vendors` → `/vendors`
-      // (owner routing change). Permanent (308) so already-indexed URLs,
-      // bookmarks, email links, and QR codes carry their ranking to the new
-      // path. EXACT source only — the static hero art still lives under
-      // `public/for-vendors/*.avif`, so a `:path*` catch-all would break those
-      // asset URLs. Marketplace subpaths (`/vendors/*` → /explore) are handled
-      // separately in middleware.ts.
-      //
-      // 2026-09-30 — and again, `/vendors` → `/for-suppliers` (owner,
-      // DECISION_LOG 2026-09-29 "LANE 2 §2C": "supplier sign-up moves /vendors →
-      // /for-suppliers with a permanent forward from the old address"). BOTH old
-      // addresses point STRAIGHT at the new one — never `/for-vendors` →
-      // `/vendors` → `/for-suppliers`, a two-hop chain that search engines
-      // follow reluctantly. Query strings ride along (Next keeps them). The
-      // `/vendors/*` subpaths are NOT this page's: they were the marketplace
-      // and keep their own 308 to /explore in middleware.ts.
-      { source: '/for-vendors', destination: '/for-suppliers', permanent: true },
-      { source: '/vendors', destination: '/for-suppliers', permanent: true },
-      // 2026-07-16 — Storytellers hub (PR-D · council verdict): /storytellers
-      // is a SPEAKABLE WORD, not a page — it redirects into the "From Our
-      // Storytellers" shelf on the single stories hub, so creators/marketing
-      // (and the /pricing "Creators — Free" callout) have a link target with
-      // zero second page to maintain. Never indexable on its own. TEMPORARY
-      // (307) on purpose: the verdict's Phase S4 leaves room for a future
-      // standalone page once chapter volume outgrows the shelf — a permanent
-      // redirect would be cached against that promotion.
-      // 2026-11-16 — the stories hub it pointed into is retired (forwards to Discover), so it goes straight there.
-      { source: '/storytellers', destination: '/', permanent: false },
-      // 2026-07-25 — Live Studio route rename: the customer-facing surface moved
-      // from `/studio/live-studio-roam` → `/studio/live-studio-control` (owner:
-      // "one unified controller, not Cast-vs-Roam"). Redirect the old path (detail
-      // page AND the /setup controller, via :path*) so bookmarks / in-app deep
-      // links never 404. TEMPORARY (307): the whole surface is still behind a dark
-      // flag, so a permanent redirect shouldn't be cached against a future retarget.
-      {
-        source: '/dashboard/:eventId/studio/live-studio-roam/:path*',
-        destination: '/dashboard/:eventId/studio/live-studio-control/:path*',
-        permanent: false,
-      },
-      {
-        source: '/dashboard/:eventId/studio/live-studio-roam',
-        destination: '/dashboard/:eventId/studio/live-studio-control',
-        permanent: false,
-      },
     ];
   },
   async rewrites() {

@@ -278,7 +278,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
   // (newest-first); the `.limit(600)` can still cost a preview if the threads
   // on one page hold more than 600 messages between them — never a row.
   const pageThreadIds = bookingsPage.items.map((t) => t.thread_id);
-  const { data: latestMessages } =
+  const { data: latestMessages, error: latestMessagesError } =
     pageThreadIds.length > 0
       ? await supabase
           .from('chat_messages')
@@ -286,7 +286,10 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
           .in('thread_id', pageThreadIds)
           .order('created_at', { ascending: false })
           .limit(600)
-      : { data: [] as { thread_id: string; body: string; sender_role: string; created_at: string }[] };
+      : { data: [] as { thread_id: string; body: string; sender_role: string; created_at: string }[], error: null };
+  // A refused read of the last messages is not "No messages yet." on every row: each row says it could not be read.
+  const previewsUnread = Boolean(latestMessagesError);
+  if (latestMessagesError) logQueryError('vendorBookings.latestMessages', latestMessagesError, { threads: pageThreadIds.length }, 'graceful_degrade');
   const latestByThread = new Map<
     string,
     { body: string; sender_role: string; created_at: string }
@@ -456,6 +459,8 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
                       <p className="line-clamp-1 text-xs text-ink/70">
                         {r.lastMessagePreview}
                       </p>
+                    ) : previewsUnread ? (
+                      <p className="text-xs italic text-ink/50">Couldn&rsquo;t read the last message.</p>
                     ) : (
                       <p className="text-xs italic text-ink/50">No messages yet.</p>
                     )}

@@ -382,7 +382,7 @@ test('wiring: /pay refuses a paid SKU before it paints a QR', () => {
 
 test('wiring: the orders ledger drops its buy button and its links to the refused detail page', () => {
   const s = src('app/dashboard/[eventId]/orders/page.tsx');
-  assert.match(s, /storeShell \? undefined : \(\s*<Link\s+href=\{`\/dashboard\/\$\{eventId\}\/orders\/new`\}/);
+  assert.match(s, /storeShell \? undefined : \(\s*<Link\s+href=\{routes\.dashboard\.eventServices\(eventId\)\}/);
   // The row stays (the record) but is not a link; the web keeps the literal
   // Link so lint-port-no-lost-controls still sees the door.
   assert.match(s, /\{storeShell \? \(\s*<div className=\{ORDER_ROW_CLASS\}>\{row\}<\/div>\s*\) : \(\s*<Link\s+href=\{`\/dashboard\/\$\{eventId\}\/orders\/\$\{o\.order_id\}`\}/);
@@ -866,7 +866,7 @@ test('🍎 #5/#26 — the marketing header shows no Prices · Download · Suppli
   const webBranch = body.slice(gate + branch.length);
   const tag = /<([A-Z][A-Za-z0-9]*(?:Overlay|Panel))\b/g;
   const everyOverlay = new Set([...webBranch.matchAll(tag)].map((m) => m[1]!));
-  assert.ok(everyOverlay.size >= 8, `the web branch mounts only ${everyOverlay.size} overlays — the anchor moved`);
+  assert.ok(everyOverlay.size >= 7, `the web branch mounts only ${everyOverlay.size} overlays — the anchor moved`); // 7 since 6 Dec 2026: the Papic demo pop-up retired
   assert.ok(everyOverlay.has('SignInHerePanel') && everyOverlay.has('PricesOverlay') && everyOverlay.has('DownloadOverlay'));
   assert.deepEqual(
     [...branch.matchAll(tag)].map((m) => m[1]),

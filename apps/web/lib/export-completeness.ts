@@ -175,6 +175,7 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'chat_polls', decision: 'excluded', why: 'The conversation\'s shared poll (a question and its choices), voted on by both sides — not the asker\'s record. asked_by / closed_by only stamp who pressed, the same call as chat_decision_topics. The subject\'s OWN act on a poll is their vote, exported as chat_poll_votes. The erasure clears both stamps.' },
   { table: 'signup_attributions', decision: 'exported', as: 'signup_attribution' },
   { table: 'signup_sources', decision: 'exported', as: 'signup_source' },
+  { table: 'first_run_steps', decision: 'exported', as: 'first_run_steps' },
 
   // ── Excluded, with the reason ───────────────────────────────────────────
   {

@@ -36,9 +36,10 @@ const box = (q: string, learned: Parameters<typeof rankPalette>[4] = []) =>
 /** The owner's four sentences → what the FIRST row must say and open. */
 const PINNED: ReadonlyArray<{ q: string; line: RegExp; href: string; job: string | null }> = [
   { q: 'add a new service in the catalog', line: /^Add a service → .*Categories/, href: '/admin/categories', job: 'createCanonicalLeaf' },
-  { q: 'create a new promo', line: /^Create a promo code → .*Discount codes/, href: '/admin/studio?tab=discount-codes', job: 'createDiscountCode' },
-  { q: 'change a pricelist', line: /^Change a price → .*Pricing/, href: '/admin/pricing?tab=pricing', job: null },
-  { q: 'change the price of live watch', line: /^Change the price of Live Watch → .*Pricing/, href: LIVE_WATCH.href, job: null },
+  // 6 Dec 2026: ⌘K reads the live menu — the views' own addresses and names (Prices, not Pricing; Discount codes under Offers).
+  { q: 'create a new promo', line: /^Create a promo code → .*Discount codes/, href: '/admin/offers?view=discount-codes', job: 'createDiscountCode' },
+  { q: 'change a pricelist', line: /^Change a price → .*Prices/, href: '/admin/pricing', job: null },
+  { q: 'change the price of live watch', line: /^Change the price of Live Watch → .*Prices/, href: LIVE_WATCH.href, job: null },
 ];
 
 for (const pin of PINNED) {
@@ -96,7 +97,8 @@ test('🧠 a phrase the admin picked before is ranked first, marked, and a stray
   const r = box('create a new promo', learned);
   assert.equal(r.firstHref, '/admin/launch-offer', 'the remembered pick is not first');
   assert.equal(r.learned?.href, '/admin/launch-offer');
-  assert.equal(r.hits[0]?.href, '/admin/launch-offer');
+  // Remembered under the page's old address, it still leads — as the live menu's view it now is (6 Dec 2026).
+  assert.equal(r.hits[0]?.href, '/admin/offers');
   // Most-used wins on the one row the table keeps per phrase.
   assert.deepEqual(learnPick(null, '/a'), { href: '/a', timesUsed: 1, replaced: true });
   assert.deepEqual(learnPick({ href: '/a', timesUsed: 2 }, '/a'), { href: '/a', timesUsed: 3, replaced: false });

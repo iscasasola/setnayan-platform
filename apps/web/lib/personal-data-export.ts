@@ -302,6 +302,7 @@ export async function buildPersonalDataExport(
     eventTypeAsksRes,
     signupAttributionRes,
     signupSourceRes,
+    firstRunStepsRes,
     vendorReuseRequestsRes,
     workingNotesRes,
     broadcastsSentRes,
@@ -624,6 +625,13 @@ export async function buildPersonalDataExport(
       .from('signup_sources')
       .select('utm_source, utm_medium, utm_campaign, fbclid_present, created_at')
       .eq('user_id', user.id),
+    // RA 10173 (7 Dec 2026) — 👣 which first-run screens the subject reached, and when (migration 20271380719864,
+    // `first_run_steps`): keyed to them (user_id), readable under their own RLS.
+    supabase
+      .from('first_run_steps')
+      .select('step, detail, event_id, event_type, reached_at')
+      .eq('user_id', user.id)
+      .order('reached_at', { ascending: true }),
     // RA 10173 (2026-08-04) — RE-BOOKING REQUESTS the subject initiated
     // (migration 20271103100614). AUTHOR-scoped on requested_by_user_id, not
     // event-scoped: the row records a request THIS person made, and a co-host
@@ -1293,6 +1301,7 @@ export async function buildPersonalDataExport(
   const eventTypeAsks = listOutcome('event_type_requests', eventTypeAsksRes);
   const signupAttribution = listOutcome('signup_attributions', signupAttributionRes);
   const signupSource = listOutcome('signup_sources', signupSourceRes);
+  const firstRunSteps = listOutcome('first_run_steps', firstRunStepsRes);
   const vendorReuseRequests = listOutcome('vendor_reuse_requests', vendorReuseRequestsRes);
   const ownSuggestions = listOutcome('event_inspiration_suggestions', ownSuggestionsRes);
   const couplePhotoShares = listOutcome('couple_photo_shares', couplePhotoSharesRes);
@@ -1487,6 +1496,7 @@ export async function buildPersonalDataExport(
     eventTypeAsks,
     signupAttribution,
     signupSource,
+    firstRunSteps,
     vendorReuseRequests,
     ownSuggestions,
     eventRemovalReasons,
@@ -1619,6 +1629,7 @@ export async function buildPersonalDataExport(
     event_type_requests: eventTypeAsks.rows,
     signup_attribution: signupAttribution.rows,
     signup_source: signupSource.rows,
+    first_run_steps: firstRunSteps.rows,
     vendor_reuse_requests: vendorReuseRequests.rows,
     // 🤝🖼 Photos the subject suggested to couples' boards as a booked supplier (author-scoped).
     inspiration_suggestions_sent: ownSuggestions.rows,

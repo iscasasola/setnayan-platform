@@ -1538,6 +1538,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     why: '🎯 Which ad (utm words; a Facebook click id as present-or-not only) brought the subject’s sign-up (30 Nov 2026, migration 20271371953179) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin count of sign-ups per ad simply drops by one.',
   },
   {
+    table: 'first_run_steps',
+    column: 'user_id',
+    why: '👣 Which first-run screens the subject reached, and when (owner 7 Dec 2026, migration 20271380719864) — rows about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin first-run funnel simply drops by one account.',
+  },
+  {
     table: 'notifications',
     column: 'user_id',
     why: 'The subject’s own notification feed — titles/bodies quote payment amounts and deep-link into their dashboard.',

@@ -139,6 +139,8 @@ import {
   type SetupView,
 } from '@/lib/onboarding/setup-answers';
 import { formatRecordedAt } from '@/lib/recorded-at';
+import { sendFirstRunStep } from '@/app/_components/first-run-beacon';
+import { firstRunScreen } from '@/lib/first-run-steps';
 
 /** No setup cards — the stable default, so the sequence memo never churns. */
 const NO_SETUP_STEPS: readonly SetupCardId[] = [];
@@ -1531,6 +1533,13 @@ export function OnboardingShell({
   const seq = useMemo(() => buildSequence(state.kind, authed, state.loveSkipped, state.ai, state.picks, setupSteps, storeShell), [state.kind, authed, state.loveSkipped, state.ai, state.picks, storeShell, setupSteps]);
   const stepClamped = Math.min(Math.max(0, state.step), seq.length - 1);
   const activeId: ScreenId = seq[stepClamped] ?? 'welcome';
+  // 👣 First-run step record (lib/first-run-steps.ts): the type they picked, then each screen as it is reached — a
+  // fire-and-forget beacon, signed-in only, never in the screen's way.
+  useEffect(() => {
+    if (!hydrated || !authed) return;
+    sendFirstRunStep({ step: 'type_picked', detail: 'wedding', eventType: 'wedding' });
+    sendFirstRunStep({ step: 'wizard', detail: firstRunScreen('wedding', activeId), eventType: 'wedding' });
+  }, [hydrated, authed, activeId]);
   // 🚪 The first screen is the first index of the sequence, whatever screen that is today
   // (`w_names` on the approved flow). Its top-left control is the way OUT, not a step back.
   const onFirstScreen = stepClamped === 0;

@@ -47,6 +47,7 @@ import {
 } from '@/lib/love-story-moments';
 import { mergeStoryWords, storyStr as str } from '@/lib/love-story-words';
 import { applyMomentIntent } from '@/lib/love-story-moment-intent';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 /* The questions' caps, the timeline rows and the merge live in
    `lib/love-story-words.ts` — ONE reading, shared with the Maker's instant
@@ -115,6 +116,8 @@ export async function updateOurStory(eventId: string, formData: FormData): Promi
     );
   }
 
+  // 👣 First-run step record (lib/first-run-steps.ts): the story is on their Event Hub. After the response.
+  recordFirstRunStepAfter(user, { step: 'love_story_saved', eventId });
   revalidatePath(`/dashboard/${eventId}/website`);
   if (event.slug) revalidatePath(`/${event.slug}`);
   return landAfterWrite(formData, `/dashboard/${eventId}/website/our-story?saved=1`, '?saved=1');

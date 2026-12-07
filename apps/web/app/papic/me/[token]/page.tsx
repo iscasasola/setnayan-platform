@@ -64,11 +64,13 @@ type Props = {
 async function PoolDoorway({ eventId, token }: { eventId: string; token: string }) {
   if (!(await papicPoolGalleryActive())) return null;
   const admin = createAdminClient();
-  const { data: ev } = await admin
+  const { data: ev, error } = await admin
     .from('events')
     .select('pool_gallery_open')
     .eq('event_id', eventId)
     .maybeSingle();
+  // A refused read draws no door, like a closed pool: an absent door claims nothing (owner rule: no dead door).
+  if (error) console.error('[supabase-error] app/papic/me/[token]/page.tsx · from:events.select', error);
   if (!ev?.pool_gallery_open) return null;
   return (
     /* ⤴ A4-81 (drawing § 06): rises over My photos (`RiseDoor`); the bridge stays the link without script. */

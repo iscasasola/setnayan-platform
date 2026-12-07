@@ -457,12 +457,14 @@ async function PersonalPass({
 
   // Arrival signal — guest_checkins (RLS = couple/coordinator/admin) read via
   // the admin client. checked_in_at non-null ⇒ "arrived" copy in the bloom.
-  const { data: checkin } = await admin
+  // A refused read draws the plain "You're at <table>" line, which claims nothing.
+  const { data: checkin, error: checkinErr } = await admin
     .from('guest_checkins')
     .select('checked_in_at')
     .eq('event_id', event.event_id)
     .eq('guest_id', guest.guest_id)
     .maybeSingle();
+  if (checkinErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:guest_checkins.select', checkinErr);
   const arrived = Boolean(checkin?.checked_in_at);
 
   const targetTableId = (assignment?.table_id as string | null) ?? null;

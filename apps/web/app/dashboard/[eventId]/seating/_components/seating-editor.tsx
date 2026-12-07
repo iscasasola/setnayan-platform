@@ -2271,6 +2271,28 @@ export function SeatingEditor({
   // (UX goal: draft, don't blank). The server action recommends a table set from
   // the guest list, lays it out stage-out, and seats the confirmed guests; then
   // the page revalidates and the draft paints. Gated like every other edit.
+  /* 🏛 START FROM THIS HALL (owner 7 Dec 2026): the hall this event booked, as its venue drew it, becomes the empty floor
+     in one press — its tables, room size and doors (the write reads the hall itself: `createTable` with `from_hall`).
+     "Start empty" just puts the floor's own two buttons back, for this visit. */
+  const [hallSkipped, setHallSkipped] = useState(false);
+  const startFromHall = () => {
+    if (!canEdit || tables.length > 0 || !venueHall) return;
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('from_hall', '1');
+    const hallName = venueHall.name?.trim() || 'The hall';
+    startTransition(async () => {
+      const res = (await runGated(() => createTable(fd))) as { hallTables?: number; refused?: string | null } | null;
+      if (!res) return; // lock lost or the write failed — runGated already said so.
+      if (res.refused) {
+        setNotice(res.refused);
+        return;
+      }
+      const n = res.hallTables ?? 0;
+      setFloorNote({ text: `${hallName} is in · ${formatCount(n)} ${n === 1 ? 'table' : 'tables'} placed`, undo: null });
+    });
+  };
   const buildDraft = () => {
     if (!canEdit) return; // view-only: someone else holds the editor lock.
     if (tables.length > 0) return; // guard: only ever builds onto a blank floor.
@@ -9831,17 +9853,20 @@ export function SeatingEditor({
   /* 🪑 THE EMPTY FLOOR'S FIRST STEP IS A CARD IN THE LOWER THIRD — never on the plan (owner 2026-11-20, pick 2 and
      "nothing depends on pressing the floor"; `seat-floor-start.tsx`). On a phone it is the "To seat" card itself, the
      two buttons under the faces; with no faces to draw (a computer, or nobody left to seat) it is the card alone.
-     ⚠ "Start from this hall" needs the booked venue's hall, which no page can hand the plan yet (`venueHall`). */
+     🏛 "Start from this hall" comes first when the event booked a hall its venue drew (`venueHall`, the page's
+     `readBookedHall`); "Start empty" puts these two buttons back. */
   const floorEmpty = tables.length === 0 && view === 'plan' && !in3d;
   const { draftable, hint: draftHint } = starterDraftHint({ guests, coupleRoles: roleSet.coupleRoles });
   const startProps = {
     toSeat: comingUnseated.length,
-    hall: venueHall,
+    hall: hallSkipped ? null : venueHall,
     canEdit,
     busy: isPending,
     seatEveryoneNote: draftable === 0 ? draftHint : null,
     onSeatEveryone: buildDraft,
     onAddTable: () => addTable(),
+    onStartFromHall: startFromHall,
+    onStartEmpty: () => setHallSkipped(true),
     venue: isVenue,
   };
   const startCard = inGuests && floorEmpty && !addingTable && !(isPhone && comingUnseated.length > 0 && (!stepsOn || seatStep === 'people')) ? (
@@ -9954,7 +9979,7 @@ export function SeatingEditor({
         canEdit={canEdit}
         onLockedPress={stepsOn ? () => void touchTakes() : undefined}
         hasTables={tables.length > 0}
-        title={floorEmpty && !addingTable ? <FloorStartTitle toSeat={comingUnseated.length} hall={venueHall} /> : undefined}
+        title={floorEmpty && !addingTable ? <FloorStartTitle toSeat={comingUnseated.length} hall={hallSkipped ? null : venueHall} /> : undefined}
         foot={floorEmpty && !addingTable ? <FloorStartButtons {...startProps} /> : undefined}
         onTapFace={openMove}
         onMore={() => {

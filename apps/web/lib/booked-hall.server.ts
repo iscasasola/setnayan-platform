@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKED_VENDOR_STATUSES } from '@/lib/vendors';
 import { isAlong, isDoorKind, isTableShape, isWall, shopPlanOf, type SpaceTables } from '@/lib/space-tables';
-import type { ShopAreaPlan } from '@/lib/seat-plan-engine';
+import { cleanDetails } from '@/lib/spaces';
+import type { HallPlan } from '@/lib/seat-plan-engine/hall-to-event';
 
 /**
  * 🏛 THE HALL THIS EVENT BOOKED, AS ITS VENUE DREW IT — what "Start from this hall" brings onto an empty floor (owner
@@ -20,11 +21,14 @@ import type { ShopAreaPlan } from '@/lib/seat-plan-engine';
  * venue's team only), so they are read with the service client here and handed out only as this one hall's plan.
  *
  * A read that fails offers no hall (logged) — the empty floor's own two buttons stay, exactly as before this existed.
+ *
+ * 🎤 The hall's fixed things ride along (`plan.fixed`, from `space_details.fixed` — a built-in stage or bar the venue read
+ * from its floor plan), so "Start from this hall" brings the stage it promises (`hallFloorForEvent`).
  */
 export type BookedHall = {
   /** The venue's shop name — "Hotel Luna". */
   shop: string;
-  plan: ShopAreaPlan & { name: string };
+  plan: HallPlan & { name: string };
 };
 
 type PoolRow = {
@@ -35,6 +39,7 @@ type PoolRow = {
   pool_label: string | null;
   space_width_m: number | string | null;
   space_length_m: number | string | null;
+  space_details: unknown;
 };
 type UnitRow = {
   unit_id: string;
@@ -79,7 +84,7 @@ export async function readBookedHall(admin: SupabaseClient, eventId: string): Pr
   if (heldIds.length === 0 && venueIds.length === 0) return null;
 
   // The candidate spaces: the held ones, and every active hall/room of the booked venue (rule 2's pool).
-  const poolCols = 'pool_id, vendor_profile_id, space_kind, calendar_name, pool_label, space_width_m, space_length_m';
+  const poolCols = 'pool_id, vendor_profile_id, space_kind, calendar_name, pool_label, space_width_m, space_length_m, space_details';
   const [heldPools, venuePools] = await Promise.all([
     heldIds.length > 0 ? admin.from('vendor_schedule_pools').select(poolCols).in('pool_id', heldIds) : Promise.resolve({ data: [], error: null }),
     venueIds.length > 0
@@ -163,5 +168,7 @@ export async function readBookedHall(admin: SupabaseClient, eventId: string): Pr
   const shop = await admin.from('vendor_profiles').select('business_name').eq('vendor_profile_id', pool.vendor_profile_id).maybeSingle();
   if (shop.error) logQueryError('bookedHall.shop', shop.error, { event_id: eventId }, 'graceful_degrade');
   const name = ((shop.data as { business_name?: string | null } | null)?.business_name ?? '').trim() || 'Your venue';
-  return { shop: name, plan: { ...plan, name: plan.name ?? 'Hall' } };
+  // Only a hall keeps fixed things (`cleanDetails` drops the key for any other kind) — read through the one cleaner.
+  const fixed = pool.space_kind === 'hall' ? (cleanDetails('hall', pool.space_details).fixed ?? []) : [];
+  return { shop: name, plan: { ...plan, name: plan.name ?? 'Hall', fixed } };
 }

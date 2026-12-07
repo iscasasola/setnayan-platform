@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readBookedHall } from '@/lib/booked-hall.server';
-import { hallFloorForEvent, hallTablesForEvent } from '@/lib/seat-plan-engine/hall-to-event';
+import { HALL_BAR_LABEL, hallFloorForEvent, hallTablesForEvent, hallToldWords } from '@/lib/seat-plan-engine/hall-to-event';
 import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { applyReconcileForEvent } from '@/lib/seating-reconcile';
 import { isChineseWedding } from '@/lib/chinese-wedding';
@@ -30,6 +30,7 @@ import {
   computeAutoSeat,
   fetchAssignments,
   fetchFloorPlan,
+  fetchFloorPlanMeasured,
   fetchGroupAdjacency,
   fetchTables,
   metricPoseM,
@@ -297,18 +298,26 @@ export async function createTable(formData: FormData) {
 /**
  * 🏛 START FROM THIS HALL (owner 7 Dec 2026: *"the vendors could also prefill the seatplan so the guests can just fill
  * up the chairs"*). The hall this event booked, as its venue drew it in Spaces (`readBookedHall`), becomes the empty
- * floor in ONE press: every table at its spot and turn (`hallTablesForEvent`), the room's size and its doors
- * (`hallFloorForEvent`). Nothing else on the floor is touched, and nobody is seated.
+ * floor in ONE press: every table at its spot and turn (`hallTablesForEvent`), the room's size, its doors and its
+ * built-in stage, and a built-in bar as a booth (`hallFloorForEvent`). Nobody is seated.
+ *
+ * 🧱 The floor may have no table yet and still hold what the couple drew in the Room step: their foyer doors, a tunnel,
+ * their room size. The hall lands ON that floor, read first (`fetchFloorPlanMeasured`): their foyer doors stay, a door
+ * of theirs the venue's meets keeps its tunnel, nothing is written null over their size — and whatever of theirs the
+ * hall did replace comes back as `told`, which the editor says beside "… is in".
  *
  * Refused (nothing written) when: the editor lock is not held · the floor already has a table (it only ever starts an
- * empty floor) · no booked hall can be read. The hall is read HERE, never taken from the page, so what lands is what
- * the venue drew.
+ * empty floor) · no booked hall can be read · the couple's floor cannot be read (what they drew would be written over
+ * blind). The hall is read HERE, never taken from the page, so what lands is what the venue drew.
  */
 const HALL_REFUSED = {
   notEmpty: 'Your floor already has tables, so the hall was not brought in. It only starts an empty floor.',
   unread: 'Your venue’s hall could not be read, so nothing changed. Try again in a moment.',
+  floorUnread: 'Your floor could not be read, so the hall was not brought in. Nothing changed — try again in a moment.',
 } as const;
-async function startFromBookedHall(formData: FormData): Promise<{ tableId: null; hallTables: number; refused: string | null }> {
+async function startFromBookedHall(
+  formData: FormData,
+): Promise<{ tableId: null; hallTables: number; refused: string | null; told: string | null }> {
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) throw new Error('Invalid input');
   const supabase = await createClient();
@@ -321,10 +330,18 @@ async function startFromBookedHall(formData: FormData): Promise<{ tableId: null;
   const { count, error: countErr } = await supabase.from('event_tables').select('table_id', { count: 'exact', head: true }).eq('event_id', eventId);
   if (countErr) throw new Error(countErr.message);
   // Said back as a value (a thrown message is hidden in production): the editor shows it, nothing was written.
-  if ((count ?? 0) > 0) return { tableId: null, hallTables: 0, refused: HALL_REFUSED.notEmpty };
+  if ((count ?? 0) > 0) return { tableId: null, hallTables: 0, refused: HALL_REFUSED.notEmpty, told: null };
 
   const hall = await readBookedHall(createAdminClient(), eventId);
-  if (!hall) return { tableId: null, hallTables: 0, refused: HALL_REFUSED.unread };
+  if (!hall) return { tableId: null, hallTables: 0, refused: HALL_REFUSED.unread, told: null };
+
+  // What the couple already drew, read BEFORE the first write. An unread floor is not "nothing drawn": stop.
+  const [before, boothsRead] = await Promise.all([
+    fetchFloorPlanMeasured(supabase, eventId),
+    supabase.from('event_floor_booths').select('booth_type, label').eq('event_id', eventId),
+  ]);
+  if (!before.measured) return { tableId: null, hallTables: 0, refused: HALL_REFUSED.floorUnread, told: null };
+  const onto = hallFloorForEvent(hall.plan, before.plan);
 
   const rows = hallTablesForEvent(hall.plan).map((t) => ({ event_id: eventId, ...t }));
   const { error: insErr } = await supabase.from('event_tables').insert(rows);
@@ -332,13 +349,38 @@ async function startFromBookedHall(formData: FormData): Promise<{ tableId: null;
 
   const { error: floorErr } = await supabase
     .from('event_floor_plan')
-    .upsert({ event_id: eventId, ...hallFloorForEvent(hall.plan), updated_at: new Date().toISOString() }, { onConflict: 'event_id' });
+    .upsert({ event_id: eventId, ...onto.floor, updated_at: new Date().toISOString() }, { onConflict: 'event_id' });
   if (floorErr) throw new Error(floorErr.message);
+
+  // 🍸 The venue's built-in bars, as booths: once (a second start finds them already there), within the booth cap. A bar
+  // that does not land is said, never dropped in silence — the hall's tables and floor are in either way.
+  let barsNotAdded = 0;
+  if (onto.bars.length > 0) {
+    if (boothsRead.error) {
+      logQueryError('seating.startFromBookedHall.booths', boothsRead.error, { event_id: eventId }, 'graceful_degrade');
+      barsNotAdded = onto.bars.length;
+    } else {
+      const have = (boothsRead.data ?? []) as { booth_type: string; label: string }[];
+      const already = have.filter((b) => b.booth_type === 'mobile_bar' && b.label === HALL_BAR_LABEL).length;
+      const want = onto.bars.slice(already);
+      const add = want.slice(0, Math.max(0, MAX_BOOTHS - have.length));
+      barsNotAdded = want.length - add.length;
+      if (add.length > 0) {
+        const { error: barErr } = await supabase
+          .from('event_floor_booths')
+          .insert(add.map((b, i) => ({ event_id: eventId, ...b, sort_order: have.length + i })));
+        if (barErr) {
+          logQueryError('seating.startFromBookedHall.bars', barErr, { event_id: eventId }, 'graceful_degrade');
+          barsNotAdded += add.length;
+        }
+      }
+    }
+  }
 
   await applyReconcileForEvent(supabase, eventId);
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
-  return { tableId: null, hallTables: rows.length, refused: null };
+  return { tableId: null, hallTables: rows.length, refused: null, told: hallToldWords({ ...onto.replaced, barsNotAdded }) };
 }
 
 export async function deleteTable(formData: FormData): Promise<SeatLockedRefusal | void> {

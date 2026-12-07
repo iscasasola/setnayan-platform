@@ -4,7 +4,7 @@
 > the next version that were halted"*. Re-measured on 8 Dec against `origin/main` @ `9f66c3c120`; production serves
 > `bd9af9d` (`/api/health`). Prices are never written here: each one is named by its catalogue row.
 
-## 0 · The answer in five lines
+## 0 · The answer in six lines
 
 1. **Supplier plans are almost done.** The web half is built and waits behind `SetnayanIAP/4`. The native change is one
    user-agent token plus the version number. The rest is owner work in App Store Connect, and the App Store Connect
@@ -22,6 +22,8 @@
 5. **#8289 (Supnayan):** its park condition is met, since Setnayan is approved. Un-park it as **planned**, and build it
    after 1.1 is approved. It is a **separate app** with its own App Store record, so it never rides a Setnayan version.
    Apple will likely require it to sell the plans itself (see Q11).
+6. **Added 8 Dec (owner: *"Yes, add it"*): Apple's own rating prompt goes into 1.1** (§ 3A). The app has never asked
+   anyone for a rating, and the App Store shows 0 ratings.
 
 ## 1 · Re-measured (what is true today)
 
@@ -180,6 +182,58 @@ when the app is opened again. What (b) must handle:
 6. Small Business Program: enrolment was submitted 22 Nov (Q5, information only).
 7. Approve the Archive upload, then Submit with Release = Manual, as for 1.0.1.
 
+## 3A · Apple's in-app rating prompt (added 8 Dec; owner: *"Yes, add it"*)
+
+**Why:** the controller checked Apple's public lookup (`itunes.apple.com/lookup?id=6780765007`, PH and US) and the
+customer-reviews feed. Both show **0 ratings and 0 reviews**, although people were asked to review 1.0. 1.0.1 has been
+live since 7 Dec 20:12 UTC. On `origin/main` there is no `requestReview`, no `SKStoreReviewController` and no rate-app
+code under `apps/`, so the app has never asked anyone.
+
+**How (it copies how the shell does every other native call):**
+- **Native:** add one method, `requestReview`, to **`apps/mobile/ios/App/App/SetnayanStorePlugin.swift`**. That file is
+  the right home:
+  - it already imports StoreKit;
+  - it is already an in-app `CAPBridgedPlugin` (`jsName = "SetnayanStore"`) registered in
+    `SetnayanBridgeViewController.capacitorDidLoad`;
+  - so there is no new file, no `project.pbxproj` entry and no npm plugin.
+
+  The method:
+  - asks for the review on the active `UIWindowScene`: `AppStore.requestReview(in:)` on iOS 16+, and
+    `SKStoreReviewController.requestReview(in:)` on iOS 15 (the minimum stays 15.0);
+  - resolves `{ asked: true }` or `{ asked: false, reason }`. It **never** says whether a prompt appeared or what was
+    rated, because Apple doesn't tell us.
+- **Once per version:** a `UserDefaults` flag keyed by `CFBundleShortVersionString`, plus an in-memory flag for the
+  session. A second call in the same version resolves `{ asked: false, reason: 'already_this_version' }` and never
+  reaches StoreKit. The flag lives on the native side, so clearing the web view's storage can't reset it. Apple's own
+  cap (3 prompts per 365 days; the person can turn prompts off) is the outer limit.
+- **Web:** one small reader, `apps/web/lib/native-review.ts`. It copies `lib/iap/native-store.ts`'s
+  `capacitor()` / `nativePromise` check: iOS store shell only. It also needs a new user-agent token,
+  **`SetnayanReview/1`**, added to the iOS `appendUserAgent` in `apps/mobile/capacitor.config.ts`, so 1.0 and 1.0.1
+  builds are never called. It is fire-and-forget: it never awaits on a user's path and never shows anything. A failure
+  is swallowed silently, because there is nothing to tell the person.
+- **Nowhere else:** the website, the PWA, the Mac and Windows desktop app, and Android get nothing (Android has no
+  token and no plugin method).
+- **App Review 5.6.1:** no custom "Rate us" screen, no "Do you like Setnayan?" pre-prompt, and nothing that gates,
+  rewards or nudges a rating. Only Apple's own sheet, at a moment of success. Never on launch, never after an error,
+  never after a refusal, a cancel or a failed save.
+
+**Success moments to trigger it (the call runs only on the SUCCESS answer of each):**
+
+| # | Moment | Where (anchor) | Why / why not |
+|---|---|---|---|
+| **R1 (recommended)** | **A host books a supplier**: the booking is confirmed | server `bookVendorAtChatLock` (`lib/chat-lock-booking.server.ts`); the prompt fires in the app's client where that success answer lands | The host's clearest "it worked" moment, and only a host books (`CLAUDE.md` § 4). It is rare and real, so it never feels like nagging |
+| R2 | **Papic: every shot is sent** ("All saved") | `app/papic/_components/papic-send-line.tsx` / `upload-chip.tsx` when the queue empties | A happy moment, but it fires during the event, often mid-celebration. Most guests use the web link, not the app, so it mostly reaches hosts with a seat camera |
+| R3 | **Invitations sent** to the guest list | `SendInviteActions` (`app/dashboard/[eventId]/guests/_components/send-invite.tsx`) on a successful send | A real planning milestone, but it can repeat for every batch. The once-per-version flag covers that |
+
+**Build:** one native + web PR, in **1.1**, with A2. It touches the same `capacitor.config.ts` line (`SetnayanIAP/4`
++ `SetnayanReview/1` together) and the same tests file family. A guard test: the token is iOS-only (the Android
+global user-agent never claims it), and no call site exists outside the chosen moment.
+
+**Proof:**
+- On a development build, Apple shows the sheet every time (it never submits).
+- On TestFlight, Apple **never** shows it, so TestFlight proves only that nothing breaks and the flag holds.
+- The real prompt is seen only on the App Store build.
+
 ## 4 · Store videos and screenshots
 
 - **Ready:** specs branch `store-assets/rerender-2026-12-05` @ `2282dde3`, folder
@@ -223,6 +277,7 @@ setnayan", DECISION_LOG 24 Nov) is met. It needs:
 | A1 | App Store Connect renames, prices check, sandbox tester (§ 3) | Owner, App Store Connect | before 1.1 | Q3, Q4 |
 | A2 | `SetnayanIAP/4` + version 1.1 (12) + the two tests | **Native** (one PR, `apps/mobile` + 2 tests) | **1.1** | Q2 |
 | A3 | TestFlight proof: buy · upgrade · downgrade · cancel with a test shop | test | 1.1 | A1, A2 |
+| A5 | Apple's rating prompt (§ 3A): `requestReview` in `SetnayanStorePlugin.swift`, `lib/native-review.ts`, token `SetnayanReview/1`, one trigger | **Native** + its web reader (inert without the token) | **1.1** | Q13 |
 | A4 | Upload the re-filmed previews; What's New; an In-App Event "Major update" for supplier plans | Owner, App Store Connect | 1.1 | Q8 |
 | B1 | Papic (b) server half: `papic_pending_records` migration, `stage` op, `/api/papic/landed`, sweep job 0, shared record function, longer app-lane TTL | **Web-only** (inert until a build announces `SetnayanBackgroundSend/1`) | any time | Q1 (migration GO) |
 | B2 | Papic web half: the replayer hands one job per shot phase to the plugin when present | **Web-only** (inert without the plugin) | any time | B1 |
@@ -232,7 +287,7 @@ setnayan", DECISION_LOG 24 Nov) is met. It needs:
 | C1 | Store screenshot retake | Owner + a session | version after 1.1 | #8833 + look fixes LIVE (Q7) |
 | D1 | Supnayan resume (§ 5) | Native, a **separate app** | after 1.1 is approved | Q9–Q11 |
 
-**Order:** A1 → A2 → A3 → A4 → submit **1.1**. B1 → B2 can build **in parallel** with A (different files; B1's
+**Order:** A1 → A2 + A5 (one PR) → A3 → A4 → submit **1.1**. B1 → B2 can build **in parallel** with A (different files; B1's
 migration waits for the owner's GO and Ship). B3 → B4 → submit **1.2**. D1 after 1.1 is approved. C1 whenever its gate
 opens.
 
@@ -255,6 +310,7 @@ Xcode archive while the Mac is busy with the Blender render (until about 06:25).
 | **Q10** | Supnayan icon: pick **a** (shop), **b** (bell) or **c** (kit) from specs `prototypes/supnayan_icon_2026-11-24/` | your pick |
 | **Q11** | Supnayan sells the supplier plans **itself** (its own subscriptions, same catalogue prices), so Apple doesn't refuse it under 3.1.3(b)? | **Yes** |
 | **Q12** | Discard the old `apple-build-9` worktree (build 9; only Xcode's re-sort and a minimum-iOS change), keeping minimum iOS at 15.0? | **Yes** |
+| **Q13** | Apple's rating prompt fires once, after **a host books a supplier** (R1), not after Papic "All saved" (R2) or invitations sent (R3)? | **Yes (R1)** |
 
 ## 8 · Not verified (said plainly)
 
@@ -275,4 +331,9 @@ Still not verified:
 - **How late iOS starts a queued background upload in practice** (it sizes the longer app-lane TTL). Not measured.
 - **Supnayan on today's main and Xcode:** not built since 24 Nov.
 - **Android:** nothing in this plan was checked on Android.
+- **Rating prompt (§ 3A):**
+  - The 0-ratings count is the controller's read of Apple's public lookup, not mine.
+  - The client component where `bookVendorAtChatLock`'s success lands (R1) is not yet named to the file.
+  - That Apple's sheet shows over the Capacitor web view's scene is expected, not run.
+  - Apple decides whether the sheet appears at all, and tells us nothing.
 - I did not run the test suite. This PR changes no code.

@@ -73,12 +73,14 @@ import { readMoodBoardAsks, type MoodBoardAsksRead } from '@/app/dashboard/[even
 import { readDateChange, type DateChangeRead } from '@/app/dashboard/[eventId]/_components/date-change-doorway';
 import { eventTodayAsks, readEventTodayPutOffs } from '@/app/dashboard/[eventId]/_components/event-today-asks';
 import { readHomeGuide } from '@/app/dashboard/[eventId]/_components/details-guide-home-card';
+import { readFirstRunHome } from '@/lib/first-run-home.server';
+import { firstRunHomeRows, type FirstRunHomeRead } from '@/lib/first-run-home';
 import { readNikahImam } from '@/app/dashboard/[eventId]/_components/nikah-imam';
 import { composeHomeControl } from '@/app/dashboard/[eventId]/_components/home-control-faces';
 
 /** Home's own columns of the event row — every one is carried by `DASHBOARD_ROW_CARRIES`. */
 const HOME_EVENT_COLUMNS =
-  'event_id, event_date, event_end_date, event_type, ceremony_type, secondary_ceremony_type, cleared_at, timezone, venue_latitude, venue_longitude, region, mahr_description, gender_separation, slug, display_name, created_at, setnayan_ai_active, event_date_precision, planning_mode, setnayan_ai_active_until, date_candidates, date_window_start, papic_on, papic_window_start, papic_window_end, landing_page_visibility, venue_name, std_invitation_launch_date, launch_mode, manual_phase';
+  'event_id, event_date, event_end_date, event_type, ceremony_type, secondary_ceremony_type, estimated_pax, cleared_at, timezone, venue_latitude, venue_longitude, region, mahr_description, gender_separation, slug, display_name, created_at, setnayan_ai_active, event_date_precision, planning_mode, setnayan_ai_active_until, date_candidates, date_window_start, papic_on, papic_window_start, papic_window_end, landing_page_visibility, venue_name, std_invitation_launch_date, launch_mode, manual_phase';
 
 /**
  * Event row — lean select of exactly what Home reads, with the defensive fallback-to-'*' pattern for migration drift
@@ -251,6 +253,10 @@ export function startEventTodayReads(
   );
   // 🪜 The guided "What's left" (Details part 5) — the FIRST candidate for the picker. Authorised by the viewer's role.
   const homeGuideRead = papicViewerRead.then(({ viewerMemberType }) => readHomeGuide({ eventId, memberType: viewerMemberType }).catch(() => null));
+  // 🧭 The guided first login's rows (`lib/first-run-home.ts`) — a wedding this couple made through the run only.
+  const firstRunRead = papicViewerRead.then(({ viewerMemberType }) =>
+    readFirstRunHome(supabase, admin, { eventId, userId, eventType, viewerMemberType }).catch((): FirstRunHomeRead => ({ ok: false })),
+  );
   // 🚪 The type's profile — React-cached, the layout's own read.
   const homeTypeProfileRead = startAhead(resolveProfile(eventType ?? 'wedding'));
 
@@ -378,6 +384,7 @@ export function startEventTodayReads(
     apple: appleRead,
     papicTile: papicTileRead,
     guide: homeGuideRead,
+    firstRun: firstRunRead,
     profile: homeTypeProfileRead,
     paid: homePaidRead,
     suppliers: homeSuppliersRead,
@@ -389,7 +396,7 @@ export function startEventTodayReads(
   /** Every read above, awaited together — the one batched wait. */
   const all = (async () => {
     const [needs, access, mood, dateChange, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.putOffs, early.done]);
-    const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, schedule] =
+    const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, schedule, firstRun] =
       await Promise.all([
         guestsRead,
         moneyRead,
@@ -408,11 +415,12 @@ export function startEventTodayReads(
         homeChecklistRead,
         homeHubRead,
         homeScheduleRead,
+        firstRunRead,
       ]);
     return {
       needs, access, mood, dateChange, putOffs, done,
       guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist,
-      schedule, hub,
+      schedule, hub, firstRun,
       eventId, event, phase, isNikahEvent, todayIso: early.todayIso,
     };
   })();
@@ -601,8 +609,21 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
         prep: isInPrepWindow(str('event_date'), now) ? { eventDate: str('event_date') } : null,
         now: now.getTime(),
       });
+  /* 🧭 THE GUIDED FIRST LOGIN'S ROWS (DECISION_LOG 2026-12-07): the wizard's leftovers, the pinned Love Story row and
+     "Invite <partner> to co-host" — before the day only. The budget target is the money read's own (`targetPhp`), asked
+     only where the budget is shared; a failed money read is not "Not set". */
+  const firstRunRows = afterActive || isDay
+    ? []
+    : firstRunHomeRows({
+        eventId,
+        read: raw.firstRun,
+        pax: event.estimated_pax as number | null | undefined,
+        budgetTargetPhp: guardMoney ? guardMoney.targetPhp : undefined,
+        guide: homeGuide?.steps ?? null,
+      });
   // ☀ THE EVENT'S TODAY AS ONE LIST — what the page draws and what My Home counts. Nothing is held for a strip.
   const today: EventToday = buildEventToday({
+    firstRun: firstRunRows,
     control: homeControl,
     today: NOTHING_HELD,
     asks: todayRows.asks,

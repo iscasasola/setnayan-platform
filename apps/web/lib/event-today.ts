@@ -94,6 +94,10 @@ export type EventTodayRow = {
   offer?: boolean;
   /** "Send the invitations": who has not been sent theirs (`toInviteNames`), drawn in the open card. */
   names?: string[];
+  /** 🧭 The spotlight anchor the row carries (`data-tour`, the guided first login's stops 6 and 7). */
+  tour?: string;
+  /** A doorway row: a press opens its page (`href`) instead of its card (the Love Story row, a "go" stop). */
+  jump?: boolean;
 };
 
 /** An ask the page already read (an access request, a coordinator's level, the Mood Board, a date change …). */
@@ -112,6 +116,11 @@ export type EventTodayAsk = {
   say?: string;
   /** An offer, not a task ("Prepare for event day"): listed, never counted. */
   offer?: boolean;
+  /** 🧭 See `EventTodayRow.tour` / `.jump`. */
+  tour?: string;
+  jump?: boolean;
+  /** Pinned first, above every level (the guided first login's Love Story row until a moment is kept). */
+  pin?: boolean;
 };
 
 export type EventToday = {
@@ -200,6 +209,11 @@ export function buildEventToday(i: {
   day?: readonly EventTodayAsk[];
   /** ✓ What this event finished today (`readEventDoneToday`); null = it could not be read; absent = not asked. */
   done?: readonly EventTodayDone[] | null;
+  /**
+   * 🧭 THE GUIDED FIRST LOGIN'S ROWS (`lib/first-run-home.ts`): drawn FIRST, in their own order — the pinned Love Story
+   * row, then the setup rows together (one ring spans them, stop 6) — never sorted among the levels, never put off.
+   */
+  firstRun?: readonly EventTodayAsk[];
 }): EventToday {
   const { control, today } = i;
   const e = control.eventId;
@@ -428,6 +442,28 @@ export function buildEventToday(i: {
   const held = activePutOffs(i.putOffs, i.todayIso, EVENT_PUT_OFF_KEY);
   const list: EventTodayRow[] = [];
   const tomorrow: EventTodayRow[] = [];
+  /* 🧭 The guided first login's rows lead the list, pinned one first (see `firstRun` above). */
+  for (const a of [...(i.firstRun ?? [])].sort((x, y) => Number(Boolean(y.pin)) - Number(Boolean(x.pin)))) {
+    if (a.unread) {
+      unread = true;
+      list.push({ ...unreadRow(a.key, a.title, a.href ?? '', a.page ?? 'page'), href: a.href, line: a.line, reload: a.reload === true || !a.href, putOff: false });
+      continue;
+    }
+    list.push({
+      key: a.key,
+      kind: 'setup',
+      title: a.title,
+      line: a.line,
+      urgency: null,
+      icon: a.icon,
+      href: a.href,
+      page: a.page ?? 'page',
+      putOff: false,
+      ...(a.door ? { door: a.door } : {}),
+      ...(a.tour ? { tour: a.tour } : {}),
+      ...(a.jump ? { jump: true } : {}),
+    });
+  }
   for (const raw of orderByUrgency(rows)) {
     // A red row can never go to tomorrow, and neither can a "couldn't load" row or a key the record cannot hold.
     const putOff = raw.kind !== 'unread' && canPutOff(raw.urgency?.level) && EVENT_PUT_OFF_KEY.test(raw.key);

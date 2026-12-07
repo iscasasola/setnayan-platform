@@ -83,7 +83,14 @@ export function MomentSheet({
   trigger,
   triggerClassName,
   opensFor,
+  run = false,
+  triggerTour,
 }: {
+  /** 🧭 The guided first login's Love Story (`?run=1`): When + the two voices, the rest under "More details", and a
+      new moment starts as "How we met" (drawing § Steps 8–9). */
+  run?: boolean;
+  /** The spotlight anchor on the trigger (`story-add`, the run's step 8). */
+  triggerTour?: string;
   /** Throws = the moment was NOT kept; its message says why (the Maker's instant scrapbook, `love-story-live.tsx`). */
   action: (formData: FormData) => void | Promise<void>;
   /** The whole list, for the live "Will sit in". */
@@ -157,7 +164,7 @@ export function MomentSheet({
   const [year, setYear] = useState(d ? String(d.y) : '');
   const [month, setMonth] = useState(d?.m ? String(d.m) : '');
   const [day, setDay] = useState(d?.d ? String(d.d) : '');
-  const [anchor, setAnchor] = useState<MomentAnchor | ''>(moment?.anchor ?? '');
+  const [anchor, setAnchor] = useState<MomentAnchor | ''>(moment?.anchor ?? (run && !moment ? 'met' : ''));
   /* The chapter the panel's "Add a moment" was pressed under — null otherwise. */
   const [target, setTarget] = useState<LoveStoryChapter | null>(null);
 
@@ -238,6 +245,8 @@ export function MomentSheet({
               <HubDraftField />
               <InMakerReturnTo />
               <input type="hidden" name="intent" value={moment ? 'edit' : 'add'} />
+              {/* 🧭 The guided first login's Love Story: the save comes back to this page (`?run=1`), not the Maker. */}
+              {run ? <input type="hidden" name="run" value="1" /> : null}
               {moment ? <input type="hidden" name="id" value={moment.id} /> : null}
 
               {/* Photos — Pro */}
@@ -338,6 +347,8 @@ export function MomentSheet({
                 </div>
               </fieldset>
 
+              {run ? null : (
+                <>
               {/* 📖 The title (owner 2026-10-07, "THE MISSING FIELDS ARE APPROVED") */}
               <label className="block" data-moment-title="">
                 <span className={eye}>Title · optional</span>
@@ -350,7 +361,12 @@ export function MomentSheet({
                 />
               </label>
 
+                </>
+              )}
+
               {/* 🗣 The two voices (owner 2026-10-17) — "A line or two" became a field per partner. */}
+              {/* 🧭 The guided first login's "In your words" stop rings the voices (`story-words`, lib/tours.ts). */}
+              <div data-tour="story-words">
               <MomentVoicesFields
                 moment={moment}
                 partners={partners}
@@ -360,6 +376,25 @@ export function MomentSheet({
                 serif="font-pahina"
                 studio={false}
               />
+              </div>
+
+              {/* 🧭 In the guided first login the sheet shows When + the two voices; the title, the place, who added it and
+                  the chapter fold under "More details" — one tap, nothing lost: a closed <details> still posts. */}
+              {run ? (
+                <details className="rounded-md" data-moment-more="">
+                  <summary className="sn-hit inline-flex min-h-11 cursor-pointer items-center text-[14px] font-semibold">More details</summary>
+                  <div className="mt-3 space-y-5">
+              {/* 📖 The title (owner 2026-10-07, "THE MISSING FIELDS ARE APPROVED") */}
+              <label className="block" data-moment-title="">
+                <span className={eye}>Title · optional</span>
+                <input
+                  name="title"
+                  maxLength={MOMENT_TITLE_MAX}
+                  defaultValue={moment?.title ?? ''}
+                  placeholder="The first date"
+                  className={`${field} font-pahina text-lg`}
+                />
+              </label>
 
               {/* Where */}
               <label className="block">
@@ -438,6 +473,90 @@ export function MomentSheet({
                 </div>
               </fieldset>
 
+                  </div>
+                </details>
+              ) : (
+                <>
+              {/* Where */}
+              <label className="block">
+                <span className={eye}>Where · optional</span>
+                <input
+                  name="place"
+                  maxLength={80}
+                  defaultValue={moment?.place ?? ''}
+                  placeholder="A town, a café, a road"
+                  className={field}
+                />
+              </label>
+
+              {/* Added by — hidden once both voices are written (the names say who wrote what); the value is kept. */}
+              {partners.length > 0 && !addedByShows(moment) ? (
+                moment?.added_by ? <input type="hidden" name="added_by" value={moment.added_by} /> : null
+              ) : partners.length > 0 ? (
+                <fieldset>
+                  <legend className={eye}>Added by</legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {partners.map((name, i) => (
+                      <label
+                        key={name}
+                        className="flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-[14px] ring-1 ring-inset ring-[color:var(--ls-rule)] has-[:checked]:bg-[color:var(--ls-surface)] has-[:checked]:ring-[color:var(--ls-accent)]"
+                      >
+                        <input
+                          type="radio"
+                          name="added_by"
+                          value={name}
+                          defaultChecked={moment ? moment.added_by === name : i === 0}
+                          className="sr-only"
+                        />
+                        <span
+                          aria-hidden
+                          className="grid h-6 w-6 place-items-center rounded-full bg-[color:var(--ls-accent)] text-[11px] font-semibold text-[color:var(--ls-accent-ink)]"
+                        >
+                          {name.charAt(0).toUpperCase()}
+                        </span>
+                        {name}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
+
+              {/* This one is… */}
+              <fieldset>
+                <legend className={eye}>This one is…</legend>
+                <p className="mt-1 text-[13px] text-[color:var(--ls-muted)]">
+                  Three moments anchor the chapters: how you met, when you became a couple and the yes. Everything else finds its chapter from its date.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['', 'A moment'],
+                      ['met', 'How we met'],
+                      ['together', 'Together'],
+                      ['yes', 'The yes'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <label
+                      key={k || 'none'}
+                      className="inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-[14px] ring-1 ring-inset ring-[color:var(--ls-rule)] has-[:checked]:bg-[color:var(--ls-accent)] has-[:checked]:text-[color:var(--ls-accent-ink)] has-[:checked]:ring-[color:var(--ls-accent)]"
+                    >
+                      <input
+                        type="radio"
+                        name="anchor"
+                        value={k}
+                        checked={anchor === k}
+                        onChange={() => setAnchor(k)}
+                        className="sr-only"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+                </>
+              )}
+
               {moment ? (
                 <label className="flex items-center gap-2 text-[14px]">
                   <input type="checkbox" name="hidden" defaultChecked={moment.hidden === true} />
@@ -483,6 +602,7 @@ export function MomentSheet({
         type="button"
         aria-expanded={inMaker ? open : undefined}
         className={triggerClassName}
+        data-tour={triggerTour}
         onClick={
           inMaker && open
             ? () => setOpen(false)

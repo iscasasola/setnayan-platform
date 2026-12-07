@@ -160,6 +160,8 @@ export function EventTodayRowItem({ row, children }: { row: EventTodayRow; child
     <li
       data-event-today-row={row.key}
       data-event-today-kind={row.kind}
+      // 🧭 The guided first login's spotlight anchors (stops 6 and 7, `lib/tours.ts`) — on the row the tour rings.
+      data-tour={row.tour && !row.jump ? row.tour : undefined}
       data-event-today-urgency={level ?? undefined}
       data-event-today-card={open ? 'open' : undefined}
       data-event-today-swipe={open ? undefined : red ? 'right-only' : 'both'}
@@ -198,6 +200,22 @@ export function EventTodayRowItem({ row, children }: { row: EventTodayRow; child
               <Icon className="h-5 w-5" strokeWidth={1.75} />
             </span>
           )}
+          {row.jump && row.href ? (
+            /* 🧭 A doorway row (the guided first login's Love Story row, a "go" stop): a press opens its page. The tour's
+               anchor sits on the link itself, so the stop's Next walks through it. */
+            <Link
+              href={row.href}
+              className="et-open flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+              data-event-today-jump=""
+              data-tour={row.tour}
+            >
+              <span className="grid min-w-0 flex-1">
+                <span className="text-sn-15 font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{row.title}</span>
+                <LevelLine row={row} />
+              </span>
+              <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-sn-accent" strokeWidth={2} />
+            </Link>
+          ) : (
           <button
             ref={head}
             type="button"
@@ -219,6 +237,7 @@ export function EventTodayRowItem({ row, children }: { row: EventTodayRow; child
               <ChevronDown aria-hidden className="h-[18px] w-[18px] shrink-0 text-sn-accent" strokeWidth={2} />
             )}
           </button>
+          )}
           {/* A payment's closed row ends with Pay — the shipped door to that payment's own Pay sheet. */}
           {row.pay && !open ? <ActionButton tone="neutral" icon={Wallet} label="Pay" name={`${row.title} — ${row.pay.label}`} href={row.pay.href} data-event-today-pay="" /> : null}
         </div>

@@ -115,7 +115,8 @@ test('2 · Check your shop is ONE list, a sheet per fact, in the drawing’s ord
   }
   assert.equal(OPEN_SHOP_FIELD_STEP.contact_name, 2, 'the contact name is Your account’s');
   assert.ok(FIELD_FACT.location && SELF_SERVE_FACTS.includes(FIELD_FACT.location), 'the claim door’s fact map lost a row');
-  assert.doesNotMatch(WIZARD, /<CityPin\b/, 'the map pin is back on the self-serve door');
+  // 🔁 8 Dec 2026 (DECISION_LOG 2026-12-08, “WHERE ARE YOU LOCATED?”): CityPin is back on the door for "Where are you located?" only — opted in as `located`.
+  assert.match(WIZARD, /<CityPin\s+key=\{restoredPlace \?\? 'typed'\}\s+located\b/, 'the self-serve door lost its located place');
   // A missing fact holds Continue and is the one it opens.
   const rows = checkRows(selfServeFactsFor(false), { name: 'Banawe Florals', contact: 'Ana', categories: 'Florist', events: 'Wedding', where: 'Quezon City' }, SELF_SERVE_LATER);
   assert.equal(firstMissing(rows), 'number');
@@ -182,7 +183,7 @@ test('5 · the two-step door posts every fact it still asks — and none of the 
     'name="contact_position"',
     'name="contact_email"',
     'name="password"',
-    'name="location_city"',
+    '<CityPin',
     'name="event_types"',
     'name={TERMS_FIELD}',
     'name={FIRST_CARD_FIELD.choice}',
@@ -194,7 +195,7 @@ test('5 · the two-step door posts every fact it still asks — and none of the 
   ]) {
     assert.ok(WIZARD.includes(name), `the wizard no longer posts ${name}`);
   }
-  for (const gone of ['name={EXTRA_SERVICES_FIELD}', 'name={MAIN_SERVICE_EVENTS_FIELD}', 'name={SPECIALTIES_FIELD}', '<CityPin', '<EventTiles']) {
+  for (const gone of ['name={EXTRA_SERVICES_FIELD}', 'name={MAIN_SERVICE_EVENTS_FIELD}', 'name={SPECIALTIES_FIELD}', '<EventTiles']) {
     assert.ok(!WIZARD.includes(gone), `${gone} is back on the two-step door — it moved to after opening`);
   }
 });

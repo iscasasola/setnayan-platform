@@ -618,7 +618,8 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
         eventId,
         read: raw.firstRun,
         pax: event.estimated_pax as number | null | undefined,
-        budgetTargetPhp: guardMoney ? guardMoney.targetPhp : undefined,
+        // A money read that failed (or threw: `unreadEventMoney`) is unknown, never "Not set".
+        budgetTargetPhp: guardMoney && moneyReadsAllOk(guardMoney) ? guardMoney.targetPhp : undefined,
         guide: homeGuide?.steps ?? null,
       });
   // ☀ THE EVENT'S TODAY AS ONE LIST — what the page draws and what My Home counts. Nothing is held for a strip.

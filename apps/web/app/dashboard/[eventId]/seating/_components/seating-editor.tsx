@@ -282,9 +282,11 @@ import { SeatZoomPill } from './seat-floor-zoom';
 import { SeatPlanSteps } from './seat-plan-steps';
 import {
   SEAT_3D_LOOK_ONLY,
+  SEAT_EDITING_ELSEWHERE,
   SEAT_EDITING_STARTED,
   SEAT_PLAN_VIEW_ONLY_DENIED,
   seatLockWords,
+  seatUnsavedDroppedElsewhere,
   chapterLine,
   openingStep,
   stepDone,
@@ -1378,6 +1380,9 @@ export function SeatingEditor({
         layout ? layout().catch((err: unknown) => console.error('seat plan: unsaved layout not written on leaving', err)) : null,
       ]);
     },
+    /* 🪟 One editable plan per person (7 Dec 2026): this person's other TABS hear this window's claim on the browser's
+       own channel; their other DEVICES on presence (below). The newest keeps the edit, the rest only look. */
+    personId: isVenue ? undefined : me.id,
   });
   /* 🧪 The lab's stand-ins for the floor's four writes (null in the app — `seat-floor-writes.ts`). With them the lab
      edits its fixture floor in memory, so it holds Edit without a lock. */
@@ -1394,7 +1399,9 @@ export function SeatingEditor({
   // the EDITING surface never auto-refreshes (would clobber unsaved drafts).
   // 🔂 Only once the lock has SAID view-only — not in the moment before it answers (`lockSaysViewOnly`).
   // a venue never acquires, so its lock stays idle and this never listens.
-  useSeatingLiveRefresh(eventId, lockSaysViewOnly(lock.status));
+  // 🪟 …and when another window of this same person lets the edit go, this one reads the plan once (`windowsLetGo`) —
+  // as it does when it stepped back LATE itself, having written nothing (`steppedBackLate`).
+  useSeatingLiveRefresh(eventId, lockSaysViewOnly(lock.status), lock.windowsLetGo + lock.steppedBackLate);
   useEffect(() => {
     // Try to take the lock as soon as the editor opens (the surface itself is
     // the intent to edit). Idempotent — re-acquire just refreshes when it's ours.
@@ -1408,7 +1415,9 @@ export function SeatingEditor({
     lockHolderId: canEdit ? me.id : null,
     lockHolderLabel: canEdit ? me.name : null,
     lockHeartbeatAt: lock.holderHeartbeatAt,
-  }, !isVenue);
+    window: lock.window.id,
+    editSince: lock.window.since,
+  }, !isVenue, lock.seeWindows);
   const peerList = [...peers.values()];
   const peerOnTable = (tableId: string) => peerList.find((p) => p.table === tableId) ?? null;
   // The peer who claims the lock (if any) — used for the view-only banner copy.
@@ -1426,12 +1435,14 @@ export function SeatingEditor({
      guest to their seat). The lab's in-memory floor holds Edit without a lock, so it hands no lock down. */
   const [roomGuide, setRoomGuide] = useState<SeatRoomLink['guide']>(null);
   const roomHolder = canEdit ? null : lockHolderPeer?.lockHolderLabel ?? lock.holderLabel;
+  /** 🪟 This person is editing the plan in another window (tab or device): a touch here takes it back. */
+  const editingElsewhere = !canEdit && lock.status === 'view_only' && lock.why === 'elsewhere';
   const roomLink = useMemo<SeatRoomLink>(
     () => ({
-      lock: floorWrites ? null : { holding: canEdit, holder: roomHolder, waiting: lock.status === 'acquiring', onTakeOver: lock.acquire },
+      lock: floorWrites ? null : { holding: canEdit, holder: roomHolder, waiting: lock.status === 'acquiring', onTakeOver: lock.acquire, elsewhere: editingElsewhere },
       guide: roomGuide,
     }),
-    [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, roomGuide],
+    [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, editingElsewhere, roomGuide],
   );
   /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
@@ -1440,7 +1451,9 @@ export function SeatingEditor({
     /* 🪜 With the steps on there is no Edit button (one edit control, controller 3 Dec): the touch itself opens it, so the
        only things left to say are "opening" and "someone else has it". */
     setNotice(
-      stepsOn
+      editingElsewhere
+        ? `${SEAT_EDITING_ELSEWHERE} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`
+        : stepsOn
         ? lock.why === 'denied'
           ? SEAT_PLAN_VIEW_ONLY_DENIED
           : roomHolder
@@ -1453,6 +1466,12 @@ export function SeatingEditor({
           : 'The seat plan is read-only — tap Edit at the top to move tables and seats.',
     );
   };
+  /* 🪟 Said once, the moment this window stops editing because this same person took the plan in another window (a tab,
+     their phone) — in the Maker the header only says "Viewing only", with no reason. */
+  useEffect(() => {
+    if (editingElsewhere) sayEditFirst();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- said on the change only
+  }, [editingElsewhere]);
   /* 🪜 THE SEAT PLAN IN THREE STEPS (owner 2 Dec 2026, "i approve the seatplan design"; drawing
      `prototypes/seat_plan_simple_2026-12-02`): Room · Tables · People, in Guests › Seats. Each step moves only its own
      kind; a press on the wrong kind says where to go, with a button that goes there (`lib/seat-plan-steps.ts`). */
@@ -1480,7 +1499,7 @@ export function SeatingEditor({
     if (canEdit) return true;
     /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
        2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
-    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed'))) {
+    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || editingElsewhere)) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
       return false;
@@ -6856,6 +6875,23 @@ export function SeatingEditor({
   }, [isPending, layoutDirty, lock]);
   const unsavedCount =
     dirty.size + (floorDirty ? 1 : 0) + (boothsDirty ? 1 : 0) + (signsDirty ? 1 : 0);
+  /* 🛌 A window that heard LATE that this person was editing the plan in another window (`lock.steppedBackLate`: the lid
+     was shut, the tab frozen, the socket gone while the other window edited and saved) wrote nothing on its way back:
+     its unsaved moves are older than those saves (review, 7 Dec 2026 — written, they put the phone's saved table back
+     where the laptop last had it, and nobody was told). They are dropped here, the plan is read again
+     (`useSeatingLiveRefresh`'s `readAgain`) and drawn as saved, and the notice says how many. Declared after the
+     "in another window" line above, so this fuller one is what is left on screen. */
+  useEffect(() => {
+    if (lock.steppedBackLate === 0 || unsavedCount === 0) return;
+    setDirty(new Set());
+    setFloorDirty(false);
+    setBoothsDirty(false);
+    setSignsDirty(false);
+    setNotice(
+      `${SEAT_EDITING_ELSEWHERE} ${seatUnsavedDroppedElsewhere(unsavedCount)} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on the change only
+  }, [lock.steppedBackLate]);
   // Either seating policy Off → the closed Arrange menu shows a state badge.
   const arrangePolicyOff = !autoplaceEnabled || !adjacencyEnabled;
 
@@ -10067,7 +10103,7 @@ export function SeatingEditor({
      arrange"): the SAME options and handlers as the ＋ menu, cut to what the step moves. A pick while nobody holds the
      lock takes it first, then runs (`pendingAdd`). */
   /* With the steps on, a pick while nobody holds the lock TAKES it (ruling (3)), so "Tap Edit first" is not true there. */
-  const stepParts = !stepsOn || lock.status !== 'idle' ? seatAddOptions : seatAddOptions.map((o) => (o.disabledNote === 'Tap Edit first' ? { ...o, disabledNote: undefined } : o));
+  const stepParts = !stepsOn || (lock.status !== 'idle' && !editingElsewhere) ? seatAddOptions : seatAddOptions.map((o) => (o.disabledNote === 'Tap Edit first' ? { ...o, disabledNote: undefined } : o));
   const stepAddOptions: PickOption[] = !stepsOn
     ? seatAddOptions
     : seatStep === 'room'
@@ -10082,7 +10118,7 @@ export function SeatingEditor({
   const pendingAdd = useRef<string | null>(null);
   const onStepAdd = (k: string) => {
     if (stepsOn && !canEdit) {
-      if (lock.status === 'idle') pendingAdd.current = k;
+      if (lock.status === 'idle' || editingElsewhere) pendingAdd.current = k;
       touchTakes();
       return;
     }

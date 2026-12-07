@@ -396,7 +396,7 @@ export function startEventTodayReads(
   /** Every read above, awaited together — the one batched wait. */
   const all = (async () => {
     const [needs, access, mood, dateChange, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.putOffs, early.done]);
-    const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, schedule, firstRun] =
+    const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, firstRun, schedule] =
       await Promise.all([
         guestsRead,
         moneyRead,
@@ -414,8 +414,8 @@ export function startEventTodayReads(
         homeMovedRead,
         homeChecklistRead,
         homeHubRead,
-        homeScheduleRead,
         firstRunRead,
+        homeScheduleRead,
       ]);
     return {
       needs, access, mood, dateChange, putOffs, done,

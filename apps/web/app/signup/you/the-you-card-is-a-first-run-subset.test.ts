@@ -8,7 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { FORMAL_NAME_FIELDS } from '@/lib/formal-name';
 import { PRESENCE_MARKERS } from '@/lib/profile-personal-info-patch';
 import { stripComments } from '@/lib/strip-comments';
@@ -23,7 +23,6 @@ const CARD = strip(readFileSync('app/signup/you/_components/you-card.tsx', 'utf8
 const PHOTO_FIELD = /<ProfilePhotoField\b/.test(CARD) ? strip(readFileSync('app/_components/profile-photo-field.tsx', 'utf8')) : '';
 const PAGE = `${PAGE_ONLY}\n${CARD}\n${PHOTO_FIELD}`;
 const ACTIONS = strip(readFileSync('app/signup/you/actions.ts', 'utf8'));
-const FIELD = strip(readFileSync('app/signup/you/_components/account-name-field.tsx', 'utf8'));
 // The Display name is its own Field-template row (`TypedRow`, 1 Nov 2026) — its post name is read there.
 const NAME_FIELD = strip(readFileSync('app/signup/you/_components/display-name-field.tsx', 'utf8'));
 const SIGNUP_ACTIONS = strip(readFileSync('app/signup/actions.ts', 'utf8'));
@@ -55,7 +54,6 @@ test('the card posts the name only — the rest moved to Profile (guided first l
   assert.equal(PRESENCE_MARKERS.profile_photo_url, 'has_profile_photo_url');
   // The action keeps its one rule for an @name a form does carry (it never writes over an existing one).
   assert.match(ACTIONS, /planYouCard\(formData, \{\s*slug:/);
-  void FIELD;
 });
 
 test('the Discover tick left the card: off by default, switched on in the Event Hub privacy settings', () => {
@@ -77,11 +75,10 @@ test('a signed-out visitor is sent to /signup, and Later goes exactly where Done
   assert.match(ACTIONS, /redirect\(next\);\s*\}\s*$/m, 'Done lands on `next` after the write');
 });
 
-test('the availability check fails CLOSED — an errored probe never reads as available', () => {
-  assert.match(ACTIONS, /catch \{\s*return \{ state: 'unknown', slug \};/);
-  assert.match(ACTIONS, /if \(conflict === 'unverified'\) return \{ state: 'unknown', slug \};/);
-  assert.match(FIELD, /Could not check right now/, 'the person is told the check did not run');
-  assert.match(FIELD, /Checking…/, 'the in-flight moment is shown, not skipped');
+test('the @account name left the card with its live check — Profile asks it, with its own', () => {
+  assert.doesNotMatch(ACTIONS, /checkAccountName/, 'the card’s live check is back with no field to call it');
+  assert.equal(existsSync('app/signup/you/_components/account-name-field.tsx'), false, 'the @name field is drawn again (or left orphaned)');
+  assert.match(strip(readFileSync('app/dashboard/(account)/profile/actions.ts', 'utf8')), /findSlugConflict/, 'Profile no longer checks an @name');
 });
 
 test('both doors into the card go through lib/signup-landing — one rule, one place', () => {

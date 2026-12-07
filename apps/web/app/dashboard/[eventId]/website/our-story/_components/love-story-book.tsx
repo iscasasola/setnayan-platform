@@ -134,7 +134,7 @@ export function LoveStoryBook(p: LoveStoryBookProps) {
       trigger={<AddMomentLabel />}
       triggerClassName={actionButtonClass('brand', { main: true })}
       opensFor={opensFor}
-      {/* 🧭 The guided first login's "Add a moment" stop (step 8) rings the dock's add, never the chapter's. */}
+      /* 🧭 The guided first login's "Add a moment" stop (step 8) rings the dock's add, never the chapter's. */
       {...(opensFor ? {} : { tour: 'story-add' })}
     />
   ) : (

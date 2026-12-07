@@ -32,6 +32,7 @@ import { buildEventToday } from './event-today';
 import { fixtureControl } from './home-control-fixture';
 import { homeToday, homeWaiting } from '@/app/dashboard/[eventId]/_components/home-control-faces';
 import { WEDDING_FLOW_ORDER } from './onboarding/wedding-cards';
+import { stripComments } from './strip-comments';
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 const JOURNEY = TOURS.host_spotlight_v1.spotlight!.steps;
@@ -111,7 +112,7 @@ test('3 · resume reads the account’s OWN step rows, resume only (no Start ove
   ]) {
     assert.match(read(f), /pickup=\{(?:sp|params)\.pickup === '1'\}/, `${f} never draws "Pick up where you left off"`);
   }
-  const strip = read('app/_components/first-run-resume-strip.tsx').replace(/\/\*[\s\S]*?\*\//g, '');
+  const strip = stripComments(read('app/_components/first-run-resume-strip.tsx'));
   assert.doesNotMatch(strip, /Start over|<button|href=/, 'the strip grew a Start over (owner answer 7: resume only)');
 });
 

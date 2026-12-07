@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
  * "Does this signed-in person already have a shop?" — the ONE rule, read the ONE way.
@@ -33,9 +34,15 @@ export async function readViewerHasShop(supabase: SupabaseClient, userId: string
   if (!userId) return false;
   try {
     const { data, error } = await supabase.from('vendor_profiles_self').select('business_name').eq('user_id', userId);
-    if (error || !Array.isArray(data)) return false;
+    if (error) {
+      // Refused: say why, then fall back to the page as drawn (never "Go to your shop" on a guess).
+      logQueryError('viewer-has-shop: vendor_profiles_self', error);
+      return false;
+    }
+    if (!Array.isArray(data)) return false;
     return data.some((row: { business_name?: string | null }) => hasNamedShop(row));
-  } catch {
+  } catch (e) {
+    logQueryError('viewer-has-shop: vendor_profiles_self (threw)', e);
     return false;
   }
 }

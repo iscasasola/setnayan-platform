@@ -2276,7 +2276,8 @@ export function SeatingEditor({
   // the guest list, lays it out stage-out, and seats the confirmed guests; then
   // the page revalidates and the draft paints. Gated like every other edit.
   /* 🏛 START FROM THIS HALL (owner 7 Dec 2026): the hall this event booked, as its venue drew it, becomes the empty floor
-     in one press — its tables, room size and doors (the write reads the hall itself: `createTable` with `from_hall`).
+     in one press — its tables, room size, doors and built-in stage (the write reads the hall itself: `createTable` with
+     `from_hall`), landing on what the couple already drew in the Room step.
      "Start empty" just puts the floor's own two buttons back, for this visit. */
   const [hallSkipped, setHallSkipped] = useState(false);
   const startFromHall = () => {
@@ -2287,14 +2288,16 @@ export function SeatingEditor({
     fd.set('from_hall', '1');
     const hallName = venueHall.name?.trim() || 'The hall';
     startTransition(async () => {
-      const res = (await runGated(() => createTable(fd))) as { hallTables?: number; refused?: string | null } | null;
+      const res = (await runGated(() => createTable(fd))) as { hallTables?: number; refused?: string | null; told?: string | null } | null;
       if (!res) return; // lock lost or the write failed — runGated already said so.
       if (res.refused) {
         setNotice(res.refused);
         return;
       }
       const n = res.hallTables ?? 0;
-      setFloorNote({ text: `${hallName} is in · ${formatCount(n)} ${n === 1 ? 'table' : 'tables'} placed`, undo: null });
+      // 🧱 What of the couple's own drawing the hall replaced (a door, a tunnel) is said here, never left to be found.
+      const told = res.told ? ` · ${res.told}` : '';
+      setFloorNote({ text: `${hallName} is in · ${formatCount(n)} ${n === 1 ? 'table' : 'tables'} placed${told}`, undo: null });
     });
   };
   const buildDraft = () => {

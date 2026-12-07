@@ -157,7 +157,7 @@ export async function runAnniversaryDigest(): Promise<{ scanned: number; sent: n
         coupleName: (c.couple_name ?? '').trim() || (c.display_name ?? '').trim(),
         eventName: (c.display_name ?? '').trim(),
         yearsAgo: c.years_ago,
-        ctaHref: `${APP_URL}/dashboard?seg=memories&tab=photos`,
+        ctaHref: `${APP_URL}${routes.dashboard.index()}?seg=memories&tab=photos`,
         eventType: occasion.eventType,
         words: occasion.words,
       });
@@ -248,7 +248,7 @@ export async function runAnniversaryHeadsup(): Promise<{ scanned: number; sent: 
         // (owner 2026-08-21). Pointing at the shelf directly rather than at the
         // redirect: an email lives for years, and a link that survives one hop
         // today is a link that 404s the day somebody deletes the redirect.
-        ctaHref: `${APP_URL}/dashboard?seg=events#worth-planning`, // Unihome v5: the shelf is on the full Events board
+        ctaHref: `${APP_URL}${routes.dashboard.index()}?seg=events#worth-planning`, // Unihome v5: the shelf is on the full Events board
         weeksAway: HEADSUP_WEEKS,
         eventType: occasion.eventType,
         words: occasion.words,

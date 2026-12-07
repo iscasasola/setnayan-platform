@@ -1,4 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
+import { MORE_SERVICES_PARAM, MORE_SERVICES_VALUE } from '@/lib/studio-hub';
+
+/** The More menu on the event's Home — where the retired `/studio` lands (lib/legacy-redirects.ts `MORE_MENU`). */
+const MORE_MENU_SUFFIX = `?${MORE_SERVICES_PARAM}=${MORE_SERVICES_VALUE}`;
 
 /**
  * /dashboard/[eventId]/studio/[addon] — a REDIRECTOR, nothing else.
@@ -20,7 +24,7 @@ import { notFound, redirect } from 'next/navigation';
  */
 const SHIPPED_REDIRECTS: { readonly [addon: string]: string } = {
   'monogram-creator': 'monogram', // Monogram Maker (iteration 0037) is live
-  'landing-page': 'website', // → the wedding-website hub
+  'landing-page': 'launch', // → the Event Hub Maker, in one hop (`website` only forwards there)
   'music-creator': 'studio/pakanta', // → Pakanta (the realized music feature)
   orders: 'orders', // → the couple's real orders list
   /* Paprint (iteration 0018) — RETIRED as a page 2026-09-30. It was a cart over
@@ -29,7 +33,7 @@ const SHIPPED_REDIRECTS: { readonly [addon: string]: string } = {
      Its catalogue entry stays (`status: 'coming_soon'`, `studioGroup:
      'utility'`, so no card shows it) and `lib/supplies/` keeps the pricing
      substrate for when it is real. An old bookmark lands on Our Services. */
-  'supplies-marketplace': 'studio',
+  'supplies-marketplace': MORE_MENU_SUFFIX, // `studio` is itself retired → the More menu, in one hop
 };
 
 type Props = {
@@ -43,9 +47,9 @@ export default async function AddOnDetailPage({ params }: Props) {
   // (which prefixes /dashboard/[eventId]/). Mirror addOnHref()'s same-key branch
   // so a direct hit / old bookmark to /studio/<phase> lands in the editor.
   if (addon === 'rsvp' || addon === 'event' || addon === 'editorial') {
-    redirect(`/dashboard/${eventId}/website/editor`);
+    redirect(`/dashboard/${eventId}/launch`); // one hop: website/editor only forwards to the Maker
   }
   const shipped = SHIPPED_REDIRECTS[addon];
-  if (shipped) redirect(`/dashboard/${eventId}/${shipped}`);
+  if (shipped) redirect(shipped.startsWith('?') ? `/dashboard/${eventId}${shipped}` : `/dashboard/${eventId}/${shipped}`);
   notFound();
 }

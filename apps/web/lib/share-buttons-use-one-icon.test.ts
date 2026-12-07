@@ -31,7 +31,6 @@ const WEB = join(HERE, '..');
 const ALLOWED_SHARE2: Record<string, string> = {
   'app/_components/facebook-dual-stream-card.tsx':
     'a status card, not a button: Share2 reads as "a second destination" (the live stream also goes to Facebook)',
-  'app/admin/_components/admin-nav-groups.tsx': 'the admin sidebar SECTION icon for "Social queue" — navigation, not a share action',
   'app/admin/studio/page.tsx': 'the admin Studio TAB icon for "Social queue" — navigation, not a share action',
   'lib/nav-icons.ts': 'the name→component registry the nav editor resolves lucideName "Share2" through (admin Social queue)',
   'app/dashboard/[eventId]/_components/supplier-connect-panel.tsx':

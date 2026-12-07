@@ -12,9 +12,10 @@
  *
  * Run: `pnpm test:unit` (from apps/web).
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import {
@@ -126,9 +127,15 @@ test('the in-app pages of a retired product send a non-owner away', () => {
 
 test('the public pages /patiktok and /pakanta redirect, and the sitemap does not list them', () => {
   for (const p of RETIRED_PUBLIC_PATHS) {
-    const src = stripComments(read(`app/(shell)${p}/page.tsx`));
-    assert.match(src, /redirect\('\/features'\)/, `${p} renders instead of redirecting`);
-    assert.ok(!NAME_RE.test(src), `${p} still names the product`);
+    // 6 Dec 2026 (B4): /patiktok is a row of the middleware list; /pakanta stays a stub page (its folder reserves the word).
+    const page = `app/(shell)${p}/page.tsx`;
+    if (existsSync(join(WEB, page))) {
+      const src = stripComments(read(page));
+      assert.match(src, /redirect\('\/features'\)/, `${p} renders instead of redirecting`);
+      assert.ok(!NAME_RE.test(src), `${p} still names the product`);
+    } else {
+      assert.equal(legacyRedirectTarget(p), '/features', `${p} neither is a forwarding page nor forwards from the list`);
+    }
   }
   const sitemap = stripComments(read('app/sitemap-static.xml/route.ts'));
   for (const p of RETIRED_PUBLIC_PATHS) assert.ok(!sitemap.includes(`'${p}'`), `sitemap lists ${p}`);

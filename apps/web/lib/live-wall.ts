@@ -642,15 +642,18 @@ export async function getWallSnapshot(
       .limit(1)
       .maybeSingle();
     if (msg) {
-      const { data: author } = await admin
+      const { data: author, error: authorError } = await admin
         .from('guests')
         .select('first_name, display_name, faceblock_enabled')
         .eq('guest_id', msg.guest_id as string)
         .maybeSingle();
-      if (!author?.faceblock_enabled) {
+      if (authorError) console.error('[supabase-error] lib/live-wall.ts · from:guests.select', authorError);
+      // 🔒 Fails CLOSED: a refused or empty author read cannot prove the guest
+      // allows their words on the wall, so the caption waits for the next poll.
+      if (!authorError && author && !author.faceblock_enabled) {
         caption = {
           text: msg.body_text as string,
-          author: (author?.display_name as string) || (author?.first_name as string) || 'A guest',
+          author: (author.display_name as string) || (author.first_name as string) || 'A guest',
           atIso: msg.updated_at as string,
         };
       }

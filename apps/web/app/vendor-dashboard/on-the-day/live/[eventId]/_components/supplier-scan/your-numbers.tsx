@@ -149,7 +149,7 @@ export function YourNumbers({
                           .join(' · ')}
                       </p>
                       {r.ordered > 0 && !r.open ? (
-                        <ActionButton tone="brand" main icon={BellRing} label="Ready" name={`${scanNumberLabel(r.number)} is ready`} disabled={pending} onClick={() => ready(r)} />
+                        <ActionButton tone="brand" main icon={BellRing} label="Ready" name={`${scanNumberLabel(r.number)} is ready`} disabled={pending} onClick={() => ready(r)} data-needs-internet="" />
                       ) : null}
                     </div>
                 </NumberRow>

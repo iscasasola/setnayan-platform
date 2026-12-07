@@ -26,7 +26,7 @@ export type YourSeatPicture = {
   booths: Lab3DBooth[];
 };
 
-const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h';
+const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h, hall_sections, trusses';
 
 export async function loadYourSeatPicture(admin: SupabaseClient, eventId: string): Promise<YourSeatPicture> {
   const [entrance, tables, viewRow, booths] = await Promise.all([

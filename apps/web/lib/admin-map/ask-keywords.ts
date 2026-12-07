@@ -116,20 +116,20 @@ export const ASK_PLACES: readonly AskPlace[] = [
   {
     key: 'launch-offer',
     nouns: ['launch-offer'],
-    href: '/admin/launch-offer',
+    href: '/admin/offers', // the live menu's view (6 Dec 2026: ⌘K reads ADMIN_MERGED_PAGES)
     say: { create: 'Set the launch offer', edit: 'Change the launch offer', open: 'Open the launch offer' },
   },
   {
     key: 'promo',
     nouns: ['promo', 'promos', 'promotion', 'promotions', 'discount', 'discounts', 'voucher', 'vouchers', 'coupon', 'coupons', 'code', 'codes', 'sale', 'sales'],
-    href: '/admin/studio?tab=discount-codes',
+    href: '/admin/offers?view=discount-codes', // the live menu's view (6 Dec 2026: ⌘K reads ADMIN_MERGED_PAGES)
     say: { create: 'Create a promo code', edit: 'Change a promo code', open: 'Open discount codes', remove: 'Open discount codes' },
     job: { create: 'createDiscountCode' },
   },
   {
     key: 'price',
     nouns: ['price', 'prices', 'pricing', 'presyo', 'rate', 'rates', 'sku', 'skus'],
-    href: '/admin/pricing?tab=pricing',
+    href: '/admin/pricing', // the live menu's view (6 Dec 2026: ⌘K reads ADMIN_MERGED_PAGES)
     say: { create: 'Add a price', edit: 'Change a price', open: 'Open pricing' },
     rowsUnder: '/admin/pricing',
   },
@@ -142,7 +142,7 @@ export const ASK_PLACES: readonly AskPlace[] = [
   {
     key: 'fee',
     nouns: ['fee', 'fees'],
-    href: '/admin/booking-fees',
+    href: '/admin/payments?view=fees', // the live menu's view (6 Dec 2026: ⌘K reads ADMIN_MERGED_PAGES)
     say: { open: 'Open booking fees owed', decide: 'Open booking fees owed', edit: 'Open booking fees owed' },
   },
   {
@@ -188,7 +188,7 @@ export const ASK_PLACES: readonly AskPlace[] = [
   {
     key: 'recommendation',
     nouns: ['recommendation', 'recommendations'],
-    href: '/admin/vendor-recommendations',
+    href: '/admin/vendor-partnerships?view=recommendations', // the live menu's view (6 Dec 2026: ⌘K reads ADMIN_MERGED_PAGES)
     say: { create: 'Add a recommendation', edit: 'Change a recommendation', open: 'Open recommendations' },
     job: { create: 'addRecommendation' },
   },
@@ -255,7 +255,7 @@ const FILLER = new Set([
   'it', 'is', 'from', 'with', 'by', 'and', 'ng', 'sa', 'ang', 'mga', 'na', 'yung', 'ung', 'ko', 'po',
 ]);
 
-export type AskDest = { label: string; href: string; group: string; hay: string; source: string };
+export type AskDest = { label: string; href: string; group: string; hay: string; source: string; aliases?: readonly string[] };
 
 export type AskRecommendation<D extends AskDest> = {
   intent: AskIntent | null;
@@ -347,11 +347,17 @@ export function recommendAction<D extends AskDest>(
 export function namedPage<D extends AskDest>(query: string, dests: readonly D[]): D | null {
   const said = ` ${words(query).join(' ')} `;
   let best: D | null = null;
+  let bestLen = 0;
   for (const d of dests) {
     if (d.source === 'row') continue;
-    const name = d.label.toLowerCase().replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (name.split(' ').length < 2) continue;
-    if (said.includes(` ${name} `) && (!best || name.length > best.label.length)) best = d;
+    for (const raw of [d.label, ...(d.aliases ?? [])]) {
+      const name = raw.toLowerCase().replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (name.split(' ').length < 2) continue;
+      if (said.includes(` ${name} `) && name.length > bestLen) {
+        best = d;
+        bestLen = name.length;
+      }
+    }
   }
   return best;
 }

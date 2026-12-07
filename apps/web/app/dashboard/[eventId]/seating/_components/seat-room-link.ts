@@ -25,6 +25,8 @@ export type SeatRoomLock = {
   waiting: boolean;
   /** The plan's own take-over — the same press as its "Take over". */
   onTakeOver: () => void;
+  /** 🪟 This same person holds the edit in another window (a tab, their phone): the press takes it to this one. */
+  elsewhere?: boolean;
 };
 
 export type SeatRoomLink = {

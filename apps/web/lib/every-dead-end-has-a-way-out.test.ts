@@ -134,7 +134,8 @@ test('Paprint is retired to a redirect, never a 404; the placeholder shows no de
     'the Paprint cart over mock products is back',
   );
   const addon = code(`${EV}/studio/[addon]/page.tsx`);
-  assert.match(addon, /'supplies-marketplace':\s*'studio'/, 'an old Paprint link would 404');
+  // 6 Dec 2026: straight to where `studio` lands (the More menu), one hop.
+  assert.match(addon, /'supplies-marketplace':\s*MORE_MENU_SUFFIX/, 'an old Paprint link would 404');
   assert.match(addon, /orders:\s*'orders'/, '/studio/orders shows a placeholder instead of the orders');
   for (const dev of [/Cloudflare/, /RTMP/, /\bSFU\b/, /FFmpeg/, /Iteration \d{4}/, /IterationPlaceholder/]) {
     assert.ok(!dev.test(addon), `developer text is back on a couple's page: ${dev}`);

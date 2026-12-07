@@ -296,7 +296,6 @@ const RESERVED = new Set([
   'palogo',
   'panood',
   'papic',
-  'patiktok',
   'pawebsite',
   'pay',
   'pricing',
@@ -331,7 +330,6 @@ const RESERVED = new Set([
   'vendor',
   'vendor-dashboard',
   'vendor-invite',
-  'waitlist',
   'wall',
   'web-only',
 ]);
@@ -718,7 +716,7 @@ async function clearAllCaches() {
 //   /vendor-dashboard/clients/<event>?tab=schedule   (a COPY of lib/offline-copies.ts OFFLINE_COPY_SHAPES, held equal
 //   by app/sw-offline-copies.test.ts; a query only where the shape spells it out)
 // 📶 …and, since R18 (owner 2026-11-24, "start with event hub"), EVERY Event Hub page a guest can open: the arrival
-// page `/<event>`, its `?tab=` pages (live · home · details · story · me), its rooms (find-my-table · find-seat · seat ·
+// page `/<event>`, its `?tab=` pages (live · home · details · story · me), its rooms (find-seat · seat ·
 // pabuya · everyone) and the latest announcement's answer — in either address form (`/<event>…` and, once the address
 // move's switch is on, `/{username}/<event>…`), kept as ONE copy under the bare form (`guestHubAddress`, a COPY of
 // lib/offline-copy-addresses.ts). The Gallery tab (photos), the 3D walk and the reply are not kept: small data only.
@@ -755,6 +753,8 @@ const OFFLINE_COPY_SHAPES = [
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/guests\/checkin$/,
   /^\/vendor-dashboard\/on-the-day$/,
   /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})$/,
+  // 🎟 the console's Scanner view — the scanner must open at a no-signal venue
+  /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})\?view=scanner$/,
   // 📅 YOUR SCHEDULE — each person's own day: the hosts' / coordinator's Schedule, a supplier's (a Host/MC's)
   // Customer › Schedule, a guest's Event Hub › Me (its owner is the SLUG; a reserved first segment is never a guest's).
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/schedule$/,
@@ -764,10 +764,10 @@ const OFFLINE_COPY_SHAPES = [
 // GUEST_HUB_ANSWER, and of lib/offline-copy-addresses.ts EVENT_PAGE_FOLDERS + SHOP_SUB_PAGES + U_SUBPATH_ROUTES as
 // HUB_PAGE_WORDS — the second words that are never an event under a person). Held equal by sw-offline-copies.test.ts.
 const GUEST_HUB_TABS = ['live', 'home', 'details', 'story', 'me'];
-const GUEST_HUB_ROOMS = ['find-my-table', 'find-seat', 'seat', 'pabuya', 'everyone'];
+const GUEST_HUB_ROOMS = ['find-seat', 'seat', 'pabuya', 'everyone'];
 const GUEST_HUB_ANSWER = 'announcement';
 const HUB_PAGE_WORDS = new Set([
-  'announcement', 'avatar', 'cached', 'everyone', 'find-my-table', 'find-seat', 'hub', 'icon', 'invite',
+  'announcement', 'avatar', 'cached', 'everyone', 'find-seat', 'hub', 'icon', 'invite',
   'live-pulse', 'live-wall', 'manifest.webmanifest', 'open-as-pass', 'pabuya', 'print', 'recap', 'redeem',
   'request', 'seat', 'sign-out', 'venue', 'welcome',
   'dates', 'booth', 'review', 'guest-review', 'story',
@@ -849,7 +849,7 @@ const OFFLINE_VIEWER_ID = /^[A-Za-z0-9_-]{8,128}$/;
 // 📏 The most pages one save may hold: a guest's whole Event Hub (the arrival page, its five pages, its five rooms and
 // the announcement's answer). Raised from four for R18 (24 Nov 2026); lib/offline-copies.ts OFFLINE_MAX_PAGES says why
 // and how big that is, and app/sw-offline-copies.test.ts holds the two equal.
-const OFFLINE_MAX_PAGES = 12;
+const OFFLINE_MAX_PAGES = 11;
 // An automatic save re-renders a kept page only when its copy is older than this (lib/offline-copies.ts
 // AUTO_REFRESH_AFTER_MS); "Update now" (`force`) always does.
 const OFFLINE_AUTO_REFRESH_MS = 30 * 60 * 1000;

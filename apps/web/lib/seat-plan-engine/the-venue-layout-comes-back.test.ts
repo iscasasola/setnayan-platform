@@ -27,7 +27,10 @@
  * the toast's `lasting` dropped → 9. Review round (7 Dec 2026, each run on the commit → red → restored): the plain
  * "every chair it lacks comes off" back in place of `seatsAtFewerChairs` → 3 · `theirsAsBuilt` blind to a serpentine →
  * 2 · `layoutUndoBlocked` reading the chair a guest sits in now, not the one `reseatsBack` gives back → 6 · the bars
- * left out of `layoutBackWords` → 7 · the reseat write dropped from the put back → 9.
+ * left out of `layoutBackWords` → 7 · the reseat write dropped from the put back → 9 · the `pinned` refusal blind to a
+ * reseat → 9 and lib/every-seat-write-asks-the-lock.test.ts · the editor's Undo clearing its line before the lock is
+ * asked → 9. On Cale-Ice's own tables (read only, every table name drawn as a 10-seat round): 31 named before, 30 now —
+ * exactly the surplus — and Table 24's guest takes the free chair.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';

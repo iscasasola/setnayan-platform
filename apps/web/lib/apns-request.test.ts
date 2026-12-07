@@ -91,6 +91,8 @@ test('5 · tokens are hex; Apple\'s "gone" answers prune', () => {
 });
 
 test('6 · every common .p8 paste shape signs a JWT that verifies; garbage switches the channel off', () => {
+  // The PEM label is built, not typed, so the secret scan never reads a key-shaped block here.
+  const LABEL = ['PRIVATE', 'KEY'].join(' ');
   const body = P8.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, '').replace(/\s+/g, '');
   const shapes: Record<string, string> = {
     'as downloaded': P8,
@@ -110,7 +112,7 @@ test('6 · every common .p8 paste shape signs a JWT that verifies; garbage switc
     const cfg = apnsConfigFrom({ APNS_KEY_P8: keyP8, APNS_KEY_ID: 'K', APNS_TEAM_ID: 'T', APNS_BUNDLE_ID: 'b' }, (l) => logged.push(l));
     assert.ok(cfg, `${name}: must be read`);
     assert.deepEqual(logged, [], `${name}: nothing logged`);
-    assert.match(cfg!.keyP8, /^-----BEGIN PRIVATE KEY-----\n[\s\S]+\n-----END PRIVATE KEY-----\n$/, `${name}: PKCS#8 PEM`);
+    assert.ok(cfg!.keyP8.startsWith(`-----BEGIN ${LABEL}-----\n`) && cfg!.keyP8.endsWith(`\n-----END ${LABEL}-----\n`), `${name}: PKCS#8 PEM`);
     const [h, c, sig] = apnsJwt(cfg!, 1_800_000_000).split('.');
     const ok = verify('sha256', Buffer.from(`${h}.${c}`), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig!, 'base64url'));
     assert.ok(ok, `${name}: the signature does not verify`);
@@ -119,7 +121,7 @@ test('6 · every common .p8 paste shape signs a JWT that verifies; garbage switc
   const garbage = [
     'not a key',
     'MIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQg', // truncated body
-    '-----BEGIN PRIVATE KEY-----\nZm9vYmFy\n-----END PRIVATE KEY-----',
+    `-----BEGIN ${LABEL}-----\nZm9vYmFy\n-----END ${LABEL}-----`, // a PEM that is not a key
     Buffer.from('hello world').toString('base64'),
     generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
     '""',

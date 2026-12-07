@@ -411,6 +411,7 @@ export default async function CreateEventPage({ searchParams }: { searchParams: 
       <NewEventHead nothingBehind={nothingBehind} samahan={samahan} />
 
       <EventTypePicker
+        firstRun={nothingBehind && !samahan}
         types={typesForContext}
         budgetBands={budgetBands}
         next={next !== '/' ? next : undefined}

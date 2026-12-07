@@ -218,7 +218,7 @@ export default async function DashboardLayout({
       <AnonGateProvider isAnonymous={!!user.is_anonymous}>{children}</AnonGateProvider>
       {/* 🔁 One-time Terms re-ask for an account whose agreement is not to the Terms in force
           (lib/terms-agreement.ts `needsTermsAgreement`) — a sheet over the page, never a redirect. */}
-      {termsAsk ? <TermsReacceptSheet /> : null}
+      {termsAsk ? <TermsReacceptSheet neverAgreed={!profile?.terms_version} /> : null}
       {!termsAsk && !(profile?.tour_seen_keys ?? []).includes('couple_welcome_v1') ? (
         <GuidedTour tourKey="couple_welcome_v1" completeAction={completeTour} />
       ) : null}

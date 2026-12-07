@@ -92,6 +92,7 @@ import {
 } from './seating-frame';
 import { DropConfirmBubble, type DropConfirmState } from './drop-confirm-bubble';
 import { ActionButton, EqualRow } from '@/components/action-button';
+import { chipClass } from '@/app/_components/chip-classes';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '../../guests/_components/undo-toast';
@@ -534,6 +535,14 @@ type Props = {
    * (undefined) = the flag is off or the page did not read it — no switch is drawn.
    */
   ghostBoothsEnabled?: boolean;
+  /**
+   * 🏷 The suggestions the room draws (not booked, not "Not needed"), each with its own "Not needed" under the switch —
+   * owner-locked 2026-07-08, "per-booth dismissible". null = the booking list was not read (or not by somebody who
+   * reads all of it): nothing is listed, because a list from an unread booking list would offer what they booked.
+   */
+  ghostBoothSuggestions?: { category: string; label: string }[] | null;
+  /** How many the couple marked "Not needed" that "Show the N you hid" would bring back — never one they booked since. */
+  ghostBoothsHidden?: number;
   /** Initial view — 'list' when the lab's mirrored segment links here (?view=list). */
   initialView?: 'plan' | 'list';
   /** 🪜 The seated chapter's own name ("Reception") — the steps strip's "For the Reception". Null: no chapter named. */
@@ -677,6 +686,8 @@ export function SeatingEditor({
   setSeatingAutoplace,
   setSeatingGroupAdjacency,
   ghostBoothsEnabled,
+  ghostBoothSuggestions = null,
+  ghostBoothsHidden = 0,
   initialView = 'plan',
   seatChapter = null,
   details = null,
@@ -7902,6 +7913,44 @@ export function SeatingEditor({
                 </span>
               </button>
             </form>
+          ) : null}
+          {/* 🏷 EACH SUGGESTION'S OWN "NOT NEEDED" (owner-locked 2026-07-08, "per-booth dismissible"; U13, 7 Dec 2026). Through
+              the switch's own action (`ghost=dismiss` / `ghost=restore`): every exported action is a route. Listed only
+              from a booking list that was read — null lists nothing. */}
+          {PLAN3D_BOOTH_ADS_ENABLED && ghostBoothsEnabled === true && (ghostBoothSuggestions?.length || ghostBoothsHidden > 0) ? (
+            <div className="px-4 pb-2" data-ghost-booths-not-needed="">
+              {ghostBoothSuggestions?.length ? (
+                <>
+                  <p className="text-xs leading-snug text-ink/70">Not needed? Tap one and we stop suggesting it.</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {ghostBoothSuggestions.map((g) => (
+                      <form key={g.category} action={setGhostBoothsEnabled}>
+                        <input type="hidden" name="event_id" value={eventId} />
+                        <input type="hidden" name="ghost" value="dismiss" />
+                        <input type="hidden" name="category" value={g.category} />
+                        <button
+                          type="submit"
+                          aria-label={`${g.label}: not needed`}
+                          className={`${chipClass(false)} gap-1.5`}
+                        >
+                          {g.label}
+                          <X className="h-3 w-3 text-ink/70" strokeWidth={2} aria-hidden />
+                        </button>
+                      </form>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {ghostBoothsHidden > 0 ? (
+                <form action={setGhostBoothsEnabled} className="mt-1.5">
+                  <input type="hidden" name="event_id" value={eventId} />
+                  <input type="hidden" name="ghost" value="restore" />
+                  <button type="submit" className="text-xs font-medium text-ink underline-offset-2 hover:underline">
+                    {ghostBoothsHidden === 1 ? 'Show the one you hid again' : `Show the ${ghostBoothsHidden} you hid again`}
+                  </button>
+                </form>
+              ) : null}
+            </div>
           ) : null}
         </>
       ) : null}

@@ -8,7 +8,10 @@
  * tinted in the couple's palette so it reads as a soft suggestion, not a real
  * booth. Tapping it opens that category's marketplace grid (`/explore?tile=…`,
  * Boosted/Pro ranked first) — a native, in-room "you still need a caterer → here
- * are caterers" ad. Dismiss + master toggle live in the lab's HTML panel.
+ * are caterers" ad. The master switch and each booth's "Not needed" live in the
+ * seat settings (`seating-editor.tsx`), not here — the room is view-only (owner
+ * 2026-10-30). The list it draws comes from `ghostBoothChoice` (lib/ghost-booths.ts):
+ * a booking list that was not read draws no booth at all.
  *
  * The WebGL look is owner-eyeballed (can't run headless); the SELECTION +
  * PLACEMENT math is unit-tested in lib/ghost-booths.test.ts.

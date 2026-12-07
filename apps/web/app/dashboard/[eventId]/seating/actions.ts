@@ -73,6 +73,7 @@ import {
 } from '@/lib/seat-plan-engine';
 import { arrangeKeeps, parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { isGhostBoothCategory } from '@/lib/ghost-booths';
 import { clampSeatsOfType, maxSeatsOfType, minSeatsOfType, planSquareResize } from '@/lib/seat-plan-square';
 import { checkAutoSeatPlan } from '@/lib/seat-plan-validator';
 import { buildArrangePreview, parseArrangePlan, type ArrangePreview } from '@/lib/seat-plan-preview';
@@ -916,9 +917,25 @@ export async function setSeatingGroupAdjacency(formData: FormData) {
 // The couple's controls for the dashed "ghost booths" (unbooked vendor
 // categories) shown ONLY in their own 3D planning lab. Prefs persist on
 // event_floor_plan; couple-scoped (RLS gates the row to the event's owner).
+// All three live in the seat settings (`seating-editor.tsx`) since the room became view-only (owner 2026-10-30).
 
-/** Master toggle: show/hide ghost booths for the whole event. */
+/** The ghost booths show in the 3D room, which Guests › Seats draws. */
+function revalidateGhostBooths(eventId: string) {
+  revalidatePath(`/dashboard/${eventId}/seating/lab`);
+  revalidatePath(`/dashboard/${eventId}/guests`);
+}
+
+/**
+ * Master toggle: show/hide ghost booths for the whole event — and, through the same route (every export is a Vercel
+ * route, `lint-server-action-budget.mjs`), each suggestion's "Not needed" (`ghost=dismiss`) and "Show the ones you hid
+ * again" (`ghost=restore`).
+ * 🔌 An UPSERT, not an update (U13, 7 Dec 2026): 3 of the 8 events with tables in production had no `event_floor_plan`
+ * row, and an update of no row is no error — pressing Off changed nothing, and the switch stayed On.
+ */
 export async function setGhostBoothsEnabled(formData: FormData) {
+  const per = formData.get('ghost');
+  if (per === 'dismiss') return dismissGhostBooth(formData);
+  if (per === 'restore') return restoreGhostBooths(formData);
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) return;
@@ -932,23 +949,23 @@ export async function setGhostBoothsEnabled(formData: FormData) {
 
   const { error } = await supabase
     .from('event_floor_plan')
-    .update({ ghost_booths_enabled: enabled })
-    .eq('event_id', eventId);
+    .upsert({ event_id: eventId, ghost_booths_enabled: enabled, updated_at: new Date().toISOString() }, { onConflict: 'event_id' });
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/dashboard/${eventId}/seating/lab`);
-  // The switch lives in the seat settings of Guests › Seats now (the room is view-only, 2026-10-30).
-  revalidatePath(`/dashboard/${eventId}/guests`);
+  revalidateGhostBooths(eventId);
 }
 
-/** Per-booth dismiss: hide the ghost booth for one vendor category (the "×"). Not exported — no screen calls it
- *  today, and every export is a Vercel route (`lint-server-action-budget.mjs`). */
+/**
+ * Per-booth "Not needed": hide the ghost booth for one vendor category. Reached only through `setGhostBoothsEnabled`.
+ * 🔌 A READ THAT FAILED WRITES NOTHING: this is a read-modify-write, and a refused read used to be taken as "nothing
+ * hidden yet" — so the write replaced every category the couple had already hidden with this one.
+ */
 async function dismissGhostBooth(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const category = formData.get('category');
   if (typeof eventId !== 'string' || eventId.length === 0) return;
-  if (typeof category !== 'string' || category.length === 0) return;
+  if (!isGhostBoothCategory(category)) return;
 
   const supabase = await createClient();
   const {
@@ -957,27 +974,32 @@ async function dismissGhostBooth(formData: FormData) {
   if (!user) redirect('/login');
 
   // Read-modify-write to keep the dismissed set deduped (idempotent re-dismiss).
-  const { data: row } = await supabase
+  const { data: row, error: readError } = await supabase
     .from('event_floor_plan')
     .select('ghost_booths_dismissed')
     .eq('event_id', eventId)
     .maybeSingle();
+  if (readError) throw new Error(readError.message);
   const current = (row?.ghost_booths_dismissed as string[] | null) ?? [];
   if (current.includes(category)) {
-    revalidatePath(`/dashboard/${eventId}/seating/lab`);
+    revalidateGhostBooths(eventId);
     return;
   }
   const { error } = await supabase
     .from('event_floor_plan')
-    .update({ ghost_booths_dismissed: [...current, category] })
-    .eq('event_id', eventId);
+    .upsert(
+      { event_id: eventId, ghost_booths_dismissed: [...current, category], updated_at: new Date().toISOString() },
+      { onConflict: 'event_id' },
+    );
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/dashboard/${eventId}/seating/lab`);
+  revalidateGhostBooths(eventId);
 }
 
-/** Restore every dismissed ghost booth (the master toggle's "show all again"). */
+/** Restore every dismissed ghost booth ("Show the ones you hid again"). Reached only through `setGhostBoothsEnabled`.
+ *  An update: an event with no row has hidden nothing. */
 async function restoreGhostBooths(formData: FormData) {
+  await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) return;
 
@@ -993,7 +1015,7 @@ async function restoreGhostBooths(formData: FormData) {
     .eq('event_id', eventId);
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/dashboard/${eventId}/seating/lab`);
+  revalidateGhostBooths(eventId);
 }
 
 // Save the floor-plan markers (stage position + the single entrance door).

@@ -15,6 +15,7 @@
  *                       either (a lounge, not the seat plan's count)                    `floorPieceOf`
  *                       — a coffee table turns a quarter (7 Dec 2026), stored `rot: 90` `turnFloorPiece`
  *                       and slid in off a wall so it stays inside its room            `turnFloorPieceInRoom`
+ *                       — and a dragged piece stays inside the room it is let go in   `keepFloorPieceInRoom`
  *   (4) round shapes    a booth or the dance floor is Rectangle or Round ("Across");    `partShapeOf`, `danceRaiseOf`
  *                       the dance floor can be Raised, 0.1–1 m
  *   (5) tunnel          Width 1.5–6 m, Length 2 m up to the room's depth, joined to a  `floorTunnelsOf`, `tunnelRect`
@@ -127,18 +128,49 @@ export function turnFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): Stand
   const next = turnFloorPiece(t);
   const { w: W, d: D } = rooms.box;
   if (next === t || !(W > 0 && D > 0)) return next;
+  const R = roomHoldingPiece(rooms, t);
+  return R ? slidePieceInto(rooms, next, R) : next;
+}
+/**
+ * 🧱 A DRAGGED PIECE NEVER LEAVES ITS ROOM (7 Dec 2026, the seat-plan audit's U16: the drag only held a piece to the
+ * board's -80..180 % band, so a standing table, a coffee table or a chair could be let go half through a wall, or in
+ * the gap beside a foyer narrower than the hall — in no room at all). The room it is dropped in is the one its centre
+ * is in, the hall or the second room; a centre in neither goes to the nearer of the two. Then it slides in just enough
+ * that its floor as it stands (`floorPieceOf`, turned or not) is inside that room's walls — the turn's own slide
+ * (`turnFloorPieceInRoom`), so a piece crosses from the hall to the foyer whole and never stops astride the wall.
+ * A piece well inside keeps its place to the last digit. 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts
+ */
+export function keepFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): StandingTable {
+  const { w: W, d: D } = rooms.box;
+  if (!(W > 0 && D > 0)) return t;
+  return slidePieceInto(rooms, t, roomHoldingPiece(rooms, t) ?? nearerRoom(rooms, t));
+}
+/** The room a piece's centre stands in — the hall first (a shared wall belongs to it), then the second room — or null. */
+function roomHoldingPiece(rooms: VenueRooms, t: Pick<StandingTable, 'x' | 'y'>): RectM | null {
+  const xm = (t.x / 100) * rooms.box.w;
+  const ym = (t.y / 100) * rooms.box.d;
+  const holds = (R: RectM | null): R is RectM => R !== null && xm >= R.x && xm <= R.x + R.w && ym >= R.y && ym <= R.y + R.h;
+  return holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
+}
+/** For a centre in no room: the room whose walls are nearer (the hall on a tie). */
+function nearerRoom(rooms: VenueRooms, t: Pick<StandingTable, 'x' | 'y'>): RectM {
+  const xm = (t.x / 100) * rooms.box.w;
+  const ym = (t.y / 100) * rooms.box.d;
+  const off = (R: RectM) => Math.hypot(Math.max(R.x - xm, 0, xm - (R.x + R.w)), Math.max(R.y - ym, 0, ym - (R.y + R.h)));
+  return rooms.second && off(rooms.second) < off(rooms.hall) ? rooms.second : rooms.hall;
+}
+/** Slide a piece just enough that its floor is inside `R` (centred in it when the room is narrower than the piece). */
+function slidePieceInto(rooms: VenueRooms, t: StandingTable, R: RectM): StandingTable {
+  const { w: W, d: D } = rooms.box;
   const xm = (t.x / 100) * W;
   const ym = (t.y / 100) * D;
-  const holds = (R: RectM | null): R is RectM => R !== null && xm >= R.x && xm <= R.x + R.w && ym >= R.y && ym <= R.y + R.h;
-  const R = holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
-  if (!R) return next;
-  const p = floorPieceOf(next);
+  const p = floorPieceOf(t);
   const slide = (at: number, lo: number, span: number, half: number) =>
     span < 2 * half ? lo + span / 2 : Math.min(lo + span - half, Math.max(lo + half, at));
   const nx = slide(xm, R.x, R.w, p.w / 2);
   const ny = slide(ym, R.y, R.h, p.l / 2);
   // Only a side that moved is rewritten, so a piece well inside keeps its stored place to the last digit.
-  return { ...next, ...(nx !== xm ? { x: (nx / W) * 100 } : {}), ...(ny !== ym ? { y: (ny / D) * 100 } : {}) };
+  return nx === xm && ny === ym ? t : { ...t, ...(nx !== xm ? { x: (nx / W) * 100 } : {}), ...(ny !== ym ? { y: (ny / D) * 100 } : {}) };
 }
 /** The same piece on the same floor: one place and one turn (a turned piece takes other floor, even unmoved). */
 export function floorPieceUnmoved(was: StandingTable, now: StandingTable): boolean {

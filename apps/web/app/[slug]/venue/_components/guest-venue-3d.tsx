@@ -86,7 +86,7 @@ import { damp, lerpAngle } from '@/lib/figure-rig';
 import { VenueFixtures } from '@/app/_components/plan3d/venue-objects';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
 import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
-import { venueParts3D, walkInFrom } from '@/lib/venue-parts-3d';
+import { stopShortOfAirwall, venueParts3D, walkInFrom, type VenueParts3D as VenueParts3DWorld } from '@/lib/venue-parts-3d';
 import { boothHitVolume, templateBoothObstacles } from '@/app/_components/plan3d/kit/booth-templates';
 import {
   Figure,
@@ -604,6 +604,7 @@ function GuestAvatar({
   room,
   seatObstacles,
   roamObstacles,
+  walls,
   onArrive,
   palette,
   posRef,
@@ -630,6 +631,9 @@ function GuestAvatar({
   /** Obstacle set with the guest's own table skipped, for free-roam taps (and,
    *  for a dance target, the dance-floor disc skipped too — parent-swapped). */
   roamObstacles: { c: Vec2; r: number }[];
+  /** 🏛 The room's venue parts in world metres: a walk the guest steers themselves stops short of a closed airwall
+   *  (`stopShortOfAirwall`) — its steering cannot route round a wall the hall's whole depth. */
+  walls: VenueParts3DWorld;
   /** Fired once when a walk-to-seat reaches the chair — hides the beacon. */
   /** Seat walks only: fired once when the figure reaches the approach point,
    *  with the heading it stopped on and its frozen gait phase — both feed the
@@ -689,6 +693,8 @@ function GuestAvatar({
   // is in the future (optimistic — the wave is broadcast to peers separately).
   const [waving, setWaving] = useState(false);
   const wavingRef = useRef(false);
+  // 🏛 True when the walk stopped short of a closed airwall: the guest stands there, never dances at the wall.
+  const [walledOff, setWalledOff] = useState(false);
 
   // The viewer's own figure — accent-tinted mannequin (self semantics; the
   // pre-kit avatar was the accent capsule), never a photo. Neutral stays
@@ -723,13 +729,16 @@ function GuestAvatar({
       if (p.length > 0) p[p.length - 1] = approachPoint(sp, SIT_TIMING.APPROACH_M);
       path.current = p;
     } else {
-      path.current = steerPath(start, target, roamObstacles, 0.2);
+      // 🏛 Never past a closed airwall: the walk ends on the guest's own side of it.
+      const end = stopShortOfAirwall(walls, start, target);
+      path.current = steerPath(start, end, roamObstacles, 0.2);
+      setWalledOff(end !== target);
     }
     idx.current = 0;
     arrivedRef.current = false; // a new destination → not there yet
     restedRef.current = false;
     setAtRest(false);
-  }, [target, isSeatTarget, seat, room, seatObstacles, roamObstacles, dance]);
+  }, [target, isSeatTarget, seat, room, seatObstacles, roamObstacles, walls, dance]);
 
   useFrame((_, delta) => {
     const g = ref.current;
@@ -866,13 +875,13 @@ function GuestAvatar({
       {bodyHidden ? null : (
         <>
           {avatar ? (
-            <ChibiBounce phaseRef={phaseRef} moving={!atRest} dancing={atRest && dance && !waving} id={selfSpec.id}>
+            <ChibiBounce phaseRef={phaseRef} moving={!atRest} dancing={atRest && dance && !walledOff && !waving} id={selfSpec.id}>
               <ChibiFigure id={selfSpec.id} config={avatar} castShadow />
             </ChibiBounce>
           ) : (
             <Figure
               spec={selfSpec}
-              pose={waving ? 'stand' : atRest ? (dance ? 'dance' : 'stand') : 'run'}
+              pose={waving ? 'stand' : atRest ? (dance && !walledOff ? 'dance' : 'stand') : 'run'}
               idleClip={waving ? 'wave' : undefined}
               phase={phaseRef}
               quality="high"
@@ -1329,9 +1338,10 @@ export default function GuestVenue3D({
   const isSeatTarget = target === seatTarget;
   // 🏛 The door the guest walks in through: the room's entrance — or, with a closed airwall between it and their seat,
   // a door on their own side of the wall (`walkInFrom`), so the walk never goes through a wall the room draws.
+  const parts3D = useMemo(() => venueParts3D(floor.venueParts, room), [floor.venueParts, room]);
   const walkDoor = useMemo(
-    () => (seatTarget ? walkInFrom(venueParts3D(floor.venueParts, room), entrance, seatTarget) : entrance),
-    [seatTarget, floor.venueParts, room, entrance],
+    () => (seatTarget ? walkInFrom(parts3D, entrance, seatTarget) : entrance),
+    [seatTarget, parts3D, entrance],
   );
   // 🎥 On "Your seat" the view follows the guest from the door (`ChaseCam`). Facing their seat from the start.
   const chase = useMemo(
@@ -1666,6 +1676,7 @@ export default function GuestVenue3D({
             // A dance target steers with the dance-floor disc dropped so the
             // walk can reach the floor; every other roam tap keeps it (rounds it).
             roamObstacles={danceTarget ? danceObstacles : roamObstacles}
+            walls={parts3D}
             onArrive={(arriveHeading, arrivePhase) => {
               setSeatReached(true);
               // Hand the body to the sit clip. The walker STAYS MOUNTED (just

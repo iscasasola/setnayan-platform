@@ -12,25 +12,29 @@
  *   · a loose chair whose back points one way in 2D and the other in 3D;
  *   · a hall section (drawing part 1) missing from 3D: its divider off the line 2D draws, an open one blocking a guest,
  *     a closed airwall a guest walks through, a section's name over the wrong section;
- *   · a walk-in sent through a closed airwall instead of in by a door on the seat's own side of it.
+ *   · a walk-in sent through a closed airwall instead of in by a door on the seat's own side of it;
+ *   · a walk the guest steers themselves (a floor tap, a booth, the dance floor) handed a point past a closed airwall —
+ *     `steerPath` only pushes off nearby discs, so it walks straight through (review of 7 Dec 2026, reproduced below).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FLOOR_PIECES, STANDING_TABLE_M, pctToWorldM, venuePartsStateOf, venueRoomsOf } from '@/lib/seat-plan-engine';
-import { floorObstacles, pushOutOfDiscs, type Lab3DFloor } from '@/lib/seating-3d';
+import { buildObstacleGrid, floorObstacles, pushOutOfDiscs, steerPath, type Lab3DFloor } from '@/lib/seating-3d';
 import { stripComments } from '@/lib/strip-comments';
 import {
   AIRWALL_HEIGHT_M,
   COFFEE_TABLE_HEIGHT_M,
   DIVIDER_DASH_M,
+  AIRWALL_STOP_M,
   SECTION_SIGN_HEIGHT_M,
   STANDING_TABLE_HEIGHT_M,
   TRUSS_HEIGHT_M,
   dividerDashes3D,
   doorPosts3D,
   savedVenueParts,
+  stopShortOfAirwall,
   venuePartObstacles3D,
   venueParts3D,
   walkInFrom,
@@ -373,6 +377,65 @@ test('a walk-in comes in by a door on the seat’s own side of a closed airwall 
   assert.equal(walkInFrom(venueParts3D(null, ROOM), entrance, seatQ3), entrance);
 });
 
+test('a walk the guest steers themselves stops on their own side of a closed airwall — never through it', () => {
+  const p = venueParts3D(savedVenueParts(SECTIONED), ROOM);
+  const wall = xAt(30.6); // closed
+  const floor: Lab3DFloor = {
+    venueWidthM: 54,
+    venueLengthM: 18,
+    stage: { xPct: 50, yPct: 8, wPct: 10, hPct: 8 },
+    entrance: { enabled: true, xPct: 92, yPct: 100, kind: 'door', depthM: 3 },
+    dance: { enabled: false, xPct: 50, yPct: 50, wPct: 10, hPct: 10 },
+    published: true,
+    venueParts: savedVenueParts(SECTIONED),
+  };
+  const grid = buildObstacleGrid(floorObstacles(floor, [], ROOM, []));
+  // A guest seated in Quezon 2 taps the floor (or a booth, or the dance floor) in Quezon 3.
+  const start = { x: wall + 5, z: 2 };
+  const tap = { x: wall - 8, z: 3 };
+  assert.equal(walledApart(p, start, tap), true);
+  // The review's probe: handed the tap itself, the steered walk crosses the wall's line in one straight segment.
+  const through = steerPath(start, tap, grid, 0.2);
+  assert.ok(through.some((w) => w.x < wall), 'the probe no longer reproduces: steerPath alone now routes round the wall');
+  // Stopped short: every waypoint stays on the guest's side, a body's width off the wall.
+  const end = stopShortOfAirwall(p, start, tap);
+  assert.ok(Math.abs(end.x - (wall + AIRWALL_STOP_M)) < 1e-9, 'the walk does not end a body’s width short of the wall');
+  const t = (end.x - start.x) / (tap.x - start.x);
+  assert.ok(Math.abs(end.z - (start.z + t * (tap.z - start.z))) < 1e-9, 'the walk turns off the line the guest tapped along');
+  for (const w of steerPath(start, end, grid, 0.2)) assert.ok(w.x > wall, `the walk crosses the closed airwall at (${w.x.toFixed(2)}, ${w.z.toFixed(2)})`);
+  // Already standing at the wall: they stay where they are.
+  const atWall = { x: wall + 0.2, z: 0 };
+  assert.deepEqual(stopShortOfAirwall(p, atWall, tap), atWall);
+  // The other way across the same wall stops on the other side.
+  const back = stopShortOfAirwall(p, tap, start);
+  assert.ok(Math.abs(back.x - (wall - AIRWALL_STOP_M)) < 1e-9);
+  // Two walls shut: it stops at the first one on the way.
+  const shut = venueParts3D(
+    savedVenueParts({ ...SECTIONED, hall_sections: { ...SECTIONED.hall_sections, dividers: SECTIONED.hall_sections.dividers.map((d) => ({ ...d, open: false })) } }),
+    ROOM,
+  );
+  const farQ1 = { x: xAt(90), z: 1 };
+  assert.ok(Math.abs(stopShortOfAirwall(shut, { x: xAt(15), z: 1 }, farQ1).x - (wall - AIRWALL_STOP_M)) < 1e-9, 'the walk passes the first wall');
+  // Nothing in the way — the same side, across an OPEN divider, or no parts: the tap itself, untouched.
+  const sameSide = { x: wall + 9, z: -4 };
+  assert.equal(stopShortOfAirwall(p, start, sameSide), sameSide);
+  const acrossOpen = { x: xAt(85), z: 0 };
+  assert.equal(stopShortOfAirwall(p, start, acrossOpen), acrossOpen);
+  assert.equal(stopShortOfAirwall(venueParts3D(null, ROOM), start, tap), tap);
+});
+
+test('the guest’s /venue walk ends short of a closed airwall, and stands there instead of dancing', () => {
+  const guest = stripComments(readFileSync(join(__dirname, '../app/[slug]/venue/_components/guest-venue-3d.tsx'), 'utf8'));
+  assert.match(
+    guest,
+    /const end = stopShortOfAirwall\(walls, start, target\);\s*path\.current = steerPath\(start, end, roamObstacles, 0\.2\);\s*setWalledOff\(end !== target\);/,
+    'a floor tap, a booth or the dance floor walks the guest through a closed airwall',
+  );
+  assert.equal(guest.match(/steerPath\(/g)?.length, 1, 'a second walk the guest steers that does not stop at a closed airwall');
+  assert.match(guest, /walls=\{parts3D\}/, 'the guest’s walk is not given the room’s walls');
+  assert.match(guest, /\[target, isSeatTarget, seat, room, seatObstacles, roamObstacles, walls, dance\]/);
+});
+
 test('an open divider is the 2D plan’s dashed line on the floor, wall to wall', () => {
   const dv = { id: 'd', open: true, x: 0, z0: -9, z1: 9 };
   const dashes = dividerDashes3D(dv);
@@ -403,7 +466,7 @@ test('the scene draws each divider (dashed open, a low airwall closed) and each 
   // walk-in starts from `walkInFrom`.
   const walks: Array<[string, RegExp]> = [
     ['app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx', /seatApproachPath\(walkInFrom\(parts3D, entranceWorld, pose\)/g],
-    ['app/[slug]/venue/_components/guest-venue-3d.tsx', /walkInFrom\(venueParts3D\(floor\.venueParts, room\), entrance, seatTarget\)/g],
+    ['app/[slug]/venue/_components/guest-venue-3d.tsx', /walkInFrom\(parts3D, entrance, seatTarget\)/g],
     ['app/_components/plan3d/plan3d-scene.tsx', /walkInFrom\(venueParts3D\(floor\.venueParts, room\), entranceWorld, seat\)/g],
   ];
   for (const [f, re] of walks) {

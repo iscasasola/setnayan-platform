@@ -14,7 +14,7 @@
  * the couple placed them). A sized room never changes: its walls are real. Neither does a free board whose things all
  * sit inside the default box. Pure: no React, no three.js.
  */
-import { tableAvoidR, roomSize, venueObjectDims, BOOTH_FOOTPRINT_M } from './seating-3d';
+import { tableAvoidR, roomSize, pctToWorld, venueObjectDims, BOOTH_FOOTPRINT_M } from './seating-3d';
 import type { Lab3DBooth, Lab3DFloor, Lab3DFloorExtras, Lab3DSceneObject, Lab3DSign, Lab3DTable } from './seating-3d';
 import { floorPieceOf, type RectM, type VenueRooms } from './seat-plan-engine/venue-parts';
 
@@ -36,6 +36,13 @@ export type FreeBoard3D<B extends Placed = Lab3DBooth, G extends Placed = Placed
   room: Room;
   /** True when the room grew past the default box (every percent below is re-read against it). */
   grown: boolean;
+  /**
+   * 📐 The box the 2D plan draws (its room wall, `[data-seat-room-wall]`) in this 3D world: the default box's size, and
+   * where its centre now stands. A grown room's origin is its own centre, so the default box sits off it. The 2D ↔ 3D
+   * glide lands on this box (`RoomGlide`'s `planBox`), and shared-room positions are sent relative to its centre (the
+   * guest's /venue never grows, so its world is this box's).
+   */
+  box: { w: number; d: number; centre: { x: number; z: number } };
   floor: Lab3DFloor;
   tables: Lab3DTable[];
   floorExtras: Lab3DFloorExtras;
@@ -68,6 +75,7 @@ export function freeBoard3D<B extends Placed, G extends Placed>(input: FreeBoard
   const same: FreeBoard3D<B, G> = {
     room: room0,
     grown: false,
+    box: { w: room0.w, d: room0.d, centre: { x: 0, z: 0 } },
     floor,
     tables: input.tables as Lab3DTable[],
     floorExtras: input.floorExtras,
@@ -150,6 +158,8 @@ export function freeBoard3D<B extends Placed, G extends Placed>(input: FreeBoard
   return {
     room,
     grown: true,
+    // The default box's own centre (50 %, 50 % of it), re-read like every other point.
+    box: { w: room0.w, d: room0.d, centre: pctToWorld(X(50), Y(50), room) },
     floor: {
       ...floor,
       stage: { xPct: X(floor.stage.xPct), yPct: Y(floor.stage.yPct), wPct: W(floor.stage.wPct), hPct: D(floor.stage.hPct) },

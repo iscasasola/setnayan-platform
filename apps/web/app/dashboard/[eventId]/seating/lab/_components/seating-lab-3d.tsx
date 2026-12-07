@@ -549,6 +549,16 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     [me.id, me.name],
   );
   const sharedRoom = usePlan3dRoom(eventId, roomSelf);
+  // 🧭 The shared room speaks the 2D plan's box (the guest's /venue never grows a free board): a grown board's world is
+  // that box moved by `board.box.centre`, so a position goes out relative to the box's centre and a peer's comes back
+  // onto it (the `<group>` round `RemotePlayers`). Unchanged on every board that did not grow (the centre is 0, 0).
+  const boxCentre = board.box.centre;
+  const sendShared = sharedRoom.sendMove;
+  const sendMoveInBox = useCallback(
+    (x: number, z: number, vx: number, vz: number, heading: number, moving: boolean) =>
+      sendShared(x - boxCentre.x, z - boxCentre.z, vx, vz, heading, moving),
+    [sendShared, boxCentre.x, boxCentre.z],
+  );
   // The view-only room follows the editor live (2D, or a co-host's 2D) — always: it holds no drag of its own to clobber.
   useSeatingLiveRefresh(eventId, true);
   // ✨ The Accents sheet — opened from the tools, or from the 2D plan's ⋯ (`&accents=1` on the address).
@@ -1423,8 +1433,12 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         {/* Shared room (slice 8): draw the OTHER online people's characters (Play
             mode), and broadcast MY camera position while I first-person-walk.
             Both render nothing / no-op when the flag is off or I'm alone. */}
-        {sharedRoom.enabled && mode === 'play' ? <RemotePlayers remotes={sharedRoom.remotes} quality="low" /> : null}
-        {sharedRoom.enabled && walking ? <CameraMoveBroadcaster sendMove={sharedRoom.sendMove} /> : null}
+        {sharedRoom.enabled && mode === 'play' ? (
+          <group position={[boxCentre.x, 0, boxCentre.z]}>
+            <RemotePlayers remotes={sharedRoom.remotes} quality="low" />
+          </group>
+        ) : null}
+        {sharedRoom.enabled && walking ? <CameraMoveBroadcaster sendMove={sendMoveInBox} /> : null}
 
         {walking ? (
           <WalkController
@@ -1437,7 +1451,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         ) : (
           <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         )}
-        <RoomGlide room={room} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
+        {/* 📐 The top view lands on the 2D plan's own box: on a grown free board that is part of the room, off centre. */}
+        <RoomGlide room={room} planBox={board.box} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
         <OrbitControls
           makeDefault
           enabled={!camBusy && !walking}

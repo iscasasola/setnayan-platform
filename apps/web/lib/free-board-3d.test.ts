@@ -8,8 +8,12 @@
  *     a stage drawn smaller);
  *   · a door, a section or a standing table left behind while the tables move (two maps in one room);
  *   · a sized room, or a free board that already fits, drawn any differently than before;
- *   · the couple's 3D room no longer reading its room through `freeBoard3D`.
- * Sabotage that goes red: return `same` unconditionally from `freeBoard3D`, or put `roomSize(floor)` back in the lab.
+ *   · the couple's 3D room no longer reading its room through `freeBoard3D`;
+ *   · the 2D ↔ 3D glide in Guests › Seats landing small and shifted off the 2D plan on a grown board (the 2D room wall
+ *     stays the default box; review of 7 Dec 2026: 4 tables at x 16 / 64 / 112 % landed at 0.82× and ~2 m off);
+ *   · a host and a guest in the shared room drawn metres apart on a grown board (the guest's /venue never grows).
+ * Sabotage that goes red: return `same` unconditionally from `freeBoard3D`, or put `roomSize(floor)` back in the lab;
+ * give a grown board's `box` the grown room's centre (0, 0); read `topPoseOnPlan` against the room, not `planBox`.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +23,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { pctToWorld, seatWorld, tableAvoidR, type Lab3DFloor, type Lab3DFloorExtras, type Lab3DTable } from './seating-3d';
 import { savedVenueParts, venueParts3D } from './venue-parts-3d';
 import { freeBoard3D } from './free-board-3d';
+import { topPoseOnPlan } from './seat-plan-glide';
 
 const table = (id: string, xPct: number, yPct: number): Lab3DTable => ({
   id,
@@ -154,4 +159,58 @@ test('the couple’s 3D room reads its room through freeBoard3D', () => {
   assert.match(lab, /const \{ floor, tables: initialTables, floorExtras, sceneObjects, booths, signs, ghostBooths \} = board;/, 'a placed thing is drawn from the unfitted percent');
   assert.match(lab, /const room = board\.room;/);
   assert.doesNotMatch(lab, /roomSize\(floor\)/, 'the lab sizes its room from the default box again');
+});
+
+test('the 2D ↔ 3D glide lands on the 2D plan on a grown board: the plan’s scale, and its box’s own centre', () => {
+  // The review's board: an unsized plan, the default free grid's first row — x 16 / 64 / 112 %.
+  const tables = [table('a', 16, 20), table('b', 64, 20), table('c', 112, 20), table('d', 16, 60)];
+  const b = freeBoard3D(input(floorOf(false), tables));
+  assert.equal(b.grown, true);
+  const room0 = { w: 20, d: 30 };
+  // The 2D room wall (`[data-seat-room-wall]`) is the default box, whatever the 3D room grew to.
+  assert.deepEqual([b.box.w, b.box.d], [room0.w, room0.d]);
+  // Every placed thing, read off the box's centre, stands where the 2D plan draws it on that box.
+  tables.forEach((t, i) => {
+    const plan = pctToWorld(t.xPct, t.yPct, room0);
+    const g = b.tables[i]!;
+    const w = pctToWorld(g.xPct, g.yPct, b.room);
+    assert.ok(near(w.x - b.box.centre.x, plan.x) && near(w.z - b.box.centre.z, plan.z), `${t.id} is off the 2D plan in 3D`);
+  });
+  assert.ok(Math.abs(b.box.centre.x) > 1, 'the grown room’s centre is no longer off the 2D box (the sample stopped growing)');
+  // The top view, measured on a 2D box on screen: the plan's pixels per metre, panned so the box's centre lands on it.
+  const box2D = { left: 30, top: 120, width: 300, height: 450 };
+  const canvas = { left: 0, top: 0, width: 390, height: 700 };
+  const grown = topPoseOnPlan(box2D, canvas, b.box, 42)!;
+  const flat = topPoseOnPlan(box2D, canvas, { w: room0.w, d: room0.d, centre: { x: 0, z: 0 } }, 42)!;
+  assert.ok(near(grown.dist, flat.dist), `the top view lands at ${(flat.dist / grown.dist).toFixed(2)}× the plan’s scale`);
+  assert.ok(
+    near(grown.target.x - b.box.centre.x, flat.target.x) && near(grown.target.z - b.box.centre.z, flat.target.z),
+    'the top view lands shifted off the plan',
+  );
+  // Read against the grown room instead (the reviewed defect), it lands smaller than the plan.
+  const wrong = topPoseOnPlan(box2D, canvas, { w: b.room.w, d: b.room.d, centre: { x: 0, z: 0 } }, 42)!;
+  assert.ok(wrong.dist > flat.dist * 1.1);
+  // A board that did not grow: the box is the room, centred — the glide reads exactly as it always did.
+  const fits = freeBoard3D(input(floorOf(false), [table('a', 30, 40)]));
+  assert.deepEqual(fits.box, { w: 20, d: 30, centre: { x: 0, z: 0 } });
+  assert.equal(topPoseOnPlan(box2D, { ...canvas, height: 0 }, fits.box, 42), null, 'no canvas: fitted, not measured');
+  // The lab hands the glide that box, and the glide measures against it (never the room's own size).
+  const lab = stripComments(readFileSync(join(__dirname, '../app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx'), 'utf8'));
+  assert.match(lab, /<RoomGlide room=\{room\} planBox=\{board\.box\} /, 'the glide is not told where the 2D box stands');
+  const glide = stripComments(readFileSync(join(__dirname, '../app/_components/plan3d/room-glide.tsx'), 'utf8'));
+  assert.match(
+    glide,
+    /topPoseOnPlan\(box\.getBoundingClientRect\(\), gl\.domElement\.getBoundingClientRect\(\), pb \?\? \{ w: r\.w, d: r\.d, centre: \{ x: 0, z: 0 \} \}, fov\)/,
+    'the top view is measured against the grown room, not the 2D plan’s box',
+  );
+  assert.doesNotMatch(glide, /b\.width \/ r\.w/, 'a second scale read off the room');
+});
+
+test('the shared room speaks the 2D box’s world on a grown board — a host and a guest stand where each really is', () => {
+  const lab = stripComments(readFileSync(join(__dirname, '../app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx'), 'utf8'));
+  assert.match(lab, /const boxCentre = board\.box\.centre;/);
+  assert.match(lab, /sendShared\(x - boxCentre\.x, z - boxCentre\.z, vx, vz, heading, moving\)/, 'a position goes out in the grown room’s world');
+  assert.match(lab, /<CameraMoveBroadcaster sendMove=\{sendMoveInBox\} \/>/, 'the broadcaster sends the grown room’s world');
+  assert.match(lab, /<group position=\{\[boxCentre\.x, 0, boxCentre\.z\]\}>\s*<RemotePlayers /, 'a peer is drawn off the box’s centre');
+  assert.equal(lab.match(/<RemotePlayers /g)?.length, 1);
 });

@@ -144,7 +144,8 @@ test('8 · both views walk them to their seat; the 3D view follows from behind t
   assert.equal((read('app/[slug]/seat/page.tsx').match(/<WayfindingMap [^>]*walk=\{1\} \/>/g) ?? []).length, 2, 'the seat pass’s maps do not walk');
   const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
   // The door they walk in by: the entrance — or, past a closed section airwall, a door on their seat's side (`walkInFrom`).
-  assert.match(venue, /const walkDoor = useMemo\(\s*\(\) => \(seatTarget \? walkInFrom\(venueParts3D\(floor\.venueParts, room\), entrance, seatTarget\) : entrance\)/, 'the walk does not start at the entrance');
+  assert.match(venue, /const parts3D = useMemo\(\(\) => venueParts3D\(floor\.venueParts, room\), \[floor\.venueParts, room\]\);/);
+  assert.match(venue, /const walkDoor = useMemo\(\s*\(\) => \(seatTarget \? walkInFrom\(parts3D, entrance, seatTarget\) : entrance\)/, 'the walk does not start at the entrance');
   assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(walkDoor, chase\.dir, room, walkDoor\)/, 'the glide does not land behind them at the door');
   assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(walkDoor, chase\.dir\) : undefined\}/);
   assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\} door=\{walkDoor\}/, 'the camera does not follow the walk');

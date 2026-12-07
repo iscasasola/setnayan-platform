@@ -232,11 +232,36 @@ export function venuePartObstacles3D(p: VenueParts3D, bodyR = 0.3): ObstacleDisc
  * second room) does not either.
  */
 export function walledApart(p: VenueParts3D, a: Vec2, b: Vec2): boolean {
-  return p.dividers.some((dv) => {
-    if (dv.open || (a.x - dv.x) * (b.x - dv.x) >= 0) return false;
-    const z = a.z + ((dv.x - a.x) / (b.x - a.x)) * (b.z - a.z);
-    return z >= Math.min(dv.z0, dv.z1) && z <= Math.max(dv.z0, dv.z1);
-  });
+  return p.dividers.some((dv) => crossesAirwall(dv, a, b));
+}
+
+/** Whether the straight walk from `a` to `b` crosses this divider as a CLOSED airwall, inside the hall's depth. */
+function crossesAirwall(dv: Divider3D, a: Vec2, b: Vec2): boolean {
+  if (dv.open || (a.x - dv.x) * (b.x - dv.x) >= 0) return false;
+  const z = a.z + ((dv.x - a.x) / (b.x - a.x)) * (b.z - a.z);
+  return z >= Math.min(dv.z0, dv.z1) && z <= Math.max(dv.z0, dv.z1);
+}
+
+/** How far short of a closed airwall a walk the guest steers themselves stops: the wall's own discs and a body. */
+export const AIRWALL_STOP_M = AIRWALL_DISC_R + 0.3;
+
+/**
+ * 🚪 Where a walk the guest steers themselves ends (a tap on the floor, "Walk to this booth", a tap on the dance floor):
+ * at `b` — unless a closed airwall stands between, and then on `a`'s own side of the first wall on the straight line,
+ * `gapM` short of it (or at `a`, when the guest already stands that close). The walk's steering (`steerPath`) only
+ * pushes a path off nearby discs; it cannot route round a wall the hall's whole depth, so handed a point past one it
+ * walks straight through. Returns `b` itself (the same object) whenever nothing is in the way. Pure.
+ */
+export function stopShortOfAirwall(p: VenueParts3D, a: Vec2, b: Vec2, gapM = AIRWALL_STOP_M): Vec2 {
+  let first: Divider3D | null = null;
+  for (const dv of p.dividers) {
+    if (!crossesAirwall(dv, a, b)) continue;
+    if (!first || Math.abs(dv.x - a.x) < Math.abs(first.x - a.x)) first = dv;
+  }
+  if (!first) return b;
+  const t = (first.x - Math.sign(b.x - a.x) * gapM - a.x) / (b.x - a.x);
+  if (t <= 0) return { x: a.x, z: a.z };
+  return { x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z) };
 }
 
 /**

@@ -4400,9 +4400,6 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
     const u: Vec2 = Math.abs(dy) >= Math.abs(dx) ? { x: 0, y: dy >= 0 ? 1 : -1 } : { x: dx >= 0 ? 1 : -1, y: 0 };
     const v = { x: u.y, y: u.x };
 
-    const depthOf = (unit: SolveUnit) => (u.x === 0 ? pctH(unit.fh) : pctW(unit.fw));
-    const breadthOf = (unit: SolveUnit) => (u.x === 0 ? pctW(unit.fw) : pctH(unit.fh));
-
     const TYPE_RANK: Record<TableShapeHint, number> = {
       sweetheart: 0,
       family_head: 1,
@@ -4441,6 +4438,51 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       const c = Math.abs(Math.cos(r));
       const s = Math.abs(Math.sin(r));
       return { hx: (c * f.w + s * f.h) / 2, hy: (s * f.w + c * f.h) / 2 };
+    };
+    // 🪑 The box (px) the rows below measure a unit by: how much breadth it takes and how deep its row is. That is its
+    // UNROTATED box (`fw`/`fh`), unless that box cannot stand between the walls at all: then the unit's real box at its
+    // rotation (every member's offset plus its half-extent). Measured unrotated, a long table for 30 (9.35 m) turned
+    // 90° in an 8 m deep hall set its row 9.35 m deep, past the far wall, and the rows ended after one.
+    const boxes = new Map<string, { x: number; y: number }>();
+    const boxOf = (unit: SolveUnit) => {
+      let box = boxes.get(unit.id);
+      if (!box) {
+        box = { x: unit.fw, y: unit.fh };
+        if (metricRoom && (unit.fw > rect.width - 2 * wallPx || unit.fh > rect.height - 2 * wallPx)) {
+          let x0 = Infinity;
+          let x1 = -Infinity;
+          let y0 = Infinity;
+          let y1 = -Infinity;
+          for (const m of unit.members) {
+            const off = unit.offsets[m.table_id]!;
+            const { hx, hy } = halfExtentPx(m);
+            x0 = Math.min(x0, off.dx - hx);
+            x1 = Math.max(x1, off.dx + hx);
+            y0 = Math.min(y0, off.dy - hy);
+            y1 = Math.max(y1, off.dy + hy);
+          }
+          box = { x: x1 - x0, y: y1 - y0 };
+        }
+        boxes.set(unit.id, box);
+      }
+      return box;
+    };
+    const depthOf = (unit: SolveUnit) => (u.x === 0 ? pctH(boxOf(unit).y) : pctW(boxOf(unit).x));
+    const breadthOf = (unit: SolveUnit) => (u.x === 0 ? pctW(boxOf(unit).x) : pctH(boxOf(unit).y));
+    // Where a unit's CENTRE may stand along one axis (percent) with every member inside its band: the wall check of
+    // `posesAt`, solved for the centre. lo > hi means no spot between the walls takes it.
+    const centreRange = (unit: SolveUnit, axis: 'x' | 'y') => {
+      let lo = -Infinity;
+      let hi = Infinity;
+      for (const m of unit.members) {
+        const off = unit.offsets[m.table_id]!;
+        const { hx, hy } = halfExtentPx(m);
+        const band = axis === 'x' ? bandX(hx) : bandY(hy);
+        const o = axis === 'x' ? pctW(off.dx) : pctH(off.dy);
+        lo = Math.max(lo, band.lo - o);
+        hi = Math.min(hi, band.hi - o);
+      }
+      return { lo, hi };
     };
 
     // No-go zones (world px) for the verified pass: dance, cocktail, booths,
@@ -4506,9 +4548,9 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       }
     }
 
-    // Try to place a unit's representative CENTRE at (cx,cy) %, expanding the
-    // whole group by offsets, and verify every member clears.
-    const tryPlaceUnit = (unit: SolveUnit, cx: number, cy: number): boolean => {
+    // The poses a unit's members take with its CENTRE at (cx,cy) %, the whole group expanded by its offsets, or null
+    // when any member leaves its band or fails the oracle against what is placed and the zones. Places nothing.
+    const posesAt = (unit: SolveUnit, cx: number, cy: number): WorldPose[] | null => {
       const memberPoses: WorldPose[] = [];
       for (const m of unit.members) {
         const off = unit.offsets[m.table_id]!;
@@ -4517,7 +4559,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
         const { hx, hy } = halfExtentPx(m);
         const bx = bandX(hx);
         const by = bandY(hy);
-        if (mx < bx.lo || mx > bx.hi || my < by.lo || my > by.hi) return false;
+        if (mx < bx.lo || mx > bx.hi || my < by.lo || my > by.hi) return null;
         const g = tableGeometry(shapeHintFor(m.table_type), m.capacity);
         const f = footprintOf(m);
         memberPoses.push({
@@ -4535,8 +4577,14 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       // exempt each other by link membership inside checkPlacement).
       for (const mp of memberPoses) {
         const res = checkPlacement(mp, { others: placedPoses, zones }, { gapPx });
-        if (!res.valid) return false;
+        if (!res.valid) return null;
       }
+      return memberPoses;
+    };
+    // Place the unit with its centre at (cx,cy) % if every member clears (`posesAt`).
+    const tryPlaceUnit = (unit: SolveUnit, cx: number, cy: number): boolean => {
+      const memberPoses = posesAt(unit, cx, cy);
+      if (!memberPoses) return false;
       // Commit.
       for (let i = 0; i < unit.members.length; i++) {
         const m = unit.members[i]!;
@@ -4560,21 +4608,55 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
 
     // 🪑 NO TABLE HOLDS UP THE QUEUE. A deferred unit goes back to the HEAD of the queue, and the greedy fill below
     // always takes the head. So a unit that can never be placed would head every row, fail, and come back, and no
-    // table behind it would ever be tried (an 8 m hall placed 0 of 9 where the old solver placed 6). Three guards:
-    //  1. A unit wider or deeper than the room between its walls (chairs included, one walkway at each wall) can never
-    //     stand anywhere: a single file of linked tables, a long banquet for 30. It goes straight to the Unplaced tray.
-    //     (A too-deep one would also set its row's depth past the far wall and end the rows after one.)
-    //  2. A unit that had a whole row to itself while others waited behind it, and still found no slot, goes to the
-    //     tray: waiting again would spend the next row on it alone too.
-    //  3. Any other unit that finds no slot waits at most MAX_ROWS_WAITED rows. Without a cap, two wide tables that
-    //     share a row and never fit would fill every row together (0 of 16 placed). Measured on a 60-room sweep and the
-    //     tests' rooms: 1 places as many tables as waiting without end, 0 loses tables a later row would have taken,
-    //     and 2 only spends more rows on a pair that never fits.
-    const neverFits = (unit: SolveUnit) =>
-      metricRoom && (breadthOf(unit) > edgeHi - edgeLo || depthOf(unit) > 100 - 2 * pctD(wallPx));
+    // table behind it would ever be tried (an 8 m hall placed 0 of 9 where the old solver placed 6). Two guards:
+    //  1. A unit no spot between the walls can hold, measured AT ITS ROTATION (chairs included, one walkway at each
+    //     wall), goes straight to the Unplaced tray: a single file of linked tables, a long banquet for 30. (A too-deep
+    //     one would also set its row's depth past the far wall and end the rows after one.)
+    //  2. A unit that misses its row waits for the next one only while `canStillStand` finds it a spot further back.
+    //     There is no row count: an 18 %-deep dance floor spans several rows, and a table that waits them out stands
+    //     behind it (7 Dec: a one-row limit sent 4 of 16 long banquets to the tray in an 8 × 40 m hall that holds all
+    //     16).
+    const neverFits = (unit: SolveUnit) => {
+      if (!metricRoom) return false;
+      const x = centreRange(unit, 'x');
+      const y = centreRange(unit, 'y');
+      return x.lo > x.hi || y.lo > y.hi;
+    };
     for (const unit of ordered) if (neverFits(unit)) for (const m of unit.members) unplaced.push(m.table_id);
-    const MAX_ROWS_WAITED = 1;
-    const rowsWaited = new Map<string, number>();
+
+    // 🪑 CAN IT STILL STAND? Is there a spot that takes the unit NOW, against every table already placed and every zone,
+    // at a depth a later row can give it: its centre from `fromDepth` back to where the last row is pushed up against
+    // the far wall (always tried)? Tables are only ever added inside this solve, so a spot that is blocked now stays
+    // blocked: when none is free now, none ever will be, and the unit goes to the tray instead of heading every later
+    // row (two family heads that fit on neither side of a run of booths took every row together and placed 0 of 16).
+    // The scan steps a quarter of the unit's narrow side across the whole breadth: never under 0.25 m, and never more
+    // than 50 steps along the longer wall, so one question stays a few thousand checks however big the hall.
+    const canStillStand = (unit: SolveUnit, fromDepth: number): boolean => {
+      const along = centreRange(unit, u.x === 0 ? 'x' : 'y');
+      const deep = centreRange(unit, u.x === 0 ? 'y' : 'x');
+      if (!(along.lo <= along.hi && deep.lo <= deep.hi)) return false;
+      const stepPx = Math.max(
+        Math.min(unit.fw, unit.fh) / 4,
+        ppm ? 0.25 * ppm : 1,
+        Math.max(rect.width, rect.height) / 50,
+      );
+      const stepB = pctB(stepPx);
+      const stepD = pctD(stepPx);
+      // The deepest a row puts it: rows are clamped by the depth they measure (`depthOf`), as in the loop below.
+      const farEnd = metricRoom
+        ? rowSign > 0 ? 100 - pctD(wallPx) - depthOf(unit) / 2 : pctD(wallPx) + depthOf(unit) / 2
+        : rowSign > 0 ? HI : LO;
+      const nD = Math.max(0, Math.ceil(((farEnd - fromDepth) * rowSign) / stepD));
+      const nB = Math.ceil((along.hi - along.lo) / stepB);
+      for (let i = 0; i <= nD; i++) {
+        const d = i === nD ? farEnd : fromDepth + rowSign * i * stepD;
+        for (let j = 0; j <= nB; j++) {
+          const at = j === nB ? along.hi : along.lo + j * stepB;
+          if (u.x === 0 ? posesAt(unit, at, d) : posesAt(unit, d, at)) return true;
+        }
+      }
+      return false;
+    };
 
     // Units wait here in priority order. A unit that finds no slot in its row is DEFERRED to the next row, not
     // dropped: only what is still waiting when the rows run off the far wall goes to the tray (and the guards above).
@@ -4628,8 +4710,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       if (anchor + minEdge < edgeLo) anchor = edgeLo - minEdge;
 
       // Per-slot verification + alternate-slot scan.
-      const deferred: SolveUnit[] = [];
-      const aloneWhileOthersWait = rowUnits.length === 1 && queue.length > 1; // guard 2
+      const missed: SolveUnit[] = [];
       for (let k = 0; k < rowUnits.length; k++) {
         const unit = rowUnits[k]!;
         const offset = offsets[k]!;
@@ -4653,15 +4734,20 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
             }
           }
         }
-        if (!done) {
-          const waited = (rowsWaited.get(unit.id) ?? 0) + 1;
-          rowsWaited.set(unit.id, waited);
-          if (aloneWhileOthersWait || waited > MAX_ROWS_WAITED) for (const m of unit.members) unplaced.push(m.table_id);
-          else deferred.push(unit);
-        }
+        if (!done) missed.push(unit);
+      }
+      rowStart = depthClamped + rowSign * (rowDepth / 2);
+      // A unit that missed this row waits for the next one while some spot further back is still free for it (guard 2,
+      // asked once the whole row is down). At the far wall there is no next row: everything still waiting goes to the
+      // tray below.
+      const deferred: SolveUnit[] = [];
+      for (const unit of missed) {
+        // Its centre in the next row, at the earliest.
+        const nextDepth = rowStart + rowSign * (slotGapPct.gh + depthOf(unit) / 2);
+        if (atFarWall || canStillStand(unit, nextDepth)) deferred.push(unit);
+        else for (const m of unit.members) unplaced.push(m.table_id);
       }
       queue = [...deferred, ...queue.slice(rowUnits.length)];
-      rowStart = depthClamped + rowSign * (rowDepth / 2);
       if (atFarWall) break; // the next row would sit on this one: the rest go to the Unplaced tray
     }
     for (const unit of queue) for (const m of unit.members) unplaced.push(m.table_id);

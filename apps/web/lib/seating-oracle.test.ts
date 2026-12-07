@@ -25,6 +25,7 @@ import {
   M_PER_PX,
   DEFAULT_FLOOR_PLAN,
   JOIN_TOL_M,
+  PART_TABLE_GAP_M,
   type EventTableRow,
   type TableType,
   type WorldPose,
@@ -390,14 +391,16 @@ test('solveAutoLayout: the placed set is ALWAYS fully legal (no violations) and 
   for (const t of tables) assert.ok(accounted.has(t.table_id), `${t.table_id} accounted for`);
 });
 
-test('solveAutoLayout: an impossible room returns the honest Unplaced tray + a real "at 0.6 m" alternate count', () => {
+// 🪑 ONE solve (U14, 7 Dec): an overflow used to run the whole solver a second time at a 0.6 m "floor" for an
+// `altPlacedAtFloor` count nothing read — and since the walkway opens at 0.1 m that floor was the WIDER gap.
+test('solveAutoLayout: an impossible room returns the honest Unplaced tray — and only placed + unplaced', () => {
   const ppm = 40;
   const rect = { width: 400, height: 300 }; // tiny room
   const tables = Array.from({ length: 20 }, () => row('family_head_16', 16));
   const res = solveAutoLayout({ tables, floorPlan: FLOOR, rect, footprintOf: solverFootprint(ppm), aisleM: 1.5, pxPerMeter: ppm });
   assert.ok(res.unplaced.length > 0, 'overflow → Unplaced tray, not silent stacking');
-  // The alternate count is a real second solver pass at the 0.6 m floor.
-  assert.ok(res.altPlacedAtFloor >= Object.keys(res.placed).length, 'tighter walkways fit at least as many');
+  assert.equal(Object.keys(res.placed).length + res.unplaced.length, tables.length, 'every table placed or in the tray');
+  assert.deepEqual(Object.keys(res).sort(), ['placed', 'unplaced'], 'the unread second-solve count came back');
 });
 
 test('solveAutoLayout: a link group is placed as ONE rigid unit — members keep their relative offsets', () => {
@@ -625,8 +628,8 @@ test('solveAutoLayout: a 54 × 18 m hall takes all 25 round tens — full rows, 
       linkGroupId: null,
     };
   });
-  // Every placement passes the oracle against every other table and the stage.
-  const zones = [stageZone(floor, rect)];
+  // Every placement passes the oracle against every other table and the stage (a room part: 0.05 m, as a hand drop).
+  const zones = [{ ...stageZone(floor, rect), gapPx: PART_TABLE_GAP_M * ppm }];
   for (const p of poses) {
     const verdict = checkPlacement(p, { others: poses, zones }, { gapPx });
     assert.equal(verdict.valid, true, `${p.tableId} at ${p.x.toFixed(1)},${p.y.toFixed(1)} breaks the oracle`);
@@ -659,8 +662,9 @@ test('solveAutoLayout: a 54 × 18 m hall takes all 25 round tens — full rows, 
 });
 
 /** Solve the way the editor does for a fresh run (nothing kept), then prove every placement is legal against every other
- *  table, the stage, the dance floor when it is on and `extraZones`, and keeps one walkway from every wall at the table's
- *  own rotation. Returns the solver's result. */
+ *  table (the walkway), the stage, the dance floor when it is on and `extraZones` (each a room part: 0.05 m, the hand
+ *  drop's `PART_TABLE_GAP_M`), and keeps one walkway from every wall at the table's own rotation. Returns the solver's
+ *  result. */
 function solveAndCheck(
   tables: EventTableRow[],
   floor: typeof DEFAULT_FLOOR_PLAN,
@@ -676,7 +680,7 @@ function solveAndCheck(
     footprintOf: solverFootprint(ppm),
     aisleM,
     pxPerMeter: ppm,
-    booths: extraZones.map(({ x, y, w, h }) => ({ x, y, w, h })),
+    booths: extraZones.map(({ x, y, w, h, round }) => ({ x, y, w, h, ...(round ? { round: true } : {}) })),
     keepPlaced: new Set<string>(),
   });
   const gapPx = aisleM * ppm;
@@ -697,11 +701,12 @@ function solveAndCheck(
         linkGroupId: t.link_group_id ?? null,
       };
     });
-  const zones: OracleZone[] = [stageZone(floor, rect), ...extraZones];
+  const parts: OracleZone[] = [stageZone(floor, rect), ...extraZones];
   if (floor.dance_enabled) {
     const pct = (v: number, of: number) => (v / 100) * of;
-    zones.push({ id: 'dance', x: pct(floor.dance_x, rect.width), y: pct(floor.dance_y, rect.height), w: pct(floor.dance_w, rect.width), h: pct(floor.dance_h, rect.height) });
+    parts.push({ id: 'dance', x: pct(floor.dance_x, rect.width), y: pct(floor.dance_y, rect.height), w: pct(floor.dance_w, rect.width), h: pct(floor.dance_h, rect.height) });
   }
+  const zones = parts.map((z) => ({ ...z, gapPx: PART_TABLE_GAP_M * ppm }));
   for (const p of poses) {
     const verdict = checkPlacement(p, { others: poses, zones }, { gapPx });
     assert.equal(verdict.valid, true, `${p.tableId} at ${p.x.toFixed(1)},${p.y.toFixed(1)} breaks the oracle`);
@@ -853,4 +858,90 @@ test('two room parts may stand side by side when partsGapPx is 0', async () => {
   assert.equal(zoneDropViolation(a, [], [b], { gapPx: 40 })?.kind, 'tight', 'without partsGapPx, the walkway still applies');
   const over: OracleZone = { ...b, x: 100 + 50 + 20 - 5 };
   assert.equal(zoneDropViolation(a, [], [over], { gapPx: 40, partsGapPx: 0 })?.kind, 'overlap', 'touching is fine, overlapping is not');
+});
+
+// 🪑 AUTO ARRANGE KEEPS A HAND DROP'S GAP FROM A PART (U14, 7 Dec). Owner, 6 Dec 2026: *"for room elements to table there
+// is 0.05m gap"*. The editor's drop check stamps `PART_TABLE_GAP_M` on every part; Auto arrange kept the WALKWAY from
+// them instead, so with the gap between chairs at 0.9 m it kept 0.9 m from the stage and every booth and said tables
+// "couldn't fit" where the couple could drop them by hand.
+const nearestPartM = (res: ReturnType<typeof solveAutoLayout>, tables: EventTableRow[], rect: { width: number; height: number }, ppm: number, zone: OracleZone) => {
+  let best = Infinity;
+  for (const t of tables) {
+    const p = res.placed[t.table_id];
+    if (!p) continue;
+    const geo = tableGeometry(shapeHintFor(t.table_type), t.capacity);
+    const f = footprintPx(t, ppm);
+    const pose: WorldPose = { tableId: t.table_id, shape: shapeHintFor(t.table_type), capacity: t.capacity, x: (p.x / 100) * rect.width, y: (p.y / 100) * rect.height, rot: t.rotation_deg ?? 0, scale: f.w / geo.box.w, linkGroupId: null };
+    // The largest gap the part could ask for and still find this table clear (bisection on the oracle itself).
+    let lo = 0;
+    let hi = 5 * ppm;
+    if (!checkPlacement(pose, { others: [], zones: [{ ...zone, gapPx: 0 }] }, { gapPx: 0 }).valid) return -1;
+    for (let k = 0; k < 40; k++) {
+      const mid = (lo + hi) / 2;
+      if (checkPlacement(pose, { others: [], zones: [{ ...zone, gapPx: mid }] }, { gapPx: 0 }).valid) lo = mid;
+      else hi = mid;
+    }
+    best = Math.min(best, lo / ppm);
+  }
+  return best;
+};
+const rowsOf = (res: ReturnType<typeof solveAutoLayout>) => {
+  const rows = new Map<string, number>();
+  for (const p of Object.values(res.placed)) rows.set(p.y.toFixed(2), (rows.get(p.y.toFixed(2)) ?? 0) + 1);
+  return [...rows.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).map(([, n]) => n);
+};
+
+test('Auto arrange keeps 0.05 m from a booth, not the walkway — a row between two wall booths holds what a hand drop holds', () => {
+  const ppm = 20;
+  // A 14 × 20 m hall, a 1 m deep booth down each side wall, the gap between chairs at 0.9 m. Three round tens across
+  // take 3 × 3.11 + 2 × 0.9 = 11.12 m: with 0.05 m from each booth that needs 13.2 m, with the walkway 14.9 m.
+  const floor = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 14, venue_length_m: 20 };
+  const rect = { width: 14 * ppm, height: 20 * ppm };
+  const left: OracleZone = { id: 'booth-left', x: 0.5 * ppm, y: 10 * ppm, w: 1 * ppm, h: 20 * ppm };
+  const right: OracleZone = { id: 'booth-right', x: 13.5 * ppm, y: 10 * ppm, w: 1 * ppm, h: 20 * ppm };
+  const tables = Array.from({ length: 12 }, () => row('round_10', 10));
+  const res = solveAndCheck(tables, floor, rect, ppm, 0.9, [left, right]);
+  assert.equal(Object.keys(res.placed).length, 12, `only ${Object.keys(res.placed).length} of 12 placed`);
+  assert.deepEqual(rowsOf(res), [3, 3, 3, 3], 'every row holds three, as a hand drop allows');
+  // Closer to a booth than the walkway, never closer than the part gap.
+  const near = Math.min(nearestPartM(res, tables, rect, ppm, left), nearestPartM(res, tables, rect, ppm, right));
+  assert.ok(near >= PART_TABLE_GAP_M - 1e-6 && near < 0.9, `nearest table ${near.toFixed(3)} m from a booth`);
+});
+
+test('Auto arrange stands the first row 0.05 m from the stage, not the walkway plus the service allowance', () => {
+  const ppm = 20;
+  const floor = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 20, venue_length_m: 20 };
+  const rect = { width: 20 * ppm, height: 20 * ppm };
+  const tables = Array.from({ length: 4 }, () => row('round_10', 10));
+  const res = solveAndCheck(tables, floor, rect, ppm, 0.9);
+  assert.deepEqual(rowsOf(res), [4], 'one row of four');
+  const stage = stageZone(floor, rect);
+  const near = nearestPartM(res, tables, rect, ppm, stage);
+  // 0.05 m and the solver's 1 mm of float slack; it was 1.2 m (0.9 m walkway + 0.3 m service allowance).
+  assert.ok(near >= PART_TABLE_GAP_M - 1e-6 && near <= PART_TABLE_GAP_M + 0.002, `first row ${near.toFixed(3)} m from the stage`);
+  // Every later row still keeps the walkway plus the service allowance from the row before it.
+  const many = Array.from({ length: 8 }, () => row('round_10', 10));
+  const two = solveAndCheck(many, floor, rect, ppm, 0.9);
+  const ys = [...new Set(Object.values(two.placed).map((p) => p.y.toFixed(3)))].map(Number).sort((a, b) => a - b);
+  assert.ok(ys.length >= 2, 'two rows');
+  const rowGapM = ((ys[1]! - ys[0]!) / 100) * 20 - footprintPx(many[0]!, ppm).h / ppm;
+  assert.ok(Math.abs(rowGapM - 1.2) < 0.005, `rows ${rowGapM.toFixed(3)} m apart, not the walkway + 0.3 m`);
+});
+
+test('Auto arrange is told a Round booth is a circle — its box corners stay free, as a hand drop sees them', () => {
+  const ppm = 20;
+  const floor = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 14, venue_length_m: 20 };
+  const rect = { width: 14 * ppm, height: 20 * ppm };
+  const three = () => Array.from({ length: 3 }, () => row('round_10', 10));
+  // Where the first row of three stands with nothing beside it.
+  const bare = three();
+  const free = solveAndCheck(bare, floor, rect, ppm, 0.9);
+  const yRow = Object.values(free.placed)[0]!.y;
+  // A 2 m booth flush on each side wall, 1.75 m behind the row: its CIRCLE clears the outer tables by 0.05 m, its box's
+  // corner does not.
+  const booth = (x: number, round: boolean): OracleZone => ({ id: `booth-${x}`, x: x * ppm, y: (yRow / 100) * rect.height + 1.75 * ppm, w: 2 * ppm, h: 2 * ppm, ...(round ? { round: true } : {}) });
+  const roundRes = solveAndCheck(three(), floor, rect, ppm, 0.9, [booth(1, true), booth(13, true)]);
+  assert.equal(rowsOf(roundRes)[0], 3, 'round booths: the first row holds three');
+  const squareRes = solveAndCheck(three(), floor, rect, ppm, 0.9, [booth(1, false), booth(13, false)]);
+  assert.ok((rowsOf(squareRes)[0] ?? 0) < 3, 'the same booths square-cornered take the outer two spots');
 });

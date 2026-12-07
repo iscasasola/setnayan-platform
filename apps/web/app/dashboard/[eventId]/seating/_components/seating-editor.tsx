@@ -2060,16 +2060,9 @@ export function SeatingEditor({
     const arranging = added.length > 0 ? [...tables, ...added] : tables;
     // Council verdict § 5: Auto Arrange is now a VERIFIED metric solver over the
     // same oracle — every placed slot passes checkPlacement (no silent stacking).
-    // Booths become hard no-go zones; the metric walkway drives the gaps.
-    const boothZones =
-      pxPerMeter && venueScaled
-        ? booths.map((b) => ({
-            x: (b.x_pos / 100) * rect.width,
-            y: (b.y_pos / 100) * rect.height,
-            w: BOOTH_FOOTPRINT_M.w * pxPerMeter,
-            h: BOOTH_FOOTPRINT_M.d * pxPerMeter,
-          }))
-        : [];
+    // Booths, sized signs and speakers become hard no-go zones AT THEIR REAL SIZE — the hand drop's own list — and a
+    // table keeps 0.05 m from each (the solver stamps `PART_TABLE_GAP_M`); the metric walkway drives the gaps between tables.
+    const boothZones = fixtureZonesFor(rect);
     // 🪑 NEW TABLES ONLY IN FREE SPACE (owner 2026-10-01, "SEAT PLAN: LINKED
     // TABLES ARE ONE TABLE · NOTHING OVERLAPS"): every table the couple already
     // placed stays exactly where it is on screen (an unsaved move included) and
@@ -3861,6 +3854,33 @@ export function SeatingEditor({
       cocktail_h: cocktail.h,
     });
   };
+  /** 🏪 The booths, and the sized signs and speakers, at their REAL size (sized room only; none on a free board). ONE list
+   *  for the hand drop (`zonesFor`) and Auto arrange (`solveAutoLayout`'s `booths`): Auto arrange used to be told every
+   *  booth was 2 × 1 m and square-cornered and knew no sign or speakers, so it stood tables on a long booth a hand drop
+   *  refuses (Cale-Ice's 1.5 × 11 m wall booths). */
+  const fixtureZonesFor = (rect: { width: number; height: number }): OracleZone[] => {
+    if (!pxPerMeter) return [];
+    const toPx = (p: number, axis: 'w' | 'h') => (p / 100) * (axis === 'w' ? rect.width : rect.height);
+    const out: OracleZone[] = [];
+    // 📐 Each booth at ITS size (Room step): the stored metres, else `BOOTH_FOOTPRINT_M`.
+    booths.forEach((b, i) => {
+      const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
+      // ⭕ A Round booth is a circle as wide as its footprint (as drawn).
+      if (b.shape === 'round') out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.w * pxPerMeter, round: true });
+      else out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+    });
+    // A SIZED sign or speakers is an obstacle too; unsized they stay the small place-anywhere markers they were.
+    if (speakers.enabled && floorSizes.speakers.w !== null) {
+      const sz = partSizeOf('speakers', floorSizes.speakers);
+      out.push({ id: 'speakers', x: toPx(speakers.x, 'w'), y: toPx(speakers.y, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+    }
+    signs.forEach((sg) => {
+      if (sg.width_m == null) return;
+      const sz = partSizeOf('sign', { w: sg.width_m, l: sg.length_m });
+      out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+    });
+    return out;
+  };
   const zonesFor = (rect: { width: number; height: number }): OracleZone[] => {
     const toPx = (p: number, axis: 'w' | 'h') => (p / 100) * (axis === 'w' ? rect.width : rect.height);
     const out: OracleZone[] = [];
@@ -3884,26 +3904,8 @@ export function SeatingEditor({
         out.push({ id: z.id, x: toPx(z.x, 'w'), y: toPx(z.y, 'h'), w: toPx(z.w, 'w'), h: toPx(z.h, 'h'), ...(z.round ? { round: true } : {}) });
       }
     }
-    // Vendor booths are obstacles too — real metre footprint (sized room only).
-    if (pxPerMeter) {
-      // 📐 Each booth at ITS size (Room step): the stored metres, else `BOOTH_FOOTPRINT_M`.
-      booths.forEach((b, i) => {
-        const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
-        // ⭕ A Round booth is a circle as wide as its footprint (as drawn).
-        if (b.shape === 'round') out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.w * pxPerMeter, round: true });
-        else out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
-      });
-      // A SIZED sign or speakers is an obstacle too; unsized they stay the small place-anywhere markers they were.
-      if (speakers.enabled && floorSizes.speakers.w !== null) {
-        const sz = partSizeOf('speakers', floorSizes.speakers);
-        out.push({ id: 'speakers', x: toPx(speakers.x, 'w'), y: toPx(speakers.y, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
-      }
-      signs.forEach((sg) => {
-        if (sg.width_m == null) return;
-        const sz = partSizeOf('sign', { w: sg.width_m, l: sg.length_m });
-        out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
-      });
-    }
+    // Vendor booths, and sized signs and speakers, are obstacles too — real metre footprint (sized room only).
+    out.push(...fixtureZonesFor(rect));
     // 🪑 A table keeps 0.05 m from every room part, not the walkway between tables (owner 6 Dec 2026: "for room elements
     // to table there is 0.05m gap"). A free board has no metres, so it keeps the board's own gap.
     return pxPerMeter ? out.map((z) => ({ ...z, gapPx: PART_TABLE_GAP_M * pxPerMeter })) : out;

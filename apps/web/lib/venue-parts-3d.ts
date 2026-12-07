@@ -11,10 +11,11 @@ import { pctToWorldM as pctToWorld } from '@/lib/seat-plan-engine/geometry';
 import {
   doorCentreM,
   doorWidthM,
-  STANDING_TABLE_M,
+  floorPieceOf,
   tunnelRect,
   venuePartsStateOf,
   venueRoomsOf,
+  type FloorPieceKind,
   type VenuePartsState,
   type VenueRooms,
 } from '@/lib/seat-plan-engine/venue-parts';
@@ -23,14 +24,22 @@ import type { ObstacleDisc, Vec2 } from '@/lib/seating-3d';
 /** The parts a 3D floor carries: the saved list plus the rooms it was placed in. */
 export type VenueParts3DInput = { parts: VenuePartsState; rooms: VenueRooms };
 
-/** Standing (cocktail) tables are bar height; a truss hangs well over the tallest guest. */
+/** Standing (cocktail) tables are bar height; a coffee table is low (owner 6 Dec 2026, "coffee table (for hotels)");
+ *  a truss hangs well over the tallest guest. A loose chair is the room's own chair (`instanced-chairs`' seat). */
 export const STANDING_TABLE_HEIGHT_M = 1.1;
+export const COFFEE_TABLE_HEIGHT_M = 0.45;
 export const TRUSS_HEIGHT_M = 4.2;
 export const TUNNEL_HEIGHT_M = 2.6;
 
 export type Door3D = { id: string; kind: 'main' | 'service'; at: Vec2; rotY: number; widthM: number };
 export type Tunnel3D = { id: string; centre: Vec2; w: number; d: number; along: 'x' | 'z' };
-export type Standing3D = { id: string; at: Vec2; r: number };
+/**
+ * 🛋 A free-standing piece: a standing table, a coffee table or a loose chair (`standing_tables`, owner 6 Dec 2026).
+ * Its size and shape are the engine's `floorPieceOf` — the one the 2D no-overlap check stands on — so the 3D can never
+ * draw a coffee table as a bar table. `w` × `d` is its footprint in world metres (x × z); `r` is half its smaller side
+ * (a round piece's radius). Never a seat: no chairs are ever drawn round it.
+ */
+export type Standing3D = { id: string; kind: FloorPieceKind; round: boolean; at: Vec2; w: number; d: number; r: number };
 export type Truss3D = { id: string; centre: Vec2; w: number; d: number };
 export type VenueParts3D = { doors: Door3D[]; tunnels: Tunnel3D[]; standing: Standing3D[]; trusses: Truss3D[] };
 
@@ -68,16 +77,21 @@ export function venueParts3D(input: VenueParts3DInput | null | undefined, room: 
       centre: mToWorld(rooms, room, r.x + r.w / 2, r.y + r.h / 2),
       w: r.w * sx,
       d: r.h * sz,
-      // The walk runs along the tunnel's long side.
-      along: r.w >= r.h ? 'x' : 'z',
+      // The walk runs straight away from its door (`tunnelRect`): across a top / bottom wall's room, along z; from a
+      // side wall, along x. Never from which side is longer — a short, wide tunnel (6 × 2 m) is still walked lengthways.
+      along: door && (door.wall === 'left' || door.wall === 'right') ? 'x' : 'z',
     });
   }
 
-  const standing: Standing3D[] = parts.standing.map((s) => ({
-    id: s.id,
-    at: pctToWorld(s.x, s.y, room),
-    r: (STANDING_TABLE_M / 2) * Math.min(sx, sz),
-  }));
+  const standing: Standing3D[] = parts.standing.map((s) => {
+    // The whole piece goes in (never only its kind), so whatever the engine reads off it — its size today, a turn
+    // tomorrow — the 3D follows with no edit here.
+    const p = floorPieceOf(s);
+    const round = p.shape === 'round';
+    const w = round ? p.w * Math.min(sx, sz) : p.w * sx;
+    const d = round ? p.w * Math.min(sx, sz) : p.l * sz;
+    return { id: s.id, kind: p.kind, round, at: pctToWorld(s.x, s.y, room), w, d, r: Math.min(w, d) / 2 };
+  });
 
   const trusses: Truss3D[] = parts.trusses.map((t) => ({
     id: t.id,
@@ -89,12 +103,44 @@ export function venueParts3D(input: VenueParts3DInput | null | undefined, room: 
   return { doors, tunnels, standing, trusses };
 }
 
+/** A door frame's two posts, in world metres (the frame `venue-parts-3d.tsx` draws: ± half its width along the wall). */
+export function doorPosts3D(d: Door3D): [Vec2, Vec2] {
+  const h = d.widthM / 2;
+  return d.rotY
+    ? [
+        { x: d.at.x, z: d.at.z - h },
+        { x: d.at.x, z: d.at.z + h },
+      ]
+    : [
+        { x: d.at.x - h, z: d.at.z },
+        { x: d.at.x + h, z: d.at.z },
+      ];
+}
+
+/** A piece's footprint as discs (with a body's clearance): one for a round piece; along a rectangle's long side, enough
+ *  discs that each covers its own slice corner to corner — so a guest never walks through a coffee table's end. */
+function pieceDiscs(s: Standing3D, bodyR: number): ObstacleDisc[] {
+  if (s.round) return [{ c: s.at, r: s.r + bodyR }];
+  const long = Math.max(s.w, s.d);
+  const short = Math.min(s.w, s.d);
+  const n = Math.max(1, Math.ceil(long / short - 1e-9));
+  const step = long / n;
+  const r = Math.hypot(step, short) / 2 + bodyR;
+  return Array.from({ length: n }, (_, i) => {
+    const u = -long / 2 + step * (i + 0.5);
+    return { c: s.w >= s.d ? { x: s.at.x + u, z: s.at.z } : { x: s.at.x, z: s.at.z + u }, r };
+  });
+}
+
 /**
- * What a walking guest steps around: each standing table (with a body's clearance) and each tunnel's two side walls.
- * The truss is overhead and never an obstacle (drawing § 6: "never blocks tables" — nor people).
+ * What a walking guest steps around: each free-standing piece at its own footprint (with a body's clearance), each
+ * door frame's two posts, and each tunnel's two side walls. The truss is overhead and never an obstacle (drawing § 6:
+ * "never blocks tables" — nor people).
  */
 export function venuePartObstacles3D(p: VenueParts3D, bodyR = 0.3): ObstacleDisc[] {
-  const out: ObstacleDisc[] = p.standing.map((s) => ({ c: s.at, r: s.r + bodyR }));
+  const out: ObstacleDisc[] = p.standing.flatMap((s) => pieceDiscs(s, bodyR));
+  // The posts are thin (0.1 m): a small disc each, so the door's mouth between them stays open.
+  for (const d of p.doors) for (const c of doorPosts3D(d)) out.push({ c, r: 0.2 });
   for (const t of p.tunnels) {
     // A row of small discs down each side wall: the walk goes through the middle, never through a wall.
     const len = t.along === 'x' ? t.w : t.d;

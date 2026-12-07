@@ -1445,8 +1445,15 @@ export default function GuestVenue3D({
             side walls + a lintel running INWARD from the wall by the couple's
             depth (clamped by coldSparkFrame so it never crosses the far wall),
             open inward. Gated on entrance.enabled — a disabled entrance draws
-            nothing (unlike the lab, which always sits at an enabled entrance). */}
-        {floor.entrance.enabled &&
+            nothing (unlike the lab, which always sits at an enabled entrance).
+            🏛 A floor with saved venue parts draws every door and tunnel from
+            them INSTEAD (drawing 5 Dec 2026: the tunnel "replaces the Entrance's
+            Walk-through"), as the lab does — never both, or the guest walks
+            through two tunnels at one door. The entrance is their first Main
+            door, so the walk still starts there. */}
+        {floor.venueParts ? (
+          <VenueParts3D floor={floor} room={room} palette={palette} />
+        ) : floor.entrance.enabled &&
           (floor.entrance.kind === 'tunnel'
             ? (() => {
                 const frame = coldSparkFrame(entrance, room);
@@ -1493,8 +1500,6 @@ export default function GuestVenue3D({
             payload carries no monogram source); raycast is off inside the
             component so tap-to-roam passes through to the floor beneath. */}
         <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} platformColor={palette.stage ?? palette.wall} />
-        {/* 🏛 The venue parts the couple placed (doors, tunnel, standing tables, truss — drawing 5 Dec 2026). */}
-        <VenueParts3D floor={floor} room={room} palette={palette} />
         </Rise>
 
         <Rise layer={1}>

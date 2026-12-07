@@ -1175,7 +1175,9 @@ export function floorObstacles(
   // step-in never stand THROUGH them. The 1.1 m gap between posts stays a
   // legal channel (0.7 m clear at r 0.2 — wider than a chair corridor), and
   // the scripted walk's start point at the frame centre remains outside both.
-  if (floor.entrance.enabled) {
+  // 🏛 A floor with saved venue parts draws its doors from them instead (`venue-parts-3d.tsx`), so their own posts
+  // stand in below (`venuePartObstacles3D`) — never this frame's, which is not drawn there.
+  if (floor.entrance.enabled && !floor.venueParts) {
     const e = pctToWorld(floor.entrance.xPct, floor.entrance.yPct, room);
     obs.push({ c: { x: e.x - 0.55, z: e.z }, r: 0.2 }, { c: { x: e.x + 0.55, z: e.z }, r: 0.2 });
   }
@@ -1189,7 +1191,8 @@ export function floorObstacles(
       r: Math.max(danceW, danceD) / 2 + 0.4,
     });
   }
-  // 🏛 The venue parts a guest walks around: standing tables and each tunnel's side walls (never the truss overhead).
+  // 🏛 The venue parts a guest walks around: each free-standing piece at its own size, each door's posts and each
+  // tunnel's side walls (never the truss overhead).
   obs.push(...venuePartObstacles3D(venueParts3D(floor.venueParts, room)));
   return obs;
 }

@@ -9,15 +9,28 @@
  * legs, a loose chair the room's own chair (`instanced-chairs`' seat and back) — none with chairs round it, none a
  * seat. Colours are the room's own palette (`Lab3DPalette`). Raycast is off on every piece, so a floor tap (roam) or
  * a table drag passes through.
+ *
+ * 🏛 The hall's sections (drawing part 1, "Drawn in 2D, 3D, the guest's map and the A3 print"): an OPEN divider is the
+ * 2D plan's dashed line laid on the floor; a CLOSED one a low airwall panel across the hall's whole depth, which a
+ * walking guest cannot pass (`venuePartObstacles3D`); each section's name hangs over its section near the back wall,
+ * turned to whoever looks (as 2D sets it over the back wall).
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { Billboard } from '@react-three/drei';
 import type { Lab3DFloor, Lab3DPalette } from '@/lib/seating-3d';
 import {
+  AIRWALL_HEIGHT_M,
+  AIRWALL_THICKNESS_M,
   COFFEE_TABLE_HEIGHT_M,
+  SECTION_SIGN_HEIGHT_M,
   STANDING_TABLE_HEIGHT_M,
   TRUSS_HEIGHT_M,
   TUNNEL_HEIGHT_M,
+  dividerDashes3D,
   venueParts3D,
+  type Divider3D,
+  type Section3D,
   type Standing3D,
 } from '@/lib/venue-parts-3d';
 import { CHAIR_BACK_GEO, CHAIR_BACK_LOCAL, CHAIR_SEAT_GEO, CHAIR_SEAT_Y } from '@/app/_components/plan3d/instanced-chairs';
@@ -86,6 +99,14 @@ export function VenueParts3D({
 
       {p.standing.map((s) => (
         <FloorPiece key={s.id} piece={s} palette={palette} />
+      ))}
+
+      {p.dividers.map((dv) => (
+        <HallDivider key={dv.id} divider={dv} palette={palette} />
+      ))}
+
+      {p.sections.map((sc) => (
+        <SectionName key={`${sc.name}:${sc.at.x}`} section={sc} />
       ))}
 
       {p.trusses.map((t) => (
@@ -175,4 +196,86 @@ function FloorPiece({ piece: s, palette }: { piece: Standing3D; palette: Lab3DPa
       </mesh>
     </group>
   );
+}
+
+/** 🏛 One hall divider: open → the dashed floor line; closed → a low airwall panel with a slim rail along its top. */
+function HallDivider({ divider: dv, palette }: { divider: Divider3D; palette: Lab3DPalette }) {
+  const len = Math.abs(dv.z1 - dv.z0);
+  if (!dv.open) {
+    return (
+      <group position={[dv.x, 0, (dv.z0 + dv.z1) / 2]}>
+        <mesh position={[0, AIRWALL_HEIGHT_M / 2, 0]} raycast={noRay} castShadow receiveShadow>
+          <boxGeometry args={[AIRWALL_THICKNESS_M, AIRWALL_HEIGHT_M, len]} />
+          <meshStandardMaterial color={palette.walls ?? palette.wall} roughness={0.8} />
+        </mesh>
+        <mesh position={[0, AIRWALL_HEIGHT_M, 0]} raycast={noRay}>
+          <boxGeometry args={[AIRWALL_THICKNESS_M + 0.04, 0.05, len]} />
+          <meshStandardMaterial color={palette.accent} roughness={0.35} metalness={0.7} />
+        </mesh>
+      </group>
+    );
+  }
+  return (
+    <group position={[dv.x, 0.015, 0]}>
+      {dividerDashes3D(dv).map((d) => (
+        <mesh key={d.z} position={[0, 0, d.z]} raycast={noRay}>
+          <boxGeometry args={[0.07, 0.01, d.len]} />
+          <meshStandardMaterial color={palette.accent} transparent opacity={0.85} roughness={0.6} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+const SIGN_TEXT_H_M = 0.42;
+
+/** 🏛 A section's name, as 2D sets it (`uppercase tracking-wide`, ink on the paper), hung over its section. */
+function SectionName({ section }: { section: Section3D }) {
+  const label = useMemo(() => sectionNameTexture(section.name), [section.name]);
+  useEffect(() => () => label?.tex.dispose(), [label]);
+  if (!label) return null;
+  // Never wider than its own section (a narrow section shrinks its name, keeping its shape).
+  const w = Math.min(SIGN_TEXT_H_M * label.aspect, Math.max(0.6, section.widthM - 0.4));
+  const h = w / label.aspect;
+  return (
+    <Billboard position={[section.at.x, SECTION_SIGN_HEIGHT_M, section.at.z]}>
+      <mesh raycast={noRay}>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial map={label.tex} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+    </Billboard>
+  );
+}
+
+/** The name drawn once on a canvas: ink on a soft paper pill. Null where there is no canvas (a server render). */
+function sectionNameTexture(name: string): { tex: THREE.CanvasTexture; aspect: number } | null {
+  if (typeof document === 'undefined') return null;
+  const text = name.toUpperCase();
+  const H = 96;
+  const font = '600 52px system-ui, -apple-system, sans-serif';
+  const measure = document.createElement('canvas').getContext('2d');
+  if (!measure) return null;
+  measure.font = font;
+  measure.letterSpacing = '6px';
+  const W = Math.ceil(measure.measureText(text).width) + 72;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = 'rgba(251, 250, 247, 0.82)';
+  ctx.beginPath();
+  ctx.roundRect(2, 2, W - 4, H - 4, (H - 4) / 2);
+  ctx.fill();
+  ctx.font = font;
+  ctx.letterSpacing = '6px';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(30, 34, 41, 0.82)';
+  ctx.fillText(text, W / 2, H / 2 + 2);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return { tex, aspect: W / H };
 }

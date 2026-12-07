@@ -86,6 +86,7 @@ import { damp, lerpAngle } from '@/lib/figure-rig';
 import { VenueFixtures } from '@/app/_components/plan3d/venue-objects';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
 import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
+import { venueParts3D, walkInFrom } from '@/lib/venue-parts-3d';
 import { boothHitVolume, templateBoothObstacles } from '@/app/_components/plan3d/kit/booth-templates';
 import {
   Figure,
@@ -1326,10 +1327,16 @@ export default function GuestVenue3D({
     setSit(null);
   }, [target]);
   const isSeatTarget = target === seatTarget;
+  // 🏛 The door the guest walks in through: the room's entrance — or, with a closed airwall between it and their seat,
+  // a door on their own side of the wall (`walkInFrom`), so the walk never goes through a wall the room draws.
+  const walkDoor = useMemo(
+    () => (seatTarget ? walkInFrom(venueParts3D(floor.venueParts, room), entrance, seatTarget) : entrance),
+    [seatTarget, floor.venueParts, room, entrance],
+  );
   // 🎥 On "Your seat" the view follows the guest from the door (`ChaseCam`). Facing their seat from the start.
   const chase = useMemo(
-    () => (embedded && !reduced && seatTarget ? { dir: chaseDirFrom(entrance, seatTarget) } : null),
-    [embedded, reduced, seatTarget, entrance],
+    () => (embedded && !reduced && seatTarget ? { dir: chaseDirFrom(walkDoor, seatTarget) } : null),
+    [embedded, reduced, seatTarget, walkDoor],
   );
 
   // The booth whose vendor card is open (tap a booth → card). Null = closed.
@@ -1649,7 +1656,7 @@ export default function GuestVenue3D({
           <GuestAvatar
             key={walkFrom}
             holdRef={embedded ? glidingRef : undefined}
-            entrance={entrance}
+            entrance={walkDoor}
             target={target}
             seat={youSeat}
             isSeatTarget={isSeatTarget}
@@ -1740,15 +1747,15 @@ export default function GuestVenue3D({
             reduced={reduced}
             glidingRef={glidingRef}
             rest={() =>
-              chase ? chaseEye(entrance, chase.dir, room, entrance) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
+              chase ? chaseEye(walkDoor, chase.dir, room, walkDoor) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
             }
-            restTarget={chase ? () => chaseAim(entrance, chase.dir) : undefined}
+            restTarget={chase ? () => chaseAim(walkDoor, chase.dir) : undefined}
             layerAttr="data-your-seat-3d"
             roomBox="[data-your-seat-room]"
           />
         ) : null}
         {chase ? (
-          <ChaseCam key={walkFrom} posRef={walkerPosRef} door={entrance} firstDir={chase.dir} room={room} glidingRef={glidingRef} />
+          <ChaseCam key={walkFrom} posRef={walkerPosRef} door={walkDoor} firstDir={chase.dir} room={room} glidingRef={glidingRef} />
         ) : null}
         <OrbitControls
           makeDefault

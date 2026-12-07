@@ -165,6 +165,7 @@ import { resolveDisplayPalette, resolveRoomPalette } from '@/lib/room-palette';
 import { VenueFixtures } from '@/app/_components/plan3d/venue-objects';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
 import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
+import { venueParts3D, walkInFrom } from '@/lib/venue-parts-3d';
 import {
   SceneLighting,
   RECOMMENDED_TONEMAP,
@@ -1242,7 +1243,8 @@ export function Plan3DScene({
     // lead-out. The § 4 lead-IN node is the walk's own start: the demo walk
     // begins AT the entrance mark, which is the tunnel's outer mouth.
     const tunnelNodes = coldSpark ? coldSparkPathNodes(entranceWorld, room) : null;
-    const walkStart = tunnelNodes ? tunnelNodes[tunnelNodes.length - 1]! : entranceWorld;
+    // 🏛 No tunnel: in through the guest's own side of a closed airwall (`walkInFrom`), never through the wall.
+    const walkStart = tunnelNodes ? tunnelNodes[tunnelNodes.length - 1]! : walkInFrom(venueParts3D(floor.venueParts, room), entranceWorld, seat);
     const path = seatApproachPath(walkStart, walkTable, seatIndex, room, obstacles, AVATAR_BODY_R);
     // path[0] === walkStart (the lead-out) — prepend the mouth + bay nodes so
     // the spline is one continuous entrance → tunnel → aisle → seat walk.

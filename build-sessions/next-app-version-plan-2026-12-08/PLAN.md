@@ -1,7 +1,8 @@
 # The next app version after 1.0.1: one plan for the owner's OK (8 Dec 2026)
 
-> **DECIDED 8 Dec** (specs DECISION_LOG `81c8fee1`): Q1–Q12 approved as recommended, Q5 answered, Q10 (Supnayan icon)
-> still open. The 1.1 build brief is § 9. Nothing is built yet; the controller assigns builders.
+> **DECIDED 8 Dec** (specs DECISION_LOG `81c8fee1`): Q1–Q8 and Q12 approved as recommended, Q5 answered.
+> **Owner correction, 8 Dec:** *"let us not do supnayan and chatnayan for now."* So Q9 and Q11 are NO, Q10 is moot,
+> and #8289 stays parked. The 1.1 build brief is § 9.
 >
 > **Nothing is built until the controller assigns builders.** Owner, 8 Dec: *"we can now start creating the updates for
 > the next version that were halted"*. Re-measured on 8 Dec against `origin/main` @ `9f66c3c120`; production serves
@@ -22,9 +23,8 @@
 4. **Store videos are ready.** The iPhone and iPad previews were re-filmed with the new camera on 6 Dec. **Store
    screenshots should wait** for the held event dashboard (#8833) and the consolidation look fixes. Don't hold 1.1
    for them.
-5. **#8289 (Supnayan):** its park condition is met, since Setnayan is approved. Un-park it as **planned**, and build it
-   after 1.1 is approved. It is a **separate app** with its own App Store record, so it never rides a Setnayan version.
-   Apple will likely require it to sell the plans itself (see Q11).
+5. **#8289 (Supnayan): stays parked.** Owner, 8 Dec: *"let us not do supnayan and chatnayan for now."* No Supnayan
+   or Chatnayan work is in this plan.
 6. **Added 8 Dec (owner: *"Yes, add it"*): Apple's own rating prompt goes into 1.1** (§ 3A). The app has never asked
    anyone for a rating, and the App Store shows 0 ratings.
 
@@ -250,8 +250,7 @@ code under `apps/`, so the app has never asked anyone.
     extra clause as `archived` above).
   - **Device key:** `localStorage['setnayan.rate-asked.booking.<event_vendors.public_id>']`. That column exists in
     prod (checked 8 Dec).
-  - **Who:** the signed-in supplier whose shop holds the booking, in the Setnayan iPhone app. Supnayan gets the same
-    rule when it ships, under its own App Store record.
+  - **Who:** the signed-in supplier whose shop holds the booking, in the Setnayan iPhone app.
   - **Where:** the supplier's Bookings surface (`app/vendor-dashboard/bookings/surface.tsx`), which already reads these
     rows and asks `rowReadsCompleted` of each, so there is no new read. If the builder finds the supplier home reads
     the same rows, mount it there instead, still with no new read.
@@ -296,27 +295,13 @@ code under `apps/`, so the app has never asked anyone.
   change) is held for the owner's walk, and the consolidation plan's look fixes would change screens again.
   **Retake once, after those are live**, and ship them with the version after 1.1 (Q7). Cover: `setnayan.com/cale-ice`.
 
-## 5 · #8289 Supnayan: un-park?
+## 5 · #8289 Supnayan: stays parked
 
-**Yes, un-park it to "planned"; build it after 1.1 is approved.** Its rule ("supnayan only after apple approves
-setnayan", DECISION_LOG 24 Nov) is met. It needs:
+**Owner, 8 Dec:** *"let us not do supnayan and chatnayan for now."* #8289 stays a parked draft (`do-not-auto-merge`).
+Nothing in this plan builds, merges, prices or submits Supnayan or Chatnayan.
 
-1. Merge main in (2,806 behind; no rebase). Then check that the Setnayan configurations still say 1.1 / build 12 and
-   that the branch's build-9 numbers did not win.
-2. Step 2 from its PR body:
-   - in the store shell, a door's `/` goes to the door's sign-in, not `/for-suppliers` with prices (guideline 3.1.1);
-   - check what a coordinator sees;
-   - a Simulator walk on the live door.
-3. The real icon: the owner picks a · b · c (Q10).
-4. A full `pnpm preflight`; it was stopped at 260 of 871 files.
-5. **Apple 3.1.3(b):** a supplier app where plan features work must also sell those plans in-app. Supnayan has no
-   In-App Purchase (on purpose, in #8289), so it needs **its own** "Supplier plans" subscriptions under its own record,
-   at the same catalogue prices (Q11). Otherwise review is likely to refuse it.
-6. Owner steps (unchanged from #8289):
-   - create the App Store Connect record for `com.setnayan.supnayan`;
-   - add the Supabase Apple client ID;
-   - write the listing and screenshots showing the supplier job (4.3 / 4.2);
-   - submit.
+The re-measure in § 1 (2,806 commits behind; icon not picked; preflight unfinished; Apple 3.1.3(b) would likely need
+its own subscriptions) is kept only as a record for whenever the owner reopens it.
 
 ## 6 · Scope, order, and what ships where
 
@@ -333,10 +318,9 @@ setnayan", DECISION_LOG 24 Nov) is met. It needs:
 | B4 | Real-iPhone test (5 shots, switch apps, lock 2 min, wall) | test (TestFlight) | 1.2 | B3 |
 | B5 | Android WorkManager twin | Native (Android) | after the Play app is live | Q6 |
 | C1 | Store screenshot retake | Owner + a session | version after 1.1 | #8833 + look fixes LIVE (Q7) |
-| D1 | Supnayan resume (§ 5) | Native, a **separate app** | after 1.1 is approved | Q9–Q11 |
 
 **Order:** A1 → A2 + A5 (one PR) → A3 → A4 → submit **1.1**. B1 → B2 can build **in parallel** with A (different files; B1's
-migration waits for the owner's GO and Ship). B3 → B4 → submit **1.2**. D1 after 1.1 is approved. C1 whenever its gate
+migration waits for the owner's GO and Ship). B3 → B4 → submit **1.2**. C1 whenever its gate
 opens.
 
 **One app version at a time:** each submit needs the owner's Archive approval and Submit, and no session builds an
@@ -354,9 +338,9 @@ Xcode archive while the Mac is busy with the Blender render (until about 06:25).
 | **Q6** | Papic background sending on Android later | ✅ **Yes (later)** |
 | **Q7** | Don't hold 1.1 for screenshots; retake after #8833 + look fixes, for the version after | ✅ **Yes** |
 | **Q8** | Upload the re-filmed iPhone + iPad previews with 1.1 | ✅ **Yes** (owner drags them in, § 9) |
-| **Q9** | Un-park #8289 (Supnayan) as planned; build after 1.1 is approved | ✅ **Yes** |
-| **Q10** | Supnayan icon: a (shop) · b (bell) · c (kit) | ⏳ **Open.** The controller sent him the three and will relay his pick |
-| **Q11** | Supnayan sells the supplier plans itself (its own subscriptions, same catalogue prices) | ✅ **Yes** |
+| **Q9** | Un-park #8289 (Supnayan) | ❌ **No.** Owner, 8 Dec: *"let us not do supnayan and chatnayan for now."* #8289 stays parked |
+| **Q10** | Supnayan icon | — **Moot** (no Supnayan for now) |
+| **Q11** | Supnayan sells the supplier plans itself | ❌ **No.** No Supnayan subscriptions |
 | **Q12** | Discard the `apple-build-9` worktree; minimum iOS stays 15.0 | ✅ **Yes** (cleanup is the controller's call; no builder touches it) |
 | Rating | Ask once per successful event (hosts) **and** once per completed booking (suppliers) | ✅ **Owner, 8 Dec:** *"we want them to rate for every successful event…"* · *"Suppliers too"* (§ 3A) |
 
@@ -377,7 +361,6 @@ Still not verified:
 - **R2 presigned PUT through a background `URLSession`** (signed Content-Type and Content-Length): expected to work, not
   run.
 - **How late iOS starts a queued background upload in practice** (it sizes the longer app-lane TTL). Not measured.
-- **Supnayan on today's main and Xcode:** not built since 24 Nov.
 - **Android:** nothing in this plan was checked on Android.
 - **Rating prompt (§ 3A):**
   - The 0-ratings count is the controller's read of Apple's public lookup, not mine.
@@ -464,8 +447,7 @@ merge before Apple approves.
    - Confirm the Terms of Use (EULA) link (Apple requires it for subscriptions).
    - "What's New": supplier plans in the app. Optionally, an In-App Event "Major update".
    - Pick build 12 → **Submit**, Release = **Manual**.
-6. After approval, the owner presses Release. "Live" for the app = the App Store shows 1.1. Then Supnayan (§ 5)
-   resumes.
+6. After approval, the owner presses Release. "Live" for the app = the App Store shows 1.1. Then 1.2 (Papic background sending, § 2).
 
 ### 9.3 · Who does what
 

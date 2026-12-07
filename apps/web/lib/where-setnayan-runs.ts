@@ -59,11 +59,35 @@ export function mobileAppAnswer(...given: [storeUrl?: string | undefined]): stri
   const storeUrl = given.length > 0 ? given[0] : iosAppStoreUrl();
   // The link goes LAST, with nothing after it: /help/[slug] turns every
   // `https?://\S+` into a link, so a full stop after the URL would join it.
-  const iphone = storeUrl ? ` On iPhone and iPad there is also the Setnayan app, on the App Store: ${storeUrl}` : '';
+  if (!storeUrl) {
+    return 'Setnayan works on your phone. Open setnayan.com in Safari on iPhone or Chrome on Android and add it to your home screen — it then opens full screen, like an app, with nothing to download. On a computer, there is a desktop app for Mac and Windows at setnayan.com/download.';
+  }
+  // 🍎 THE APP STORE LEADS (2026-12-08). Google's AI Overview read this answer's first sentence ("works on your
+  // phone… nothing to download") and told searchers Setnayan was NOT on the App Store, a week after it was. A
+  // summariser keeps the first sentence, so the first sentence is the store; the browser line is for other phones.
   return (
-    'Setnayan works on your phone. Open setnayan.com in Safari on iPhone or Chrome on Android and add it to your home screen — it then opens full screen, like an app, with nothing to download. On a computer, there is a desktop app for Mac and Windows at setnayan.com/download.' +
-    iphone
+    'The Setnayan app is on the App Store for iPhone and iPad. On a computer, there is a desktop app for Mac and Windows at setnayan.com/download. On Android or any other phone, open setnayan.com in your browser and add it to your home screen — it then opens full screen, like an app. Get it on the App Store: ' +
+    storeUrl
   );
+}
+
+/**
+ * THE APP AS ONE STRUCTURED-DATA NODE — who it is, where it runs, where to install it. The homepage spreads it into
+ * its full SoftwareApplication (description, featureList…) and /download emits it on its own; both carry the same
+ * `@id`, so search engines read one app, not two. `sameAs` + `installUrl` tie the App Store page to the site and drop
+ * out with the listing (`iosAppStoreUrl()` undefined).
+ */
+export function setnayanAppJsonLd(siteUrl: string) {
+  const store = iosAppStoreUrl();
+  return {
+    '@type': 'SoftwareApplication',
+    '@id': `${siteUrl}/#software`,
+    url: `${siteUrl}/`,
+    name: 'Setnayan',
+    applicationCategory: 'LifestyleApplication',
+    operatingSystem: 'Web, iOS, Android, macOS, Windows',
+    ...(store ? { sameAs: [store], installUrl: store } : {}),
+  };
 }
 
 /**

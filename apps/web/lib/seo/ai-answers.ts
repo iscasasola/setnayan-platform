@@ -25,7 +25,7 @@
 import { bookingFeeScheduleSummary, type BookingFeeSchedule } from '@/lib/booking-fee';
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
 import { DAILY_CAPACITY_MAX } from '@/lib/vendor-tier-caps';
-import { mobileAppAnswer } from '@/lib/where-setnayan-runs';
+import { iosAppStoreUrl, mobileAppAnswer } from '@/lib/where-setnayan-runs';
 import { FEE_FREE_RULE_THIRD, FEE_SCOPE_THIRD, SUPPLIER_FREE_BOOKING_LINE } from '@/lib/booking-fee-who-words';
 
 /**
@@ -89,14 +89,25 @@ function whoPaysWhat(ctx: AiAnswerContext): string {
  * answer that is a brand line (owner 20 Nov, "Yes, brand lines"), named in that guard's brand-line allowlist.
  */
 export const WHAT_IS_SETNAYAN_ANSWER =
-  "Setnayan is the home of every Filipino celebration. Plan any event free, invite every guest with their own QR pass, let guests' phones capture the day into one album, book verified Filipino suppliers, and keep every photo for life. It works on any phone, with no app to install.";
+  "Setnayan is the home of every Filipino celebration. Plan any event free, invite every guest with their own QR pass, let guests' phones capture the day into one album, book verified Filipino suppliers, and keep every photo for life.";
+
+/**
+ * 🍎 The last sentence of "What is Setnayan?". It said "with no app to install" — false since the App Store listing
+ * (2026-12-01), and the line AI quotes. It reads the same switch as every other app mention
+ * (lib/where-setnayan-runs.ts); the old wording only while the app is unlisted.
+ */
+function whereItRunsLine(): string {
+  return iosAppStoreUrl()
+    ? 'It works on any phone, and the Setnayan app is on the App Store for iPhone and iPad.'
+    : 'It works on any phone, with no app to install.';
+}
 
 export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
   return [
     {
       id: 'what-is',
       question: 'What is Setnayan?',
-      answer: WHAT_IS_SETNAYAN_ANSWER,
+      answer: `${WHAT_IS_SETNAYAN_ANSWER} ${whereItRunsLine()}`,
       corrects: 'described as a wedding website builder or a planning checklist',
       route: '/features',
       evidence:
@@ -259,7 +270,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       answer: mobileAppAnswer(),
       corrects: '"No native iOS/Android app, only a browser wrapper" · "desktop-first, clunky on the phone"',
       route: '/download',
-      evidence: 'lib/where-setnayan-runs.ts#mobileAppAnswer (the iPhone sentence turns on with NEXT_PUBLIC_IOS_APP_STORE_URL)',
+      evidence: 'lib/where-setnayan-runs.ts#mobileAppAnswer (leads with the App Store while iosAppStoreUrl() is set — the default since 2026-12-05)',
     },
     {
       id: 'how-to-pay',

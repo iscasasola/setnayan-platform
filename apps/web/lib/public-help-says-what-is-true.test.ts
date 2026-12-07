@@ -215,11 +215,18 @@ test('the mobile-app answer is one function, true in both App Store states (A3)'
     assert.match(text, /setnayan\.com\/download/, `${state}: the desktop app is not named`);
     assert.doesNotMatch(text, /Google Play|Play Store|Android app/i, `${state}: claims an Android app, and none is published`);
   }
-  // Until the App Store listing exists, the answer neither denies nor promises it.
+  // Until the App Store listing exists, the answer neither denies nor promises it — today's words, exactly.
   assert.doesNotMatch(unlisted, /App Store|iPhone app|Setnayan app/i, 'unlisted: names an iPhone app nobody can download yet');
-  // Once it exists, it is named, with its link LAST — /help/[slug] links every
-  // `https?://\S+`, so punctuation after the URL would become part of it.
-  assert.ok(listed.includes('App Store') && listed.endsWith(STORE_URL), 'listed: the App Store link is missing or not last');
+  assert.ok(unlisted.startsWith('Setnayan works on your phone. Open setnayan.com in Safari on iPhone'), 'unlisted: the browser answer changed');
+  // Once it exists, the App Store LEADS (2026-12-08): Google's AI Overview kept the first sentence ("works on your
+  // phone… nothing to download") and told searchers Setnayan was not on the App Store. The first sentence is the store.
+  const first = listed.slice(0, listed.indexOf('. ') + 1);
+  assert.equal(first, 'The Setnayan app is on the App Store for iPhone and iPad.', 'listed: the first sentence is not the App Store');
+  // Then the desktop app, then every other phone through the browser.
+  assert.ok(listed.indexOf('setnayan.com/download') < listed.indexOf('home screen'), 'listed: desktop before the browser line');
+  assert.doesNotMatch(listed, /nothing to (download|install)|no app/i, 'listed: still says there is nothing to download');
+  // Its link LAST — /help/[slug] links every `https?://\S+`, so punctuation after the URL would become part of it.
+  assert.ok(listed.endsWith(STORE_URL), 'listed: the App Store link is missing or not last');
 
   // Every surface prints the same answer, so they cannot drift apart again.
   assert.equal(findHelpArticle('does-setnayan-have-mobile-app')?.article.body, mobileAppAnswer(), '/help types its own mobile-app answer');

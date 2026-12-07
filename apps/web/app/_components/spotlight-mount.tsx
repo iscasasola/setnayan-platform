@@ -4,6 +4,8 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { SpotlightScript, TourKey } from '@/lib/tours';
 import { spotlightSteps } from '@/lib/spotlight-steps';
+import { FIRST_RUN_TOUR_KEY } from '@/lib/first-run-steps';
+import { FIRST_RUN_LEAD_STEPS } from '@/lib/first-run-path';
 import { spotlightLaterThisVisit } from '@/lib/spotlight-later';
 
 /* 📦 THE ENGINE LOADS ONLY WHEN A TOUR RUNS. A bare `React.lazy` (as `couple-logo.tsx` does): the
@@ -115,6 +117,8 @@ export function SpotlightMount({
         key={run.n}
         tourKey={tourKey}
         steps={spotlightSteps(script.steps, run.record)}
+        // 🧭 The guided first login: Home's stops count on from You · type · three questions ("Step 6 of 9").
+        lead={run.record && tourKey === FIRST_RUN_TOUR_KEY ? FIRST_RUN_LEAD_STEPS : 0}
         name={name}
         finale={script.finale}
         record={run.record}

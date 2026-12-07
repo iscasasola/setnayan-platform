@@ -171,9 +171,7 @@ function isValidTableType(value: unknown): value is TableType {
 
 export async function createTable(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
-  // 🏛 "Start from this hall" rides here (`from_hall`): it makes the floor's first tables, and every exported server
-  // action is a Vercel route at its ceiling (lint-server-action-budget.mjs).
-  if (formData.get('from_hall') === '1') return startFromBookedHall(formData);
+  if (formData.get('from_hall') === '1') return startFromBookedHall(formData); // 🏛 no new route (action budget)
   const eventId = formData.get('event_id');
   const label = formData.get('table_label');
   const type = formData.get('table_type');

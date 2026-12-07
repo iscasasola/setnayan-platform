@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
 /**
  * "Does this signed-in person already have a shop?" — the ONE rule, read the ONE way.
  *
@@ -22,24 +24,17 @@ export function hasNamedShop(row: { business_name?: string | null } | null | und
   return Boolean(row?.business_name?.trim());
 }
 
-/** The narrow slice of a Supabase client this read uses — so the guard can hand it a fake. */
-export type ShopSelfReader = {
-  from(table: 'vendor_profiles_self'): {
-    select(columns: 'business_name'): {
-      eq(column: 'user_id', value: string): {
-        maybeSingle(): PromiseLike<{ data: { business_name?: string | null } | null; error: unknown }>;
-      };
-    };
-  };
-};
-
-/** The signed-in viewer's shop has a name. `false` for no user, no shop, an unnamed shop, or any failed read. */
-export async function readViewerHasShop(client: ShopSelfReader, userId: string | null | undefined): Promise<boolean> {
+/**
+ * The signed-in viewer OWNS a named shop. `false` for no user, no shop, only unnamed shops, or any failed read.
+ * Every shop the login owns is read (an account may own more than one), and one named shop is enough — this picks the
+ * page's words, never WHICH shop (that is `resolveActiveShop`'s job, inside the console).
+ */
+export async function readViewerHasShop(supabase: SupabaseClient, userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
   try {
-    const { data, error } = await client.from('vendor_profiles_self').select('business_name').eq('user_id', userId).maybeSingle();
-    if (error) return false;
-    return hasNamedShop(data);
+    const { data, error } = await supabase.from('vendor_profiles_self').select('business_name').eq('user_id', userId);
+    if (error || !Array.isArray(data)) return false;
+    return data.some((row: { business_name?: string | null }) => hasNamedShop(row));
   } catch {
     return false;
   }

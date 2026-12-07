@@ -12,8 +12,9 @@
  *   · signed out, no shop, an unnamed shop, or a read that was refused or threw → exactly today's page;
  *   · the read rides the page's ONE `Promise.all`, never a round trip after it.
  *
- * SABOTAGE (run 7 Dec 2026, see the PR): `readViewerHasShop` answering `true` on a refused read → RED; the close button
- * typed back to `{OPEN_SHOP}` / "Open your shop" in the component → RED.
+ * SABOTAGE (run 7 Dec 2026, see the PR): `readViewerHasShop` believing a refused read (`if (error) return true`, and
+ * later dropping the `error ||` check) → RED; the close button typed back to `{OPEN_SHOP}` / "Open your shop" → RED;
+ * the following pill sent to `{OPEN_SHOP}` → RED. Restored → green.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +22,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
-import { hasNamedShop, readViewerHasShop, type ShopSelfReader } from '@/lib/viewer-has-shop';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { hasNamedShop, readViewerHasShop } from '@/lib/viewer-has-shop';
 import { SHOP_CONSOLE_HOME } from '@/lib/shop-console-path';
 import { OPEN_SHOP_CTA, frontDoor } from '@/app/for-suppliers/_components/supplier-front-data';
 
@@ -33,17 +35,16 @@ const FRONT = read(join(APP, 'for-suppliers', '_components', 'supplier-front-pag
 
 const HREF = { openShop: 'https://www.setnayan.com/open-shop', console: `https://www.setnayan.com${SHOP_CONSOLE_HOME}` };
 
-/** A fake `vendor_profiles_self` read: what `maybeSingle` resolves to, or a throw. */
-function reader(answer: { data: { business_name?: string | null } | null; error: unknown } | 'throws'): ShopSelfReader {
-  return {
+/** A fake `vendor_profiles_self` read: what the query resolves to, or a throw. */
+function reader(answer: { data: { business_name?: string | null }[] | null; error: unknown } | 'throws'): SupabaseClient {
+  const fake = {
     from: () => ({
       select: () => ({
-        eq: () => ({
-          maybeSingle: () => (answer === 'throws' ? Promise.reject(new Error('network')) : Promise.resolve(answer)),
-        }),
+        eq: () => (answer === 'throws' ? Promise.reject(new Error('network')) : Promise.resolve(answer)),
       }),
     }),
   };
+  return fake as unknown as SupabaseClient;
 }
 
 test('an owner never reads "Open your shop": every button says "Go to your shop" and goes to the console', () => {
@@ -70,11 +71,14 @@ test('a visitor with no shop gets today’s page, word for word', () => {
 });
 
 test('"has a shop" is true only on a read that SAW a named shop — never on a guess', async () => {
-  assert.equal(await readViewerHasShop(reader({ data: { business_name: 'Tita Nena’s Catering' }, error: null }), 'u1'), true);
-  assert.equal(await readViewerHasShop(reader({ data: { business_name: 'Tita Nena’s Catering' }, error: null }), null), false, 'signed out');
-  assert.equal(await readViewerHasShop(reader({ data: null, error: null }), 'u1'), false, 'no shop');
-  assert.equal(await readViewerHasShop(reader({ data: { business_name: '   ' }, error: null }), 'u1'), false, 'a never-named shop is still in set-up');
-  assert.equal(await readViewerHasShop(reader({ data: { business_name: 'X' }, error: { message: 'permission denied' } }), 'u1'), false, 'a refused read');
+  const named = { business_name: 'Tita Nena’s Catering' };
+  assert.equal(await readViewerHasShop(reader({ data: [named], error: null }), 'u1'), true);
+  assert.equal(await readViewerHasShop(reader({ data: [{ business_name: null }, named], error: null }), 'u1'), true, 'an owner of two shops, one named');
+  assert.equal(await readViewerHasShop(reader({ data: [named], error: null }), null), false, 'signed out');
+  assert.equal(await readViewerHasShop(reader({ data: [], error: null }), 'u1'), false, 'no shop');
+  assert.equal(await readViewerHasShop(reader({ data: [{ business_name: '   ' }], error: null }), 'u1'), false, 'a never-named shop is still in set-up');
+  assert.equal(await readViewerHasShop(reader({ data: [named], error: { message: 'permission denied' } }), 'u1'), false, 'a refused read');
+  assert.equal(await readViewerHasShop(reader({ data: null, error: null }), 'u1'), false, 'no data at all');
   assert.equal(await readViewerHasShop(reader('throws'), 'u1'), false, 'a read that threw');
   assert.equal(hasNamedShop({ business_name: ' A ' }), true);
 });

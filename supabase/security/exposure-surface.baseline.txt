@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8600
+# facts: 8619
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     683
-#   col       6234
-#   policy    1235
+#   tpriv     684
+#   col       6249
+#   policy    1238
 #   view      10
 #   func      434
 #
@@ -146,6 +146,7 @@ tpriv	public.event_colour_changes|authenticated	S
 tpriv	public.event_colour_grants_coordinator|authenticated	S
 tpriv	public.event_colour_grants|authenticated	S
 tpriv	public.event_costs|authenticated	SIUD
+tpriv	public.event_countdown_videos|authenticated	S
 tpriv	public.event_date_change_answers|authenticated	S
 tpriv	public.event_date_change_requests|authenticated	S
 tpriv	public.event_day_requests|authenticated	SIU
@@ -1705,6 +1706,21 @@ col	public.event_costs.note	anon=- authenticated=SIU
 col	public.event_costs.paid_php	anon=- authenticated=SIU
 col	public.event_costs.plan_group_id	anon=- authenticated=SIU
 col	public.event_costs.updated_at	anon=- authenticated=SIU
+col	public.event_countdown_videos.caption	anon=- authenticated=SIU
+col	public.event_countdown_videos.created_at	anon=- authenticated=S
+col	public.event_countdown_videos.event_id	anon=- authenticated=SIU
+col	public.event_countdown_videos.ordered_by_hand	anon=- authenticated=SIU
+col	public.event_countdown_videos.photos	anon=- authenticated=SIU
+col	public.event_countdown_videos.reminder_sent_at	anon=- authenticated=S
+col	public.event_countdown_videos.rendered_at	anon=- authenticated=S
+col	public.event_countdown_videos.sent_to	anon=- authenticated=S
+col	public.event_countdown_videos.shape	anon=- authenticated=SIU
+col	public.event_countdown_videos.updated_at	anon=- authenticated=SIU
+col	public.event_countdown_videos.updated_by	anon=- authenticated=SIU
+col	public.event_countdown_videos.video_bytes	anon=- authenticated=S
+col	public.event_countdown_videos.video_deleted_at	anon=- authenticated=S
+col	public.event_countdown_videos.video_r2_key	anon=- authenticated=S
+col	public.event_countdown_videos.video_shape	anon=- authenticated=S
 col	public.event_date_change_answers.answer	anon=- authenticated=S
 col	public.event_date_change_answers.answered_at	anon=- authenticated=S
 col	public.event_date_change_answers.answered_by_user_id	anon=- authenticated=S
@@ -7177,6 +7193,9 @@ policy	public.event_colour_grants|event_colour_grants_vendor_read	mode=PERMISSIV
 policy	public.event_costs|event_costs_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
 policy	public.event_costs|event_costs_couple_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
 policy	public.event_costs|event_costs_moderator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('budget'::text) l(event_id, level) WHERE (l.level = ANY (ARRAY['view'::text, 'edit'::text])))) check=NULL
+policy	public.event_countdown_videos|event_countdown_videos_couple_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (updated_by = ( SELECT auth.uid() AS uid)))
+policy	public.event_countdown_videos|event_countdown_videos_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.event_countdown_videos|event_countdown_videos_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (updated_by = ( SELECT auth.uid() AS uid)))
 policy	public.event_date_change_answers|event_date_change_answers_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_date_change_requests|event_date_change_requests_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (request_id IN ( SELECT a.request_id FROM event_date_change_answers a)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_day_requests|event_day_requests_coordinator_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((author_user_id = ( SELECT auth.uid() AS uid)) AND (origin = 'coordinator'::day_request_origin) AND (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)))

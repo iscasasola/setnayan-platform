@@ -23,18 +23,22 @@ export type CountdownPhoto = {
 
 const MEDIA_REF = /^r2:\/\/setnayan-media\/[^\s]+$/;
 
-/** The folder a couple's own countdown uploads land in. */
-export function countdownPhotoFolder(eventId: string): string {
-  return `events/${eventId}/countdown-photos`;
+/**
+ * The event's own Papic library — where a photo uploaded for the countdown lands (owner 8 Dec 2026: it costs 1 Papic
+ * credit and is kept like any Papic photo, never in a countdown-only folder that dies with the video).
+ */
+export function countdownLibraryPrefix(eventId: string): string {
+  return `papic/event-${eventId}/`;
 }
 
-/** A ref is one of the media bucket's, and one this event may use: its own countdown uploads, its Story gallery
- * uploads, or a photo the Event Hub already shows (`ourPhotos`). Anything else is refused. */
+/** A ref is one of the media bucket's, and one this event may use: a photo in its own Papic library (uploaded here or
+ * anywhere else in the event), its Story gallery uploads, or a photo the Event Hub already shows (`ourPhotos`).
+ * Anything else is refused. */
 export function countdownRefAllowed(ref: string, eventId: string, ourPhotos: readonly string[]): boolean {
   if (!MEDIA_REF.test(ref)) return false;
   const key = ref.slice('r2://setnayan-media/'.length);
   if (key.includes('..')) return false;
-  if (key.startsWith(`${countdownPhotoFolder(eventId)}/`)) return true;
+  if (key.startsWith(countdownLibraryPrefix(eventId))) return true;
   if (key.startsWith(`editorial/${eventId}/`)) return true;
   return ourPhotos.includes(ref);
 }

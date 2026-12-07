@@ -1,0 +1,134 @@
+/**
+ * GUARD — A PHOTO UPLOADED FOR THE COUNTDOWN VIDEO COSTS 1 PAPIC CREDIT; EVERY OTHER HAND UPLOAD KEEPS ×3
+ * (owner, 8 Dec 2026, asked "1 credit or 3": "1 credit" — a named exception to the 2026-10-26 ×3 rule):
+ *
+ *   1 · a countdown upload spends exactly `PAPIC_COUNTDOWN_PHOTO_COST` (1); a library hand upload still spends 3;
+ *   2 · only a hand-added upload in a seat's `countdown/` folder becomes 'countdown' — a camera shot, a library upload,
+ *       another folder and a clip are never discounted;
+ *   3 · both seams price through the ONE refinement (`papicCountdownSource`) after the shipped split; the presign
+ *       refuses a countdown upload it cannot check and puts the file in the folder the record prices by;
+ *   4 · the spend and the photo row stay one atomic RPC: the countdown door records through `recordSeatCapture` and
+ *       never writes `papic_photos` or reserves credits itself;
+ *   5 · a gallery / library pick spends 0: the countdown never uploads a photo already in its list or on Setnayan;
+ *   6 · the spend is said before anything is sent; an unreadable balance is an error line, never "0" and never "free".
+ *
+ * Each property was sabotaged once and seen red before this shipped.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  isPapicCountdownKey,
+  PAPIC_COUNTDOWN_PHOTO_COST,
+  PAPIC_UPLOAD_MULTIPLIER,
+  papicCaptureCost,
+  papicClipCostFloor,
+  papicCountdownSource,
+} from './papic-cameras-pure';
+import { PAPIC_UPLOADS_CAMERA_INDEX, papicSeatCaptureSource } from './papic-cameras';
+import { countdownCreditsLine, countdownPhotoCost, countdownSpend } from './countdown-video-credits';
+import { countdownRefAllowed } from './countdown-video-photos';
+
+const WEB = join(__dirname, '..');
+const code = (p: string) => readFileSync(join(WEB, p), 'utf8');
+const EV = '11111111-1111-4111-8111-111111111111';
+const SEAT = '22222222-2222-4222-8222-222222222222';
+const HOST_SEAT_INDEX = PAPIC_UPLOADS_CAMERA_INDEX; // a host camera's seat (the host block's first)
+const COUNTDOWN_KEY = `r2://setnayan-media/papic/event-${EV}/seat-${SEAT}/countdown/1b2-countdown-1.jpg`;
+const LIBRARY_KEY = `r2://setnayan-media/papic/event-${EV}/seat-${SEAT}/1b2-upload-1.jpg`;
+
+/** What the record seam charges, exactly as `recordSeatCapture` composes it. */
+const charge = (seatIndex: number | null, addedByHand: boolean, key: string, kind: 'photo' | 'clip' = 'photo', ms: number | null = null) =>
+  papicCaptureCost(kind, ms, papicCountdownSource(papicSeatCaptureSource(seatIndex, addedByHand), key));
+
+test('1 · a countdown upload spends exactly 1; a library hand upload still spends 3', () => {
+  assert.equal(PAPIC_COUNTDOWN_PHOTO_COST, 1, 'the owner said "1 credit"');
+  assert.equal(PAPIC_UPLOAD_MULTIPLIER, 3, 'the ×3 rule for every other hand upload is unchanged');
+  assert.equal(charge(HOST_SEAT_INDEX, true, COUNTDOWN_KEY), 1, 'a countdown photo is not 1 credit');
+  assert.equal(charge(HOST_SEAT_INDEX, true, LIBRARY_KEY), 3, 'a library hand upload lost its ×3');
+  assert.equal(papicCaptureCost('photo', null, 'upload'), 3);
+  assert.equal(countdownPhotoCost(), PAPIC_COUNTDOWN_PHOTO_COST);
+});
+
+test('2 · only a hand-added upload in a countdown folder is discounted — never a camera shot, a clip or another folder', () => {
+  assert.equal(charge(HOST_SEAT_INDEX, false, COUNTDOWN_KEY), papicCaptureCost('photo', null, 'camera'), 'a live shot became a countdown price');
+  // The source itself, not only the price (a camera photo and a countdown photo both cost 1 today).
+  assert.equal(papicCountdownSource('camera', COUNTDOWN_KEY), 'camera', 'a camera shot in the countdown folder became a countdown upload');
+  assert.equal(papicCountdownSource('upload', COUNTDOWN_KEY), 'countdown');
+  assert.equal(papicCountdownSource('upload', LIBRARY_KEY), 'upload');
+  assert.equal(charge(HOST_SEAT_INDEX, false, COUNTDOWN_KEY, 'clip', 2_000), papicCaptureCost('clip', 2_000, 'camera'), 'a live clip was charged as an upload');
+  for (const seat of [1, 100, 200, null]) {
+    assert.equal(charge(seat, true, COUNTDOWN_KEY), papicCaptureCost('photo', null, 'camera'), `a non-host seat ${seat} changed price`);
+  }
+  // A clip on the countdown source keeps × the multiplier (a clip is never a countdown upload).
+  assert.equal(charge(HOST_SEAT_INDEX, true, COUNTDOWN_KEY, 'clip', 2_000), papicCaptureCost('clip', 2_000, 'upload'));
+  assert.equal(papicClipCostFloor('countdown'), papicClipCostFloor('upload'));
+  for (const k of [
+    `papic/event-${EV}/seat-${SEAT}/countdown/a.jpg`,
+    `r2://setnayan-media/papic/event-${EV}/seat-${SEAT}/countdown/a.jpg`,
+  ]) assert.ok(isPapicCountdownKey(k), k);
+  for (const k of [
+    `papic/event-${EV}/seat-${SEAT}/a.jpg`,
+    `papic/event-${EV}/seat-${SEAT}/countdown/deeper/a.jpg`,
+    `papic/event-${EV}/countdown/a.jpg`,
+    `events/${EV}/countdown-photos/a.jpg`,
+    `papic/event-${EV}/seat-${SEAT}/countdownx/a.jpg`,
+  ]) assert.ok(!isPapicCountdownKey(k), k);
+});
+
+const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+test('3 · both seams price through the one refinement; the presign checks the countdown and picks the folder', () => {
+  const record = strip(code('app/papic/actions.ts'));
+  assert.match(
+    record,
+    /papicCountdownSource\(\s*papicSeatCaptureSource\(typeof seat\.seat_index === 'number' \? seat\.seat_index : null, addedByHand === true\),\s*cleanKey,\s*\)/,
+    'the record step no longer prices a countdown key through papicCountdownSource',
+  );
+  const presign = strip(code('app/api/upload/route.ts'));
+  const branch = presign.slice(presign.indexOf("body.papicFor === 'countdown'"));
+  assert.ok(presign.includes("body.papicFor === 'countdown'"), 'the presign no longer reads the countdown word');
+  assert.match(branch, /captureSource !== 'upload' \|\| cameraKind !== 'photo'/, 'a camera shot or a clip can ask for the countdown price');
+  assert.match(branch, /await countdownUploadsOpen\(seat\.event_id as string\)/, 'the presign stopped checking the countdown is open');
+  assert.match(branch, /open !== 'open'/);
+  assert.match(presign, /const priceSource = countdownUpload \? 'countdown' : captureSource;/);
+  assert.match(presign, /seat-\$\{seat\.seat_id\}\$\{countdownUpload \? `\/\$\{PAPIC_COUNTDOWN_FOLDER\}` : ''\}/, 'the countdown file is not put in the folder the record prices by');
+  assert.match(code('lib/upload-send.ts'), /\.\.\.\(job\.papicFor === 'countdown' \? \{ papicFor: 'countdown' \} : \{\}\)/);
+});
+
+test('4 · the spend and the row stay one atomic RPC — the countdown door only records through recordSeatCapture', () => {
+  const door = strip(code('app/dashboard/[eventId]/memories/countdown/_components/countdown-upload.tsx'));
+  assert.match(door, /papicSeatToken: tokenRef\.current \?\? '', papicAdded: true, papicFor: 'countdown'/);
+  assert.match(door, /recordSeatCapture\(tokenRef\.current \?\? '', ref, 'photo', undefined, undefined, undefined, takenMs, undefined, true\)/);
+  assert.doesNotMatch(door, /papic_photos|papic_record_seat_capture|papic_reserve_capture_split|createAdminClient/, 'the countdown door writes or spends on its own');
+  // A photo reaches the countdown only after its record succeeded (no row → no countdown photo, no orphan in the list).
+  const go = door.slice(door.indexOf('const go = async'));
+  assert.ok(go.indexOf('const res = await record(') < go.indexOf('onAdded('), 'a photo is added before its credit was spent');
+  assert.match(go, /if \(!res\.ok\) \{[\s\S]*?continue;\s*\}/, 'a refused record still reaches the countdown');
+});
+
+test('5 · picks from photos already on Setnayan cost nothing — only a NEW pick reaches the spend', () => {
+  // The free sources stay allowed refs (the save path), and the maker never sends them through the uploader.
+  assert.ok(countdownRefAllowed(`r2://setnayan-media/editorial/${EV}/gallery/a.jpg`, EV, []));
+  assert.ok(countdownRefAllowed(LIBRARY_KEY, EV, []), 'a Papic library photo cannot be used for free');
+  const maker = strip(code('app/dashboard/[eventId]/memories/countdown/_components/countdown-maker.tsx'));
+  assert.equal((maker.match(/<CountdownUpload\b/g) ?? []).length, 1, 'a second upload door appeared');
+  assert.doesNotMatch(maker, /<FileUpload\b/, 'the free, unmetered upload came back');
+  assert.equal(countdownSpend(0, 940).cost, 0);
+});
+
+test('6 · the spend is said first; a balance that could not be read is never 0 or free', () => {
+  assert.equal(countdownSpend(12, 940).line, 'Adding 12 photos uses 12 of your 940 Papic credits.');
+  assert.deepEqual(countdownSpend(1, 940).ok, true);
+  const short = countdownSpend(12, 5);
+  assert.equal(short.ok, false);
+  assert.equal(short.line, 'These 12 photos need 12 Papic credits. You have 5. Nothing was uploaded.');
+  for (const s of [countdownSpend(12, null), { line: countdownCreditsLine(null) }]) {
+    assert.match(s.line, /couldn’t check/i, 'an unread balance is not said as unread');
+    assert.doesNotMatch(s.line, /\b0\b|You have \d|of your \d/, `an unread balance read as a number: ${s.line}`);
+  }
+  assert.doesNotMatch(countdownSpend(12, null).line, /free/i, 'an unread balance read as free');
+  assert.ok(countdownSpend(12, null).ok, 'an unread balance blocks the couple — the server still decides each photo');
+  assert.match(countdownCreditsLine(0), /You have 0\./, 'a real zero is said as zero');
+});

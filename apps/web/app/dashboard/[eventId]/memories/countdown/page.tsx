@@ -1,9 +1,12 @@
-import { CalendarClock, Gem } from 'lucide-react';
+import { CalendarClock, Gem, Plus } from 'lucide-react';
 import { gateCountdownVideo } from './gate';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { ActionButton } from '@/components/action-button';
 import { readCountdownVideoPage } from '@/lib/countdown-video.server';
+import { readCountdownUploadSeat } from '@/lib/countdown-video-upload.server';
+import { getIapGate } from '@/lib/request-platform';
+import { IapPapicSheet } from '@/app/_components/iap/iap-papic-sheet';
 import { PLAN_NAME, planScreenHref } from '@/lib/plan-buy-doors';
 import { formatPhp } from '@/lib/php';
 import { formatLongDate } from '@/lib/format-date';
@@ -38,9 +41,22 @@ const MINUTES = COUNTDOWN_SECONDS / 60;
 export default async function CountdownVideoPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
   // 🚪 Sign-in and host are decided by `./layout.tsx` before `./loading.tsx` streams (`./gate.ts`); this is the same answer.
-  await gateCountdownVideo(eventId);
+  const { user } = await gateCountdownVideo(eventId);
 
-  const read = await readCountdownVideoPage(eventId);
+  // One batch: the page's read, this host's camera + what it can still spend (new photos cost Papic credits, owner
+  // 8 Dec 2026), and which Get more credits door this surface offers.
+  const [read, upload, iap] = await Promise.all([
+    readCountdownVideoPage(eventId),
+    readCountdownUploadSeat(eventId, user.id),
+    getIapGate(),
+  ]);
+  // The ONE Get more credits, as Memories offers it: Apple's sheet in the app, Event services on the web, none in an
+  // app build without Apple's shop (no web checkout there).
+  const buy = iap.iap ? (
+    <IapPapicSheet eventId={eventId} left={upload.pot} label="Get more credits" />
+  ) : iap.storeShell ? null : (
+    <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+  );
 
   return (
     <div className="sn-col space-y-6 py-8" data-countdown-page={read.kind === 'ultra' ? read.window.state : read.kind}>
@@ -127,6 +143,8 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
           file={read.file}
           suppliers={read.suppliers}
           lastDay={read.window.lastDay}
+          upload={upload}
+          buy={buy}
         />
       )}
     </div>

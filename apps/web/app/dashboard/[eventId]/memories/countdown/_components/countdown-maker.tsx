@@ -6,8 +6,9 @@
  *
  *   · 60 photos are asked for (60 × 5 s = 5 minutes, each shown once); the grid STARTS with the photos already on
  *     Setnayan (the Event Hub's and the Story gallery's);
- *   · more are added through the shipped `FileUpload`, many at once (Event Ultra is in "Plus and up add many at once"),
- *     each shrunk on the device to about 1600 px (`compressMaxEdge`) — its date taken read from the photo itself first;
+ *   · more are added through `CountdownUpload`, many at once — each NEW photo costs Papic credits and lands in the
+ *     event's Papic library (owner 8 Dec 2026, "1 credit"; the spend is said before anything is sent), shrunk on the
+ *     device to about 1600 px, its date taken read from the photo itself first;
  *   · order = date taken, oldest first; the couple drags a photo to move it (and the list is theirs from then on);
  *   · one screen shape per video (`PickMenu`: Wide 16:9 · Classic 4:3 · Tall 9:16); an optional line above the clock
  *     (no default words);
@@ -16,16 +17,14 @@
  *
  * The still is painted by the SAME painter the MP4 is made with (`CountdownStill`).
  */
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { GripVertical, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { FileUpload } from '@/app/_components/file-upload';
 import { FormRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { formatCount } from '@/lib/format-number';
-import { readTakenAt } from '@/lib/papic-phone-uploads-browser';
 import {
   COUNTDOWN_CAPTION_MAX,
   COUNTDOWN_PHOTOS_ASKED,
@@ -39,7 +38,6 @@ import {
 } from '@/lib/countdown-video';
 import {
   addCountdownPhotos,
-  countdownPhotoFolder,
   moveCountdownPhoto,
   sortByTakenAt,
   type CountdownPhoto,
@@ -47,6 +45,7 @@ import {
 import { countdownDownloadPath, type CountdownFile, type CountdownSupplier } from '@/lib/countdown-video-file';
 import { CountdownStill } from './countdown-still';
 import { CountdownRender } from './countdown-render';
+import { CountdownUpload, type CountdownAdded } from './countdown-upload';
 
 type Moment = 'clock' | 'final' | 'names';
 /** The instant each preview shows: the full board under the clock · the big numeral · the names after 0:00. */
@@ -69,6 +68,10 @@ export type CountdownMakerProps = {
   file: CountdownFile;
   suppliers: { rows: CountdownSupplier[]; ok: boolean };
   lastDay: string;
+  /** This host's camera for new photos, and what it can still spend (null = couldn't read). */
+  upload: { token: string | null; pot: number | null };
+  /** The shipped Get more credits door, or null where none is offered. */
+  buy: ReactNode;
 };
 
 export function CountdownMaker({
@@ -81,6 +84,8 @@ export function CountdownMaker({
   file,
   suppliers,
   lastDay,
+  upload,
+  buy,
 }: CountdownMakerProps) {
   const toast = useToast();
   const [photos, setPhotos] = useState<CountdownPhoto[]>(initial.photos);
@@ -134,17 +139,10 @@ export function CountdownMaker({
     fn();
   };
 
-  // ── adding: each landed photo is handed here with its raw file, so its date taken is read before it was shrunk ──
-  const handOff = (raw: File, ref: string) => {
-    const local = URL.createObjectURL(raw);
-    void readTakenAt(raw).then((taken) => {
-      setUrls((u) => ({ ...u, [ref]: local }));
-      change(() =>
-        setPhotos((list) =>
-          addCountdownPhotos(list, [{ ref, takenAt: taken ? new Date(taken.atMs).toISOString() : null }], latest.current.byHand),
-        ),
-      );
-    });
+  // ── adding: each photo lands in the Papic library and is recorded (its credit spent) before it is handed here ──
+  const added = ({ ref, takenAt, localUrl }: CountdownAdded) => {
+    setUrls((u) => ({ ...u, [ref]: localUrl }));
+    change(() => setPhotos((list) => addCountdownPhotos(list, [{ ref, takenAt }], latest.current.byHand)));
   };
 
   const remove = (ref: string) => change(() => setPhotos((list) => list.filter((p) => p.ref !== ref)));
@@ -299,20 +297,13 @@ export function CountdownMaker({
         )}
 
         {room > 0 ? (
-          <FileUpload
-            bucket="media"
-            pathPrefix={countdownPhotoFolder(eventId)}
-            multiple
-            maxFiles={room}
-            limitMessage={`That's more than ${formatCount(COUNTDOWN_PHOTOS_ASKED)}. Remove a photo to add another.`}
-            maxSizeMB={25}
-            acceptedTypes={['image/jpeg', 'image/png', 'image/webp']}
-            compressImage
-            compressMaxEdge={1600}
-            handOff={handOff}
-            variant="wide"
-            label="Add photos"
-            help={`Pick many at once. ${formatCount(room)} more fit.`}
+          <CountdownUpload
+            eventId={eventId}
+            token={upload.token}
+            pot={upload.pot}
+            buy={buy}
+            room={room}
+            onAdded={added}
           />
         ) : null}
       </section>

@@ -95,21 +95,24 @@ test('4 · never twice, never past 60, and the couple’s own order is kept once
   assert.deepEqual(moveCountdownPhoto([P('a'), P('b')], 0, 5).map((p) => p.ref), ['a', 'b'].map(media));
 });
 
-test('4 · only this event’s photos: its own folder, its Story gallery, or a photo its Hub already shows', () => {
+test('4 · only this event’s photos: its Papic library, its Story gallery, or a photo its Hub already shows', () => {
   const hub = [media('events/other/hub.jpg')];
-  assert.ok(countdownRefAllowed(media(`events/${EV}/countdown-photos/a.jpg`), EV, []));
+  assert.ok(countdownRefAllowed(media(`papic/event-${EV}/seat-s1/countdown/a.jpg`), EV, []), 'a countdown upload (the Papic library)');
+  assert.ok(countdownRefAllowed(media(`papic/event-${EV}/seat-s1/b.jpg`), EV, []), 'any photo in this event’s Papic library');
+  assert.ok(!countdownRefAllowed(media(`events/${EV}/countdown-photos/a.jpg`), EV, []), 'the retired countdown-only folder');
+  assert.ok(!countdownRefAllowed(media('papic/event-someone-else/seat-s1/countdown/a.jpg'), EV, []), 'another event’s library');
   assert.ok(countdownRefAllowed(media(`editorial/${EV}/gallery/b.jpg`), EV, []));
   assert.ok(countdownRefAllowed(hub[0]!, EV, hub));
-  assert.ok(!countdownRefAllowed(media('events/someone-else/countdown-photos/a.jpg'), EV, []));
-  assert.ok(!countdownRefAllowed(media(`events/${EV}/countdown-photos/../../x.jpg`), EV, []));
-  assert.ok(!countdownRefAllowed(`r2://setnayan-thread-files/events/${EV}/countdown-photos/a.jpg`, EV, []), 'a private file reached the canvas');
+  assert.ok(!countdownRefAllowed(media('papic/event-someone-else/seat-s1/a.jpg'), EV, []));
+  assert.ok(!countdownRefAllowed(media(`papic/event-${EV}/../../x.jpg`), EV, []));
+  assert.ok(!countdownRefAllowed(`r2://setnayan-thread-files/papic/event-${EV}/seat-s1/a.jpg`, EV, []), 'a private file reached the canvas');
   assert.ok(!countdownRefAllowed('https://example.com/a.jpg', EV, []));
   const cleaned = cleanCountdownPhotos(
-    [{ ref: media(`events/${EV}/countdown-photos/a.jpg`), takenAt: 'nonsense' }, { ref: media('stranger.jpg') }, 'x', null],
+    [{ ref: media(`papic/event-${EV}/seat-s1/countdown/a.jpg`), takenAt: 'nonsense' }, { ref: media('stranger.jpg') }, 'x', null],
     EV,
     [],
   );
-  assert.deepEqual(cleaned, [{ ref: media(`events/${EV}/countdown-photos/a.jpg`), takenAt: null }]);
+  assert.deepEqual(cleaned, [{ ref: media(`papic/event-${EV}/seat-s1/countdown/a.jpg`), takenAt: null }]);
   assert.deepEqual(cleanCountdownPhotos('not a list', EV, []), []);
 });
 

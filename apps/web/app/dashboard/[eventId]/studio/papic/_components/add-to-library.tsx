@@ -476,7 +476,7 @@ function potWords(pot: UploadPot): string {
  * Why a file did not reach storage — in words a person can act on. A refusal the SIGNER explained keeps its code
  * (`camera_points_exhausted`, `uploads_closed`, the window…), so it reads the same as one the record step returns.
  */
-function whyNot(out: Extract<UploadOutcome, { ok: false }>): string {
+export function whyNot(out: Extract<UploadOutcome, { ok: false }>): string {
   if (out.kind === 'stalled') return 'It stopped uploading — check your connection and pick it again.';
   if (out.kind === 'cancelled') return 'Stopped.';
   if (out.step === 'presign' && out.kind === 'refused') {
@@ -500,9 +500,9 @@ function whyNot(out: Extract<UploadOutcome, { ok: false }>): string {
  * hint made when video moved onto the allowance.
  */
 /** Every code that means "the pot cannot pay" — the presign's and the record's (both say `camera_points_exhausted`). */
-const EXHAUSTED: ReadonlySet<string> = new Set(['camera_points_exhausted', 'out_of_points', 'pool_exhausted']);
+export const EXHAUSTED: ReadonlySet<string> = new Set(['camera_points_exhausted', 'out_of_points', 'pool_exhausted']);
 
-function readable(code: string | undefined | null): string {
+export function readable(code: string | undefined | null): string {
   switch (code) {
     // ⚠ `camera_points_exhausted` IS THE CODE BOTH SEAMS ACTUALLY RETURN (`/api/upload`'s 409, `recordSeatCapture`).
     // Until 2026-10-25 only the two below were listed — neither is ever sent on this path — so a couple out of credits
@@ -537,6 +537,13 @@ function readable(code: string | undefined | null): string {
       return 'Adding photos by hand is switched off — turn it on in Memories settings.';
     case 'too_fast':
       return 'Slow down a moment and try that one again.';
+    // ⏳ The countdown video's own door (`/api/upload`, `papicFor: 'countdown'`) — the same words, shared here.
+    case 'countdown_closed':
+      return 'The countdown video isn’t open for this event right now. Nothing was used.';
+    case 'countdown_unread':
+      return 'We couldn’t check your countdown video just now. Nothing was used. Try again.';
+    case 'countdown_photos_only':
+      return 'Only photos can go in the countdown video.';
     case 'unauthenticated':
       return 'You’ve been signed out — sign in and try again.';
     case 'upload_failed':

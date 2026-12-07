@@ -26,14 +26,14 @@ function sample(i: number): string {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
-/** `?file=` none · held · deleted, `?suppliers=` a count or `unread` — the render block's states, on sample data. */
-export function CountdownMakerLab({ photos, file, suppliers }: { photos: number; file: string; suppliers: string }) {
+/** `?file=` none · held · deleted, `?suppliers=` a count or `unread`, `?pot=` credits left or `unread` — on sample data. */
+export function CountdownMakerLab({ photos, file, suppliers, pot = '940' }: { photos: number; file: string; suppliers: string; pot?: string }) {
   const [data, setData] = useState<{ list: CountdownPhoto[]; urls: Record<string, string> } | null>(null);
   useEffect(() => {
     const list: CountdownPhoto[] = [];
     const urls: Record<string, string> = {};
     for (let i = 0; i < photos; i++) {
-      const ref = `r2://setnayan-media/events/${LAB_EVENT}/countdown-photos/sample-${i + 1}.jpg`;
+      const ref = `r2://setnayan-media/papic/event-${LAB_EVENT}/seat-lab/countdown/sample-${i + 1}.jpg`;
       list.push({ ref, takenAt: new Date(Date.UTC(2019, 0, 1 + i * 20)).toISOString() });
       urls[ref] = sample(i);
     }
@@ -68,6 +68,8 @@ export function CountdownMakerLab({ photos, file, suppliers }: { photos: number;
             }
       }
       lastDay="2026-12-20"
+      upload={{ token: 'lab-token', pot: pot === 'unread' ? null : Number(pot) || 0 }}
+      buy={<p className="text-sn-sm text-ink/70" data-lab-buy="">Get more credits (the lab’s stand-in door)</p>}
     />
   );
 }

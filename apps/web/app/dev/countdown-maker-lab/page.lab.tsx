@@ -21,6 +21,7 @@ export default async function CountdownMakerLabPage({
         photos={Math.max(0, Math.min(60, Number(sp.photos ?? '12')))}
         file={sp.file ?? 'none'}
         suppliers={sp.suppliers ?? '1'}
+        pot={sp.pot ?? '940'}
       />
     </main>
   );

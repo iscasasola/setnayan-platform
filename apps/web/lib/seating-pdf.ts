@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
 import { renderStyledUrlQrPng } from '@/lib/qr';
 import type { QrLook } from '@/lib/qr-look';
 import { lockupForEvent, drawLockupBadge } from '@/lib/lockup-pdf';
@@ -20,6 +20,18 @@ import {
   type SeatAssignmentRow,
 } from '@/lib/seating';
 import { partSizeOf } from '@/lib/seat-plan-part-size';
+import {
+  danceRaiseOf,
+  doorCentreM,
+  doorWidthM,
+  floorPieceOf,
+  sectionBounds,
+  tunnelRect,
+  venueRoomsOf,
+  type HallSections,
+  type PlanWall,
+} from '@/lib/seat-plan-engine';
+import { savedVenueParts } from '@/lib/venue-parts-3d';
 import { seatPlanPrintModel, unitPlanName, type SeatPlanPrintGuest, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
 import { seatPlanRoomName } from '@/lib/seat-plan-details';
 import { formatCount } from '@/lib/format-number';
@@ -73,7 +85,7 @@ export type SeatingPdfInput = {
   assignments: SeatAssignmentRow[];
   guests: SeatingPdfGuest[];
   floorPlan: FloorPlanRow;
-  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m'>>;
+  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m' | 'shape'>>;
   signs: ReadonlyArray<Pick<FloorSignRow, 'sign_id' | 'label' | 'x_pos' | 'y_pos' | 'width_m' | 'length_m'>>;
   /** The event type's couple roles — they are never listed as unseated. */
   coupleRoles: ReadonlySet<string>;
@@ -150,6 +162,77 @@ function safeText(font: PDFFont): (s: string) => string {
       .join('');
 }
 
+/**
+ * One drawn part of the room on the A3 plan, in metres (its centre and size; y down, as the 2D plan).
+ *  - `round` an ellipse; `overhead` an outline only (the truss: what stands under it still prints);
+ *  - `door` a door on a wall: its word sits in the door when it fits whole, else outside the wall beside it — never cut;
+ *  - `tunnel` a covered walk: two side walls with open ends ("clearly not a door", the drawing's print frame), the walk
+ *    running along page `x` or `y`.
+ */
+export type PlanPrintEl = {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  label: string;
+  dashed?: boolean;
+  fill?: boolean;
+  round?: boolean;
+  overhead?: boolean;
+  /** A second, smaller line under the label (a raised dance floor's height). */
+  sub?: string;
+  door?: { wall: PlanWall };
+  tunnel?: { along: 'x' | 'y' };
+  /** The engine's kind for a free-standing piece (a standing table, a coffee table, a loose chair) — never a seat. */
+  piece?: 'standing' | 'coffee' | 'chair';
+};
+
+/**
+ * 🏛 THE SIX VENUE PARTS ON THE A3 SHEET (drawing 5 Dec 2026: "Sections, doors, standing tables and the tunnel print on
+ * the A3 sheet"). Pure: what `buildSeatingPdf` draws for a plan that saved them — null for one that never did (it
+ * prints its Entrance and Service door exactly as before).
+ *
+ * Order is the drawing order: each TUNNEL before the doors, so a door (and its word) prints over its tunnel's mouth,
+ * never under it. Each free-standing piece is printed at the engine's own size and shape (`floorPieceOf`, owner
+ * 6 Dec 2026): a standing table a 0.8 m circle, a coffee table a 1.2 × 0.6 m rectangle, a loose chair a 0.5 m square.
+ */
+export function venuePartsPrint(floorPlan: FloorPlanRow): { els: PlanPrintEl[]; sections: HallSections } | null {
+  const parts = savedVenueParts(floorPlan)?.parts ?? null;
+  if (!parts) return null;
+  const rooms = venueRoomsOf(floorPlan);
+  const pct = (xPct: number, yPct: number) => ({ x: (xPct / 100) * rooms.box.w, y: (yPct / 100) * rooms.box.d });
+  const els: PlanPrintEl[] = [];
+  const byId = new Map(parts.doors.map((d) => [d.id, d]));
+  for (const t of parts.tunnels) {
+    const door = byId.get(t.doorId);
+    const r = door ? tunnelRect(rooms, door, t) : null;
+    // It runs straight away from its door: down the page from a top / bottom wall, across it from a side wall.
+    if (door && r) els.push({ cx: r.x + r.w / 2, cy: r.y + r.h / 2, w: r.w, h: r.h, label: 'TUNNEL', tunnel: { along: door.wall === 'left' || door.wall === 'right' ? 'x' : 'y' } });
+  }
+  for (const d of parts.doors) {
+    const c = doorCentreM(rooms, d);
+    if (!c) continue;
+    const along = doorWidthM(d);
+    const side = d.wall === 'left' || d.wall === 'right';
+    els.push({ cx: c.x, cy: c.y, w: side ? 0.6 : along, h: side ? along : 0.6, label: d.kind === 'main' ? 'MAIN' : 'SERVICE', fill: d.kind === 'main', door: { wall: d.wall } });
+  }
+  for (const st of parts.standing) {
+    // The whole piece goes in, so whatever the engine reads off it (its size today, a turn tomorrow) the print follows.
+    const p = floorPieceOf(st);
+    const c = pct(st.x, st.y);
+    const round = p.shape === 'round';
+    els.push({ cx: c.x, cy: c.y, w: p.w, h: round ? p.w : p.l, label: '', round, piece: p.kind });
+  }
+  for (const tr of parts.trusses) {
+    const c = pct(tr.x, tr.y);
+    els.push({ cx: c.x, cy: c.y, w: tr.widthM, h: tr.lengthM, label: 'TRUSS', dashed: true, overhead: true });
+  }
+  return { els, sections: parts.sections };
+}
+
+/** The smallest a word on the plan prints (the plan's own floor, unchanged): below it a word moves or is left out. */
+const PLAN_LABEL_MIN_PT = 4.5;
+
 export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Array> {
   const { mode, event, tables, floorPlan } = input;
   const doc = await PDFDocument.create();
@@ -218,12 +301,24 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     return pct(p.x, p.y);
   });
 
-  type Rect = { cx: number; cy: number; w: number; h: number; label: string; dashed?: boolean; fill?: boolean };
-  const els: Rect[] = [];
+  const els: PlanPrintEl[] = [];
   const pctRect = (x: number, y: number, w: number, h: number) => ({ ...pct(x, y), w: (w / 100) * room.w, h: (h / 100) * room.d });
   if (floorPlan.dance_enabled) {
     const r = pctRect(floorPlan.dance_x, floorPlan.dance_y, floorPlan.dance_w, floorPlan.dance_h);
-    els.push({ cx: r.x, cy: r.y, w: r.w, h: r.h, label: 'DANCE FLOOR', dashed: true });
+    // 💃 Venue part 4: a Round dance floor prints as a circle "Across" its shorter side; Raised says its height.
+    const round = floorPlan.dance_shape === 'round';
+    const across = Math.min(r.w, r.h);
+    const raise = danceRaiseOf(floorPlan);
+    els.push({
+      cx: r.x,
+      cy: r.y,
+      w: round ? across : r.w,
+      h: round ? across : r.h,
+      label: 'DANCE FLOOR',
+      sub: raise !== null ? `RAISED ${raise} M` : undefined,
+      dashed: true,
+      round,
+    });
   }
   if (floorPlan.cocktail_enabled) {
     const r = pctRect(floorPlan.cocktail_x, floorPlan.cocktail_y, floorPlan.cocktail_w, floorPlan.cocktail_h);
@@ -233,19 +328,27 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const r = pctRect(floorPlan.stage_x, floorPlan.stage_y, floorPlan.stage_w, floorPlan.stage_h);
     els.push({ cx: r.x, cy: r.y, w: Math.max(2, r.w), h: Math.max(1, r.h), label: 'STAGE', fill: true });
   }
-  if (floorPlan.entrance_enabled) {
+  // 🏛 The six venue parts (`venuePartsPrint`, pure and tested). A plan that saved them prints its doors and tunnels
+  // from the list; one that never did prints its Entrance and Service door exactly as before.
+  const venueParts = venuePartsPrint(floorPlan);
+  const parts = venueParts ? { sections: venueParts.sections } : null;
+  if (venueParts) els.push(...venueParts.els);
+  if (!parts && floorPlan.entrance_enabled) {
     const e = pct(floorPlan.entrance_x, floorPlan.entrance_y);
     const deep = floorPlan.entrance_kind === 'tunnel' ? Math.max(1.5, floorPlan.entrance_depth_m) : 0.9;
     els.push({ cx: e.x, cy: e.y, w: partSizeOf('entrance', { w: floorPlan.entrance_width_m }).w, h: deep, label: floorPlan.entrance_kind === 'tunnel' ? 'WALK-THROUGH' : 'ENTRANCE' });
   }
-  if (floorPlan.service_entrance_enabled) {
+  if (!parts && floorPlan.service_entrance_enabled) {
     const s = pct(floorPlan.service_entrance_x, floorPlan.service_entrance_y);
     els.push({ cx: s.x, cy: s.y, w: partSizeOf('service', { w: floorPlan.service_entrance_width_m }).w, h: 0.8, label: 'SERVICE' });
   }
   for (const b of input.booths) {
     const c = pct(b.x_pos, b.y_pos);
     const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
-    els.push({ cx: c.x, cy: c.y, w: sz.w, h: sz.l, label: boothPresenceLabel(b).toUpperCase() });
+    const round = b.shape === 'round';
+    // A round booth's one size, "Across", is its width — the 2D editor draws and clears tables around that circle.
+    const across = sz.w;
+    els.push({ cx: c.x, cy: c.y, w: round ? across : sz.w, h: round ? across : sz.l, label: boothPresenceLabel(b).toUpperCase(), round });
   }
   for (const s of input.signs) {
     const c = pct(s.x_pos, s.y_pos);
@@ -271,18 +374,70 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   });
   for (const e of els) grow(e.cx - e.w / 2, e.cy - e.h / 2, e.cx + e.w / 2, e.cy + e.h / 2);
 
+  /**
+   * ✂🚫 A part's word is never cut (shot 14 of the six-parts PR printed "SERV…" and "SE…"): the largest size from
+   * `start` down to `PLAN_LABEL_MIN_PT` at which it fits whole, or null when even the smallest does not.
+   */
+  const fitSize = (text: string, maxW: number, start: number): number | null => {
+    const t = safe(text);
+    for (let size = Math.max(start, PLAN_LABEL_MIN_PT); size >= PLAN_LABEL_MIN_PT - 1e-9; size = Math.round((size - 0.25) * 100) / 100) {
+      if (bold.widthOfTextAtSize(t, size) <= maxW) return size;
+    }
+    return null;
+  };
+  /** A door's word beside it, outside its wall (5.5 pt, as a side-wall door always printed). */
+  const TAG_PT = 5.5;
+  /**
+   * 🚪 A door's word goes IN the door at this size when it fits whole along it, at `kk` points per metre; null puts it
+   * outside its wall. A side-wall door is a 0.6 m sliver, so its word is always outside.
+   */
+  const doorWordInside = (e: PlanPrintEl, kk: number): number | null =>
+    !e.door || e.door.wall === 'left' || e.door.wall === 'right' ? null : fitSize(e.label, e.w * kk - 4, Math.min(8, e.h * kk * 0.5));
+  /**
+   * 🖨 How far (points) the door words printed outside their walls reach past the drawn area's left and right edges, at
+   * `kk` points per metre. A Service door on the left wall put its word 8 pt from the paper's edge — inside the ~12 pt
+   * an office printer cannot reach, so the sheet read "ERVICE". The page keeps this much room beside the plan.
+   * It only grows as `kk` shrinks (a door sits closer to the edge, and a word that fitted in its door no longer does).
+   */
+  const doorWordReach = (kk: number) => {
+    let left = 0;
+    let right = 0;
+    for (const e of els) {
+      if (!e.door || doorWordInside(e, kk) !== null) continue;
+      const tw = bold.widthOfTextAtSize(safe(e.label), TAG_PT);
+      const fromLeft = (e.cx - minX) * kk; // the door's centre, from the drawn area's left edge
+      const toRight = (maxX - e.cx) * kk;
+      const half = (e.w * kk) / 2;
+      if (e.door.wall === 'left') left = Math.max(left, 2 + tw - (fromLeft - half));
+      else if (e.door.wall === 'right') right = Math.max(right, 2 + tw - (toRight - half));
+      else {
+        left = Math.max(left, tw / 2 - fromLeft);
+        right = Math.max(right, tw / 2 - toRight);
+      }
+    }
+    return { left, right };
+  };
+
   // ── Page frame
   const headerH = 74;
   const footerH = 30;
   const bodyTop = H - MARGIN - headerH;
   const bodyBottom = MARGIN + footerH;
   const planMaxW = (W - MARGIN * 2) * 0.5;
-  const planMaxH = bodyTop - bodyBottom;
-  const k = Math.min(planMaxW / (maxX - minX), planMaxH / (maxY - minY)); // points per metre
+  // 🏛 Section names print over the hall: a few points are kept above it for them, so a tall room's names never run
+  // into the header rule (`sectionNameLift` below says how high they sit).
+  const sectionRoom = parts && sectionBounds(parts.sections).length > 0 ? 8 : 0;
+  const planMaxH = bodyTop - bodyBottom - sectionRoom;
+  const scaleWith = (gutter: { left: number; right: number }) =>
+    Math.min((planMaxW - gutter.left - gutter.right) / (maxX - minX), planMaxH / (maxY - minY)); // points per metre
+  // 🚪 The door words' room beside the plan: measured at the smallest scale the plan could take (every word outside,
+  // at its widest reach), so the scale it does take — never smaller — needs no more than this.
+  const doorGutter = doorWordReach(scaleWith(doorWordReach(0)));
+  const k = scaleWith(doorGutter);
   const planW = (maxX - minX) * k;
   const planH = (maxY - minY) * k;
-  const ox = MARGIN;
-  const oy = bodyTop - (planMaxH - planH) / 2; // top of the drawn area (y-up page)
+  const ox = MARGIN + doorGutter.left;
+  const oy = bodyTop - sectionRoom - (planMaxH - planH) / 2; // top of the drawn area (y-up page)
   const X = (xm: number) => ox + (xm - minX) * k;
   const Y = (ym: number) => oy - (ym - minY) * k;
   // 1 m on paper = k pt = k × 0.3528 mm → the scale as printed.
@@ -295,7 +450,8 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   const linkedNote = model.linkedLabels.length > 0 ? ` (${model.linkedLabels.join(' and ')} linked)` : '';
   const roomName = seatPlanRoomName(sized ? { width: room.w, length: room.d } : null);
   const summary = [
-    sized ? `${roomName} · ${formatCount(room.w)} × ${formatCount(room.d)} m` : roomName,
+    // The size once: a preset gains its metres ("Grand room · 30 × 20 m"); "42.93 × 14.7 m room" already has them.
+    sized && !roomName.endsWith(' m room') ? `${roomName} · ${formatCount(room.w)} × ${formatCount(room.d)} m` : roomName,
     `${formatCount(model.tableCount)} ${model.tableCount === 1 ? 'table' : 'tables'}${linkedNote}`,
     `${formatCount(model.seatedCount)} seated`,
     `${formatCount(model.unseated.length)} unseated`,
@@ -357,20 +513,135 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const w = f.widthOfTextAtSize(t, size);
     page.drawText(t, { x: cx - w / 2, y: cy - size * 0.34, size, font: f, color });
   };
-  for (const e of els) {
+  /** A word inside a part: whole at the largest size that fits; shortened only when even the smallest cannot hold it. */
+  const fittedLabel = (text: string, cx: number, cy: (size: number) => number, start: number, maxW: number): number => {
+    const fit = fitSize(text, maxW, start);
+    const size = fit ?? PLAN_LABEL_MIN_PT;
+    label(page1, text, cx, cy(size), size, bold, theme.soft, fit === null ? maxW : undefined);
+    return size;
+  };
+  /** A word read up the page, centred on a point (a tall part's name, a tunnel's along its length). */
+  const labelUp = (text: string, cx: number, cy: number, size: number) => {
+    const t = safe(text);
+    const tw = bold.widthOfTextAtSize(t, size);
+    page1.drawText(t, { x: cx + size * 0.34, y: cy - tw / 2, size, font: bold, color: theme.soft, rotate: degrees(90) });
+  };
+  /**
+   * A part's name in its middle, and its second line (a raised dance floor's height) under it. A tall, narrow part
+   * (a buffet line, a screen on a side wall) whose name does not fit across it reads it up its length instead.
+   */
+  const partWords = (e: PlanPrintEl, start: number, maxW: number) => {
+    if (!e.sub && !e.round && e.h > e.w && fitSize(e.label, maxW, start) === null) {
+      // Its letters stand across the part: no taller than it is wide (a capital is ~0.72 of the size, 1 pt each side).
+      const up = fitSize(e.label, e.h * k - 4, Math.min(start, (e.w * k - 2) / 0.72));
+      if (up !== null && e.w * k >= up * 0.72 + 2) {
+        labelUp(e.label, X(e.cx), Y(e.cy), up);
+        return;
+      }
+    }
+    const size = fittedLabel(e.label, X(e.cx), (z) => Y(e.cy) + (e.sub ? z * 0.6 : 0), start, maxW);
+    if (e.sub) fittedLabel(e.sub, X(e.cx), () => Y(e.cy) - size * 0.7, size - 2, maxW);
+  };
+  let topWallDoor = false;
+  let topWallTag = false;
+  // 🚪 Doors print last: a door is in the wall, so nothing standing on the floor (a booth pushed against it, a sign)
+  // ever covers its frame or its word — Cale-Ice's three Service doors once printed under the booths in front of them.
+  for (const e of [...els.filter((x) => !x.door), ...els.filter((x) => x.door)]) {
     const x0 = X(e.cx - e.w / 2);
     const y0 = Y(e.cy + e.h / 2);
+    if (e.tunnel) {
+      // 🚶 A covered walk, as the drawing's print frame draws it: its two side walls, open at both ends — "clearly not
+      // a door". Nothing is filled, so nothing it reaches (its door, the door's word, the wall) is ever covered.
+      const walls: Array<[number, number, number, number]> =
+        e.tunnel.along === 'y'
+          ? [
+              [x0, y0, x0, y0 + e.h * k],
+              [x0 + e.w * k, y0, x0 + e.w * k, y0 + e.h * k],
+            ]
+          : [
+              [x0, y0, x0 + e.w * k, y0],
+              [x0, y0 + e.h * k, x0 + e.w * k, y0 + e.h * k],
+            ];
+      for (const [ax, ay, bx, by] of walls) page1.drawLine({ start: { x: ax, y: ay }, end: { x: bx, y: by }, thickness: 1, color: theme.ink });
+      // Its word reads across it when it fits there, else along its length; a walk too small for either keeps only
+      // its walls (they already say what it is).
+      const across = fitSize(e.label, e.w * k - 4, TAG_PT);
+      if (across !== null && e.h * k >= across + 2) {
+        label(page1, e.label, X(e.cx), Y(e.cy), across, bold, theme.soft);
+      } else if (e.tunnel.along === 'y') {
+        const along = fitSize(e.label, e.h * k - 4, Math.min(TAG_PT, (e.w * k - 2) / 0.72));
+        if (along !== null && e.w * k >= along * 0.72 + 2) labelUp(e.label, X(e.cx), Y(e.cy), along);
+      }
+      continue;
+    }
+    if (e.round) {
+      page1.drawEllipse({
+        x: X(e.cx),
+        y: Y(e.cy),
+        xScale: (e.w * k) / 2,
+        yScale: (e.h * k) / 2,
+        color: e.fill ? lighten(theme.ink, 0.9) : theme.paper,
+        borderColor: theme.ink,
+        borderWidth: 0.8,
+        borderDashArray: e.dashed ? [3, 2] : undefined,
+      });
+      if (e.label) partWords(e, Math.min(8, e.h * k * 0.5), e.w * k - 4);
+      continue;
+    }
     page1.drawRectangle({
       x: x0,
       y: y0,
       width: e.w * k,
       height: e.h * k,
-      color: e.fill ? lighten(theme.ink, 0.9) : theme.paper,
+      // An overhead frame (the truss) is an outline only: what stands under it still prints.
+      color: e.overhead ? undefined : e.fill ? lighten(theme.ink, 0.9) : theme.paper,
       borderColor: theme.ink,
       borderWidth: 0.8,
       borderDashArray: e.dashed ? [3, 2] : undefined,
     });
-    label(page1, e.label, X(e.cx), Y(e.cy), Math.max(4.5, Math.min(8, e.h * k * 0.5)), bold, theme.soft, e.w * k - 4);
+    if (e.door) {
+      // 🚪 A door's word: in the door when it fits whole along it (a side-wall door is a 0.6 m sliver, so never);
+      // else outside its wall, beside the door — never cut, and inside the room `doorGutter` kept for it.
+      const wall = e.door.wall;
+      if (wall === 'top') topWallDoor = true;
+      const inside = doorWordInside(e, k);
+      if (inside !== null) {
+        label(page1, e.label, X(e.cx), Y(e.cy), inside, bold, theme.soft);
+        continue;
+      }
+      const tw = bold.widthOfTextAtSize(safe(e.label), TAG_PT);
+      const cy = Y(e.cy);
+      if (wall === 'left') label(page1, e.label, x0 - 2 - tw / 2, cy, TAG_PT, bold, theme.soft);
+      else if (wall === 'right') label(page1, e.label, x0 + e.w * k + 2 + tw / 2, cy, TAG_PT, bold, theme.soft);
+      else if (wall === 'top') {
+        topWallTag = true;
+        label(page1, e.label, X(e.cx), y0 + e.h * k + 2 + TAG_PT * 0.34, TAG_PT, bold, theme.soft);
+      } else label(page1, e.label, X(e.cx), y0 - 2 - TAG_PT * 0.72 + TAG_PT * 0.34, TAG_PT, bold, theme.soft);
+      continue;
+    }
+    if (e.overhead) {
+      // An overhead frame names itself small in its bottom-left corner (as on screen), clear of the stage at the head
+      // of the room and of whatever stands under its middle.
+      const f = 5.5;
+      const tw = bold.widthOfTextAtSize(safe(e.label), f);
+      label(page1, e.label, x0 + 3 + tw / 2, y0 + f, f, bold, theme.soft, e.w * k - 4);
+      continue;
+    }
+    if (e.label) partWords(e, Math.min(8, e.h * k * 0.5), e.w * k - 4);
+  }
+
+  // 🏛 Hall sections: a line at each divider (dashed open, solid closed), each name over its section.
+  if (parts) {
+    for (const dv of parts.sections.dividers) {
+      const xm = (dv.at / 100) * room.w;
+      page1.drawLine({ start: { x: X(xm), y: Y(0) }, end: { x: X(xm), y: Y(room.d) }, thickness: 0.8, color: theme.soft, dashArray: dv.open ? [4, 3] : undefined });
+    }
+    // Over the hall's top wall — and over any door on it: clear of a door's frame, and of a word printed above one.
+    const sectionNameLift = Math.max(10, topWallDoor ? 0.3 * k + 3.5 : 0, topWallTag ? 0.3 * k + 10.5 : 0);
+    for (const b of sectionBounds(parts.sections)) {
+      const xm = (((b.x0 + b.x1) / 2) / 100) * room.w;
+      fittedLabel(b.name.toUpperCase(), X(xm), () => Y(0) + sectionNameLift, 7, ((b.x1 - b.x0) / 100) * room.w * k - 4);
+    }
   }
 
   const chairR = Math.max(1.4, 0.22 * k); // a chair ≈ 0.45 m across
@@ -456,7 +727,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
 
   let page = page1;
   // The legend starts right beside the room as drawn (a tall room leaves more width for names).
-  let colLeft = ox + planW + 28;
+  let colLeft = ox + planW + doorGutter.right + 28;
   let colX = colLeft;
   let y = bodyTop;
   const pageCols = () => Math.floor((W - MARGIN - colLeft + GAP) / (COL_W + GAP));

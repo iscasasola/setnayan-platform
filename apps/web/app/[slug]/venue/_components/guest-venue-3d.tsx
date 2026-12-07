@@ -85,6 +85,7 @@ import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { damp, lerpAngle } from '@/lib/figure-rig';
 import { VenueFixtures } from '@/app/_components/plan3d/venue-objects';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
+import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
 import { boothHitVolume, templateBoothObstacles } from '@/app/_components/plan3d/kit/booth-templates';
 import {
   Figure,
@@ -137,7 +138,9 @@ export type VenueScene = {
     // the entrance kind yet, so the guest walk defaults to a 'door' (see the
     // construction below). Present here so a future payload can thread them.
     entrance: { enabled: boolean; xPct: number; yPct: number; kind?: 'door' | 'tunnel'; depthM?: number };
-    dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number };
+    dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number; shape?: 'rect' | 'round'; raiseM?: number | null };
+    /** 🏛 Joined server-side (`withVenueParts`); absent on an old cached payload → the room as before. */
+    venueParts?: Lab3DFloor['venueParts'];
   };
   /** 🪑 `serpentineSides` is joined in server-side (`withSerpentineSides`); absent on an old cached payload → one side. */
   tables: VenueSceneTable[];
@@ -986,6 +989,7 @@ export default function GuestVenue3D({
       },
       dance: scene.floor.dance,
       published: true,
+      venueParts: scene.floor.venueParts ?? null,
     }),
     [scene],
   );
@@ -1441,8 +1445,15 @@ export default function GuestVenue3D({
             side walls + a lintel running INWARD from the wall by the couple's
             depth (clamped by coldSparkFrame so it never crosses the far wall),
             open inward. Gated on entrance.enabled — a disabled entrance draws
-            nothing (unlike the lab, which always sits at an enabled entrance). */}
-        {floor.entrance.enabled &&
+            nothing (unlike the lab, which always sits at an enabled entrance).
+            🏛 A floor with saved venue parts draws every door and tunnel from
+            them INSTEAD (drawing 5 Dec 2026: the tunnel "replaces the Entrance's
+            Walk-through"), as the lab does — never both, or the guest walks
+            through two tunnels at one door. The entrance is their first Main
+            door, so the walk still starts there. */}
+        {floor.venueParts ? (
+          <VenueParts3D floor={floor} room={room} palette={palette} />
+        ) : floor.entrance.enabled &&
           (floor.entrance.kind === 'tunnel'
             ? (() => {
                 const frame = coldSparkFrame(entrance, room);
@@ -1488,7 +1499,7 @@ export default function GuestVenue3D({
             an invisible rectangle. Palette-only here (the anonymised public
             payload carries no monogram source); raycast is off inside the
             component so tap-to-roam passes through to the floor beneath. */}
-        <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} />
+        <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} platformColor={palette.stage ?? palette.wall} />
         </Rise>
 
         <Rise layer={1}>

@@ -244,10 +244,12 @@ AS $$
   ), false);
 $$;
 
-REVOKE ALL ON FUNCTION public.vendor_branch_papers_complete(UUID) FROM PUBLIC, anon;
--- The guard below runs as the CALLER (so it can tell a supplier's session from the server), and it must be able to
--- ask this. It answers one yes/no about a branch id and returns no paper.
-GRANT EXECUTE ON FUNCTION public.vendor_branch_papers_complete(UUID) TO authenticated, service_role;
+-- The server only. The guard below runs as the CALLER, but it asks this only when a branch MOVES to waiting or
+-- accepted, and no signed-in session ever makes that move: a supplier's session is refused by the guard before it
+-- gets here, and an admin's session holds no write policy on vendor_branches (the admin desk writes through the
+-- server). So no session is given a yes/no about anyone's papers.
+REVOKE ALL ON FUNCTION public.vendor_branch_papers_complete(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vendor_branch_papers_complete(UUID) TO service_role;
 
 COMMENT ON FUNCTION public.vendor_branch_papers_complete(UUID) IS
   'TRUE when the branch has BOTH of its papers filed (a file in `mayors_permit` and in `bir_2303`). Read by '

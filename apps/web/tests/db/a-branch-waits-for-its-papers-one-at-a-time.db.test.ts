@@ -260,6 +260,18 @@ test('5b · the papers: the owner reads them, a helper and a stranger do not, an
     as(s.owner, () => db.query(`UPDATE public.vendor_branch_papers SET doc_uploads = '{}'::jsonb WHERE branch_id = $1`, [b])),
     /permission denied/,
   );
+  // The papers check answers only the server: no signed-in session, the owner's included, can ask it about a branch.
+  for (const uid of [s.owner, stranger]) {
+    await assert.rejects(
+      as(uid, () => db.query(`SELECT public.vendor_branch_papers_complete($1) AS ok`, [b])),
+      /permission denied/,
+      'a signed-in session can ask the papers check',
+    );
+  }
+  assert.equal(
+    (await asServer(() => db.query<{ ok: boolean }>(`SELECT public.vendor_branch_papers_complete($1) AS ok`, [b]))).rows[0]!.ok,
+    true,
+  );
   // The row's shop is always its branch's shop, whatever the writer says.
   const other = await shop({ verified: true });
   await db.query(`UPDATE public.vendor_branch_papers SET vendor_profile_id = $2 WHERE branch_id = $1`, [b, other.id]);

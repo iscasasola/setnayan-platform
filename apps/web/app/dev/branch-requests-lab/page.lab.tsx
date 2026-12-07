@@ -19,6 +19,8 @@ import type { WaitingBranchRequest } from '@/lib/vendor-branch-review.server';
 const SHOP = '00000000-0000-4000-8000-0000000b2a4c';
 const ADDRESS = '2F Ayala Center Cebu, Cebu Business Park';
 
+// The branch's paid-switch column is left out on purpose (hence the cast): no screen here draws it, and naming it would
+// read as a consumer of that switch to `handles-have-gates` — a fixture is not a reader.
 const branch = (id: string, label: string, over: Partial<VendorBranchView>): VendorBranchView => ({
   branch_id: id,
   parent_vendor_profile_id: SHOP,
@@ -28,7 +30,6 @@ const branch = (id: string, label: string, over: Partial<VendorBranchView>): Ven
   branch_latitude: null,
   branch_longitude: null,
   branch_address: null,
-  branch_subscription_active: false,
   included_in_plan: true,
   created_at: '2026-12-08T02:00:00Z',
   cancelled_at: null,
@@ -40,14 +41,13 @@ const branch = (id: string, label: string, over: Partial<VendorBranchView>): Ven
   reference_code: null,
   expires_at: null,
   ...over,
-});
+}) as VendorBranchView;
 
 const MAKATI = branch('b-makati', 'Makati studio', {
   branch_city: 'Makati City',
   branch_address: 'Ground floor, 6750 Ayala Ave',
   review_state: 'accepted',
   status: 'active',
-  branch_subscription_active: true,
 });
 
 const read = (registry: string, slot: string, registrationNumber: string, expirationDate: string | null) => ({

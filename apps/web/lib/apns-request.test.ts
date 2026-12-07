@@ -13,7 +13,11 @@
  *       half (kid = key id, iss = team id);
  *   4 · missing env → no config (the channel is a quiet no-op); APNS_ENV picks
  *       the host; an escaped-newline .p8 (how Vercel stores it) is accepted;
- *   5 · a device token must be hex; Apple's "gone" answers prune.
+ *   5 · a device token must be hex; Apple's "gone" answers prune;
+ *   6 · every common paste shape of the .p8 (quotes, \r\n, literal \n, newlines
+ *       turned to spaces, the bare base64 body, the whole file base64-encoded)
+ *       signs a JWT that verifies; garbage → no config and ONE log line without
+ *       the key (Vercel 30 Nov–7 Dec 2026: `DECODER routines::unsupported`).
  *
  * SABOTAGE (seen red, then restored): `apns-collapse-id` set to the kind only (2 red).
  */
@@ -21,7 +25,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import { pushMessage, rsvpSentence } from './push-message';
-import { APNS_HOST, apnsCollapseId, apnsConfigFrom, apnsJwt, apnsRequest, apnsTokenIsGone, isApnsDeviceToken } from './apns-request';
+import { APNS_HOST, APNS_KEY_UNREADABLE_LINE, apnsCollapseId, apnsConfigFrom, apnsJwt, apnsRequest, apnsTokenIsGone, isApnsDeviceToken } from './apns-request';
 
 const EV = '11111111-2222-4333-8444-555555555555';
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
@@ -84,4 +88,45 @@ test('5 · tokens are hex; Apple\'s "gone" answers prune', () => {
   assert.ok(!isApnsDeviceToken(''));
   assert.ok(apnsTokenIsGone(410, null) && apnsTokenIsGone(400, 'BadDeviceToken') && apnsTokenIsGone(400, 'Unregistered'));
   assert.ok(!apnsTokenIsGone(429, 'TooManyRequests'));
+});
+
+test('6 · every common .p8 paste shape signs a JWT that verifies; garbage switches the channel off', () => {
+  const body = P8.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, '').replace(/\s+/g, '');
+  const shapes: Record<string, string> = {
+    'as downloaded': P8,
+    'double-quoted': `"${P8}"`,
+    'single-quoted, escaped newlines': `'${P8.replace(/\n/g, '\\n')}'`,
+    'CRLF line ends': P8.replace(/\n/g, '\r\n'),
+    'literal \\r\\n': P8.replace(/\n/g, '\\r\\n'),
+    'literal \\n': P8.replace(/\n/g, '\\n'),
+    'one line, newlines became spaces': P8.trim().replace(/\n/g, ' '),
+    'base64 body alone': body,
+    'base64 body alone, quoted': `"${body}"`,
+    'whole .p8 file base64-encoded': Buffer.from(P8).toString('base64'),
+  };
+  const pub = createPublicKey(privateKey);
+  for (const [name, keyP8] of Object.entries(shapes)) {
+    const logged: string[] = [];
+    const cfg = apnsConfigFrom({ APNS_KEY_P8: keyP8, APNS_KEY_ID: 'K', APNS_TEAM_ID: 'T', APNS_BUNDLE_ID: 'b' }, (l) => logged.push(l));
+    assert.ok(cfg, `${name}: must be read`);
+    assert.deepEqual(logged, [], `${name}: nothing logged`);
+    assert.match(cfg!.keyP8, /^-----BEGIN PRIVATE KEY-----\n[\s\S]+\n-----END PRIVATE KEY-----\n$/, `${name}: PKCS#8 PEM`);
+    const [h, c, sig] = apnsJwt(cfg!, 1_800_000_000).split('.');
+    const ok = verify('sha256', Buffer.from(`${h}.${c}`), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig!, 'base64url'));
+    assert.ok(ok, `${name}: the signature does not verify`);
+  }
+
+  const garbage = [
+    'not a key',
+    'MIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQg', // truncated body
+    '-----BEGIN PRIVATE KEY-----\nZm9vYmFy\n-----END PRIVATE KEY-----',
+    Buffer.from('hello world').toString('base64'),
+    generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
+    '""',
+  ];
+  for (const keyP8 of garbage) {
+    const logged: string[] = [];
+    assert.equal(apnsConfigFrom({ APNS_KEY_P8: keyP8, APNS_KEY_ID: 'K', APNS_TEAM_ID: 'T', APNS_BUNDLE_ID: 'b' }, (l) => logged.push(l)), null);
+    assert.deepEqual(logged, [APNS_KEY_UNREADABLE_LINE], 'one clear line, and never the key');
+  }
 });

@@ -218,6 +218,8 @@ import {
   type SerpentineSides,
 } from '@/lib/seat-plan-engine';
 import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace } from '@/lib/seat-plan-engine/open-room';
+import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
+import { newTunnelOverlap, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -382,6 +384,8 @@ const PENDING_TABLE = 'saving:';
 const isPendingTable = (id: string) => id.startsWith(PENDING_TABLE);
 /** 🪑 D · a preview or an Accept that did not go through (seat plan § 4.6): nothing changed, and it says so. */
 const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
+/** 🚇 A change that would stand one tunnel on another (review of #8829). */
+const TUNNEL_ON_TUNNEL = 'That would put one tunnel on another. Move its door along the wall first.';
 /** 🪪 Show ⇅ › On the cards — the keys its two choices wear in the menu, and where this device remembers the pick. */
 const CARD_LOOK_KEY = 'card-look:';
 const CARD_LOOK_STORE = 'seating:card-look';
@@ -3129,70 +3133,114 @@ export function SeatingEditor({
     return { nextPos, nextRot };
   };
 
+  /** Where a set stood before a gesture: each member's spot (percent) and angle — what a refused or failed write puts back. */
+  type SetBefore = { pos: Record<string, LocalPos>; rot: Record<string, number> };
+  const snapBefore = (snap: GroupSnap): SetBefore => ({
+    pos: Object.fromEntries(snap.pts.map((p) => [p.id, { x: (p.px / snap.rectW) * 100, y: (p.py / snap.rectH) * 100 }])),
+    rot: Object.fromEntries(snap.pts.map((p) => [p.id, p.rot0])),
+  });
+  /** Put a set back where it stood before a gesture — its spots AND its angles, together. */
+  const putSetBack = (ids: ReadonlyArray<string>, before: SetBefore) => {
+    setPositions((p) => {
+      const n = { ...p };
+      for (const id of ids) if (before.pos[id]) n[id] = before.pos[id]!;
+      return n;
+    });
+    setRotById((m) => {
+      const n = { ...m };
+      for (const id of ids) {
+        if (before.rot[id] === undefined) delete n[id];
+        else n[id] = before.rot[id]!;
+      }
+      return n;
+    });
+  };
+
   // Persist a whole unit's new positions + angles together. Rotation already
   // persists instantly (unlike position, which waits for Save) — so the orbit
   // it induces must persist too, or the unit would reload deformed (angles
   // saved, positions not). Persisted members drop out of the pending-Save set.
+  /* 🐍 ONE WRITE, SPOTS AND ANGLES TOGETHER (review of #8828, 7 Dec 2026). Cale-Ice Table 1 was saved with its spots turned
+     195° and its angles 210° — each piece one turn step (15°) past the spot it stands at. A rigid turn cannot do that
+     (every member's spot and angle turn by the same amount); what can is a set whose ANGLES ran one step ahead of its
+     SPOTS, then turned. That is what a failed set write left: the angles stayed turned on the screen while the refresh
+     put the spots back where they were saved (and this write was two requests per piece, so a failure part-way also left
+     a piece saved with its new angle on its old spot). Now the set goes in one request (`commitWeld`: each row's spot and
+     angle in one update — so no row is ever saved with its angle at its old spot; the rows are not one transaction, so a
+     failure part-way can still leave the rows before it turned, which a reload shows and Join them mends), a failure puts
+     the set back where it stood — spots and angles — and the layout effect draws every table nobody moved at its saved
+     angle as well as its saved spot (`rotById` is reconciled there). Outside a hall a single table goes the same way. */
   const persistGroupTransform = (
     nextPos: Record<string, LocalPos>,
     nextRot: Record<string, number>,
+    before: SetBefore,
   ) => {
     if (!canEdit) return;
     const lockId = lock.lockId ?? '';
     const ids = Object.keys(nextRot);
-    /* 🐍 A SERPENTINE IS SAVED WHOLE OR NOT AT ALL (owner 6 Dec 2026, Cale-Ice: *"they do not link properly"* · *"why
-       does it intersect with itself?"*). Table 1 was saved with its four pieces turned 15° past the spots they stood
-       at — every joint open 0.6 m, and the next drop refused for hitting itself. Before a set's spots and angles are
-       written, the engine checks its pieces still meet end to end (`serpentineIsWhole`); a broken one is never saved —
-       the set goes back to where it was saved and says so. */
+    /* 🐍 A WHOLE SERPENTINE IS NEVER SAVED BROKEN (owner 6 Dec 2026, Cale-Ice: *"they do not link properly"* · *"why does
+       it intersect with itself?"*). Before a set's spots and angles are written, the engine checks it: a serpentine whole
+       BEFORE the change and apart AFTER it is refused, and goes back to where it stood. One that was already apart is
+       turned as asked — a rigid turn leaves it exactly as apart as it was — and its row offers to join it up
+       (`mendSerpentine`). Refusing every turn of it (#8828) locked the couple out of their own table. */
     const members = ids.map((id) => tables.find((t) => t.table_id === id)).filter((t): t is EventTableRow => !!t);
     if (venueScaled && members.length > 1 && members.every((t) => shapeHintFor(t.table_type) === 'serpentine')) {
-      const whole = serpentineIsWhole(
-        members.map((t) => ({
-          x: ((nextPos[t.table_id]?.x ?? Number(t.x_pos)) / 100) * roomM.w,
-          y: ((nextPos[t.table_id]?.y ?? Number(t.y_pos)) / 100) * roomM.d,
-          rot: nextRot[t.table_id] ?? rotationOf(t),
-          scale: M_PER_PX,
-        })),
-      );
-      if (!whole) {
-        setPositions((p) => {
-          const n = { ...p };
-          for (const t of members) n[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
-          return n;
-        });
-        setRotById((m) => {
-          const n = { ...m };
-          for (const t of members) delete n[t.table_id];
-          return n;
-        });
+      const at = (t: EventTableRow, p: LocalPos | undefined, rot: number | undefined): PiecePose => ({
+        x: ((p?.x ?? Number(t.x_pos)) / 100) * roomM.w,
+        y: ((p?.y ?? Number(t.y_pos)) / 100) * roomM.d,
+        rot: rot ?? rotationOf(t),
+        scale: M_PER_PX,
+      });
+      const was = members.map((t) => at(t, before.pos[t.table_id], before.rot[t.table_id]));
+      const now = members.map((t) => at(t, nextPos[t.table_id], nextRot[t.table_id]));
+      if (setTurnBreaksSerpentine(was, now)) {
+        putSetBack(ids, before);
         sayRefused('That turn would pull the serpentine’s pieces apart, so it was not saved. It is back where it was.');
         return;
       }
     }
+    const batch = ids
+      .filter((id) => nextPos[id])
+      .map((id) => ({ tableId: id, xPct: nextPos[id]!.x, yPct: nextPos[id]!.y, rotationDeg: nextRot[id]! }));
     startTransition(async () => {
-      await runGated(async () => {
-        for (const id of ids) {
+      const saved = await runGated(async () => {
+        if (batch.length > 1 || !isVenue) {
+          // Each row's spot and angle in one update (`commitWeld`) — never an angle without its spot. A set, or one
+          // table outside a hall (the hall's store keeps no pose batch, so there one table takes the two calls below).
+          const fw = new FormData();
+          fw.set('event_id', eventId);
+          fw.set('lock_id', lockId);
+          fw.set('poses', JSON.stringify(batch));
+          await commitWeld(fw);
+          return;
+        }
+        // One table in a hall (a turn-to-fit drop; a hall's tables are never joined, and its store keeps no pose batch).
+        for (const b of batch) {
           const fr = new FormData();
           fr.set('event_id', eventId);
           fr.set('lock_id', lockId);
-          fr.set('table_id', id);
-          fr.set('rotation_deg', String(nextRot[id]));
+          fr.set('table_id', b.tableId);
+          fr.set('rotation_deg', String(b.rotationDeg));
           await updateTableRotation(fr);
           const fp = new FormData();
           fp.set('event_id', eventId);
           fp.set('lock_id', lockId);
-          fp.set('table_id', id);
-          fp.set('x_pos', String(nextPos[id]!.x));
-          fp.set('y_pos', String(nextPos[id]!.y));
+          fp.set('table_id', b.tableId);
+          fp.set('x_pos', String(b.xPct));
+          fp.set('y_pos', String(b.yPct));
           await updateTablePosition(fp);
         }
       });
-    });
-    setDirty((s) => {
-      const n = new Set(s);
-      ids.forEach((id) => n.delete(id));
-      return n;
+      if (saved === null) {
+        // ↩ Not saved (said by runGated): the set goes back where it stood — its spots AND its angles.
+        putSetBack(ids, before);
+        return;
+      }
+      setDirty((s) => {
+        const n = new Set(s);
+        ids.forEach((id) => n.delete(id));
+        return n;
+      });
     });
   };
 
@@ -3208,7 +3256,7 @@ export function SeatingEditor({
       return;
     }
     const { nextPos, nextRot } = applyGroupRotation(snap, deltaDeg);
-    persistGroupTransform(nextPos, nextRot);
+    persistGroupTransform(nextPos, nextRot, snapBefore(snap));
     if (undoable) pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(memberIds, -deltaDeg, false) });
   };
 
@@ -3337,6 +3385,11 @@ export function SeatingEditor({
   const pxPoseOf = (m: EventTableRow, rect: { width: number; height: number }): PiecePose => {
     const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
     return { x: (p.x / 100) * rect.width, y: (p.y / 100) * rect.height, rot: rotationOf(m), scale: scaleOf(m) };
+  };
+  /** A piece's pose in metres where it is drawn now — the engine's own units (every table at the one scale). */
+  const metrePoseOf = (m: EventTableRow): PiecePose => {
+    const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
+    return { x: (p.x / 100) * roomM.w, y: (p.y / 100) * roomM.d, rot: rotationOf(m), scale: M_PER_PX };
   };
   /** The unit's members in the order people fill it (a serpentine end to end). */
   const orderedUnit = (u: TableDisplayUnit, rect: { width: number; height: number }) => orderUnitMembers(u.members, (m) => pxPoseOf(m, rect));
@@ -3542,8 +3595,72 @@ export function SeatingEditor({
       }
     });
   };
-  const unitRef = useRef({ resizeUnitOf, reshapeSerpentine, flipSerpentine });
-  unitRef.current = { resizeUnitOf, reshapeSerpentine, flipSerpentine };
+  type SetPoseRow = { tableId: string; xPct: number; yPct: number; rotationDeg: number };
+  /** One pose write for a set's pieces — spots and angles together — drawn at once; `back` makes it undoable.
+   *  A failed write puts every piece back where it was drawn — its spot AND its angle (`putSetBack`): a dirty piece
+   *  is never reconciled by the refresh, so leaving the new angle on screen would let Save write spots without it. */
+  const writeSetPoses = (batch: SetPoseRow[], back: { rows: SetPoseRow[]; words: string } | null) => {
+    const ids = batch.map((b) => b.tableId);
+    const before: SetBefore = { pos: {}, rot: {} };
+    for (const id of ids) {
+      const p = positions[id];
+      const r = rotById[id];
+      if (p) before.pos[id] = p;
+      if (r !== undefined) before.rot[id] = r;
+    }
+    setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
+    setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
+    const fw = new FormData();
+    fw.set('event_id', eventId);
+    fw.set('lock_id', lock.lockId ?? '');
+    fw.set('poses', JSON.stringify(batch));
+    startTransition(async () => {
+      if ((await runGated(() => commitWeld(fw))) === null) {
+        // ↩ Not saved (said by runGated): every piece back where it was drawn — spots AND angles.
+        putSetBack(ids, before);
+        return;
+      }
+      setDirty((d) => {
+        const n = new Set(d);
+        batch.forEach((b) => n.delete(b.tableId));
+        return n;
+      });
+      if (back) pushUndo({ label: back.words, undo: async () => unitRef.current.writeSetPoses(back.rows, null) });
+    });
+  };
+  const unitRef = useRef({ resizeUnitOf, reshapeSerpentine, flipSerpentine, writeSetPoses });
+  unitRef.current = { resizeUnitOf, reshapeSerpentine, flipSerpentine, writeSetPoses };
+  /* 🐍 JOIN A SERPENTINE UP (review of #8828, 7 Dec 2026). A serpentine whose pieces no longer meet end to end (Cale-Ice
+     Table 1, saved one turn step past its spots) is never locked: it turns, and its row says it is apart and offers this.
+     The least change that makes it whole (`serpentineMend`): every piece turned on its own spot by one step, else every
+     piece after the first laid again off it. The same fit check a reshape asks, one pose write, and an Undo. */
+  const mendSerpentine = (u: TableDisplayUnit) => {
+    if (!canEdit || !venueScaled) return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return;
+    const ordered = orderedUnit(u, rect);
+    const mend = serpentineMend(ordered.map(metrePoseOf));
+    if (!mend) return;
+    const pct = (p: PiecePose) => ({ x: (p.x / roomM.w) * 100, y: (p.y / roomM.d) * 100 });
+    const problem = serpentineFits(
+      u,
+      mend.poses.map((p, i) => ({ x: (pct(p).x / 100) * rect.width, y: (pct(p).y / 100) * rect.height, rot: p.rot, scale: scaleOf(ordered[i]!) })),
+      rect,
+    );
+    if (problem) {
+      sayRefused(problem);
+      return;
+    }
+    // Where it stands now — what Undo puts back.
+    const was = ordered.map((m) => {
+      const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
+      return { tableId: m.table_id, xPct: p.x, yPct: p.y, rotationDeg: Math.round(rotationOf(m)) };
+    });
+    writeSetPoses(
+      ordered.map((m, i) => ({ tableId: m.table_id, xPct: pct(mend.poses[i]!).x, yPct: pct(mend.poses[i]!).y, rotationDeg: Math.round(mend.poses[i]!.rot) })),
+      { rows: was, words: `“${u.label}” is joined up` },
+    );
+  };
   /** The seat count of a whole unit — one Counter, the same one a single table wears. */
   const unitSeatsStepper = (u: TableDisplayUnit) => {
     const seated = unitOcc(u).filter((g) => g !== null).length;
@@ -4123,6 +4240,20 @@ export function SeatingEditor({
       }
       return changed ? placed : prev;
     });
+    /* 🐍 AN ANGLE FOLLOWS THE SAVED ROW EXACTLY AS A SPOT DOES (review of #8828, 7 Dec 2026). Above, a table nobody moved
+       is drawn at its SAVED spot; its angle override (`rotById`) used to outlive that — after a failed write, or rows
+       saved from another window — so a set showed new angles on old spots, and the next turn of it saved that skew
+       (Cale-Ice Table 1: spots turned 195°, angles 210°). A table nobody moved is drawn at its saved angle too. Not while
+       a gesture is live: a drag or a twist draws its own angles frame by frame. */
+    if (!(dragRef.current?.kind === 'table' || rotateGestureRef.current || handleRotRef.current)) {
+      setRotById((m) => {
+        const stale = tables.filter((t) => t.table_id in m && !dirty.has(t.table_id));
+        if (stale.length === 0) return m;
+        const n = { ...m };
+        for (const t of stale) delete n[t.table_id];
+        return n;
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tables, venueScaled, canvasW, wallSettled, isPending]);
 
@@ -5034,7 +5165,7 @@ export function SeatingEditor({
             setNotice('No room to rotate this linked group there — move it to more open space first.');
           } else {
             const { nextPos, nextRot } = applyGroupRotation(rg.snap, rg.latest - rg.startRot);
-            persistGroupTransform(nextPos, nextRot);
+            persistGroupTransform(nextPos, nextRot, snapBefore(rg.snap));
           }
         } else {
           commitRotation(rg.tableId, rg.latest, true, rg.startRot);
@@ -5202,7 +5333,8 @@ export function SeatingEditor({
                     nextRot[id] = rotationOf(t);
                   }
                 }
-                persistGroupTransform(nextPos, nextRot);
+                // Where the drag began: the set's start layout, or the one table's start spot and the angle it was picked up at.
+                persistGroupTransform(nextPos, nextRot, turned.snap ? snapBefore(turned.snap) : { pos: startPositions ?? {}, rot: { [d.id]: turned.from } });
               }
             },
             () => {
@@ -5423,10 +5555,11 @@ export function SeatingEditor({
     }
     setFloorDirty(true);
   };
-  /** A change from a part's dock: checked against the tables first. */
+  /** A change from a part's dock: checked against the tables first, then against the other tunnels. */
   const changeVparts = (next: VenuePartsState) => {
     const hit = vpartsCoverTable(next);
     if (hit) return showRejectDrop(hit, true);
+    if (newTunnelOverlap(vroomsNow(), vpartsRef.current, next)) return sayRefused(TUNNEL_ON_TUNNEL);
     commitVparts(next);
   };
   /* 🚇 A TUNNEL, FROM A DOOR OR ON OPEN WALL (owner 6 Dec 2026: *"on the door they can tap to link a tunnel or if there
@@ -5443,7 +5576,8 @@ export function SeatingEditor({
       let best: VenuePartsState['tunnels'][number] | null = null;
       for (const side of doorIsShared(rooms, d) ? (['out', 'in'] as const) : (['in'] as const)) {
         const t = { id: newVpId('tunnel'), doorId: d.id, side, widthM: TUNNEL_M.standardWidth, lengthM: Math.min(TUNNEL_M.standardLength, tunnelMaxLengthM(rooms, d, { side })) };
-        while (t.lengthM >= TUNNEL_M.minLength && vpartsCoverTable({ ...cur, doors, tunnels: [...cur.tunnels, t] })) t.lengthM -= 0.5;
+        // 🚇 The floor in front of another tunnel is taken floor too (review of #8829): never a tunnel on a tunnel.
+        while (t.lengthM >= TUNNEL_M.minLength && (vpartsCoverTable({ ...cur, doors, tunnels: [...cur.tunnels, t] }) || tunnelOnTunnel(rooms, doors, cur.tunnels, t))) t.lengthM -= 0.5;
         if (t.lengthM >= TUNNEL_M.minLength && (!best || t.lengthM > best.lengthM)) best = t;
       }
       return best;
@@ -5463,7 +5597,14 @@ export function SeatingEditor({
       const main: VenueDoor = d.kind === 'main' ? d : { ...d, kind: 'main' };
       const doors = cur.doors.map((x) => (x.id === d.id ? main : x));
       const t = tunnelFor(main, doors);
-      if (!t) return sayRefused('No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      if (!t) {
+        // 🚇 Refused because of a neighbour's tunnel, not the tables: clearing the floor would not help, so say what will.
+        const sides: ReadonlyArray<'in' | 'out'> = doorIsShared(rooms, main) ? ['out', 'in'] : ['in'];
+        const onTunnel = sides.some((side) =>
+          tunnelOnTunnel(rooms, doors, cur.tunnels, { id: newVpId('tunnel'), doorId: main.id, side, widthM: TUNNEL_M.standardWidth, lengthM: TUNNEL_M.minLength }),
+        );
+        return sayRefused(onTunnel ? TUNNEL_ON_TUNNEL : 'No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      }
       return commitTunnel(doors, t, d.kind === 'main' ? null : 'It is a Main door now: guests walk through the tunnel to it.');
     }
     // The free Main door with the longest clear floor.
@@ -5614,7 +5755,10 @@ export function SeatingEditor({
       const at = Math.round((horiz ? (xm - R.x) / R.w : (ym - R.y) / R.h) * 1000) / 10;
       const next = { ...dd, at: Math.max(0, Math.min(100, at)) };
       if (doorsClash(rooms, cur.doors, next)) return;
-      setVparts({ ...cur, doors: cur.doors.map((o) => (o.id === dd.id ? next : o)) });
+      const doors = cur.doors.map((o) => (o.id === dd.id ? next : o));
+      // 🚇 A door's tunnel slides with it, and stops at the next tunnel as the door stops at the next door.
+      if (newTunnelOverlap(rooms, cur, { doors, tunnels: cur.tunnels })) return;
+      setVparts({ ...cur, doors });
     } else if (sel.kind === 'divider') {
       const dv = cur.sections.dividers.find((o) => o.id === sel.id);
       if (!dv) return;
@@ -5640,6 +5784,10 @@ export function SeatingEditor({
     if (hit) {
       setVparts(start);
       return showRejectDrop(hit, true);
+    }
+    if (newTunnelOverlap(vroomsNow(), start, now)) {
+      setVparts(start);
+      return sayRefused(TUNNEL_ON_TUNNEL);
     }
     askConfirmDrop(
       () => commitVparts(vpartsRef.current),
@@ -8051,10 +8199,27 @@ export function SeatingEditor({
         glyph = <ShapeGlyph shape={shapeHintFor(selTable.table_type)} className="h-3.5 w-3.5" />;
         summary = `${seatedAt(selTable.table_id)}/${effectiveCapacity(selTable.capacity, selTable.removed_seats)}`;
       }
+      const takeOver = <ActionButton tone="neutral" icon={Eye} label={lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'} disabled={lock.status === 'acquiring'} onClick={lock.acquire} />;
+      /* 🗺 2D is the room: a picked part that cannot be edited yet still wears the part bar (never the people sheet, which
+         no longer rises over a pick in 2D) — its name, Edit (or Take over), and Done. */
+      if (roomOnly) {
+        partBarParts = {
+          glyph,
+          name,
+          panel: null,
+          body: (
+            <>
+              {takeOver}
+              <ActionButton tone="neutral" quiet iconOnly icon={X} label="Done" onClick={clearSelection} className="ml-auto !h-11 !w-11 shrink-0" />
+            </>
+          ),
+        };
+        return null;
+      }
       return (
         <ContextDock variant={isPhone ? sheetVariant : 'dock'} edge={isPhone ? 'bottom' : edge} tone="neutral" glyph={dockInSheet ? undefined : glyph} name={dockInSheet ? undefined : name} boundsRef={regionRef} onDismiss={isPhone && !dockInSheet ? clearSelection : undefined}>
           {summary ? <span className="px-1 text-xs tabular-nums text-ink/70">{summary} seated</span> : null}
-          <ActionButton tone="neutral" icon={Eye} label={lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'} disabled={lock.status === 'acquiring'} onClick={lock.acquire} />
+          {takeOver}
           {!isPhone ? (
             <button type="button" onClick={clearSelection} aria-label="Done" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5">
               <X className="h-4 w-4" />
@@ -8726,17 +8891,21 @@ export function SeatingEditor({
   }, [tables.length, addingTable]);
   // A venue part is the editor's own pick, not a navigator piece.
   const seatPieceKey = seatPlanPieceKey({ table: highlightId, marker: selMarker && selMarker.kind !== 'vpart' ? { kind: selMarker.kind, id: selMarker.id } : null });
+  /* 🗺 2D IS THE ROOM: A PICK NEVER RAISES THE PEOPLE SHEET THERE — a table's verbs are `tableBar`, a part's (the stage, a
+     booth, a sign, the foyer, a door…) are `partBar`, both in the thumb row. The sheet is modal: raised over a picked part
+     it covered that bar and made it inert, and closing it cleared the pick — so on a phone a part could not be resized,
+     reshaped or removed, and a picked foyer's parts could not be dragged (review of #8827 and #8831, 7 Dec 2026). */
   useEffect(() => {
     if (!details) return;
     // The picked object is the navigator's picked piece; on a phone its part opens.
     setSeatPiece(seatPieceKey, seatPieceKey ? { openEditor: true } : undefined);
-    if (peopleInSheet && seatPieceKey && !(roomOnly && highlightId)) setPeopleOpen(true);
+    if (peopleInSheet && seatPieceKey && !roomOnly) setPeopleOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the setter is rebuilt every render; only the pick matters
   }, [seatPieceKey]);
-  // 🏛 A venue part is not a navigator piece, but on a phone its steps live in the same sheet: a pick opens it.
+  // 🏛 A venue part is not a navigator piece, but on a phone its steps live in the same sheet: a pick opens it (not in 2D).
   const vpartPicked = selMarker?.kind === 'vpart' ? selMarker.id : null;
   useEffect(() => {
-    if (details && peopleInSheet && vpartPicked) setPeopleOpen(true);
+    if (details && peopleInSheet && vpartPicked && !roomOnly) setPeopleOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the pick matters
   }, [vpartPicked]);
   // The right part shows the guests, the rules, the Guests' map (the Indoor
@@ -10594,7 +10763,15 @@ export function SeatingEditor({
     const poses = rect && rect.width > 0 ? orderedUnit(u, rect).map((m) => pxPoseOf(m, rect)) : [];
     const bend = serpentineBendOf(poses);
     const sides = sidesOfUnit(u);
+    // 🐍 Its pieces no longer meet end to end: said, with the one step that joins them (`mendSerpentine`).
+    const apart = venueScaled && u.members.length > 1 && !serpentineIsWhole(u.members.map(metrePoseOf));
     return (
+      <>
+      {apart ? (
+        <StatusLine tone="bad" data="seat-serpentine-apart" action={{ label: 'Join them', onClick: () => mendSerpentine(u), disabled: !canEdit }}>
+          Its pieces don’t meet end to end.
+        </StatusLine>
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-1" data-seat-serpentine={u.key}>
         <span className="text-sn-12 text-ink/70">
           {formatCount(u.members.length)} {u.members.length === 1 ? 'piece' : 'pieces'} · grows every {formatCount(sides === 'both' ? 6 : 5)} seats
@@ -10641,6 +10818,7 @@ export function SeatingEditor({
           className="shrink-0 border border-ink/15"
         />
       </div>
+      </>
     );
   };
   const barTable = roomOnly && selTable ? selTable : null;
@@ -12891,7 +13069,7 @@ export function SeatingEditor({
                           setNotice('No room to rotate this linked group there — move it to more open space first.');
                         } else {
                           const { nextPos, nextRot } = applyGroupRotation(h.snap, h.latest - h.startRot);
-                          persistGroupTransform(nextPos, nextRot);
+                          persistGroupTransform(nextPos, nextRot, snapBefore(h.snap));
                           const turned = h.latest - h.startRot;
                           const ids = h.members;
                           pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(ids, -turned, false) });

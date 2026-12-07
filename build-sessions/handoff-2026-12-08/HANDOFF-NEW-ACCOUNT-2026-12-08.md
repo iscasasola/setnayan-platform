@@ -21,6 +21,7 @@
 3. **Is #8856 live yet?** See § 2. If production still serves `c2b883d`, six merged PRs are waiting for a release.
 4. **At about 04:00 PH on 8 Dec**, the 3D monogram render finishes. See § 8.
 5. Read § 5 ("Waiting on the owner") and ask nothing that § 6 already answers.
+6. The prompt that started you is `NEW-ACCOUNT-PROMPT-2026-12-08.md`, in this folder.
 
 ## 1 · Live now (measured 01:55 PH, 8 Dec)
 
@@ -63,17 +64,45 @@
 | Task | State at 01:55 | Expect |
 |---|---|---|
 | "Supplier page: shop owners see 'Go to your shop'" (`/for-suppliers` CTA for owners) | running, no PR yet | a PR with auto-merge, no migration |
-| "Open your shop: 'Where are you based?' finds real places" | **idle, NO branch.** Nudged once. | It must follow the **correction** (`OPEN-SHOP-LOCATED-2026-12-08.md`; branch `briefs/open-shop-located-2026-12-08`): "Where are you located?" with the shipped `CityPin` confirm flow, worldwide. If there is still no PR, restart it from the corrected brief. |
+| "Open your shop: 'Where are you based?' finds real places" | **PR #8862** (opened after the nudge). Auto-merge armed; at 02:00 0 checks had failed and 20 were pending. | Confirm it merged and is live. Confirm it follows the correction in `OPEN-SHOP-LOCATED-2026-12-08.md`: "Where are you located?", the shipped `CityPin` confirm flow, worldwide. |
 | "Branches: papers first, one at a time, no limit" | running, started 01:3x | one PR, `do-not-auto-merge`, with the migration path and blob in its body. **It needs the owner's GO pinned to the blob.** Plan: `BRANCH-RULES-PLAN-2026-12-08.md`. |
 | "Countdown video: keep awake + pause and resume" (on #8846's branch) | running: duplicates first, then 1-credit uploads | commits on #8846; read `gh pr view 8846 --comments` |
 
 **Local builders** (asked at 01:4x to save, push, report and stop):
-- **Seat Plan:** see § 9 and `HANDOFF-SEAT-PLAN-2026-12-08.md`.
-- **The guided first login builder:** see § 9 and `HANDOFF-GUIDED-FIRST-LOGIN-2026-12-08.md`.
+- **The guided first login builder** is stopped and archived. Its work is in **draft PR #8863** (`claude/guided-first-login-022134` @ `f691b4e14e`, `do-not-auto-merge`, no migration).
+  - **Built:** all 9 steps and 7 of the 8 answers.
+  - **Not built:** the 3-question cuts for non-weddings.
+  - **STOP item:** the per-event Discover switch needs a column, which means a migration and the owner's call.
+  - **The PR is CONFLICTING on one generated file** (`apps/web/scripts/port-control-baseline.json`), so no CI runs. Next: merge `origin/main` into the branch, then `pnpm -C apps/web port:baseline`, commit, push, mark it ready, and let CI run. Then take the lab screenshots at 375 px, light and dark.
+  - The owner's questions are in the PR body. Full detail: `HANDOFF-GUIDED-FIRST-LOGIN-2026-12-08.md`.
+- **Seat Plan** (told to stop at 02:00). The controller pushed U12 as **draft PR #8864** (it carries a migration; see § 4). Everything else of it is merged. Detail: `HANDOFF-SEAT-PLAN-2026-12-08.md`. Before 18 Dec the owner must decide:
+  - O1/O2: the tables in doorways;
+  - O9: re-measure Table 1;
+  - O8: when guests see their seats (today `published_at` is NULL);
+  - the booth names on the A3.
 
-## 4 · Open PRs
+## 4 · Open PRs (28 at 02:00 PH). Re-measure first: `gh pr list --state open --limit 60`
 
-See § 4 at the end of this file: the table was compiled at 02:00 from `gh`. It is replaced by your own `gh pr list` the moment you start.
+**Moving, or needing the controller:**
+
+| PR | What | State at 02:00 | Next |
+|---|---|---|---|
+| #8862 | The open-shop step: "Where are you located?" finds real places worldwide | auto-merge armed; 0 failed, 20 pending | Confirm it merged and is live. |
+| #8864 | Seat Plan U12: the supplier's read-only plan draws the venue parts and the foyer. **MIGRATION** `20271381303764_supplier_seat_plan_sends_the_venue_parts.sql`, blob `73bab2a6a9deefc6aae24fec966aecd267dc7518` | draft, `do-not-auto-merge`; the controller pushed it at the switch | CI, then an independent verify, then mark it ready, then the owner's GO on the blob, then the controller merges by hand |
+| #8863 | The guided first login ("Step N of 9") | draft, `do-not-auto-merge`, CONFLICTING only on `apps/web/scripts/port-control-baseline.json` | Merge `origin/main`, run `pnpm -C apps/web port:baseline`, push, mark it ready (§ 3) |
+| #8765 | Supplier offline C/3: the phone (the queue; `sw.js` sends it) | CLEAN, `do-not-auto-merge`. Its body says "Ready for the controller: update-branch, green, merge by hand, release." | First check whether it carries a migration and has a GO. Then update the branch, wait for green, and merge by hand |
+| #8845 → #8841 → #8846 | The countdown video: the page and gate (migration), the renderer, keep and send (migration) | BLOCKED; a cloud builder is still committing on #8846 | Merge in that order, after the owner's GOs (`HANDOFF-COUNTDOWN-2026-12-08.md`) |
+| #8795 | [migration] fraud: a ban-and-wipe refreshes the review stats | BLOCKED, `do-not-auto-merge` | The owner's GO on the blob |
+| #8789 | Papic: the looks play their true roles | DIRTY (conflicts) | Resolve the conflicts. If it has a migration, it needs the owner's GO |
+| #8793 | Ads: Meta learns which ads bring sign-ups (server side) | DIRTY | Resolve the conflicts. Check the privacy page before merging (§ 10) |
+| #8808 | The 21 owner-approved supplier Facebook posts | held, `do-not-auto-merge` | Wait until the Meta app is Live (§ 10) |
+| #8836 | Nav: "Our story" becomes About | BLOCKED | Read its checks (a normal PR) |
+| #8805 | Staging: a new staging copy gets production's default privileges | BLOCKED | Read its checks |
+| #8796 | The bot's prod schema snapshot refresh | BLOCKED | Automatic; read its checks |
+| #8815, #8816 | Articles like Reddit (Stages 1–5; anonymous comments) | BLOCKED, `do-not-auto-merge` | Read the bodies for the owner's items |
+| #8833, #8843 | The event and supplier tab panels open on top of their tab | drafts, `do-not-auto-merge` | Read the bodies before moving them |
+
+**Parked or reference only; never merge:** #8813 (the simplified site map, "never merge"), #8809 (consolidation checker), #8798–#8804 and #8806 (the design, motion and links audits), #8289 (the Supnayan iPhone shell, parked until Setnayan is approved).
 
 ## 5 · 🟠 Waiting on the owner (his decisions or his hands; nobody else can do these)
 
@@ -83,7 +112,7 @@ See § 4 at the end of this file: the table was compiled at 02:00 from `gh`. It 
    - #8845 and #8846 (countdown video, merged in the order #8845 → #8841 → #8846 by the GitHub step, after the duplicates commit);
    - #8795 (fraud: review stats refresh);
    - #8789 (Papic Flash; it had conflicts);
-   - the Seat Plan U12 PR (the supplier's seat plan draws the venue parts and foyer);
+   - **#8864**, Seat Plan U12: the supplier's seat plan draws the venue parts and the foyer. Blob `73bab2a6…`. It stays a draft until it is verified;
    - the coming branch-rules PR.
 4. **The supplier sign-up walk** (paused; see § 7): the owner types the test shop's password.
 5. **Meta app → Live** (the owner's switch in Meta). Until then, #8808 (the 21 supplier posts) stays held.
@@ -150,7 +179,7 @@ See § 4 at the end of this file: the table was compiled at 02:00 from `gh`. It 
 - Prenuptial countdown video;
 - 3D monogram reveal loop (the render keeps going without it; verified).
 
-**Still to end, after their reports:** Seat Plan, and Build the guided first login. Their state is in § 9b below.
+**Also archived:** Build the guided first login, at 02:05 after its safe stop (PR #8863 pushed). **Seat Plan** was told to stop at 02:00, after the controller pushed U12 as #8864. If it is still open, archive it, but first check that it left no newer commit: `git log origin/claude/supplier-seat-plan-parts..claude/supplier-seat-plan-parts` (run it in the main checkout).
 
 **Cloud sessions:** they can't be stopped from here and don't need to be.
 - Idle, with work on GitHub: Builders A, B and D, the event dashboard preview, Articles + Help, Offline mode, Consolidation checker, Fable site map, Fable house templates, Draw Group vs Roaming, Build the Event Ultra countdown video.

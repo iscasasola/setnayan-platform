@@ -175,7 +175,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const bytes = await renderPrintPdf([result.doc], {}, {
       mode: 'plain',
       title: `${coupleName} — seating chart`,
-      subject: `${chartSizeSpec(size).label} · ${result.seated} seated`,
+      // 🙈 The file's own Subject never records a count of nobody either.
+      subject: `${chartSizeSpec(size).label} · ${cWithheld ? GUEST_NAMES_NOT_GIVEN : `${result.seated} seated`}`,
     });
     /* 📤 Streamed — the same bytes, no Content-Length (`lib/stream-file.ts`). */
     return new NextResponse(bytesStream(bytes), {

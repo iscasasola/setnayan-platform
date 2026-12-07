@@ -20,7 +20,8 @@
  *
  * SABOTAGE (seen RED, then restored): `const withheld = false` in print/route.ts's pack (3 fails three ways: "the pack
  * PDF does not say why it has no names", the 403s, "a name printed on the helper's pack"); `const guests = guestsRead.rows`
- * in caterer/route.ts (3 fails: "a guest or their diet printed on the helper's caterer sheet").
+ * in caterer/route.ts (3 fails: "a guest or their diet printed on the helper's caterer sheet"); the chart PDF's old
+ * Subject, "A2 · 0 seated" (3 fails: "the table chart PDF's Subject records a count of nobody").
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -134,6 +135,7 @@ const state = {
   perms: SEAT_ONLY as unknown,
   guestRows: [] as unknown[],
   docs: [] as PrintDoc[],
+  subject: null as string | null,
 };
 const answers = (rows: () => unknown): unknown =>
   new Proxy(function () {}, {
@@ -176,8 +178,9 @@ const ADMIN = { from: () => answers(() => null) };
     '@/app/[slug]/_lib/event-words': { eventWordsForEvent: async () => null },
     '@/lib/seating-pack-tier.server': { seatingPackTier: async () => ({ themed: false, brand: 'line' }) },
     '@/lib/print-render-pdf': {
-      renderPrintPdf: async (docs: PrintDoc[]) => {
+      renderPrintPdf: async (docs: PrintDoc[], _images: unknown, opts: { subject?: string }) => {
         state.docs = docs;
+        state.subject = opts.subject ?? null;
         return new Uint8Array([37, 80, 68, 70]);
       },
     },
@@ -197,6 +200,7 @@ const ADMIN = { from: () => answers(() => null) };
 async function call(route: 'print' | 'caterer', query: string): Promise<{ status: number; body: string; paper: string | null }> {
   const { GET } = route === 'print' ? await import('./print/route') : await import('./caterer/route');
   state.docs = [];
+  state.subject = null;
   const res = await GET(new Request(`https://x.test/dashboard/${EVENT}/seating/${route}${query}`), { params: Promise.resolve({ eventId: EVENT }) });
   const type = res.headers.get('content-type') ?? '';
   return { status: res.status, body: type.includes('pdf') ? '' : await res.text(), paper: res.headers.get('x-print-paper') };
@@ -227,6 +231,7 @@ test('3 · a helper given the seat plan alone downloads a pack, a chart and a ca
     assert.equal(chart.status, 200, chart.body);
     assert.ok(says(state.docs, GUEST_NAMES_NOT_GIVEN), `the ${layout} chart does not say why`);
     assert.ok(!says(state.docs, 'No one is seated yet'), `the ${layout} chart tells a helper nobody is seated`);
+    assert.equal(state.subject, `A2 · ${GUEST_NAMES_NOT_GIVEN}`, `the ${layout} chart PDF's Subject records a count of nobody`);
   }
   const chartPicture = await call('print', '?chart=table&format=preview');
   assert.equal(chartPicture.status, 200, chartPicture.body);
@@ -274,6 +279,9 @@ test('3 · the couple’s files are unchanged: names, counts, cards and the spre
   assert.equal(pdf.status, 200, pdf.body);
   assert.ok(says(state.docs, 'Ana Abad') && says(state.docs, '2 seated guests'), 'the couple’s pack lost its names or its count');
   assert.ok(!says(state.docs, GUEST_NAMES_NOT_GIVEN), 'the couple are told they were not given their own guest list');
+  const chart = await call('print', '?chart=table&format=pdf');
+  assert.equal(chart.status, 200, chart.body);
+  assert.equal(state.subject, 'A2 · 2 seated', 'the couple’s chart PDF lost its count from its Subject');
   const card = await call('print', `?format=pdf&guest=${ANA}`);
   assert.equal(card.status, 200, card.body);
   const csv = await call('caterer', '?format=csv');

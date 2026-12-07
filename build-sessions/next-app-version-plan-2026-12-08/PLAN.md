@@ -1,0 +1,274 @@
+# The next app version after 1.0.1: one plan for the owner's OK (8 Dec 2026)
+
+> **PLAN ONLY. Nothing is built until the owner OKs it.** Owner, 8 Dec: *"we can now start creating the updates for
+> the next version that were halted"*. Re-measured on 8 Dec against `origin/main` @ `9f66c3c120`; production serves
+> `bd9af9d` (`/api/health`). Prices are never written here: each one is named by its catalogue row.
+
+## 0 · The answer in five lines
+
+1. **Supplier plans are almost done.** The web half is built and waits behind `SetnayanIAP/4`. The native change is one
+   user-agent token plus the version number. The rest is owner work in App Store Connect, and the App Store Connect
+   names are **out of date** (they still say the 22 Nov sizes).
+2. **Papic background sending is a real native build**, but smaller than feared. The guest lane **already** uses a
+   presigned PUT, so the "guest lane needs a PUT" question is closed. The code even has a socket for it
+   (`setPapicTransport`). The record step should be **(b): the server records when the file lands**. That needs one
+   migration, so it needs the owner's GO.
+3. **Recommended order: split into two versions.** **1.1 (build 12)** = supplier plans plus the re-filmed previews,
+   which can be ready within days. **1.2 (build 13)** = Papic background sending. This follows the house order
+   (suppliers and payments first), and the plans don't wait on a plugin that must be proven on a real iPhone.
+4. **Store videos are ready.** The iPhone and iPad previews were re-filmed with the new camera on 6 Dec. **Store
+   screenshots should wait** for the held event dashboard (#8833) and the consolidation look fixes. Don't hold 1.1
+   for them.
+5. **#8289 (Supnayan):** its park condition is met, since Setnayan is approved. Un-park it as **planned**, and build it
+   after 1.1 is approved. It is a **separate app** with its own App Store record, so it never rides a Setnayan version.
+   Apple will likely require it to sell the plans itself (see Q11).
+
+## 1 · Re-measured (what is true today)
+
+| Item | State on 8 Dec | Source |
+|---|---|---|
+| 1.0 | LIVE since 1 Dec (id6780765007) | handoff `HANDOFF-CONTINUE-2026-12-06.md` § 8.3 |
+| 1.0.1 | **Build 11**, approved 8 Dec; the owner presses Release (Manual) | `project.pbxproj` on main: `CURRENT_PROJECT_VERSION = 11`, `MARKETING_VERSION = 1.0.1` (commit `4b8f2fcb8b`) |
+| ⚠ Numbering | The handoff says "build 11 (1.1)", but **build 11 is already 1.0.1**. The next version is **1.1 (build 12)** | same |
+| iOS user-agent on main | `SetnayanApp SetnayanSignIn/1 SetnayanIAP/3 SetnayanPush/1` (`apps/mobile/capacitor.config.ts`) | code |
+| Native plugins on main | `SetnayanAuthPlugin`, `SetnayanStorePlugin` (StoreKit 2: getProducts · purchase with quantity · finish · pendingTransactions · restore, plus a `Transaction.updates` listener), `SideSafeAreaHost`, `SceneDelegate` | `apps/mobile/ios/App/App/` |
+| `.claude/worktrees/apple-build-9` | Detached at `9c3d7f605f` (25 Nov, build 9). Its only change is in `project.pbxproj`: Xcode re-sorted 5 file entries, and the minimum iOS version changed from `15.0` to `$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)`. **Nothing in it is unique or needed.** Build 9 is long superseded. See Q12 | `git diff` in that worktree (inspected, not touched) |
+| Web | Everything on main through `bd9af9d` is LIVE. My Home (#8648–#8666) and the simpler event dashboard (#8641, #8669) are live. **#8833** (the dashboard's 48 pages on top of the five tabs) is held for the owner's walk (consolidation plan #8867, Q1) | `/api/health`, `gh pr` |
+| #8289 Supnayan | Draft, `do-not-auto-merge`, last touched 24 Nov. **2,806 commits behind main**, merges without a text conflict. #8263 (business doors) MERGED 24 Nov, and `supplier.setnayan.com` answers 200. Icon: three options drawn (specs `prototypes/supnayan_icon_2026-11-24/`: a shop · b bell · c kit), **none picked**. Preflight was never finished | `gh pr view 8289`, specs |
+
+## 2 · Papic background sending: the plan review
+
+The plan file asked for a review: `PAPIC-BACKGROUND-SEND-NEXT-APP-VERSION-2026-12-07.md`, "Order and gates" step 1. I
+read `lib/papic-upload/{lanes,transport,replayer,schedule,tiers,sweep-plan}.ts`, `lib/papic-upload-intents.server.ts`,
+`lib/papic-upload-sweep.ts`, `app/papic/_components/papic-sender.tsx`, `app/api/papic/guest-capture/route.ts`,
+`app/api/papic/seat-capture/route.ts`, and the `papic_upload_intents` tests.
+
+### 2.1 · Does the guest lane need a presigned PUT? **No. It already has one.**
+
+The plan file's premise is out of date. Since the 23 Oct "bytes go straight to storage" work, **all three lanes**
+(guest `/api/papic/guest-capture`, supplier `/api/vendor/papic-capture`, seat `/api/papic/seat-capture`) take the same
+three small JSON ops:
+
+1. `sign`: one presigned R2 PUT per tier, bound to the shot, the tier, the Content-Type and the Content-Length, for
+   `CAPTURE_PUT_TTL_SECONDS`. It is written down in `papic_upload_intents`.
+2. The phone PUTs the bytes (`lib/papic-upload/transport.ts`, the ONE place bytes leave the phone).
+3. `record`, then `attach` for later tiers.
+
+`no-capture-route-takes-file-bytes.test.ts` holds this rule. So Level 2 covers guests, seat holders **and**
+suppliers from day one.
+
+**The socket already exists.** `transport.ts` says: *"Strategy C — the native iPhone build's background URLSession
+uploader … plugs in HERE"* (`setPapicTransport`). One caveat: that socket is per PUT, and a background send must also
+finish the record step without the page. So the hand-off is **one job per shot phase** (its PUTs plus the
+"landed" call below), not one PUT at a time. That is a small change in `replayer.ts` `runPut` / `runSettle`.
+
+### 2.2 · Record step: (a) or (b)? **(b): the server records when the file lands.**
+
+The reason is the plan file's own: a send that works in the background means little if the wall only sees the shot
+when the app is opened again. What (b) must handle:
+
+- **Today's `record` needs the phone's request:**
+  - the guest's `setnayan_guest_session` cookie (guest lane) or a Supabase sign-in (seat and supplier lanes);
+  - fields only the phone has: `face_vectors`, `share_publicly`, `subject_center`, `copies_marked`, `chapter_id`,
+    `geo`, `device_model`, `consent`, `owner_tag`, `captured_at_ms`, `duration_ms`, `source`
+    (`lanes.ts` `recordBody`);
+  - and before promotion, record also screens the bytes (`screenCapture`, the UGC rule).
+- **iOS's background uploader does not share the web view's cookies.** And replaying a Supabase cookie from native code
+  risks refresh-token rotation signing the person out of the app. So "native code calls today's `record` with copied
+  cookies" is **rejected**.
+- **R2 event notifications are rejected.** They need a Cloudflare Queue and Worker, and Cloudflare is storage-only
+  here (`CLAUDE.md` § 7).
+
+**The server change (b) needs:**
+
+1. **Migration (owner GO; `do-not-auto-merge`):** a new service-role-only table `papic_pending_records`:
+   - columns: `client_capture_id`, `lane`, `event_id`, `owner_id`, `phase`, `payload jsonb` (the record fields above),
+     `land_token_hash`, `staged_at`, `recorded_at`;
+   - RLS on with no policy and no grant, like `papic_upload_intents`;
+   - in the same PR, a `UGAT_TYPES` node or a reasoned `ugat-concept.baseline.txt` line, plus both ends (the writer
+     and the reader below).
+
+   No-migration fallback, if the owner says no: keep the payload as a small JSON object in R2 beside the staging key.
+   It works, but the sweep would have to list R2 prefixes instead of reading a table, so it is clumsier.
+2. **A new lane op `stage`.** The phone calls it in the foreground, where the cookie is present. It runs the **same**
+   identity, pass, window and moderation checks as `record`, stores the payload, signs that phase's PUTs, and returns
+   them with a one-time landing token.
+3. **`POST /api/papic/landed`** with `{ client_capture_id, phase, token }` and no cookie:
+   - it checks the token hash and loads the staged row;
+   - it then calls **the same record function** the lane uses. Today's record code is refactored into one shared
+     server function per lane, so there is never a second recorder.
+   - Identity comes from the staged row. The pass and event checks run again against the database, and screening runs
+     before promotion, as today.
+   - It is idempotent by `client_capture_id` (the existing `duplicate` / `already` answers).
+4. **A catch-all.** `runPapicUploadSweep` (already run by capture-route and admin traffic) gets a job 0: staged
+   records whose staging objects exist (HEAD) are recorded. So a shot lands on the wall even if iOS never woke the
+   app.
+5. **(a) stays as the last fallback.** On the next open, the replayer sees "uploaded, not recorded" and calls `record`
+   as today, which is idempotent. Nothing is lost if both 3 and 4 miss.
+6. **Signed-URL life for app background sends:** `CAPTURE_PUT_TTL_SECONDS` is 5 minutes. iOS may start a queued
+   background upload later than that, and R2 would refuse it. The `stage` op signs app-lane PUTs for longer, as a
+   constant. `SETTLED_FORGET_AFTER_MS` in the sweep follows it. This is code only, not a migration.
+
+### 2.3 · The native half (iOS): plugin `SetnayanBackgroundSend`
+
+- **Level 1:** `beginBackgroundTask` when the app goes to the background, so the page's current sends can finish (up to
+  about 30 s). ⚠ **Not proven:** whether WebKit keeps the page's JavaScript running during that time. It needs a
+  device test first. If it does not, Level 1 shrinks to "Level 2 starts at once".
+- **Level 2:** a background `URLSession` (`URLSessionConfiguration.background`). For each phase job, the bytes cross
+  the bridge **in chunks** into the app's own files (a 12.5 MB clip must not be one base64 string). Then the uploads
+  run from those files, and on success a small `landed` POST runs as a background task too.
+  - `AppDelegate` gets `handleEventsForBackgroundURLSession`.
+  - Results are reported to the page on the next open.
+  - The `full` phase keeps today's rule (`fullAllowed`, Wi-Fi only) through `allowsCellularAccess = false`.
+- A new user-agent token, `SetnayanBackgroundSend/1`, so the web hands off only to a build that has the plugin. The web
+  half ships first and does nothing without it.
+- **Limits, said plainly in the build:**
+  - A shot that is not prepared yet (the face pass runs in the page) waits for the app to open.
+  - iOS decides when background uploads run.
+  - A person who swipes the app away cancels iOS's background uploads. Those shots send on the next open.
+- **Android:** the same interface through WorkManager, **later** (Q6). The Play app is not live yet.
+- **Test (owner's phone, TestFlight):** take 5 shots, switch apps at once, lock the phone for 2 minutes, then check the
+  wall from another device.
+
+## 3 · Supplier plans: Apple subscriptions and `SetnayanIAP/4`
+
+### What exists (built and merged; LIVE on the web, gated off in the app)
+- `lib/iap/supplier-plans.ts`: three auto-renewing products in the group "Supplier plans":
+  - `com.setnayan.app.supplier_plus_monthly` (code tier `solo`, level 3);
+  - `…supplier_pro_monthly` (`pro`, level 2);
+  - `…supplier_ultra_monthly` (`enterprise`, level 1).
+
+  No price lives in code: the app shows StoreKit's `displayPrice`.
+- `lib/iap/supplier-subscription.server.ts`, `supplier-plan-confirm.server.ts`, and the App Store Server Notifications
+  route `app/api/iap/app-store-notifications`. These handle subscribe, renew, upgrade now, downgrade at renewal,
+  refund or revoke (drops at once), and Family Sharing refused.
+- The in-app plan door: `app/vendor-dashboard/subscription/_components/apple-plan-door.tsx`. It shows the renewal line,
+  "Cancel any time in Settings › Apple ID › Subscriptions", and Terms of Use + Privacy links (guideline 3.1.2). There
+  is a dev lab at `/dev/apple-plan-door-lab`.
+- **The gate:** `hasStoreSubscriptions` (`lib/iap/iap-gate.ts`) wants `SetnayanIAP/4`+. Both the door
+  (`shop-settings-body.tsx`) and the server (`iap-actions.ts`) refuse on `/3`. Held by
+  `supplier-plans-wait-for-their-version.test.ts`.
+- The StoreKit plugin needs **no new method**. `Product.purchase` with `appAccountToken` already covers
+  auto-renewables, and renewals arrive through the existing `Transaction.updates` listener.
+- **Catalogue, read on 8 Dec (prod, SELECT only):** `vendor_billing_catalog` rows `solo_vendor_monthly`,
+  `pro_vendor_monthly` and `enterprise_vendor_monthly` are active (updated 23 Nov). The yearly rows are retired. The
+  values go to the controller in the hand-over message, not in this file (house rule: no price in a doc).
+
+### What is missing (all small)
+- **Native:** `apps/mobile/capacitor.config.ts` iOS user-agent `SetnayanIAP/3` → `SetnayanIAP/4`. Change test 2 of
+  `supplier-plans-wait-for-their-version.test.ts` and `the-app-opens-what-apple-sells.test.ts` in the same PR, as that
+  test says. Version **1.1, build 12**.
+- **Proof never done:** the spec's "done means" (TestFlight sandbox: buy, upgrade, downgrade, cancel; the limits
+  follow; the Admin row is right) was **never run**, because it needs a build carrying `/4`. It is run on TestFlight
+  with a **sandbox tester and a test shop, never the owner's account**.
+- **⚠ App Store Connect names are stale.** The 22 Nov listing notes say Plus 128 GB / Pro 500 GB / Ultra 1 TB, and the
+  Plus description says "All tools". The sizes were fixed on **23 Nov** (DECISION_LOG "SUPPLIER SIZES FIXED (FINAL)";
+  `lib/vendor-tier-caps.ts` `storageBytes`): **Plus 50 GB · Pro 256 GB · Ultra 1 TB**. Special tools are Pro and Ultra
+  only (`lib/specialized-tools-access.ts`), so "All tools" on Plus is untrue. A reviewer, or a supplier, would read a
+  promise the app doesn't keep (Q3).
+
+### Owner-only steps (App Store Connect and money; never a session)
+1. Rename and re-describe the 3 subscriptions to the 23 Nov sizes (Q3).
+2. Confirm each subscription's Philippines price point equals its catalogue row, the 28 Oct "one price everywhere"
+   rule (Q4).
+3. Create a **Sandbox tester** (App Store Connect › Users and Access › Sandbox). Sessions test only with it and a
+   test shop.
+4. On version 1.1: add the subscription group (the first subscription must go with a new app version). Add one review
+   screenshot per subscription (Apple's own purchase sheet, on a test shop), and review notes with the path to the
+   door (Shop ⚙ › Plan and billing) and a sandbox-ready test account.
+5. Confirm the Terms of Use (EULA) link is in the description or the EULA field. Apple requires it for subscriptions.
+6. Small Business Program: enrolment was submitted 22 Nov (Q5, information only).
+7. Approve the Archive upload, then Submit with Release = Manual, as for 1.0.1.
+
+## 4 · Store videos and screenshots
+
+- **Ready:** specs branch `store-assets/rerender-2026-12-05` @ `2282dde3`, folder
+  `0052_native_apps_delivery/store_assets_2026-12-05/out/`:
+  - `preview-iphone-886x1920.mp4`, Papic frames 432–557;
+  - `preview-ipad-1200x1600.mp4`, Papic frames 525–629, cover frame 00:06.5.
+
+  Only the Papic scene changed (new Challenges camera, from main `9d07aa6`). `CHECK.md` passes the rules. **Not
+  uploaded.** App previews change only with a new version, so they go with 1.1 (Q8). The owner drags them in: both
+  are over the 10 MB browser-upload limit.
+- **Waits:** the full screenshot retake. My Home and the simpler event dashboard are live, but #8833 (the dashboard
+  change) is held for the owner's walk, and the consolidation plan's look fixes would change screens again.
+  **Retake once, after those are live**, and ship them with the version after 1.1 (Q7). Cover: `setnayan.com/cale-ice`.
+
+## 5 · #8289 Supnayan: un-park?
+
+**Yes, un-park it to "planned"; build it after 1.1 is approved.** Its rule ("supnayan only after apple approves
+setnayan", DECISION_LOG 24 Nov) is met. It needs:
+
+1. Merge main in (2,806 behind; no rebase). Then check that the Setnayan configurations still say 1.1 / build 12 and
+   that the branch's build-9 numbers did not win.
+2. Step 2 from its PR body:
+   - in the store shell, a door's `/` goes to the door's sign-in, not `/for-suppliers` with prices (guideline 3.1.1);
+   - check what a coordinator sees;
+   - a Simulator walk on the live door.
+3. The real icon: the owner picks a · b · c (Q10).
+4. A full `pnpm preflight`; it was stopped at 260 of 871 files.
+5. **Apple 3.1.3(b):** a supplier app where plan features work must also sell those plans in-app. Supnayan has no
+   In-App Purchase (on purpose, in #8289), so it needs **its own** "Supplier plans" subscriptions under its own record,
+   at the same catalogue prices (Q11). Otherwise review is likely to refuse it.
+6. Owner steps (unchanged from #8289):
+   - create the App Store Connect record for `com.setnayan.supnayan`;
+   - add the Supabase Apple client ID;
+   - write the listing and screenshots showing the supplier job (4.3 / 4.2);
+   - submit.
+
+## 6 · Scope, order, and what ships where
+
+| # | Piece | Web-only (ships any time) or native (needs the app version) | Version | Gate |
+|---|---|---|---|---|
+| A1 | App Store Connect renames, prices check, sandbox tester (§ 3) | Owner, App Store Connect | before 1.1 | Q3, Q4 |
+| A2 | `SetnayanIAP/4` + version 1.1 (12) + the two tests | **Native** (one PR, `apps/mobile` + 2 tests) | **1.1** | Q2 |
+| A3 | TestFlight proof: buy · upgrade · downgrade · cancel with a test shop | test | 1.1 | A1, A2 |
+| A4 | Upload the re-filmed previews; What's New; an In-App Event "Major update" for supplier plans | Owner, App Store Connect | 1.1 | Q8 |
+| B1 | Papic (b) server half: `papic_pending_records` migration, `stage` op, `/api/papic/landed`, sweep job 0, shared record function, longer app-lane TTL | **Web-only** (inert until a build announces `SetnayanBackgroundSend/1`) | any time | Q1 (migration GO) |
+| B2 | Papic web half: the replayer hands one job per shot phase to the plugin when present | **Web-only** (inert without the plugin) | any time | B1 |
+| B3 | `SetnayanBackgroundSend` iOS plugin (Level 1 + 2) + user-agent token | **Native** | **1.2** | B1, B2 |
+| B4 | Real-iPhone test (5 shots, switch apps, lock 2 min, wall) | test (TestFlight) | 1.2 | B3 |
+| B5 | Android WorkManager twin | Native (Android) | after the Play app is live | Q6 |
+| C1 | Store screenshot retake | Owner + a session | version after 1.1 | #8833 + look fixes LIVE (Q7) |
+| D1 | Supnayan resume (§ 5) | Native, a **separate app** | after 1.1 is approved | Q9–Q11 |
+
+**Order:** A1 → A2 → A3 → A4 → submit **1.1**. B1 → B2 can build **in parallel** with A (different files; B1's
+migration waits for the owner's GO and Ship). B3 → B4 → submit **1.2**. D1 after 1.1 is approved. C1 whenever its gate
+opens.
+
+**One app version at a time:** each submit needs the owner's Archive approval and Submit, and no session builds an
+Xcode archive while the Mac is busy with the Blender render (until about 06:25).
+
+## 7 · The owner's decisions (yes/no, with my recommendation)
+
+| Q | Question | Recommend |
+|---|---|---|
+| **Q1** | Papic background sending: should the **server record a shot when it lands** (option b), with one new table `papic_pending_records` (a migration: your GO)? | **Yes** |
+| **Q2** | Split the work: **1.1 = supplier plans + the new previews** now, and **1.2 = Papic background sending** once it's proven on your iPhone? | **Yes** |
+| **Q3** | In App Store Connect, rename the 3 subscriptions to the 23 Nov sizes (**Plus 50 GB · Pro 256 GB · Ultra 1 TB**) and drop "All tools" from Plus (its tools are Pro and Ultra only)? | **Yes** |
+| **Q4** | Is each subscription's Philippines price in App Store Connect still equal to its catalogue row (values in the controller's message)? If not, do you set the App Store price to match the catalogue? | **Yes, match the catalogue** |
+| **Q5** | Has Apple's Small Business Program email (15%) arrived? Information only; it changes no code. | n/a |
+| **Q6** | Papic background sending on **Android later**, not in the same release, because the Play app isn't live yet? | **Yes (later)** |
+| **Q7** | **Don't hold 1.1 for screenshots.** Retake them once, after #8833 and the look fixes are live, and ship them with the version after? | **Yes** |
+| **Q8** | Upload the re-filmed iPhone and iPad previews (new Papic camera) with 1.1? | **Yes** |
+| **Q9** | Un-park #8289 (Supnayan) now as planned, and build it after 1.1 is approved? | **Yes** |
+| **Q10** | Supnayan icon: pick **a** (shop), **b** (bell) or **c** (kit) from specs `prototypes/supnayan_icon_2026-11-24/` | your pick |
+| **Q11** | Supnayan sells the supplier plans **itself** (its own subscriptions, same catalogue prices), so Apple doesn't refuse it under 3.1.3(b)? | **Yes** |
+| **Q12** | Discard the old `apple-build-9` worktree (build 9; only Xcode's re-sort and a minimum-iOS change), keeping minimum iOS at 15.0? | **Yes** |
+
+## 8 · Not verified (said plainly)
+
+- **App Store Connect itself:** no session read it. The products, names, prices, group status, sandbox testers and
+  agreements come from the 22 Nov notes, not from App Store Connect.
+- **Whether 1.0.1 has been Released** after approval.
+- **`NEXT_PUBLIC_APPLE_IAP_ENABLED`** in Vercel production: not read. The plan door needs it on.
+- **The supplier-plan purchase path end to end with Apple:** never run, since no build has carried `/4`. Code and unit
+  tests only.
+- **Level 1:** whether WebKit keeps the page's JavaScript running during `beginBackgroundTask`. Unknown until a device
+  spike.
+- **R2 presigned PUT through a background `URLSession`** (signed Content-Type and Content-Length): expected to work, not
+  run.
+- **How late iOS starts a queued background upload in practice** (it sizes the longer app-lane TTL). Not measured.
+- **Supnayan on today's main and Xcode:** not built since 24 Nov.
+- **Android:** nothing in this plan was checked on Android.
+- I did not run the test suite. This PR changes no code.

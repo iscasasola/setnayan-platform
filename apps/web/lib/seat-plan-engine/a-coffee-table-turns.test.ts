@@ -13,6 +13,7 @@
  *   · a turned coffee table that still blocks tables at its unturned size (a table stands in its turned end);
  *   · the dock's Turn bypassing the editor's no-overlap check, or that check skipping a piece that only turned;
  *   · "One more" beside a turned coffee table adding an unturned one;
+ *   · a turn against a wall pushing the turned table through it (it slides in, the way a booth grows inward);
  *   · a reader sizing a piece itself (`FLOOR_PIECES` / `STANDING_TABLE_M`) instead of `floorPieceOf`, so it never turns.
  */
 import { test } from 'node:test';
@@ -28,6 +29,7 @@ import {
   floorPieceUnmoved,
   standingTablesOf,
   turnFloorPiece,
+  turnFloorPieceInRoom,
   venuePartObstaclesM,
   venuePartsChanged,
   venuePartsFrom,
@@ -161,6 +163,51 @@ test('the drop oracle: a table clear of the coffee table is covered once it turn
   assert.equal(hit.otherId, 't1');
 });
 
+test('a turn against a wall slides the table in: its turned floor stays inside the room it stands in', () => {
+  const inside = (p: StandingTable, R: { x: number; y: number; w: number; h: number }) => {
+    const f = floorPieceOf(p);
+    const xm = (p.x / 100) * rooms.box.w;
+    const ym = (p.y / 100) * rooms.box.d;
+    const e = 1e-9;
+    return xm - f.w / 2 >= R.x - e && xm + f.w / 2 <= R.x + R.w + e && ym - f.l / 2 >= R.y - e && ym + f.l / 2 <= R.y + R.h + e;
+  };
+  // The review's case: hall 54 × 18 m, the table's long edge on the back wall (centre 17.7 m down). Turned in place
+  // it would span 17.1–18.3 m, 0.3 m through the wall.
+  const atBack: StandingTable = { id: 'c1', x: 50, y: (17.7 / 18) * 100, kind: 'coffee' };
+  assert.equal(inside(turnFloorPiece(atBack), rooms.hall), false, 'the bare turn pokes through the back wall');
+  const turned = turnFloorPieceInRoom(rooms, atBack);
+  assert.equal(floorPieceOf(turned).rot, 90);
+  assert.ok(inside(turned, rooms.hall), 'the dock\'s turn keeps it inside the hall');
+  assert.ok(near((turned.y / 100) * 18, 17.4), 'slid in just enough: its end on the wall');
+  assert.equal(turned.x, atBack.x, 'only the side that crossed the wall moves');
+  assert.deepEqual(Object.keys(turned), ['id', 'x', 'y', 'kind', 'rot'], 'stored in the same shape as any turned piece');
+
+  // Turning back against a side wall slides it in across the room.
+  const upSide: StandingTable = { id: 'c2', x: (53.7 / 54) * 100, y: 50, kind: 'coffee', rot: 90 };
+  assert.ok(inside(upSide, rooms.hall));
+  const back = turnFloorPieceInRoom(rooms, upSide);
+  assert.equal(floorPieceOf(back).rot, 0);
+  assert.ok(inside(back, rooms.hall));
+  assert.ok(near((back.x / 100) * 54, 53.4));
+  assert.equal(back.y, upSide.y);
+
+  // In the Foyer (18–26 m down) it stays in the Foyer: slid up off the Foyer's far wall, not into the hall.
+  const foyer = rooms.second!;
+  const inFoyer: StandingTable = { id: 'c3', x: 30, y: (25.6 / 18) * 100, kind: 'coffee' };
+  assert.ok(inside(inFoyer, foyer));
+  const turnedInFoyer = turnFloorPieceInRoom(rooms, inFoyer);
+  assert.ok(inside(turnedInFoyer, foyer), 'the turned table stays inside the Foyer');
+  assert.ok(near((turnedInFoyer.y / 100) * 18, 25.4));
+
+  // Well inside, it turns exactly where it stands (and back), to the last digit.
+  const mid: StandingTable = { id: 'c4', x: 40, y: 50, kind: 'coffee' };
+  assert.deepEqual(turnFloorPieceInRoom(rooms, mid), turnFloorPiece(mid));
+  assert.deepEqual(turnFloorPieceInRoom(rooms, turnFloorPieceInRoom(rooms, mid)), mid);
+  // A piece that does not turn comes back as it was, wherever it stands.
+  const chair: StandingTable = { id: 'h', x: 99.9, y: 99.9, kind: 'chair' };
+  assert.equal(turnFloorPieceInRoom(rooms, chair), chair);
+});
+
 test('a piece that only turned is checked again: same place, another turn is not "unmoved"', () => {
   const coffee: StandingTable = { id: 'c1', x: 40, y: 50, kind: 'coffee' };
   assert.equal(floorPieceUnmoved(coffee, { ...coffee }), true);
@@ -185,7 +232,8 @@ test('the dock: Turn shows only on a piece that turns, and commits through the e
   const standing = between(dock, 'const p = floorPieceOf(s ?? {});', 'const tr = parts.trusses.find');
   const turn = between(standing, 'floorPieceTurns(s)', 'One more');
   assert.match(turn, /label="Turn"/);
-  assert.match(turn, /onChange\(\{ \.\.\.parts, standing: parts\.standing\.map\(\(x\) => \(x\.id === s\.id \? turnFloorPiece\(x\) : x\)\) \}\)/);
+  assert.match(turn, /onChange\(\{ \.\.\.parts, standing: parts\.standing\.map\(\(x\) => \(x\.id === s\.id \? turnFloorPieceInRoom\(rooms, x\) : x\)\) \}\)/);
+  assert.doesNotMatch(turn, /turnFloorPiece\(x\)/, 'a bare turn can push the table through a wall');
   assert.match(turn, /disabled=\{!canEdit\}/);
   // The dock says the size as it stands (0.6 × 1.2 m once turned), from the engine.
   assert.match(standing, /\$\{fmtM\(p\.w\)\} × \$\{fmtM\(p\.l\)\} m/);

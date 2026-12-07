@@ -11,6 +11,10 @@ table"*. Now it turns.
   cover a table, the turn is refused and the plan names that table. Until now this check skipped a piece that had not
   moved, so a turned piece would have passed unchecked (`floorPieceUnmoved` now compares the turn as well as the
   place).
+- A turn never pushes the table through a wall. A coffee table standing with its long edge on the back wall would,
+  turned in place, poke 0.3 m out of the room. Instead it slides in just far enough that its turned floor stays inside
+  the room it stands in (the hall, or the second room when it stands there), the same way a booth slides inward as it
+  grows. A table well inside turns exactly where it stands (`turnFloorPieceInRoom`).
 - "One more" beside a turned coffee table adds another turned one.
 - The turn is stored on the piece in `event_floor_plan.standing_tables` as `rot: 90`. The save parser and the reader
   both keep it, so it survives a reload. An unturned piece is stored exactly as before. There is no migration: the
@@ -21,8 +25,9 @@ table"*. Now it turns.
   checked by applying this change on top of #8780's branch (its 3D, guest-walk and A3 tests all pass). Only a coffee
   table turns: a standing table is round, and a chair is square and faces one way in every view.
 - Guard: `lib/seat-plan-engine/a-coffee-table-turns.test.ts` covers the turned size, save and reload, a table it would
-  cover, the dock button, the editor check, "One more", and the 2D layer. It also fails if any screen sizes a
-  free-standing piece itself (`FLOOR_PIECES` / `STANDING_TABLE_M`) instead of through `floorPieceOf`.
+  cover, a turn against a wall (in the hall and in the Foyer), the dock button, the editor check, "One more", and the
+  2D layer. It also fails if any screen sizes a free-standing piece itself (`FLOOR_PIECES` / `STANDING_TABLE_M`)
+  instead of through `floorPieceOf`.
 
 SPEC IMPACT: This closes the open item "turning a coffee table" in DECISION_LOG 2026-12-06 "COFFEE TABLE + LOOSE
 CHAIR IN THE ROOM STEP". That row is not yet in the corpus's origin/main; adding it is a separate unit (U9), and that

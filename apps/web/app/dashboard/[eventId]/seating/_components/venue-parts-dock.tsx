@@ -29,7 +29,7 @@ import {
   moveDoorAlong,
   tunnelMaxLengthM,
   tunnelSizeProblem,
-  turnFloorPiece,
+  turnFloorPieceInRoom,
   wallLengthM,
   type PlanWall,
   type VenueDoor,
@@ -323,8 +323,9 @@ export function VenuePartsDock({
           {size} · {what} · not counted as seats · never auto-seated
         </span>
         {/* 🔄 TURN A COFFEE TABLE (DECISION_LOG 2026-12-06 "Still open: turning a coffee table"): a quarter turn, again
-            to turn it back. The editor checks the turned floor against the tables first and says which one it would
-            cover (`onChange` = its no-overlap check). */}
+            to turn it back. Against a wall it slides in so the turned table stays inside its room. The editor checks
+            the turned floor against the tables first and says which one it would cover (`onChange` = its no-overlap
+            check). */}
         {s && floorPieceTurns(s) ? (
           <ActionButton
             tone="neutral"
@@ -332,7 +333,7 @@ export function VenuePartsDock({
             label="Turn"
             name={p.rot === 90 ? `Turn the ${p.label.toLowerCase()} back` : `Turn the ${p.label.toLowerCase()} a quarter`}
             disabled={!canEdit}
-            onClick={() => onChange({ ...parts, standing: parts.standing.map((x) => (x.id === s.id ? turnFloorPiece(x) : x)) })}
+            onClick={() => onChange({ ...parts, standing: parts.standing.map((x) => (x.id === s.id ? turnFloorPieceInRoom(rooms, x) : x)) })}
             data-venue-standing-turn={String(p.rot)}
             className="shrink-0"
           />

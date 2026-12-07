@@ -14,6 +14,7 @@
  *                       table (for hotels)"), a COFFEE TABLE 1.2 × 0.6 m or a loose CHAIR 0.5 m: never a seat
  *                       either (a lounge, not the seat plan's count)                    `floorPieceOf`
  *                       — a coffee table turns a quarter (7 Dec 2026), stored `rot: 90` `turnFloorPiece`
+ *                       and slid in off a wall so it stays inside its room            `turnFloorPieceInRoom`
  *   (4) round shapes    a booth or the dance floor is Rectangle or Round ("Across");    `partShapeOf`, `danceRaiseOf`
  *                       the dance floor can be Raised, 0.1–1 m
  *   (5) tunnel          Width 1.5–6 m, Length 2 m up to the room's depth, joined to a  `floorTunnelsOf`, `tunnelRect`
@@ -115,6 +116,29 @@ export function turnFloorPiece(t: StandingTable): StandingTable {
   const back: StandingTable = { id: t.id, x: t.x, y: t.y };
   if (t.kind) back.kind = t.kind;
   return back;
+}
+/**
+ * 🔄 The turn as the dock makes it: a quarter turn, with the piece slid just enough that its turned floor stays inside
+ * the room it stands in (the hall, or the second room when its centre is there), the way a booth slides inward as it
+ * grows (`keepPartInRoom`). Without it a coffee table against the back wall, turned 0.6 × 1.2 m, pokes 0.3 m through
+ * the wall. A piece well inside turns exactly where it stands; one standing in neither room turns where it stands.
+ */
+export function turnFloorPieceInRoom(rooms: VenueRooms, t: StandingTable): StandingTable {
+  const next = turnFloorPiece(t);
+  const { w: W, d: D } = rooms.box;
+  if (next === t || !(W > 0 && D > 0)) return next;
+  const xm = (t.x / 100) * W;
+  const ym = (t.y / 100) * D;
+  const holds = (R: RectM | null): R is RectM => R !== null && xm >= R.x && xm <= R.x + R.w && ym >= R.y && ym <= R.y + R.h;
+  const R = holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
+  if (!R) return next;
+  const p = floorPieceOf(next);
+  const slide = (at: number, lo: number, span: number, half: number) =>
+    span < 2 * half ? lo + span / 2 : Math.min(lo + span - half, Math.max(lo + half, at));
+  const nx = slide(xm, R.x, R.w, p.w / 2);
+  const ny = slide(ym, R.y, R.h, p.l / 2);
+  // Only a side that moved is rewritten, so a piece well inside keeps its stored place to the last digit.
+  return { ...next, ...(nx !== xm ? { x: (nx / W) * 100 } : {}), ...(ny !== ym ? { y: (ny / D) * 100 } : {}) };
 }
 /** The same piece on the same floor: one place and one turn (a turned piece takes other floor, even unmoved). */
 export function floorPieceUnmoved(was: StandingTable, now: StandingTable): boolean {

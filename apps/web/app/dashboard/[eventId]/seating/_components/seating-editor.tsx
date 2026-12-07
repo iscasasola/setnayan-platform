@@ -2371,8 +2371,10 @@ export function SeatingEditor({
   };
   /** ↩ The put back's ONE Undo: each table, seat, door and bar as it was — refused (said) if someone sat down since. */
   const undoLayoutBack = (undo: LayoutBackUndo) => {
+    /* The lock went while the line stood (Done, or someone else took it): the touch asks for it again (`touchTakes`) and
+       the ONE Undo stays, with a line that says so — never thrown away in silence. */
+    if (!touchTakes()) return setFloorNote((n) => (n ? { ...n, text: 'Undo is still here — tap it again once you are editing', named: undefined } : n));
     setFloorNote(null);
-    if (!canEdit) return;
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');

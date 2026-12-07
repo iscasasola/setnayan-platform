@@ -16,30 +16,39 @@ already has tables. An empty floor still gets "Start from this hall".
   - The rest are matched in plan order: a round table for a round one, a long table for a long one.
   - A table keeps its id, its name, its QR and its people.
 - A venue table with no partner on the floor (the couple removed it) comes back, empty.
-- What the couple made stays as it is: a table the venue does not have, a joined set or serpentine, and the sweetheart
-  table. One that wears a venue table's name holds that table's place, so it is never added twice. This follows the
+- What the couple made stays as it is: a table the venue does not have, a joined set or serpentine (even a lone
+  serpentine piece of 5 seats or fewer, which is not linked), and the sweetheart table. One that wears a venue table's name holds that table's place, so it is never added twice. This follows the
   owner's pick 4, *"You may move, add and remove tables; the hall itself (walls, stage, doors, pillars) is fixed."*
 - The hall's room size, doors and stage come back, by the same merge "Start from this hall" uses (`hallFloorForEvent`).
   Its built-in bars come back as booths, once.
-- **Nobody is moved to another table.** A guest loses a seat ONLY where the venue's table has fewer chairs.
+- **Nobody is moved to another table.** Where the venue's table has fewer chairs, a guest in a chair it does not have
+  takes the lowest free chair at the SAME table, while one is left. Only the real surplus (more guests than the venue's
+  table seats) loses a seat. On Cale-Ice, Table 24 is a 12-seat round with 11 guests: back to a 10-seat round, one guest
+  takes the free chair and one loses a seat, not two.
   - Before anything is written, the server answers with their names, and a sheet lists each one with their table:
     "Put the venue's layout back? 3 guests lose a seat — the venue's tables have fewer chairs: … Undo puts every seat
     back." The buttons are "Keep my floor" and "Put it back".
   - "Put it back" sends exactly the guests named. The server refuses if anyone else would lose a seat.
-  - A locked seat (or a seat at a locked table) that would come off refuses the whole press. The refusal names the
-    table, and nothing is written.
+  - A locked seat (or a seat at a locked table) that would come off, or change chair, refuses the whole press. The
+    refusal names the table, and nothing is written.
   - No auto-seat runs afterwards, so a named guest is not quietly seated somewhere else.
 - One line says what happened ("Grand Ballroom's layout is back · 2 tables at the venue's spot · 1 brought back · 1 of
-  yours stays where it is · 3 guests lost a seat"). It has ONE Undo, which lasts as long as the bulk Undo's
-  (`lasting: true`). A floor that already matches says "Your floor already has Grand Ballroom's layout".
+  yours stays where it is · 1 guest moved to a free chair at the same table · 3 guests lost a seat"). A built-in bar it
+  added is counted too. It has ONE Undo, which lasts as long as the bulk Undo's (`lasting: true`). A floor that already
+  matches says "Your floor already has Grand Ballroom's layout"; a bar that could not be added is said either way.
+- If the editor lock goes while the line is up (Done, or someone else took it), tapping Undo asks for the lock again and
+  keeps the Undo, with a line that says so. It is never thrown away in silence.
 - **The Undo** puts it all back:
   - each moved table's spot, turn, shape and chairs
+  - each guest it gave a free chair, back in their own chair (`reseatsBack`: only one still in the chair it gave)
   - each seat, in its own chair (`restorableSeats` never puts a seat over one taken since)
   - the floor's columns, read through the Save's own parsers
   - It removes the tables and bars it added.
   - The browser only holds the Undo as a claim, so the server reads every field again. It refuses, writing nothing, if
-    since the press anyone has sat at a table it would remove or in a chair a table would lose, or a table it touches
-    has been joined to another or locked.
+    since the press anyone has sat at a table it would remove or in a chair a table would lose, a table it touched has
+    been joined to another, a table it brought back has been locked, or a guest it gave a free chair has been locked
+    to it. A table it only moved is not checked for a lock: the press does not ask a table's lock either (that lock is
+    auto arrange's rule), so the table may have been locked before the press.
 
 **No new server action.** The press rides `createTable`'s existing `from_hall` path with a `layout_back` field
 (`put` / `undo`). `createTable` itself is unchanged; `startFromBookedHall` sends that field on to `venueLayoutBack`.

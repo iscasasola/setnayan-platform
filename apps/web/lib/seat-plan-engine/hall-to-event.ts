@@ -443,8 +443,10 @@ export function hallToldWords(t: { doors: number; tunnels: number; barsNotAdded:
  *     and pick 4, *"you may move, add and remove tables"*: a table the venue does not have, a joined set or serpentine
  *     (its pieces are one table they built, never pulled apart) and the sweetheart table. A joined set or the
  *     sweetheart table that wears a venue table's name holds that venue table's place (it is never added twice);
- *   · nobody is moved to another table. A guest loses their seat ONLY where the venue's table has fewer chairs than
- *     the couple gave it (`unseat`) — and the writer names them before anything is written, or refuses on a locked one.
+ *   · nobody is moved to another table. Where the venue's table has fewer chairs than the couple gave it, a guest in a
+ *     chair it does not have takes a free chair at the SAME table (`reseat`), while one is left; only the real surplus
+ *     — more guests than the venue's table seats — loses a seat (`unseat`). The writer names them before anything is
+ *     written, and refuses whole on a locked seat (or a seat at a locked table) that would come off or change chair.
  *
  * Pure. 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts
  */
@@ -471,16 +473,25 @@ export type LayoutBack = {
   add: HallTableInsert[];
   /** The couple's own tables that stay as they are, one name per table (a joined set counts once). */
   kept: string[];
-  /** The seats that come off: a chair the venue's table does not have. Nobody else is unseated. */
+  /** The seats that come off: more guests than the venue's table seats. Nobody else is unseated. */
   unseat: RestoreSeat[];
+  /** The guests who stay at their table but take a free chair there: the venue's table does not have the one they sat in. */
+  reseat: LayoutReseat[];
   /** Every one of the couple's tables now standing at a venue table's spot — moved or already there. The editor drops
    *  any unsaved spot it drew for these, so a table dragged and not yet saved is not left where the venue's is not. */
   placed: LayoutBackSpot[];
 };
 
+/** A guest who keeps their table and takes another chair at it — `was` their chair, `to` the free one they take. */
+export type LayoutReseat = { guest_id: string; table_id: string; was: number; to: number };
+
 const nameKey = (s: string | null | undefined) => (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-/** A table the couple built that the put back never reshapes: a joined set or serpentine, or the sweetheart table. */
-const theirsAsBuilt = (t: FloorTable) => (t.link_group_id ?? null) !== null || shapeHintFor(t.table_type) === 'sweetheart';
+/** A table the couple built that the put back never reshapes: a joined set, a serpentine (one piece of 5 seats or fewer
+ *  is unlinked — `serpentinePiecesFor` — and is still theirs), or the sweetheart table. */
+const theirsAsBuilt = (t: FloorTable) => {
+  const hint = shapeHintFor(t.table_type);
+  return (t.link_group_id ?? null) !== null || hint === 'serpentine' || hint === 'sweetheart';
+};
 /** Round for round, long for long — the only two kinds a venue's hall draws (`hallTableType`). */
 function tableFamily(type: TableType): 'round' | 'long' | null {
   const hint = shapeHintFor(type);
@@ -511,18 +522,37 @@ const restoreOf = (a: FloorSeat): RestoreSeat => ({
   placed_at: a.placed_at ?? null,
 });
 
-/** The seats a table at `cap` chairs cannot keep: a chair number it does not have, then (with no chair named) the surplus. */
-function seatsBeyond(here: readonly FloorSeat[], cap: number): FloorSeat[] {
-  const named = here.filter((a) => a.seat_number !== null).sort((a, b) => (a.seat_number ?? 0) - (b.seat_number ?? 0));
-  const fits = named.filter((a) => (a.seat_number ?? -1) >= 0 && (a.seat_number ?? 0) < cap);
-  const off = named.filter((a) => !fits.includes(a));
-  let free = cap - fits.length;
+/**
+ * The seats of a table that goes to `cap` chairs (and no chair taken away — the venue's table has every one):
+ *   · a guest in a chair it still has stays in it;
+ *   · a guest with no chair named keeps their place while the table has room (as before — they hold no chair it lacks);
+ *   · a guest in a chair it does NOT have takes the lowest free chair at the same table (`moved`), while room is left;
+ *   · only the real surplus — more guests than `cap` — comes off (`off`).
+ * So `off` and `moved` are each a part of what a plain "every chair it lacks comes off" took: nobody loses a seat who
+ * could have stayed at their own table (Cale-Ice Table 24, 12 → 10 chairs with one of 0–9 free: one moves, one is off).
+ */
+function seatsAtFewerChairs(here: readonly FloorSeat[], cap: number): { off: FloorSeat[]; moved: LayoutReseat[] } {
+  const has = (n: number | null): n is number => n !== null && n >= 0 && n < cap;
+  const taken = new Set<number>();
+  for (const a of here) if (has(a.seat_number)) taken.add(a.seat_number);
+  const free = Array.from({ length: Math.max(0, cap) }, (_, i) => i).filter((i) => !taken.has(i));
+  let room = cap - here.filter((a) => has(a.seat_number)).length;
+  const off: FloorSeat[] = [];
   for (const a of here) {
     if (a.seat_number !== null) continue;
-    if (free > 0) free -= 1;
+    if (room > 0) room -= 1;
     else off.push(a);
   }
-  return off;
+  const moved: LayoutReseat[] = [];
+  const beyond = here.filter((a) => a.seat_number !== null && !has(a.seat_number)).sort((a, b) => (a.seat_number ?? 0) - (b.seat_number ?? 0));
+  for (const a of beyond) {
+    const to = free[moved.length];
+    if (room > 0 && to !== undefined && a.seat_number !== null) {
+      room -= 1;
+      moved.push({ guest_id: a.guest_id, table_id: a.table_id, was: a.seat_number, to });
+    } else off.push(a);
+  }
+  return { off, moved };
 }
 
 /** The put back of the venue's tables onto the couple's floor — see the block above. */
@@ -547,6 +577,7 @@ export function hallLayoutBack(hall: readonly HallTableInsert[], tables: readonl
   const moves: LayoutBack['moves'] = [];
   const add: HallTableInsert[] = [];
   const unseat: RestoreSeat[] = [];
+  const reseat: LayoutReseat[] = [];
   const placed: LayoutBackSpot[] = [];
   hall.forEach((h, i) => {
     const t = partner[i];
@@ -560,7 +591,9 @@ export function hallLayoutBack(hall: readonly HallTableInsert[], tables: readonl
     const was = shapeAtOf(t);
     if (sameShapeAt(was, to)) return;
     moves.push({ tableId: t.table_id, label: t.table_label, was, to });
-    unseat.push(...seatsBeyond(seats.filter((a) => a.table_id === t.table_id), to.capacity).map(restoreOf));
+    const fit = seatsAtFewerChairs(seats.filter((a) => a.table_id === t.table_id), to.capacity);
+    unseat.push(...fit.off.map(restoreOf));
+    reseat.push(...fit.moved);
   });
   const keptUnits = new Map<string, string>();
   for (const t of order) {
@@ -568,7 +601,7 @@ export function hallLayoutBack(hall: readonly HallTableInsert[], tables: readonl
     const unit = t.link_group_id ?? t.table_id;
     if (!keptUnits.has(unit)) keptUnits.set(unit, t.table_label);
   }
-  return { moves, add, kept: [...keptUnits.values()], unseat, placed };
+  return { moves, add, kept: [...keptUnits.values()], unseat, reseat, placed };
 }
 
 /** Every `event_floor_plan` column the hall may set (`HallFloorFields`) — the only ones the put back's Undo writes back. */
@@ -656,6 +689,8 @@ export type LayoutBackUndo = {
   added: string[];
   /** The seats it took off — the Undo puts them back. */
   seats: RestoreSeat[];
+  /** The guests it gave a free chair at their own table — the Undo puts each back in the chair they had (`reseatsBack`). */
+  reseat: LayoutReseat[];
   /** The hall's floor columns as they were (`floorBeforeOf`). */
   floor: Record<string, string | null>;
   /** The built-in bars it added — the Undo removes them. */
@@ -663,7 +698,8 @@ export type LayoutBackUndo = {
 };
 
 const VALID_TABLE_TYPES: ReadonlySet<string> = new Set(TABLE_TYPE_CATALOG.map((t) => t.type));
-const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64).slice(0, 400) : []);
+const idOf = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 64 ? v : null);
+const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => idOf(x) !== null).slice(0, 400) : []);
 
 /**
  * The Undo as the browser sends it back — only a claim, so every field is read again: a table with an unknown kind or
@@ -698,13 +734,43 @@ export function parseLayoutBackUndo(raw: unknown): LayoutBackUndo | null {
       if (typeof v === 'string' || v === null) floor[k] = v;
     }
   }
-  return { tables, added: ids(u.added), seats: parseRestoreSeats(Array.isArray(u.seats) ? u.seats.slice(0, 2000) : []), floor, bars: ids(u.bars) };
+  const chair = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 10000 ? v : null);
+  const reseat: LayoutReseat[] = [];
+  for (const r of Array.isArray(u.reseat) ? u.reseat.slice(0, 2000) : []) {
+    if (!r || typeof r !== 'object') continue;
+    const x = r as Record<string, unknown>;
+    const guest = idOf(x.guest_id);
+    const tableId = idOf(x.table_id);
+    const was = chair(x.was);
+    const to = chair(x.to);
+    if (guest === null || tableId === null || was === null || to === null) continue;
+    reseat.push({ guest_id: guest, table_id: tableId, was, to });
+  }
+  return { tables, added: ids(u.added), seats: parseRestoreSeats(Array.isArray(u.seats) ? u.seats.slice(0, 2000) : []), reseat, floor, bars: ids(u.bars) };
+}
+
+/**
+ * The guests the Undo puts back in the chair they had: each one still in the free chair the put back gave them, whose
+ * own chair nobody else holds now. One moved since (another chair, another table, no seat) is left where they are — the
+ * Undo never takes what came since.
+ */
+export function reseatsBack(reseat: readonly LayoutReseat[], seatsNow: readonly FloorSeat[]): LayoutReseat[] {
+  const at = (tableId: string, n: number) => seatsNow.find((a) => a.table_id === tableId && a.seat_number === n);
+  return reseat.filter((r) => {
+    if (at(r.table_id, r.to)?.guest_id !== r.guest_id) return false;
+    const other = at(r.table_id, r.was);
+    return !other || other.guest_id === r.guest_id;
+  });
 }
 /**
  * 🛡 THE UNDO NEVER TAKES WHAT CAME SINCE (the draft's Undo rule, `buildSeatingDraft`): it is refused — nothing written —
  * when someone now sits at a table it would remove (its seat would go with it), or in a chair a moved table would not
- * have once it is set back (fewer chairs, or a chair the couple had taken away), or when a table it would remove or
- * set back has since been joined to another or locked (the set they built would be pulled apart). Returns why, or null.
+ * have once it is set back (fewer chairs, or a chair the couple had taken away), or when a table it set back or brought
+ * back has since been joined to another (the set they built would be pulled apart), or a table it brought back has
+ * since been locked, or a guest it gave a free chair has since been locked to it (a hand never moves a pinned guest).
+ * A table it only set back is NOT asked for its lock: the put back does not ask it either (a table's lock is auto
+ * arrange's rule — `event_tables.locked`), so it may have been locked before, and its lock says nothing about since.
+ * A guest it gave a free chair counts in the chair they go back to (`reseatsBack`). Returns why, or null.
  */
 export function layoutUndoBlocked(
   undo: LayoutBackUndo,
@@ -717,8 +783,13 @@ export function layoutUndoBlocked(
   if (tablesNow.some((t) => touched.has(t.table_id) && ((t.link_group_id ?? null) !== null || (added.has(t.table_id) && t.locked === true)))) {
     return 'A table the venue’s layout set has been joined or locked since, so the layout stays. Nothing changed.';
   }
+  const goBack = new Map(reseatsBack(undo.reseat, seatsNow).map((r) => [r.guest_id, r.was]));
+  if (seatsNow.some((a) => goBack.has(a.guest_id) && a.locked === true)) {
+    return 'A guest the venue’s layout gave a free chair has been locked to it since, so the layout stays. Nothing changed.';
+  }
+  const seats = seatsNow.map((a) => ({ ...a, seat_number: goBack.get(a.guest_id) ?? a.seat_number }));
   for (const t of undo.tables) {
-    const here = seatsNow.filter((a) => a.table_id === t.table_id);
+    const here = seats.filter((a) => a.table_id === t.table_id);
     const gone = new Set(t.removed_seats);
     const room = t.capacity - gone.size;
     if (here.length > room || here.some((a) => a.seat_number !== null && (a.seat_number >= t.capacity || gone.has(a.seat_number)))) {
@@ -729,16 +800,25 @@ export function layoutUndoBlocked(
 }
 
 /**
- * The one line the put back says (one toast, with Undo): what came back, what stayed, who lost a seat — or that the
- * floor already is the venue's.
+ * The one line the put back says (one toast, with Undo): what came back, what stayed, who took a free chair at their
+ * own table, who lost a seat, the built-in bars it added — or that the floor already is the venue's. `told` (a door it
+ * replaced, a bar that could not be added) is said either way.
  */
-export function layoutBackWords(hallName: string, b: { moved: number; added: number; kept: number; unseated: number; floor: boolean; told: string | null }): string {
-  if (b.moved === 0 && b.added === 0 && !b.floor && b.unseated === 0) return `Your floor already has ${hallName}’s layout`;
-  const out = [`${hallName}’s layout is back`];
-  if (b.moved > 0) out.push(`${b.moved} ${b.moved === 1 ? 'table' : 'tables'} at the venue’s spot`);
-  if (b.added > 0) out.push(`${b.added} brought back`);
-  if (b.kept > 0) out.push(`${b.kept} of yours stay${b.kept === 1 ? 's' : ''} where ${b.kept === 1 ? 'it is' : 'they are'}`);
-  if (b.unseated > 0) out.push(`${b.unseated} ${b.unseated === 1 ? 'guest' : 'guests'} lost a seat`);
+export function layoutBackWords(
+  hallName: string,
+  b: { moved: number; added: number; kept: number; reseated: number; unseated: number; bars: number; floor: boolean; told: string | null },
+): string {
+  const out: string[] = [];
+  if (b.moved === 0 && b.added === 0 && !b.floor && b.unseated === 0 && b.bars === 0) out.push(`Your floor already has ${hallName}’s layout`);
+  else {
+    out.push(`${hallName}’s layout is back`);
+    if (b.moved > 0) out.push(`${b.moved} ${b.moved === 1 ? 'table' : 'tables'} at the venue’s spot`);
+    if (b.added > 0) out.push(`${b.added} brought back`);
+    if (b.bars > 0) out.push(`${b.bars} built-in ${b.bars === 1 ? 'bar' : 'bars'} added`);
+    if (b.kept > 0) out.push(`${b.kept} of yours stay${b.kept === 1 ? 's' : ''} where ${b.kept === 1 ? 'it is' : 'they are'}`);
+    if (b.reseated > 0) out.push(`${b.reseated} ${b.reseated === 1 ? 'guest' : 'guests'} moved to a free chair at the same table`);
+    if (b.unseated > 0) out.push(`${b.unseated} ${b.unseated === 1 ? 'guest' : 'guests'} lost a seat`);
+  }
   if (b.told) out.push(b.told);
   return out.join(' · ');
 }

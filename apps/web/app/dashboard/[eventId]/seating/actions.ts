@@ -18,6 +18,7 @@ import {
   layoutBackWords,
   layoutUndoBlocked,
   parseLayoutBackUndo,
+  reseatsBack,
   type LayoutBackAnswer,
   type LayoutBackUndo,
 } from '@/lib/seat-plan-engine/hall-to-event';
@@ -385,11 +386,13 @@ async function startFromBookedHall(formData: FormData): Promise<HallStartAnswer>
  *
  * Put — the hall, the couple's tables, their seats and their floor are all read first; a refused read stops it. Then,
  * BEFORE ANY WRITE:
- *   · 🔒 a seat it would take off that is LOCKED, or at a locked table, refuses the whole put back (#17), naming the table;
+ *   · 🔒 a seat it would take off, or move to a free chair at its own table, that is LOCKED, or at a locked table,
+ *     refuses the whole put back (#17 — a hand never moves a pinned guest), naming the table;
  *   · 🗣 a seat it would take off that the couple was NOT shown — `unseat_ok` holds the guests the editor's sheet named —
  *     writes nothing and answers `ask` with every name, so the couple decides before anybody loses a seat.
- * Then the seats off, each table back, the venue's missing tables in, the hall's floor and its built-in bars — and the
- * Undo, each changed thing as it was. No reconcile runs after it: a guest it named as losing a seat is not quietly
+ * Then the seats off, each guest in a chair the venue's table lacks into a free one at the same table (`reseat`), each
+ * table back, the venue's missing tables in, the hall's floor and its built-in bars — and the Undo, each changed thing
+ * as it was. No reconcile runs after it: a guest it named as losing a seat is not quietly
  * seated somewhere else, and the Undo can put each one back in their own chair.
  */
 async function venueLayoutBack(formData: FormData): Promise<HallStartAnswer> {
@@ -417,9 +420,10 @@ async function venueLayoutBack(formData: FormData): Promise<HallStartAnswer> {
   const back = hallLayoutBack(hallTablesForEvent(hall.plan), tablesNow, seatsNow);
   const labelOf = (tableId: string) => tablesNow.find((t) => t.table_id === tableId)?.table_label ?? 'A table';
 
-  // 🔒 A locked seat never comes off — nor a seat at a locked table: refused whole, nothing written.
+  // 🔒 A locked seat never comes off nor changes chair — nor a seat at a locked table: refused whole, nothing written.
   const lockedTables = new Set(tablesNow.filter((t) => t.locked === true).map((t) => t.table_id));
-  const pinned = back.unseat.filter((s) => s.locked || lockedTables.has(s.table_id));
+  const lockedGuests = new Set(seatsNow.filter((a) => a.locked === true).map((a) => a.guest_id));
+  const pinned = [...back.unseat, ...back.reseat].filter((s) => lockedGuests.has(s.guest_id) || lockedTables.has(s.table_id));
   if (pinned.length > 0) {
     await refreshSeatingLock(supabase, lockId);
     return said(`${labelOf(pinned[0]!.table_id)} has a locked seat the venue’s table does not have, so the layout was not put back. Unlock it first.`);
@@ -455,6 +459,18 @@ async function venueLayoutBack(formData: FormData): Promise<HallStartAnswer> {
     const { error } = await supabase.from('event_seat_assignments').delete().eq('event_id', eventId).in('guest_id', back.unseat.map((s) => s.guest_id));
     if (error) throw new Error(error.message);
   }
+  // A chair the venue's table lacks: its guest takes the free chair it was given at the same table (one chair each, so
+  // the one-guest-per-chair index never meets two; written only while they still sit where they were read).
+  for (const r of back.reseat) {
+    const { error } = await supabase
+      .from('event_seat_assignments')
+      .update({ seat_number: r.to })
+      .eq('event_id', eventId)
+      .eq('table_id', r.table_id)
+      .eq('guest_id', r.guest_id)
+      .eq('seat_number', r.was);
+    if (error) throw new Error(error.message);
+  }
   for (const m of back.moves) {
     const { error } = await supabase.from('event_tables').update({ ...m.to, updated_at: now }).eq('event_id', eventId).eq('table_id', m.tableId);
     if (error) throw new Error(error.message);
@@ -486,6 +502,7 @@ async function venueLayoutBack(formData: FormData): Promise<HallStartAnswer> {
         tables: back.moves.map((m) => ({ table_id: m.tableId, ...m.was })),
         added,
         seats: back.unseat,
+        reseat: back.reseat,
         floor: floorMoved ? floorBeforeOf(onto.floor, before.plan) : {},
         bars: bars.added,
       }
@@ -494,9 +511,12 @@ async function venueLayoutBack(formData: FormData): Promise<HallStartAnswer> {
     moved: back.moves.length,
     added: added.length,
     kept: back.kept.length,
+    reseated: back.reseat.length,
     unseated: back.unseat.length,
+    bars: bars.added.length,
     floor: floorMoved,
-    told: floorMoved ? hallToldWords({ ...onto.replaced, barsNotAdded: bars.notAdded }) : null,
+    // A door or tunnel the hall replaced is said only when the floor was written; a bar that could not land, always.
+    told: hallToldWords({ doors: floorMoved ? onto.replaced.doors : 0, tunnels: floorMoved ? onto.replaced.tunnels : 0, barsNotAdded: bars.notAdded }),
   });
   return {
     tableId: null,
@@ -509,7 +529,9 @@ async function venueLayoutBack(formData: FormData): Promise<HallStartAnswer> {
 
 /**
  * ↩ THE PUT BACK'S UNDO: every table it moved goes back to its spot, turn, shape and chairs; the tables it brought back
- * go; the seats it took come back to their own chairs (`restorableSeats` — never over a guest or a chair taken since);
+ * go; each guest it gave a free chair goes back to their own (`reseatsBack` — only one still in the chair it gave, whose
+ * own chair nobody holds); the seats it took come back to their own chairs (`restorableSeats` — never over a guest or a
+ * chair taken since);
  * the hall's floor columns go back to what the couple had (`floorFromBefore`, through the Save's own parsers); its bars
  * go. 🛡 Refused, nothing written, when anyone has been seated since where the Undo would take their seat
  * (`layoutUndoBlocked`) — the draft Undo's rule.
@@ -543,8 +565,21 @@ async function undoVenueLayoutBack(
     const { error } = await supabase.from('event_tables').update({ ...was, updated_at: now }).eq('event_id', eventId).eq('table_id', table_id);
     if (error) throw new Error(error.message);
   }
+  const reseats = reseatsBack(undo.reseat, seatsNow);
+  for (const r of reseats) {
+    const { error } = await supabase
+      .from('event_seat_assignments')
+      .update({ seat_number: r.was })
+      .eq('event_id', eventId)
+      .eq('table_id', r.table_id)
+      .eq('guest_id', r.guest_id)
+      .eq('seat_number', r.to);
+    if (error) throw new Error(error.message);
+  }
+  const chairBack = new Map(reseats.map((r) => [r.guest_id, r.was]));
+  const seatsAfter = seatsNow.map((a) => ({ ...a, seat_number: chairBack.get(a.guest_id) ?? a.seat_number }));
   const standing = new Set(tablesNow.map((t) => t.table_id));
-  const seatsBack = restorableSeats(undo.seats.filter((r) => standing.has(r.table_id)), seatsNow);
+  const seatsBack = restorableSeats(undo.seats.filter((r) => standing.has(r.table_id)), seatsAfter);
   if (seatsBack.length > 0) {
     const { error } = await supabase.from('event_seat_assignments').insert(seatsBack.map((r) => ({ event_id: eventId, ...r })));
     if (error) throw new Error(error.message);
@@ -560,7 +595,7 @@ async function undoVenueLayoutBack(
   }
   await refreshSeatingLock(supabase, lockId);
   revalidatePath(`/dashboard/${eventId}/seating`);
-  const notBack = undo.seats.length - seatsBack.length;
+  const notBack = undo.seats.length - seatsBack.length + (undo.reseat.length - reseats.length);
   const words = `Put back — your floor is as it was${notBack > 0 ? ` · ${notBack} ${notBack === 1 ? 'guest has' : 'guests have'} a seat already, so ${notBack === 1 ? 'it stays' : 'theirs stay'}` : ''}`;
   return { tableId: null, hallTables: 0, refused: null, told: null, layoutBack: { undone: { words, at: undo.tables.map((t) => ({ tableId: t.table_id, x: t.x_pos, y: t.y_pos })) } } };
 }

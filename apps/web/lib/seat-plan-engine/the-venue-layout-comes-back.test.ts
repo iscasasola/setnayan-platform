@@ -5,14 +5,16 @@
  *
  *   1 · The venue's tables go back to its spot, turn, shape and chairs — found by name first, then in plan order, round
  *       for round and long for long. Nothing that already stands right is touched.
- *   2 · What the couple made stays: a table the venue does not have, a joined set, the sweetheart table (one that wears
- *       a venue table's name holds its place — never added twice). A venue table with no partner comes back, empty.
- *   3 · Nobody is moved to another table. A seat comes off ONLY where the venue's table has fewer chairs — a chair
- *       number it does not have, then the unnumbered surplus.
+ *   2 · What the couple made stays: a table the venue does not have, a joined set, a serpentine (even a lone, unlinked
+ *       piece), the sweetheart table (one that wears a venue table's name holds its place — never added twice). A venue
+ *       table with no partner comes back, empty.
+ *   3 · Nobody is moved to another table. A guest in a chair the venue's table lacks takes a free chair at the SAME
+ *       table while one is left; only the real surplus — more guests than the venue's table seats — comes off.
  *   4 · The Undo's floor goes back through the Save's own parsers, and only what the hall changed.
  *   5 · The Undo is only a claim from the browser: every field is read again.
  *   6 · The Undo never takes what came since: someone seated at a table it would remove, or in a chair a table would
- *       lose, or a table joined or locked since — refused, nothing written.
+ *       lose, or a table joined (or a brought-back table locked) since, or a guest given a free chair locked to it since
+ *       — refused, nothing written. Each guest given a free chair goes back to their own, unless they moved since.
  *   7 · One line says what happened; the ask names who loses a seat.
  *   8 · 🧱 A dragged standing table, coffee table or chair stays in the room it is let go in — hall or foyer.
  *   9 · The wiring: createTable's `from_hall` path (no new action), the lock asked first, NOBODY unseated unnamed, the
@@ -22,7 +24,10 @@
  * bare clamp → 9 · `keepFloorPieceInRoom` returning `t` → 8 · the `pinned` refusal never firing → 9 and
  * lib/every-seat-write-asks-the-lock.test.ts · the `ask` gate never firing → 9 · the Undo's `if (blocked)` never
  * firing → 9 · `layoutUndoBlocked` blind to a table joined since → 6 · a joined set reshaped like a venue table → 2 ·
- * the toast's `lasting` dropped → 9.
+ * the toast's `lasting` dropped → 9. Review round (7 Dec 2026, each run on the commit → red → restored): the plain
+ * "every chair it lacks comes off" back in place of `seatsAtFewerChairs` → 3 · `theirsAsBuilt` blind to a serpentine →
+ * 2 · `layoutUndoBlocked` reading the chair a guest sits in now, not the one `reseatsBack` gives back → 6 · the bars
+ * left out of `layoutBackWords` → 7 · the reseat write dropped from the put back → 9.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,6 +46,7 @@ import {
   layoutBackWords,
   layoutUndoBlocked,
   parseLayoutBackUndo,
+  reseatsBack,
   type FloorBeforeHall,
   type FloorSeat,
   type FloorTable,
@@ -151,6 +157,16 @@ test('2 · what the couple made stays; a venue table with no partner comes back,
   const sw = hallLayoutBack(HALL, [table('sw', 'Sweetheart', { table_type: 'sweetheart_2', capacity: 2 })], []);
   assert.equal(sw.moves.length, 0);
   assert.equal(sw.add.length, 3);
+  // A LONE serpentine (one piece of 5 seats or fewer is unlinked — `serpentinePiecesFor`) wearing "Table 3" is still
+  // theirs: kept as built, holding the venue's Table 3 place, never turned into the venue's round nor added twice.
+  const lone = hallLayoutBack(HALL, [table('t1', 'Table 1', { x_pos: 20, y_pos: 30 }), table('s', 'Table 3', { table_type: 'serpentine', capacity: 5 })], []);
+  assert.equal(lone.moves.some((m) => m.tableId === 's'), false, 'never reshaped into the venue’s round');
+  assert.deepEqual(lone.add.map((h) => h.table_label), ['Family'], 'the venue’s Table 3 is not added twice');
+  assert.deepEqual(lone.kept, ['Table 3']);
+  // With another name it is never paired in order either.
+  const lone2 = hallLayoutBack(HALL, [table('s', 'Lolo’s', { table_type: 'serpentine', capacity: 5 })], []);
+  assert.equal(lone2.moves.length, 0);
+  assert.deepEqual(lone2.kept, ['Lolo’s']);
   // A round table never stands in for the long one.
   const rounds = hallLayoutBack(HALL, [table('a', 'A'), table('b', 'B'), table('c', 'C')], []);
   assert.deepEqual(rounds.moves.map((m) => [m.tableId, m.to.table_type]), [['a', 'round_10'], ['b', 'round_8']]);
@@ -158,25 +174,54 @@ test('2 · what the couple made stays; a venue table with no partner comes back,
   assert.deepEqual(rounds.kept, ['C']);
 });
 
-test('3 · nobody is moved to another table; a seat comes off only where the venue’s table has fewer chairs', () => {
+test('3 · nobody is moved to another table; a chair the venue’s table lacks takes a free one at the same table; only the surplus comes off', () => {
   const floor = [table('t1', 'Table 1', { table_type: 'round_12', capacity: 12 }), table('t3', 'Table 3', { table_type: 'round_10', capacity: 10, x_pos: 80, y_pos: 30 })];
   const seats = [
-    // Table 1 goes from 12 chairs to 10: chairs 10 and 11 are gone.
+    // Table 1 goes from 12 chairs to 10: chairs 10 and 11 are gone, but 3 guests fit 10 chairs — both take a free chair.
     seat('g-a', 't1', 0),
     seat('g-b', 't1', 10),
     seat('g-c', 't1', 11),
-    // Table 3 goes from 10 to 8 with every chair named 0–7, and two unnumbered guests: the surplus comes off.
+    // Table 3 goes from 10 to 8 with chairs 0–5 named, and three unnumbered guests: 9 for 8 chairs, so one comes off.
     ...Array.from({ length: 6 }, (_, i) => seat(`g-3${i}`, 't3', i)),
     seat('g-x', 't3', null),
     seat('g-y', 't3', null),
     seat('g-z', 't3', null),
   ];
   const back = hallLayoutBack(HALL, floor, seats);
-  assert.deepEqual(back.unseat.map((s) => s.guest_id).sort(), ['g-b', 'g-c', 'g-z']);
-  assert.deepEqual(back.unseat.find((s) => s.guest_id === 'g-b'), { guest_id: 'g-b', table_id: 't1', seat_number: 10, locked: false, placed_by: null, placed_at: null }, 'kept to be put back by the Undo');
-  // A table that keeps or gains chairs loses nobody.
+  assert.deepEqual(back.unseat.map((s) => s.guest_id), ['g-z'], 'only the surplus');
+  assert.deepEqual(back.unseat[0], { guest_id: 'g-z', table_id: 't3', seat_number: null, locked: false, placed_by: null, placed_at: null }, 'kept to be put back by the Undo');
+  assert.deepEqual(
+    back.reseat,
+    [
+      { guest_id: 'g-b', table_id: 't1', was: 10, to: 1 },
+      { guest_id: 'g-c', table_id: 't1', was: 11, to: 2 },
+    ],
+    'each takes the lowest free chair at their own table',
+  );
+
+  // Cale-Ice Table 24 (a round_12 with 11 guests, chairs 10 and 11 taken, one of 0–9 free) back to a venue round of 10:
+  // ONE guest is the surplus; the other takes the free chair.
+  const t24 = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11].map((n) => seat(`g${n}`, 't1', n));
+  const cale = hallLayoutBack(HALL, [table('t1', 'Table 1', { table_type: 'round_12', capacity: 12 })], t24);
+  assert.deepEqual(cale.unseat.map((s) => s.guest_id), ['g11'], 'exactly one unseated');
+  assert.deepEqual(cale.reseat, [{ guest_id: 'g10', table_id: 't1', was: 10, to: 4 }], 'exactly one moved, to the free chair');
+
+  // A guest with no chair named keeps their place first; a chair it lacks then takes what room is left.
+  const mixed = hallLayoutBack(HALL, [table('t1', 'Table 1', { table_type: 'round_12', capacity: 12 })], [
+    ...Array.from({ length: 8 }, (_, i) => seat(`n${i}`, 't1', i)),
+    seat('loose', 't1', null),
+    seat('far', 't1', 11),
+  ]);
+  assert.deepEqual(mixed.unseat, []);
+  assert.deepEqual(mixed.reseat, [{ guest_id: 'far', table_id: 't1', was: 11, to: 8 }]);
+  // Every chair of the ten taken: a chair it lacks has nowhere to go at that table — off, never to another table.
+  const full = hallLayoutBack(HALL, [table('t1', 'Table 1', { table_type: 'round_12', capacity: 12 })], Array.from({ length: 12 }, (_, i) => seat(`f${i}`, 't1', i)));
+  assert.deepEqual(full.unseat.map((s) => s.guest_id).sort(), ['f10', 'f11']);
+  assert.deepEqual(full.reseat, []);
+  // A table that keeps or gains chairs loses nobody, and moves nobody.
   const more = hallLayoutBack(HALL, [table('t1', 'Table 1', { table_type: 'round_8', capacity: 8 })], [seat('g-a', 't1', 7)]);
   assert.deepEqual(more.unseat, []);
+  assert.deepEqual(more.reseat, []);
 });
 
 /** The couple's floor before: their own 40 × 25 m room, a door of theirs, a stage of their own. */
@@ -222,6 +267,13 @@ test('5 · the Undo is a claim from the browser: every field is read again', () 
     seats: [{ guest_id: 'g1', table_id: 't1', seat_number: 2, locked: true, placed_by: null, placed_at: null }, { nope: true }],
     floor: { venue_width_m: '40', doors: null, published_at: '2026-01-01', stage_x: 5 },
     bars: ['b1', null],
+    reseat: [
+      { guest_id: 'g2', table_id: 't1', was: 10, to: 4 },
+      { guest_id: 'g3', table_id: 't1', was: -1, to: 4 },
+      { guest_id: '', table_id: 't1', was: 10, to: 4 },
+      { guest_id: 'g4', table_id: 't1', was: 10.5, to: 4 },
+      'g5',
+    ],
   });
   assert.ok(u);
   assert.equal(u!.tables.length, 1, 'an unknown kind or a missing id is dropped');
@@ -230,6 +282,8 @@ test('5 · the Undo is a claim from the browser: every field is read again', () 
   assert.deepEqual(u!.seats.map((s) => s.guest_id), ['g1']);
   assert.deepEqual(u!.floor, { venue_width_m: '40', doors: null }, 'only the hall’s columns, only strings or null');
   assert.deepEqual(u!.bars, ['b1']);
+  assert.deepEqual(u!.reseat, [{ guest_id: 'g2', table_id: 't1', was: 10, to: 4 }], 'a chair is a whole number from 0; an id is a string');
+  assert.deepEqual(parseLayoutBackUndo({})!.reseat, [], 'an Undo from before the reseat reads as none');
   assert.equal(parseLayoutBackUndo(null), null);
   assert.equal(parseLayoutBackUndo([]), null);
 });
@@ -239,6 +293,7 @@ test('6 · the Undo never takes what came since', () => {
     tables: [{ table_id: 't1', table_type: 'round_10', capacity: 10, x_pos: 70, y_pos: 70, rotation_deg: 0, removed_seats: [4] }],
     added: ['new3'],
     seats: [],
+    reseat: [],
     floor: {},
     bars: [],
   };
@@ -251,15 +306,40 @@ test('6 · the Undo never takes what came since', () => {
   assert.match(layoutUndoBlocked(undo, full, tables) ?? '', /a table would lose/, 'more people than the old table seats');
   assert.match(layoutUndoBlocked(undo, [], [table('t1', 'Table 1', { link_group_id: 'g9' }), table('new3', 'Table 3')]) ?? '', /joined or locked since/);
   assert.match(layoutUndoBlocked(undo, [], [table('t1', 'Table 1'), table('new3', 'Table 3', { locked: true })]) ?? '', /joined or locked since/);
+
+  // A guest the put back gave a free chair counts in the chair they go back to — even one the venue’s table had and
+  // the couple’s had taken away (chair 4 here): their own Undo is never refused by its own move.
+  const moved: LayoutBackUndo = { ...undo, reseat: [{ guest_id: 'g10', table_id: 't1', was: 9, to: 4 }] };
+  assert.equal(layoutUndoBlocked(moved, [seat('g10', 't1', 4)], tables), null, 'goes back to chair 9, which the table has');
+  assert.deepEqual(reseatsBack(moved.reseat, [seat('g10', 't1', 4)]), moved.reseat);
+  // Locked to the free chair since: a hand never moves a pinned guest — refused.
+  assert.match(layoutUndoBlocked(moved, [seat('g10', 't1', 4, { locked: true })], tables) ?? '', /locked to it since/);
+  // Moved since (another chair, another table, no seat): left where they are — and then counted where they now sit.
+  assert.deepEqual(reseatsBack(moved.reseat, [seat('g10', 't1', 5)]), []);
+  assert.deepEqual(reseatsBack(moved.reseat, []), []);
+  assert.match(layoutUndoBlocked(moved, [seat('g10', 't1', 4, { guest_id: 'other' })], tables) ?? '', /a table would lose/, 'someone else in chair 4 since');
+  // Their own chair taken since by someone else: they stay in the free chair.
+  assert.deepEqual(reseatsBack(moved.reseat, [seat('g10', 't1', 4), seat('x', 't1', 9)]), []);
 });
 
 test('7 · one line says what happened; the ask names who loses a seat', () => {
-  assert.equal(layoutBackWords('Grand Ballroom', { moved: 0, added: 0, kept: 2, unseated: 0, floor: false, told: null }), 'Your floor already has Grand Ballroom’s layout');
+  const none = { moved: 0, added: 0, kept: 0, reseated: 0, unseated: 0, bars: 0, floor: false, told: null };
+  assert.equal(layoutBackWords('Grand Ballroom', { ...none, kept: 2 }), 'Your floor already has Grand Ballroom’s layout');
   assert.equal(
-    layoutBackWords('Grand Ballroom', { moved: 2, added: 1, kept: 1, unseated: 3, floor: true, told: 'the venue’s doors replaced 1 door you drew' }),
-    'Grand Ballroom’s layout is back · 2 tables at the venue’s spot · 1 brought back · 1 of yours stays where it is · 3 guests lost a seat · the venue’s doors replaced 1 door you drew',
+    layoutBackWords('Grand Ballroom', { moved: 2, added: 1, kept: 1, reseated: 2, unseated: 3, bars: 0, floor: true, told: 'the venue’s doors replaced 1 door you drew' }),
+    'Grand Ballroom’s layout is back · 2 tables at the venue’s spot · 1 brought back · 1 of yours stays where it is · 2 guests moved to a free chair at the same table · 3 guests lost a seat · the venue’s doors replaced 1 door you drew',
   );
-  assert.equal(layoutBackWords('Hall A', { moved: 1, added: 0, kept: 2, unseated: 1, floor: false, told: null }), 'Hall A’s layout is back · 1 table at the venue’s spot · 2 of yours stay where they are · 1 guest lost a seat');
+  assert.equal(
+    layoutBackWords('Hall A', { ...none, moved: 1, kept: 2, reseated: 1, unseated: 1 }),
+    'Hall A’s layout is back · 1 table at the venue’s spot · 2 of yours stay where they are · 1 guest moved to a free chair at the same table · 1 guest lost a seat',
+  );
+  // Only the venue's built-in bar came back: that is a change (with its Undo), never "already has".
+  assert.equal(layoutBackWords('Grand Ballroom', { ...none, bars: 1 }), 'Grand Ballroom’s layout is back · 1 built-in bar added');
+  // A bar that could not be added is said even when nothing else changed.
+  assert.equal(
+    layoutBackWords('Grand Ballroom', { ...none, told: 'the venue’s built-in bar could not be added' }),
+    'Your floor already has Grand Ballroom’s layout · the venue’s built-in bar could not be added',
+  );
   assert.equal(layoutBackAskWords(1), '1 guest loses a seat — the venue’s table has fewer chairs:');
   assert.equal(layoutBackAskWords(3), '3 guests lose a seat — the venue’s tables have fewer chairs:');
 });
@@ -324,7 +404,15 @@ test('9 · the wiring: no new action, the lock first, nobody unseated unnamed, t
   assert.ok(lock > 0 && firstWrite > 0, 'the put back reads the lock and writes');
   assert.ok(pinned > lock && pinned < firstWrite, 'a locked seat refuses the put back before anything is written');
   assert.ok(ask > pinned && asked > ask && asked < firstWrite, 'anyone who would lose a seat unnamed is ASKED about — nothing written');
-  assert.match(fn, /const pinned = back\.unseat\.filter\(\(s\) => s\.locked \|\| lockedTables\.has\(s\.table_id\)\);/);
+  assert.match(
+    fn,
+    /const pinned = \[\.\.\.back\.unseat, \.\.\.back\.reseat\]\.filter\(\(s\) => lockedGuests\.has\(s\.guest_id\) \|\| lockedTables\.has\(s\.table_id\)\);/,
+    'a locked seat never comes off NOR changes chair',
+  );
+  const reseatWrite = fn.search(/\.update\(\{ seat_number: r\.to \}\)/);
+  assert.ok(reseatWrite > asked, 'a guest in a chair the venue’s table lacks takes the free one given — after the lock and the ask');
+  assert.match(fn, /reseat: back\.reseat,/, 'the Undo carries each reseat');
+  assert.match(fn, /bars: bars\.added\.length,/, 'the line counts the bars it added');
   assert.doesNotMatch(fn, /applyReconcileForEvent/, 'a guest named as losing a seat is not quietly seated elsewhere');
   assert.match(fn, /layoutBack: \{ done: \{ words, undo, at: back\.placed \} \}/);
 
@@ -333,7 +421,8 @@ test('9 · the wiring: no new action, the lock first, nobody unseated unnamed, t
   const undoWrite = undo.search(/\.from\('event_tables'\)\.(delete|update)\(|\.from\('event_seat_assignments'\)\.insert\(/);
   assert.ok(blocked > 0 && undoWrite > blocked, 'the Undo checks what came since before it writes');
   assert.match(undo, /if \(blocked\) \{\s*await refreshSeatingLock\(supabase, lockId\);\s*return \{ tableId: null, hallTables: 0, refused: blocked, told: null \};\s*\}/, 'a blocked Undo is said, and writes nothing');
-  assert.match(undo, /restorableSeats\(/, 'a seat goes back only where nobody sits now');
+  assert.match(undo, /restorableSeats\(undo\.seats\.filter\(\(r\) => standing\.has\(r\.table_id\)\), seatsAfter\)/, 'a seat goes back only where nobody sits now');
+  assert.match(undo, /const reseats = reseatsBack\(undo\.reseat, seatsNow\);[\s\S]*\.update\(\{ seat_number: r\.was \}\)/, 'each guest given a free chair goes back to their own');
   assert.match(undo, /const floor = floorFromBefore\(undo\.floor\);/, 'the floor goes back through the Save’s parsers');
 
   const page = read('app/dashboard/[eventId]/seating/page.tsx');
@@ -351,6 +440,11 @@ test('9 · the wiring: no new action, the lock first, nobody unseated unnamed, t
   assert.match(put, /if \('ask' in lb\) return setAskLayoutBack\(lb\.ask\);/, 'the names come back to a sheet, not a write');
   assert.match(put, /setFloorNote\(\{ text: lb\.done\.words, undo: undo \? \(\) => undoLayoutBack\(undo\) : null, lasting: true \}\);/, 'ONE lasting Undo');
   assert.match(put, /takeServerSpots\(lb\.done\.at\);/, 'an unsaved spot never hides the venue’s');
+  const undoEd = ed.slice(ed.indexOf('const undoLayoutBack = '), ed.indexOf('const buildDraft = '));
+  assert.ok(
+    undoEd.indexOf('if (!touchTakes()) return setFloorNote(') >= 0 && undoEd.indexOf('if (!touchTakes())') < undoEd.indexOf('setFloorNote(null);'),
+    'with the lock gone, the Undo is kept (and said) — never cleared before the lock is asked',
+  );
   const sheet = ed.slice(ed.indexOf('data-seat-layout-back-ask'), ed.indexOf('data-seat-layout-back-go'));
   assert.match(sheet, /\{layoutBackAskWords\(askLayoutBack\.length\)\} Undo puts every seat back\./);
   assert.match(sheet, /askLayoutBack\.map\(\(g\) => \(/, 'every name is listed');

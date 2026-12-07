@@ -49,7 +49,7 @@ test('the slow-reply email lands on the Shop ⚙ › Notifications, a fold that 
   const email = src('lib/vendor-email-triggers.ts');
   assert.doesNotMatch(email, /\/vendor-dashboard\/settings\/notifications/, 'a door to nowhere');
   assert.doesNotMatch(email, /\/vendor-dashboard\/settings#notifications/, 'the email still names Settings’ old Notifications fold');
-  assert.match(email, /\/vendor-dashboard\/profile#notifications/, 'the email no longer lands on the Shop ⚙ › Notifications');
+  assert.match(email, /\$\{routes\.vendorDashboard\.profile\(\)\}#notifications/, 'the email no longer lands on the Shop ⚙ › Notifications');
   // …and that address opens it: Shop › Details mounts the ⚙, the ⚙ opens on a hash naming one of its folds, and that fold
   // is the Notifications one, holding the push switch.
   assert.match(src('app/vendor-dashboard/profile/page.tsx'), /gearBody=\{shopGearBody\(/, 'Shop › Details does not hand its row the ⚙');

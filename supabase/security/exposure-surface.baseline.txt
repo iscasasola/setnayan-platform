@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8579
+# facts: 8600
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     682
-#   col       6216
-#   policy    1232
+#   tpriv     683
+#   col       6234
+#   policy    1235
 #   view      10
-#   func      435
+#   func      434
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -247,6 +247,7 @@ tpriv	public.feature_policy|anon	SIUD
 tpriv	public.feature_policy|authenticated	SIUD
 tpriv	public.feature_reviews|anon	SIUD
 tpriv	public.feature_reviews|authenticated	SIUD
+tpriv	public.first_run_steps|authenticated	SI
 tpriv	public.force_majeure_flags|anon	SIUD
 tpriv	public.force_majeure_flags|authenticated	SIUD
 tpriv	public.form_templates|authenticated	S
@@ -532,9 +533,9 @@ tpriv	public.vendor_bot_replies|anon	SIUD
 tpriv	public.vendor_bot_replies|authenticated	SIUD
 tpriv	public.vendor_branches|authenticated	SIUD
 tpriv	public.vendor_cake_makers|authenticated	S
-tpriv	public.vendor_calendar_blocks|anon	SIUD
-tpriv	public.vendor_calendar_blocks|authenticated	SIUD
-tpriv	public.vendor_calendar_day_states|authenticated	SIUD
+tpriv	public.vendor_calendar_blocks|anon	SD
+tpriv	public.vendor_calendar_blocks|authenticated	SD
+tpriv	public.vendor_calendar_day_states|authenticated	SD
 tpriv	public.vendor_change_orders|anon	SIUD
 tpriv	public.vendor_change_orders|authenticated	SIUD
 tpriv	public.vendor_client_invites|authenticated	S
@@ -1810,6 +1811,7 @@ col	public.event_floor_booths.id	anon=SIU authenticated=SIU
 col	public.event_floor_booths.label	anon=SIU authenticated=SIU
 col	public.event_floor_booths.length_m	anon=SIU authenticated=SIU
 col	public.event_floor_booths.offerings	anon=SIU authenticated=SIU
+col	public.event_floor_booths.shape	anon=SIU authenticated=SIU
 col	public.event_floor_booths.sort_order	anon=SIU authenticated=SIU
 col	public.event_floor_booths.updated_at	anon=SIU authenticated=SIU
 col	public.event_floor_booths.width_m	anon=SIU authenticated=SIU
@@ -1830,9 +1832,13 @@ col	public.event_floor_plan.cocktail_x	anon=- authenticated=SIU
 col	public.event_floor_plan.cocktail_y	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_h	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_height_m	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_raised	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_shape	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_w	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_x	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_y	anon=- authenticated=SIU
+col	public.event_floor_plan.doors	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_depth_m	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_kind	anon=- authenticated=SIU
@@ -1843,6 +1849,7 @@ col	public.event_floor_plan.event_id	anon=- authenticated=SIU
 col	public.event_floor_plan.ghost_booths_dismissed	anon=- authenticated=SIU
 col	public.event_floor_plan.ghost_booths_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.guest_seat_view	anon=- authenticated=SIU
+col	public.event_floor_plan.hall_sections	anon=- authenticated=SIU
 col	public.event_floor_plan.priority_order	anon=- authenticated=SIU
 col	public.event_floor_plan.published_at	anon=- authenticated=SIU
 col	public.event_floor_plan.role_seating	anon=- authenticated=SIU
@@ -1860,6 +1867,9 @@ col	public.event_floor_plan.stage_h	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_w	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_x	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_y	anon=- authenticated=SIU
+col	public.event_floor_plan.standing_tables	anon=- authenticated=SIU
+col	public.event_floor_plan.trusses	anon=- authenticated=SIU
+col	public.event_floor_plan.tunnels	anon=- authenticated=SIU
 col	public.event_floor_plan.updated_at	anon=- authenticated=SIU
 col	public.event_floor_plan.venue_length_m	anon=- authenticated=SIU
 col	public.event_floor_plan.venue_photo_visibility	anon=- authenticated=SIU
@@ -2869,6 +2879,12 @@ col	public.feature_reviews.public_id	anon=SIU authenticated=SIU
 col	public.feature_reviews.rating	anon=SIU authenticated=SIU
 col	public.feature_reviews.review_id	anon=SIU authenticated=SIU
 col	public.feature_reviews.updated_at	anon=SIU authenticated=SIU
+col	public.first_run_steps.detail	anon=- authenticated=SI
+col	public.first_run_steps.event_id	anon=- authenticated=SI
+col	public.first_run_steps.event_type	anon=- authenticated=SI
+col	public.first_run_steps.reached_at	anon=- authenticated=SI
+col	public.first_run_steps.step	anon=- authenticated=SI
+col	public.first_run_steps.user_id	anon=- authenticated=SI
 col	public.force_majeure_flags.admin_handler_user_id	anon=SIU authenticated=SIU
 col	public.force_majeure_flags.auto_resolve_at	anon=SIU authenticated=SIU
 col	public.force_majeure_flags.couple_user_id	anon=SIU authenticated=SIU
@@ -3765,6 +3781,7 @@ col	public.paparazzi_seats.valid_from	anon=SIU authenticated=SIU
 col	public.paparazzi_seats.valid_until	anon=SIU authenticated=SIU
 col	public.papic_challenge_library.capture_kind	anon=- authenticated=S
 col	public.papic_challenge_library.category	anon=- authenticated=S
+col	public.papic_challenge_library.clip_seconds	anon=- authenticated=S
 col	public.papic_challenge_library.event_types	anon=- authenticated=S
 col	public.papic_challenge_library.is_active	anon=- authenticated=S
 col	public.papic_challenge_library.library_id	anon=- authenticated=S
@@ -3863,6 +3880,7 @@ col	public.papic_missions.armed_at	anon=- authenticated=SIU
 col	public.papic_missions.armed_duration_minutes	anon=- authenticated=SIU
 col	public.papic_missions.board_slot	anon=- authenticated=SIU
 col	public.papic_missions.capture_kind	anon=- authenticated=SIU
+col	public.papic_missions.clip_seconds	anon=- authenticated=SIU
 col	public.papic_missions.closed_at	anon=- authenticated=SIU
 col	public.papic_missions.created_at	anon=- authenticated=SIU
 col	public.papic_missions.event_id	anon=- authenticated=SIU
@@ -3877,6 +3895,7 @@ col	public.papic_missions.removed_at	anon=- authenticated=SIU
 col	public.papic_missions.source	anon=- authenticated=SIU
 col	public.papic_missions.target_guest_id	anon=- authenticated=SIU
 col	public.papic_missions.target_role	anon=- authenticated=SIU
+col	public.papic_missions.title	anon=- authenticated=SIU
 col	public.papic_missions.updated_at	anon=- authenticated=SIU
 col	public.papic_missions.vendor_id	anon=- authenticated=SIU
 col	public.papic_one_tiers.is_active	anon=S authenticated=S
@@ -5357,22 +5376,22 @@ col	public.vendor_calendar_blocks.client_name	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.client_note	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.client_time	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.created_at	anon=SIU authenticated=SIU
-col	public.vendor_calendar_blocks.created_by	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.created_by	anon=S authenticated=S
 col	public.vendor_calendar_blocks.day_part	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.is_private	anon=SIU authenticated=SIU
-col	public.vendor_calendar_blocks.made_offline	anon=SIU authenticated=SIU
-col	public.vendor_calendar_blocks.offline_code_id	anon=SIU authenticated=SIU
-col	public.vendor_calendar_blocks.offline_item_id	anon=SIU authenticated=SIU
-col	public.vendor_calendar_blocks.phone_time	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.made_offline	anon=S authenticated=S
+col	public.vendor_calendar_blocks.offline_code_id	anon=S authenticated=S
+col	public.vendor_calendar_blocks.offline_item_id	anon=S authenticated=S
+col	public.vendor_calendar_blocks.phone_time	anon=S authenticated=S
 col	public.vendor_calendar_blocks.pool_id	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.repeat_rule	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.repeat_until	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.service_id	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.setnayan_booking_id	anon=SIU authenticated=SIU
 col	public.vendor_calendar_blocks.updated_at	anon=SIU authenticated=SIU
-col	public.vendor_calendar_blocks.updated_by	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.updated_by	anon=S authenticated=S
 col	public.vendor_calendar_blocks.vendor_profile_id	anon=SIU authenticated=SIU
-col	public.vendor_calendar_blocks.version	anon=SIU authenticated=SIU
+col	public.vendor_calendar_blocks.version	anon=S authenticated=S
 col	public.vendor_calendar_day_states.created_at	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.day_state	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.day_state_id	anon=- authenticated=SIU
@@ -5380,9 +5399,9 @@ col	public.vendor_calendar_day_states.note	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.pool_id	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.state_date	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.updated_at	anon=- authenticated=SIU
-col	public.vendor_calendar_day_states.updated_by	anon=- authenticated=SIU
+col	public.vendor_calendar_day_states.updated_by	anon=- authenticated=S
 col	public.vendor_calendar_day_states.vendor_profile_id	anon=- authenticated=SIU
-col	public.vendor_calendar_day_states.version	anon=- authenticated=SIU
+col	public.vendor_calendar_day_states.version	anon=- authenticated=S
 col	public.vendor_change_orders.acknowledged_at	anon=SIU authenticated=SIU
 col	public.vendor_change_orders.acknowledged_by_user_id	anon=SIU authenticated=SIU
 col	public.vendor_change_orders.change_order_id	anon=SIU authenticated=SIU
@@ -7387,6 +7406,9 @@ policy	public.feature_reviews|feature_reviews_couple_delete	mode=PERMISSIVE cmd=
 policy	public.feature_reviews|feature_reviews_couple_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((couple_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)))
 policy	public.feature_reviews|feature_reviews_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(couple_user_id = ( SELECT auth.uid() AS uid)) check=((couple_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)))
 policy	public.feature_reviews|feature_reviews_public_read	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=true check=NULL
+policy	public.first_run_steps|first_run_steps_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
+policy	public.first_run_steps|first_run_steps_own_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((user_id = ( SELECT auth.uid() AS uid)) AND ((event_id IS NULL) OR (event_id IN ( SELECT current_event_ids() AS current_event_ids))))
+policy	public.first_run_steps|first_run_steps_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.force_majeure_flags|force_majeure_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.force_majeure_flags|force_majeure_couple_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (couple_user_id = ( SELECT auth.uid() AS uid)))
 policy	public.force_majeure_flags|force_majeure_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
@@ -8569,7 +8591,6 @@ func	public.vendor_review_coverage(p_vendor_profile_id uuid, p_since timestamp w
 func	public.vendor_review_monthly(p_vendor_profile_id uuid, p_months integer)	secdef=yes exec=anon,authenticated search_path=public
 func	public.vendor_set_booth_poster(p_event_id uuid, p_poster_ref text)	secdef=yes exec=anon,authenticated search_path=public
 func	public.vendor_set_booth_studio_content(p_event_id uuid, p_content jsonb)	secdef=yes exec=anon,authenticated search_path=public
-func	public.vendor_set_cocktail_area(p_event_id uuid, p_x numeric, p_y numeric, p_w numeric, p_h numeric, p_label text)	secdef=yes exec=anon,authenticated search_path=public
 func	public.vendor_set_form_lock(p_kind text, p_event_id uuid, p_ref uuid, p_locked boolean)	secdef=yes exec=authenticated search_path=public
 func	public.vendor_set_proposal_lock(p_proposal_id uuid, p_lock text, p_locked boolean)	secdef=yes exec=authenticated search_path=public
 func	public.vendor_source_attribution(p_vendor_profile_id uuid, p_since timestamp with time zone, p_service_id uuid)	secdef=yes exec=anon,authenticated search_path=public

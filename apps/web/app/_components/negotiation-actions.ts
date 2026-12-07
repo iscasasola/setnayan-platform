@@ -50,6 +50,7 @@ import { askRefusal, LOCK_REFUSAL_WORDS } from '@/lib/supplier-locks';
 import { acceptClaimChangeQuote } from '@/lib/supplier-purchase-change.server';
 import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
+import { routes } from '@/lib/routes';
 
 function str(v: FormDataEntryValue | null, max: number): string | null {
   if (typeof v !== 'string') return null;
@@ -236,7 +237,7 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
           type: 'schedule_suggestion',
           title: `Meeting requested: ${label}`,
           body: 'Open the chat to accept, propose a new time, or decline.',
-          relatedUrl: `/dashboard/${thread.event_id}/messages/${thread.thread_id}`,
+          relatedUrl: routes.dashboard.messages.detail(thread.event_id, thread.thread_id),
         });
       }
     }
@@ -359,7 +360,7 @@ async function notifyChangeCounterparty(
           type: 'schedule_suggestion',
           title: `Supplier ${verb}: ${title.slice(0, 60)}`,
           body: 'Open the chat to respond.',
-          relatedUrl: `/dashboard/${thread.event_id}/messages/${thread.thread_id}`,
+          relatedUrl: routes.dashboard.messages.detail(thread.event_id, thread.thread_id),
         });
       }
     }
@@ -953,7 +954,7 @@ export async function lockDeal(formData: FormData): Promise<void> {
             type: 'lock_request_received',
             title: `${who} ${agree(who, 'wants', 'want')} to book you`,
             body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking at the price you agreed. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
-            relatedUrl: '/vendor-dashboard',
+            relatedUrl: routes.vendorDashboard.index(),
             eventId: ctx.thread.event_id,
           });
         }

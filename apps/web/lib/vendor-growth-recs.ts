@@ -1,3 +1,4 @@
+import { routes } from '@/lib/routes';
 /**
  * Vendor "Grow your business" recommendations — pure, deterministic builder for
  * the My Performance page (prototype "🚀 Grow your business · highest impact
@@ -132,7 +133,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'high',
       impactLabel: IMPACT_LABEL.high,
       ctaLabel: 'Open messages',
-      ctaHref: '/vendor-dashboard/messages',
+      ctaHref: routes.vendorDashboard.messages.index(),
       weight,
     });
   }
@@ -151,7 +152,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       ctaLabel: 'Add photos',
       // Straight to Your collections › Add photos (step 5, 2026-10-14) — the
       // gallery editors' home, opened by its anchor.
-      ctaHref: '/vendor-dashboard/collections#gallery-media',
+      ctaHref: `${routes.vendorDashboard.collections()}#gallery-media`,
       weight: !hasStats ? 60 : 100 - completeness,
     });
   }
@@ -169,7 +170,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'medium',
       impactLabel: IMPACT_LABEL.medium,
       ctaLabel: 'See reviews',
-      ctaHref: '/vendor-dashboard/website#reviews',
+      ctaHref: `${routes.vendorDashboard.website()}#reviews`,
       weight: (5 - Math.min(reviewCount, 5)) * 8 + 10,
     });
   }
@@ -191,7 +192,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'medium',
       impactLabel: IMPACT_LABEL.medium,
       ctaLabel: 'Open partnerships',
-      ctaHref: '/vendor-dashboard/partnerships',
+      ctaHref: routes.vendorDashboard.partnerships(),
       weight: (3 - Math.min(partnerships, 3)) * 9 + 12,
     });
   }
@@ -236,7 +237,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'medium',
       impactLabel: IMPACT_LABEL.medium,
       ctaLabel: 'Add a team',
-      ctaHref: '/vendor-dashboard/team',
+      ctaHref: routes.vendorDashboard.team(),
       weight: 20 + Math.min(opts.lostDates.full, 10) * 3,
     });
   }
@@ -250,7 +251,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impactLabel: IMPACT_LABEL.high,
       ctaLabel: 'Run an offer',
       // 🏷 The Offer Maker (Build 6 Lane D), a new offer on this card — never a discount typed into the card itself.
-      ctaHref: `/vendor-dashboard/shop?maker=offers&new=card&card=${encodeURIComponent(opts.quietCard.serviceId)}`,
+      ctaHref: `${routes.vendorDashboard.shop.index()}?maker=offers&new=card&card=${encodeURIComponent(opts.quietCard.serviceId)}`,
       weight: 45,
     });
   }
@@ -265,7 +266,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'high',
       impactLabel: IMPACT_LABEL.high,
       ctaLabel: 'Run an offer',
-      ctaHref: `/vendor-dashboard/shop?maker=offers&new=season&from=${m.lastDay.slice(0, 8)}01&to=${m.lastDay}`,
+      ctaHref: `${routes.vendorDashboard.shop.index()}?maker=offers&new=season&from=${m.lastDay.slice(0, 8)}01&to=${m.lastDay}`,
       weight: 42,
     });
   }
@@ -278,7 +279,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'high',
       impactLabel: IMPACT_LABEL.high,
       ctaLabel: 'Send a new quotation',
-      ctaHref: '/vendor-dashboard/customers',
+      ctaHref: routes.vendorDashboard.customers(),
       weight: 38 + Math.min(opts.expiredQuotes, 10) * 3,
     });
   }

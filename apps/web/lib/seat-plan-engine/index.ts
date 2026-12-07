@@ -16,6 +16,7 @@
  *              built on PR #8057; it lands here as `rows.ts` (ADAPTER.md § 7), never as a second copy elsewhere
  *   floors     one floor plan on many floors, each numbering its own rooms; copy a floor; make one different
  *   validate   one check for both sides; overlaps go through the couple's placement oracle
+ *   venue-parts the six Room-step parts (5 Dec): sections · doors · standing tables · round shapes · tunnels · truss
  *   occupants  who fills a seat — guests (event) or bookings (supplier) — and nothing else
  *
  * Every file is pure (no React, no Supabase) and runs nothing on import, so the couple editor's chunk keeps only
@@ -28,3 +29,5 @@ export * from './validate';
 export * from './occupants';
 export * from './rows';
 export * from './sets';
+export * from './venue-parts';
+export * from './turn-to-fit';

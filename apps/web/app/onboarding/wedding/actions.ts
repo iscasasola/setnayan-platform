@@ -72,6 +72,7 @@ import {
   venueSettingForReceptionPicks,
 } from '@/lib/reception-pick-to-venue-setting';
 import { reportToMeta } from '@/lib/meta-conversions.server';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 /**
  * commitOnboardingWedding — the single lazy DB commit for the /onboarding/wedding
@@ -707,6 +708,8 @@ export async function commitOnboardingWedding(
   }
   // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
   await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
+  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
+  recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: 'wedding' });
 
   // Record the signing user as the event's first HOST with the role they picked on
   // screen 2 (owner 2026-06-05 · G1) — previously DROPPED (only member_type='couple'

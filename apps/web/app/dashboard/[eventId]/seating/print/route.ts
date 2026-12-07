@@ -3,14 +3,19 @@ import { renderStyledUrlQrPng, renderStyledUrlQrSvg } from '@/lib/qr';
 import { QR_LOOK_COLUMNS, resolveEventQrLook } from '@/lib/qr-look.server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { guestListUnreadResponse } from '@/lib/guest-list-unread-response';
-import { fetchGuestsByEventMeasured, guestPrintName } from '@/lib/guests';
+import { guestListNotGivenResponse, guestListUnreadResponse } from '@/lib/guest-list-unread-response';
+import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { fetchEventViewer } from '@/lib/event-viewer.server';
+import { fetchGuestsByEventMeasured, guestPrintName, type GuestRow } from '@/lib/guests';
 import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
 import { fetchAssignments, fetchTables } from '@/lib/seating';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { readTableNameGroups, shownNamesFrom } from '@/lib/table-auto-name.server';
 import { publicEventUrl, resolveEventOwnerSlug } from '@/lib/public-event-url';
-import { layoutSeatingPack, seatingSignLine, type SeatingPackUnit } from '@/lib/print-seating-pack';
+import { layoutSeatingPack, parseSeatingFold, seatingSignLine, type SeatingPackTheme, type SeatingPackUnit } from '@/lib/print-seating-pack';
+import { seatingPackTier } from '@/lib/seating-pack-tier.server';
+import { isVipTable } from '@/lib/seating';
+import { parsePrintDetails, spotLayersFor } from '@/lib/print-pieces';
 import {
   azEntries,
   chartFileStem,
@@ -35,9 +40,7 @@ import type { PrintImages } from '@/lib/print-layout';
 import { formatCount } from '@/lib/format-number';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PAPER_HOW, previewPage, printPaperHeader } from '@/lib/print-paper';
-import { printOwnsPro } from '@/lib/print-set.server';
-import { isStoreShellRequest } from '@/lib/request-platform';
-import { allInOneRefusal } from '@/lib/studio-prints-six';
+import { loadPrintSet, printThemeFor } from '@/lib/print-set.server';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuestRows } from '@/lib/print-picked-guests';
 
 export const dynamic = 'force-dynamic';
@@ -84,16 +87,19 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // to sit here named the wrong audience. `events_moderator_read` admits every
   // accepted delegate, so a helper reaches this route; what they get back from
   // the guest read depends on whether the couple granted them the guest list,
-  // and a refusal arrives as zero rows with no error. A delegate holding the
-  // seat plan alone therefore downloads a complete-looking, empty document.
-  // Left as it is deliberately: refusing on `guest_list` would also strip the
-  // floor plan and the table signs from somebody the couple DID give the seat
-  // plan to, and that widening is not what the owner ruled on.
+  // and a refusal arrives as zero rows with no error.
+  // 🙈 So the route ASKS (`guestNamesWithheld` — the Seat plan page's own
+  // question, lib/guest-names-not-given.ts) and a helper holding the seat plan
+  // alone gets the signs, the directory and the chart WITHOUT names and with
+  // one line saying why — never a complete-looking, empty document. Refusing
+  // would strip the table signs from somebody the couple DID give the seat plan
+  // to; only a file that is nothing but names (one guest's card, a pick of
+  // cards) is not made, and its answer says why.
   const { data: event } = await supabase
     .from('events')
     // + the QR look's columns: every code on the pack (table signs, place
     // cards) wears the event's look — lib/qr-look.ts.
-    .select(`display_name, slug, event_date, event_type, ${QR_LOOK_COLUMNS}`)
+    .select(`display_name, slug, event_date, event_type, invite_theme, print_details, ${QR_LOOK_COLUMNS}`)
     .eq('event_id', eventId)
     .maybeSingle();
   if (!event) return new NextResponse('Event not found', { status: 404 });
@@ -107,19 +113,22 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   const chart = parseChartLayout(params.get('chart'));
   if (chart) {
     const size = parseChartSize(params.get('size'));
-    const [cTablesRead, cAssignments, cGuestsRead, cNoSeat, cNameGroups] = await Promise.all([
+    const [cTablesRead, cAssignments, cGuestsRead, cNoSeat, cNameGroups, cViewer] = await Promise.all([
       fetchTables(supabase, eventId),
       fetchAssignments(supabase, eventId),
       fetchGuestsByEventMeasured(supabase, eventId),
       readNoSeatGuestIds(supabase, eventId),
       readTableNameGroups(supabase, eventId),
+      fetchEventViewer(supabase, eventId, user.id),
     ]);
     // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     const cTables = withDisplayNames(cTablesRead, shownNamesFrom(cNameGroups, cTablesRead, cAssignments));
     // 🔌 A refused guest read is never an entrance chart of nobody (audit #14).
     if (!cGuestsRead.measured) return guestListUnreadResponse();
+    // 🙈 A helper the host did not give the guest list: the sheet prints, says why it has no names, and holds none.
+    const cWithheld = guestNamesWithheld(cViewer);
     // 🪑 The seat plan's own list (A2-E4): an "after party only" guest is never counted as "no seat yet".
-    const cGuests = cNoSeat && cNoSeat.size > 0 ? cGuestsRead.rows.filter((g) => !cNoSeat.has(g.guest_id)) : cGuestsRead.rows;
+    const cGuests: GuestRow[] = cWithheld ? [] : cNoSeat && cNoSeat.size > 0 ? cGuestsRead.rows.filter((g) => !cNoSeat.has(g.guest_id)) : cGuestsRead.rows;
     const cUnits = seatingUnits(cTables, cAssignments, cGuests);
     const untitledChart = ((event as { event_type?: string | null }).event_type ?? 'wedding') === 'wedding' ? 'Our Wedding' : 'Our Event';
     const coupleName = event.monogram_text || event.display_name || untitledChart;
@@ -130,6 +139,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       size,
       units: chartUnits(cUnits),
       entries: azEntries(cUnits, cGuests),
+      namesWithheld: cWithheld,
     });
     if (params.get('format') === 'preview') {
       // A picture, not the vector: a full chart's SVG is ~5 MB of letter outlines.
@@ -146,7 +156,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
             pages: 1,
             page: 1,
             how: PAPER_HOW.chart(names, unseated),
-            empty: cTables.length === 0 ? 'tables' : names === 0 ? 'seated' : null,
+            // 🙈 Nobody is "not seated yet" for a printer who was not given the names.
+            empty: cTables.length === 0 ? 'tables' : names === 0 && !cWithheld ? 'seated' : null,
             fits: result.ok,
             suggest: result.ok ? null : result.suggest,
             tooFull: result.ok ? null : entranceChartTooBigWords(result.seated, size, result.suggest),
@@ -164,7 +175,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const bytes = await renderPrintPdf([result.doc], {}, {
       mode: 'plain',
       title: `${coupleName} — seating chart`,
-      subject: `${chartSizeSpec(size).label} · ${result.seated} seated`,
+      // 🙈 The file's own Subject never records a count of nobody either.
+      subject: `${chartSizeSpec(size).label} · ${cWithheld ? GUEST_NAMES_NOT_GIVEN : `${result.seated} seated`}`,
     });
     /* 📤 Streamed — the same bytes, no Content-Length (`lib/stream-file.ts`). */
     return new NextResponse(bytesStream(bytes), {
@@ -180,17 +192,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // look is resolved with the admin client AFTER the member read above.
   const look = await resolveEventQrLook(createAdminClient(), eventId, event);
 
-  const [tablesRead, assignments, guestsRead, nameGroups] = await Promise.all([
+  const [tablesRead, assignments, guestsRead, nameGroups, viewer] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     fetchGuestsByEventMeasured(supabase, eventId),
     readTableNameGroups(supabase, eventId),
+    fetchEventViewer(supabase, eventId, user.id),
   ]);
   // 🪑 The signs, escort and place cards print the name each table SHOWS (`tableDisplayNames`, lib/table-auto-name.ts).
   const tables = withDisplayNames(tablesRead, shownNamesFrom(nameGroups, tablesRead, assignments));
   // 🔌 A refused guest read is never a print pack of nobody (audit #14).
   if (!guestsRead.measured) return guestListUnreadResponse();
-  const guests = guestsRead.rows;
+  // 🙈 A helper the host did not give the guest list: every part below prints WITHOUT names and says why
+  // (`GUEST_NAMES_NOT_GIVEN`) — no "0 seated", no "— no one seated —", no place cards.
+  const withheld = guestNamesWithheld(viewer);
+  const guests: GuestRow[] = withheld ? [] : guestsRead.rows;
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app';
   // Nested /u/ under the cutover flag, bare root otherwise (self-noops OFF).
@@ -241,18 +257,28 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     if (!pickedParam.ok) return new NextResponse(pickedParam.why, { status: 400 });
     const picked = pickedParam.ids;
     if (picked && oneGuest !== null) return new NextResponse('Pick one guest or several — not both.', { status: 400 });
-    /* 🗂 …and the whole pack — the directory, every sign and every place card in one file — is Event Pro (owner 2026-10-17,
-       "ALL GUESTS ◆"; `isAllInOnePrint('seating-pack')`): refused before anything is drawn. Its on-screen picture stays free. */
-    if (format === 'pdf' && oneGuest === null) {
-      const [ownsPro, storeShell] = await Promise.all([printOwnsPro(eventId), isStoreShellRequest()]);
-      if (!ownsPro) return new NextResponse(storeShell ? 'Not available here.' : allInOneRefusal('seating-pack'), { status: 403 });
-    }
+    // 🙈 A place card IS a guest's name: for a helper not given the guest list there is nothing to make — said, never
+    // "that guest has no seat yet".
+    if (withheld && (picked || oneGuest !== null)) return guestListNotGivenResponse();
+    /* 🗂 …and the whole pack — the directory, every sign and every place card in one file — is FREE IN PLAIN (owner 5 Dec 2026,
+       DECISION_LOG "EVERY PLACE CARD IN ONE FILE IS FREE IN PLAIN"; it was Event Pro from 2026-10-17, "ALL GUESTS ◆"). What a
+       plan buys is the pack's look (`seatingPackTier` below), never the download. */
     if (picked && !pickGuestRows(seatedGuestsOf(units), picked).ok) return new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 });
     const cardsOnly = oneGuest !== null || picked !== null;
+    /* 🏕 FOLD ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND"): the address's own `fold=` (Studio › Prints' picture and Download carry
+       the pick), else the event's remembered pick (`print_details.seating_fold`), else Flat. */
+    const fold = params.get('fold') !== null ? parseSeatingFold(params.get('fold')) : (parsePrintDetails((event as { print_details?: unknown }).print_details).seatingFold ?? 'flat');
+    /* 🎨 PLAIN IS FREE · THEMED IS PLUS, PRO AND ULTRA · NO SETNAYAN IS ULTRA ONLY (owner 5 Dec 2026) — `seatingPackTier`. In a
+       theme the pack wears the event's own print look and picture (`loadPrintSet`, the set's ONE door). */
+    const tier = await seatingPackTier(eventId, printThemeFor({ invite_theme: (event as { invite_theme?: string | null }).invite_theme ?? null }));
+    const set = tier.themed ? await loadPrintSet(eventId, { mode: format === 'pdf' ? 'print' : 'screen' }) : null;
+    const theme: SeatingPackTheme | null = set && set.theme !== 'house' ? { look: set.look, data: set.data, mode: format === 'pdf' ? 'print' : 'screen', foil: spotLayersFor(set.theme).foil } : null;
     const packUnits: SeatingPackUnit[] = units.map((u) => ({
       label: u.label,
       joined: u.members.length,
       qrRef: `t-${u.key}`,
+      // 👑 The table's own Kind picks the style (no new switch): a VIP table, and its guests' place cards, print premium.
+      premium: u.members.some(isVipTable),
       guests: u.guests
         .filter((g) => oneGuest === null || g.guest_id === oneGuest)
         .filter((g) => picked === null || picked.has(g.guest_id.toLowerCase()))
@@ -261,21 +287,23 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     if (oneGuest !== null && !packUnits.some((u) => u.guests.length > 0)) {
       return new NextResponse('That guest has no seat yet — a place card prints once a guest is seated in your seat plan.', { status: 404 });
     }
-    const docs = layoutSeatingPack({ coupleName: coupleNameEarly, dateLabel: dateLabelEarly, units: packUnits, signLine: signSub, cardsOnly });
+    const docs = layoutSeatingPack({ coupleName: coupleNameEarly, dateLabel: dateLabelEarly, units: packUnits, signLine: signSub, namesWithheld: withheld, fold, theme, brand: tier.brand, cardsOnly });
+    /* The theme's picture and the couple's logo, when the pack is themed — the QR codes are added below, for the file. */
+    const previewImages: PrintImages = theme && set ? { still: set.images.still, mark: set.images.mark } : {};
     if (format === 'preview') {
       /* 📄 `?page=N` — the preview sheet's page N (Studio › Prints, owner 2026-10-14); its paper in `x-print-paper`. */
       const page = previewPage(params, docs.length);
       const cards = packUnits.reduce((a, u) => a + u.guests.length, 0);
-      return new NextResponse(renderPrintSvg(docs[page - 1]!, {}), {
+      return new NextResponse(renderPrintSvg(docs[page - 1]!, previewImages), {
         status: 200,
         headers: {
           'Content-Type': 'image/svg+xml; charset=utf-8',
           'Cache-Control': 'private, max-age=60',
-          ...printPaperHeader({ pages: docs.length, page, how: PAPER_HOW.seatingPack(docs.length, units.length, cards), empty: units.length === 0 ? 'tables' : null }),
+          ...printPaperHeader({ pages: docs.length, page, how: PAPER_HOW.seatingPack(docs.length, units.length, cards, fold), empty: units.length === 0 ? 'tables' : null }),
         },
       });
     }
-    const images: PrintImages = {};
+    const images: PrintImages = { ...previewImages };
     const png = async (text: string) => new Uint8Array(await renderStyledUrlQrPng(text, look, 600));
     if (!cardsOnly) for (const u of units) images[`t-${u.key}`] = { bytes: await png(`${site}?t=${u.lead.public_id}`), mime: 'image/png' };
     for (const pu of packUnits) {
@@ -327,7 +355,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
         .join(', ');
       return `<tr><td class="dir-t">${esc(u.label)}${
         u.members.length > 1 ? ` <span class="muted">(${u.members.length} tables joined)</span>` : ''
-      }</td><td class="dir-n">${names || '<span class="muted">— no one seated —</span>'}</td></tr>`;
+      }</td><td class="dir-n">${withheld ? `<span class="muted">${esc(NAMES_NOT_SHOWN_CELL)}</span>` : names || '<span class="muted">— no one seated —</span>'}</td></tr>`;
     })
     .join('');
 
@@ -340,9 +368,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
           <h1 class="sign-label">${esc(u.label)}</h1>
           <img class="sign-qr" src="${tableQr.get(u.key)}" alt="QR for ${esc(u.label)}" />
           <p class="sign-sub">${esc(signSub)}</p>
-          <p class="sign-foot">${unitGuests(u).length} seated${
-            dateStr ? ` · ${esc(dateStr)}` : ''
-          }</p>
+          <p class="sign-foot">${[withheld ? null : `${unitGuests(u).length} seated`, dateStr ? esc(dateStr) : null].filter(Boolean).join(' · ')}</p>
         </div>
       </section>`,
     )
@@ -416,7 +442,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
 </head><body>
   <div class="toolbar">
     <a href="/dashboard/${esc(eventId)}/seating">← Back to seating</a>
-    <span class="hint">One table sign per page · place cards at the end</span>
+    <span class="hint">${withheld ? 'One table sign per page' : 'One table sign per page · place cards at the end'}</span>
     <a href="/dashboard/${esc(eventId)}/seating/chart">Entrance seating chart</a>
     <button type="button" onclick="window.print()">Print / Save as PDF</button>
   </div>
@@ -424,8 +450,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     <section class="sheet cover">
       <h1>${esc(coupleName)}</h1>
       <p class="sub">${dateStr ? esc(dateStr) + ' · ' : ''}Seating pack</p>
-      <p class="stat">${formatCount(units.length)} ${units.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeated)} seated ${
-        totalSeated === 1 ? 'guest' : 'guests'
+      <p class="stat">${formatCount(units.length)} ${units.length === 1 ? 'table' : 'tables'} · ${
+        withheld ? `<span data-names-not-given="">${esc(GUEST_NAMES_NOT_GIVEN)}</span>` : `${formatCount(totalSeated)} seated ${totalSeated === 1 ? 'guest' : 'guests'}`
       }</p>
       <table><tbody>${directoryRows || '<tr><td class="muted">No tables yet.</td></tr>'}</tbody></table>
     </section>

@@ -1,5 +1,6 @@
 import 'server-only';
-import { shownTableRows } from '@/lib/table-auto-name.server';
+import { readTableNameGroups, shownNamesFrom, shownTableRows } from '@/lib/table-auto-name.server';
+import { withDisplayNames } from '@/lib/table-auto-name';
 
 import { eventSetnayanMark } from '@/lib/setnayan-mark-by-plan.server';
 import { printBrandForMark } from '@/lib/setnayan-mark-by-plan';
@@ -44,7 +45,7 @@ import { overlayHubDraftEvent, type HubDraftEvents } from '@/lib/hub-draft';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { GROUP_CATEGORY_LABELS, SIDE_LABELS, fetchGuestsByEventMeasured, guestPrintName, guestRoleLabel, type GuestGroupCategory, type GuestRole, type GuestSide } from '@/lib/guests';
 import { createClient } from '@/lib/supabase/server';
-import { fetchAssignments, fetchTables } from '@/lib/seating';
+import { fetchAssignments, fetchTables, isVipTable } from '@/lib/seating';
 import { seatedGuestsOf, seatingUnits } from '@/lib/print-entrance-chart';
 import { pickGuestRows } from '@/lib/print-picked-guests';
 import type { RoleNames } from '@/lib/role-names';
@@ -1125,6 +1126,18 @@ export async function loadSeatedGuestNames(
     group: g.group_category ? (GROUP_CATEGORY_LABELS[g.group_category as GuestGroupCategory] ?? null) : null,
     role: null,
   }));
+}
+
+/**
+ * 👑 THE TABLES THAT PRINT PREMIUM (owner 5 Dec 2026, "VIP TABLES PRINT PREMIUM") — the seating pack's own units
+ * (`seatingUnits`, under the name each table SHOWS, `tableDisplayNames`) whose Kind is VIP (`isVipTable`): the Prints row's VIP
+ * line. A failed read rejects (the page says "Couldn't read your tables", never "none").
+ */
+export async function loadVipTableLabels(eventId: string): Promise<string[]> {
+  const supabase = await createClient();
+  const [tablesRead, assignments, nameGroups] = await Promise.all([fetchTables(supabase, eventId), fetchAssignments(supabase, eventId), readTableNameGroups(supabase, eventId)]);
+  const tables = withDisplayNames(tablesRead, shownNamesFrom(nameGroups, tablesRead, assignments));
+  return seatingUnits(tables, assignments, []).filter((u) => u.members.some(isVipTable)).map((u) => u.label);
 }
 
 /**

@@ -8,7 +8,7 @@ import { stripComments } from './strip-comments';
 import { join } from 'node:path';
 import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
-import { askAwareLineOf, askWords, bookedRowWords, buildMyList, listLineOf, listWaitsWords, LIST_WORDS } from './my-list';
+import { askAwareLineOf, askWords, bookedRowWords, buildMyList, listLineOf, listWaitsWords, LIST_WORDS, TO_PAY_UNREAD } from './my-list';
 import { askLine, coupleAskEndedLine } from './booking-ask-words';
 
 const v = (id: string, extra: Partial<ShortlistVendor> = {}): ShortlistVendor =>
@@ -142,8 +142,12 @@ test('the facts line counts what waits; nothing waiting says nothing', () => {
     payHrefByVendorId: { e: '/pay/e' },
     starredVendorIds: new Set(),
   });
-  assert.equal(listWaitsWords(view), '2 quotes in · 1 to pay');
-  assert.equal(listWaitsWords({ groups: [] }), null);
+  // 🔢 "To pay" is the money reader's figure (owner 6 Dec 2026), never a count of rows.
+  assert.equal(listWaitsWords(view, { paid: 0, owing: 45000 }), '2 quotes in · ₱45,000 to pay');
+  assert.equal(listWaitsWords(view, { paid: 45000, owing: 0 }), '2 quotes in');
+  assert.equal(listWaitsWords(view, 'hidden'), '2 quotes in', 'not shared: absent');
+  assert.equal(listWaitsWords(view, null), `2 quotes in · ${TO_PAY_UNREAD}`, 'a failed read is said, never ₱0');
+  assert.equal(listWaitsWords({ groups: [] }, { paid: 0, owing: 0 }), null);
   assert.equal(bookedRowWords([{ name: 'Casa Verde' }, { name: 'Hain Catering' }, { name: 'Kuya Mike' }]), '3 · Casa Verde, Hain Catering…');
 });
 

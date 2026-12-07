@@ -26,6 +26,7 @@
  * `{makerView ? (` body switched off → 6 red · the 2D face's `tapFace` removed → 7 red · the list's `onOpenGuest={tapFace}` removed → 7 red · Not walking counted over an unread
  * tray → 7 red · Preview enabled before it ships → 8 red · an unread tile drawn as 0 → 8 red.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -133,9 +134,8 @@ test('2 · the old Maker address lands on the Guests view — before anything is
 
 test('3 · the old pages forward to their Guests view — by the address alone', async () => {
   assert.deepEqual(SEAT_PAGES_MOVED_TO_SEATS, { seating: null, plan3d: '3d', 'studio/indoor-blueprint': 'map' });
-  // /plan3d — run it.
-  const { default: Plan3d } = await import('../app/dashboard/[eventId]/plan3d/page');
-  assert.equal(await landsOn(() => Plan3d({ params: Promise.resolve({ eventId: EID }) })), guestsViewHref(EID, 'seats', { seat: '3d' }));
+  // /plan3d — a row of the middleware list since 6 Dec 2026 (B4): ask the list.
+  assert.equal(legacyRedirectTarget(`/dashboard/${EID}/plan3d`), guestsViewHref(EID, 'seats', { seat: '3d' }));
   // /seating — run it, with and without its List view: it leaves before it asks who is signed in.
   const { default: Seating } = await import('../app/dashboard/[eventId]/seating/page');
   assert.equal(await landsOn(() => Seating({ params: Promise.resolve({ eventId: EID }), searchParams: Promise.resolve({}) })), `${GUESTS}?gview=seats`);

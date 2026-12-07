@@ -56,7 +56,8 @@ test('2 · Both with a 3D room: the switch over the map, and no link off the pag
   assert.match(seat, /if \(growsInPlace\(p\)\) return null;/, 'the old link off the page is back beside the switch');
   assert.match(seat, /if \(!parts\.map && p\.venueHref\) return <WalkMain/, '3D walk lost its big door');
   const page = read('app/[slug]/find-seat/page.tsx');
-  assert.match(page, /roomShape = roomShapeOf\(/);
+  assert.match(page, /\{ tables, entrance, roomShape, seatView, booths \} = await loadYourSeatPicture\(/);
+  assert.match(read('lib/your-seat-picture.server.ts'), /roomShape: roomShapeOf\(row\)/);
   assert.match(page, /const sceneUrl = venueHref \? venueSceneUrl\(slug, guestToken\) : null;/, 'the room is offered where the event has none');
 });
 
@@ -142,12 +143,65 @@ test('8 · both views walk them to their seat; the 3D view follows from behind t
   assert.match(read('app/[slug]/find-seat/_components/your-seat.tsx'), /walk=\{1\} \/>/);
   assert.equal((read('app/[slug]/seat/page.tsx').match(/<WayfindingMap [^>]*walk=\{1\} \/>/g) ?? []).length, 2, 'the seat pass’s maps do not walk');
   const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
-  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(entrance, chase\.dir, room\)/, 'the glide does not land behind them at the door');
-  assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(entrance, chase\.dir\) : undefined\}/);
-  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\}/, 'the camera does not follow the walk');
-  assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(entrance, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
-  assert.match(venue, /el\.addEventListener\('pointerdown', take\)/, 'a drag does not hand the view back');
+  // The door they walk in by: the entrance — or, past a closed section airwall, a door on their seat's side (`walkInFrom`).
+  assert.match(venue, /const parts3D = useMemo\(\(\) => venueParts3D\(floor\.venueParts, room\), \[floor\.venueParts, room\]\);/);
+  assert.match(venue, /const walkDoor = useMemo\(\s*\(\) => \(seatTarget \? walkInFrom\(parts3D, entrance, seatTarget\) : entrance\)/, 'the walk does not start at the entrance');
+  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(walkDoor, chase\.dir, room, walkDoor\)/, 'the glide does not land behind them at the door');
+  assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(walkDoor, chase\.dir\) : undefined\}/);
+  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\} door=\{walkDoor\}/, 'the camera does not follow the walk');
+  assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(walkDoor, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
+  // Owner, 5 Dec 2026: "the camera must move with the avatar" — every walk, and no touch stops it.
+  assert.doesNotMatch(venue, /addEventListener\('pointerdown'/, 'a touch stops the camera following the walk');
+  assert.match(venue, /const walking = still\.current < CHASE\.stillS;/, 'the camera follows only the first walk');
+  assert.match(venue, /if \(controls\) controls\.enabled = false;\s*const k = damp\(CHASE\.followS, delta\);\s*camera\.position\.lerp\(chaseEye\(p, dir\.current, room, door\), k\);/, 'walking does not move the camera with them');
   assert.match(venue, /minDistance=\{embedded \? 2 : 6\}/, 'look-around jumps the camera back out after the chase');
   const glide = read('app/_components/plan3d/room-glide.tsx');
   assert.match(glide, /restAim \? restAim\(\) : new THREE\.Vector3\(0, 0\.5, 0\)/, 'the glide cannot land on a chosen look point');
+});
+
+test('9 · the event hub’s Your table block draws the Your seat map, its walk and the 3D room — one reader for both', () => {
+  // Owner, 5 Dec 2026, shown the hub's printed plan: "Yes, use it".
+  const helper = read('lib/your-seat-picture.server.ts');
+  assert.match(helper, /^import 'server-only';/);
+  const loaders = read('app/[slug]/_lib/loaders.ts');
+  assert.match(loaders, /loadYourSeatPicture\(admin, event\.event_id\)\.catch\(/, 'the hub does not read the seat picture, or a refused read breaks the page');
+  assert.match(loaders, /sceneUrl: seatPassActive \? venueSceneUrl\(canonicalSlug, guest\.qr_token\) : null/, 'the 3D room is offered behind a closed door');
+  assert.match(read('app/[slug]/_components/your-seat-block.tsx'), /\{picture \?\? <SeatFloorPlan plan=\{plan\} tableLabel=\{tableLabel\} \/>\}/, 'the hub still draws only the printed plan');
+  const block = read('app/[slug]/_components/hub-seat-picture.tsx');
+  assert.match(block, /if \(parts\.walk === 'link' && picture\.sceneUrl\) \{\s*return \(\s*<YourSeatRoom/, 'Both with a room is not the 2D | 3D map');
+  assert.match(block, /walk=\{1\}\s*\/>/, 'the hub’s plain map does not walk');
+  assert.match(block, /if \(!parts\.map \|\| picture\.tables\.length === 0\) return <SeatFloorPlan /, 'the couple’s 3D-only choice or an empty read lost its fallback');
+  const body = read('app/[slug]/_components/site-body.tsx');
+  assert.match(body, /<HubSeatPicture picture=\{seatMap\.picture\} targetTableId=\{seatMap\.targetTableId\}/);
+  assert.match(body, /picture=\{hubSeatPicture\}/);
+});
+
+test('10 · the YOU pin never sits on another table’s name; a short table’s name wraps instead of being cut', async () => {
+  // Owner, 5 Dec 2026, "Yes, fix it" — on the live map the pin above Table 1 covered "Sweetheart" (cut to "Sweetl").
+  const { youPinSide } = await import('../app/_components/wayfinding-map');
+  assert.equal(youPinSide({ x: 50, y: 40 }, [], 0.6), 'top', 'an open map moved the pin');
+  assert.equal(youPinSide({ x: 50, y: 30 }, [{ x: 50, y: 17 }], 0.6), 'right', 'Gerald’s room: the pin still covers Sweetheart');
+  assert.equal(youPinSide({ x: 50, y: 30 }, [{ x: 50, y: 17 }, { x: 68, y: 30 }], 0.6), 'left');
+  assert.equal(youPinSide({ x: 50, y: 30 }, [{ x: 50, y: 17 }, { x: 68, y: 30 }, { x: 32, y: 30 }], 0.6), 'bottom');
+  assert.equal(youPinSide({ x: 50, y: 50 }, [{ x: 50, y: 10 }], 4 / 3), 'top', 'a table well above is not in the way');
+  const map = read('app/_components/wayfinding-map.tsx');
+  assert.match(map, /data-you-pin=\{pin\}/);
+  assert.match(map, /return youPinSide\(q, others, room \? room\.w \/ room\.d : 4 \/ 3\);/);
+  assert.match(map, /\[overflow-wrap:anywhere\] \[hyphens:auto\] \$\{shape === 'sweetheart' \? 'text-\[0\.625rem\]' : 'text-xs'\}/, '"Sweetheart" is cut to "Sweetl" again');
+});
+
+test('11 · the seat picture reads every column the map draws — the hall’s sections and the truss among them', () => {
+  // Drawing `seat_plan_venue_parts_2026-12-05`: sections and the truss are drawn on "the guest's map". The map's room
+  // (`roomShapeOf`) is fed by ONE select, shared by /find-seat and the hub's Your table: a column it reads that the select
+  // does not name arrives undefined, and the map silently draws no section and no truss — no error anywhere.
+  const select = /const SEAT_VIEW_AND_ROOM = '([^']+)';/.exec(read('lib/your-seat-picture.server.ts'))?.[1];
+  assert.ok(select, 'the seat picture no longer names its columns in SEAT_VIEW_AND_ROOM');
+  const named = new Set(select.split(',').map((c) => c.trim()));
+  for (const c of ['hall_sections', 'trusses']) assert.ok(named.has(c), `the seat picture does not read ${c}`);
+  const room = read('lib/your-seat-room.ts');
+  const body = room.slice(room.indexOf('export function roomShapeOf'), room.indexOf('export function venueSceneUrl'));
+  const reads = [...new Set([...body.matchAll(/\brow\.([a-z_]+)/g)].map((m) => m[1]!))];
+  assert.ok(reads.includes('hall_sections') && reads.includes('trusses'), 'the map no longer reads the sections or the truss');
+  const missing = reads.filter((c) => !named.has(c));
+  assert.deepEqual(missing, [], `the map reads columns the seat picture never selects: ${missing.join(', ')}`);
 });

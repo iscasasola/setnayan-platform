@@ -175,7 +175,6 @@ export const KNOWN_PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   '/refunds',
   '/cookies',
   '/acceptable-use',
-  '/waitlist',
   // '/tl' left 2026-11-10 (Build 6 Lane K): there is no /tl page and no redirect for it — only /tl/about and
   // /tl/features exist — so the set claimed a public page that answers 404.
   '/tl/about',

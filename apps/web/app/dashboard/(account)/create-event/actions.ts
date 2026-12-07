@@ -27,6 +27,7 @@ import { getBlockingLifeEvent } from './life-event-guard';
 import { resolvePick } from '@/app/onboarding/wedding/_data/wedding-cities';
 import { accountMayNotCreateEvents } from '@/lib/vendor-event-creation';
 import { reportToMeta } from '@/lib/meta-conversions.server';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 /* Retired 2026-05-28 V2 cutover */
 // V1 imported startConciergeTrial + CONCIERGE_ENABLED here to route
@@ -529,6 +530,8 @@ export async function createWeddingEvent(formData: FormData) {
   }
   // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
   await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
+  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
+  recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: event_type });
 
   /* Retired 2026-05-28 V2 cutover */
   // V1 had two extra redirect branches here: 'trial' invoked

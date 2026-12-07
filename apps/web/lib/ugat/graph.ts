@@ -2176,6 +2176,10 @@ export const UGAT_JOINTS: UgatJoint[] = [
     claims: [
       { kind: 'table', table: 'papic_guest_captures' },
       { kind: 'fk', table: 'papic_guest_captures', column: 'guest_id', references: 'guests' },
+      // 🔒 The guest's saved answer to "Can the hosts feature your shots?" (owner 5 Dec 2026) — the consent record the
+      // capture's consent_to_public is capped by.
+      { kind: 'table', table: 'papic_guest_share_choices' },
+      { kind: 'fk', table: 'papic_guest_share_choices', column: 'guest_id', references: 'guests' },
       { kind: 'fk', table: 'paparazzi_seats', column: 'guest_id', references: 'guests' },
       // `no_column`, NOT `no_fk`: the column does not exist at all, so a
       // "has no FK" claim would be vacuous — and the guard says so, which is how
@@ -2189,8 +2193,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
     joint: 'papic_guest_captures',
     cardinality: 'Many captures per guest · a guest may also hold a seat',
     implementedBy:
-      'Two distinct bonds. papic_guest_captures.guest_id (CASCADE) is the guest-own-camera side — a guest’s own captures. paparazzi_seats.guest_id (NO ACTION) is a guest HOLDING a shooting seat. NOTE there is ONE product, Papic (owner-locked 2026-08-11, restated 2026-08-26); the `papic_guest_*` and `papic_one_*` table names predate that lock and are not product names.',
-    writtenBy: 'Guest capture upload · seat assignment to a guest',
+      'Two distinct bonds. papic_guest_captures.guest_id (CASCADE) is the guest-own-camera side — a guest’s own captures. paparazzi_seats.guest_id (NO ACTION) is a guest HOLDING a shooting seat. papic_guest_share_choices.guest_id (CASCADE) is the guest’s answer to \u201cCan the hosts feature your shots?\u201d — append-only, newest row wins, written only by papic_set_guest_share_choice (a turn-off clears consent_to_public on the guest’s captures) and read by lib/papic-share-choice.ts; the capture route features a shot only when that answer is yes. NOTE there is ONE product, Papic (owner-locked 2026-08-11, restated 2026-08-26); the `papic_guest_*` and `papic_one_*` table names predate that lock and are not product names.',
+    writtenBy: 'Guest capture upload · seat assignment to a guest · POST /api/papic/guest-share-choice (the share answer)',
     guardedBy: 'current_event_ids() plus guest-scoped policies — guest scope is NOT couple scope',
     traps:
       'papic_photos has NO guest_id: tagging a photo to a guest is a SEPARATE relation, not a column on the photo. Reading papic_photos expecting a guest bond finds nothing. Also the two guest bonds disagree on delete behaviour — captures CASCADE, seats do not.',

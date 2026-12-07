@@ -252,7 +252,9 @@ test('6 · the one editor opens through the core on every path, keeps each step�
   // the view is remembered by step, the opening marked as the plan's own
   assert.match(ed, /viewMemoRef\.current\[viewKeyRef\.current\] = \{ z, p, auto: autoViewRef\.current \};/);
   // the opening lands at once: the world layer carries no transition
-  assert.match(ed, /<div ref=\{worldRef\} className="absolute inset-0 will-change-transform" style=\{\{ transformOrigin: '0 0' \}\}>/, 'the world layer animates the opening');
+  // (6 Dec 2026: the layer also carries the step's fade for the room parts — a look only, never a transition.)
+  assert.match(ed, /<div ref=\{worldRef\} className=\{`absolute inset-0 will-change-transform \$\{roomPartsFaded \? ROOM_PARTS_FADED : ''\}`\} style=\{\{ transformOrigin: '0 0' \}\}>/, 'the world layer animates the opening');
+  assert.doesNotMatch(ed.match(/const ROOM_PARTS_FADED =[^;]*;/)?.[0] ?? 'missing', /transition|missing/, 'the room parts’ fade animates the opening');
   // chairs: the measured rule, one picture per table until the names print
   assert.match(ed, /const CHAIRS_AT = chairsShowAt\(tableScalesAt1\);/, 'the chairs are not shown by the measured rule');
   assert.match(ed, /const nc = nd \|\| z >= CHAIRS_AT;/);

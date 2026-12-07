@@ -161,7 +161,7 @@ export function shopTakesMessages(
 
 /** The ⓘ under {@link NOT_YET_VERIFIED_LINE}, on the shop page and the chat thread alike. */
 export const NOT_YET_VERIFIED_INFO =
-  'Setnayan has not checked this shop’s documents yet, so it has no Verified badge. You can message and book them here; Setnayan’s booking fee applies as usual. Verified shops show the badge beside their name.';
+  'Setnayan has not checked this shop’s documents yet, so it has no Verified badge. You can message and book them here. Verified shops show the badge beside their name.';
 
 // ── The lock, as the shop and the admin desk see it ──────────────────────────
 

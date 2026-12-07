@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -230,6 +231,8 @@ export async function signUp(formData: FormData) {
       await recordSignupSource(userId);
       // 🎯 Tell Meta an ad brought an account — only a Meta-ad arrival, web only, hashed (lib/meta-conversions.ts).
       await reportToMeta('account_made', { userId, email });
+      // 👣 First-run step record: the draft is an account now (the same uid). After the response, never blocking.
+      recordFirstRunStepAfter(existingUser, { step: 'signed_up' });
 
       // Honor the "stay signed in" checkbox before sending them to re-login as
       // their now-permanent self (a fresh login issues a token with
@@ -288,6 +291,8 @@ export async function signUp(formData: FormData) {
     // 🎯 Which ad brought this account (first-touch cookie → signup_sources). Best-effort, never blocks.
     await recordSignupSource(userId);
     await reportToMeta('account_made', { userId, email });
+    // 👣 First-run step record (lib/first-run-steps.ts). After the response, never blocking.
+    recordFirstRunStepAfter(data.user, { step: 'signed_up' });
     try {
       const admin = createAdminClient();
 

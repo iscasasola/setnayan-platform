@@ -20,11 +20,14 @@ import { pauseWhileHidden } from '@/lib/tab-return';
  * guarantees one editor per event), so it has no peer changes to receive.
  * Realtime honors RLS, so a viewer only gets events for events they can see.
  *
- * Known gap: the lock is keyed by USER, so the SAME person editing in two tabs
- * has `enabled=false` in both → they don't live-sync to each other (and can
- * diverge). That's a lock-design issue, out of scope here.
+ * 🪟 The SAME person in two windows (a second tab, the phone beside the computer) used to be the gap here: the lock is
+ * keyed by person, both windows were "editing", neither listened, and the two plans drifted apart. Since 7 Dec 2026
+ * only the newest window edits (`seating-other-windows.ts`); the older one steps back to view-only, so it listens
+ * here like any viewer. The window that keeps editing still never listens — instead, each time another window of its
+ * person lets the edit go (stepped back after writing what it had not saved, tapped Done, closed), `readAgain` goes up
+ * and the plan is read ONCE (`lock.windowsLetGo`).
  */
-export function useSeatingLiveRefresh(eventId: string, enabled: boolean): void {
+export function useSeatingLiveRefresh(eventId: string, enabled: boolean, readAgain = 0): void {
   const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const instance = useId().replace(/[^A-Za-z0-9]/g, '');
@@ -70,4 +73,12 @@ export function useSeatingLiveRefresh(eventId: string, enabled: boolean): void {
       stop();
     };
   }, [enabled, eventId, router, instance]);
+
+  // 🪟 Another window of this person let the edit go: what it wrote on the way out landed while this one was not
+  // listening (editing, or idle). Read once — an editing plan keeps every unsaved move where it is drawn.
+  useEffect(() => {
+    if (readAgain === 0) return;
+    // one-render: keep (other-frame) — the writes were made in this person's OTHER window; this document's render is not in them.
+    router.refresh();
+  }, [readAgain, router]);
 }

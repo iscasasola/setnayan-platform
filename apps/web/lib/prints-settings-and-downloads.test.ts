@@ -45,7 +45,7 @@ import {
   guestPrintCountLine,
   type PrintGuest,
 } from './studio-prints-settings';
-import { EVERYTHING_PRO_NOTE, PLACE_CARDS_PRO_NOTE, allInOneRefusal } from './studio-prints-six';
+import { EVERYTHING_PRO_NOTE, allInOneRefusal } from './studio-prints-six';
 import { layoutSeatingPack } from './print-seating-pack';
 
 (globalThis as unknown as { React: unknown }).React = React;
@@ -177,7 +177,7 @@ test('3 · guest prints are EXACTLY the four — View as ▾ · Download ▾ (Th
   assert.equal((read(`${L}/maker-prints.tsx`).match(/part="guest-piece"/g) ?? []).length, 3, 'a guest print is drawn by something other than the one guest-piece part (pass · ticket · the two for the day)');
 });
 
-test('4 · one guest’s place card is that card alone; an unseated guest is said; the whole pack is Pro at its route', () => {
+test('4 · one guest’s place card is that card alone; an unseated guest is said; the whole pack is free in Plain at its route', () => {
   const unit = (label: string, guests: string[]) => ({ label, joined: 1, qrRef: `t-${label}`, guests: guests.map((n) => ({ name: n, qrRef: `g-${n}` })) });
   const whole = layoutSeatingPack({ coupleName: 'Rosa & Ben', dateLabel: null, units: [unit('Table 1', ['Ana', 'Ben']), unit('Table 2', ['Carla'])], signLine: 'Scan to visit our event' });
   const one = layoutSeatingPack({ coupleName: 'Rosa & Ben', dateLabel: null, units: [unit('Table 1', ['Ana']), unit('Table 2', [])], signLine: 'Scan to visit our event', cardsOnly: true });
@@ -191,10 +191,9 @@ test('4 · one guest’s place card is that card alone; an unseated guest is sai
   assert.match(route, /\.filter\(\(g\) => oneGuest === null \|\| g\.guest_id === oneGuest\)/, 'the card is not filtered to the guest asked');
   assert.match(route, /return new NextResponse\('That guest has no seat yet[^']*', \{ status: 404 \}\)/, 'an unseated guest is not said in words');
   assert.match(route, /const cardsOnly = oneGuest !== null \|\| picked !== null;[\s\S]*layoutSeatingPack\(\{[^}]*cardsOnly \}\)/, 'one guest’s card (or a pick) is drawn with the directory and signs');
-  /* The pack's whole PDF asks the event's Pro BEFORE anything is drawn — never the picture, the chart, or one guest's card. */
-  const gate = route.indexOf("if (format === 'pdf' && oneGuest === null) {");
-  assert.ok(gate > 0 && gate < route.indexOf('const docs = layoutSeatingPack('), 'the pack is drawn before its Pro question');
-  assert.match(route.slice(gate, gate + 400), /if \(!ownsPro\) return new NextResponse\(storeShell \? 'Not available here\.' : allInOneRefusal\('seating-pack'\), \{ status: 403 \}\);/);
+  /* The pack's whole PDF is free in Plain (5 Dec 2026; Event Pro 2026-10-17 → 5 Dec): it asks the plan only for its LOOK. */
+  assert.doesNotMatch(route, /printOwnsPro|allInOneRefusal/, 'the pack’s whole PDF asks the Pro question again');
+  assert.ok(route.indexOf('const tier = await seatingPackTier(') < route.indexOf('const docs = layoutSeatingPack('), 'the pack is drawn before its plan picks its look');
 });
 
 test('5 · Everything ◆: one piece of the route, Pro, the set + every guest’s pass + the day’s sheets — a failed part fails the file', () => {
@@ -243,8 +242,9 @@ test('6 · the words: View as ▾’s groups, the count lines (the number IS the
   assert.doesNotMatch(guestPrintCountLine('seating-pack', null), /\d+ place cards?/);
   assert.equal(guestPrintCountLine('pass', null), 'Every guest who has not declined');
   /* The ◆ notes are the prototype's, said the same by the routes. */
-  assert.equal(PLACE_CARDS_PRO_NOTE.title, 'Every place card in one file is Event Pro');
-  assert.equal(allInOneRefusal('seating-pack'), `${PLACE_CARDS_PRO_NOTE.title}. ${PLACE_CARDS_PRO_NOTE.body}`);
+  /* "Every place card in one file is Event Pro" was retired on 5 Dec 2026 (free in Plain) — no route or note says it. */
+  assert.doesNotMatch(read('lib/studio-prints-six.ts'), /Every place card in one file is Event Pro/);
+  assert.equal(allInOneRefusal('everything'), `${EVERYTHING_PRO_NOTE.title}. ${EVERYTHING_PRO_NOTE.body}`);
   assert.match(read(`${L}/studio-prints-six.tsx`), /confirmLabel="Event Pro"\s*cancelLabel="Not now"/, 'the ◆ note’s buttons are not "Not now" · "Event Pro"');
   /* The bar's ⬇ is gone with the bar (2026-10-26): every slide's own Download is the file, and "Everything" is the last slide. */
   const carousel = read(`${L}/studio-prints-carousel.tsx`);

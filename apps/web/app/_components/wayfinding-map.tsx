@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { fitFloorTransform, type EventTableRow } from '@/lib/seating';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import {
   type EntrancePos,
   wayfindingPath,
@@ -65,7 +66,7 @@ type Props = {
    * proportions and the stage sits where it really is, so the guest's 3D room — which uses the same 0–100 grid over the
    * same metres — grows out of this exact picture. Absent = the 4:3 box with the stage pinned at the top, as before.
    */
-  room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
+  room?: YourSeatRoomShape;
   /**
    * 🚶 The guest walks to their seat (owner, 5 Dec 2026: *"they should both animate going to the seat"*): a dot leaves
    * the entrance and follows the dotted path to their table. Any number but 0 walks it once; a new number walks it again.
@@ -104,17 +105,32 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
 
   // The free auto-grow board can save table positions beyond 0–100; fit such a
   // spread layout back into the 0–100 map box (no-op for in-bounds layouts).
+  // 🧊 In the room's real shape the box IS the hall, so a booth in the foyer below it (y 120) is never fitted in — it
+  // shrank every table while the stage stayed put, and the map no longer matched the 3D room it grows into. There the
+  // fit reads the tables and the walk only (the identity whenever they stand in the hall), and the stage and the
+  // hall's parts are drawn through the same transform; what still lies outside the hall is left off (`inHall`).
   const tf = useMemo(
     () =>
-      fitFloorTransform([
-        ...positioned.map((p) => p.pos),
-        ...booths.map((b) => ({ x: b.x, y: b.y })),
-        entrance,
-        ...(pathPoints ?? []),
-      ]),
-    [positioned, booths, entrance, pathPoints],
+      fitFloorTransform(
+        mapFitPoints(
+          room ? null : booths,
+          positioned.map((p) => p.pos),
+          entrance,
+          pathPoints,
+        ),
+      ),
+    [positioned, booths, entrance, pathPoints, room],
   );
+  const shownBooths = useMemo(() => (room ? booths.filter((b) => inHall(tf(b.x, b.y))) : booths), [booths, room, tf]);
+  const stageBox = room ? hallRect(tf, room.stage.xPct, room.stage.yPct, room.stage.wPct, room.stage.hPct) : null;
   const tEntrance = tf(entrance.x, entrance.y);
+  // 📍 Where the YOU pin goes: above the guest's table unless another table sits there (it covered "Sweetheart").
+  const pinSide = useMemo<YouPinSide>(() => {
+    if (!target) return 'top';
+    const q = tf(target.pos.x, target.pos.y);
+    const others = positioned.filter((p) => p !== target).map((p) => tf(p.pos.x, p.pos.y));
+    return youPinSide(q, others, room ? room.w / room.d : 4 / 3);
+  }, [target, positioned, tf, room]);
   const walkPts = useMemo(() => (pathPoints ? pathPoints.map((p) => tf(p.x, p.y)) : null), [pathPoints, tf]);
   const polyline = walkPts ? walkPts.map((q) => `${q.x},${q.y}`).join(' ') : null;
 
@@ -137,16 +153,16 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
       }}
     >
       {/* Stage / head — pinned at the top, matching the editor's StageBanner; or, in the room's real shape, where it is. */}
-      {room ? (
+      {room && stageBox ? (
         <div
           aria-hidden
           data-your-seat-stage=""
           className="absolute flex items-center justify-center rounded-[var(--hub-radius,0.375rem)] border border-dashed border-ink/40 bg-ink/[0.06] text-xs uppercase tracking-[0.22em] text-ink/75"
           style={{
-            left: `${room.stage.xPct - room.stage.wPct / 2}%`,
-            top: `${room.stage.yPct - room.stage.hPct / 2}%`,
-            width: `${room.stage.wPct}%`,
-            height: `${room.stage.hPct}%`,
+            left: `${stageBox.left}%`,
+            top: `${stageBox.top}%`,
+            width: `${stageBox.width}%`,
+            height: `${stageBox.height}%`,
           }}
         >
           Stage
@@ -163,6 +179,37 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
         {themed ? 'Stage' : 'Stage / Head'}
       </div>
       )}
+
+      {/* 🏛 The hall's sections (a line at each divider: dashed open, solid closed; each name over its section) and the
+          truss overhead as a frame — drawing `seat_plan_venue_parts_2026-12-05`. Only in the room's real shape. */}
+      {room?.parts ? (
+        <>
+          <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-your-seat-parts="">
+            {room.parts.dividers.map((dv) => {
+              const a = tf(dv.at, 0);
+              const b = tf(dv.at, 100);
+              return (
+                <line key={`dv-${dv.at}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" className="text-ink/40" strokeWidth={0.5} strokeDasharray={dv.open ? '2 1.5' : undefined} vectorEffect="non-scaling-stroke" />
+              );
+            })}
+            {room.parts.trusses.map((t) => {
+              const a = tf(t.xPct - t.wPct / 2, t.yPct - t.hPct / 2);
+              const b = tf(t.xPct + t.wPct / 2, t.yPct + t.hPct / 2);
+              return (
+                <rect key={`tr-${t.xPct}-${t.yPct}`} x={a.x} y={a.y} width={b.x - a.x} height={b.y - a.y} fill="none" stroke="currentColor" className="text-ink/40" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              );
+            })}
+          </svg>
+          {room.parts.sections.map((sc) => {
+            const c = tf((sc.x0 + sc.x1) / 2, 0);
+            return (
+              <span key={`sc-${sc.x0}`} aria-hidden className="pointer-events-none absolute top-1 -translate-x-1/2 whitespace-nowrap text-sn-2xs font-semibold uppercase tracking-wide text-ink/55" style={{ left: `${c.x}%` }}>
+                {sc.name}
+              </span>
+            );
+          })}
+        </>
+      ) : null}
 
       {/* Path overlay — a full-canvas SVG in the 0–100 coordinate space so the
           polyline lines up exactly with the percentage-positioned table
@@ -233,13 +280,13 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
             className={`absolute -translate-x-1/2 -translate-y-1/2 ${isTarget ? 'z-20' : 'z-0'}`}
             style={{ left: `${q.x}%`, top: `${q.y}%` }}
           >
-            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} />
+            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} pin={pinSide} />
           </div>
         );
       })}
 
       {/* 🏪 The booked suppliers' booths — a small labelled stall, a 44 px tap target when it opens a card. */}
-      {booths.map((b) => {
+      {shownBooths.map((b) => {
         const q = tf(b.x, b.y);
         /* Near a side the stall hangs inward, so its words are never cut by the map's edge. */
         const hang = q.x < 18 ? 'translate-x-0' : q.x > 82 ? '-translate-x-full' : '-translate-x-1/2';
@@ -291,12 +338,15 @@ function TableMarker({
   isTarget,
   themed = false,
   faint = false,
+  pin = 'top',
 }: {
   label: string;
   shape: ReturnType<typeof wayfindingShapeFor>;
   isTarget: boolean;
   themed?: boolean;
   faint?: boolean;
+  /** Which side of the guest's table the YOU pin sits on (`youPinSide`). */
+  pin?: YouPinSide;
 }) {
   // Same dimension hints as the editor's TableShape so the read-only map
   // matches the couple's arrangement visually.
@@ -327,10 +377,11 @@ function TableMarker({
         {isTarget ? (
           <span
             aria-hidden
-            className="absolute -top-7 flex flex-col items-center text-[0.625rem] font-bold uppercase leading-none tracking-[0.2em] text-[var(--hub-accent,rgb(var(--color-ink)))]"
+            data-you-pin={pin}
+            className={`absolute flex items-center text-[0.625rem] font-bold uppercase leading-none tracking-[0.2em] text-[var(--hub-accent,rgb(var(--color-ink)))] ${YOU_PIN_PLACE[pin]}`}
           >
             You
-            <svg width="12" height="14" viewBox="0 0 24 28" className="mt-0.5 fill-current">
+            <svg width="12" height="14" viewBox="0 0 24 28" className={`fill-current ${YOU_PIN_TURN[pin]}`}>
               <path d="M12 0C5.4 0 0 5.2 0 11.6 0 20.3 12 28 12 28s12-7.7 12-16.4C24 5.2 18.6 0 12 0z" />
               <circle cx="12" cy="11.5" r="4" className="fill-cream" />
             </svg>
@@ -339,7 +390,7 @@ function TableMarker({
         <div
           className={`flex items-center justify-center border px-1.5 text-center ${dimensions} ${themedTone}`}
         >
-          <span className={`line-clamp-2 max-w-full leading-tight ${isTarget ? 'text-xs font-bold' : 'text-xs'}`}>
+          <span lang="en" className={`line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere] [hyphens:auto] ${shape === 'sweetheart' ? 'text-[0.625rem]' : 'text-xs'} ${isTarget ? 'font-bold' : ''}`}>
             {label}
           </span>
           {isTarget ? <span className="sr-only">, your table</span> : null}
@@ -455,4 +506,66 @@ function PathWalker({ points }: { points: { x: number; y: number }[] }) {
       className="pointer-events-none absolute z-30 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream bg-terracotta-700 opacity-0 shadow-md"
     />
   );
+}
+
+/**
+ * 🧊 WHAT THE MAP FITS INTO ITS BOX. The 4:3 picture fits everything it draws (`booths` given); the room's real shape
+ * (`booths` null) fits only the tables and the guest's walk, because its box is the hall and a booth in the foyer
+ * below it is not in the hall. Pure, so the guard can hold the rule without a browser.
+ */
+export function mapFitPoints(
+  booths: readonly WayBooth[] | null,
+  tables: readonly { x: number; y: number }[],
+  entrance: { x: number; y: number },
+  path: readonly { x: number; y: number }[] | null,
+): { x: number; y: number }[] {
+  return [...tables, ...(booths ?? []).map((b) => ({ x: b.x, y: b.y })), entrance, ...(path ?? [])];
+}
+
+/** Inside the hall's box (the fit's own 2 % give at each wall) — a booth outside it is left off the room's map. */
+export function inHall(q: { x: number; y: number }): boolean {
+  return q.x >= -2 && q.x <= 102 && q.y >= -2 && q.y <= 102;
+}
+
+/** A part given by its centre and size (percent of the hall), placed through the map's transform. */
+function hallRect(tf: (x: number, y: number) => { x: number; y: number }, x: number, y: number, w: number, h: number) {
+  const a = tf(x - w / 2, y - h / 2);
+  const b = tf(x + w / 2, y + h / 2);
+  return { left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y };
+}
+
+export type YouPinSide = 'top' | 'right' | 'left' | 'bottom';
+
+/** Each side's place, as the pin's own box beside the table (the pin points AT the table). */
+const YOU_PIN_PLACE: Record<YouPinSide, string> = {
+  top: '-top-7 left-1/2 -translate-x-1/2 flex-col',
+  bottom: '-bottom-7 left-1/2 -translate-x-1/2 flex-col-reverse',
+  right: 'left-full top-1/2 ml-1 -translate-y-1/2 flex-row-reverse gap-0.5',
+  left: 'right-full top-1/2 mr-1 -translate-y-1/2 flex-row gap-0.5',
+};
+const YOU_PIN_TURN: Record<YouPinSide, string> = { top: 'mt-0.5', bottom: 'mb-0.5 rotate-180', right: 'rotate-90', left: '-rotate-90' };
+
+/**
+ * 📍 THE YOU PIN NEVER SITS ON ANOTHER TABLE (owner, 5 Dec 2026, on the guest's map: the pin above Table 1 covered the
+ * Sweetheart table's name). Above the table when that is clear, then the right, the left, below. Points are the map's
+ * 0–100 grid; `aspect` (width / height) turns a vertical gap into the same units as a horizontal one. The boxes are a
+ * table (about 9 % of the map's width from its centre) plus the pin beside it.
+ */
+export function youPinSide(at: { x: number; y: number }, others: { x: number; y: number }[], aspect: number): YouPinSide {
+  const TABLE = 9; // a table's reach from its centre, in % of the map's width
+  const boxes: Record<YouPinSide, { x0: number; x1: number; y0: number; y1: number }> = {
+    // The pin is ≈ 28 px tall stood above/below, ≈ 40 px wide beside — on a ≈ 340 px map, ≈ 8 % and ≈ 12 %.
+    top: { x0: -6, x1: 6, y0: -18, y1: -9 },
+    right: { x0: 9, x1: 21, y0: -4, y1: 4 },
+    left: { x0: -21, x1: -9, y0: -4, y1: 4 },
+    bottom: { x0: -6, x1: 6, y0: 9, y1: 18 },
+  };
+  const clear = (side: YouPinSide) =>
+    others.every((o) => {
+      const dx = o.x - at.x;
+      const dy = (o.y - at.y) / aspect; // the map's height in width-units
+      const b = boxes[side];
+      return dx + TABLE < b.x0 || dx - TABLE > b.x1 || dy + TABLE < b.y0 || dy - TABLE > b.y1;
+    });
+  return (['top', 'right', 'left', 'bottom'] as const).find(clear) ?? 'top';
 }

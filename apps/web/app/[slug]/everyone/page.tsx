@@ -1,9 +1,9 @@
 import { getCurrentUser } from '@/lib/auth';
+import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { cache } from 'react';
 import { entourageWithProxies } from '@/lib/guest-proxy';
 import { entourageProxyNames } from '@/lib/guest-proxy.server';
 import { notFound, redirect } from 'next/navigation';
-import Link from 'next/link';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GuestReadError, guestRead } from '@/lib/guest-read';
@@ -271,12 +271,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
         {/* min-h-[44px] + matching negative margin (mobile audit item 3:
             measured 18px; a guest's walk 2026-10-11: still under 44) — grows
             the hit area without shifting the text. */}
-        <Link
-          href={`/${slug}`}
-          className="inline-flex min-h-[44px] items-center py-3 -my-3 text-sm text-ink/70 underline underline-offset-4"
-        >
-          Back to the invitation
-        </Link>
+        <OpenMyInvitation slug={slug} />
       </footer>
     </main>
   );

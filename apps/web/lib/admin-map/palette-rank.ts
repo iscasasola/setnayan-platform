@@ -34,7 +34,7 @@ import {
   type AskRecommendation,
 } from './ask-keywords';
 import { jobDisplayLabel } from './match-job';
-import { samePlace } from './ask-phrase-bank';
+import { jobHome, samePlace } from './ask-phrase-bank';
 import type { AdminRoute } from './scan-admin-routes';
 
 /** One remembered pick: this phrase → that place. Nothing else is ever stored. */
@@ -79,7 +79,7 @@ export function jobBySentence<D extends AskDest>(
     if (!sameWords(said, contentWords(job.phrase))) continue;
     const jobIntent = ASK_VERBS[job.phrase.split(' ')[0] ?? ''];
     if (intent && jobIntent && intent !== jobIntent) continue;
-    const page = dests.find((d) => d.source !== 'row' && samePlace(d.href, job.resolvedPath, routes));
+    const page = jobHome(job, dests, routes);
     if (page) found.push({ job, page });
   }
   if (found.length === 0) return null;
@@ -122,7 +122,10 @@ export function rankPalette<D extends AskDest>(
 
   const phrase = normalisePhrase(typed);
   const pick = phrase.length >= 2 ? learnedPicks.find((p) => p.phrase === phrase) : undefined;
-  const learnedDest = pick ? (all.find((d) => d.href === pick.href) ?? null) : null;
+  // A pick remembered under an old address (before ⌘K read the live menu, 6 Dec 2026) still names its place.
+  const learnedDest = pick
+    ? (all.find((d) => d.href === pick.href) ?? all.find((d) => d.source !== 'row' && samePlace(d.href, pick.href, routes)) ?? null)
+    : null;
   // A remembered place the box no longer offers (a page that moved) is not put first — it is simply not used.
   const learned = pick && learnedDest ? { ...pick, dest: learnedDest } : null;
 

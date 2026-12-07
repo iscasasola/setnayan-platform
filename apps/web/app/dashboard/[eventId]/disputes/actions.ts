@@ -9,6 +9,7 @@ import { emitAdminNotice, emitNotification } from '@/lib/notification-emit';
 import { FLAG_TYPE_LABEL, isFlagType } from '@/lib/force-majeure';
 import { disputeEvidencePolicy, parseClientRef } from '@/lib/r2-client-ref';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { routes } from '@/lib/routes';
 
 /**
  * Couple-side: file a force-majeure flag against an event.
@@ -139,7 +140,7 @@ export async function fileForceMajeureFlag(formData: FormData) {
             body: `${FLAG_TYPE_LABEL[flagType]} — ${summary}${
               summary.length === 140 ? '…' : ''
             }`,
-            relatedUrl: `/admin/force-majeure/${flagId}`,
+            relatedUrl: routes.admin.forceMajeure.detail(flagId),
           }),
         ),
       );
@@ -183,7 +184,7 @@ export async function fileForceMajeureFlag(formData: FormData) {
             type: 'dispute_filed',
             title: 'A flag was filed on one of your bookings',
             body: `${FLAG_TYPE_LABEL[flagType]} — a couple filed a flag concerning their booking with you. The Setnayan team is reviewing it and will reach out if anything is needed from you.`,
-            relatedUrl: '/vendor-dashboard/bookings',
+            relatedUrl: routes.vendorDashboard.customersBookings(),
           });
         }
       }

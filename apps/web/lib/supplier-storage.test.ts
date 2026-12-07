@@ -223,6 +223,9 @@ test('/api/upload asks BEFORE it signs the PUT, for EVERY shop upload and a file
   assert.equal(uploadIsLedgered('vendor-payment-qr/x'), true);
   assert.equal(uploadIsLedgered('vendor-originals/x'), true);
   assert.equal(uploadIsLedgered('supplier-files/x/e'), false, 'event files are sized on their stored copy — ledgering them would count twice');
+  // 📐 A floor plan has no stored-copy row: it is ledgered, so it counts (owner 5 Dec, answer 5: kept, private).
+  assert.equal(uploadIsLedgered('supplier-files/x/floor-plans'), true);
+  assert.equal(uploadIsLedgered('supplier-files/x/floor-plansX'), false);
   assert.equal(uploadIsLedgered('chat/t/u'), false, 'chat files are sized on the message');
 });
 

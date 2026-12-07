@@ -58,6 +58,13 @@ export const PARALLEL_PUTS = 2;
 export const PREPARE_QUIET_MS = 800;
 /** …but never deferred longer than this, so a guest who never stops shooting still uploads. */
 export const PREPARE_MAX_DEFER_MS = 3000;
+/**
+ * ⏳ ONE SLOW SHOT HOLDS NOBODY UP (live fault 6 Dec 2026, the owner's seat camera: "Not sent · 4 on this phone", the
+ * shots crawling). While a photo is being prepared its thumbnail is a moment away, so no display copy or original jumps
+ * ahead of it — but only while that prepare is quick. A prepare running longer than this (a face pass waiting for the
+ * camera to go quiet, a slow decode) no longer holds back the shots that are already prepared.
+ */
+export const PREPARE_HOLD_MS = 3000;
 
 /*
  * ⏱ EVERY WAIT ON THE WAY UP HAS AN END (live fault 1 Dec 2026). The owner's seat camera on a mode_a event said
@@ -173,12 +180,20 @@ export interface UploadContext {
   eventId: string;
   /** The server-stamped owner tag of the person holding this camera. */
   ownerTag: string | null;
+  /**
+   * 📤 false = no camera on this page, only the sender (the Event Hub — live fault 6 Dec 2026: sending stopped when the
+   * guest tapped ✕). Such a page sends and makes the small copies, but never loads the face reader: a shot whose face
+   * pass has not run yet sends without its face tags (a tag is a nicety — see FACE_PASS_BUDGET_MS). Absent = a camera.
+   */
+  camera?: boolean;
 }
 
 export interface UploaderSnapshot {
   shots: QueuedShot[];
   chip: ChipState;
   online: boolean;
+  /** A camera is open on this page (it draws its own chip) — not only the Event Hub's sender. */
+  camera: boolean;
 }
 
 /** What the shutter hands over. Bytes are written before the shutter is freed. */
@@ -233,6 +248,10 @@ export class PapicUploader {
   private netFailedAt = 0;
   private lastShotAtMs = 0;
   private prepareTimer: unknown = null;
+  /** When the prepare now running began (null = none running) — see PREPARE_HOLD_MS. */
+  private preparingSince: number | null = null;
+  /** Shutter presses still being developed on this page (see `shutterBusy`). */
+  private shutterBusyCount = 0;
   private contexts: UploadContext[] = [];
   private loaded: Promise<void> | null = null;
   /** False in a tab that is not the elected sender — it saves, never sends. */
@@ -373,6 +392,7 @@ export class PapicUploader {
     return {
       shots,
       online,
+      camera: this.cameraOpen(),
       chip: chipState({
         shots,
         online,
@@ -391,13 +411,14 @@ export class PapicUploader {
   }
 
   /** For the lab and the diagnostic page: what the loop is doing right now. */
-  debugState(): { sender: boolean; inFlight: string[]; pumping: boolean; preparing: boolean; netFailedAt: number } {
+  debugState(): { sender: boolean; inFlight: string[]; pumping: boolean; preparing: boolean; netFailedAt: number; camera: boolean } {
     return {
       sender: this.sender,
       inFlight: [...this.inFlight],
       pumping: this.pumping,
       preparing: this.preparing,
       netFailedAt: this.netFailedAt,
+      camera: this.cameraOpen(),
     };
   }
 
@@ -526,6 +547,56 @@ export class PapicUploader {
     this.wake();
   }
 
+  /**
+   * 📷 A shutter press on this page: until the returned release is called (the shot is developed and saved), and for
+   * PREPARE_QUIET_MS after, the face pass waits — it is the heaviest thing on the page's thread, and it must never run
+   * while a shot is being taken (live fault 6 Dec 2026). Never holds a SEND: sending is network only.
+   */
+  shutterBusy(): () => void {
+    this.shutterBusyCount += 1;
+    this.lastShotAtMs = this.deps.now();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.shutterBusyCount = Math.max(0, this.shutterBusyCount - 1);
+      this.lastShotAtMs = this.deps.now();
+    };
+  }
+
+  /** Is a camera (not only a sender) open on this page? Only then may the face pass run here. */
+  private cameraOpen(): boolean {
+    return this.contexts.some((c) => c.camera !== false);
+  }
+
+  /** The camera is quiet: no press being developed, none in the last PREPARE_QUIET_MS. */
+  private shutterQuiet(): boolean {
+    return this.shutterBusyCount === 0 && this.deps.now() - this.lastShotAtMs >= PREPARE_QUIET_MS;
+  }
+
+  /** Wait until the camera is quiet, but never past `deadlineMs`. True when it went quiet in time. */
+  private async untilQuiet(deadlineMs: number): Promise<boolean> {
+    for (;;) {
+      if (this.shutterQuiet()) return true;
+      const nowMs = this.deps.now();
+      if (nowMs >= deadlineMs) return false;
+      const wait = Math.max(50, Math.min(PREPARE_QUIET_MS - (nowMs - this.lastShotAtMs), deadlineMs - nowMs));
+      await new Promise<void>((resolve) => {
+        this.deps.setTimer(resolve, Math.max(50, wait));
+      });
+    }
+  }
+
+  /**
+   * Do the later phases (display copies, originals) wait for a photo still being prepared? Only while its prepare is
+   * quick (PREPARE_HOLD_MS) — one slow shot never holds back shots that are already prepared.
+   */
+  private holdsLaterPhases(nowMs: number): boolean {
+    const waiting = [...this.shots.values()].some((s) => !s.prepared && s.media === 'photo' && !s.hold && this.canSend(s));
+    if (!waiting) return false;
+    return this.preparingSince === null || nowMs - this.preparingSince < PREPARE_HOLD_MS;
+  }
+
   kick(): void {
     if (!this.sender) return;
     void this.prepareNext();
@@ -543,13 +614,15 @@ export class PapicUploader {
         const oldestWaiting = Math.min(
           ...[...this.shots.values()].filter((s) => !s.prepared).map((s) => s.queuedAtMs),
         );
-        if (quietFor < PREPARE_QUIET_MS && nowMs - oldestWaiting < PREPARE_MAX_DEFER_MS) {
+        // A press still being developed counts as shooting (see `shutterBusy`).
+        const shooting = quietFor < PREPARE_QUIET_MS || this.shutterBusyCount > 0;
+        if (shooting && nowMs - oldestWaiting < PREPARE_MAX_DEFER_MS) {
           if (!this.prepareTimer) {
             const wait = Math.min(PREPARE_QUIET_MS - quietFor, PREPARE_MAX_DEFER_MS - (nowMs - oldestWaiting));
             this.prepareTimer = this.deps.setTimer(() => {
               this.prepareTimer = null;
               void this.prepareNext();
-            }, Math.max(20, wait + 20));
+            }, Math.max(100, wait + 20));
           }
           break;
         }
@@ -560,7 +633,12 @@ export class PapicUploader {
           .filter((s) => !s.prepared && (s.media === 'photo' || s.lane !== 'guest' || this.deps.online()))
           .sort((a, b) => a.capturedAtMs - b.capturedAtMs)[0];
         if (!next) break;
-        await this.prepareShot(next);
+        this.preparingSince = this.deps.now();
+        try {
+          await this.prepareShot(next);
+        } finally {
+          this.preparingSince = null;
+        }
         this.notify();
         void this.pump();
       }
@@ -607,10 +685,14 @@ export class PapicUploader {
           }
         }
       }
+      // 🧊 THE FACE PASS NEVER RUNS WHILE A SHOT IS BEING TAKEN (live fault 6 Dec 2026: face-api's read froze the
+      // owner's camera after each shot). It waits for the camera to go quiet — never past the shot's own budget — and
+      // runs only where a camera is open: the Event Hub and the dashboard send, it does not load the face reader. A pass that cannot
+      // run in time is a missed tag, never a shot held back (see FACE_PASS_BUDGET_MS).
       if (shot.wantsFaceVectors) {
         const clean = await this.getBlob(shot.id, 'face');
-        if (clean) {
-          // ⏱ A face pass that does not finish in time is a missed tag — never a shot held back (see FACE_PASS_BUDGET_MS).
+        const quiet = clean && this.cameraOpen() ? await this.untilQuiet(shot.queuedAtMs + FACE_PASS_BUDGET_MS) : false;
+        if (clean && quiet) {
           const fe = await within(prepare.faceVectors(clean), FACE_PASS_BUDGET_MS, { vectors: [], subjectCenter: null });
           shot.faceVectors = fe.vectors;
           shot.subjectCenter = fe.subjectCenter;
@@ -644,10 +726,10 @@ export class PapicUploader {
           fullAllowed: this.deps.fullAllowed(),
           canSend: (s) => this.canSend(s),
           // A PHOTO still being prepared has its thumbnail in a moment (~0.1 s
-          // a shot) — hold the later phases for it. A clip is not waited for:
-          // its web copy can take a minute to make, and nothing should stall
-          // behind that.
-          preparing: [...this.shots.values()].some((s) => !s.prepared && s.media === 'photo'),
+          // a shot) — hold the later phases for it, but only while that prepare
+          // is quick (PREPARE_HOLD_MS). A clip is not waited for: its web copy
+          // can take a minute to make, and nothing should stall behind that.
+          preparing: this.holdsLaterPhases(this.deps.now()),
         });
         for (const job of jobs) {
           const key = jobKey(job);
@@ -673,6 +755,8 @@ export class PapicUploader {
     const waits = [...this.shots.values()]
       .filter((s) => s.prepared && s.hold !== 'context' && s.nextAttemptAtMs > nowMs)
       .map((s) => s.nextAttemptAtMs - nowMs);
+    // A slow prepare stops holding the later phases at PREPARE_HOLD_MS: be awake then to send them.
+    if (this.preparingSince !== null && this.holdsLaterPhases(nowMs)) waits.push(this.preparingSince + PREPARE_HOLD_MS - nowMs);
     if (waits.length === 0) return;
     this.timer = this.deps.setTimer(() => {
       this.timer = null;

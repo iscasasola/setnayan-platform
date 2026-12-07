@@ -74,7 +74,7 @@ test('4 · the converted main buttons are ActionButton', () => {
     ['app/papic/decorate/_components/kwento-decorator.tsx', 'Save to Memories'],
     ['app/papic/guest/_components/papic-guest-capture.tsx', 'Agree & open my camera'],
     ['app/papic/me/[token]/_components/guest-story-maker.tsx', ' label="Make my Story"'],
-    ['app/papic/demo/[token]/_components/demo-join-flow.tsx', 'Take the shot'],
+    ['app/papic/demo/[token]/_components/demo-join-flow.tsx', 'Take a photo'],
     ['app/papic/seat/[token]/_components/camera-bridge-panel.tsx', ' label="Still"'],
     ['app/papic/order/[token]/page.tsx', 'Log my payment'],
     ['app/panood/demo/[token]/_components/cam-join-flow.tsx', 'Allow camera + mic & go live'],

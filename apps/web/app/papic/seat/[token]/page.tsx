@@ -1,7 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { CircleAlert } from 'lucide-react';
-import { DoorShell } from '@/app/_components/door/door-shell';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { createClient } from '@/lib/supabase/server';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -9,6 +8,7 @@ import { asPapicStyle } from '@/lib/papic-photo-styles';
 import { resolveFaceTagging } from '@/lib/face-tagging-gate';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { PapicGuestCapture } from '@/app/papic/guest/_components/papic-guest-capture';
+import { getSeatOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 import { cameraDressTintOfEvent } from '@/lib/camera-dress-of-event';
 import { cameraProFor } from '@/lib/papic-photo-mark.server';
@@ -28,6 +28,7 @@ import { fetchSeatChallenges } from '@/lib/papic-games';
 import { fetchPauseState, isPaused } from '@/lib/papic-challenge-pause';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { SeatCameraClosed } from './_components/seat-camera-closed';
+import '@/app/papic/guest/_components/papic-challenges.css';
 
 // Papic · seat capture (public, claimer-only)
 //
@@ -89,18 +90,12 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
 
   if (seat.revoked_at) {
     return (
-      <DoorShell
-        tone="dead_end"
-        eyebrow={
-          <>
-            <CircleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Photo-crew seat
-          </>
-        }
+      <LinkNotActive
         title="This seat was reissued."
-        sub="The host handed this seat to someone else. Ask them for a fresh claim link if you'd still like to shoot."
-      >
-      </DoorShell>
+        broke="The host handed this seat to someone else."
+        survived="Photos you already took are kept."
+        todo="Ask the host for a fresh claim link if you'd still like to shoot."
+      />
     );
   }
 
@@ -108,7 +103,7 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
   // is read on the admin client. Defensive: pre-migration the papic_style column
   // is absent → error (not throw) → asPapicStyle falls back to ORIG.
   const admin = createAdminClient();
-  const [{ data: styleRow, error: styleErr }, pro, acceptsCaptures, { data: seatMore }] = await Promise.all([
+  const [{ data: styleRow, error: styleErr }, pro, acceptsCaptures, { data: seatMore }, ownShots] = await Promise.all([
     admin
       .from('events')
       .select(`papic_style, papic_face_mode, event_type, slug, display_name, ${HERO_MONOGRAM_COLUMNS}, logo_wanted, invite_theme, role_palette`)
@@ -119,6 +114,9 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
     eventAcceptsNewCaptures(admin, seat.event_id as string).catch(() => true),
     // The seat's own window and guest, on the admin client once RLS above proved this is the claimer's seat.
     admin.from('paparazzi_seats').select('guest_id, valid_from, valid_until').eq('seat_id', seat.seat_id as string).maybeSingle(),
+    // 📷 This seat's own shots for My shots (live fault 6 Dec 2026: "0 from this phone" on a seat that had shot) — the
+    // one own-shots reader, its seat-lane half. Null = the read failed, and the sheet says so, never "0".
+    getSeatOwnShots(seat.event_id as string, seat.seat_id as string, OWN_SHOTS_SHOWN),
   ]);
   const more = (seatMore ?? {}) as { guest_id?: string | null; valid_from?: string | null; valid_until?: string | null };
   if (styleErr) console.error('[supabase-error] app/papic/seat/[token]/page.tsx · from:events.select', styleErr);
@@ -245,6 +243,9 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
         photoMark={photoMarkOfEvent(dressRow, pro)}
         chapter={chapter}
         seat={{ token, geoEnabled, isAnon: Boolean(user.is_anonymous) }}
+        lastShotUrl={ownShots?.shots[0]?.url ?? null}
+        myShots={ownShots?.shots ?? null}
+        myShotsUnread={ownShots === null}
         seatChallenges={seatChallenges}
       />
       {bridgeEnabled ? (

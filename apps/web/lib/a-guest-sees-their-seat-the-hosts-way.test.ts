@@ -123,9 +123,11 @@ test('5 · booths: drawn and pressable on the guest map, read behind the seat ga
   assert.doesNotMatch(none, /data-way-booth/, 'every older caller now draws booths');
   const page = read('app/[slug]/find-seat/page.tsx');
   const gate = page.indexOf('const published = await guestsMaySeeSeatsFor(');
-  const boothRead = page.indexOf('readGuestBooths(admin, event.event_id)');
+  // The booths ride the one seat-picture read (`loadYourSeatPicture`, which the event hub's map uses too).
+  const boothRead = page.indexOf('loadYourSeatPicture(admin, event.event_id)');
   assert.ok(gate > 0 && boothRead > gate, 'the booths are read before the seat gate');
-  assert.match(page, /let booths: Lab3DBooth\[\] = \[\];\s*if \(published\) \{\s*const \[viewRow, boothRows\] = await Promise\.all\(\[[\s\S]{0,200}?readGuestBooths\(admin, event\.event_id\)/, 'the booths are read for a guest the gate kept out');
+  assert.match(read('lib/your-seat-picture.server.ts'), /readGuestBooths\(admin, eventId\)/);
+  assert.match(page, /let booths: Lab3DBooth\[\] = \[\];\s*if \(published\) \{\s*\(\{ tables, entrance, roomShape, seatView, booths \} = await loadYourSeatPicture\(admin, event\.event_id\)\);/, 'the booths are read for a guest the gate kept out');
   const lib = read('lib/booth-card-from-row.ts');
   assert.match(lib, /return rows\.filter\(boothHasSupplier\)\.map\(boothCardFromRow\);/);
   assert.match(lib, /logoUrl: null,/, 'a raw stored logo ref reaches a guest');
@@ -148,7 +150,8 @@ test('6 · the card’s preview: read when drawn, only for a seated guest, a ref
 test('7 · Guide me: the picked guest walks along seatApproachPath; nothing is saved', () => {
   const room = read('app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx');
   const fn = room.slice(room.indexOf('const guideTo = useCallback('), room.indexOf('const guidedFromUrl = useRef('));
-  assert.match(fn, /seatApproachPath\(entranceWorld, table, s\.seatNumber, room, walkAround, 0\.2\)/);
+  // It comes in by the entrance — or, past a closed section airwall, by a door on the seat's own side (`walkInFrom`).
+  assert.match(fn, /seatApproachPath\(walkInFrom\(parts3D, entranceWorld, pose\), table, s\.seatNumber, room, walkAround, 0\.2\)/);
   assert.match(fn, /setWalker\(\{ gid, name: g\.name, path, tableId: s\.tableId, seatNumber: s\.seatNumber, seat: pose \}\)/);
   assert.doesNotMatch(fn, /await |action|fetch\(/, 'Guide me writes something');
   assert.match(room, /guide=\{\{ options: guideOptions, onPick: \(gid\) => void guideTo\(gid\), active: walker\?\.gid \?\? null \}\}/);

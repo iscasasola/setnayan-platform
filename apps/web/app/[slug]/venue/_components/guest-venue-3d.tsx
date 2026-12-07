@@ -85,6 +85,8 @@ import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { damp, lerpAngle } from '@/lib/figure-rig';
 import { VenueFixtures } from '@/app/_components/plan3d/venue-objects';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
+import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
+import { stopShortOfAirwall, venueParts3D, walkInFrom, type VenueParts3D as VenueParts3DWorld } from '@/lib/venue-parts-3d';
 import { boothHitVolume, templateBoothObstacles } from '@/app/_components/plan3d/kit/booth-templates';
 import {
   Figure,
@@ -137,7 +139,9 @@ export type VenueScene = {
     // the entrance kind yet, so the guest walk defaults to a 'door' (see the
     // construction below). Present here so a future payload can thread them.
     entrance: { enabled: boolean; xPct: number; yPct: number; kind?: 'door' | 'tunnel'; depthM?: number };
-    dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number };
+    dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number; shape?: 'rect' | 'round'; raiseM?: number | null };
+    /** 🏛 Joined server-side (`withVenueParts`); absent on an old cached payload → the room as before. */
+    venueParts?: Lab3DFloor['venueParts'];
   };
   /** 🪑 `serpentineSides` is joined in server-side (`withSerpentineSides`); absent on an old cached payload → one side. */
   tables: VenueSceneTable[];
@@ -488,11 +492,13 @@ function ChibiBounce({
 /** The guest's own avatar: auto-walks to `target`, re-paths whenever it changes. */
 /**
  * 🎥 THE CHASE VIEW (owner, 5 Dec 2026: *"it needs to be in the perspective like the GTA … so they see on the correct
- * perspective where to go from the entrance"*). On "Your seat" the glide lands BEHIND the guest standing at the door,
- * a little above their shoulder, looking into the room; then this camera follows them to their chair. A drag hands the
- * view back to look-around at once; so does sitting down (after a beat, so the sit is seen).
+ * perspective where to go from the entrance"* · *"the camera must move with the avatar"*). On "Your seat" the glide
+ * lands BEHIND the guest standing at the door, a little above their shoulder, looking into the room; from then on,
+ * whenever their figure walks, the camera goes with it. Standing still or seated, they may drag to look around.
  */
-const CHASE = { back: 3.4, up: 2.4, ahead: 3.2, lookY: 0.9, wallGap: 0.4, followS: 0.12, turnS: 0.25, releaseMs: 1600 } as const;
+// `doorUp` / `craneM`: at the door the view starts ABOVE the entrance arch (≈ 3.3 m with its flowers — `EntranceArch`)
+// and comes down to the shoulder over the first metres, so the landing never sits inside the arch's balloons.
+const CHASE = { back: 3.4, up: 2.4, doorUp: 3.8, craneM: 3.5, ahead: 3.2, lookY: 0.9, wallGap: 0.4, followS: 0.01, turnS: 0.05, stepM: 0.3, stillS: 0.5 } as const;
 
 function chaseDirFrom(from: Vec2, to: Vec2 | null): Vec2 {
   if (!to) return { x: 0, z: -1 };
@@ -503,12 +509,13 @@ function chaseDirFrom(from: Vec2, to: Vec2 | null): Vec2 {
 }
 
 /** The camera behind `at`, facing `dir` — held inside the room's walls, so it never looks through one. */
-function chaseEye(at: Vec2, dir: Vec2, room: { w: number; d: number }): THREE.Vector3 {
+function chaseEye(at: Vec2, dir: Vec2, room: { w: number; d: number }, door: Vec2): THREE.Vector3 {
   const hx = room.w / 2 - CHASE.wallGap;
   const hz = room.d / 2 - CHASE.wallGap;
   const x = Math.max(-hx, Math.min(hx, at.x - dir.x * CHASE.back));
   const z = Math.max(-hz, Math.min(hz, at.z - dir.z * CHASE.back));
-  return new THREE.Vector3(x, CHASE.up, z);
+  const near = Math.max(0, 1 - Math.hypot(at.x - door.x, at.z - door.z) / CHASE.craneM);
+  return new THREE.Vector3(x, CHASE.up + (CHASE.doorUp - CHASE.up) * near, z);
 }
 
 function chaseAim(at: Vec2, dir: Vec2): THREE.Vector3 {
@@ -517,58 +524,36 @@ function chaseAim(at: Vec2, dir: Vec2): THREE.Vector3 {
 
 function ChaseCam({
   posRef,
+  door,
   firstDir,
   room,
   glidingRef,
-  seated,
 }: {
   posRef: React.MutableRefObject<Vec2 | null>;
+  door: Vec2;
   firstDir: Vec2;
   room: { w: number; d: number };
   glidingRef: React.MutableRefObject<boolean>;
-  seated: boolean;
 }) {
-  const { camera, gl } = useThree();
+  const { camera } = useThree();
   const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; enabled: boolean } | null;
-  const on = useRef(true);
   const dir = useRef<Vec2>(firstDir);
   const prev = useRef<Vec2 | null>(null);
   const aim = useRef<THREE.Vector3 | null>(null);
-  const release = () => {
-    if (!on.current) return;
-    on.current = false;
-    if (controls) {
-      if (aim.current) controls.target.copy(aim.current);
-      controls.enabled = true;
-    }
-  };
-  // A drag on the room is the guest taking the view: look-around, from right where they are.
-  useEffect(() => {
-    const el = gl.domElement;
-    const take = () => {
-      if (!glidingRef.current) release();
-    };
-    el.addEventListener('pointerdown', take);
-    return () => el.removeEventListener('pointerdown', take);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `release` reads refs only
-  }, [gl, glidingRef]);
-  useEffect(() => {
-    if (!seated) return;
-    const t = setTimeout(release, CHASE.releaseMs);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `release` reads refs only
-  }, [seated]);
+  /** Seconds the figure has stood still — past `CHASE.stillS` the view is the guest's to drag (look-around). */
+  const still = useRef(0);
+  const chasing = useRef(true);
   useFrame((_, delta) => {
-    if (!on.current || glidingRef.current) return;
+    if (glidingRef.current) return;
     const p = posRef.current;
     if (!p) return;
-    if (controls) controls.enabled = false;
     const last = prev.current;
     prev.current = { x: p.x, z: p.z };
+    let moved = 0;
     if (last) {
       const dx = p.x - last.x;
       const dz = p.z - last.z;
-      const moved = Math.hypot(dx, dz);
+      moved = Math.hypot(dx, dz);
       // A real step turns the view with them; a jump (the walker's first frame back at the door) is not a step.
       if (moved > 1e-4 && moved < 1) {
         const k = damp(CHASE.turnS, delta);
@@ -576,10 +561,31 @@ function ChaseCam({
         const nz = dir.current.z + (dz / moved - dir.current.z) * k;
         const l = Math.hypot(nx, nz) || 1;
         dir.current = { x: nx / l, z: nz / l };
-      }
+      } else if (moved >= 1) moved = 0;
     }
+    // 🚶 WALKING → THE CAMERA GOES WITH THEM (owner, 5 Dec 2026: "the camera must move with the avatar"). Every walk —
+    // the door-to-chair walk, a tap on the floor, "Back to my seat" — and no touch stops it. Standing still or seated,
+    // the view is theirs to drag; the next step takes it back.
+    still.current = moved > CHASE.stepM * Math.max(delta, 1e-3) ? 0 : still.current + delta;
+    const walking = still.current < CHASE.stillS;
+    if (!walking) {
+      if (chasing.current) {
+        chasing.current = false;
+        if (controls) {
+          if (aim.current) controls.target.copy(aim.current);
+          controls.enabled = true;
+        }
+      }
+      return;
+    }
+    if (!chasing.current) {
+      chasing.current = true;
+      // Pick the chase up from where the guest left the view (its own heading), not a snap.
+      aim.current = controls ? controls.target.clone() : aim.current;
+    }
+    if (controls) controls.enabled = false;
     const k = damp(CHASE.followS, delta);
-    camera.position.lerp(chaseEye(p, dir.current, room), k);
+    camera.position.lerp(chaseEye(p, dir.current, room, door), k);
     const want = chaseAim(p, dir.current);
     aim.current = aim.current ? aim.current.lerp(want, k) : want;
     camera.up.set(0, 1, 0);
@@ -598,6 +604,7 @@ function GuestAvatar({
   room,
   seatObstacles,
   roamObstacles,
+  walls,
   onArrive,
   palette,
   posRef,
@@ -624,6 +631,9 @@ function GuestAvatar({
   /** Obstacle set with the guest's own table skipped, for free-roam taps (and,
    *  for a dance target, the dance-floor disc skipped too — parent-swapped). */
   roamObstacles: { c: Vec2; r: number }[];
+  /** 🏛 The room's venue parts in world metres: a walk the guest steers themselves stops short of a closed airwall
+   *  (`stopShortOfAirwall`) — its steering cannot route round a wall the hall's whole depth. */
+  walls: VenueParts3DWorld;
   /** Fired once when a walk-to-seat reaches the chair — hides the beacon. */
   /** Seat walks only: fired once when the figure reaches the approach point,
    *  with the heading it stopped on and its frozen gait phase — both feed the
@@ -683,6 +693,8 @@ function GuestAvatar({
   // is in the future (optimistic — the wave is broadcast to peers separately).
   const [waving, setWaving] = useState(false);
   const wavingRef = useRef(false);
+  // 🏛 True when the walk stopped short of a closed airwall: the guest stands there, never dances at the wall.
+  const [walledOff, setWalledOff] = useState(false);
 
   // The viewer's own figure — accent-tinted mannequin (self semantics; the
   // pre-kit avatar was the accent capsule), never a photo. Neutral stays
@@ -717,13 +729,16 @@ function GuestAvatar({
       if (p.length > 0) p[p.length - 1] = approachPoint(sp, SIT_TIMING.APPROACH_M);
       path.current = p;
     } else {
-      path.current = steerPath(start, target, roamObstacles, 0.2);
+      // 🏛 Never past a closed airwall: the walk ends on the guest's own side of it.
+      const end = stopShortOfAirwall(walls, start, target);
+      path.current = steerPath(start, end, roamObstacles, 0.2);
+      setWalledOff(end !== target);
     }
     idx.current = 0;
     arrivedRef.current = false; // a new destination → not there yet
     restedRef.current = false;
     setAtRest(false);
-  }, [target, isSeatTarget, seat, room, seatObstacles, roamObstacles, dance]);
+  }, [target, isSeatTarget, seat, room, seatObstacles, roamObstacles, walls, dance]);
 
   useFrame((_, delta) => {
     const g = ref.current;
@@ -860,13 +875,13 @@ function GuestAvatar({
       {bodyHidden ? null : (
         <>
           {avatar ? (
-            <ChibiBounce phaseRef={phaseRef} moving={!atRest} dancing={atRest && dance && !waving} id={selfSpec.id}>
+            <ChibiBounce phaseRef={phaseRef} moving={!atRest} dancing={atRest && dance && !walledOff && !waving} id={selfSpec.id}>
               <ChibiFigure id={selfSpec.id} config={avatar} castShadow />
             </ChibiBounce>
           ) : (
             <Figure
               spec={selfSpec}
-              pose={waving ? 'stand' : atRest ? (dance ? 'dance' : 'stand') : 'run'}
+              pose={waving ? 'stand' : atRest ? (dance && !walledOff ? 'dance' : 'stand') : 'run'}
               idleClip={waving ? 'wave' : undefined}
               phase={phaseRef}
               quality="high"
@@ -984,6 +999,7 @@ export default function GuestVenue3D({
       },
       dance: scene.floor.dance,
       published: true,
+      venueParts: scene.floor.venueParts ?? null,
     }),
     [scene],
   );
@@ -1320,10 +1336,17 @@ export default function GuestVenue3D({
     setSit(null);
   }, [target]);
   const isSeatTarget = target === seatTarget;
+  // 🏛 The door the guest walks in through: the room's entrance — or, with a closed airwall between it and their seat,
+  // a door on their own side of the wall (`walkInFrom`), so the walk never goes through a wall the room draws.
+  const parts3D = useMemo(() => venueParts3D(floor.venueParts, room), [floor.venueParts, room]);
+  const walkDoor = useMemo(
+    () => (seatTarget ? walkInFrom(parts3D, entrance, seatTarget) : entrance),
+    [seatTarget, parts3D, entrance],
+  );
   // 🎥 On "Your seat" the view follows the guest from the door (`ChaseCam`). Facing their seat from the start.
   const chase = useMemo(
-    () => (embedded && !reduced && seatTarget ? { dir: chaseDirFrom(entrance, seatTarget) } : null),
-    [embedded, reduced, seatTarget, entrance],
+    () => (embedded && !reduced && seatTarget ? { dir: chaseDirFrom(walkDoor, seatTarget) } : null),
+    [embedded, reduced, seatTarget, walkDoor],
   );
 
   // The booth whose vendor card is open (tap a booth → card). Null = closed.
@@ -1439,8 +1462,15 @@ export default function GuestVenue3D({
             side walls + a lintel running INWARD from the wall by the couple's
             depth (clamped by coldSparkFrame so it never crosses the far wall),
             open inward. Gated on entrance.enabled — a disabled entrance draws
-            nothing (unlike the lab, which always sits at an enabled entrance). */}
-        {floor.entrance.enabled &&
+            nothing (unlike the lab, which always sits at an enabled entrance).
+            🏛 A floor with saved venue parts draws every door and tunnel from
+            them INSTEAD (drawing 5 Dec 2026: the tunnel "replaces the Entrance's
+            Walk-through"), as the lab does — never both, or the guest walks
+            through two tunnels at one door. The entrance is their first Main
+            door, so the walk still starts there. */}
+        {floor.venueParts ? (
+          <VenueParts3D floor={floor} room={room} palette={palette} />
+        ) : floor.entrance.enabled &&
           (floor.entrance.kind === 'tunnel'
             ? (() => {
                 const frame = coldSparkFrame(entrance, room);
@@ -1486,7 +1516,7 @@ export default function GuestVenue3D({
             an invisible rectangle. Palette-only here (the anonymised public
             payload carries no monogram source); raycast is off inside the
             component so tap-to-roam passes through to the floor beneath. */}
-        <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} />
+        <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} platformColor={palette.stage ?? palette.wall} />
         </Rise>
 
         <Rise layer={1}>
@@ -1636,7 +1666,7 @@ export default function GuestVenue3D({
           <GuestAvatar
             key={walkFrom}
             holdRef={embedded ? glidingRef : undefined}
-            entrance={entrance}
+            entrance={walkDoor}
             target={target}
             seat={youSeat}
             isSeatTarget={isSeatTarget}
@@ -1646,6 +1676,7 @@ export default function GuestVenue3D({
             // A dance target steers with the dance-floor disc dropped so the
             // walk can reach the floor; every other roam tap keeps it (rounds it).
             roamObstacles={danceTarget ? danceObstacles : roamObstacles}
+            walls={parts3D}
             onArrive={(arriveHeading, arrivePhase) => {
               setSeatReached(true);
               // Hand the body to the sit clip. The walker STAYS MOUNTED (just
@@ -1727,15 +1758,15 @@ export default function GuestVenue3D({
             reduced={reduced}
             glidingRef={glidingRef}
             rest={() =>
-              chase ? chaseEye(entrance, chase.dir, room) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
+              chase ? chaseEye(walkDoor, chase.dir, room, walkDoor) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
             }
-            restTarget={chase ? () => chaseAim(entrance, chase.dir) : undefined}
+            restTarget={chase ? () => chaseAim(walkDoor, chase.dir) : undefined}
             layerAttr="data-your-seat-3d"
             roomBox="[data-your-seat-room]"
           />
         ) : null}
         {chase ? (
-          <ChaseCam key={walkFrom} posRef={walkerPosRef} firstDir={chase.dir} room={room} glidingRef={glidingRef} seated={seatReached} />
+          <ChaseCam key={walkFrom} posRef={walkerPosRef} door={walkDoor} firstDir={chase.dir} room={room} glidingRef={glidingRef} />
         ) : null}
         <OrbitControls
           makeDefault

@@ -580,11 +580,12 @@ test('flag OFF · provisioning is a no-op before it reads anything', async () =>
 test('flag OFF · the admin surface does not exist, and nothing links to it', () => {
   const page = repoFile('app/admin/live-studio-channels/page.tsx');
   assert.match(page, /if \(!liveStudioRoamEnabled\(\)\) notFound\(\);/, 'the route must 404 when dark');
-  const nav = repoFile('app/admin/_components/admin-nav-groups.tsx');
+  // 6 Dec 2026: the live menu (lib/admin/admin-pages.ts) holds the view; the legacy admin-nav-groups.tsx retired.
+  const nav = repoFile('lib/admin/admin-pages.ts');
   assert.match(
     nav,
-    /envFlagEnabled\(process\.env\.NEXT_PUBLIC_LIVE_STUDIO_ROAM_ENABLED\)[\s\S]{0,400}live-studio-channels/,
-    'the nav entry must be conditional — a row pointing at a 404 is worse than no row',
+    /olds: \['\/admin\/live-studio-channels'\][\s\S]{0,400}notInMenus: !envFlagEnabled\(process\.env\.NEXT_PUBLIC_LIVE_STUDIO_ROAM_ENABLED\)/,
+    'the menu view must be conditional — a row pointing at a 404 is worse than no row',
   );
   const actions = repoFile('app/admin/live-studio-channels/actions.ts');
   assert.match(actions, /if \(!liveStudioRoamEnabled\(\)\) throw new Error/, 'every action is flag-gated too');

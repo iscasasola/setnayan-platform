@@ -5,7 +5,22 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readBookedHall } from '@/lib/booked-hall.server';
-import { HALL_BAR_BOOTH_TYPE, HALL_BAR_LABEL, hallFloorForEvent, hallTablesForEvent, hallToldWords } from '@/lib/seat-plan-engine/hall-to-event';
+import {
+  HALL_BAR_BOOTH_TYPE,
+  HALL_BAR_LABEL,
+  floorBeforeOf,
+  floorChangedBy,
+  floorFromBefore,
+  hallFloorForEvent,
+  hallLayoutBack,
+  hallTablesForEvent,
+  hallToldWords,
+  layoutBackWords,
+  layoutUndoBlocked,
+  parseLayoutBackUndo,
+  type LayoutBackAnswer,
+  type LayoutBackUndo,
+} from '@/lib/seat-plan-engine/hall-to-event';
 import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { applyReconcileForEvent } from '@/lib/seating-reconcile';
 import { isChineseWedding } from '@/lib/chinese-wedding';
@@ -310,14 +325,16 @@ export async function createTable(formData: FormData) {
  * empty floor) · no booked hall can be read · the couple's floor cannot be read (what they drew would be written over
  * blind). The hall is read HERE, never taken from the page, so what lands is what the venue drew.
  */
+/** What "Start from this hall" answers the editor — and "Put the venue's layout back", on the same path (`layoutBack`). */
+export type HallStartAnswer = { tableId: null; hallTables: number; refused: string | null; told: string | null; layoutBack?: LayoutBackAnswer };
 const HALL_REFUSED = {
   notEmpty: 'Your floor already has tables, so the hall was not brought in. It only starts an empty floor.',
   unread: 'Your venue’s hall could not be read, so nothing changed. Try again in a moment.',
   floorUnread: 'Your floor could not be read, so the hall was not brought in. Nothing changed — try again in a moment.',
 } as const;
-async function startFromBookedHall(
-  formData: FormData,
-): Promise<{ tableId: null; hallTables: number; refused: string | null; told: string | null }> {
+async function startFromBookedHall(formData: FormData): Promise<HallStartAnswer> {
+  // ↩ "Put the venue's layout back" and its Undo ride this same path (no new route): a floor that already HAS tables.
+  if (formData.get('layout_back') !== null) return venueLayoutBack(formData);
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) throw new Error('Invalid input');
   const supabase = await createClient();
@@ -352,10 +369,216 @@ async function startFromBookedHall(
     .upsert({ event_id: eventId, ...onto.floor, updated_at: new Date().toISOString() }, { onConflict: 'event_id' });
   if (floorErr) throw new Error(floorErr.message);
 
-  // 🍸 The venue's built-in bars, as booths: once (a second start finds them already there), within the booth cap. A bar
-  // that does not land — no free spot on the hall's walls (`barsLeftOut`), the cap, a failed write — is said, never
-  // dropped in silence; the hall's tables and floor are in either way.
+  const { notAdded: barsNotAdded } = await landHallBars(supabase, eventId, onto, boothsRead);
+
+  await applyReconcileForEvent(supabase, eventId);
+  await refreshSeatingLock(supabase, lockIdFrom(formData));
+  revalidatePath(`/dashboard/${eventId}/seating`);
+  return { tableId: null, hallTables: rows.length, refused: null, told: hallToldWords({ ...onto.replaced, barsNotAdded }) };
+}
+
+/**
+ * ↩ PUT THE VENUE'S LAYOUT BACK — and its ONE Undo (the approved 20 Nov drawing, § 10: *"'Put the venue's layout back'
+ * is a new line in ⋯, with Undo, for when a hand-changed floor goes wrong"*; what comes back and what stays is
+ * `hallLayoutBack`). It rides "Start from this hall" (`createTable` → `from_hall`, no new server action), with
+ * `layout_back` = 'put' or 'undo'.
+ *
+ * Put — the hall, the couple's tables, their seats and their floor are all read first; a refused read stops it. Then,
+ * BEFORE ANY WRITE:
+ *   · 🔒 a seat it would take off that is LOCKED, or at a locked table, refuses the whole put back (#17), naming the table;
+ *   · 🗣 a seat it would take off that the couple was NOT shown — `unseat_ok` holds the guests the editor's sheet named —
+ *     writes nothing and answers `ask` with every name, so the couple decides before anybody loses a seat.
+ * Then the seats off, each table back, the venue's missing tables in, the hall's floor and its built-in bars — and the
+ * Undo, each changed thing as it was. No reconcile runs after it: a guest it named as losing a seat is not quietly
+ * seated somewhere else, and the Undo can put each one back in their own chair.
+ */
+async function venueLayoutBack(formData: FormData): Promise<HallStartAnswer> {
+  const eventId = formData.get('event_id');
+  if (typeof eventId !== 'string' || eventId.length === 0) throw new Error('Invalid input');
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  const lockId = lockIdFrom(formData);
+  await assertSeatingLockHeld(supabase, eventId, lockId);
+  if (formData.get('layout_back') === 'undo') return undoVenueLayoutBack(supabase, eventId, lockId, formData);
+  const said = (refused: string): HallStartAnswer => ({ tableId: null, hallTables: 0, refused, told: null });
+
+  const hall = await readBookedHall(createAdminClient(), eventId);
+  if (!hall) return said(HALL_REFUSED.unread);
+  const [before, tablesNow, seatsNow, boothsRead] = await Promise.all([
+    fetchFloorPlanMeasured(supabase, eventId),
+    fetchTables(supabase, eventId),
+    fetchAssignments(supabase, eventId),
+    supabase.from('event_floor_booths').select('booth_type, label').eq('event_id', eventId),
+  ]);
+  if (!before.measured) return said(HALL_REFUSED.floorUnread);
+  const back = hallLayoutBack(hallTablesForEvent(hall.plan), tablesNow, seatsNow);
+  const labelOf = (tableId: string) => tablesNow.find((t) => t.table_id === tableId)?.table_label ?? 'A table';
+
+  // 🔒 A locked seat never comes off — nor a seat at a locked table: refused whole, nothing written.
+  const lockedTables = new Set(tablesNow.filter((t) => t.locked === true).map((t) => t.table_id));
+  const pinned = back.unseat.filter((s) => s.locked || lockedTables.has(s.table_id));
+  if (pinned.length > 0) {
+    await refreshSeatingLock(supabase, lockId);
+    return said(`${labelOf(pinned[0]!.table_id)} has a locked seat the venue’s table does not have, so the layout was not put back. Unlock it first.`);
+  }
+  // 🗣 NAMED BEFORE LOST: anyone who would lose a seat and was not named to the couple — nothing is written; ask.
+  let named = new Set<string>();
+  try {
+    const v = JSON.parse(String(formData.get('unseat_ok') ?? '[]')) as unknown;
+    named = new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  } catch {
+    named = new Set();
+  }
+  if (back.unseat.some((s) => !named.has(s.guest_id))) {
+    const { data: who, error: whoErr } = await supabase
+      .from('guests')
+      .select('guest_id, display_name, first_name, last_name')
+      .eq('event_id', eventId)
+      .in('guest_id', back.unseat.map((s) => s.guest_id));
+    if (whoErr) throw new Error(whoErr.message);
+    const nameOf = nameReader((who ?? []) as Parameters<typeof nameReader>[0]);
+    await refreshSeatingLock(supabase, lockId);
+    return {
+      tableId: null,
+      hallTables: 0,
+      refused: null,
+      told: null,
+      layoutBack: { ask: back.unseat.map((s) => ({ guestId: s.guest_id, name: nameOf(s.guest_id) || 'A guest', tableId: s.table_id, table: labelOf(s.table_id) })) },
+    };
+  }
+
+  const now = new Date().toISOString();
+  if (back.unseat.length > 0) {
+    const { error } = await supabase.from('event_seat_assignments').delete().eq('event_id', eventId).in('guest_id', back.unseat.map((s) => s.guest_id));
+    if (error) throw new Error(error.message);
+  }
+  for (const m of back.moves) {
+    const { error } = await supabase.from('event_tables').update({ ...m.to, updated_at: now }).eq('event_id', eventId).eq('table_id', m.tableId);
+    if (error) throw new Error(error.message);
+  }
+  let added: string[] = [];
+  if (back.add.length > 0) {
+    // A table brought back goes after the plan's last (one order, never a tie — lib/table-order.ts).
+    const top = tablesNow.reduce((n, t) => Math.max(n, t.sort_order), -1);
+    const { data: made, error } = await supabase
+      .from('event_tables')
+      .insert(back.add.map((t, i) => ({ event_id: eventId, ...t, sort_order: top + 1 + i })))
+      .select('table_id');
+    if (error) throw new Error(error.message);
+    added = ((made ?? []) as { table_id: string }[]).map((r) => r.table_id);
+  }
+  const onto = hallFloorForEvent(hall.plan, before.plan);
+  const floorMoved = floorChangedBy(onto.floor, before.plan);
+  if (floorMoved) {
+    const { error } = await supabase.from('event_floor_plan').upsert({ event_id: eventId, ...onto.floor, updated_at: now }, { onConflict: 'event_id' });
+    if (error) throw new Error(error.message);
+  }
+  const bars = await landHallBars(supabase, eventId, onto, boothsRead);
+
+  await refreshSeatingLock(supabase, lockId);
+  revalidatePath(`/dashboard/${eventId}/seating`);
+  const changed = back.moves.length > 0 || added.length > 0 || bars.added.length > 0 || floorMoved;
+  const undo: LayoutBackUndo | null = changed
+    ? {
+        tables: back.moves.map((m) => ({ table_id: m.tableId, ...m.was })),
+        added,
+        seats: back.unseat,
+        floor: floorMoved ? floorBeforeOf(onto.floor, before.plan) : {},
+        bars: bars.added,
+      }
+    : null;
+  const words = layoutBackWords(hall.plan.name, {
+    moved: back.moves.length,
+    added: added.length,
+    kept: back.kept.length,
+    unseated: back.unseat.length,
+    floor: floorMoved,
+    told: floorMoved ? hallToldWords({ ...onto.replaced, barsNotAdded: bars.notAdded }) : null,
+  });
+  return {
+    tableId: null,
+    hallTables: hall.plan.tables.length,
+    refused: null,
+    told: null,
+    layoutBack: { done: { words, undo, at: back.placed } },
+  };
+}
+
+/**
+ * ↩ THE PUT BACK'S UNDO: every table it moved goes back to its spot, turn, shape and chairs; the tables it brought back
+ * go; the seats it took come back to their own chairs (`restorableSeats` — never over a guest or a chair taken since);
+ * the hall's floor columns go back to what the couple had (`floorFromBefore`, through the Save's own parsers); its bars
+ * go. 🛡 Refused, nothing written, when anyone has been seated since where the Undo would take their seat
+ * (`layoutUndoBlocked`) — the draft Undo's rule.
+ */
+async function undoVenueLayoutBack(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  eventId: string,
+  lockId: string | null,
+  formData: FormData,
+): Promise<HallStartAnswer> {
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(String(formData.get('undo') ?? 'null'));
+  } catch {
+    raw = null;
+  }
+  const undo = parseLayoutBackUndo(raw);
+  if (!undo) throw new Error('Invalid input');
+  const [seatsNow, tablesNow] = await Promise.all([fetchAssignments(supabase, eventId), fetchTables(supabase, eventId)]);
+  const blocked = layoutUndoBlocked(undo, seatsNow, tablesNow);
+  if (blocked) {
+    await refreshSeatingLock(supabase, lockId);
+    return { tableId: null, hallTables: 0, refused: blocked, told: null };
+  }
+  const now = new Date().toISOString();
+  if (undo.added.length > 0) {
+    const { error } = await supabase.from('event_tables').delete().eq('event_id', eventId).in('table_id', undo.added);
+    if (error) throw new Error(error.message);
+  }
+  for (const { table_id, ...was } of undo.tables) {
+    const { error } = await supabase.from('event_tables').update({ ...was, updated_at: now }).eq('event_id', eventId).eq('table_id', table_id);
+    if (error) throw new Error(error.message);
+  }
+  const standing = new Set(tablesNow.map((t) => t.table_id));
+  const seatsBack = restorableSeats(undo.seats.filter((r) => standing.has(r.table_id)), seatsNow);
+  if (seatsBack.length > 0) {
+    const { error } = await supabase.from('event_seat_assignments').insert(seatsBack.map((r) => ({ event_id: eventId, ...r })));
+    if (error) throw new Error(error.message);
+  }
+  const floor = floorFromBefore(undo.floor);
+  if (Object.keys(floor).length > 0) {
+    const { error } = await supabase.from('event_floor_plan').update({ ...floor, updated_at: now }).eq('event_id', eventId);
+    if (error) throw new Error(error.message);
+  }
+  if (undo.bars.length > 0) {
+    const { error } = await supabase.from('event_floor_booths').delete().eq('event_id', eventId).in('booth_id', undo.bars);
+    if (error) throw new Error(error.message);
+  }
+  await refreshSeatingLock(supabase, lockId);
+  revalidatePath(`/dashboard/${eventId}/seating`);
+  const notBack = undo.seats.length - seatsBack.length;
+  const words = `Put back — your floor is as it was${notBack > 0 ? ` · ${notBack} ${notBack === 1 ? 'guest has' : 'guests have'} a seat already, so ${notBack === 1 ? 'it stays' : 'theirs stay'}` : ''}`;
+  return { tableId: null, hallTables: 0, refused: null, told: null, layoutBack: { undone: { words, at: undo.tables.map((t) => ({ tableId: t.table_id, x: t.x_pos, y: t.y_pos })) } } };
+}
+
+/**
+ * 🍸 The venue's built-in bars, as booths: once (a second start, or "Put the venue's layout back", finds them already
+ * there), within the booth cap. A bar that does not land — no free spot on the hall's walls (`barsLeftOut`), the cap, a
+ * failed write — is said, never dropped in silence; the hall's tables and floor are in either way. Returns how many did
+ * not land and the booths it added (the put back's Undo removes exactly those).
+ */
+async function landHallBars(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  eventId: string,
+  onto: ReturnType<typeof hallFloorForEvent>,
+  boothsRead: { data: unknown[] | null; error: { message: string } | null },
+): Promise<{ notAdded: number; added: string[] }> {
   let barsNotAdded = onto.barsLeftOut;
+  const added: string[] = [];
   if (onto.bars.length > 0) {
     if (boothsRead.error) {
       logQueryError('seating.startFromBookedHall.booths', boothsRead.error, { event_id: eventId }, 'graceful_degrade');
@@ -367,21 +590,18 @@ async function startFromBookedHall(
       const add = want.slice(0, Math.max(0, MAX_BOOTHS - have.length));
       barsNotAdded += want.length - add.length;
       if (add.length > 0) {
-        const { error: barErr } = await supabase
+        const { data: made, error: barErr } = await supabase
           .from('event_floor_booths')
-          .insert(add.map((b, i) => ({ event_id: eventId, ...b, sort_order: have.length + i })));
+          .insert(add.map((b, i) => ({ event_id: eventId, ...b, sort_order: have.length + i })))
+          .select('booth_id');
         if (barErr) {
           logQueryError('seating.startFromBookedHall.bars', barErr, { event_id: eventId }, 'graceful_degrade');
           barsNotAdded += add.length;
-        }
+        } else for (const r of (made ?? []) as { booth_id: string }[]) added.push(r.booth_id);
       }
     }
   }
-
-  await applyReconcileForEvent(supabase, eventId);
-  await refreshSeatingLock(supabase, lockIdFrom(formData));
-  revalidatePath(`/dashboard/${eventId}/seating`);
-  return { tableId: null, hallTables: rows.length, refused: null, told: hallToldWords({ ...onto.replaced, barsNotAdded }) };
+  return { notAdded: barsNotAdded, added };
 }
 
 export async function deleteTable(formData: FormData): Promise<SeatLockedRefusal | void> {

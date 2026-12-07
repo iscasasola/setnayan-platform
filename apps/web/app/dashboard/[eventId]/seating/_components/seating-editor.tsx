@@ -219,6 +219,7 @@ import {
 } from '@/lib/seat-plan-engine';
 import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace } from '@/lib/seat-plan-engine/open-room';
 import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
+import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
 import { newTunnelOverlap, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
@@ -349,6 +350,7 @@ import {
   roomRectOf,
   floorPieceOf,
   floorPieceUnmoved,
+  keepFloorPieceInRoom,
   TRUSS_STANDARD_M,
   TUNNEL_M,
   tunnelMaxLengthM,
@@ -392,6 +394,8 @@ const TUNNEL_ON_TUNNEL = 'That would put one tunnel on another. Move its door al
 /** 🪪 Show ⇅ › On the cards — the keys its two choices wear in the menu, and where this device remembers the pick. */
 const CARD_LOOK_KEY = 'card-look:';
 const CARD_LOOK_STORE = 'seating:card-look';
+/** 🏛 The Tables step's "Put the venue’s layout back" row (approved drawing, 20 Nov) — its key among the step's picks. */
+const LAYOUT_BACK_KEY = 'hallback';
 
 /** 🧭 How far a dropped table may slide to keep the walkway (the 2 Dec drawing's `settle(list, 1.5)`), metres. Further
  *  than that, the drop is refused with the reason instead. */
@@ -1235,7 +1239,7 @@ export function SeatingEditor({
      (owner 2026-11-20: one line with Undo, clear of the zoom). In Guests it is the thumb row's toast (`seatToast`). */
   /** `named`: the line names a table by its id, read at render (`nameOf`) — a new "Table 2" that the seater fills with
    *  the Barkada is "Barkada added", the name every other surface shows (walk small fault, 5 Dec 2026). */
-  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null; named?: { tableId: string; beside: string | null } } | null>(null);
+  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null; named?: { tableId: string; beside: string | null }; lasting?: boolean } | null>(null);
   /** ＋ The Add box is open (Guests): shape and seats one row above it, the floor showing where the table lands. */
   const [addingTable, setAddingTable] = useState(false);
   const [addDraft, setAddDraft] = useState<{ type: TableType; capacity: number }>({ type: DEFAULT_TABLE_TYPE, capacity: 10 });
@@ -2318,6 +2322,71 @@ export function SeatingEditor({
       // 🧱 What of the couple's own drawing the hall replaced (a door, a tunnel) is said here, never left to be found.
       const told = res.told ? ` · ${res.told}` : '';
       setFloorNote({ text: `${hallName} is in · ${formatCount(n)} ${n === 1 ? 'table' : 'tables'} placed${told}`, undo: null });
+    });
+  };
+  /* ↩ PUT THE VENUE'S LAYOUT BACK (the approved 20 Nov drawing, § 10: *"'Put the venue's layout back' is a new line in ⋯,
+     with Undo, for when a hand-changed floor goes wrong"*). The Guests ⋯ became the step menus, so it is the Tables
+     step's second line. ONE press: the venue's tables back at its spots, turns and chairs, the hall's doors and stage
+     back; the couple's own tables, joined sets and sweetheart table stay (`hallLayoutBack`). The server writes nothing
+     while anyone would lose a seat unnamed: it answers with their names (`ask`), shown in the sheet below, and the
+     press after "Put it back" sends exactly those (`unseat_ok`). One line with ONE lasting Undo (the bulk Undo's
+     life, `the-bulk-undo-stays-and-clears-the-tray.test.ts`). 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts */
+  const [askLayoutBack, setAskLayoutBack] = useState<LayoutBackAsk | null>(null);
+  /** The tables the server just set: their saved spot and turn are the truth again, over any unsaved one drawn here. */
+  const takeServerSpots = (at: readonly LayoutBackSpot[]) => {
+    const ids = new Set(at.map((a) => a.tableId));
+    if (ids.size === 0) return;
+    setDirty((d) => new Set([...d].filter((id) => !ids.has(id))));
+    setRotById((m) => Object.fromEntries(Object.entries(m).filter(([id]) => !ids.has(id))));
+    setPositions((p) => {
+      const next = { ...p };
+      for (const a of at) {
+        if (a.x !== null && a.y !== null) next[a.tableId] = { x: a.x, y: a.y };
+        else delete next[a.tableId];
+      }
+      return next;
+    });
+  };
+  const putLayoutBack = (unseatOk: readonly string[] = []) => {
+    setAskLayoutBack(null);
+    if (!canEdit || !venueHall || tables.length === 0) return;
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('from_hall', '1');
+    fd.set('layout_back', 'put');
+    fd.set('unseat_ok', JSON.stringify(unseatOk));
+    startTransition(async () => {
+      const res = (await runGated(() => createTable(fd))) as { refused?: string | null; layoutBack?: LayoutBackAnswer } | null;
+      if (!res) return; // lock lost or the write failed — runGated already said so.
+      if (res.refused) return sayRefused(res.refused);
+      const lb = res.layoutBack;
+      if (!lb) return;
+      if ('ask' in lb) return setAskLayoutBack(lb.ask);
+      if (!('done' in lb)) return;
+      takeServerSpots(lb.done.at);
+      const undo = lb.done.undo;
+      setFloorNote({ text: lb.done.words, undo: undo ? () => undoLayoutBack(undo) : null, lasting: true });
+    });
+  };
+  /** ↩ The put back's ONE Undo: each table, seat, door and bar as it was — refused (said) if someone sat down since. */
+  const undoLayoutBack = (undo: LayoutBackUndo) => {
+    setFloorNote(null);
+    if (!canEdit) return;
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('from_hall', '1');
+    fd.set('layout_back', 'undo');
+    fd.set('undo', JSON.stringify(undo));
+    startTransition(async () => {
+      const res = (await runGated(() => createTable(fd))) as { refused?: string | null; layoutBack?: LayoutBackAnswer } | null;
+      if (!res) return;
+      if (res.refused) return sayRefused(res.refused);
+      const lb = res.layoutBack;
+      if (!lb || !('undone' in lb)) return;
+      takeServerSpots(lb.undone.at);
+      setFloorNote({ text: lb.undone.words, undo: null });
     });
   };
   const buildDraft = () => {
@@ -5790,7 +5859,11 @@ export function SeatingEditor({
     } else {
       const cx = Math.max(-80, Math.min(180, x));
       const cy = Math.max(-80, Math.min(180, y));
-      if (sel.kind === 'standing') setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? { ...o, x: cx, y: cy } : o)) });
+      /* 🧱 A standing table, a coffee table or a chair stays inside the room it is let go in — the hall or the foyer,
+         never half through a wall nor in the gap beside a narrower foyer (`keepFloorPieceInRoom`, the turn's own slide).
+         A free board (no room size) has no walls to keep it in. */
+      const inRoom = (o: VenuePartsState['standing'][number]) => (venueScaled ? keepFloorPieceInRoom(rooms, o) : o);
+      if (sel.kind === 'standing') setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? inRoom({ ...o, x: cx, y: cy }) : o)) });
       else setVparts({ ...cur, trusses: cur.trusses.map((o) => (o.id === sel.id ? { ...o, x: cx, y: cy } : o)) });
     }
   };
@@ -10102,6 +10175,10 @@ export function SeatingEditor({
   /* 🪜 THE THUMB ROW'S MENU FOLLOWS THE STEP (drawing: Room · "Room size" + "Part"; Tables · "Table"; People · "Auto
      arrange"): the SAME options and handlers as the ＋ menu, cut to what the step moves. A pick while nobody holds the
      lock takes it first, then runs (`pendingAdd`). */
+  /* ↩ "Put the venue's layout back" — only when the booked venue drew its hall and the floor already has tables (an
+     empty floor has "Start from this hall"). */
+  const layoutBackOption: PickOption[] =
+    venueHall && tables.length > 0 && !isVenue ? [{ key: LAYOUT_BACK_KEY, label: 'Put the venue’s layout back', group: venueHall.name?.trim() || venueHall.shop }] : [];
   /* With the steps on, a pick while nobody holds the lock TAKES it (ruling (3)), so "Tap Edit first" is not true there. */
   const stepParts = !stepsOn || (lock.status !== 'idle' && !editingElsewhere) ? seatAddOptions : seatAddOptions.map((o) => (o.disabledNote === 'Tap Edit first' ? { ...o, disabledNote: undefined } : o));
   const stepAddOptions: PickOption[] = !stepsOn
@@ -10109,7 +10186,7 @@ export function SeatingEditor({
     : seatStep === 'room'
       ? [{ key: 'roomsize', label: venueScaled ? `Room size · ${formatCount(venue.width)} × ${formatCount(venue.length)} m` : 'Room size…' }, ...stepParts.filter((o) => o.key !== 'table')]
       : seatStep === 'tables'
-        ? stepParts.filter((o) => o.key === 'table')
+        ? [...stepParts.filter((o) => o.key === 'table'), ...layoutBackOption]
         : [
             { key: 'auto', label: isPending ? 'Arranging…' : 'Auto arrange', disabledNote: tables.length === 0 ? 'Add tables first' : undefined },
             { key: 'clear', label: 'Clear all seats', disabledNote: seatedNow === 0 ? 'Nobody is seated' : undefined },
@@ -10126,6 +10203,7 @@ export function SeatingEditor({
       if (view !== 'plan') onSelectView('2d');
       return setShowRoomPanel(true);
     }
+    if (k === LAYOUT_BACK_KEY) return putLayoutBack();
     if (k === 'auto') return askAutoArrange();
     if (k === 'clear') {
       setClearLocked('keep');
@@ -10785,6 +10863,7 @@ export function SeatingEditor({
           return n && name ? (n.beside ? `${name} added beside ${n.beside}` : `${name} added`) : floorNote.text;
         })(),
         onUndo: floorNote.undo,
+        lasting: floorNote.lasting,
         onDismiss: () => setFloorNote(null),
       }
     : inGuests && notice
@@ -13360,6 +13439,39 @@ export function SeatingEditor({
       {phoneFoot}
       {/* 📱 "Move … to…" — one Table ▾, over everything. */}
       {moveSheet}
+      {/* ↩ Who loses a seat if the venue's layout comes back — asked before anything is written. */}
+      {askLayoutBack ? (
+        <Sheet open onClose={() => setAskLayoutBack(null)} labelledById="seat-layout-back-title" rise>
+          <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-layout-back-ask="">
+            <h2 id="seat-layout-back-title" className="pr-10 text-[17px] font-semibold leading-snug text-ink">
+              Put the venue’s layout back?
+            </h2>
+            <p className="text-sm text-ink/70">
+              {layoutBackAskWords(askLayoutBack.length)} Undo puts every seat back.
+            </p>
+            <ul className="flex max-h-[40vh] flex-col gap-1 overflow-y-auto" data-seat-layout-back-who="">
+              {askLayoutBack.map((g) => (
+                <li key={g.guestId} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                  <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                  <span className="shrink-0 text-xs text-ink/70">{shownNames.get(g.tableId) ?? g.table}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2 pt-1">
+              <ActionButton tone="neutral" icon={X} label="Keep my floor" onClick={() => setAskLayoutBack(null)} />
+              <ActionButton
+                tone="danger"
+                main
+                icon={RotateCcw}
+                label="Put it back"
+                waiting={isPending}
+                onClick={() => putLayoutBack(askLayoutBack.map((g) => g.guestId))}
+                data-seat-layout-back-go=""
+              />
+            </div>
+          </div>
+        </Sheet>
+      ) : null}
 
       {/* ═══════════ Mobile bottom drawer (verdict §7) — replaces the stacked
           panel on <lg screens; 3 snap points over a full-height canvas. Yields

@@ -191,11 +191,12 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   /* 🪑 SEATS FOLLOW THE INVITATION (owner 2026-11-02): a guest taken off every seated chapter ("after party only") is
      not offered a seat. That read refused → everyone is offered, as before (the arranging actions stop instead). */
   /* 🏛 START FROM THIS HALL (owner 7 Dec 2026): on an EMPTY floor, the hall this event booked — as its venue drew it in
-     Spaces — is offered as the floor's first step (`seat-floor-start.tsx`). Read in the same round as the chapter; a
-     floor with tables never reads it. A refused read offers nothing (the empty floor's own buttons stay). */
+     Spaces — is offered as the floor's first step (`seat-floor-start.tsx`). ↩ On a floor WITH tables the same hall is
+     what "Put the venue's layout back" brings back (the Tables step's menu, drawing 2026-11-20 § 10), so it is read
+     either way, in the same round as the chapter. A refused read offers neither (the floor's own buttons stay). */
   const [{ noSeat, chapter: seatChapter }, bookedHall] = await Promise.all([
     readSeatPlanChapter(supabase, eventId),
-    tables.length === 0 ? readBookedHall(createAdminClient(), eventId).catch(() => null) : Promise.resolve(null),
+    readBookedHall(createAdminClient(), eventId).catch(() => null),
   ]);
   // The card says only what the hall brings: a stage when its floor plan read one, doors when the venue drew any.
   const venueHall = bookedHall

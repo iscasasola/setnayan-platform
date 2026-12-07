@@ -30,10 +30,11 @@
  */
 import { clampSeatsOfType } from '@/lib/seat-plan-square';
 import { isDefaultTableLabel } from '@/lib/table-auto-name';
-import { partSizeM } from '@/lib/floor-plan-row';
+import { floorPlanRowFrom, partSizeM, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
+import { parseRestoreSeats, type RestoreSeat } from '@/lib/seat-plan-scope';
 import { PART_DEFAULT_M } from '@/lib/seat-plan-part-size';
-import type { FloorPlanRow } from '@/lib/seating';
-import { roomBoxM, type TableType } from './geometry';
+import type { EventTableRow, FloorPlanRow, SeatAssignmentRow } from '@/lib/seating';
+import { roomBoxM, shapeHintFor, TABLE_TYPE_CATALOG, type TableType } from './geometry';
 import { alongToAt, SHOP_WALL_TO_PLAN, type ShopAreaPlan } from './plan';
 import {
   doorFrontRect,
@@ -42,6 +43,7 @@ import {
   floorDoorsOf,
   floorTunnelsOf,
   legacyDoorColumns,
+  venuePartsFrom,
   tunnelRect,
   VENUE_PART_MAX,
   venueRoomsOf,
@@ -419,4 +421,345 @@ export function hallToldWords(t: { doors: number; tunnels: number; barsNotAdded:
     out.push(t.barsNotAdded === 1 ? 'the venue’s built-in bar could not be added' : `${t.barsNotAdded} of the venue’s built-in bars could not be added`);
   }
   return out.length > 0 ? out.join(' · ') : null;
+}
+
+// ── ↩ PUT THE VENUE'S LAYOUT BACK ───────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * ↩ "PUT THE VENUE'S LAYOUT BACK" — the approved drawing of 20 Nov 2026 (specs
+ * `prototypes/guests_redesign_2026-11-20/guests_redesign_2026-11-20_fable.html`, § 10 "Tables that line up", approved
+ * *"Yes, your picks"*): *"'Put the venue's layout back' is a new line in ⋯, with Undo, for when a hand-changed floor
+ * goes wrong."* "Start from this hall" only ever starts an EMPTY floor (changelog.d/hall-start-keeps-the-room.md, "Not
+ * here: … 'Put the venue's layout back' for a floor that already has tables"); this is the floor that already has them.
+ *
+ * The venue's own tables go back to the venue's spot, turn, shape and chairs — and the hall's room, doors and stage come
+ * back as "Start from this hall" brings them (`hallFloorForEvent`, the same merge). The floor is never wiped and drawn
+ * again:
+ *   · a table of the couple's that IS one of the venue's keeps its id, its name, its kind and its people. It is found
+ *     by its name first ("Table 3" is the venue's Table 3), then, for the venue's tables still without one, in plan
+ *     order — a round table for a round one, a long table for a long one;
+ *   · a venue table with no partner on the floor (the couple removed it) comes back, empty;
+ *   · what the couple made themselves STAYS as it is — round two's pick 3, *"tables you placed by hand never move"*,
+ *     and pick 4, *"you may move, add and remove tables"*: a table the venue does not have, a joined set or serpentine
+ *     (its pieces are one table they built, never pulled apart) and the sweetheart table. A joined set or the
+ *     sweetheart table that wears a venue table's name holds that venue table's place (it is never added twice);
+ *   · nobody is moved to another table. A guest loses their seat ONLY where the venue's table has fewer chairs than
+ *     the couple gave it (`unseat`) — and the writer names them before anything is written, or refuses on a locked one.
+ *
+ * Pure. 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts
+ */
+/** One of the couple's tables as the put back reads it (`fetchTables`). */
+export type FloorTable = Pick<
+  EventTableRow,
+  'table_id' | 'table_label' | 'table_type' | 'capacity' | 'sort_order' | 'x_pos' | 'y_pos' | 'rotation_deg' | 'removed_seats' | 'link_group_id' | 'locked'
+>;
+/** A seat as it stands (`fetchAssignments`). */
+export type FloorSeat = Pick<SeatAssignmentRow, 'guest_id' | 'table_id' | 'seat_number' | 'locked' | 'placed_by' | 'placed_at'>;
+/** Where a table stands and what it is — what the put back sets, and what its Undo sets back. */
+export type TableShapeAt = {
+  table_type: TableType;
+  capacity: number;
+  x_pos: number | null;
+  y_pos: number | null;
+  rotation_deg: number;
+  removed_seats: number[];
+};
+export type LayoutBack = {
+  /** Each of the couple's tables that goes back to a venue table — only those that change. */
+  moves: { tableId: string; label: string; was: TableShapeAt; to: TableShapeAt }[];
+  /** The venue's tables with no partner on the floor: they come back, empty. */
+  add: HallTableInsert[];
+  /** The couple's own tables that stay as they are, one name per table (a joined set counts once). */
+  kept: string[];
+  /** The seats that come off: a chair the venue's table does not have. Nobody else is unseated. */
+  unseat: RestoreSeat[];
+  /** Every one of the couple's tables now standing at a venue table's spot — moved or already there. The editor drops
+   *  any unsaved spot it drew for these, so a table dragged and not yet saved is not left where the venue's is not. */
+  placed: LayoutBackSpot[];
+};
+
+const nameKey = (s: string | null | undefined) => (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+/** A table the couple built that the put back never reshapes: a joined set or serpentine, or the sweetheart table. */
+const theirsAsBuilt = (t: FloorTable) => (t.link_group_id ?? null) !== null || shapeHintFor(t.table_type) === 'sweetheart';
+/** Round for round, long for long — the only two kinds a venue's hall draws (`hallTableType`). */
+function tableFamily(type: TableType): 'round' | 'long' | null {
+  const hint = shapeHintFor(type);
+  return hint === 'round' ? 'round' : hint === 'long_banquet' || hint === 'family_head' ? 'long' : null;
+}
+const turnOf = (deg: number | null | undefined) => (((Math.round(Number(deg) || 0) % 360) + 360) % 360);
+const shapeAtOf = (t: FloorTable): TableShapeAt => ({
+  table_type: t.table_type,
+  capacity: t.capacity,
+  x_pos: t.x_pos,
+  y_pos: t.y_pos,
+  rotation_deg: turnOf(t.rotation_deg),
+  removed_seats: [...(t.removed_seats ?? [])],
+});
+const sameShapeAt = (a: TableShapeAt, b: TableShapeAt) =>
+  a.table_type === b.table_type &&
+  a.capacity === b.capacity &&
+  a.x_pos === b.x_pos &&
+  a.y_pos === b.y_pos &&
+  turnOf(a.rotation_deg) === turnOf(b.rotation_deg) &&
+  [...a.removed_seats].sort().join() === [...b.removed_seats].sort().join();
+const restoreOf = (a: FloorSeat): RestoreSeat => ({
+  guest_id: a.guest_id,
+  table_id: a.table_id,
+  seat_number: a.seat_number ?? null,
+  locked: a.locked === true,
+  placed_by: a.placed_by ?? null,
+  placed_at: a.placed_at ?? null,
+});
+
+/** The seats a table at `cap` chairs cannot keep: a chair number it does not have, then (with no chair named) the surplus. */
+function seatsBeyond(here: readonly FloorSeat[], cap: number): FloorSeat[] {
+  const named = here.filter((a) => a.seat_number !== null).sort((a, b) => (a.seat_number ?? 0) - (b.seat_number ?? 0));
+  const fits = named.filter((a) => (a.seat_number ?? -1) >= 0 && (a.seat_number ?? 0) < cap);
+  const off = named.filter((a) => !fits.includes(a));
+  let free = cap - fits.length;
+  for (const a of here) {
+    if (a.seat_number !== null) continue;
+    if (free > 0) free -= 1;
+    else off.push(a);
+  }
+  return off;
+}
+
+/** The put back of the venue's tables onto the couple's floor — see the block above. */
+export function hallLayoutBack(hall: readonly HallTableInsert[], tables: readonly FloorTable[], seats: readonly FloorSeat[]): LayoutBack {
+  const order = [...tables].sort((a, b) => a.sort_order - b.sort_order || a.table_id.localeCompare(b.table_id));
+  const used = new Set<string>();
+  const partner: (FloorTable | null)[] = hall.map(() => null);
+  const take = (i: number, t: FloorTable | undefined) => {
+    if (!t) return;
+    partner[i] = t;
+    used.add(t.table_id);
+  };
+  // 1 · by name: the venue's "Table 3" is the couple's "Table 3" (the name "Start from this hall" gave it).
+  hall.forEach((h, i) => take(i, order.find((t) => !used.has(t.table_id) && nameKey(t.table_label) === nameKey(h.table_label))));
+  // 2 · the rest, in plan order — a round for a round, a long table for a long one; never one the couple built.
+  hall.forEach((h, i) => {
+    if (partner[i]) return;
+    const family = tableFamily(h.table_type);
+    take(i, order.find((t) => !used.has(t.table_id) && !theirsAsBuilt(t) && family !== null && tableFamily(t.table_type) === family));
+  });
+
+  const moves: LayoutBack['moves'] = [];
+  const add: HallTableInsert[] = [];
+  const unseat: RestoreSeat[] = [];
+  const placed: LayoutBackSpot[] = [];
+  hall.forEach((h, i) => {
+    const t = partner[i];
+    if (!t) {
+      add.push(h);
+      return;
+    }
+    if (theirsAsBuilt(t)) return; // holds this venue table's place, as they built it
+    const to: TableShapeAt = { table_type: h.table_type, capacity: h.capacity, x_pos: h.x_pos, y_pos: h.y_pos, rotation_deg: turnOf(h.rotation_deg), removed_seats: [] };
+    placed.push({ tableId: t.table_id, x: to.x_pos, y: to.y_pos });
+    const was = shapeAtOf(t);
+    if (sameShapeAt(was, to)) return;
+    moves.push({ tableId: t.table_id, label: t.table_label, was, to });
+    unseat.push(...seatsBeyond(seats.filter((a) => a.table_id === t.table_id), to.capacity).map(restoreOf));
+  });
+  const keptUnits = new Map<string, string>();
+  for (const t of order) {
+    if (used.has(t.table_id) && !theirsAsBuilt(t)) continue;
+    const unit = t.link_group_id ?? t.table_id;
+    if (!keptUnits.has(unit)) keptUnits.set(unit, t.table_label);
+  }
+  return { moves, add, kept: [...keptUnits.values()], unseat, placed };
+}
+
+/** Every `event_floor_plan` column the hall may set (`HallFloorFields`) — the only ones the put back's Undo writes back. */
+export const HALL_FLOOR_COLUMNS = [
+  'venue_width_m',
+  'venue_length_m',
+  'doors',
+  'tunnels',
+  'stage_x',
+  'stage_y',
+  'stage_w',
+  'stage_h',
+  'entrance_enabled',
+  'entrance_x',
+  'entrance_y',
+  'entrance_kind',
+  'entrance_depth_m',
+  'entrance_width_m',
+  'service_entrance_enabled',
+  'service_entrance_x',
+  'service_entrance_y',
+  'service_entrance_width_m',
+] as const;
+type HallFloorColumn = (typeof HALL_FLOOR_COLUMNS)[number];
+const isListColumn = (k: string) => k === 'doors' || k === 'tunnels';
+
+/**
+ * The floor columns the hall wrote, AS THEY WERE — each as the editor's Save posts it (a string, '' for empty, a list as
+ * JSON; null for a door or tunnel list never saved), so the Undo reads them back through the Save's own parsers
+ * (`floorFromBefore`) and never writes a value no Save could.
+ */
+export function floorBeforeOf(written: HallFloorFields, before: FloorBeforeHall): Partial<Record<HallFloorColumn, string | null>> {
+  const out: Partial<Record<HallFloorColumn, string | null>> = {};
+  for (const k of HALL_FLOOR_COLUMNS) {
+    if (!(k in written)) continue;
+    const v = (before as Record<string, unknown>)[k];
+    out[k] = v === null || v === undefined ? (isListColumn(k) ? null : '') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  }
+  return out;
+}
+
+/** The Undo's floor: what `floorBeforeOf` kept, read through the Save's parsers — the hall's columns only, nothing else. */
+export function floorFromBefore(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const src = raw as Record<string, unknown>;
+  const keys = HALL_FLOOR_COLUMNS.filter((k) => k in src);
+  const sent = new Set<string>(keys);
+  const get = (k: string) => (sent.has(k) && typeof src[k] === 'string' ? (src[k] as string) : null);
+  const row = floorPlanRowFrom(get) as Record<string, unknown>;
+  const widths = seatPlanSettingsFrom(get) as Record<string, unknown>;
+  const lists = venuePartsFrom((k) => (isListColumn(k) ? get(k) : null));
+  const out: Record<string, unknown> = {};
+  for (const k of keys) {
+    if (isListColumn(k)) out[k] = typeof src[k] === 'string' ? (lists[k] ?? null) : null;
+    else if (k === 'entrance_width_m' || k === 'service_entrance_width_m') out[k] = widths[k] ?? null;
+    else out[k] = row[k];
+  }
+  return out;
+}
+
+/** Two stored values the same, whatever order a JSON column keeps its keys in. */
+function sameStored(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return (a ?? null) === (b ?? null);
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => sameStored(x, b[i]));
+  }
+  if (typeof a === 'object' && typeof b === 'object') {
+    const ka = Object.keys(a as object).sort();
+    const kb = Object.keys(b as object).sort();
+    return ka.length === kb.length && ka.every((k, i) => k === kb[i] && sameStored((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  }
+  return typeof a === 'number' || typeof b === 'number' ? Number(a) === Number(b) : false;
+}
+/** Whether the hall's columns change anything on the couple's floor. */
+export function floorChangedBy(written: HallFloorFields, before: FloorBeforeHall): boolean {
+  return Object.entries(written).some(([k, v]) => !sameStored(v, (before as Record<string, unknown>)[k]));
+}
+
+/** What the editor holds to take the put back back, and sends again on Undo (`parseLayoutBackUndo`). */
+export type LayoutBackUndo = {
+  /** Each table it moved, as it was. */
+  tables: ({ table_id: string } & TableShapeAt)[];
+  /** The venue's tables it brought back — the Undo removes them. */
+  added: string[];
+  /** The seats it took off — the Undo puts them back. */
+  seats: RestoreSeat[];
+  /** The hall's floor columns as they were (`floorBeforeOf`). */
+  floor: Record<string, string | null>;
+  /** The built-in bars it added — the Undo removes them. */
+  bars: string[];
+};
+
+const VALID_TABLE_TYPES: ReadonlySet<string> = new Set(TABLE_TYPE_CATALOG.map((t) => t.type));
+const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64).slice(0, 400) : []);
+
+/**
+ * The Undo as the browser sends it back — only a claim, so every field is read again: a table with an unknown kind or
+ * no id is dropped, chairs are held to what its kind seats, a place to the board's band (`updateTablePosition`'s), a
+ * turn to 0–359. The writer still scopes every write to the event.
+ */
+export function parseLayoutBackUndo(raw: unknown): LayoutBackUndo | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const u = raw as Record<string, unknown>;
+  const place = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, -300, 900) : null);
+  const tables: LayoutBackUndo['tables'] = [];
+  for (const r of Array.isArray(u.tables) ? u.tables.slice(0, 400) : []) {
+    if (!r || typeof r !== 'object') continue;
+    const x = r as Record<string, unknown>;
+    if (typeof x.table_id !== 'string' || x.table_id.length === 0 || typeof x.table_type !== 'string' || !VALID_TABLE_TYPES.has(x.table_type)) continue;
+    const type = x.table_type as TableType;
+    const removed = Array.isArray(x.removed_seats) ? x.removed_seats.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 64) : [];
+    tables.push({
+      table_id: x.table_id,
+      table_type: type,
+      capacity: clampSeatsOfType(type, Number(x.capacity)),
+      x_pos: place(x.x_pos),
+      y_pos: place(x.y_pos),
+      rotation_deg: turnOf(x.rotation_deg as number),
+      removed_seats: [...new Set(removed)],
+    });
+  }
+  const floor: Record<string, string | null> = {};
+  if (u.floor && typeof u.floor === 'object' && !Array.isArray(u.floor)) {
+    for (const k of HALL_FLOOR_COLUMNS) {
+      const v = (u.floor as Record<string, unknown>)[k];
+      if (typeof v === 'string' || v === null) floor[k] = v;
+    }
+  }
+  return { tables, added: ids(u.added), seats: parseRestoreSeats(Array.isArray(u.seats) ? u.seats.slice(0, 2000) : []), floor, bars: ids(u.bars) };
+}
+/**
+ * 🛡 THE UNDO NEVER TAKES WHAT CAME SINCE (the draft's Undo rule, `buildSeatingDraft`): it is refused — nothing written —
+ * when someone now sits at a table it would remove (its seat would go with it), or in a chair a moved table would not
+ * have once it is set back (fewer chairs, or a chair the couple had taken away), or when a table it would remove or
+ * set back has since been joined to another or locked (the set they built would be pulled apart). Returns why, or null.
+ */
+export function layoutUndoBlocked(
+  undo: LayoutBackUndo,
+  seatsNow: readonly FloorSeat[],
+  tablesNow: readonly Pick<FloorTable, 'table_id' | 'link_group_id' | 'locked'>[],
+): string | null {
+  const added = new Set(undo.added);
+  if (seatsNow.some((a) => added.has(a.table_id))) return 'Someone has a seat at a table the venue’s layout brought back, so the layout stays. Nothing changed.';
+  const touched = new Set([...undo.added, ...undo.tables.map((t) => t.table_id)]);
+  if (tablesNow.some((t) => touched.has(t.table_id) && ((t.link_group_id ?? null) !== null || (added.has(t.table_id) && t.locked === true)))) {
+    return 'A table the venue’s layout set has been joined or locked since, so the layout stays. Nothing changed.';
+  }
+  for (const t of undo.tables) {
+    const here = seatsNow.filter((a) => a.table_id === t.table_id);
+    const gone = new Set(t.removed_seats);
+    const room = t.capacity - gone.size;
+    if (here.length > room || here.some((a) => a.seat_number !== null && (a.seat_number >= t.capacity || gone.has(a.seat_number)))) {
+      return 'Someone has a seat that a table would lose if it went back, so the layout stays. Nothing changed.';
+    }
+  }
+  return null;
+}
+
+/**
+ * The one line the put back says (one toast, with Undo): what came back, what stayed, who lost a seat — or that the
+ * floor already is the venue's.
+ */
+export function layoutBackWords(hallName: string, b: { moved: number; added: number; kept: number; unseated: number; floor: boolean; told: string | null }): string {
+  if (b.moved === 0 && b.added === 0 && !b.floor && b.unseated === 0) return `Your floor already has ${hallName}’s layout`;
+  const out = [`${hallName}’s layout is back`];
+  if (b.moved > 0) out.push(`${b.moved} ${b.moved === 1 ? 'table' : 'tables'} at the venue’s spot`);
+  if (b.added > 0) out.push(`${b.added} brought back`);
+  if (b.kept > 0) out.push(`${b.kept} of yours stay${b.kept === 1 ? 's' : ''} where ${b.kept === 1 ? 'it is' : 'they are'}`);
+  if (b.unseated > 0) out.push(`${b.unseated} ${b.unseated === 1 ? 'guest' : 'guests'} lost a seat`);
+  if (b.told) out.push(b.told);
+  return out.join(' · ');
+}
+
+/** A table's place as the put back (or its Undo) left it — the editor drops any unsaved spot for these tables. */
+export type LayoutBackSpot = { tableId: string; x: number | null; y: number | null };
+/** Who would lose a seat — named before anything is written. */
+export type LayoutBackAsk = { guestId: string; name: string; tableId: string; table: string }[];
+/**
+ * What the put back answers (inside `createTable`'s hall answer). Lives here, not in the actions file, because the editor
+ * never imports `../actions` (it would shadow its own writes by name).
+ */
+export type LayoutBackAnswer =
+  /** Nothing written: these guests would lose their seat (the venue's table has fewer chairs) — the editor asks first. */
+  | { ask: LayoutBackAsk }
+  /** Put back: the one line, the Undo (null = nothing changed), and where each moved table now stands. */
+  | { done: { words: string; undo: LayoutBackUndo | null; at: LayoutBackSpot[] } }
+  /** Undone: the one line, and where each table stands again. */
+  | { undone: { words: string; at: LayoutBackSpot[] } };
+
+/** The ask's first line: how many lose a seat, and why — before the list of their names. */
+export function layoutBackAskWords(n: number): string {
+  return `${n} ${n === 1 ? 'guest loses a seat' : 'guests lose a seat'} — the venue’s ${n === 1 ? 'table has' : 'tables have'} fewer chairs:`;
 }

@@ -37,6 +37,8 @@ const ASKS: Record<string, RegExp> = {
   [`${SEATING} › writeUnitSeats`]: /if \('refusedLocked' in resize\) return SEAT_LOCKED_REFUSAL;/,
   [`${SEATING} › deleteTable`]: /tablesHoldLockedSeats\(supabase, eventId, \[tableId\]\)/,
   [`${SEATING} › undoAutoArrange`]: /lockedSeatGuests\(supabase, eventId, seatedGuestIds\)[\s\S]*tablesWithLockedSeats\(supabase, eventId, addedTableIds\)/,
+  // ↩ "Put the venue's layout back": a seat that would come off and is locked (or sits at a locked table) refuses it whole.
+  [`${SEATING} › venueLayoutBack`]: /const pinned = back\.unseat\.filter\(\(s\) => s\.locked \|\| lockedTables\.has\(s\.table_id\)\);\s*if \(pinned\.length > 0\) \{/,
   [`${CARD} › syncCardTable`]: /lockedSeatGuests\(supabase, eventId, \[guestId\]\)/,
   [`${GROUPS} › setTableForGuests`]: /lockedSeatGuests\(supabase, eventId, ids\)/,
 };
@@ -51,6 +53,8 @@ const ALLOW: Record<string, string> = {
   [`${SEATING} › autoArrange`]: 'Auto arrange: every UNLOCKED seat comes off (`.eq(\'locked\', false)`); a locked seat never moves',
   [`${SEATING} › clearAllSeats`]: 'Clear all asks first, and keeps locked seats unless the host picks "Clear locked too" (`keep_locked`)',
   [`${SEATING} › buildSeatingDraft`]: 'the first draft on an EMPTY floor — no seat exists yet, locked or not (the tables it may delete are its own, made in the same run)',
+  [`${SEATING} › undoVenueLayoutBack`]:
+    'the Undo of "Put the venue’s layout back" — removes only the tables it brought back, refused if anyone sits at one (`layoutUndoBlocked`), and puts each seat it took back (`restorableSeats`)',
   [`${CARD} › syncInvitedChapters`]: 'the guest is no longer invited to the part with the seat plan — their seat is released, not moved',
   [`${CARD} › updateGuest`]: 'a guest marked "passed away" gives back their chair — the guest leaves the plan',
   [`${GROUPS} › bulkSoftDeleteGuestsForUndo`]: 'the guests are removed from the list (their seat kept for the Undo)',

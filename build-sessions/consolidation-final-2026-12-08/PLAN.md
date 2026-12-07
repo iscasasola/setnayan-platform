@@ -75,6 +75,10 @@ The owner answered in this session, on the question cards. **Every answer is the
 
 **Is it true to the plans?** Yes on the North Star (no feature, table or reader is removed; a guest still never logs in; a host still starts with no account), on the area order, on "every removal: list → approve → tag → remove → 301", and on Fable draws and Opus builds. **Two places it is not fully true:** questions 29, 30 and 32 are rewrites of working code, and this plan swaps the master plan's Phase 6 and Phase 7. **What it does not do:** it adds no feature and brings no new guest or sale by itself. It makes what exists simpler to use and cheaper to change.
 
+**The owner's go, after the risks (8 Dec).** He was told the risks above, then asked *"making it simpler will lose some features we have?"* He was told: none by design (only the pricing quiz and the Papic pop-up go, both by his word), with four places a feature could be lost by accident (the merges, the three rewrites, Music Maker and Patiktok after their last event, the unread switches). He was offered "keep all your answers, or hold the three rewrites (29, 30, 32) until their drawings". Owner, verbatim: ***"ok proceed"***.
+- **Read as:** every answer stands, the three rewrites included. He did not pick between the two choices in words; this is this session's reading, and it is the safe one, because 29, 30 and 32 cannot be built before he approves a drawing of each.
+- **Every condition in this section still holds.** "Proceed" lifts the hold on scheduling; it approves no drawing, no preview walk and no merge of a PR.
+
 **For the controller.** These are owner rulings, so they need a row in the specs corpus `DECISION_LOG.md` before any build starts from them. This session did not write to the corpus. A row can cite this section and PR #8867. The approved target is the right-hand column of the table in § 1: **309 keep · 176 forward · 21 merge · 0 delete.**
 
 ---

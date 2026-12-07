@@ -16,3 +16,11 @@ export type BranchActionState =
   | { status: 'error'; message: string };
 
 export const BRANCH_IDLE: BranchActionState = { status: 'idle' };
+
+/**
+ * 🏬 What `branchRequest` answers (owner 8 Dec 2026, a branch's own papers). The SAME shape the shop's upload place
+ * reads from its own action (`DocSlotSaveResult`'s ok / error / reports), so the one upload place reads either.
+ */
+export type BranchRequestResult =
+  | { ok: true; reports?: import('@/lib/paper-intake').IntakeReport[] }
+  | { ok: false; error: string };

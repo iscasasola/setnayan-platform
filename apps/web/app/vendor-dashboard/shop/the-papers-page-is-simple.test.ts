@@ -165,7 +165,7 @@ test('4 · every refused or unplaced page is logged — the reader’s guess, ne
   assert.deepEqual(entries[0]!.could_not_read, ['address']);
   assert.equal(maskLongNumbers('valid 2026-12-31'), 'valid 2026-12-31', 'a date was masked as if it were a number');
   const server = code(SERVER);
-  assert.match(server, /logRefusals\(args\.admin, args\.applicationId, args\.vendorProfileId, intakeAuditEntries\(pages, out\.reports\)\)/);
+  assert.match(server, /logRefusals\(args\.admin, targetTable, targetId, args\.vendorProfileId, intakeAuditEntries\(pages, out\.reports\)\)/);
   assert.match(server, /from\('admin_audit_log'\)\.insert/);
 });
 

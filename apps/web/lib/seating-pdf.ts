@@ -450,7 +450,8 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   const linkedNote = model.linkedLabels.length > 0 ? ` (${model.linkedLabels.join(' and ')} linked)` : '';
   const roomName = seatPlanRoomName(sized ? { width: room.w, length: room.d } : null);
   const summary = [
-    sized ? `${roomName} · ${formatCount(room.w)} × ${formatCount(room.d)} m` : roomName,
+    // The size once: a preset gains its metres ("Grand room · 30 × 20 m"); "42.93 × 14.7 m room" already has them.
+    sized && !roomName.endsWith(' m room') ? `${roomName} · ${formatCount(room.w)} × ${formatCount(room.d)} m` : roomName,
     `${formatCount(model.tableCount)} ${model.tableCount === 1 ? 'table' : 'tables'}${linkedNote}`,
     `${formatCount(model.seatedCount)} seated`,
     `${formatCount(model.unseated.length)} unseated`,
@@ -543,7 +544,9 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   };
   let topWallDoor = false;
   let topWallTag = false;
-  for (const e of els) {
+  // 🚪 Doors print last: a door is in the wall, so nothing standing on the floor (a booth pushed against it, a sign)
+  // ever covers its frame or its word — Cale-Ice's three Service doors once printed under the booths in front of them.
+  for (const e of [...els.filter((x) => !x.door), ...els.filter((x) => x.door)]) {
     const x0 = X(e.cx - e.w / 2);
     const y0 = Y(e.cy + e.h / 2);
     if (e.tunnel) {

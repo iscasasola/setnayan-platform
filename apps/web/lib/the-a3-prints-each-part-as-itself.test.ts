@@ -239,3 +239,26 @@ test('7 · a round booth prints across its width, the one size 2D draws it at', 
   for (const c of circles) assert.ok(Math.abs(c.w - c.h) < 1e-6, 'a round booth prints as an oval');
   assert.ok(Math.abs(circles[0]!.w - circles[1]!.w) < 1e-6, `a 2 × 4 m round booth prints ${(circles[1]!.w / circles[0]!.w).toFixed(2)}× the 2 m circle 2D draws`);
 });
+
+test('8 · a booth pushed against a door never covers the door or its word: doors print last', async () => {
+  // Cale-Ice's real plan: a booth stands in front of each of its three Service doors, and the A3 printed all three
+  // "SERVICE" words under them. A booth 4 × 2 m against the top wall, over the Service door at 92 %.
+  const ops = await drawnOps(PARTS, [
+    { booth_id: 'b1', label: 'Bar', x_pos: 92, y_pos: (1 / HALL_D) * 100, event_vendor_id: 'v1', zone: 'reception', width_m: 4, length_m: 2, shape: 'rect' },
+  ]);
+  const service = ops.findIndex((o) => o.op === 'text' && o.text === 'SERVICE');
+  assert.ok(service >= 0, '"SERVICE" is not on the sheet');
+  const word = ops[service] as Extract<Op, { op: 'text' }>;
+  const px = word.x + word.size * 0.3;
+  const py = word.y + word.size * 0.35;
+  const over = ops.slice(service + 1).find((q) => q.op === 'fill' && px >= q.x0 && px <= q.x1 && py >= q.y0 && py <= q.y1);
+  assert.equal(over, undefined, '"SERVICE" is printed under the booth in front of its door');
+  assert.ok(service > ops.findIndex((o) => o.op === 'text' && o.text === 'BAR'), 'a door prints before the booth in front of it');
+});
+
+test('9 · the sheet says the room size once', async () => {
+  const ops = await drawnOps({ ...ROOM, venue_width_m: 42.93, venue_length_m: 14.7 } as FloorPlanRow, []);
+  const head = ops.find((o) => o.op === 'text' && o.text.includes('m room'));
+  assert.ok(head && head.op === 'text', 'the summary line is not on the sheet');
+  assert.equal(head.text.split('42.93 × 14.7 m').length - 1, 1, `the size is printed twice: "${head.text}"`);
+});

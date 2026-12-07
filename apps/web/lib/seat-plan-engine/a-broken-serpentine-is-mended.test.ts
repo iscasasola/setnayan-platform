@@ -18,7 +18,7 @@
  *   4 · The editor holds to all of it (source guards).
  *
  * SABOTAGE (each seen RED, then restored): the reconcile of `rotById` removed from the layout effect · the guard back to
- * `!serpentineIsWhole(after)` · the row's "Join them" removed.
+ * `!serpentineIsWhole(after)` · the row's "Join them" removed · `putSetBack` dropped from a failed `writeSetPoses`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -99,7 +99,7 @@ test('4 · the editor: refuses only a break, writes a set at once, puts both bac
   const fn = ed.slice(ed.indexOf('const persistGroupTransform = ('), ed.indexOf('// Rotate a whole unit by a discrete step'));
   assert.match(fn, /if \(setTurnBreaksSerpentine\(was, now\)\) \{\s*putSetBack\(ids, before\);/, 'a turn of an apart serpentine is refused again');
   assert.doesNotMatch(fn, /if \(!whole\)/);
-  assert.match(fn, /if \(batch\.length > 1\) \{[\s\S]*?await commitWeld\(fw\);/, 'a set is written piece by piece again');
+  assert.match(fn, /if \(batch\.length > 1 \|\| !isVenue\) \{[\s\S]*?await commitWeld\(fw\);/, 'a set (or one table outside a hall) is written in two calls again');
   assert.match(fn, /if \(saved === null\) \{[\s\S]*?putSetBack\(ids, before\);/, 'a failed write leaves the angles turned');
   // Every caller says where the set stood before.
   assert.equal([...ed.matchAll(/persistGroupTransform\(nextPos, nextRot, /g)].length, 4);
@@ -115,4 +115,11 @@ test('4 · the editor: refuses only a break, writes a set at once, puts both bac
   assert.match(mend, /const mend = serpentineMend\(ordered\.map\(metrePoseOf\)\);/);
   assert.match(mend, /const problem = serpentineFits\(/, 'a mend skips the fit check');
   assert.match(mend, /writeSetPoses\([\s\S]*?\{ rows: was, words: `“\$\{u\.label\}” is joined up` \}/, 'a mend has no Undo');
+
+  // A failed "Join them" (or its Undo) puts every piece back — spots AND angles — like a failed set turn (review of the
+  // U3 PR, 7 Dec 2026): a dirty piece is never reconciled by the refresh, so a mended angle left on screen would let Save
+  // write the spots without it.
+  const write = ed.slice(ed.indexOf('const writeSetPoses = ('), ed.indexOf('const unitRef = useRef({ resizeUnitOf'));
+  assert.ok(write.indexOf('const before: SetBefore') > -1 && write.indexOf('const before: SetBefore') < write.indexOf('setPositions('), 'where the pieces stood is not read before they are drawn mended');
+  assert.match(write, /if \(\(await runGated\(\(\) => commitWeld\(fw\)\)\) === null\) \{\s*(\/\/[^\n]*\n\s*)*putSetBack\(ids, before\);\s*return;/, 'a failed mend leaves the mended angles on screen');
 });

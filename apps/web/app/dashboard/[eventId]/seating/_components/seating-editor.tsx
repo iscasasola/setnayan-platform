@@ -3165,9 +3165,11 @@ export function SeatingEditor({
      (every member's spot and angle turn by the same amount); what can is a set whose ANGLES ran one step ahead of its
      SPOTS, then turned. That is what a failed set write left: the angles stayed turned on the screen while the refresh
      put the spots back where they were saved (and this write was two requests per piece, so a failure part-way also left
-     a piece saved with its new angle on its old spot). Now the whole set goes in ONE pose write (`commitWeld`: each row's
-     spot and angle in one update), a failure puts the set back where it stood — spots and angles — and the layout effect
-     draws every table nobody moved at its saved angle as well as its saved spot (`rotById` is reconciled there). */
+     a piece saved with its new angle on its old spot). Now the set goes in one request (`commitWeld`: each row's spot and
+     angle in one update — so no row is ever saved with its angle at its old spot; the rows are not one transaction, so a
+     failure part-way can still leave the rows before it turned, which a reload shows and Join them mends), a failure puts
+     the set back where it stood — spots and angles — and the layout effect draws every table nobody moved at its saved
+     angle as well as its saved spot (`rotById` is reconciled there). Outside a hall a single table goes the same way. */
   const persistGroupTransform = (
     nextPos: Record<string, LocalPos>,
     nextRot: Record<string, number>,
@@ -3202,8 +3204,9 @@ export function SeatingEditor({
       .map((id) => ({ tableId: id, xPct: nextPos[id]!.x, yPct: nextPos[id]!.y, rotationDeg: nextRot[id]! }));
     startTransition(async () => {
       const saved = await runGated(async () => {
-        if (batch.length > 1) {
-          // A set: every member's spot and angle in ONE pose write — never half a set, never an angle without its spot.
+        if (batch.length > 1 || !isVenue) {
+          // Each row's spot and angle in one update (`commitWeld`) — never an angle without its spot. A set, or one
+          // table outside a hall (the hall's store keeps no pose batch, so there one table takes the two calls below).
           const fw = new FormData();
           fw.set('event_id', eventId);
           fw.set('lock_id', lockId);
@@ -3211,7 +3214,7 @@ export function SeatingEditor({
           await commitWeld(fw);
           return;
         }
-        // One table (a turn-to-fit drop; a hall's tables are never joined, and its store keeps no pose batch).
+        // One table in a hall (a turn-to-fit drop; a hall's tables are never joined, and its store keeps no pose batch).
         for (const b of batch) {
           const fr = new FormData();
           fr.set('event_id', eventId);
@@ -3593,8 +3596,18 @@ export function SeatingEditor({
     });
   };
   type SetPoseRow = { tableId: string; xPct: number; yPct: number; rotationDeg: number };
-  /** One pose write for a set's pieces — spots and angles together — drawn at once; `back` makes it undoable. */
+  /** One pose write for a set's pieces — spots and angles together — drawn at once; `back` makes it undoable.
+   *  A failed write puts every piece back where it was drawn — its spot AND its angle (`putSetBack`): a dirty piece
+   *  is never reconciled by the refresh, so leaving the new angle on screen would let Save write spots without it. */
   const writeSetPoses = (batch: SetPoseRow[], back: { rows: SetPoseRow[]; words: string } | null) => {
+    const ids = batch.map((b) => b.tableId);
+    const before: SetBefore = { pos: {}, rot: {} };
+    for (const id of ids) {
+      const p = positions[id];
+      const r = rotById[id];
+      if (p) before.pos[id] = p;
+      if (r !== undefined) before.rot[id] = r;
+    }
     setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
     setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
     const fw = new FormData();
@@ -3602,7 +3615,11 @@ export function SeatingEditor({
     fw.set('lock_id', lock.lockId ?? '');
     fw.set('poses', JSON.stringify(batch));
     startTransition(async () => {
-      if ((await runGated(() => commitWeld(fw))) === null) return;
+      if ((await runGated(() => commitWeld(fw))) === null) {
+        // ↩ Not saved (said by runGated): every piece back where it was drawn — spots AND angles.
+        putSetBack(ids, before);
+        return;
+      }
       setDirty((d) => {
         const n = new Set(d);
         batch.forEach((b) => n.delete(b.tableId));
@@ -5580,7 +5597,14 @@ export function SeatingEditor({
       const main: VenueDoor = d.kind === 'main' ? d : { ...d, kind: 'main' };
       const doors = cur.doors.map((x) => (x.id === d.id ? main : x));
       const t = tunnelFor(main, doors);
-      if (!t) return sayRefused('No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      if (!t) {
+        // 🚇 Refused because of a neighbour's tunnel, not the tables: clearing the floor would not help, so say what will.
+        const sides: ReadonlyArray<'in' | 'out'> = doorIsShared(rooms, main) ? ['out', 'in'] : ['in'];
+        const onTunnel = sides.some((side) =>
+          tunnelOnTunnel(rooms, doors, cur.tunnels, { id: newVpId('tunnel'), doorId: main.id, side, widthM: TUNNEL_M.standardWidth, lengthM: TUNNEL_M.minLength }),
+        );
+        return sayRefused(onTunnel ? TUNNEL_ON_TUNNEL : 'No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      }
       return commitTunnel(doors, t, d.kind === 'main' ? null : 'It is a Main door now: guests walk through the tunnel to it.');
     }
     // The free Main door with the longest clear floor.

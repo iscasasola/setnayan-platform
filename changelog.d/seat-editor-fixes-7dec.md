@@ -1,4 +1,4 @@
-## 2026-12-07 · fix(seat plan): a picked part keeps its bar on a phone, a broken serpentine turns and can be joined up, and two tunnels never overlap
+## 2026-12-07 · fix(seat plan): a picked part keeps its bar on a phone, a broken serpentine turns and can be joined up, and a new tunnel never stands on another
 
 Three faults found in the review of the 6 Dec seat-plan PRs (#8827, #8831, #8828, #8829). All of them are in the
 couple's editor (`seating-editor.tsx`).
@@ -30,11 +30,16 @@ couple's editor (`seating-editor.tsx`).
       action).
     - A failed save puts back both the positions and the angles.
     - A table nobody moved is drawn at its saved angle as well as its saved position.
+    - Outside a hall, one table turned to fit is also saved in that one write, not as an angle and then a position.
+      (In a hall the store has no such write, so it keeps the two calls.) The rows of a set are still updated one at a
+      time, not as one transaction, so a failure part-way can still leave the first rows turned; a reload shows it and
+      Join them mends it.
   - When a selected serpentine is in pieces, its row now says "Its pieces don't meet end to end." with a **Join them**
     button. Join them makes the smallest change that reconnects it: first it tries turning every piece by the same step
     in place (this reconnects Table 1 at −15°). If that does not work, it lines the other pieces up again from the first
-    piece. It runs the same fit check as a reshape, saves in one write, and has Undo. New engine file
-    `lib/seat-plan-engine/serpentine-mend.ts`.
+    piece. It runs the same fit check as a reshape, saves in one write, and has Undo. If that save fails, every piece
+    goes back to where it was drawn, its angle as well as its position, so a later Save cannot write the positions
+    without the angles. New engine file `lib/seat-plan-engine/serpentine-mend.ts`.
 - **Two tunnels (#8829).** Owner, 6 Dec: *"if there are no doors add a tunnel on an open space"*. When there was no free
   Main door, Add › Tunnel only checked tables when looking for clear floor. On a 42.93 × 14.7 m hall it put the new
   tunnel 0.98 m over the existing one. Now the floor in front of a tunnel counts as taken for any other tunnel. Add ›
@@ -42,6 +47,12 @@ couple's editor (`seating-editor.tsx`).
   two tunnels overlap. A door dragged along its wall stops at the next tunnel, the way it already stops at the next
   door. New engine file `lib/seat-plan-engine/tunnels-stand-apart.ts`. Tunnels that already overlap in an older plan
   are left as they are.
+  - If a door's own "Add tunnel" is refused only because a neighbouring tunnel is in the way, the plan now says so
+    ("That would put one tunnel on another. Move its door along the wall first.") instead of telling the couple to
+    clear floor that has no tables on it.
+  - **Not covered yet:** resizing the hall (the wall grip or a typed Room size) moves every door, because a door's place
+    is a percent of its wall, so shrinking the hall can bring two tunnels together. That is the same older problem as
+    doors on a resize, and is left for its own change.
 - **No new server action, no migration.** Guards:
   - `a-picked-part-keeps-its-bar-on-a-phone.test.ts`
   - `lib/seat-plan-engine/a-broken-serpentine-is-mended.test.ts`

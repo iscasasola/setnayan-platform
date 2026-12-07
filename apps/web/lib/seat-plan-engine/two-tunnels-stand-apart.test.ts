@@ -8,11 +8,16 @@
  *   2 · Two tunnels side by side, sharing only an edge, are not an overlap.
  *   3 · A change (a door slid along its wall) that makes two tunnels overlap is caught; two that already overlapped in an
  *       older plan are not blamed on the change.
- *   4 · The editor: every way a tunnel changes goes through the rule — Add › Tunnel and a door's "Add tunnel"
- *       (`tunnelFor`), the dock (`changeVparts`), a door dragged along its wall (`moveVpart`) and its drop (`releaseVpart`).
+ *   4 · The editor: every way a tunnel is placed or its door moves goes through the rule — Add › Tunnel and a door's
+ *       "Add tunnel" (`tunnelFor`), the dock (`changeVparts`), a door dragged along its wall (`moveVpart`) and its drop
+ *       (`releaseVpart`). A door's "Add tunnel" refused only by a neighbour's tunnel says so (`TUNNEL_ON_TUNNEL`), not
+ *       "clear the floor" — there are no tables to clear.
+ *       NOT COVERED: resizing the hall (the wall grip, or a typed Room size) moves every door, because a door's `at` is a
+ *       percent of its wall, so two tunnels can be brought together that way. Same pre-existing class as doors on a
+ *       resize; left for its own change.
  *
  * SABOTAGE (each seen RED, then restored): `tunnelOnTunnel` dropped from `tunnelFor` · `rectsOverlapM` made to always
- * answer false.
+ * answer false · the door's refusal back to the floor words only.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,10 +78,15 @@ test('3 · a door slid into another tunnel is caught; an older overlap is not bl
   assert.ok(newTunnelOverlap(rooms, { doors: slid.doors, tunnels: [midTunnel] }, { doors: slid.doors, tunnels: [midTunnel, fresh] }));
 });
 
-test('4 · every way a tunnel changes goes through the rule', () => {
+test('4 · every way a tunnel is placed or its door moves goes through the rule', () => {
   const ed = readFileSync(join(__dirname, '..', '..', 'app', 'dashboard', '[eventId]', 'seating', '_components', 'seating-editor.tsx'), 'utf8');
   const add = ed.slice(ed.indexOf('const addTunnelAt = ('), ed.indexOf('const addVpart = ('));
   assert.match(add, /vpartsCoverTable\(\{ \.\.\.cur, doors, tunnels: \[\.\.\.cur\.tunnels, t\] \}\) \|\| tunnelOnTunnel\(rooms, doors, cur\.tunnels, t\)/, 'Add › Tunnel counts the tables only');
+  assert.match(
+    add,
+    /const onTunnel = sides\.some\(\(side\) =>\s*tunnelOnTunnel\(rooms, doors, cur\.tunnels, \{[^}]*lengthM: TUNNEL_M\.minLength \}\),?\s*\);\s*return sayRefused\(onTunnel \? TUNNEL_ON_TUNNEL : 'No clear floor/,
+    'a door refused by a neighbour’s tunnel is told to clear the floor',
+  );
   const change = ed.slice(ed.indexOf('const changeVparts = ('), ed.indexOf('const addTunnelAt = ('));
   assert.match(change, /if \(newTunnelOverlap\(vroomsNow\(\), vpartsRef\.current, next\)\) return sayRefused\(TUNNEL_ON_TUNNEL\);/, 'the dock can stand a tunnel on a tunnel');
   const move = ed.slice(ed.indexOf('const moveVpart = ('), ed.indexOf('const releaseVpart = ('));

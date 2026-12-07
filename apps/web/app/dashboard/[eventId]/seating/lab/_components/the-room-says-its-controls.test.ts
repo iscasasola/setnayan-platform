@@ -96,7 +96,8 @@ test('2 · the lock explains itself — "<Name> is editing" and the seat plan’
   assert.doesNotMatch(mine, /Take over/);
 
   // The take-over is the PLAN's (`lock.acquire`, its one lock), handed to the room; the room takes no lock of its own.
-  assert.match(EDITOR, /lock: floorWrites \? null : \{ holding: canEdit, holder: roomHolder, waiting: lock\.status === 'acquiring', onTakeOver: lock\.acquire \},/);
+  // 🪟 …and whether this same person holds it in another window (`elsewhere`, 7 Dec 2026 — the-same-person-edits-in-one-window.test.ts).
+  assert.match(EDITOR, /lock: floorWrites \? null : \{ holding: canEdit, holder: roomHolder, waiting: lock\.status === 'acquiring', onTakeOver: lock\.acquire, elsewhere: editingElsewhere \},/);
   assert.match(EDITOR, /const roomHolder = canEdit \? null : lockHolderPeer\?\.lockHolderLabel \?\? lock\.holderLabel;/, 'the card does not name who holds it');
   assert.match(EDITOR, /<SeatRoomLinkContext\.Provider value=\{inGuests \? roomLink : null\}>\{details\.lab\}<\/SeatRoomLinkContext\.Provider>/);
   assert.match(ROOM, /lock=\{roomLink\?\.lock \?\? null\}/);

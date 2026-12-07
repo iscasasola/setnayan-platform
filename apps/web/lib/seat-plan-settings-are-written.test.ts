@@ -15,11 +15,13 @@ const from = (o: Record<string, string>) => (k: string) => o[k] ?? null;
 
 test('the settings are read only when the screen sent them, so a stage save never touches them', () => {
   assert.deepEqual(seatPlanSettingsFrom(from({ stage_x: '40' })), {});
+  // 🚪 The speakers keep a spot in the second room (a foyer below the hall, y past 100): the room band -80..180, 7 Dec 2026.
   assert.deepEqual(seatPlanSettingsFrom(from({ speakers_enabled: 'true', speakers_x: '120', speakers_y: '-3' })), {
     speakers_enabled: true,
-    speakers_x: 100,
-    speakers_y: 0,
+    speakers_x: 120,
+    speakers_y: -3,
   });
+  assert.deepEqual(seatPlanSettingsFrom(from({ speakers_x: '400', speakers_y: '-95' })), { speakers_x: 180, speakers_y: -80 });
   assert.deepEqual(seatPlanSettingsFrom(from({ auto_seat_rsvps: 'false', seat_suggestions: 'true' })), {
     auto_seat_rsvps: false,
     seat_suggestions: true,

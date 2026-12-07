@@ -4,6 +4,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { isAnyPushConfigured, sendPush } from '@/lib/push-send.server';
 import { rsvpPushFacts, type UnreadReplyRow } from '@/lib/rsvp-push-count';
 import { rsvpSentence } from '@/lib/push-message';
+import { routes } from '@/lib/routes';
 
 /**
  * A GUEST REPLIED → THE HOST'S PHONE, AT ONCE, REPLACING THE LAST ONE.
@@ -58,7 +59,7 @@ export async function pushRsvpReply(userId: string, eventId: string): Promise<vo
       collapseKey: `rsvp:${eventId}`,
       level: 'normal',
       eventId,
-      fallbackUrl: `/dashboard/${eventId}/guests`,
+      fallbackUrl: routes.dashboard.guests.index(eventId),
     });
   } catch (e) {
     console.error('[rsvp-push] pushRsvpReply threw:', e);

@@ -92,6 +92,7 @@ import {
 } from './seating-frame';
 import { DropConfirmBubble, type DropConfirmState } from './drop-confirm-bubble';
 import { ActionButton, EqualRow } from '@/components/action-button';
+import { chipClass } from '@/app/_components/chip-classes';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '../../guests/_components/undo-toast';
@@ -218,6 +219,9 @@ import {
   type SerpentineSides,
 } from '@/lib/seat-plan-engine';
 import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace } from '@/lib/seat-plan-engine/open-room';
+import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
+import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
+import { newTunnelOverlap, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -280,9 +284,11 @@ import { SeatZoomPill } from './seat-floor-zoom';
 import { SeatPlanSteps } from './seat-plan-steps';
 import {
   SEAT_3D_LOOK_ONLY,
+  SEAT_EDITING_ELSEWHERE,
   SEAT_EDITING_STARTED,
   SEAT_PLAN_VIEW_ONLY_DENIED,
   seatLockWords,
+  seatUnsavedDroppedElsewhere,
   chapterLine,
   openingStep,
   stepDone,
@@ -344,6 +350,8 @@ import {
   sectionBounds,
   roomRectOf,
   floorPieceOf,
+  floorPieceUnmoved,
+  keepFloorPieceInRoom,
   TRUSS_STANDARD_M,
   TUNNEL_M,
   tunnelMaxLengthM,
@@ -382,9 +390,13 @@ const PENDING_TABLE = 'saving:';
 const isPendingTable = (id: string) => id.startsWith(PENDING_TABLE);
 /** 🪑 D · a preview or an Accept that did not go through (seat plan § 4.6): nothing changed, and it says so. */
 const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
+/** 🚇 A change that would stand one tunnel on another (review of #8829). */
+const TUNNEL_ON_TUNNEL = 'That would put one tunnel on another. Move its door along the wall first.';
 /** 🪪 Show ⇅ › On the cards — the keys its two choices wear in the menu, and where this device remembers the pick. */
 const CARD_LOOK_KEY = 'card-look:';
 const CARD_LOOK_STORE = 'seating:card-look';
+/** 🏛 The Tables step's "Put the venue’s layout back" row (approved drawing, 20 Nov) — its key among the step's picks. */
+const LAYOUT_BACK_KEY = 'hallback';
 
 /** 🧭 How far a dropped table may slide to keep the walkway (the 2 Dec drawing's `settle(list, 1.5)`), metres. Further
  *  than that, the drop is refused with the reason instead. */
@@ -527,6 +539,14 @@ type Props = {
    * (undefined) = the flag is off or the page did not read it — no switch is drawn.
    */
   ghostBoothsEnabled?: boolean;
+  /**
+   * 🏷 The suggestions the room draws (not booked, not "Not needed"), each with its own "Not needed" under the switch —
+   * owner-locked 2026-07-08, "per-booth dismissible". null = the booking list was not read (or not by somebody who
+   * reads all of it): nothing is listed, because a list from an unread booking list would offer what they booked.
+   */
+  ghostBoothSuggestions?: { category: string; label: string }[] | null;
+  /** How many the couple marked "Not needed" that "Show the N you hid" would bring back — never one they booked since. */
+  ghostBoothsHidden?: number;
   /** Initial view — 'list' when the lab's mirrored segment links here (?view=list). */
   initialView?: 'plan' | 'list';
   /** 🪜 The seated chapter's own name ("Reception") — the steps strip's "For the Reception". Null: no chapter named. */
@@ -670,6 +690,8 @@ export function SeatingEditor({
   setSeatingAutoplace,
   setSeatingGroupAdjacency,
   ghostBoothsEnabled,
+  ghostBoothSuggestions = null,
+  ghostBoothsHidden = 0,
   initialView = 'plan',
   seatChapter = null,
   details = null,
@@ -1228,7 +1250,7 @@ export function SeatingEditor({
      (owner 2026-11-20: one line with Undo, clear of the zoom). In Guests it is the thumb row's toast (`seatToast`). */
   /** `named`: the line names a table by its id, read at render (`nameOf`) — a new "Table 2" that the seater fills with
    *  the Barkada is "Barkada added", the name every other surface shows (walk small fault, 5 Dec 2026). */
-  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null; named?: { tableId: string; beside: string | null } } | null>(null);
+  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null; named?: { tableId: string; beside: string | null }; lasting?: boolean } | null>(null);
   /** ＋ The Add box is open (Guests): shape and seats one row above it, the floor showing where the table lands. */
   const [addingTable, setAddingTable] = useState(false);
   const [addDraft, setAddDraft] = useState<{ type: TableType; capacity: number }>({ type: DEFAULT_TABLE_TYPE, capacity: 10 });
@@ -1373,6 +1395,9 @@ export function SeatingEditor({
         layout ? layout().catch((err: unknown) => console.error('seat plan: unsaved layout not written on leaving', err)) : null,
       ]);
     },
+    /* 🪟 One editable plan per person (7 Dec 2026): this person's other TABS hear this window's claim on the browser's
+       own channel; their other DEVICES on presence (below). The newest keeps the edit, the rest only look. */
+    personId: isVenue ? undefined : me.id,
   });
   /* 🧪 The lab's stand-ins for the floor's four writes (null in the app — `seat-floor-writes.ts`). With them the lab
      edits its fixture floor in memory, so it holds Edit without a lock. */
@@ -1389,7 +1414,9 @@ export function SeatingEditor({
   // the EDITING surface never auto-refreshes (would clobber unsaved drafts).
   // 🔂 Only once the lock has SAID view-only — not in the moment before it answers (`lockSaysViewOnly`).
   // a venue never acquires, so its lock stays idle and this never listens.
-  useSeatingLiveRefresh(eventId, lockSaysViewOnly(lock.status));
+  // 🪟 …and when another window of this same person lets the edit go, this one reads the plan once (`windowsLetGo`) —
+  // as it does when it stepped back LATE itself, having written nothing (`steppedBackLate`).
+  useSeatingLiveRefresh(eventId, lockSaysViewOnly(lock.status), lock.windowsLetGo + lock.steppedBackLate);
   useEffect(() => {
     // Try to take the lock as soon as the editor opens (the surface itself is
     // the intent to edit). Idempotent — re-acquire just refreshes when it's ours.
@@ -1403,7 +1430,9 @@ export function SeatingEditor({
     lockHolderId: canEdit ? me.id : null,
     lockHolderLabel: canEdit ? me.name : null,
     lockHeartbeatAt: lock.holderHeartbeatAt,
-  }, !isVenue);
+    window: lock.window.id,
+    editSince: lock.window.since,
+  }, !isVenue, lock.seeWindows);
   const peerList = [...peers.values()];
   const peerOnTable = (tableId: string) => peerList.find((p) => p.table === tableId) ?? null;
   // The peer who claims the lock (if any) — used for the view-only banner copy.
@@ -1421,12 +1450,14 @@ export function SeatingEditor({
      guest to their seat). The lab's in-memory floor holds Edit without a lock, so it hands no lock down. */
   const [roomGuide, setRoomGuide] = useState<SeatRoomLink['guide']>(null);
   const roomHolder = canEdit ? null : lockHolderPeer?.lockHolderLabel ?? lock.holderLabel;
+  /** 🪟 This person is editing the plan in another window (tab or device): a touch here takes it back. */
+  const editingElsewhere = !canEdit && lock.status === 'view_only' && lock.why === 'elsewhere';
   const roomLink = useMemo<SeatRoomLink>(
     () => ({
-      lock: floorWrites ? null : { holding: canEdit, holder: roomHolder, waiting: lock.status === 'acquiring', onTakeOver: lock.acquire },
+      lock: floorWrites ? null : { holding: canEdit, holder: roomHolder, waiting: lock.status === 'acquiring', onTakeOver: lock.acquire, elsewhere: editingElsewhere },
       guide: roomGuide,
     }),
-    [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, roomGuide],
+    [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, editingElsewhere, roomGuide],
   );
   /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
@@ -1435,7 +1466,9 @@ export function SeatingEditor({
     /* 🪜 With the steps on there is no Edit button (one edit control, controller 3 Dec): the touch itself opens it, so the
        only things left to say are "opening" and "someone else has it". */
     setNotice(
-      stepsOn
+      editingElsewhere
+        ? `${SEAT_EDITING_ELSEWHERE} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`
+        : stepsOn
         ? lock.why === 'denied'
           ? SEAT_PLAN_VIEW_ONLY_DENIED
           : roomHolder
@@ -1448,6 +1481,12 @@ export function SeatingEditor({
           : 'The seat plan is read-only — tap Edit at the top to move tables and seats.',
     );
   };
+  /* 🪟 Said once, the moment this window stops editing because this same person took the plan in another window (a tab,
+     their phone) — in the Maker the header only says "Viewing only", with no reason. */
+  useEffect(() => {
+    if (editingElsewhere) sayEditFirst();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- said on the change only
+  }, [editingElsewhere]);
   /* 🪜 THE SEAT PLAN IN THREE STEPS (owner 2 Dec 2026, "i approve the seatplan design"; drawing
      `prototypes/seat_plan_simple_2026-12-02`): Room · Tables · People, in Guests › Seats. Each step moves only its own
      kind; a press on the wrong kind says where to go, with a button that goes there (`lib/seat-plan-steps.ts`). */
@@ -1475,7 +1514,7 @@ export function SeatingEditor({
     if (canEdit) return true;
     /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
        2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
-    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed'))) {
+    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || editingElsewhere)) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
       return false;
@@ -2025,16 +2064,9 @@ export function SeatingEditor({
     const arranging = added.length > 0 ? [...tables, ...added] : tables;
     // Council verdict § 5: Auto Arrange is now a VERIFIED metric solver over the
     // same oracle — every placed slot passes checkPlacement (no silent stacking).
-    // Booths become hard no-go zones; the metric walkway drives the gaps.
-    const boothZones =
-      pxPerMeter && venueScaled
-        ? booths.map((b) => ({
-            x: (b.x_pos / 100) * rect.width,
-            y: (b.y_pos / 100) * rect.height,
-            w: BOOTH_FOOTPRINT_M.w * pxPerMeter,
-            h: BOOTH_FOOTPRINT_M.d * pxPerMeter,
-          }))
-        : [];
+    // Booths, sized signs and speakers become hard no-go zones AT THEIR REAL SIZE — the hand drop's own list — and a
+    // table keeps 0.05 m from each (the solver stamps `PART_TABLE_GAP_M`); the metric walkway drives the gaps between tables.
+    const boothZones = fixtureZonesFor(rect);
     // 🪑 NEW TABLES ONLY IN FREE SPACE (owner 2026-10-01, "SEAT PLAN: LINKED
     // TABLES ARE ONE TABLE · NOTHING OVERLAPS"): every table the couple already
     // placed stays exactly where it is on screen (an unsaved move included) and
@@ -2271,6 +2303,98 @@ export function SeatingEditor({
   // (UX goal: draft, don't blank). The server action recommends a table set from
   // the guest list, lays it out stage-out, and seats the confirmed guests; then
   // the page revalidates and the draft paints. Gated like every other edit.
+  /* 🏛 START FROM THIS HALL (owner 7 Dec 2026): the hall this event booked, as its venue drew it, becomes the empty floor
+     in one press — its tables, room size, doors and built-in stage (the write reads the hall itself: `createTable` with
+     `from_hall`), landing on what the couple already drew in the Room step.
+     "Start empty" just puts the floor's own two buttons back, for this visit. */
+  const [hallSkipped, setHallSkipped] = useState(false);
+  const startFromHall = () => {
+    if (!canEdit || tables.length > 0 || !venueHall) return;
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('from_hall', '1');
+    const hallName = venueHall.name?.trim() || 'The hall';
+    startTransition(async () => {
+      const res = (await runGated(() => createTable(fd))) as { hallTables?: number; refused?: string | null; told?: string | null } | null;
+      if (!res) return; // lock lost or the write failed — runGated already said so.
+      if (res.refused) {
+        setNotice(res.refused);
+        return;
+      }
+      const n = res.hallTables ?? 0;
+      // 🧱 What of the couple's own drawing the hall replaced (a door, a tunnel) is said here, never left to be found.
+      const told = res.told ? ` · ${res.told}` : '';
+      setFloorNote({ text: `${hallName} is in · ${formatCount(n)} ${n === 1 ? 'table' : 'tables'} placed${told}`, undo: null });
+    });
+  };
+  /* ↩ PUT THE VENUE'S LAYOUT BACK (the approved 20 Nov drawing, § 10: *"'Put the venue's layout back' is a new line in ⋯,
+     with Undo, for when a hand-changed floor goes wrong"*). The Guests ⋯ became the step menus, so it is the Tables
+     step's second line. ONE press: the venue's tables back at its spots, turns and chairs, the hall's doors and stage
+     back; the couple's own tables, joined sets and sweetheart table stay (`hallLayoutBack`). The server writes nothing
+     while anyone would lose a seat unnamed: it answers with their names (`ask`), shown in the sheet below, and the
+     press after "Put it back" sends exactly those (`unseat_ok`). One line with ONE lasting Undo (the bulk Undo's
+     life, `the-bulk-undo-stays-and-clears-the-tray.test.ts`). 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts */
+  const [askLayoutBack, setAskLayoutBack] = useState<LayoutBackAsk | null>(null);
+  /** The tables the server just set: their saved spot and turn are the truth again, over any unsaved one drawn here. */
+  const takeServerSpots = (at: readonly LayoutBackSpot[]) => {
+    const ids = new Set(at.map((a) => a.tableId));
+    if (ids.size === 0) return;
+    setDirty((d) => new Set([...d].filter((id) => !ids.has(id))));
+    setRotById((m) => Object.fromEntries(Object.entries(m).filter(([id]) => !ids.has(id))));
+    setPositions((p) => {
+      const next = { ...p };
+      for (const a of at) {
+        if (a.x !== null && a.y !== null) next[a.tableId] = { x: a.x, y: a.y };
+        else delete next[a.tableId];
+      }
+      return next;
+    });
+  };
+  const putLayoutBack = (unseatOk: readonly string[] = []) => {
+    setAskLayoutBack(null);
+    if (!canEdit || !venueHall || tables.length === 0) return;
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('from_hall', '1');
+    fd.set('layout_back', 'put');
+    fd.set('unseat_ok', JSON.stringify(unseatOk));
+    startTransition(async () => {
+      const res = (await runGated(() => createTable(fd))) as { refused?: string | null; layoutBack?: LayoutBackAnswer } | null;
+      if (!res) return; // lock lost or the write failed — runGated already said so.
+      if (res.refused) return sayRefused(res.refused);
+      const lb = res.layoutBack;
+      if (!lb) return;
+      if ('ask' in lb) return setAskLayoutBack(lb.ask);
+      if (!('done' in lb)) return;
+      takeServerSpots(lb.done.at);
+      const undo = lb.done.undo;
+      setFloorNote({ text: lb.done.words, undo: undo ? () => undoLayoutBack(undo) : null, lasting: true });
+    });
+  };
+  /** ↩ The put back's ONE Undo: each table, seat, door and bar as it was — refused (said) if someone sat down since. */
+  const undoLayoutBack = (undo: LayoutBackUndo) => {
+    /* The lock went while the line stood (Done, or someone else took it): the touch asks for it again (`touchTakes`) and
+       the ONE Undo stays, with a line that says so — never thrown away in silence. */
+    if (!touchTakes()) return setFloorNote((n) => (n ? { ...n, text: 'Undo is still here — tap it again once you are editing', named: undefined } : n));
+    setFloorNote(null);
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('from_hall', '1');
+    fd.set('layout_back', 'undo');
+    fd.set('undo', JSON.stringify(undo));
+    startTransition(async () => {
+      const res = (await runGated(() => createTable(fd))) as { refused?: string | null; layoutBack?: LayoutBackAnswer } | null;
+      if (!res) return;
+      if (res.refused) return sayRefused(res.refused);
+      const lb = res.layoutBack;
+      if (!lb || !('undone' in lb)) return;
+      takeServerSpots(lb.undone.at);
+      setFloorNote({ text: lb.undone.words, undo: null });
+    });
+  };
   const buildDraft = () => {
     if (!canEdit) return; // view-only: someone else holds the editor lock.
     if (tables.length > 0) return; // guard: only ever builds onto a blank floor.
@@ -3107,70 +3231,114 @@ export function SeatingEditor({
     return { nextPos, nextRot };
   };
 
+  /** Where a set stood before a gesture: each member's spot (percent) and angle — what a refused or failed write puts back. */
+  type SetBefore = { pos: Record<string, LocalPos>; rot: Record<string, number> };
+  const snapBefore = (snap: GroupSnap): SetBefore => ({
+    pos: Object.fromEntries(snap.pts.map((p) => [p.id, { x: (p.px / snap.rectW) * 100, y: (p.py / snap.rectH) * 100 }])),
+    rot: Object.fromEntries(snap.pts.map((p) => [p.id, p.rot0])),
+  });
+  /** Put a set back where it stood before a gesture — its spots AND its angles, together. */
+  const putSetBack = (ids: ReadonlyArray<string>, before: SetBefore) => {
+    setPositions((p) => {
+      const n = { ...p };
+      for (const id of ids) if (before.pos[id]) n[id] = before.pos[id]!;
+      return n;
+    });
+    setRotById((m) => {
+      const n = { ...m };
+      for (const id of ids) {
+        if (before.rot[id] === undefined) delete n[id];
+        else n[id] = before.rot[id]!;
+      }
+      return n;
+    });
+  };
+
   // Persist a whole unit's new positions + angles together. Rotation already
   // persists instantly (unlike position, which waits for Save) — so the orbit
   // it induces must persist too, or the unit would reload deformed (angles
   // saved, positions not). Persisted members drop out of the pending-Save set.
+  /* 🐍 ONE WRITE, SPOTS AND ANGLES TOGETHER (review of #8828, 7 Dec 2026). Cale-Ice Table 1 was saved with its spots turned
+     195° and its angles 210° — each piece one turn step (15°) past the spot it stands at. A rigid turn cannot do that
+     (every member's spot and angle turn by the same amount); what can is a set whose ANGLES ran one step ahead of its
+     SPOTS, then turned. That is what a failed set write left: the angles stayed turned on the screen while the refresh
+     put the spots back where they were saved (and this write was two requests per piece, so a failure part-way also left
+     a piece saved with its new angle on its old spot). Now the set goes in one request (`commitWeld`: each row's spot and
+     angle in one update — so no row is ever saved with its angle at its old spot; the rows are not one transaction, so a
+     failure part-way can still leave the rows before it turned, which a reload shows and Join them mends), a failure puts
+     the set back where it stood — spots and angles — and the layout effect draws every table nobody moved at its saved
+     angle as well as its saved spot (`rotById` is reconciled there). Outside a hall a single table goes the same way. */
   const persistGroupTransform = (
     nextPos: Record<string, LocalPos>,
     nextRot: Record<string, number>,
+    before: SetBefore,
   ) => {
     if (!canEdit) return;
     const lockId = lock.lockId ?? '';
     const ids = Object.keys(nextRot);
-    /* 🐍 A SERPENTINE IS SAVED WHOLE OR NOT AT ALL (owner 6 Dec 2026, Cale-Ice: *"they do not link properly"* · *"why
-       does it intersect with itself?"*). Table 1 was saved with its four pieces turned 15° past the spots they stood
-       at — every joint open 0.6 m, and the next drop refused for hitting itself. Before a set's spots and angles are
-       written, the engine checks its pieces still meet end to end (`serpentineIsWhole`); a broken one is never saved —
-       the set goes back to where it was saved and says so. */
+    /* 🐍 A WHOLE SERPENTINE IS NEVER SAVED BROKEN (owner 6 Dec 2026, Cale-Ice: *"they do not link properly"* · *"why does
+       it intersect with itself?"*). Before a set's spots and angles are written, the engine checks it: a serpentine whole
+       BEFORE the change and apart AFTER it is refused, and goes back to where it stood. One that was already apart is
+       turned as asked — a rigid turn leaves it exactly as apart as it was — and its row offers to join it up
+       (`mendSerpentine`). Refusing every turn of it (#8828) locked the couple out of their own table. */
     const members = ids.map((id) => tables.find((t) => t.table_id === id)).filter((t): t is EventTableRow => !!t);
     if (venueScaled && members.length > 1 && members.every((t) => shapeHintFor(t.table_type) === 'serpentine')) {
-      const whole = serpentineIsWhole(
-        members.map((t) => ({
-          x: ((nextPos[t.table_id]?.x ?? Number(t.x_pos)) / 100) * roomM.w,
-          y: ((nextPos[t.table_id]?.y ?? Number(t.y_pos)) / 100) * roomM.d,
-          rot: nextRot[t.table_id] ?? rotationOf(t),
-          scale: M_PER_PX,
-        })),
-      );
-      if (!whole) {
-        setPositions((p) => {
-          const n = { ...p };
-          for (const t of members) n[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
-          return n;
-        });
-        setRotById((m) => {
-          const n = { ...m };
-          for (const t of members) delete n[t.table_id];
-          return n;
-        });
+      const at = (t: EventTableRow, p: LocalPos | undefined, rot: number | undefined): PiecePose => ({
+        x: ((p?.x ?? Number(t.x_pos)) / 100) * roomM.w,
+        y: ((p?.y ?? Number(t.y_pos)) / 100) * roomM.d,
+        rot: rot ?? rotationOf(t),
+        scale: M_PER_PX,
+      });
+      const was = members.map((t) => at(t, before.pos[t.table_id], before.rot[t.table_id]));
+      const now = members.map((t) => at(t, nextPos[t.table_id], nextRot[t.table_id]));
+      if (setTurnBreaksSerpentine(was, now)) {
+        putSetBack(ids, before);
         sayRefused('That turn would pull the serpentine’s pieces apart, so it was not saved. It is back where it was.');
         return;
       }
     }
+    const batch = ids
+      .filter((id) => nextPos[id])
+      .map((id) => ({ tableId: id, xPct: nextPos[id]!.x, yPct: nextPos[id]!.y, rotationDeg: nextRot[id]! }));
     startTransition(async () => {
-      await runGated(async () => {
-        for (const id of ids) {
+      const saved = await runGated(async () => {
+        if (batch.length > 1 || !isVenue) {
+          // Each row's spot and angle in one update (`commitWeld`) — never an angle without its spot. A set, or one
+          // table outside a hall (the hall's store keeps no pose batch, so there one table takes the two calls below).
+          const fw = new FormData();
+          fw.set('event_id', eventId);
+          fw.set('lock_id', lockId);
+          fw.set('poses', JSON.stringify(batch));
+          await commitWeld(fw);
+          return;
+        }
+        // One table in a hall (a turn-to-fit drop; a hall's tables are never joined, and its store keeps no pose batch).
+        for (const b of batch) {
           const fr = new FormData();
           fr.set('event_id', eventId);
           fr.set('lock_id', lockId);
-          fr.set('table_id', id);
-          fr.set('rotation_deg', String(nextRot[id]));
+          fr.set('table_id', b.tableId);
+          fr.set('rotation_deg', String(b.rotationDeg));
           await updateTableRotation(fr);
           const fp = new FormData();
           fp.set('event_id', eventId);
           fp.set('lock_id', lockId);
-          fp.set('table_id', id);
-          fp.set('x_pos', String(nextPos[id]!.x));
-          fp.set('y_pos', String(nextPos[id]!.y));
+          fp.set('table_id', b.tableId);
+          fp.set('x_pos', String(b.xPct));
+          fp.set('y_pos', String(b.yPct));
           await updateTablePosition(fp);
         }
       });
-    });
-    setDirty((s) => {
-      const n = new Set(s);
-      ids.forEach((id) => n.delete(id));
-      return n;
+      if (saved === null) {
+        // ↩ Not saved (said by runGated): the set goes back where it stood — its spots AND its angles.
+        putSetBack(ids, before);
+        return;
+      }
+      setDirty((s) => {
+        const n = new Set(s);
+        ids.forEach((id) => n.delete(id));
+        return n;
+      });
     });
   };
 
@@ -3186,7 +3354,7 @@ export function SeatingEditor({
       return;
     }
     const { nextPos, nextRot } = applyGroupRotation(snap, deltaDeg);
-    persistGroupTransform(nextPos, nextRot);
+    persistGroupTransform(nextPos, nextRot, snapBefore(snap));
     if (undoable) pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(memberIds, -deltaDeg, false) });
   };
 
@@ -3315,6 +3483,11 @@ export function SeatingEditor({
   const pxPoseOf = (m: EventTableRow, rect: { width: number; height: number }): PiecePose => {
     const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
     return { x: (p.x / 100) * rect.width, y: (p.y / 100) * rect.height, rot: rotationOf(m), scale: scaleOf(m) };
+  };
+  /** A piece's pose in metres where it is drawn now — the engine's own units (every table at the one scale). */
+  const metrePoseOf = (m: EventTableRow): PiecePose => {
+    const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
+    return { x: (p.x / 100) * roomM.w, y: (p.y / 100) * roomM.d, rot: rotationOf(m), scale: M_PER_PX };
   };
   /** The unit's members in the order people fill it (a serpentine end to end). */
   const orderedUnit = (u: TableDisplayUnit, rect: { width: number; height: number }) => orderUnitMembers(u.members, (m) => pxPoseOf(m, rect));
@@ -3520,8 +3693,72 @@ export function SeatingEditor({
       }
     });
   };
-  const unitRef = useRef({ resizeUnitOf, reshapeSerpentine, flipSerpentine });
-  unitRef.current = { resizeUnitOf, reshapeSerpentine, flipSerpentine };
+  type SetPoseRow = { tableId: string; xPct: number; yPct: number; rotationDeg: number };
+  /** One pose write for a set's pieces — spots and angles together — drawn at once; `back` makes it undoable.
+   *  A failed write puts every piece back where it was drawn — its spot AND its angle (`putSetBack`): a dirty piece
+   *  is never reconciled by the refresh, so leaving the new angle on screen would let Save write spots without it. */
+  const writeSetPoses = (batch: SetPoseRow[], back: { rows: SetPoseRow[]; words: string } | null) => {
+    const ids = batch.map((b) => b.tableId);
+    const before: SetBefore = { pos: {}, rot: {} };
+    for (const id of ids) {
+      const p = positions[id];
+      const r = rotById[id];
+      if (p) before.pos[id] = p;
+      if (r !== undefined) before.rot[id] = r;
+    }
+    setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
+    setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
+    const fw = new FormData();
+    fw.set('event_id', eventId);
+    fw.set('lock_id', lock.lockId ?? '');
+    fw.set('poses', JSON.stringify(batch));
+    startTransition(async () => {
+      if ((await runGated(() => commitWeld(fw))) === null) {
+        // ↩ Not saved (said by runGated): every piece back where it was drawn — spots AND angles.
+        putSetBack(ids, before);
+        return;
+      }
+      setDirty((d) => {
+        const n = new Set(d);
+        batch.forEach((b) => n.delete(b.tableId));
+        return n;
+      });
+      if (back) pushUndo({ label: back.words, undo: async () => unitRef.current.writeSetPoses(back.rows, null) });
+    });
+  };
+  const unitRef = useRef({ resizeUnitOf, reshapeSerpentine, flipSerpentine, writeSetPoses });
+  unitRef.current = { resizeUnitOf, reshapeSerpentine, flipSerpentine, writeSetPoses };
+  /* 🐍 JOIN A SERPENTINE UP (review of #8828, 7 Dec 2026). A serpentine whose pieces no longer meet end to end (Cale-Ice
+     Table 1, saved one turn step past its spots) is never locked: it turns, and its row says it is apart and offers this.
+     The least change that makes it whole (`serpentineMend`): every piece turned on its own spot by one step, else every
+     piece after the first laid again off it. The same fit check a reshape asks, one pose write, and an Undo. */
+  const mendSerpentine = (u: TableDisplayUnit) => {
+    if (!canEdit || !venueScaled) return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return;
+    const ordered = orderedUnit(u, rect);
+    const mend = serpentineMend(ordered.map(metrePoseOf));
+    if (!mend) return;
+    const pct = (p: PiecePose) => ({ x: (p.x / roomM.w) * 100, y: (p.y / roomM.d) * 100 });
+    const problem = serpentineFits(
+      u,
+      mend.poses.map((p, i) => ({ x: (pct(p).x / 100) * rect.width, y: (pct(p).y / 100) * rect.height, rot: p.rot, scale: scaleOf(ordered[i]!) })),
+      rect,
+    );
+    if (problem) {
+      sayRefused(problem);
+      return;
+    }
+    // Where it stands now — what Undo puts back.
+    const was = ordered.map((m) => {
+      const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
+      return { tableId: m.table_id, xPct: p.x, yPct: p.y, rotationDeg: Math.round(rotationOf(m)) };
+    });
+    writeSetPoses(
+      ordered.map((m, i) => ({ tableId: m.table_id, xPct: pct(mend.poses[i]!).x, yPct: pct(mend.poses[i]!).y, rotationDeg: Math.round(mend.poses[i]!.rot) })),
+      { rows: was, words: `“${u.label}” is joined up` },
+    );
+  };
   /** The seat count of a whole unit — one Counter, the same one a single table wears. */
   const unitSeatsStepper = (u: TableDisplayUnit) => {
     const seated = unitOcc(u).filter((g) => g !== null).length;
@@ -3688,6 +3925,33 @@ export function SeatingEditor({
       cocktail_h: cocktail.h,
     });
   };
+  /** 🏪 The booths, and the sized signs and speakers, at their REAL size (sized room only; none on a free board). ONE list
+   *  for the hand drop (`zonesFor`) and Auto arrange (`solveAutoLayout`'s `booths`): Auto arrange used to be told every
+   *  booth was 2 × 1 m and square-cornered and knew no sign or speakers, so it stood tables on a long booth a hand drop
+   *  refuses (Cale-Ice's 1.5 × 11 m wall booths). */
+  const fixtureZonesFor = (rect: { width: number; height: number }): OracleZone[] => {
+    if (!pxPerMeter) return [];
+    const toPx = (p: number, axis: 'w' | 'h') => (p / 100) * (axis === 'w' ? rect.width : rect.height);
+    const out: OracleZone[] = [];
+    // 📐 Each booth at ITS size (Room step): the stored metres, else `BOOTH_FOOTPRINT_M`.
+    booths.forEach((b, i) => {
+      const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
+      // ⭕ A Round booth is a circle as wide as its footprint (as drawn).
+      if (b.shape === 'round') out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.w * pxPerMeter, round: true });
+      else out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+    });
+    // A SIZED sign or speakers is an obstacle too; unsized they stay the small place-anywhere markers they were.
+    if (speakers.enabled && floorSizes.speakers.w !== null) {
+      const sz = partSizeOf('speakers', floorSizes.speakers);
+      out.push({ id: 'speakers', x: toPx(speakers.x, 'w'), y: toPx(speakers.y, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+    }
+    signs.forEach((sg) => {
+      if (sg.width_m == null) return;
+      const sz = partSizeOf('sign', { w: sg.width_m, l: sg.length_m });
+      out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+    });
+    return out;
+  };
   const zonesFor = (rect: { width: number; height: number }): OracleZone[] => {
     const toPx = (p: number, axis: 'w' | 'h') => (p / 100) * (axis === 'w' ? rect.width : rect.height);
     const out: OracleZone[] = [];
@@ -3711,26 +3975,8 @@ export function SeatingEditor({
         out.push({ id: z.id, x: toPx(z.x, 'w'), y: toPx(z.y, 'h'), w: toPx(z.w, 'w'), h: toPx(z.h, 'h'), ...(z.round ? { round: true } : {}) });
       }
     }
-    // Vendor booths are obstacles too — real metre footprint (sized room only).
-    if (pxPerMeter) {
-      // 📐 Each booth at ITS size (Room step): the stored metres, else `BOOTH_FOOTPRINT_M`.
-      booths.forEach((b, i) => {
-        const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
-        // ⭕ A Round booth is a circle as wide as its footprint (as drawn).
-        if (b.shape === 'round') out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.w * pxPerMeter, round: true });
-        else out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
-      });
-      // A SIZED sign or speakers is an obstacle too; unsized they stay the small place-anywhere markers they were.
-      if (speakers.enabled && floorSizes.speakers.w !== null) {
-        const sz = partSizeOf('speakers', floorSizes.speakers);
-        out.push({ id: 'speakers', x: toPx(speakers.x, 'w'), y: toPx(speakers.y, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
-      }
-      signs.forEach((sg) => {
-        if (sg.width_m == null) return;
-        const sz = partSizeOf('sign', { w: sg.width_m, l: sg.length_m });
-        out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
-      });
-    }
+    // Vendor booths, and sized signs and speakers, are obstacles too — real metre footprint (sized room only).
+    out.push(...fixtureZonesFor(rect));
     // 🪑 A table keeps 0.05 m from every room part, not the walkway between tables (owner 6 Dec 2026: "for room elements
     // to table there is 0.05m gap"). A free board has no metres, so it keeps the board's own gap.
     return pxPerMeter ? out.map((z) => ({ ...z, gapPx: PART_TABLE_GAP_M * pxPerMeter })) : out;
@@ -4101,6 +4347,20 @@ export function SeatingEditor({
       }
       return changed ? placed : prev;
     });
+    /* 🐍 AN ANGLE FOLLOWS THE SAVED ROW EXACTLY AS A SPOT DOES (review of #8828, 7 Dec 2026). Above, a table nobody moved
+       is drawn at its SAVED spot; its angle override (`rotById`) used to outlive that — after a failed write, or rows
+       saved from another window — so a set showed new angles on old spots, and the next turn of it saved that skew
+       (Cale-Ice Table 1: spots turned 195°, angles 210°). A table nobody moved is drawn at its saved angle too. Not while
+       a gesture is live: a drag or a twist draws its own angles frame by frame. */
+    if (!(dragRef.current?.kind === 'table' || rotateGestureRef.current || handleRotRef.current)) {
+      setRotById((m) => {
+        const stale = tables.filter((t) => t.table_id in m && !dirty.has(t.table_id));
+        if (stale.length === 0) return m;
+        const n = { ...m };
+        for (const t of stale) delete n[t.table_id];
+        return n;
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tables, venueScaled, canvasW, wallSettled, isPending]);
 
@@ -5012,7 +5272,7 @@ export function SeatingEditor({
             setNotice('No room to rotate this linked group there — move it to more open space first.');
           } else {
             const { nextPos, nextRot } = applyGroupRotation(rg.snap, rg.latest - rg.startRot);
-            persistGroupTransform(nextPos, nextRot);
+            persistGroupTransform(nextPos, nextRot, snapBefore(rg.snap));
           }
         } else {
           commitRotation(rg.tableId, rg.latest, true, rg.startRot);
@@ -5180,7 +5440,8 @@ export function SeatingEditor({
                     nextRot[id] = rotationOf(t);
                   }
                 }
-                persistGroupTransform(nextPos, nextRot);
+                // Where the drag began: the set's start layout, or the one table's start spot and the angle it was picked up at.
+                persistGroupTransform(nextPos, nextRot, turned.snap ? snapBefore(turned.snap) : { pos: startPositions ?? {}, rot: { [d.id]: turned.from } });
               }
             },
             () => {
@@ -5357,7 +5618,7 @@ export function SeatingEditor({
     const D = rooms.box.d;
     const was = vpartsRef.current;
     for (const st of next.standing) {
-      if (was.standing.some((o) => o.id === st.id && o.x === st.x && o.y === st.y)) continue;
+      if (was.standing.some((o) => floorPieceUnmoved(o, st))) continue; // a turned piece is checked at its turned size
       const piece = floorPieceOf(st);
       const hit = partCoversTable('booth', null, { x: st.x, y: st.y }, { w: piece.w, l: piece.l });
       if (hit) return hit;
@@ -5401,10 +5662,11 @@ export function SeatingEditor({
     }
     setFloorDirty(true);
   };
-  /** A change from a part's dock: checked against the tables first. */
+  /** A change from a part's dock: checked against the tables first, then against the other tunnels. */
   const changeVparts = (next: VenuePartsState) => {
     const hit = vpartsCoverTable(next);
     if (hit) return showRejectDrop(hit, true);
+    if (newTunnelOverlap(vroomsNow(), vpartsRef.current, next)) return sayRefused(TUNNEL_ON_TUNNEL);
     commitVparts(next);
   };
   /* 🚇 A TUNNEL, FROM A DOOR OR ON OPEN WALL (owner 6 Dec 2026: *"on the door they can tap to link a tunnel or if there
@@ -5421,7 +5683,8 @@ export function SeatingEditor({
       let best: VenuePartsState['tunnels'][number] | null = null;
       for (const side of doorIsShared(rooms, d) ? (['out', 'in'] as const) : (['in'] as const)) {
         const t = { id: newVpId('tunnel'), doorId: d.id, side, widthM: TUNNEL_M.standardWidth, lengthM: Math.min(TUNNEL_M.standardLength, tunnelMaxLengthM(rooms, d, { side })) };
-        while (t.lengthM >= TUNNEL_M.minLength && vpartsCoverTable({ ...cur, doors, tunnels: [...cur.tunnels, t] })) t.lengthM -= 0.5;
+        // 🚇 The floor in front of another tunnel is taken floor too (review of #8829): never a tunnel on a tunnel.
+        while (t.lengthM >= TUNNEL_M.minLength && (vpartsCoverTable({ ...cur, doors, tunnels: [...cur.tunnels, t] }) || tunnelOnTunnel(rooms, doors, cur.tunnels, t))) t.lengthM -= 0.5;
         if (t.lengthM >= TUNNEL_M.minLength && (!best || t.lengthM > best.lengthM)) best = t;
       }
       return best;
@@ -5441,7 +5704,14 @@ export function SeatingEditor({
       const main: VenueDoor = d.kind === 'main' ? d : { ...d, kind: 'main' };
       const doors = cur.doors.map((x) => (x.id === d.id ? main : x));
       const t = tunnelFor(main, doors);
-      if (!t) return sayRefused('No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      if (!t) {
+        // 🚇 Refused because of a neighbour's tunnel, not the tables: clearing the floor would not help, so say what will.
+        const sides: ReadonlyArray<'in' | 'out'> = doorIsShared(rooms, main) ? ['out', 'in'] : ['in'];
+        const onTunnel = sides.some((side) =>
+          tunnelOnTunnel(rooms, doors, cur.tunnels, { id: newVpId('tunnel'), doorId: main.id, side, widthM: TUNNEL_M.standardWidth, lengthM: TUNNEL_M.minLength }),
+        );
+        return sayRefused(onTunnel ? TUNNEL_ON_TUNNEL : 'No clear floor in front of this door for a tunnel. Clear the floor in front of it first.');
+      }
       return commitTunnel(doors, t, d.kind === 'main' ? null : 'It is a Main door now: guests walk through the tunnel to it.');
     }
     // The free Main door with the longest clear floor.
@@ -5519,7 +5789,7 @@ export function SeatingEditor({
     const W = vroomsNow().box.w;
     const step = floorPieceOf(o).w + 0.8;
     for (const dx of [step, -step, 2 * step, -2 * step]) {
-      const st = { id: newVpId(o.kind ?? 'standing'), x: o.x + (dx / W) * 100, y: o.y, ...(o.kind ? { kind: o.kind } : {}) };
+      const st = { id: newVpId(o.kind ?? 'standing'), x: o.x + (dx / W) * 100, y: o.y, ...(o.kind ? { kind: o.kind } : {}), ...(o.rot ? { rot: o.rot } : {}) };
       if (cur.standing.some((q) => Math.abs(q.x - st.x) < 1e-6 && Math.abs(q.y - st.y) < 1e-6)) continue;
       const next = { ...cur, standing: [...cur.standing, st] };
       if (vpartsCoverTable(next)) continue;
@@ -5592,7 +5862,10 @@ export function SeatingEditor({
       const at = Math.round((horiz ? (xm - R.x) / R.w : (ym - R.y) / R.h) * 1000) / 10;
       const next = { ...dd, at: Math.max(0, Math.min(100, at)) };
       if (doorsClash(rooms, cur.doors, next)) return;
-      setVparts({ ...cur, doors: cur.doors.map((o) => (o.id === dd.id ? next : o)) });
+      const doors = cur.doors.map((o) => (o.id === dd.id ? next : o));
+      // 🚇 A door's tunnel slides with it, and stops at the next tunnel as the door stops at the next door.
+      if (newTunnelOverlap(rooms, cur, { doors, tunnels: cur.tunnels })) return;
+      setVparts({ ...cur, doors });
     } else if (sel.kind === 'divider') {
       const dv = cur.sections.dividers.find((o) => o.id === sel.id);
       if (!dv) return;
@@ -5601,7 +5874,11 @@ export function SeatingEditor({
     } else {
       const cx = Math.max(-80, Math.min(180, x));
       const cy = Math.max(-80, Math.min(180, y));
-      if (sel.kind === 'standing') setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? { ...o, x: cx, y: cy } : o)) });
+      /* 🧱 A standing table, a coffee table or a chair stays inside the room it is let go in — the hall or the foyer,
+         never half through a wall nor in the gap beside a narrower foyer (`keepFloorPieceInRoom`, the turn's own slide).
+         A free board (no room size) has no walls to keep it in. */
+      const inRoom = (o: VenuePartsState['standing'][number]) => (venueScaled ? keepFloorPieceInRoom(rooms, o) : o);
+      if (sel.kind === 'standing') setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? inRoom({ ...o, x: cx, y: cy }) : o)) });
       else setVparts({ ...cur, trusses: cur.trusses.map((o) => (o.id === sel.id ? { ...o, x: cx, y: cy } : o)) });
     }
   };
@@ -5618,6 +5895,10 @@ export function SeatingEditor({
     if (hit) {
       setVparts(start);
       return showRejectDrop(hit, true);
+    }
+    if (newTunnelOverlap(vroomsNow(), start, now)) {
+      setVparts(start);
+      return sayRefused(TUNNEL_ON_TUNNEL);
     }
     askConfirmDrop(
       () => commitVparts(vpartsRef.current),
@@ -6682,6 +6963,23 @@ export function SeatingEditor({
   }, [isPending, layoutDirty, lock]);
   const unsavedCount =
     dirty.size + (floorDirty ? 1 : 0) + (boothsDirty ? 1 : 0) + (signsDirty ? 1 : 0);
+  /* 🛌 A window that heard LATE that this person was editing the plan in another window (`lock.steppedBackLate`: the lid
+     was shut, the tab frozen, the socket gone while the other window edited and saved) wrote nothing on its way back:
+     its unsaved moves are older than those saves (review, 7 Dec 2026 — written, they put the phone's saved table back
+     where the laptop last had it, and nobody was told). They are dropped here, the plan is read again
+     (`useSeatingLiveRefresh`'s `readAgain`) and drawn as saved, and the notice says how many. Declared after the
+     "in another window" line above, so this fuller one is what is left on screen. */
+  useEffect(() => {
+    if (lock.steppedBackLate === 0 || unsavedCount === 0) return;
+    setDirty(new Set());
+    setFloorDirty(false);
+    setBoothsDirty(false);
+    setSignsDirty(false);
+    setNotice(
+      `${SEAT_EDITING_ELSEWHERE} ${seatUnsavedDroppedElsewhere(unsavedCount)} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on the change only
+  }, [lock.steppedBackLate]);
   // Either seating policy Off → the closed Arrange menu shows a state badge.
   const arrangePolicyOff = !autoplaceEnabled || !adjacencyEnabled;
 
@@ -7693,6 +7991,44 @@ export function SeatingEditor({
               </button>
             </form>
           ) : null}
+          {/* 🏷 EACH SUGGESTION'S OWN "NOT NEEDED" (owner-locked 2026-07-08, "per-booth dismissible"; U13, 7 Dec 2026). Through
+              the switch's own action (`ghost=dismiss` / `ghost=restore`): every exported action is a route. Listed only
+              from a booking list that was read — null lists nothing. */}
+          {PLAN3D_BOOTH_ADS_ENABLED && ghostBoothsEnabled === true && (ghostBoothSuggestions?.length || ghostBoothsHidden > 0) ? (
+            <div className="px-4 pb-2" data-ghost-booths-not-needed="">
+              {ghostBoothSuggestions?.length ? (
+                <>
+                  <p className="text-xs leading-snug text-ink/70">Not needed? Tap one and we stop suggesting it.</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {ghostBoothSuggestions.map((g) => (
+                      <form key={g.category} action={setGhostBoothsEnabled}>
+                        <input type="hidden" name="event_id" value={eventId} />
+                        <input type="hidden" name="ghost" value="dismiss" />
+                        <input type="hidden" name="category" value={g.category} />
+                        <button
+                          type="submit"
+                          aria-label={`${g.label}: not needed`}
+                          className={`${chipClass(false)} gap-1.5`}
+                        >
+                          {g.label}
+                          <X className="h-3 w-3 text-ink/70" strokeWidth={2} aria-hidden />
+                        </button>
+                      </form>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {ghostBoothsHidden > 0 ? (
+                <form action={setGhostBoothsEnabled} className="mt-1.5">
+                  <input type="hidden" name="event_id" value={eventId} />
+                  <input type="hidden" name="ghost" value="restore" />
+                  <button type="submit" className="text-xs font-medium text-ink underline-offset-2 hover:underline">
+                    {ghostBoothsHidden === 1 ? 'Show the one you hid again' : `Show the ${ghostBoothsHidden} you hid again`}
+                  </button>
+                </form>
+              ) : null}
+            </div>
+          ) : null}
         </>
       ) : null}
     </>
@@ -8029,10 +8365,27 @@ export function SeatingEditor({
         glyph = <ShapeGlyph shape={shapeHintFor(selTable.table_type)} className="h-3.5 w-3.5" />;
         summary = `${seatedAt(selTable.table_id)}/${effectiveCapacity(selTable.capacity, selTable.removed_seats)}`;
       }
+      const takeOver = <ActionButton tone="neutral" icon={Eye} label={lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'} disabled={lock.status === 'acquiring'} onClick={lock.acquire} />;
+      /* 🗺 2D is the room: a picked part that cannot be edited yet still wears the part bar (never the people sheet, which
+         no longer rises over a pick in 2D) — its name, Edit (or Take over), and Done. */
+      if (roomOnly) {
+        partBarParts = {
+          glyph,
+          name,
+          panel: null,
+          body: (
+            <>
+              {takeOver}
+              <ActionButton tone="neutral" quiet iconOnly icon={X} label="Done" onClick={clearSelection} className="ml-auto !h-11 !w-11 shrink-0" />
+            </>
+          ),
+        };
+        return null;
+      }
       return (
         <ContextDock variant={isPhone ? sheetVariant : 'dock'} edge={isPhone ? 'bottom' : edge} tone="neutral" glyph={dockInSheet ? undefined : glyph} name={dockInSheet ? undefined : name} boundsRef={regionRef} onDismiss={isPhone && !dockInSheet ? clearSelection : undefined}>
           {summary ? <span className="px-1 text-xs tabular-nums text-ink/70">{summary} seated</span> : null}
-          <ActionButton tone="neutral" icon={Eye} label={lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'} disabled={lock.status === 'acquiring'} onClick={lock.acquire} />
+          {takeOver}
           {!isPhone ? (
             <button type="button" onClick={clearSelection} aria-label="Done" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5">
               <X className="h-4 w-4" />
@@ -8704,17 +9057,21 @@ export function SeatingEditor({
   }, [tables.length, addingTable]);
   // A venue part is the editor's own pick, not a navigator piece.
   const seatPieceKey = seatPlanPieceKey({ table: highlightId, marker: selMarker && selMarker.kind !== 'vpart' ? { kind: selMarker.kind, id: selMarker.id } : null });
+  /* 🗺 2D IS THE ROOM: A PICK NEVER RAISES THE PEOPLE SHEET THERE — a table's verbs are `tableBar`, a part's (the stage, a
+     booth, a sign, the foyer, a door…) are `partBar`, both in the thumb row. The sheet is modal: raised over a picked part
+     it covered that bar and made it inert, and closing it cleared the pick — so on a phone a part could not be resized,
+     reshaped or removed, and a picked foyer's parts could not be dragged (review of #8827 and #8831, 7 Dec 2026). */
   useEffect(() => {
     if (!details) return;
     // The picked object is the navigator's picked piece; on a phone its part opens.
     setSeatPiece(seatPieceKey, seatPieceKey ? { openEditor: true } : undefined);
-    if (peopleInSheet && seatPieceKey && !(roomOnly && highlightId)) setPeopleOpen(true);
+    if (peopleInSheet && seatPieceKey && !roomOnly) setPeopleOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the setter is rebuilt every render; only the pick matters
   }, [seatPieceKey]);
-  // 🏛 A venue part is not a navigator piece, but on a phone its steps live in the same sheet: a pick opens it.
+  // 🏛 A venue part is not a navigator piece, but on a phone its steps live in the same sheet: a pick opens it (not in 2D).
   const vpartPicked = selMarker?.kind === 'vpart' ? selMarker.id : null;
   useEffect(() => {
-    if (details && peopleInSheet && vpartPicked) setPeopleOpen(true);
+    if (details && peopleInSheet && vpartPicked && !roomOnly) setPeopleOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the pick matters
   }, [vpartPicked]);
   // The right part shows the guests, the rules, the Guests' map (the Indoor
@@ -9831,17 +10188,20 @@ export function SeatingEditor({
   /* 🪑 THE EMPTY FLOOR'S FIRST STEP IS A CARD IN THE LOWER THIRD — never on the plan (owner 2026-11-20, pick 2 and
      "nothing depends on pressing the floor"; `seat-floor-start.tsx`). On a phone it is the "To seat" card itself, the
      two buttons under the faces; with no faces to draw (a computer, or nobody left to seat) it is the card alone.
-     ⚠ "Start from this hall" needs the booked venue's hall, which no page can hand the plan yet (`venueHall`). */
+     🏛 "Start from this hall" comes first when the event booked a hall its venue drew (`venueHall`, the page's
+     `readBookedHall`); "Start empty" puts these two buttons back. */
   const floorEmpty = tables.length === 0 && view === 'plan' && !in3d;
   const { draftable, hint: draftHint } = starterDraftHint({ guests, coupleRoles: roleSet.coupleRoles });
   const startProps = {
     toSeat: comingUnseated.length,
-    hall: venueHall,
+    hall: hallSkipped ? null : venueHall,
     canEdit,
     busy: isPending,
     seatEveryoneNote: draftable === 0 ? draftHint : null,
     onSeatEveryone: buildDraft,
     onAddTable: () => addTable(),
+    onStartFromHall: startFromHall,
+    onStartEmpty: () => setHallSkipped(true),
     venue: isVenue,
   };
   const startCard = inGuests && floorEmpty && !addingTable && !(isPhone && comingUnseated.length > 0 && (!stepsOn || seatStep === 'people')) ? (
@@ -9868,14 +10228,18 @@ export function SeatingEditor({
   /* 🪜 THE THUMB ROW'S MENU FOLLOWS THE STEP (drawing: Room · "Room size" + "Part"; Tables · "Table"; People · "Auto
      arrange"): the SAME options and handlers as the ＋ menu, cut to what the step moves. A pick while nobody holds the
      lock takes it first, then runs (`pendingAdd`). */
+  /* ↩ "Put the venue's layout back" — only when the booked venue drew its hall and the floor already has tables (an
+     empty floor has "Start from this hall"). */
+  const layoutBackOption: PickOption[] =
+    venueHall && tables.length > 0 && !isVenue ? [{ key: LAYOUT_BACK_KEY, label: 'Put the venue’s layout back', group: venueHall.name?.trim() || venueHall.shop }] : [];
   /* With the steps on, a pick while nobody holds the lock TAKES it (ruling (3)), so "Tap Edit first" is not true there. */
-  const stepParts = !stepsOn || lock.status !== 'idle' ? seatAddOptions : seatAddOptions.map((o) => (o.disabledNote === 'Tap Edit first' ? { ...o, disabledNote: undefined } : o));
+  const stepParts = !stepsOn || (lock.status !== 'idle' && !editingElsewhere) ? seatAddOptions : seatAddOptions.map((o) => (o.disabledNote === 'Tap Edit first' ? { ...o, disabledNote: undefined } : o));
   const stepAddOptions: PickOption[] = !stepsOn
     ? seatAddOptions
     : seatStep === 'room'
       ? [{ key: 'roomsize', label: venueScaled ? `Room size · ${formatCount(venue.width)} × ${formatCount(venue.length)} m` : 'Room size…' }, ...stepParts.filter((o) => o.key !== 'table')]
       : seatStep === 'tables'
-        ? stepParts.filter((o) => o.key === 'table')
+        ? [...stepParts.filter((o) => o.key === 'table'), ...layoutBackOption]
         : [
             { key: 'auto', label: isPending ? 'Arranging…' : 'Auto arrange', disabledNote: tables.length === 0 ? 'Add tables first' : undefined },
             { key: 'clear', label: 'Clear all seats', disabledNote: seatedNow === 0 ? 'Nobody is seated' : undefined },
@@ -9884,7 +10248,7 @@ export function SeatingEditor({
   const pendingAdd = useRef<string | null>(null);
   const onStepAdd = (k: string) => {
     if (stepsOn && !canEdit) {
-      if (lock.status === 'idle') pendingAdd.current = k;
+      if (lock.status === 'idle' || editingElsewhere) pendingAdd.current = k;
       touchTakes();
       return;
     }
@@ -9892,6 +10256,7 @@ export function SeatingEditor({
       if (view !== 'plan') onSelectView('2d');
       return setShowRoomPanel(true);
     }
+    if (k === LAYOUT_BACK_KEY) return putLayoutBack();
     if (k === 'auto') return askAutoArrange();
     if (k === 'clear') {
       setClearLocked('keep');
@@ -9954,7 +10319,7 @@ export function SeatingEditor({
         canEdit={canEdit}
         onLockedPress={stepsOn ? () => void touchTakes() : undefined}
         hasTables={tables.length > 0}
-        title={floorEmpty && !addingTable ? <FloorStartTitle toSeat={comingUnseated.length} hall={venueHall} /> : undefined}
+        title={floorEmpty && !addingTable ? <FloorStartTitle toSeat={comingUnseated.length} hall={hallSkipped ? null : venueHall} /> : undefined}
         foot={floorEmpty && !addingTable ? <FloorStartButtons {...startProps} /> : undefined}
         onTapFace={openMove}
         onMore={() => {
@@ -10551,6 +10916,7 @@ export function SeatingEditor({
           return n && name ? (n.beside ? `${name} added beside ${n.beside}` : `${name} added`) : floorNote.text;
         })(),
         onUndo: floorNote.undo,
+        lasting: floorNote.lasting,
         onDismiss: () => setFloorNote(null),
       }
     : inGuests && notice
@@ -10569,7 +10935,15 @@ export function SeatingEditor({
     const poses = rect && rect.width > 0 ? orderedUnit(u, rect).map((m) => pxPoseOf(m, rect)) : [];
     const bend = serpentineBendOf(poses);
     const sides = sidesOfUnit(u);
+    // 🐍 Its pieces no longer meet end to end: said, with the one step that joins them (`mendSerpentine`).
+    const apart = venueScaled && u.members.length > 1 && !serpentineIsWhole(u.members.map(metrePoseOf));
     return (
+      <>
+      {apart ? (
+        <StatusLine tone="bad" data="seat-serpentine-apart" action={{ label: 'Join them', onClick: () => mendSerpentine(u), disabled: !canEdit }}>
+          Its pieces don’t meet end to end.
+        </StatusLine>
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-1" data-seat-serpentine={u.key}>
         <span className="text-sn-12 text-ink/70">
           {formatCount(u.members.length)} {u.members.length === 1 ? 'piece' : 'pieces'} · grows every {formatCount(sides === 'both' ? 6 : 5)} seats
@@ -10616,6 +10990,7 @@ export function SeatingEditor({
           className="shrink-0 border border-ink/15"
         />
       </div>
+      </>
     );
   };
   const barTable = roomOnly && selTable ? selTable : null;
@@ -12866,7 +13241,7 @@ export function SeatingEditor({
                           setNotice('No room to rotate this linked group there — move it to more open space first.');
                         } else {
                           const { nextPos, nextRot } = applyGroupRotation(h.snap, h.latest - h.startRot);
-                          persistGroupTransform(nextPos, nextRot);
+                          persistGroupTransform(nextPos, nextRot, snapBefore(h.snap));
                           const turned = h.latest - h.startRot;
                           const ids = h.members;
                           pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(ids, -turned, false) });
@@ -13117,6 +13492,39 @@ export function SeatingEditor({
       {phoneFoot}
       {/* 📱 "Move … to…" — one Table ▾, over everything. */}
       {moveSheet}
+      {/* ↩ Who loses a seat if the venue's layout comes back — asked before anything is written. */}
+      {askLayoutBack ? (
+        <Sheet open onClose={() => setAskLayoutBack(null)} labelledById="seat-layout-back-title" rise>
+          <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-layout-back-ask="">
+            <h2 id="seat-layout-back-title" className="pr-10 text-[17px] font-semibold leading-snug text-ink">
+              Put the venue’s layout back?
+            </h2>
+            <p className="text-sm text-ink/70">
+              {layoutBackAskWords(askLayoutBack.length)} Undo puts every seat back.
+            </p>
+            <ul className="flex max-h-[40vh] flex-col gap-1 overflow-y-auto" data-seat-layout-back-who="">
+              {askLayoutBack.map((g) => (
+                <li key={g.guestId} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                  <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                  <span className="shrink-0 text-xs text-ink/70">{shownNames.get(g.tableId) ?? g.table}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2 pt-1">
+              <ActionButton tone="neutral" icon={X} label="Keep my floor" onClick={() => setAskLayoutBack(null)} />
+              <ActionButton
+                tone="danger"
+                main
+                icon={RotateCcw}
+                label="Put it back"
+                waiting={isPending}
+                onClick={() => putLayoutBack(askLayoutBack.map((g) => g.guestId))}
+                data-seat-layout-back-go=""
+              />
+            </div>
+          </div>
+        </Sheet>
+      ) : null}
 
       {/* ═══════════ Mobile bottom drawer (verdict §7) — replaces the stacked
           panel on <lg screens; 3 snap points over a full-height canvas. Yields

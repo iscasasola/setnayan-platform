@@ -83,6 +83,17 @@ export function RoomLockLine({ lock, tried, onTakeOver }: { lock: SeatRoomLock; 
       </p>
     );
   }
+  if (lock.elsewhere) {
+    return (
+      <div data-room-lock="elsewhere" className="flex items-center gap-2">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold [overflow-wrap:anywhere]">You’re editing in another window</span>
+          <span className="block text-xs text-ink/70">Edit here to change seats in this one.</span>
+        </span>
+        <ActionButton tone="brand" main icon={Pencil} label="Edit here" waiting={lock.waiting} onClick={onTakeOver} data-room-take-over="" />
+      </div>
+    );
+  }
   return (
     <div data-room-lock="" className="flex items-center gap-2">
       <span className="min-w-0 flex-1">

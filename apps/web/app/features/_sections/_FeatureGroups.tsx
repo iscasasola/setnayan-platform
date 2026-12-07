@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { MarketingLocale } from '@/lib/marketing-i18n';
 import { FEATURE_GROUPS, featureHref, featuresInGroup } from '@/lib/feature-pages';
 import { featurePriceLabel, resolveFeaturePrice } from '@/lib/feature-pages/price';
-import { readFeatureCatalogue } from '../_feature-price';
+import { readFeatureCatalogue } from '@/lib/v2-catalog';
 import { featureIcon } from '../_icons';
 
 // THE FIVE GROUPS — the hub's body (DECISION_LOG 2026-10-01: "a few plain

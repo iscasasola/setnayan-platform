@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import {
   TERMS_FIELD,
   TERMS_SAVE_FAILED_MESSAGE,
@@ -50,6 +51,8 @@ export async function acceptTermsNow(formData: FormData): Promise<TermsAgreement
   // A server action's revalidate also purges the client Router Cache, so every signed-in tree re-reads the record on
   // its next navigation; the sheet's own `router.refresh()` re-renders the page it sits on. Never `('/', 'layout')` —
   // that busts the supplier layout's cache for everyone (`scripts/lint-vendor-layout-revalidate.mjs`).
+  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the way of the answer.
+  recordFirstRunStepAfter(user, { step: 'terms_accepted' });
   revalidatePath('/dashboard', 'layout');
   return { ok: true };
 }

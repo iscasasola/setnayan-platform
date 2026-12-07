@@ -54,12 +54,31 @@ export const SEAT_EDITING_STARTED = 'Editing. Others see the plan read-only unti
 export const SEAT_PLAN_VIEW_ONLY_DENIED = 'You can view this seat plan. Changing it needs edit access from the couple.';
 
 /**
+ * 🪟 This same person is editing the plan in another window — another tab, or their phone beside the computer
+ * (7 Dec 2026). This window only looks, and follows that one live; a touch here takes the edit back.
+ */
+export const SEAT_EDITING_ELSEWHERE = 'You’re editing the seat plan in another window.';
+
+/**
+ * 🛌 …and this window heard it LATE — it was asleep, frozen or offline while the other window edited and saved. What it
+ * had not saved is older than those saves, so it is dropped, never written over them; this says so (a count the
+ * person can check against the "N unsaved" they last saw here).
+ */
+export function seatUnsavedDroppedElsewhere(n: number): string {
+  return n === 1
+    ? 'This window was away while you edited there, so its 1 unsaved change was not kept.'
+    : `This window was away while you edited there, so its ${n} unsaved changes were not kept.`;
+}
+
+/**
  * 🔎 WHY THE PLAN IS NOT EDITABLE, on the steps' status line (walkthrough 4 Dec 2026, setnayan.com: it opened view-only
  * and nothing on screen said so). `held` names who has it; `failed` says a touch tries again (the editor's
- * `touchTakes` asks for the lock again in that case); `denied` says view only. Nothing while editing, idle or opening.
+ * `touchTakes` asks for the lock again in that case); `denied` says view only; `elsewhere` says this person has it open
+ * for editing in another window (a touch here takes it back). Nothing while editing, idle or opening.
  */
-export function seatLockWords(why: 'held' | 'failed' | 'denied' | null, holder: string | null): string {
+export function seatLockWords(why: 'held' | 'failed' | 'denied' | 'elsewhere' | null, holder: string | null): string {
   if (why === 'held') return ` · ${holder ?? 'Someone else'} is editing`;
+  if (why === 'elsewhere') return ' · you’re editing in another window';
   if (why === 'failed') return ' · couldn’t open for editing — tap the plan to try again';
   if (why === 'denied') return ' · view only';
   return '';

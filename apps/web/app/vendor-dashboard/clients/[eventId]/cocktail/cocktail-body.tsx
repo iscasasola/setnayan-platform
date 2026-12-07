@@ -30,7 +30,7 @@ export function CocktailBody({ eventId, eventName, plan }: { eventId: string; ev
       intro={
         <p>
           {plan.can_arrange
-            ? 'Arrange the cocktail / waiting area — drag the room to fit the space and place the booths. The couple sees your changes on their blueprint.'
+            ? 'Arrange the cocktail / waiting area — place the booths and the signs. The room’s place and size are the venue’s. The couple sees your changes on their blueprint.'
             : 'Place and move your booth inside the couple’s cocktail / waiting area. The reception is shown for reference only — counts, never guest names.'}
         </p>
       }

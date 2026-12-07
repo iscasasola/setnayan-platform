@@ -108,7 +108,9 @@ test('3 · the room size and every door come across', () => {
 test('4 · the wiring: empty floor only, both buttons, one lock-gated write that reads the hall itself', () => {
   const web = join(__dirname, '..', '..');
   const page = readFileSync(join(web, 'app/dashboard/[eventId]/seating/page.tsx'), 'utf8');
-  assert.match(page, /tables\.length === 0 \? readBookedHall\(createAdminClient\(\), eventId\)/, 'the hall is read only for an empty floor');
+  // ↩ Read on a floor WITH tables too: it is what "Put the venue's layout back" brings back (the-venue-layout-comes-back).
+  // The start itself still refuses a floor with tables on the server (`HALL_REFUSED.notEmpty`, below).
+  assert.match(page, /\[\{ noSeat, chapter: seatChapter \}, bookedHall\] = await Promise\.all\(\[\s*readSeatPlanChapter\(supabase, eventId\),\s*readBookedHall\(createAdminClient\(\), eventId\)\.catch\(\(\) => null\),/, 'the hall is read in the same round as the chapter');
   assert.match(page, /venueHall=\{venueHall\}/);
   const ed = readFileSync(join(web, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
   assert.match(ed, /onStartFromHall: startFromHall,\s*onStartEmpty: \(\) => setHallSkipped\(true\),/);
@@ -116,7 +118,7 @@ test('4 · the wiring: empty floor only, both buttons, one lock-gated write that
   const act = readFileSync(join(web, 'app/dashboard/[eventId]/seating/actions.ts'), 'utf8');
   assert.match(act, /if \(formData\.get\('from_hall'\) === '1'\) return startFromBookedHall\(formData\);/, 'rides createTable');
   assert.doesNotMatch(act, /export async function startFromBookedHall/, 'no new server action (route budget)');
-  const fn = act.slice(act.indexOf('async function startFromBookedHall('), act.indexOf('export async function deleteTable'));
+  const fn = act.slice(act.indexOf('async function startFromBookedHall('), act.indexOf('async function venueLayoutBack('));
   const lock = fn.indexOf('assertSeatingLockHeld(');
   const empty = fn.indexOf('refused: HALL_REFUSED.notEmpty');
   const read = fn.indexOf('readBookedHall(createAdminClient(), eventId)');

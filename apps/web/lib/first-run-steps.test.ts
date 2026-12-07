@@ -24,7 +24,6 @@ import {
 
 // The writer is `server-only`; stub the marker, then load it lazily.
 {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const Mod = require('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {

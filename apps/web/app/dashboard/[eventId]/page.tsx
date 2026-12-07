@@ -872,8 +872,6 @@ export default async function EventHomePage({
        line, the Budget tile and payment rows carry `data-money` and every peso
        figure is masked (lib/last-seen). A refused guest read is not kept. */
     <LastSeenCapture page="home" fresh={guestsMeasured}>
-      {/* 👣 First-run step record (lib/first-run-steps.ts): once Home has drawn, a fire-and-forget beacon. */}
-      <FirstRunStepSeen step="event_home_seen" eventId={eventId} eventType={(event.event_type as string | null) ?? null} />
       {/* 🧭 The event menu's first-visit tour (Stage D, owner 2026-09-29) —
           the five places, once, on Home; waits for the couple welcome. */}
       <MiniTour tourKey="customer_event_menu_v1" storeShell={storeShell} after="couple_welcome_v1" />
@@ -1088,6 +1086,9 @@ export default async function EventHomePage({
       {/* 📶 R15 — with no signal, the Maker's doors (Home's cards and the menu row) grey out and say "Needs internet".
           It draws nothing (it only marks), so it sits last — never above the cover. */}
       <NeedsInternetGuard />
+      {/* 👣 First-run step record (lib/first-run-steps.ts): once Home has drawn, a fire-and-forget beacon. It draws
+          nothing, so it sits last — never above the cover. */}
+      <FirstRunStepSeen step="event_home_seen" eventId={eventId} eventType={(event.event_type as string | null) ?? null} />
     </LastSeenCapture>
   );
 }

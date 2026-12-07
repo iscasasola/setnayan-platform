@@ -15,6 +15,8 @@ import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventWordsFor } from '../_lib/event-words';
 import { eventNoun } from '@/lib/event-noun';
 import { fetchEntrance, type EntrancePos } from '@/lib/indoor-blueprint';
+import { readRoomShape } from '@/lib/your-seat-picture.server';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import {
   eventOwnsCustomQrGuest,
   eventOwnsPakanta,
@@ -235,7 +237,8 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
 
     // Table hit → stateless public table view (publication-gated below).
     const { rows: tables, failed: tablesFailed } = await readTables(admin, event.event_id);
-    const entrance = await fetchEntrance(admin, event.event_id);
+    // 🧊 The room's real shape with the entrance: the map draws the hall as it is, its tables to scale.
+    const [entrance, room] = await Promise.all([fetchEntrance(admin, event.event_id), readRoomShape(admin, event.event_id)]);
     if (tablesFailed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
     const published = await guestsMaySeeSeatsFor(admin, event.event_id, { throwOnReadError: true });
 
@@ -256,6 +259,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
         table={{ table_id: tableRow!.table_id, table_label: tables.find((x) => x.table_id === tableRow!.table_id)?.table_label ?? tableRow!.table_label }}
         tables={tables}
         entrance={entrance}
+        room={room}
       />
     );
   }
@@ -308,7 +312,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   }
 
   const { rows: tables, failed: tablesFailed } = await readTables(admin, event.event_id);
-  const entrance = await fetchEntrance(admin, event.event_id);
+  const [entrance, room] = await Promise.all([fetchEntrance(admin, event.event_id), readRoomShape(admin, event.event_id)]);
   // 🔌 A4-50: a failed table read is not "the floor plan is on its way" — same exit as the table view above.
   if (tablesFailed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
 
@@ -320,6 +324,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
       guest={guestRow}
       tables={tables}
       entrance={entrance}
+      room={room}
     />
   );
 }
@@ -405,6 +410,7 @@ async function PersonalPass({
   guest,
   tables,
   entrance,
+  room,
 }: {
   admin: ReturnType<typeof createAdminClient>;
   event: EventRow;
@@ -412,6 +418,8 @@ async function PersonalPass({
   guest: { guest_id: string; first_name: string | null; last_name: string | null };
   tables: EventTableRow[];
   entrance: EntrancePos;
+  /** 🧊 The room's real shape (`readRoomShape`); null = the plain 4:3 map. */
+  room: YourSeatRoomShape | null;
 }) {
   const firstName = (guest.first_name?.trim() || 'there') as string;
   // Who is throwing this event, in this event type's own word. Wedding →
@@ -532,7 +540,7 @@ async function PersonalPass({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} walk={1} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} room={room ?? undefined} walk={1} />
 
         {targetTable ? (
           <p className="flex items-center justify-center gap-2 text-center text-sm text-ink/65">
@@ -564,6 +572,7 @@ async function PublicTableView({
   table,
   tables,
   entrance,
+  room,
 }: {
   admin: ReturnType<typeof createAdminClient>;
   event: EventRow;
@@ -571,6 +580,8 @@ async function PublicTableView({
   table: { table_id: string; table_label: string };
   tables: EventTableRow[];
   entrance: EntrancePos;
+  /** 🧊 The room's real shape (`readRoomShape`); null = the plain 4:3 map. */
+  room: YourSeatRoomShape | null;
 }) {
   // Same earned gate as the personal pass above.
   const roomLinks = await loadRoomLinks({
@@ -653,7 +664,7 @@ async function PublicTableView({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} walk={1} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} room={room ?? undefined} walk={1} />
 
         {occupants.length > 0 ? (
           <section className="rounded-2xl border border-ink/10 bg-cream p-5 sm:p-6">

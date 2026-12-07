@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2069
-# tables: 567
-# columns: 6853
-# notnull: 4120
+# ledger: 2079
+# tables: 569
+# columns: 6870
+# notnull: 4131
 [ledger]
 20260512000000
 20260513000000
@@ -2081,6 +2081,16 @@
 20271377622517
 20271377659809
 20271378359155
+20271378568432
+20271378600414
+20271378832196
+20271378836744
+20271380142805
+20271380389594
+20271380512189
+20271380719864
+20271381157723
+20271381303764
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -4439,6 +4449,12 @@ feature_reviews.public_id
 feature_reviews.rating
 feature_reviews.review_id
 feature_reviews.updated_at
+first_run_steps.detail
+first_run_steps.event_id
+first_run_steps.event_type
+first_run_steps.reached_at
+first_run_steps.step
+first_run_steps.user_id
 force_majeure_flags.admin_handler_user_id
 force_majeure_flags.auto_resolve_at
 force_majeure_flags.couple_user_id
@@ -5522,6 +5538,7 @@ paparazzi_seats.valid_from
 paparazzi_seats.valid_until
 papic_challenge_library.capture_kind
 papic_challenge_library.category
+papic_challenge_library.clip_seconds
 papic_challenge_library.event_types
 papic_challenge_library.is_active
 papic_challenge_library.library_id
@@ -5636,6 +5653,14 @@ papic_guest_orders.points
 papic_guest_orders.purchase_kind
 papic_guest_orders.seat_id
 papic_guest_orders.service_code
+papic_guest_share_choices.answered_at
+papic_guest_share_choices.answered_by_user_id
+papic_guest_share_choices.asked_via
+papic_guest_share_choices.choice_id
+papic_guest_share_choices.event_id
+papic_guest_share_choices.guest_id
+papic_guest_share_choices.share_publicly
+papic_guest_share_choices.taken_down
 papic_guest_spend_ceilings.ceiling_points
 papic_guest_spend_ceilings.event_id
 papic_guest_spend_ceilings.guest_id
@@ -5670,6 +5695,7 @@ papic_missions.armed_at
 papic_missions.armed_duration_minutes
 papic_missions.board_slot
 papic_missions.capture_kind
+papic_missions.clip_seconds
 papic_missions.closed_at
 papic_missions.created_at
 papic_missions.event_id
@@ -5684,6 +5710,7 @@ papic_missions.removed_at
 papic_missions.source
 papic_missions.target_guest_id
 papic_missions.target_role
+papic_missions.title
 papic_missions.updated_at
 papic_missions.vendor_id
 papic_one_orders.created_at
@@ -10276,6 +10303,10 @@ feature_reviews.public_id
 feature_reviews.rating
 feature_reviews.review_id
 feature_reviews.updated_at
+first_run_steps.detail
+first_run_steps.reached_at
+first_run_steps.step
+first_run_steps.user_id
 force_majeure_flags.auto_resolve_at
 force_majeure_flags.created_at
 force_majeure_flags.description
@@ -11054,6 +11085,13 @@ papic_guest_orders.order_id
 papic_guest_orders.points
 papic_guest_orders.purchase_kind
 papic_guest_orders.service_code
+papic_guest_share_choices.answered_at
+papic_guest_share_choices.asked_via
+papic_guest_share_choices.choice_id
+papic_guest_share_choices.event_id
+papic_guest_share_choices.guest_id
+papic_guest_share_choices.share_publicly
+papic_guest_share_choices.taken_down
 papic_guest_spend_ceilings.ceiling_points
 papic_guest_spend_ceilings.event_id
 papic_guest_spend_ceilings.guest_id

@@ -122,10 +122,12 @@ export type HallFloorFields = Partial<ReturnType<typeof legacyDoorColumns>> & {
 /** The name a venue's built-in bar wears as a booth (`FIXED_WORDS.bar`, lib/floor-plan-read.ts). Also how a second press
  *  knows the bar is already on the floor. */
 export const HALL_BAR_LABEL = 'Built-in bar';
+/** The booth kind a built-in bar arrives as — one name, so the writer's "already there" count reads the same word. */
+export const HALL_BAR_BOOTH_TYPE = 'mobile_bar' as const;
 
 /** One built-in bar as an `event_floor_booths` row (the event id and order are added by the writer). */
 export type HallBarBooth = {
-  booth_type: 'mobile_bar';
+  booth_type: typeof HALL_BAR_BOOTH_TYPE;
   label: string;
   x_pos: number;
   y_pos: number;
@@ -397,7 +399,7 @@ export function hallFloorForEvent(p: HallPlan, before: FloorBeforeHall): HallOnt
       continue;
     }
     taken.push(spot.m);
-    bars.push({ booth_type: 'mobile_bar', label: HALL_BAR_LABEL, x_pos: spot.x, y_pos: spot.y, zone: 'reception', width_m: partSizeM(spot.wM), length_m: partSizeM(spot.lM) });
+    bars.push({ booth_type: HALL_BAR_BOOTH_TYPE, label: HALL_BAR_LABEL, x_pos: spot.x, y_pos: spot.y, zone: 'reception', width_m: partSizeM(spot.wM), length_m: partSizeM(spot.lM) });
   }
 
   return { floor, bars, replaced, barsLeftOut };

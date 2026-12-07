@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readBookedHall } from '@/lib/booked-hall.server';
-import { HALL_BAR_LABEL, hallFloorForEvent, hallTablesForEvent, hallToldWords } from '@/lib/seat-plan-engine/hall-to-event';
+import { HALL_BAR_BOOTH_TYPE, HALL_BAR_LABEL, hallFloorForEvent, hallTablesForEvent, hallToldWords } from '@/lib/seat-plan-engine/hall-to-event';
 import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { applyReconcileForEvent } from '@/lib/seating-reconcile';
 import { isChineseWedding } from '@/lib/chinese-wedding';
@@ -362,7 +362,7 @@ async function startFromBookedHall(
       barsNotAdded += onto.bars.length;
     } else {
       const have = (boothsRead.data ?? []) as { booth_type: string; label: string }[];
-      const already = have.filter((b) => b.booth_type === 'mobile_bar' && b.label === HALL_BAR_LABEL).length;
+      const already = have.filter((b) => b.booth_type === HALL_BAR_BOOTH_TYPE && b.label === HALL_BAR_LABEL).length;
       const want = onto.bars.slice(already);
       const add = want.slice(0, Math.max(0, MAX_BOOTHS - have.length));
       barsNotAdded += want.length - add.length;

@@ -234,8 +234,8 @@ test("8 · the venue's built-in stage stands against its wall, where its own rev
   // 6 × 2 m in a 40 × 30 m hall (it was once 12 × 4 m — their percents read against the hall).
   const theirRoom: FloorBeforeHall = { ...EMPTY, venue_width_m: 20, venue_length_m: 15, stage_w: 30, stage_h: (2 / 15) * 100 };
   const big = hallFloorForEvent({ ...hall, room: { widthM: 40, lengthM: 30 }, fixed: [{ kind: 'stage' }] }, theirRoom).floor;
-  assert.ok(Math.abs((big.stage_w! / 100) * 40 - 6) < 0.1, `their stage stays 6 m long (got ${(big.stage_w! / 100) * 40})`);
-  assert.ok(Math.abs((big.stage_h! / 100) * 30 - 2) < 0.1, `their stage stays 2 m deep (got ${(big.stage_h! / 100) * 30})`);
+  assert.ok(Math.abs(((big.stage_w ?? 0) / 100) * 40 - 6) < 0.1, `their stage stays 6 m long (got ${((big.stage_w ?? 0) / 100) * 40})`);
+  assert.ok(Math.abs(((big.stage_h ?? 0) / 100) * 30 - 2) < 0.1, `their stage stays 2 m deep (got ${((big.stage_h ?? 0) / 100) * 30})`);
   const none = hallFloorForEvent({ ...hall, fixed: [{ kind: 'pillar' }] }, EMPTY).floor;
   for (const k of ['stage_x', 'stage_y', 'stage_w', 'stage_h'] as const) assert.equal(k in none, false, 'no built-in stage: the couple’s stays');
 });

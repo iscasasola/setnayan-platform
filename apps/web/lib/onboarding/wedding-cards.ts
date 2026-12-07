@@ -90,7 +90,8 @@ export function weddingFlowScreens(input: {
   /** The services step is flag-gated and dropped from the store shells. */
   services: boolean;
 }): string[] {
-  return WEDDING_FLOW_ORDER.filter((id) => {
+  // 🧭 The services step left the run (DECISION_LOG 2026-12-07); `services` is kept for the callers that still pass it.
+  return (WEDDING_FLOW_ORDER as readonly string[]).filter((id) => {
     if (id === 'account') return !input.skipAccount;
     if (id === 'services_step') return input.services;
     if ((WEDDING_ENGINE_CARDS as readonly string[]).includes(id)) return input.engineCards.includes(id);

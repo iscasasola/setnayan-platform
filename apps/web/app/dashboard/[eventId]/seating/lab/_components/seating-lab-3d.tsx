@@ -32,9 +32,11 @@
  * two-part seated-figure budget (total guests > 60 OR table > 8 m from the
  * camera → kit quality 'low', static baked pose — see TableMesh).
  * GLTF furniture + NavMesh + post-processing remain the v2 upgrades.
- * Known v1 limit: a FREE board (no venue size) maps 0–100% onto a fixed room,
- * so widely-spread tables (percent > 100) can render off the visible floor —
- * a fit-frame transform (like the 2D editor's) is the documented follow-up.
+ * 🧭 A FREE board (no venue size) can hold tables past 0–100 % (the default
+ * grid alone runs to 256 %): its room grows to hold every placed thing
+ * (`freeBoard3D`, lib/free-board-3d.ts) — the room, never the layout, so each
+ * table stands at the metres the couple placed it, on the floor and inside the
+ * walls. A sized room is never changed.
  */
 
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -125,7 +127,6 @@ import {
   type ObstacleDisc,
   type ObstacleGrid,
   type AgentVel,
-  roomSize,
   contentBounds,
   pctToWorld,
   boothFacingY,
@@ -169,6 +170,9 @@ import { PLAN3D_BOOTH_ADS_ENABLED, type GhostBooth3D } from '@/lib/ghost-booths'
 import { boothHitVolume, templateBoothObstacles } from '@/app/_components/plan3d/kit/booth-templates';
 import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
+import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
+import { venueParts3D, walkInFrom, walledApart } from '@/lib/venue-parts-3d';
+import { freeBoard3D } from '@/lib/free-board-3d';
 import { formatCount } from '@/lib/format-number';
 import { PHONE_3D, canvasDpr } from '@/lib/phone-gpu-budget';
 import {
@@ -444,10 +448,24 @@ function RoomReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, tables: initialTables, floor: floorProp, guests, rolePalette, receptionDesign, inspirationByPart, finalizedByPart, bookedSuggestions, dismissedSuggestions, themeName, venueSetting, monogram, animatedMonogram, me, floorExtras, sceneObjects, booths, signs, ghostBooths, ghostBoothsEnabled, seatLooks }: Props) {
+export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, tables: tablesProp, floor: floorProp, guests, rolePalette, receptionDesign, inspirationByPart, finalizedByPart, bookedSuggestions, dismissedSuggestions, themeName, venueSetting, monogram, animatedMonogram, me, floorExtras: floorExtrasProp, sceneObjects: sceneObjectsProp, booths: boothsProp, signs: signsProp, ghostBooths: ghostBoothsProp, ghostBoothsEnabled, seatLooks }: Props) {
   const router = useRouter();
-  // 👁 The floor is the server's (the 2D plan edits it); the room only draws it.
-  const floor = floorProp;
+  // 👁 The floor is the server's (the 2D plan edits it); the room only draws it. 🧭 A free board's room grows to hold
+  // everything placed on it (`freeBoard3D`): every percent below is read against that room, at unchanged metres.
+  const board = useMemo(
+    () =>
+      freeBoard3D({
+        floor: floorProp,
+        tables: tablesProp,
+        floorExtras: floorExtrasProp,
+        sceneObjects: sceneObjectsProp,
+        booths: boothsProp,
+        signs: signsProp,
+        ghostBooths: ghostBoothsProp,
+      }),
+    [floorProp, tablesProp, floorExtrasProp, sceneObjectsProp, boothsProp, signsProp, ghostBoothsProp],
+  );
+  const { floor, tables: initialTables, floorExtras, sceneObjects, booths, signs, ghostBooths } = board;
   // Reception design is LOCAL state — the Accents sheet writes here optimistically so VenueDecor re-renders the room
   // at once (a save never resets the screen); it re-syncs from server truth when the prop changes (loader re-run).
   const [design, setDesign] = useState(receptionDesign);
@@ -462,7 +480,9 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
   // A computer keeps the desktop tier exactly as it was.
   const phoneGpu = usePhoneGpu();
   const sceneQuality = phoneGpu ? PHONE_3D.quality : 'high';
-  const room = useMemo(() => roomSize(floor), [floor]);
+  const room = board.room;
+  // 🏛 The venue parts in world metres, once: the walk-ins read the closed airwalls from here (`walkInFrom`).
+  const parts3D = useMemo(() => venueParts3D(floor.venueParts, room), [floor.venueParts, room]);
   const [mode, setMode] = useState<'build' | 'play'>('build');
   const [paletteKey, setPaletteKey] = useState('mood');
   // MB15 — the couple's board resolved through `resolveRoomPalette`: their five
@@ -529,6 +549,16 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     [me.id, me.name],
   );
   const sharedRoom = usePlan3dRoom(eventId, roomSelf);
+  // 🧭 The shared room speaks the 2D plan's box (the guest's /venue never grows a free board): a grown board's world is
+  // that box moved by `board.box.centre`, so a position goes out relative to the box's centre and a peer's comes back
+  // onto it (the `<group>` round `RemotePlayers`). Unchanged on every board that did not grow (the centre is 0, 0).
+  const boxCentre = board.box.centre;
+  const sendShared = sharedRoom.sendMove;
+  const sendMoveInBox = useCallback(
+    (x: number, z: number, vx: number, vz: number, heading: number, moving: boolean) =>
+      sendShared(x - boxCentre.x, z - boxCentre.z, vx, vz, heading, moving),
+    [sendShared, boxCentre.x, boxCentre.z],
+  );
   // The view-only room follows the editor live (2D, or a co-host's 2D) — always: it holds no drag of its own to clobber.
   useSeatingLiveRefresh(eventId, true);
   // ✨ The Accents sheet — opened from the tools, or from the 2D plan's ⋯ (`&accents=1` on the address).
@@ -867,6 +897,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       const t = tablesById.get(s.tableId);
       if (!t) continue;
       const w = seatWorld(t, s.seatNumber, room);
+      // 🏛 A closed airwall between their seat and the floor: they cannot walk out to dance through it.
+      if (walledApart(parts3D, w, spot)) continue;
       candidates.push({ gid, world: { x: w.x, z: w.z } });
     }
     const gid = pickDanceGuest(candidates, spot);
@@ -886,7 +918,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     // the exact-centre dancer gets atan2(0,0)=0 and simply faces +Z.
     const faceY = Math.atan2(rect.cx - spot.x, rect.cz - spot.z);
     setDancers((prev) => [...prev, { gid, name: g?.name ?? '', spec, path, spot, faceY }]);
-  }, [floor, room, dancers, dancingGuests, movingGuests, crowd, walker, seats, tokenByGuest, tablesById, guestById, tables, fixtureObstacles]);
+  }, [floor, room, parts3D, dancers, dancingGuests, movingGuests, crowd, walker, seats, tokenByGuest, tablesById, guestById, tables, fixtureObstacles]);
 
   // End a dancer: it walks home from the floor to its (never-mutated) seat as a
   // plain Mover — the dance disc is dropped so the walk can leave the floor, and
@@ -1016,7 +1048,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         ...dropDiscsContaining([...floorSkip, ...fixtureObstacles], handOff),
         ...chairDiscs,
       ]);
-      const path = seatApproachPath(entranceWorld, table, s.seatNumber, room, walkAround, 0.2);
+      // 🏛 In through their own side of a closed airwall (`walkInFrom`) — never through the wall.
+      const path = seatApproachPath(walkInFrom(parts3D, entranceWorld, pose), table, s.seatNumber, room, walkAround, 0.2);
       path[path.length - 1] = handOff;
       // The crowd agent walks in AS the guest — same outfit / selfie / status
       // spec (same OBJECT — tokenByGuest) as their seated figure.
@@ -1039,7 +1072,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     setArrived(null);
     setMode('play');
     setCrowd(agents.length ? agents : null);
-  }, [seats, guestById, tablesById, room, floor, tables, entranceWorld, fixtureObstacles, tokenByGuest]);
+  }, [seats, guestById, tablesById, room, floor, tables, entranceWorld, parts3D, fixtureObstacles, tokenByGuest]);
 
   /* 🧭 GUIDE ME (owner 2026-11-01, DECISION_LOG "SEATS: WHAT EACH VIEW DOES" item 2 — *"3d only views and tests the guide
      me to seat plan"*): the host picks a guest and watches them walk from the entrance to their seat — the guest venue's
@@ -1055,7 +1088,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       const pose = seatWorld(table, s.seatNumber, room);
       const handOff = approachPoint(pose, SIT_TIMING.APPROACH_M);
       const walkAround = buildObstacleGrid([...floorObstacles(floor, tables, room, []), ...fixtureObstacles, ...chairDiscs]);
-      const path = seatApproachPath(entranceWorld, table, s.seatNumber, room, walkAround, 0.2);
+      const path = seatApproachPath(walkInFrom(parts3D, entranceWorld, pose), table, s.seatNumber, room, walkAround, 0.2);
       path[path.length - 1] = handOff;
       setCrowd(null);
       setArrived(null);
@@ -1063,7 +1096,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       setWalker({ gid, name: g.name, path, tableId: s.tableId, seatNumber: s.seatNumber, seat: pose });
       return true;
     },
-    [seats, guestById, tablesById, room, floor, tables, entranceWorld, fixtureObstacles],
+    [seats, guestById, tablesById, room, floor, tables, entranceWorld, parts3D, fixtureObstacles],
   );
   /* The guest card's "Watch them walk to it" lands here as `?guide=<guest>` — the walk starts once their seat is known. */
   const guidedFromUrl = useRef(false);
@@ -1368,7 +1401,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
             walker={walker}
             spec={walkerSpec}
             palette={palette}
-            entrance={entranceWorld}
+            entrance={walker.path[0] ?? entranceWorld}
             onArrive={() => setArrived(walker.name)}
             reduced={reduced}
             posRef={walkerPosRef}
@@ -1400,8 +1433,12 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         {/* Shared room (slice 8): draw the OTHER online people's characters (Play
             mode), and broadcast MY camera position while I first-person-walk.
             Both render nothing / no-op when the flag is off or I'm alone. */}
-        {sharedRoom.enabled && mode === 'play' ? <RemotePlayers remotes={sharedRoom.remotes} quality="low" /> : null}
-        {sharedRoom.enabled && walking ? <CameraMoveBroadcaster sendMove={sharedRoom.sendMove} /> : null}
+        {sharedRoom.enabled && mode === 'play' ? (
+          <group position={[boxCentre.x, 0, boxCentre.z]}>
+            <RemotePlayers remotes={sharedRoom.remotes} quality="low" />
+          </group>
+        ) : null}
+        {sharedRoom.enabled && walking ? <CameraMoveBroadcaster sendMove={sendMoveInBox} /> : null}
 
         {walking ? (
           <WalkController
@@ -1414,7 +1451,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         ) : (
           <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         )}
-        <RoomGlide room={room} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
+        {/* 📐 The top view lands on the 2D plan's own box: on a grown free board that is part of the room, off centre. */}
+        <RoomGlide room={room} planBox={board.box} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
         <OrbitControls
           makeDefault
           enabled={!camBusy && !walking}
@@ -1425,6 +1463,14 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           minPolarAngle={mode === 'build' ? 0.05 : 0.18}
           maxPolarAngle={mode === 'build' ? ROOM_VIEW_TILT + 0.2 : Math.PI / 2 - 0.04}
           target={[0, 0.5, 0]}
+          /* 🗺 THE ROOM MOVES LIKE A MAP (owner 6 Dec 2026: *"single tap drag should move where the center point is like
+             waze. two fingers pinch to change angles and tilt and zoom."*). One finger slides the centre point across the
+             floor (a pan along the ground, never up into the air); two fingers pinch to zoom and drag to turn and tilt.
+             The mouse matches: drag to move, right-drag to turn and tilt, the wheel zooms. It was the other way round
+             (one finger turned the room, two moved it). */
+          screenSpacePanning={false}
+          touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+          mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
         />
       </Canvas>
       ) : null}
@@ -1899,6 +1945,7 @@ function RoomShell({
           rolePalette={rolePalette}
           monogram={Math.hypot(dance.x, dance.z) > medSize * 0.35 ? monogram : null}
           y={0.02}
+          platformColor={palette.stage ?? palette.wall}
         />
       ) : null}
 
@@ -1937,7 +1984,11 @@ function RoomShell({
           doorway frame; a 'tunnel' (UI: Walk-through) renders two side walls +
           a lintel running INWARD from the wall by the couple's depth (clamped by
           coldSparkFrame so it never pushes through the far wall), open inward. */}
-      {floor.entrance.enabled && floor.entrance.kind === 'tunnel'
+      {/* 🏛 A floor with saved venue parts draws every door and tunnel from them (drawing 5 Dec 2026); the
+          entrance is their first Main door, so the walk still starts there. */}
+      {floor.venueParts ? (
+        <VenueParts3D floor={floor} room={room} palette={palette} />
+      ) : floor.entrance.enabled && floor.entrance.kind === 'tunnel'
         ? (() => {
             const frame = coldSparkFrame(entrance, room);
             // Honour the couple's depth, but never exceed the frame's clamped

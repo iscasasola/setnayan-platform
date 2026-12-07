@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PlanTableShape } from './seat-plan-engine/plan';
+import { venuePartZonesPct } from './seat-plan-engine/venue-parts';
 import { parseGuestSeatView, type GuestSeatView } from './guest-seat-view';
 import { compareTables, sortTables } from './table-order';
 import { rosterRoleRank } from './role-groups';
@@ -445,6 +446,18 @@ export type FloorPlanRow = {
   // The two ⋯ switches (seat plan § 4.4), on by default: seat a new "yes" by the rules · suggest seats on the cards.
   auto_seat_rsvps: boolean;
   seat_suggestions: boolean;
+  // 🏛 THE SIX VENUE PARTS (owner 5 Dec 2026, migration 20271377659809). The lists ride AS STORED (JSON) and are read
+  // only through the shared engine's one reader each (`lib/seat-plan-engine/venue-parts.ts`): `floorDoorsOf`,
+  // `floorTunnelsOf`, `hallSectionsOf`, `standingTablesOf`, `trussesOf`. null doors / tunnels = never saved: the
+  // reader draws today's Entrance + Service door and Walk-through.
+  doors: unknown;
+  tunnels: unknown;
+  hall_sections: unknown;
+  standing_tables: unknown;
+  trusses: unknown;
+  dance_shape: 'rect' | 'round';
+  dance_raised: boolean;
+  dance_height_m: number | null;
 };
 
 export const DEFAULT_FLOOR_PLAN: FloorPlanRow = {
@@ -493,6 +506,14 @@ export const DEFAULT_FLOOR_PLAN: FloorPlanRow = {
   service_entrance_width_m: null,
   auto_seat_rsvps: true,
   seat_suggestions: true,
+  doors: null,
+  tunnels: null,
+  hall_sections: null,
+  standing_tables: [],
+  trusses: [],
+  dance_shape: 'rect',
+  dance_raised: false,
+  dance_height_m: null,
 };
 
 export async function fetchFloorPlan(
@@ -515,6 +536,24 @@ export function metresOrNull(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** 🏛 The six venue parts' fields of a stored floor row (5 Dec) — the lists as stored, read later by the engine. */
+export function venuePartFieldsOf(data: Record<string, unknown>): Pick<
+  FloorPlanRow,
+  'doors' | 'tunnels' | 'hall_sections' | 'standing_tables' | 'trusses' | 'dance_shape' | 'dance_raised' | 'dance_height_m'
+> {
+  const h = data.dance_height_m;
+  return {
+    doors: data.doors ?? null,
+    tunnels: data.tunnels ?? null,
+    hall_sections: data.hall_sections ?? null,
+    standing_tables: Array.isArray(data.standing_tables) ? data.standing_tables : [],
+    trusses: Array.isArray(data.trusses) ? data.trusses : [],
+    dance_shape: data.dance_shape === 'round' ? 'round' : 'rect',
+    dance_raised: data.dance_raised === true,
+    dance_height_m: h === null || h === undefined || !Number.isFinite(Number(h)) ? null : Number(h),
+  };
+}
+
 export async function fetchFloorPlanMeasured(
   supabase: SupabaseClient,
   eventId: string,
@@ -522,7 +561,7 @@ export async function fetchFloorPlanMeasured(
   const { data, error } = await supabase
     .from('event_floor_plan')
     .select(
-      'stage_x,stage_y,stage_w,stage_h,entrance_enabled,entrance_x,entrance_y,entrance_kind,entrance_depth_m,dance_enabled,dance_x,dance_y,dance_w,dance_h,service_entrance_enabled,service_entrance_x,service_entrance_y,cocktail_enabled,cocktail_x,cocktail_y,cocktail_w,cocktail_h,cocktail_label,cocktail_width_m,cocktail_length_m,cocktail_schedule_block_id,cocktail_vendor_edit,cocktail_linked,venue_width_m,venue_length_m,published_at,priority_order,role_seating,vip_plus_ones,venue_photo_visibility,guest_seat_view,speakers_enabled,speakers_x,speakers_y,speakers_width_m,speakers_length_m,entrance_width_m,service_entrance_width_m,auto_seat_rsvps,seat_suggestions',
+      'stage_x,stage_y,stage_w,stage_h,entrance_enabled,entrance_x,entrance_y,entrance_kind,entrance_depth_m,dance_enabled,dance_x,dance_y,dance_w,dance_h,service_entrance_enabled,service_entrance_x,service_entrance_y,cocktail_enabled,cocktail_x,cocktail_y,cocktail_w,cocktail_h,cocktail_label,cocktail_width_m,cocktail_length_m,cocktail_schedule_block_id,cocktail_vendor_edit,cocktail_linked,venue_width_m,venue_length_m,published_at,priority_order,role_seating,vip_plus_ones,venue_photo_visibility,guest_seat_view,speakers_enabled,speakers_x,speakers_y,speakers_width_m,speakers_length_m,entrance_width_m,service_entrance_width_m,auto_seat_rsvps,seat_suggestions,doors,tunnels,hall_sections,standing_tables,trusses,dance_shape,dance_raised,dance_height_m',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -596,6 +635,7 @@ export async function fetchFloorPlanMeasured(
     // Only an explicit FALSE turns a switch off (both are on by default).
     auto_seat_rsvps: (data as { auto_seat_rsvps?: unknown }).auto_seat_rsvps !== false,
     seat_suggestions: (data as { seat_suggestions?: unknown }).seat_suggestions !== false,
+    ...venuePartFieldsOf(data as Record<string, unknown>),
   };
   return { plan, measured: true };
 }
@@ -2192,6 +2232,8 @@ export type FloorBoothRow = {
   /** 📐 Its size in metres (Room step, owner 2 Dec); null/absent = `BOOTH_FOOTPRINT_M`. */
   width_m?: number | null;
   length_m?: number | null;
+  /** 🏛 Rectangle or Round (5 Dec); a round booth's one size, "Across", is `width_m`. Absent = 'rect'. */
+  shape?: 'rect' | 'round';
   // Which room on the blueprint this booth sits in. Derived from geometry
   // (inside the cocktail rect → 'cocktail') at save time; couple-managed
   // perimeter booths stay 'reception'.
@@ -2252,7 +2294,7 @@ export async function fetchBooths(
       // The vendor_profiles embed MUST name its FK column: event_vendors has
       // TWO relationships to vendor_profiles (linked_vendor_profile_id and
       // marketplace_vendor_id) and an unhinted embed errors as ambiguous.
-      'booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,zone,event_vendor_id,offerings,' +
+      'booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,shape,zone,event_vendor_id,offerings,' +
         'event_vendors(vendor_name,category,status,marketplace_vendor_id,vendor_profiles!marketplace_vendor_id(logo_url,tier_state,business_slug,public_visibility,booth_addon_expires_at))',
     )
     .eq('event_id', eventId)
@@ -2271,7 +2313,7 @@ export async function fetchBooths(
   if (error || !data) {
     const lean = await supabase
       .from('event_floor_booths')
-      .select('booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,zone,event_vendor_id,offerings')
+      .select('booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,shape,zone,event_vendor_id,offerings')
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
@@ -2283,6 +2325,7 @@ export async function fetchBooths(
       y_pos: Number(b.y_pos),
       width_m: metresOrNull(b.width_m),
       length_m: metresOrNull(b.length_m),
+      shape: b.shape === 'round' ? 'round' : 'rect',
       zone: b.zone === 'cocktail' ? 'cocktail' : 'reception',
       event_vendor_id: b.event_vendor_id ?? null,
       offerings: b.offerings ?? null,
@@ -2318,6 +2361,7 @@ export async function fetchBooths(
       sort_order: b.sort_order,
       width_m: metresOrNull(b.width_m),
       length_m: metresOrNull(b.length_m),
+      shape: b.shape === 'round' ? 'round' : 'rect',
       zone: b.zone === 'cocktail' ? 'cocktail' : 'reception',
       event_vendor_id: b.event_vendor_id ?? null,
       offerings: (b.offerings ?? null) as string | null,
@@ -3185,7 +3229,20 @@ export type OracleZone = {
   w: number;
   h: number;
   sweetheartExempt?: boolean;
+  /** ⭕ A round part (a Round dance floor or booth, a standing table — venue parts, 5 Dec 2026): checked as the circle
+   *  inside its box (radius half the shorter side), never the box's corners. */
+  round?: boolean;
+  /** 🪑 The clear space a TABLE keeps from this part, in px. Absent = the walkway between tables (`OracleParams.gapPx`).
+   *  Owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"* — the editor's drop check and Auto arrange
+   *  (`solveAutoLayout`) stamp every room part with it (`PART_TABLE_GAP_M`). */
+  gapPx?: number;
 };
+
+/** 🪑 The clear space between a table and a ROOM PART (stage, dance floor, cocktail area, booths, sized signs and speakers,
+ *  standing tables, tunnels), in metres — owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"*. Two parts,
+ *  and a part and a wall, keep none: *"for room, no gaps are needed from wall and other room"*. ONE number for the hand
+ *  drop (the editor's `zonesFor`) and Auto arrange (`solveAutoLayout`); the Room size sheet re-exports it. */
+export const PART_TABLE_GAP_M = 0.05;
 
 // The stage platform expressed as a sweetheart-exempt no-go zone, in the world
 // px of the caller's rect. Shared by BOTH projections (2D `zonesFor`, 3D
@@ -3323,6 +3380,10 @@ function zoneFootprint(z: OracleZone): Footprint {
   const hw = z.w / 2;
   const hh = z.h / 2;
   const c = { x: z.x, y: z.y };
+  if (z.round) {
+    const r = Math.min(hw, hh);
+    return { parts: [{ kind: 'circle', c, r }], bc: { c, r } };
+  }
   return {
     parts: [{ kind: 'obb', c, ax: { x: 1, y: 0 }, ay: { x: 0, y: 1 }, hw, hh }],
     bc: { c, r: Math.hypot(hw, hh) },
@@ -3431,7 +3492,13 @@ export type Violation = {
 };
 
 export type OracleWorld = { others: WorldPose[]; zones: OracleZone[] };
-export type OracleParams = { gapPx: number };
+export type OracleParams = {
+  /** The clear space between two tables (chair back to chair back), in px. */
+  gapPx: number;
+  /** The clear space between two room PARTS, in px. Absent = `gapPx`. Owner, 6 Dec 2026: *"for room, no gaps are needed
+   *  from wall and other room"* — the editor passes 0. */
+  partsGapPx?: number;
+};
 
 // Rotation slack for the joint-adjacency test — a hair looser than the strict
 // snap tolerance so sub-pixel float drift on a persisted joint never turns a
@@ -3509,8 +3576,9 @@ export function checkPlacement(
       violations.push({ otherId: null, zoneId: z.id, kind: 'overlap', depthPx: body });
       continue;
     }
-    if (gap > 0) {
-      const infl = footprintsOverlap(fp, fz, gap);
+    const zg = Math.max(0, z.gapPx ?? gap);
+    if (zg > 0) {
+      const infl = footprintsOverlap(fp, fz, zg);
       if (infl > 0) violations.push({ otherId: null, zoneId: z.id, kind: 'tight', depthPx: infl });
     }
   }
@@ -3689,7 +3757,9 @@ export function zoneDropViolation(
   params: OracleParams,
 ): DropHit | null {
   const fz = zoneFootprint(movedZone);
-  const gap = params.gapPx;
+  // 🪑 A table keeps the PART's gap (`movedZone.gapPx`), another part keeps `partsGapPx`; each falls back to the walkway.
+  const gap = Math.max(0, movedZone.gapPx ?? params.gapPx);
+  const partsGap = Math.max(0, params.partsGapPx ?? params.gapPx);
   for (const t of tables) {
     if (movedZone.sweetheartExempt && t.shape === 'sweetheart') continue;
     const ft = obbOf(t);
@@ -3699,7 +3769,7 @@ export function zoneDropViolation(
   for (const z of otherZones) {
     const fo = zoneFootprint(z);
     if (footprintsOverlap(fz, fo, 0) > 0) return { otherId: null, zoneId: z.id, kind: 'overlap' };
-    if (gap > 0 && footprintsOverlap(fz, fo, gap) > 0) return { otherId: null, zoneId: z.id, kind: 'tight' };
+    if (partsGap > 0 && footprintsOverlap(fz, fo, partsGap) > 0) return { otherId: null, zoneId: z.id, kind: 'tight' };
   }
   return null;
 }
@@ -4182,15 +4252,24 @@ export type SolveLayoutInput = {
   tables: EventTableRow[];
   floorPlan: FloorPlanLike &
     Pick<FloorPlanRow, 'dance_enabled' | 'dance_x' | 'dance_y' | 'dance_w' | 'dance_h'> &
-    Pick<FloorPlanRow, 'cocktail_enabled' | 'cocktail_x' | 'cocktail_y' | 'cocktail_w' | 'cocktail_h'>;
+    Pick<FloorPlanRow, 'cocktail_enabled' | 'cocktail_x' | 'cocktail_y' | 'cocktail_w' | 'cocktail_h'> &
+    // 🏛 The six venue parts (5 Dec) — optional, so a caller that never reads them keeps its own type.
+    Partial<
+      Pick<
+        FloorPlanRow,
+        | 'entrance_kind' | 'entrance_depth_m' | 'entrance_width_m' | 'service_entrance_width_m'
+        | 'venue_width_m' | 'venue_length_m' | 'doors' | 'tunnels' | 'standing_tables' | 'dance_shape'
+      >
+    >;
   rect: { width: number; height: number };
   footprintOf: (t: EventTableRow) => { w: number; h: number };
   // Metric walkway width (m) and the room's px/m — drive metric gaps + zone
   // inflation. When absent (free board) the solver falls back to % gaps.
   aisleM?: number;
   pxPerMeter?: number;
-  // Extra world-px no-go zones (booths). Centre-anchored.
-  booths?: Array<{ x: number; y: number; w: number; h: number }>;
+  // Extra world-px no-go zones: booths, and sized signs and speakers. Centre-anchored, each at ITS size (a Round booth
+  // is a circle as wide as its footprint) — what the editor's hand drop checks (`zonesFor`).
+  booths?: Array<{ x: number; y: number; w: number; h: number; round?: boolean }>;
   // Reserve a centre processional/service lane when a stage exists.
   reserveCentreAisle?: boolean;
   /**
@@ -4207,9 +4286,6 @@ export type SolveLayoutInput = {
 export type SolveLayoutResult = {
   placed: Record<string, { x: number; y: number }>;
   unplaced: string[];
-  // How many MORE tables would fit if the walkway dropped to the 0.6 m floor —
-  // powers the honest overflow banner's "at 0.6 m it fits N" suggestion.
-  altPlacedAtFloor: number;
 };
 
 // A rigid super-element: a link group collapsed to one compound footprint that
@@ -4261,7 +4337,7 @@ function unitFor(
 }
 
 export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
-  const empty: SolveLayoutResult = { placed: {}, unplaced: [], altPlacedAtFloor: 0 };
+  const empty: SolveLayoutResult = { placed: {}, unplaced: [] };
   const { tables, floorPlan: fp, rect, footprintOf } = input;
   if (tables.length === 0 || rect.width <= 0 || rect.height <= 0) return empty;
 
@@ -4302,26 +4378,32 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
   // A unit is fixed when every member is kept AND already has a spot.
   const fixedUnit = (unit: SolveUnit) => unit.members.every((m) => input.keepPlaced?.has(m.table_id) && posOf(m) !== null);
 
-  // Solve for a given metric walkway; returns placed count + placements.
+  // Solve at the metric walkway (null = the free board); returns the placements and the Unplaced tray.
   const solveAt = (aisleM: number | null): { placed: Record<string, { x: number; y: number }>; unplaced: string[] } => {
+    // 🪑 A slot sits a hair (1 mm) past the walkway. Spacing two tables EXACTLY one walkway apart lands on the oracle's
+    // `dist < sum` edge, and float error (~1e-14 px) reads it as "tight": every row then nudged its second table a
+    // half-table outward and spilled its last ones off the band (25 round tens in a 54 × 18 m hall placed only 19).
+    const fitSlackPx = ppm ? 0.001 * ppm : 0;
     const slotGapPct = ((): { gw: number; gh: number } => {
       if (ppm && aisleM != null) {
-        const slotPx = aisleM * ppm;
-        const rowPx = (aisleM + 0.3) * ppm; // + service allowance
+        const slotPx = aisleM * ppm + fitSlackPx;
+        const rowPx = (aisleM + 0.3) * ppm + fitSlackPx; // + service allowance
         return { gw: pctW(slotPx), gh: pctH(rowPx) };
       }
       return { gw: 3, gh: 4 }; // free-board % gaps
     })();
     const gapPx = ppm && aisleM != null ? aisleM * ppm : 0;
+    // In a sized room every table keeps one walkway between its chairs and the wall (edge, not centre). The old
+    // centre band of 8–92 % let a table in a shallow room hang over the wall and wasted 8.6 m of a 54 m hall.
+    // The free board keeps its centre band.
+    const metricRoom = ppm != null && aisleM != null;
+    const wallPx = metricRoom ? gapPx : 0;
 
     // Stage-out axis (same heuristic as before).
     const dx = 50 - fp.stage_x;
     const dy = 50 - fp.stage_y;
     const u: Vec2 = Math.abs(dy) >= Math.abs(dx) ? { x: 0, y: dy >= 0 ? 1 : -1 } : { x: dx >= 0 ? 1 : -1, y: 0 };
     const v = { x: u.y, y: u.x };
-
-    const depthOf = (unit: SolveUnit) => (u.x === 0 ? pctH(unit.fh) : pctW(unit.fw));
-    const breadthOf = (unit: SolveUnit) => (u.x === 0 ? pctW(unit.fw) : pctH(unit.fh));
 
     const TYPE_RANK: Record<TableShapeHint, number> = {
       sweetheart: 0,
@@ -4349,11 +4431,74 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
         : fp.stage_x + (u.x > 0 ? stageHalfU : -stageHalfU);
     const LO = 8;
     const HI = 92;
+    // The band a unit's CENTRE may take along each axis (percent), so its whole footprint stays inside.
+    const bandX = (halfPx: number) =>
+      metricRoom ? { lo: pctW(wallPx + halfPx), hi: 100 - pctW(wallPx + halfPx) } : { lo: LO, hi: HI };
+    const bandY = (halfPx: number) =>
+      metricRoom ? { lo: pctH(wallPx + halfPx), hi: 100 - pctH(wallPx + halfPx) } : { lo: LO, hi: HI };
+    // Axis-aligned half-extents (px) of a member at its rotation.
+    const halfExtentPx = (m: EventTableRow) => {
+      const f = footprintOf(m);
+      const r = ((m.rotation_deg ?? 0) * Math.PI) / 180;
+      const c = Math.abs(Math.cos(r));
+      const s = Math.abs(Math.sin(r));
+      return { hx: (c * f.w + s * f.h) / 2, hy: (s * f.w + c * f.h) / 2 };
+    };
+    // 🪑 The box (px) the rows below measure a unit by: how much breadth it takes and how deep its row is. That is its
+    // UNROTATED box (`fw`/`fh`), unless that box cannot stand between the walls at all: then the unit's real box at its
+    // rotation (every member's offset plus its half-extent). Measured unrotated, a long table for 30 (9.35 m) turned
+    // 90° in an 8 m deep hall set its row 9.35 m deep, past the far wall, and the rows ended after one.
+    const boxes = new Map<string, { x: number; y: number }>();
+    const boxOf = (unit: SolveUnit) => {
+      let box = boxes.get(unit.id);
+      if (!box) {
+        box = { x: unit.fw, y: unit.fh };
+        if (metricRoom && (unit.fw > rect.width - 2 * wallPx || unit.fh > rect.height - 2 * wallPx)) {
+          let x0 = Infinity;
+          let x1 = -Infinity;
+          let y0 = Infinity;
+          let y1 = -Infinity;
+          for (const m of unit.members) {
+            const off = unit.offsets[m.table_id]!;
+            const { hx, hy } = halfExtentPx(m);
+            x0 = Math.min(x0, off.dx - hx);
+            x1 = Math.max(x1, off.dx + hx);
+            y0 = Math.min(y0, off.dy - hy);
+            y1 = Math.max(y1, off.dy + hy);
+          }
+          box = { x: x1 - x0, y: y1 - y0 };
+        }
+        boxes.set(unit.id, box);
+      }
+      return box;
+    };
+    const depthOf = (unit: SolveUnit) => (u.x === 0 ? pctH(boxOf(unit).y) : pctW(boxOf(unit).x));
+    const breadthOf = (unit: SolveUnit) => (u.x === 0 ? pctW(boxOf(unit).x) : pctH(boxOf(unit).y));
+    // Where a unit's CENTRE may stand along one axis (percent) with every member inside its band: the wall check of
+    // `posesAt`, solved for the centre. lo > hi means no spot between the walls takes it.
+    const centreRange = (unit: SolveUnit, axis: 'x' | 'y') => {
+      let lo = -Infinity;
+      let hi = Infinity;
+      for (const m of unit.members) {
+        const off = unit.offsets[m.table_id]!;
+        const { hx, hy } = halfExtentPx(m);
+        const band = axis === 'x' ? bandX(hx) : bandY(hy);
+        const o = axis === 'x' ? pctW(off.dx) : pctH(off.dy);
+        lo = Math.max(lo, band.lo - o);
+        hi = Math.min(hi, band.hi - o);
+      }
+      return { lo, hi };
+    };
 
-    // No-go zones (world px) for the verified pass: dance, cocktail, booths,
-    // optional centre aisle. Inflated by aisle/2 already handled by gapPx in
-    // checkPlacement — here they are the raw rects.
+    // No-go zones (world px) for the verified pass: the room's parts and the optional centre aisle, as raw rects;
+    // `checkPlacement` keeps the gap around each.
     const zones: OracleZone[] = [];
+    // 🪑 A table keeps 0.05 m from a ROOM PART, as a hand drop does (`zonesFor` stamps the same `PART_TABLE_GAP_M`), not
+    // the walkway between tables: with the walkway at 0.9 m, Auto arrange kept 0.9 m from the stage, the dance floor and
+    // every booth and said tables "couldn't fit" where the couple could drop them by hand. A free board has no metres and
+    // keeps its own gap.
+    const partGapPx = ppm && aisleM != null ? PART_TABLE_GAP_M * ppm : null;
+    const part = (z: OracleZone): OracleZone => (partGapPx === null ? z : { ...z, gapPx: partGapPx });
     const toPxRect = (cx: number, cy: number, w: number, h: number): OracleZone => ({
       id: `z${zones.length}`,
       x: (cx / 100) * rect.width,
@@ -4361,14 +4506,22 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       w: (w / 100) * rect.width,
       h: (h / 100) * rect.height,
     });
-    if (fp.dance_enabled) zones.push(toPxRect(fp.dance_x, fp.dance_y, fp.dance_w, fp.dance_h));
-    if (fp.cocktail_enabled) zones.push(toPxRect(fp.cocktail_x, fp.cocktail_y, fp.cocktail_w, fp.cocktail_h));
+    if (fp.dance_enabled) zones.push(part({ ...toPxRect(fp.dance_x, fp.dance_y, fp.dance_w, fp.dance_h), ...(fp.dance_shape === 'round' ? { round: true } : {}) }));
+    if (fp.cocktail_enabled) zones.push(part(toPxRect(fp.cocktail_x, fp.cocktail_y, fp.cocktail_w, fp.cocktail_h)));
     // The stage is a conditional obstacle (sweetheart-exempt): Auto Arrange keeps
     // its non-sweetheart rows off the platform, but the couple's sweetheart table
     // may be seeded on it. Same shared rule as drag/rotate (owner 2026-07-16).
     // Sized room only (ppm present) — the free board is place-anywhere.
-    if (ppm) zones.push(stageZone(fp, rect));
-    for (const b of input.booths ?? []) zones.push({ id: `b${zones.length}`, x: b.x, y: b.y, w: b.w, h: b.h });
+    if (ppm) zones.push(part(stageZone(fp, rect)));
+    for (const b of input.booths ?? []) zones.push(part({ id: `b${zones.length}`, x: b.x, y: b.y, w: b.w, h: b.h, ...(b.round ? { round: true } : {}) }));
+    // 🏛 The six venue parts (5 Dec): standing tables, tunnels and the floor in front of every Main door of the hall
+    // are kept clear; the truss hangs overhead and never is (`venuePartZonesPct`, the ONE list the 2D drop check uses).
+    // Sized room only (like the stage): the free board is place-anywhere.
+    if (ppm && fp.venue_width_m && fp.venue_length_m) {
+      for (const z of venuePartZonesPct({ ...fp, entrance_kind: fp.entrance_kind ?? 'door', entrance_depth_m: fp.entrance_depth_m ?? 3 })) {
+        zones.push(part({ ...toPxRect(z.x, z.y, z.w, z.h), ...(z.round ? { round: true } : {}) }));
+      }
+    }
     // Centre aisle: reserved lane, width max(aisle, 1.5 m), stage→back wall.
     if (input.reserveCentreAisle && ppm) {
       const laneM = Math.max(aisleM ?? 0.9, 1.5);
@@ -4405,15 +4558,18 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       }
     }
 
-    // Try to place a unit's representative CENTRE at (cx,cy) %, expanding the
-    // whole group by offsets, and verify every member clears.
-    const tryPlaceUnit = (unit: SolveUnit, cx: number, cy: number): boolean => {
+    // The poses a unit's members take with its CENTRE at (cx,cy) %, the whole group expanded by its offsets, or null
+    // when any member leaves its band or fails the oracle against what is placed and the zones. Places nothing.
+    const posesAt = (unit: SolveUnit, cx: number, cy: number): WorldPose[] | null => {
       const memberPoses: WorldPose[] = [];
       for (const m of unit.members) {
         const off = unit.offsets[m.table_id]!;
         const mx = cx + pctW(off.dx);
         const my = cy + pctH(off.dy);
-        if (mx < LO || mx > HI || my < LO || my > HI) return false;
+        const { hx, hy } = halfExtentPx(m);
+        const bx = bandX(hx);
+        const by = bandY(hy);
+        if (mx < bx.lo || mx > bx.hi || my < by.lo || my > by.hi) return null;
         const g = tableGeometry(shapeHintFor(m.table_type), m.capacity);
         const f = footprintOf(m);
         memberPoses.push({
@@ -4431,8 +4587,14 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       // exempt each other by link membership inside checkPlacement).
       for (const mp of memberPoses) {
         const res = checkPlacement(mp, { others: placedPoses, zones }, { gapPx });
-        if (!res.valid) return false;
+        if (!res.valid) return null;
       }
+      return memberPoses;
+    };
+    // Place the unit with its centre at (cx,cy) % if every member clears (`posesAt`).
+    const tryPlaceUnit = (unit: SolveUnit, cx: number, cy: number): boolean => {
+      const memberPoses = posesAt(unit, cx, cy);
+      if (!memberPoses) return false;
       // Commit.
       for (let i = 0; i < unit.members.length; i++) {
         const m = unit.members[i]!;
@@ -4444,34 +4606,103 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
     };
 
     const rowAnchor = u.x === 0 ? fp.stage_x : fp.stage_y;
-    let cursor = 0;
     let rowStart = stageFront;
-    const roomBreadth = HI - LO;
+    const rowSign = u.x === 0 ? u.y : u.x;
+    // The row's breadth axis, edge to edge (percent): where the outermost tables' chairs may reach.
+    const pctB = (px: number) => (u.x === 0 ? pctW(px) : pctH(px));
+    const pctD = (px: number) => (u.x === 0 ? pctH(px) : pctW(px));
+    // 🪑 The clear space before a row (percent of depth). The first row stands the PART gap from the stage's front, as a
+    // hand drop may (the stage is a room part: 0.05 m); every later row keeps the walkway plus the service allowance from
+    // the row before it. It used to keep that too from the stage: 1.2 m at a 0.9 m walkway, where a hand drop needs 0.05 m.
+    let rowLead = partGapPx === null ? slotGapPct.gh : pctD(partGapPx + fitSlackPx);
+    const edgeLo = metricRoom ? pctB(wallPx) : LO;
+    const edgeHi = metricRoom ? 100 - pctB(wallPx) : HI;
+    // Room for n slots = n × (table + walkway) − the walkway after the last one (the free board keeps its old sum).
+    const roomBreadth = metricRoom ? edgeHi - edgeLo + slotGapPct.gw : HI - LO;
 
-    while (cursor < ordered.length) {
+    // 🪑 NO TABLE HOLDS UP THE QUEUE. A deferred unit goes back to the HEAD of the queue, and the greedy fill below
+    // always takes the head. So a unit that can never be placed would head every row, fail, and come back, and no
+    // table behind it would ever be tried (an 8 m hall placed 0 of 9 where the old solver placed 6). Two guards:
+    //  1. A unit no spot between the walls can hold, measured AT ITS ROTATION (chairs included, one walkway at each
+    //     wall), goes straight to the Unplaced tray: a single file of linked tables, a long banquet for 30. (A too-deep
+    //     one would also set its row's depth past the far wall and end the rows after one.)
+    //  2. A unit that misses its row waits for the next one only while `canStillStand` finds it a spot further back.
+    //     There is no row count: an 18 %-deep dance floor spans several rows, and a table that waits them out stands
+    //     behind it (7 Dec: a one-row limit sent 4 of 16 long banquets to the tray in an 8 × 40 m hall that holds all
+    //     16).
+    const neverFits = (unit: SolveUnit) => {
+      if (!metricRoom) return false;
+      const x = centreRange(unit, 'x');
+      const y = centreRange(unit, 'y');
+      return x.lo > x.hi || y.lo > y.hi;
+    };
+    for (const unit of ordered) if (neverFits(unit)) for (const m of unit.members) unplaced.push(m.table_id);
+
+    // 🪑 CAN IT STILL STAND? Is there a spot that takes the unit NOW, against every table already placed and every zone,
+    // at a depth a later row can give it: its centre from `fromDepth` back to where the last row is pushed up against
+    // the far wall (always tried)? Tables are only ever added inside this solve, so a spot that is blocked now stays
+    // blocked: when none is free now, none ever will be, and the unit goes to the tray instead of heading every later
+    // row (two family heads that fit on neither side of a run of booths took every row together and placed 0 of 16).
+    // The scan steps a quarter of the unit's narrow side across the whole breadth: never under 0.25 m, and never more
+    // than 50 steps along the longer wall, so one question stays a few thousand checks however big the hall.
+    const canStillStand = (unit: SolveUnit, fromDepth: number): boolean => {
+      const along = centreRange(unit, u.x === 0 ? 'x' : 'y');
+      const deep = centreRange(unit, u.x === 0 ? 'y' : 'x');
+      if (!(along.lo <= along.hi && deep.lo <= deep.hi)) return false;
+      const stepPx = Math.max(
+        Math.min(unit.fw, unit.fh) / 4,
+        ppm ? 0.25 * ppm : 1,
+        Math.max(rect.width, rect.height) / 50,
+      );
+      const stepB = pctB(stepPx);
+      const stepD = pctD(stepPx);
+      // The deepest a row puts it: rows are clamped by the depth they measure (`depthOf`), as in the loop below.
+      const farEnd = metricRoom
+        ? rowSign > 0 ? 100 - pctD(wallPx) - depthOf(unit) / 2 : pctD(wallPx) + depthOf(unit) / 2
+        : rowSign > 0 ? HI : LO;
+      const nD = Math.max(0, Math.ceil(((farEnd - fromDepth) * rowSign) / stepD));
+      const nB = Math.ceil((along.hi - along.lo) / stepB);
+      for (let i = 0; i <= nD; i++) {
+        const d = i === nD ? farEnd : fromDepth + rowSign * i * stepD;
+        for (let j = 0; j <= nB; j++) {
+          const at = j === nB ? along.hi : along.lo + j * stepB;
+          if (u.x === 0 ? posesAt(unit, at, d) : posesAt(unit, d, at)) return true;
+        }
+      }
+      return false;
+    };
+
+    // Units wait here in priority order. A unit that finds no slot in its row is DEFERRED to the next row, not
+    // dropped: only what is still waiting when the rows run off the far wall goes to the tray (and the guards above).
+    let queue = ordered.filter((unit) => !neverFits(unit));
+    while (queue.length > 0) {
       // Greedy fill: how many upcoming units fit across the room breadth?
       const rowUnits: SolveUnit[] = [];
       let rowDepth = 0;
       let used = 0;
-      for (let i = cursor; i < ordered.length; i++) {
-        const unit = ordered[i]!;
+      for (const unit of queue) {
         const w = breadthOf(unit) + slotGapPct.gw;
         if (rowUnits.length > 0 && used + w > roomBreadth) break;
         rowUnits.push(unit);
         used += w;
         rowDepth = Math.max(rowDepth, depthOf(unit));
       }
-      const rowSign = u.x === 0 ? u.y : u.x;
-      const depth = rowStart + rowSign * (slotGapPct.gh + rowDepth / 2);
-      const depthClamped = Math.max(LO, Math.min(HI, depth));
+      const depth = rowStart + rowSign * (rowLead + rowDepth / 2);
+      const depthLo = metricRoom ? pctD(wallPx) + rowDepth / 2 : LO;
+      const depthHi = metricRoom ? 100 - pctD(wallPx) - rowDepth / 2 : HI;
+      const depthClamped = Math.max(depthLo, Math.min(depthHi, depth));
+      const atFarWall = rowSign > 0 ? depth >= depthHi : depth <= depthLo;
 
-      // Centre-out slotting with per-slot verification + alternate-slot scan.
+      // Centre-out slot offsets (stage-centred), then slide the whole row along so its edges stay inside the walls
+      // (an off-centre stage no longer pushes half a row off the board).
+      const offsets: number[] = [];
       let right = 0;
       let left = 0;
-      let anyPlacedThisRow = false;
+      let minEdge = 0;
+      let maxEdge = 0;
       for (let k = 0; k < rowUnits.length; k++) {
-        const unit = rowUnits[k]!;
-        const w = breadthOf(unit) + slotGapPct.gw;
+        const b = breadthOf(rowUnits[k]!);
+        const w = b + slotGapPct.gw;
         let offset: number;
         if (k === 0) {
           offset = 0;
@@ -4484,46 +4715,65 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
           offset = -(left + w / 2);
           left += w;
         }
+        offsets.push(offset);
+        minEdge = Math.min(minEdge, offset - b / 2);
+        maxEdge = Math.max(maxEdge, offset + b / 2);
+      }
+      let anchor = rowAnchor;
+      if (anchor + maxEdge > edgeHi) anchor = edgeHi - maxEdge;
+      if (anchor + minEdge < edgeLo) anchor = edgeLo - minEdge;
+
+      // Per-slot verification + alternate-slot scan.
+      const missed: SolveUnit[] = [];
+      for (let k = 0; k < rowUnits.length; k++) {
+        const unit = rowUnits[k]!;
+        const offset = offsets[k]!;
         // Candidate slot centres to try: the natural slot, then nudged along
         // the row in both directions (alternate-slot scan), all in this row.
-        const baseCx = u.x === 0 ? rowAnchor + offset * v.x : depthClamped;
-        const baseCy = u.x === 0 ? depthClamped : rowAnchor + offset * v.y;
+        const baseCx = u.x === 0 ? anchor + offset * v.x : depthClamped;
+        const baseCy = u.x === 0 ? depthClamped : anchor + offset * v.y;
         let done = false;
         for (let step = 0; step <= 6 && !done; step++) {
           const nudges = step === 0 ? [0] : [step, -step];
           for (const ns of nudges) {
             const shift = ns * (breadthOf(unit) / 2 + slotGapPct.gw);
-            const cx = Math.max(LO, Math.min(HI, u.x === 0 ? baseCx + shift * v.x : baseCx));
-            const cy = Math.max(LO, Math.min(HI, u.x === 0 ? baseCy : baseCy + shift * v.y));
+            const rawX = u.x === 0 ? baseCx + shift * v.x : baseCx;
+            const rawY = u.x === 0 ? baseCy : baseCy + shift * v.y;
+            // A sized room's band check lives in tryPlaceUnit (edge to wall); the free board clamps to its centre band.
+            const cx = metricRoom ? rawX : Math.max(LO, Math.min(HI, rawX));
+            const cy = metricRoom ? rawY : Math.max(LO, Math.min(HI, rawY));
             if (tryPlaceUnit(unit, cx, cy)) {
               done = true;
-              anyPlacedThisRow = true;
               break;
             }
           }
         }
-        if (!done) {
-          // Defer to the next row by leaving it in the queue tail.
-          for (const m of unit.members) unplaced.push(m.table_id);
-        }
+        if (!done) missed.push(unit);
       }
       rowStart = depthClamped + rowSign * (rowDepth / 2);
-      cursor += rowUnits.length;
-      if (!anyPlacedThisRow && depthClamped >= HI) break; // ran off the board
+      rowLead = slotGapPct.gh; // every later row stands behind a row of tables, not the stage
+      // A unit that missed this row waits for the next one while some spot further back is still free for it (guard 2,
+      // asked once the whole row is down). At the far wall there is no next row: everything still waiting goes to the
+      // tray below.
+      const deferred: SolveUnit[] = [];
+      for (const unit of missed) {
+        // Its centre in the next row, at the earliest.
+        const nextDepth = rowStart + rowSign * (slotGapPct.gh + depthOf(unit) / 2);
+        if (atFarWall || canStillStand(unit, nextDepth)) deferred.push(unit);
+        else for (const m of unit.members) unplaced.push(m.table_id);
+      }
+      queue = [...deferred, ...queue.slice(rowUnits.length)];
+      if (atFarWall) break; // the next row would sit on this one: the rest go to the Unplaced tray
     }
+    for (const unit of queue) for (const m of unit.members) unplaced.push(m.table_id);
 
     return { placed, unplaced };
   };
 
-  const primary = solveAt(ppm ? (input.aisleM ?? 0.9) : null);
-  // Cheap second pass at the 0.6 m floor to power the honest "at Tight it fits
-  // N" banner (only meaningful in a metric room with overflow).
-  let altPlacedAtFloor = Object.keys(primary.placed).length;
-  if (ppm && primary.unplaced.length > 0) {
-    const floor = solveAt(0.6);
-    altPlacedAtFloor = Object.keys(floor.placed).length;
-  }
-  return { placed: primary.placed, unplaced: primary.unplaced, altPlacedAtFloor };
+  // 🪑 ONE solve. A second full solve at a 0.6 m "floor" used to run on every overflow to count what would fit there
+  // (`altPlacedAtFloor`). Nothing ever read it, and since the walkway opens at 0.1 m (6 Dec) that floor is WIDER than
+  // the walkway being solved, so the count was meaningless as well as wasted.
+  return solveAt(ppm ? (input.aisleM ?? 0.9) : null);
 }
 
 /**

@@ -243,7 +243,7 @@ const PORTED: Array<{ file: string; namesItself: string }> = [
   // `namesItself` is the EXACT source text that hands the name to the masthead,
   // not a description of it — so the assertion cannot pass on a file that
   // renders the component and forgets to tell it what the page is called.
-  { file: '_components/mobile-landing-grid.tsx', namesItself: 'title={title}' },
+  // (`_components/mobile-landing-grid.tsx` left 6 Dec 2026 with /admin/more — the legacy shadow menu retired.)
   {
     file: 'connection-logs/connection-logs-client.tsx',
     // Renamed "Problems" by the owner 2026-10-02 — the surface still names itself.
@@ -460,31 +460,7 @@ test('the moodboard library names itself on the branch a person only sees when i
    4 · THE ROW'S OTHER TWO RUNGS DO NOT COME BACK WITH IT
    ══════════════════════════════════════════════════════════════════════════ */
 
-/**
- * The eyebrow died first (2026-07-21) and the lede second (2026-08-18). The
- * landing grid was still drawing BOTH above its title — a mono "Admin" over a
- * 30px name over a sentence — on the three surfaces that map the whole console.
- * Removing only the title would have left the two rungs the owner killed first.
- */
-test('the landing grid draws no eyebrow, no title and no subtitle', () => {
-  const src = code(read('_components/mobile-landing-grid.tsx'));
-  assert.doesNotMatch(
-    src,
-    /m-display-tight/,
-    'the 30px page name is the rung the owner pointed at directly',
-  );
-  assert.doesNotMatch(
-    src,
-    /m-label-mono[^]{0,120}Admin/,
-    'the mono "Admin" eyebrow above it is rung one, killed 2026-07-21',
-  );
-  assert.doesNotMatch(
-    src,
-    /\bsubtitle\b/,
-    'and the subtitle prop goes with it, at the three call sites too — a prop ' +
-      'nothing reads is the debt this repo keeps paying for',
-  );
-});
+// (The landing-grid guard left 6 Dec 2026: the grid and /admin/more retired with the legacy shadow menu.)
 
 test('the dead landing accordion is gone, not left importing a type', () => {
   // Built 2026-06-08 to replace the flat grid, never mounted, superseded on
@@ -662,7 +638,8 @@ const SENTENCES_THAT_EARNED_THEIR_KEEP: Array<{ file: string; keeps: RegExp; why
  * their sentence points at that the cards do not.
  */
 test('the landing grid’s note slot is used once, for a pointer off the page', () => {
-  const users = ['more/page.tsx', 'directory/page.tsx', 'money/page.tsx'].filter((rel) =>
+  // (`more/page.tsx` left 6 Dec 2026 — /admin/more forwards to Work · All in the middleware.)
+  const users = ['directory/page.tsx', 'money/page.tsx'].filter((rel) =>
     /\bnote=\{/.test(code(read(rel))),
   );
   /* 🛑 THIS LIST IS NOW EMPTY, AND THAT IS THE DELIBERATE UPDATE THE MESSAGE

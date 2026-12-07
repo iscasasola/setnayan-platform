@@ -42,13 +42,14 @@ test('1 · a picked table: no dock, no sheet — one slim bar of Style ▾ · Tu
   for (const k of ["key: 'name'", "key: 'swap'", "key: 'link'", "key: 'unlink'", "key: 'delete'"]) assert.ok(bar.includes(k), `⋯ lacks ${k}`);
   /* 2026-11-16: with nothing picked the people still to seat (the tray) take the same place. */
   /* 2026-11-20: the Add box and the empty floor's first step take that place too (`overThumb`). */
-  assert.match(ED, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? startCard \?\? seatTray\);/, 'the bar does not ride in the thumb row');
+  assert.match(ED, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? partBar \?\? startCard \?\? seatTray\);/, 'the bar does not ride in the thumb row');
   assert.match(ED, /\{overThumb\}/, 'the bar does not ride in the thumb row');
 });
 
 test('2 · no guest list in 2D', () => {
   assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>/, 'the guest list is drawn beside the 2D plan');
-  assert.match(ED, /if \(peopleInSheet && seatPieceKey && !\(roomOnly && highlightId\)\) setPeopleOpen\(true\);/, 'a table pick raises the people sheet');
+  // 7 Dec 2026 (review of #8827/#8831): no pick raises it in 2D — a table's verbs are the table bar, a part's the part bar.
+  assert.match(ED, /if \(peopleInSheet && seatPieceKey && !roomOnly\) setPeopleOpen\(true\);/, 'a pick in 2D raises the people sheet');
   assert.match(ED, /extras: peopleInSheet && !roomOnly/, 'the "People" door is offered in 2D');
   const slot = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/seating/_components/seat-plan-in-guests.tsx'), 'utf8'));
   assert.match(slot, /<SeatPlanSlot name="guests" className=\{`[^`]*md:\[&:not\(:empty\)\]:flex/, 'an empty guests column still takes room');

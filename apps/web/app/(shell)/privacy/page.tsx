@@ -675,6 +675,15 @@ export default function PrivacyPage() {
             couple approves it. You can leave the opt-in off and still have your
             photos delivered privately to the couple.
           </p>
+          <p className="pt-2" data-privacy-papic-outline="">
+            {/* 📸 Owner 2026-12-05 (DECISION_LOG "PAPIC LOOKS PLAY THEIR TRUE ROLES", choice 5): the outline model
+                runs on every event, so the page says exactly what it does — lib/papic-look-sight.ts. */}
+            <strong>The camera finds the outline of people, on your phone.</strong>{' '}
+            To light and frame photos, the Papic camera finds the outline of
+            people in each picture. This happens on your phone. The outline is
+            not a face scan, is used once for that photo, and is never stored or
+            sent anywhere.
+          </p>
           <p className="pt-2">
             <strong>
               The shared pool: other guests at the same event can see your shots.

@@ -66,6 +66,7 @@ after(async () => {
 });
 
 function ceremonyLabels(t: SeedCeremonyType | null): string[] {
+  // 📅 Pure JS: the day only places block times and only labels are read — no row is written, no clock involved.
   return buildScheduleSeed(t, '2026-12-12', null)
     .buildChildren({ ceremony: 'c', reception: 'r' })
     .filter((c) => c.parent_key === 'ceremony')

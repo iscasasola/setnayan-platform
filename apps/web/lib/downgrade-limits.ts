@@ -39,6 +39,7 @@ import { canBuyExtraSeats, tierRank, type VendorTier } from './vendor-tier-caps'
 import { planWord } from './vendor-plan-change-words';
 import type { TeamSeats } from './vendor-free-helper';
 import type { StorageBreakdownRead } from './supplier-storage';
+import { routes } from '@/lib/routes';
 
 /** Where each Fix lands — the page that fixes that limit (every one an existing supplier page). */
 export const FIX_HREF = {
@@ -46,7 +47,7 @@ export const FIX_HREF = {
   teamSeats: '/vendor-dashboard/team',
   branches: '/vendor-dashboard/profile#where',
   /** A supplier's stored files sit with the bookings they were filed for (Piece 3b, `event_supplier_files`). */
-  storage: '/vendor-dashboard/clients',
+  storage: routes.vendorDashboard.customersList(),
   badge: '/vendor-dashboard/profile#docs',
 } as const;
 

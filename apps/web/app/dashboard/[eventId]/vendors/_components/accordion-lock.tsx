@@ -731,7 +731,7 @@ function methodDetail(m: CoupleFacingMethod): string {
  * submit hands the downpayment back to performLock, which re-calls finalizeVendor
  * to commit the lock AND record the payment atomically. Cancel commits NOTHING
  * (the gate returned pre-commit — there is no lock to undo). Setnayan never holds
- * the money (0% commission, off-platform).
+ * the money (off-platform).
  */
 function DownpaymentModal({
   vendorName,

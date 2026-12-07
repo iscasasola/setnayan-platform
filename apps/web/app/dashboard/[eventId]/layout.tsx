@@ -69,6 +69,7 @@ import { appPreloadPlan } from '@/lib/app-preload-sets';
 import { EventTeamPresence } from './_components/event-team-presence';
 import { firstName, teamPresenceEnabled, teamRoleWord, type TeamRole } from '@/lib/whos-here';
 import { seatIsFullCohost } from '@/lib/guest-access';
+import { PapicSender } from '@/app/papic/_components/papic-sender';
 
 /** The layout's own columns of the event row — every one is carried by `DASHBOARD_ROW_CARRIES`. */
 const LAYOUT_EVENT_COLUMNS =
@@ -925,6 +926,9 @@ export default async function EventLayout({ children, params }: Props) {
       <BottomDock boundary="tab">
         <CustomerBottomNav eventId={eventId} phase={phase} navSlots={navSlots} guestCount={guestCount} seatingEnabled={seatingEnabled} websiteEnabled={websiteEnabled} studioRows={studioRows} storeShell={storeShell} />
       </BottomDock>
+      {/* 📤 A host who shot from a seat camera: the phone's Papic shots keep sending here after the camera's ✕ (owner,
+          6 Dec 2026). It peeks at this phone's queue, and asks whose shots they are only when some wait. */}
+      <PapicSender eventId={eventId} />
       {/*
         📲 THE HOST'S WHOLE APP, PRELOADED (owner 2026-10-02, DECISION_LOG "A
         HOST'S WHOLE APP LOADS ONCE…" / "THE PRELOAD FOLLOWS WHAT THE ACCOUNT

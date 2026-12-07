@@ -278,7 +278,7 @@ test('a page opened from the host’s app, or from inside a canvas, is left to t
   assert.equal(fromMaker.responded, false, 'a navigation from /dashboard/ was answered by the worker');
   const fromEditor = await w.load(`/${SLUG}`, { destination: 'document', referrer: `${ORIGIN}/site-editor/S89E-0123456789`, hydrates: false });
   assert.equal(fromEditor.responded, false, 'a navigation from /site-editor/ was answered by the worker');
-  const fromCanvas = await w.load(`/${SLUG}/find-my-table`, { destination: 'document', referrer: `${ORIGIN}${canvas('event')}`, hydrates: false });
+  const fromCanvas = await w.load(`/${SLUG}/find-seat`, { destination: 'document', referrer: `${ORIGIN}${canvas('event')}`, hydrates: false });
   assert.equal(fromCanvas.responded, false, 'a link followed inside the canvas was answered by the worker');
   assert.deepEqual(w.sent, []);
   // Another site's /dashboard/ is not ours: that visitor is a guest. (Since R18 an unsaved guest page is the browser's
@@ -335,9 +335,9 @@ test('a guest’s own visit is one render — and the preload keeps only icons: 
 test('no page’s preload of a guest page is fetched — bare or nested address, its own or another’s', async () => {
   const w = boot();
   await w.dispatch('install');
-  for (const from of [`${ORIGIN}/${SLUG}`, `${ORIGIN}/${SLUG}/find-my-table`, `${ORIGIN}/ana/${SLUG}`]) {
+  for (const from of [`${ORIGIN}/${SLUG}`, `${ORIGIN}/${SLUG}/find-seat`, `${ORIGIN}/ana/${SLUG}`]) {
     await w.dispatch('message', {
-      data: { type: 'PRELOAD_ASSETS', urls: [`/${SLUG}`, `/ana/${SLUG}`, `/${SLUG}/find-my-table`, `/${SLUG}?tab=me`] },
+      data: { type: 'PRELOAD_ASSETS', urls: [`/${SLUG}`, `/ana/${SLUG}`, `/${SLUG}/find-seat`, `/${SLUG}?tab=me`] },
       source: { url: from, frameType: 'top-level', type: 'window' },
     });
   }
@@ -349,9 +349,9 @@ test('a guest with no signal and nothing saved gets nothing invented — the wor
   const w = boot();
   await w.dispatch('install');
   await w.load(`/${SLUG}`, { hydrates: false });
-  await w.load(`/${SLUG}/find-my-table`, { hydrates: false });
+  await w.load(`/${SLUG}/find-seat`, { hydrates: false });
   w.net.down = true;
-  for (const p of [`/${SLUG}`, `/${SLUG}/find-my-table`]) {
+  for (const p of [`/${SLUG}`, `/${SLUG}/find-seat`]) {
     const again = await w.load(p, { hydrates: false });
     assert.ok(!again.responded || (await again.response!.text()) === 'shell /offline.html', `${p}: a copy nobody saved was opened`);
   }

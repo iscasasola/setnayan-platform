@@ -170,7 +170,7 @@ export default async function HeroPhotoEditorPage({
           eventId={eventId}
           variant="inline"
           featureName="Your own hero photo"
-          description="Put a photo of the two of you at the top of your Event Hub, in place of ours. It's part of Event Pro."
+          description="Put a photo of the two of you at the top of your Event Hub, in place of ours."
         />
       ) : (
       <section

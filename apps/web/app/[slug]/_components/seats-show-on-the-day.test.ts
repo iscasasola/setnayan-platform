@@ -48,9 +48,10 @@ test('(1) as drawn: one title, one sentence, nothing to press, no frame — and 
   assert.match(seatsWaitingLine('2026-12-12'), /on the day/);
 });
 
-const PAGES = ['find-seat/page.tsx', 'seat/page.tsx', 'find-my-table/page.tsx'];
+// (find-my-table left 6 Dec 2026: its page is gone, the address forwards to find-seat — lib/legacy-redirects.ts.)
+const PAGES = ['find-seat/page.tsx', 'seat/page.tsx'];
 /** How many times each page asks "may guests see seats?" for a viewer — and so how many times it draws the state. */
-const MOUNTS: Record<string, number> = { 'find-seat/page.tsx': 1, 'seat/page.tsx': 2, 'find-my-table/page.tsx': 1 };
+const MOUNTS: Record<string, number> = { 'find-seat/page.tsx': 1, 'seat/page.tsx': 2 };
 /** The titles and promises each page used to keep for itself — a stranger's, and a named guest's. */
 const OLD_WORDS = [
   'Seating shows on the day',
@@ -78,8 +79,7 @@ test('(3) the rule is still asked: the state stands behind guestsMaySeeSeatsFor 
     const src = page(rel);
     assert.match(src, /guestsMaySeeSeatsFor\(/, `${rel} no longer asks whether guests may see seats`);
   }
-  // seat and find-my-table: the state is the arm of the answer "no".
-  assert.match(page('find-my-table/page.tsx'), /if \(!\(await guestsMaySeeSeatsFor\([^)]*\)\)\) \{\s*return \(\s*<Shell[^>]*>\s*<SeatsShowOnTheDay/);
+  // seat: the state is the arm of the answer "no".
   assert.match(page('seat/page.tsx'), /const published = await guestsMaySeeSeatsFor\([^)]*\);\s*if \(!published\) \{\s*return \(\s*<SeatPassShell[^>]*>\s*<SeatsShowOnTheDay/);
 });
 
@@ -113,14 +113,6 @@ test('(4) the named guest’s waiting branch on each page is this state too — 
   assert.equal(arms.length, 2, `/seat draws the shared state on ${arms.length} of its 2 waiting branches`);
   assert.equal((seat.match(/guestsMaySeeSeatsFor\(/g) ?? []).length, 2, 'a third reading of the rule appeared on /seat — hold its waiting branch here too');
 
-  // /find-my-table — one gate, asked BEFORE the page looks up whose table it is, so it is every viewer's.
-  const table = page('find-my-table/page.tsx');
-  const gate = table.indexOf('if (!(await guestsMaySeeSeatsFor(');
-  assert.ok(gate > 0);
-  assert.equal((table.match(/guestsMaySeeSeatsFor\(/g) ?? []).length, 1);
-  const whose = table.indexOf(".eq('guest_id', session.guest_id)");
-  assert.ok(whose > gate, 'the gate is asked after the page has looked up whose table it is — a named guest could get another branch');
-  assert.ok(!/<h1[^>]*>\s*Your seat is being arranged\s*<\/h1>/.test(table.slice(0, gate)), 'a waiting title of its own stands before the gate');
 });
 
 test('(5) /everyone’s "check back closer to the day" follows the same rule for an event with no day', () => {

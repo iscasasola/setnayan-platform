@@ -1,12 +1,14 @@
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
-import { CheckCircle2, HeartHandshake, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, HeartHandshake, Home, RotateCcw, ShieldAlert } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   fetchPendingCommunityInvite,
 } from '@/lib/communities';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
+import { ActionButton } from '@/components/action-button';
 import { DoorShell, DoorActions } from '@/app/_components/door/door-shell';
 import { acceptCommunityInvite } from './actions';
 import { formatCount } from '@/lib/format-number';
@@ -29,28 +31,38 @@ type Props = {
 
 const TERMINAL_COPY: Record<
   'not_found' | 'revoked' | 'expired' | 'archived' | 'unreadable',
-  { title: string; body: string }
+  { title: string; broke: string; survived: string; todo: string }
 > = {
   // 🔌 A4-12: our read failed — the link is probably fine.
   unreadable: {
     title: 'We couldn’t check this invite just now.',
-    body: 'Your link is probably fine. Give it a moment and try again.',
+    broke: 'Our check of this invite didn’t finish.',
+    survived: 'Your link is probably fine.',
+    todo: 'Give it a moment and try again.',
   },
   not_found: {
     title: 'This invite link doesn’t work.',
-    body: 'It may have been rotated by an organizer, or the link was copied incompletely. Ask an organizer for a fresh one.',
+    broke: 'An organizer may have replaced it, or the link was copied only in part.',
+    survived: 'The group itself is unchanged.',
+    todo: 'Ask an organizer for a fresh link.',
   },
   revoked: {
     title: 'This invite link was turned off.',
-    body: 'An organizer disabled it. Ask them for a fresh link.',
+    broke: 'An organizer turned this link off.',
+    survived: 'The group itself is unchanged.',
+    todo: 'Ask an organizer for a fresh link.',
   },
   expired: {
     title: 'This invite link has expired.',
-    body: 'Ask an organizer for a fresh one.',
+    broke: 'Invite links stop working after a while.',
+    survived: 'The group itself is unchanged.',
+    todo: 'Ask an organizer for a fresh link.',
   },
   archived: {
     title: 'This group has been archived.',
-    body: 'It’s no longer accepting new members.',
+    broke: 'The group no longer takes new members.',
+    survived: 'Members who already joined keep what they shared.',
+    todo: 'Ask an organizer if there is a new group.',
   },
 };
 
@@ -64,32 +76,19 @@ export default async function SamahanJoinPage({ params, searchParams }: Props) {
   if (resolution.status !== 'ok') {
     const copy = TERMINAL_COPY[resolution.status];
     return (
-      <DoorShell
-        // Nothing to walk through — a revoked or expired link is a message,
-        // not a task, so it does not wear the action colour.
-        tone="dead_end"
-        eyebrow={
-          <>
-            <ShieldAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Group
-          </>
-        }
+      <LinkNotActive
         title={copy.title}
-        sub={copy.body}
-      >
-        {resolution.status === 'unreadable' ? (
-          <Link
-            href={`/samahan/join/${encodeURIComponent(token)}`}
-            className={actionButtonClass('brand', { main: true, extra: '!h-11' })}
-          >
-            Try again
-          </Link>
-        ) : (
-          <Link href="/" className={actionButtonClass('neutral', { extra: '!h-11' })}>
-            Go home
-          </Link>
-        )}
-      </DoorShell>
+        broke={copy.broke}
+        survived={copy.survived}
+        todo={copy.todo}
+        action={
+          resolution.status === 'unreadable' ? (
+            <ActionButton tone="brand" main icon={<RotateCcw aria-hidden strokeWidth={1.9} />} label="Try again" href={`/samahan/join/${encodeURIComponent(token)}`} />
+          ) : (
+            <ActionButton tone="neutral" icon={<Home aria-hidden strokeWidth={1.9} />} label="Go home" href="/" />
+          )
+        }
+      />
     );
   }
 

@@ -14,6 +14,7 @@ import {
   type AdminQueueLane,
   ADMIN_LANE_ORDER,
 } from '@/lib/admin/queue-counts';
+import { routes } from '@/lib/routes';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com';
 
@@ -94,7 +95,7 @@ export function buildDigestEmail(
   urgency: QueueUrgency,
 ): DigestEmail {
   const lanes = rollupByLane(digest, urgency);
-  const workUrl = `${APP_URL}/admin/work`;
+  const workUrl = `${APP_URL}${routes.admin.work()}`;
 
   const headline =
     urgency.overdue > 0

@@ -150,7 +150,8 @@ test('6 · the card’s preview: read when drawn, only for a seated guest, a ref
 test('7 · Guide me: the picked guest walks along seatApproachPath; nothing is saved', () => {
   const room = read('app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx');
   const fn = room.slice(room.indexOf('const guideTo = useCallback('), room.indexOf('const guidedFromUrl = useRef('));
-  assert.match(fn, /seatApproachPath\(entranceWorld, table, s\.seatNumber, room, walkAround, 0\.2\)/);
+  // It comes in by the entrance — or, past a closed section airwall, by a door on the seat's own side (`walkInFrom`).
+  assert.match(fn, /seatApproachPath\(walkInFrom\(parts3D, entranceWorld, pose\), table, s\.seatNumber, room, walkAround, 0\.2\)/);
   assert.match(fn, /setWalker\(\{ gid, name: g\.name, path, tableId: s\.tableId, seatNumber: s\.seatNumber, seat: pose \}\)/);
   assert.doesNotMatch(fn, /await |action|fetch\(/, 'Guide me writes something');
   assert.match(room, /guide=\{\{ options: guideOptions, onPick: \(gid\) => void guideTo\(gid\), active: walker\?\.gid \?\? null \}\}/);

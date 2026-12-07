@@ -1,8 +1,7 @@
 import { redirect } from 'next/navigation';
+import { MY_QRS_HOME } from '@/lib/supplier-qr-codes';
 
 /** Every QR code's one home: Shop › Promote, My QRs first. */
-const MY_QRS_HOME = '/vendor-dashboard/shop/promote#my-qrs';
-
 export const metadata = { title: 'My QRs · Shop · Supplier' };
 export const dynamic = 'force-dynamic';
 

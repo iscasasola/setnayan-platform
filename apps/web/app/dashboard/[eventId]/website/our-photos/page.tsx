@@ -10,6 +10,7 @@ import { eventHubPartActive } from '@/lib/couple-website-pro';
 import { updateOurPhotos } from './actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { PaidMark } from '@/app/_components/paid-mark';
+import { EVENT_HUB_PLAN_NAME, EVENT_HUB_PLAN_WORD } from '@/lib/event-plans';
 import { paidMarkLabel } from '@/lib/paid-mark';
 import { HUB_DRAFT_FIELD } from '@/lib/hub-draft';
 import { readHubDraft } from '@/lib/hub-draft-store';
@@ -137,11 +138,11 @@ export default async function OurPhotosEditorPage({
         ) : null}
         {!proActive && !storeShell ? (
           <p role={drafted ? 'status' : undefined} className="flex items-start gap-2 text-sm text-ink/70">
-            <PaidMark state="try" word="PLUS" label={paidMarkLabel('try', 'Event Plus')} text="Pro" size="xs" />
+            <PaidMark state="try" word={EVENT_HUB_PLAN_WORD} label={paidMarkLabel('try', EVENT_HUB_PLAN_NAME)} size="xs" />
             <span>
               {heldForPro || drafted
-                ? 'Saved in your Event Hub draft. Guests see these photos after you Apply with Event Pro in your Event Hub Maker.'
-                : 'Add your photos and see them here. Guests see them after you Apply with Event Pro in your Event Hub Maker.'}
+                ? 'Saved in your Event Hub draft. Guests see these photos after you Apply with ' + EVENT_HUB_PLAN_NAME + ' in your Event Hub Maker.'
+                : 'Add your photos and see them here. Guests see them after you Apply with ' + EVENT_HUB_PLAN_NAME + ' in your Event Hub Maker.'}
             </span>
           </p>
         ) : null}

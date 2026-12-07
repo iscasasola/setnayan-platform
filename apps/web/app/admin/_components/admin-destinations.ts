@@ -46,8 +46,9 @@
 import { ADMIN_JOBS } from '@/lib/admin-map/admin-jobs.generated';
 import { ADMIN_ROUTES } from '@/lib/admin-map/admin-routes.generated';
 
-import { ADMIN_NAV_GROUPS } from './admin-nav-groups';
-import { ADMIN_NAV_DESCRIPTIONS, ADMIN_NAV_ALIASES } from './admin-nav-descriptions';
+import { ADMIN_MERGED_PAGES, ADMIN_PLACE_LABEL } from '@/lib/admin/admin-pages';
+
+import { ADMIN_SEARCH_EXTRAS, ADMIN_SEARCH_WORDS } from './admin-search-words';
 
 /** The Ask bar's in-place answers (`focus-home.tsx` FOCUS_ASK_ANSWERS reads the `?ask=` key). */
 const FOCUS_ASKS = [
@@ -64,6 +65,8 @@ export type Dest = {
   hay: string;
   /** `menu` keeps full ranking; `map` and `row` are banded below it. */
   source: 'menu' | 'map' | 'row';
+  /** Other names this place answers to (the retired menu's, where it differed) — read by `namedPage`. */
+  aliases?: readonly string[];
 };
 
 /**
@@ -99,27 +102,51 @@ export function buildDestinations(rows: readonly RowDest[] = []): Dest[] {
   const byHref = new Map<string, Dest>();
   const coveredPaths = new Set<string>();
 
-  for (const g of ADMIN_NAV_GROUPS) {
-    for (const item of g.items) {
-      if (!item.href) continue;
+  /*
+    🧭 THE LIVE MENU (6 Dec 2026, consolidation audit § 2.5 "One admin navigation"). ⌘K used to rank the legacy shadow
+    list (`admin-nav-groups.tsx`, 83 links) first, and it disagreed with the rail on 8 places and 6 names. It now reads
+    the same `ADMIN_MERGED_PAGES` the rail, the phone bar and the page pickers draw: one row per view, named as the menu
+    names it. The shadow list's hand-picked words ride along by address (`admin-search-words.ts`).
+  */
+  for (const page of ADMIN_MERGED_PAGES) {
+    if (!page.href) continue;
+    for (const view of page.views) {
+      if (view.notInMenus) continue;
+      const addresses = [view.href, ...(view.match ?? []), ...(view.olds ?? [])];
+      const old = addresses.map((a) => ADMIN_SEARCH_WORDS.get(a)).filter((w): w is NonNullable<typeof w> => Boolean(w));
+      const words = old.map((w) => `${w.name} ${w.about} ${w.aliases}`).join(' ');
+      // The old menu's name for this place, when it differs — a sentence that spells it ("open price bands") still names it.
+      const aliases = old.map((w) => w.name).filter((n) => n.toLowerCase() !== view.label.toLowerCase());
+      // The view's own name, as the menu's dropdown says it; the page's name joins the words (and the group line).
+      const label = view.label;
       const dest: Dest = {
-        label: item.label,
-        href: item.href,
-        group: g.label,
-        hay: [
-          item.label,
-          g.label,
-          ADMIN_NAV_DESCRIPTIONS[item.key] ?? '',
-          ADMIN_NAV_ALIASES[item.key] ?? '',
-        ]
-          .join(' ')
-          .toLowerCase(),
+        label,
+        href: view.href,
+        group: ADMIN_PLACE_LABEL[page.place],
+        hay: [label, page.label, page.line, words, ...(view.olds ?? [])].join(' ').toLowerCase(),
         source: 'menu',
+        ...(aliases.length ? { aliases } : {}),
       };
       out.push(dest);
-      byHref.set(item.href, dest);
-      coveredPaths.add(pathOf(item.href));
+      byHref.set(view.href, dest);
+      for (const a of addresses) {
+        if (!byHref.has(a)) byHref.set(a, dest);
+        coveredPaths.add(pathOf(a));
+      }
     }
+  }
+  // Words filed under a page's bare address when every view carries a `?tab=` (/admin/app-performance): the page's
+  // first view takes them, so none are dropped.
+  const claimed = new Set(ADMIN_MERGED_PAGES.flatMap((p) => p.views.flatMap((v) => [v.href, ...(v.match ?? []), ...(v.olds ?? [])])));
+  for (const [address, w] of ADMIN_SEARCH_WORDS) {
+    if (claimed.has(address)) continue;
+    const host = out.find((d) => d.source === 'menu' && pathOf(d.href) === pathOf(address));
+    if (host) host.hay += ` ${w.name} ${w.about} ${w.aliases}`.toLowerCase();
+  }
+  for (const x of ADMIN_SEARCH_EXTRAS) {
+    const dest: Dest = { label: x.label, href: x.href, group: x.group, hay: `${x.label} ${ADMIN_SEARCH_WORDS.get(x.href)?.about ?? ''} ${ADMIN_SEARCH_WORDS.get(x.href)?.aliases ?? ''}`.toLowerCase(), source: 'menu' };
+    out.push(dest);
+    byHref.set(x.href, dest);
   }
 
   // ➕ ADMIN REORG v10 (17 Nov 2026): three questions the Ask bar answers IN PLACE on Focus, with the same rows.
@@ -127,6 +154,11 @@ export function buildDestinations(rows: readonly RowDest[] = []): Dest[] {
     out.push({ label: a.label, href: a.href, group: 'Answered on Focus', hay: a.hay, source: 'menu' });
   }
 
+  const hiddenPaths = new Set(
+    ADMIN_MERGED_PAGES.flatMap((p) =>
+      p.views.filter((v) => v.notInMenus).flatMap((v) => [v.href, ...(v.match ?? []), ...(v.olds ?? [])].map(pathOf)),
+    ),
+  );
   for (const route of ADMIN_ROUTES) {
     if (route.kind === 'redirect') {
       // The old address becomes a word on whatever it forwards to. Attach by the
@@ -143,9 +175,10 @@ export function buildDestinations(rows: readonly RowDest[] = []): Dest[] {
       continue;
     }
 
-    // Mentioned by the menu file but absent at run time = a flag is holding it
-    // back on purpose. Not ours to reopen.
-    if (route.inMenuSource) continue;
+    // A view the live menu holds back on purpose (`notInMenus`: its flag is off) is not ours to reopen. Anything else
+    // the menu file merely mentions is still a page an admin may open (6 Dec 2026: the live menu's file quotes nearly
+    // every address, as `match` / `olds`, so "mentioned" no longer means "listed").
+    if (hiddenPaths.has(route.path)) continue;
     if (coveredPaths.has(route.path)) continue;
 
     const label = labelFromPath(route.path);
@@ -175,8 +208,16 @@ export function buildDestinations(rows: readonly RowDest[] = []): Dest[] {
   );
   for (const job of ADMIN_JOBS) {
     const target = redirectByPath.get(job.resolvedPath) ?? job.resolvedPath;
-    const host =
-      byHref.get(target) ?? out.find((d) => pathOf(d.href) === pathOf(target));
+    // A page with several views (the live menu, 6 Dec 2026): the words go to the view whose own name the job says
+    // ("create free window" → Free windows), else the view at the address, else the page's first view.
+    const one = (w: string) => w.replace(/s$/, '');
+    const said = job.phrase.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(one);
+    const onPage = out.filter((d) => d.source === 'menu' && pathOf(d.href) === pathOf(target));
+    const named = onPage.find((d) => {
+      const lw = d.label.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(one);
+      return lw.length > 0 && lw.every((w) => said.includes(w));
+    });
+    const host = named ?? byHref.get(target) ?? onPage[0] ?? out.find((d) => pathOf(d.href) === pathOf(target));
     if (!host) continue;
     const words = [job.phrase, ...job.fields.map((f) => f.replace(/_/g, ' '))].join(' ');
     host.hay += ` ${words.toLowerCase()}`;

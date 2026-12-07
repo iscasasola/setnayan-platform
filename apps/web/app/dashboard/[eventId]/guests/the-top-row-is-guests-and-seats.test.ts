@@ -53,7 +53,12 @@ test('2 · Map is Show & sort’s "Look"; the Map’s round lists the way back; 
   assert.match(SCREEN, /const lookKeys = gview === 'seats' \? seatModes\.map\(\(o\) => o\.key\)\.join\(\) : '';/, 'Guests grew a look round again');
   assert.match(SCREEN, /mark: 'data-guests-look',\s*opensUp: true,/, 'the Seats look round does not open upward');
   assert.match(SCREEN, /lookRound: lookMenu,/, 'the lens does not carry the look round');
-  assert.match(SEATS, /\.\.\.\(lens\.lookRound \? \[lens\.lookRound\] : \[\]\),\s*guestsFilterMenu\(\{\s*view: 'seats'/, 'Seats does not seat the look round before Show');
+  // 🎚 owner 6 Dec 2026: "don't make this a drop down. make this a 3-way selector" — the look is the house pill at the end
+  // of the counts' line, never a dropdown round in the thumb row.
+  assert.doesNotMatch(SEATS, /\.\.\.\(lens\.lookRound \? \[lens\.lookRound\] : \[\]\)/, 'the look is a dropdown round in the thumb row again');
+  const looks = SEATS.slice(SEATS.indexOf('const seatCountsSlot ='), SEATS.indexOf('lens.countsSlot,', SEATS.indexOf('const seatCountsSlot =')));
+  assert.match(looks, /<PillSelector\s+label=\{lens\.lookRound\.label\}\s+value=\{lens\.lookRound\.value\}/, 'the look is not the 3-way pill on the counts line');
+  assert.match(looks, /label: SEAT_MODE_LABEL\[o\.key as SeatMode\]/, 'the pill does not wear the short words (List · 2D · 3D)');
   assert.doesNotMatch(MARCH, /lookRound/, 'March grew a look round');
   assert.match(ROW, /opensUp=\{r\.opensUp\}/, 'the thumb row drops the menu’s opensUp');
 });

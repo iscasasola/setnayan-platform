@@ -9,9 +9,15 @@ import {
   unbookedGhostCategories,
   ghostBoothExploreHref,
   ghostBoothSlots,
-  placedGhostBooths,
+  placeGhostBooths,
+  ghostBoothChoice,
+  isGhostBoothCategory,
   type GhostBoothCategory,
 } from './ghost-booths';
+
+/** Selection then placement — the room's own path (`seating-room.tsx`: `ghostBoothChoice` → `placeGhostBooths`). */
+const placedGhostBooths = (i: Parameters<typeof unbookedGhostCategories>[0] & { occupied: { xPct: number; yPct: number }[] }) =>
+  placeGhostBooths(unbookedGhostCategories(i), i.occupied);
 
 const cats = (r: GhostBoothCategory[]) => r.map((g) => g.category);
 
@@ -158,4 +164,79 @@ test('placedGhostBooths: off toggle → none; crowded perimeter → capped by fr
     { xPct: 9, yPct: 72 }, { xPct: 91, yPct: 72 }, { xPct: 22, yPct: 91 }, { xPct: 78, yPct: 91 },
   ];
   assert.equal(placedGhostBooths({ bookedCategories: [], dismissed: [], enabled: true, occupied }).length, 0);
+});
+
+// ── 🔌 a read that failed advertises nothing (U13, 7 Dec 2026) ──────────────────────────────────────────────────
+
+const READ_OK = { error: null };
+const REFUSED = { message: 'permission denied for table event_vendors', code: '42501' };
+/** Cale-Ice's real bookings, read from production 7 Dec 2026 (photographer, florist, band, emcee, photobooth, bar, decor and makeup among them). */
+const CALE_ICE_BOOKED = ['venue', 'photographer', 'florist', 'host_emcee', 'band_dj', 'makeup_artist', 'photobooth', 'mobile_bar', 'reception_decor', 'misc']
+  .map((category) => ({ category }));
+
+test('a REFUSED booking read suggests nothing — never every category as "STILL NEED"', () => {
+  const c = ghostBoothChoice({
+    bookings: { rows: null, error: REFUSED },
+    prefs: { row: { ghost_booths_enabled: true, ghost_booths_dismissed: [] }, ...READ_OK },
+    viewerReadsBookings: true,
+  });
+  assert.equal(c.suggest, null, 'an unread booking list is not an empty one');
+  assert.equal(c.enabled, true, 'the switch was read, so it is still said');
+});
+
+test('rows that came back WITH an error are still not a measurement', () => {
+  const c = ghostBoothChoice({
+    bookings: { rows: [], error: REFUSED },
+    prefs: { row: null, ...READ_OK },
+    viewerReadsBookings: true,
+  });
+  assert.equal(c.suggest, null);
+});
+
+test('a viewer who cannot read every booking (RLS filters, it does not refuse) is suggested nothing', () => {
+  const c = ghostBoothChoice({
+    bookings: { rows: [], ...READ_OK },
+    prefs: { row: null, ...READ_OK },
+    viewerReadsBookings: false,
+  });
+  assert.equal(c.suggest, null, 'a delegate without Suppliers reads [] with no error — that is not "nothing booked"');
+});
+
+test('a REFUSED prefs read: no switch state, no hidden list, and no suggestions (they would bring back the hidden ones)', () => {
+  const c = ghostBoothChoice({
+    bookings: { rows: [], ...READ_OK },
+    prefs: { row: null, error: REFUSED },
+    viewerReadsBookings: true,
+  });
+  assert.deepEqual(c, { enabled: null, dismissed: null, suggest: null });
+});
+
+test('both read, nothing booked, no row yet → on, nothing hidden, the whole domain', () => {
+  const c = ghostBoothChoice({ bookings: { rows: [], ...READ_OK }, prefs: { row: null, ...READ_OK }, viewerReadsBookings: true });
+  assert.equal(c.enabled, true);
+  assert.deepEqual(c.dismissed, []);
+  assert.deepEqual(c.suggest!.map((g) => g.category), [...GHOST_BOOTH_CATEGORIES]);
+});
+
+test('measured: booked and "Not needed" both drop out; the switch is reported, not applied', () => {
+  const c = ghostBoothChoice({
+    bookings: { rows: CALE_ICE_BOOKED, ...READ_OK },
+    prefs: { row: { ghost_booths_enabled: false, ghost_booths_dismissed: ['florist', 'catering', 'not-a-category'] }, ...READ_OK },
+    viewerReadsBookings: true,
+  });
+  assert.equal(c.enabled, false);
+  assert.deepEqual(c.dismissed, ['florist', 'catering'], 'only real ghost categories count as hidden');
+  const suggested: string[] = c.suggest!.map((g) => g.category);
+  for (const booked of ['photographer', 'florist', 'host_emcee', 'band_dj', 'makeup_artist', 'photobooth', 'mobile_bar', 'reception_decor']) {
+    assert.ok(!suggested.includes(booked), `${booked} is booked — it must never be advertised`);
+  }
+  assert.ok(!suggested.includes('catering'), 'catering was marked Not needed');
+  assert.deepEqual(suggested, ['videographer', 'cake_maker', 'hair_stylist']);
+});
+
+test('isGhostBoothCategory: only the domain passes (the "Not needed" write takes nothing else)', () => {
+  assert.equal(isGhostBoothCategory('catering'), true);
+  assert.equal(isGhostBoothCategory('venue'), false);
+  assert.equal(isGhostBoothCategory(''), false);
+  assert.equal(isGhostBoothCategory(null), false);
 });

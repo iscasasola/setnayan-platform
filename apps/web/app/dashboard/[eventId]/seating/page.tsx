@@ -54,6 +54,7 @@ import { loadRoleNames } from '@/lib/role-names.server';
 import { roleSeatingLabels } from '@/lib/role-seating-labels';
 import { setSeatingAutoplace, setSeatingGroupAdjacency } from './actions';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
+import { readGhostBoothChoice } from '@/lib/ghost-booths.server';
 import SeatingLabPage from './lab/_components/seating-room';
 import { SeatPlanInGuests } from './_components/seat-plan-in-guests';
 
@@ -314,11 +315,16 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       ?.seating_group_adjacency ?? true;
   // 🏷 "Show supplier suggestions in 3D" — the ghost booths' one switch, in the seat settings since the room became
   // view-only (owner 2026-10-30). Read only while the flag is on; a refused read draws no switch (never a false Off).
+  // Under it, each suggestion's "Not needed" (owner-locked 2026-07-08, "per-booth dismissible"): listed only from a
+  // booking list that was READ by someone who reads all of it (`readGhostBoothChoice` — the room's own read, asked once).
   let ghostBoothsEnabled: boolean | undefined;
+  let ghostBoothSuggestions: { category: string; label: string }[] | null = null;
+  let ghostBoothsHidden = 0;
   if (PLAN3D_BOOTH_ADS_ENABLED) {
-    const gb = await supabase.from('event_floor_plan').select('ghost_booths_enabled').eq('event_id', eventId).maybeSingle();
-    if (gb.error) logQueryError('SeatingPage.ghostBooths', gb.error, { event_id: eventId }, 'graceful_degrade');
-    else ghostBoothsEnabled = (gb.data?.ghost_booths_enabled as boolean | null | undefined) ?? true;
+    const gb = await readGhostBoothChoice(supabase, eventId, viewer, 'SeatingPage');
+    ghostBoothsEnabled = gb.enabled ?? undefined;
+    ghostBoothSuggestions = gb.suggest ? gb.suggest.map((c) => ({ category: c.category, label: c.label })) : null;
+    ghostBoothsHidden = gb.dismissed?.length ?? 0;
   }
   const nonDeclinedCount = headcountForBasis(guestStats, 'invited');
   const totalSeats = tables.reduce(
@@ -423,6 +429,8 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       setSeatingAutoplace={setSeatingAutoplace}
       setSeatingGroupAdjacency={setSeatingGroupAdjacency}
       ghostBoothsEnabled={ghostBoothsEnabled}
+      ghostBoothSuggestions={ghostBoothSuggestions}
+      ghostBoothsHidden={ghostBoothsHidden}
       /* 🔌 The page's own read seeds the first paint; after a change the editor asks `dryRun(eventId)` again. */
       dryRun={{ first: dryRun }}
       initialView={initialView}

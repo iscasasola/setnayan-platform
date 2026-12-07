@@ -8,12 +8,15 @@
  *
  * This file is deliberately React/DOM-free so the selection logic is 100%
  * unit-testable; the 3D render + tap wiring live in the lab component, and the
- * dismissal/master-toggle state persists on `event_floor_plan` (a later phase).
+ * master switch + each booth's "Not needed" persist on `event_floor_plan`
+ * (`ghost_booths_enabled` · `ghost_booths_dismissed`), switched from the seat
+ * settings (`seating-editor.tsx`) since the room became view-only (owner 2026-10-30).
  *
  * Locked rules honoured here:
- *  · ON by default (the `enabled` master toggle defaults true at the call site).
+ *  · ON by default (no `event_floor_plan` row yet = on).
  *  · per-booth dismissible (a dismissed category never returns).
  *  · couple-room ONLY (the guest venue walk never imports this).
+ *  · 🔌 a read that failed advertises NOTHING (`ghostBoothChoice`, 7 Dec 2026).
  */
 
 import { type VendorCategory, VENDOR_CATEGORY_LABEL } from './vendors';
@@ -138,21 +141,61 @@ export function ghostBoothSlots(
 /** A ghost booth with its assigned floor slot — ready to render. */
 export type GhostBooth3D = GhostBoothCategory & { xPct: number; yPct: number };
 
-/**
- * The fully-resolved, placed ghost booths for one lab: the unbooked categories
- * (§ toggle/booked/dismissed) each assigned a free perimeter slot that clears
- * the real booths + tables. A category with no free wall drops out (fewer slots
- * than categories). Pure — composes the selection + placement so the lab page
- * and the tests share one path.
- */
-export function placedGhostBooths(input: {
-  bookedCategories: readonly VendorCategory[];
-  dismissed: readonly VendorCategory[];
-  enabled: boolean;
-  /** Real booths + tables in room %-space, so ghosts don't overlap them. */
-  occupied: readonly GhostSlot[];
-}): GhostBooth3D[] {
-  const cats = unbookedGhostCategories(input);
-  const slots = ghostBoothSlots(cats.length, input.occupied);
+/** Each chosen category on a free perimeter slot; a category with no free wall drops out. Pure. */
+export function placeGhostBooths(cats: readonly GhostBoothCategory[], occupied: readonly GhostSlot[]): GhostBooth3D[] {
+  const slots = ghostBoothSlots(cats.length, occupied);
   return cats.slice(0, slots.length).map((c, i) => ({ ...c, xPct: slots[i]!.xPct, yPct: slots[i]!.yPct }));
+}
+
+/**
+ * 🔌 WHAT THE GHOST BOOTHS MAY SAY — FROM TWO READS, OR NOTHING (U13, 7 Dec 2026).
+ *
+ * A ghost booth is a claim: "STILL NEED · Photographer". It is true only when the booking list was READ and holds no
+ * photographer. Until 7 Dec 2026 a refused `event_vendors` read was logged and then fed in as `[]` — an empty list, so every
+ * category the couple had already booked came back as a dashed booth telling them to go and book it. And a delegate the
+ * host has not shared Suppliers with is not refused at all: RLS filters, it does not error, so they read `[]` with
+ * nothing to say it was not the truth. The same for the switch and the "Not needed" list: an unread row is not "on,
+ * nothing hidden" — it would bring back every booth the couple turned away.
+ *
+ * So each half is answered on its own, and an unread half is `null` — never a default:
+ *  · `enabled`   the master switch as stored (no row yet = on); null when the row was not read.
+ *  · `dismissed` the categories marked "Not needed" (only real ghost categories count); null when not read.
+ *  · `suggest`   not booked and not "Not needed", in domain order — the switch is NOT applied here, so the settings
+ *                can still list them; null unless BOTH reads answered AND this viewer reads every booking.
+ *
+ * A caller draws a ghost booth only from a non-null `suggest` with `enabled === true`.
+ */
+export type GhostBoothChoice = {
+  enabled: boolean | null;
+  dismissed: VendorCategory[] | null;
+  suggest: GhostBoothCategory[] | null;
+};
+
+export function ghostBoothChoice(input: {
+  /** `event_vendors.category` for the event. `rows: null` or an `error` = not read. */
+  bookings: { rows: readonly { category: string | null }[] | null; error: unknown };
+  /** `event_floor_plan`'s two ghost columns. `row: null` with no error = no row yet (the defaults). */
+  prefs: { row: { ghost_booths_enabled?: unknown; ghost_booths_dismissed?: unknown } | null; error: unknown };
+  /** May this viewer read EVERY booking? (`viewerAreaLevel(viewer, 'vendors') !== null` — the RLS rule's twin.) */
+  viewerReadsBookings: boolean;
+}): GhostBoothChoice {
+  const prefsRead = !input.prefs.error;
+  const storedOn = input.prefs.row?.ghost_booths_enabled;
+  const enabled = prefsRead ? (typeof storedOn === 'boolean' ? storedOn : true) : null;
+  const domain = new Set<string>(GHOST_BOOTH_CATEGORIES);
+  const stored = input.prefs.row?.ghost_booths_dismissed;
+  const dismissed = prefsRead
+    ? (Array.isArray(stored) ? stored : []).filter((c): c is VendorCategory => typeof c === 'string' && domain.has(c))
+    : null;
+  const bookingsRead = !input.bookings.error && input.bookings.rows !== null && input.viewerReadsBookings;
+  if (!bookingsRead || dismissed === null) return { enabled, dismissed, suggest: null };
+  const booked = (input.bookings.rows ?? [])
+    .map((r) => r.category)
+    .filter((c): c is VendorCategory => typeof c === 'string' && c.length > 0);
+  return { enabled, dismissed, suggest: unbookedGhostCategories({ bookedCategories: booked, dismissed, enabled: true }) };
+}
+
+/** Is `value` one of the ghost-booth categories? (The "Not needed" write takes nothing else.) */
+export function isGhostBoothCategory(value: unknown): value is VendorCategory {
+  return typeof value === 'string' && (GHOST_BOOTH_CATEGORIES as readonly string[]).includes(value);
 }

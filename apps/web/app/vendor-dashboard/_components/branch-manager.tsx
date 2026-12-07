@@ -14,7 +14,6 @@
  */
 
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Building2, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { useToast } from '@/app/_components/toast/toast-provider';
@@ -277,7 +276,6 @@ function BranchRequestCard({
   vendorProfileId: string;
 }) {
   const toast = useToast();
-  const router = useRouter();
   const { confirm, dialog } = useConfirm();
   const [sending, startSend] = useTransition();
   const [deleting, startDelete] = useTransition();
@@ -299,7 +297,6 @@ function BranchRequestCard({
         return;
       }
       toast.success(`${branch.branch_label} is sent to Setnayan.`);
-      router.refresh();
     });
 
   const remove = async () => {
@@ -317,7 +314,6 @@ function BranchRequestCard({
         return;
       }
       toast.success('Request deleted.');
-      router.refresh();
     });
   };
 
@@ -351,7 +347,8 @@ function BranchRequestCard({
           payload={papers}
           vendorProfileId={vendorProfileId}
           isVerified={false}
-          onSaved={() => router.refresh()}
+          // Every branch-mode save is `branchRequest`, which revalidates: its answer already carries the redraw.
+          onSaved={() => undefined}
           branch={{ branchId: branch.branch_id }}
         />
       ) : null}

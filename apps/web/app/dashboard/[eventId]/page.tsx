@@ -101,6 +101,7 @@ import { planNextYearEvent } from '@/app/dashboard/(account)/create-event/action
 import { withPickedDate } from '@/lib/event-anchor';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
 import { GiftMoments } from '@/app/_components/gift-moment/gift-moments';
+import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 
 export const dynamic = 'force-dynamic';
 
@@ -871,6 +872,8 @@ export default async function EventHomePage({
        line, the Budget tile and payment rows carry `data-money` and every peso
        figure is masked (lib/last-seen). A refused guest read is not kept. */
     <LastSeenCapture page="home" fresh={guestsMeasured}>
+      {/* 👣 First-run step record (lib/first-run-steps.ts): once Home has drawn, a fire-and-forget beacon. */}
+      <FirstRunStepSeen step="event_home_seen" eventId={eventId} eventType={(event.event_type as string | null) ?? null} />
       {/* 🧭 The event menu's first-visit tour (Stage D, owner 2026-09-29) —
           the five places, once, on Home; waits for the couple welcome. */}
       <MiniTour tourKey="customer_event_menu_v1" storeShell={storeShell} after="couple_welcome_v1" />

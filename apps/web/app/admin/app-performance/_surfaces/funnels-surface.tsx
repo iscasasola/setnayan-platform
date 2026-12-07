@@ -51,6 +51,7 @@ import { formatCount } from '@/lib/format-number';
 import { InfoTip } from '@/app/_components/info-tip';
 import { Sec } from '../_components/insights-parts';
 import { InsightsParamPick } from '../_components/insights-param-pick';
+import { readFirstRunFunnel } from '@/lib/admin/first-run';
 
 type RangeKey = 'week' | 'month' | 'quarter';
 
@@ -137,6 +138,7 @@ export async function FunnelsSurface({ searchParams }: Props) {
     vendorSignupsRes,
     vendorProfileCompleteRes,
     vendorFirstBookingRes,
+    firstRunRes,
   ] = await Promise.all([
     admin
       .from('users')
@@ -171,6 +173,8 @@ export async function FunnelsSurface({ searchParams }: Props) {
       .from('chat_threads')
       .select('vendor_profile_id')
       .gte('created_at', sinceIso),
+    // 👣 Funnel 0 — a new host's first run, screen by screen (owner 7 Dec 2026; lib/first-run-steps.ts).
+    readFirstRunFunnel(admin, days),
   ]);
 
   // The distinct-vendor count is a LIST read, not a count read — so it is
@@ -184,6 +188,14 @@ export async function FunnelsSurface({ searchParams }: Props) {
   };
 
   const funnels: Funnel[] = [
+    {
+      key: 'first_run',
+      title: 'First run (new hosts)',
+      blurb:
+        'Host accounts that signed up in this range, and how many reached each first-run screen. Test and internal accounts are left out.',
+      steps: firstRunRes.ok ? firstRunRes.rows.map((r) => ({ label: r.label, count: r.accounts })) : null,
+      error: firstRunRes.ok ? null : firstRunRes.error,
+    },
     funnelFrom(
       {
         key: 'customer',

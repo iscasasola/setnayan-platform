@@ -3233,9 +3233,16 @@ export type OracleZone = {
    *  inside its box (radius half the shorter side), never the box's corners. */
   round?: boolean;
   /** 🪑 The clear space a TABLE keeps from this part, in px. Absent = the walkway between tables (`OracleParams.gapPx`).
-   *  Owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"* — the editor stamps every room part with it. */
+   *  Owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"* — the editor's drop check and Auto arrange
+   *  (`solveAutoLayout`) stamp every room part with it (`PART_TABLE_GAP_M`). */
   gapPx?: number;
 };
+
+/** 🪑 The clear space between a table and a ROOM PART (stage, dance floor, cocktail area, booths, sized signs and speakers,
+ *  standing tables, tunnels), in metres — owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"*. Two parts,
+ *  and a part and a wall, keep none: *"for room, no gaps are needed from wall and other room"*. ONE number for the hand
+ *  drop (the editor's `zonesFor`) and Auto arrange (`solveAutoLayout`); the Room size sheet re-exports it. */
+export const PART_TABLE_GAP_M = 0.05;
 
 // The stage platform expressed as a sweetheart-exempt no-go zone, in the world
 // px of the caller's rect. Shared by BOTH projections (2D `zonesFor`, 3D
@@ -4260,8 +4267,9 @@ export type SolveLayoutInput = {
   // inflation. When absent (free board) the solver falls back to % gaps.
   aisleM?: number;
   pxPerMeter?: number;
-  // Extra world-px no-go zones (booths). Centre-anchored.
-  booths?: Array<{ x: number; y: number; w: number; h: number }>;
+  // Extra world-px no-go zones: booths, and sized signs and speakers. Centre-anchored, each at ITS size (a Round booth
+  // is a circle as wide as its footprint) — what the editor's hand drop checks (`zonesFor`).
+  booths?: Array<{ x: number; y: number; w: number; h: number; round?: boolean }>;
   // Reserve a centre processional/service lane when a stage exists.
   reserveCentreAisle?: boolean;
   /**
@@ -4278,9 +4286,6 @@ export type SolveLayoutInput = {
 export type SolveLayoutResult = {
   placed: Record<string, { x: number; y: number }>;
   unplaced: string[];
-  // How many MORE tables would fit if the walkway dropped to the 0.6 m floor —
-  // powers the honest overflow banner's "at 0.6 m it fits N" suggestion.
-  altPlacedAtFloor: number;
 };
 
 // A rigid super-element: a link group collapsed to one compound footprint that
@@ -4332,7 +4337,7 @@ function unitFor(
 }
 
 export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
-  const empty: SolveLayoutResult = { placed: {}, unplaced: [], altPlacedAtFloor: 0 };
+  const empty: SolveLayoutResult = { placed: {}, unplaced: [] };
   const { tables, floorPlan: fp, rect, footprintOf } = input;
   if (tables.length === 0 || rect.width <= 0 || rect.height <= 0) return empty;
 
@@ -4373,7 +4378,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
   // A unit is fixed when every member is kept AND already has a spot.
   const fixedUnit = (unit: SolveUnit) => unit.members.every((m) => input.keepPlaced?.has(m.table_id) && posOf(m) !== null);
 
-  // Solve for a given metric walkway; returns placed count + placements.
+  // Solve at the metric walkway (null = the free board); returns the placements and the Unplaced tray.
   const solveAt = (aisleM: number | null): { placed: Record<string, { x: number; y: number }>; unplaced: string[] } => {
     // 🪑 A slot sits a hair (1 mm) past the walkway. Spacing two tables EXACTLY one walkway apart lands on the oracle's
     // `dist < sum` edge, and float error (~1e-14 px) reads it as "tight": every row then nudged its second table a
@@ -4485,10 +4490,15 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       return { lo, hi };
     };
 
-    // No-go zones (world px) for the verified pass: dance, cocktail, booths,
-    // optional centre aisle. Inflated by aisle/2 already handled by gapPx in
-    // checkPlacement — here they are the raw rects.
+    // No-go zones (world px) for the verified pass: the room's parts and the optional centre aisle, as raw rects;
+    // `checkPlacement` keeps the gap around each.
     const zones: OracleZone[] = [];
+    // 🪑 A table keeps 0.05 m from a ROOM PART, as a hand drop does (`zonesFor` stamps the same `PART_TABLE_GAP_M`), not
+    // the walkway between tables: with the walkway at 0.9 m, Auto arrange kept 0.9 m from the stage, the dance floor and
+    // every booth and said tables "couldn't fit" where the couple could drop them by hand. A free board has no metres and
+    // keeps its own gap.
+    const partGapPx = ppm && aisleM != null ? PART_TABLE_GAP_M * ppm : null;
+    const part = (z: OracleZone): OracleZone => (partGapPx === null ? z : { ...z, gapPx: partGapPx });
     const toPxRect = (cx: number, cy: number, w: number, h: number): OracleZone => ({
       id: `z${zones.length}`,
       x: (cx / 100) * rect.width,
@@ -4496,20 +4506,20 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       w: (w / 100) * rect.width,
       h: (h / 100) * rect.height,
     });
-    if (fp.dance_enabled) zones.push({ ...toPxRect(fp.dance_x, fp.dance_y, fp.dance_w, fp.dance_h), ...(fp.dance_shape === 'round' ? { round: true } : {}) });
-    if (fp.cocktail_enabled) zones.push(toPxRect(fp.cocktail_x, fp.cocktail_y, fp.cocktail_w, fp.cocktail_h));
+    if (fp.dance_enabled) zones.push(part({ ...toPxRect(fp.dance_x, fp.dance_y, fp.dance_w, fp.dance_h), ...(fp.dance_shape === 'round' ? { round: true } : {}) }));
+    if (fp.cocktail_enabled) zones.push(part(toPxRect(fp.cocktail_x, fp.cocktail_y, fp.cocktail_w, fp.cocktail_h)));
     // The stage is a conditional obstacle (sweetheart-exempt): Auto Arrange keeps
     // its non-sweetheart rows off the platform, but the couple's sweetheart table
     // may be seeded on it. Same shared rule as drag/rotate (owner 2026-07-16).
     // Sized room only (ppm present) — the free board is place-anywhere.
-    if (ppm) zones.push(stageZone(fp, rect));
-    for (const b of input.booths ?? []) zones.push({ id: `b${zones.length}`, x: b.x, y: b.y, w: b.w, h: b.h });
+    if (ppm) zones.push(part(stageZone(fp, rect)));
+    for (const b of input.booths ?? []) zones.push(part({ id: `b${zones.length}`, x: b.x, y: b.y, w: b.w, h: b.h, ...(b.round ? { round: true } : {}) }));
     // 🏛 The six venue parts (5 Dec): standing tables, tunnels and the floor in front of every Main door of the hall
     // are kept clear; the truss hangs overhead and never is (`venuePartZonesPct`, the ONE list the 2D drop check uses).
     // Sized room only (like the stage): the free board is place-anywhere.
     if (ppm && fp.venue_width_m && fp.venue_length_m) {
       for (const z of venuePartZonesPct({ ...fp, entrance_kind: fp.entrance_kind ?? 'door', entrance_depth_m: fp.entrance_depth_m ?? 3 })) {
-        zones.push({ ...toPxRect(z.x, z.y, z.w, z.h), ...(z.round ? { round: true } : {}) });
+        zones.push(part({ ...toPxRect(z.x, z.y, z.w, z.h), ...(z.round ? { round: true } : {}) }));
       }
     }
     // Centre aisle: reserved lane, width max(aisle, 1.5 m), stage→back wall.
@@ -4601,6 +4611,10 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
     // The row's breadth axis, edge to edge (percent): where the outermost tables' chairs may reach.
     const pctB = (px: number) => (u.x === 0 ? pctW(px) : pctH(px));
     const pctD = (px: number) => (u.x === 0 ? pctH(px) : pctW(px));
+    // 🪑 The clear space before a row (percent of depth). The first row stands the PART gap from the stage's front, as a
+    // hand drop may (the stage is a room part: 0.05 m); every later row keeps the walkway plus the service allowance from
+    // the row before it. It used to keep that too from the stage: 1.2 m at a 0.9 m walkway, where a hand drop needs 0.05 m.
+    let rowLead = partGapPx === null ? slotGapPct.gh : pctD(partGapPx + fitSlackPx);
     const edgeLo = metricRoom ? pctB(wallPx) : LO;
     const edgeHi = metricRoom ? 100 - pctB(wallPx) : HI;
     // Room for n slots = n × (table + walkway) − the walkway after the last one (the free board keeps its old sum).
@@ -4673,7 +4687,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
         used += w;
         rowDepth = Math.max(rowDepth, depthOf(unit));
       }
-      const depth = rowStart + rowSign * (slotGapPct.gh + rowDepth / 2);
+      const depth = rowStart + rowSign * (rowLead + rowDepth / 2);
       const depthLo = metricRoom ? pctD(wallPx) + rowDepth / 2 : LO;
       const depthHi = metricRoom ? 100 - pctD(wallPx) - rowDepth / 2 : HI;
       const depthClamped = Math.max(depthLo, Math.min(depthHi, depth));
@@ -4737,6 +4751,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
         if (!done) missed.push(unit);
       }
       rowStart = depthClamped + rowSign * (rowDepth / 2);
+      rowLead = slotGapPct.gh; // every later row stands behind a row of tables, not the stage
       // A unit that missed this row waits for the next one while some spot further back is still free for it (guard 2,
       // asked once the whole row is down). At the far wall there is no next row: everything still waiting goes to the
       // tray below.
@@ -4755,15 +4770,10 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
     return { placed, unplaced };
   };
 
-  const primary = solveAt(ppm ? (input.aisleM ?? 0.9) : null);
-  // Cheap second pass at the 0.6 m floor to power the honest "at Tight it fits
-  // N" banner (only meaningful in a metric room with overflow).
-  let altPlacedAtFloor = Object.keys(primary.placed).length;
-  if (ppm && primary.unplaced.length > 0) {
-    const floor = solveAt(0.6);
-    altPlacedAtFloor = Object.keys(floor.placed).length;
-  }
-  return { placed: primary.placed, unplaced: primary.unplaced, altPlacedAtFloor };
+  // 🪑 ONE solve. A second full solve at a 0.6 m "floor" used to run on every overflow to count what would fit there
+  // (`altPlacedAtFloor`). Nothing ever read it, and since the walkway opens at 0.1 m (6 Dec) that floor is WIDER than
+  // the walkway being solved, so the count was meaningless as well as wasted.
+  return solveAt(ppm ? (input.aisleM ?? 0.9) : null);
 }
 
 /**

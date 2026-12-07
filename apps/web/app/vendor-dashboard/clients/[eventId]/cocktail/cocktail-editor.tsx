@@ -122,8 +122,8 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
   const doors = useMemo(() => cocktailDoorsOf(data.doors, data.venue, data.cocktail), [data.doors, data.venue, data.cocktail]);
   const pieces = useMemo(() => cocktailPiecesOf(data.standing, data.venue), [data.standing, data.venue]);
   const frame = useMemo(
-    () => cocktailFrameOf({ venue: data.venue, cocktail: data.cocktail, points: [...data.signs, ...pieces] }),
-    [data.venue, data.cocktail, data.signs, pieces],
+    () => cocktailFrameOf({ venue: data.venue, cocktail: data.cocktail, points: [...data.signs, ...pieces, ...data.booths] }),
+    [data.venue, data.cocktail, data.signs, data.booths, pieces],
   );
   const L = (x: number) => frameLeft(frame, x);
   const T = (y: number) => frameTop(frame, y);

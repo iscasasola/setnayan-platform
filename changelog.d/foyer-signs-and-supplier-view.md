@@ -18,7 +18,8 @@ the supplier's cocktail editor could not show that foyer at all, while still let
   there: the doors (on the foyer's walls, and the hall's doors on the wall it shares with the foyer, whose mouths a booth
   must keep clear), the standing tables, coffee tables and chairs at their own sizes, and each booth's shape and size.
   `get_vendor_cocktail_editor` now sends `doors`, `standing` and each booth's `shape`/`width_m`/`length_m`. Its fee
-  guard is kept as it was.
+  guard is kept as it was. The canvas also grows to hold every booth, so a booth left outside a foyer the couple later
+  made smaller is still drawn, and its supplier can drag it back in.
 - 🔒 **The supplier cannot move the room.** The room drag and the resize grip are gone, and a tap on the room's name posts
   nothing. That tap used to call `vendor_set_cocktail_area`, whose 96 % width clamp shrank a full-width foyer from 100 %
   to 96 %. The `setCocktailArea` server action is no longer exported (one route fewer), and the database refuses the RPC

@@ -270,7 +270,7 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
     ),
   },
   cocktail: { label: 'Cocktail area · arranging the room', draw: () => <CocktailBody eventId={EV} eventName={NAME} plan={COCKTAIL} /> },
-  'cocktail-foyer': { label: 'Cocktail area · a foyer below the hall (locked room)', draw: () => <CocktailBody eventId={EV} eventName={NAME} plan={COCKTAIL_FOYER} /> },
+  'cocktail-foyer': { label: 'Cocktail area · a foyer below the hall (the venue’s room)', draw: () => <CocktailBody eventId={EV} eventName={NAME} plan={COCKTAIL_FOYER} /> },
   'cocktail-booth': {
     label: 'Cocktail area · your booth only',
     draw: () => <CocktailBody eventId={EV} eventName={NAME} plan={{ ...COCKTAIL, can_arrange: false } as CocktailEditorData} />,

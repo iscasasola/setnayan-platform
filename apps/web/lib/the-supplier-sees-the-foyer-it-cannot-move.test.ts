@@ -85,6 +85,11 @@ test('1 · a sign or a standing piece placed outside both rooms is never clipped
   const f = cocktailFrameOf({ venue: VENUE, cocktail: FOYER, points: [{ x: -10, y: 50 }, { x: 50, y: 170 }, { x: null, y: null }] });
   near(f.minX, -10);
   near(f.maxY, 170);
+  // A booth left below a foyer the couple then made shallower (8 m → 6 m) still lands on the canvas.
+  const shallow = { ...FOYER, y: 100 + (3 / 18) * 100, h: (6 / 18) * 100 };
+  const g = cocktailFrameOf({ venue: VENUE, cocktail: shallow, points: [{ x: 50, y: 142 }] });
+  const top = frameTop(g, 142);
+  assert.ok(top >= 0 && top <= 100, `a booth at y 142 below a 6 m foyer is drawn at ${top} % — off the canvas`);
 });
 
 test('2 · a drag on the canvas moves the same distance on the plan, and a sign stays on the drawn plan', () => {
@@ -166,6 +171,9 @@ test('4 · the supplier\'s editor holds no room drag, no resize grip, and posts 
   assert.doesNotMatch(label, /onPointerDown|cursor-grab/, 'a press on the room\'s name does something again');
   // The canvas is framed on the hall and the room, and a dragged sign keeps to the drawn plan.
   assert.match(editor, /style=\{\{ aspectRatio: `\$\{frame\.aspect\}` \}\}/, 'the canvas is the hall alone again');
+  // A booth left outside the room (the couple made the foyer smaller after it was placed) still lands on the canvas,
+  // so its supplier can see it and drag it back in.
+  assert.match(editor, /cocktailFrameOf\(\{[^}]*points: \[[^\]]*\.\.\.data\.booths[^\]]*\]/, 'a booth outside the room is clipped again');
   assert.match(editor, /signInFrame\(frame, d\.ox \+ dx, d\.oy \+ dy\)/);
   assert.doesNotMatch(editor, /clamp\(d\.o[xy] \+ d[xy], 0, 100\)/, 'a dragged sign is held to the hall again');
 

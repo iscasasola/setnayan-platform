@@ -40,6 +40,7 @@ The owner answered in this session, on the question cards. **Every answer is the
 - 13: the control-room demo moves before `/panood` forwards.
 - 14 and 15: no forward before the sample event is updated and switched on. 15 is last.
 - 19: Fabric types and Makers join the main admin menu before the Studio rail goes.
+- 20: an action loses its "Are you sure?" only after a builder proves it can be undone. **Payout hold and release are checked first**; if a released payout cannot be pulled back, it keeps its confirm.
 - 29: waits for the guided first login (#8863) to land.
 - 31: a switch that is off is brought to the owner. It is never switched on or deleted silently.
 
@@ -57,6 +58,22 @@ The owner answered in this session, on the question cards. **Every answer is the
 | 8 | The Invitation page says Logo and Event Hub, not "Your monogram" and "Your invitation site" | "Yes, change the words" |
 
 **Still the owner's, and not answered by this:** the walk of the two held previews (#8833, then #8843) · each Fable drawing as it arrives · the list of switched-off features that question 31 produces · the rest of the 6 Dec batch approvals in the draft's § 8.6, which only these eight lines of were re-asked.
+
+**The risks, told to the owner the same day** (he asked: *"what are the risks of all you recommended?"* and *"will it be true to all our plans?"*)
+
+| Risk | Where | What holds it |
+|---|---|---|
+| The answers were given by group, as on 6 Dec | all 34 | Nothing here is final at the yes: every removal has a backup tag and a 301, and every visible change comes back as a drawing. |
+| A rewrite, not a look change. It bends "improve, never recode" | 29 (one start flow), 30 (one chat), 32 (one sign-in door) | Drawing first, built last. The owner can still say no at the drawing. These three carry bookings, payments in chat, and sign-in. |
+| A merge drops a field or an option | 3, 4, 8, 9, 17 | The page that goes forwards only after a parity list is shown in the hand-over and checked by a second session. |
+| A printed or emailed link stops landing | 10, 26, and every forward | The one redirect list with its guards; each rename is tested from the old address before release. Print cannot be fixed afterwards. |
+| Search ranking dips for weeks | 12, 13 | A 301 per page, unique content moved first, Search Console watched. The dip is real but these pages compete with their own twins today. |
+| An accidental tap acts at once | 20 | Only proven-undoable actions lose their confirm (condition above). |
+| The panels misbehave on a real phone or in dark mode | 1, 7 | Held until the owner's walk. Known: a panel turns light for a person in dark mode. |
+| A switch is flipped by mistake | 31 | Read-only in production; the off ones go to the owner as a list. |
+| Three weeks of builders with no new feature, colliding with the lanes in flight | Phases 5–8 | The master plan's order stands: this starts after the builds in flight, the admin fix and the documentation step. Only the two held previews and Fable's drawings move now. |
+
+**Is it true to the plans?** Yes on the North Star (no feature, table or reader is removed; a guest still never logs in; a host still starts with no account), on the area order, on "every removal: list → approve → tag → remove → 301", and on Fable draws and Opus builds. **Two places it is not fully true:** questions 29, 30 and 32 are rewrites of working code, and this plan swaps the master plan's Phase 6 and Phase 7. **What it does not do:** it adds no feature and brings no new guest or sale by itself. It makes what exists simpler to use and cheaper to change.
 
 **For the controller.** These are owner rulings, so they need a row in the specs corpus `DECISION_LOG.md` before any build starts from them. This session did not write to the corpus. A row can cite this section and PR #8867. The approved target is the right-hand column of the table in § 1: **309 keep · 176 forward · 21 merge · 0 delete.**
 

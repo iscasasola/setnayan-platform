@@ -69,9 +69,11 @@ export async function GET(req: Request, { params }: Params) {
   let blocks = (data ?? []) as (TimelineIcsBlock & { block_type: string })[];
 
   if (new URL(req.url).searchParams.get('mine') === '1' && blocks.length > 0) {
-    const { data: brief } = await supabase.rpc('get_vendor_event_brief', {
+    // Refused, the lens is skipped and the WHOLE timeline is written — more than "mine", never less (no item dropped).
+    const { data: brief, error: briefError } = await supabase.rpc('get_vendor_event_brief', {
       p_event_id: eventId,
     });
+    if (briefError) console.error('[calendar.ics] brief refused; writing the whole timeline:', briefError.message);
     const categories = ((brief as { booked_categories?: string[] } | null)?.booked_categories ??
       []) as string[];
     if (categories.length > 0) {

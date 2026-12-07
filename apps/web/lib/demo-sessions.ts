@@ -153,8 +153,12 @@ export async function markDemoSessionJoined(sessionId: string, role: DemoRole): 
   }
 }
 
-/** The owner-locked shots-per-session cap, enforced server-side across BOTH phones. */
-export const DEMO_SHOT_CAP = 3;
+/**
+ * The demo's credits — one per photo, shared by BOTH phones and enforced here, server-side (owner 2026-12-06: "the papic
+ * demo will give you 5 credits to test it out"; and "1. shared"). Was 3 (owner 2026-07-03). The one source: the phone
+ * page hands it down (`shotCap`), the big screen reads `remaining` from each relayed photo.
+ */
+export const DEMO_SHOT_CAP = 5;
 
 export type DemoShotResult =
   | { ok: true; shotNumber: number; remaining: number }

@@ -77,6 +77,8 @@ function writes(src: string): string[] {
  * the notice memory's. (Measured 14 Nov 2026 on the one-notice-system branch.)
  */
 const STORES_THAT_ARE_NOT_NOTICES: Record<string, string> = {
+  'app/papic/guest/_components/papic-guest-capture.tsx':
+    'the camera\'s first-open coach line under the shutter (approved prototype 2026-12-05) — shown once per device for 6 s and gone on its own; nothing closes it, so it is not a notice',
   'app/vendor-dashboard/_components/badge-earned-line.tsx':
     'the badge line\'s "which rungs were announced" list, written on Got it beside the notice memory (foundation PR) — it decides WHICH rung is news, not whether the line is closed',
   'app/vendor-dashboard/messages/[threadId]/_components/vendor-payment-live.tsx':

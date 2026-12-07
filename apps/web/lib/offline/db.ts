@@ -29,9 +29,11 @@ import {
 const DB_NAME = 'setnayan_offline';
 // 2 (EV3, 2026-10-28): the `checkin_queue` store joins. The upgrade below only CREATES a store that is missing, so a
 // phone on version 1 keeps every queued item it holds.
-// 3 (supplier offline, 2026-11-24): the `supplier_queue` store and the `supplier_keys` store join — the same rule:
-// only what is missing is created, nothing a phone holds is touched.
-const DB_VERSION = 3;
+// 3 (2026-12-07): the `supplier_scan_queue` store joins (the supplier's claim scanner) — the same rule. LIVE (#8839):
+// phones already hold version 3 WITHOUT the supplier offline stores below, so those take version 4.
+// 4 (supplier offline, 2026-11-24 · #8765): the `supplier_queue`, `supplier_keys` and `supplier_outcomes` stores join —
+// the same rule: only what is missing is created, nothing a phone holds is touched.
+const DB_VERSION = 4;
 
 /**
  * 🔳 The phone's QR signing key (the supplier offline engine, owner 2026-11-24, DECISION_LOG 7d618cb3 — no stock): NOT a

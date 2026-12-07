@@ -37,6 +37,13 @@ import { syncOne as syncOnePatiktok } from './service-handlers/patiktok-handler'
 import { syncOne as syncOneCameraBridge } from './service-handlers/camera-bridge-handler';
 import { syncOne as syncOneLiveWall } from './service-handlers/live-wall-handler';
 import { syncOne as syncOneCheckin, noteGaveUp as checkinGaveUp } from './service-handlers/checkin-handler';
+// 🎟 The supplier scanner's handler loads on use: the daemon is mounted on every page (the Maker's first load is budgeted,
+// `scripts/check-maker-js-budget.mjs`), and only a supplier's Scanner ever fills this queue.
+const supplierScanHandler = () => import('./service-handlers/supplier-scan-handler');
+const syncOneSupplierScan = async (item: OfflineItem): Promise<SyncResult> => (await supplierScanHandler()).syncOne(item);
+const supplierScanGaveUp = (item: OfflineItem): void => {
+  void supplierScanHandler().then((h) => h.noteGaveUp(item));
+};
 import { ownedByPageUploader } from '../papic-upload/ownership';
 import {
   SERVICE_CODES,
@@ -76,6 +83,7 @@ const HANDLERS: Record<ServiceCode, (item: OfflineItem) => Promise<SyncResult>> 
   camera_bridge: syncOneCameraBridge,
   live_wall: syncOneLiveWall,
   checkin: syncOneCheckin,
+  supplier_scan: syncOneSupplierScan,
   // 📶 The supplier dashboard offline (owner 2026-11-24) — one queue on this same bus.
   supplier: syncOneSupplier,
 };
@@ -86,6 +94,7 @@ const HANDLERS: Record<ServiceCode, (item: OfflineItem) => Promise<SyncResult>> 
  */
 const ON_EVICT: Partial<Record<ServiceCode, (item: OfflineItem) => void>> = {
   checkin: checkinGaveUp,
+  supplier_scan: supplierScanGaveUp,
   // 📶 A supplier action given up on is kept as an answer the person sees — never dropped silently.
   supplier: supplierGaveUp,
 };

@@ -64,7 +64,7 @@ import { runSocialFlush } from '@/lib/social/flush';
 
 // GEO Phase G2 (2026-05-28) — brand-first title + value-prop description.
 // Carried forward so AI answer engines + SERP cards keep extracting the same
-// brand + price + 0% commission signals.
+// brand + price signals (no commission line: owner 6 Dec 2026).
 //
 // 🔑 WIDENED 2026-08-31 — THE FRONT DOOR SOLD ONE EVENT TYPE OUT OF SEVENTEEN.
 // `event_type_vocab` in production carries seventeen rows and every one of them

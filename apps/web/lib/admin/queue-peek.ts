@@ -25,6 +25,7 @@ import {
   tierWords,
   type RequestCard,
 } from '@/lib/admin/request-card';
+import { routes } from '@/lib/routes';
 
 /**
  * QUEUE PEEK — the actual items behind a work-list row, so an admin can see and
@@ -831,7 +832,7 @@ async function correctionCard(
           },
     ],
     shopHref: shopHref(shop),
-    recordHref: '/admin/corrections',
+    recordHref: routes.admin.corrections(),
     act: {
       kind: 'correction',
       id: row.id,
@@ -938,7 +939,7 @@ async function verifyCard(
     quote: null,
     show: [{ kind: 'papers', papers }],
     shopHref: shopHref(shop),
-    recordHref: '/admin/verify',
+    recordHref: routes.admin.verify(),
     act: row.docs_complete
       ? {
           kind: 'verify',
@@ -975,7 +976,7 @@ function approvalCard(
     quote: row.rationale?.trim() || null,
     show: [],
     shopHref: null,
-    recordHref: '/admin/approvals',
+    recordHref: routes.admin.approvals(),
     act: mine
       ? undefined
       : {
@@ -1037,7 +1038,7 @@ function reviewCard(
     quote: row.appeal_reason?.trim() || null,
     show: [{ kind: 'review', stars, body, why: because ? `It looks ${because}.` : 'Held by the self-review check.' }],
     shopHref: shopHref(shop),
-    recordHref: '/admin/reviews',
+    recordHref: routes.admin.reviews(),
     act:
       refused || hard
         ? undefined
@@ -1098,7 +1099,7 @@ function subscriptionCard(
     quote: null,
     show: [{ kind: 'facts', rows: facts }],
     shopHref: shopHref(shop),
-    recordHref: '/admin/subscriptions',
+    recordHref: routes.admin.subscriptions(),
     act: hasProof
       ? {
           kind: 'subscription',
@@ -1154,7 +1155,7 @@ async function paymentOptionCard(
       ...(qr ? [{ kind: 'images' as const, before: null, after: qr, beforeAlt: '', afterAlt: `${name}’s payment QR` }] : []),
     ],
     shopHref: shopHref(shop),
-    recordHref: '/admin/payment-options',
+    recordHref: routes.admin.paymentOptions(),
     act: {
       kind: 'payment-option',
       id: row.payment_method_id,
@@ -1189,7 +1190,7 @@ function helpCard(row: HelpRow, shops: Map<string, ShopLite>): RequestCard {
     quote: row.body?.trim() ? row.body.trim().slice(0, 600) : null,
     show: [],
     shopHref: shopHref(shop),
-    recordHref: '/admin/help',
+    recordHref: routes.admin.help(),
     act: {
       kind: 'help',
       id: row.message_id,
@@ -1227,7 +1228,7 @@ function chatFlagCard(row: ChatFlagRow, shops: Map<string, ShopLite>): RequestCa
     // ⚠ The message itself is deliberately not shown (the page's kept promise — see the peek above).
     show: [{ kind: 'facts', rows: [{ label: 'Matches', value: `${n} ${n === 1 ? 'match' : 'matches'} — the message itself stays private` }] }],
     shopHref: shopHref(shop),
-    recordHref: '/admin/chat-flags',
+    recordHref: routes.admin.chatFlags(),
     act: {
       kind: 'chat-flag',
       id: row.flag_id,
@@ -1260,7 +1261,7 @@ function payoutCard(row: PayoutRow, shops: Map<string, ShopLite>): RequestCard {
     quote: null,
     show: [{ kind: 'facts', rows: [{ label: 'Amount', value: amount }, { label: 'Stage', value: row.stage === 'final' ? 'Last payment' : row.stage ? 'First payment' : 'Payment' }] }],
     shopHref: shopHref(shop),
-    recordHref: '/admin/payouts',
+    recordHref: routes.admin.payouts(),
     act: {
       kind: 'payout',
       id: row.payout_id,

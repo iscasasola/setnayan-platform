@@ -208,7 +208,7 @@ test('after Lock, the couple has a next step on the Vendors page', () => {
   assert.match(team, /next: 'make your first payment', action: \{ kind: 'pay', label: 'Pay', href \}/);
   const list = read('./my-list.ts');
   assert.match(list, /toPay: 'Pay the reservation fee'/);
-  assert.match(list, /if \(state === 'to_pay' && args\.payHref\) return args\.payHref;/);
+  assert.match(list, /if \(state === 'to_pay'\) return args\.payHref \?\? routes\.dashboard\.vendors\.workspace\(eventId, v\.vendorId\);/);
   const page = read(VENDORS_PAGE);
   assert.match(page, /teamRowList\.flatMap\(\(r\) => \(r\.action\?\.kind === 'pay' \? \[\[r\.vendorId, r\.action\.href\]/, 'My list’s Pay is its own derivation');
   assert.match(page, /depositStep: depositStepByVendorId\.get\(row\.vendor_id\) \?\? null/, 'the page never passes the deposit step');

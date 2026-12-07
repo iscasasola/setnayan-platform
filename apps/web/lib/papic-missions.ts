@@ -52,7 +52,105 @@ export type GuestMissionRow = {
   capture_kind: CaptureKind | null;
   library_id: number | null;
   board_slot: number | null;
+  // v7 (2026-12-05, the tile board): the short TITLE on the board tile (the couple's own, else the library's;
+  // null = derive it — `challengeTitle`), and the clip LENGTH a live challenge locks the camera to (5 or 10; null =
+  // a photo, or a clip whose length was never set — `challengeNeed` falls back to the 10-second cap). Optional on
+  // the type because an older reader (pre-v7) does not send them.
+  title?: string | null;
+  clip_seconds?: number | null;
 };
+
+// ---------------------------------------------------------------------------
+// 🏆 THE TILE BOARD (owner 2026-12-05, approved prototype `papic_challenges_fun_2026-12-05_fable.html` v10):
+// each challenge is a tile with a SHORT title and a "need" chip (Photo · 5s clip · 10s clip · Booth); the full
+// prompt shows only on the camera's live banner; a live challenge LOCKS the camera to its format and length.
+// ---------------------------------------------------------------------------
+
+/** A couple-written challenge: the title (the tile) and the challenge itself (the camera banner). */
+export const CHALLENGE_TITLE_MAX = 30;
+export const CHALLENGE_PROMPT_MAX = 90;
+/** The clip lengths a challenge may ask for — the same set the DB CHECKs hold. */
+export const CHALLENGE_CLIP_SECONDS = [5, 10] as const;
+export type ChallengeClipSeconds = (typeof CHALLENGE_CLIP_SECONDS)[number];
+/** A clip challenge whose length was never set records to the camera's own cap — the 10-second clip (owner 2026-07-22). */
+export const CHALLENGE_CLIP_FALLBACK_SECONDS: ChallengeClipSeconds = 10;
+
+/** What a challenge asks the camera for. */
+export type ChallengeNeed = { kind: 'photo' } | { kind: 'clip'; seconds: ChallengeClipSeconds };
+
+export function challengeNeed(
+  m: Pick<GuestMissionRow, 'capture_kind' | 'mission_type'> & { clip_seconds?: number | null },
+): ChallengeNeed {
+  // papic_missions' CHECK allows photo, clip and the retired greeting kind (a clip too, 21 Aug), so any kind that is
+  // not a photo is a clip; an old row with no kind is a clip only if it is a greeting.
+  const kind = m.capture_kind as string | null;
+  const clip = kind != null ? kind !== 'photo' : m.mission_type === 'video_greeting';
+  if (!clip) return { kind: 'photo' };
+  const s = m.clip_seconds;
+  return { kind: 'clip', seconds: s === 5 || s === 10 ? s : CHALLENGE_CLIP_FALLBACK_SECONDS };
+}
+
+/** The chip on the camera: "Photo" · "5s clip". */
+export function needWords(n: ChallengeNeed): string {
+  return n.kind === 'clip' ? `${n.seconds}s clip` : 'Photo';
+}
+
+/** A booth mission's tile title (mirrors the prototype): "Booth: Santuario de San Vicente…" — the first name of a pair. */
+export function boothTitle(vendorName: string): string {
+  return `Booth: ${vendorName.split(/\s+(?:&|and)\s+/)[0] ?? vendorName}`;
+}
+
+/** Cut to `max` characters on a word, with an ellipsis — only for a title the row never had. */
+function shortTitle(text: string, max = CHALLENGE_TITLE_MAX): string {
+  const first = text.split(/(?<=[.!?])\s/)[0]?.replace(/[.!?]+$/, '').trim() ?? '';
+  if (first.length <= max) return first;
+  const cut = first.slice(0, max - 1);
+  const word = cut.lastIndexOf(' ');
+  return `${(word > 12 ? cut.slice(0, word) : cut).trimEnd()}…`;
+}
+
+/**
+ * 📚 THE ROW'S OWN, ELSE THE LIBRARY'S — the one rule for a challenge's title and clip length, the same order the
+ * `papic_guest_missions` v7 reader uses in SQL (`COALESCE(NULLIF(btrim(m.title), ''), l.title)` ·
+ * `COALESCE(m.clip_seconds, l.clip_seconds)`). Every direct read of `papic_missions` that shows a tile (the seat
+ * camera without a guest, the host's slots) selects `MISSION_LIBRARY_EMBED` and folds it with this, so a library
+ * pick reads the same title and length on every screen. 🔒 lib/papic-challenge-names-agree.test.ts
+ */
+export const MISSION_LIBRARY_EMBED = 'papic_challenge_library(title, clip_seconds)';
+
+type LibraryEmbed = { title: string | null; clip_seconds: number | null } | null;
+
+export function ownThenLibrary<
+  T extends { title?: string | null; clip_seconds?: number | null; papic_challenge_library?: LibraryEmbed | LibraryEmbed[] },
+>(row: T): Omit<T, 'papic_challenge_library'> & { title: string | null; clip_seconds: number | null } {
+  const { papic_challenge_library: embed, ...rest } = row;
+  const lib = Array.isArray(embed) ? (embed[0] ?? null) : (embed ?? null);
+  const own = row.title?.trim();
+  return { ...rest, title: own ? own : (lib?.title ?? null), clip_seconds: row.clip_seconds ?? lib?.clip_seconds ?? null };
+}
+
+/**
+ * The tile's title: the row's own (a couple's, or the library's through the v7 reader), else a booth's
+ * "Booth: <supplier>", else the prompt's first sentence, shortened — an older free-text challenge has no title,
+ * and a tile never goes blank.
+ */
+export function challengeTitle(
+  m: Pick<GuestMissionRow, 'prompt' | 'mission_type' | 'vendor_name'> & { title?: string | null },
+): string {
+  const own = m.title?.trim();
+  if (own) return own;
+  if (m.mission_type === 'vendor_booth' && m.vendor_name) return boothTitle(m.vendor_name);
+  return shortTitle(m.prompt);
+}
+
+/** The board's one word on progress (prototype): pick your first · keep going · over halfway · almost there · all done. */
+export function boardPhrase(done: number, total: number): string {
+  if (total > 0 && done === total) return 'all done';
+  if (done === 0) return 'pick your first';
+  if (done >= total - 2) return 'almost there';
+  if (done * 2 >= total) return 'over halfway';
+  return 'keep going';
+}
 
 export const MISSION_TYPE_LABELS: Record<PapicMissionType, string> = {
   prompt: 'Prompt',

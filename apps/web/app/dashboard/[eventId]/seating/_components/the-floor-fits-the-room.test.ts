@@ -79,7 +79,7 @@ test('4 · names come on a tap until they can be read', async () => {
   const ring = ed.slice(ed.indexOf('function TableFillRing('), ed.indexOf('function dominantColor('));
   assert.match(ring, /const tone = full \? 'text-success-600' : 'text-gold';/, 'green is not full / gold is not "has room"');
   assert.match(ring, /strokeDasharray=\{`\$\{c \* share\} \$\{c\}`\}/, 'the ring does not fill with the chairs');
-  const bubble = ed.slice(ed.indexOf('data-plan-table-names={st.table_id}') - 1200, ed.indexOf('data-plan-table-names={st.table_id}') + 900);
+  const bubble = ed.slice(ed.indexOf('data-plan-table-names={st.table_id}') - 4000, ed.indexOf('data-plan-table-names={st.table_id}') + 900);
   assert.match(bubble, /roomOnly && !detail && !dragId && highlightId/);
   assert.match(bubble, /onPointerDown=\{\(e\) => e\.stopPropagation\(\)\}/, 'the bubble’s tap is swallowed by the floor’s pan');
   assert.match(bubble, /onSelectView\('list'\);/, 'the bubble has no way into the table');

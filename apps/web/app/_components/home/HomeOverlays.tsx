@@ -34,7 +34,6 @@ import Link from 'next/link';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import type { PricingData } from './pricing-data';
 import { VENDOR_TIER_SECTIONS } from './vendor-benefits';
-import { PapicDemoOverlay } from './papic-demo-overlay';
 import { PanoodDemoOverlay } from './panood-demo-overlay';
 import { Plan3DDemoOverlay } from './plan3d-demo-overlay';
 import { SignInHerePanel } from '@/app/_components/auth/sign-in-here-panel';
@@ -48,7 +47,6 @@ export type OverlayId =
   | 'vendors'
   | 'signin'
   | 'setnayan-ai'
-  | 'papic-demo'
   | 'panood-demo'
   | 'plan3d-demo'
   | null;
@@ -694,7 +692,6 @@ export function HomeOverlays({
         <SignInHerePanel options={{}} onClose={onClose} />
       ) : null}
       <DownloadOverlay current={current} onClose={onClose} detected={detected} match={match} />
-      <PapicDemoOverlay current={current} onClose={onClose} />
       <PanoodDemoOverlay current={current} onClose={onClose} />
       <Plan3DDemoOverlay current={current} onClose={onClose} />
     </>

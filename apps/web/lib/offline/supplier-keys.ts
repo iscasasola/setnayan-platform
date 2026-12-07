@@ -2,7 +2,7 @@
 
 // 🔳 The phone's QR signing key (the supplier offline engine, owner 2026-11-24, DECISION_LOG 7d618cb3 "each phone signs
 // its own codes, no stock"). The store is created by the shipped daemon's database (`./db.ts` · `SUPPLIER_KEYS_STORE`,
-// version 3); these helpers live apart from it so they load only with the supplier screens, never in every page's first
+// version 4); these helpers live apart from it so they load only with the supplier screens, never in every page's first
 // load. Also the sign-out wipe of the supplier's queue and key (the worker does the same on `/auth/sign-out`,
 // `public/sw.js` · `forgetSupplierOffline`).
 

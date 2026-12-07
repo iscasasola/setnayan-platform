@@ -23,11 +23,15 @@ import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
  * 2026-07-03): scan a QR → consent → on-device face registration → SHOOT.
  *
  * PR-2 (this build) completes the loop the PR-1 scope note deferred: the
- * capture step with the server-enforced 3-shot session cap, on-device
+ * capture step with the server-enforced session cap (`DEMO_SHOT_CAP` credits, one per photo, shared by both
+ * phones — owner 6 Dec 2026: 5), on-device
  * friend-tagging (each phone's registration vector relays transiently over
  * the session's Realtime channel and is matched AGAINST THE FRAME ON THE
  * CAPTURING PHONE — pure client math, `face-match-core`), the live mirror to
- * the desktop pop-up, and save-to-phone in whatever style the pop-up has set.
+ * the big screen (the codes on /papic and /papic/try — the pop-up is retired, owner 6 Dec 2026), and save-to-phone
+ * in whatever style the big screen has set. 📲 Owner 6 Dec: "all photos taken should be directly saved to your phone" —
+ * the save starts in the same shutter tap, before tagging, so the tap still counts as the press when a phone's share
+ * sheet opens; a save the browser would not start keeps one "Tap to save", and a failed one says so with Try again.
  *
  * Privacy shape (unchanged from PR-1, now with the relay the consent screen
  * described): frames + vectors travel ONLY over the ephemeral session channel
@@ -77,8 +81,9 @@ export function DemoJoinFlow({
   const [shotNote, setShotNote] = useState<string | null>(null);
   const [style, setStyle] = useState<string>(DEFAULT_PAPIC_STYLE);
   const [shooting, setShooting] = useState(false);
-  // A save that did not simply work, per photo: 'expired' keeps the made file for one more tap; 'failed' says so.
-  const [saveNote, setSaveNote] = useState<{ id: string; k: 'expired' | 'failed'; file?: File } | null>(null);
+  // Each photo's trip to this phone: saving → saved; 'again' (the share sheet was closed, or the tap had expired) keeps
+  // the made file for one more tap; 'failed' says so, with Try again.
+  const [saves, setSaves] = useState<Record<string, { k: 'saving' | 'saved' | 'again' | 'failed'; file?: File }>>({});
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   // Which camera is open, and whether it is showing — so a camera that comes
@@ -204,6 +209,45 @@ export function DemoJoinFlow({
     }
   }, [openCamera, role, send]);
 
+  const markSave = useCallback((id: string, k: 'saving' | 'saved' | 'again' | 'failed', file?: File) => {
+    setSaves((prev) => ({ ...prev, [id]: { k, file } }));
+  }, []);
+
+  /** Hand one made file to the phone (share sheet on a phone, a download on a computer) and record how it went. */
+  const handToPhone = useCallback(
+    async (id: string, file: File) => {
+      markSave(id, 'saving');
+      const r = await saveFileToDevice(file);
+      if (r === 'failed') markSave(id, 'failed');
+      else if (r === 'expired' || r === 'dismissed') markSave(id, 'again', file);
+      else markSave(id, 'saved');
+    },
+    [markSave],
+  );
+
+  /** The look picked on the big screen bakes into the file, then it goes straight to the phone. */
+  const saveCanvasToPhone = useCallback(
+    (src: CanvasImageSource & { width: number; height: number }, id: string) => {
+      const out = document.createElement('canvas');
+      out.width = src.width;
+      out.height = src.height;
+      const ctx = out.getContext('2d');
+      if (!ctx) return markSave(id, 'failed');
+      ctx.filter = styleCss(style);
+      ctx.drawImage(src, 0, 0);
+      markSave(id, 'saving');
+      out.toBlob(
+        (blob) => {
+          if (!blob) return markSave(id, 'failed');
+          void handToPhone(id, new File([blob], `papic-demo-${style.toLowerCase()}.jpg`, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.9,
+      );
+    },
+    [handToPhone, markSave, style],
+  );
+
   const takeShot = useCallback(async () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || shooting || remaining <= 0) return;
@@ -222,6 +266,9 @@ export function DemoJoinFlow({
       canvas.width = Math.round(video.videoWidth * scale);
       canvas.height = Math.round(video.videoHeight * scale);
       canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+      // 📲 Straight to this phone, in the same tap — before the tagging, so the tap still opens the share sheet.
+      const id = crypto.randomUUID();
+      saveCanvasToPhone(canvas, id);
 
       // On-device friend-tagging: every registered vector this phone knows
       // (its own + what peers relayed) vs every face in the frame. `diag` records
@@ -262,54 +309,30 @@ export function DemoJoinFlow({
         dataUrl = small.toDataURL('image/jpeg', 0.5);
       }
 
-      const photo: DemoPhoto = { id: crypto.randomUUID(), from: role, dataUrl, tags, diag };
+      const photo: DemoPhoto = { id, from: role, dataUrl, tags, diag };
       // Broadcast doesn't echo to the sender — render locally + relay to peers.
       setPhotos((prev) => [...prev, photo]);
       setRemaining(gate.remaining);
       send({ type: 'photo', ...photo, shotNumber: gate.shotNumber, remaining: gate.remaining });
     } catch {
-      setShotNote('That shot didn’t save. Try again.');
+      setShotNote('That photo didn’t go through. Try again.');
     } finally {
       setShooting(false);
     }
-  }, [otherRole, remaining, role, send, shooting, token]);
+  }, [otherRole, remaining, role, saveCanvasToPhone, send, shooting, token]);
 
-  // 🐞 2026-10-27 (iPhone app): a programmatic `a.download` saves nothing in the app's web view — the styled photo is
-  // made here and handed to the device with saveFileToDevice (share sheet on a phone, a download on a computer).
+  // 🐞 2026-10-27 (iPhone app): a programmatic `a.download` saves nothing in the app's web view — the file goes through
+  // saveFileToDevice. A retry re-sends the file already made, else remakes it from the photo (a photo a friend sent).
   const savePhoto = useCallback(
     (photo: DemoPhoto) => {
-      const hand = async (file: File) => {
-        const r = await saveFileToDevice(file);
-        setSaveNote(r === 'expired' ? { id: photo.id, k: 'expired', file } : r === 'failed' ? { id: photo.id, k: 'failed' } : null);
-      };
-      if (saveNote?.id === photo.id && saveNote.k === 'expired' && saveNote.file) {
-        void hand(saveNote.file);
-        return;
-      }
-      const fail = () => setSaveNote({ id: photo.id, k: 'failed' });
+      const kept = saves[photo.id]?.file;
+      if (kept) return void handToPhone(photo.id, kept);
       const img = new Image();
-      img.onerror = fail;
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return fail();
-        // The style set on the big screen bakes into the saved file.
-        ctx.filter = styleCss(style);
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return fail();
-            void hand(new File([blob], `papic-demo-${style.toLowerCase()}.jpg`, { type: 'image/jpeg' }));
-          },
-          'image/jpeg',
-          0.9,
-        );
-      };
+      img.onerror = () => markSave(photo.id, 'failed');
+      img.onload = () => saveCanvasToPhone(img, photo.id);
       img.src = photo.dataUrl;
     },
-    [style, saveNote],
+    [handToPhone, markSave, saveCanvasToPhone, saves],
   );
 
   const tagLabel = useCallback(
@@ -325,9 +348,9 @@ export function DemoJoinFlow({
         <p className="mt-2 text-sm text-[var(--m-slate-2)]">
           This is a live demo of Setnayan Papic — no sign-up, no real event.
           We&rsquo;ll ask for your camera to show live face-matching between
-          your phone and your friend&rsquo;s. Nothing here is recorded: photos
-          and face matching stay inside this demo session and are never saved
-          anywhere — closing the tab forgets everything.
+          your phone and your friend&rsquo;s. You get {formatCount(shotCap)} demo credits, one per photo,
+          shared with your friend. Each photo goes straight to your phone; Setnayan keeps nothing, and your
+          face stays inside this demo session — closing the tab forgets it.
         </p>
         <ActionButton
           tone="brand"
@@ -368,13 +391,13 @@ export function DemoJoinFlow({
         <div className="mt-1 flex items-center justify-between">
           <h1 className="text-lg font-semibold tracking-tight">Shoot the moment</h1>
           <span className="text-xs font-medium text-[var(--m-slate-2)]">
-            {capped ? 'Demo roll used up' : `${formatCount(remaining)} credit${remaining === 1 ? '' : 's'} left`}
+            {capped ? 'Demo credits used up' : `${formatCount(remaining)} credit${remaining === 1 ? '' : 's'} left`}
           </span>
         </div>
         <p className="mt-1 text-xs text-[var(--m-slate-2)]">
           {friendJoined
             ? 'Point it at your friend — the tag happens on its own.'
-            : 'Your friend hasn’t scanned their code yet — solo shots work too.'}
+            : 'Your friend hasn’t scanned their code yet — photos of just you work too.'}
         </p>
         <div className="relative mt-3 overflow-hidden rounded-xl bg-black">
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
@@ -384,8 +407,8 @@ export function DemoJoinFlow({
           tone="brand"
           main
           icon={Camera}
-          label={capped ? `That’s the ${formatCount(shotCap)} demo credits` : 'Take the shot'}
-          busy={shooting ? 'Saving the moment…' : null}
+          label={capped ? `That’s the ${formatCount(shotCap)} demo credits` : 'Take a photo'}
+          busy={shooting ? 'Taking the photo…' : null}
           disabled={capped}
           onClick={takeShot}
           className="mt-4 w-full"
@@ -417,24 +440,30 @@ export function DemoJoinFlow({
                     {' · '}
                     {PAPIC_STYLES.find((s) => s.id === style)?.label ?? style}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => savePhoto(p)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--m-mulberry)]"
-                  >
-                    <Share aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-                    {saveNote?.id === p.id && saveNote.k === 'expired' ? 'Tap to save' : 'Save'}
-                  </button>
+                  {saves[p.id]?.k === 'saving' ? (
+                    <span role="status" className="text-xs text-[var(--m-slate-2)]">Saving to your phone…</span>
+                  ) : saves[p.id]?.k === 'saved' ? (
+                    <span role="status" className="text-xs text-[var(--m-slate-2)]">On your phone</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => savePhoto(p)}
+                      className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-[var(--m-mulberry)]"
+                    >
+                      <Share aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
+                      {saves[p.id]?.k === 'failed' ? 'Try again' : saves[p.id]?.k === 'again' ? 'Tap to save' : 'Save to my phone'}
+                    </button>
+                  )}
                 </div>
-                {saveNote?.id === p.id && saveNote.k === 'failed' ? (
+                {saves[p.id]?.k === 'failed' ? (
                   <p role="alert" className="px-3 pb-2 text-xs text-[var(--m-mulberry)]">
-                    This photo could not be saved to your phone. Nothing was saved — try again.
+                    This photo didn’t reach your phone. Try again.
                   </p>
                 ) : null}
               </div>
             ))}
             <p className="text-center text-[11px] text-[var(--m-slate-2)]">
-              The look is picked on the big screen — saves come out in that style.
+              Each photo goes straight to the phone that took it, in the look picked on the big screen.
             </p>
           </div>
         )}
@@ -448,8 +477,8 @@ export function DemoJoinFlow({
       <h1 className="text-xl font-semibold tracking-tight">Look at the camera</h1>
       <p className="mt-2 text-sm text-[var(--m-slate-2)]">
         We&rsquo;ll register your face for this demo session only — it&rsquo;s
-        how the tagging recognizes you in your friend&rsquo;s shots, and
-        it&rsquo;s never saved.
+        how the tagging recognizes you in your friend&rsquo;s photos, and
+        Setnayan never keeps it.
       </p>
       <div className="relative mt-4 overflow-hidden rounded-xl bg-black">
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}

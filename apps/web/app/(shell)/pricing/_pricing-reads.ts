@@ -1,6 +1,7 @@
 /**
- * /pricing and /pricing/plan read OUR prices here — one read, two pages (owner 2026-10-25: "Yes, build this pricing
- * page and the questionnaire into the app"; prototype `pricing_ours_only_2026-10-25`, index.html revision 5 + quiz.html).
+ * /pricing reads OUR prices here (owner 2026-10-25: "Yes, build this pricing page …"; prototype
+ * `pricing_ours_only_2026-10-25`, index.html revision 5). The questionnaire that shared this read (/pricing/plan) was
+ * removed 6 Dec 2026 (owner: "remove pricing quiz"); its address forwards to /pricing.
  *
  * 🔑 EVERY PESO COMES FROM `platform_retail_catalog_v2`: the customer catalogue (`fetchV2CustomerCatalog`) plus the rows
  * it leaves out on purpose (`readPricingExtras`: the eleven Event Pro parts and Setnayan AI's band rows). Nothing

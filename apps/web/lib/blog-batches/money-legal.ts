@@ -20,11 +20,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Start with the total, not the wish list',
+        text: 'Where do you start a wedding budget?',
       },
       {
         type: 'p',
-        text: 'Most couples plan the wedding they dream of, then try to find the money. Reverse that. Agree on one number you can comfortably reach — from your own savings, what family has genuinely offered, and the months you have left to save — and let that figure lead every decision afterward. Count only money you actually have or will reliably set aside, never loans and never "maybe" contributions. If family is helping, get the amount confirmed before you build around it. Pick a total that still lets you sleep at night; the stretch goals belong on the honeymoon, not the budget.',
+        text: 'Start with one total you can comfortably reach, not the wish list. Most couples plan the wedding they dream of, then try to find the money. Reverse that. Build the number from your own savings, what family has genuinely offered, and the months you have left to save — and let that figure lead every decision afterward. Count only money you actually have or will reliably set aside, never loans and never "maybe" contributions. If family is helping, get the amount confirmed before you build around it. Pick a total that still lets you sleep at night; the stretch goals belong on the honeymoon, not the budget.',
       },
       {
         type: 'quote',
@@ -32,11 +32,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Split it by what actually costs the most',
+        text: 'How do you split a wedding budget?',
       },
       {
         type: 'p',
-        text: 'Once you have your total, divide it the way real Filipino weddings divide. Catering and venue almost always take the largest share — often more than half the entire budget — because they scale directly with your guest count, which makes the guest list your single biggest lever. Photo and video depend on hours and crew — ask 3 suppliers for a quote — and it is the one spend that outlives the day itself. Attire, florals, styling, hair and makeup, music, and stationery fill the rest. Knowing this shape stops you from overspending early on the pretty details and running short on the things that carry the day.',
+        text: 'Plan the venue and catering first, then divide the rest the way real Filipino weddings divide. Catering and venue almost always take the largest share, because they scale directly with your guest count, which makes the guest list your single biggest lever. Photo and video depend on hours and crew — ask 3 suppliers for a quote — and it is the one spend that outlives the day itself. Attire, florals, styling, hair and makeup, music, and stationery fill the rest. Knowing this shape stops you from overspending early on the pretty details and running short on the things that carry the day.',
       },
       {
         type: 'ul',
@@ -49,25 +49,25 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Leave room for what you cannot see yet',
+        text: 'How much should you set aside for surprises?',
       },
       {
         type: 'p',
-        text: 'The budgets that break are the ones planned to the last peso. Overtime, corkage, extra hours of coverage, a few late guests, and small fees you never thought to ask about are not "if" — they are "when". Set aside a contingency of about 10 to 15 percent of your total and treat it as untouchable until the final weeks. If you do not need it, it simply becomes the start of your honeymoon fund. From the day you book your first supplier, record every deposit and payment against your total so you always know exactly how much is left. The couples who stay calm are not the ones with the most money — they are the ones who always know their number.',
+        text: 'Set aside a contingency of about 10 to 15 percent of your total and treat it as untouchable until the final weeks. The budgets that break are the ones planned to the last peso. Overtime, corkage, extra hours of coverage, a few late guests, and small fees you never thought to ask about are not "if" — they are "when". If you do not need it, it simply becomes the start of your honeymoon fund. From the day you book your first supplier, record every deposit and payment against your total so you always know exactly how much is left. The couples who stay calm are not the ones with the most money — they are the ones who always know their number.',
       },
       {
         type: 'h2',
-        text: 'Decide what matters most to the two of you',
+        text: 'What should you protect when money gets tight?',
       },
       {
         type: 'p',
-        text: 'A budget is also a values exercise. Before you book anything, agree on the two or three things that matter most — perhaps the food, the photos, or a venue you have always dreamed of — and protect their share of the total. Everything else can flex. When something has to give, you trim from the areas you already agreed are less important, rather than arguing about it in a stressful week three months out. This single conversation prevents most of the money tension couples feel, because every later choice is measured against a decision you already made together, calmly, at the start. Hosts pay 0% commission. The price you agree with a supplier is the price you pay.',
+        text: 'The two or three things that matter most to you both — so name them before you book anything. A budget is also a values exercise. Agree on those few things — perhaps the food, the photos, or a venue you have always dreamed of — and protect their share of the total. Everything else can flex. When something has to give, you trim from the areas you already agreed are less important, rather than arguing about it in a stressful week three months out. This single conversation prevents most of the money tension couples feel, because every later choice is measured against a decision you already made together, calmly, at the start. The price you agree with a supplier is the price you pay.',
       },
       {
         type: 'cta',
-        text: 'Build your budget line by line and log every payment against it — the budget tracker is free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget keeps your target, what you agreed, what you paid and what you still owe in one summary.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -89,11 +89,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why a single "average" misleads you',
+        text: 'Why is there no single average cost?',
       },
       {
         type: 'p',
-        text: 'An average blends a backyard party and a five-star ballroom into one figure that describes neither. Your cost depends far more on the choices in front of you than on any national number. The same wedding can double in price by moving from a province to Metro Manila, from a weekday to a Saturday in December, or from eighty guests to two hundred.',
+        text: 'Because an average blends a backyard party and a five-star ballroom into one figure that describes neither. Your cost depends far more on the choices in front of you than on any national number. The same wedding can cost far more by moving from a province to Metro Manila, from a weekday to a Saturday in December, or from eighty guests to two hundred.',
       },
       {
         type: 'ul',
@@ -106,27 +106,31 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'quote',
-        text: 'The same wedding can double in price by moving from a weekday to a Saturday in December. Your number is more in your control than you think.',
+        text: 'The same wedding can cost far more on a Saturday in December than on a weekday. Your number is more in your control than you think.',
       },
       {
         type: 'h2',
-        text: 'What changes with your guest count',
+        text: 'How much does a wedding cost for 50, 100 or 200 guests?',
       },
       {
         type: 'p',
-        text: 'Rather than one average, think in sizes — and for real numbers, ask 3 suppliers for a quote on your own date and guest count. Where you land depends on your city, season, and how lavish your choices are. An intimate gathering of thirty to fifty guests can be remarkably modest, especially with a stripped-back civil wedding. A mid-size wedding of around a hundred to a hundred and fifty guests is the most common Filipino shape, with the venue, catering, and photo-video team driving most of the cost. Cross two hundred guests and every per-head cost multiplies, so the total climbs quickly — catering alone can dominate the budget.',
+        text: 'For real numbers, ask 3 suppliers for a quote on your own date and guest count — the size of the list moves the total more than anything else. Rather than one average, think in sizes. Where you land depends on your city, season, and how lavish your choices are. An intimate gathering of thirty to fifty guests can be remarkably modest, especially with a stripped-back civil wedding. A mid-size wedding of around a hundred to a hundred and fifty guests is the most common Filipino shape, with the venue, catering, and photo-video team driving most of the cost. Cross two hundred guests and every per-head cost multiplies, so the total climbs quickly — catering alone can dominate the budget.',
       },
       {
         type: 'h2',
-        text: 'Where the money actually goes',
+        text: 'Where does the money go?',
       },
       {
         type: 'p',
-        text: 'Across almost every budget, the proportions hold steady. Catering and venue together take the largest share — frequently more than half — because they grow with your guest list. Photo and video depend on hours and crew, so ask 3 suppliers for a quote. Attire, florals, styling, hair and makeup, and music fill the middle, while stationery, the cake, the host, transport, and the marriage licence and church fees round out the rest. Plan for a buffer of around 10 to 15 percent on top, because overtime, corkage, and a few extra guests appear in nearly every wedding.',
+        text: 'Mostly to catering and venue, which together take the largest share because they grow with your guest list. Across almost every budget, the proportions hold steady. Photo and video depend on hours and crew, so ask 3 suppliers for a quote. Attire, florals, styling, hair and makeup, and music fill the middle, while stationery, the cake, the host, transport, and the marriage licence and church fees round out the rest. Plan for a buffer of around 10 to 15 percent on top, because overtime, corkage, and a few extra guests appear in nearly every wedding.',
+      },
+      {
+        type: 'h2',
+        text: 'How do you bring your own number down?',
       },
       {
         type: 'p',
-        text: 'The real comfort in all of this is that the average does not decide your wedding — you do. Trim the guest list, choose an off-peak date, or pick a venue that includes catering, and the figure moves with your choices. A wedding is not less loving for costing less; it is simply yours, built to fit the life you are actually starting. Treat any "typical cost" article — including this one — as a starting map, not a verdict. The most expensive weddings are rarely the most loved ones, and many couples look back and wish they had spent less on the show and more on the honeymoon, the first home, or simply the calm of beginning married life without a balance hanging over them.',
+        text: 'Trim the guest list, choose an off-peak date, or pick a venue that includes catering, and the figure moves with your choices. The real comfort in all of this is that the average does not decide your wedding — you do. A wedding is not less loving for costing less; it is simply yours, built to fit the life you are actually starting. Treat any "typical cost" article — including this one — as a starting map, not a verdict. The most expensive weddings are rarely the most loved ones, and many couples look back and wish they had spent less on the show and more on the honeymoon, the first home, or simply the calm of beginning married life without a balance hanging over them.',
       },
       {
         type: 'cta',
@@ -136,9 +140,9 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Set your own number and track every peso against it — free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget sets your own target and tracks every peso against it.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -161,11 +165,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The big levers — where real money is saved',
+        text: 'What saves the most money on a wedding?',
       },
       {
         type: 'p',
-        text: 'A few decisions move the budget more than all the small tricks combined. Start here, because trimming the biggest costs is far easier than nickel-and-diming the small ones.',
+        text: 'Your guest count and your date. A few decisions move the budget more than all the small tricks combined. Start here, because trimming the biggest costs is far easier than nickel-and-diming the small ones.',
       },
       {
         type: 'ul',
@@ -184,7 +188,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Smarter supplier and styling choices',
+        text: 'How do you save on suppliers and styling?',
       },
       {
         type: 'ul',
@@ -201,7 +205,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Stationery, favours, and money habits',
+        text: 'How do you save on invitations, favours and the bar?',
       },
       {
         type: 'ul',
@@ -213,7 +217,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
           'Borrow décor, signage, and props from recently married friends, and DIY the genuinely simple touches.',
           'Buy your own alcohol where the venue allows, and limit the bar to beer, wine, and one signature drink.',
           'Set your total first, track every deposit, and keep a 10–15% buffer so nothing forces a panic purchase.',
-          'Hosts pay 0% commission. The price you agree is the price you pay.',
+          'Pay your suppliers directly. The price you agree is the price you pay.',
           'Negotiate gently and always in writing, avoid debt, and put any savings toward the honeymoon — not new add-ons.',
         ],
       },
@@ -223,9 +227,9 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Track every choice and every peso saved in one free budget. Hosts pay 0% commission.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget tracks every choice and every peso against your total.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -248,11 +252,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How a typical payment schedule flows',
+        text: 'How do wedding payment schedules work?',
       },
       {
         type: 'p',
-        text: 'Most wedding suppliers do not ask for everything upfront. The usual pattern is a reservation deposit that blocks your date and takes it off the market, one or more progress payments as planning milestones are met — common for catering, attire, and styling — and a final balance due in the last few days or on the event itself. The exact split varies by supplier, but the shape is consistent, and it exists to protect both sides: you are not handing over the full amount for work that has not happened, and the supplier has enough committed to hold your date and start preparing. If a supplier ever asks for the entire fee upfront with no staged milestones, treat that as a question to ask, not a rule to accept.',
+        text: 'In stages: most wedding suppliers do not ask for everything upfront. The usual pattern is a reservation deposit that blocks your date and takes it off the market, one or more progress payments as planning milestones are met — common for catering, attire, and styling — and a final balance due in the last few days or on the event itself. The exact split varies by supplier, but the shape is consistent, and it exists to protect both sides: you are not handing over the full amount for work that has not happened, and the supplier has enough committed to hold your date and start preparing. If a supplier ever asks for the entire fee upfront with no staged milestones, treat that as a question to ask, not a rule to accept.',
       },
       {
         type: 'quote',
@@ -260,11 +264,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Get the terms in writing before you pay',
+        text: 'What should be in writing before you pay?',
       },
       {
         type: 'p',
-        text: 'The single best protection is a clear, written agreement before any money changes hands. It does not need to be a thick legal contract — it needs to be specific. A good payment agreement removes the "I thought you meant…" arguments that cause most disputes.',
+        text: 'The total, each payment and its due date, the refund policy and every extra charge. A clear, written agreement before any money changes hands is the single best protection. It does not need to be a thick legal contract — it needs to be specific. A good payment agreement removes the "I thought you meant…" arguments that cause most disputes.',
       },
       {
         type: 'ul',
@@ -277,25 +281,27 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Protect yourself when you transfer money',
+        text: 'How do you pay a supplier without losing money?',
       },
       {
         type: 'p',
-        text: 'A few simple habits keep your deposits safe. Pay through traceable channels and keep a receipt or screenshot of every payment, matched to its milestone. Confirm the receiving account belongs to the business, not an unrelated personal name. Be wary of any supplier who pressures you to pay the full amount immediately or only in untraceable cash — a reputable one expects you to be careful, because it is your money and your wedding. And never feel rushed: a real supplier will always give you time to read before you pay.',
+        text: 'Pay through traceable channels and keep a receipt or screenshot of every payment, matched to its milestone. Confirm the receiving account belongs to the business, not an unrelated personal name. Be wary of any supplier who pressures you to pay the full amount immediately or only in untraceable cash — a reputable one expects you to be careful, because it is your money and your wedding. And never feel rushed: a real supplier will always give you time to read before you pay.',
       },
       {
         type: 'h2',
-        text: 'Keep the whole schedule in one place',
+        text: 'How do you keep track of every due date?',
       },
       {
+        // Restructured 2026-12-05: payment plans with due dates are `event_vendor_payment_plan`
+        // (saveSelfAddedPaymentPlan / finalizeVendor); logged payments count via logPayment → resolveEventMoney.
         type: 'p',
-        text: 'When you have eight or ten suppliers, each with their own deposit and balance dates, the calendar is where money slips through the cracks — a balance due you forgot, a deposit you cannot remember sending. The fix is to record each payment the moment it goes out, tagged to the supplier and the milestone it covers, so a single glance tells you your true remaining balance across the whole wedding rather than a guess and a stack of receipts in your phone’s photos. This is also your early-warning system: if the payments due in a given month start to crowd together, you see it weeks ahead and can talk to a supplier about adjusting a date, instead of discovering the crunch the week it lands. Hosts pay 0% commission. The only amounts on your schedule are the ones you agreed with your suppliers. Pay in stages, get it in writing, keep your records, and watch the calendar, and the scariest part of working with suppliers becomes routine: money out, value in, all the way to the day.',
+        text: 'Record each payment the moment it goes out, tagged to the supplier and the milestone it covers. When you have eight or ten suppliers, each with their own deposit and balance dates, the calendar is where money slips through the cracks — a balance due you forgot, a deposit you cannot remember sending. One record means a single glance tells you your true remaining balance across the whole wedding rather than a guess and a stack of receipts in your phone’s photos. This is also your early-warning system: if the payments due in a given month start to crowd together, you see it weeks ahead and can talk to a supplier about adjusting a date, instead of discovering the crunch the week it lands. The only amounts on your schedule are the ones you agreed with your suppliers. On Setnayan, each supplier’s payment plan carries its due dates, and every payment you log counts against what you still owe. Pay in stages, get it in writing, keep your records, and watch the calendar, and the scariest part of working with suppliers becomes routine: money out, value in, all the way to the day.',
       },
       {
         type: 'cta',
-        text: 'Log every deposit, balance, and due date against your budget — free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget keeps every payment plan, due date and balance in one place.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -317,11 +323,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How the record reaches the PSA',
+        text: 'How does your marriage record reach the PSA?',
       },
       {
         type: 'p',
-        text: 'On your wedding day, you, your spouse, your witnesses, and your solemnizing officer sign the marriage certificate. Your officiant or church then submits it to the Local Civil Registrar where you married. The local registrar records it and forwards the entry to the Philippine Statistics Authority, which is what makes a PSA-issued copy available. This handoff takes time — it is not instant — so the first thing to know is simply not to expect a PSA copy the week after your wedding. The single most useful thing you can do early is confirm with your officiant or church that they have actually filed the signed certificate, because the whole chain depends on that first step, and it is the one couples most often assume was handled when it was not.',
+        text: 'Your officiant or church submits the signed certificate to the Local Civil Registrar where you married, and the local registrar records it and forwards the entry to the Philippine Statistics Authority, which is what makes a PSA-issued copy available. The signing itself happens on your wedding day: you, your spouse, your witnesses, and your solemnizing officer all sign the marriage certificate. This handoff takes time — it is not instant — so the first thing to know is simply not to expect a PSA copy the week after your wedding. The single most useful thing you can do early is confirm with your officiant or church that they have actually filed the signed certificate, because the whole chain depends on that first step, and it is the one couples most often assume was handled when it was not.',
       },
       {
         type: 'quote',
@@ -329,7 +335,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'When to request your copy',
+        text: 'When can you request your PSA marriage certificate?',
       },
       {
         type: 'p',
@@ -345,7 +351,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How to get the PSA copy',
+        text: 'How do you get a PSA copy?',
       },
       {
         type: 'p',
@@ -353,17 +359,17 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why order more than one copy',
+        text: 'How many copies should you order?',
       },
       {
         type: 'p',
-        text: 'A single copy is rarely enough. Changing your surname, updating your passport, your PhilSys record, your bank, and your benefits memberships can each ask for an original PSA marriage certificate, and several agencies will each want to keep one. Ordering a handful at once saves you repeat trips and repeat waits, so the paperwork side of married life moves quickly instead of stalling on a missing document. Keep one pristine original tucked away and use photocopies wherever an agency will accept them — treat the certificate the way you would a passport, with a safe place for the masters and copies for everyday errands. If you ever find your record is not yet on file when you request it, that is usually a timing issue rather than a problem: wait a little longer, try again, and check with the local registrar that the filing was completed. With the certificate filed and a few copies in hand, the official side of your marriage is settled, and you are free to enjoy being newlyweds while the paperwork quietly falls into place.',
+        text: 'A handful — a single copy is rarely enough. Changing your surname, updating your passport, your PhilSys record, your bank, and your benefits memberships can each ask for an original PSA marriage certificate, and several agencies will each want to keep one. Ordering a handful at once saves you repeat trips and repeat waits, so the paperwork side of married life moves quickly instead of stalling on a missing document. Keep one pristine original tucked away and use photocopies wherever an agency will accept them — treat the certificate the way you would a passport, with a safe place for the masters and copies for everyday errands. If you ever find your record is not yet on file when you request it, that is usually a timing issue rather than a problem: wait a little longer, try again, and check with the local registrar that the filing was completed. With the certificate filed and a few copies in hand, the official side of your marriage is settled, and you are free to enjoy being newlyweds while the paperwork quietly falls into place.',
       },
       {
         type: 'cta',
-        text: 'Keep your post-wedding paperwork beside your whole plan — free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Changing your surname next? Here is the calm order to update every record.',
+        href: '/articles/name-change-after-marriage-philippines',
+        label: 'Read the name-change guide',
       },
     ],
   },
@@ -385,11 +391,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'First, know that it is your choice',
+        text: 'Do you have to change your surname after marriage?',
       },
       {
         type: 'p',
-        text: 'In the Philippines, a wife may adopt her husband’s surname — but she is not required to. Keeping your maiden name is perfectly legal, and many women do, for professional, personal, or practical reasons. You can use your husband’s surname, combine the two, or keep your own. There is no wrong answer, and no one can force the choice on you. Decide what feels right for your life and career before you touch a single form, and know that changing your surname does not change who you legally are or what you owe — your contracts, debts, and professional history all carry over.',
+        text: 'No. In the Philippines, a wife may adopt her husband’s surname — but she is not required to. Keeping your maiden name is perfectly legal, and many women do, for professional, personal, or practical reasons. You can use your husband’s surname, combine the two, or keep your own. There is no wrong answer, and no one can force the choice on you. Decide what feels right for your life and career before you touch a single form, and know that changing your surname does not change who you legally are or what you owe — your contracts, debts, and professional history all carry over.',
       },
       {
         type: 'quote',
@@ -397,15 +403,15 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'If you choose to change it, start at the source',
+        text: 'What do you need before you change your name?',
       },
       {
         type: 'p',
-        text: 'If you decide to use your married surname, the change ripples outward from one master document: your PSA marriage certificate. That certificate is the proof every agency will ask for, so secure a few original copies first — several offices will each want to keep one, and running out mid-process means another wait. Everything else is simply updating records to match it, one office at a time. There is no single switch that changes your name everywhere; you update each record yourself, which is exactly why a sensible order matters and why doing it with the certificate already in hand keeps the whole thing from feeling overwhelming.',
+        text: 'Your PSA marriage certificate — several original copies of it. If you decide to use your married surname, the change ripples outward from that one master document. It is the proof every agency will ask for, so secure the copies first — several offices will each want to keep one, and running out mid-process means another wait. Everything else is simply updating records to match it, one office at a time. There is no single switch that changes your name everywhere; you update each record yourself, which is exactly why a sensible order matters and why doing it with the certificate already in hand keeps the whole thing from feeling overwhelming.',
       },
       {
         type: 'h2',
-        text: 'The order to update everything',
+        text: 'In what order should you update your records?',
       },
       {
         type: 'ul',
@@ -424,17 +430,17 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Take your time — there is no rush',
+        text: 'Is there a deadline to change your name?',
       },
       {
         type: 'p',
-        text: 'One reassurance worth holding on to: changing your surname does not change who you legally are or what you owe. Your contracts, your debts, and your professional history all carry over — only the name on your records is updated to match your marriage certificate. So there is no penalty for taking it at a comfortable pace, and no single deadline by which everything must be done. Plenty of women update the documents they use most first, then handle the rest over the following months as renewals come up naturally, turning what sounds like a giant ordeal into a series of small, manageable errands. Whether you keep your name, change it, or blend the two, the decision is yours and the process is gentle once you start at the source and work outward, one office at a time.',
+        text: 'There is no single deadline by which everything must be done, and no penalty for taking it at a comfortable pace. One reassurance worth holding on to: changing your surname does not change who you legally are or what you owe. Your contracts, your debts, and your professional history all carry over — only the name on your records is updated to match your marriage certificate. Plenty of women update the documents they use most first, then handle the rest over the following months as renewals come up naturally, turning what sounds like a giant ordeal into a series of small, manageable errands. Whether you keep your name, change it, or blend the two, the decision is yours and the process is gentle once you start at the source and work outward, one office at a time.',
       },
       {
         type: 'cta',
-        text: 'Keep your post-wedding to-do list right beside your plan — free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Need your PSA marriage certificate first? Here is when and how to get it.',
+        href: '/articles/psa-marriage-certificate-how-to-get',
+        label: 'Read the PSA guide',
       },
     ],
   },
@@ -456,11 +462,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The supplier extras hiding in the fine print',
+        text: 'What extra charges do suppliers add?',
       },
       {
         type: 'p',
-        text: 'Most package prices are a starting point, not a ceiling. The gap between the quoted price and the final bill is usually filled by charges that were always going to apply — you just have to know to ask.',
+        text: 'Overtime, corkage, service charge, travel and extra staff are the usual ones: most package prices are a starting point, not a ceiling. The gap between the quoted price and the final bill is usually filled by charges that were always going to apply — you just have to know to ask.',
       },
       {
         type: 'ul',
@@ -478,11 +484,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The fees, gifts, and creep that slip the mind',
+        text: 'What other wedding costs do couples forget?',
       },
       {
         type: 'p',
-        text: 'Beyond the suppliers, a whole layer of smaller obligations rarely makes the first budget — until they all land at once in the final weeks. And then there are the costs that feel too small to matter individually but pile up quietly. None of these is large on its own; together, they are often the entire difference between coming in on budget and going over, which is exactly why naming them in advance is half the battle won.',
+        text: 'The fees, the gifts, and the small upgrades that creep in. Beyond the suppliers, a whole layer of smaller obligations rarely makes the first budget — until they all land at once in the final weeks. And then there are the costs that feel too small to matter individually but pile up quietly. None of these is large on its own; together, they are often the entire difference between coming in on budget and going over, which is exactly why naming them in advance is half the battle won.',
       },
       {
         type: 'ul',
@@ -496,17 +502,17 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The fix is one number: your buffer',
+        text: 'How do you plan for costs you cannot see yet?',
       },
       {
         type: 'p',
-        text: 'You cannot predict every hidden cost — but you can absorb them. Set aside a contingency of about 10 to 15 percent of your total from the very start and treat it as untouchable until the final weeks. When the corkage and the overtime and the surprise guests arrive, you simply reach into the buffer instead of into panic. Two habits catch nearly everything else: whenever you take a quote, ask the one magic question — "Is there anything not included in this price?" — and write the answer down; and keep one running budget where every quote, deposit, and extra fee lives in the same place. Hidden costs hide precisely because they are scattered — a corkage note in one chat, a travel fee in an email, an overtime rate mentioned in a call. Pulled into a single view, they stop being surprises and become line items you saw coming. The goal is not to spend less on the day; it is to know your real total before the day, so the final invoice simply confirms what you already expected — and your wedding ends on joy, not a jolt.',
+        text: 'Set aside a contingency of about 10 to 15 percent of your total from the very start and treat it as untouchable until the final weeks. You cannot predict every hidden cost — but you can absorb them. When the corkage and the overtime and the surprise guests arrive, you simply reach into the buffer instead of into panic. Two habits catch nearly everything else: whenever you take a quote, ask the one magic question — "Is there anything not included in this price?" — and write the answer down; and keep one running budget where every quote, deposit, and extra fee lives in the same place. Hidden costs hide precisely because they are scattered — a corkage note in one chat, a travel fee in an email, an overtime rate mentioned in a call. Pulled into a single view, they stop being surprises and become line items you saw coming. The goal is not to spend less on the day; it is to know your real total before the day, so the final invoice simply confirms what you already expected — and your wedding ends on joy, not a jolt.',
       },
       {
         type: 'cta',
-        text: 'Capture every quote, extra, and fee in one budget so nothing hides — free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget puts every supplier and your own expenses in one list, so nothing hides.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -528,11 +534,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What the guest count actually controls',
+        text: 'What do you save with a smaller guest list?',
       },
       {
         type: 'p',
-        text: 'Some costs scale with every single guest. These are where an intimate wedding saves real money, because you are simply buying fewer of everything — and the savings are immediate and obvious the moment you trim the list.',
+        text: 'Everything charged per head, with catering the biggest. Some costs scale with every single guest. These are where an intimate wedding saves real money, because you are simply buying fewer of everything — and the savings are immediate and obvious the moment you trim the list.',
       },
       {
         type: 'ul',
@@ -550,33 +556,33 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What barely changes either way',
+        text: 'What costs the same for 30 guests or 300?',
       },
       {
         type: 'p',
-        text: 'Here is the part couples underestimate: a good chunk of a wedding costs almost the same whether you host 30 guests or 300. Photo and video are billed for the team’s time and skill, not per guest. The bride and groom’s attire costs the same to a small crowd or a large one, as do hair and makeup for the couple, the officiant and ceremony fees, and the marriage licence. Even coordination holds steady — a small wedding still needs someone steering the day from call time to last dance. That is why an intimate wedding is cheaper in total but not always cheaper per guest, and why going small saves less than many couples first imagine.',
+        text: 'Photo and video, the couple’s attire, the ceremony fees and coordination barely move. Here is the part couples underestimate: a good chunk of a wedding costs almost the same whether you host 30 guests or 300. Photo and video are billed for the team’s time and skill, not per guest. The bride and groom’s attire costs the same to a small crowd or a large one, as do hair and makeup for the couple, the officiant and ceremony fees, and the marriage licence. Even coordination holds steady — a small wedding still needs someone steering the day from call time to last dance. That is why an intimate wedding is cheaper in total but not always cheaper per guest, and why going small saves less than many couples first imagine.',
       },
       {
         type: 'h2',
-        text: 'The trade beyond money',
+        text: 'Is a small wedding or a big one right for you?',
       },
       {
         type: 'p',
-        text: 'An intimate wedding does more than cut the bill. It lets you spend more per guest — a nicer venue, better food, a longer reception — while spending less overall, and it buys you real time with everyone there instead of a blur of handshakes. A big wedding, on the other hand, honours the Filipino reality that family and community are wide and beloved, and leaving people out carries its own quiet cost in relationships. Neither is wrong; the right choice is the one you can fund comfortably and will be glad of for years.',
+        text: 'Whichever you can fund comfortably and will be glad of for years. An intimate wedding does more than cut the bill. It lets you spend more per guest — a nicer venue, better food, a longer reception — while spending less overall, and it buys you real time with everyone there instead of a blur of handshakes. A big wedding, on the other hand, honours the Filipino reality that family and community are wide and beloved, and leaving people out carries its own quiet cost in relationships. Neither is wrong.',
       },
       {
         type: 'h2',
-        text: 'Run your own numbers before you decide',
+        text: 'How do you compare the two?',
       },
       {
         type: 'p',
-        text: 'The cleanest way to settle the debate is to price both. Build a quick budget at your dream guest count and another at an intimate one, and let the two totals talk. Often the gap is smaller — or larger — than couples imagine, and seeing it in pesos turns a heart decision into a clear one. It also reframes the hardest conversation of all: the guest list is the easiest place for a budget to quietly grow, because every "we really should invite them too" adds a full catering cover plus a seat, a setting, and an invitation. That is not a reason to be cold about it — Filipino weddings are warm by nature — but when you can see what each extra ten guests truly costs, deciding who to invite becomes far calmer and far kinder to everyone, yourselves included. Whichever way you lean, choose it on purpose, knowing exactly what the guest list adds and what it does not.',
+        text: 'Price both. The cleanest way to settle the debate is to build a quick budget at your dream guest count and another at an intimate one, and let the two totals talk. Often the gap is smaller — or larger — than couples imagine, and seeing it in pesos turns a heart decision into a clear one. It also reframes the hardest conversation of all: the guest list is the easiest place for a budget to quietly grow, because every "we really should invite them too" adds a full catering cover plus a seat, a setting, and an invitation. That is not a reason to be cold about it — Filipino weddings are warm by nature — but when you can see what each extra ten guests truly costs, deciding who to invite becomes far calmer and far kinder to everyone, yourselves included. Whichever way you lean, choose it on purpose, knowing exactly what the guest list adds and what it does not.',
       },
       {
         type: 'cta',
-        text: 'Model both guest counts in one free budget and compare the totals side by side.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget shows your target against what you have agreed and paid.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -598,7 +604,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What a contingency fund actually is',
+        text: 'What is a wedding contingency fund?',
       },
       {
         type: 'p',
@@ -610,7 +616,7 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How much to set aside',
+        text: 'How much should your contingency fund be?',
       },
       {
         type: 'p',
@@ -618,25 +624,25 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What it quietly saves you from',
+        text: 'What does a contingency fund cover?',
       },
       {
         type: 'p',
-        text: 'The unexpected at a wedding is remarkably predictable in shape, even if you cannot name it in advance. The buffer is what absorbs all of it — overtime when the reception runs long, a late surge of guests or sponsors who could not be turned away, a wet-weather backup or generator, a supplier issue that means rebooking at short notice, and the small fees like corkage and service charge that always appear — without forcing a stressful conversation or a credit-card swipe. And if a buffer feels like a luxury on a tight budget, flip the logic: it is precisely the tighter budgets that need it most, because a wedding with little slack is the one most easily derailed by a single unexpected fee.',
+        text: 'The costs you cannot name in advance, though the unexpected at a wedding is remarkably predictable in shape. The buffer is what absorbs all of it — overtime when the reception runs long, a late surge of guests or sponsors who could not be turned away, a wet-weather backup or generator, a supplier issue that means rebooking at short notice, and the small fees like corkage and service charge that always appear — without forcing a stressful conversation or a credit-card swipe. And if a buffer feels like a luxury on a tight budget, flip the logic: it is precisely the tighter budgets that need it most, because a wedding with little slack is the one most easily derailed by a single unexpected fee.',
       },
       {
         type: 'h2',
-        text: 'The best-case ending',
+        text: 'What if you never use it?',
       },
       {
         type: 'p',
-        text: 'The happiest outcome is that you barely touch it. If the day goes smoothly and the buffer survives, it does not vanish — it becomes the first deposit on your honeymoon, an early payment on your future home, or simply savings you start married life with. A contingency fund never wastes money. It either rescues your wedding or rewards your discipline. And if carving it out means trimming one guest or choosing a simpler styling, that is not the cautious option but the wise one — a couple with no cushion is the one most tempted to reach for a loan in the final stressful weeks, while a couple with a buffer simply handles whatever comes and moves on. Build the cushion in from the start, protect it, and walk toward your wedding day knowing that whatever surprises arrive, you have already made room for them. That calm, more than any single detail, is what a contingency fund is really buying you.',
+        text: 'Then it does not vanish — that is the happiest outcome. If the day goes smoothly and the buffer survives, it becomes the first deposit on your honeymoon, an early payment on your future home, or simply savings you start married life with. A contingency fund never wastes money. It either rescues your wedding or rewards your discipline. And if carving it out means trimming one guest or choosing a simpler styling, that is not the cautious option but the wise one — a couple with no cushion is the one most tempted to reach for a loan in the final stressful weeks, while a couple with a buffer simply handles whatever comes and moves on. Build the cushion in from the start, protect it, and walk toward your wedding day knowing that whatever surprises arrive, you have already made room for them. That calm, more than any single detail, is what a contingency fund is really buying you.',
       },
       {
         type: 'cta',
-        text: 'Set your buffer aside and track it separately from day one — free with your Setnayan budget tracker.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget shows your target, what you agreed, what you paid and what is left.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -658,11 +664,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The traditional picture',
+        text: 'Who traditionally pays for a Filipino wedding?',
       },
       {
         type: 'p',
-        text: 'Older Filipino custom borrowed from Spanish-Catholic tradition, where the groom’s side carried much of the financial weight — a nod to the arrhae, the 13 coins the groom presents as a pledge to provide. The bride’s family often took on the attire and certain personal preparations, and principal sponsors, the ninong and ninang, were sometimes looked to for help with specific elements of the wedding. It was less a strict invoice and more a web of expectations passed down through generations — warm in spirit, but easy to misread today, when families are smaller, couples marry later, and almost no one assumes the old roles automatically anymore.',
+        text: 'The groom’s side, for much of it. Older Filipino custom borrowed from Spanish-Catholic tradition, where the groom’s side carried much of the financial weight — a nod to the arrhae, the 13 coins the groom presents as a pledge to provide. The bride’s family often took on the attire and certain personal preparations, and principal sponsors, the ninong and ninang, were sometimes looked to for help with specific elements of the wedding. It was less a strict invoice and more a web of expectations passed down through generations — warm in spirit, but easy to misread today, when families are smaller, couples marry later, and almost no one assumes the old roles automatically anymore.',
       },
       {
         type: 'quote',
@@ -670,11 +676,11 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How it usually works now',
+        text: 'Who pays for the wedding today?',
       },
       {
         type: 'p',
-        text: 'Modern Filipino couples have moved well beyond the old script. Many pay for their own wedding entirely, especially when they marry a little later and have their own savings to draw on. Others share the cost with both families, and plenty of families still contribute generously by tradition or simply out of love. The most common arrangement today is some honest blend of all three, shaped less by custom than by what each household can genuinely manage.',
+        text: 'Usually an honest blend of the couple and both families. Modern Filipino couples have moved well beyond the old script. Many pay for their own wedding entirely, especially when they marry a little later and have their own savings to draw on. Others share the cost with both families, and plenty of families still contribute generously by tradition or simply out of love. The blend is shaped less by custom than by what each household can genuinely manage.',
       },
       {
         type: 'ul',
@@ -687,15 +693,15 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How to have the conversation',
+        text: 'How do you talk about money with both families?',
       },
       {
         type: 'p',
-        text: 'The kindest thing you can do is talk about money early, clearly, and without assumptions. Do not wait for relatives to volunteer or guess what they expect. Agree on your total as a couple first, so you know what you can manage alone, then ask each side directly and warmly what they would genuinely like to help with — and accept "we cannot" graciously. Pin down amounts or specific items, not vague promises, and write them into your budget. Treat any help as a gift, never an obligation, and make sure both partners speak with one voice so no one feels caught in the middle.',
+        text: 'Early, clearly, and without assumptions — that is the kindest way. Do not wait for relatives to volunteer or guess what they expect. Agree on your total as a couple first, so you know what you can manage alone, then ask each side directly and warmly what they would genuinely like to help with — and accept "we cannot" graciously. Pin down amounts or specific items, not vague promises, and write them into your budget. Treat any help as a gift, never an obligation, and make sure both partners speak with one voice so no one feels caught in the middle.',
       },
       {
         type: 'h2',
-        text: 'Keep it all visible and fair',
+        text: 'How do you keep the arrangement fair?',
       },
       {
         type: 'p',
@@ -703,9 +709,9 @@ export const ARTICLES_MONEY: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Track who is covering what, alongside every payment, in one free budget.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan budget keeps every supplier, payment and balance in one summary.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },

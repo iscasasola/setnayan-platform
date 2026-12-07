@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountAutosurfaceEnabled } from './account-autosurface-flag';
 import { emitNotification } from './notification-emit';
+import { routes } from '@/lib/routes';
 
 /**
  * COUNSEL SIGN-OFF REQUIRED — the RA 10173 "you were added" notice copy.
@@ -105,7 +106,7 @@ export async function maybeAutoSurfaceEventForGuest(
       type: 'event_auto_surfaced',
       title: AUTOSURFACE_NOTICE.title(eventName),
       body: AUTOSURFACE_NOTICE.body,
-      relatedUrl: `/dashboard/${eventId}`,
+      relatedUrl: routes.dashboard.detail(eventId),
     });
   } catch (err) {
     console.error('maybeAutoSurfaceEventForGuest failed', eventId, guestId, err);

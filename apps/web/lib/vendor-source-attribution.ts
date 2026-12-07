@@ -11,7 +11,7 @@
  *
  * HONESTY (the peso ROI is partial by design):
  *   event_vendors.total_cost_php is nullable and vendors settle payment
- *   off-platform (0% commission, Setnayan Pay dormant), so a booking can be
+ *   off-platform (Setnayan Pay dormant), so a booking can be
  *   attributed by COUNT without a confirmed peso figure. When priced coverage is
  *   thin, the caller labels the revenue split "based on N of M bookings that have
  *   a confirmed price" rather than implying a complete ledger — and never

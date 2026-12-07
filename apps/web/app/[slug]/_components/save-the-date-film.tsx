@@ -49,6 +49,7 @@ import type { MonogramMotionKey } from '@/lib/monogram-motion';
 import { VEIL_FREE_ATTR } from '@/lib/hub-veil';
 import { fitLockupScale, measureLockupInk, type LockupInk } from '@/lib/film-lockup-fit';
 import { isAppleTouchDevice } from '@/lib/apple-device';
+import { canRequestElementFullscreen } from '@/lib/capacitor';
 
 /**
  * Set an <audio>/<video> volume safely. The HTML spec requires the setter to
@@ -1382,6 +1383,8 @@ export function SaveTheDateFilm({
   const requestFilmFullscreen = () => {
     if (preview || fsTriedRef.current) return;
     fsTriedRef.current = true;
+    // Never inside the iPhone app: there it closes the whole app (lib/capacitor.ts canRequestElementFullscreen).
+    if (!canRequestElementFullscreen()) return;
     const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
     const req = el.requestFullscreen ?? el.webkitRequestFullscreen;
     try { req?.call(el); } catch { /* blocked / unsupported — stays full-viewport */ }
@@ -1512,6 +1515,8 @@ export function SaveTheDateFilm({
       }
       if (fsTriedRef.current) return;
       fsTriedRef.current = true;
+      // Never inside the iPhone app: there it closes the whole app (lib/capacitor.ts canRequestElementFullscreen).
+      if (!canRequestElementFullscreen()) return;
       const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
       const req = el.requestFullscreen ?? el.webkitRequestFullscreen;
       try { req?.call(el); } catch { /* blocked / unsupported */ }

@@ -23,6 +23,7 @@ import { isAdminProfile } from '@/lib/demo-mode';
 import { fetchThreadById, type ChatInquiryStatus } from '@/lib/chat';
 import { emitNotification } from '@/lib/notification-emit';
 import type { NotificationType } from '@/lib/notifications';
+import { routes } from '@/lib/routes';
 
 async function assertAdmin(): Promise<void> {
   const supabase = await createClient();
@@ -191,7 +192,7 @@ export async function adminDeclineInquiry(formData: FormData): Promise<void> {
       body: reason
         ? `Why: “${reason}” — browse similar suppliers to keep your options open.`
         : 'They are not available — browse similar suppliers to keep your options open.',
-      relatedUrl: `/dashboard/${thread.event_id}/vendors`,
+      relatedUrl: routes.dashboard.vendors.index(thread.event_id),
     });
   }
   revalidateThread(threadId);

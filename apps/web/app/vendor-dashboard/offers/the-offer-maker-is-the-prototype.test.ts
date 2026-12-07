@@ -69,7 +69,7 @@ test('⛔ the off-season nudge and its ?offpeak=1 seed are gone — the Offer Ma
   for (const p of ['lib/vendor-growth-recs.ts', 'app/vendor-dashboard/services/_components/canvas-maker.tsx']) {
     assert.doesNotMatch(read(p), /\?offpeak=1|discountSeed/, `${p} still opens the retired off-season seed`);
   }
-  assert.match(read('lib/vendor-growth-recs.ts'), /\/vendor-dashboard\/shop\?maker=offers&new=season/, '"Run an offer for [month]" does not open the Offer Maker');
+  assert.match(read('lib/vendor-growth-recs.ts'), /\$\{routes\.vendorDashboard\.shop\.index\(\)\}\?maker=offers&new=season/, '"Run an offer for [month]" does not open the Offer Maker');
 });
 
 test('couples see the single best of the cards’ rows AND the shop’s offers, decided in ONE function', () => {

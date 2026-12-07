@@ -2338,7 +2338,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
       >
         {/* 📌 The holder keeps the block's height in the flow while the block itself is pinned (fixed) — pinning moves
             nothing under it (`--gs-stick-h`, measured off the block). */}
-        <div ref={holdRef} className={styles.stickHold} data-guests-stick-hold="">
+        {/* ✍️ `data-part-edit-free`: while somebody else edits Guests, this row stays pressable (view, ⓘ, ⚙) — only the
+            list under it goes read-only (`read-only-around.ts`). */}
+        <div ref={holdRef} className={styles.stickHold} data-guests-stick-hold="" data-part-edit-free="">
         {/* 🔔 `data-peek-toast-under`: a toast lands UNDER this row (and the shell's bar above it), never on its controls. */}
         <div ref={stickRef} className={`${styles.stick} ${styles.pinned}`} data-guests-stick="" data-has-gear={setup ? '' : undefined} data-peek-toast-under="">
           {/* 📌 THE ONE TOP ROW, PINNED ON EVERY VIEW (owner 2026-10-30, iPhone app: *"The menu does not work properly"* —
@@ -2401,6 +2403,10 @@ export function GuestsScreen(props: GuestsScreenProps) {
         <div data-guests-notice-top="">
           <NoticeSlot place="top" className="mb-3" />
         </div>
+        {/* ✍️ THE EDITING BAR'S SEAT, under the pinned row too ("Claire is editing Guests." · Take over) — the gate drew
+            it above this screen, where the fixed row covered it and the holder left the gap (owner's phone, 6 Dec 2026).
+            Free, so Take over stays pressable while the list is read-only. */}
+        <div data-part-edit-bar-slot="" data-part-edit-free="" />
         {measured && !makerView ? (
           <>
             <div className={`${styles.summary} ${styles.rise}`} ref={stripRef} data-roster-counts="" data-tour="guests-counts">

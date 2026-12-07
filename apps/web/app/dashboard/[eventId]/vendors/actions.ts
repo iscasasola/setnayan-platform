@@ -168,6 +168,7 @@ import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { bookingCostWrite } from '@/lib/booking-cost-write';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
+import { routes } from '@/lib/routes';
 import {
   AGREED_COUNT_FIELD,
   PRICE_BASIS_FIELD,
@@ -519,7 +520,7 @@ async function updateVendorStatus(formData: FormData) {
       type: 'review_request',
       title: `How was ${vendorName}?`,
       body: 'Their service is marked delivered. Take a minute to leave a public review.',
-      relatedUrl: `/dashboard/${eventId}/vendors/${vendorId}/review`,
+      relatedUrl: routes.dashboard.vendors.review(eventId, vendorId),
     });
   }
 
@@ -2258,7 +2259,7 @@ export async function finalizeVendor(
           type: 'lock_request_received',
           title: `${who} ${agree(who, 'wants', 'want')} to book you`,
           body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
-          relatedUrl: '/vendor-dashboard',
+          relatedUrl: routes.vendorDashboard.index(),
           eventId,
         });
       }
@@ -2383,7 +2384,7 @@ export async function finalizeVendor(
           body: `${eventDisplay} marked you as booked on Setnayan. That is their side of it — open the conversation to agree the details and next steps.`,
           relatedUrl: threadId
             ? supplierChatHref(eventId, threadId)
-            : '/vendor-dashboard/bookings',
+            : routes.vendorDashboard.customersBookings(),
           eventId,
         });
       }
@@ -2946,7 +2947,7 @@ export async function finalizeVendor(
               type: 'payment_logged',
               title: 'First payment submitted — please confirm',
               body: `A couple submitted their first payment via ${methodLabel} and the date is held. Open the client to confirm you received it.`,
-              relatedUrl: `/vendor-dashboard/clients/${eventId}`,
+              relatedUrl: routes.vendorDashboard.clients.detail(eventId),
               eventId,
             });
           }
@@ -4721,7 +4722,7 @@ export async function cancelBookingAsHost(
 // The missing booking-lifecycle state: "the host RECORDED a deposit → the date
 // is HELD → awaiting the vendor's confirmation" — DISTINCT from confirmed-paid.
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION (owner lock): Setnayan NEVER holds funds.
+// OFF-PLATFORM MONEY (owner lock): Setnayan NEVER holds funds.
 // recordDeposit + acknowledgeDeposit are RECORD + ACKNOWLEDGE + date-hold ONLY
 // — not money movement, no gateway, no OR, no tax. The deposit amount is a
 // host-entered PHP figure for the couple's own ledger.
@@ -5107,7 +5108,7 @@ export async function recordDeposit(
         type: 'payment_logged',
         title: 'Payment recorded — please confirm',
         body: 'A couple recorded a payment for your booking and the date is held. Open the client to confirm you received it.',
-        relatedUrl: `/vendor-dashboard/clients/${eventId}`,
+        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
         eventId,
       });
     }
@@ -5140,7 +5141,7 @@ export async function recordDeposit(
 // is UNTOUCHED — these two actions run AFTER a successful lock (which already
 // held the date). The vendor then confirms via the existing acknowledge path.
 //
-// OFF-PLATFORM / 0% COMMISSION (owner lock): unchanged — the couple pays the
+// OFF-PLATFORM (owner lock): unchanged — the couple pays the
 // vendor directly off-platform and uploads proof; Setnayan is never the payee.
 // ==========================================================================
 
@@ -5252,7 +5253,7 @@ export async function acknowledgeHandover(
 // accept/decline/withdraw STATE MACHINE on a ROW (like vendor_proposals /
 // event_schedule_suggestions) — NEVER a 2-way write into the other side's data.
 //
-// OFF-PLATFORM MONEY / 0% COMMISSION (owner lock): Setnayan NEVER holds funds.
+// OFF-PLATFORM MONEY (owner lock): Setnayan NEVER holds funds.
 // delta_amount_php is a host/vendor-entered PHP figure (signed: +add-on /
 // −removal). On ACCEPT the single-winner accept_change_order RPC settles it into
 // the existing budget ledger (event_vendor_line_items) — the single source of
@@ -5377,7 +5378,7 @@ export async function raiseChangeOrder(
         type: 'change_order_proposed',
         title: notice.title,
         body: notice.body,
-        relatedUrl: `/vendor-dashboard/clients/${eventId}`,
+        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
         eventId,
       });
     }
@@ -5455,7 +5456,7 @@ export async function respondChangeOrder(
           type: 'change_order_answered',
           title: notice.title,
           body: notice.body,
-          relatedUrl: `/vendor-dashboard/clients/${eventId}`,
+          relatedUrl: routes.vendorDashboard.clients.detail(eventId),
           eventId,
         });
       }

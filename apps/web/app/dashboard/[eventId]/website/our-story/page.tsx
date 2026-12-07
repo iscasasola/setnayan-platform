@@ -392,7 +392,7 @@ export default async function OurStoryEditorPage({
            Event Hub's address for the finale's "See your Event Hub". */
         <div
           data-tour={loveStoryKept(moments) ? 'story-kept' : undefined}
-          data-spot-href={event.slug ? `/${event.slug}` : undefined}
+          data-spot-href={event.slug ? publicEventPath(event.slug) : undefined}
         >
           <LoveStoryBook {...bookProps} moments={moments} since={since} run={inRun} />
         </div>

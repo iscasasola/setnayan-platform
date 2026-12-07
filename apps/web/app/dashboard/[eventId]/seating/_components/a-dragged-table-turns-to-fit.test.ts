@@ -53,7 +53,8 @@ test('3 · a kept drop saves the turn with the spot; a refusal or a cancel takes
   const refused = between('Invalid release → snap back', 'showRejectDrop(dropHit);');
   assert.match(refused, /if \(turned\) undoDragTurn\(turned\);/);
   const kept = between('} else if (turned) {', '() => {');
-  assert.match(kept, /persistGroupTransform\(nextPos, nextRot\);/);
-  const cancel = between('persistGroupTransform(nextPos, nextRot);\n              }\n            },', 'setSnapBackIds(new Set(moved));');
+  // 7 Dec 2026 (review of #8828): the write is told where the drag began, so a refused or failed one puts it back there.
+  assert.match(kept, /persistGroupTransform\(nextPos, nextRot, turned\.snap \? snapBefore\(turned\.snap\) : \{ pos: startPositions \?\? \{\}, rot: \{ \[d\.id\]: turned\.from \} \}\);/);
+  const cancel = between('persistGroupTransform(nextPos, nextRot, turned.snap', 'setSnapBackIds(new Set(moved));');
   assert.match(cancel, /if \(turned\) undoDragTurn\(turned\);/);
 });

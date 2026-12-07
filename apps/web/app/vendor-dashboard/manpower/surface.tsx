@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ManpowerView } from './_components/manpower-view';
 import type { ManpowerGigRow } from './actions';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { routes } from '@/lib/routes';
 import {
   GIG_COLUMNS,
   readBookedEventIdsForGigs,
@@ -82,7 +83,7 @@ export default async function VendorManpowerPage() {
   }
 
   if (!vendor) {
-    redirect('/vendor-dashboard/verify');
+    redirect(routes.vendorDashboard.verify());
   }
 
   // This vendor's gigs + the events they're linked to key off the same vendor

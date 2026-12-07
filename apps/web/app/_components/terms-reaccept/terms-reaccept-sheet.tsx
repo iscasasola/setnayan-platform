@@ -8,6 +8,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
 import { TERMS_FIELD, TERMS_SAVE_FAILED_MESSAGE, TERMS_VERSION } from '@/lib/terms-agreement';
 import { acceptTermsNow, type TermsAgreementResult } from './actions';
+import { sendFirstRunStep } from '@/app/_components/first-run-beacon';
 
 /**
  * 🔁 THE ONE-TIME TERMS RE-ASK (owner 2026-10-25, verbatim "Yes" to: *"after the no-refunds change, should everyone
@@ -46,7 +47,11 @@ export function TermsReacceptSheet() {
   // closing would flash a sheet the person already closed this visit.
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!closedThisVisit()) setOpen(true);
+    if (!closedThisVisit()) {
+      setOpen(true);
+      // 👣 First-run step record (lib/first-run-steps.ts): a fire-and-forget beacon, never in the sheet's way.
+      sendFirstRunStep({ step: 'terms_sheet_seen' });
+    }
   }, []);
   const close = () => {
     setOpen(false);

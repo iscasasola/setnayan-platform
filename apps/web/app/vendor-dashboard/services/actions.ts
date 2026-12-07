@@ -57,6 +57,7 @@ import { heldHiddenMessage, LIVE_CARDS_UNREAD, liveCardsVerdict } from '@/lib/li
 import { bookingsPerDateRefusal } from '@/lib/card-bookings-per-date';
 import {
   assignCardSchedule,
+  linkServiceHalls,
   checkSlot,
   parseAddonRows,
   parseNewSlotRows,
@@ -2386,6 +2387,13 @@ export async function commitVendorService(formData: FormData) {
         })),
       );
       if (slotErr) partProblems.push('the new time slots');
+    }
+    // 📐 A new card from Spaces' "Sell them joined" (floor plan read, owner 5 Dec 2026): the halls it uses, through the
+    // ONE writer of a card's hall links. A saved card changes its halls on its own Uses row, never here.
+    const hallIds = formData.getAll('pool_ids').map(String).filter(Boolean);
+    if (isCreate && hallIds.length > 0) {
+      const hallsErr = await linkServiceHalls(supabase, profile.vendor_profile_id, cardId, hallIds);
+      if (hallsErr) partProblems.push('the halls it uses');
     }
     const scheduleChoice = parseScheduleChoice(formData.get('schedule_choice'));
     if (scheduleChoice !== '') {

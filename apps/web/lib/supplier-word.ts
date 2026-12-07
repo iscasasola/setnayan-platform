@@ -55,7 +55,6 @@ export const SUPPLIER_WORD_ALLOWED: ReadonlyArray<{ prefix: string; why: string 
   { prefix: 'app/(shell)/pricing/', why: 'public pricing page — the same SEO pass' },
   { prefix: 'app/(shell)/tl/', why: 'public Tagalog pages — the same SEO pass' },
   { prefix: 'app/features/', why: 'public feature pages — the same SEO pass' },
-  { prefix: 'app/(shell)/waitlist/', why: 'public waitlist page — the same SEO pass' },
   { prefix: 'app/(shell)/creators/', why: 'public creators page — the same SEO pass' },
   { prefix: 'app/tour/', why: 'the public product tour — the same SEO pass' },
   { prefix: 'lib/social/', why: 'public social share text — the same SEO pass' },

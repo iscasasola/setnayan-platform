@@ -608,9 +608,6 @@ export default async function PricingPage() {
             <Link href="/start" className="m-btn m-btn-primary">
               Start your event
             </Link>
-            <Link href="/pricing/plan" className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-ink/65" data-tour="pricing-quiz">
-              See what Setnayan does for you →
-            </Link>
           </div>
           <p className="m-0 mt-[18px] text-[13px] text-ink/65">
             Prices in Philippine peso, read live from the Setnayan catalogue. No subscription.

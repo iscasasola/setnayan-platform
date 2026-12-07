@@ -12,11 +12,9 @@ import { eventWordsFromProfile } from '../_lib/event-words';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { readGuestViewerForEvent } from '@/lib/guest-one-path.server';
 import { fetchEntrance } from '@/lib/indoor-blueprint';
-import { readGuestBooths } from '@/lib/booth-card-from-row';
-import { parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
+import type { GuestSeatView } from '@/lib/guest-seat-view';
 import type { Lab3DBooth } from '@/lib/seating-3d';
-import { fetchPublicTables, type EventTableRow } from '@/lib/seating';
-import { guestTablesWithShownNames } from '@/lib/table-auto-name.server';
+import type { EventTableRow } from '@/lib/seating';
 import { renderInvitationQrSvg } from '@/lib/qr';
 import { resolveMonogram } from '@/lib/monogram';
 import { formatEventDate } from '@/lib/events';
@@ -49,7 +47,8 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { companionNames, type CompanionSeatRow } from '@/lib/extra-seats';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
-import { roomShapeOf, venueSceneUrl, type YourSeatRoomShape } from '@/lib/your-seat-room';
+import { venueSceneUrl, type YourSeatRoomShape } from '@/lib/your-seat-room';
+import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { RoomSavedMark } from '../_components/room-saved-mark';
 
@@ -139,33 +138,16 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   const postmark =
     look?.theme && INVITE_THEMES[look.theme]?.ornament === 'lace-postmark' ? postmarkDate(event.event_date) : null;
 
-  // The published room — tables + entrance — for the map. Never read for a
-  // draft: a draft plan reveals nothing (the RPC's and `/seat`'s own rule).
+  // The published room — tables, entrance, its real shape, how the couple chose guests see their seat, the booths — for
+  // the map. Never read for a draft: a draft plan reveals nothing (the RPC's and `/seat`'s own rule). The one reader
+  // the event hub's "Your table" block uses too (`loadYourSeatPicture`). A failed table read throws to the error boundary.
   let tables: EventTableRow[] = [];
-  const entrance = await fetchEntrance(admin, event.event_id);
-  if (published) {
-    // 🔌 A4-34: the guest-safe seat-plan reader (`lib/seating.ts` `fetchPublicTables`, no QR tokens). A failed read is not an empty room — it
-    // throws to the error boundary, as before.
-    // 🪑 …under the name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts), the name on its sign.
-    tables = await guestTablesWithShownNames(admin, event.event_id, await fetchPublicTables(admin, event.event_id));
-  }
-  /* 🪑 How the couple chose guests see their seat (owner 2026-11-01) and 🏪 the booked suppliers' booths — both read only
-     once the seat gate opened the room, like the tables. An unread choice is today's (Both); an unread booth list draws
-     no booths — neither ever hides the seat itself. */
-  // 🧊 The room's real shape and stage — the map draws it so the 3D room grows out of the same picture (owner, 4 Dec).
+  let entrance = await fetchEntrance(admin, event.event_id);
   let roomShape: YourSeatRoomShape | null = null;
-  const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h, hall_sections, trusses';
   let seatView: GuestSeatView = 'both';
   let booths: Lab3DBooth[] = [];
   if (published) {
-    const [viewRow, boothRows] = await Promise.all([
-      admin.from('event_floor_plan').select(SEAT_VIEW_AND_ROOM).eq('event_id', event.event_id).maybeSingle(),
-      readGuestBooths(admin, event.event_id).catch(() => [] as Lab3DBooth[]),
-    ]);
-    if (viewRow.error) console.error('[supabase-error] find-seat: event_floor_plan.guest_seat_view (showing Both)', viewRow.error);
-    seatView = parseGuestSeatView((viewRow.data as { guest_seat_view?: unknown } | null)?.guest_seat_view);
-    roomShape = roomShapeOf(viewRow.data as Record<string, unknown> | null);
-    booths = boothRows;
+    ({ tables, entrance, roomShape, seatView, booths } = await loadYourSeatPicture(admin, event.event_id));
   }
 
   // ── B · THE OPEN LINK ────────────────────────────────────────────────────

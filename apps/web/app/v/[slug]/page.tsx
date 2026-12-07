@@ -26,6 +26,7 @@ import { after } from 'next/server';
 import { isShopPaused, SHOP_PAUSED_DETAIL, SHOP_PAUSED_LINE } from '@/lib/shop-status';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { testAccountIds } from '@/lib/test-shops.server';
 import { MapPin, Star, Sparkles, Heart, BadgeCheck, CalendarCheck, ArrowRight, Send, Play, MessageCircle, Store } from 'lucide-react';
 import { DemoOnlyMarker, DEMO_ONLY_LABEL, SampleMarker } from '@/app/_components/sample-marker';
 import { fetchDiscountsWithOffers } from '@/lib/offers.server';
@@ -647,6 +648,12 @@ export async function vendorMetadataBySlug(slug: string) {
   // 🔎 A shop Setnayan has not verified yet opens by its own link (DECISION_LOG 2026-11-07, ruling 3) — but it is
   // not put in front of a search engine: being found is what its first inquiry ends, and an index cannot be told.
   const notYetVerified = vendor.verification_state !== 'verified';
+  // 🧪 A shop owned by a test account or the owner's own account opens for people but is never indexed (owner
+  // 2026-12-05) — lib/test-shops.ts. Asked only when nothing above already keeps it out of the index.
+  const testShop =
+    !isDemoShop && !notYetVerified && typeof vendor.user_id === 'string'
+      ? (await testAccountIds([vendor.user_id])).has(vendor.user_id)
+      : false;
   const siteUrl = (
     process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com'
   ).replace(/\/$/, '');
@@ -712,6 +719,7 @@ export async function vendorMetadataBySlug(slug: string) {
     // Two rules, two lines — each is its own ruling and its own guard (demo: 2026-11-06; not yet verified: 2026-11-07).
     ...(isDemoShop ? { robots: { index: false, follow: false } } : {}),
     ...(notYetVerified ? { robots: { index: false, follow: false } } : {}),
+    ...(testShop ? { robots: { index: false, follow: false } } : {}),
     alternates: { canonical: canonicalUrl },
     openGraph: {
       type: 'profile',

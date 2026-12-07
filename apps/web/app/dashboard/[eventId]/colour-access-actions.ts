@@ -50,6 +50,7 @@ import {
   type ColourTargetKind,
 } from '@/lib/colour-access';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { routes } from '@/lib/routes';
 
 export type ColourAccessResult =
   | { status: 'ok' }
@@ -297,7 +298,7 @@ async function notifyCoupleOfColourChange(
         body:
           `${said.what} — ${from}${said.to} (${COLOUR_DOMAIN_LABEL[change.domain]}). ` +
           'You can put this one change back without touching their access.',
-        relatedUrl: `/dashboard/${eventId}/studio/mood-board#palette`,
+        relatedUrl: `${routes.dashboard.addOns.moodBoard.index(eventId)}#palette`,
       });
     }
   } catch (e) {

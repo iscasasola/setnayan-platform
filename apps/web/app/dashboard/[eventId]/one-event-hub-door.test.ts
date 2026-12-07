@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { addOnHref, appStoreDetailHref, ADD_ONS } from '@/lib/add-ons-catalog';
 
 /**
@@ -109,14 +110,10 @@ test('the old /website hub keeps its route and lands on the controller', () => {
     redirect, and every couple's bookmark. The stub is the shipped shape from
     `website/launch/page.tsx` (retired 2026-07-25).
   */
-  const stub = fs.readFileSync(
-    path.join(APP_DIR, 'dashboard', '[eventId]', 'website', 'page.tsx'),
-    'utf8',
-  );
-  assert.match(stub, /redirect\(`\/dashboard\/\$\{eventId\}\/launch`\)/,
-    '/website must redirect to the controller');
-  assert.doesNotMatch(stub, /export const metadata/,
-    '/website re-declared metadata — only the controller may carry the name');
+  // 6 Dec 2026 (B4): the stub page became a row of the one middleware list — the route still answers, in one hop.
+  assert.equal(legacyRedirectTarget('/dashboard/E1/website'), '/dashboard/E1/launch', '/website must redirect to the controller');
+  assert.ok(!fs.existsSync(path.join(APP_DIR, 'dashboard', '[eventId]', 'website', 'page.tsx')),
+    '/website is a page again — its forward lives in lib/legacy-redirects.ts');
 });
 
 test('every /website child route survived the merge', () => {
@@ -132,9 +129,10 @@ test('every /website child route survived the merge', () => {
   ];
   const websiteDir = path.join(APP_DIR, 'dashboard', '[eventId]', 'website');
   for (const child of CHILDREN) {
+    // A child is a page, or (B4, 6 Dec 2026) a forward of the one middleware list into the controller.
     assert.ok(
-      fs.existsSync(path.join(websiteDir, child, 'page.tsx')),
-      `/website/${child} lost its page — it is one of the controller's doors`,
+      fs.existsSync(path.join(websiteDir, child, 'page.tsx')) || legacyRedirectTarget(`/dashboard/E1/website/${child}`),
+      `/website/${child} lost its page and its forward — it is one of the controller's doors`,
     );
   }
   // 👗 `dress-code` LEFT on purpose (2026-10-04, DECISION_LOG "THE DRESS CODE IS

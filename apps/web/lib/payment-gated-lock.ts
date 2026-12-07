@@ -5,7 +5,7 @@
  * through the vendor's PUBLISHED payment method with a REQUIRED screenshot,
  * recorded at lock (reverses the "Lock-Free" default — deposit was optional +
  * free-text). The vendor then confirms receipt. Setnayan never holds the money
- * (0% commission, off-platform) — this only changes WHEN/HOW the couple records
+ * (off-platform) — this only changes WHEN/HOW the couple records
  * the deposit, not who is paid.
  *
  * NEXT_PUBLIC_ so the same value is readable on both the client (the lock button

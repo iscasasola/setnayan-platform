@@ -31,8 +31,7 @@ const SURFACES = [
   'app/dashboard/[eventId]/seating/export/route.ts',
   // the guest's pages and the open name search
   'app/[slug]/seat/page.tsx',
-  'app/[slug]/find-seat/page.tsx',
-  'app/[slug]/find-my-table/page.tsx',
+  'lib/your-seat-picture.server.ts', // "Your seat" and the event hub's Your table map (find-seat reads through it)
   'app/api/seat-lookup/[slug]/route.ts',
   // 27 Nov review: every other surface that names a table
   'lib/print-set.server.ts', // the hub print's tickets
@@ -106,7 +105,7 @@ test('the prints and guest pages swap the label before they draw (never the raw 
   ]) {
     assert.match(read(rel), /withDisplayNames\([^)]*shownNamesFrom\(/, `${rel} must draw the shown names`);
   }
-  for (const rel of ['app/[slug]/seat/page.tsx', 'app/[slug]/find-seat/page.tsx', 'app/[slug]/find-my-table/page.tsx']) {
+  for (const rel of ['app/[slug]/seat/page.tsx', 'lib/your-seat-picture.server.ts']) {
     assert.match(read(rel), /guestTablesWithShownNames\(admin, [^)]*fetchPublicTables\(/, `${rel} must draw the shown names`);
   }
 });

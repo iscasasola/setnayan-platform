@@ -55,6 +55,7 @@ import {
   refuseUnlessMoodBoardHost,
   refuseUnlessMoodBoardPhotoChange,
 } from '@/lib/host-gate';
+import { routes } from '@/lib/routes';
 export async function saveRolePalette(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), 'mood_board');
   await refuseUnlessMoodBoardHost(formData.get('event_id'));
@@ -782,7 +783,7 @@ export async function shareMoodBoardWithVendors(
         type: 'mood_board_share',
         title: `${eventDisplay} shared their mood board`,
         body: `${eventDisplay} shared their mood board with you — open it to align your styling, decor, or booth to their palette and reception design.`,
-        relatedUrl: `/vendor-dashboard/clients/${eventId}/mood-board`,
+        relatedUrl: routes.vendorDashboard.clients.moodBoard(eventId),
       }),
     ),
   );

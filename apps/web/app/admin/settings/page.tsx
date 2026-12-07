@@ -29,7 +29,8 @@ function settingsTabHome(tab: string | undefined): { path: string; hash: string 
     case 'compliance':
       return { path: '/admin/business', hash: '#compliance' };
     case 'notifications':
-      return { path: '/admin/email-delivery', hash: '' };
+      // Straight to the merged view (6 Dec 2026): /admin/email-delivery only forwards there again.
+      return { path: '/admin/switches?view=email', hash: '' };
     case 'demo-mode':
       return { path: '/admin/switches', hash: '#demo-mode' };
     default:
@@ -49,7 +50,8 @@ export default async function SettingsRedirect({
     const v = first(search[k]);
     if (v !== undefined) out.set(k, v);
   }
-  const tail = `${out.toString() ? `?${out.toString()}` : ''}${hash}`;
+  const joiner = path.includes('?') ? '&' : '?';
+  const tail = `${out.toString() ? `${joiner}${out.toString()}` : ''}${hash}`;
   // The default home first, written out, so the admin map reads this file as a stub of /admin/business.
   if (path === '/admin/business') redirect(`/admin/business${tail}`);
   redirect(`${path}${tail}`);

@@ -86,9 +86,23 @@ export type SpaceDetails = {
   /** Clothing: days of cleaning before it goes out again. */
   cleaningDays?: number;
   fitting?: boolean;
+  /**
+   * 📐 Hall: its fixed things (pillars, a built-in stage or bar), read from a floor plan (owner 5 Dec 2026, "VENUES
+   * READ A FLOOR PLAN INTO SPACES"). Metres; a size or wall not read stays out. Drawn in the editor in a later step.
+   */
+  fixed?: FixedThingSaved[];
+};
+export type FixedThingSaved = { kind: 'pillar' | 'stage' | 'bar'; x?: number; y?: number; w?: number; l?: number; wall?: 'front' | 'back' | 'left' | 'right' };
+const FIXED_KINDS = new Set(['pillar', 'stage', 'bar']);
+const FIXED_WALLS = new Set(['front', 'back', 'left', 'right']);
+/** At most this many fixed things per hall: `space_details` stays well under its 4 KB check. */
+export const MAX_FIXED = 12;
+const metresOrUndefined = (v: unknown): number | undefined => {
+  const n = Number(v);
+  return typeof v === 'number' && Number.isFinite(n) && n >= 0 && n <= 500 ? Math.round(n * 10) / 10 : undefined;
 };
 const DETAIL_KEYS: Record<SpaceKind, ReadonlyArray<keyof SpaceDetails>> = {
-  hall: [],
+  hall: ['fixed'],
   room: ['type', 'beds'],
   cart: ['type', 'needsPower'],
   clothing: ['type', 'colour', 'sizes', 'cleaningDays', 'fitting'],
@@ -128,8 +142,22 @@ export function cleanDetails(kind: SpaceKind, raw: unknown): SpaceDetails {
     } else if (k === 'daysBefore' || k === 'daysAfter' || k === 'cleaningDays') {
       const n = int(v, 0, 60);
       if (n !== undefined) out[k] = n;
+    } else if (k === 'fixed') {
+      const list = (Array.isArray(v) ? v : []).slice(0, MAX_FIXED).flatMap((f): FixedThingSaved[] => {
+        if (!f || typeof f !== 'object') return [];
+        const o = f as Record<string, unknown>;
+        if (typeof o.kind !== 'string' || !FIXED_KINDS.has(o.kind)) return [];
+        const thing: FixedThingSaved = { kind: o.kind as FixedThingSaved['kind'] };
+        for (const m of ['x', 'y', 'w', 'l'] as const) {
+          const n = metresOrUndefined(o[m]);
+          if (n !== undefined) thing[m] = n;
+        }
+        if (typeof o.wall === 'string' && FIXED_WALLS.has(o.wall)) thing.wall = o.wall as FixedThingSaved['wall'];
+        return [thing];
+      });
+      if (list.length) out.fixed = list;
     } else if (v === true) {
-      out[k] = true;
+      (out as Record<string, unknown>)[k] = true;
     }
   }
   return out;

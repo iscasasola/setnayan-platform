@@ -6,7 +6,7 @@
  * `PLAN_PRICE_CODES` (so a fourth plan is held the day it is added):
  *   1. it is a pack on Event services (owner 2026-11-23), whose ONE cart posts ONE order (it was a drawer per plan);
  *   2. that screen is the one the public doors lead to (`planScreenHref`);
- *   3. /pricing and /pricing/plan each offer the door (`PlanBuyCta`) for that plan.
+ *   3. /pricing offers the door (`PlanBuyCta`) for that plan.
  * Comments are stripped before scanning, so a commented-out drawer does not count.
  */
 import test from 'node:test';
@@ -85,15 +85,10 @@ test('2 · the public doors lead to the screen that sells every pack', () => {
   assert.match(page.src, /readEventServices\(eventId\)/, 'the plan screen no longer reads the packs it sells');
 });
 
-test('3 · /pricing and /pricing/plan offer the door for every plan', () => {
+test('3 · /pricing offers the door for every plan (the questionnaire left 6 Dec 2026)', () => {
   const pricing = screens.find((s) => s.rel === 'app/(shell)/pricing/page.tsx')!.src;
   for (const key of PLAN_KEYS) {
     assert.ok(new RegExp(`<PlanBuyCta plan="${key}"`).test(pricing), `/pricing has no buy door for ${key}`);
-  }
-  const quiz = screens.find((s) => s.rel === 'app/(shell)/pricing/plan/page.tsx')!.src;
-  assert.match(quiz, /<PlanBuyCta plan=\{key\}/, '/pricing/plan has no buy door');
-  for (const key of PLAN_KEYS) {
-    assert.ok(new RegExp(`\\['${key}',`).test(quiz), `/pricing/plan does not list ${key}`);
   }
 });
 

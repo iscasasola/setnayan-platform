@@ -10,6 +10,7 @@ import { notFound, redirect } from 'next/navigation';
 import { fetchBookedVenueRoomSize, shouldSuggestVenueSize } from '@/lib/venue-room-size';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readBookedHall } from '@/lib/booked-hall.server';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { NotSharedWithYou } from '../_components/not-shared-with-you';
 import { resolveRoleSetForEvent, resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
@@ -189,7 +190,14 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   const signs = signsRead.rows;
   /* 🪑 SEATS FOLLOW THE INVITATION (owner 2026-11-02): a guest taken off every seated chapter ("after party only") is
      not offered a seat. That read refused → everyone is offered, as before (the arranging actions stop instead). */
-  const { noSeat, chapter: seatChapter } = await readSeatPlanChapter(supabase, eventId);
+  /* 🏛 START FROM THIS HALL (owner 7 Dec 2026): on an EMPTY floor, the hall this event booked — as its venue drew it in
+     Spaces — is offered as the floor's first step (`seat-floor-start.tsx`). Read in the same round as the chapter; a
+     floor with tables never reads it. A refused read offers nothing (the empty floor's own buttons stay). */
+  const [{ noSeat, chapter: seatChapter }, bookedHall] = await Promise.all([
+    readSeatPlanChapter(supabase, eventId),
+    tables.length === 0 ? readBookedHall(createAdminClient(), eventId).catch(() => null) : Promise.resolve(null),
+  ]);
+  const venueHall = bookedHall ? { shop: bookedHall.shop, name: bookedHall.plan.name, tables: bookedHall.plan.tables.length } : null;
   const guests = noSeat && noSeat.size > 0 ? guestsRead.rows.filter((g) => !noSeat.has(g.guest_id)) : guestsRead.rows;
   if (avatarCount.error) logQueryError('SeatingPage.avatars', avatarCount.error, { event_id: eventId }, 'graceful_degrade');
   const eventFacts = eventRow.data as { slug?: string | null; timezone?: string | null } | null;
@@ -378,6 +386,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       // The venue's own size, offered ONLY when the couple has not set
       // their room. Their number always wins, and a room they sized once
       // and have been placing tables into ever since counts as set.
+      venueHall={venueHall}
       suggestedRoomSize={
         venueRoomSize &&
         shouldSuggestVenueSize(floorPlan?.venue_width_m, floorPlan?.venue_length_m)

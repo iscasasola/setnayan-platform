@@ -9,7 +9,7 @@
  * Not drawn on purpose: the truss's "Ask your stylist" — the stylist's sending side is a later build (DECISION_LOG
  * 2026-12-05), so a press would reach nothing. The dock says where the size came from instead.
  */
-import { Plus, Ruler } from 'lucide-react';
+import { ChevronRight, Plus, Ruler } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Counter } from '@/app/_components/counter';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
@@ -17,12 +17,12 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 import {
   DOOR_WIDTH_M,
   PLAN_WALL_TO_SHOP,
-  STANDING_TABLE_M,
   TUNNEL_M,
   TRUSS_STANDARD_M,
   doorIsShared,
   doorWidthM,
   doorsClash,
+  floorPieceOf,
   halfM,
   moveDivider,
   moveDoorAlong,
@@ -52,7 +52,10 @@ export function venuePartName(sel: VenuePartSel, parts: VenuePartsState, secondN
     return i >= 0 ? `Between ${n[i]} and ${n[i + 1]}` : 'Section divider';
   }
   if (sel.kind === 'tunnel') return 'Tunnel';
-  if (sel.kind === 'standing') return 'Standing table';
+  if (sel.kind === 'standing') {
+    const s = parts.standing.find((x) => x.id === sel.id);
+    return s ? floorPieceOf(s).label : 'Standing table';
+  }
   void secondName;
   return 'Truss · ceiling design';
 }
@@ -67,6 +70,7 @@ export function VenuePartsDock({
   onChange,
   onRefuse,
   onAddStanding,
+  onAddTunnel,
 }: {
   sel: VenuePartSel;
   parts: VenuePartsState;
@@ -82,11 +86,13 @@ export function VenuePartsDock({
   onRefuse: (why: string) => void;
   /** "One more" standing table, beside the selected one. */
   onAddStanding: (besideId: string) => void;
+  /** 🚇 A door's "Add tunnel": a tunnel leading to THIS door (or, when it has one, that tunnel selected). */
+  onAddTunnel: (doorId: string) => void;
 }) {
   const seg = (opts: { key: string; label: string; active: boolean; onClick: () => void }[], label: string) => (
     <PillTrack role="group" aria-label={label} className="shrink-0">
       {opts.map((o) => (
-        <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} disabled={!canEdit} className={big ? '' : '!min-h-[26px]'}>
+        <PillButton key={o.key} on={o.active} onClick={o.onClick} aria-pressed={o.active} disabled={!canEdit}>
           {o.label}
         </PillButton>
       ))}
@@ -188,6 +194,18 @@ export function VenuePartsDock({
           lessLabel: 'Half a metre narrower',
           moreLabel: 'Half a metre wider',
         })}
+        {/* 🚇 A TUNNEL FROM THIS DOOR (owner 6 Dec 2026: *"on the door they can tap to link a tunnel"*). With one already,
+            the press opens it. */}
+        <ActionButton
+          tone="neutral"
+          quiet
+          icon={tunnel ? ChevronRight : Plus}
+          label={tunnel ? 'Tunnel' : 'Add tunnel'}
+          disabled={!canEdit}
+          onClick={() => onAddTunnel(d.id)}
+          data-venue-door-tunnel={tunnel ? 'open' : 'add'}
+          className="shrink-0"
+        />
       </>
     );
   }
@@ -290,12 +308,16 @@ export function VenuePartsDock({
     );
   }
 
-  // ── (3) a standing table ──
+  // ── (3) a standing table, a coffee table or a loose chair (owner 6 Dec 2026) ──
   if (sel.kind === 'standing') {
+    const s = parts.standing.find((x) => x.id === sel.id);
+    const p = floorPieceOf(s ?? {});
+    const size = p.shape === 'round' ? `${fmtM(p.w)} m across` : `${fmtM(p.w)} × ${fmtM(p.l)} m`;
+    const what = p.kind === 'standing' ? 'no chairs' : p.kind === 'coffee' ? 'for a lounge' : 'a loose chair';
     return (
       <>
         <span className={big ? 'min-w-0 flex-1 text-sn-md text-ink/70' : 'px-1 text-sn-xs text-ink/70'}>
-          {fmtM(STANDING_TABLE_M)} m across · no chairs · not counted as seats · never auto-seated
+          {size} · {what} · not counted as seats · never auto-seated
         </span>
         <ActionButton tone="neutral" icon={Plus} label="One more" onClick={() => onAddStanding(sel.id)} disabled={!canEdit} />
       </>

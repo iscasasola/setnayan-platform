@@ -745,10 +745,10 @@ test('R18 · the worker and lib agree on every guest address, in BOTH address fo
   };
   const table = [
     BASE, `${BASE}?tab=me`, `${BASE}?tab=live`, `${BASE}?tab=home`, `${BASE}?tab=details`, `${BASE}?tab=story`,
-    `${BASE}?tab=gallery`, `${BASE}?tab=me&x=1`, `${BASE}/find-my-table`, `${BASE}/find-seat`, `${BASE}/seat`,
+    `${BASE}?tab=gallery`, `${BASE}?tab=me&x=1`, `${BASE}/find-seat`, `${BASE}/find-seat`, `${BASE}/seat`,
     `${BASE}/pabuya`, `${BASE}/everyone`, `${BASE}/announcement`, `${BASE}/venue`, `${BASE}/invite`, `${BASE}/invite/reply`,
-    `${BASE}/hub`, `${BASE}/recap`, `${BASE}/sign-out`, `${BASE}/find-my-table?tab=me`, `${BASE}/`, `${BASE}//seat`,
-    `/${NEST}${BASE}`, `/${NEST}${BASE}?tab=me`, `/${NEST}${BASE}?tab=gallery`, `/${NEST}${BASE}/find-my-table`,
+    `${BASE}/hub`, `${BASE}/recap`, `${BASE}/sign-out`, `${BASE}/find-seat?tab=me`, `${BASE}/`, `${BASE}//seat`,
+    `/${NEST}${BASE}`, `/${NEST}${BASE}?tab=me`, `/${NEST}${BASE}?tab=gallery`, `/${NEST}${BASE}/find-seat`,
     `/${NEST}${BASE}/announcement`, `/${NEST}${BASE}/venue`, `/${NEST}${BASE}/seat/claim`, `/${NEST}/dates`, `/${NEST}/c/abc`,
     `/${NEST}/invite`, '/dashboard/ana-ben', '/u/ana-ben', '/dashboard?tab=me', '/login?tab=me', '/ab?tab=me', '/Ana-Ben?tab=me',
     '/ana/hub', '/vendor-dashboard/ana-ben', `/${NEST}${BASE}/x/y`,
@@ -762,7 +762,7 @@ test('R18 · the worker and lib agree on every guest address, in BOTH address fo
   }
   // Both forms of one page are ONE copy, kept under the bare form.
   assert.equal(offlineCopyKey(`/${NEST}${BASE}?tab=me`), `${BASE}?tab=me`);
-  assert.equal(offlineCopyKey(`/${NEST}${BASE}/find-my-table`), `${BASE}/find-my-table`);
+  assert.equal(offlineCopyKey(`/${NEST}${BASE}/find-seat`), `${BASE}/find-seat`);
   assert.equal(offlineCopyEventId(`/${NEST}${BASE}`), SLUG);
   assert.equal(isOfflineCopyPath(`${BASE}?tab=gallery`), false, 'the Gallery (photos) is kept');
   assert.equal(isOfflineCopyPath(`${BASE}/venue`), false, 'the 3D walk is kept');
@@ -798,7 +798,7 @@ test('R18 · the worker and lib agree on every guest address, in BOTH address fo
     assert.ok(RESERVED_SLUGS.has(w), `"${w}" is reserved only in the worker`);
     assert.equal(guestHubAddress(`/${w}`), null);
   }
-  assert.equal(OFFLINE_MAX_PAGES, 12, 'the cap is the hub’s real page count: arrival + 5 pages + 5 rooms + the announcement');
+  assert.equal(OFFLINE_MAX_PAGES, 11, 'the cap is the hub’s real page count: arrival + 5 pages + 4 rooms + the announcement (find-my-table left 6 Dec 2026)');
 });
 
 test('R18 · every page a guest can open is saved in the window — a room they cannot open is theirs-not, never failed', async () => {
@@ -811,7 +811,7 @@ test('R18 · every page a guest can open is saved in the window — a room they 
   for (const p of HUB_PAGES.filter((x) => !w.server.forwards.has(x) && !w.server.missing.has(x))) {
     assert.ok(kept.includes(p), `${p} was not saved (kept: ${kept})`);
   }
-  assert.ok(kept.includes(`${BASE}?tab=me`) && kept.includes(`${BASE}/find-my-table`) && kept.includes(`${BASE}/announcement`));
+  assert.ok(kept.includes(`${BASE}?tab=me`) && kept.includes(`${BASE}/seat`) && kept.includes(`${BASE}/announcement`));
   assert.ok(!kept.includes(`${BASE}/find-seat`) && !kept.includes(`${BASE}/pabuya`), 'a room this guest cannot open was kept');
   const reg = parseOfflineRegistry(await w.registry());
   assert.equal(typeof reg?.events[SLUG]?.absent?.[`${BASE}/find-seat`], 'number', 'the forwarded room is not recorded as not theirs');
@@ -822,7 +822,7 @@ test('R18 · every page a guest can open is saved in the window — a room they 
   assert.equal(savedMark({ phase: 'saved', savedAt: at, now: w.clock.now, online: true, eventDay: true }).text, 'Saved for offline · updated just now');
   // No signal: every saved page opens from the copy, marked as the copy.
   w.server.down = true;
-  for (const p of [BASE, `${BASE}?tab=me`, `${BASE}?tab=live`, `${BASE}/find-my-table`]) {
+  for (const p of [BASE, `${BASE}?tab=me`, `${BASE}?tab=live`, `${BASE}/seat`]) {
     const off = await w.nav(p);
     assert.ok(off.copy && off.body?.includes(`>${p}`), `${p}: no signal opened ${off.body?.slice(0, 80)}`);
   }
@@ -892,7 +892,7 @@ test('R18 · a rotated QR or a removed guest is never kept — and ends the copy
   await n.nav(BASE);
   assert.deepEqual(n.kept().filter((k) => !k.startsWith('/__setnayan-sw')), [], 'an open with a broken seal left the copy');
   n.server.down = true;
-  assert.equal((await n.nav(`${BASE}/find-my-table`)).copy, null, 'no signal opened a removed guest’s table');
+  assert.equal((await n.nav(`${BASE}/find-seat`)).copy, null, 'no signal opened a removed guest’s table');
 });
 
 test('R18 · sign-out erases the saved hub — both address forms — and a shared phone never opens the previous guest’s pages', async () => {
@@ -902,7 +902,7 @@ test('R18 · sign-out erases the saved hub — both address forms — and a shar
     await w.nav(out, { method: 'POST' });
     assert.deepEqual(w.kept().filter((k) => !k.startsWith('/__setnayan-sw')), [], `${out} left ${w.kept()}`);
     w.server.down = true;
-    for (const p of [BASE, `${BASE}?tab=me`, `${BASE}/find-my-table`]) {
+    for (const p of [BASE, `${BASE}?tab=me`, `${BASE}/find-seat`]) {
       assert.equal((await w.nav(p)).copy, null, `after ${out}, no signal opened ${p}`);
     }
   }
@@ -932,7 +932,7 @@ test('R18 · the day after the event erases the saved hub, every page and room',
   const day = '2026-11-14';
   const until = offlineCopiesUntil(day)!;
   await w.post({ type: 'OFFLINE_SAVE', viewer: GUEST, eventId: SLUG, until, paths: HUB_PAGES });
-  assert.ok(w.kept().includes(`${BASE}/find-my-table`));
+  assert.ok(w.kept().includes(`${BASE}/find-seat`));
   w.clock.now = until + 60_000;
   w.server.down = true;
   assert.equal((await w.nav(`${BASE}?tab=me`)).copy, null, 'a copy opened past the day after the event');
@@ -948,7 +948,7 @@ test('R18 · the address move: /{username}/{event} and /{event} are ONE copy —
   assert.ok(w.kept().includes(`${BASE}?tab=me`), 'the copy is not kept under the bare form');
   // The page the worker kept is the one the network drew at the NEW address.
   w.server.down = true;
-  for (const p of [`/${NEST}${BASE}?tab=me`, `${BASE}?tab=me`, `/${NEST}${BASE}/find-my-table`, `${BASE}/find-my-table`]) {
+  for (const p of [`/${NEST}${BASE}?tab=me`, `${BASE}?tab=me`, `/${NEST}${BASE}/find-seat`, `${BASE}/find-seat`]) {
     const off = await w.nav(p);
     assert.ok(off.copy, `with the switch on, no signal did not open ${p}`);
     assert.match(off.body ?? '', new RegExp(`/${NEST}${BASE}`), `${p} opened a page that was not drawn at the new address`);
@@ -1050,7 +1050,7 @@ test('R18 · nothing of a guest page is kept anywhere but the viewer’s own cop
   for (const ua of [CHROME_UA, SAFARI_UA]) {
     const w = guestWorker();
     await w.dispatch('install');
-    for (const p of [BASE, `${BASE}?tab=home`, `${BASE}/find-my-table`, `${BASE}?tab=gallery`, `${BASE}/venue`]) await w.nav(p);
+    for (const p of [BASE, `${BASE}?tab=home`, `${BASE}/find-seat`, `${BASE}?tab=gallery`, `${BASE}/venue`]) await w.nav(p);
     // An older page still posting its own address (GuestPreload before R18): nothing is fetched or kept for it.
     w.server.sent.length = 0;
     await w.post({ type: 'PRELOAD_ASSETS', urls: ['/icon-192.svg', BASE, `/${NEST}${BASE}`] });
@@ -1067,11 +1067,11 @@ test('R18 · nothing of a guest page is kept anywhere but the viewer’s own cop
 
 test('R18 · a room or the announcement is kept only beside the guest’s own sealed hub page — never on its own', async () => {
   const w = guestWorker();
-  const r = await hubSave(w, [`${BASE}/find-my-table`, `${BASE}/announcement`]);
+  const r = await hubSave(w, [`${BASE}/find-seat`, `${BASE}/announcement`]);
   assert.equal(r?.ok, false, 'a room-only save said it landed');
   assert.deepEqual(w.kept().filter((k) => !k.startsWith('/__setnayan-sw')), [], `rooms were kept with no sealed hub page: ${w.kept()}`);
   // The same rooms, beside the hub's own page: kept.
-  const ok = await hubSave(w, [BASE, `${BASE}/find-my-table`, `${BASE}/announcement`]);
+  const ok = await hubSave(w, [BASE, `${BASE}/find-seat`, `${BASE}/announcement`]);
   assert.equal(ok?.ok, true);
-  assert.ok(w.kept().includes(`${BASE}/find-my-table`) && w.kept().includes(`${BASE}/announcement`));
+  assert.ok(w.kept().includes(`${BASE}/find-seat`) && w.kept().includes(`${BASE}/announcement`));
 });

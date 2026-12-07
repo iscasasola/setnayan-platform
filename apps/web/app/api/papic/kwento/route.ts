@@ -6,6 +6,7 @@ import { eventPapicActive } from '@/lib/papic-seats';
 import { moderateKwentoText } from '@/lib/kwento-moderation';
 import { emitNotification } from '@/lib/notification-emit';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { routes } from '@/lib/routes';
 
 // POST /api/papic/kwento — a zero-account guest writes the story behind one
 // of their captures (Kwento P1, 0012 § Kwento; owner-locked: text-only, free
@@ -173,7 +174,7 @@ export async function POST(req: Request) {
         // shown in the live console... Logged as a notification row for the
         // audit trail"). Best-effort: a notify hiccup must not undo the wall.
         try {
-          const flashUrl = `/dashboard/${session.event_id}/live`;
+          const flashUrl = routes.dashboard.live(session.event_id);
           const since = new Date(Date.now() - FLASH_WALL_NOTIFY_DEBOUNCE_MS).toISOString();
           const { data: recent, error: recentErr } = await admin
             .from('notifications')
@@ -261,7 +262,7 @@ export async function POST(req: Request) {
             type: 'kwento_story_batch',
             title: 'Guest stories are waiting for your review',
             body: 'One or more guest stories need your okay before they can appear.',
-            relatedUrl: `/dashboard/${session.event_id}/studio/papic/moderation`,
+            relatedUrl: routes.dashboard.addOns.papic.moderation(session.event_id),
           });
         }
       } catch {
@@ -311,7 +312,7 @@ export async function POST(req: Request) {
             type: 'kwento_flagged',
             title: 'A guest story needs your okay before it appears',
             body: 'One of your guests wrote a caption that our filter held for review. Take a look to approve or hide it.',
-            relatedUrl: `/dashboard/${session.event_id}/studio/papic/moderation`,
+            relatedUrl: routes.dashboard.addOns.papic.moderation(session.event_id),
           });
         }
       } catch {

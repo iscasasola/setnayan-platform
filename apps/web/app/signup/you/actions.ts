@@ -16,6 +16,7 @@
  */
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { safeNext } from '@/lib/auth';
@@ -85,6 +86,8 @@ export async function saveYou(formData: FormData): Promise<void> {
     backWithError(next, YOU_ERRORS.notSaved);
   }
 
+  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the way of the redirect.
+  recordFirstRunStepAfter(user, { step: 'you_card_done' });
   revalidatePath('/dashboard', 'layout');
   redirect(next);
 }

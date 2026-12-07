@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
 import {
   MAX_SCHEDULE_ITEMS,
   pctToBps,
@@ -357,6 +358,47 @@ export async function assignCardSchedule(
   if (memErr) {
     console.error('[supabase-error] lib/service-card-save-parts.ts · from:vendor_schedule_calendar_services.upsert', memErr);
     return 'Your card was saved, but its schedule could not be set. Set it from Dates.';
+  }
+  return null;
+}
+
+// ── Which halls the card books (`vendor_service_halls`) ─────────────────────
+
+/**
+ * THE ONE WRITER of a card's hall links (owner 2026-10-14 🏛 "a card uses one or more halls"): replaces the card's links
+ * with `asked` (none = the card goes back to its one schedule). Only this shop's active halls are linked — a forged id
+ * refuses the whole set (the database's `trg_guard_vendor_service_hall` refuses the same). Used by the card's "Uses"
+ * (`setServiceHalls`) and, from 5 Dec 2026, by a NEW card opened from Spaces' "Sell them joined" (floor plan read).
+ * Returns null, or `'bad_pool'` / `'save_failed'`.
+ */
+export async function linkServiceHalls(
+  supabase: SupabaseClient,
+  vendorProfileId: string,
+  serviceId: string,
+  asked: readonly string[],
+): Promise<null | 'bad_pool' | 'save_failed'> {
+  const wanted = [...new Set(asked.filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
+  if (wanted.length !== new Set(asked).size) return 'bad_pool';
+  let halls: string[] = [];
+  if (wanted.length > 0) {
+    const { data, error } = await supabase
+      .from('vendor_schedule_pools')
+      .select('pool_id')
+      .eq('vendor_profile_id', vendorProfileId)
+      .eq('is_hall', true)
+      .or(SCHEDULE_OR_HALL_POOLS)
+      .in('pool_id', wanted);
+    if (error) return 'save_failed';
+    halls = ((data ?? []) as { pool_id: string }[]).map((r) => r.pool_id);
+    if (halls.length !== wanted.length) return 'bad_pool';
+  }
+  const { error: delErr } = await supabase.from('vendor_service_halls').delete().eq('vendor_service_id', serviceId).eq('vendor_profile_id', vendorProfileId);
+  if (delErr) return 'save_failed';
+  if (halls.length > 0) {
+    const { error } = await supabase
+      .from('vendor_service_halls')
+      .insert(halls.map((pool_id) => ({ vendor_service_id: serviceId, pool_id, vendor_profile_id: vendorProfileId })));
+    if (error) return 'save_failed';
   }
   return null;
 }

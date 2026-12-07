@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { HUB_VEIL_RELEASED_EVENT } from '@/lib/hub-veil';
+import { canRequestElementFullscreen } from '@/lib/capacitor';
 
 /**
  * A CLIP IN A SCENE — short ones loop, longer ones wait for a tap.
@@ -202,8 +203,11 @@ export function SceneClip({
     void v.play().catch(() => undefined);
     if (open === 'fullscreen') {
       const el = v as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
-      if (typeof v.requestFullscreen === 'function') void v.requestFullscreen().catch(() => undefined);
-      else el.webkitEnterFullscreen?.();
+      // Inside the iPhone app, element fullscreen closes the whole app (lib/capacitor.ts canRequestElementFullscreen):
+      // there, iOS's own video player (webkitEnterFullscreen) plays it full screen instead.
+      if (canRequestElementFullscreen() && typeof v.requestFullscreen === 'function') {
+        void v.requestFullscreen().catch(() => undefined);
+      } else el.webkitEnterFullscreen?.();
     }
   };
 

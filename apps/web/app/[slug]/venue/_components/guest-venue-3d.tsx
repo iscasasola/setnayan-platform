@@ -491,11 +491,13 @@ function ChibiBounce({
 /** The guest's own avatar: auto-walks to `target`, re-paths whenever it changes. */
 /**
  * 🎥 THE CHASE VIEW (owner, 5 Dec 2026: *"it needs to be in the perspective like the GTA … so they see on the correct
- * perspective where to go from the entrance"*). On "Your seat" the glide lands BEHIND the guest standing at the door,
- * a little above their shoulder, looking into the room; then this camera follows them to their chair. A drag hands the
- * view back to look-around at once; so does sitting down (after a beat, so the sit is seen).
+ * perspective where to go from the entrance"* · *"the camera must move with the avatar"*). On "Your seat" the glide
+ * lands BEHIND the guest standing at the door, a little above their shoulder, looking into the room; from then on,
+ * whenever their figure walks, the camera goes with it. Standing still or seated, they may drag to look around.
  */
-const CHASE = { back: 3.4, up: 2.4, ahead: 3.2, lookY: 0.9, wallGap: 0.4, followS: 0.12, turnS: 0.25, releaseMs: 1600 } as const;
+// `doorUp` / `craneM`: at the door the view starts ABOVE the entrance arch (≈ 3.3 m with its flowers — `EntranceArch`)
+// and comes down to the shoulder over the first metres, so the landing never sits inside the arch's balloons.
+const CHASE = { back: 3.4, up: 2.4, doorUp: 3.8, craneM: 3.5, ahead: 3.2, lookY: 0.9, wallGap: 0.4, followS: 0.01, turnS: 0.05, stepM: 0.3, stillS: 0.5 } as const;
 
 function chaseDirFrom(from: Vec2, to: Vec2 | null): Vec2 {
   if (!to) return { x: 0, z: -1 };
@@ -506,12 +508,13 @@ function chaseDirFrom(from: Vec2, to: Vec2 | null): Vec2 {
 }
 
 /** The camera behind `at`, facing `dir` — held inside the room's walls, so it never looks through one. */
-function chaseEye(at: Vec2, dir: Vec2, room: { w: number; d: number }): THREE.Vector3 {
+function chaseEye(at: Vec2, dir: Vec2, room: { w: number; d: number }, door: Vec2): THREE.Vector3 {
   const hx = room.w / 2 - CHASE.wallGap;
   const hz = room.d / 2 - CHASE.wallGap;
   const x = Math.max(-hx, Math.min(hx, at.x - dir.x * CHASE.back));
   const z = Math.max(-hz, Math.min(hz, at.z - dir.z * CHASE.back));
-  return new THREE.Vector3(x, CHASE.up, z);
+  const near = Math.max(0, 1 - Math.hypot(at.x - door.x, at.z - door.z) / CHASE.craneM);
+  return new THREE.Vector3(x, CHASE.up + (CHASE.doorUp - CHASE.up) * near, z);
 }
 
 function chaseAim(at: Vec2, dir: Vec2): THREE.Vector3 {
@@ -520,58 +523,36 @@ function chaseAim(at: Vec2, dir: Vec2): THREE.Vector3 {
 
 function ChaseCam({
   posRef,
+  door,
   firstDir,
   room,
   glidingRef,
-  seated,
 }: {
   posRef: React.MutableRefObject<Vec2 | null>;
+  door: Vec2;
   firstDir: Vec2;
   room: { w: number; d: number };
   glidingRef: React.MutableRefObject<boolean>;
-  seated: boolean;
 }) {
-  const { camera, gl } = useThree();
+  const { camera } = useThree();
   const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; enabled: boolean } | null;
-  const on = useRef(true);
   const dir = useRef<Vec2>(firstDir);
   const prev = useRef<Vec2 | null>(null);
   const aim = useRef<THREE.Vector3 | null>(null);
-  const release = () => {
-    if (!on.current) return;
-    on.current = false;
-    if (controls) {
-      if (aim.current) controls.target.copy(aim.current);
-      controls.enabled = true;
-    }
-  };
-  // A drag on the room is the guest taking the view: look-around, from right where they are.
-  useEffect(() => {
-    const el = gl.domElement;
-    const take = () => {
-      if (!glidingRef.current) release();
-    };
-    el.addEventListener('pointerdown', take);
-    return () => el.removeEventListener('pointerdown', take);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `release` reads refs only
-  }, [gl, glidingRef]);
-  useEffect(() => {
-    if (!seated) return;
-    const t = setTimeout(release, CHASE.releaseMs);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `release` reads refs only
-  }, [seated]);
+  /** Seconds the figure has stood still — past `CHASE.stillS` the view is the guest's to drag (look-around). */
+  const still = useRef(0);
+  const chasing = useRef(true);
   useFrame((_, delta) => {
-    if (!on.current || glidingRef.current) return;
+    if (glidingRef.current) return;
     const p = posRef.current;
     if (!p) return;
-    if (controls) controls.enabled = false;
     const last = prev.current;
     prev.current = { x: p.x, z: p.z };
+    let moved = 0;
     if (last) {
       const dx = p.x - last.x;
       const dz = p.z - last.z;
-      const moved = Math.hypot(dx, dz);
+      moved = Math.hypot(dx, dz);
       // A real step turns the view with them; a jump (the walker's first frame back at the door) is not a step.
       if (moved > 1e-4 && moved < 1) {
         const k = damp(CHASE.turnS, delta);
@@ -579,10 +560,31 @@ function ChaseCam({
         const nz = dir.current.z + (dz / moved - dir.current.z) * k;
         const l = Math.hypot(nx, nz) || 1;
         dir.current = { x: nx / l, z: nz / l };
-      }
+      } else if (moved >= 1) moved = 0;
     }
+    // 🚶 WALKING → THE CAMERA GOES WITH THEM (owner, 5 Dec 2026: "the camera must move with the avatar"). Every walk —
+    // the door-to-chair walk, a tap on the floor, "Back to my seat" — and no touch stops it. Standing still or seated,
+    // the view is theirs to drag; the next step takes it back.
+    still.current = moved > CHASE.stepM * Math.max(delta, 1e-3) ? 0 : still.current + delta;
+    const walking = still.current < CHASE.stillS;
+    if (!walking) {
+      if (chasing.current) {
+        chasing.current = false;
+        if (controls) {
+          if (aim.current) controls.target.copy(aim.current);
+          controls.enabled = true;
+        }
+      }
+      return;
+    }
+    if (!chasing.current) {
+      chasing.current = true;
+      // Pick the chase up from where the guest left the view (its own heading), not a snap.
+      aim.current = controls ? controls.target.clone() : aim.current;
+    }
+    if (controls) controls.enabled = false;
     const k = damp(CHASE.followS, delta);
-    camera.position.lerp(chaseEye(p, dir.current, room), k);
+    camera.position.lerp(chaseEye(p, dir.current, room, door), k);
     const want = chaseAim(p, dir.current);
     aim.current = aim.current ? aim.current.lerp(want, k) : want;
     camera.up.set(0, 1, 0);
@@ -1733,7 +1735,7 @@ export default function GuestVenue3D({
             reduced={reduced}
             glidingRef={glidingRef}
             rest={() =>
-              chase ? chaseEye(entrance, chase.dir, room) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
+              chase ? chaseEye(entrance, chase.dir, room, entrance) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
             }
             restTarget={chase ? () => chaseAim(entrance, chase.dir) : undefined}
             layerAttr="data-your-seat-3d"
@@ -1741,7 +1743,7 @@ export default function GuestVenue3D({
           />
         ) : null}
         {chase ? (
-          <ChaseCam key={walkFrom} posRef={walkerPosRef} firstDir={chase.dir} room={room} glidingRef={glidingRef} seated={seatReached} />
+          <ChaseCam key={walkFrom} posRef={walkerPosRef} door={entrance} firstDir={chase.dir} room={room} glidingRef={glidingRef} />
         ) : null}
         <OrbitControls
           makeDefault

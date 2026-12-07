@@ -29,7 +29,8 @@ const read = (p: string) => readFileSync(p, 'utf8');
 // /blog left this list on 2026-11-16 — the blog is retired and its addresses forward (DECISION_LOG "THE BLOG AND REAL
 // STORIES ARE RETIRED"); the first test now holds that nothing serves it.
 // /monogram left on 2026-11-27 (L9 P29) — it server-redirects to /palogo (next.config.ts); held below to serve nothing.
-const ROUTES = ['download', 'creators', 'our-story', 'tl/about', 'waitlist'] as const;
+// /waitlist left 2026-12-06 (owner, consolidation audit § 2.7): it forwards to /start (lib/legacy-redirects.ts).
+const ROUTES = ['download', 'creators', 'our-story', 'tl/about'] as const;
 
 test('every page lives in app/(shell)/ and nothing serves them from outside it', () => {
   for (const r of ROUTES) {

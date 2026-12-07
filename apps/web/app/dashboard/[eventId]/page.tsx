@@ -101,6 +101,7 @@ import { planNextYearEvent } from '@/app/dashboard/(account)/create-event/action
 import { withPickedDate } from '@/lib/event-anchor';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
 import { GiftMoments } from '@/app/_components/gift-moment/gift-moments';
+import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 
 export const dynamic = 'force-dynamic';
 
@@ -1085,6 +1086,9 @@ export default async function EventHomePage({
       {/* 📶 R15 — with no signal, the Maker's doors (Home's cards and the menu row) grey out and say "Needs internet".
           It draws nothing (it only marks), so it sits last — never above the cover. */}
       <NeedsInternetGuard />
+      {/* 👣 First-run step record (lib/first-run-steps.ts): once Home has drawn, a fire-and-forget beacon. It draws
+          nothing, so it sits last — never above the cover. */}
+      <FirstRunStepSeen step="event_home_seen" eventId={eventId} eventType={(event.event_type as string | null) ?? null} />
     </LastSeenCapture>
   );
 }

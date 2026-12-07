@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -227,6 +228,8 @@ export async function signUp(formData: FormData) {
         await applyReferralAtSignup(referralCode, userId);
       }
       await recordSignupSource(userId);
+      // 👣 First-run step record: the draft is an account now (the same uid). After the response, never blocking.
+      recordFirstRunStepAfter(existingUser, { step: 'signed_up' });
 
       // Honor the "stay signed in" checkbox before sending them to re-login as
       // their now-permanent self (a fresh login issues a token with
@@ -284,6 +287,8 @@ export async function signUp(formData: FormData) {
     const userId = data.user.id;
     // 🎯 Which ad brought this account (first-touch cookie → signup_sources). Best-effort, never blocks.
     await recordSignupSource(userId);
+    // 👣 First-run step record (lib/first-run-steps.ts). After the response, never blocking.
+    recordFirstRunStepAfter(data.user, { step: 'signed_up' });
     try {
       const admin = createAdminClient();
 

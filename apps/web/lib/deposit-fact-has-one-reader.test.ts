@@ -31,23 +31,23 @@ import { paidToVendorCentavos, paidToVendorPhp, recordedDepositPhp } from './pai
 
 test('rosa-ben: a recorded deposit is in the log and nowhere else — it counts', () => {
   const log = [{ amount_php: 2000, is_deposit_record: true }];
-  assert.equal(paidToVendorPhp(log, null), 2000);
+  assert.equal(paidToVendorPhp(log, null, false), 2000);
   assert.equal(recordedDepositPhp(log, null), 2000);
 });
 
 test('the log wins and is never added to the legacy column (R6: that double-counts)', () => {
   // Prod shape: all three legacy deposits also exist as log rows of exactly that amount.
   const log = [{ amount_php: '67500.00', is_deposit_record: false }];
-  assert.equal(paidToVendorCentavos(log, '67500.00'), 67_500_00);
+  assert.equal(paidToVendorCentavos(log, '67500.00', false), 67_500_00);
   // A second payment on top of the deposit: the log's sum, not log + column.
   const two = [...log, { amount_php: 10_000 }];
-  assert.equal(paidToVendorPhp(two, 67_500), 77_500);
+  assert.equal(paidToVendorPhp(two, 67_500, false), 77_500);
 });
 
 test('the legacy column counts only when the log has no row at all', () => {
-  assert.equal(paidToVendorPhp([], '5000.00'), 5000);
-  assert.equal(paidToVendorPhp([], null), 0);
-  assert.equal(paidToVendorPhp([], -5), 0);
+  assert.equal(paidToVendorPhp([], '5000.00', false), 5000);
+  assert.equal(paidToVendorPhp([], null, false), 0);
+  assert.equal(paidToVendorPhp([], -5, false), 0);
 });
 
 test('the deposit is the is_deposit_record row; none on file is null, never ₱0', () => {

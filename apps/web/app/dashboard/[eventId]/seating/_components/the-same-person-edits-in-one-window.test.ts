@@ -15,6 +15,10 @@
  *  3. Driven: a co-planner reads the HOLDING window of a person with two (never the one that only looks).
  *  4. Read: the lock hook steps back by writing what was unsaved and NOT releasing the row; it claims on the server's
  *     clock; the editor feeds it presence, says "in another window", lets a touch take it back, and reads once.
+ *  5. Driven + read (review, 7 Dec 2026): a window that heard the newer claim LATE (asleep while the other window edited
+ *     and saved) writes NOTHING — its stale moves would overwrite those saves — drops them, reads once and says so; and
+ *     a window that loses the lock any other way withdraws its claim, so the person's other window never says "you're
+ *     editing in another window" while a co-planner holds it. This person's own name is never shown as the holder.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,16 +28,20 @@ import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { stripComments } from '@/lib/strip-comments';
-import { SEAT_EDITING_ELSEWHERE, seatLockWords } from '@/lib/seat-plan-steps';
+import { SEAT_EDITING_ELSEWHERE, seatLockWords, seatUnsavedDroppedElsewhere } from '@/lib/seat-plan-steps';
 import {
+  HEARD_LATE_MS,
   NO_WINDOWS,
   aWindowLetGo,
   anotherWindowIsNewer,
   claimIsNewer,
+  firstNewerClaim,
+  heardLate,
   mergeWindows,
   newWindowId,
   otherWindowsOnPresence,
   readWindowMessage,
+  serverClockOffset,
   windowStep,
   windowsAfterMessage,
   type WindowClaim,
@@ -167,7 +175,7 @@ test('3 · presence: this person’s own entries are their windows; other people
   assert.equal(otherWindowsOnPresence(seen, state, 'me', 'phone'), seen, 'an unchanged sync handed back a new list (a render for nothing)');
   assert.equal(otherWindowsOnPresence(NO_WINDOWS, { ana: state.ana }, 'me', 'phone'), NO_WINDOWS);
   assert.deepEqual(otherWindowsOnPresence(NO_WINDOWS, state, 'me', null), [], 'a window with no id read windows');
-  assert.notEqual(otherWindowsOnPresence(seen, { me: [{ name: 'Ice', table: null, window: 'laptop', editSince: T(4) }] }, 'me', 'phone'), seen, 'a new claim was swallowed');
+  assert.notEqual(otherWindowsOnPresence(seen, { me: [{ window: 'laptop', editSince: T(4) }] }, 'me', 'phone'), seen, 'a new claim was swallowed');
 
   // A co-planner reads the HOLDING entry of a person with two windows (holder listed second on purpose).
   const peers = nextPeers(new Map(), {
@@ -215,12 +223,12 @@ test('4 · this browser’s channel: hello / claim / gone, and the two ears merg
 test('5 · the hook steps back by writing what was unsaved — and never releases the row the newer window holds', () => {
   const effect = HOOK.slice(HOOK.indexOf("if (step === 'step_back') {"), HOOK.indexOf("} else if (step === 'look_only') {"));
   assert.ok(effect.length > 0, 'the step-back moved — point this guard at its new home');
-  assert.match(effect, /const settle = beforeReleaseRef\.current\?\.\(\) \?\? Promise\.resolve\(\);/, 'stepping back drops the unsaved moves');
+  assert.match(effect, /const settle = late \? Promise\.resolve\(\) : beforeReleaseRef\.current\?\.\(\) \?\? Promise\.resolve\(\);/, 'stepping back drops the unsaved moves');
   assert.match(effect, /lockIdRef\.current = null;/, 'the stepped-back window would release the newer window’s lock on close');
   assert.match(effect, /setWhy\('elsewhere'\);\s*setStatus\('view_only'\);/, 'the older window stays editable');
   assert.doesNotMatch(effect, /release_seating_editor_lock|giveBack\(/, 'stepping back released the row — the newer window would drop to view-only too');
   assert.match(effect, /\.then\(\(\) => setClaimSince\(\(s\) => \(s === stamp \? null : s\)\)\)/, 'the claim must stay out until the writes answer, and never clear a newer claim');
-  assert.match(HOOK, /const step = windowStep\(\{ status, why, claim: \{ id: windowId, since: claimSince \} \}, otherWindows\);/);
+  assert.match(HOOK, /const mine: WindowClaim = \{ id: windowId, since: claimSince \};\s*const step = windowStep\(\{ status, why, claim: mine \}, otherWindows\);/);
   assert.match(HOOK, /const otherWindows = useMemo\(\(\) => mergeWindows\(seenWindows, heardWindows\), \[seenWindows, heardWindows\]\);/, 'only one ear is listened to');
 
   // The claim is the SERVER's time of the acquire that made this window editable.
@@ -246,7 +254,7 @@ test('6 · the editor wires it: presence carries the claim, a touch takes it bac
   assert.match(PRESENCE, /window: lockRef\.current\.window \?\? null,\s*editSince: lockRef\.current\.editSince \?\? null,/, 'the first track carries no claim');
   assert.match(PRESENCE, /\[selectedTableId, me\.name, lock\.lockHolderId, lock\.lockHolderLabel, lock\.lockHeartbeatAt, lock\.window, lock\.editSince\]/, 'a new claim is never re-tracked');
 
-  assert.match(ED, /useSeatingLiveRefresh\(eventId, lockSaysViewOnly\(lock\.status\), lock\.windowsLetGo\);/, 'the window that keeps editing never reads what the other wrote on its way out');
+  assert.match(ED, /useSeatingLiveRefresh\(eventId, lockSaysViewOnly\(lock\.status\), lock\.windowsLetGo \+ lock\.steppedBackLate\);/, 'the window that keeps editing never reads what the other wrote on its way out');
   assert.match(LIVE, /useEffect\(\(\) => \{\s*if \(readAgain === 0\) return;\s*router\.refresh\(\);\s*\}, \[readAgain, router\]\);/);
 
   assert.match(ED, /const editingElsewhere = !canEdit && lock\.status === 'view_only' && lock\.why === 'elsewhere';/);
@@ -263,4 +271,88 @@ test('6 · the editor wires it: presence carries the claim, a touch takes it bac
   assert.match(room, /You’re editing in another window/);
   assert.match(room, />Edit here</);
   assert.doesNotMatch(room, /Ice is editing|Take over/, 'the 3D room calls this person’s own other window someone else');
+});
+
+test('7 · a window that heard the newer claim LATE writes nothing over it — it drops, reads once and says so', () => {
+  const MIN = 60_000;
+  const at = (iso: string) => Date.parse(iso);
+  // The review's case: the laptop drags Table 3 (unsaved) and the lid shuts. The phone opens the plan (`refreshed`,
+  // T(30)), moves Table 3 and saves. Twenty minutes later the lid opens and the laptop hears the phone's claim.
+  const laptop: WindowClaim = { id: 'laptop', since: T(0) };
+  const phone: WindowClaim = { id: 'phone', since: T(30) };
+  assert.equal(windowStep({ status: 'editing', why: null, claim: laptop }, [phone]), 'step_back');
+  assert.equal(heardLate(firstNewerClaim(laptop, [phone]), at(T(30)) + 20 * MIN), true, 'the woken laptop wrote its 20-minute-old moves over the phone’s save');
+  // Awake, it hears the phone within a second or two: what it had not saved is handed on (written first), as before.
+  assert.equal(heardLate(firstNewerClaim(laptop, [phone]), at(T(31))), false, 'an awake window dropped moves it should hand on');
+  assert.equal(heardLate(firstNewerClaim(laptop, [phone]), at(T(30)) + HEARD_LATE_MS - 1), false);
+  assert.equal(heardLate(firstNewerClaim(laptop, [phone]), at(T(30)) + HEARD_LATE_MS + 1), true);
+  assert.ok(HEARD_LATE_MS >= 30_000 && HEARD_LATE_MS <= 90_000, 'the late line is no longer about one heartbeat');
+
+  // Measured against the FIRST newer claim, never the newest: a third tab that claimed a moment ago does not make
+  // the laptop's twenty-minute sleep look short.
+  const tab = { id: 'tab', since: new Date(at(T(30)) + 20 * MIN - 5_000).toISOString() };
+  assert.deepEqual(firstNewerClaim(laptop, [tab, phone]), phone, 'the step-back measured the newest claim, not the one it slept through');
+  assert.equal(heardLate(firstNewerClaim(laptop, [tab, phone]), at(T(30)) + 20 * MIN), true);
+  assert.equal(heardLate(tab, at(T(30)) + 20 * MIN), false, 'sabotage check: the newest claim alone would have hidden the sleep');
+  // Older claims and windows that do not edit are not what it stepped back for; nothing newer → nothing.
+  assert.equal(firstNewerClaim(phone, [laptop, { id: 'x', since: null }]), null);
+  assert.equal(heardLate(null, at(T(30)) + 20 * MIN), false);
+  assert.equal(heardLate({ id: 'z', since: 'garbage' }, at(T(30)) + 20 * MIN), false, 'a claim the clock cannot read was called late');
+
+  // Read on the SERVER's clock: a device ten minutes fast hears the phone at once and is not "late".
+  const tenFast = 10 * MIN;
+  const offset = serverClockOffset(T(30), at(T(30)) + tenFast);
+  assert.equal(offset, -tenFast);
+  assert.equal(heardLate(phone, at(T(31)) + tenFast + (offset ?? 0)), false, 'a fast device clock dropped moves it heard in time');
+  assert.equal(serverClockOffset('garbage', 0), null);
+  assert.equal(serverClockOffset(null, 0), null);
+
+  // The hook: late → beforeRelease is NOT called (no write), the editor is told; in time → written first, as before.
+  const effect = HOOK.slice(HOOK.indexOf("if (step === 'step_back') {"), HOOK.indexOf("} else if (step === 'look_only') {"));
+  assert.match(effect, /const late = heardLate\(firstNewerClaim\(mine, otherWindows\), Date\.now\(\) \+ serverOffsetRef\.current\);/, 'the step-back no longer asks whether it heard late');
+  assert.match(effect, /if \(late\) setSteppedBackLate\(\(n\) => n \+ 1\);/, 'a late step-back is never told to the editor');
+  // The offset is taken from every server answer that carries the time: the acquire and the heartbeat.
+  assert.equal((HOOK.match(/const offset = serverClockOffset\(env\.last_heartbeat_at, Date\.now\(\)\);\s*if \(offset !== null\) serverOffsetRef\.current = offset;/g) ?? []).length, 2, 'the server clock is not read off both answers');
+  assert.match(HOOK, /return \{[^}]*\bsteppedBackLate,[^}]*\};/, 'the hook does not hand the late step-back out');
+
+  // The editor: drops what is unsaved, says how many, and reads the plan once.
+  const drop = ED.slice(ED.indexOf('if (lock.steppedBackLate === 0 || unsavedCount === 0) return;'), ED.indexOf('}, [lock.steppedBackLate]);'));
+  assert.ok(drop.length > 0, 'the editor no longer drops a late window’s unsaved moves');
+  for (const clear of ['setDirty(new Set());', 'setFloorDirty(false);', 'setBoothsDirty(false);', 'setSignsDirty(false);']) {
+    assert.ok(drop.includes(clear), `a late window keeps "${clear}" undone — Save or Done there would still write the stale moves`);
+  }
+  assert.match(drop, /setNotice\(\s*`\$\{SEAT_EDITING_ELSEWHERE\} \$\{seatUnsavedDroppedElsewhere\(unsavedCount\)\}/, 'the moves are dropped with nobody told');
+  assert.ok(
+    ED.indexOf('if (lock.steppedBackLate === 0 || unsavedCount === 0) return;') > ED.indexOf('if (editingElsewhere) sayEditFirst();'),
+    'the shorter "in another window" line runs after the fuller one and hides it',
+  );
+  assert.equal(seatUnsavedDroppedElsewhere(1), 'This window was away while you edited there, so its 1 unsaved change was not kept.');
+  assert.match(seatUnsavedDroppedElsewhere(3), /its 3 unsaved changes were not kept\.$/);
+});
+
+test('8 · a window that loses the lock withdraws its claim, and this person is never named the holder', () => {
+  // Driven: Ice's phone edits (T2), the laptop stepped back. Ana takes over the stale phone; the phone's heartbeat says
+  // `lost`. Its claim gone, the laptop is free again — kept, the laptop would say "you're editing in another window"
+  // while Ana edits, and never show her name or the stale "Take over".
+  assert.equal(windowStep({ status: 'view_only', why: 'elsewhere', claim: { id: 'laptop', since: null } }, [{ id: 'phone', since: null }]), 'free');
+  assert.equal(windowStep({ status: 'view_only', why: 'elsewhere', claim: { id: 'laptop', since: null } }, [{ id: 'phone', since: T(2) }]), null, 'sabotage check: a kept claim holds the laptop at "elsewhere"');
+  assert.equal(windowStep({ status: 'idle', why: null, claim: { id: 'laptop', since: null } }, [{ id: 'phone', since: null }]), null, 'an idle laptop followed a phone that holds nothing');
+
+  // Read: every way the lock is lost clears the claim.
+  const beat = HOOK.slice(HOOK.indexOf("if (env?.status === 'lost') {"), HOOK.indexOf('} else if (env?.last_heartbeat_at) {'));
+  assert.ok(beat.length > 0, 'the heartbeat’s lost branch moved — point this guard at its new home');
+  assert.match(beat, /setClaimSince\(null\);/, 'a window whose heartbeat says lost keeps announcing its edit');
+  assert.match(beat, /setHolderLabel\(null\);/, 'a window that lost the lock names this person as its holder');
+  assert.match(HOOK, /if \(lockIdRef\.current !== lid\) return;\s*const env = data as \{ status\?: string; last_heartbeat_at\?: string \};/, 'an old heartbeat answer can still knock a window that moved on to view-only');
+  const lost = HOOK.slice(HOOK.indexOf('const notifyLost = useCallback('), HOOK.indexOf('const release = useCallback('));
+  assert.match(lost, /setClaimSince\(null\);/, 'a refused write leaves the claim announced');
+  const acquire = HOOK.slice(HOOK.indexOf('const acquire = useCallback('), HOOK.indexOf('const acquireRef = useRef(acquire);'));
+  assert.match(acquire, /case 'held_by_other':[\s\S]*?setClaimSince\(null\);[\s\S]*?break;/, 'held by another, the window still claims the edit');
+  assert.match(acquire, /default:[\s\S]*?setClaimSince\(null\);/, 'refused, the window still claims the edit');
+
+  // This person's own name is never the holder once their window stops editing (the 3D room read "Ice is editing").
+  const release = HOOK.slice(HOOK.indexOf('const release = useCallback('), HOOK.indexOf('const [seenWindows, setSeenWindows]'));
+  assert.match(release, /setHolderLabel\(null\);/, 'after Done the room names this person as the one editing');
+  const steps = HOOK.slice(HOOK.indexOf("if (step === 'step_back') {"), HOOK.indexOf('}, [status, why, claimSince, otherWindows, windowId]);'));
+  assert.equal((steps.match(/setHolderLabel\(null\);/g) ?? []).length, 3, 'step-back, look-only and free must each forget the holder name');
 });

@@ -284,6 +284,7 @@ import {
   SEAT_EDITING_STARTED,
   SEAT_PLAN_VIEW_ONLY_DENIED,
   seatLockWords,
+  seatUnsavedDroppedElsewhere,
   chapterLine,
   openingStep,
   stepDone,
@@ -1393,8 +1394,9 @@ export function SeatingEditor({
   // the EDITING surface never auto-refreshes (would clobber unsaved drafts).
   // 🔂 Only once the lock has SAID view-only — not in the moment before it answers (`lockSaysViewOnly`).
   // a venue never acquires, so its lock stays idle and this never listens.
-  // 🪟 …and when another window of this same person lets the edit go, this one reads the plan once (`windowsLetGo`).
-  useSeatingLiveRefresh(eventId, lockSaysViewOnly(lock.status), lock.windowsLetGo);
+  // 🪟 …and when another window of this same person lets the edit go, this one reads the plan once (`windowsLetGo`) —
+  // as it does when it stepped back LATE itself, having written nothing (`steppedBackLate`).
+  useSeatingLiveRefresh(eventId, lockSaysViewOnly(lock.status), lock.windowsLetGo + lock.steppedBackLate);
   useEffect(() => {
     // Try to take the lock as soon as the editor opens (the surface itself is
     // the intent to edit). Idempotent — re-acquire just refreshes when it's ours.
@@ -6721,6 +6723,23 @@ export function SeatingEditor({
   }, [isPending, layoutDirty, lock]);
   const unsavedCount =
     dirty.size + (floorDirty ? 1 : 0) + (boothsDirty ? 1 : 0) + (signsDirty ? 1 : 0);
+  /* 🛌 A window that heard LATE that this person was editing the plan in another window (`lock.steppedBackLate`: the lid
+     was shut, the tab frozen, the socket gone while the other window edited and saved) wrote nothing on its way back:
+     its unsaved moves are older than those saves (review, 7 Dec 2026 — written, they put the phone's saved table back
+     where the laptop last had it, and nobody was told). They are dropped here, the plan is read again
+     (`useSeatingLiveRefresh`'s `readAgain`) and drawn as saved, and the notice says how many. Declared after the
+     "in another window" line above, so this fuller one is what is left on screen. */
+  useEffect(() => {
+    if (lock.steppedBackLate === 0 || unsavedCount === 0) return;
+    setDirty(new Set());
+    setFloorDirty(false);
+    setBoothsDirty(false);
+    setSignsDirty(false);
+    setNotice(
+      `${SEAT_EDITING_ELSEWHERE} ${seatUnsavedDroppedElsewhere(unsavedCount)} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on the change only
+  }, [lock.steppedBackLate]);
   // Either seating policy Off → the closed Arrange menu shows a state badge.
   const arrangePolicyOff = !autoplaceEnabled || !adjacencyEnabled;
 

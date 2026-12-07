@@ -13,6 +13,13 @@
  * to view-only — it writes what it had not saved first, still under the same lock — and says "you're editing in
  * another window". A touch there claims it again, and the other window steps back the same way.
  *
+ * 🛌 A window that hears the newer claim LATE (`heardLate`: the laptop's lid was shut while the phone edited and saved)
+ * writes NOTHING on its way back: its unsaved moves are older than the phone's saves, and the same person's lock would
+ * let them overwrite those. It drops them, reads the plan again, and says so.
+ *
+ * A window that loses the lock any other way (a co-planner took over, Done in a race) withdraws its claim at once, so
+ * its person's other windows never say "you're editing in another window" while nobody in them is.
+ *
  * Pure (no React, no Supabase): the node guard drives two windows through it —
  * `the-same-person-edits-in-one-window.test.ts`.
  */
@@ -76,9 +83,51 @@ export function anotherWindowIsNewer(mine: WindowClaim, others: readonly WindowC
   return others.some((w) => w.id !== mine.id && w.since !== null && claimIsNewer(w, mine));
 }
 
+/**
+ * The claim this window should have stepped back for: the FIRST one made after its own (the oldest of the newer ones).
+ * Never the newest — a laptop asleep through the phone's claim and woken by a third tab's would read the third's
+ * young age and think it had heard in time.
+ */
+export function firstNewerClaim(mine: WindowClaim, others: readonly WindowClaim[]): WindowClaim | null {
+  let first: WindowClaim | null = null;
+  for (const w of others) {
+    if (w.id === mine.id || w.since === null) continue;
+    if (mine.since !== null && !claimIsNewer(w, mine)) continue;
+    if (first === null || claimIsNewer(first, w)) first = w;
+  }
+  return first;
+}
+
+/**
+ * 🛌 How long an AWAKE window takes, at most, to hear its person's newer claim: this browser's channel is instant,
+ * presence a second or two, a socket that silently dropped is found within one beat. Heard later than this, the
+ * window was asleep, frozen or offline while the other window edited.
+ */
+export const HEARD_LATE_MS = 45_000;
+
+/**
+ * 🛌 Did this window hear the newer claim LATE? `serverNowMs` is its reading of the SERVER's clock (its own clock plus
+ * `serverClockOffset`), the clock every claim is stamped on. A window that heard late must not write what it had not
+ * saved: those moves are older than what the other window saved since, and writing them would put the plan back
+ * (`updateTablePosition` carries no merge base, and the lock row is the same person's, so the server takes them).
+ * A claim the clock cannot read is never called late.
+ */
+export function heardLate(newer: WindowClaim | null, serverNowMs: number): boolean {
+  const t = ms(newer?.since ?? null);
+  if (Number.isNaN(t) || !Number.isFinite(serverNowMs)) return false;
+  return serverNowMs - t > HEARD_LATE_MS;
+}
+
+/** How far the server's clock is ahead of this device's, from a time the server just answered with (null: unreadable). */
+export function serverClockOffset(serverIso: string | null | undefined, clientNowMs: number): number | null {
+  const t = ms(serverIso ?? null);
+  return Number.isNaN(t) ? null : t - clientNowMs;
+}
+
 /** What a window's lock does when its person's other windows change. */
 export type WindowStep =
-  /** Editing, and a newer window claimed it: write what is unsaved, then view-only ("in another window"). */
+  /** Editing, and a newer window claimed it: write what is unsaved (unless it heard LATE — `heardLate`), then
+   *  view-only ("in another window"). */
   | 'step_back'
   /** Not editing and not asking, and another window edits: view-only, following that window live. */
   | 'look_only'

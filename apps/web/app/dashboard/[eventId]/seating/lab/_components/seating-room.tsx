@@ -48,8 +48,9 @@ import {
 import { fetchBoothCardItems } from '@/lib/vendor-services';
 import { resolveMonogram } from '@/lib/monogram';
 import { eventAnimatedMonogramActive } from '@/lib/animated-monogram';
-import type { VendorCategory } from '@/lib/vendors';
-import { PLAN3D_BOOTH_ADS_ENABLED, placedGhostBooths, type GhostBooth3D } from '@/lib/ghost-booths';
+import { PLAN3D_BOOTH_ADS_ENABLED, placeGhostBooths, type GhostBooth3D } from '@/lib/ghost-booths';
+import { readGhostBoothChoice } from '@/lib/ghost-booths.server';
+import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { displayUrlForStoredAsset, guestPhotoDisplayUrls } from '@/lib/uploads';
 import {
   sanitizeRolePalette,
@@ -538,37 +539,22 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
   // vendor categories this couple hasn't booked, placed on free perimeter wall
   // (never overlapping real booths/tables). DERIVED — never persisted; couple
   // lab ONLY (the guest walk never receives these). The read is skipped entirely
-  // when the flag is off, so single-player is byte-identical + no new-column
-  // dependency until the flag flips.
+  // when the flag is off.
+  // 🔌 A READ THAT FAILED ADVERTISES NOTHING (U13, 7 Dec 2026): a refused booking list used to be logged and then read
+  // as `[]`, so every category the couple had ALREADY BOOKED came back as "STILL NEED". `readGhostBoothChoice` answers
+  // null for an unread half — and for a viewer who cannot read every booking — and null draws no booth.
   let ghostBooths: GhostBooth3D[] = [];
-  let ghostBoothsEnabled = true;
+  let ghostBoothsEnabled = false;
   if (PLAN3D_BOOTH_ADS_ENABLED) {
-    const [{ data: vendorRows, error: vendorRowsError }, { data: gbPrefs, error: gbPrefsError }] = await Promise.all([
-      supabase.from('event_vendors').select('category').eq('event_id', eventId),
-      supabase
-        .from('event_floor_plan')
-        .select('ghost_booths_enabled, ghost_booths_dismissed')
-        .eq('event_id', eventId)
-        .maybeSingle(),
-    ]);
-    if (vendorRowsError) {
-      logQueryError('SeatingLabPage.vendorRows', vendorRowsError, { event_id: eventId }, 'graceful_degrade');
-    }
-    if (gbPrefsError) {
-      logQueryError('SeatingLabPage.gbPrefs', gbPrefsError, { event_id: eventId }, 'graceful_degrade');
-    }
-    ghostBoothsEnabled = (gbPrefs?.ghost_booths_enabled as boolean | null) ?? true;
-    ghostBooths = placedGhostBooths({
-      bookedCategories: ((vendorRows ?? []) as { category: VendorCategory | null }[])
-        .map((r) => r.category)
-        .filter((c): c is VendorCategory => !!c),
-      dismissed: ((gbPrefs?.ghost_booths_dismissed as VendorCategory[] | null) ?? []),
-      enabled: ghostBoothsEnabled,
-      occupied: [
+    const viewer = await fetchEventViewer(supabase, eventId, user.id);
+    const choice = await readGhostBoothChoice(supabase, eventId, viewer, 'SeatingLabPage');
+    ghostBoothsEnabled = choice.enabled === true;
+    if (ghostBoothsEnabled && choice.suggest) {
+      ghostBooths = placeGhostBooths(choice.suggest, [
         ...booths.map((b) => ({ xPct: b.xPct, yPct: b.yPct })),
         ...tables.map((t) => ({ xPct: t.xPct, yPct: t.yPct })),
-      ],
-    });
+      ]);
+    }
   }
 
   return (

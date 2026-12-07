@@ -31,10 +31,9 @@ export const WALKWAY_MIN_M = 0.1;
 /** 🪑 Where the gap starts: as small as it goes (owner, 6 Dec 2026: *"let us just set the gaps to almost 0.05m for
  *  tables"*, then *"okay 0.1m"*). Every plan opens here; the presets and − / + widen it. */
 export const WALKWAY_DEFAULT_M = WALKWAY_MIN_M;
-/** 🪑 The clear space between a table and a ROOM PART (stage, dance floor, cocktail area, booths, sized signs and speakers,
- *  standing tables, tunnels) — owner, 6 Dec 2026: *"for room elements to table there is 0.05m gap"*. Two parts, and a
- *  part and a wall, keep none: *"for room, no gaps are needed from wall and other room"*. */
-export const PART_TABLE_GAP_M = 0.05;
+/** 🪑 The clear space between a table and a ROOM PART (0.05 m, owner 6 Dec 2026). It lives in `lib/seating` beside the
+ *  oracle, so Auto arrange (`solveAutoLayout`) keeps the same gap as a hand drop; re-exported here for the editor. */
+export { PART_TABLE_GAP_M } from '@/lib/seating';
 export const WALKWAY_MAX_M = 2.0;
 const WALKWAY_STEP_M = 0.1;
 /** The room's typed range, in metres — the shipped inputs' bounds. */

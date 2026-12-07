@@ -105,16 +105,24 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
 
   // The free auto-grow board can save table positions beyond 0–100; fit such a
   // spread layout back into the 0–100 map box (no-op for in-bounds layouts).
+  // 🧊 In the room's real shape the box IS the hall, so a booth in the foyer below it (y 120) is never fitted in — it
+  // shrank every table while the stage stayed put, and the map no longer matched the 3D room it grows into. There the
+  // fit reads the tables and the walk only (the identity whenever they stand in the hall), and the stage and the
+  // hall's parts are drawn through the same transform; what still lies outside the hall is left off (`inHall`).
   const tf = useMemo(
     () =>
-      fitFloorTransform([
-        ...positioned.map((p) => p.pos),
-        ...booths.map((b) => ({ x: b.x, y: b.y })),
-        entrance,
-        ...(pathPoints ?? []),
-      ]),
-    [positioned, booths, entrance, pathPoints],
+      fitFloorTransform(
+        mapFitPoints(
+          room ? null : booths,
+          positioned.map((p) => p.pos),
+          entrance,
+          pathPoints,
+        ),
+      ),
+    [positioned, booths, entrance, pathPoints, room],
   );
+  const shownBooths = useMemo(() => (room ? booths.filter((b) => inHall(tf(b.x, b.y))) : booths), [booths, room, tf]);
+  const stageBox = room ? hallRect(tf, room.stage.xPct, room.stage.yPct, room.stage.wPct, room.stage.hPct) : null;
   const tEntrance = tf(entrance.x, entrance.y);
   // 📍 Where the YOU pin goes: above the guest's table unless another table sits there (it covered "Sweetheart").
   const pinSide = useMemo<YouPinSide>(() => {
@@ -145,16 +153,16 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
       }}
     >
       {/* Stage / head — pinned at the top, matching the editor's StageBanner; or, in the room's real shape, where it is. */}
-      {room ? (
+      {room && stageBox ? (
         <div
           aria-hidden
           data-your-seat-stage=""
           className="absolute flex items-center justify-center rounded-[var(--hub-radius,0.375rem)] border border-dashed border-ink/40 bg-ink/[0.06] text-xs uppercase tracking-[0.22em] text-ink/75"
           style={{
-            left: `${room.stage.xPct - room.stage.wPct / 2}%`,
-            top: `${room.stage.yPct - room.stage.hPct / 2}%`,
-            width: `${room.stage.wPct}%`,
-            height: `${room.stage.hPct}%`,
+            left: `${stageBox.left}%`,
+            top: `${stageBox.top}%`,
+            width: `${stageBox.width}%`,
+            height: `${stageBox.height}%`,
           }}
         >
           Stage
@@ -278,7 +286,7 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
       })}
 
       {/* 🏪 The booked suppliers' booths — a small labelled stall, a 44 px tap target when it opens a card. */}
-      {booths.map((b) => {
+      {shownBooths.map((b) => {
         const q = tf(b.x, b.y);
         /* Near a side the stall hangs inward, so its words are never cut by the map's edge. */
         const hang = q.x < 18 ? 'translate-x-0' : q.x > 82 ? '-translate-x-full' : '-translate-x-1/2';
@@ -498,6 +506,32 @@ function PathWalker({ points }: { points: { x: number; y: number }[] }) {
       className="pointer-events-none absolute z-30 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream bg-terracotta-700 opacity-0 shadow-md"
     />
   );
+}
+
+/**
+ * 🧊 WHAT THE MAP FITS INTO ITS BOX. The 4:3 picture fits everything it draws (`booths` given); the room's real shape
+ * (`booths` null) fits only the tables and the guest's walk, because its box is the hall and a booth in the foyer
+ * below it is not in the hall. Pure, so the guard can hold the rule without a browser.
+ */
+export function mapFitPoints(
+  booths: readonly WayBooth[] | null,
+  tables: readonly { x: number; y: number }[],
+  entrance: { x: number; y: number },
+  path: readonly { x: number; y: number }[] | null,
+): { x: number; y: number }[] {
+  return [...tables, ...(booths ?? []).map((b) => ({ x: b.x, y: b.y })), entrance, ...(path ?? [])];
+}
+
+/** Inside the hall's box (the fit's own 2 % give at each wall) — a booth outside it is left off the room's map. */
+export function inHall(q: { x: number; y: number }): boolean {
+  return q.x >= -2 && q.x <= 102 && q.y >= -2 && q.y <= 102;
+}
+
+/** A part given by its centre and size (percent of the hall), placed through the map's transform. */
+function hallRect(tf: (x: number, y: number) => { x: number; y: number }, x: number, y: number, w: number, h: number) {
+  const a = tf(x - w / 2, y - h / 2);
+  const b = tf(x + w / 2, y + h / 2);
+  return { left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y };
 }
 
 export type YouPinSide = 'top' | 'right' | 'left' | 'bottom';

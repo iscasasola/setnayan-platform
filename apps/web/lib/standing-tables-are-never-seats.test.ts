@@ -18,6 +18,8 @@ const ALLOWED = new Set([
   'app/[slug]/venue/_lib/venue-scene-joins.server.ts', // the guest walk's floor join
   'app/dashboard/[eventId]/seating/_components/seating-editor.tsx', // the 2D Room step (Auto arrange keeps off them)
   'app/dev/guests-lab/lab-venue-parts.ts', // the dev lab's sample Cale-Ice floor (labs are exempt; it seats nobody)
+  'lib/supplier-cocktail-room.ts', // the supplier's foyer: each piece drawn at its kind's size, a booth kept off it
+  'app/vendor-dashboard/clients/[eventId]/cocktail/cocktail-editor.tsx', // the supplier's foyer editor draws them
 ]);
 
 function walk(dir: string, out: string[]) {

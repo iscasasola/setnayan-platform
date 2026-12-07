@@ -34,3 +34,19 @@ export const NAMES_NOT_SHOWN_CELL = '— names not shown —';
 export function guestNamesWithheld(viewer: EventViewer): boolean {
   return isDelegateWithoutArea(viewer, 'guest_list');
 }
+
+/**
+ * 🪑 THE SIBLING: A HELPER GIVEN THE GUEST LIST BUT NOT THE SEAT PLAN. The tables and seats are the seat plan's
+ * (`event_tables`, `event_seat_assignments` — `moderator_area_level(…, 'seat_plan')`), and that refusal is zero rows
+ * too: the caterer's sheet put every guest under "Not seated yet", a wedding nobody had been seated at. The sheet still
+ * prints — the meals are the guest list's, which WAS given — and says why it has no tables.
+ */
+export const SEAT_PLAN_NOT_GIVEN = 'Tables not shown — you were not given the seat plan.';
+
+/** The same reason where one part of the sheet would otherwise say "No one seated yet" or name a guest's table. */
+export const SEATS_NOT_GIVEN_HERE = 'Not shown — you were not given the seat plan.';
+
+/** True when this viewer is a helper the host did NOT share the seat plan with (the same question, its own area). */
+export function seatPlanWithheld(viewer: EventViewer): boolean {
+  return isDelegateWithoutArea(viewer, 'seat_plan');
+}

@@ -44,6 +44,8 @@ import {
   serpentineChairSplit,
   type PoseM,
 } from './seating';
+import { chairBackDeg, shapeHintFor as catalogueShapeHint } from './seat-plan-engine/geometry';
+import { isCoupleTableType } from './seat-plan-engine/plan';
 // RE-EXPORTS (verdict § 3): the shared projection API, surfaced from the 3D
 // module so its existing consumers/tests import the ONE implementation.
 export {
@@ -480,7 +482,15 @@ export function checkPlacement(
   return { ok: true };
 }
 
+/**
+ * 🟦 What a table type is drawn as in every 3D room (the couple's, the guest's walk, the 3D demo). A catalogue type reads
+ * the catalogue's own shape (`TABLE_TYPE_CATALOG` through the engine's `shapeHintFor`) — the one the 2D plan, the print
+ * and the guest's map draw — so a Square stands as a square with chairs on its four sides, never as the serpentine
+ * piece the old prefix list fell through to (owner 2 Dec 2026, "Yes, both"). Only a string outside the catalogue (a
+ * stale demo value) still reads by its prefix. 🔒 lib/seating-3d-square.test.ts
+ */
 export function shapeHintFor(tableType: string): ShapeHint {
+  if (isCoupleTableType(tableType)) return catalogueShapeHint(tableType);
   if (tableType.startsWith('round')) return 'round';
   if (tableType.startsWith('long_banquet')) return 'long_banquet';
   if (tableType.startsWith('family_head')) return 'family_head';
@@ -765,7 +775,8 @@ export function tableDims(shape: ShapeHint, capacity: number): { w: number; d: n
  *   · long_banquet / family_head — row seats gaze straight ACROSS the table by
  *     row sign (−z row looks +z and vice versa), square to the linen the way
  *     banquet places are laid. No head/end seats exist in this local math yet;
- *     when they land they gaze down the table axis (faceY ±π/2).
+ *     when they land they gaze down the table axis (faceY ±π/2);
+ *   · square — square to the side each chair stands at (the 2D `chairBackDeg`).
  *
  * The return is a structural SUPERSET of the old Vec2[] — position consumers
  * keep destructuring `{ x, z }` untouched.
@@ -786,14 +797,22 @@ export function chairLocalPositions(shape: ShapeHint, capacity: number, even = f
   }
   // 📏 Every other shape: the 2D plan's own chairs (`tableGeometry(...).seats`) at the one scale, plan y → world z —
   // the same spots, the same order (seat_number), so a guest's 3D chair is the chair the 2D plan draws.
-  const seats = tableGeometry(shape, Math.max(1, capacity)).seats.slice(0, Math.max(0, capacity));
+  const geo = tableGeometry(shape, Math.max(1, capacity));
+  const seats = geo.seats.slice(0, Math.max(0, capacity));
   for (const p of seats) {
     const x = p.x * M_PER_PX;
     const z = p.y * M_PER_PX;
-    // round · square: every gaze on the table centre. Sweetheart: the couple faces the room (+z). Banquet / family
-    // head: straight across the table by row (the −z row looks +z, the +z row looks back).
-    const faceY =
-      shape === 'sweetheart' ? 0 : shape === 'long_banquet' || shape === 'family_head' ? (z < 0 ? 0 : Math.PI) : Math.atan2(-x, -z);
+    // round: every gaze on the table centre. Sweetheart: the couple faces the room (+z). Banquet / family head:
+    // straight across the table by row (the −z row looks +z, the +z row looks back). 🟦 Square: square to the side the
+    // chair stands at — the 2D plan's own rule (`chairBackDeg`: the back points away from its edge, so the gaze is its
+    // opposite, plan y → world z), never the centre, which turned a side's end chairs in toward the corners.
+    let faceY: number;
+    if (shape === 'square') {
+      const back = (chairBackDeg(geo, p) * Math.PI) / 180;
+      faceY = Math.atan2(-Math.cos(back), -Math.sin(back));
+    } else {
+      faceY = shape === 'sweetheart' ? 0 : shape === 'long_banquet' || shape === 'family_head' ? (z < 0 ? 0 : Math.PI) : Math.atan2(-x, -z);
+    }
     out.push({ x, z, faceY });
   }
   return out;

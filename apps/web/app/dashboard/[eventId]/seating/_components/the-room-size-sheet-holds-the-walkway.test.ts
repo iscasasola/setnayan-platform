@@ -16,6 +16,9 @@
  *
  *   5 · THE GAPS (owner 6 Dec 2026): the chair gap opens at 0.1 m; a table keeps 0.05 m from a room part; two parts, and a
  *       part and a wall, keep none.
+ *   6 · AUTO ARRANGE IS TOLD THE HAND DROP'S PARTS (U14, 7 Dec): the solver's booths are the drop check's own list
+ *       (`fixtureZonesFor`: each booth at its size and shape, sized signs and speakers), and the part gap is ONE number
+ *       in `lib/seating`. Sabotage: tell the solver every booth is `BOOTH_FOOTPRINT_M` again · give the sheet its own copy.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,4 +106,24 @@ test('5 · the plan opens at a 0.1 m chair gap; a room part keeps 0.05 m from a 
   assert.match(editor, /partGap \|\| hit\.zoneId \? PART_TABLE_GAP_M\.toFixed\(2\) : walkwayMetres\(aisleM\)/);
   // a booth's edge can touch the wall in a measured room
   assert.match(editor, /const loX = venueScaled && bsz \? Math\.min\(50, \(bsz\.w \/ venue\.width\) \* 50\) : lo;/);
+});
+
+test('6 · Auto arrange is told the parts a hand drop checks, at their real size, and keeps the same one part gap', async () => {
+  // The solver's booths ARE the drop check's fixtures — not every booth at the 2 × 1 m default (Cale-Ice's 1.5 × 11 m wall
+  // booths were 2 × 1 m to Auto arrange, which stood tables on them), not without signs and speakers.
+  assert.match(editor, /const boothZones = fixtureZonesFor\(rect\);/);
+  assert.match(editor, /booths: boothZones,\s*\}\);/);
+  assert.match(editor, /out\.push\(\.\.\.fixtureZonesFor\(rect\)\);/, 'the drop check no longer reads the same fixtures');
+  const fixtures = editor.slice(editor.indexOf('const fixtureZonesFor = '), editor.indexOf('const zonesFor = '));
+  assert.match(fixtures, /partSizeOf\('booth', \{ w: b\.width_m, l: b\.length_m \}\)/, 'a booth at its stored size');
+  assert.match(fixtures, /round: true/, 'a Round booth is a circle');
+  assert.match(fixtures, /partSizeOf\('speakers', floorSizes\.speakers\)/);
+  assert.match(fixtures, /partSizeOf\('sign', \{ w: sg\.width_m, l: sg\.length_m \}\)/);
+  const arrange = editor.slice(editor.indexOf('const openArrangePreview = '), editor.indexOf('askPreview({ scope, layout, before, note: overflowNote'));
+  assert.doesNotMatch(arrange, /BOOTH_FOOTPRINT_M/, 'Auto arrange sizes booths by the default again');
+  // One part gap: the sheet's is lib/seating's (the solver's), not a second copy.
+  const lib = await import('@/lib/seating');
+  assert.equal(PART_TABLE_GAP_M, lib.PART_TABLE_GAP_M);
+  assert.match(sheet, /export \{ PART_TABLE_GAP_M \} from '@\/lib\/seating';/);
+  assert.doesNotMatch(sheet, /export const PART_TABLE_GAP_M\b/, 'the sheet keeps its own copy of the part gap');
 });

@@ -143,10 +143,13 @@ test('8 · both views walk them to their seat; the 3D view follows from behind t
   assert.match(read('app/[slug]/find-seat/_components/your-seat.tsx'), /walk=\{1\} \/>/);
   assert.equal((read('app/[slug]/seat/page.tsx').match(/<WayfindingMap [^>]*walk=\{1\} \/>/g) ?? []).length, 2, 'the seat pass’s maps do not walk');
   const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
-  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(entrance, chase\.dir, room, entrance\)/, 'the glide does not land behind them at the door');
-  assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(entrance, chase\.dir\) : undefined\}/);
-  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\} door=\{entrance\}/, 'the camera does not follow the walk');
-  assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(entrance, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
+  // The door they walk in by: the entrance — or, past a closed section airwall, a door on their seat's side (`walkInFrom`).
+  assert.match(venue, /const parts3D = useMemo\(\(\) => venueParts3D\(floor\.venueParts, room\), \[floor\.venueParts, room\]\);/);
+  assert.match(venue, /const walkDoor = useMemo\(\s*\(\) => \(seatTarget \? walkInFrom\(parts3D, entrance, seatTarget\) : entrance\)/, 'the walk does not start at the entrance');
+  assert.match(venue, /rest=\{\(\) =>\s*chase \? chaseEye\(walkDoor, chase\.dir, room, walkDoor\)/, 'the glide does not land behind them at the door');
+  assert.match(venue, /restTarget=\{chase \? \(\) => chaseAim\(walkDoor, chase\.dir\) : undefined\}/);
+  assert.match(venue, /<ChaseCam key=\{walkFrom\} posRef=\{walkerPosRef\} door=\{walkDoor\}/, 'the camera does not follow the walk');
+  assert.match(venue, /embedded && !reduced && seatTarget \? \{ dir: chaseDirFrom\(walkDoor, seatTarget\) \}/, 'the chase runs on /venue or under reduced motion');
   // Owner, 5 Dec 2026: "the camera must move with the avatar" — every walk, and no touch stops it.
   assert.doesNotMatch(venue, /addEventListener\('pointerdown'/, 'a touch stops the camera following the walk');
   assert.match(venue, /const walking = still\.current < CHASE\.stillS;/, 'the camera follows only the first walk');

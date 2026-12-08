@@ -186,6 +186,7 @@ export function DayMessageDoor({ to }: { to: DayMessageTo }) {
             {DAY_MESSAGE_COPY.placeholder}
           </label>
           <textarea
+            // field-ok: the guest Event Hub is the one self-styled surface (CLAUDE.md §3); a message box in its Sheet
             id={fieldId}
             value={text}
             onChange={(e) => {

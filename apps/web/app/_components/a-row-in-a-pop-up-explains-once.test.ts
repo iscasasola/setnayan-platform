@@ -143,7 +143,6 @@ const LABELS: Record<string, number> = {
   'vendors/[vendorId]/workspace/_components/consent-gated-invite-form.tsx': 1,
   'vendors/_components/fact-sheets.tsx': 5,
   'vendors/_components/pay-sheet.tsx': 1,
-  'website/_components/apply-pro-sheet.tsx': 1,
   'website/_components/hub-history-sheet.tsx': 1,
   'website/our-story/_components/moment-sheet-studio.tsx': 1,
 };
@@ -177,6 +176,12 @@ test('3b · the event dashboard’s pop-ups label in normal case and tell their 
     ['vendors/[vendorId]/workspace/_components/consent-gated-invite-form.tsx', /const CAP =/],
   ];
   for (const [file, re] of consts) assert.doesNotMatch(read(EV + file), re, `${file}: the caps const is back`);
+  // The Apply sheet rides the Maker's first load and may gain no import (`every-stages-popup-follows-the-rule`), so its
+  // label writes SHEET_LABEL's classes out — held to the same look here.
+  const apply = read(EV + 'website/_components/apply-pro-sheet.tsx');
+  assert.match(apply, /className="mt-1 text-sn-sm font-semibold text-ink\/60"/, 'the Apply sheet’s label left the pop-up label look');
+  assert.match(GROUPS, /SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60'/, 'the Apply sheet’s written-out label no longer matches SHEET_LABEL');
+  assert.doesNotMatch(apply, /uppercase/, 'the Apply sheet labels in tracked capitals again');
   assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet.tsx'), /const eye = '[^']*uppercase/, 'Our Story’s moment sheet labels in tracked capitals again');
   assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet-studio.tsx'), /const eye = [\s\S]{0,200}uppercase/, 'the studio moment sheet labels in tracked capitals again');
   // The sheets drawn by inline CSS: the budget sheet's figures and sections, the supplier search, the compare marks.

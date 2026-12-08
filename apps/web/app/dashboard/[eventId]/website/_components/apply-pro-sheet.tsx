@@ -11,6 +11,7 @@ import { hubProEffectLine, unlockAndApplyHref, type HubProEffectView } from '@/l
 import type { HubDraftChangeLine } from '@/lib/hub-draft';
 import { formatPhp } from '@/lib/php';
 import { applySheetParts, applySheetButtons, partsBuyHref, type ApplySheetPricing } from '@/lib/apply-sheet-parts';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /** How many named changes the sheet shows before "+ N more" — a short list, never a scroll. */
 export const APPLY_SHEET_MAX_LINES = 8;
@@ -271,7 +272,7 @@ export function ApplyProSheet({
                         {formatCount(buttons.otherParts)} parts, and no &ldquo;Powered by Setnayan&rdquo; footer.
                       </p>
                       {buttons.ownedNames.length > 0 ? (
-                        <p className="mt-1 text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                        <p className={`mt-1 ${SHEET_LABEL}`}>
                           {buttons.ownedNames.map((n, i) => (
                             <span key={n}>
                               {i > 0 ? ' · ' : ''}

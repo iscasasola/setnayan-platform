@@ -53,6 +53,7 @@ import { AskSupplierSection } from './ask-supplier-section';
 import type { HostAsk } from '@/lib/schedule-ask';
 import { lockedShopOnMoment } from '@/lib/supplier-part-lock';
 import { lockedHead, lockedLine } from '@/lib/supplier-schedule-marks';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 /**
  * 📖 THE MOMENT SHEET — a moment and its parallel tasks (owner 2026-11-01, corpus SCHEDULE_CHAPTERS_BUILD_PLAN §3
@@ -783,8 +784,8 @@ export function MomentSheet({
               opener={askOpener}
             />
 
-            <section data-moment-tasks={mine.length} aria-label="Tasks" className="mt-2 border-t border-ink/10 pt-3">
-              <h4 className="text-xs uppercase tracking-[0.06em] text-ink/70">Tasks at this moment</h4>
+            <section data-moment-tasks={mine.length} aria-label="Tasks">
+              <SheetGroup name="Tasks at this moment" />
               {tasks === null ? (
                 <p role="alert" data-moment-tasks-failed="" className="mt-2 text-[13px] font-semibold text-danger-700">
                   The tasks couldn’t be read just now. Nothing is lost — close and open the moment again.
@@ -910,7 +911,7 @@ function LockedMomentFacts({
           </div>
         ))}
       </dl>
-      <h4 className="mt-3 border-t border-ink/10 pt-3 text-xs uppercase tracking-[0.06em] text-ink/70">Tasks at this moment</h4>
+      <SheetGroup name="Tasks at this moment" />
       {tasks === null ? (
         <p role="alert" className="mt-2 text-[13px] font-semibold text-danger-700">
           The tasks couldn’t be read just now. Nothing is lost — close and open the moment again.

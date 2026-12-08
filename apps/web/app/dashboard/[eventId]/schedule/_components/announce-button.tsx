@@ -41,6 +41,7 @@ import {
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { formatCount } from '@/lib/format-number';
 import { Tip } from './day-ui';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 const SENDER: Record<BroadcastSenderRole, string> = {
   couple: 'The couple',
@@ -187,14 +188,14 @@ export function AnnounceButton({
 
           {release ? <ReleaseRow eventId={eventId} release={release} /> : null}
 
-          <div className="pt-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">Latest</p>
+          <div>
+            <SheetGroup name="Latest" />
             {recent === null ? (
               <p className="mt-2 text-sm text-[color:var(--m-slate-2)]">
                 We couldn’t load your recent announcements right now. Refresh in a moment.
               </p>
             ) : recent.length === 0 ? (
-              <p className="mt-2 text-sm text-[color:var(--m-slate-2)]">Nothing announced yet.</p>
+              null
             ) : (
               <ul className="mt-1 divide-y divide-[color:var(--m-line)]">
                 {recent.map((b) => (

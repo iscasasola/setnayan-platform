@@ -5,10 +5,22 @@
  * (`supplier-scan-camera.tsx`), so each is written once (drawing `supplier_scan_camera_2026-12-07_fable.html`, "Where
  * each shipped function lives now"): the queue line, Needs a look, and the ⓘ words. The words are the shipped ones.
  */
+import { useMemo } from 'react';
 import { AlertTriangle, Check, CircleCheck, CircleDot } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
+import { scanAnswerWords, type ScanAnswer, type ScanWords } from '@/lib/supplier-scan';
 import type { SupplierScanNote } from '@/lib/offline/supplier-scan-queue';
+
+/**
+ * The answer's words, ONE object per answer (review of PR #8869). The camera pulses its window and drops its ✓ chip in
+ * again whenever `words` is a new object, so a re-render with the same answer — the queue sending, going online, a
+ * refresh — must hand it the same one, or the supplier sees a phantom second claim and a screen reader hears it twice.
+ * 🔒 the-scanner-is-the-camera.test.ts
+ */
+export function useScanWords(answer: ScanAnswer | null): ScanWords | null {
+  return useMemo(() => (answer ? scanAnswerWords(answer) : null), [answer]);
+}
 
 /** What the queue line says, or nothing — the Check-in desk's words (shipped 7 Dec). */
 export type QueueState = { kind: 'offline'; waiting: number } | { kind: 'waiting'; waiting: number } | { kind: 'sent'; sent: number } | null;

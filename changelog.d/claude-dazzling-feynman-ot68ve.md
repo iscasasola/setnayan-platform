@@ -29,3 +29,8 @@ offline-queue path, route and anchor is the shipped one.
 - Lab: `/dev/supplier-lab?s=event-hub&view=scanner&cam=1` (flags `checking`, `offline`, `sent`, `listening`, `iphone`, `nocam`, `page`).
 
 SPEC IMPACT: None. This builds the approved drawing. Not built: the 7 Dec Group/Roaming words ("Added", Next group), which are a function change and not part of this drawing's look.
+
+**Review fixes (8 Dec):**
+- The camera light can no longer stay on. Closing the camera (Done, ✕, Finish or Back) while it is still opening now wins: the late camera is turned off and the scanner stays closed. Start scanning again opens one camera, never two, and the picture is live, not black. The fix is in the shared `useLiveQrScan` (`openCamera` / `closeCamera`, a generation check after each wait), so the guest door's Scan QR and Find a seat get it too. Guard: `lib/use-live-qr-scan.test.ts`, red on the old code.
+- No phantom second claim. A re-render with the same answer (the queue sending, going online, a refresh) no longer replays the ✓ pulse and chip or says the answer twice to a screen reader: the words are one object per answer (`useScanWords` in `scan-lines.tsx`). Guard: test 10 in `the-scanner-is-the-camera.test.ts`, red on the old code.
+- The full-screen camera is a modal dialog: focus moves onto it, Tab stays in it, Escape closes it as Done does, and focus returns to Start scanning. It uses the shared `useModalA11y`. Nothing new is drawn.

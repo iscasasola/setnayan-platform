@@ -45,7 +45,6 @@ import {
   NFC_DEVICE_TABLE,
   nfcLine,
   nfcPlace,
-  scanAnswerWords,
   scanModeLabel,
   scanNumberLabel,
   tallyWords,
@@ -56,7 +55,7 @@ import {
 import { ShotPanel } from './shot-panel';
 import { NumbersList, YourNumbers } from './your-numbers';
 import { SupplierScanCamera } from './supplier-scan-camera';
-import { NeedsALook, QueueLine, ScannerAboutWords, queueState, type QueueState } from './scan-lines';
+import { NeedsALook, QueueLine, ScannerAboutWords, queueState, useScanWords, type QueueState } from './scan-lines';
 import type { EventScanService, ScanTally } from '@/lib/supplier-scan.server';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { Sk } from '@/components/skeletons';
@@ -301,7 +300,7 @@ export function SupplierClaimScanner({
     setCoverageId(id);
   };
 
-  const words = answer ? scanAnswerWords(answer) : null;
+  const words = useScanWords(answer);
   const options = useMemo(() => services.map((s) => ({ key: String(s.coverageId), label: s.label })), [services]);
   // Done (or Back): the camera and the reader close, and the page behind is as it was.
   const done = () => {

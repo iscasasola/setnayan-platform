@@ -28,6 +28,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { PickSheetContext, type PickSheet } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
 import { usePortalHost } from '@/lib/use-portal-host';
 import { useBackCloses } from '@/lib/use-back-closes';
+import { useModalA11y } from '@/lib/use-modal-a11y';
 import { useChromeAway } from '@/app/_components/nav/use-chrome-away';
 import { createLoadGate, type LoadGate } from '@/lib/load-rules';
 import { formatCount } from '@/lib/format-number';
@@ -103,6 +104,11 @@ export function SupplierScanCamera({
   const close = useBackCloses(true, onDone);
   // The bars step away while the camera is up, and come back on Done (full screen loses the bottom nav).
   useChromeAway(true);
+  // ♿ A full-screen layer is a modal dialog: focus moves onto it, Tab stays in it, Escape closes it as Done does, and
+  // focus goes back to Start scanning after (the one shared hook; its sheets stack over it and Escape peels them first).
+  // The page is already held still by `CameraPageLock`, so the hook does not lock it twice.
+  const stageRef = useRef<HTMLElement>(null);
+  useModalA11y({ open: host !== null, onClose: close, containerRef: stageRef, lockScroll: false });
 
   // ⏳ Checking: the chip's own shape in grey — only if Setnayan is still answering after 150 ms, and once shown it stays
   // 400 ms, so it never blinks (the one load gate, lib/load-rules.ts).
@@ -160,6 +166,9 @@ export function SupplierScanCamera({
 
   const stage = (
     <section
+      ref={stageRef}
+      role="dialog"
+      aria-modal="true"
       className="pc-cam pc-sup fixed inset-0 z-sn-pop flex h-[100dvh] flex-col overflow-hidden overscroll-none"
       aria-label={`Scanner · ${label}`}
       data-supplier-scan-camera={look}

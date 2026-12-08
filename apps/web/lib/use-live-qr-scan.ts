@@ -6,6 +6,60 @@ import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 /** The one line a scanner says when the browser refuses the camera. */
 export const NO_CAMERA_ACCESS = 'No camera access. Check the browser’s permission for this site.';
 
+type TrackHolder = { getTracks(): { stop(): void }[] };
+type CameraRefs<S extends TrackHolder> = { stream: { current: S | null }; generation: { current: number } };
+
+/**
+ * Release the camera this scanner holds — and make any open still in flight stale (review of PR #8869): the full-screen
+ * scanner's Done · ✕ · Finish · Back are live while `getUserMedia` is still waiting, and a close there must win.
+ */
+export function closeCamera<S extends TrackHolder>(refs: CameraRefs<S>): void {
+  refs.generation.current += 1;
+  refs.stream.current?.getTracks().forEach((t) => t.stop());
+  refs.stream.current = null;
+}
+
+/**
+ * Open the camera: the stream, then the detector, then live. Any stream already held is stopped first (never two), and
+ * after each wait the open checks it is still the latest: a close (or a newer open) in that wait stops this stream,
+ * leaves the held one alone, and never turns scanning on — no camera light left on with nothing on screen.
+ * 🔒 use-live-qr-scan.test.ts
+ */
+export async function openCamera<S extends TrackHolder>({
+  refs,
+  getStream,
+  loadDetector,
+  onLive,
+  onFailed,
+}: {
+  refs: CameraRefs<S>;
+  getStream: () => Promise<S>;
+  loadDetector: () => Promise<void>;
+  onLive: () => void;
+  onFailed: () => void;
+}): Promise<void> {
+  closeCamera(refs);
+  const mine = refs.generation.current;
+  const stale = () => refs.generation.current !== mine;
+  let stream: S | null = null;
+  const release = () => {
+    stream?.getTracks().forEach((t) => t.stop());
+    if (stream && refs.stream.current === stream) refs.stream.current = null;
+  };
+  try {
+    stream = await getStream();
+    if (stale()) return release();
+    refs.stream.current = stream;
+    await loadDetector();
+    if (stale()) return release();
+    onLive();
+  } catch {
+    release();
+    // A camera closed on purpose in the wait is not "No camera access".
+    if (!stale()) onFailed();
+  }
+}
+
 /**
  * 📷 ONE LIVE QR SCAN — the camera half every "scan a code" button shares.
  *
@@ -46,33 +100,32 @@ export function useLiveQrScan(
     onCodeRef.current = onCode;
   }, [onCode]);
 
+  const generationRef = useRef(0);
+
   const stop = useCallback(() => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+    closeCamera({ stream: streamRef, generation: generationRef });
     setScanning(false);
   }, []);
 
   useEffect(() => stop, [stop]);
 
   const start = useCallback(async () => {
+    stop();
     setCameraError(null);
     lastRef.current = '';
-    try {
-      // Stream first — the <video> does not exist until `scanning` is true.
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
-      streamRef.current = stream;
-      detectRef.current = detectRef.current ?? (await (await import('@/lib/qr-scan')).makeQrDetector());
-      setScanning(true);
-    } catch {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      setCameraError(NO_CAMERA_ACCESS);
-    }
-  }, []);
+    // Stream first — the <video> does not exist until `scanning` is true.
+    await openCamera({
+      refs: { stream: streamRef, generation: generationRef },
+      getStream: () => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }),
+      loadDetector: async () => {
+        detectRef.current = detectRef.current ?? (await (await import('@/lib/qr-scan')).makeQrDetector());
+      },
+      onLive: () => setScanning(true),
+      onFailed: () => setCameraError(NO_CAMERA_ACCESS),
+    });
+  }, [stop]);
 
   // THE CAMERA COMES BACK (Duo + iPad audit 2026-10-19, W4): reopen through the
   // same start path (same rear camera) instead of leaving a frozen viewfinder.

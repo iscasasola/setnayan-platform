@@ -230,3 +230,43 @@ test('9 · no extras: no typed code, no buzz, no beep', () => {
     assert.doesNotMatch(src, /navigator\.vibrate|haptic\(|AudioContext|new Audio\(/, 'a buzz or a beep crept in (not approved)');
   }
 });
+
+test('10 · a re-render with the same answer is not a second claim: one words object per answer, so the ✓ pulses once', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { useScanWords } = await import('./scan-lines');
+  const claimed: Parameters<typeof scanAnswerWords>[0] = { outcome: 'claimed', number: 89, claimed: 97, total: 118 };
+  // A real React re-render of the same component (a render-phase update re-runs it with its hooks kept) — what the queue
+  // sending, going online or a refresh does to the scanner while a ✓ chip is showing.
+  const rendered = (answers: Array<typeof claimed | null>) => {
+    const seen: Array<ScanWords | null> = [];
+    function Scanner() {
+      const [pass, setPass] = React.useState(0);
+      seen.push(useScanWords(answers[pass] ?? null));
+      if (pass < answers.length - 1) setPass(pass + 1);
+      return null;
+    }
+    renderToStaticMarkup(React.createElement(Scanner));
+    return seen;
+  };
+  const same = rendered([claimed, claimed]);
+  assert.equal(same.length, 2, 'the harness did not re-render');
+  assert.ok(same[0], 'no words for a claim');
+  assert.equal(same[1], same[0], 'the same answer gave a NEW words object — the camera replays its ✓ pulse: a phantom second claim');
+  // A new scan IS a new answer: it must still pulse.
+  const next = rendered([claimed, { ...claimed, number: 90, claimed: 98 }]);
+  assert.notEqual(next[1], next[0], 'a new scan did not give new words');
+  // The camera pulses on a new words object; the scanner hands it the one per answer.
+  assert.match(CAMERA, /if \(words && words !== seen\.current && words\.tone === 'ok'\) pulses\.current \+= 1;/);
+  assert.match(SCANNER, /const words = useScanWords\(answer\);/, 'the scanner builds its words afresh each render again');
+  assert.doesNotMatch(SCANNER, /scanAnswerWords\(/, 'the scanner builds its words afresh each render again');
+});
+
+test('11 · the full-screen camera is a modal dialog: focus moves onto it, Tab stays in it, Escape closes it as Done does', async () => {
+  const html = await camera();
+  assert.match(html, /<section\b[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Scanner · Souvenir \/ Giveaways"[^>]*data-supplier-scan-camera="one"/, 'the full-screen camera is not announced as a modal dialog');
+  // The one shared hook (focus in, Tab trap, Escape, focus back) — never a hand-rolled copy; Escape takes the Back path.
+  assert.match(CAMERA, /import \{ useModalA11y \} from '@\/lib\/use-modal-a11y'/);
+  assert.match(CAMERA, /useModalA11y\(\{ open: host !== null, onClose: close, containerRef: stageRef, lockScroll: false \}\)/, 'Escape does not close the camera the way Done does');
+  assert.match(CAMERA, /<section\s+ref=\{stageRef\}/, 'the dialog hook is not on the stage');
+  assert.doesNotMatch(CAMERA, /addEventListener\('keydown'/, 'a hand-rolled key handler crept in');
+});

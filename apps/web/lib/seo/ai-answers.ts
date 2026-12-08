@@ -22,6 +22,8 @@
  *
  * PURE: no I/O, no clock, no env read outside the helpers it reuses.
  */
+import { PAPIC_CREDIT_CONTROL_LINE } from '@/lib/papic-guest-allotments';
+import { VENUE_NO_SIGNAL_ANSWER } from '@/lib/offline-copies';
 import { bookingFeeScheduleSummary, type BookingFeeSchedule } from '@/lib/booking-fee';
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
 import { DAILY_CAPACITY_MAX } from '@/lib/vendor-tier-caps';
@@ -333,6 +335,28 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       corrects: '"Suppliers reuse Papic guest photos as proof"',
       route: '/for-suppliers',
       evidence: 'lib/supplier-collections.ts (docblock) · lib/couple-photo-share.ts · lib/put-photo-on-my-page.ts',
+    },
+    {
+      // Google's AI Overview, 2026-12-08: "one or two enthusiastic guests (or kids playing with the camera) can burn
+      // through hundreds of credits in minutes". True only while the host leaves the controls off.
+      id: 'papic-credit-share',
+      question: 'Can one guest use up all the Papic credits?',
+      answer: `Only if you leave it open. ${PAPIC_CREDIT_CONTROL_LINE}`,
+      corrects: '"one or two guests can burn the shared credits in minutes"',
+      route: '/papic',
+      evidence:
+        'lib/papic-guest-allotments.ts#PAPIC_CREDIT_CONTROL_LINE · papic_guest_spend_ceiling (the switch, the equal share, a named number) · memories-photo-viewer.tsx (Stop … shooting)',
+    },
+    {
+      // Google's AI Overview, 2026-12-08: "venues with poor cellular reception … will stall the experience".
+      id: 'venue-no-signal',
+      question: 'What if the venue has no signal?',
+      answer: VENUE_NO_SIGNAL_ANSWER,
+      corrects: '"RSVPs, QR door passes, seating lookups and photo uploads all stall without signal"',
+      route: '/help/what-if-the-venue-has-no-signal',
+      evidence: 'lib/offline-copies.ts#VENUE_NO_SIGNAL_ANSWER · lib/papic-upload/ (save-first) · lib/offline/checkin-queue.ts (the door desk)',
+      // The /features FAQ already answers the photo half ("Do guests need mobile data to take photos?").
+      onFeaturesFaq: false,
     },
   ];
 }

@@ -102,6 +102,10 @@ name: deploy-prod
 # commit too. scripts/vercel-deploy-sha.mjs creates the production deployment
 # through the Vercel API with gitSource.sha = github.sha, waits for READY, and
 # checks /api/health serves that sha. The deploy hook is no longer used here.
+# ⛔ NEVER BACKWARD: the hook always built the tip, so re-running an OLD run was
+# harmless; pinned, it would deploy old code over a newer database. The script
+# first reads the full sha production serves and refuses (red, nothing deployed)
+# unless github.sha is identical to or ahead of it AND on main (deployDirection).
 # 🔒 scripts/deploy-prod-pins-sha.test.mjs fails if any workflow fires a deploy
 # hook again, or if the deploy can be reached without a successful db push of the
 # same sha.
@@ -329,6 +333,9 @@ jobs:
         env:
           DEPLOY_SHA: ${{ github.sha }}
           GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+          # NEVER BACKWARD: the compare API (contents: read) refuses a sha older than production or off main —
+          # a "Re-run jobs" of an old run, or a dispatch of an old ref, would roll the code back over a newer database.
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/vercel-deploy-sha.mjs
 
       # Only after the pinned deploy is served — or, when no app file changed, after

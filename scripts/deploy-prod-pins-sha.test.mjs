@@ -12,7 +12,9 @@
  *     reached only after `db push` succeeded on that same checkout;
  *   · Vercel's own git builds of main stay off (they would build the tip too);
  *   · the script pins gitSource.sha, refuses anything but a full sha, and is red
- *     when Vercel builds another commit or production serves another commit.
+ *     when Vercel builds another commit or production serves another commit;
+ *   · it NEVER deploys backward: a re-run of an old run, or a dispatch of an old
+ *     ref, would put old code over a newer database (controller review of #8918).
  */
 
 import test from 'node:test';
@@ -22,7 +24,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { pinnedDeploymentBody, builtWhatWasAsked, servesSha, buildState } from './vercel-deploy-sha.mjs';
+import { pinnedDeploymentBody, builtWhatWasAsked, servesSha, buildState, deployDirection } from './vercel-deploy-sha.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -77,6 +79,7 @@ test('🚨 deploy-prod deploys ONLY through the pinned script, given github.sha'
   assert.match(deploys[0].body, /^ {10}DEPLOY_SHA:\s*\$\{\{\s*github\.sha\s*\}\}\s*$/m, 'DEPLOY_SHA must be github.sha — the commit the checkout (and db push) used');
   assert.match(deploys[0].body, /^ {10}GITHUB_REPOSITORY_ID:\s*\$\{\{\s*github\.repository_id\s*\}\}\s*$/m);
   assert.match(DEPLOY, /^ {6}VERCEL_TOKEN:\s*\$\{\{\s*secrets\.VERCEL_API_TOKEN\s*\}\}/m);
+  assert.match(deploys[0].body, /^ {10}GH_TOKEN:\s*\$\{\{\s*github\.token\s*\}\}\s*$/m, 'the never-backward check needs the compare API');
 });
 
 test('🚨 the deploy is reached only after `db push` SUCCEEDED on the same checkout', () => {
@@ -131,6 +134,28 @@ test('only the exact commit counts as built and served; a missing answer is neve
   assert.deepEqual(['READY', 'ERROR', 'CANCELED', 'BLOCKED', 'BUILDING', 'QUEUED', undefined].map(buildState), ['ready', 'failed', 'failed', 'failed', 'waiting', 'waiting', 'waiting']);
 });
 
+test('🚨 NEVER BACKWARD: identical or ahead of production, and on main — everything else, or anything unread, is red', () => {
+  const base = { deploySha: SHA, servedSha: OTHER, healthVersion: OTHER.slice(0, 7), servedVsDeploy: 'ahead', deployVsMain: 'identical' };
+  assert.equal(deployDirection(base).ok, true, 'ahead of production, main tip');
+  assert.equal(deployDirection({ ...base, deployVsMain: 'ahead' }).ok, true, 'an ancestor of main that is still ahead of production');
+  assert.equal(deployDirection({ ...base, servedSha: SHA, healthVersion: SHA.slice(0, 7), servedVsDeploy: 'identical' }).ok, true, 'redeploying what production serves');
+  const no = (patch, re) => {
+    const r = deployDirection({ ...base, ...patch });
+    assert.equal(r.ok, false, JSON.stringify(patch));
+    assert.match(r.reason, re);
+  };
+  no({ servedVsDeploy: 'behind' }, /refusing to deploy backward: production serves c5782cd16, this run is f4ec58642/);
+  no({ servedVsDeploy: 'diverged' }, /refusing to deploy backward/);
+  no({ deployVsMain: 'behind' }, /is not on main/);
+  no({ deployVsMain: 'diverged' }, /is not on main/);
+  no({ servedVsDeploy: null }, /could not compare production/);
+  no({ deployVsMain: null }, /could not compare f4ec58642 with main/);
+  no({ servedSha: null }, /could not read the full sha production serves/);
+  no({ servedSha: 'c5782cd' }, /could not read the full sha/);
+  no({ healthVersion: null }, /\/api\/health says "nothing readable"/);
+  no({ healthVersion: 'f4ec586' }, /refusing rather than guessing which one is live/);
+});
+
 /* ── end to end, against a stub Vercel and a stub health endpoint ───────────*/
 
 /**
@@ -148,10 +173,22 @@ async function deployAgainst(o = {}) {
       calls.push({ method: req.method, url: req.url, body });
       const send = (code, json) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(json));
       const dep = (state) => ({ id: 'dpl_1', url: 'x.vercel.app', readyState: state, meta: { githubCommitSha: o.built ?? body?.gitSource?.sha ?? SHA } });
+      if (req.method === 'GET' && req.url.startsWith('/v13/deployments/setnayan.com?teamId=team_1')) {
+        return o.prod === null ? send(404, {}) : send(200, { id: 'dpl_prod', meta: { githubCommitSha: o.prod ?? OTHER } });
+      }
+      if (req.method === 'GET' && req.url.startsWith('/repos/o/r/compare/')) {
+        const [b, h] = decodeURIComponent(req.url.slice('/repos/o/r/compare/'.length)).split('...');
+        const key = h === 'main' ? 'toMain' : 'fromProd';
+        const status = (o.compare ?? {})[key] ?? (b === h || key === 'toMain' ? 'identical' : 'ahead');
+        return status === 500 ? send(500, {}) : send(200, { status });
+      }
       if (req.method === 'GET' && req.url.startsWith('/v9/projects/prj_1?teamId=team_1')) return send(200, { name: 'setnayan-platform-web' });
       if (req.method === 'POST' && req.url === '/v13/deployments?teamId=team_1') return send(200, dep(states[0]));
       if (req.method === 'GET' && req.url.startsWith('/v13/deployments/dpl_1?teamId=team_1')) return send(200, dep(states[Math.min(++polls, states.length - 1)]));
-      if (req.method === 'GET' && req.url.startsWith('/api/health')) return send(200, { ok: true, version: (o.served ?? SHA).slice(0, 7) });
+      if (req.method === 'GET' && req.url.startsWith('/api/health')) {
+        const created = calls.some((c) => c.method === 'POST');
+        return send(200, { ok: true, version: (created ? o.served ?? SHA : o.prod ?? OTHER).slice(0, 7) });
+      }
       return send(404, {});
     });
   });
@@ -159,7 +196,8 @@ async function deployAgainst(o = {}) {
   const base = `http://127.0.0.1:${server.address().port}`;
   const env = {
     PATH: process.env.PATH, VERCEL_TOKEN: 't', VERCEL_ORG_ID: 'team_1', VERCEL_PROJECT_ID: 'prj_1', DEPLOY_SHA: SHA, GITHUB_REPOSITORY_ID: '42',
-    VERCEL_API_URL: base, HEALTH_URL: `${base}/api/health`, POLL_MS: '1', HEALTH_TRIES: '3', WAIT_MIN: '1', ...o.env,
+    VERCEL_API_URL: base, HEALTH_URL: `${base}/api/health`, POLL_MS: '1', HEALTH_TRIES: '3', WAIT_MIN: '1',
+    GH_TOKEN: 'g', GITHUB_REPOSITORY: 'o/r', GITHUB_API_URL: base, ...o.env,
   };
   const out = await new Promise((resolve) => {
     const child = spawn(process.execPath, [path.join(HERE, 'vercel-deploy-sha.mjs')], { env });
@@ -189,6 +227,28 @@ test('🚨 end to end: red when Vercel built another commit, the build failed, o
   const stale = await deployAgainst({ served: OTHER });
   assert.equal(stale.status, 1);
   assert.match(stale.text, /serves "c5782cd"/);
+});
+
+test('🚨 end to end NEVER BACKWARD: behind, diverged, off main or an unreadable production deploys NOTHING', async () => {
+  for (const [label, o] of [
+    ['behind production (a re-run of an old run)', { compare: { fromProd: 'behind' } }],
+    ['diverged from production', { compare: { fromProd: 'diverged' } }],
+    ['not on main (a dispatch of another ref)', { compare: { toMain: 'diverged' } }],
+    ['the compare failed', { compare: { fromProd: 500 } }],
+    ['production unreadable', { prod: null }],
+  ]) {
+    const r = await deployAgainst(o);
+    assert.equal(r.status, 1, label);
+    assert.equal(r.creates.length, 0, `${label}: nothing may be deployed`);
+    assert.match(r.text, /Nothing was deployed; the marker is not moved/, label);
+  }
+  const back = await deployAgainst({ compare: { fromProd: 'behind' } });
+  assert.match(back.text, /refusing to deploy backward: production serves c5782cd16, this run is f4ec58642/);
+  const same = await deployAgainst({ prod: SHA });
+  assert.equal(same.status, 0, `redeploying what production serves is allowed: ${same.text}`);
+  const noGh = await deployAgainst({ env: { GH_TOKEN: '' } });
+  assert.equal(noGh.status, 1);
+  assert.equal(noGh.calls.length, 0);
 });
 
 test('🚨 end to end: a branch name, a short sha or missing secrets deploy NOTHING', async () => {

@@ -18,6 +18,19 @@
  * endpoint serves it. Any doubt is a red step, so the `deployed-prod` marker
  * is not moved.
  *
+ * 🚨 NEVER BACKWARD (controller review of #8918). Pinning removed the hook's
+ * accidental safety: the hook always built the tip, so re-running an OLD
+ * deploy-prod run was harmless. Pinned, "Re-run jobs" on a run from hours ago,
+ * or a workflow_dispatch of an older ref, would deploy OLD code on top of a
+ * NEWER database. That is a rollback, and its own health check would pass.
+ * So BEFORE anything is created, this script reads the FULL sha production
+ * serves (Vercel's deployment for PROD_HOST, cross-checked against
+ * /api/health) and asks GitHub's compare API two questions:
+ *   served...DEPLOY_SHA   must be `ahead` or `identical` (never older than production);
+ *   DEPLOY_SHA...DEPLOY_REF must be `ahead` or `identical` (DEPLOY_SHA is on main).
+ * `behind`, `diverged`, an unreadable served sha or a failed compare: red,
+ * nothing deployed, marker not moved (deployDirection). Never a guess.
+ *
  * Input (env):
  *   VERCEL_TOKEN          the repo's VERCEL_API_TOKEN
  *   VERCEL_ORG_ID         the team the project belongs to
@@ -26,6 +39,8 @@
  *   GITHUB_REPOSITORY_ID  ${{ github.repository_id }} (Vercel's gitSource.repoId)
  *   DEPLOY_REF            the production branch (default main)
  *   HEALTH_URL            default https://setnayan.com/api/health
+ *   PROD_HOST             the production hostname (default setnayan.com)
+ *   GH_TOKEN, GITHUB_REPOSITORY  for the compare API (contents: read)
  *   WAIT_MIN              how long to wait for the build (default 15)
  *
  * Exit 0 only when Vercel says READY for this sha AND the health endpoint
@@ -61,6 +76,29 @@ export function servesSha(health, sha) {
   return v.length >= 7 && String(sha).startsWith(v);
 }
 
+/**
+ * May this run deploy DEPLOY_SHA? Pure: every input was read by the caller.
+ * @param {{deploySha:string, servedSha:string|null, healthVersion:string|null, servedVsDeploy:string|null, deployVsMain:string|null, ref?:string}} a
+ *   servedVsDeploy  GitHub compare `served...deploy` status (ahead | identical | behind | diverged), null if unread
+ *   deployVsMain    GitHub compare `deploy...<ref>` status, null if unread
+ * @returns {{ok:boolean, reason:string}}
+ */
+export function deployDirection({ deploySha, servedSha, healthVersion, servedVsDeploy, deployVsMain, ref = 'main' }) {
+  const short = (x) => String(x ?? '').slice(0, 9);
+  if (!SHA_RE.test(String(servedSha ?? ''))) return { ok: false, reason: `could not read the full sha production serves (got "${servedSha ?? 'nothing'}") — refusing rather than guessing` };
+  if (!healthVersion || !servedSha.startsWith(healthVersion) || healthVersion.length < 7) {
+    return { ok: false, reason: `Vercel says production is ${short(servedSha)} but /api/health says "${healthVersion ?? 'nothing readable'}" — refusing rather than guessing which one is live` };
+  }
+  const OK = ['ahead', 'identical'];
+  if (!OK.includes(deployVsMain)) {
+    return { ok: false, reason: deployVsMain ? `${short(deploySha)} is not on ${ref} (compare ${short(deploySha)}...${ref} is "${deployVsMain}") — refusing to deploy it` : `could not compare ${short(deploySha)} with ${ref} — refusing rather than guessing` };
+  }
+  if (!OK.includes(servedVsDeploy)) {
+    return { ok: false, reason: servedVsDeploy ? `refusing to deploy backward: production serves ${short(servedSha)}, this run is ${short(deploySha)} (compare is "${servedVsDeploy}"). Re-running an old deploy-prod run, or dispatching an old ref, would put old code on a newer database.` : `could not compare production (${short(servedSha)}) with ${short(deploySha)} — refusing rather than guessing` };
+  }
+  return { ok: true, reason: servedVsDeploy === 'identical' ? `production already serves ${short(deploySha)}; redeploying the same commit` : `${short(deploySha)} is ahead of production (${short(servedSha)}) and on ${ref}` };
+}
+
 /** READY is done; ERROR / CANCELED / BLOCKED failed; anything else is still going. */
 export function buildState(readyState) {
   if (readyState === 'READY') return 'ready';
@@ -72,8 +110,10 @@ async function main() {
   const {
     VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, DEPLOY_SHA, GITHUB_REPOSITORY_ID,
     DEPLOY_REF = 'main', HEALTH_URL = 'https://setnayan.com/api/health', WAIT_MIN = '15',
+    PROD_HOST = 'setnayan.com', GH_TOKEN, GITHUB_REPOSITORY,
   } = process.env;
   const API = process.env.VERCEL_API_URL || 'https://api.vercel.com';
+  const GH_API = process.env.GITHUB_API_URL || 'https://api.github.com';
   const POLL_MS = Number(process.env.POLL_MS || 15000);
   const HEALTH_TRIES = Number(process.env.HEALTH_TRIES || 12);
   const fail = (msg) => {
@@ -82,6 +122,7 @@ async function main() {
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!VERCEL_TOKEN || !VERCEL_ORG_ID || !VERCEL_PROJECT_ID) fail('VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID are all needed. Nothing was deployed.');
+  if (!GH_TOKEN || !GITHUB_REPOSITORY) fail('GH_TOKEN and GITHUB_REPOSITORY are needed to check this run is not older than production. Nothing was deployed.');
   const team = `teamId=${encodeURIComponent(VERCEL_ORG_ID)}`;
   const vercel = async (method, path, body) => {
     let res;
@@ -106,6 +147,46 @@ async function main() {
   } catch (e) {
     fail(`${e.message}. Nothing was deployed.`);
   }
+  // NEVER BACKWARD: what does production serve, in full, and is this run ahead of it and on main?
+  const readHealth = async () => {
+    try {
+      const res = await fetch(`${HEALTH_URL}${HEALTH_URL.includes('?') ? '&' : '?'}pin=${Date.now()}`, { headers: { 'cache-control': 'no-cache' } });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  const compare = async (base, head) => {
+    try {
+      const res = await fetch(`${GH_API}/repos/${GITHUB_REPOSITORY}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`, {
+        headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
+      });
+      if (!res.ok) return null;
+      return (await res.json())?.status ?? null;
+    } catch {
+      return null;
+    }
+  };
+  let served = null;
+  try {
+    const res = await fetch(`${API}/v13/deployments/${encodeURIComponent(PROD_HOST)}?${team}`, { headers: { authorization: `Bearer ${VERCEL_TOKEN}` } });
+    served = res.ok ? await res.json() : null;
+  } catch {
+    served = null;
+  }
+  const servedSha = builtWhatWasAsked(served, '').built;
+  const health = await readHealth();
+  const direction = deployDirection({
+    deploySha: DEPLOY_SHA,
+    servedSha,
+    healthVersion: typeof health?.version === 'string' ? health.version : null,
+    servedVsDeploy: SHA_RE.test(String(servedSha ?? '')) ? await compare(servedSha, DEPLOY_SHA) : null,
+    deployVsMain: await compare(DEPLOY_SHA, DEPLOY_REF),
+    ref: DEPLOY_REF,
+  });
+  if (!direction.ok) fail(`${direction.reason}. Nothing was deployed; the marker is not moved.`);
+  console.log(`Direction check: ${direction.reason}.`);
+
   const project = await vercel('GET', `/v9/projects/${encodeURIComponent(VERCEL_PROJECT_ID)}`);
   const body = pin(project.name);
 
@@ -129,21 +210,16 @@ async function main() {
   console.log(`  READY, built ${asked.built}.`);
 
   // Production must now SERVE it. A few tries: the production alias moves a moment after READY.
-  let health = null;
+  let after = null;
   for (let i = 0; i < HEALTH_TRIES; i++) {
-    try {
-      const res = await fetch(`${HEALTH_URL}${HEALTH_URL.includes('?') ? '&' : '?'}pin=${Date.now()}`, { headers: { 'cache-control': 'no-cache' } });
-      health = res.ok ? await res.json() : null;
-    } catch {
-      health = null;
-    }
-    if (servesSha(health, DEPLOY_SHA)) {
-      console.log(`  ${HEALTH_URL} serves ${health.version}: production is the migrated commit.`);
+    after = await readHealth();
+    if (servesSha(after, DEPLOY_SHA)) {
+      console.log(`  ${HEALTH_URL} serves ${after.version}: production is the migrated commit.`);
       return;
     }
     await sleep(Math.min(POLL_MS, 10_000));
   }
-  fail(`Vercel says ${d.id} is READY for ${DEPLOY_SHA}, but ${HEALTH_URL} serves "${health?.version ?? 'nothing readable'}". Check the production alias in Vercel.`);
+  fail(`Vercel says ${d.id} is READY for ${DEPLOY_SHA}, but ${HEALTH_URL} serves "${after?.version ?? 'nothing readable'}". Check the production alias in Vercel.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

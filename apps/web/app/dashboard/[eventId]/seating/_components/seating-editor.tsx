@@ -221,7 +221,7 @@ import {
 import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace } from '@/lib/seat-plan-engine/open-room';
 import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
 import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
-import { newTunnelOverlap, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
+import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -351,11 +351,12 @@ import {
   roomRectOf,
   floorPieceOf,
   floorPieceUnmoved,
+  storedTunnelOf,
   keepFloorPieceInRoom,
   TRUSS_STANDARD_M,
   TUNNEL_M,
   tunnelMaxLengthM,
-  tunnelRect,
+  tunnelPlaceOf,
   venuePartsChanged,
   venuePartsPostFields,
   venuePartsStateOf,
@@ -5623,14 +5624,12 @@ export function SeatingEditor({
       const hit = partCoversTable('booth', null, { x: st.x, y: st.y }, { w: piece.w, l: piece.l });
       if (hit) return hit;
     }
-    const byId = new Map(next.doors.map((x) => [x.id, x]));
     for (const t of next.tunnels) {
-      const door = byId.get(t.doorId);
-      const r = door ? tunnelRect(rooms, door, t) : null;
+      // 🚇 On its door or free (`tunnelPlaceOf`, the one reader).
+      const r = tunnelPlaceOf(rooms, next.doors, t)?.rect;
       if (!r) continue;
       const before = was.tunnels.find((o) => o.id === t.id);
-      const oldDoor = before ? was.doors.find((x) => x.id === before.doorId) : undefined;
-      const oldR = before && oldDoor ? tunnelRect(rooms, oldDoor, before) : null;
+      const oldR = before ? tunnelPlaceOf(rooms, was.doors, before)?.rect : null;
       if (oldR && oldR.x === r.x && oldR.y === r.y && oldR.w === r.w && oldR.h === r.h) continue;
       const hit = partCoversTable('booth', null, { x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100 }, { w: r.w, l: r.h });
       if (hit) return hit;
@@ -5828,7 +5827,7 @@ export function SeatingEditor({
     commitVparts(next);
     setFloorNote({ text: words, undo: () => commitVparts(cur) });
   };
-  /** A press on a part: a computer drags it (a tunnel follows its door, so it only selects); a phone taps it. */
+  /** A press on a part: a computer drags it (a tunnel too: it snaps onto a door or stands free); a phone taps it. */
   const onVpartPress = (sel: VenuePartSel) => (e: React.PointerEvent) => {
     const key = vpKey(sel);
     if (partPress('vpart', key) !== 'drag') return onTapDown('vpart', key)(e);
@@ -5842,16 +5841,41 @@ export function SeatingEditor({
     e.stopPropagation();
     dragRef.current = { kind: 'vpart', id: key, sx: e.clientX, sy: e.clientY, moved: false };
     vpartsDragStart.current = vpartsRef.current;
+    tunnelGrabRef.current = null;
+    tunnelRefusedRef.current = null;
     setDragId(`__vpart_${key}__`);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
+  /* 🚇 Where on a dragged tunnel the press landed, from its middle (canvas percent): a long tunnel grabbed at its end
+     moves from its end, never jumping its middle under the finger. Set on the drag's first step. */
+  const tunnelGrabRef = useRef<{ dx: number; dy: number } | null>(null);
+  /** Why the dragged tunnel's last step was refused (null: it is where the finger is) — said when it is let go. */
+  const tunnelRefusedRef = useRef<string | null>(null);
   /** Live drag (percent of the canvas): a door slides along its wall, a divider across the hall, a standing table and
-   *  the truss anywhere. Each step the engine refuses is simply not taken. */
+   *  the truss anywhere, a tunnel onto a door or free (`tunnelDragTo`). Each step the engine refuses is not taken. */
   const moveVpart = (key: string, x: number, y: number) => {
     const sel = vpSelOf(key);
-    if (!sel || sel.kind === 'tunnel') return;
+    if (!sel) return;
     const cur = vpartsRef.current;
     const rooms = vroomsNow();
+    if (sel.kind === 'tunnel') {
+      /* 🚇 THE TUNNEL MOVES (owner 8 Dec 2026: *"the tunnel doesn't move it needs to snap to doors. or free move to a
+         space"*; *"the location of the tunnel is correct. the control to move it is wrong"* — outside only). Near a free
+         Main door it snaps on, standing as tunnels stand (its own side); anywhere else it stands free, inside one room,
+         never on another tunnel or a floor piece (`tunnelDragTo`). 🔒 lib/seat-plan-engine/a-tunnel-moves.test.ts */
+      const t = cur.tunnels.find((o) => o.id === sel.id);
+      if (!t) return;
+      if (!tunnelGrabRef.current) {
+        const r = tunnelPlaceOf(rooms, cur.doors, t)?.rect;
+        tunnelGrabRef.current = r ? { dx: x - ((r.x + r.w / 2) / rooms.box.w) * 100, dy: y - ((r.y + r.h / 2) / rooms.box.d) * 100 } : { dx: 0, dy: 0 };
+      }
+      const g = tunnelGrabRef.current;
+      const step = tunnelDragTo(rooms, cur, t, x - g.dx, y - g.dy);
+      tunnelRefusedRef.current = step.refused ?? null;
+      const next = step.next;
+      if (next) setVparts({ ...cur, tunnels: cur.tunnels.map((o) => (o.id === t.id ? next : o)) });
+      return;
+    }
     if (sel.kind === 'door') {
       const dd = cur.doors.find((o) => o.id === sel.id);
       const R = dd ? roomRectOf(rooms, dd.room) : null;
@@ -5900,8 +5924,26 @@ export function SeatingEditor({
       setVparts(start);
       return sayRefused(TUNNEL_ON_TUNNEL);
     }
+    /* 🚇 A dragged tunnel: where it landed is said with ONE Undo (on a door, or free), and a drag that stopped short of
+       the finger says why it stopped — never a tunnel that silently will not follow. */
+    const moved = now.tunnels.find((t) => {
+      const was = start.tunnels.find((o) => o.id === t.id);
+      return was && JSON.stringify(storedTunnelOf(was)) !== JSON.stringify(storedTunnelOf(t));
+    });
+    const stopped = tunnelRefusedRef.current;
+    tunnelRefusedRef.current = null;
+    if (!moved && stopped) {
+      setVparts(start);
+      return sayRefused(stopped);
+    }
     askConfirmDrop(
-      () => commitVparts(vpartsRef.current),
+      () => {
+        commitVparts(vpartsRef.current);
+        if (moved) {
+          const where = moved.doorId === null ? 'Tunnel stands free here.' : 'Tunnel is on the door.';
+          setFloorNote({ text: stopped ? `${where} It stopped short: ${stopped}` : where, undo: () => commitVparts(start) });
+        }
+      },
       () => setVparts(start),
     );
   };

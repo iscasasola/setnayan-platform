@@ -179,7 +179,21 @@ export function floorPieceUnmoved(was: StandingTable, now: StandingTable): boole
 
 /** 'in' = inside its door's room; 'out' = outside it (a door the hall shares with the second room: in that room). */
 export type TunnelSide = 'in' | 'out';
-export type Tunnel = { id: string; doorId: string; side: TunnelSide; widthM: number; lengthM: number };
+/** The way a tunnel is walked: down the page ('y', from a top / bottom wall) or across it ('x', from a side wall). */
+export type TunnelAlong = 'x' | 'y';
+/**
+ * 🚇 A tunnel stands on a Main door (`doorId`), or — dragged off every door (owner 8 Dec 2026: *"the tunnel doesn't
+ * move … or free move to a space"*) — FREE: `doorId` null and `free` its centre (canvas percent, like a standing
+ * table) and the way it is walked. A free tunnel keeps its `side`, so it stands the same way again on the next door.
+ */
+export type Tunnel = {
+  id: string;
+  doorId: string | null;
+  side: TunnelSide;
+  widthM: number;
+  lengthM: number;
+  free?: { x: number; y: number; along: TunnelAlong };
+};
 
 export type TrussFrom = 'standard' | 'stylist';
 export type Truss = { id: string; x: number; y: number; widthM: number; lengthM: number; from: TrussFrom };
@@ -494,16 +508,43 @@ export function legacyDoorColumns(
 function parseTunnel(raw: unknown, i: number): Tunnel | null {
   if (!isObj(raw)) return null;
   const doorId = raw.door_id ?? raw.doorId;
-  if (typeof doorId !== 'string' || doorId.length === 0) return null;
-  return {
+  const joined = typeof doorId === 'string' && doorId.length > 0;
+  // 🚇 A free tunnel (no door) says where it stands; one with neither a door nor a place is nonsense and is dropped.
+  const fx = num(raw.x);
+  const fy = num(raw.y);
+  if (!joined && (fx === null || fy === null)) return null;
+  const t: Tunnel = {
     id: id(raw.id, `tunnel-${i + 1}`),
-    doorId,
+    doorId: joined ? doorId : null,
     side: raw.side === 'out' ? 'out' : 'in',
     widthM: clamp(halfM(num(raw.width_m ?? raw.widthM) ?? TUNNEL_M.standardWidth), TUNNEL_M.minWidth, TUNNEL_M.maxWidth),
     // Stored ≥ 1.5 m: a carried-over Walk-through of 1.5 m keeps its depth when the plan is saved. A NEW length
     // below 2 m is refused by the editor's rule (`tunnelSizeProblem`), not rewritten here.
     lengthM: Math.max(LEGACY_WALKTHROUGH_WIDTH_M, halfM(num(raw.length_m ?? raw.lengthM) ?? TUNNEL_M.standardLength)),
   };
+  if (!joined) t.free = { x: pctPlace(fx, 50), y: pctPlace(fy, 50), along: raw.along === 'x' ? 'x' : 'y' };
+  return t;
+}
+
+/**
+ * A tunnel as the floor row stores it — one shape for the editor's post, the write side and the hall's landing. A
+ * tunnel on a door is stored exactly as it always was; a free one adds its place (`x`, `y`, canvas percent) and `along`.
+ */
+export type StoredTunnel = {
+  id: string;
+  door_id: string | null;
+  side: TunnelSide;
+  width_m: number;
+  length_m: number;
+  x?: number;
+  y?: number;
+  along?: TunnelAlong;
+};
+export function storedTunnelOf(t: Tunnel): StoredTunnel {
+  const base: StoredTunnel = { id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM };
+  if (t.doorId !== null || !t.free) return base;
+  const at = (v: number) => Math.round(v * 100) / 100;
+  return { ...base, door_id: null, x: at(t.free.x), y: at(t.free.y), along: t.free.along };
 }
 
 export function parseTunnels(raw: unknown): Tunnel[] | null {
@@ -552,8 +593,14 @@ export function tunnelMaxLengthM(rooms: VenueRooms, door: VenueDoor, t: Pick<Tun
   return Math.floor(((horizontal(door.wall) ? R.h : R.w) - 0.5) * 2) / 2;
 }
 
-/** Why a tunnel's size is refused, in the editor's words; null when it fits. */
+/** Why a tunnel's size is refused, in the editor's words; null when it fits. A free tunnel fits inside one room. */
 export function tunnelSizeProblem(rooms: VenueRooms, door: VenueDoor | undefined, t: Tunnel): string | null {
+  if (t.doorId === null && t.free) {
+    if (t.widthM < TUNNEL_M.minWidth) return `A tunnel is at least ${TUNNEL_M.minWidth} m wide.`;
+    if (t.widthM > TUNNEL_M.maxWidth) return `A tunnel is up to ${TUNNEL_M.maxWidth} m wide.`;
+    if (t.lengthM < TUNNEL_M.minLength) return `A tunnel is at least ${TUNNEL_M.minLength} m long. Shorter than that is a door.`;
+    return roomHoldingRect(rooms, freeTunnelRect(rooms, t)) ? null : 'It stops at the wall: a tunnel stands inside one room.';
+  }
   if (!door) return 'A tunnel leads to a Main door. Add a door first.';
   if (door.kind !== 'main') return 'A tunnel leads to a Main door.';
   if (t.widthM < TUNNEL_M.minWidth) return `A tunnel is at least ${TUNNEL_M.minWidth} m wide.`;
@@ -576,6 +623,56 @@ export function tunnelRect(rooms: VenueRooms, door: VenueDoor, t: Tunnel): RectM
   }
   const right = (door.wall === 'left') !== outward;
   return { x: right ? c.x : c.x - t.lengthM, y: c.y - t.widthM / 2, w: t.lengthM, h: t.widthM };
+}
+
+/** The way a tunnel on this door is walked: across the page from a side wall, down it from a top / bottom wall. */
+export function tunnelAlongOf(door: Pick<VenueDoor, 'wall'>): TunnelAlong {
+  return door.wall === 'left' || door.wall === 'right' ? 'x' : 'y';
+}
+
+/** A free tunnel's footprint in metres: centred on its place, its length along the way it is walked. */
+export function freeTunnelRect(rooms: VenueRooms, t: Pick<Tunnel, 'widthM' | 'lengthM'> & { free?: Tunnel['free'] }): RectM {
+  const f = t.free ?? { x: 50, y: 50, along: 'y' as const };
+  const cx = (f.x / 100) * rooms.box.w;
+  const cy = (f.y / 100) * rooms.box.d;
+  const w = f.along === 'x' ? t.lengthM : t.widthM;
+  const h = f.along === 'x' ? t.widthM : t.lengthM;
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
+/** The room (the hall first, then the second room) that holds a whole rectangle, or null: it pokes through a wall. */
+export function roomHoldingRect(rooms: VenueRooms, r: RectM): RectM | null {
+  const e = 0.01;
+  const holds = (R: RectM | null): R is RectM => R !== null && r.x >= R.x - e && r.y >= R.y - e && r.x + r.w <= R.x + R.w + e && r.y + r.h <= R.y + R.h + e;
+  return holds(rooms.hall) ? rooms.hall : holds(rooms.second) ? rooms.second : null;
+}
+
+/** The longest a free tunnel may be where it stands: up to the nearer wall of its room on each side, both ways. */
+export function freeTunnelMaxLengthM(rooms: VenueRooms, t: Tunnel): number {
+  const r = freeTunnelRect(rooms, t);
+  const R = roomHoldingRect(rooms, r) ?? rooms.hall;
+  const along = t.free?.along ?? 'y';
+  const c = along === 'x' ? r.x + r.w / 2 : r.y + r.h / 2;
+  const lo = along === 'x' ? R.x : R.y;
+  const hi = along === 'x' ? R.x + R.w : R.y + R.h;
+  return Math.max(0, Math.floor(2 * Math.min(c - lo, hi - c) * 2) / 2);
+}
+
+/**
+ * 🚇 THE ONE READER OF WHERE A TUNNEL STANDS (owner 8 Dec 2026): on its door (`tunnelRect`, walked away from the
+ * door), or free (`freeTunnelRect`). Every surface that draws or keeps clear of a tunnel reads it here — the 2D
+ * editor, the no-table zones and Auto arrange, the 3D, the A3 print, the supplier's seat plan and the hall's landing —
+ * so a dragged tunnel is the same tunnel everywhere. Null: its door is gone (it is not drawn).
+ */
+export function tunnelPlaceOf(
+  rooms: VenueRooms,
+  doors: readonly VenueDoor[],
+  t: Tunnel,
+): { rect: RectM; along: TunnelAlong; door: VenueDoor | null } | null {
+  if (t.doorId === null) return t.free ? { rect: freeTunnelRect(rooms, t), along: t.free.along, door: null } : null;
+  const door = doors.find((d) => d.id === t.doorId);
+  const rect = door ? tunnelRect(rooms, door, t) : null;
+  return door && rect ? { rect, along: tunnelAlongOf(door), door } : null;
 }
 
 // ── (1) Hall sections ───────────────────────────────────────────────────────
@@ -773,10 +870,8 @@ export function venuePartObstaclesM(
     const p = floorPieceOf(s);
     out.push({ kind: 'standing', id: s.id, shape: shapeAtPct(rooms.box, s.x, s.y, p.w, p.l, p.shape) });
   }
-  const byId = new Map(parts.doors.map((d) => [d.id, d]));
   for (const t of parts.tunnels) {
-    const door = byId.get(t.doorId);
-    const r = door ? tunnelRect(rooms, door, t) : null;
+    const r = tunnelPlaceOf(rooms, parts.doors, t)?.rect;
     if (r) out.push({ kind: 'tunnel', id: t.id, shape: { kind: 'rect', ...r } });
   }
   for (const d of parts.doors) {
@@ -866,7 +961,7 @@ export function venuePartsStateOf(
 export function venuePartsPostFields(s: VenuePartsState): Record<string, string> {
   return {
     doors: JSON.stringify(s.doors.map((d) => ({ id: d.id, kind: d.kind, room: d.room, wall: d.wall, at: d.at, width_m: d.widthM }))),
-    tunnels: JSON.stringify(s.tunnels.map((t) => ({ id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM }))),
+    tunnels: JSON.stringify(s.tunnels.map(storedTunnelOf)),
     hall_sections: JSON.stringify(s.sections),
     standing_tables: JSON.stringify(s.standing),
     trusses: JSON.stringify(s.trusses.map((t) => ({ id: t.id, x: t.x, y: t.y, width_m: t.widthM, length_m: t.lengthM, from: t.from }))),
@@ -915,9 +1010,10 @@ export function venuePartsFrom(get: Get): Record<string, unknown> {
   }
   if (sent('tunnels')) {
     const ids = doors ? new Set(doors.filter((d) => d.kind === 'main').map((d) => d.id)) : null;
-    // A tunnel stays joined to a Main door: one whose door is gone (or turned Service) goes with it.
-    tunnels = (parseTunnels(get('tunnels')) ?? []).filter((t) => !ids || ids.has(t.doorId));
-    out.tunnels = tunnels.map((t) => ({ id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM }));
+    // A tunnel stays joined to a Main door: one whose door is gone (or turned Service) goes with it. A free tunnel
+    // (dragged off every door) has no door to lose and stays.
+    tunnels = (parseTunnels(get('tunnels')) ?? []).filter((t) => !ids || t.doorId === null || ids.has(t.doorId));
+    out.tunnels = tunnels.map(storedTunnelOf);
   }
   if (doors) Object.assign(out, legacyDoorColumns(doors, tunnels ?? []));
   if (sent('hall_sections')) {

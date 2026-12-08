@@ -12,7 +12,7 @@ The working folder lives only on the owner's Mac, at `build-sessions/cale-ice-mo
 | Look | Scripts | Status (2026-12-08) |
 |---|---|---|
 | **v4** | `scene_v5.py` + `drapes_royal.py`, `run_v4.sh` → `frames/v5_final` | Approved 01:08, then **stopped by the owner at 503/721 frames** for look5. Resume with `RANGE=504-721`. |
-| **look5** | `scene_look5.py` + `drapes_look5.py`, `run_look5.sh` → `frames/look5_final` | **Owner chose it, about 03:00–03:34.** The full render started at 03:34. |
+| **look5** | `scene_look5.py` + `drapes_look5.py`, `run_look5.sh` → `frames/look5_final` | **FINAL — owner: "Look 5 is the one" (2026-12-08 ~08:05).** Rendered 03:34–07:51; LED file `cale-ice-monogram-5min-loop-1920x720-look5.mp4` (h264, 121 MiB), phone copy `…-look5-phone.mp4` (hevc, 25 MiB). |
 
 ## What look5 changes from v4 (owner's words, 2026-12-08)
 
@@ -53,3 +53,14 @@ python3 check_loop_look5.py
   ```
 - `drape_cache/*.npz` holds the simulated swags (`drape_sim.py`). Never re-simulate while frames render: every frame must see the same cloth.
 - Never rerun `run_*.sh` to resume: they clear their frames folder first. Resume with `RANGE=<first missing>-721`.
+
+## Render trap: Blender's memory leak (2026-12-08)
+
+One Blender process rendering all 721 frames leaks memory.
+- At frame 571 it held about 28 GB, almost all of it in swap (41 of 43 GB used). It sat at 0% CPU for 35 minutes, and the log did not change.
+- The fix is to render in 50-frame chunks, one fresh Blender per chunk: `resume_look5.sh`.
+- Then `fill_look5.sh` renders any frames still missing, retrying each gap once, and rebuilds the mp4s and the check.
+- A chunk can abort (`Abort trap: 6`) while Blender is still loading. It happened twice on `572-621`, while the old process was still giving memory back. The retry rendered it cleanly.
+- `check_loop_look5.py` flags end→start at max diff 62, because its ≤2 limit is too strict for the stronger swag breeze.
+  - The step from 720 to 1 is 653 px over 30; a normal step from 720 to 721 is 618 px.
+  - So the jump is invisible, and the owner approved it.

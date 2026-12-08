@@ -15,7 +15,7 @@ const n = (src: string) => spinners(src).length;
 
 test('spin and pulse classes count, through variants, one per use', () => {
   assert.equal(n('<span className="animate-spin h-4 w-4" />'), 1);
-  assert.equal(n('<div className="motion-safe:animate-pulse bg-mist" />'), 1);
+  assert.equal(n('<div className="motion-safe:animate-pulse bg-frame" />'), 1);
   assert.equal(n("cn(busy && 'animate-spin', 'x animate-pulse')"), 2);
 });
 

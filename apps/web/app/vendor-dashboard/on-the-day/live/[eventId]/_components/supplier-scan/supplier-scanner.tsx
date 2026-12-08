@@ -54,7 +54,7 @@ import {
 } from '@/lib/supplier-scan';
 import { ShotPanel } from './shot-panel';
 import { NumbersList, YourNumbers, useScanNumbers } from './your-numbers';
-import { COUNT_FAILED_ONE, COUNT_FAILED_SESSION, SupplierScanCamera } from './supplier-scan-camera';
+import { TALLY_UNREAD_ONE, TALLY_UNREAD_SESSION, SupplierScanCamera } from './supplier-scan-camera';
 import { NeedsALook, QueueLine, ScannerAboutWords, queueState, useScanWords, type QueueState } from './scan-lines';
 import type { EventScanService, ScanTally } from '@/lib/supplier-scan.server';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
@@ -399,7 +399,7 @@ export function SupplierClaimScanner({
       </div>
       {tally ? null : (
         <div role="alert" className="flex flex-wrap items-center gap-2" data-supplier-scan-count-failed="page">
-          <p className="min-w-0 flex-1 text-sm text-warn-700">{isSessionMode(service.mode) ? COUNT_FAILED_SESSION : COUNT_FAILED_ONE}</p>
+          <p className="min-w-0 flex-1 text-sm text-warn-700">{isSessionMode(service.mode) ? TALLY_UNREAD_SESSION : TALLY_UNREAD_ONE}</p>
           <ActionButton tone="neutral" icon={RotateCw} label="Try again" disabled={countRetrying} onClick={retryCount} data-supplier-scan-count-retry="" />
         </div>
       )}

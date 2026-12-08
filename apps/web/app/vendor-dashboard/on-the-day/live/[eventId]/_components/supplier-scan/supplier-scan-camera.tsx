@@ -44,8 +44,8 @@ import { NeedsALook, ScannerAboutWords } from './scan-lines';
 export const SCAN_CAPTION = 'Point at the QR on a guest’s invitation or pass';
 
 /** The count could not be read — the words, on the page and in the camera (one guest · a shot). */
-export const COUNT_FAILED_ONE = 'The count couldn’t load. Scans still go through.';
-export const COUNT_FAILED_SESSION = 'The count couldn’t load, so New shot can’t start yet.';
+export const TALLY_UNREAD_ONE = 'The count couldn’t load. Scans still go through.';
+export const TALLY_UNREAD_SESSION = 'The count couldn’t load, so New shot can’t start yet.';
 
 export type CameraLook = 'one' | 'group' | 'roaming';
 
@@ -165,12 +165,12 @@ export function SupplierScanCamera({
   const caption = nfcFailure ?? words?.line ?? (look === 'one' ? SCAN_CAPTION : null);
 
   // 🔁 No count: one guest says so above Done; Group session and Roaming say it where New shot would be.
-  const countFailed =
+  const readFailedNote =
     tally !== null ? null : look === 'one' ? (
       <div role="alert" className="pc-cfail" data-supplier-scan-count-failed="one">
         <p className="pc-qline" data-tone="warn">
           <AlertTriangle aria-hidden strokeWidth={2} />
-          {COUNT_FAILED_ONE}
+          {TALLY_UNREAD_ONE}
         </p>
         <button type="button" className="pc-glassbtn" onClick={onCountRetry} disabled={countRetrying} data-supplier-scan-count-retry="">
           <RotateCw aria-hidden strokeWidth={2} />
@@ -179,11 +179,11 @@ export function SupplierScanCamera({
       </div>
     ) : (
       <div role="alert" className={look === 'roaming' ? 'pc-over' : 'pc-panel bg-page text-ink'} data-supplier-scan-count-failed={look}>
-        <p className={look === 'roaming' ? 'text-sn-md font-medium' : 'pb-3 text-sm text-warn-700'}>{COUNT_FAILED_SESSION}</p>
+        <p className={look === 'roaming' ? 'text-sn-md font-medium' : 'pb-3 text-sm text-warn-700'}>{TALLY_UNREAD_SESSION}</p>
         <ActionButton tone="brand" main icon={RotateCw} label="Try again" disabled={countRetrying} onClick={onCountRetry} data-supplier-scan-count-retry="" />
       </div>
     );
-  const shotOrWhy = look === 'one' ? null : (session ?? countFailed);
+  const shotOrWhy = look === 'one' ? null : (session ?? readFailedNote);
 
   const one = services.length < 2;
   const pillFace = (
@@ -298,7 +298,7 @@ export function SupplierScanCamera({
         <div className="pc-low pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))]" data-camera-controls="">
           <div className="pc-qrow">
             {queue}
-            {countFailed}
+            {readFailedNote}
           </div>
           <div className="pc-shrow">
             <button

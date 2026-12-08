@@ -23,7 +23,7 @@
  *   b  the no-camera block without Try again                       → "no Try again with no camera"
  *
  * SECOND REVIEW OF PR #8869 (8 Dec), each seen red once and then restored:
- *   c  the camera's count-failed block removed (`countFailed` null)  → test 12 "a failed count read looks like an empty camera"
+ *   c  the camera's count-failed block removed (`readFailedNote` null)  → test 12 "a failed count read looks like an empty camera"
  *   d  the scanner's `forget()` effect removed                        → test 13 "switching service with the camera open is silent"
  *   e  NumbersList back on rows of its own (`useState(...'loading')`) → test 14 "the page’s list keeps its own rows"
  */
@@ -279,11 +279,11 @@ test('11 · the full-screen camera is a modal dialog: focus moves onto it, Tab s
 });
 
 test('12 · a failed count read is said in the camera, with Try again — never an empty camera; a shot says why New shot is not there', async () => {
-  const { COUNT_FAILED_ONE, COUNT_FAILED_SESSION } = await import('./supplier-scan-camera');
+  const { TALLY_UNREAD_ONE, TALLY_UNREAD_SESSION } = await import('./supplier-scan-camera');
   // One guest: the warn line and Try again, in the row above Done — and no count drawn as if it were one.
   const one = await camera({ tally: null });
   assert.match(one, /<div class="pc-qrow"><div role="alert" class="pc-cfail" data-supplier-scan-count-failed="one">/, 'a failed count read looks like an empty camera (one guest)');
-  assert.ok(one.includes(COUNT_FAILED_ONE), 'the camera does not say the count couldn’t load');
+  assert.ok(one.includes(TALLY_UNREAD_ONE), 'the camera does not say the count couldn’t load');
   assert.match(one, /data-supplier-scan-count-retry="">[\s\S]*?Try again<\/button>/, 'no Try again for the count in the camera');
   assert.doesNotMatch(one, /data-supplier-scan-count=""/, 'a failed count is drawn as a count');
   const fine = await camera();
@@ -292,7 +292,7 @@ test('12 · a failed count read is said in the camera, with Try again — never 
   for (const look of ['group', 'roaming'] as const) {
     const html = await camera({ look, mode: look === 'group' ? 'group_session' : 'roaming', tally: null, session: null });
     assert.match(html, new RegExp(`role="alert" class="${look === 'roaming' ? 'pc-over' : 'pc-panel bg-page text-ink'}" data-supplier-scan-count-failed="${look}"`), `${look}: only ✕/Finish with no word on why there is no New shot`);
-    assert.ok(html.includes(COUNT_FAILED_SESSION), `${look}: the camera does not say why New shot is missing`);
+    assert.ok(html.includes(TALLY_UNREAD_SESSION), `${look}: the camera does not say why New shot is missing`);
     assert.match(html, /data-supplier-scan-count-retry=""/, `${look}: no Try again`);
     const ok = await camera({ look, mode: look === 'group' ? 'group_session' : 'roaming', session: React.createElement('div', { 'data-shot': '' }) });
     assert.doesNotMatch(ok, /data-supplier-scan-count-failed/, `${look}: the shot is replaced while the count loaded`);

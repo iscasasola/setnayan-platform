@@ -1,0 +1,17 @@
+## 2026-12-08 · docs(drawing): the guest Event Hub on the day itself — one template, three states
+
+A drawing for the owner's OK; **no app code**. Folder `build-sessions/event-hub-day-template-2026-12-08/`:
+`day_template_2026-12-08_fable.html` (script-free; phone 375 and 320, light and dark, then one desktop frame),
+`shots/` and `PLAN.md`.
+
+- Keeps the five shipped pages (Live · Details · Camera · Memories · Me) and gives each of the day's pieces one home.
+- Live is ordered by the moment: before it starts, happening now, between moments, after the last moment.
+- Every page is drawn full, bare (a piece that is off is simply not there) and failed (a failed read says so).
+- Three pieces gain a place on the day: the full dress code, the menu the couple already wrote for Prints, and a message
+  to the coordinator that stays inside the Event Hub.
+- The claim stubs are the approved drawing from PR #8885, copied unchanged.
+- `PLAN.md` maps every item to its page, its shipped component, new or as-is, and each state, and ends with five
+  function questions for the owner.
+
+SPEC IMPACT: None until the owner approves. On approval: a DECISION_LOG row "THE DAY TEMPLATE — APPROVED" and the
+drawing copied to the corpus `prototypes/`.

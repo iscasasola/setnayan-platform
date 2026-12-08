@@ -13,6 +13,8 @@ export const metadata = { title: 'Refer a couple' };
 
 type Props = { params: Promise<{ eventId: string }> };
 
+// Each hint says only what happened. The old hints promised a perk that no page
+// names (owner, Phase 8 Q47, 8 Dec 2026); lib/untrue-lines-stay-gone.test.ts holds it.
 const STATUS_COPY: Record<
   ReferralRedemptionSummary['status'],
   { label: string; hint: string }
@@ -23,11 +25,11 @@ const STATUS_COPY: Record<
   },
   qualified: {
     label: 'Booked their first service',
-    hint: 'Your perk is on its way',
+    hint: 'Their first payment went through',
   },
   rewarded: {
     label: 'Rewarded',
-    hint: 'You both received a perk',
+    hint: 'Booked their first service',
   },
 };
 

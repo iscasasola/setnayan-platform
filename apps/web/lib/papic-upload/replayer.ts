@@ -45,7 +45,7 @@ import {
 import type { CaptureLane, CapturePhase, CaptureTier } from './tiers';
 import type { LocalPiece } from './store';
 import type { LaneAnswer } from './lanes';
-import { putTimeoutMs, type PapicTransport } from './transport';
+import { putTimeoutMs, type PapicTransport, type PhaseResult, type PhaseSender } from './transport';
 
 /** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
 export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -83,6 +83,21 @@ export const PIECES_BUDGET_MS = 20_000;
 export const CLIP_WEB_BUDGET_MS = 180_000;
 /** One sign / record / attach call. Its answer is idempotent, so giving up and asking again is safe. */
 export const LANE_CALL_BUDGET_MS = 30_000;
+/**
+ * 📤 A phase handed to the iPhone app's background sender (app 1.1): on top of its bytes' own PUT budget, the time to
+ * copy them across the bridge into the app's files. Past it the page stops waiting (iOS keeps sending); the next try
+ * asks iOS for that phase's answer before anything is staged again.
+ */
+export const PHASE_HANDOFF_EXTRA_MS = 30_000;
+
+/** A shot phase the replayer hands to the native sender as ONE job (its PUTs + the landed ping). */
+type PhaseHandoff = { kind: 'phase'; shotId: string; phase: CapturePhase };
+/**
+ * A `stage` answered with these did not refuse the SHOT: the lane does not know `stage` (a server without app 1.1's
+ * server half answers an unknown op `bad_request`) or could not read it. The phase goes the web's way instead —
+ * where the same words from `sign` keep the shot by today's rules — never kept on the strength of a stage alone.
+ */
+const STAGE_NOT_UNDERSTOOD: ReadonlySet<string> = new Set(['bad_request', 'bad_tier']);
 
 /** Wait for `p`, but no longer than `ms` — then settle with `fallback` (the late answer is dropped). */
 export function withinMs<T>(
@@ -242,6 +257,8 @@ export class PapicUploader {
   private listeners = new Set<(s: UploaderSnapshot) => void>();
   private eventListeners = new Set<(e: UploaderEvent) => void>();
   private preparing = false;
+  /** 📤 Lanes whose `stage` was not understood this visit: they send the web's way (see STAGE_NOT_UNDERSTOOD). */
+  private noStageLanes = new Set<CaptureLane>();
   private pumping = false;
   private pumpAgain = false;
   private timer: unknown = null;
@@ -296,6 +313,7 @@ export class PapicUploader {
         } catch {
           // IndexedDB unavailable (private mode): the live session still works.
         }
+        await this.applyFinishedPhases();
         this.notify();
       })();
     }
@@ -431,6 +449,8 @@ export class PapicUploader {
   }
 
   private notify(): void {
+    // 📤 Level 1 (app 1.1): while shots wait, iOS is asked to keep the app awake a little when it is left.
+    this.deps.transport().phases?.busy(this.shots.size > 0);
     const snap = this.snapshot();
     for (const fn of this.listeners) fn(snap);
   }
@@ -731,11 +751,12 @@ export class PapicUploader {
           // can take a minute to make, and nothing should stall behind that.
           preparing: this.holdsLaterPhases(this.deps.now()),
         });
-        for (const job of jobs) {
-          const key = jobKey(job);
-          this.inFlight.add(key);
-          void this.run(job).finally(() => {
-            this.inFlight.delete(key);
+        const phases = this.deps.transport().phases;
+        for (const { job, keys } of phases ? this.byPhase(jobs) : jobs.map((j) => ({ job: j, keys: [jobKey(j)] }))) {
+          for (const k of keys) this.inFlight.add(k);
+          const running = job.kind === 'phase' && phases ? this.runPhase(job, phases) : this.run(job as UploadJob);
+          void running.finally(() => {
+            for (const k of keys) this.inFlight.delete(k);
             this.notify();
             void this.pump();
           });
@@ -772,6 +793,162 @@ export class PapicUploader {
       if (s.hold === 'kept' || s.hold === 'context' || s.keptReason || s.adopted) continue;
       if (nowMs - s.queuedAtMs > SHOT_TTL_MS) void this.drop(s, 'expired', null);
     }
+  }
+
+  /**
+   * 📤 ONE JOB PER SHOT PHASE (app 1.1 — PLAN § 2.1, § 2.3). The scheduler still decides WHAT goes next, piece by
+   * piece; with a background sender those pieces are grouped into their phase, and every piece of the phase is held
+   * in flight while it runs, so the scheduler never offers a second hand-off of the same phase. Settles are unchanged.
+   */
+  private byPhase(jobs: readonly UploadJob[]): Array<{ job: UploadJob | PhaseHandoff; keys: string[] }> {
+    const out: Array<{ job: UploadJob | PhaseHandoff; keys: string[] }> = [];
+    const seen = new Set<string>();
+    for (const job of jobs) {
+      if (job.kind !== 'put') {
+        out.push({ job, keys: [jobKey(job)] });
+        continue;
+      }
+      const shot = this.shots.get(job.shotId);
+      const phase = shot ? currentPhase(shot) : null;
+      if (!shot || !phase) continue;
+      if (this.noStageLanes.has(shot.lane)) {
+        out.push({ job, keys: [jobKey(job)] });
+        continue;
+      }
+      const id = `${shot.id}:${phase}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const keys = tiersInPhase(shot, phase)
+        .filter((t) => !shot.tiers[t]!.uploaded)
+        .map((tier) => jobKey({ kind: 'put', shotId: shot.id, tier }));
+      out.push({ job: { kind: 'phase', shotId: shot.id, phase }, keys });
+    }
+    return out;
+  }
+
+  /**
+   * 📤 Hand one shot phase to the iPhone app's background sender (lib/papic-upload/native-send.ts):
+   *   1 · ask iOS first — a phase it already sent (or is still sending) is never staged twice;
+   *   2 · `stage` on the shot's own lane (PR 2's op: the lane's sign checks, a longer URL life, a one-time token);
+   *   3 · iOS PUTs the bytes and pings /api/papic/landed — the server records the shot even if the page never opens
+   *       again. Back here, the pieces are marked sent and today's `record` / `attach` settle runs as it always did:
+   *       it is idempotent (`duplicate` / `already`), so it is the last fallback, never a second row.
+   * A lane that cannot stage (no `stage` yet, `stage_failed`, a fault) sends this phase the web's way instead.
+   */
+  private async runPhase(job: PhaseHandoff, sender: PhaseSender): Promise<void> {
+    const shot = this.shots.get(job.shotId);
+    if (!shot || currentPhase(shot) !== job.phase) return;
+    const { phase } = job;
+    const missing = tiersInPhase(shot, phase).filter((t) => !shot.tiers[t]!.uploaded);
+    if (missing.length === 0) return;
+    const bytes = missing.reduce((n, t) => n + (shot.tiers[t]?.size ?? 0), 0);
+    const budget = putTimeoutMs(bytes) + PHASE_HANDOFF_EXTRA_MS;
+    const gaveUp = 'gave_up' as const;
+
+    const before = await withinMs<PhaseResult | null | typeof gaveUp>(
+      sender.handedOver(shot.id, phase),
+      budget,
+      gaveUp,
+      this.deps,
+    );
+    if (before === gaveUp) return this.netFail(shot, 'put_timeout');
+    if (before && before.sent) return this.markPhaseUploaded(shot, missing);
+
+    const pieces: Array<{ tier: CaptureTier; blob: Blob }> = [];
+    for (const tier of missing) {
+      const blob = await this.getBlob(shot.id, tier);
+      // A piece gone from this phone: the web path knows what that means for the shot.
+      if (!blob) return this.runPut(shot, tier);
+      pieces.push({ tier, blob });
+    }
+
+    const base = phase === 'record' ? this.deps.bodies.record(shot) : this.deps.bodies.attach(shot, missing);
+    const answer = await this.callLane(shot.lane, {
+      ...base,
+      op: 'stage',
+      phase,
+      ...(shot.durationMs ? { duration_ms: shot.durationMs } : {}),
+      pieces: missing.map((tier) => ({ tier, content_type: shot.tiers[tier]!.contentType, size_bytes: shot.tiers[tier]!.size })),
+    });
+    if (answer.httpStatus === 0) return this.netFail(shot, answer.body?.error === 'timeout' ? 'timeout' : 'network');
+    const verdict = classifyAnswer(answer.httpStatus, answer.body);
+    const notUnderstood = verdict.verdict === 'kept' && STAGE_NOT_UNDERSTOOD.has(verdict.error);
+    if (notUnderstood) this.noStageLanes.add(shot.lane);
+    if (verdict.verdict === 'retry' || notUnderstood) {
+      // Not staged, and not a refusal of the shot: this phase goes up the web's way, piece by piece, this time.
+      for (const tier of missing) {
+        await this.runPut(shot, tier);
+        if (!this.shots.has(shot.id) || shot.nextAttemptAtMs > this.deps.now() || shot.hold) return;
+      }
+      return;
+    }
+    if (verdict.verdict !== 'ok') return this.applyVerdict(shot, verdict, answer);
+    if (answer.body?.already === true) return this.markPhaseUploaded(shot, missing);
+
+    const token = typeof answer.body?.landToken === 'string' ? answer.body.landToken : null;
+    const signed = new Map<CaptureTier, string>();
+    for (const u of Array.isArray(answer.body?.uploads) ? (answer.body.uploads as unknown[]) : []) {
+      const o = u as { tier?: unknown; uploadUrl?: unknown } | null;
+      const tier = o?.tier as CaptureTier;
+      if (missing.includes(tier) && typeof o?.uploadUrl === 'string') signed.set(tier, o.uploadUrl);
+    }
+    if (!token || signed.size === 0) return this.retry(shot, 'no_url');
+    // A piece the stage did not sign is already on the row (its `already`).
+    for (const tier of missing) if (!signed.has(tier)) shot.tiers[tier]!.uploaded = true;
+
+    const sending = pieces.filter((p) => signed.has(p.tier));
+    const result = await withinMs<PhaseResult | typeof gaveUp>(
+      sender.send({
+        clientCaptureId: shot.id,
+        phase,
+        landToken: token,
+        pieces: sending.map((p) => ({
+          tier: p.tier,
+          url: signed.get(p.tier)!,
+          contentType: shot.tiers[p.tier]!.contentType.split(';')[0]!,
+          body: p.blob,
+        })),
+      }),
+      budget,
+      gaveUp,
+      this.deps,
+    );
+    // Still sending (iOS carries on) or the bridge failed: the next try asks iOS first.
+    if (result === gaveUp) return this.netFail(shot, 'put_timeout');
+    if (result.sent) return this.markPhaseUploaded(shot, sending.map((p) => p.tier));
+    if (result.status === null) return this.netFail(shot, 'put_network');
+    return this.retry(shot, `put_${result.status}`);
+  }
+
+  private async markPhaseUploaded(shot: QueuedShot, tiers: readonly CaptureTier[]): Promise<void> {
+    for (const t of tiers) if (shot.tiers[t]) shot.tiers[t]!.uploaded = true;
+    this.netFailedAt = 0;
+    await this.persist(shot);
+  }
+
+  /**
+   * 📤 What iOS finished while the page was away (app 1.1): a phase it sent is marked sent here, so the page settles it
+   * instead of sending it again; a phase it could not send is simply sent again. Both are then forgotten by iOS.
+   */
+  private async applyFinishedPhases(): Promise<void> {
+    const sender = this.deps.transport().phases;
+    if (!sender) return;
+    let finished;
+    try {
+      finished = await sender.finished();
+    } catch {
+      return;
+    }
+    const applied: string[] = [];
+    for (const f of finished) {
+      const shot = this.shots.get(f.clientCaptureId);
+      if (shot && f.result.sent) {
+        const tiers = tiersInPhase(shot, f.phase).filter((t) => !shot.tiers[t]!.uploaded);
+        if (tiers.length > 0) await this.markPhaseUploaded(shot, tiers);
+      }
+      applied.push(f.key);
+    }
+    await sender.forget(applied).catch(() => {});
   }
 
   private async run(job: UploadJob): Promise<void> {

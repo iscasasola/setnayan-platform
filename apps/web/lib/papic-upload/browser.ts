@@ -10,6 +10,7 @@ import { PapicUploader, type UploaderDeps, type NewShot, type ShotOutcome } from
 import * as store from './store';
 import { attachBody, callLane, recordBody, signBody } from './lanes';
 import { papicTransport } from './transport';
+import { installNativeBackgroundSend } from './native-send';
 import { faceVectorsFrom, makeClipWebCopy, makePhotoPieces, makePoster } from './prepare';
 import { newClientCaptureId } from '../papic-client-capture-id';
 
@@ -194,6 +195,9 @@ async function adoptLegacy(u: PapicUploader): Promise<void> {
 /** The page's uploader. Starts it on first use (browser only). */
 export function papicUploader(): PapicUploader {
   if (instance) return instance;
+  // 📤 The iPhone app 1.1+ (`SetnayanBackgroundSend/1`): each shot phase is handed to iOS, which keeps sending after
+  // the app is left. Anywhere else this does nothing and the page sends every byte itself (lib/papic-upload/native-send.ts).
+  installNativeBackgroundSend();
   const u = new PapicUploader(makeDeps());
   instance = u;
   if (typeof window === 'undefined') return u;

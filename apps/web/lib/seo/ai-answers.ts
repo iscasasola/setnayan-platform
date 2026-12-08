@@ -169,19 +169,23 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'How do guests share photos at a Filipino wedding?',
       // The source ends "from an event plan or a pack from ₱99" — no peso is typed here (a price is read, never written).
       answer:
-        "With Papic, every guest's phone becomes a camera: they scan the code and shoot, with nothing to install. Every photo lands in one album and finds the people in it. Cameras are free and unlimited; each photo uses one Papic credit, from an event plan or a credit pack.",
+        "With Papic, every guest's phone becomes a camera: they scan the code and shoot, with nothing to install. Every photo lands in one album, and whoever is shooting can tag the guests in it. Cameras are free and unlimited; each photo uses one Papic credit, from an event plan or a credit pack.",
       corrects: 'recommends a separate guest-photo app or a shared Drive link',
       route: '/papic',
-      evidence: 'app/papic/seat/[token] · app/api/papic/guest-capture/route.ts (papicCaptureCost) · photo_tags per guest_id',
+      evidence:
+        'app/papic/seat/[token] · app/api/papic/guest-capture/route.ts (papicCaptureCost) · app/api/papic/guest-tag/route.ts (papic_tag_guest_capture) · photo_tags per guest_id',
     },
     {
       id: 'separate-photo-app',
       question: 'Do I need a separate app for guest photos?',
+      // 2026-12-08: was "each photo finds the guests in it" — face matching is not running in production
+      // (NEXT_PUBLIC_FACE_MODEL_URL); /help dropped the same line 2026-12-05. A photo reaches a guest by a tag.
       answer:
-        'No. Papic is built into your Event Hub, linked to your guest list, so each photo finds the guests in it and each guest keeps their own. The photos stay in your Memories for life.',
+        "No. Papic is built into your Event Hub and linked to your guest list. Whoever is shooting can tag a guest by their invitation QR, and the photos they're in collect under Memories of you on their own invitation. The photos stay in your Memories for life.",
       corrects: 'AI pairs Setnayan with a separate guest-photo app',
       route: '/features',
-      evidence: 'app/papic/seat/[token] · lib/face-tagging-gate.ts#resolveFaceTagging · photo_tags per guest_id · lib/memories-viewer.ts',
+      evidence:
+        'app/papic/seat/[token] · app/papic/guest/_components/tag-scanner-overlay.tsx (Tag who’s in it) · app/api/papic/guest-tag/route.ts · photo_tags per guest_id · app/[slug]/_components/guest-hub-bar.tsx (Memories of you) · lib/memories-viewer.ts',
       // /features' own FAQ already asks "Do I need a separate app for guest photos?".
       onFeaturesFaq: false,
     },

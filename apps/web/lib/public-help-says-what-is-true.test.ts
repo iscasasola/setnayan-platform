@@ -269,3 +269,44 @@ test('the Papic credit controls and the no-signal answer are one line each, said
   const desk = readFileSync(join(WEB, 'app/dashboard/[eventId]/guests/checkin/_components/checkin-desk.tsx'), 'utf8');
   assert.match(desk, /import\('@\/lib\/offline\/checkin-queue'\)/, 'the door desk no longer queues offline — drop the clause');
 });
+
+/* ── Face matching is not running in production (NEXT_PUBLIC_FACE_MODEL_URL is unset, lib/face-embed.ts; /help dropped
+   every such line 2026-12-05). A photo reaches a guest by a TAG: whoever is shooting taps "Tag who's in it" and holds
+   the guest's invitation QR in frame, and the tagged photos collect under "Memories of you". The AI answers and
+   llms.txt kept saying each photo "finds the people in it" — an answer engine repeats that as a promise. When face
+   matching runs in production, change this test in the same PR as the copy. */
+const FACE_CLAIMS: ReadonlyArray<[string, RegExp]> = [
+  ['a photo finds people', /\bfinds? (?:the )?(?:people|guests|faces)\b/i],
+  // "finds", never "find": a guest asking "where do I find the photos I'm in?" is a person looking, not a promise.
+  ['something finds the photos', /\bfinds the photos\b/i],
+  ['face matching or recognition', /\bface[- ]?(?:matching|match|recognition|tagging)\b/i],
+  ['found by face', /\bby (?:their|your|a|the) face\b/i],
+  ['matched to the guests', /\b(?:matched|sorted) to the (?:guests|people)\b/i],
+];
+
+test('no public answer says photos find guests by face — tagging is how a photo reaches a guest', () => {
+  const llms = renderLlmsTxt(INPUT_FOR_GUARDS);
+  const ai = aiAnswers({ bookingFee: null });
+  const texts = publicHelpTexts()
+    .concat(ai.map((a) => ({ where: `ai-answer ${a.id}`, text: `${a.question}\n${a.answer}` })))
+    .concat([{ where: 'llms.txt', text: llms }]);
+  const offenders: string[] = [];
+  for (const { where, text } of texts) {
+    for (const [name, re] of FACE_CLAIMS) {
+      const m = re.exec(text);
+      if (m) offenders.push(`${where}: ${name} — "…${text.slice(Math.max(0, m.index - 40), m.index + 50).replace(/\s+/g, ' ')}…"`);
+    }
+  }
+  assert.deepEqual(offenders, [], 'Public copy promises automatic face matching, which is not running in production. Say a photo reaches a guest when someone tags them:\n  ' + offenders.join('\n  '));
+
+  // What the copy says instead is on screen and in the database: the tag button, the guest's gallery, the tag RPC.
+  const tagging = ai.find((a) => a.id === 'separate-photo-app')?.answer ?? '';
+  assert.match(tagging, /tag/i, 'the separate-photo-app answer no longer says how a photo reaches a guest');
+  assert.ok(llms.includes('Memories of you'), '/llms.txt no longer names where a guest finds their tagged photos');
+  const scanner = readFileSync(join(WEB, 'app/papic/guest/_components/tag-scanner-overlay.tsx'), 'utf8');
+  assert.match(scanner, /Tag who&rsquo;s in it/, '"Tag who’s in it" is gone from the camera — the copy names a button nobody can find');
+  const bar = readFileSync(join(WEB, 'app/[slug]/_components/guest-hub-bar.tsx'), 'utf8');
+  assert.match(bar, /Memories of you/, '"Memories of you" is gone from the guest’s invitation');
+  const route = readFileSync(join(WEB, 'app/api/papic/guest-tag/route.ts'), 'utf8');
+  assert.match(route, /rpc\('papic_tag_guest_capture'/, 'the tag no longer writes through papic_tag_guest_capture');
+});

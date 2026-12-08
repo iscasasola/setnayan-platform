@@ -3,12 +3,7 @@ import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import {
-  DEFAULT_LOADER_CONFIG,
-  clampInt,
-  coerceVariant,
-  type LoaderConfig,
-} from '@/lib/loader-config';
+import { DEFAULT_LOADER_CONFIG, clampInt, type LoaderConfig } from '@/lib/loader-config';
 
 /**
  * Admin-configurable loading animation — cached read of the loader_* columns on
@@ -22,17 +17,16 @@ import {
  *   - React `cache()` dedupes any repeated call within one request.
  *
  * Anything missing (columns not migrated yet, no service-role env in CI, DB
- * error) resolves to DEFAULT_LOADER_CONFIG → the shipped `gather` loader with a
- * 90% veil, 1500 ms cadence, and pop on. The feature is purely additive: with no
- * admin override, every surface behaves exactly as it did before this landed.
+ * error) resolves to DEFAULT_LOADER_CONFIG → a 90% cover and a 1500 ms word speed.
+ * 🖼 Owner 2026-12-08: one look, so `loader_variant` and `loader_pop_enabled` are no
+ * longer read (the columns stay, untouched — see lib/loader-config.ts).
  */
 
 export const LOADER_SETTINGS_TAG = 'loader-settings';
 
 export { DEFAULT_LOADER_CONFIG, type LoaderConfig };
 
-const SELECT =
-  'loader_variant,loader_veil_opacity,loader_step_interval_ms,loader_pop_enabled';
+const SELECT = 'loader_veil_opacity,loader_step_interval_ms';
 
 /*
   ⛔ A REFUSED READ IS NEVER REMEMBERED (the house rule, `lib/global-settings-cache.ts`). A failed read
@@ -56,7 +50,6 @@ const loadLoaderSettings = unstable_cache(
     if (!data) return DEFAULT_LOADER_CONFIG;
     const r = data as Record<string, unknown>;
     return {
-      variant: coerceVariant(r.loader_variant),
       veilOpacity: clampInt(r.loader_veil_opacity, 70, 100, DEFAULT_LOADER_CONFIG.veilOpacity),
       stepIntervalMs: clampInt(
         r.loader_step_interval_ms,
@@ -64,13 +57,9 @@ const loadLoaderSettings = unstable_cache(
         3000,
         DEFAULT_LOADER_CONFIG.stepIntervalMs,
       ),
-      popEnabled:
-        typeof r.loader_pop_enabled === 'boolean'
-          ? r.loader_pop_enabled
-          : DEFAULT_LOADER_CONFIG.popEnabled,
     };
   },
-  ['loader-settings-v1'],
+  ['loader-settings-v2'],
   { tags: [LOADER_SETTINGS_TAG], revalidate: 3600 },
 );
 

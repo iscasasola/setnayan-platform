@@ -89,15 +89,15 @@ test('two screens in the approved order — 1 · Your shop, 2 · Your account (o
   };
   const shop = panel('shop');
   const account = panel('account');
-  for (const box of [/name="shop_name"/, /<ServicePicker\b/, /name="location_city"/, /<PhoneField\b/, /<InBusinessSinceInput\b/, /<VenueSizeFields\b/]) {
+  for (const box of [/name="shop_name"/, /<ServicePicker\b/, /<CityPin\s+key=\{restoredPlace \?\? 'typed'\}\s+located\b/, /<PhoneField\b/, /<InBusinessSinceInput\b/, /<VenueSizeFields\b/]) {
     assert.match(shop, box, `step 1 lost ${box}`);
   }
   assert.match(shop, /id="open-shop-in_business_since_year"/);
   for (const box of [/name="contact_name"|\{nameBox\}/, /name="contact_email"/, /name="password"/, /name=\{TERMS_FIELD\}/, /name="contact_position"/, /<PillSelector<ShopRole>/]) {
     assert.match(account, box, `step 2 lost ${box}`);
   }
-  // Moved to after opening — not asked at the door.
-  for (const gone of [/<CityPin\b/, /<EventTiles\b/, /<ServicesAtEvents\b/, /<ServiceCards\b/, /<FirstCardDraft\b/, /<PlanOnLastScreen\b/, /<FileUpload\b/, /data-onboarding-fact=/]) {
+  // Moved to after opening — not asked at the door. (CityPin came back for step 1's location on 8 Dec — DECISION_LOG 2026-12-08, “WHERE ARE YOU LOCATED?”.)
+  for (const gone of [/<EventTiles\b/, /<ServicesAtEvents\b/, /<ServiceCards\b/, /<FirstCardDraft\b/, /<PlanOnLastScreen\b/, /<FileUpload\b/, /data-onboarding-fact=/]) {
     assert.doesNotMatch(WIZARD, gone, `${gone} is back on the sign-up door`);
   }
   assert.match(read('app/_components/in-business-since-input.tsx'), /name="in_business_since_year"/);
@@ -179,8 +179,9 @@ test('"Is this your address?" — the full address, a full-width "Yes, that’s 
   assert.match(CITY_PIN, /className=\{actionButtonClass\('brand', \{ main: true, extra: 'w-full' \}\)\}\s+data-open-shop-yes=""/);
   assert.match(CITY_PIN, /data-open-shop-map-busy=""/);
   assert.match(CITY_PIN, /createPortal\(confirmCard, sideSlot\)/);
-  // 🔁 2026-12-01 (owner: "yes, pin after opening"): the pin left the door — CityPin is the dashboard's address editor.
-  assert.doesNotMatch(WIZARD, /<CityPin\b/, 'the map pin is back on the sign-up door');
+  // 🔁 2026-12-01 the pin left the door; 🔁 8 Dec 2026 (DECISION_LOG 2026-12-08, “WHERE ARE YOU LOCATED?”) it is back for "Where are you located?" only — with the
+  // card in place under the map (no side pane on the door) and the located flow opted in.
+  assert.match(WIZARD, /<CityPin\s+key=\{restoredPlace \?\? 'typed'\}\s+located\b[\s\S]{0,400}sideSlot=\{null\}/);
 });
 
 /* ── step 2, v14 → v16: one card per category, the plan explained on Continue, events per service ─────────────── */
@@ -298,8 +299,8 @@ test('no banner at the top — each error is drawn under its box and tied to it'
   for (const f of ['shop_name', 'contact_name', 'contact_email', 'password']) {
     assert.match(WIZARD, new RegExp(`aria-describedby=\\{describedBy\\('${f}'[,)]`), `${f} is not tied to its error`);
   }
-  // 🔁 2026-12-01: the city is the house one-line field; its refusal is drawn right under it.
-  assert.match(WIZARD, /name="location_city" value=\{city\} \/>\s*\{fieldError\('location'\)\}/);
+  // 🔁 8 Dec 2026 (DECISION_LOG 2026-12-08, “WHERE ARE YOU LOCATED?”): the place is CityPin's; its refusal is drawn right under it, by CityPin.
+  assert.match(WIZARD, /error=\{errorFor\('location'\)\}/);
   assert.match(CITY_PIN, /aria-describedby=\{error \? 'open-shop-err-location' : undefined\}/);
 });
 

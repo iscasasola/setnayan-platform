@@ -20,6 +20,7 @@ const ALLOWED = new Set([
   'app/dev/guests-lab/lab-venue-parts.ts', // the dev lab's sample Cale-Ice floor (labs are exempt; it seats nobody)
   'lib/supplier-cocktail-room.ts', // the supplier's foyer: each piece drawn at its kind's size, a booth kept off it
   'app/vendor-dashboard/clients/[eventId]/cocktail/cocktail-editor.tsx', // the supplier's foyer editor draws them
+  'lib/supplier-seat-plan.ts', // the supplier's read-only seat plan draws them through the A3's reader (drawn, never counted)
 ]);
 
 function walk(dir: string, out: string[]) {

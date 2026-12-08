@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { BRAND_OG_IMAGES } from '@/lib/brand-og';
 import { LegalLayout, LegalSection } from '@/app/_components/legal/legal-chrome';
+import { FIRST_TOUCH_DAYS } from '@/lib/signup-source';
 
 
 
@@ -18,14 +19,14 @@ import { LegalLayout, LegalSection } from '@/app/_components/legal/legal-chrome'
 export const metadata = {
   title: 'Cookie policy',
   description:
-    'The cookies and browser storage Setnayan uses and why, under the Philippine Data Privacy Act (RA 10173). Essential cookies only — no analytics, advertising or tracking cookies, so there is no cookie banner.',
+    'The cookies and browser storage Setnayan uses and why, under the Philippine Data Privacy Act (RA 10173). Essential cookies only — no analytics, third-party or cross-site tracking cookies, so there is no cookie banner.',
   alternates: { canonical: '/cookies' },
   openGraph: {
     // Every page carries a share picture (final check A1-161).
     images: BRAND_OG_IMAGES,
     title: 'Cookie policy · Setnayan',
     description:
-      'Setnayan uses essential cookies only. No analytics, advertising or tracking cookies.',
+      'Setnayan uses essential cookies only. No analytics, third-party or cross-site tracking cookies.',
     url: '/cookies',
   },
 };
@@ -126,6 +127,14 @@ const STAFF: Row[] = [
   },
 ];
 
+const OUR_ADS: Row[] = [
+  {
+    name: 'sn_first_touch',
+    what: 'Set only when you arrive by tapping one of our own ads or links: which one it was (its short code, and whether Facebook marked the link). It names our ad, never you. Counts sign-ups per ad, and for our Facebook and Instagram ads lets our server tell Meta a sign-up happened (see the privacy policy).',
+    keeps: `${FIRST_TOUCH_DAYS} days`,
+  },
+];
+
 const VIEW_COUNTS: Row[] = [
   {
     name: 'sn_vc · sn_vp',
@@ -148,7 +157,7 @@ export default function CookiesPage() {
   return (
     <LegalLayout
       title="Cookies & browser storage"
-      meta="Effective 2026-10-22 · last updated 2026-10-23 · subject to RA 10173 (Philippines Data Privacy Act)"
+      meta="Effective 2026-10-22 · last updated 2026-12-05 · subject to RA 10173 (Philippines Data Privacy Act)"
     >
       <LegalSection title="The short version">
         <p>
@@ -157,14 +166,15 @@ export default function CookiesPage() {
           remember choices you make — plus a few that stop one browser being
           counted twice on a page&rsquo;s view count (listed below). Our daily
           count of visits uses no cookie at all. We do{' '}
-          <strong>not</strong> use analytics, advertising or cross-site tracking
-          cookies, we set no third-party cookies, and we don&rsquo;t sell your
-          data. Because there is nothing optional to accept, there is no cookie
+          <strong>not</strong> use analytics or cross-site tracking cookies, we
+          set no third-party cookies, and we don&rsquo;t sell your data. Because there is nothing optional to accept, there is no cookie
           banner.
         </p>
         <p>
           Every cookie we set is first-party — set by Setnayan&rsquo;s own site
-          and sent only back to it. None is used for advertising.
+          and sent only back to it. None follows you to other sites. One,{' '}
+          <code className="font-mono">sn_first_touch</code>, remembers which of
+          our own ads brought you (below).
         </p>
       </LegalSection>
 
@@ -187,6 +197,18 @@ export default function CookiesPage() {
 
       <LegalSection title="Setnayan staff">
         <CookieList rows={STAFF} />
+      </LegalSection>
+
+      <LegalSection title="Which of our ads brought you">
+        <CookieList rows={OUR_ADS} />
+        <p>
+          No Meta, Google or other ad company&rsquo;s cookie or script runs on
+          Setnayan. See{' '}
+          <Link href="/privacy#our-ads" className="text-terracotta hover:underline">
+            Our ads on Facebook and Instagram
+          </Link>
+          .
+        </p>
       </LegalSection>
 
       <LegalSection title="Keeping view counts honest">

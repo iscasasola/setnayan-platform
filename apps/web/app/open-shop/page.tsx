@@ -8,6 +8,7 @@ import { safeNext } from '@/lib/safe-next';
 
 import { createClient } from '@/lib/supabase/server';
 import { shopConsolePath } from '@/lib/shop-console-path';
+import { hasNamedShop } from '@/lib/viewer-has-shop';
 import { fetchVendorServicePickerVocab } from '@/lib/vendor-service-vocab';
 import { getVendorServableEventTypes } from '@/lib/event-types-db';
 import { OpenShopWizard } from './_components/open-shop-wizard';
@@ -103,9 +104,9 @@ export default async function OpenShopPage({
   // ALREADY has a shop connects through the shipped finalize — no door to walk, no second shop.
   const claimDoor = claimToken ? await readClaimDoor(claimToken) : null;
   if (claimToken && !claimDoor?.open) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}`);
-  if (claimToken && row?.business_name?.trim()) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}/finalize`);
+  if (claimToken && hasNamedShop(row)) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}/finalize`);
   // W1-B21: a supplier who already has a shop and came for a plan is offered it straight away.
-  if (row?.business_name?.trim()) redirect(planOfferPath(plan) ?? landing);
+  if (hasNamedShop(row)) redirect(planOfferPath(plan) ?? landing);
 
   // 🔑 EVERY ANSWER THAT IS NOT THE WIZARD IS DECIDED ABOVE THIS LINE: sign-in state, the shop row and the claim
   // door are all a redirect needs. The reads that only DRAW (vocab, tree, specialties, fee schedule, inviter…) run in

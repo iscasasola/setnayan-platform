@@ -16,7 +16,8 @@ import { DaySeatRetry } from './day-seat-retry';
  *   My seat     → the find-seat room (`routes.guest.findSeat`) — only when this guest has a table, or the seat read
  *                 failed (then the tile says so and retries: "Seat didn't load · tap to retry").
  *   Directions  → the one Get directions sheet, for the venue where things are happening now (`dayVenuesNow`).
- *   E-Gifts     → the gift page (`doorways.pabuya`), only when the couple accepts gifts.
+ *   E-Gifts     → the gift page (`doorways.pabuya`), only when the couple accepts gifts — or, when the ways to give
+ *                 could not be read, "E-Gifts didn't load · tap to retry" (#8907 review 1).
  *
  * A tile whose data is not set is absent and the rest share the row; none of the three → no row. Every end is a
  * shipped page or sheet: nothing here reads anything (the page's one batched read hands every fact in).
@@ -31,16 +32,19 @@ export type DayQuickRowFacts = {
   venue: EventVenue | null;
   /** The E-Gifts page, or null when the couple takes none. */
   eGiftsHref: string | null;
+  /** The ways to give could not be read (never "no gifts") — #8907 review 1. */
+  eGiftsUnreadable?: boolean;
 };
 
 /** Which tiles the row draws, in order — pure, so the guard reads the decision. */
-export function dayQuickRowTiles(f: Omit<DayQuickRowFacts, 'slug'>): Array<'seat' | 'seat-failed' | 'directions' | 'gifts'> {
-  const out: Array<'seat' | 'seat-failed' | 'directions' | 'gifts'> = [];
+export function dayQuickRowTiles(f: Omit<DayQuickRowFacts, 'slug'>): Array<'seat' | 'seat-failed' | 'directions' | 'gifts' | 'gifts-failed'> {
+  const out: Array<'seat' | 'seat-failed' | 'directions' | 'gifts' | 'gifts-failed'> = [];
   if (f.table?.trim()) out.push('seat');
   else if (f.seatUnreadable) out.push('seat-failed');
   const v = f.venue;
   if (v && (venueSearchQuery(v) || (v.latitude != null && v.longitude != null))) out.push('directions');
   if (f.eGiftsHref) out.push('gifts');
+  else if (f.eGiftsUnreadable) out.push('gifts-failed');
   return out;
 }
 
@@ -66,6 +70,8 @@ export function DayQuickRow(facts: DayQuickRowFacts) {
             <Gift aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.9} />
             <span className="truncate">E-Gifts</span>
           </Link>
+        ) : t === 'gifts-failed' ? (
+          <DaySeatRetry key={t} which="gifts" />
         ) : null,
       )}
     </nav>

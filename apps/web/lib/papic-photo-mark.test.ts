@@ -77,9 +77,9 @@ test('4 · every camera mount asks the one resolver, with the Logo & QR part', (
   assert.match(read('lib/papic-photo-mark.server.ts'), /return eventHubPartActive\(admin, eventId, 'logo_qr'\)\.catch\(\(\) => false\);/);
   assert.match(page, /photoMarkOfEvent\(dressRow, pro\)/);
   assert.match(page, /photoMark=\{photoMark\}/);
-  const loaders = read('app/[slug]/_lib/loaders.ts');
-  assert.match(loaders, /const dressPro = await hubPartActiveFor\(event\.event_id, 'logo_qr'\)/);
-  assert.match(loaders, /return \{ dressPro, photoMark: photoMarkOfEvent\(event, dressPro\) \}/);
+  // ✂ The hub's loader builds no camera since #8907 review 1 — only the gate (`GuestPapicCamera = { open: true }`).
+  assert.match(read('app/[slug]/_lib/types.ts'), /export type GuestPapicCamera = \{ open: true \};/, 'the hub\'s camera gate carries camera props again — the hub draws no camera');
+  assert.doesNotMatch(read('app/[slug]/_lib/loaders.ts'), /photoMarkOfEvent\(/, 'the hub picks a camera mark again for a camera it does not draw');
   // ✂ the day template (owner-approved 8 Dec 2026, PLAN §6) took the hub's inline camera out — the Camera page is its one home.
   assert.equal(read('app/[slug]/_components/site-body.tsx').indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — it must pass photoMark too');
   // Every guest shot hands its mark to the queue (photo and clip).

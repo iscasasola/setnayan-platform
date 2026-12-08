@@ -221,9 +221,9 @@ test('GuestPapicCamera is declared once and imported by the loader', () => {
     'the loader re-declared the camera shape inline again — two copies of one ' +
       'shape is the disease this fix exists to treat',
   );
-  for (const field of ['capApplies', 'poolLow']) {
-    assert.match(types, new RegExp(`\\b${field}\\b`), `GuestPapicCamera lost ${field}`);
-  }
+  // ✂ Since #8907 review 1 the hub draws no camera: the shape is the GATE alone. The Camera page (`/papic/guest`) reads
+  // `capApplies` and `poolLow` from `fetchGuestQuota` itself, where they are drawn.
+  assert.match(types, /export type GuestPapicCamera = \{ open: true \};/, 'GuestPapicCamera carries camera props again');
   // 🔒 `poolRemaining` was the third entry in that list until PRIV-1. Keeping it
   // required the couple's pot balance to be serialized into the RSC payload of a
   // PUBLIC page on every render. `types` is already comment-stripped above, so

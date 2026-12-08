@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { fetchUserRoleSummary } from '@/lib/roles';
+import { ownRowsReader } from '@/lib/auth/own-rows-reader';
 import { landingForAccount } from '@/lib/auth-confirm-link';
 import { DOOR_PARAM, parseDoor } from '@/lib/doors';
 import { routes } from '@/lib/routes';
@@ -30,9 +31,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(`${routes.login()}?${DOOR_PARAM}=${door}`, url.origin));
   }
 
+  // A sign-in that still owes its two-step code reads NO rows on its own client (#8900), so the shop and account type
+  // are read by the verified user's id on the server's key (`ownRowsReader`). The landing is then the same as after
+  // the code, and the middleware asks for the code on the way there.
+  const reader = ownRowsReader(supabase);
   const [roles, profile] = await Promise.all([
-    fetchUserRoleSummary(supabase, user.id),
-    supabase.from('users').select('account_type').eq('user_id', user.id).maybeSingle(),
+    fetchUserRoleSummary(reader, user.id),
+    reader.from('users').select('account_type').eq('user_id', user.id).maybeSingle(),
   ]);
   if (profile.error) console.error('[supabase-error] app/auth/door/route.ts · from:users.select', profile.error);
   // A shop is known when one is found; "none" only when the shop list was measured (`shopsMeasured`) — a refused

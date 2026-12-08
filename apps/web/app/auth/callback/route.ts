@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { ownRowsReader } from '@/lib/auth/own-rows-reader';
 import { recordSignupSource } from '@/lib/signup-source.server';
 import { reportToMeta } from '@/lib/meta-conversions.server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
@@ -140,7 +141,10 @@ export async function GET(request: NextRequest) {
     const userId = data.user?.id;
     let accountType: string | null = null;
     if (userId) {
-      const { data: profile } = await supabase
+      // A sign-in that still owes its two-step code reads NO rows on its own client (#8900); the account type is read
+      // by the just-verified user's id on the server's key (`ownRowsReader`), so everything below sees the real
+      // account, never "none".
+      const { data: profile } = await ownRowsReader(supabase)
         .from('users')
         .select('account_type')
         .eq('user_id', userId)

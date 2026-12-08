@@ -37,7 +37,6 @@
 // (`scripts/check-maker-js-budget.mjs`, 2026-11-04). Only the desktop shell's sign-in button ever reaches it.
 import { googleQueryParams } from '@/lib/google-address';
 import { safeNext } from '@/lib/safe-next';
-import { routes } from '@/lib/routes';
 import { acceptTermsNow } from '@/app/_components/terms-reaccept/actions';
 import { TERMS_FIELD } from '@/lib/terms-agreement';
 
@@ -166,6 +165,9 @@ export async function signInWithProviderDesktop(
         }
         // 🔐 Through the code step: `/login/code` goes straight on when the account has no two-step sign-in, and asks
         // for the code when it has (plan `auth-mfa-biometric-2026-12-08` § 3.5). `next` stays THE ONE RULE's.
+        // `routes` loads here, on the way out: this file is in the root layout, and a static import put all of
+        // lib/routes.ts on every first load (the Maker's first-load budget, 8 Dec 2026).
+        const { routes } = await import('@/lib/routes');
         window.location.assign(routes.loginCode(safeNext(next)));
       } catch (err) {
         settled = true;

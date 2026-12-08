@@ -43,6 +43,7 @@ export const STAY_NAVIGATION: Readonly<Record<string, string>> = {
   "app/live/actions.ts › forgetLiveScreen": "unpair → /live (leave)",
   "app/live/actions.ts › pairLiveScreen": "pair screen → /live/screen",
   "app/login/actions.ts › signInWithPassword": "sign-in → destination",
+  "app/login/actions.ts › signInInPlace": "a right password that still owes its two-step code → /login/code (refusals stay in place)",
   "app/onboarding/simple/actions.ts › commitSimpleEvent": "onboarding commit → dashboard",
   "app/open-shop/actions.ts › approveFirstCard": "Today's welcome card → the card is made, Today without the carried card (or its refusal, said)",
   "app/open-shop/actions.ts › becomeVendor": "Open-shop wizard step → next step / Today",

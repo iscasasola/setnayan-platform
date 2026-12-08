@@ -31,7 +31,8 @@ No migration.
 - **Kept off the first load.** The sign-in card loads the code step with `next/dynamic`, because the code step brings the
   browser Supabase client and the card sits in every dashboard layout (the Maker's first-load budget caught it).
 - **One redirect in the in-place sign-in.** `seam-invariants.test.ts` now allows exactly one: a right password that still
-  owes its code goes to `/login/code`, after the refusal has returned. A wrong password still never leaves the page.
+  owes its code goes to `/login/code`, after the refusal has returned. A wrong password still never leaves the page. It is
+  listed in `STAY_NAVIGATION` with that reason.
 
 SPEC IMPACT: The DECISION_LOG row for Q1–Q8 is already in the corpus (8 Dec). The `HOUSE_TEMPLATES.md` row for
 the code step (T38) is drafted in `build-sessions/auth-mfa-biometric-2026-12-08/HOUSE_TEMPLATES-T38-draft.md`

@@ -1,6 +1,6 @@
 /**
  * TWO-STEP SIGN-IN IS HELD BY THE DATABASE TOO
- * (migration 20271381995053_two_step_sign_in_held_by_the_database.sql, PR 1b of
+ * (migration 20271382775997_two_step_sign_in_held_by_the_database.sql, PR 1b of
  * the two-step plan #8879; the middleware half is #8896).
  *
  * A session that still owes its code is `aal1` on an account with a verified
@@ -252,7 +252,7 @@ test('the tables reached only through COLUMN grants are covered too (review 1 of
 
 test('a storage.objects the deploying role may not alter (prod: supabase_storage_admin) warns, never aborts', async () => {
   const sql = readFileSync(
-    join(__dirname, '..', '..', '..', '..', 'supabase/migrations/20271381995053_two_step_sign_in_held_by_the_database.sql'),
+    join(__dirname, '..', '..', '..', '..', 'supabase/migrations/20271382775997_two_step_sign_in_held_by_the_database.sql'),
     'utf8',
   );
   const step = sql.slice(sql.indexOf('-- ── 2b · storage.objects'), sql.indexOf('-- ── end 2b'));

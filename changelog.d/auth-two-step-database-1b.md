@@ -2,7 +2,7 @@
 
 The database half of two-step sign-in. The app half is #8896, which keeps enrolment switched off until this is live.
 
-- **`public.two_step_satisfied()`** (migration `20271381995053`):
+- **`public.two_step_satisfied()`** (migration `20271382775997`):
   - STABLE and SECURITY DEFINER, with `search_path` pinned. It reads `auth.mfa_factors`.
   - TRUE when the session entered its code (`aal2`), signed in with a passkey, or the account has no verified code authenticator.
   - It is the SQL twin of `lib/auth/assurance-token.ts` (#8896).

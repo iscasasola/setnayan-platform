@@ -1,7 +1,7 @@
 /**
  * THE APP'S OWN POLICIES: the policy catalog, minus the two-step lock (#8900).
  *
- * Migration 20271381995053 puts ONE restrictive policy, `two_step_required`, on every public table with RLS on.
+ * Migration 20271382775997 puts ONE restrictive policy, `two_step_required`, on every public table with RLS on.
  * It is FOR ALL TO authenticated, and restrictive policies only AND with the permissive ones: it can shut a door,
  * never open one. A test that asserts the shape of a table's OWN policies ("RLS on with zero policies", "no
  * UPDATE or DELETE policy", "the four host policies") would otherwise count it, and read "a FOR ALL policy appeared".

@@ -59,18 +59,29 @@ export interface PhaseJob {
 export type PhaseResult =
   | { sent: true; landed: string | null }
   | { sent: false; status: number | null; tier: CaptureTier | null }
-  | PhasePending;
+  | PhasePending
+  | PhaseRefused;
 
 /**
- * iOS still has the phase — never a failure, and never staged again while it does:
- * sending — its PUTs are on their way (the hold ended first);
- * waiting_wifi — the original (`full`) waits for Wi-Fi: the phone is on cellular, and iOS starts it on Wi-Fi.
+ * iOS still has the phase — its PUTs are on their way, or wait for any connection to come back (the hold ended
+ * first). Never staged again while it does. Every phase sends on any connection, mobile data too (owner, 9 Dec 2026).
  */
-export type PhasePending = { sent: false; pending: 'sending' | 'waiting_wifi' };
+export type PhasePending = { sent: false; pending: 'sending' };
 
 /** Narrows a result to iOS-still-has-it. */
 export function isPhasePending(r: PhaseResult): r is PhasePending {
   return 'pending' in r;
+}
+
+/**
+ * The phone refused the hand-off itself — no space, a chunk it would not take, a job it did not know, a bridge error.
+ * Never a network failure (the bridge is on the phone): this phase goes up the web's way instead (review 2 of PR 3).
+ */
+export type PhaseRefused = { sent: false; refused: string };
+
+/** Narrows a result to the-phone-refused-the-hand-off. */
+export function isPhaseRefused(r: PhaseResult): r is PhaseRefused {
+  return 'refused' in r;
 }
 
 /** A phase iOS finished while the page was away, reported on the next open. */

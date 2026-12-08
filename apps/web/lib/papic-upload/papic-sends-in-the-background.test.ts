@@ -11,9 +11,18 @@
  *   3 · A LANE THAT CANNOT STAGE sends that phase the web's way (sign + PUT), never drops it.
  *   4 · NO BASE64 OF A WHOLE CLIP — the bytes cross the bridge in CHUNK_BYTES slices, under the plugin's own ceiling.
  *   5 · iOS STILL HAVING A PHASE IS NOT A FAILURE (review 1) — iOS ends its own hold (`holdMs`) so no waiter is left;
- *       an original waiting for Wi-Fi (or still on its way) never reads as offline, never counts an attempt, never
- *       holds a slot a new shot's web copy needs; a `begin` iOS refuses as `already_sending` asks iOS instead; a bridge
- *       that never answers is a network failure, and the next try asks iOS before it stages again.
+ *       an original still with iOS (on its way, or waiting for any connection) never reads as offline, never counts an
+ *       attempt, never holds a slot a new shot's web copy needs; a `begin` iOS refuses as `already_sending` asks iOS
+ *       instead; a bridge that never answers is a network failure, and the next try asks iOS before it stages again.
+ *   6 · MOBILE DATA TOO (owner, 9 Dec 2026: "Mobile data too, right away") — in the iPhone app an original sends on
+ *       any connection, like the web on an iPhone today: no Wi-Fi hold on the page, in the hand-off or in iOS.
+ *   7 · A WEEK-OLD ORIGINAL NEVER READS AS A LOST PHOTO — a shot whose photo landed but whose original was not sent in
+ *       a week says only that the full-quality original was not sent.
+ *   8 · THE PHONE REFUSING A HAND-OFF IS NOT THE NETWORK (review 2) — no space, a chunk or job refused, a bridge error:
+ *       that phase goes the web's way at once (record first), never "offline"; out of space, nothing is handed over
+ *       again this visit. A large original's copy has a budget that grows with its size, and iOS never drops a job
+ *       still being written (`already_writing`). iOS ignores a late answer for an earlier job of the same key, keeps
+ *       no presigned URL past a job's end, and never overwrites an unreadable ledger in silence.
  *
  * (The Android app never claiming `SetnayanBackgroundSend` is held in lib/the-android-app-matches-the-iphone.test.ts.)
  *
@@ -23,6 +32,14 @@
  *   · native-send.ts: `CHUNK_BYTES = 64 * 1024 * 1024` (one string a clip)  → test 7 RED
  *   · replayer.ts: `stillWithIos` always `netFail`s                         → tests 8 and 9 RED
  *   · replayer.ts: the original holds its whole PUT budget (no FULL_PHASE_HOLD_MS) → tests 8 and 9 RED
+ *   · Swift: `config.allowsCellularAccess = false` (the old Wi-Fi rule)     → test 9 RED
+ *   · native-send.ts: `wifiOnly: job.phase === 'full'` in `begin`           → tests 7 and 9 RED
+ *   · browser.ts: drop the iPhone-app line of `fullAllowed`                 → test 9 RED
+ *   · replayer.ts: a week-old shot always drops as 'expired'               → test 13 RED
+ *   · native-send.ts: a refused `begin` rethrows (the old way)               → test 10 RED
+ *   · replayer.ts: `sendItself` net-fails instead                           → test 14 RED
+ *   · replayer.ts: the send budget is the fixed ask budget                  → test 15 RED
+ *   · Swift: drop `already_writing` / the generation check / the URL blank / the ledger set-aside → test 16 RED
  *   · native-send.ts: drop the `already_sending` catch                       → test 10 RED
  *   · SetnayanBackgroundSendPlugin.swift: `wait` without its own hold end    → test 11 RED
  */
@@ -31,14 +48,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import { FULL_PHASE_HOLD_MS, HANDED_RECHECK_MS, PHASE_HANDOFF_EXTRA_MS, PapicUploader, WIFI_RECHECK_MS, type NewShot, type UploaderDeps } from './replayer';
+import { FULL_PHASE_HOLD_MS, HANDED_RECHECK_MS, PHASE_HANDOFF_EXTRA_MS, PapicUploader, SHOT_TTL_MS, type NewShot, type UploaderDeps } from './replayer';
 import { APP_BACKGROUND_PUT_TTL_SECONDS } from './background-send';
 import { attachBody, recordBody, signBody } from './lanes';
-import type { QueuedShot } from './schedule';
+import { chipLabel, ORIGINAL_EXPIRED, worseRefusal, type QueuedShot } from './schedule';
 import type { LocalPiece } from './store';
 import type { CaptureLane, CapturePhase, CaptureTier } from './tiers';
 import { fetchTransport, papicTransport, putTimeoutMs, setPapicTransport, type PapicTransport, type PhaseJob, type PhaseResult, type PhaseSender } from './transport';
-import { ALREADY_SENDING, CHUNK_BYTES, LANDED_PATH, NATIVE_SEND_PLUGIN, installNativeBackgroundSend, nativePhaseSender, phaseKey } from './native-send';
+import { ALREADY_SENDING, ALREADY_WRITING, CHUNK_BYTES, LANDED_PATH, NATIVE_SEND_PLUGIN, installNativeBackgroundSend, nativePhaseSender, phaseKey } from './native-send';
 
 const WEB = join(__dirname, '..', '..');
 const CCID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -306,7 +323,13 @@ function harness(transport: PapicTransport, server: ReturnType<typeof fakeServer
     }
     await flush();
   };
-  return { u, settle, store, flush, advance, now: () => clock };
+  /** Moves the clock and wakes the loop (a day passing with the page open). */
+  const jump = async (ms: number) => {
+    clock += ms;
+    u.wake();
+    await flush();
+  };
+  return { u, settle, store, flush, advance, jump, now: () => clock };
 }
 
 const photo = (n: number): NewShot => ({
@@ -432,7 +455,7 @@ test('7 · a clip crosses the bridge in chunks, each under the plugin’s ceilin
   assert.deepEqual(result, { sent: true, landed: 'recorded' });
   const begin = fake.calls.find((c) => c.method === 'begin')!;
   assert.equal(begin.options.landUrl, `https://www.setnayan.com${LANDED_PATH}`);
-  assert.equal(begin.options.wifiOnly, true, 'the full phase is Wi-Fi only');
+  assert.equal('wifiOnly' in begin.options, false, 'the original carries no Wi-Fi rule: it sends on any connection');
   assert.equal(JSON.stringify(begin.options).includes('data'), false, 'begin carries no bytes');
   const appends = fake.calls.filter((c) => c.method === 'append');
   assert.equal(appends.length, Math.ceil(size / CHUNK_BYTES));
@@ -458,11 +481,11 @@ test('7 · a clip crosses the bridge in chunks, each under the plugin’s ceilin
 
 // ── 5 · iOS still having a phase is not a failure (review 1 of PR 3) ───────
 /**
- * iOS, faked with the plugin's HELD answers: a `full` phase stays with iOS — `waiting_wifi` while `wifi` is false, or
- * `sending` until `release` — and is delivered (PUT + landed) once it may go. Every hold the page asks for is kept.
+ * iOS, faked with the plugin's HELD answers: a `full` phase stays with iOS — `sending` until `release` (on its way, or
+ * no connection at all) — and is delivered (PUT + landed) once it may go. Every hold the page asks for is kept.
  */
-function heldIos(server: ReturnType<typeof fakeServer>, mode: 'waiting_wifi' | 'sending') {
-  const st = { wifi: false, release: false, holds: [] as Array<{ phase: CapturePhase; holdMs: number }>, jobs: [] as PhaseJob[] };
+function heldIos(server: ReturnType<typeof fakeServer>) {
+  const st = { release: false, holds: [] as Array<{ phase: CapturePhase; holdMs: number }>, jobs: [] as PhaseJob[] };
   const holding = new Map<string, PhaseJob>();
   const sent = new Map<string, PhaseResult>();
   const deliver = (key: string) => {
@@ -474,8 +497,7 @@ function heldIos(server: ReturnType<typeof fakeServer>, mode: 'waiting_wifi' | '
   const answer = (key: string, phase: CapturePhase, holdMs: number): PhaseResult | null => {
     st.holds.push({ phase, holdMs });
     if (holding.has(key)) {
-      const free = mode === 'waiting_wifi' ? st.wifi : st.release;
-      if (!free) return { sent: false, pending: mode };
+      if (!st.release) return { sent: false, pending: 'sending' };
       deliver(key);
     }
     return sent.get(key) ?? null;
@@ -516,7 +538,7 @@ test('8 · held wait: an original iOS is still sending is not a failure — no a
   assert.equal(fake.calls.at(-1)!.options.holdMs, FULL_PHASE_HOLD_MS);
 
   const server = fakeServer();
-  const ios = heldIos(server, 'sending');
+  const ios = heldIos(server);
   const h = harness({ ...server.fetchLike, phases: ios.sender }, server);
   await h.u.addShot(photo(1));
   await h.settle();
@@ -540,29 +562,46 @@ test('8 · held wait: an original iOS is still sending is not a failure — no a
   assert.equal(server.st.ops.filter((o) => o === 'stage:full').length, 1, 'never staged twice');
 });
 
-test('9 · waiting for Wi-Fi: its own state; the web copy of a new shot never waits on an original', async () => {
+test('9 · mobile data too: an original sends on any connection — no Wi-Fi hold on the page, the hand-off or iOS', async () => {
+  // With no connection at all iOS holds the original; a new shot's web copy never waits on it, and nothing reads offline.
   const server = fakeServer();
-  const ios = heldIos(server, 'waiting_wifi');
+  const ios = heldIos(server);
   const h = harness({ ...server.fetchLike, phases: ios.sender }, server);
   await h.u.addShot(photo(1));
   await h.settle();
   assert.equal(h.u.pending(), 1, 'shot 1 waits only for its original');
-  // A new shot on cellular: its record + display go out now, beside the waiting original.
+  assert.equal(ios.st.jobs.filter((j) => j.phase === 'full').length, 1, 'the original was handed to iOS at once');
   await h.u.addShot(photo(2));
   for (let i = 0; i < 20 && !server.st.rows.get(CCID(2))?.has('display'); i++) await h.advance(10_000);
-  assert.ok(server.st.rows.get(CCID(2))?.has('display'), 'shot 2’s web copy landed while shot 1’s original waits');
+  assert.ok(server.st.rows.get(CCID(2))?.has('display'), 'shot 2’s web copy landed while shot 1’s original is with iOS');
   const s1 = shotOf(h.u, 1)!;
-  assert.equal(h.u.snapshot().online, true, 'waiting for Wi-Fi is not offline');
+  assert.equal(h.u.snapshot().online, true, 'an original with iOS is not offline');
   assert.equal(s1.attempts, 0, 'not an attempt');
-  assert.ok(s1.nextAttemptAtMs > h.now() + HANDED_RECHECK_MS && s1.nextAttemptAtMs <= h.now() + WIFI_RECHECK_MS, 'asked again on the Wi-Fi beat');
+  assert.ok(s1.nextAttemptAtMs > h.now() && s1.nextAttemptAtMs <= h.now() + HANDED_RECHECK_MS, 'asked again on the hand-off beat');
   assert.ok(
     ios.st.holds.filter((x) => x.phase === 'full').every((x) => x.holdMs === FULL_PHASE_HOLD_MS),
     'an original never holds a slot past FULL_PHASE_HOLD_MS',
   );
-  ios.st.wifi = true;
+  ios.st.release = true;
   await h.settle();
-  assert.equal(h.u.pending(), 0, 'on Wi-Fi both originals land');
+  assert.equal(h.u.pending(), 0, 'both originals land once iOS can send');
   assert.equal(server.st.ops.filter((o) => o === 'stage:full').length, 2, 'each original staged once');
+
+  // No Wi-Fi rule anywhere on the app's path.
+  const read = (f: string) => readFileSync(join(WEB, f), 'utf8');
+  const browser = read('lib/papic-upload/browser.ts');
+  const gate = browser.slice(browser.indexOf('function fullAllowed(): boolean {'));
+  assert.match(gate.split('\n')[1]!, /^\s*if \(hasBackgroundSend\(navigator\.userAgent\)\) return true;/, 'the iPhone app sends originals on any connection');
+  for (const f of ['lib/papic-upload/native-send.ts', 'lib/papic-upload/transport.ts', 'lib/papic-upload/replayer.ts']) {
+    assert.doesNotMatch(read(f), /wifiOnly|waiting_wifi|WIFI_RECHECK/, `${f} has no Wi-Fi hold`);
+  }
+  const swift = readFileSync(join(WEB, '..', 'mobile/ios/App/App/SetnayanBackgroundSendPlugin.swift'), 'utf8');
+  assert.match(swift, /config\.allowsCellularAccess = true/, 'the session sends on mobile data');
+  assert.doesNotMatch(swift, /allowsCellularAccess = (?!true\b)/, 'never a Wi-Fi-only session');
+  assert.doesNotMatch(swift, /allows(Expensive|Constrained)NetworkAccess = false/, 'mobile data is not refused another way');
+  assert.doesNotMatch(swift, /isDiscretionary = true/, 'iOS is never told it may wait for Wi-Fi and power');
+  assert.equal((swift.match(/URLSessionConfiguration\.background\(/g) ?? []).length, 1, 'one session');
+  assert.doesNotMatch(swift, /NWPathMonitor|waiting_wifi|wifiOnly|wifiSessionId/);
 });
 
 test('10 · a begin iOS refuses as already_sending asks iOS for that phase instead — never a second copy', async () => {
@@ -581,12 +620,20 @@ test('10 · a begin iOS refuses as already_sending asks iOS for that phase inste
   });
   assert.deepEqual(result, { sent: true, landed: 'recorded' });
   assert.deepEqual(fake.calls.map((c) => c.method), ['begin', 'wait'], 'no bytes copied, nothing started again');
-  // Any other refusal is still a failure the replayer handles (stage again later), never swallowed as sent.
+  // An earlier copy still being written: it is still with the app — wait for it, never a second writer.
+  const writing = fakeCapacitor('ios', { begin: () => Promise.reject(new Error(ALREADY_WRITING)) });
+  const nativeWriting = nativePhaseSender({ userAgent: IOS_UA_WITH, capacitor: writing.cap, origin: 'https://www.setnayan.com' })!;
+  assert.deepEqual(
+    await nativeWriting.send({ clientCaptureId: CCID(5), phase: 'full', landToken: 'x'.repeat(43), holdMs: 1000, pieces: [] }),
+    { sent: false, pending: 'sending' },
+  );
+  assert.deepEqual(writing.calls.map((c) => c.method), ['begin'], 'nothing appended under the live writer');
+  // Any other refusal is the phone saying no — never swallowed as sent, never thrown as a network failure.
   const other = fakeCapacitor('ios', { begin: () => Promise.reject(new Error('no_space')) });
   const nativeOther = nativePhaseSender({ userAgent: IOS_UA_WITH, capacitor: other.cap, origin: 'https://www.setnayan.com' })!;
-  await assert.rejects(
-    nativeOther.send({ clientCaptureId: CCID(4), phase: 'record', landToken: 'x'.repeat(43), holdMs: 1000, pieces: [] }),
-    /no_space/,
+  assert.deepEqual(
+    await nativeOther.send({ clientCaptureId: CCID(4), phase: 'record', landToken: 'x'.repeat(43), holdMs: 1000, pieces: [] }),
+    { sent: false, refused: 'no_space' },
   );
 });
 
@@ -621,7 +668,7 @@ test('11 · give-up: a bridge that never answers is a network failure, and the n
   // iOS's side of the same promise: every held `wait` is ended by the plugin itself, so a page that gave up leaves no
   // waiter behind, and the page's give-up always comes after the plugin's own answer.
   const swift = readFileSync(join(WEB, '..', 'mobile/ios/App/App/SetnayanBackgroundSendPlugin.swift'), 'utf8');
-  const wait = swift.slice(swift.indexOf('func wait(key: String, holdMs: Double'), swift.indexOf('private func pendingWord('));
+  const wait = swift.slice(swift.indexOf('func wait(key: String, holdMs: Double'), swift.indexOf('func results(answer:'));
   assert.match(wait, /queue\.asyncAfter\(deadline: \.now\(\) \+ holdMs \/ 1000\)/, 'the plugin ends its own hold');
   assert.match(wait, /list\.remove\(at: i\)/, 'and removes exactly that waiter');
   assert.match(swift, /static let maxHoldMs: Double = 10 \* 60 \* 1000/);
@@ -655,4 +702,137 @@ test('12 · iOS ends what it never hears about, logs a lost ledger, and calls it
   assert.match(hold, /beginBackgroundTask\(withName: name\) \{ self\.end\(\) \}/);
   assert.doesNotMatch(hold, /async/);
   assert.match(swift, /let hold = BackgroundHold\(name: "papic-landed"\)/);
+});
+
+test('13 · a week-old original never reads as a lost photo — only the full-quality original was not sent', async () => {
+  // Shot 1: its photo landed (record + web copy); only the original is still with iOS. Shot 2: nothing landed.
+  const server = fakeServer();
+  const ios = heldIos(server);
+  const h = harness({ ...server.fetchLike, phases: ios.sender }, server);
+  await h.u.addShot(photo(1));
+  await h.settle();
+  assert.equal(h.u.pending(), 1, 'only shot 1’s original is left');
+  await h.jump(SHOT_TTL_MS + 1);
+  assert.equal(h.u.pending(), 0, 'a week later the shot leaves the phone');
+  const chip = h.u.snapshot().chip;
+  assert.deepEqual(chip, { kind: 'refused', count: 1, reason: ORIGINAL_EXPIRED });
+  assert.equal(chipLabel(chip), 'Full quality not sent · 1', 'never “Couldn’t save”');
+  assert.equal(server.st.rowsCreated, 1, 'the photo itself is at the event');
+
+  // A shot that never reached the event still says it could not be saved.
+  const server2 = fakeServer();
+  server2.st.online = false;
+  const h2 = harness({ ...server2.fetchLike, phases: heldIos(server2).sender }, server2);
+  await h2.u.addShot(photo(2));
+  await h2.flush();
+  await h2.jump(SHOT_TTL_MS + 1);
+  assert.equal(h2.u.snapshot().chip.kind, 'refused');
+  assert.equal((h2.u.snapshot().chip as { reason: string }).reason, 'expired');
+
+  // A lost photo outranks a lost original when both happen.
+  assert.equal(worseRefusal(ORIGINAL_EXPIRED, 'expired'), 'expired');
+  assert.equal(worseRefusal('expired', ORIGINAL_EXPIRED), 'expired');
+  assert.equal(worseRefusal(null, ORIGINAL_EXPIRED), ORIGINAL_EXPIRED);
+
+  // The words: saved at the event, and nothing that says the photo is gone.
+  const chipSrc = readFileSync(join(WEB, 'app/papic/_components/upload-chip.tsx'), 'utf8');
+  const words = /case ORIGINAL_EXPIRED:\s*return '([^']+)'/.exec(chipSrc);
+  assert.ok(words, 'the chip explains an original that was not sent');
+  assert.match(words[1]!, /saved at the event/);
+  assert.match(words[1]!, /full-quality original/);
+  assert.doesNotMatch(chipSrc, /without signal/, 'the reason is not guessed');
+});
+
+test('14 · a phone that refuses the hand-off still sends: that phase goes the web’s way at once, record first', async () => {
+  // Out of space: the very first `begin` is refused. The record still lands — through the web — and nothing reads offline.
+  const server = fakeServer();
+  const full = fakeCapacitor('ios', { begin: () => Promise.reject(new Error('no_space')) });
+  const native = nativePhaseSender({ userAgent: IOS_UA_WITH, capacitor: full.cap, origin: 'https://www.setnayan.com' })!;
+  const h = harness({ ...server.fetchLike, phases: native }, server);
+  await h.u.addShot(photo(1));
+  for (let i = 0; i < 20 && !server.st.rows.has(CCID(1)); i++) await h.advance(10_000);
+  assert.equal(server.st.rowsCreated, 1, 'a disk-full begin still lands the record, via the web');
+  assert.ok(server.st.ops.includes('sign:thumb'), 'the record went the web’s way (sign + PUT)');
+  assert.equal(h.u.snapshot().online, true, 'the phone saying no is not offline');
+  assert.equal(shotOf(h.u, 1)?.attempts ?? 0, 0, 'not an attempt');
+  await h.settle();
+  await h.u.addShot(photo(2));
+  await h.settle();
+  assert.equal(h.u.pending(), 0, 'every phase of both shots landed');
+  assert.equal(full.calls.filter((c) => c.method === 'begin').length, 1, 'out of space: nothing handed over again this visit');
+
+  // A refusal about ONE shot (a bad chunk, a job the app lost) sends that shot the web's way; the next is handed over.
+  const server2 = fakeServer();
+  const ios2 = fakeIos(server2);
+  let sends = 0;
+  const sender2: PhaseSender = {
+    ...ios2.sender,
+    async send(job) {
+      return ++sends === 1 ? { sent: false, refused: 'bad_request' } : ios2.sender.send(job);
+    },
+  };
+  const h2 = harness({ ...server2.fetchLike, phases: sender2 }, server2);
+  await h2.u.addShot(photo(3));
+  await h2.settle();
+  await h2.u.addShot(photo(4));
+  await h2.settle();
+  assert.equal(h2.u.pending(), 0);
+  assert.equal(server2.st.rowsCreated, 2);
+  assert.ok(ios2.jobs.some((j) => j.clientCaptureId === CCID(4)), 'shot 4 is still handed over');
+  assert.ok(!ios2.jobs.some((j) => j.clientCaptureId === CCID(3)), 'shot 3 went the web’s way for the rest of the visit');
+});
+
+test('15 · a large original’s copy across the bridge has a budget that grows with its size', async () => {
+  // The copy takes 45 s — past the old fixed budget (2 s hold + 30 s) — and must not be given up and staged again.
+  const server = fakeServer();
+  const ios = fakeIos(server);
+  let release: (() => void) | null = null;
+  const sender: PhaseSender = {
+    ...ios.sender,
+    send(job) {
+      if (job.phase !== 'full') return ios.sender.send(job);
+      return new Promise((resolve) => {
+        release = () => void ios.sender.send(job).then(resolve);
+      });
+    },
+  };
+  const h = harness({ ...server.fetchLike, phases: sender }, server);
+  await h.u.addShot(photo(1));
+  for (let i = 0; i < 40 && !release; i++) await h.advance(5_000);
+  assert.ok(release, 'the original is being copied');
+  await h.advance(45_000);
+  const s = shotOf(h.u, 1)!;
+  assert.equal(s.attempts, 0, 'a slow copy is not given up');
+  assert.equal(h.u.snapshot().online, true);
+  release!();
+  await h.flush();
+  await h.settle();
+  assert.equal(h.u.pending(), 0);
+  assert.equal(server.st.ops.filter((o) => o === 'stage:full').length, 1, 'staged once, never looped');
+});
+
+test('16 · iOS never drops a live writer, ignores late answers, keeps no URL past a job, and never loses a ledger silently', () => {
+  const swift = readFileSync(join(WEB, '..', 'mobile/ios/App/App/SetnayanBackgroundSendPlugin.swift'), 'utf8');
+  const fn = (from: string, to: string) => swift.slice(swift.indexOf(from), swift.indexOf(to));
+  // already_writing: refused while the writer took a chunk recently; checked before the old job is dropped.
+  const begin = fn('func begin(key: String', 'func append(key: String');
+  assert.match(begin, /existing\.state == "writing",\s*Date\(\)\.timeIntervalSince1970 - \(existing\.lastWriteAt \?\? existing\.createdAt\) < Self\.writerQuietAfter/);
+  assert.ok(begin.indexOf('"already_writing"') > 0 && begin.indexOf('"already_writing"') < begin.indexOf('drop(key)'), 'checked before the drop');
+  assert.match(fn('func append(key: String', 'func start(key: String'), /jobs\[key\]\?\.lastWriteAt = Date\(\)\.timeIntervalSince1970/);
+  // Every task carries its job's generation; a late or ended answer is ignored.
+  assert.match(swift, /task\.taskDescription = "\\\(key\)\|\\\(u\.tier\)\|\\\(Self\.generation\(job\)\)"/);
+  assert.match(swift, /task\.taskDescription = "\\\(key\)\|landed\|\\\(gen\)"/);
+  const done = fn('didCompleteWithError error: Error?)', 'func urlSessionDidFinishEvents(');
+  assert.match(done, /parts\.count == 3/);
+  assert.match(done, /Self\.generation\(job\) == gen, job\.state == "sending"/);
+  const landed = fn('private func landed(_ key: String, gen: String', '// MARK: URLSession delegate');
+  assert.match(landed, /Self\.generation\(job\) == gen, job\.state == "sending" \|\| job\.state == "landing"/);
+  // No presigned URL outlives its job in the ledger.
+  assert.match(fn('private func finish(_ key: String)', 'private lazy var pingSession'), /for i in job\.uploads\.indices \{ job\.uploads\[i\]\.url = "" \}/);
+  // An unreadable ledger is set aside and said, never silently replaced by an empty one.
+  const load = fn('private func loadIfNeeded()', 'private func save()');
+  assert.doesNotMatch(load, /try\? JSONDecoder/);
+  assert.match(load, /moveItem\(at: ledgerURL, to: aside\)/);
+  assert.match(load, /NSLog\(/);
+  assert.doesNotMatch(load, /landToken/, 'never logs a token');
 });

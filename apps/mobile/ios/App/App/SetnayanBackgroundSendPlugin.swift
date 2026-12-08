@@ -1,5 +1,4 @@
 import Foundation
-import Network
 import UIKit
 import Capacitor
 
@@ -22,21 +21,22 @@ import Capacitor
  *             server records the shot (apps/web/app/api/papic/landed/route.ts).
  *   Results · every finished phase is kept in a small ledger file until the page reads it on its next open
  *             (`results`, then `forget`) — the page then marks those pieces sent instead of sending them again.
- *   Wi-Fi   · the `full` phase (the original) is Wi-Fi only (PLAN § 2.3): it runs on a second session with
- *             `allowsCellularAccess = false`, and `wait` says `waiting_wifi` while the phone is not on Wi-Fi.
- *   Ends    · a PUT URL lives `putUrlLife` (the web's APP_BACKGROUND_PUT_TTL_SECONDS), so both sessions give a task up
+ *   Network · every phase, the original included, sends on ANY connection, mobile data too (owner, 9 Dec 2026:
+ *             "Mobile data too, right away" — the same as the web on an iPhone today). One session, cellular allowed.
+ *             With no connection at all iOS holds the task and starts it when one comes back.
+ *   Ends    · a PUT URL lives `putUrlLife` (the web's APP_BACKGROUND_PUT_TTL_SECONDS), so the session gives a task up
  *             then (`timeoutIntervalForResource`): an upload started later could only be refused. A job iOS never
  *             reports on is ended by age (`staleAfter`), so `begin` never answers "already_sending" for ever.
  *
  * The web calls (apps/web/lib/papic-upload/native-send.ts):
  *
- *   begin({ key, clientCaptureId, phase, landUrl, landToken, wifiOnly, uploads: [{ tier, url, contentType, size }] })
+ *   begin({ key, clientCaptureId, phase, landUrl, landToken, uploads: [{ tier, url, contentType, size }] })
  *       → {}           opens a phase job (a stale job with the same key is replaced); rejects "already_sending"
- *                      while iOS still sends that phase (the page then asks `wait` instead).
+ *                      while iOS still sends that phase (the page then asks `wait` instead), and "already_writing"
+ *                      while an earlier copy of it is still being written (it is never dropped under its writer).
  *   append({ key, tier, offset, data })      → { written }   one base64 chunk, written at `offset`.
  *   start({ key })                           → { state: "sending" }   every file must be its full size.
  *   wait({ key, holdMs }) → { state: "none" } · { state: "sent", landed } · { state: "failed", status?, tier? }
- *                       · { state: "waiting_wifi" } at once for an original while the phone is not on Wi-Fi
  *                       · { state: "sending" } when `holdMs` ends first. Held at most `holdMs`, then answered by
  *                         the plugin itself, so no waiter is ever left behind.
  *   results()         → { jobs: [{ key, clientCaptureId, phase, state, landed?, status?, tier? }] } finished phases.
@@ -142,7 +142,7 @@ public class SetnayanBackgroundSendPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         sender.begin(
             key: key, clientCaptureId: clientCaptureId, phase: phase, landUrl: landUrl, landToken: landToken,
-            wifiOnly: call.getBool("wifiOnly") ?? (phase == "full"), uploads: uploads
+            uploads: uploads
         ) { error in
             if let error { call.reject(error) } else { call.resolve() }
         }
@@ -193,7 +193,7 @@ public class SetnayanBackgroundSendPlugin: CAPPlugin, CAPBridgedPlugin {
 struct PapicSendError: Error { let message: String }
 
 /**
- * The process-wide half: owns the two background sessions, the job ledger and the files. It lives without the page
+ * The process-wide half: owns the background session, the job ledger and the files. It lives without the page
  * and without the plugin — iOS may relaunch the app in the background (no scene, no web view) to deliver a session's
  * events, and `AppDelegate.application(_:handleEventsForBackgroundURLSession:completionHandler:)` reaches it here.
  * Every ledger change runs on one serial queue, which is also the sessions' delegate queue.
@@ -202,8 +202,6 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     static let shared = PapicBackgroundSender()
 
     static let sessionId = "com.setnayan.app.papic-send"
-    /// The `full` phase (originals): never over cellular, the web's `fullAllowed` rule.
-    static let wifiSessionId = "com.setnayan.app.papic-send.wifi"
     static let phases: Set<String> = ["record", "display", "full"]
     /// One chunk's bytes. The web sends 512 KiB (native-send.ts `CHUNK_BYTES`); this is the ceiling it may never pass.
     static let maxChunkBytes = 1 << 20
@@ -220,10 +218,13 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     static let staleAfter: TimeInterval = putUrlLife + 60 * 60
     /// The longest a `wait` may be held, whatever the page asks.
     static let maxHoldMs: Double = 10 * 60 * 1000
+    /// A job still being written that took a chunk this recently has a live writer: `begin` never drops it.
+    static let writerQuietAfter: TimeInterval = 60
 
     struct Upload: Codable {
         let tier: String
-        let url: String
+        /// Blanked once the phase ends: a presigned URL never outlives its job in the ledger.
+        var url: String
         let contentType: String
         let size: Int64
         var done = false
@@ -237,7 +238,6 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         let phase: String
         let landUrl: String
         var landToken: String
-        let wifiOnly: Bool
         var uploads: [Upload]
         /// writing → sending → landing → sent | failed
         var state: String
@@ -246,9 +246,15 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         var pingQueued: Bool?
         var failStatus: Int?
         var failTier: String?
+        /// The job's generation: every task carries it, so a late answer for an earlier job of the same key is ignored.
         let createdAt: TimeInterval
         var finishedAt: TimeInterval?
+        /// When the page last wrote a chunk (a live writer, see `writerQuietAfter`).
+        var lastWriteAt: TimeInterval?
     }
+
+    /// A task's description: `key|tier|generation` or `key|landed|generation`.
+    private static func generation(_ job: Job) -> String { String(job.createdAt) }
 
     private let queue = DispatchQueue(label: "com.setnayan.app.papic-send.ledger")
     private lazy var delegateQueue: OperationQueue = {
@@ -262,16 +268,6 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     /// Held `wait` answers, each with its own id so the hold's end removes exactly that one.
     private var waiters: [String: [(id: Int, answer: (JSObject) -> Void)]] = [:]
     private var nextWaiterId = 0
-    /// Is the phone on Wi-Fi (or wired)? Written by `pathMonitor` on `queue`.
-    private var onWifi = false
-    private lazy var pathMonitor: NWPathMonitor = {
-        let m = NWPathMonitor()
-        m.pathUpdateHandler = { [weak self] path in
-            self?.onWifi = path.status == .satisfied && (path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet))
-        }
-        return m
-    }()
-    private var monitoring = false
     /// iOS's completion handlers for background-session events, stored the moment AppDelegate is given one.
     private let handlerLock = NSLock()
     /// Sessions whose events all arrived before AppDelegate handed over their completion handler.
@@ -319,9 +315,16 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
-        if let data = try? Data(contentsOf: ledgerURL),
-           let list = try? JSONDecoder().decode([Job].self, from: data) {
-            for job in list { jobs[job.key] = job }
+        if let data = try? Data(contentsOf: ledgerURL) {
+            do {
+                for job in try JSONDecoder().decode([Job].self, from: data) { jobs[job.key] = job }
+            } catch {
+                // Never overwritten by an empty ledger in silence: kept aside, and said (never the tokens).
+                let aside = root.appendingPathComponent("ledger.unreadable-\(Int(Date().timeIntervalSince1970)).json")
+                let moved = (try? FileManager.default.moveItem(at: ledgerURL, to: aside)) != nil
+                NSLog("SetnayanBackgroundSend: the ledger could not be read (%@); %@, starting empty",
+                      (error as NSError).localizedDescription, moved ? "moved aside" : "could not move it aside")
+            }
         }
         prune()
         // A plain ping that was in flight when the app ended is sent again (the token is kept until the phase ends).
@@ -381,21 +384,12 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
 
     // MARK: Sessions
 
-    /// Re-creates both background sessions so iOS can deliver events for uploads started in an earlier launch.
+    /// Re-creates the background session so iOS can deliver events for uploads started in an earlier launch.
     func reconnect() {
         queue.async { [self] in
             loadIfNeeded()
-            startPathMonitor()
             _ = session(Self.sessionId)
-            _ = session(Self.wifiSessionId)
         }
-    }
-
-    private func startPathMonitor() {
-        guard !monitoring else { return }
-        monitoring = true
-        // The first path arrives on `queue` right after `start`; launch (`reconnect`) starts it before any page asks.
-        pathMonitor.start(queue: queue)
     }
 
     /// AppDelegate: iOS woke the app for a session's events; `completion` runs once they are all delivered.
@@ -404,7 +398,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     /// at launch may already have re-created it and its events may all have arrived; `finishedBeforeHandler` catches
     /// that, so the handler is always called exactly once.
     func handleEvents(identifier: String, completion: @escaping () -> Void) {
-        guard identifier == Self.sessionId || identifier == Self.wifiSessionId else {
+        guard identifier == Self.sessionId else {
             DispatchQueue.main.async(execute: completion)
             return
         }
@@ -435,7 +429,9 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         let config = URLSessionConfiguration.background(withIdentifier: identifier)
         config.sessionSendsLaunchEvents = true
         config.isDiscretionary = false
-        config.allowsCellularAccess = identifier != Self.wifiSessionId
+        // Mobile data too, the original included (owner, 9 Dec 2026). Expensive and constrained (Low Data Mode)
+        // networks keep iOS's default, which allows them.
+        config.allowsCellularAccess = true
         config.httpCookieAcceptPolicy = .never
         config.httpShouldSetCookies = false
         // A task iOS has not finished when the URL dies could only be refused: give it up then (the page re-stages).
@@ -452,12 +448,16 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     }
 
     func begin(key: String, clientCaptureId: String, phase: String, landUrl: String, landToken: String,
-               wifiOnly: Bool, uploads: [Upload], done: @escaping (String?) -> Void) {
+               uploads: [Upload], done: @escaping (String?) -> Void) {
         queue.async { [self] in
             loadIfNeeded()
             prune()
             if let existing = jobs[key], existing.state == "sending" || existing.state == "landing" {
                 return done("already_sending")
+            }
+            if let existing = jobs[key], existing.state == "writing",
+               Date().timeIntervalSince1970 - (existing.lastWriteAt ?? existing.createdAt) < Self.writerQuietAfter {
+                return done("already_writing")
             }
             drop(key)
             do {
@@ -474,7 +474,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
             }
             jobs[key] = Job(
                 key: key, clientCaptureId: clientCaptureId, phase: phase, landUrl: landUrl, landToken: landToken,
-                wifiOnly: wifiOnly, uploads: uploads, state: "writing", landed: nil, pingQueued: nil, failStatus: nil, failTier: nil,
+                uploads: uploads, state: "writing", landed: nil, pingQueued: nil, failStatus: nil, failTier: nil,
                 createdAt: Date().timeIntervalSince1970, finishedAt: nil
             )
             save()
@@ -496,6 +496,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
                 guard Int64(end) == offset else { return done(.failure(.init(message: "offset"))) }
                 guard offset + Int64(data.count) <= upload.size else { return done(.failure(.init(message: "too_long"))) }
                 try handle.write(contentsOf: data)
+                jobs[key]?.lastWriteAt = Date().timeIntervalSince1970
                 done(.success(offset + Int64(data.count)))
             } catch {
                 done(.failure(.init(message: "no_space")))
@@ -510,7 +511,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
                 let size = (try? FileManager.default.attributesOfItem(atPath: pieceURL(key, u.tier).path)[.size] as? NSNumber)?.int64Value
                 guard size == u.size else { return done("incomplete") }
             }
-            let s = session(job.wifiOnly ? Self.wifiSessionId : Self.sessionId)
+            let s = session(Self.sessionId)
             for u in job.uploads {
                 guard let url = URL(string: u.url) else { return done("bad_request") }
                 var req = URLRequest(url: url)
@@ -518,7 +519,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
                 // Content-Type and Content-Length are signed into the URL; the length comes from the file itself.
                 req.setValue(u.contentType, forHTTPHeaderField: "Content-Type")
                 let task = s.uploadTask(with: req, fromFile: pieceURL(key, u.tier))
-                task.taskDescription = "\(key)|\(u.tier)"
+                task.taskDescription = "\(key)|\(u.tier)|\(Self.generation(job))"
                 task.resume()
             }
             job.state = "sending"
@@ -531,11 +532,10 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     func wait(key: String, holdMs: Double, answer: @escaping (JSObject) -> Void) {
         queue.async { [self] in
             loadIfNeeded()
-            startPathMonitor()
             prune()
             guard let job = jobs[key], job.state != "writing" else { return answer(["state": "none"]) }
             if job.state == "sent" || job.state == "failed" { return answer(Self.outcome(job)) }
-            if let now = pendingWord(job), now == "waiting_wifi" || holdMs <= 0 { return answer(["state": now]) }
+            if holdMs <= 0 { return answer(["state": "sending"]) }
             let id = nextWaiterId
             nextWaiterId += 1
             waiters[key, default: []].append((id: id, answer: answer))
@@ -544,7 +544,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
                 let held = list.remove(at: i)
                 waiters[key] = list.isEmpty ? nil : list
                 if let job = jobs[key] {
-                    held.answer(job.state == "sent" || job.state == "failed" ? Self.outcome(job) : ["state": pendingWord(job) ?? "sending"])
+                    held.answer(job.state == "sent" || job.state == "failed" ? Self.outcome(job) : ["state": "sending"])
                 } else {
                     held.answer(["state": "none"])
                 }
@@ -552,11 +552,6 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         }
     }
 
-    /// A job iOS still has: its original waits for Wi-Fi, or it is on its way.
-    private func pendingWord(_ job: Job) -> String? {
-        guard job.state == "sending" || job.state == "landing" else { return nil }
-        return job.wifiOnly && job.state == "sending" && !onWifi ? "waiting_wifi" : "sending"
-    }
 
     func results(answer: @escaping ([JSObject]) -> Void) {
         queue.async { [self] in
@@ -591,8 +586,9 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     private func finish(_ key: String) {
         guard var job = jobs[key] else { return }
         job.finishedAt = Date().timeIntervalSince1970
-        // The bytes and the one-time token are not needed once the phase has ended.
+        // The bytes, the one-time token and the presigned URLs are not needed once the phase has ended.
         job.landToken = ""
+        for i in job.uploads.indices { job.uploads[i].url = "" }
         jobs[key] = job
         try? FileManager.default.removeItem(at: jobDir(key))
         save()
@@ -617,11 +613,13 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     /// ping go to the background session, which iOS delivers in its own time; the server's sweep records the phase
     /// meanwhile, and the page's own record on the next open is the last fallback.
     private func land(_ key: String) {
-        guard var job = jobs[key], let url = URL(string: job.landUrl),
+        guard var job = jobs[key] else { return }
+        let gen = Self.generation(job)
+        guard let url = URL(string: job.landUrl),
               let data = try? JSONSerialization.data(withJSONObject: [
                   "client_capture_id": job.clientCaptureId, "phase": job.phase, "token": job.landToken
               ])
-        else { return landed(key, word: "unreachable") }
+        else { return landed(key, gen: gen, word: "unreachable") }
         job.state = "landing"
         job.pingQueued = false
         jobs[key] = job
@@ -638,33 +636,35 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
                 defer { hold.end() }
                 let status = (response as? HTTPURLResponse)?.statusCode
                 if error == nil, let status, status < 500 {
-                    landed(key, word: Self.landedWord(status: status, body: body))
+                    landed(key, gen: gen, word: Self.landedWord(status: status, body: body))
                 } else {
-                    landLater(key, data: data)
+                    landLater(key, gen: gen, data: data)
                 }
             }
         }.resume()
     }
 
     /// The ping could not be sent now: the background session delivers it whenever iOS allows.
-    private func landLater(_ key: String, data: Data) {
-        guard var job = jobs[key], let url = URL(string: job.landUrl) else { return }
+    private func landLater(_ key: String, gen: String, data: Data) {
+        guard var job = jobs[key], Self.generation(job) == gen, job.state == "landing",
+              let url = URL(string: job.landUrl) else { return }
         let file = jobDir(key).appendingPathComponent("landed.json")
         guard (try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
-        else { return landed(key, word: "unreachable") }
+        else { return landed(key, gen: gen, word: "unreachable") }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let task = session(job.wifiOnly ? Self.wifiSessionId : Self.sessionId).uploadTask(with: req, fromFile: file)
-        task.taskDescription = "\(key)|landed"
+        let task = session(Self.sessionId).uploadTask(with: req, fromFile: file)
+        task.taskDescription = "\(key)|landed|\(gen)"
         task.resume()
         job.pingQueued = true
         jobs[key] = job
         save()
     }
 
-    private func landed(_ key: String, word: String) {
-        guard var job = jobs[key] else { return }
+    /// Only for the job that sent the ping: a late answer for an earlier job of the key, or one that already ended, is ignored.
+    private func landed(_ key: String, gen: String, word: String) {
+        guard var job = jobs[key], Self.generation(job) == gen, job.state == "sending" || job.state == "landing" else { return }
         job.state = "sent"
         job.landed = word
         jobs[key] = job
@@ -674,26 +674,28 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     // MARK: URLSession delegate (runs on `queue`)
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard dataTask.taskDescription?.hasSuffix("|landed") == true else { return }
+        guard dataTask.taskDescription?.split(separator: "|").dropFirst().first == "landed" else { return }
         let id = "\(session.configuration.identifier ?? ""):\(dataTask.taskIdentifier)"
         if (landedBodies[id]?.count ?? 0) < 4096 { landedBodies[id, default: Data()].append(data) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         loadIfNeeded()
-        guard let desc = task.taskDescription, let bar = desc.lastIndex(of: "|") else { return }
-        let key = String(desc[..<bar])
-        let what = String(desc[desc.index(after: bar)...])
-        guard var job = jobs[key] else { return }
+        // `key|tier|generation` or `key|landed|generation`: anything else is not this job's (or not ours).
+        guard let parts = task.taskDescription?.split(separator: "|", omittingEmptySubsequences: false).map(String.init),
+              parts.count == 3 else { return }
+        let (key, what, gen) = (parts[0], parts[1], parts[2])
         let status = (task.response as? HTTPURLResponse)?.statusCode
 
         if what == "landed" {
             let id = "\(session.configuration.identifier ?? ""):\(task.taskIdentifier)"
             let body = landedBodies.removeValue(forKey: id)
-            return landed(key, word: Self.landedWord(status: error == nil ? status : nil, body: body))
+            return landed(key, gen: gen, word: Self.landedWord(status: error == nil ? status : nil, body: body))
         }
 
-        guard let i = job.uploads.firstIndex(where: { $0.tier == what }) else { return }
+        // A late PUT of an earlier job of this key, or of one that already ended, never touches this one.
+        guard var job = jobs[key], Self.generation(job) == gen, job.state == "sending",
+              let i = job.uploads.firstIndex(where: { $0.tier == what }) else { return }
         job.uploads[i].done = true
         job.uploads[i].status = status
         job.uploads[i].ok = error == nil && status.map { (200..<300).contains($0) } == true

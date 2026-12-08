@@ -49,6 +49,8 @@ function browserEnv(): NativeSendEnv | null {
 
 /** The plugin's refusal of a `begin` for a phase it is still sending (SetnayanBackgroundSendPlugin.swift). */
 export const ALREADY_SENDING = 'already_sending';
+/** `begin`'s answer while an earlier copy of the same phase is still being written into the app's files. */
+export const ALREADY_WRITING = 'already_writing';
 
 /** A bridge rejection's word: Capacitor rejects with the plugin's `call.reject(message)` as the error's message. */
 function errorWord(e: unknown): string | null {
@@ -92,7 +94,7 @@ function readResult(raw: unknown): PhaseResult | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   if (o.state === 'sent') return { sent: true, landed: typeof o.landed === 'string' ? o.landed : null };
-  if (o.state === 'sending' || o.state === 'waiting_wifi') return { sent: false, pending: o.state };
+  if (o.state === 'sending') return { sent: false, pending: 'sending' };
   if (o.state === 'failed') {
     return {
       sent: false,
@@ -121,14 +123,16 @@ export function nativePhaseSender(env: NativeSendEnv | null = browserEnv()): Pha
       phase: job.phase,
       landUrl,
       landToken: job.landToken,
-      // The original is Wi-Fi only (PLAN § 2.3): on the plugin's second session, `allowsCellularAccess = false`.
-      wifiOnly: job.phase === 'full',
       uploads: job.pieces.map((p) => ({ tier: p.tier, url: p.url, contentType: p.contentType, size: p.body.size })),
     });
 
   return {
     async handedOver(clientCaptureId, phase, holdMs) {
-      return readResult(await call(NATIVE_SEND_PLUGIN, 'wait', { key: phaseKey(clientCaptureId, phase), holdMs }));
+      try {
+        return readResult(await call(NATIVE_SEND_PLUGIN, 'wait', { key: phaseKey(clientCaptureId, phase), holdMs }));
+      } catch (e) {
+        return { sent: false, refused: errorWord(e) ?? 'bridge' };
+      }
     },
 
     async send(job: PhaseJob) {
@@ -138,12 +142,20 @@ export function nativePhaseSender(env: NativeSendEnv | null = browserEnv()): Pha
       try {
         await beginJob(key, job);
       } catch (e) {
+        const word = errorWord(e);
         // iOS already has this phase (a hand-off the page lost track of): its answer, never a second copy.
-        if (errorWord(e) === ALREADY_SENDING) return answer();
-        throw e;
+        if (word === ALREADY_SENDING) return answer();
+        // An earlier copy of this phase is still crossing the bridge: it is still with the app, so wait for it.
+        if (word === ALREADY_WRITING) return { sent: false, pending: 'sending' };
+        return { sent: false, refused: word ?? 'bridge' };
       }
-      for (const p of job.pieces) await appendInChunks(call, key, p.tier, p.body);
-      await call(NATIVE_SEND_PLUGIN, 'start', { key });
+      try {
+        for (const p of job.pieces) await appendInChunks(call, key, p.tier, p.body);
+        await call(NATIVE_SEND_PLUGIN, 'start', { key });
+      } catch (e) {
+        // No space, a chunk refused, a job the app lost: never a network failure — the page sends this phase itself.
+        return { sent: false, refused: errorWord(e) ?? 'bridge' };
+      }
       return answer();
     },
 

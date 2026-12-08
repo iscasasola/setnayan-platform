@@ -36,8 +36,10 @@ import {
   currentPhase,
   jobKey,
   nextJobs,
+  ORIGINAL_EXPIRED,
   shotFinished,
   tiersInPhase,
+  worseRefusal,
   type ChipState,
   type QueuedShot,
   type UploadJob,
@@ -45,7 +47,7 @@ import {
 import type { CaptureLane, CapturePhase, CaptureTier } from './tiers';
 import type { LocalPiece } from './store';
 import type { LaneAnswer } from './lanes';
-import { isPhasePending, putTimeoutMs, type PapicTransport, type PhasePending, type PhaseResult, type PhaseSender } from './transport';
+import { isPhasePending, isPhaseRefused, putTimeoutMs, type PapicTransport, type PhaseResult, type PhaseSender } from './transport';
 
 /** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
 export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -92,13 +94,11 @@ export const PHASE_HANDOFF_EXTRA_MS = 30_000;
 /**
  * 📶 THE ORIGINAL NEVER HOLDS A SLOT (review 1 of PR 3). Once its bytes are in the app's files, iOS owns the `full`
  * phase: the page waits only this long for iOS to say how it is going, then frees the slot, so a new shot's web copy
- * never queues behind an original. On cellular iOS answers `waiting_wifi` at once (the original is Wi-Fi only).
+ * never queues behind an original. The original sends on any connection, mobile data too (owner, 9 Dec 2026).
  */
 export const FULL_PHASE_HOLD_MS = 2_000;
 /** iOS still sending a phase it was handed: ask it again in this long. Not a failure, not an attempt. */
 export const HANDED_RECHECK_MS = 60_000;
-/** An original waiting for Wi-Fi: ask iOS again in this long. Not a failure, not an attempt. */
-export const WIFI_RECHECK_MS = 5 * 60_000;
 
 /** A shot phase the replayer hands to the native sender as ONE job (its PUTs + the landed ping). */
 type PhaseHandoff = { kind: 'phase'; shotId: string; phase: CapturePhase };
@@ -269,6 +269,10 @@ export class PapicUploader {
   private preparing = false;
   /** 📤 Lanes whose `stage` was not understood this visit: they send the web's way (see STAGE_NOT_UNDERSTOOD). */
   private noStageLanes = new Set<CaptureLane>();
+  /** 📤 Shots the phone refused to take a hand-off for this visit: they send the web's way (review 2 of PR 3). */
+  private noNativeShots = new Set<string>();
+  /** The phone is out of space: no hand-off at all this visit — every shot sends the web's way. */
+  private nativeOff = false;
   private pumping = false;
   private pumpAgain = false;
   private timer: unknown = null;
@@ -370,7 +374,9 @@ export class PapicUploader {
       this.shots.delete(s.id);
       const outcome = this.deps.outcomes?.read(s.id) ?? null;
       if (outcome?.kind === 'done') this.doneThisVisit += 1;
-      else if (outcome?.kind === 'refused') this.refused = { count: (this.refused?.count ?? 0) + 1, reason: outcome.code };
+      else if (outcome?.kind === 'refused') {
+        this.refused = { count: (this.refused?.count ?? 0) + 1, reason: worseRefusal(this.refused?.reason ?? null, outcome.code) };
+      }
     }
   }
 
@@ -801,7 +807,8 @@ export class PapicUploader {
       // A shot KEPT for a refusal (the window, put-away) or waiting for its own
       // camera is never aged out — "kept on this phone" means kept.
       if (s.hold === 'kept' || s.hold === 'context' || s.keptReason || s.adopted) continue;
-      if (nowMs - s.queuedAtMs > SHOT_TTL_MS) void this.drop(s, 'expired', null);
+      // Only the original left: the photo itself reached the event, so say just that the original was not sent.
+      if (nowMs - s.queuedAtMs > SHOT_TTL_MS) void this.drop(s, currentPhase(s) === 'full' ? ORIGINAL_EXPIRED : 'expired', null);
     }
   }
 
@@ -821,7 +828,7 @@ export class PapicUploader {
       const shot = this.shots.get(job.shotId);
       const phase = shot ? currentPhase(shot) : null;
       if (!shot || !phase) continue;
-      if (this.noStageLanes.has(shot.lane)) {
+      if (this.noStageLanes.has(shot.lane) || this.noNativeShots.has(shot.id) || this.nativeOff) {
         out.push({ job, keys: [jobKey(job)] });
         continue;
       }
@@ -853,19 +860,25 @@ export class PapicUploader {
     if (missing.length === 0) return;
     const bytes = missing.reduce((n, t) => n + (shot.tiers[t]?.size ?? 0), 0);
     // iOS answers by itself once `hold` ends (sent · failed · still pending), so no waiter is left behind on its
-    // side. `budget` is only the page's give-up for a bridge that never answers at all.
+    // side. The budgets are only the page's give-up for a bridge that never answers at all. A send also copies the
+    // bytes across the bridge first, so its budget grows with their size (review 2: a large original's copy no longer
+    // outlives a fixed budget and loops re-staging).
     const hold = phase === 'full' ? FULL_PHASE_HOLD_MS : putTimeoutMs(bytes);
-    const budget = hold + PHASE_HANDOFF_EXTRA_MS;
+    const askBudget = hold + PHASE_HANDOFF_EXTRA_MS;
+    const sendBudget = putTimeoutMs(bytes) + hold + PHASE_HANDOFF_EXTRA_MS;
     const gaveUp = 'gave_up' as const;
+    // A sender that throws instead of answering: the phone refused, never the network.
+    const refusedBy = (e: unknown): PhaseResult => ({ sent: false, refused: e instanceof Error ? e.message : 'bridge' });
 
     const before = await withinMs<PhaseResult | null | typeof gaveUp>(
-      sender.handedOver(shot.id, phase, hold),
-      budget,
+      sender.handedOver(shot.id, phase, hold).catch(refusedBy),
+      askBudget,
       gaveUp,
       this.deps,
     );
     if (before === gaveUp) return this.netFail(shot, 'put_timeout');
-    if (before && isPhasePending(before)) return this.stillWithIos(shot, phase, before);
+    if (before && isPhaseRefused(before)) return this.sendItself(shot, missing, before.refused);
+    if (before && isPhasePending(before)) return this.stillWithIos(shot, phase);
     if (before && before.sent) return this.markPhaseUploaded(shot, missing);
 
     const pieces: Array<{ tier: CaptureTier; blob: Blob }> = [];
@@ -890,11 +903,7 @@ export class PapicUploader {
     if (notUnderstood) this.noStageLanes.add(shot.lane);
     if (verdict.verdict === 'retry' || notUnderstood) {
       // Not staged, and not a refusal of the shot: this phase goes up the web's way, piece by piece, this time.
-      for (const tier of missing) {
-        await this.runPut(shot, tier);
-        if (!this.shots.has(shot.id) || shot.nextAttemptAtMs > this.deps.now() || shot.hold) return;
-      }
-      return;
+      return this.putTheWebWay(shot, missing);
     }
     if (verdict.verdict !== 'ok') return this.applyVerdict(shot, verdict, answer);
     if (answer.body?.already === true) return this.markPhaseUploaded(shot, missing);
@@ -923,28 +932,48 @@ export class PapicUploader {
           contentType: shot.tiers[p.tier]!.contentType.split(';')[0]!,
           body: p.blob,
         })),
-      }),
-      budget,
+      }).catch(refusedBy),
+      sendBudget,
       gaveUp,
       this.deps,
     );
-    // Still sending (iOS carries on) or the bridge failed: the next try asks iOS first.
+    // Still sending (iOS carries on) or the bridge never answered: the next try asks iOS first.
     if (result === gaveUp) return this.netFail(shot, 'put_timeout');
-    if (isPhasePending(result)) return this.stillWithIos(shot, phase, result);
+    if (isPhaseRefused(result)) return this.sendItself(shot, sending.map((p) => p.tier), result.refused);
+    if (isPhasePending(result)) return this.stillWithIos(shot, phase);
     if (result.sent) return this.markPhaseUploaded(shot, sending.map((p) => p.tier));
     if (result.status === null) return this.netFail(shot, 'put_network');
     return this.retry(shot, `put_${result.status}`);
   }
 
   /**
-   * iOS still has this phase after the hold. The ORIGINAL is iOS's to finish: waiting for Wi-Fi, or on its way — that
-   * is neither a failure nor an attempt, the chip never says offline for it, and the page only asks again later. A
+   * 📵 THE PHONE REFUSED THE HAND-OFF (review 2 of PR 3): no space, a chunk or job it would not take, a bridge error.
+   * That is never a network failure, and the shot must not wait on it for a week: this shot sends the web's way for
+   * the rest of this visit, starting with this phase now. Out of space, no shot is handed over this visit.
+   */
+  private async sendItself(shot: QueuedShot, tiers: readonly CaptureTier[], word: string): Promise<void> {
+    this.noNativeShots.add(shot.id);
+    if (word === 'no_space') this.nativeOff = true;
+    return this.putTheWebWay(shot, tiers.filter((t) => !shot.tiers[t]!.uploaded));
+  }
+
+  /** This phase's pieces up the web's way (sign + PUT), one by one, until one of them stops the shot. */
+  private async putTheWebWay(shot: QueuedShot, tiers: readonly CaptureTier[]): Promise<void> {
+    for (const tier of tiers) {
+      await this.runPut(shot, tier);
+      if (!this.shots.has(shot.id) || shot.nextAttemptAtMs > this.deps.now() || shot.hold) return;
+    }
+  }
+
+  /**
+   * iOS still has this phase after the hold. The ORIGINAL is iOS's to finish: on its way, or waiting for any connection
+   * to come back — that is neither a failure nor an attempt, the chip never says offline for it, and the page only asks again later. A
    * record or display phase still sending after its whole PUT budget is slow like any PUT: a network failure, as on
    * the web path (the next try asks iOS first, so it is never staged twice).
    */
-  private async stillWithIos(shot: QueuedShot, phase: CapturePhase, r: PhasePending): Promise<void> {
-    if (phase !== 'full' && r.pending === 'sending') return this.netFail(shot, 'put_timeout');
-    shot.nextAttemptAtMs = this.deps.now() + (r.pending === 'waiting_wifi' ? WIFI_RECHECK_MS : HANDED_RECHECK_MS);
+  private async stillWithIos(shot: QueuedShot, phase: CapturePhase): Promise<void> {
+    if (phase !== 'full') return this.netFail(shot, 'put_timeout');
+    shot.nextAttemptAtMs = this.deps.now() + HANDED_RECHECK_MS;
     await this.persist(shot);
   }
 
@@ -1150,7 +1179,7 @@ export class PapicUploader {
   private async drop(shot: QueuedShot, code: string, body: Record<string, unknown> | null): Promise<void> {
     if (!this.shots.has(shot.id)) return;
     this.shots.delete(shot.id);
-    this.refused = { count: (this.refused?.count ?? 0) + 1, reason: code };
+    this.refused = { count: (this.refused?.count ?? 0) + 1, reason: worseRefusal(this.refused?.reason ?? null, code) };
     this.deps.outcomes?.note(shot.id, { kind: 'refused', code });
     for (const p of ALL_PIECES) this.memBlobs.delete(`${shot.id}:${p}`);
     await this.deps.store.deleteShot(shot, ALL_PIECES).catch(() => {});

@@ -11,6 +11,7 @@ import * as store from './store';
 import { attachBody, callLane, recordBody, signBody } from './lanes';
 import { papicTransport } from './transport';
 import { installNativeBackgroundSend } from './native-send';
+import { hasBackgroundSend } from './background-send-ua';
 import { faceVectorsFrom, makeClipWebCopy, makePhotoPieces, makePoster } from './prepare';
 import { newClientCaptureId } from '../papic-client-capture-id';
 
@@ -19,8 +20,12 @@ const CHANNEL = 'setnayan-papic-uploader';
 
 type ConnectionLike = { type?: string; saveData?: boolean };
 
-/** An original goes on Wi-Fi, or when the browser will not say (iOS Safari). */
+/**
+ * An original goes on Wi-Fi, or when the browser will not say (iOS Safari). In the iPhone app that sends in the
+ * background it goes on ANY connection, mobile data too (owner, 9 Dec 2026: "Mobile data too, right away").
+ */
 function fullAllowed(): boolean {
+  if (hasBackgroundSend(navigator.userAgent)) return true;
   const c = (navigator as Navigator & { connection?: ConnectionLike }).connection;
   if (!c) return true;
   if (c.saveData) return false;

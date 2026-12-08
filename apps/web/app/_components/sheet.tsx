@@ -345,6 +345,13 @@ export type SheetProps = {
    * carries the way out (Esc, the backdrop and the phone's Back still close). Default none: every caller renders as before.
    */
   head?: ReactNode;
+  /**
+   * 🪪 THE TITLE IS THE PAGE'S NAME (owner 8 Dec 2026, a page opened on top: *"we want it to be simple but still
+   * ergonomically correct"*; look rule `look-rule-panel-header-2026-12-08.md`): the `title` row is drawn as ONE 48 px
+   * row — the name in the title size, said once, and the one ✕ in its 44 px press — instead of the eyebrow over the
+   * body. Needs `title`. Default false: every other caller renders as before.
+   */
+  named?: boolean;
   /** 👍 A row pinned BELOW the scrolling body — the thumb dock (Prints: Design ▾ · QR ▾). Default none. */
   foot?: ReactNode;
   children: ReactNode;
@@ -363,6 +370,7 @@ export function Sheet({
   full = false,
   page = false,
   head,
+  named = false,
   foot,
   children,
 }: SheetProps) {
@@ -531,6 +539,21 @@ export function Sheet({
               {pinned.name}
             </p>
             {pinned.more ?? null}
+          </header>
+        ) : title && named ? (
+          <header data-sheet-named="" className="flex min-h-12 shrink-0 items-center gap-2 pl-4 pr-1">
+            <h2 id={labelledById} className="min-w-0 flex-1 truncate text-sn-xl font-bold leading-tight text-ink">
+              {title}
+            </h2>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              data-sheet-close=""
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/55 hover:bg-ink/5 hover:text-ink"
+            >
+              <X aria-hidden className="h-4 w-4" strokeWidth={2} />
+            </button>
           </header>
         ) : title ? (
           <header className={`flex items-center justify-between gap-3 py-3 ${back ? 'pl-2 pr-5' : 'px-5'}`}>

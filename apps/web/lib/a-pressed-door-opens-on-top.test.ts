@@ -36,22 +36,19 @@ test('stopped before every handler, opened after every handler, and only when no
   assert.match(hook, /document\.addEventListener\('click', capture, true\);\s*document\.addEventListener\('click', bubble\);/);
   assert.match(hook, /if \(!raw \|\| e\.defaultPrevented\) return;/, 'a press another capture listener already stopped is taken');
   assert.match(hook, /e\.preventDefault\(\);\s*e\.preventDefault = \(\) => \{\s*mine\.claimed = true;\s*\};/);
-  assert.match(hook, /if \(!p \|\| p\.claimed\) return;\s*lastOpened = p\.href;\s*pressedScroll = \{ href: p\.href, y: window\.scrollY \};\s*router\.push\(p\.href, \{ scroll: false \}\);/);
+  assert.match(hook, /if \(!p \|\| p\.claimed\) return;\s*lastOpened = p\.href;\s*notePress\(window\.scrollY, performance\.now\(\), locked\(\)\);\s*router\.push\(p\.href, \{ scroll: false \}\);/);
   const link = readFileSync(join(web, 'node_modules/next/dist/client/app-dir/link.js'), 'utf8');
   assert.match(link, /onClick\(e\);[\s\S]{0,400}if \(e\.defaultPrevented\) \{\s*return;\s*\}\s*linkClicked\(/, "Next's <Link> no longer skips a prevented click: the doors would load the page AND open the panel");
   // The Prints row's door claims its first press for its note.
   assert.match(src('app/dashboard/[eventId]/launch/_components/studio-prints-six.tsx'), /e\.preventDefault\(\);\s*setOpen\(true\);/);
 });
 
-test('the tab under a panel keeps its place: noted at the press, put back before the lock saves it', () => {
-  const hook = src('app/_components/panels/use-panel-doors.ts');
-  assert.match(hook, /lastOpened = p\.href;\s*pressedScroll = \{ href: p\.href, y: window\.scrollY \};\s*router\.push\(p\.href, \{ scroll: false \}\);/);
+test('the tab under a panel keeps its place: held by lib/a-panel-keeps-the-tabs-place.test.ts', () => {
+  // The place is noted at the press's pointer-down and taken by the frame by recency, never by the address
+  // (`lib/panel-place.ts`, owner 8 Dec "fix the scroll fault"); the lock is handed it once it is on.
   const frame = src('app/_components/panels/panel-frame.tsx');
   assert.match(frame, /useKeepsTheTabsPlace\(\);/);
-  assert.match(frame, /const y = scrollAtPress\(window\.location\.pathname \+ window\.location\.search\);[\s\S]{0,260}put\(\);\s*queueMicrotask\(put\);/);
-  // The lock saves the place it sees; a tab that is shorter for a moment clamps it — the lock is handed the true place.
-  assert.match(frame, /if \(html\.dataset\.overlayLocked !== undefined\) \{\s*holdPlaceAt\(y\);/);
-  assert.match(frame, /watch\.disconnect\(\);\s*holdPlaceAt\(y\);/);
+  assert.match(frame, /watch\.observe\(html, \{ attributes: true, attributeFilter: \['data-overlay-locked'\] \}\);/);
   const lock = src('lib/overlay-lock.ts');
   assert.match(lock, /export function holdPlaceAt\(y: number\): void \{\s*if \(!saved \|\| typeof document === 'undefined'\) return;\s*saved\.scrollY = y;\s*document\.body\.style\.top = `-\$\{y\}px`;/);
 });

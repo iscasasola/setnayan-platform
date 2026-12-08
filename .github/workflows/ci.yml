@@ -832,11 +832,13 @@ jobs:
         continue-on-error: true
         run: node --test scripts/migration-doctor.test.mjs
 
+      # + deploy-prod deploys exactly the commit it migrated, never main's tip
+      # (8 Dec 2026, f4ec586 served with its migration unapplied).
       - name: Unit-test the deploy drift doctor classifier
         id: req_mig_drift
         if: ${{ !cancelled() }}
         continue-on-error: true
-        run: node --test scripts/deploy-drift-doctor.test.mjs
+        run: node --test scripts/deploy-drift-doctor.test.mjs scripts/deploy-prod-pins-sha.test.mjs
 
       # The FEATURE REGISTER (spec corpus, FEATURE_REGISTER.md) is kept true by
       # scripts/feature-register-check.mjs: every route, catalogue SKU key and

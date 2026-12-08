@@ -29,9 +29,9 @@
  * supplier in AS the guest (DECISION_LOG 2026-09-25, the `/[slug]/redeem` trap).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Nfc, ScanLine } from 'lucide-react';
+import { Camera, Nfc, RotateCw, ScanLine } from 'lucide-react';
 import type { QueuedSupplierScan, SupplierScanNote } from '@/lib/offline/supplier-scan-queue';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { Explain } from '@/app/_components/explain';
@@ -53,8 +53,8 @@ import {
   type ScanNumberRow,
 } from '@/lib/supplier-scan';
 import { ShotPanel } from './shot-panel';
-import { NumbersList, YourNumbers } from './your-numbers';
-import { SupplierScanCamera } from './supplier-scan-camera';
+import { NumbersList, YourNumbers, useScanNumbers } from './your-numbers';
+import { COUNT_FAILED_ONE, COUNT_FAILED_SESSION, SupplierScanCamera } from './supplier-scan-camera';
 import { NeedsALook, QueueLine, ScannerAboutWords, queueState, useScanWords, type QueueState } from './scan-lines';
 import type { EventScanService, ScanTally } from '@/lib/supplier-scan.server';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
@@ -96,6 +96,8 @@ export function SupplierClaimScanner({
 }) {
   const [coverageId, setCoverageId] = useState<number>(services[0]!.coverageId);
   const service = services.find((s) => s.coverageId === coverageId) ?? services[0]!;
+  // 🎟 Your numbers, held once: the page's list and the camera's sheet draw the same rows, so a Ready in one shows in the other.
+  const numbers = useScanNumbers(eventId, service.coverageId, labNumbers);
   // Each service keeps its own count on this screen; a scan moves it at once (a save never resets the screen).
   const [tallies, setTallies] = useState<Record<number, Tally>>(() =>
     Object.fromEntries(
@@ -113,8 +115,16 @@ export function SupplierClaimScanner({
     setTallies((all) => ({ ...all, ...Object.fromEntries(services.filter((s) => s.tally).map((s) => [s.coverageId, s.tally])) }));
   }, [services]);
   const tally = tallies[service.coverageId] ?? null;
+  // 🔁 The count could not be read (`tally` null): the page and the camera both say so, with Try again — the page's own
+  // read once more (the fresh answer's counts are taken above). Never drawn as an empty camera.
+  const [countRetrying, startCountRetry] = useTransition();
   const [answer, setAnswer] = useState<ScanAnswer | null>(initialAnswer);
   const router = useRouter();
+  const retryCount = () =>
+    startCountRetry(() => {
+      // one-render: keep (retry) — a person's Try again after the count's read failed; no server action ran before it.
+      router.refresh();
+    });
   const [busy, setBusy] = useState(lab?.checking ?? false);
   // 📷 The camera is up (Start scanning) until Done or Back — it stays up with no camera access, to say so and Try again.
   const [camOpen, setCamOpen] = useState(lab?.open ?? false);
@@ -274,7 +284,13 @@ export function SupplierClaimScanner({
     [eventId, service.coverageId, service.mode, keep, queued.length, sendQueued],
   );
 
-  const { scanning, cameraError, videoRef, start, stop } = useLiveQrScan((raw) => send(raw, 'qr'), { repeatAfterMs: 2500 });
+  const { scanning, cameraError, videoRef, start, stop, forget } = useLiveQrScan((raw) => send(raw, 'qr'), { repeatAfterMs: 2500 });
+  // A new service on screen: forget the last code seen, so a guest's QR still in frame is read again — for the new
+  // service — on the next frame (review of PR #8869: the switch was silent until the code left view for 2.5 s). It runs
+  // after the switch is drawn, when the camera already answers with the new service's `send`; the camera stays open.
+  useEffect(() => {
+    forget();
+  }, [service.coverageId, forget]);
 
   const reader = useNfcTagReader((urls) => {
     const hit = guestTokenFromTag(urls, parseGuestQrPayload);
@@ -381,6 +397,12 @@ export function SupplierClaimScanner({
           {tally ? tallyWords(service.mode, tally) : 'Count couldn’t load'}
         </p>
       </div>
+      {tally ? null : (
+        <div role="alert" className="flex flex-wrap items-center gap-2" data-supplier-scan-count-failed="page">
+          <p className="min-w-0 flex-1 text-sm text-warn-700">{isSessionMode(service.mode) ? COUNT_FAILED_SESSION : COUNT_FAILED_ONE}</p>
+          <ActionButton tone="neutral" icon={RotateCw} label="Try again" disabled={countRetrying} onClick={retryCount} data-supplier-scan-count-retry="" />
+        </div>
+      )}
 
       {/* The ONE result line (frame C′) — a tag read on the page answers here; in the camera the chip says it. */}
       {camOpen ? null : (
@@ -453,7 +475,7 @@ export function SupplierClaimScanner({
       </div>
 
       {/* "Your numbers" — tap one to open it; an ordered number offers Ready (frames D · F). */}
-      <YourNumbers key={service.coverageId} labRows={labNumbers} eventId={eventId} coverageId={service.coverageId} onReady={readyMoved} />
+      <YourNumbers key={service.coverageId} eventId={eventId} coverageId={service.coverageId} numbers={numbers} onReady={readyMoved} />
 
       {/* QR vs NFC, said by the screen itself — only what works on THIS phone, the device table behind the ⓘ. */}
       {camOpen ? null : (
@@ -481,6 +503,8 @@ export function SupplierClaimScanner({
           words={busy ? null : words}
           checking={busy}
           tally={tally ? tallyWords(service.mode, tally) : null}
+          onCountRetry={retryCount}
+          countRetrying={countRetrying}
           place={place}
           listening={nfc.listening}
           onTag={() => {
@@ -495,7 +519,7 @@ export function SupplierClaimScanner({
           queue={<QueueLine state={queue} cam />}
           notes={notes}
           onNoteOk={(id) => void dismissNote(id)}
-          numbers={() => <NumbersList key={service.coverageId} labRows={labNumbers} eventId={eventId} coverageId={service.coverageId} onReady={readyMoved} />}
+          numbers={() => <NumbersList key={service.coverageId} eventId={eventId} coverageId={service.coverageId} numbers={numbers} onReady={readyMoved} />}
           session={look === 'one' ? null : shot(look)}
           onDone={done}
         />

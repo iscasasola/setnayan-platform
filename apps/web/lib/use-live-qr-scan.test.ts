@@ -11,10 +11,14 @@
  * open and close with a fake camera: `onLive` is the hook's `setScanning(true)`, `onFailed` its error line.
  *
  * SABOTAGE, seen red before this shipped (PR comment): `openCamera` without the generation re-check → tests 1–3 red.
+ *
+ * Tests 6–7 (second review of PR #8869): switching service with the camera open must read the guest still in frame
+ * again, for the new service, at once. `forgetLastCode` is what the hook's `forget()` runs; `answerCode` is its frame
+ * check. SABOTAGE, seen red: `forgetLastCode` emptied to a no-op → test 6 red.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeCamera, openCamera } from './use-live-qr-scan';
+import { answerCode, closeCamera, forgetLastCode, openCamera } from './use-live-qr-scan';
 
 type FakeTrack = { stopped: boolean; stop(): void };
 type FakeStream = { tracks: FakeTrack[]; getTracks(): FakeTrack[] };
@@ -131,4 +135,33 @@ test('5 · The plain path still works: the camera answers, scanning is on; a ref
   });
   assert.equal(r.state.scanning, false);
   assert.equal(r.state.failed, true, 'a refused camera must say "No camera access"');
+});
+
+const lastSeen = () => ({ code: { current: '' }, at: { current: 0 } });
+
+test('6 · forget(): the code still in view is answered on the very next frame — the service switch reads the guest again', () => {
+  const last = lastSeen();
+  const QR = 'S89G-GUEST000001';
+  assert.equal(answerCode(last, QR, 1_000, 2_500), true, 'a new code in view is not answered');
+  // Held in view: answered once, not again on every frame.
+  assert.equal(answerCode(last, QR, 1_100, 2_500), false, 'a code held in view is answered on every frame');
+  assert.equal(answerCode(last, QR, 1_200, 2_500), false);
+  // The supplier switches service with the guest still in frame: the next frame answers it, no 2.5 s pause.
+  forgetLastCode(last);
+  assert.equal(answerCode(last, QR, 1_300, 2_500), true, 'after forget() the code in view is still held as answered — the switch is silent');
+  assert.equal(answerCode(last, QR, 1_400, 2_500), false, 'after forget() the code is answered on every frame');
+});
+
+test('7 · the frame check is unchanged: once per different code, again only after it was out of view', () => {
+  const last = lastSeen();
+  assert.equal(answerCode(last, null, 0, 2_500), false, 'an empty frame was answered');
+  assert.equal(answerCode(last, 'A', 0, 2_500), true);
+  assert.equal(answerCode(last, 'A', 2_000, 2_500), false);
+  assert.equal(answerCode(last, 'A', 4_000, 2_500), false, 'a code held in view keeps refreshing its time');
+  assert.equal(answerCode(last, 'A', 7_000, 2_500), true, 'a code back after a pause is not answered again');
+  assert.equal(answerCode(last, 'B', 7_010, 2_500), true, 'a different code is not answered');
+  // No repeatAfterMs (the guest door, Find a seat): once per different code, never the same again.
+  const once = lastSeen();
+  assert.equal(answerCode(once, 'A', 0, null), true);
+  assert.equal(answerCode(once, 'A', 60_000, null), false, 'without repeatAfterMs the same code was answered again');
 });

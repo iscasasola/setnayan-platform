@@ -60,6 +60,36 @@ export async function openCamera<S extends TrackHolder>({
   }
 }
 
+type LastCode = { code: { current: string }; at: { current: number } };
+
+/**
+ * Should this frame's code be answered? Once per DIFFERENT code in view; with `repeatAfterMs`, the SAME code again once
+ * it has been out of view that long ("out of mind" = not SEEN for `repeatAfterMs`: a code held in view keeps refreshing
+ * its time, so it is answered once, and again only when it comes back after a pause). Updates what was last seen.
+ * 🔒 use-live-qr-scan.test.ts
+ */
+export function answerCode(last: LastCode, raw: string | null, now: number, repeatAfterMs: number | null): boolean {
+  if (!raw) return false;
+  const again = repeatAfterMs !== null && raw === last.code.current && now - last.at.current > repeatAfterMs;
+  if (raw !== last.code.current || again) {
+    last.code.current = raw;
+    last.at.current = now;
+    return true;
+  }
+  last.at.current = now;
+  return false;
+}
+
+/**
+ * Forget the last code seen, so the code in view now is answered on the next frame. The supplier scanner calls it when
+ * its service changes with the camera open (review of PR #8869): the guest still in frame is read again, for the
+ * service now on screen, instead of being held as "already answered" for the old one. The camera itself is untouched.
+ */
+export function forgetLastCode(last: LastCode): void {
+  last.code.current = '';
+  last.at.current = 0;
+}
+
 /**
  * 📷 ONE LIVE QR SCAN — the camera half every "scan a code" button shares.
  *
@@ -80,6 +110,9 @@ export async function openCamera<S extends TrackHolder>({
  * `repeatAfterMs` (the supplier claim scanner, 2026-11-04): a desk that keeps the camera open across a queue of
  * guests must answer the SAME code again once it has been out of mind for a moment — a guest who comes back is told
  * "Already claimed", not met with silence. Absent = once per different code, as before.
+ *
+ * `forget()` drops the last code seen (`forgetLastCode`) without touching the camera — the code in view is answered on
+ * the next frame.
  */
 export function useLiveQrScan(
   onCode: (raw: string) => void | Promise<void>,
@@ -111,10 +144,12 @@ export function useLiveQrScan(
 
   useEffect(() => stop, [stop]);
 
+  const forget = useCallback(() => forgetLastCode({ code: lastRef, at: lastAtRef }), []);
+
   const start = useCallback(async () => {
     stop();
     setCameraError(null);
-    lastRef.current = '';
+    forgetLastCode({ code: lastRef, at: lastAtRef });
     // Stream first — the <video> does not exist until `scanning` is true.
     await openCamera({
       refs: { stream: streamRef, generation: generationRef },
@@ -154,16 +189,7 @@ export function useLiveQrScan(
       if (cancelled) return;
       try {
         const raw = await detect(video);
-        // "Out of mind" = not SEEN for `repeatAfterMs`: a code held in view keeps refreshing its time, so it is answered
-        // once, and again only when it comes back after a pause.
-        const again = repeatAfterMs !== null && raw === lastRef.current && Date.now() - lastAtRef.current > repeatAfterMs;
-        if (raw && (raw !== lastRef.current || again)) {
-          lastRef.current = raw;
-          lastAtRef.current = Date.now();
-          await onCodeRef.current(raw);
-        } else if (raw && raw === lastRef.current) {
-          lastAtRef.current = Date.now();
-        }
+        if (raw && answerCode({ code: lastRef, at: lastAtRef }, raw, Date.now(), repeatAfterMs)) await onCodeRef.current(raw);
       } catch {
         // A single bad frame is not a failure — keep scanning.
       }
@@ -177,5 +203,5 @@ export function useLiveQrScan(
     };
   }, [scanning, repeatAfterMs]);
 
-  return { scanning, cameraError, videoRef, start, stop };
+  return { scanning, cameraError, videoRef, start, stop, forget };
 }

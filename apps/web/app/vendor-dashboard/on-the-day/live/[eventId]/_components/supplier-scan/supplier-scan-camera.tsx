@@ -16,11 +16,15 @@
  *
  * Group session keeps its 7 Dec station (the shot under the picture, Done at the thumb); Roaming its 7 Dec camera (the
  * number and the one button over the picture, a quiet Finish). No typed code and no buzz: "no extras".
+ *
+ * 🔁 THE COUNT COULD NOT BE READ (review of PR #8869): said, with Try again — never an empty camera. One guest: in the
+ * row above Done (scans still go through). Group session · Roaming: where New shot would be, saying why it is not there.
  * 🔒 the-scanner-is-the-camera.test.ts
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Camera, CameraOff, Check, ChevronDown, Info, ListOrdered, Nfc, ScanLine, X } from 'lucide-react';
+import { AlertTriangle, Camera, CameraOff, Check, ChevronDown, Info, ListOrdered, Nfc, RotateCw, ScanLine, X } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { CameraPageLock } from '@/app/papic/_components/camera-page-lock';
 import { ScanWindow } from '@/app/papic/guest/_components/tag-scanner-overlay';
 import { Sheet } from '@/app/_components/sheet';
@@ -39,6 +43,10 @@ import { NeedsALook, ScannerAboutWords } from './scan-lines';
 /** The caption under the window when there is nothing else to say (one of the drawing's two new lines). */
 export const SCAN_CAPTION = 'Point at the QR on a guest’s invitation or pass';
 
+/** The count could not be read — the words, on the page and in the camera (one guest · a shot). */
+export const COUNT_FAILED_ONE = 'The count couldn’t load. Scans still go through.';
+export const COUNT_FAILED_SESSION = 'The count couldn’t load, so New shot can’t start yet.';
+
 export type CameraLook = 'one' | 'group' | 'roaming';
 
 export function SupplierScanCamera({
@@ -54,6 +62,8 @@ export function SupplierScanCamera({
   words,
   checking,
   tally,
+  onCountRetry,
+  countRetrying,
   place,
   listening,
   onTag,
@@ -80,8 +90,12 @@ export function SupplierScanCamera({
   words: ScanWords | null;
   /** A scan is with Setnayan. */
   checking: boolean;
-  /** The count (`tallyWords`), or null when it could not be read. */
+  /** The count (`tallyWords`), or null when it could not be read — then said, with Try again. */
   tally: string | null;
+  /** Try again for the count — the page's own read once more. */
+  onCountRetry: () => void;
+  /** That read is on its way (Try again waits for it). */
+  countRetrying: boolean;
   place: NfcPlace;
   listening: boolean;
   onTag: () => void;
@@ -93,7 +107,7 @@ export function SupplierScanCamera({
   onNoteOk: (itemId: string) => void;
   /** The Your numbers list (`NumbersList`), drawn when its sheet opens. */
   numbers: () => ReactNode;
-  /** Group session / Roaming: the shot (`ShotPanel` in its camera look). */
+  /** Group session / Roaming: the shot (`ShotPanel` in its camera look); null when the count could not be read. */
   session: ReactNode;
   onDone: () => void;
 }) {
@@ -149,6 +163,27 @@ export function SupplierScanCamera({
     </p>
   ) : null;
   const caption = nfcFailure ?? words?.line ?? (look === 'one' ? SCAN_CAPTION : null);
+
+  // 🔁 No count: one guest says so above Done; Group session and Roaming say it where New shot would be.
+  const countFailed =
+    tally !== null ? null : look === 'one' ? (
+      <div role="alert" className="pc-cfail" data-supplier-scan-count-failed="one">
+        <p className="pc-qline" data-tone="warn">
+          <AlertTriangle aria-hidden strokeWidth={2} />
+          {COUNT_FAILED_ONE}
+        </p>
+        <button type="button" className="pc-glassbtn" onClick={onCountRetry} disabled={countRetrying} data-supplier-scan-count-retry="">
+          <RotateCw aria-hidden strokeWidth={2} />
+          Try again
+        </button>
+      </div>
+    ) : (
+      <div role="alert" className={look === 'roaming' ? 'pc-over' : 'pc-panel bg-page text-ink'} data-supplier-scan-count-failed={look}>
+        <p className={look === 'roaming' ? 'text-sn-md font-medium' : 'pb-3 text-sm text-warn-700'}>{COUNT_FAILED_SESSION}</p>
+        <ActionButton tone="brand" main icon={RotateCw} label="Try again" disabled={countRetrying} onClick={onCountRetry} data-supplier-scan-count-retry="" />
+      </div>
+    );
+  const shotOrWhy = look === 'one' ? null : (session ?? countFailed);
 
   const one = services.length < 2;
   const pillFace = (
@@ -254,14 +289,17 @@ export function SupplierScanCamera({
             </ScanWindow>
           </>
         )}
-        {look === 'roaming' ? session : null}
+        {look === 'roaming' ? shotOrWhy : null}
       </div>
 
       {look === 'group' ? (
-        session
+        shotOrWhy
       ) : look === 'one' ? (
         <div className="pc-low pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))]" data-camera-controls="">
-          <div className="pc-qrow">{queue}</div>
+          <div className="pc-qrow">
+            {queue}
+            {countFailed}
+          </div>
           <div className="pc-shrow">
             <button
               type="button"

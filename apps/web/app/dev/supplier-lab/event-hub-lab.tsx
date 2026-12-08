@@ -56,7 +56,8 @@ const RUN = {
 /**
  * 🎟 `&scan=` on the Scanner view — the supplier claim scanner on lab numbers (prototype
  * `supplier_scan_2026-10-03_fable.html` frames B · C′): `on` a photo booth in Once, 41 claimed of 118 · `two` a second
- * service (the service dropdown) · `fresh` no scans yet · `unread` the list could not be read. `&answer=` opens on a
+ * service (the service dropdown) · `fresh` no scans yet · `unread` the list could not be read · `no-count` /
+ * `group-no-count` the count could not be read. `&answer=` opens on a
  * result line: claimed · already · souvenir-desk · not · nosignal · name (a host-approved coordinator's view).
  */
 const SCAN_SERVICES: Record<string, EventScanService[] | 'unreadable'> = {
@@ -74,6 +75,9 @@ const SCAN_SERVICES: Record<string, EventScanService[] | 'unreadable'> = {
   unlimited: [{ coverageId: 4, label: 'Photo booth', mode: 'unlimited', tally: { claimed: 96, total: 118, lastNumber: 214, souvenir: false, ordered: 0, ready: 0, served: 214, unique: 96, sessions: 0, open: null } }],
   // Group session (slice 3): shot #0107 open with 3 guests; 41 shots so far.
   group: [{ coverageId: 5, label: 'Photo booth', mode: 'group_session', tally: { claimed: 88, total: 118, lastNumber: 107, souvenir: false, ordered: 9, ready: 6, served: 0, unique: 103, sessions: 41, open: { number: 107, guests: 3 } } }],
+  // The count could not be read (`tally` null) — said with Try again, on the page and in the camera.
+  'no-count': [{ coverageId: 2, label: 'Souvenir / Giveaways', mode: 'once', tally: null }],
+  'group-no-count': [{ coverageId: 5, label: 'Photo booth', mode: 'group_session', tally: null }],
   'group-idle': [{ coverageId: 5, label: 'Photo booth', mode: 'group_session', tally: { claimed: 88, total: 118, lastNumber: 106, souvenir: false, ordered: 6, ready: 6, served: 0, unique: 100, sessions: 40, open: null } }],
   // Roaming (slice 4): shot #0231 open with 2 guests.
   roaming: [{ coverageId: 6, label: 'Photo & video', mode: 'roaming', tally: { claimed: 57, total: 118, lastNumber: 231, souvenir: false, ordered: 4, ready: 8, served: 0, unique: 70, sessions: 64, open: { number: 231, guests: 2 } } }],

@@ -10,6 +10,47 @@ import { numberState, numberStateWords, scanNumberLabel, type ScanNumberRow } fr
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { Sk } from '@/components/skeletons';
 
+type Rows = ScanNumberRow[] | null | 'loading';
+
+/**
+ * 🎟 THE NUMBERS, HELD ONCE FOR THE SCANNER — what the page's "Your numbers" and the camera's Your numbers sheet both
+ * draw (review of PR #8869: a Ready tapped in the camera's sheet left the page's open list saying "Ordered" when the
+ * camera closed). Each list still reads when it is drawn (the ONE `numbers` read); a Ready moves the rows here, so the
+ * other list shows it at once — no second read. Rows belong to one service: a switch shows the shimmer until its read.
+ * `rows`: the rows · 'loading' · null when the read failed (never drawn as "No numbers yet").
+ */
+export type ScanNumbers = {
+  rows: Rows;
+  load: () => Promise<void>;
+  /** A Ready landed: move these rows in place (nothing is read again). */
+  update: (move: (rows: ScanNumberRow[]) => ScanNumberRow[]) => void;
+  /** The dev lab's list — drawn as given, never read. */
+  lab: boolean;
+};
+
+export function useScanNumbers(eventId: string, coverageId: number, labRows: ScanNumberRow[] | null = null): ScanNumbers {
+  const [held, setHeld] = useState<{ coverageId: number; rows: Rows }>({ coverageId, rows: labRows ?? 'loading' });
+  const rows: Rows = held.coverageId === coverageId ? held.rows : 'loading';
+  const load = useCallback(async () => {
+    setHeld({ coverageId, rows: 'loading' });
+    let read: Rows;
+    try {
+      const reply = await supplierScan({ op: 'numbers', eventId, coverageId });
+      read = reply.op === 'numbers' ? reply.result : null;
+    } catch {
+      read = null;
+    }
+    // A read for a service no longer on screen lands nowhere.
+    setHeld((h) => (h.coverageId === coverageId ? { coverageId, rows: read } : h));
+  }, [eventId, coverageId]);
+  const update = useCallback(
+    (move: (rows: ScanNumberRow[]) => ScanNumberRow[]) =>
+      setHeld((h) => (h.coverageId === coverageId && Array.isArray(h.rows) ? { coverageId, rows: move(h.rows) } : h)),
+    [coverageId],
+  );
+  return { rows, load, update, lab: labRows !== null };
+}
+
 /**
  * 🎟 YOUR NUMBERS — the supplier's own list, newest first (approved prototype `supplier_scan_2026-10-03_fable.html`,
  * frames D and F): "#0042 · 1 guest · 7:41 PM · Ordered". Counts only — no guest id or name crosses.
@@ -22,17 +63,17 @@ import { Sk } from '@/components/skeletons';
 export function YourNumbers({
   eventId,
   coverageId,
+  numbers,
   onReady,
-  labRows = null,
 }: {
-  /** The dev lab's list, drawn open (its frames only — `/dev/supplier-lab?s=event-hub&view=scanner&numbers=1`). */
-  labRows?: ScanNumberRow[] | null;
   eventId: string;
   coverageId: number;
+  /** The scanner's one `useScanNumbers` — the camera's sheet draws the same rows. The dev lab's list is drawn open. */
+  numbers: ScanNumbers;
   /** Tells the scanner's count that `told` guests moved from Ordered to Ready. */
   onReady: (told: number) => void;
 }) {
-  const [shown, setShown] = useState(labRows !== null);
+  const [shown, setShown] = useState(numbers.lab);
   // Opening the list glides its head up when it runs past the bottom — the app-wide reveal-on-open (owner 2026-11-04).
   const listHead = useRef<HTMLButtonElement>(null);
   const intendList = useRevealOnOpen(shown, () => ({ head: listHead.current }));
@@ -57,7 +98,7 @@ export function YourNumbers({
           <ChevronRight aria-hidden className="h-4 w-4 flex-none text-sn-accent" strokeWidth={2} />
         )}
       </button>
-      {shown ? <NumbersList eventId={eventId} coverageId={coverageId} onReady={onReady} labRows={labRows} /> : null}
+      {shown ? <NumbersList eventId={eventId} coverageId={coverageId} numbers={numbers} onReady={onReady} /> : null}
     </section>
   );
 }
@@ -65,37 +106,28 @@ export function YourNumbers({
 /**
  * The list itself — read when it is drawn. ONE list for both places it opens: under the page's "Your numbers" row
  * (above), and in the scanner camera's Your numbers sheet (`supplier-scan-camera.tsx`, drawing
- * `supplier_scan_camera_2026-12-07_fable.html` frames `numbers` · `numbers-offline`).
+ * `supplier_scan_camera_2026-12-07_fable.html` frames `numbers` · `numbers-offline`). Both draw the scanner's one
+ * `useScanNumbers`, so a Ready in either shows in the other.
  */
 export function NumbersList({
   eventId,
   coverageId,
+  numbers,
   onReady,
-  labRows = null,
 }: {
-  labRows?: ScanNumberRow[] | null;
   eventId: string;
   coverageId: number;
+  numbers: ScanNumbers;
   onReady: (told: number) => void;
 }) {
-  const [rows, setRows] = useState<ScanNumberRow[] | null | 'loading'>(labRows ?? 'loading');
-  const [open, setOpen] = useState<number | null>(labRows?.find((r) => r.ordered > 0 && !r.open)?.number ?? null);
+  const { rows, load, update, lab } = numbers;
+  const [open, setOpen] = useState<number | null>(() => (lab && Array.isArray(rows) ? (rows.find((r) => r.ordered > 0 && !r.open)?.number ?? null) : null));
   const [line, setLine] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const load = useCallback(async () => {
-    setRows('loading');
-    try {
-      const reply = await supplierScan({ op: 'numbers', eventId, coverageId });
-      setRows(reply.op === 'numbers' ? reply.result : null);
-    } catch {
-      setRows(null);
-    }
-  }, [eventId, coverageId]);
-
   useEffect(() => {
-    if (labRows === null) void load();
-  }, [load, labRows]);
+    if (!lab) void load();
+  }, [load, lab]);
 
   const ready = (r: ScanNumberRow) => {
     setLine(null);
@@ -107,11 +139,7 @@ export function NumbersList({
           return;
         }
         const told = reply.result.told;
-        setRows((rs) =>
-          Array.isArray(rs)
-            ? rs.map((x) => (x.number === r.number ? { ...x, ready: x.ready + x.ordered, ordered: 0, readyAt: new Date().toISOString() } : x))
-            : rs,
-        );
+        update((rs) => rs.map((x) => (x.number === r.number ? { ...x, ready: x.ready + x.ordered, ordered: 0, readyAt: new Date().toISOString() } : x)));
         onReady(told);
         setLine(told > 0 ? `${scanNumberLabel(r.number)} is ready — ${told === 1 ? 'the guest was' : `${formatCount(told)} guests were`} told on the guests’ page.` : 'Nothing was waiting on that number.');
       } catch {

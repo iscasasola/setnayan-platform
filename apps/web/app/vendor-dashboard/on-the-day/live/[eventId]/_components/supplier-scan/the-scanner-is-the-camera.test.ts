@@ -21,6 +21,11 @@
  * SABOTAGE, each seen red before this shipped (PR body):
  *   a  the camera root without `fixed inset-0`                    → "the scanner is not a full-screen stage"
  *   b  the no-camera block without Try again                       → "no Try again with no camera"
+ *
+ * SECOND REVIEW OF PR #8869 (8 Dec), each seen red once and then restored:
+ *   c  the camera's count-failed block removed (`countFailed` null)  → test 12 "a failed count read looks like an empty camera"
+ *   d  the scanner's `forget()` effect removed                        → test 13 "switching service with the camera open is silent"
+ *   e  NumbersList back on rows of its own (`useState(...'loading')`) → test 14 "the page’s list keeps its own rows"
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,6 +78,8 @@ async function camera(over: Record<string, unknown> = {}) {
       words: null,
       checking: false,
       tally: 'Claimed 96 of 118',
+      onCountRetry: () => undefined,
+      countRetrying: false,
       place: 'reads',
       listening: false,
       onTag: () => undefined,
@@ -269,4 +276,58 @@ test('11 · the full-screen camera is a modal dialog: focus moves onto it, Tab s
   assert.match(CAMERA, /useModalA11y\(\{ open: host !== null, onClose: close, containerRef: stageRef, lockScroll: false \}\)/, 'Escape does not close the camera the way Done does');
   assert.match(CAMERA, /<section\s+ref=\{stageRef\}/, 'the dialog hook is not on the stage');
   assert.doesNotMatch(CAMERA, /addEventListener\('keydown'/, 'a hand-rolled key handler crept in');
+});
+
+test('12 · a failed count read is said in the camera, with Try again — never an empty camera; a shot says why New shot is not there', async () => {
+  const { COUNT_FAILED_ONE, COUNT_FAILED_SESSION } = await import('./supplier-scan-camera');
+  // One guest: the warn line and Try again, in the row above Done — and no count drawn as if it were one.
+  const one = await camera({ tally: null });
+  assert.match(one, /<div class="pc-qrow"><div role="alert" class="pc-cfail" data-supplier-scan-count-failed="one">/, 'a failed count read looks like an empty camera (one guest)');
+  assert.ok(one.includes(COUNT_FAILED_ONE), 'the camera does not say the count couldn’t load');
+  assert.match(one, /data-supplier-scan-count-retry="">[\s\S]*?Try again<\/button>/, 'no Try again for the count in the camera');
+  assert.doesNotMatch(one, /data-supplier-scan-count=""/, 'a failed count is drawn as a count');
+  const fine = await camera();
+  assert.doesNotMatch(fine, /data-supplier-scan-count-failed/, 'a count that loaded is said to have failed');
+  // Group session and Roaming: no count → no shot (`shot()` is null) → the camera says why, where New shot would be.
+  for (const look of ['group', 'roaming'] as const) {
+    const html = await camera({ look, mode: look === 'group' ? 'group_session' : 'roaming', tally: null, session: null });
+    assert.match(html, new RegExp(`role="alert" class="${look === 'roaming' ? 'pc-over' : 'pc-panel bg-page text-ink'}" data-supplier-scan-count-failed="${look}"`), `${look}: only ✕/Finish with no word on why there is no New shot`);
+    assert.ok(html.includes(COUNT_FAILED_SESSION), `${look}: the camera does not say why New shot is missing`);
+    assert.match(html, /data-supplier-scan-count-retry=""/, `${look}: no Try again`);
+    const ok = await camera({ look, mode: look === 'group' ? 'group_session' : 'roaming', session: React.createElement('div', { 'data-shot': '' }) });
+    assert.doesNotMatch(ok, /data-supplier-scan-count-failed/, `${look}: the shot is replaced while the count loaded`);
+  }
+  // Try again is the page's own read once more (a kept, marked refresh) — the same button on the page and in the camera.
+  assert.match(SCANNER, /onCountRetry=\{retryCount\}/, 'the camera’s Try again does nothing');
+  assert.match(SCANNER, /startCountRetry\(\(\) => \{\s*router\.refresh\(\);/, 'Try again does not read the count again');
+  assert.match(SCANNER, /data-supplier-scan-count-failed="page"[\s\S]{0,400}onClick=\{retryCount\}/, 'the page has no Try again for the count');
+});
+
+test('13 · switching service with the camera open reads the guest still in frame again, for the new service, at once', () => {
+  // The hook's own `forget()` (its frame check is held in use-live-qr-scan.test.ts 6–7), run after each switch is drawn.
+  assert.match(SCANNER, /const \{[^}]*\bforget\b[^}]*\} = useLiveQrScan\(/, 'the scanner does not take the hook’s forget()');
+  assert.match(SCANNER, /useEffect\(\(\) => \{\s*forget\(\);\s*\}, \[service\.coverageId, forget\]\);/, 'switching service with the camera open is silent (the last code is still held)');
+  // The camera stays open on a switch (the generation fix is untouched: no stop() with the camera up).
+  assert.match(SCANNER, /if \(!camOpen\) stop\(\);/, 'a switch in the camera closes the camera');
+});
+
+test('14 · Your numbers is held once: a Ready in the camera’s sheet shows on the page’s list when the camera closes', async () => {
+  // Both lists draw the scanner's one store — the page's list is not a second read with rows of its own.
+  assert.match(SCANNER, /const numbers = useScanNumbers\(eventId, service\.coverageId, labNumbers\);/);
+  assert.match(SCANNER, /<YourNumbers [^>]*numbers=\{numbers\}/, 'the page’s list does not draw the shared rows');
+  assert.match(SCANNER, /numbers=\{\(\) => <NumbersList [^>]*numbers=\{numbers\}/, 'the camera’s list does not draw the shared rows');
+  const NUMBERS = read(`${DIR}/your-numbers.tsx`);
+  assert.match(NUMBERS, /update\(\(rs\) => rs\.map\(/, 'a Ready no longer moves the shared rows');
+  // Rendered: the list draws what the store holds — a row the camera marked Ready reads "Ready · waiting" on the page.
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { NumbersList } = await import('./your-numbers');
+  const row = { number: 42, guests: 1, ordered: 0, ready: 1, received: 0, firstAt: '2026-12-18T19:41:00+08:00', readyAt: '2026-12-18T19:50:00+08:00', receivedAt: null, prints: null, open: false };
+  const html = renderToStaticMarkup(
+    React.createElement(NumbersList, { eventId: 'e', coverageId: 2, onReady: () => undefined, numbers: { rows: [row], load: async () => undefined, update: () => undefined, lab: false } } as never),
+  );
+  assert.match(html, /data-your-number-row="42" data-state="ready"[\s\S]*?Ready · waiting/, 'the page’s list keeps its own rows — a Ready in the camera does not reach it');
+  // A failed read stays a failure, never "No numbers yet".
+  const failed = renderToStaticMarkup(React.createElement(NumbersList, { eventId: 'e', coverageId: 2, onReady: () => undefined, numbers: { rows: null, load: async () => undefined, update: () => undefined, lab: false } } as never));
+  assert.match(failed, /role="alert"[\s\S]*couldn’t load your numbers/);
+  assert.doesNotMatch(failed, /No numbers yet/);
 });

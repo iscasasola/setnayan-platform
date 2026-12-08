@@ -624,7 +624,11 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 .pc-sup .pc-glassbtn:active { transform: scale(0.96); }
 /* under the viewfinder: the queue line (the row the camera keeps for PHOTO · SNIPPET; empty when there is nothing to say) */
 .pc-sup .pc-low { padding-top: 0; }
-.pc-sup .pc-qrow { height: 44px; display: flex; align-items: center; justify-content: center; }
+.pc-sup .pc-qrow { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+/* the count could not be read (one guest): the warn line and Try again, in the row above Done */
+.pc-sup .pc-cfail { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+.pc-sup .pc-cfail .pc-qline { text-wrap: balance; }
+.pc-sup .pc-glassbtn:disabled { opacity: 0.5; }
 .pc-sup .pc-qline { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--pc-cream); }
 .pc-sup .pc-qline svg { width: 16px; height: 16px; flex: none; }
 .pc-sup .pc-qline[data-tone='warn'] { color: rgb(var(--color-cam-warn)); }

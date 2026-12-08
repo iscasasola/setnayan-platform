@@ -143,7 +143,7 @@ const layers = [
   fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierFull, thumb: false }), `<b>Pick a supplier</b>Search on top, booked first. A supplier already at another booth says so and moves here.`),
   fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierEmpty, thumb: false }), `<b>None booked</b>Empty says why and gives one door. It never looks like a failure.`),
   fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierFail, thumb: false }), `<b>The read failed</b>A failure says so and offers Try again. It never shows an empty list.`),
-  fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierNoMatch, thumb: false }), `<b>Nothing matches</b>The search offers a custom booth with the typed words as its name (question 3).`),
+  fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierNoMatch, thumb: false }), `<b>Nothing matches</b>The search offers a custom booth with the typed words as its name (decided by the owner, 9 Dec).`),
   fig(phone({ step: 'people', cx: 5.2, cy: 6.6, ppm: 34, sel: 't24', ctx: { seat: 10 }, noMenu: true, layer: guestSheet, thumb: false }), `<b>Pick a guest</b>The same picker shape: search, not seated first, then people seated elsewhere.`),
 ].join('');
 
@@ -248,7 +248,7 @@ ${planDefs}
 <input class="sw-in" type="radio" name="v" id="v-notes">
 <div class="wrap">
 <header class="pagehead">
-  <div class="kicker">Drawing for review · 8 Dec 2026 · nothing here is saved · no product code</div>
+  <div class="kicker">Drawing · approved as revised, 9 Dec 2026 · nothing here is saved · no product code</div>
   <h1>Seat plan · one small menu on what you tap</h1>
   <p>Cale-Ice’s own room, to scale: Quezon Ballroom 42.93 × 14.70 m, the stage, the round raised dance floor, two serpentine tables, booths 1 to 21, the foyer and the tunnel. The people are samples. This extends the approved drawings of 2 Dec (three steps) and 5 Dec (venue parts); the shell, the steps and every piece on the plan are theirs.</p>
   <blockquote class="quote">“study the seat plan and make it easier to control and navigate the elements in the room, seats. maybe a small menu when tapped and instead of choosing all the available vendors, maybe a button that says pick a vendor. so the buttons will be minimal when an element is selected.” <span>Owner, 8 Dec 2026. Earlier that day: “it is also so hard to pick an item. and sometimes a popup covers the rest of the screen making me unable to move parts.”</span></blockquote>

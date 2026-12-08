@@ -1,6 +1,6 @@
 # Seat plan · one small menu on what you tap
 
-**Drawing for the owner's approval. No product code in this PR.** Fable drew it; Opus builds it after the owner's yes.
+**Approved as revised on 9 Dec 2026. All six questions are answered (§ 5). No product code in this PR.** Fable drew it; Opus builds it, started by the controller once the seat-plan fixes in flight have landed.
 
 - **Open:** `index.html` in this folder. Three views in one page: **Proposed · Now · Notes and questions**.
   The still pictures need no script. The "Try it" block at the top is a working prototype (tap, drag, pinch, Find) and is the only part that runs a script.
@@ -42,7 +42,7 @@ Earlier rulings this touches. None is silently reversed.
 
 - **17 Jul, Context Dock, part 1**: deleted a pop-up anchored to the table because it sat on the table. This menu sits outside the piece's outline and leaves during a drag. The dock's other rules stand: one home for the picked piece's controls.
 - **1 Nov, "SEATS 2D IS THE ROOM, LIST IS THE PEOPLE"** (DECISION_LOG): a name on the 2D plan does nothing. Code: `if (roomOnly) return;` in both chair handlers. The owner's ruling 2 keeps this in Room and Tables and opens chairs in People.
-- **24 Nov, house rule K3**: every layer on top dims and locks the page. Question 1 asks that the small menu count as selection chrome, like a toast.
+- **24 Nov, house rule K3**: every layer on top dims and locks the page. Decision 1 (§ 5): the small menu counts as selection chrome, like a toast, and draws no dim.
 - **5 Dec venue parts** (bottom bar) and **6 Dec part bar**: same controls, new home.
 - **House rule "tools at the thumb"**: changed for this editor by the owner's ruling 1.
 
@@ -203,45 +203,48 @@ One button on the booth's menu. It opens the picker: a search box, **Booked** fi
 - **Changed:** the tools row moves from the bottom to the top block (owner's ruling 1); controls follow the step (owner's ruling 2); part 1 of the 17 Jul Context Dock ruling (an anchored menu returns, outside the piece's outline); the 5 Dec bottom bar (same controls, in the menu; the corner dots show only while Size is open); the 1 Nov ruling holds in Room and Tables, and chairs answer in People.
 - **Kept:** the three steps; first touch takes the edit; Fit and zoom; the start card; the turn dot; drag to move; Undo on every change; the left rail on a computer; routes, anchors, actions and the Ugat map.
 
-## 5 · Questions for the owner
+## 5 · The six questions, answered (9 Dec 2026)
 
-Six. Function questions only. Each has my pick.
+All six are decided. The drawing is approved as revised. Nothing here is still open.
 
-1. **May the small menu leave the plan live behind it, with no dim?** Pick: **yes.** A dim would stop the drag, which is the complaint. Whatever the menu opens still dims and locks.
-2. **Should a table's people open over the plan, instead of leaving for the list?** Pick: **yes.** The tap picks the table and brings it close; its People button lists that table's people over the plan.
-3. **May a custom booth's name print in place of SETNAYAN?** Today every booth with no Setnayan supplier prints SETNAYAN; all 21 of Cale-Ice's supplier spots do. Pick: **yes.** The name shows on the plan and the prints, opens no card and links to no one.
-4. **Who is listed in "Pick a supplier"?** Pick: **booked only, then the two stations.** A supplier you have not booked has no place on the floor yet.
-5. **A mini map, shown only while part of the room is off screen?** It is the one thing besides the small menu that sits on the floor. Pick: **yes.** If the floor must stay bare, it becomes a button in the top row.
-6. **Should Find follow the step?** Room parts in Room, tables in Tables, guests in People, with the next nearest kind after. Pick: **yes.**
+| # | Question | Decided | By |
+|---|---|---|---|
+| 1 | May the small menu leave the plan live behind it, with no dim? | **Yes.** No dim behind the small menu. Whatever the menu opens still dims and locks. | Controller, 9 Dec |
+| 2 | Should a table's people open over the plan, instead of leaving for the list? | **Yes.** The tap picks the table and brings it close; its People button lists that table's people over the plan. | Controller, 9 Dec |
+| 3 | May a custom booth's name print in place of SETNAYAN? | **Yes.** A custom booth prints its own name on the plan and the prints. It opens no card and links to no one. | **Owner, 9 Dec** |
+| 4 | Who is listed in "Pick a supplier"? | **Booked only, then the two stations** (Front desk, Custom booth). | **Owner, 9 Dec** |
+| 5 | A mini map? | **Yes**, only while part of the room is off screen. | Controller, 9 Dec |
+| 6 | Should Find follow the step? | **Yes.** Room parts in Room, tables in Tables, guests in People, with the next nearest kind after. | Controller, 9 Dec |
 
-Question 3 needs no new storage: the custom booth already keeps its own label.
+Decision 3 needs no new storage: the custom booth already keeps its own label.
 
-## 6 · For the builder (Opus), after the owner's yes
+## 6 · For the builder (Opus)
 
 Improve in place. One PR.
 
-1. **Wait for the open work in the same file:** PR 8911 and PR 8916 (label words) and the cloud builder's fixes (parts snapping back, the tunnel's drag and snap to a door, press sizes, the sheet that blocks the plan). Rebase nothing; start from `origin/main` after they land.
-2. **Decision rows first** (corpus `DECISION_LOG.md`): the tools row on top in the seat-plan editor (owner, 8 Dec); controls scoped to the step (owner, 8 Dec); the booth panel replaced by one button; the K3 exemption for the small menu, if question 1 is yes; the change to Context Dock part 1.
+1. **Wait for the open work in the same file:** the booth-cap save fix, the tunnel builder and the Pick-a-supplier quick fix, plus PR 8911 and PR 8916 (label words) and the cloud builder's fixes (parts snapping back, press sizes, the sheet that blocks the plan). All touch `seating-editor.tsx`. The controller starts this build after they land. Rebase nothing; start from `origin/main` after they land.
+2. **Decision rows first** (corpus `DECISION_LOG.md`): the tools row on top in the seat-plan editor (owner, 8 Dec); controls scoped to the step (owner, 8 Dec); the booth panel replaced by one button; the K3 exemption for the small menu (decision 1); a custom booth prints its own name (owner, 9 Dec); "Pick a supplier" lists booked suppliers then the two stations (owner, 9 Dec); the change to Context Dock part 1.
 3. **The tools row is the same `ThumbRow`, moved.** Render it inside the top block, for the couple's Seats and the venue supplier's Spaces alike, since they share the editor. Do not make a second row.
 4. **The menu is `ContextDock`'s new face, not a second dock.** Keep one home for the picked piece's controls. `tableBar` and `partBar` supply the same handlers; their bars go. Keep `data-seat-table-bar` and `data-seat-part-bar` on the new menu so the guards and tests that anchor on them still hold.
 5. **Step scope:** one table in `lib/` maps step × kind to actions (the table in section 3). The menu reads it; no per-kind `if` in the component.
 6. **Placement:** from the picked piece's screen box; above, else below; a chair's menu on the outer side of its table; clamp 8 px. Transform and opacity only. Tokens: Quick 200, Release 280, Settle. Reduced motion: no fade, no glide.
 7. **Strips:** Seats, Size, Slide, Width, Height reuse today's steppers inside the menu row.
 8. **Lists:** More becomes the house `Sheet` at half on a phone (today it is a tall list). On a computer the same `Sheet` docks right. Choices inside it use `PickMenu`.
-9. **Pick a supplier:** `BoothPickerPanel` becomes the picker's body: search, booked first, then `STATION_BOOTHS`. Booked comes from `BOOKED_EVENT_VENDOR_STATUSES` (`lib/vendor-funnel.ts`), never a second list. The pick still goes through `setBoothType`.
-10. **Picking:** one hit test for the floor (step's pieces first, smallest first, cycle on the same spot, 22 px near miss). Give a table its whole drawn disc as the press, not the hub only (`tablePress`, `onHubPointerDown`, `onTapDown`). This overlaps the cloud builder's press-size fix: read what landed first.
-11. **People:** lift `if (roomOnly) return;` in the chair handlers for the People step only. The table's People button opens `SeatPeoplePanel` in a `Sheet` over the plan instead of changing `seat=list` (question 2). Move onto a taken chair is one swap in a single save, never two writes that can half-fail; reuse the seat-assignment action in `actions.ts`, do not add a second one. Headcount stays with `lib/guests.ts`.
-12. **Find:** extend `goToFound` to return a list, ordered by step.
-13. **Mini map:** one small SVG of the pieces already in memory. No new read.
-14. **The rail footer:** give the list its own scroll area and put the footer under it, so it never lies on a row.
-15. **Honest states:** a refused move goes through `sayRefused` with "Nearest spot"; a failed save keeps the piece, marks it, and offers Try again. Copy `lib/guests-read-is-honest.test.ts` for the guard.
-16. **Proof:** 375 light and dark, and desktop, beside this drawing; every cell of the step table tapped once; the venue supplier's Spaces walked too.
+9. **The booth's printed name:** where an unlinked booth prints SETNAYAN today, a custom booth prints its own label (decision 3). Find every place that prints it, the plan and the A3 export alike; no new column.
+10. **Pick a supplier:** `BoothPickerPanel` becomes the picker's body: search, booked first, then `STATION_BOOTHS`. Booked comes from `BOOKED_EVENT_VENDOR_STATUSES` (`lib/vendor-funnel.ts`), never a second list. The pick still goes through `setBoothType`.
+11. **Picking:** one hit test for the floor (step's pieces first, smallest first, cycle on the same spot, 22 px near miss). Give a table its whole drawn disc as the press, not the hub only (`tablePress`, `onHubPointerDown`, `onTapDown`). This overlaps the cloud builder's press-size fix: read what landed first.
+12. **People:** lift `if (roomOnly) return;` in the chair handlers for the People step only. The table's People button opens `SeatPeoplePanel` in a `Sheet` over the plan instead of changing `seat=list` (decision 2). Move onto a taken chair is one swap in a single save, never two writes that can half-fail; reuse the seat-assignment action in `actions.ts`, do not add a second one. Headcount stays with `lib/guests.ts`.
+13. **Find:** extend `goToFound` to return a list, ordered by step.
+14. **Mini map:** one small SVG of the pieces already in memory. No new read.
+15. **The rail footer:** give the list its own scroll area and put the footer under it, so it never lies on a row.
+16. **Honest states:** a refused move goes through `sayRefused` with "Nearest spot"; a failed save keeps the piece, marks it, and offers Try again. Copy `lib/guests-read-is-honest.test.ts` for the guard.
+17. **Proof:** 375 light and dark, and desktop, beside this drawing; every cell of the step table tapped once; the venue supplier's Spaces walked too.
 
 No new read per screen, no new table. `revalidatePath` stays as today's saves have it.
 
 ## 7 · Follow-ups seen on the walk (not part of this drawing)
 
-1. The left rail's footer lies on a table's row at about 1000 px wide (the owner's screenshot). Step 14 above fixes it; it can also ship alone, sooner.
+1. The left rail's footer lies on a table's row at about 1000 px wide (the owner's screenshot). Step 15 above fixes it; it can also ship alone, sooner.
 2. The standing table's note wraps one word a line, which makes its card 355 px tall.
 3. With the Foyer picked, the bar and the thumb row jump up onto the hall.
 4. The names card is clipped 12 px at the left edge.

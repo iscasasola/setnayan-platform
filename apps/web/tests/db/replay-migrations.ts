@@ -7,7 +7,7 @@
  *
  * What is shimmed (ONLY what the Supabase runtime normally provides):
  *   • roles anon / authenticated / service_role
- *   • schema auth: a stub auth.users + auth.uid()/auth.role()/auth.jwt()
+ *   • schema auth: a stub auth.users + auth.mfa_factors + auth.uid()/auth.role()/auth.jwt()
  *     reading the same request.jwt.claim.* GUCs Supabase uses — tests
  *     impersonate a user via setAuthUid(db, uuid)
  *   • schema storage: stub buckets/objects (bucket seeds + storage policies
@@ -140,6 +140,18 @@ CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
 LANGUAGE sql STABLE AS $fn$
   SELECT COALESCE(NULLIF(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
 $fn$;
+-- A person's sign-in authenticators, as GoTrue keeps them. Prod's factor_type and
+-- status are enums (auth.factor_type / auth.factor_status); public.two_step_satisfied()
+-- compares them as text, so plain text columns here mean the same thing.
+CREATE TABLE IF NOT EXISTS auth.mfa_factors (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  friendly_name text,
+  factor_type text NOT NULL,
+  status text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS storage.buckets (
   id text PRIMARY KEY,

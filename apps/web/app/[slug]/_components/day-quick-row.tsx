@@ -30,7 +30,7 @@ export type DayQuickRowFacts = {
   /** The venue where things are happening now, or null. */
   venue: EventVenue | null;
   /** The E-Gifts page, or null when the couple takes none. */
-  giftHref: string | null;
+  eGiftsHref: string | null;
 };
 
 /** Which tiles the row draws, in order — pure, so the guard reads the decision. */
@@ -40,7 +40,7 @@ export function dayQuickRowTiles(f: Omit<DayQuickRowFacts, 'slug'>): Array<'seat
   else if (f.seatUnreadable) out.push('seat-failed');
   const v = f.venue;
   if (v && (venueSearchQuery(v) || (v.latitude != null && v.longitude != null))) out.push('directions');
-  if (f.giftHref) out.push('gifts');
+  if (f.eGiftsHref) out.push('gifts');
   return out;
 }
 
@@ -48,7 +48,7 @@ export function DayQuickRow(facts: DayQuickRowFacts) {
   const tiles = dayQuickRowTiles(facts);
   if (tiles.length === 0) return null;
   return (
-    <nav aria-label="My seat, directions and E-Gifts" data-day-quick-row="" className="flex gap-2">
+    <nav aria-label="My seat, directions and E-Gifts" data-day-quick-row="" className="grid auto-cols-fr grid-flow-col gap-2">
       {tiles.map((t) =>
         t === 'seat' ? (
           <Link key={t} href={routes.guest.findSeat(facts.slug)} data-day-row="seat" className={DAY_ROW_TILE}>
@@ -58,11 +58,11 @@ export function DayQuickRow(facts: DayQuickRowFacts) {
         ) : t === 'seat-failed' ? (
           <DaySeatRetry key={t} />
         ) : t === 'directions' && facts.venue ? (
-          <div key={t} data-day-row="directions" className="flex min-w-0 flex-1 [&>div]:flex [&>div]:flex-1">
+          <div key={t} data-day-row="directions" className="flex min-w-0 flex-1 basis-0 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-1">
             <DirectionsMenu venue={facts.venue} look="tile" />
           </div>
-        ) : t === 'gifts' && facts.giftHref ? (
-          <Link key={t} href={facts.giftHref} data-day-row="gifts" className={DAY_ROW_TILE}>
+        ) : t === 'gifts' && facts.eGiftsHref ? (
+          <Link key={t} href={facts.eGiftsHref} data-day-row="gifts" className={DAY_ROW_TILE}>
             <Gift aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.9} />
             <span className="truncate">E-Gifts</span>
           </Link>
@@ -94,7 +94,7 @@ export function DayLinkDoor({
     <Link
       href={href}
       data-day-door={door}
-      className="flex min-h-14 w-full items-center gap-3 border-b border-ink/12 py-3 text-left transition-transform duration-100 active:scale-[.99]"
+      className="flex min-h-14 w-full items-center gap-3 border-b border-ink/12 py-3 text-left transition-transform duration-sn-micro active:scale-[.99]"
     >
       <span aria-hidden className="shrink-0 text-ink">
         {icon}

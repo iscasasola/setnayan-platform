@@ -12,7 +12,9 @@ Owner-approved drawing (PR #8894, `build-sessions/event-hub-day-template-2026-12
 
 **Removed**: the "Live now" box, the second camera on Live, the guest's locked Camera slot (a camera that is off is not there), "You are invited" on the day (reads "Today"), Our love story on the day, the Details sub-line, Live's own Get directions button (the row has it), the Photo moments and Your photos scenes on Live.
 
-**Walk faults fixed**: F1 no "Watch the event live" without a stream (lands on the player) · F2 after the day, Film/Suppliers/Memories and "See the photos" only where the recap draws them for this reader · F3 empty Details · F4 the cover's "details ↓" opens Details · F6 a guest who said No is not promised a QR or an update · F8 no "check back soon" / "updates by itself" weeks after the day. F5 and F7 are not in this PR.
+**Walk faults fixed**: F1 no "Watch the event live" without a stream (lands on the player) · F2 after the day, Film/Suppliers/Memories and "See the photos" only where the recap draws them for this reader · F3 empty Details · F4 the cover's "details ↓" opens Details · F6 a guest who said No is not promised a QR or an update · F8 no "check back soon" / "updates by itself" weeks after the day. F9 checked and not a fault: the three controls it flagged carry their text ("Scan QR", "Lost QR? Login", "Home"); the walk read them while hidden. F5 and F7 are not in this PR.
+
+**The Maker follows the page**: Our love story is one rule (`SCENES_OFF_THE_DAY`, `lib/what-guests-see.ts`) read by the page, the Maker's list (no "Our story" tile on The Day) and "What guests see" (a dash on The Day: "On the day, guests see what is happening now."). The tabbed day draws no "Today's programme" press for a guest with no pass (it led to an anchor the day's tabs do not have). The page record `every-stage-is-todays-page.golden.json` moved on The Day's 6 cases (this build) and Post Event's 6 (F8's words).
 
 🔒 `app/[slug]/_components/the-day-template-holds.test.ts`.
 

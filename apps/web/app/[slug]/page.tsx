@@ -154,6 +154,7 @@ import {
   loadEntourage,
   loadHostPreviewDraft,
   loadEventRoleNames,
+  loadGuestMenu,
   guestLookFrom,
   type EventShellRow,
 } from './_lib/loaders';
@@ -1867,6 +1868,9 @@ async function invitationBody({
        calls — identifiers withheld from a reader the event does not recognise. SiteBody calls it only where the gift
        door would stand (`doorways.pabuya`) on a Welcome that carries E-Gifts. */
     giftPageReader: (e: GiftPageEvent) => loadGiftPage(admin, e),
+    /* 🍽 The day's menu reader (`loadGuestMenu`, the print menu off the event row). SiteBody calls it only for a guest
+       on The Day whose couple has not hidden the menu there. */
+    menuReader: (eventId: string) => loadGuestMenu(admin, eventId),
     proWatermarkHidden,
     setnayanMark,
     hubParts,
@@ -2628,8 +2632,8 @@ async function invitationBody({
           src={passRouteForEvent(PASS_CARD_ROUTE, event.event_id)}
           qrSrc={passRouteForEvent(GUEST_QR_ROUTE, event.event_id)}
           replyHref={me.inMe ? null : replyHref}
-          replyChangeable={repliesNow.state === 'open'}
           appleWallet={meAppleWallet}
+          replyChangeable={repliesNow.state === 'open'}
           keep={keepOnTicket ? keepNode : null}
           mark={passBlockMark}
         />

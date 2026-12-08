@@ -281,11 +281,7 @@ const MOUNTS = [
     file: ['app', 'papic', 'guest', 'page.tsx'],
   },
   {
-    surface: 'the inline camera on the public page (app/[slug]/_components/site-body.tsx)',
-    file: ['app', '[slug]', '_components', 'site-body.tsx'],
-  },
-  {
-    surface: 'the loader that feeds the inline camera (app/[slug]/_lib/loaders.ts)',
+    surface: 'the loader that feeds the hub\'s camera gate (app/[slug]/_lib/loaders.ts)',
     file: ['app', '[slug]', '_lib', 'loaders.ts'],
   },
 ] as const;
@@ -306,6 +302,14 @@ for (const mount of MOUNTS) {
     );
   });
 }
+
+// ✂ The public page draws no camera since the day template (owner-approved 8 Dec 2026, PLAN §6: the Camera page is
+// its one home). It still must not carry the pot's balance anywhere.
+test('the public page (app/[slug]/_components/site-body.tsx) mounts no camera and carries no balance', () => {
+  const s = src('app', '[slug]', '_components', 'site-body.tsx');
+  assert.equal(s.indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — add it back to MOUNTS (poolLow, never the balance)');
+  assert.deepEqual(s.match(/poolRemaining/g) ?? [], [], 'the public page references the pot\'s balance — PRIV-1');
+});
 
 // ═════════════════════════════════════════════════════════════════════════
 // 3 · THE PROPERTY — sealed and unsealed must be indistinguishable

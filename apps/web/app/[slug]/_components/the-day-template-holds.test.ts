@@ -78,9 +78,9 @@ test('2 · the moment comes from the program, and the course being served from t
 
 test('3 · My seat · Directions · E-Gifts: absent when not set, honest when the seat read failed', () => {
   const venue = { role: 'both', name: 'The Hall', address: '1 Road', latitude: 14.5, longitude: 121 } as never;
-  assert.deepEqual(dayQuickRowTiles({ table: '7', seatUnreadable: false, venue, giftHref: '/x/pabuya' }), ['seat', 'directions', 'gifts']);
-  assert.deepEqual(dayQuickRowTiles({ table: null, seatUnreadable: true, venue: null, giftHref: null }), ['seat-failed']);
-  assert.deepEqual(dayQuickRowTiles({ table: null, seatUnreadable: false, venue: null, giftHref: null }), []);
+  assert.deepEqual(dayQuickRowTiles({ table: '7', seatUnreadable: false, venue, eGiftsHref: '/x/pabuya' }), ['seat', 'directions', 'gifts']);
+  assert.deepEqual(dayQuickRowTiles({ table: null, seatUnreadable: true, venue: null, eGiftsHref: null }), ['seat-failed']);
+  assert.deepEqual(dayQuickRowTiles({ table: null, seatUnreadable: false, venue: null, eGiftsHref: null }), []);
 });
 
 test('4 · F1: no "Watch the event live" without a stream; with one it lands on the player', () => {
@@ -105,6 +105,14 @@ test('5 · "Today" on the day, and the cover’s link opens Details (F4)', () =>
   assert.equal(day?.eyebrow, DAY_EYEBROW);
   assert.equal(day?.hubHref, '?tab=home');
   assert.equal(dayCoverCard(null, '?tab=home'), null);
+  // …and no "Today's programme" press to the one-page `#site-details` the tabbed day does not have (found in this
+  // build's own render): on the day template Now · Next is the programme, right under that spot.
+  const dayOf = { slug: 'ana', rsvpStatus: 'attending', eventDate: '2026-10-10', today: '2026-10-10', hasPass: false, replyOpen: false } as const;
+  assert.equal(resolveArrivalAction({ ...dayOf, programmeHref: null }), null, 'a dead "Today’s programme" press on the day template');
+  assert.equal(resolveArrivalAction(dayOf)?.href, '/ana#site-details', 'the one-page hub keeps its programme press');
+  assert.equal(resolveArrivalAction({ ...dayOf, hasPass: true, programmeHref: null })?.kind, 'day-of', 'a ticket holder keeps Show my QR');
+  const BODY = stripComments(readFileSync(join(__dirname, 'site-body.tsx'), 'utf8'));
+  assert.match(BODY, /programmeHref: pageStage === 'event' && !isMakerCanvas \? null : undefined,/);
 });
 
 test('6 · a camera that is off is not there for a guest; the couple keeps theirs', () => {
@@ -159,7 +167,7 @@ test('9 · the real guest page on the day: the first screen in order, and every 
   // Source: the removed pieces are not mounted on the day.
   assert.doesNotMatch(body, /<DayOfBanner[^>]*kind="live"/, 'the "Live now" box is gone');
   assert.doesNotMatch(body, /<PapicGuestCapture\b/, 'no second camera on Live');
-  assert.match(body, /const storyOffHere = pageStage === 'event' \|\|/, 'Our love story leaves the day');
+  assert.match(body, /const storyOffHere = \(pageStage === 'event' && SCENES_OFF_THE_DAY\.includes\('our_love_story'\)\) \|\|/, 'Our love story leaves the day');
 
   let days = 0;
   let before = 0;

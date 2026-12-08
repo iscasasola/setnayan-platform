@@ -12,7 +12,7 @@
  *
  * Executed against the source (comments stripped):
  *   1. the page hands the guest identity NO `papicGuest` in the canvas;
- *   2. the hub mounts the camera only behind `papicGuest` — so (1) is enough.
+ *   2. the hub mounts no camera at all since the day template (8 Dec 2026).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,11 +32,8 @@ test('the canvas render hands the guest identity no Papic camera', () => {
   assert.doesNotMatch(call, /^\s*papicGuest,\s*$/m, 'a bare `papicGuest,` would draw the camera in the canvas');
 });
 
-test('the hub mounts the camera only behind papicGuest', () => {
-  const at = BODY.indexOf('<PapicGuestCapture');
-  assert.ok(at > 0, 'the hub no longer mounts the camera — update this guard');
-  // On a tabbed page (#6197) the mount sits inside its tab's `group('live', …)`;
-  // the gate is `papicGuest ? (` either way — and, since 2026-10-01, only on a stage whose bar has a Camera slot.
-  assert.match(BODY.slice(Math.max(0, at - 140), at), /\{(?:group\('[a-z]+', )?papicGuest(?: && STAGE_BAR\[pageStage\]\.slots\.includes\('camera'\))? \? \(\s*$/);
-  assert.equal(BODY.split('<PapicGuestCapture').length - 1, 1, 'a second mount would need its own canvas gate');
+test('the hub mounts no camera at all — so the canvas cannot ask for one', () => {
+  // ✂ Since the day template (owner-approved 8 Dec 2026, PLAN §6) the Camera page is the camera's one home and the
+  // hub draws no inline `PapicGuestCapture`. A mount coming back needs its own canvas gate (`papicGuest`, test 1).
+  assert.equal(BODY.indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — gate it on papicGuest and update this guard');
 });

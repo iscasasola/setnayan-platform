@@ -87,7 +87,7 @@ export function ArrivalActionRow({
         data-ticket-strip=""
         data-motion="arrive-action"
         data-pahina-first-screen=""
-        className="overflow-hidden rounded-2xl border border-ink/15 bg-cream text-left"
+        className="sn-frame overflow-hidden text-left"
       >
         <div className="flex flex-col gap-3 p-4">
           <div className="flex flex-col">

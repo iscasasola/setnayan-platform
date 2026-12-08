@@ -235,10 +235,11 @@ test('GuestPapicCamera is declared once and imported by the loader', () => {
   );
 });
 
-test('both mounts hand the camera the real answer', () => {
+test('the camera mount hands the camera the real answer (the hub draws none)', () => {
+  // ✂ the day template (owner-approved 8 Dec 2026, PLAN §6) took the hub's inline camera out — the Camera page is its one home.
+  assert.equal(code(web('app', '[slug]', '_components', 'site-body.tsx')).indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — it must pass capApplies and poolLow too');
   for (const [label, src] of [
     ['the standalone guest camera', code(web('app', 'papic', 'guest', 'page.tsx'))],
-    ['the Event Hub inline camera', code(web('app', '[slug]', '_components', 'site-body.tsx'))],
   ] as const) {
     assert.match(src, /capApplies=\{/, `${label} stopped passing capApplies`);
     assert.match(src, /poolLow=\{/, `${label} stopped passing poolLow`);

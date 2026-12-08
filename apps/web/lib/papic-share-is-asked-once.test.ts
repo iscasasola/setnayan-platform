@@ -51,13 +51,14 @@ test('6 · the write is the session guest, never the client', () => {
   assert.doesNotMatch(route, /body\.guest/);
 });
 
-test('2 · both camera mounts read the saved answer with their batched read', () => {
+test('2 · the camera mount reads the saved answer with its batched read (the hub draws none)', () => {
   const page = read('app/papic/guest/page.tsx');
   assert.match(page, /readGuestShareChoice\(admin, session\.guest_id\),\s*\]\);/);
   assert.match(page, /shareChoice=\{shareChoice\}/);
   const loaders = read('app/[slug]/_lib/loaders.ts');
   assert.match(loaders, /readGuestShareChoice\(admin, guest\.guest_id\),\s*\]\);/);
-  assert.match(read('app/[slug]/_components/site-body.tsx'), /shareChoice=\{papicGuest\.shareChoice\}/);
+  // ✂ the day template (owner-approved 8 Dec 2026, PLAN §6) took the hub's inline camera out — the Camera page is its one home.
+  assert.equal(read('app/[slug]/_components/site-body.tsx').indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — it must pass shareChoice too');
   // A failed read is never an answer.
   assert.match(read('lib/papic-share-choice.ts'), /if \(error\) \{[\s\S]{0,200}return 'unread';/);
 });

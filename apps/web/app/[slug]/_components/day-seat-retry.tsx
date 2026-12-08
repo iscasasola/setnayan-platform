@@ -19,7 +19,7 @@ export function DaySeatRetry() {
   return (
     <button type="button" onClick={retry} data-day-row="seat" data-seat-failed="" className={DAY_ROW_TILE}>
       <Armchair aria-hidden className="h-5 w-5 shrink-0 text-terracotta-700" strokeWidth={1.9} />
-      <span className="min-w-0 text-left text-sn-md leading-tight text-terracotta-700">
+      <span className="min-w-0 text-sn-sm leading-tight text-terracotta-700">
         Seat didn&rsquo;t load · tap to retry
       </span>
     </button>

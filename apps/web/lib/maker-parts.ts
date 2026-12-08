@@ -553,7 +553,9 @@ export function makerPartQuietRow(
  */
 /* 🖼 + the cover's photo (owner-approved 2026-10-16, "SIX NEW EFFECTS"): a picture with no colour, size or style cards of
    its own — it only moves. */
-export const MAKER_PARTS_NO_LOOK: readonly MakerPartKey[] = ['spotlight', 'beforeafter', 'song', 'next', 'wall', 'you', 'coverphoto', 'pegifts'];
+/* 🍽 + the day's menu (8 Dec 2026, the day template): the couple's print menu, drawn in the Event Hub's own type — no
+   look of its own to pick. */
+export const MAKER_PARTS_NO_LOOK: readonly MakerPartKey[] = ['spotlight', 'beforeafter', 'song', 'next', 'wall', 'you', 'coverphoto', 'pegifts', 'menu'];
 
 /**
  * 🚫 DOES A TOOL HAVE ANYTHING TO SET ON THIS PART? (owner rule: a failure never renders as success — a pill that

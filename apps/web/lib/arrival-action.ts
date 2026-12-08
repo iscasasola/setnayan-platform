@@ -95,6 +95,12 @@ export type ArrivalActionInput = {
    * "See the photos" — never a button to an anchor that is not on the page (walk fault F2, 8 Dec 2026).
    */
   photosHref?: string | null;
+  /**
+   * 🗓 Where "Today's programme" goes for a guest with no pass, on the day. `null`: nowhere — the tabbed day draws its
+   * programme as Now · Next right under this spot (the day template, 8 Dec 2026), and `#site-details` is not on that
+   * page (a dead press, found in the build's own render). Absent: the one-page `#site-details`, as before.
+   */
+  programmeHref?: string | null;
 };
 
 function isIsoDay(v: string | null | undefined): v is string {
@@ -171,9 +177,11 @@ function arrivalActionOf(input: ArrivalActionInput): ArrivalAction | null {
           note: null,
           kind: 'day-of',
         }
-      : {
+      : input.programmeHref === null
+        ? null
+        : {
           label: 'Today’s programme',
-          href: `/${input.slug}#${SITE_MENU_ANCHORS.details}`,
+          href: input.programmeHref ?? `/${input.slug}#${SITE_MENU_ANCHORS.details}`,
           note: null,
           kind: 'day-of',
         };

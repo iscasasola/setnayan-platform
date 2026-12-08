@@ -21,6 +21,7 @@ const SCENE_DASH: Partial<Record<string, string>> = {
   'countdown:event': 'The countdown ends on the day.',
   'countdown:editorial': 'The countdown ends on the day.',
   'what_to_bring:editorial': 'The day has passed.',
+  'our_love_story:event': 'On the day, guests see what is happening now.',
 };
 
 /**

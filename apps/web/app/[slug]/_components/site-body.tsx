@@ -10,7 +10,7 @@ import { actionOpensReply, resolveArrivalAction } from '@/lib/arrival-action';
 import { inviteReplyPath } from '@/lib/invite-arrival';
 import { PASS_CARD_ROUTE } from '@/lib/pass-card';
 import { ArrivalActionRow } from './arrival-action';
-import { DayDetailsEmpty, DayDetailsHeading } from './day-details-heading';
+import { DayDetailsHeading } from './day-details-heading';
 import { routes } from '@/lib/routes';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { DayLinkDoor } from './day-quick-row';
@@ -34,7 +34,8 @@ import { guestFullName, plusOneSeats, type RsvpStatus } from '@/lib/guests';
 import { guestAttireOf, guestNamePartsOf } from '@/lib/attire-rows';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { countGalleryFrames } from '@/lib/papic-gallery';
-import { loadEventNameStyle, loadEventRoleNames, loadGuestMenu } from '../_lib/loaders';
+import { loadEventNameStyle, loadEventRoleNames } from '../_lib/loaders';
+import type { MenuMoment } from '@/lib/print-pieces';
 import { DayNowNext } from './day-now-next';
 import { DayQuickRow } from './day-quick-row';
 import { MenuDoor, SongDoor } from './day-doors';
@@ -144,7 +145,7 @@ import { venueNowMs } from '@/lib/schedule';
 import { dayVenuesNow } from '@/lib/day-venue-now';
 import { widgetByType, widgetShouldRender } from '@/lib/invitation-widgets';
 import { welcomePartsOnTheDay } from '@/lib/invitation-welcome';
-import { hiddenOnStage, partOnStage, partsHiddenOn, stageChoiceOr } from '@/lib/what-guests-see';
+import { SCENES_OFF_THE_DAY, hiddenOnStage, partOnStage, partsHiddenOn, stageChoiceOr } from '@/lib/what-guests-see';
 import { PUBLIC_WIDGET_ALLOWLIST } from '@/lib/public-widget-allowlist';
 
 /* The dayOfPhase → NavPhase mapping moved into `_lib/site-nav.ts` as
@@ -517,6 +518,9 @@ type SiteBodyProps = {
    *  reader's invitation and sign-in, as `/pabuya` does). Called only where Welcome draws E-Gifts. Absent → the
    *  E-Gifts door, as before (a caller with no request — the test fixtures — draws the door). */
   giftPageReader?: ((event: GiftPageEvent) => Promise<GiftPageContent>) | null;
+  /** 🍽 The day's menu reader (`loadGuestMenu`), handed in by the page like `giftPageReader`. Called only for a guest
+   *  on The Day whose couple has not hidden the menu there. Absent → no menu section (the test fixtures hand their own). */
+  menuReader?: ((eventId: string) => Promise<MenuMoment[] | 'failed'>) | null;
   /** Paid COUPLE_WEBSITE_PRO perk — drop the "Powered by Setnayan" footer
    *  watermark when the event owns the active upgrade. Resolved once at the
    *  top-level page (eventCoupleWebsiteProActive). */
@@ -692,6 +696,7 @@ export async function SiteBody({
   broadcastPlanned = false,
   doorwayFacts = null,
   giftPageReader = null,
+  menuReader = null,
   proWatermarkHidden,
   setnayanMark = null,
   hubParts,
@@ -1265,11 +1270,12 @@ export async function SiteBody({
   // its Event Bar (`STAGE_BAR`) names the header and filters the tab bar.
   const pageStage = pageStageFor({ phasesEnabled, lifecyclePhase, dayOfPhase });
   /* 🍽 THE MENU ON THE DAY (the day template, owner-approved 8 Dec 2026 — PR #8894 PLAN §5.2): a guest's day reads what
-     the couple wrote for print, from the event row this render already holds (`loadGuestMenu`, no new round trip).
+     the couple wrote for print, through the page's reader (`menuReader` → `loadGuestMenu`, off the event row the render
+     already holds).
      Hidden by the couple for The Day (`partsOff`, the Maker's Menu part) → not read at all. */
   const guestMenu =
-    identity.kind === 'guest' && pageStage === 'event' && !isMakerCanvas && !partsHiddenOn(widgets, 'event', phasesEnabled).has('menu')
-      ? await loadGuestMenu(createAdminClient(), event.event_id)
+    menuReader && identity.kind === 'guest' && pageStage === 'event' && !isMakerCanvas && !partsHiddenOn(widgets, 'event', phasesEnabled).has('menu')
+      ? await menuReader(event.event_id)
       : null;
   /* 👁 DOES THIS STAGE SHOW THE ENTOURAGE? — our pick (`STAGE_FIXED`: the Invitation, The Day, Post Event), unless the
      couple chose for this stage ("What guests see": added to the Save the Date, or hidden — a hidden one has no
@@ -1355,6 +1361,9 @@ export async function SiteBody({
           replyOpen: replyOpenHere,
           // 📸 After the day, "See the photos" only where the recap draws them for this guest (F2).
           photosHref: recapBody && recapGalleryAnchorId === null ? null : undefined,
+          // 🗓 On the day template the programme is Now · Next right below — no "Today's programme" press to a
+          // `#site-details` the tabbed day does not have.
+          programmeHref: pageStage === 'event' && !isMakerCanvas ? null : undefined,
         })
       : null;
   const doorways = doorwayFacts
@@ -1537,7 +1546,7 @@ export async function SiteBody({
   /* 📖 OUR LOVE STORY LEAVES THE DAY'S PAGES (owner 8 Dec 2026, day template PLAN §2: "Our love story leaves
      the day's pages"). On The Day a guest is at the event; the story stays on the invitation and comes back in
      Memories. Held by `the-day-template-holds.test.ts`. */
-  const storyOffHere = pageStage === 'event' || hiddenOnStage(widgets, 'our_love_story', lifecyclePhase, phasesEnabled);
+  const storyOffHere = (pageStage === 'event' && SCENES_OFF_THE_DAY.includes('our_love_story')) || hiddenOnStage(widgets, 'our_love_story', lifecyclePhase, phasesEnabled);
   const dayWelcomeFacts = {
     bodyNormal: plan.body === 'normal' && pageStage === 'event',
     dressCodeOn: dayOn('dress_code', widgetShouldRender(widgetByType(widgets, 'dress_code'))),
@@ -3707,7 +3716,7 @@ export async function SiteBody({
                 table={guestHubData.tableLabel}
                 seatUnreadable={Boolean(guestHubData.seatUnreadable)}
                 venue={dayVenues[0] ?? null}
-                giftHref={doorways.pabuya}
+                eGiftsHref={doorways.pabuya}
               />
               <DayNowNext
                 blocks={scheduleBlocks}
@@ -3729,7 +3738,7 @@ export async function SiteBody({
           {/* 📋 THE DAY'S DETAILS PAGE (owner 2026-12-07, Q6; drawing C3): on the day the second tab is "Details" and
               it opens on what it is. Only where the reader's bar has that page (`tabs.inPage`), so a page that is one
               scroll never grows a second title. `quiet`: a title alone does not make a page — with nothing else on
-              Details, `DayDetailsEmpty` says so below (walk fault F3). */}
+              Details, the hub's empty plate says so below (walk fault F3). */}
           {pageStage === 'event' && tabs.on && tabs.inPage.includes('home') && !isMakerCanvas
             ? group('home', <DayDetailsHeading />, { quiet: true, className: 'space-y-12' })
             : null}
@@ -4900,7 +4909,9 @@ export async function SiteBody({
           nothing that makes a page was filed on Details — one honest line instead of a title over a blank page. */}
       {pageStage === 'event' && pageTabs.on && pageTabs.inPage.includes('home') && !pageTabs.has('home') &&
       chaptersOnThisDay.length === 0 && !isMakerCanvas && !isEditorCanvas ? (
-        <DayDetailsEmpty tabAttrs={pageTabs.attrs('home')} />
+        <div {...pageTabs.attrs('home')} data-day-details-empty="" className="mx-auto mt-6 w-full max-w-md px-4">
+          <SectionEmptyPlate kind="day_details" occasion={clientWords.occasion} />
+        </div>
       ) : null}
       {plan.fullBleed || isEditorCanvas ? null : (
         <GuestDoorwayStrip words={clientWords}

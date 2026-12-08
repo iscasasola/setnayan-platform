@@ -37,7 +37,7 @@ function DoorRow({
       onClick={onOpen}
       aria-haspopup="dialog"
       data-day-door={door}
-      className="flex min-h-14 w-full scroll-mt-24 items-center gap-3 border-b border-ink/12 py-3 text-left transition-transform duration-100 active:scale-[.99]"
+      className="flex min-h-14 w-full scroll-mt-24 items-center gap-3 border-b border-ink/12 py-3 text-left transition-transform duration-sn-micro active:scale-[.99]"
     >
       <span aria-hidden className="shrink-0 text-ink">
         {icon}

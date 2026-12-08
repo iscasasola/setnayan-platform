@@ -9,7 +9,7 @@ import { DAY_DETAILS_TAB_LABEL } from '../_lib/site-nav';
  *
  * ✂ No line under the title (day template, owner 8 Dec 2026, PLAN §6: "Everything from your invitation, in one
  * page." is removed). The title is a landing mark, not content: with nothing else filed on Details the page says so
- * (`DayDetailsEmpty`, walk fault F3), never a heading over a blank page.
+ * (the hub's `SectionEmptyPlate`, kind `day_details` — walk fault F3), never a heading over a blank page.
  */
 /*
  * ⚖ The title is the tab's own word, "Details", and no date line: the drawing's "Event details" title and its
@@ -18,7 +18,6 @@ import { DAY_DETAILS_TAB_LABEL } from '../_lib/site-nav';
  */
 export const DAY_DETAILS_WORDS = {
   title: DAY_DETAILS_TAB_LABEL,
-  empty: 'The hosts haven’t added the day’s details yet.',
 } as const;
 
 export function DayDetailsHeading() {
@@ -26,14 +25,5 @@ export function DayDetailsHeading() {
     <header data-day-details="" className="mx-auto max-w-md space-y-1">
       <h2 className="font-serif text-sn-3xl text-ink">{DAY_DETAILS_WORDS.title}</h2>
     </header>
-  );
-}
-
-/** 🫙 Details with nothing filed on it on the day: one honest line, not a blank page (walk fault F3). */
-export function DayDetailsEmpty({ tabAttrs = {} }: { tabAttrs?: { 'data-hub-tab'?: string; hidden?: boolean } }) {
-  return (
-    <p {...tabAttrs} data-day-details-empty="" className="mx-auto mt-6 w-full max-w-md px-4 text-sn-lg text-ink/70">
-      {DAY_DETAILS_WORDS.empty}
-    </p>
   );
 }

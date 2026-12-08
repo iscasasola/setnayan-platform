@@ -1,7 +1,8 @@
 # Two-step sign-in and Face ID sign-in: plan (8 Dec 2026)
 
-> **PLAN AND DRAWING ONLY.** No app code, no migration, no merge. Nothing builds until the owner OKs the drawing
-> and answers § 9. Drawing: [`auth_mfa_biometric_2026-12-08.html`](auth_mfa_biometric_2026-12-08.html)
+> **PLAN AND DRAWING ONLY.** No app code, no migration, no merge.
+> **Owner, 8 Dec 2026: "Go with all your recommendations, Q1–Q8 approved."** § 9 now records the answers, and every
+> "if Q… = yes" below is settled. M2 is dropped (Q1 = money settings only). Builds start when the controller assigns them. Drawing: [`auth_mfa_biometric_2026-12-08.html`](auth_mfa_biometric_2026-12-08.html)
 > (open it on a phone: Proposed · Now · Notes at the top, light and dark side by side).
 
 Owner, 8 Dec, verbatim: *"Authenticator for accounts with Suppliers(their own shop) and Admin(Admin Accounts of
@@ -13,15 +14,15 @@ Setnayan). Face recognition, finger, for quick log in."*
    already switched on for our project. Hosts and guests are not affected.
 2. **Admins must use it.** No opt-out. Every `/admin` page and every admin action asks for it.
 3. **Suppliers (recommended):** optional for everyone, with a nudge. It is **required to change money settings**
-   (where couples pay you, payouts), so a stolen password can't redirect a shop's money. Owner question Q1.
+   (where couples pay you, payouts), so a stolen password can't redirect a shop's money. **Approved (Q1).**
 4. **Face ID / fingerprint = passkeys,** on the web and inside the iPhone app. The iPhone app already has what a
    passkey needs (`webcredentials:www.setnayan.com`, shipped in 1.0.1 build 11), **so this needs no new app
    version.** It does not touch 1.1 (build 12). If a device test fails, the small native fix rides **1.2**.
 5. **A Face ID sign-in counts as the second step** for suppliers and admins (one prompt, no code). The authenticator
-   stays required as the backup for admins. Owner question Q4.
+   stays required as the backup for admins. **Approved (Q4).**
 6. **Lost phone:** backup codes first, then a Setnayan reset with an ID check and an audit row. Resetting an admin
    takes two admins.
-7. **Two migrations,** each named in § 7, each needing the owner's GO pinned to its blob.
+7. **One migration (M1),** named in § 7, needing the owner's GO pinned to its blob. M2 is dropped (Q1).
 8. **Five PRs for Opus builders,** in § 6. PR 1 ships alone and changes nothing for anyone who doesn't turn it on.
 
 ---
@@ -78,7 +79,7 @@ Sources: Supabase docs (MFA, TOTP, Passkeys, JWT claims), the `supabase/auth` se
 | Who | Rule (recommended) | Asked where |
 |---|---|---|
 | Setnayan admins (`isAdminProfile`: `is_internal` / `is_team_member` / admin `account_type`) | **Required.** No grace period, no opt-out. An admin without it is sent to set it up at the next admin page. | Every `/admin` page and every admin action. |
-| Supplier: shop owner and Shop Manager (`resolveVendorRole` owner/admin rank, duty `shop_manager`) | **Optional, nudged.** **Required to change money settings** (Getting paid: payment methods, payout details). Q1, Q2. | `/vendor-dashboard/payment-options` actions and their twins in `lib/vendor-payment-methods.server.ts`, `lib/payouts.ts`. |
+| Supplier: shop owner and Shop Manager (`resolveVendorRole` owner/admin rank, duty `shop_manager`) | **Optional, nudged.** **Required to change money settings** (Getting paid: payment methods, payout details). Approved (Q1, Q2). | `/vendor-dashboard/payment-options` actions and their twins in `lib/vendor-payment-methods.server.ts`, `lib/payouts.ts`. |
 | Supplier staff (other duties) | Optional. | — |
 | Hosts, coordinators, photographers | Optional (the same row on the same page; it costs nothing to offer). | — |
 | Guests | Never. Guests never sign in. | — |
@@ -92,7 +93,7 @@ New `apps/web/lib/auth/assurance.ts`, the **only** place that reads the level:
 
 - `readAssurance()` — `cache()`'d per request, like `getCurrentUser`. Returns
   `{ level: 'aal1'|'aal2', next: 'aal1'|'aal2', viaPasskey: boolean, factors: 'read' | 'failed' }`.
-- `isStrongSession(a)` = `a.level === 'aal2' || a.viaPasskey` (passkey only after Q4 is answered yes).
+- `isStrongSession(a)` = `a.level === 'aal2' || a.viaPasskey` (a passkey counts: Q4 approved).
 - **Fails closed** (Hard rule 4): if the factor list can't be read, an admin is **not** let through and sees
   "Couldn't check your sign-in. Try again", never the admin page and never "no factor".
 - `requireStrongSession(next)` for pages (redirects to the code step, or to set-up when there is no factor) and
@@ -136,7 +137,7 @@ Everything runs on the browser Supabase client. **No new server action** (the 1,
   or `/login/code?next=` when arriving by redirect. A new route, registered in Ugat, doorway from the login actions.
 - 6 boxes. Errors in words: *"That code didn't work. Codes change every 30 seconds. Try the newest one."*
   Five wrong tries → *"Too many tries. Wait a minute, then try again."* (Supabase rate-limits verify.)
-- Under the boxes: **Use Face ID instead** (only when this device has a passkey and Q4 = yes) ·
+- Under the boxes: **Use Face ID instead** (only when this device has a passkey) ·
   **Use a backup code** · **Lost your phone?**
 - `next` keeps the deep link (`safeNext`), so a supplier opening a booking link lands on the booking.
 
@@ -222,7 +223,7 @@ In order:
 
 ### 5.4 Does a Face ID sign-in count as the second step?
 
-**Recommended: yes, for suppliers and admins** (Q4).
+**Yes, for suppliers and admins.** Approved by the owner (Q4), 8 Dec.
 
 - **Why:** a passkey on the phone is something you have (the phone) plus something you are (the face). It can't be
   phished, which the 6-digit code can.
@@ -235,7 +236,6 @@ In order:
 - **When Supabase documents WebAuthn as an MFA factor,** switch admins to it (Face ID then gives a true `aal2`) and
   drop the `amr` exception. A follow-up, not this plan.
 
-If the owner says **no**: a Face ID sign-in still skips the password, and suppliers and admins then type the code.
 
 ### 5.5 Experimental API safety
 
@@ -256,8 +256,8 @@ needed.
 |---|---|---|---|---|
 | **1 · Two-step sign-in, opt-in** | `lib/auth/assurance.ts` (`readAssurance`, `isStrongSession`, `requireStrongSession*`); the Two-step sign-in row + enrol `Sheet` + backup codes on Profile; the code step in the sign-in card and `/login/code` (route builder in `lib/routes.ts`, Ugat door); Remove / New backup codes. **Enforces nothing yet.** | `app/dashboard/(account)/profile/page.tsx` (security pane only), new `profile/_components/two-step-*.tsx`, `app/login/_components/sign-in-card.tsx`, new `app/login/code/page.tsx`, `lib/auth/assurance.ts`, `lib/auth/recovery-codes.ts` (REST, since supabase-js has no wrapper), `lib/routes.ts` | none | — |
 | **2 · Admins: required + reset** | `aal` inside `getAdminGate` / `requireAdmin` / `requireAdminAction`; admins can't remove their last factor; the person ⋯ section and Reset (two admins for an admin target); audit row; the email. | `lib/admin/require-admin.ts`, `app/admin/users/actions.ts`, `app/admin/accounts/_surfaces/users-surface.tsx`, `lib/two-admin-promise.ts`, email template | none | PR 1 |
-| **3 · Suppliers: money needs two steps** | `requireStrongSessionAction()` on the payment-options and payout actions; the "Confirm it's you" sheet; the nudge row on Settings and Today (dismissible); M1. M2 only if Q1 = required. | `app/vendor-dashboard/payment-options/actions.ts`, `lib/vendor-payment-methods.server.ts`, `lib/payouts.ts` (writes only), `app/vendor-dashboard/settings/settings-view.tsx` (nudge), `supabase/migrations/<M1>`, `tests/db/…`, `ugat-concept.baseline.txt` line | **M1** (+ M2) | PR 1 |
-| **4 · Face ID sign-in (passkeys)** | `lib/auth/passkey.ts`; Face ID button + autofill on the sign-in card; the "Sign in faster" sheet; Quick sign-in row; `isStrongSession` accepts passkey (if Q4 = yes); exact supabase-js pin; env switch. Device test on build 11 (iOS 16+) and Android Chrome, recorded in the PR. | `lib/auth/passkey.ts`, `lib/auth/assurance.ts` (one line), `app/login/_components/sign-in-card.tsx`, profile security pane, `package.json` | none | PR 1; dashboard config (§ 5.2) |
+| **3 · Suppliers: money needs two steps** | `requireStrongSessionAction()` on the payment-options and payout actions; the "Confirm it's you" sheet; the nudge row on Settings and Today (dismissible); M1. | `app/vendor-dashboard/payment-options/actions.ts`, `lib/vendor-payment-methods.server.ts`, `lib/payouts.ts` (writes only), `app/vendor-dashboard/settings/settings-view.tsx` (nudge), `supabase/migrations/<M1>`, `tests/db/…`, `ugat-concept.baseline.txt` line | **M1** | PR 1 |
+| **4 · Face ID sign-in (passkeys)** | `lib/auth/passkey.ts`; Face ID button + autofill on the sign-in card; the "Sign in faster" sheet; Quick sign-in row; `isStrongSession` accepts passkey (Q4); exact supabase-js pin; env switch. Device test on build 11 (iOS 16+) and Android Chrome, recorded in the PR. | `lib/auth/passkey.ts`, `lib/auth/assurance.ts` (one line), `app/login/_components/sign-in-card.tsx`, profile security pane, `package.json` | none | PR 1; dashboard config (§ 5.2) |
 | 5 · *(only if the device test fails)* | The native fix in `apps/mobile` | `apps/mobile/ios/…` | none | rides **app 1.2**, never 1.1 |
 
 Each PR: the house preflight (`pnpm preflight` from `apps/web`), 375 px light + dark + desktop shots beside the
@@ -271,8 +271,8 @@ Allocate prefixes with `pnpm migration:new`. Never applied by hand.
 
 | Name (slug for `pnpm migration:new`) | What it does | Both ends | PR |
 |---|---|---|---|
-| **M1 · `mfa_strong_session_guards_supplier_money`** | (a) `public.session_is_strong()`: `stable`, `security definer`, `search_path = ''`. True when the JWT `aal` is `aal2`, **or** the `amr` has `passkey` (only if Q4 = yes), **or** the user has no verified row in `auth.mfa_factors`. Grant execute to `authenticated`. (b) `AS RESTRICTIVE` policies `FOR ALL TO authenticated USING (public.session_is_strong()) WITH CHECK (public.session_is_strong())` on `vendor_payment_methods` and `vendor_payouts`. | Reader: RLS itself. Writer: Supabase Auth (factors). A `ugat-concept.baseline.txt` line ("policy helper, no table"). PGlite test: aal1 + verified factor → refused; aal2 → allowed; no factor → allowed; passkey amr → allowed only if Q4 = yes. | 3 |
-| **M2 · `platform_settings_supplier_two_step_required_from`** *(only if Q1 = required for all shop owners)* | `platform_settings.supplier_two_step_required_from timestamptz null`. Null = not required. A date = the nudge says "by <date>", and after it the console asks for set-up. | Writer: Admin › Settings (one date row). Reader: the supplier gate. | 3 |
+| **M1 · `mfa_strong_session_guards_supplier_money`** | (a) `public.session_is_strong()`: `stable`, `security definer`, `search_path = ''`. True when the JWT `aal` is `aal2`, **or** the `amr` has `passkey` (Q4), **or** the user has no verified row in `auth.mfa_factors`. Grant execute to `authenticated`. (b) `AS RESTRICTIVE` policies `FOR ALL TO authenticated USING (public.session_is_strong()) WITH CHECK (public.session_is_strong())` on `vendor_payment_methods` and `vendor_payouts`. | Reader: RLS itself. Writer: Supabase Auth (factors). A `ugat-concept.baseline.txt` line ("policy helper, no table"). PGlite test: aal1 + verified factor → refused; aal2 → allowed; no factor → allowed; passkey amr → allowed. | 3 |
+| ~~M2 · `platform_settings_supplier_two_step_required_from`~~ **Dropped: Q1 = money settings only.** Kept here in case the owner later asks for every shop. | `platform_settings.supplier_two_step_required_from timestamptz null`. Null = not required. A date = the nudge says "by <date>", and after it the console asks for set-up. | Writer: Admin › Settings (one date row). Reader: the supplier gate. | 3 |
 
 **Note for the controller:** M1 adds a fifth RLS helper. CLAUDE.md § 5 allows "the 8 patterns and 4 helpers only",
 so this needs your ruling. The alternative (no M1) leaves a stolen password able to read and change a shop's payout
@@ -296,11 +296,11 @@ details straight through the API, past the app gate.
 
 ---
 
-## 9 · Owner questions (each with a recommendation)
+## 9 · Owner questions: all approved as recommended (owner, 8 Dec 2026)
 
-| # | Question | Recommendation |
+| # | Question | Answer (the recommendation, approved) |
 |---|---|---|
-| **Q1** | Suppliers: required for every shop, required only to change money settings, or optional? | **Required only to change money settings** (where couples pay you, payouts), optional otherwise with a nudge. It blocks the real attack (a stolen password redirecting payouts) and adds no step to a supplier's normal day. If you want it required for all shops: a start date 14 days out (M2), a nudge until then. |
+| **Q1** | Suppliers: required for every shop, required only to change money settings, or optional? | **Required only to change money settings** (where couples pay you, payouts), optional otherwise with a nudge. It blocks the real attack (a stolen password redirecting payouts) and adds no step to a supplier's normal day. |
 | **Q2** | Which supplier people? | **The shop owner and Shop Managers** (the people who can touch money). Branch Manager, Account Manager, Marketing, Event crew and Helper: optional. |
 | **Q3** | Admins: required with no opt-out, starting the day PR 2 ships? | **Yes.** You set yours up first (before PR 2 merges) and keep the backup codes. |
 | **Q4** | Does a Face ID / fingerprint sign-in count as the second step? | **Yes, for suppliers and admins.** It can't be phished. Admins still keep the authenticator as the backup. |
@@ -322,5 +322,5 @@ details straight through the API, past the app gate.
 - **Windows Hello in the Tauri desktop app** (WebView2): expected to work, not tried.
 - The dark frames of the drawing use the shipped dark tokens. They were not checked against a running page.
 
-SPEC IMPACT: None until the owner answers § 9. Then: a DECISION_LOG row (who must use two-step sign-in, Face ID
-counts, RP ID) and a `HOUSE_TEMPLATES.md` row for the code step.
+SPEC IMPACT: The owner approved Q1–Q8 (8 Dec). One DECISION_LOG row in the specs corpus records them (who must use
+two-step sign-in, Face ID counts, the RP ID, recovery). A `HOUSE_TEMPLATES.md` row for the code step lands with PR 1.

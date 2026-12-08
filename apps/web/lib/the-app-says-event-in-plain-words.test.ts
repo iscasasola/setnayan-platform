@@ -149,7 +149,9 @@ const NOUN_ALLOWED_BRAND_LINES: Record<string, string[]> = {
     'baseMetadata.openGraph.images.alt', // the share card
   ],
   'lib/seo/ai-answers.ts': ['WHAT_IS_SETNAYAN_ANSWER'], // "What is Setnayan?" — the one answer that is a brand line
-  'lib/email-template.ts': ['EMAIL_TAGLINE'], // the tagline under every branded email
+  // The tagline under every branded email, the loading screen and the app-start splash. It moved here from
+  // lib/email-template.ts (EMAIL_TAGLINE is now built from it) when the loader took the same line — owner 2026-12-08.
+  'lib/brand-constants.ts': ['BRAND_TAGLINE'],
 };
 
 const T_OFFSET_ALLOWED_PATHS: Record<string, string> = {

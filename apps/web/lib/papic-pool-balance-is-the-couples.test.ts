@@ -57,15 +57,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = process.cwd();
 /** Comment-stripped, ALWAYS: every file here explains the removed figure in
  *  prose, and prose about a banned construct must never satisfy — or trip — a
  *  check about the construct. */
-const src = (...p: string[]) => stripComments(readFileSync(join(WEB, ...p), 'utf8'));
+const src = (...p: string[]) => stripComments(readCaptureSource(WEB, join(...p)));
 
 const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
 

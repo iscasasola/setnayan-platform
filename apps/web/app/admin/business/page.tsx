@@ -199,10 +199,8 @@ async function AdminBusinessPage({
           </TemplateFail>
         ) : (
           <LoaderAppearanceCard
-            initialVariant={loaderConfig.variant}
             initialVeilOpacity={loaderConfig.veilOpacity}
             initialStepIntervalMs={loaderConfig.stepIntervalMs}
-            initialPopEnabled={loaderConfig.popEnabled}
           />
         )}
       </TemplateSection>

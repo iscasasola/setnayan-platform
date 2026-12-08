@@ -89,6 +89,8 @@ test('reduced motion: the drift stops and a closing panel does not wait', async 
   assert.equal(sidePanelExitMs(true), 0);
   assert.equal(sidePanelExitMs(false), SIDE_PANEL_EXIT_MS);
   // The constant mirrors the CSS duration the panel transitions with.
-  assert.equal(`${SIDE_PANEL_EXIT_MS}ms`, CSS.match(/--sn-dur-elem:\s*(\d+ms)/)?.[1]);
+  // `--sn-dur-elem` is an alias of the standard's Move (Phase 5, 8 Dec 2026): follow it to the number.
+  assert.match(CSS, /--sn-dur-elem:\s*var\(--sn-m-move\);/);
+  assert.equal(`${SIDE_PANEL_EXIT_MS}ms`, CSS.match(/--sn-m-move:\s*(\d+ms)/)?.[1]);
   assert.match(CSS, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.sn-canvas-drift::before\s*\{\s*animation:\s*none/);
 });

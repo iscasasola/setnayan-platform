@@ -89,7 +89,10 @@ test('1 · the numbers are the approved table — and JS and CSS say the same', 
   assert.equal(EASE_SETTLE, 'cubic-bezier(.2,.8,.2,1)', 'the travel curve is not Settle');
   assert.equal(resolve('--sn-m-settle-rev'), EASE_SETTLE_REVERSED);
   assert.equal(EASE_SETTLE_REVERSED, 'cubic-bezier(.8,0,.8,.2)', 'the close curve is not Settle reversed');
-  assert.equal(token('--sn-pill-spring'), EASE_SPRING_FALLBACK, 'the house spring is two curves');
+  // Phase 5 (8 Dec 2026): the press family's spring IS the table's Spring — an alias, not a second curve.
+  assert.equal(token('--sn-pill-spring'), 'var(--sn-m-spring)', 'the house spring is two curves');
+  assert.match(css, /--sn-m-spring:\s*linear\(/, 'the press family does not land on the real spring');
+  assert.equal(EASE_SPRING_FALLBACK, 'cubic-bezier(.34,1.56,.64,1)');
   // Every motion names its reduced-motion fallback.
   for (const k of ['press', 'release', 'ripple', 'toggle', 'chip', 'rowPress', 'rowExpand', 'grow'] as const) assert.ok(REDUCED_MOTION[k]);
 });

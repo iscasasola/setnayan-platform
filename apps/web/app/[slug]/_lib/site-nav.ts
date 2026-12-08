@@ -180,6 +180,11 @@ export type NavSlot = {
    * destination the rules never sanctioned.
    */
   href: string;
+  /**
+   * 📋 The topic the slot's icon is, when it is not its key (owner 2026-12-07, Q6: the day's `home` reads "Details",
+   * so it wears Details' one icon — one icon per topic). Absent: the key's own.
+   */
+  icon?: NavSlotKey;
 };
 
 export type NavInput = {
@@ -289,6 +294,9 @@ const KIT_SLOT_LABEL: Record<VendorKit, string> = {
  * viewer cannot use is simply not returned, so the remaining slots widen rather
  * than leaving a hole or a dead button.
  */
+/** 📋 The day's second tab's word (owner 2026-12-07, Q6). Its key stays `home`. */
+export const DAY_DETAILS_TAB_LABEL = 'Details';
+
 export function resolveSiteNav(input: NavInput): NavSlot[] {
   const { viewer, phase, hostAllowsCamera, anyChapterPublic } = input;
   const dest = input.destinations ?? {};
@@ -316,10 +324,17 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
   //     six-tab early bar must fit a 320 px phone. Only the TAB's word moved: the
   //     page and section titles that say Welcome stay, the key stays `home`, and
   //     after the day it is still "Recap".
+  //
+  // 📋 ON THE DAY THE SECOND TAB IS "Details" (owner 2026-12-07, "OK all" on
+  //     `qr_ticket_and_event_day_2026-12-07_fable.html` frame C3, Q6: *"'Details'
+  //     replaces the day's Home tab. Bar stays five."*). On the day Live is what
+  //     a guest can do now; this tab holds everything from the invitation, in one
+  //     page (where, the look, what to bring, E-Gifts). Only the WORD moved: the
+  //     key stays `home`, so `?tab=home` and every old link still land.
   if (phase === 'day') {
     slots.push({ key: 'live', label: 'Live', state: 'live', href: ANCHOR.home });
     if (!isVendor && (input.hasWelcome ?? true)) {
-      slots.push({ key: 'home', label: 'Home', state: 'live', href: ANCHOR.welcome });
+      slots.push({ key: 'home', label: DAY_DETAILS_TAB_LABEL, state: 'live', href: ANCHOR.welcome, icon: 'details' });
     }
   } else {
     slots.push({

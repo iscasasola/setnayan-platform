@@ -19,13 +19,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = process.cwd().endsWith('/apps/web') ? process.cwd() : join(process.cwd(), 'apps', 'web');
-const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
+const read = (rel: string) => stripComments(readCaptureSource(WEB, rel));
 const GUEST = 'app/api/papic/guest-capture/route.ts';
 const VENDOR = 'app/api/vendor/papic-capture/route.ts';
 
@@ -56,7 +56,7 @@ test('guest record: the first piece is screened before the answer, not after it'
 });
 
 test('guest attach: screen → promote → write, and it waits for the record’s screen', () => {
-  const att = between(read(GUEST), 'async function handleAttach(', 'export async function POST(');
+  const att = between(read(GUEST), 'async function handleAttach(', 'export interface GuestLaneOptions');
   inOrder(att, ["prior.moderation_state === 'unscreened'", "'screen_unavailable'", 'screenTierBytes(', 'promoteAll(', '.update(patch)'], 'guest attach');
 });
 

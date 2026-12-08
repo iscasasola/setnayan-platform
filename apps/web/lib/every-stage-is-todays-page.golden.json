@@ -48,28 +48,28 @@
     "sha256": "008d72c564e4375fc7b38573c1493921fefee7d57e578c6dd83aeb5ca8342e1c"
   },
   "event · guest · plain": {
-    "bytes": 41672,
-    "sha256": "cc4ba11f3624acd950bd117d78c79fdf2b012a2669d81ec4f0e5b4276561e914"
+    "bytes": 41857,
+    "sha256": "9b252264b350db9c29d7f7a652573702169a683d509cab2c619b945acaab25d6"
   },
   "event · guest · hidden": {
-    "bytes": 38293,
-    "sha256": "1a32ab6fd024d5d3aa70b64e915131ddb55f8b09232e0dd5e313ac8f6e6ebcfa"
+    "bytes": 38478,
+    "sha256": "77ddffd290681bd7562331a390bd1882e221c2d241c7b9bf1f81468f0791b41b"
   },
   "event · guest · browse": {
-    "bytes": 44247,
-    "sha256": "6fea39b40b2888d6c4a8147220cf1b33e354bd13fcb8578206981decc30c018b"
+    "bytes": 44432,
+    "sha256": "d0413310006017e52dd5be76fdf227ceaa8d52cc86f0fda40bcded43cd430369"
   },
   "event · anonymous · plain": {
-    "bytes": 28554,
-    "sha256": "7a97603843c62832932ddb660bf0e316ad4590477b6ed014970cd5ec402e3b61"
+    "bytes": 28388,
+    "sha256": "d6f1b113028b399e4d4ab7a26d19f1db99f25c6e01f9f5e822be826c51abbf29"
   },
   "event · anonymous · hidden": {
     "bytes": 19019,
     "sha256": "8df0a6206f864359b99a02ed968267c429cd8cda0e1bf6136ce801d9dc5ebad0"
   },
   "event · anonymous · browse": {
-    "bytes": 26058,
-    "sha256": "2c4554012ccc1880e0e7ec6bd0cfeb55d723a633517964acdb7559b9ab59b2b7"
+    "bytes": 25892,
+    "sha256": "0bc2a7a04c4ef8e7a494816269e429ce672e4d2d51a160bf77e60c72e928319f"
   },
   "editorial · guest · plain": {
     "bytes": 20991,

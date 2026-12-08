@@ -171,6 +171,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
             eventDate={theDayFor(event)}
             tables={tables}
             entrance={entrance}
+            room={roomShape}
             pulse={await pulseBaseline(slug, null, renderedAt)}
           />
         ) : (

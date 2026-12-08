@@ -1229,7 +1229,7 @@ export default async function ProfilePage({ searchParams }: Props) {
             </form>
 
             {/* 🔐 Two-step sign-in (P1 / P1b): the same row on every account's page; it belongs to the account. Offered
-                only once the database checks the level too (`twoStepSignInOn`, default off until PR 1b is live);
+                only once enrolment is open (`twoStepSignInOn`, default off; ON before or with M1, #8900);
                 an account that already has an authenticator always sees its row, so it can remove it. */}
             {showTwoStep ? (
               <TwoStepRow

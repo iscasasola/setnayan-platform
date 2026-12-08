@@ -50,7 +50,7 @@ export default async function LoginCodePage({
   if (isStrongSession(assurance)) redirect(next);
 
   const noAuthenticator = assurance.factors === 'read' && assurance.next === 'aal1';
-  // Set-up is offered only once enrolment is open (`twoStepSignInOn`, default off until PR 1b is live).
+  // Set-up is offered only once enrolment is open (`twoStepSignInOn`, default off; ON before or with M1, #8900).
   if (params.setup === '1' && noAuthenticator && !twoStepSignInOn()) redirect(next);
   if (params.setup === '1' && noAuthenticator) {
     return <CodeStepCard mode="setup" next={next} setupHref={SECURITY_PANE_HREF} />;

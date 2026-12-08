@@ -30,7 +30,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, MIGRATIONS_DIR, type ReplayResult } from './replay-migrations';
-import { appPolicies } from './app-policies';
 
 const MIGRATION_FILE = '20271006413374_vendor_package_credit_required_and_choice_options.sql';
 
@@ -234,7 +233,7 @@ test('RLS is enabled on the options table with the sibling public-read / owner-w
   assert.equal(rls.rows[0]!.relrowsecurity, true, 'RLS enabled at create time');
 
   const policies = await db.query<{ policyname: string }>(
-    `SELECT policyname FROM ${appPolicies()}
+    `SELECT policyname FROM pg_policies
      WHERE schemaname = 'public' AND tablename = 'vendor_package_item_options'
      ORDER BY policyname`,
   );

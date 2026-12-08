@@ -1,7 +1,6 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { appPolicies } from './app-policies';
 
 /**
  * 🗓 A SUPPLIER PLAN BILLS BY THE CALENDAR MONTH, NOT EVERY 28 DAYS (migration 20271360344805).
@@ -417,7 +416,7 @@ test('the term rule is internal: no signed-in or anonymous caller may run it', a
 
 test('a shop cannot move its own renewal day: it may only read its plan rows', async () => {
   const r = await db.query<{ u: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM ${appPolicies()} WHERE schemaname = 'public' AND tablename = 'vendor_subscriptions'
+    `SELECT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'vendor_subscriptions'
                      AND cmd IN ('UPDATE','ALL','INSERT')) AS u`,
   );
   assert.equal(r.rows[0]!.u, false, 'no write policy on vendor_subscriptions');

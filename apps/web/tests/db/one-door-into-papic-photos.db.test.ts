@@ -40,7 +40,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
-import { appPolicy } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -61,7 +60,7 @@ async function policies(): Promise<Pol[]> {
             CASE p.polcmd WHEN 'r' THEN 'SELECT' WHEN 'a' THEN 'INSERT'
                           WHEN 'w' THEN 'UPDATE' WHEN 'd' THEN 'DELETE'
                           ELSE 'ALL' END AS cmd
-       FROM ${appPolicy('p')} JOIN pg_class c ON c.oid = p.polrelid
+       FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
       WHERE c.relname = 'papic_photos'
       ORDER BY p.polname`,
   );

@@ -21,7 +21,6 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -138,7 +137,7 @@ test('META: the table exists with RLS on, and the guard policies are where this 
   );
   assert.equal(t.rows[0]?.relrowsecurity, true, 'RLS must be enabled at CREATE time');
   const p = await db.query<{ policyname: string; permissive: string; cmd: string }>(
-    `SELECT policyname, permissive, cmd FROM ${appPolicies()} WHERE tablename = 'chat_message_hearts' ORDER BY policyname`,
+    `SELECT policyname, permissive, cmd FROM pg_policies WHERE tablename = 'chat_message_hearts' ORDER BY policyname`,
   );
   const names = p.rows.map((r) => `${r.policyname}:${r.permissive}:${r.cmd}`);
   assert.ok(names.includes('chat_message_hearts_block_guard_insert:RESTRICTIVE:INSERT'), names.join(', '));
@@ -182,7 +181,7 @@ test('a heart is always the caller’s own — naming another person is refused'
   }
   // Direct proof on the policy itself, with the trigger out of the way: the WITH CHECK names auth.uid().
   const p = await db.query<{ with_check: string }>(
-    `SELECT with_check FROM ${appPolicies()} WHERE tablename = 'chat_message_hearts' AND policyname = 'chat_message_hearts_own_insert'`,
+    `SELECT with_check FROM pg_policies WHERE tablename = 'chat_message_hearts' AND policyname = 'chat_message_hearts_own_insert'`,
   );
   assert.match(p.rows[0]!.with_check, /user_id = \( SELECT auth\.uid\(\)/, 'the insert policy must pin user_id to the caller');
 });

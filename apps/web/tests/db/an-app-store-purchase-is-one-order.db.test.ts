@@ -22,7 +22,6 @@ import { makeAdminClient } from './supabase-over-pglite';
 import { FIXTURE_ROOTS, FIXTURE_TOKENS, fixtureJws } from '../../lib/iap/apple-jws-fixture';
 import { verifyAppleTransaction } from '../../lib/iap/apple-transaction';
 import { iapProductForDelivery } from '../../lib/iap/products-delivery';
-import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -243,7 +242,7 @@ test('the intent row is service-role only — RLS on, nothing granted to anon or
   );
   assert.deepEqual(grants.rows, []);
   const policies = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM ${appPolicies()} WHERE schemaname = 'public' AND tablename = 'app_store_purchases'`,
+    `SELECT count(*)::int AS n FROM pg_policies WHERE schemaname = 'public' AND tablename = 'app_store_purchases'`,
   );
   assert.equal(policies.rows[0]!.n, 0);
 });

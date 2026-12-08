@@ -32,7 +32,6 @@ import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
-import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -104,7 +103,7 @@ test('2 · …and asked again per COLUMN, which is where it was actually hiding'
 
 test('3 · no policy on papic_photos declares an INSERT arm', async () => {
   const { rows } = await db.query<{ policyname: string; cmd: string }>(
-    `SELECT policyname, cmd FROM ${appPolicies()}
+    `SELECT policyname, cmd FROM pg_policies
       WHERE schemaname = 'public' AND tablename = 'papic_photos'`,
   );
 
@@ -125,7 +124,7 @@ test('3 · no policy on papic_photos declares an INSERT arm', async () => {
 
 test('4 · the claimer keeps the three verbs the camera actually uses', async () => {
   const { rows } = await db.query<{ policyname: string; cmd: string }>(
-    `SELECT policyname, cmd FROM ${appPolicies()}
+    `SELECT policyname, cmd FROM pg_policies
       WHERE schemaname = 'public' AND tablename = 'papic_photos'
         AND policyname LIKE 'papic_photos_claimer_%'`,
   );

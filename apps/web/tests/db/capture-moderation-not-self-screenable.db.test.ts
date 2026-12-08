@@ -44,7 +44,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { appPolicies, appPolicy } from './app-policies';
 
 let OUTER_LOCK_HELD = false;
 let replay: ReplayResult;
@@ -172,7 +171,7 @@ before(async () => {
          OR has_column_privilege('anon','public.papic_photos', c.column_name, 'INSERT'))
   `);
   const insertPolicies = await db.query<{ n: number }>(`
-    SELECT count(*)::int AS n FROM ${appPolicies()}
+    SELECT count(*)::int AS n FROM pg_policies
      WHERE schemaname='public' AND tablename='papic_photos' AND cmd IN ('ALL','INSERT')
   `);
   OUTER_LOCK_HELD = (openCols.rows[0]?.n ?? -1) === 0 && (insertPolicies.rows[0]?.n ?? -1) === 0;
@@ -321,7 +320,7 @@ test('META: papic_guest_captures is deliberately untouched, and still admin-only
   // this table joins the fix and somebody needs to know.
   const r = await db.query<{ polname: string; expr: string }>(
     `SELECT polname, coalesce(pg_get_expr(polwithcheck,polrelid),pg_get_expr(polqual,polrelid),'') AS expr
-       FROM ${appPolicy()} WHERE polrelid = 'public.papic_guest_captures'::regclass
+       FROM pg_policy WHERE polrelid = 'public.papic_guest_captures'::regclass
         AND polcmd IN ('a','w','*')`,
   );
   const nonAdmin = r.rows.filter((p) => !/is_admin\(\)/.test(p.expr));

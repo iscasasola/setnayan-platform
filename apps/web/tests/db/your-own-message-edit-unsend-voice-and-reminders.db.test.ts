@@ -25,7 +25,6 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -334,7 +333,7 @@ test('8 · still no UPDATE or DELETE policy — a sender changes nothing by writ
   const held = await row(id);
   assert.equal(held?.unsent_at, null);
   assert.equal(held?.edited_at, null);
-  const policies = await db.query<{ cmd: string }>(`SELECT cmd FROM ${appPolicies()} WHERE schemaname = 'public' AND tablename = 'chat_messages' AND cmd IN ('UPDATE', 'DELETE', 'ALL')`);
+  const policies = await db.query<{ cmd: string }>(`SELECT cmd FROM pg_policies WHERE schemaname = 'public' AND tablename = 'chat_messages' AND cmd IN ('UPDATE', 'DELETE', 'ALL')`);
   assert.equal(policies.rows.length, 0, 'chat_messages has no UPDATE / DELETE / ALL policy');
   // And nobody inserts history by hand.
   refused(

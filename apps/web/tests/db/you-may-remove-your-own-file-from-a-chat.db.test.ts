@@ -22,7 +22,6 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -424,6 +423,6 @@ test('8 · still no DELETE policy — a plain DELETE removes nothing, even your 
   await db.query(`DELETE FROM public.chat_messages WHERE message_id = $1`, [mine]).catch(() => undefined);
   await reset();
   assert.ok(await row(mine), 'a member deleted a message without the writer');
-  const p = await db.query(`SELECT 1 FROM ${appPolicies()} WHERE tablename = 'chat_messages' AND cmd IN ('DELETE', 'ALL')`);
+  const p = await db.query(`SELECT 1 FROM pg_policies WHERE tablename = 'chat_messages' AND cmd IN ('DELETE', 'ALL')`);
   assert.equal(p.rows.length, 0);
 });

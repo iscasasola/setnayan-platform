@@ -23,7 +23,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
-import { appPolicies, appPolicy } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -111,7 +110,7 @@ test('there is NO INSERT policy — the RPCs are the only write path', async () 
     `SELECT CASE pol.polcmd WHEN 'r' THEN 'SELECT' WHEN 'a' THEN 'INSERT'
                             WHEN 'w' THEN 'UPDATE' WHEN 'd' THEN 'DELETE'
                             WHEN '*' THEN 'ALL' END AS cmd
-     FROM ${appPolicy('pol')} JOIN pg_class c ON c.oid = pol.polrelid
+     FROM pg_policy pol JOIN pg_class c ON c.oid = pol.polrelid
      WHERE c.relname = 'event_song_requests'`,
   );
   const cmds = r.rows.map((x) => x.cmd).sort();
@@ -638,7 +637,7 @@ test('NEITHER request policy gates on booked-vendor any more — booked is not p
   // the inbox we just decided to charge for — the same class of hole PR #3876
   // closed on the column privilege, one table over.
   const r = await db.query<{ policyname: string; qual: string | null; withcheck: string | null }>(
-    `SELECT policyname, qual, with_check AS withcheck FROM ${appPolicies()}
+    `SELECT policyname, qual, with_check AS withcheck FROM pg_policies
      WHERE schemaname='public' AND tablename='event_song_requests'`,
   );
   // Only the READ policy remains: the `_decide` UPDATE policy was dropped on
@@ -661,7 +660,7 @@ test('NEITHER request policy gates on booked-vendor any more — booked is not p
 test('the host still reads their own room, and admin still oversees', async () => {
   // The narrowing must not have taken the two legitimate legs with it.
   const r = await db.query<{ policyname: string; qual: string | null }>(
-    `SELECT policyname, qual FROM ${appPolicies()}
+    `SELECT policyname, qual FROM pg_policies
      WHERE schemaname='public' AND tablename='event_song_requests'`,
   );
   for (const row of r.rows) {

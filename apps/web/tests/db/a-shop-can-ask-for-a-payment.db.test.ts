@@ -26,7 +26,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -242,7 +241,7 @@ test('the couple cannot write an ask against themselves', async () => {
 test('neither side holds an UPDATE or DELETE policy on the table', async () => {
   await reset();
   const r = await db.query<{ cmd: string }>(
-    `SELECT cmd FROM ${appPolicies()} WHERE schemaname='public' AND tablename='vendor_payment_asks'`,
+    `SELECT cmd FROM pg_policies WHERE schemaname='public' AND tablename='vendor_payment_asks'`,
   );
   const cmds = r.rows.map((x) => x.cmd);
   assert.ok(cmds.length >= 4, `expected the four policies, saw ${cmds.length}`);
@@ -280,7 +279,7 @@ test('anon reaches this table by no route at all', async () => {
          WHERE table_schema='public' AND table_name='vendor_payment_asks' AND grantee='anon')
      + (SELECT count(*) FROM information_schema.column_privileges
          WHERE table_schema='public' AND table_name='vendor_payment_asks' AND grantee='anon')
-     + (SELECT count(*) FROM ${appPolicies()}
+     + (SELECT count(*) FROM pg_policies
          WHERE schemaname='public' AND tablename='vendor_payment_asks'
            AND ('anon' = ANY(roles) OR 'public' = ANY(roles)))
      AS n`,

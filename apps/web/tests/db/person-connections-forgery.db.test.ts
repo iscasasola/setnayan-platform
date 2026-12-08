@@ -27,7 +27,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { appPolicy } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -106,7 +105,7 @@ after(async () => {
 test('the FOR ALL policy is gone, replaced by per-command policies', async () => {
   await reset();
   const r = await db.query<{ polname: string; polcmd: string }>(
-    `SELECT polname, polcmd FROM ${appPolicy()}
+    `SELECT polname, polcmd FROM pg_policy
       WHERE polrelid = 'public.person_connections'::regclass`,
   );
   const cmds = r.rows.map((x) => x.polcmd).sort();

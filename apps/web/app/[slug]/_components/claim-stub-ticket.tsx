@@ -222,7 +222,7 @@ export function StubStrip({
   inTicket?: boolean;
 }) {
   return (
-    <Link href={href} className={`st-vt-strip ${alone ? 'st-alone' : ''} ${inTicket ? 'st-strip-bare' : ''}`} data-stub-strip="" aria-label={`Your stubs: ${strip.words}${strip.note ? `, ${strip.note}` : ''}`}>
+    <Link href={href} className={['st-vt-strip', alone ? 'st-alone' : null, inTicket ? 'st-strip-bare' : null].filter(Boolean).join(' ')} data-stub-strip="" aria-label={`Your stubs: ${strip.words}${strip.note ? `, ${strip.note}` : ''}`}>
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <b className="text-sn-base text-ink">{strip.words}</b>
         {strip.note ? <span className={`text-sn-sm ${strip.ready ? 'font-bold text-terracotta-700' : 'text-ink/65'}`}>{strip.note}</span> : null}

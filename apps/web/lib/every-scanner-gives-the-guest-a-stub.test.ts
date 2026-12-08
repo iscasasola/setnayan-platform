@@ -280,8 +280,12 @@ test('12 · the event day’s ask: one timer, the event day only, visible only; 
   assert.match(list, /addEventListener\('visibilitychange'/, '…and at once on coming back to it');
   const card = src('app/[slug]/_components/your-number-card.tsx');
   assert.match(card, /askUrl=\{dayOf \? passRouteForEvent\(GUEST_STUBS_ROUTE, eventId\) : null\}/, 'the ask is given on the event day only');
+  // Live carries the stubs' strip under the day ticket's tear line (the day template, #8907) and does not draw the
+  // list a second time; the strip presses through to Your stubs on Me, where the event day's ask runs.
   const body = src('app/[slug]/_components/site-body.tsx');
-  assert.match(body, /dayOf=\{pageStage === 'event'\}/, 'Live: the event stage');
+  assert.doesNotMatch(body, /<YourNumberCard\b/, 'Live: the list is not drawn a second time under the ticket');
+  assert.match(body, /const stubsHref = stubsMe \? `\$\{stubsMe\}#\$\{STUB_YOUR_STUBS_ID\}` : null;/, 'Live: the strip lands on Your stubs on Me');
+  assert.match(body, /stubs=\{ticketStubs\}/, 'Live: the strip hangs under the ticket');
   const page = src('app/[slug]/page.tsx');
   assert.match(page, /const meDayOf = pageStageFor\(\{ phasesEnabled, lifecyclePhase, dayOfPhase \}\) === 'event';/, 'Me: the event stage');
   const route = src('app/api/guest/stubs/route.ts');

@@ -111,19 +111,21 @@ const ELEVEN = (): ClaimStub[] => [
   stub({ key: 'ready', mode: 'ordered_received', claims: [{ number: 43, state: 'ready', at: '7:52 pm' }] }),
 ];
 
-test('4 · Live: the strip hangs under the ticket’s tear line — one main button, no second QR; no stubs, no change', () => {
+test('4 · Live: the strip hangs under the day ticket’s tear line — one main button, no second QR; no stubs, no tear line', () => {
+  // The day template (#8907) owns the ticket: one frame, the table big, "Show my QR". The stubs' strip hangs under its
+  // dashed tear line, drawn bare (the ticket's frame holds it).
   const strip = stubStrip(sortedStubViews(ELEVEN(), NOW))!;
   const out = html(React.createElement(ArrivalActionRow, { action: DAY, strip: STRIP, stubs: { strip, href: '#your-stubs' } }));
-  assert.match(out, /class="st-vt pt-2"/, 'the name and the button sit on a ticket');
-  assert.match(out, /class="st-vt-body"[^]*Show my QR[^]*class="st-vt-strip /, 'the strip under the tear line, after the button');
-  assert.match(out, /<a class="st-vt-strip " data-stub-strip="" aria-label="Your stubs: 11 stubs, 1 ready now" href="#your-stubs"/, 'a press jumps to Your stubs');
+  assert.match(out, /data-ticket-strip=""[^]*Show my QR[^]*data-ticket-stubs=""[^]*data-stub-strip=""/, 'the strip under the tear line, after the button');
+  assert.match(out, /<div data-ticket-stubs="" class="st-in-ticket border-t border-dashed/, 'the ticket’s own dashed tear line holds it');
+  assert.match(out, /<a class="st-vt-strip st-strip-bare" data-stub-strip="" aria-label="Your stubs: 11 stubs, 1 ready now" href="#your-stubs"/, 'a press jumps to Your stubs');
   assert.match(out, /\+6</, 'five logos, then +6');
   assert.match(out, /st-lg-ready/, 'the Ready one ringed');
   assert.equal((out.match(/href="\/sample#site-pass"/g) ?? []).length, 1, 'still ONE main button');
   assert.doesNotMatch(out, /<img[^>]*qr/i, 'no second QR');
   const bare = html(React.createElement(ArrivalActionRow, { action: DAY, strip: STRIP }));
-  assert.match(bare, /class="flex flex-col gap-3 pt-2"/, 'no stubs: the ticket strip exactly as it was');
-  assert.doesNotMatch(bare, /st-vt|data-stub-strip/);
+  assert.match(bare, /data-ticket-strip=""/, 'no stubs: the day ticket still draws');
+  assert.doesNotMatch(bare, /data-ticket-stubs|st-vt|data-stub-strip/, 'no stubs: no tear line, no strip');
 });
 
 test('5 · Me: the strip under the ticket picture, for a real ticket only; the picture and the Wallet pass untouched', () => {

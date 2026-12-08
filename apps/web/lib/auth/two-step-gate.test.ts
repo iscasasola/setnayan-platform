@@ -182,8 +182,8 @@ test('THE SEAL cannot be forged, stretched, or moved to another account or sessi
 function b64url(s: string): string {
   return Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function sessionCookie(sub: string, sid: string) {
-  const token = `${b64url('{"alg":"ES256"}')}.${b64url(JSON.stringify({ sub, session_id: sid, aal: 'aal1' }))}.sig`;
+function sessionCookie(sub: string, sid: string, extra: Record<string, unknown> = {}) {
+  const token = `${b64url('{"alg":"ES256"}')}.${b64url(JSON.stringify({ sub, session_id: sid, aal: 'aal1', ...extra }))}.sig`;
   return { name: 'sb-abcdefgh-auth-token', value: `base64-${b64url(JSON.stringify({ access_token: token }))}` };
 }
 
@@ -200,15 +200,28 @@ test('THE KEY: only the server env GUEST_SESSION_SECRET, never a fallback, never
 
 test('a session cookie names its account and session (chunked or whole), and garbage names nobody', () => {
   const whole = sessionCookie(SUB, SID);
-  assert.deepEqual(sessionNamedByCookies([whole]), { sub: SUB, sessionId: SID });
+  assert.deepEqual(sessionNamedByCookies([whole]), { sub: SUB, sessionId: SID, anonymous: false });
   const v = whole.value;
   const chunks = [
     { name: 'sb-abcdefgh-auth-token.1', value: v.slice(40) },
     { name: 'sb-abcdefgh-auth-token.0', value: v.slice(0, 40) },
   ];
-  assert.deepEqual(sessionNamedByCookies(chunks), { sub: SUB, sessionId: SID });
+  assert.deepEqual(sessionNamedByCookies(chunks), { sub: SUB, sessionId: SID, anonymous: false });
   assert.equal(sessionNamedByCookies([{ name: 'sb-abcdefgh-auth-token', value: 'base64-!!!' }]), null);
   assert.equal(sessionNamedByCookies([]), null);
+  assert.deepEqual(sessionNamedByCookies([sessionCookie(SUB, SID, { is_anonymous: true })]), { sub: SUB, sessionId: SID, anonymous: true });
+});
+
+test('B2 (review 4) · an anonymous guest is never owed, even unchecked; an account is, as before', async () => {
+  const base = { secret: SECRET, nowS: NOW, sealCookie: undefined };
+  assert.deepEqual(await verdictWhenUnchecked({ ...base, cookies: [sessionCookie(SUB, SID, { is_anonymous: true })] }), {
+    owed: false,
+    unsure: false,
+    seal: null,
+  });
+  // Only the literal true counts: a string or a missing flag is an account.
+  assert.equal((await verdictWhenUnchecked({ ...base, cookies: [sessionCookie(SUB, SID, { is_anonymous: 'true' })] })).owed, true);
+  assert.equal((await verdictWhenUnchecked({ ...base, cookies: [sessionCookie(SUB, SID)] })).owed, true);
 });
 
 test('FAILS CLOSED when the session check timed out: a live session is owed unless its own seal is held', async () => {
@@ -232,7 +245,8 @@ test('the session check runs on the VERIFIED claims, and fails closed when nothi
   const session = stripComments(readFileSync(join(WEB, 'lib', 'supabase', 'middleware.ts'), 'utf8'));
   assert.match(session, /twoStepVerdict\(\{\s*claims: data\?\.claims,/, 'the verdict reads the claims getClaims() verified');
   // Open paths skip the check, except a server action posted there (its id can name any action: review 3 › F1).
-  assert.match(session, /const gated = !isOpenToAnOwedSession\(request\.nextUrl\.pathname\) \|\| action;/);
+  // …and only when two-step sign-in is ON: off, the gate does nothing at all (review 4 › B3).
+  assert.match(session, /const gated = twoStepSignInOn\(\) && \(!isOpenToAnOwedSession\(request\.nextUrl\.pathname\) \|\| action\);/);
   // A timeout AND a getClaims() error with a live cookie both go the fail-closed way, on private paths and actions.
   assert.match(session, /const holdUnchecked = gated && \(isPrivatePath\(request\.nextUrl\.pathname\) \|\| action\);/);
   // The auth server saying the session is gone is SIGNED OUT, never "unsure" (review 3 › B1).
@@ -332,16 +346,20 @@ test('/login/code never forwards on its own after a check that could not run (no
 });
 
 test('ENROLMENT WAITS FOR THE DATABASE: the switch is off by default, and the copy promises only what is true', async () => {
-  const { twoStepEnrolmentOpen } = await import('./two-step-flag');
+  const { twoStepSignInOn } = await import('./two-step-flag');
   const { TWO_STEP_WORDS } = await import('./two-step-words');
-  assert.equal(twoStepEnrolmentOpen(undefined), false, 'unset is off');
-  assert.equal(twoStepEnrolmentOpen(''), false);
-  assert.equal(twoStepEnrolmentOpen('false'), false);
-  assert.equal(twoStepEnrolmentOpen('true'), true);
+  assert.equal(twoStepSignInOn(undefined), false, 'unset is off');
+  assert.equal(twoStepSignInOn(''), false);
+  assert.equal(twoStepSignInOn('false'), false);
+  assert.equal(twoStepSignInOn('true'), true);
   const profile = stripComments(readFileSync(join(WEB, 'app', 'dashboard', '(account)', 'profile', 'page.tsx'), 'utf8'));
-  assert.match(profile, /\{twoStepEnrolmentOpen\(\) \|\| twoStepFactors\.length > 0 \? \(\s*<TwoStepRow/, 'the row is offered while the database does not check the level');
+  assert.match(profile, /const showTwoStep = twoStepSignInOn\(\) \|\| twoStepFactors\.length > 0;/, 'the row is offered only when on, or to remove one');
+  assert.match(profile, /\{showTwoStep \? \(\s*<TwoStepRow/);
+  assert.match(profile, /isAnon \|\| !showTwoStep \? null : await readAssurance\(\)/, 'flag off: the level is not read');
+  const signIn = readFileSync(join(WEB, 'app/login/actions.ts'), 'utf8');
+  assert.match(signIn, /const secondStep = twoStepSignInOn\(\) \? owesCode\(await assuranceOf\(supabase\)\) : false;/, 'flag off: sign-in makes no extra auth-server read');
   const code = stripComments(readFileSync(join(WEB, 'app', 'login', 'code', 'page.tsx'), 'utf8'));
-  assert.match(code, /if \(params\.setup === '1' && noAuthenticator && !twoStepEnrolmentOpen\(\)\) redirect\(next\);/);
+  assert.match(code, /if \(params\.setup === '1' && noAuthenticator && !twoStepSignInOn\(\)\) redirect\(next\);/);
   for (const words of Object.values(TWO_STEP_WORDS)) {
     assert.doesNotMatch(String(words), /whole account|everywhere|every device|can't get in/i, `${words} promises more than the database keeps`);
   }

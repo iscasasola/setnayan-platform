@@ -87,7 +87,7 @@ import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { StayForm } from '@/app/_components/stay-form';
 import { TwoStepRow, type TwoStepFactorRow } from './_components/two-step-row';
 import { isStrongSession, readAssurance } from '@/lib/auth/assurance';
-import { twoStepEnrolmentOpen } from '@/lib/auth/two-step-flag';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
 import { whoMayRemoveTwoStep } from '@/lib/auth/two-step-remove';
 import { dayMonth } from '@/lib/format-date';
 import { manilaDayOf } from '@/lib/not-available';
@@ -269,7 +269,10 @@ export default async function ProfilePage({ searchParams }: Props) {
     .filter((f) => f.factor_type === 'totp' && f.status === 'verified')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((f) => ({ id: f.id, added: dayMonth(manilaDayOf(f.created_at)) ?? '' }));
-  const twoStepAssurance = isAnon ? null : await readAssurance();
+  // The row shows only when two-step sign-in is on, or this account already has an authenticator; otherwise the level
+  // is not read at all (flag off = no extra auth-server read, review 4 › B3).
+  const showTwoStep = twoStepSignInOn() || twoStepFactors.length > 0;
+  const twoStepAssurance = isAnon || !showTwoStep ? null : await readAssurance();
   const twoStepStrong = twoStepAssurance ? isStrongSession(twoStepAssurance) : false;
   const twoStepRead = twoStepAssurance?.factors !== 'failed';
 
@@ -1226,9 +1229,9 @@ export default async function ProfilePage({ searchParams }: Props) {
             </form>
 
             {/* 🔐 Two-step sign-in (P1 / P1b): the same row on every account's page; it belongs to the account. Offered
-                only once the database checks the level too (`twoStepEnrolmentOpen`, default off until PR 1b is live);
+                only once the database checks the level too (`twoStepSignInOn`, default off until PR 1b is live);
                 an account that already has an authenticator always sees its row, so it can remove it. */}
-            {twoStepEnrolmentOpen() || twoStepFactors.length > 0 ? (
+            {showTwoStep ? (
               <TwoStepRow
                 email={user.email ?? null}
                 factors={twoStepRead ? twoStepFactors : null}

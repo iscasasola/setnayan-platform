@@ -17,6 +17,7 @@ import {
   withoutTheSession,
   type TwoStepVerdict,
 } from '@/lib/auth/two-step-gate';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
@@ -62,7 +63,8 @@ export async function updateSession(
   // 🚧 Two-step gate inputs. Paths a session owing its code may open are never checked (no cost on them), except a
   // server action posted there: its id can name any action in the app (review 3 › F1).
   const action = isServerAction(request);
-  const gated = !isOpenToAnOwedSession(request.nextUrl.pathname) || action;
+  // OFF (the default) means the gate does NOTHING: no auth-server read, no seal cookie, no hold (review 4 › B3).
+  const gated = twoStepSignInOn() && (!isOpenToAnOwedSession(request.nextUrl.pathname) || action);
   // When the token could not be verified (a timeout, or a getClaims() error with a live session cookie), only a
   // PRIVATE path or a server action is held; a public page renders signed-out, as it always has (review 2 › 3, 4).
   const holdUnchecked = gated && (isPrivatePath(request.nextUrl.pathname) || action);

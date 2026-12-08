@@ -59,7 +59,8 @@ const STATIC_FILE = /\.(?:txt|xml|ico|webmanifest|js|mjs|css|map|json|woff2?|ttf
 /** May a session that owes its code open this path? */
 export function isOpenToAnOwedSession(pathname: string): boolean {
   if (pathname.startsWith('/_next/')) return true;
-  if (!pathname.startsWith('/api/') && STATIC_FILE.test(pathname)) return true;
+  // A file name opens nothing private: `/dashboard/x.json` would render the dashboard's layouts (review 4 › F2).
+  if (STATIC_FILE.test(pathname) && !isPrivatePath(pathname)) return true;
   return OPEN_TO_AN_OWED_SESSION.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
@@ -92,12 +93,20 @@ export const PRIVATE_SEGMENTS: readonly string[] = [
   'seat-plan',
 ];
 
-/** Two-segment places that are private where their first segment alone is a public page (review 3 › F2). */
+/** Two-segment places that are private where their first segment alone is a public page (reviews 3 and 4 › F2). */
 export const PRIVATE_SEGMENT_PAIRS: readonly (readonly [string, string])[] = [
   ['panood', 'control'],
   ['panood', 'program'],
   ['papic', 'seat'],
+  ['articles', 'write'],
+  ['signup', 'you'],
 ];
+
+/**
+ * Host-only pages of an event, after its slug: `/{slug}/everyone` (the full guest list) and `/{slug}/print`. Private
+ * wherever they follow another segment (so `/u/x/{slug}/everyone` counts too), never as a first segment.
+ */
+export const PRIVATE_AFTER_A_SLUG: readonly string[] = ['everyone', 'print'];
 
 function segmentsOf(pathname: string): string[] {
   return pathname.split('/').filter(Boolean).map((s) => s.toLowerCase());
@@ -107,6 +116,7 @@ function segmentsOf(pathname: string): string[] {
 export function isPrivatePath(pathname: string): boolean {
   const segs = segmentsOf(pathname);
   if (segs.some((s) => PRIVATE_SEGMENTS.includes(s))) return true;
+  if (segs.some((s, i) => i > 0 && PRIVATE_AFTER_A_SLUG.includes(s))) return true;
   return segs.some((s, i) => PRIVATE_SEGMENT_PAIRS.some(([a, b]) => s === a && segs[i + 1] === b));
 }
 
@@ -342,6 +352,8 @@ function fromBase64Url(s: string): string {
 export function sessionNamedByCookies(cookies: ReadonlyArray<{ name: string; value?: string | null }>): {
   sub: string;
   sessionId: string;
+  /** An anonymous sign-in (a Papic / Panood guest): it can never owe a code (review 4 › B2). */
+  anonymous: boolean;
 } | null {
   try {
     const parts = cookies
@@ -354,9 +366,13 @@ export function sessionNamedByCookies(cookies: ReadonlyArray<{ name: string; val
     const stored = JSON.parse(raw) as unknown;
     const token = Array.isArray(stored) ? stored[0] : (stored as { access_token?: unknown } | null)?.access_token;
     if (typeof token !== 'string') return null;
-    const payload = JSON.parse(fromBase64Url(token.split('.')[1] ?? '')) as { sub?: unknown; session_id?: unknown };
+    const payload = JSON.parse(fromBase64Url(token.split('.')[1] ?? '')) as {
+      sub?: unknown;
+      session_id?: unknown;
+      is_anonymous?: unknown;
+    };
     if (typeof payload.sub !== 'string' || typeof payload.session_id !== 'string') return null;
-    return { sub: payload.sub, sessionId: payload.session_id };
+    return { sub: payload.sub, sessionId: payload.session_id, anonymous: payload.is_anonymous === true };
   } catch {
     return null;
   }
@@ -375,6 +391,10 @@ export async function verdictWhenUnchecked(input: {
   if (!input.cookies.some(isLiveSessionCookie)) return CLEAR;
   const named = sessionNamedByCookies(input.cookies);
   if (!named) return UNSURE;
+  // A guest's anonymous sign-in owes nothing, verified or not (as the checked path: `claims.is_anonymous`). Trusting
+  // the unverified flag is safe for the reason trusting `sub` is: every page still verifies the token itself, and an
+  // anonymous session has no account to reach (review 4 › B2).
+  if (named.anonymous) return CLEAR;
   return (await sealHolds(input.sealCookie, input.secret, named.sub, named.sessionId, input.nowS)) ? CLEAR : UNSURE;
 }
 

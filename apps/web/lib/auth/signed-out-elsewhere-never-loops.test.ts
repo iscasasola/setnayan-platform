@@ -24,7 +24,10 @@ const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 let userAnswer: () => Response = () => new Response('{}', { status: 500 });
 let calls: string[] = [];
 let jwks: unknown;
+/** When false the stand-in JWKS answers 503 (a cold or failing key fetch). */
+let jwksUp = true;
 let token = '';
+let anonToken = '';
 const realFetch = globalThis.fetch;
 const env = { ...process.env };
 
@@ -39,7 +42,11 @@ before(async () => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = SUPABASE;
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-for-a-test-0123456789';
   process.env.GUEST_SESSION_SECRET = 'test-secret-0123456789abcdef-0123456789';
+  process.env.TWO_STEP_SIGN_IN_ENABLED = 'true'; // the gate is OFF unless this is on (review 4 › B3; tested below)
   const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+  // A second key that is NOT in the cached key set, so verifying the anonymous token always fetches the keys again
+  // (and, with the key server down, fails): the unchecked path, for real.
+  const pair2 = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
   jwks = { keys: [{ ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1', alg: 'ES256', use: 'sig' }] };
   const now = Math.floor(Date.now() / 1000);
   const head = b64url(JSON.stringify({ alg: 'ES256', kid: 'k1', typ: 'JWT' }));
@@ -57,10 +64,27 @@ before(async () => {
   );
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
   token = `${head}.${body}.${b64url(sig)}`;
+  const head2 = b64url(JSON.stringify({ alg: 'ES256', kid: 'k2', typ: 'JWT' }));
+  const body2 = b64url(
+    JSON.stringify({
+      sub: '99999999-2222-3333-4444-555555555555',
+      session_id: 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee',
+      role: 'authenticated',
+      aud: 'authenticated',
+      aal: 'aal1',
+      amr: [{ method: 'anonymous', timestamp: now }],
+      is_anonymous: true,
+      iat: now,
+      exp: now + 3600,
+    }),
+  );
+  const sig2 = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair2.privateKey, new TextEncoder().encode(`${head2}.${body2}`));
+  anonToken = `${head2}.${body2}.${b64url(sig2)}`;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     calls.push(url);
-    if (url.endsWith('/.well-known/jwks.json')) return new Response(JSON.stringify(jwks), { status: 200 });
+    if (url.endsWith('/.well-known/jwks.json'))
+      return jwksUp ? new Response(JSON.stringify(jwks), { status: 200 }) : new Response('{}', { status: 503 });
     if (url.endsWith('/auth/v1/user')) return userAnswer();
     return new Response('{}', { status: 404 });
   }) as typeof fetch;
@@ -70,10 +94,10 @@ after(() => {
   process.env = env;
 });
 
-function sessionCookie(): string {
+function sessionCookie(access = token): string {
   const now = Math.floor(Date.now() / 1000);
   const session = {
-    access_token: token,
+    access_token: access,
     token_type: 'bearer',
     expires_in: 3600,
     expires_at: now + 3600,
@@ -84,7 +108,7 @@ function sessionCookie(): string {
 }
 
 /** A browser: follow the middleware's redirects (and, for a page, what the page itself answers) up to 5 hops. */
-async function browse(start: string, init: { method?: string; headers?: Record<string, string> } = {}) {
+async function browse(start: string, init: { method?: string; headers?: Record<string, string>; access?: string } = {}) {
   const { NextRequest, NextResponse } = await import('next/server');
   const { sessionFirst } = await import('@/lib/supabase/middleware');
   let url = `https://www.setnayan.com${start}`;
@@ -92,7 +116,7 @@ async function browse(start: string, init: { method?: string; headers?: Record<s
   const users: Array<string | null> = [];
   let last: Response | null = null;
   for (let i = 0; i < 5; i++) {
-    const req = new NextRequest(url, { method: init.method ?? 'GET', headers: { cookie: sessionCookie(), ...init.headers } });
+    const req = new NextRequest(url, { method: init.method ?? 'GET', headers: { cookie: sessionCookie(init.access), ...init.headers } });
     last = await sessionFirst(req, async (r, session) => {
       users.push(session.user?.id ?? null);
       return NextResponse.next({ request: r });
@@ -194,4 +218,54 @@ test('F3 · a request with no session cookie costs nothing: no network call, no 
     assert.equal(out.headers.get('set-cookie'), null, `${path}: a cookieless request got a Set-Cookie (a cached copy would be refused)`);
     assert.equal(out.status, 200, `${path}: a cookieless request was redirected`);
   }
+});
+
+test('B2 · an anonymous guest (Papic / Panood) is never held, even when the token could not be checked (JWKS 503)', async () => {
+  jwksUp = false;
+  try {
+    const action = { method: 'POST', headers: { 'next-action': 'a1b2c3', 'content-type': 'text/plain' }, access: anonToken };
+    calls = [];
+    const shot = await browse('/papic', action);
+    assert.ok(calls.some((u) => u.endsWith('/.well-known/jwks.json')), 'the key fetch really failed (the unchecked path ran)');
+    assert.equal(shot.last.status, 200, "a guest's photo action was refused");
+    for (const path of ['/papic/seat/tok', '/maria/seat/claim']) {
+      const r = await browse(path, { access: anonToken });
+      assert.deepEqual(r.hops, [], `${path}: a guest was sent to the code step`);
+    }
+  } finally {
+    jwksUp = true;
+  }
+});
+
+test('B3 · flag OFF: the gate does nothing (an account with an authenticator, at aal1): no redirect, no cookie, no auth read', async () => {
+  process.env.TWO_STEP_SIGN_IN_ENABLED = '';
+  try {
+    userAnswer = () =>
+      new Response(JSON.stringify({ id: SUB, aud: 'authenticated', factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] }), { status: 200 });
+    for (const [path, init] of [
+      ['/dashboard', {}],
+      ['/', {}],
+      ['/dashboard', { method: 'POST', headers: { 'next-action': 'a1b2c3', 'content-type': 'text/plain' } }],
+    ] as const) {
+      calls = [];
+      const r = await browse(path, init);
+      assert.deepEqual(r.hops, [], `${path}: held with the flag off`);
+      assert.equal(r.last.status, 200, path);
+      assert.deepEqual(r.users, [SUB], `${path}: the session reached the page as itself`);
+      assert.equal(r.last.headers.get('set-cookie'), null, `${path}: a cookie was set with the flag off`);
+      assert.deepEqual(calls.filter((u) => u.endsWith('/auth/v1/user')), [], `${path}: the gate asked the auth server with the flag off`);
+    }
+  } finally {
+    process.env.TWO_STEP_SIGN_IN_ENABLED = 'true';
+  }
+});
+
+test('F2 (review 4) · articles/write, signup/you and the host-only event pages are private; a file name opens nothing private', async () => {
+  const { isPrivatePath, isOpenToAnOwedSession } = await import('./two-step-gate');
+  for (const p of ['/articles/write', '/signup/you', '/maria-and-jose/everyone', '/maria-and-jose/print', '/u/x/maria/everyone']) {
+    assert.ok(isPrivatePath(p), p);
+  }
+  for (const p of ['/articles', '/articles/a-story', '/signup', '/everyone', '/print', '/maria-and-jose']) assert.ok(!isPrivatePath(p), p);
+  assert.ok(!isOpenToAnOwedSession('/dashboard/x.json'), 'a file name under a private path rendered its layouts');
+  assert.ok(isOpenToAnOwedSession('/robots.txt') && isOpenToAnOwedSession('/sw.js') && isOpenToAnOwedSession('/sitemap-help.xml'));
 });

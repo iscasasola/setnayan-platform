@@ -122,7 +122,8 @@ test('the code step moves on only after the server said ok', () => {
 
 test('both sign-in surfaces send an account with an authenticator to the code step', () => {
   const actions = read('app/login/actions.ts');
-  assert.match(actions, /const secondStep = owesCode\(await assuranceOf\(supabase\)\);/);
+  // Only while two-step sign-in is on; off, sign-in makes no extra auth-server read (review 4 of #8896 › B3).
+  assert.match(actions, /const secondStep = twoStepSignInOn\(\) \? owesCode\(await assuranceOf\(supabase\)\) : false;/);
   assert.match(actions, /if \(result\.secondStep\) return redirect\(routes\.loginCode\(result\.destination\)\);/);
   assert.match(actions, /secondStep: result\.secondStep/);
   const card = read('app/login/_components/sign-in-card.tsx');

@@ -15,6 +15,7 @@ import { CREDENTIALS_REFUSAL, explainFailedSignIn, type KnownProvider } from '@/
 import { lookupSignInDoor } from '@/lib/sign-in-door.server';
 import { FORM_INVALID_RULE, isWrongCredentials } from '@/lib/form-refusal';
 import { assuranceOf, owesCode } from '@/lib/auth/assurance';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
 import { routes } from '@/lib/routes';
 
 /**
@@ -191,7 +192,7 @@ async function exchangeCredentials(formData: FormData): Promise<
   // 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.5): an account with an authenticator owes its six digits before it goes on.
   // Read from the session this sign-in just made (`assuranceOf`, the one reader); a read that fails owes the code too
   // (fail closed — the code step then says it couldn't check). An account without one is untouched.
-  const secondStep = owesCode(await assuranceOf(supabase));
+  const secondStep = twoStepSignInOn() ? owesCode(await assuranceOf(supabase)) : false;
 
   return { ok: true, destination, secondStep };
 }

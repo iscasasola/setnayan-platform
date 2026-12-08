@@ -22,7 +22,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser, safeNext } from '@/lib/auth';
 import { isStrongSession, owesCode, readAssurance } from '@/lib/auth/assurance';
 import { routes } from '@/lib/routes';
-import { twoStepEnrolmentOpen } from '@/lib/auth/two-step-flag';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
 import { CodeStepCard } from './code-step-card';
 
 export const metadata: Metadata = {
@@ -50,8 +50,8 @@ export default async function LoginCodePage({
   if (isStrongSession(assurance)) redirect(next);
 
   const noAuthenticator = assurance.factors === 'read' && assurance.next === 'aal1';
-  // Set-up is offered only once enrolment is open (`twoStepEnrolmentOpen`, default off until PR 1b is live).
-  if (params.setup === '1' && noAuthenticator && !twoStepEnrolmentOpen()) redirect(next);
+  // Set-up is offered only once enrolment is open (`twoStepSignInOn`, default off until PR 1b is live).
+  if (params.setup === '1' && noAuthenticator && !twoStepSignInOn()) redirect(next);
   if (params.setup === '1' && noAuthenticator) {
     return <CodeStepCard mode="setup" next={next} setupHref={SECURITY_PANE_HREF} />;
   }

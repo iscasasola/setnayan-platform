@@ -1,16 +1,19 @@
 import { envFlagEnabled } from '@/lib/env-flag';
 
 /**
- * 🚦 CAN A PERSON TURN TWO-STEP SIGN-IN ON YET? Server env `TWO_STEP_SIGN_IN_ENABLED`, default OFF (review 2 of #8896).
+ * 🚦 IS TWO-STEP SIGN-IN ON AT ALL? Server env `TWO_STEP_SIGN_IN_ENABLED`, default OFF (reviews 2 and 4 of #8896).
  *
- * The app holds an `aal1` session at the code step (the middleware's gate), but the database does not check the level
- * yet: someone with the password could still read and write through Supabase's own API with the public key. That
- * backstop is PR 1b (restrictive `aal` policies on every table and on Storage, a migration with the owner's GO). Until
- * it is live, nobody is offered the switch, so the app never promises more than the database keeps.
+ * OFF means ZERO behaviour change from before two-step sign-in existed:
+ *   · the middleware gate does nothing: no auth-server read, no `sn-two-step` seal cookie, no hold on any path or
+ *     server action, whatever the auth server or the token says (lib/supabase/middleware.ts › updateSession);
+ *   · the password sign-in makes no extra auth-server read and never sends anyone to the code step;
+ *   · Profile offers no switch (an account that already has an authenticator, set up through the auth server
+ *     directly, still sees its row so it can remove it).
+ * With the gate off, an authenticator added straight through the auth server locks nothing in the app.
  *
- * Turn it on only after PR 1b is applied in production. An account that already has an authenticator (set up
- * elsewhere) still sees its row, so it can be removed.
+ * ON only together with PR 1b (#8900, restrictive `aal` policies on every table): the app never promises more than
+ * the database keeps, and the database never holds what the app does not ask for.
  */
-export function twoStepEnrolmentOpen(raw: string | undefined = process.env.TWO_STEP_SIGN_IN_ENABLED): boolean {
+export function twoStepSignInOn(raw: string | undefined = process.env.TWO_STEP_SIGN_IN_ENABLED): boolean {
   return envFlagEnabled(raw);
 }

@@ -145,8 +145,8 @@ export function OfflineLab({ state, browser, desk }: { state?: string; browser?:
           <p className="mt-0.5 truncate text-sm" style={{ color: 'rgba(251,251,250,0.62)' }}>Saturday, November 14, 2026 · Souvenirs</p>
         </div>
       </section>
-      <section aria-label="Guest · Event Hub › Gallery">
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Guest · Event Hub › Gallery</p>
+      <section aria-label="Guest · Event Hub › Memories">
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Guest · Event Hub › Memories</p>
         <HubSavedMarkView viewer={VIEWER} mark={mark} busy={state === 'saving'} note={state === 'nosignal' ? PHOTOS_NEED_A_SIGNAL : null} />
       </section>
       <section aria-label="Check-in desk">

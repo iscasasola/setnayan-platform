@@ -157,7 +157,10 @@ test.beforeAll(async () => {
   origin = `http://${HOST}:${port}`;
   browser = await chromium.launch({
     // CI installs the pinned Chromium; a machine with another one names it (`E2E_CHROMIUM_PATH`).
-    ...(process.env.E2E_CHROMIUM_PATH ? { executablePath: process.env.E2E_CHROMIUM_PATH } : {}),
+    // The full Chromium (`channel: 'chromium'`, its new headless mode), never the default headless SHELL: the shell
+    // ignores `--unsafely-treat-insecure-origin-as-secure`, so `navigator.serviceWorker` is undefined there and the
+    // worker can never register (measured 9 Dec 2026: both tests fail on the shell, pass on full Chromium).
+    ...(process.env.E2E_CHROMIUM_PATH ? { executablePath: process.env.E2E_CHROMIUM_PATH } : { channel: 'chromium' }),
     args: [`--host-resolver-rules=MAP ${HOST} 127.0.0.1`, `--unsafely-treat-insecure-origin-as-secure=${origin}`, '--no-proxy-server'],
   });
 });

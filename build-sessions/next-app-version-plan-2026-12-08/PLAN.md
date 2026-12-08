@@ -317,7 +317,7 @@ its own subscriptions) is kept only as a record for whenever the owner reopens i
 | A3 | TestFlight proof: buy · upgrade · downgrade · cancel with a test shop | test | 1.1 | A1, A2 |
 | A5 | Apple's rating prompt (§ 3A): `requestReview` in `SetnayanStorePlugin.swift`, `lib/native-review.ts`, token `SetnayanReview/1`, once per successful event (§ 3A) | **Native** + its web reader (inert without the token) | **1.1** | owner decided 8 Dec |
 | A4 | Upload the re-filmed previews; What's New; an In-App Event "Major update" for supplier plans | Owner, App Store Connect | 1.1 | Q8 |
-| B1 | Papic (b) server half: `papic_pending_records` migration, `stage` op, `/api/papic/landed`, sweep job 0, shared record function, longer app-lane TTL | **Web-only** (inert until a build announces `SetnayanBackgroundSend/1`) | any time | Q1 (migration GO) |
+| B1 | Papic (b) server half: `papic_pending_records` migration, `stage` op, `/api/papic/landed`, sweep job 0, shared record function, longer app-lane TTL | **Web-only**, live once merged: the user-agent token only decides who *uses* it, it is not a lock (see § 9.1b) | any time | Q1 (migration GO) |
 | B2 | Papic web half: the replayer hands one job per shot phase to the plugin when present | **Web-only** (inert without the plugin) | any time | B1 |
 | B3 | `SetnayanBackgroundSend` iOS plugin (Level 1 + 2) + user-agent token | **Native** | **1.1** | B1, B2, and the A2 + A5 PR merged (same native files) |
 | B4 | Real-iPhone test (5 shots, switch apps, lock 2 min, wall) | test (TestFlight) | **1.1** | B3 |
@@ -440,8 +440,12 @@ merge before Apple approves.
   `screenCapture` still runs before promotion).
 - `runPapicUploadSweep` job 0: records staged rows whose file landed, expires the rest.
 - A longer PUT TTL for the app lane only (`CAPTURE_PUT_TTL_SECONDS` unchanged for the web).
-- **Inert on live:** nothing stages until a build announces `SetnayanBackgroundSend/1`. Guard tests: a stage without a
-  token never records; a token works once; the web lane is unchanged.
+- **Not inert (corrected 8 Dec after the controller's review of #8888):** `SetnayanBackgroundSend/1` is only a
+  user-agent string, which any client can send, so `stage` and `/landed` are reachable on live the day they merge.
+  The server must hold on its own: one charge per shot on every lane however `record` and `/landed` race, a revoked
+  guest pass never records, a phase already recorded never blocks the next one, and the sweep never starves behind
+  rows that never land. Guard tests: a stage without a token never records; a token works once; the web lane is
+  unchanged; plus one test per rule above.
 
 ### 9.1c · PR 3: `feat(app 1.1): Papic sends in the background` (native + web; § 2.3 is the spec)
 

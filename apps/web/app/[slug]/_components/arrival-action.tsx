@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Maximize2 } from 'lucide-react';
 import type { ArrivalAction } from '@/lib/arrival-action';
 
 /**
@@ -12,16 +13,74 @@ import type { ArrivalAction } from '@/lib/arrival-action';
  * "Change" that stood beside the status opened the same sheet as the status
  * itself, so it went — `each-guest-page-has-one-main-action.test.ts`.
  */
+/**
+ * 🎫 THE TICKET STRIP (owner 2026-12-07, Q1; drawing `qr_ticket_and_event_day_2026-12-07_fable.html` C2): on the day,
+ * Live opens on who you are and where you sit, over the one button that opens your ticket. The full ticket stays on
+ * Me (ruled 2026-09-30); the strip draws no second QR (owner 2026-09-21, "they serve the same purpose") — its button
+ * goes to the one code, which Me keeps offline.
+ */
+export type TicketStrip = {
+  /** The guest's own name, as the ticket prints it. */
+  name: string;
+  /** The table's own label ("Table 7", "Ninong's table"; a bare "7" reads "Table 7"), or null when none is set. */
+  table: string | null;
+  /** The seat read failed: "Couldn't read your table", never a blank that looks like "no table". */
+  tableUnreadable: boolean;
+  /** The extra seats this guest brings (`plusOneSeats`): "1 + 1". 0 draws nothing. */
+  extraSeats: number;
+};
+
+/** The strip's second line: table · party. Null when there is nothing true to say. */
+export function ticketStripLine(strip: TicketStrip): string | null {
+  const parts: string[] = [];
+  if (strip.tableUnreadable && !strip.table?.trim()) parts.push('Couldn’t read your table');
+  else if (strip.table?.trim()) parts.push(/^\d+$/.test(strip.table.trim()) ? `Table ${strip.table.trim()}` : strip.table.trim());
+  if (strip.extraSeats > 0) parts.push(`1 + ${strip.extraSeats}`);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 export function ArrivalActionRow({
   action,
   landed = false,
+  strip = null,
 }: {
   action: ArrivalAction | null;
   /** The guest has JUST replied (the page's rsvp flash). The words fade in
    *  place so they see their answer land — ARRIVAL-S7 movement 3. */
   landed?: boolean;
+  /** 🎫 The day's ticket strip — given only on the day, to a guest with a pass. */
+  strip?: TicketStrip | null;
 }) {
   if (!action) return null;
+
+  if (strip && action.kind === 'day-of') {
+    const line = ticketStripLine(strip);
+    return (
+      <div
+        data-arrival-action={action.kind}
+        data-ticket-strip=""
+        data-motion="arrive-action"
+        data-pahina-first-screen=""
+        className="flex flex-col gap-3 pt-2"
+      >
+        <div className="flex flex-col text-left">
+          <b className="font-pahina text-sn-3xl font-medium leading-tight text-ink">{strip.name}</b>
+          {line ? (
+            <span data-ticket-strip-line="" className="text-sn-md text-ink/70">
+              {line}
+            </span>
+          ) : null}
+        </div>
+        <Link
+          href={action.href}
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-mulberry px-7 text-sm font-semibold tracking-wide text-cream transition-colors hover:bg-mulberry-600"
+        >
+          <Maximize2 aria-hidden className="h-4 w-4" />
+          <span>{action.label}</span>
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div

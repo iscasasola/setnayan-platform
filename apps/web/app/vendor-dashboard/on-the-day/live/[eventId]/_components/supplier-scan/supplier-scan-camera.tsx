@@ -22,7 +22,6 @@
  * 🔒 the-scanner-is-the-camera.test.ts
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
 import { AlertTriangle, Camera, CameraOff, Check, ChevronDown, Info, ListOrdered, Nfc, RotateCw, ScanLine, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { CameraPageLock } from '@/app/papic/_components/camera-page-lock';
@@ -30,10 +29,7 @@ import { ScanWindow } from '@/app/papic/guest/_components/tag-scanner-overlay';
 import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { PickSheetContext, type PickSheet } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
-import { usePortalHost } from '@/lib/use-portal-host';
-import { useBackCloses } from '@/lib/use-back-closes';
-import { useModalA11y } from '@/lib/use-modal-a11y';
-import { useChromeAway } from '@/app/_components/nav/use-chrome-away';
+import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
 import { createLoadGate, type LoadGate } from '@/lib/load-rules';
 import { formatCount } from '@/lib/format-number';
 import { NFC_DEVICE_TABLE, nfcLine, scanModeLabel, type NfcPlace, type ScanMode, type ScanWords } from '@/lib/supplier-scan';
@@ -49,7 +45,23 @@ export const TALLY_UNREAD_SESSION = 'The count couldn’t load, so New shot can�
 
 export type CameraLook = 'one' | 'group' | 'roaming';
 
-export function SupplierScanCamera({
+type CameraProps = Parameters<typeof CameraStage>[0];
+
+/**
+ * 🪟 The camera floats as the ONE full screen (`RiseScreen`, its head-less `bare` form: the camera draws its own top),
+ * never a pop-up of its own (`lint:one-pop-up`). The screen brings what the camera used to wire by hand — the pop layer,
+ * the bars away, the house modal contract (focus in, Tab kept, Escape), the phone's Back — and Done, ✕ and Finish step out
+ * through it (`useRiseClose`), then `onDone`.
+ */
+export function SupplierScanCamera(props: CameraProps) {
+  return (
+    <RiseScreen bare={`Scanner · ${props.label}`} kind="zoom" data="supplier-scan" onClose={props.onDone}>
+      <CameraStage {...props} />
+    </RiseScreen>
+  );
+}
+
+function CameraStage({
   look,
   label,
   mode,
@@ -111,18 +123,10 @@ export function SupplierScanCamera({
   session: ReactNode;
   onDone: () => void;
 }) {
-  const host = usePortalHost();
   const [sheet, setSheet] = useState<'numbers' | 'about' | null>(null);
-  // ← The phone's Back closes the camera, as Done does (the drawing's look calls). The sheets inside keep no entry of
-  // their own, so one Back never has to be pressed twice.
-  const close = useBackCloses(true, onDone);
-  // The bars step away while the camera is up, and come back on Done (full screen loses the bottom nav).
-  useChromeAway(true);
-  // ♿ A full-screen layer is a modal dialog: focus moves onto it, Tab stays in it, Escape closes it as Done does, and
-  // focus goes back to Start scanning after (the one shared hook; its sheets stack over it and Escape peels them first).
-  // The page is already held still by `CameraPageLock`, so the hook does not lock it twice.
-  const stageRef = useRef<HTMLElement>(null);
-  useModalA11y({ open: host !== null, onClose: close, containerRef: stageRef, lockScroll: false });
+  // ← Done, ✕, Finish, Escape and the phone's Back all leave through the screen's one close (the reverse, the Back entry);
+  // outside a screen (a test's render) Done is the caller's own.
+  const close = useRiseClose() ?? onDone;
 
   // ⏳ Checking: the chip's own shape in grey — only if Setnayan is still answering after 150 ms, and once shown it stays
   // 400 ms, so it never blinks (the one load gate, lib/load-rules.ts).
@@ -201,11 +205,7 @@ export function SupplierScanCamera({
 
   const stage = (
     <section
-      ref={stageRef}
-      role="dialog"
-      aria-modal="true"
-      className="pc-cam pc-sup fixed inset-0 z-sn-pop flex h-[100dvh] flex-col overflow-hidden overscroll-none"
-      aria-label={`Scanner · ${label}`}
+      className="pc-cam pc-sup relative flex min-h-0 w-full flex-1 flex-col overflow-hidden overscroll-none"
       data-supplier-scan-camera={look}
     >
       <CameraPageLock />
@@ -352,7 +352,7 @@ export function SupplierScanCamera({
       </ScanSheet>
     </section>
   );
-  return host ? createPortal(stage, host) : stage;
+  return stage;
 }
 
 /** One of the camera's sheets: the house Sheet, a title over one short line. No history entry of its own (see above). */

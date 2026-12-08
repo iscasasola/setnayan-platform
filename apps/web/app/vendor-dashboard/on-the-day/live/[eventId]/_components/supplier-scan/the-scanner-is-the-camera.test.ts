@@ -98,12 +98,19 @@ const words = (a: Parameters<typeof scanAnswerWords>[0]): ScanWords => scanAnswe
 
 test('1 · Start scanning opens the camera full screen, in the Papic camera’s own pieces; Done (or Back) is the way out', async () => {
   const html = await camera();
+  // The full screen is the ONE full screen (`RiseScreen`, head-less: the camera draws its own top) — never a pop-up of
+  // the camera's own (`lint:one-pop-up`); the stage inside it fills it.
+  const screen = /<div\b[^>]*data-rise-screen="supplier-scan"[^>]*>/.exec(html)?.[0] ?? '';
+  for (const cls of ['fixed', 'inset-0', 'z-sn-pop', 'h-[100dvh]']) assert.ok(screen.includes(cls), `the scanner is not a full screen (no ${cls})`);
+  assert.doesNotMatch(html, /data-rise-head=""/, 'a ✕ bar is drawn over the camera’s own top');
   const root = /<section\b[^>]*data-supplier-scan-camera="one"[^>]*>/.exec(html)?.[0] ?? '';
-  for (const cls of ['pc-cam', 'pc-sup', 'fixed', 'inset-0', 'h-[100dvh]', 'overflow-hidden', 'overscroll-none']) {
+  for (const cls of ['pc-cam', 'pc-sup', 'flex-1', 'overflow-hidden', 'overscroll-none']) {
     assert.ok(root.includes(cls), `the scanner is not a full-screen stage (no ${cls})`);
   }
+  assert.ok(html.indexOf(screen) < html.indexOf(root), 'the camera stage is not inside the full screen');
   assert.match(CAMERA, /<CameraPageLock \/>/, 'the page behind the scanner can scroll');
-  assert.match(CAMERA, /const close = useBackCloses\(true, onDone\)/, 'the phone’s Back no longer closes the scanner');
+  assert.match(CAMERA, /<RiseScreen bare=\{`Scanner · \$\{props\.label\}`\} kind="zoom" data="supplier-scan" onClose=\{props\.onDone\}>/, 'the camera does not float as the one full screen');
+  assert.match(CAMERA, /const close = useRiseClose\(\) \?\? onDone;/, 'Done, ✕ and Finish skip the screen’s close (and the phone’s Back entry)');
   // The camera's pieces, as they are: top bar · picture with the scan window · the rows under it.
   for (const piece of ['pc-hdr', 'pc-vf', 'pc-scan', 'pc-swin', 'pc-scap', 'pc-scnt', 'pc-low', 'pc-shrow', 'pc-thumb', 'pc-shutter', 'pc-donemark', 'pc-flipcam', 'pc-hint']) {
     assert.match(html, new RegExp(`class="${piece}[" ]`), `the scanner lost the camera’s ${piece}`);
@@ -270,11 +277,11 @@ test('10 · a re-render with the same answer is not a second claim: one words ob
 
 test('11 · the full-screen camera is a modal dialog: focus moves onto it, Tab stays in it, Escape closes it as Done does', async () => {
   const html = await camera();
-  assert.match(html, /<section\b[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Scanner · Souvenir \/ Giveaways"[^>]*data-supplier-scan-camera="one"/, 'the full-screen camera is not announced as a modal dialog');
-  // The one shared hook (focus in, Tab trap, Escape, focus back) — never a hand-rolled copy; Escape takes the Back path.
-  assert.match(CAMERA, /import \{ useModalA11y \} from '@\/lib\/use-modal-a11y'/);
-  assert.match(CAMERA, /useModalA11y\(\{ open: host !== null, onClose: close, containerRef: stageRef, lockScroll: false \}\)/, 'Escape does not close the camera the way Done does');
-  assert.match(CAMERA, /<section\s+ref=\{stageRef\}/, 'the dialog hook is not on the stage');
+  // The ONE full screen is the dialog — named for a screen reader — and the camera's stage is inside it.
+  assert.match(html, /<div\b[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Scanner · Souvenir \/ Giveaways"[^>]*data-rise-screen="supplier-scan"[\s\S]*<section\b[^>]*data-supplier-scan-camera="one"/, 'the full-screen camera is not announced as a modal dialog');
+  // Focus in, Tab trap, Escape, focus back and Back are the screen's own (`useModalA11y`, `useBackCloses` in RiseScreen) —
+  // never a hand-built copy in the camera.
+  assert.doesNotMatch(CAMERA, /role="dialog"|aria-modal|useModalA11y|useBackCloses|createPortal/, 'the camera hand-builds its own pop-up again');
   assert.doesNotMatch(CAMERA, /addEventListener\('keydown'/, 'a hand-rolled key handler crept in');
 });
 

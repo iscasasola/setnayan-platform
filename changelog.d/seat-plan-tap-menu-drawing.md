@@ -6,7 +6,8 @@ Owner, 8 Dec: "study the seat plan and make it easier to control and navigate th
 
 - **Where:** `build-sessions/seat-plan-tap-menu-2026-12-08/` (`index.html`, `PLAN.md`, `now/`, `proposed/`, `src/`).
 - **Now, measured** in the dev lab at 375 and 1440, light and dark: what a tap shows for every kind of piece, how many controls, and how much of the floor each card covers.
-- **Proposed:** one small menu anchored to the picked piece, at most three actions then More; "Pick a supplier" as one button that opens a picker; chairs in the People step; reaching a piece that lies under another; the menu leaving during a drag; a mini map; one Find for tables, guests and room parts; every state.
-- **Seven owner questions**, each with a pick, in `PLAN.md` § 5.
+- **Three owner rulings of 8 Dec, drawn as decided:** the tools (Find, Fit, zoom, Add) sit at the top and the floor stays free; each step has its own controls (Room and Tables move and set pieces, People alone seats guests); the booth's wall of suppliers becomes one "Pick a supplier" button that opens a picker.
+- **Proposed:** one small menu anchored to the picked piece, at most three actions then More; the tap menu as a table of step × kind; reaching a piece that lies under another; the menu leaving during a drag; a mini map; Find that follows the step; every state.
+- **Six owner questions**, each with a pick, in `PLAN.md` § 5.
 
-SPEC IMPACT: None until the owner answers. A yes on questions 1 to 3 needs DECISION_LOG rows first (the small menu and house rule K3; chairs in the People step against the 1 Nov "2D is the room" ruling; the Context Dock ruling of 17 Jul, part 1).
+SPEC IMPACT: None until the owner approves the drawing. At build time these need DECISION_LOG rows first: the tools row on top in the seat-plan editor (changes "tools at the thumb" for this screen); controls scoped to the step (chairs answer in People, against the 1 Nov "2D is the room" ruling); the small menu and house rule K3; the Context Dock ruling of 17 Jul, part 1.

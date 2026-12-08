@@ -120,10 +120,10 @@ function menuFor(p,step,ctx){
   if(ctx.viewOnly) return {name:p.name,fact:p.fact,acts:[{k:'take',label:'Take over',icon:'eye',type:'now'}],more:[]};
   if(ctx.seat!=null){
     var who=p.seats[ctx.seat];
-    if(who) return {name:who,fact:p.name+' · seat '+(ctx.seat+1),acts:[{k:'move',label:'Move',icon:'move',type:'now'},{k:'unseat',label:'Unseat',icon:'userx',type:'now'}],more:[{k:'card',label:'Open their card'},{k:'swap',label:'Swap with someone…'},{k:'rmchair',label:'Remove this chair',danger:true}],back:true};
-    return {name:'Seat '+(ctx.seat+1)+' · empty',fact:p.name,acts:[{k:'pickguest',label:'Pick a guest',icon:'userplus',type:'sheet',main:true}],more:[{k:'rmchair',label:'Remove this chair',danger:true}],back:true};
+    if(who) return {name:who,fact:p.name+' · seat '+(ctx.seat+1),acts:[{k:'move',label:'Move',icon:'move',type:'now'},{k:'unseat',label:'Unseat',icon:'userx',type:'now'}],more:[{k:'card',label:'Open their card'}],back:true};
+    return {name:'Seat '+(ctx.seat+1)+' · empty',fact:p.name,acts:[{k:'pickguest',label:'Pick a guest',icon:'userplus',type:'sheet',main:true}],more:[],back:true};
   }
-  if(isTable&&step==='people') return {name:p.name,fact:p.fact,acts:[{k:'people',label:'People',icon:'users',type:'sheet',main:true}],more:[{k:'name',label:'Name…'},{k:'kind',label:'Kind (VIP, elders, spare)…'}],hint:'Tap a chair for one seat'};
+  if(isTable&&step==='people') return {name:p.name,fact:p.fact,acts:[{k:'people',label:'People',icon:'users',type:'sheet',main:true}],more:[],hint:'Tap a chair for one seat'};
   if(step!==home&&step!=='any') return {name:p.kind==='booth'?(p.supplier||p.name+' · '+p.label):p.name,fact:p.kind==='booth'&&p.supplier?p.name+' · '+p.fact:p.fact,acts:[{k:'go',label:'Edit in '+(home==='room'?'Room':'Tables'),icon:'arrow',type:'go',to:home}],more:[]};
   if(isTable){
     if(p.style==='serp') return {name:p.name,fact:p.fact+' · serpentine',acts:[{k:'turn',label:'Turn',icon:'rotate',type:'now'},{k:'seats',label:'Seats',icon:'chair',type:'strip'},{k:'flip',label:'Flip',icon:'flip',type:'now'}],more:[{k:'style',label:'Style…'},{k:'bend',label:'Shape: Curve or S-curve…'},{k:'sides',label:'Chairs: one side or both…'},{k:'name',label:'Name…'},{k:'kind',label:'Kind…'},{k:'remove',label:'Remove this table',danger:true}]};

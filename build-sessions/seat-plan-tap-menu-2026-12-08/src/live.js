@@ -8,9 +8,9 @@ var WAITING=['Inday Soriano','Kiko Dela Paz','Marites Lim','Jojo Abad','Carlo Re
 var S={P:buildPieces(),step:'tables',sel:null,seat:null,strip:null,layer:null,toast:null,view:null,undo:[],moving:null,q:'',find:false,cyc:null,drag:null};
 S.P.filter(function(p){return p.id==='b6';})[0].supplier='Tagay Mobile Bar';
 host.innerHTML='<div class="livebar"><span class="seg jsonly" id="lv-size"><button class="on" data-w="phone">Phone</button><button data-w="wide">Computer</button></span><span class="seg" id="lv-theme"><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></span><button class="btn neutral" id="lv-reset">'+icon('undo')+'Start again</button><span class="hint">Sample people. Nothing is saved.</span></div>'+
- '<div class="ph"><div class="top"><div class="eyebrow">For the <b>Reception</b> · Cale-Ice · sample people</div><div class="titlerow"><h3>Seat plan</h3></div><div class="steps" id="lv-steps"></div></div>'+
+ '<div class="ph"><div class="top"><div class="eyebrow">For the <b>Reception</b> · Cale-Ice · sample people</div><div class="titlerow"><h3>Seat plan</h3></div><div class="steps" id="lv-steps"></div><div class="thumb" id="lv-tools"></div></div>'+
  '<div class="floorwrap" id="lv-floor"><svg class="plan" id="lv-svg" preserveAspectRatio="xMidYMid slice"></svg><div id="lv-over"></div></div></div>';
-var floor=document.getElementById('lv-floor'), svg=document.getElementById('lv-svg'), over=document.getElementById('lv-over'), stepsEl=document.getElementById('lv-steps');
+var floor=document.getElementById('lv-floor'), svg=document.getElementById('lv-svg'), over=document.getElementById('lv-over'), stepsEl=document.getElementById('lv-steps'), toolsEl=document.getElementById('lv-tools');
 function by(id){ for(var i=0;i<S.P.length;i++) if(S.P[i].id===id) return S.P[i]; return null; }
 function size(){ var r=floor.getBoundingClientRect(); return {W:Math.max(200,r.width),H:Math.max(200,r.height),l:r.left,t:r.top}; }
 function fitView(){ var z=size(), pad=1.2, ww=FOYER.x+FOYER.w+pad*2, hh=FOYER.y+FOYER.d+pad*2; var ppm=Math.min(z.W/ww,(z.H-70)/hh); return {cx:(FOYER.x+FOYER.w)/2,cy:(FOYER.y+FOYER.d)/2+35/ppm,ppm:ppm}; }
@@ -41,9 +41,9 @@ function stripHtml(p){ var k=S.strip;
 function menu(){ var p=by(S.sel); if(!p||S.layer||S.find) return '';
   var z=size(), b=bounds(p,S.seat), a=w2s(b.x,b.top), c=w2s(b.x,b.bot), ctx={seat:S.seat};
   var m=menuFor(p,S.step,ctx), html;
-  if(S.moving!=null){ html=menuHtml({name:p.seats[S.moving],fact:'Tap an empty chair',acts:[{k:'cancelmove',label:'Cancel',icon:'x'}],more:[]}); }
+  if(S.moving!=null){ html=menuHtml({name:p.seats[S.moving],fact:'Tap a chair: empty moves, taken trades',acts:[{k:'cancelmove',label:'Cancel',icon:'x'}],more:[]}); }
   else html=menuHtml(m,{strip:S.strip?stripHtml(p):null,also:S.cyc&&S.cyc.list.length>1?((S.cyc.i%S.cyc.list.length)+1)+' of '+S.cyc.list.length:null});
-  var pc=Math.max(3,Math.min(97,a.x/z.W*100)), below=a.y<96, off=c.y<8||a.y>z.H-80||a.x<-20||a.x>z.W+20;
+  var pc=Math.max(3,Math.min(97,a.x/z.W*100)), near=96+(S.toast?64:0), below=S.seat!=null?(chairSpots(p)[S.seat].y>p.y||a.y<near):a.y<near, off=c.y<8||a.y>z.H-80||a.x<-20||a.x>z.W+20;
   if(off){ var left=a.x<z.W/2, top=Math.max(12,Math.min(z.H-150,a.y)); return '<button class="edgechip glass" data-act="comeback" style="'+(left?'left:8px':'right:8px')+';top:'+Math.round(top)+'px">'+icon(left?'back':'arrow')+esc(S.seat!=null&&p.seats[S.seat]?p.seats[S.seat]:p.name)+'</button>'; }
   var pos=below?'top:'+Math.round(Math.min(z.H-170,c.y+10))+'px':'bottom:'+Math.round(z.H-a.y+10)+'px';
   return '<div class="tm glass'+(S.drag&&S.drag.kind==='piece'?' away':'')+'" style="left:'+pc.toFixed(1)+'%;transform:translateX(-'+pc.toFixed(1)+'%);'+pos+'">'+html+'</div>'; }
@@ -61,8 +61,8 @@ function sheetHtml(){ var L=S.layer; if(!L) return ''; var p=by(S.sel), body='',
     var list=BOOKED.filter(function(b){ return !q||b[1].toLowerCase().indexOf(q)>=0||b[2].toLowerCase().indexOf(q)>=0; });
     body='<label class="sfield">'+icon('search')+'<input id="lv-q" placeholder="Search suppliers" value="'+esc(L.q||'')+'" style="flex:1;min-width:0;border:0;background:none;font:inherit;color:inherit;outline:0"></label>';
     if(list.length){ body+='<div class="cap">Booked · '+list.length+'</div>'+list.map(function(b){ var at=S.P.filter(function(x){return x.kind==='booth'&&x.supplier===b[1];})[0]; return row({k:'sup:'+b[1],face:b[0],lbl:b[1],note:b[2],at:at?(at.id===p.id?'Here now':'At '+at.name+' · moves here'):''}); }).join(''); }
-    else body+='<div class="state"><b>No booked supplier matches “'+esc(L.q)+'”</b><span>Booked elsewhere? Add them by name.</span></div>';
-    body+='<div class="cap">Not on Setnayan</div>'+row({k:'supname',icon:'plus',lbl:L.q?'Use “'+L.q+'” as the name':'Type a name',note:'For a supplier you booked elsewhere'})+(p.supplier?row({k:'supnone',icon:'x',lbl:'No supplier',note:'Leave this booth without a name'}):''); }
+    else body+='<div class="state"><b>No booked supplier matches “'+esc(L.q)+'”</b><span>Booked elsewhere? Use a custom booth and name it.</span></div>';
+    body+='<div class="cap">Stations</div>'+row({k:'station:Front desk',icon:'door',lbl:'Front desk',note:'Where guests check in'})+row({k:'supname',icon:'plus',lbl:L.q?'Custom booth: “'+L.q+'”':'Custom booth',note:'You name it. For a supplier you booked elsewhere'})+(p.supplier?row({k:'supnone',icon:'x',lbl:'No supplier',note:'Leave this booth without a name'}):''); }
   else if(L.kind==='guest'){ title='Pick a guest'; sub='For '+p.name+' · seat '+(S.seat+1);
     var w=WAITING.filter(function(n){ return !q||n.toLowerCase().indexOf(q)>=0; });
     body='<label class="sfield">'+icon('search')+'<input id="lv-q" placeholder="Search guests" value="'+esc(L.q||'')+'" style="flex:1;min-width:0;border:0;background:none;font:inherit;color:inherit;outline:0"></label>';
@@ -71,11 +71,13 @@ function sheetHtml(){ var L=S.layer; if(!L) return ''; var p=by(S.sel), body='',
   else if(L.kind==='style'){ title='Style'; sub=p.name; body=[['Round','Seats 8 to 12'],['Long','Seats 6 to 14'],['Square','Seats 4 to 8'],['Serpentine','Grows by pieces'],['Sweetheart','Seats 2'],['Cocktail','Standing']].map(function(x){ return row({k:'style:'+x[0],icon:'shapes',lbl:x[0],note:x[1],at:(p.style==='round'&&x[0]==='Round')||(p.style==='serp'&&x[0]==='Serpentine')?'Now':''}); }).join(''); }
   else if(L.kind==='leads'){ title='Leads to'; sub='Tunnel'; body=S.P.filter(function(x){return x.kind==='door'&&!x.service;}).slice(0,6).map(function(x,i){ return row({k:'lead:'+x.id,icon:'door',lbl:x.name,note:x.fact,at:x.hasTunnel?'Now':''}); }).join(''); }
   return '<div class="scrim" data-act="closelayer"></div><div class="sheet" role="dialog" aria-label="'+esc(title)+'" style="max-height:'+(L.kind==='more'||L.kind==='also'?'70%':'88%')+'"><div class="grip"></div><div class="shead"><h4>'+esc(title)+(sub?'<small>'+esc(sub)+'</small>':'')+'</h4><button class="round" data-act="closelayer" aria-label="Close">'+icon('x')+'</button></div><div class="sbody" style="overflow:auto">'+body+'</div></div>'; }
-function findHtml(){ if(!S.find) return ''; var q=S.q.toLowerCase().trim(); if(!q) return '<div class="findlist glass"><div class="state" style="padding:16px"><span>Type a table number, a guest’s name or a part of the room.</span></div></div>';
+function findWord(){ return S.step==='room'?'Find a part':S.step==='tables'?'Find a table':'Find a guest'; }
+function findHtml(){ if(!S.find) return ''; var q=S.q.toLowerCase().trim(); if(!q) return '<div class="findlist glass"><div class="state" style="padding:16px"><span>'+(S.step==='room'?'Type a booth, a door or another part of the room.':S.step==='tables'?'Type a table’s number or name.':'Type a guest’s name, or a table.')+'</span></div></div>';
   var T=[],G=[],R=[]; S.P.forEach(function(p){ if(p.kind==='table'){ if(p.name.toLowerCase().indexOf(q)>=0) T.push(row({k:'go:'+p.id,lbl:p.name,note:p.fact})); p.seats.forEach(function(n,i){ if(n&&n.toLowerCase().indexOf(q)>=0) G.push(row({k:'go:'+p.id+':'+i,face:ini(n),lbl:n,note:p.name+' · seat '+(i+1)})); }); } else { var nm=p.kind==='booth'?p.name+' · '+p.label+(p.supplier?' · '+p.supplier:''):p.name; if(nm.toLowerCase().indexOf(q)>=0) R.push(row({k:'go:'+p.id,lbl:nm,note:p.fact})); } });
   WAITING.forEach(function(n){ if(n.toLowerCase().indexOf(q)>=0) G.push(row({k:'none',face:ini(n),lbl:n,note:'Not seated yet'})); });
-  if(!T.length&&!G.length&&!R.length) return '<div class="findlist glass"><div class="state" style="padding:16px"><b>Nothing matches “'+esc(S.q)+'”</b><span>Try a table number or a first name.</span></div></div>';
-  return '<div class="findlist glass" style="overflow:auto">'+(T.length?'<div class="cap">Tables</div>'+T.slice(0,4).join(''):'')+(G.length?'<div class="cap">Guests</div>'+G.slice(0,5).join(''):'')+(R.length?'<div class="cap">Room</div>'+R.slice(0,4).join(''):'')+'</div>'; }
+  if(S.step==='room'){ G=[]; } else if(S.step==='tables'){ G=[]; } else { R=[]; }
+  if(!T.length&&!G.length&&!R.length) return '<div class="findlist glass"><div class="state" style="padding:16px"><b>Nothing matches “'+esc(S.q)+'”</b><span>'+(S.step==='people'?'Try a first name or a table number.':S.step==='tables'?'Try a table number. Guests are found in People.':'Try a booth number or “door”. Guests are found in People.')+'</span></div></div>';
+  return '<div class="findlist glass" style="overflow:auto">'+(S.step==='room'?(R.length?'<div class="cap">Room</div>'+R.slice(0,5).join(''):'')+(T.length?'<div class="cap">Tables</div>'+T.slice(0,3).join(''):''):S.step==='tables'?(T.length?'<div class="cap">Tables</div>'+T.slice(0,5).join(''):'')+(R.length?'<div class="cap">Room</div>'+R.slice(0,3).join(''):''):(G.length?'<div class="cap">Guests</div>'+G.slice(0,5).join(''):'')+(T.length?'<div class="cap">Tables</div>'+T.slice(0,3).join(''):''))+'</div>'; }
 function draw(){
   var z=size(), v=S.view, p=by(S.sel), extra='';
   svg.setAttribute('viewBox',f(v.cx-z.W/2/v.ppm)+' '+f(v.cy-z.H/2/v.ppm)+' '+f(z.W/v.ppm)+' '+f(z.H/v.ppm));
@@ -87,8 +89,8 @@ function draw(){
   svg.innerHTML=planSvg(S.P,{dim:function(x){ return S.step==='room'?x.kind==='table':S.step==='tables'?false:false; }})+extra;
   stepsEl.innerHTML=[['room','Room'],['tables','Tables'],['people','People']].map(function(s,i){ return '<button class="step'+(s[0]===S.step?' on':'')+'" data-step="'+s[0]+'"><span class="n">'+(i+1)+'</span>'+s[1]+'</button>'; }).join('');
   var keep=document.activeElement&&document.activeElement.id, pos=keep&&document.activeElement.selectionStart;
-  over.innerHTML=(S.find||S.layer||S.toast?'':minimap())+menu()+(S.toast?'<div class="toast glass'+(S.toast.bad?' bad':'')+'" role="status">'+(S.toast.bad?icon('alert'):'')+'<span class="grow">'+S.toast.text+'</span>'+(S.toast.act?'<button data-act="toast">'+esc(S.toast.act)+'</button>':'')+'</div>':'')+findHtml()+
-    '<div class="thumb"><label class="field glass">'+icon('search')+'<input id="lv-find" placeholder="Find" aria-label="Find a table, guest or part" value="'+esc(S.q)+'" autocomplete="off"></label>'+(S.find?'<button class="round glass" data-act="closefind" aria-label="Close the search">'+icon('x')+'</button>':'<div class="zoomp glass"><button data-act="fit" aria-label="Show the whole room">'+icon('square')+'</button><button data-act="zout" aria-label="Zoom out">'+icon('minus')+'</button><button data-act="zin" aria-label="Zoom in">'+icon('plus')+'</button></div><button class="addb" data-act="add" aria-label="Add">'+icon('plus')+'</button>')+'</div>'+sheetHtml();
+  over.innerHTML=(S.find||S.layer||S.toast?'':minimap())+menu()+(S.toast&&!S.find?'<div class="toast glass'+(S.toast.bad?' bad':'')+'" role="status">'+(S.toast.bad?icon('alert'):'')+'<span class="grow">'+S.toast.text+'</span>'+(S.toast.act?'<button data-act="toast">'+esc(S.toast.act)+'</button>':'')+'</div>':'')+findHtml()+sheetHtml();
+  toolsEl.innerHTML='<label class="field glass">'+icon('search')+'<input id="lv-find" placeholder="'+(S.find?findWord():'Find')+'" aria-label="'+findWord()+'" value="'+esc(S.q)+'" autocomplete="off"></label>'+(S.find?'<button class="round glass" data-act="closefind" aria-label="Close the search">'+icon('x')+'</button>':'<div class="zoomp glass"><button data-act="fit" aria-label="Show the whole room">'+icon('square')+'</button><button data-act="zout" aria-label="Zoom out">'+icon('minus')+'</button><button data-act="zin" aria-label="Zoom in">'+icon('plus')+'</button></div><button class="addb" data-act="add" aria-label="Add">'+icon('plus')+'</button>');
   if(keep){ var el=document.getElementById(keep); if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(e){} } } }
 function pick(id,seat){ S.sel=id; S.seat=seat==null?null:seat; S.strip=null; S.moving=null; }
 function unpick(){ S.sel=null; S.seat=null; S.strip=null; S.moving=null; S.cyc=null; }
@@ -106,7 +108,7 @@ function act(k,el){ var p=by(S.sel), n;
   else if(k==='fit'){ glide(fitView()); return; }
   else if(k==='zin'||k==='zout'){ glide({cx:S.view.cx,cy:S.view.cy,ppm:Math.max(fitView().ppm*0.9,Math.min(70,S.view.ppm*(k==='zin'?1.4:1/1.4)))}); return; }
   else if(k==='closefind'){ S.find=false; S.q=''; }
-  else if(k==='add'){ say(S.step==='room'?'Add opens the room’s parts, as today.':S.step==='tables'?'Add opens Add a table, as today.':'Add opens Auto arrange, as today.'); }
+  else if(k==='add'){ say(S.step==='room'?'Add opens the room’s parts, as today.':S.step==='tables'?'Add opens Add a table, as today.':'Add opens the people still to seat, as today.'); }
   else if(k==='go'){ S.step=home(p); }
   else if(k==='take'){ say('You are editing now.'); }
   else if(k==='turn'){ snap(); if(p.kind!=='table'){ n=p.w; p.w=p.h; p.h=n; } p.rot=((p.rot||0)+45)%360; say(esc(p.name)+' turned to '+p.rot+'°','Undo'); }
@@ -137,6 +139,7 @@ function rowAct(k){ var p=by(S.sel), a=k.split(':'), n;
   if(a[0]==='also'){ S.cyc.i=+a[1]; pick(S.cyc.list[S.cyc.i]); S.layer=null; }
   else if(a[0]==='sup'){ snap(); S.P.forEach(function(x){ if(x.supplier===a[1]) x.supplier=null; }); p.supplier=a[1]; S.layer=null; say(esc(a[1])+' is at '+esc(p.name),'Undo'); }
   else if(k==='supname'){ var q=(S.layer.q||'').trim(); if(!q){ var i=document.getElementById('lv-q'); if(i) i.focus(); return; } snap(); p.supplier=q; S.layer=null; say('“'+esc(q)+'” is at '+esc(p.name),'Undo'); }
+  else if(a[0]==='station'){ snap(); p.supplier=a[1]; S.layer=null; say(esc(p.name)+' is the '+esc(a[1].toLowerCase()),'Undo'); }
   else if(k==='supnone'){ snap(); p.supplier=null; S.layer=null; say(esc(p.name)+' has no supplier','Undo'); }
   else if(a[0]==='guest'){ snap(); p.seats[S.seat]=a[1]; WAITING.splice(WAITING.indexOf(a[1]),1); p.fact=p.seats.filter(Boolean).length+' of '+p.cap+' seated'; S.layer=null; say(esc(a[1])+' sits at '+esc(p.name)+', seat '+(S.seat+1),'Undo'); }
   else if(a[0]==='seat'){ S.seat=+a[1]; S.layer=p.seats[S.seat]?null:{kind:'guest',q:''}; if(!S.layer) showPiece(p); }
@@ -153,7 +156,7 @@ function tap(sx,sy){ var w=s2w(sx,sy), reach=22/S.view.ppm, p=by(S.sel);
   if(S.find){ S.find=false; S.q=''; }
   /* a chair of the picked table (People step) */
   if(p&&p.kind==='table'&&S.step==='people'){ var sp=chairSpots(p), best=-1, bd=0.55; sp.forEach(function(c,i){ var d=Math.hypot(c.x-w.x,c.y-w.y); if(d<bd){ bd=d; best=i; } });
-    if(best>=0){ if(S.moving!=null){ if(p.seats[best]){ say('<b>That chair is taken.</b> Tap an empty one.',null,true); } else { snap(); p.seats[best]=p.seats[S.moving]; p.seats[S.moving]=null; var nm=p.seats[best]; S.moving=null; S.seat=best; say(esc(nm)+' moved to seat '+(best+1),'Undo'); } draw(); return; } S.seat=best; S.strip=null; draw(); return; } }
+    if(best>=0){ if(S.moving!=null){ if(best===S.moving){ S.moving=null; } else if(p.seats[best]){ snap(); var sa=p.seats[S.moving], sb=p.seats[best]; p.seats[best]=sa; p.seats[S.moving]=sb; S.moving=null; S.seat=best; say(esc(sa)+' and '+esc(sb)+' traded seats','Undo'); } else { snap(); p.seats[best]=p.seats[S.moving]; p.seats[S.moving]=null; var nm=p.seats[best]; S.moving=null; S.seat=best; say(esc(nm)+' moved to seat '+(best+1),'Undo'); } draw(); return; } S.seat=best; S.strip=null; draw(); return; } }
   /* the step's own pieces first: tables in Tables and People, room parts in Room */
   var hit=piecesAt(S.P,w.x,w.y,reach), mine=hit.filter(function(x){ return (x.kind==='table')===(S.step!=='room'); });
   var list=(mine.length?mine:hit).map(function(x){return x.id;});

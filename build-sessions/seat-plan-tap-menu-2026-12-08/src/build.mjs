@@ -56,9 +56,9 @@ function menuAt(v, p, html, o = {}) {
   const pos = below ? `top:${Math.round(Math.min(v.H - 150, SY(v, bot) + gap))}px` : `bottom:${Math.round(v.H - yTop + gap)}px`;
   return `<div class="tm glass${o.away ? ' away' : ''}" style="left:${P_.toFixed(1)}%;transform:translateX(-${P_.toFixed(1)}%);${pos}">${html}</div>`;
 }
-const top = (step) => `<div class="top"><div class="eyebrow">For the <b>Reception</b> · Cale-Ice · sample people</div>
+const top = (step, tools) => `<div class="top"><div class="eyebrow">For the <b>Reception</b> · Cale-Ice · sample people</div>
 <div class="titlerow"><h3>Seat plan</h3><span class="round">${icon('share')}</span><span class="round">${icon('gear')}</span></div>
-<div class="steps">${[['room', 'Room'], ['tables', 'Tables'], ['people', 'People']].map((s, i) => `<span class="step${s[0] === step ? ' on' : ''}"><span class="n">${i + 1}</span>${s[1]}</span>`).join('')}</div></div>`;
+<div class="steps">${[['room', 'Room'], ['tables', 'Tables'], ['people', 'People']].map((s, i) => `<span class="step${s[0] === step ? ' on' : ''}"><span class="n">${i + 1}</span>${s[1]}</span>`).join('')}</div>${tools === undefined ? thumb({ step }) : tools}</div>`;
 const thumb = (o = {}) => `<div class="thumb"><div class="field glass">${icon('search')}${o.q ? `<b>${esc(o.q)}</b>${icon('x')}` : 'Find'}</div>${o.noZoom ? '' : `<div class="zoomp glass"><button aria-label="Show the whole room">${icon('square')}</button><button aria-label="Zoom out">${icon('minus')}</button><button aria-label="Zoom in">${icon('plus')}</button></div>`}<span class="addb">${icon('plus')}</span></div>`;
 function minimap(v, selId) {
   const pad = 1, vx = -pad, vy = -pad, vw = FOYER.x + FOYER.w + pad * 2, vh = FOYER.y + FOYER.d + pad * 2;
@@ -86,7 +86,7 @@ function crop(id, o = {}) {
 }
 /** A whole phone. */
 function phone(o) {
-  const H = o.kb ? 720 - 152 - 258 : 720 - 152, v = mkView(o.cx, o.cy, o.ppm, W - 2, H);
+  const H = o.kb ? 720 - 208 - 258 : 720 - 208, v = mkView(o.cx, o.cy, o.ppm, W - 2, H);
   let extra = '', menu = '';
   if (o.sel) {
     const p = by(o.sel);
@@ -94,20 +94,21 @@ function phone(o) {
     if (!o.noMenu) menu = menuAt(v, p, C.menuHtml(C.menuFor(p, o.step, o.ctx || {}), { strip: o.strip, also: o.also }), { turnDot: o.turnDot, seat: o.ctx?.seat, away: o.away, below: o.below });
   }
   extra += o.extra || '';
-  return `<div class="ph ${o.dark ? 'dk' : 'lt'}${o.kb ? ' kb' : ''}">${top(o.step)}<div class="floorwrap">${planUse(v, extra)}${o.mm === false ? '' : minimap(v, o.sel)}${menu}${o.over || ''}${o.thumb === false ? '' : thumb(o.thumbOpts)}${o.layer || ''}</div>${o.kb ? '<div class="kbd">keyboard</div>' : ''}</div>`;
+  return `<div class="ph ${o.dark ? 'dk' : 'lt'}${o.kb ? ' kb' : ''}">${top(o.step, thumb({ step: o.step, ...(o.thumbOpts || {}) }))}<div class="floorwrap">${planUse(v, extra)}${o.mm === false ? '' : minimap(v, o.sel)}${menu}${o.over || ''}${o.layer || ''}</div>${o.kb ? '<div class="kbd">keyboard</div>' : ''}</div>`;
 }
 
 // ---------- sheets ----------
 const BOOKED = [['TM', 'Tagay Mobile Bar', 'Mobile bar', 'Booth 6'], ['HC', 'Hain Catering', 'Catering', ''], ['KS', 'Kuha Studio', 'Photo and video', ''], ['LL', 'Liwanag Lights and Sounds', 'Lights and sounds', ''], ['BA', 'Bulaklak Atelier', 'Stylist', '']];
+const STATIONS = `<div class="cap">Stations</div>` + row({ icon: 'door', lbl: 'Front desk', note: 'Where guests check in' }) + row({ icon: 'plus', lbl: 'Custom booth', note: 'You name it. For a supplier you booked elsewhere' });
 const supplierFull = sheet('Pick a supplier', 'For Booth 16 · Foyer', sfield('', 'Search suppliers') +
   `<div class="cap">Booked · 5</div>` + BOOKED.map((b) => row({ face: b[0], lbl: b[1], note: b[2], at: b[3] ? `At ${b[3]} · moves here` : '' })).join('') +
-  `<div class="cap">Not on Setnayan</div>` + row({ icon: 'plus', lbl: 'Type a name', note: 'For a supplier you booked elsewhere' }) + row({ icon: 'x', lbl: 'No supplier', note: 'Leave this booth without a name' }), { style: 'max-height:88%' });
+  STATIONS + row({ icon: 'x', lbl: 'No supplier', note: 'Leave this booth without a name' }), { style: 'max-height:88%' });
 const supplierEmpty = sheet('Pick a supplier', 'For Booth 16 · Foyer', sfield('', 'Search suppliers') +
   `<div class="state"><b>No booked suppliers yet</b><span>A supplier shows here once you book them.</span><span class="btn neutral">${icon('store')}Find suppliers</span></div>` +
-  `<div class="cap">Not on Setnayan</div>` + row({ icon: 'plus', lbl: 'Type a name', note: 'For a supplier you booked elsewhere' }));
+  STATIONS);
 const supplierFail = sheet('Pick a supplier', 'For Booth 16 · Foyer', `<div class="state">${icon('alert')}<b>Couldn’t read your suppliers</b><span>Nothing changed on the plan.</span><span class="btn neutral">${icon('undo')}Try again</span></div>`);
 const supplierNoMatch = sheet('Pick a supplier', 'For Booth 16 · Foyer', sfield('tipsy', '') +
-  `<div class="state"><b>No booked supplier matches “tipsy”</b><span>Booked elsewhere? Add them by name.</span><span class="btn neutral">${icon('plus')}Use “Tipsy” as the name</span></div>`);
+  `<div class="state"><b>No booked supplier matches “tipsy”</b><span>Booked elsewhere? Use a custom booth and name it.</span><span class="btn neutral">${icon('plus')}Custom booth: “Tipsy”</span></div>`);
 const guestSheet = sheet('Pick a guest', 'For Table 24 · seat 11', sfield('', 'Search guests') +
   `<div class="cap">Not seated · 4</div>` + [['Inday Soriano', 'Bride’s side · Family'], ['Kiko Dela Paz', 'Groom’s side · College'], ['Marites Lim', 'Bride’s side · Office'], ['Jojo Abad', 'Groom’s side · Childhood']].map((g) => row({ face: g[0].split(' ').map((x) => x[0]).join(''), lbl: g[0], note: g[1] })).join('') +
   `<div class="cap">Seated elsewhere</div>` + row({ face: 'RC', lbl: 'Rafael Cruz', note: 'Groom’s side · College', at: 'Table 19 · moves here' }), { style: 'max-height:88%' });
@@ -119,7 +120,7 @@ const t24 = by('t24');
 const kinds = [
   fig(crop('t24', { ppm: 34, turnDot: true }), `<b>A table</b>Turn, Seats, Style, then More. The dot above it still turns in small steps.${cnt('5 controls + a 9-row list', '3 + More')}`),
   fig(crop('t24', { ppm: 34, turnDot: true, strip: C.counterHtml('Seats', '12', 's') + '<span class="tm-hint" style="padding:0 8px">10 seated</span>' }), `<b>Seats, opened</b>The same card turns into one line. The back arrow returns to the menu. The plan stays in sight and still moves.`),
-  fig(crop('t24', { ppm: 44, step: 'people', ctx: { seat: 2 }, lift: 0.6 }), `<b>A seat with a guest</b>Tap the table, then tap a chair. The arrow by the name goes back up to the table.`),
+  fig(crop('t24', { ppm: 44, step: 'people', ctx: { seat: 2 }, lift: 0.6 }), `<b>A seat with a guest</b>People only. Tap the table, then a chair. Move takes them to an empty chair, or trades seats with the person in a taken one. The arrow by the name goes back up to the table.`),
   fig(crop('t24', { ppm: 44, step: 'people', ctx: { seat: 10 }, lift: 0.6 }), `<b>An empty seat</b>One button. It opens the guest picker: search, not seated first.${cnt('a chair tap does nothing on the plan', '1')}`),
   fig(crop('b16', { ppm: 30, cy: 14.4 }), `<b>A booth with no supplier</b>“Pick a supplier” is one button. No list sits on the plan.${cnt('8 controls + a list over the plan', '2 + More')}`),
   fig(crop('b6', { ppm: 30, cy: 0.6, below: true }), `<b>A booth with its supplier</b>The name line says who. “Change” opens the same picker.`),
@@ -142,7 +143,7 @@ const layers = [
   fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierFull, thumb: false }), `<b>Pick a supplier</b>Search on top, booked first. A supplier already at another booth says so and moves here.`),
   fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierEmpty, thumb: false }), `<b>None booked</b>Empty says why and gives one door. It never looks like a failure.`),
   fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierFail, thumb: false }), `<b>The read failed</b>A failure says so and offers Try again. It never shows an empty list.`),
-  fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierNoMatch, thumb: false }), `<b>Nothing matches</b>The search offers the typed words as the booth’s name (question 4).`),
+  fig(phone({ step: 'room', cx: 12.5, cy: 13.4, ppm: 30, sel: 'b16', noMenu: true, layer: supplierNoMatch, thumb: false }), `<b>Nothing matches</b>The search offers a custom booth with the typed words as its name (question 3).`),
   fig(phone({ step: 'people', cx: 5.2, cy: 6.6, ppm: 34, sel: 't24', ctx: { seat: 10 }, noMenu: true, layer: guestSheet, thumb: false }), `<b>Pick a guest</b>The same picker shape: search, not seated first, then people seated elsewhere.`),
 ].join('');
 
@@ -150,7 +151,7 @@ const reachPt = { x: 42.0, y: 5.6 };
 const picking = [
   fig(crop('dance', { ppm: 24, cy: 7.0, also: '1 of 2', extra: `<circle class="finger" cx="20.2" cy="9.4" r=".55"/>` }), `<b>The smallest piece wins</b>A tap where the dance floor sits under the truss picks the dance floor.`),
   fig(crop('truss', { ppm: 24, cy: 7.0, cx: 20.96, also: '2 of 2', at: { x: 20.2, y: 6.2 }, extra: `<circle class="finger" cx="20.2" cy="9.4" r=".55"/>` }), `<b>Tap the same spot again</b>The pick moves to the next piece under your finger: the truss.`),
-  fig(`<div class="ph lt">${top('room')}<div class="floorwrap">${planUse(mkView(20.96, 7.4, 24, W - 2, 568), selExtra(by('dance')))}${alsoList}</div></div>`, `<b>Or tap the name</b>“1 of 2” opens the short list of what is there.`),
+  fig(`<div class="ph lt">${top('room')}<div class="floorwrap">${planUse(mkView(20.96, 7.4, 24, W - 2, 512), selExtra(by('dance')))}${alsoList}</div></div>`, `<b>Or tap the name</b>“1 of 2” opens the short list of what is there.`),
   fig(crop('b9', { ppm: 30, cx: 39.6, cy: 4.6, extra: `<circle class="finger" cx="${reachPt.x}" cy="${reachPt.y}" r=".5"/><circle class="reach" cx="${reachPt.x}" cy="${reachPt.y}" r=".75"/>` }), `<b>A near miss still picks</b>A tap within a fingertip of a thin piece picks it. Booth 9 is half a metre wide.`),
 ].join('');
 
@@ -158,7 +159,7 @@ const dragged = { ...t24, x: 6.3, y: 9.6 };
 const refusedAt = { ...t24, x: 5.6, y: 8.4 };
 const vm = mkView(6.4, 7.6, 30, W - 2, 338);
 const mboard = (extra, overHtml = '') => `<div class="ph crop lt" style="height:340px"><div class="floorwrap"><svg class="plan" viewBox="${f(vm.x)} ${f(vm.y)} ${f(vm.w)} ${f(vm.h)}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The room plan"><use href="#plan-no24"/>${extra}</svg>${overHtml}</div></div>`;
-const toastAt = (text, act, bad) => `<div class="toast glass${bad ? ' bad' : ''}" style="bottom:12px">${bad ? icon('alert') : ''}<span class="grow">${text}</span>${act ? `<button>${act}</button>` : ''}</div>`;
+const toastAt = (text, act, bad) => `<div class="toast glass${bad ? ' bad' : ''}" style="top:8px">${bad ? icon('alert') : ''}<span class="grow">${text}</span>${act ? `<button>${act}</button>` : ''}</div>`;
 const tableMenu = C.menuHtml(C.menuFor(t24, 'tables'));
 const moving = [
   fig(mboard(`<g class="ghost">${C.pieceSvg(t24)}</g>${C.pieceSvg(dragged, { sel: true })}<line class="guide" x1="0" y1="9.6" x2="14" y2="9.6"/><circle class="finger" cx="6.9" cy="10.1" r=".55"/>`), `<b>While you drag, the menu is gone</b>Nothing covers the floor. A line shows when the table lines up with its neighbours.`),
@@ -172,23 +173,36 @@ const farView = { cx: 34.6, cy: 6.6, ppm: 34 };
 const findRows = `<div class="findlist glass"><div class="cap">Tables</div>${row({ lbl: 'Table 2', note: '12 of 12 seated · Quezon 1' })}${row({ lbl: 'Table 20', note: '9 of 12 seated · Quezon 1' })}${row({ lbl: 'Table 21', note: '12 of 12 seated · Quezon 3' })}<div class="cap">Room</div>${row({ lbl: 'Booth 2 · Quartet', note: 'Quezon 3' })}${row({ lbl: 'Booth 20 · Massage Area', note: 'Foyer' })}</div>`;
 const findPeople = `<div class="findlist glass"><div class="cap">Guests</div>${row({ face: 'CS', lbl: 'Carlo Santos', note: 'Table 20 · seat 4' })}${row({ face: 'CO', lbl: 'Camille Ocampo', note: 'Table 13 · seat 9' })}${row({ face: 'CR', lbl: 'Carlo Reyes', note: 'Not seated yet' })}</div>`;
 const around = [
-  fig(phone({ step: 'tables', ...farView, sel: 't20', turnDot: true }), `<b>The mini map</b>Bottom left, only while part of the room is off screen. The box is what you see. Tap or drag in it to go there.`),
+  fig(phone({ step: 'tables', ...farView, sel: 't20', turnDot: true }), `<b>The mini map</b>Bottom left, only while part of the room is off screen. It is the one thing that may sit on the floor at rest. The box is what you see. Tap or drag in it to go there.`),
   fig(phone({ step: 'tables', cx: 30.5, cy: 6.6, ppm: 34, over: `<span class="edgechip glass" style="left:8px;top:236px">${icon('back')}Table 24</span>`, mm: true, extra: '' }), `<b>The picked piece is off screen</b>A chip on that edge names it. Tap it to come back to the piece and its menu.`),
-  fig(phone({ step: 'tables', ...farView, kb: true, mm: false, thumbOpts: { q: '2', noZoom: true }, over: findRows }), `<b>Find, with the keyboard up</b>One box finds tables, guests and room parts. The list rides above the keyboard.`),
-  fig(phone({ step: 'people', ...farView, kb: true, mm: false, thumbOpts: { q: 'car', noZoom: true }, over: findPeople }), `<b>Find a guest</b>Each row says the table and seat. A guest with no seat says so.`),
+  fig(phone({ step: 'tables', ...farView, kb: true, mm: false, thumbOpts: { q: '2', noZoom: true }, over: findRows }), `<b>Find, with the keyboard up</b>The box is at the top and follows the step: tables here. The list drops from it, above the keyboard.`),
+  fig(phone({ step: 'people', ...farView, kb: true, mm: false, thumbOpts: { q: 'car', noZoom: true }, over: findPeople }), `<b>Find a guest</b>Guests are found in People only. Each row says the table and seat. A guest with no seat says so.`),
   fig(phone({ step: 'people', cx: 37.1, cy: 5.4, ppm: 44, sel: 't20', ctx: { seat: 3 }, thumbOpts: { q: 'Carlo Santos' } }), `<b>A found row takes you there</b>The plan glides to the table, picks the seat and shows its menu.`),
 ].join('');
 
 function desk(o = {}) {
-  const DW = 1180, H = 720 - 118, v = mkView(21.4, 9.6, 26, DW - 2, H), p = by('t24'), hov = by('t19');
-  const extra = selExtra(p, { turnDot: true }) + `<circle class="hover" cx="${hov.x}" cy="${hov.y}" r="1.5"/>`;
-  const mx = SX(v, p.x), my = SY(v, p.y - 1.45 - 0.95);
-  const menu = `<div class="tm glass" style="left:${Math.round(mx - 150)}px;bottom:${Math.round(H - my + 10)}px">${C.menuHtml(C.menuFor(p, 'tables'))}</div>`;
-  const list = `<div class="mlist" style="left:${Math.round(mx + 96)}px;top:${Math.round(my - 6)}px">${C.menuFor(p, 'tables').more.map((m) => row({ lbl: m.label, danger: m.danger })).join('')}</div>`;
-  return `<div style="overflow-x:auto"><div class="ph desk ${o.dark ? 'dk' : 'lt'}" style="width:${DW}px"><div class="top" style="flex-direction:row;align-items:center;gap:16px"><div style="flex:1;min-width:0"><div class="eyebrow">For the <b>Reception</b> · Cale-Ice · sample people</div><div class="titlerow"><h3>Seat plan</h3></div></div><div class="steps" style="width:420px">${[['Room', 0], ['Tables', 1], ['People', 0]].map((s, i) => `<span class="step${s[1] ? ' on' : ''}"><span class="n">${i + 1}</span>${s[0]}</span>`).join('')}</div><span class="round">${icon('share')}</span><span class="round">${icon('gear')}</span></div><div class="floorwrap">${planUse(v, extra)}${minimap({ ...v, x: v.x, y: v.y, w: v.w, h: v.h }, 't24')}${menu}${o.list ? list : ''}${thumb()}</div></div></div>`;
+  const DW = 1180, RAIL = 220, H = 720 - 78, FW = DW - 2 - RAIL, room = !!o.room;
+  const wl = Math.min(0, FOYER.x), wr = Math.max(HALL.w, FOYER.x + FOYER.w);
+  const p = by(room ? 'b2' : 't24'), hov = by('t19');
+  const v = mkView((wl + wr) / 2, (FOYER.y + FOYER.d) / 2 - 0.6, FW / (wr - wl + 3), FW, H);
+  const extra = selExtra(p, { turnDot: !room }) + (room ? '' : `<circle class="hover" cx="${hov.x}" cy="${hov.y}" r="1.5"/>`);
+  const mx = SX(v, p.x);
+  const step = room ? 'room' : 'tables';
+  const menu = room
+    ? `<div class="tm glass" style="left:${Math.max(8, Math.round(mx - 60))}px;top:${Math.round(SY(v, p.y + p.h / 2) + 10)}px">${C.menuHtml(C.menuFor(p, step))}</div>`
+    : `<div class="tm glass" style="left:${Math.max(8, Math.round(mx - 150))}px;bottom:${Math.round(H - SY(v, p.y - 1.45 - 0.95) + 10)}px">${C.menuHtml(C.menuFor(p, step))}</div>`;
+  const picker = room ? `<div class="scrim"></div><div class="sheet" style="max-height:none"><div class="shead"><h4>Pick a supplier<small>For Booth 2 · ${p.label}</small></h4><span class="round">${icon('x')}</span></div><div class="sbody">${sfield('', 'Search suppliers')}<div class="cap">Booked · 5</div>${BOOKED.map((b) => row({ face: b[0], lbl: b[1], note: b[2], at: b[3] ? `At ${b[3]}` : '' })).join('')}${STATIONS}</div></div>` : '';
+  const tables = P.filter((x) => x.kind === 'table'), booths = P.filter((x) => x.kind === 'booth');
+  const seated = tables.reduce((n, t) => n + t.seats.filter(Boolean).length, 0);
+  const rail = room
+    ? `<div class="cap">Supplier spots · ${booths.length}</div><div class="rrows">${booths.slice(0, 14).map((b) => `<div class="rrow${b.id === p.id ? ' on' : ''}">${b.name} · ${b.label}<span>${b.supplier ? 'set' : ''}</span></div>`).join('')}</div><div class="rfoot">${booths.length} spots · ${booths.filter((b) => b.supplier).length} with a supplier</div>`
+    : `<div class="cap">Tables · ${tables.length}</div><div class="rrows">${tables.slice(0, 14).map((t) => `<div class="rrow${t.id === p.id ? ' on' : ''}">${t.name}<span>${t.seats.filter(Boolean).length} of ${t.cap}</span></div>`).join('')}</div><div class="rfoot">${seated} seated · 6 to seat</div>`;
+  const steps = [['Room', room], ['Tables', !room], ['People', false]].map((x, i) => `<span class="step${x[1] ? ' on' : ''}"><span class="n">${i + 1}</span>${x[0]}</span>`).join('');
+  return `<div style="overflow-x:auto"><div class="ph desk ${o.dark ? 'dk' : 'lt'}" style="width:${DW}px"><div class="top" style="flex-direction:row;align-items:center;gap:16px"><div style="flex:1;min-width:0"><div class="eyebrow">For the <b>Reception</b> · Cale-Ice · sample people</div><div class="titlerow"><h3>Seat plan</h3></div></div><div class="steps" style="width:400px">${steps}</div>${thumb({ step })}<span class="round">${icon('share')}</span><span class="round">${icon('gear')}</span></div><div class="deskbody"><div class="rail">${rail}</div><div class="floorwrap">${planUse(v, extra)}${menu}${picker}</div></div></div></div>`;
 }
-const desktop = fig(desk({ list: true }), `<b>On a computer, 1180 wide</b>The same menu, by the picked piece. More opens as a list beside its button. A dashed outline shows what a click would pick (Table 19 here).`) +
-  `<div class="keyrow" style="margin-top:12px"><span><kbd>Click</kbd>pick</span><span><kbd>Drag</kbd>move, no pick first</span><span><kbd>Arrows</kbd>nudge 0.1 m</span><span><kbd>Shift + arrows</kbd>0.5 m</span><span><kbd>R</kbd>turn</span><span><kbd>Delete</kbd>remove, with Undo</span><span><kbd>Esc</kbd>let go</span><span><kbd>Tab</kbd>next piece under the pointer</span><span><kbd>/</kbd>Find</span><span><kbd>Right-click</kbd>More</span></div>`;
+const KEYS = `<div class="keyrow" style="margin-top:12px"><span><kbd>Click</kbd>pick</span><span><kbd>Drag</kbd>move, no pick first</span><span><kbd>Arrows</kbd>nudge 0.1 m</span><span><kbd>Shift + arrows</kbd>0.5 m</span><span><kbd>R</kbd>turn</span><span><kbd>Delete</kbd>remove, with Undo</span><span><kbd>Esc</kbd>let go</span><span><kbd>Tab</kbd>next piece under the pointer</span><span><kbd>/</kbd>Find</span><span><kbd>Right-click</kbd>More</span></div>`;
+const deskBooth = fig(desk({ room: true }), `<b>On a computer: a booth, and “Pick a supplier” open</b>This replaces the panel that rose from the bottom and left a strip of the plan. The booth wears a small menu. The picker is a panel at the side, over the shared dim. The whole room stays on screen, and the tools are in the top bar.`);
+const desktop = fig(desk(), `<b>On a computer, 1180 wide</b>Steps and tools share the top bar. The list of tables stays on the left; its count sits under the list, never on a row. The same small menu is by the picked piece. A dashed outline shows what a click would pick (Table 19 here).`) + deskBooth + KEYS;
 
 const dark = [
   fig(phone({ dark: true, step: 'tables', cx: 5.2, cy: 6.6, ppm: 34, sel: 't24', turnDot: true }), `<b>Dark · the menu</b>The top block keeps its glow. The menu is a hairline card, one step lighter, with no shadow.`),
@@ -199,15 +213,21 @@ const dark = [
 
 const emptyPlan = `<rect class="wall" x="0" y="0" width="${HALL.w}" height="${HALL.d}"/>` + P.filter((p) => p.kind !== 'table').sort((a, b) => ['foyer', 'divider', 'tunnel', 'door', 'stage', 'dance', 'booth', 'standing', 'truss'].indexOf(a.kind) - ['foyer', 'divider', 'tunnel', 'door', 'stage', 'dance', 'booth', 'standing', 'truss'].indexOf(b.kind)).map((p) => C.pieceSvg(p)).join('');
 function emptyPhone() {
-  const v = mkView(20.6, 6.0, 15, W - 2, 568), p = by('stage');
-  return `<div class="ph lt">${top('tables')}<div class="floorwrap"><svg class="plan" viewBox="${f(v.x)} ${f(v.y)} ${f(v.w)} ${f(v.h)}" preserveAspectRatio="xMidYMid slice">${emptyPlan}${C.pieceSvg(p, { sel: true })}</svg>${menuAt(v, p, C.menuHtml(C.menuFor(p, 'tables')), { below: true })}<div class="startcard glass"><b>No tables yet</b><span>234 guests are coming. Start from the hall’s own layout, or add the first table.</span><div class="acts"><span class="btn main">${icon('plus')}Add a table</span><span class="btn neutral">Hall’s layout</span></div></div>${thumb({})}</div></div>`;
+  const v = mkView(20.6, 6.0, 15, W - 2, 512), p = by('stage');
+  return `<div class="ph lt">${top('tables')}<div class="floorwrap"><svg class="plan" viewBox="${f(v.x)} ${f(v.y)} ${f(v.w)} ${f(v.h)}" preserveAspectRatio="xMidYMid slice">${emptyPlan}${C.pieceSvg(p, { sel: true })}</svg>${menuAt(v, p, C.menuHtml(C.menuFor(p, 'tables')), { below: true })}<div class="startcard glass"><b>No tables yet</b><span>234 guests are coming. Start from the hall’s own layout, or add the first table.</span><div class="acts"><span class="btn main">${icon('plus')}Add a table</span><span class="btn neutral">Hall’s layout</span></div></div></div></div>`;
 }
 const failPhone = `<div class="ph lt">${top('tables')}<div class="floorwrap"><div class="state" style="padding-top:120px">${icon('alert')}<b>Couldn’t read the seat plan</b><span>Your plan is safe. Nothing was changed.</span><span class="btn neutral">${icon('undo')}Try again</span></div></div></div>`;
 const states = [
-  fig(emptyPhone(), `<b>No tables</b>The start card is today’s, unchanged. Room parts are still picked the same way, and say where they move.`),
+  fig(emptyPhone(), `<b>No tables</b>The start card is today’s, unchanged. A room part tapped here says where it is edited.`),
   fig(failPhone, `<b>The plan could not be read</b>Today’s error state, unchanged: never an empty room.`),
 ].join('');
 
+const stepTable = "<div class=\"tablewrap\"><table class=\"steptab\"><thead><tr><th>You tap</th><th>1 Room</th><th>2 Tables</th><th>3 People</th></tr></thead><tbody><tr><td>Table</td><td data-s=\"Room\" class=\"off\">Edit in Tables</td><td data-s=\"Tables\">Move · Turn · Seats · Style · More</td><td data-s=\"People\">People (who sits here)</td></tr><tr><td>Serpentine table</td><td data-s=\"Room\" class=\"off\">Edit in Tables</td><td data-s=\"Tables\">Move · Turn · Seats · Flip · More</td><td data-s=\"People\">People</td></tr><tr><td>Chair with a guest</td><td data-s=\"Room\" class=\"off\">part of its table</td><td data-s=\"Tables\" class=\"off\">part of its table</td><td data-s=\"People\">Move (an empty chair moves, a taken one trades) · Unseat · Open their card</td></tr><tr><td>Empty chair</td><td data-s=\"Room\" class=\"off\">part of its table</td><td data-s=\"Tables\" class=\"off\">part of its table</td><td data-s=\"People\">Pick a guest</td></tr><tr><td>Booth</td><td data-s=\"Room\">Move · Pick a supplier, or Change · Size · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Stage</td><td data-s=\"Room\">Move · Size</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Dance floor</td><td data-s=\"Room\">Move · Size · Height · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Door</td><td data-s=\"Room\">Slide · Width · Tunnel · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Section divider</td><td data-s=\"Room\">Open it, or Close it · Slide · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Tunnel</td><td data-s=\"Room\">Move · Size · Leads to · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Truss</td><td data-s=\"Room\">Move · Size · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Standing table</td><td data-s=\"Room\">Move · One more · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Foyer</td><td data-s=\"Room\">Room size · More</td><td data-s=\"Tables\" class=\"off\">Edit in Room</td><td data-s=\"People\" class=\"off\">Edit in Room</td></tr><tr><td>Find, at the top</td><td data-s=\"Room\">room parts, then tables</td><td data-s=\"Tables\">tables, then room parts</td><td data-s=\"People\">guests, then tables</td></tr><tr><td>Add, at the top</td><td data-s=\"Room\">a room part</td><td data-s=\"Tables\">a table</td><td data-s=\"People\">the people still to seat</td></tr></tbody></table></div>";
+const onTop = [
+  fig('<div class="shots"><img src="now/375-light-03-booth.jpg" alt="Today: a tapped booth opens a card over most of the plan" loading="lazy"></div>', '<b>Today</b>A tapped booth opens a card that covers 80% of the floor, with the tools pinned under it.'),
+  fig(phone({ step: 'room', cx: 21.6, cy: 9.0, ppm: 8.05, sel: 'b2', mm: false }), '<b>Proposed, the whole room</b>Steps and tools are in the top block. The floor runs to the bottom of the screen. The booth wears one small menu.'),
+  fig(phone({ step: 'room', cx: 12.5, cy: 6.2, ppm: 26, sel: 'b2' }), '<b>Proposed, closer</b>Nothing is pinned over the floor. The mini map shows only while part of the room is off screen.'),
+].join('');
 // ---------- the page ----------
 const planDefs = `<svg class="defs" aria-hidden="true"><defs><symbol id="plan" overflow="visible">${C.planSvg(P)}</symbol><symbol id="plan-no24" overflow="visible">${C.planSvg(P.filter((p) => p.id !== 't24'))}</symbol></defs></svg>`;
 const html = `<!doctype html>
@@ -232,6 +252,7 @@ ${planDefs}
   <h1>Seat plan · one small menu on what you tap</h1>
   <p>Cale-Ice’s own room, to scale: Quezon Ballroom 42.93 × 14.70 m, the stage, the round raised dance floor, two serpentine tables, booths 1 to 21, the foyer and the tunnel. The people are samples. This extends the approved drawings of 2 Dec (three steps) and 5 Dec (venue parts); the shell, the steps and every piece on the plan are theirs.</p>
   <blockquote class="quote">“study the seat plan and make it easier to control and navigate the elements in the room, seats. maybe a small menu when tapped and instead of choosing all the available vendors, maybe a button that says pick a vendor. so the buttons will be minimal when an element is selected.” <span>Owner, 8 Dec 2026. Earlier that day: “it is also so hard to pick an item. and sometimes a popup covers the rest of the screen making me unable to move parts.”</span></blockquote>
+  <blockquote class="quote">“maybe have the navigation on the upper part? so we still get to access the whole floor plan?” <span>Owner, on this drawing. And: “we can move them, apply settings. for room and tables. then, only people will create that people control.”</span></blockquote>
 </header>
 <nav class="switch" aria-label="What to show">
   <span class="seg"><label for="v-new" tabindex="0">Proposed</label><label for="v-now" tabindex="0">Now</label><label for="v-notes" tabindex="0">Notes and questions</label></span>
@@ -244,42 +265,52 @@ ${planDefs}
   <div id="live"></div>
 </section>
 <section>
-  <h2>1 · One menu for every kind of piece</h2>
+  <h2>1 · The tools are on top, the floor is free</h2>
+  <p class="lede">Decided by the owner. Find, Fit, zoom and Add move from the bottom of the screen into the top block, under the steps. At rest nothing sits on the floor. The only things that may are the small menu on the piece you picked and, while you are zoomed in, the mini map.</p>
+  <div class="boards">${onTop}</div>
+</section>
+<section>
+  <h2>2 · Each step has its own controls</h2>
+  <p class="lede">Decided by the owner. Room and Tables are for moving a piece and changing its settings. People is the only step with guest and seat controls. A piece that belongs to another step says where it is edited, and that button takes you there.</p>
+  ${stepTable}
+</section>
+<section>
+  <h2>3 · One menu for every kind of piece</h2>
   <p class="lede">A tap picks the piece and shows one small card on it: its name, then at most three actions and More. The card sits above the piece, or under it near the top of the screen, and never on it. It draws no dim, so the floor stays live.</p>
   <div class="boards">${kinds}</div>
 </section>
 <section>
-  <h2>2 · More, and the two pickers</h2>
-  <p class="lede">Anything that is a list opens as the house sheet, at half height, with the shared dim behind it. It closes back to the same pick. “Pick a supplier” and “Pick a guest” are the same picker.</p>
+  <h2>4 · More, and the two pickers</h2>
+  <p class="lede">Anything that is a list opens as the house sheet, at half height on a phone and as a panel at the side on a computer, with the shared dim behind it. It closes back to the same pick. “Pick a supplier” and “Pick a guest” are the same picker.</p>
   <div class="boards">${layers}</div>
 </section>
 <section>
-  <h2>3 · Picking the right piece</h2>
+  <h2>5 · Picking the right piece</h2>
   <p class="lede">Where pieces overlap, the smallest one under the finger is picked first. A second tap on the same spot goes to the next one. A tap that just misses a thin piece still picks it.</p>
   <div class="boards">${picking}</div>
 </section>
 <section>
-  <h2>4 · Moving a piece</h2>
+  <h2>6 · Moving a piece</h2>
   <p class="lede">The menu leaves as the drag starts and returns when it ends. A refusal and a failed save each say what happened and give one way on.</p>
   <div class="boards">${moving}</div>
 </section>
 <section>
-  <h2>5 · Getting around a 25-table hall</h2>
-  <p class="lede">Pan and pinch stay as they are, with Fit, minus and plus in the thumb row. Two things are added: a mini map, and one Find box for tables, guests and room parts.</p>
+  <h2>7 · Getting around a 43 m hall</h2>
+  <p class="lede">Pan and pinch stay as they are. Fit, minus and plus are in the top block. Two things are added: a mini map, and a Find box that follows the step.</p>
   <div class="boards">${around}</div>
 </section>
 <section>
-  <h2>6 · On a computer</h2>
-  <p class="lede">The same model with a pointer and keys.</p>
+  <h2>8 · On a computer</h2>
+  <p class="lede">The same model with a pointer and keys. The second picture is the screen the owner sent, redrawn.</p>
   <div class="boards wide">${desktop}</div>
 </section>
 <section>
-  <h2>7 · Dark</h2>
+  <h2>9 · Dark</h2>
   <p class="lede">The page is flat, the top block carries the glow, cards are one step lighter and wear a hairline.</p>
   <div class="boards">${dark}</div>
 </section>
 <section>
-  <h2>8 · Empty and failed</h2>
+  <h2>10 · Empty and failed</h2>
   <div class="boards">${states}</div>
 </section>
 </div>

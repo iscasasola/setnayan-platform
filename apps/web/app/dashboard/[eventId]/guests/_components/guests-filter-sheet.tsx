@@ -14,7 +14,7 @@ import { SortFace, sortLabel } from '@/components/sort-face';
  * One sheet from the bottom, in thumb reach: "Show & sort · N applied", then its groups, told apart by a 24 px gap (no
  * letter-spaced capitals — owner 8 Dec 2026, "this pop up is not simplified?") —
  *   Who you see          Show ▾ · +1s ▾ (only when the list has +1s)
- *   Who each service counts   one ▾ per per-head service (owner 2026-11-12) — only once the event has one
+ *   Who each service counts   one ▾ per per-head service (owner 2026-11-12) — greyed, never hidden, until one is (2026-11-13)
  *   How it is laid out   Look: List · Map (1 Dec 2026) · Group by ▾ · Sort ▾
  * — each set of choices ONE dropdown (the shipped `ChosenRow`: a PickMenu in a Form row, its name + ⓘ — inside the
  * pop-up the grey line under the name is dropped, it said the ⓘ twice), and at the foot "Clear all" + "Show N guests". The options and their rules are the shipped ones, unchanged
@@ -40,9 +40,8 @@ export type GuestsFilterSheetProps = {
   /** 📥 "Asking to join · N" inside Show (the couple, R4 slice 11) — null when it is not offered. */
   asking: { label: string; on: boolean; onPick: () => void } | null;
   /** 🍽 One row per PER-HEAD service — "Catering ▾ Everyone · Counted · Not counted" (owner 2026-11-12,
-      `lib/guest-pax-filter.ts`). With no services the topic is not drawn until one is priced per head (owner 8 Dec 2026,
-      simpler pop-ups — replaces the 13 Nov greyed row here); `refused` = the read failed, drawn greyed and said as such.
-      `count` = the guests a pick shows. */
+      `lib/guest-pax-filter.ts`). With no services the topic is drawn GREYED (owner 2026-11-13), never hidden — the 8 Dec
+      simpler pop-ups do not reach it; `refused` = the read failed, said as such. `count` = the guests a pick shows. */
   pax: {
     services: readonly PaxListService[];
     refused?: boolean;

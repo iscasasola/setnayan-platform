@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Activity, Home, Info, Camera, Images, Radio, User, Lock, CalendarClock, Film, Users, Heart } from 'lucide-react';
 import type { NavSlot } from '../_lib/site-nav';
@@ -121,18 +121,40 @@ const SLOT =
   'text-xs font-semibold leading-none tracking-tight ' +
   'whitespace-nowrap overflow-hidden text-ellipsis transition-colors';
 
-export function SiteMenuBar({ slots, onePage = false }: { slots: readonly NavSlot[]; onePage?: boolean }) {
+type SiteMenuBarProps = { slots: readonly NavSlot[]; onePage?: boolean };
+
+/**
+ * ⚡ THE ADDRESS IS READ INSIDE ITS OWN SUSPENSE (walk fault B3, 9 Dec 2026). The cached Event Hub
+ * (`app/[slug]/cached/[key]`) is rendered statically, where `useSearchParams()` throws Next's
+ * BAILOUT_TO_CLIENT_SIDE_RENDERING up to the nearest Suspense. With none here, that was the page body's own boundary:
+ * every cached hub that draws this bar sent only its loading skeleton, and the guest's whole page (the offline seal
+ * with it) was drawn in the browser. Now only the bar waits for the address: the server draws it with no address read
+ * (the default tab lit) and the browser corrects the lit tab when it hydrates. 🛡 the-hub-body-never-bails-out.test.ts
+ */
+export function SiteMenuBar(props: SiteMenuBarProps) {
+  return (
+    <Suspense fallback={<SiteMenuBarAt {...props} tabParam={null} />}>
+      <SiteMenuBarFromAddress {...props} />
+    </Suspense>
+  );
+}
+
+function SiteMenuBarFromAddress(props: SiteMenuBarProps) {
+  const params = useSearchParams();
+  return <SiteMenuBarAt {...props} tabParam={params?.get(HUB_TAB_PARAM) ?? null} />;
+}
+
+function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & { tabParam: string | null }) {
   /* 📱 WHICH TAB YOU ARE ON — when each tab is its own page (owner 2026-09-30,
      `hub-tabs.ts`), the bar marks the page showing: `aria-current="page"`, full
      ink. Read from the address, the ONE state the hub shell's page frame keeps
      (`hub/hub-shell.tsx`), so the mark and the page cannot disagree. On a page
      that is one scroll no tab is "the page" and none is marked — as before. */
-  const params = useSearchParams();
   /* 📜 THE ONE PAGE (owner 2026-10-15 — the Invitation, Save the Date): its pages are the one page and Me; on the
      one page the lit item is the section scrolled to (`spied`), from ONE IntersectionObserver on the bar's own
      marks — the last one crossed is lit (`litJumpMark`). Me, opened, is lit as its page. */
   const tabKeys = onePage ? hubPagesOf(filingTabs(slots, true), true) : inPageTabs(slots);
-  const page = tabKeys.length > 0 ? activeHubTab(params?.get(HUB_TAB_PARAM) ?? null, tabKeys) : null;
+  const page = tabKeys.length > 0 ? activeHubTab(tabParam, tabKeys) : null;
   const marks = onePage ? slots.filter((s) => s.state === 'live' && isJumpMarkHref(s.href)) : [];
   const markKey = marks.map((m) => `${m.key}=${m.href}`).join('|');
   const [spied, setSpied] = useState<string | null>(marks[0]?.key ?? null);

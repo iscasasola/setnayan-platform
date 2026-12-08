@@ -86,12 +86,25 @@ name: deploy-prod
 # The migration safety-net belongs in `supabase-migrations.yml`, which already
 # has that cron and never deploys anything.
 #
-# And a skipped run here is NOT the hole it looks like: the hook deploys the
-# `main` REF, not a pinned SHA (deployHookRef=main), so whichever run survives a
-# concurrency supersession deploys main's tip — which already contains the
-# commits whose runs were dropped. Same self-healing shape as
+# And a skipped run here is NOT the hole it looks like: whichever run survives a
+# concurrency supersession migrates and deploys ITS OWN commit, which already
+# contains the commits whose runs were dropped. Same self-healing shape as
 # `db push --include-all`. Verify with `gh run list`, dispatch manually if a
 # burst really did drop the last one, and leave the cron alone.
+#
+# ─── 🚨 PINNED TO THE MIGRATED SHA, NEVER THE BRANCH TIP (8 Dec 2026) ─
+# Until today the deploy step POSTed a Vercel deploy hook, and a hook carries no
+# commit: Vercel builds main's TIP when the build starts. Measured: the run for
+# c5782cd pushed its migrations, #8888 (f4ec586, new table papic_pending_records,
+# migration 20271382259175) merged, and the hook built f4ec586. Production served
+# it with that migration NOT applied while f4ec586's own run sat queued. `db push`
+# is fail-closed only for the commit it checked out, so the deploy must be that
+# commit too. scripts/vercel-deploy-sha.mjs creates the production deployment
+# through the Vercel API with gitSource.sha = github.sha, waits for READY, and
+# checks /api/health serves that sha. The deploy hook is no longer used here.
+# 🔒 scripts/deploy-prod-pins-sha.test.mjs fails if any workflow fires a deploy
+# hook again, or if the deploy can be reached without a successful db push of the
+# same sha.
 #
 # ─── CUTOVER (owner, one-time — kept for lineage) ─────────────────────
 # Until the cutover this workflow is a GREEN NO-OP and Vercel's native git
@@ -168,12 +181,17 @@ jobs:
     runs-on: ubuntu-latest
     # 20, not 15: room for the read-only snapshot refresh (capped at 6 min) after
     # the deploy, so a slow refresh can never time the deploy job out.
-    timeout-minutes: 20
+    # 35 since 8 Dec: the pinned deploy now WAITS for the build (up to 18 min) instead
+    # of firing a hook and leaving.
+    timeout-minutes: 35
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+      # The pinned deploy (scripts/vercel-deploy-sha.mjs). The same token deploy-drift-monitor reads.
+      VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       # The Supabase CLI flushes telemetry to PostHog on exit; in CI that egress
       # intermittently times out and the CLI exits non-zero AFTER the work
       # succeeded. DO_NOT_TRACK skips telemetry so exit codes reflect only the
@@ -183,18 +201,18 @@ jobs:
     steps:
       # Dormant-until-configured gate (mirrors supabase-migrations.yml). With the
       # push trigger live, this runs on every merge to main — but GREEN no-ops
-      # until VERCEL_DEPLOY_HOOK_URL (+ the 3 supabase secrets) are present, so
+      # until the Vercel API secrets (+ the 3 supabase secrets) are present, so
       # merging this file is non-breaking. Vercel's native git auto-deploy stays
       # in charge until the owner does the cutover above.
       - name: Gate — is migrate-then-deploy configured?
         id: gate
         run: |
-          if [ -n "$VERCEL_DEPLOY_HOOK_URL" ] && [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$SUPABASE_PROJECT_REF" ]; then
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ] && [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$SUPABASE_PROJECT_REF" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "✅ Configured — applying migrations, then triggering the deploy."
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=migrate-then-deploy DORMANT::Set VERCEL_DEPLOY_HOOK_URL (the 3 supabase secrets are already set) AND disable Vercel git auto-deploy to flip this on — see the header CUTOVER steps. Vercel's native auto-deploy remains in charge until then; nothing changed."
+            echo "::notice title=migrate-then-deploy DORMANT::VERCEL_API_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID and the 3 supabase secrets are all needed — nothing was migrated or deployed."
           fi
 
       - name: Checkout
@@ -301,16 +319,19 @@ jobs:
         run: |
           curl -sS -o /dev/null --max-time 30 -w "Front page visit → HTTP %{http_code}\n" https://www.setnayan.com/ || true
 
-      # Only reached when db push SUCCEEDED (fail-closed). Trigger the Vercel
-      # production build+deploy for the now-migrated commit. -f → curl exits
-      # non-zero on an HTTP error so a failed hook reddens the run.
-      - name: Trigger Vercel production deploy (post-migration)
+      # Only reached when db push SUCCEEDED (fail-closed). Deploys EXACTLY the
+      # commit db push just migrated (github.sha), never the branch tip — see the
+      # header "PINNED TO THE MIGRATED SHA". Red if Vercel refuses, the build
+      # fails, Vercel built another commit, or /api/health does not serve it.
+      - name: Deploy the migrated commit to production (pinned to its sha)
         if: steps.gate.outputs.enabled == 'true' && steps.newwork.outputs.app == 'true'
-        run: |
-          echo "Migrations applied — triggering Vercel production deploy of the migrated commit."
-          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" -o /dev/null -w "Vercel deploy hook → HTTP %{http_code}\n"
+        timeout-minutes: 18
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+        run: node scripts/vercel-deploy-sha.mjs
 
-      # Only after the hook was accepted — or, when no app file changed, after
+      # Only after the pinned deploy is served — or, when no app file changed, after
       # db push succeeded (the build was skipped on purpose, so the app at HEAD
       # IS what production serves). The tag is what the next scheduled run
       # compares against, so moving it on a FAILED run would silently skip work:
@@ -343,7 +364,7 @@ jobs:
       # a PR pushed with GITHUB_TOKEN fires no CI and could never merge. It never
       # force-pushes: an open PR gets `main` merged in plus a new commit.
       #
-      # 🔑 IT NEVER FAILS THE DEPLOY. It runs only AFTER the hook and the marker,
+      # 🔑 IT NEVER FAILS THE DEPLOY. It runs only AFTER the deploy and the marker,
       # the script turns every error into a ::warning:: and exits 0, and
       # continue-on-error + its own timeout cover anything else (a hung query,
       # npx). A missed refresh is retried on the next publish.

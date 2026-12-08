@@ -19,6 +19,16 @@
  *      None → not owed, and a new seal is set, so a person without two-step sign-in costs one auth call per 10 minutes,
  *      not one per page (the middleware's rule since 29 Sep: no round trip in front of every page).
  *
+ * 🧷 WHY THE SEAL NEVER LETS AN OWED SESSION THROUGH. It is only ever made when the auth server has just said "this
+ * account has no verified authenticator", and it is bound to ONE session (`session_id`). A session that owes the code
+ * can never hold one: (1) a session created after the account has an authenticator is asked at its first gated request
+ * (no seal for its new session id) and is owed, so no seal is made; (2) every session that existed before is DELETED
+ * by the auth server the moment the authenticator is verified (`InvalidateSessionsWithAALLessThan(aal2)` in GoTrue's
+ * `verifyTOTPFactor`), so it can no longer refresh, and every page's own `getUser()` refuses it as `session_not_found`.
+ * Its seal may wave its still-unexpired token past this middleware for the rest of its 10 minutes, but that token was
+ * already usable straight against Supabase until it expires; the seal adds nothing to it. Removing the authenticator
+ * needs no seal: an owed session never had one, so it is asked again and goes on.
+ *
  * 🔒 FAILS CLOSED. The factor list cannot be read → owed. The session check ran out of its time budget → the token
  * cannot be verified, so only a seal for that same account and session lets it through; anything else → owed. The
  * code step then says "Couldn't check your sign-in" and offers Try again; it never auto-forwards from that state, so
@@ -54,10 +64,16 @@ export function isOpenToAnOwedSession(pathname: string): boolean {
 export const TWO_STEP_SEAL_COOKIE = 'sn-two-step';
 export const TWO_STEP_SEAL_TTL_S = 10 * 60;
 
-/** The secret the seal is signed with (shared with the guest pass; the payload is domain-separated below). */
-export function twoStepSealSecret(): string | undefined {
-  const s = process.env.GUEST_SESSION_SECRET;
-  return s && s.length >= 16 ? s : undefined;
+/**
+ * 🔑 The key the seal is signed with: the server's `GUEST_SESSION_SECRET` (Vercel env), the dedicated HMAC key the
+ * guest pass already uses; the payload starts `two-step-v1|` so a seal and a guest pass can never stand for each other.
+ * NEVER A FALLBACK: missing, blank, whitespace or shorter than 32 characters (the guest pass's own floor) → no key →
+ * no seal is made or accepted, and every check asks the auth server (correct, only slower). Never a constant, never
+ * another secret.
+ */
+export function twoStepSealSecret(env: { readonly [key: string]: string | undefined } = process.env): string | undefined {
+  const s = env.GUEST_SESSION_SECRET;
+  return typeof s === 'string' && s.trim().length >= 32 ? s : undefined;
 }
 
 async function macOf(secret: string, text: string): Promise<string> {

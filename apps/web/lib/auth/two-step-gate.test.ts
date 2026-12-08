@@ -24,6 +24,7 @@ import {
   codeStepAddress,
   isOpenToAnOwedSession,
   makeSeal,
+  twoStepSealSecret,
   sealHolds,
   sessionNamedByCookies,
   twoStepVerdict,
@@ -32,7 +33,7 @@ import {
 } from './two-step-gate';
 
 const WEB = join(__dirname, '..', '..');
-const SECRET = 'test-secret-0123456789abcdef';
+const SECRET = 'test-secret-0123456789abcdef-0123456789';
 const NOW = 1_765_000_000;
 const SUB = '11111111-2222-3333-4444-555555555555';
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -162,7 +163,7 @@ test('THE SEAL cannot be forged, stretched, or moved to another account or sessi
   const flipped = (mac![0] === 'A' ? 'B' : 'A') + mac!.slice(1);
   assert.equal(await sealHolds(`${exp}.${flipped}`, SECRET, SUB, SID, NOW), false, 'a changed mac');
   assert.equal(await sealHolds(`${Number(exp) + 60}.${mac}`, SECRET, SUB, SID, NOW), false, 'a stretched expiry');
-  assert.equal(await sealHolds(seal, 'another-secret-0123456789', SUB, SID, NOW), false, 'another secret');
+  assert.equal(await sealHolds(seal, 'another-secret-0123456789-0123456789', SUB, SID, NOW), false, 'another secret');
   assert.equal(await sealHolds(seal, SECRET, '99999999-2222-3333-4444-555555555555', SID, NOW), false, 'another account');
   assert.equal(await sealHolds(seal, SECRET, SUB, 'another-session', NOW), false, 'another session');
   assert.equal(await sealHolds(seal, undefined, SUB, SID, NOW), false, 'no secret, no seal');
@@ -183,6 +184,17 @@ function sessionCookie(sub: string, sid: string) {
   const token = `${b64url('{"alg":"ES256"}')}.${b64url(JSON.stringify({ sub, session_id: sid, aal: 'aal1' }))}.sig`;
   return { name: 'sb-abcdefgh-auth-token', value: `base64-${b64url(JSON.stringify({ access_token: token }))}` };
 }
+
+test('THE KEY: only the server env GUEST_SESSION_SECRET, never a fallback, never a weak value', () => {
+  assert.equal(twoStepSealSecret({}), undefined, 'missing → no key (every check asks the auth server)');
+  assert.equal(twoStepSealSecret({ GUEST_SESSION_SECRET: '' }), undefined);
+  assert.equal(twoStepSealSecret({ GUEST_SESSION_SECRET: ' '.repeat(40) }), undefined, 'whitespace is no key');
+  assert.equal(twoStepSealSecret({ GUEST_SESSION_SECRET: 'x'.repeat(31) }), undefined, 'too short to be a secret');
+  assert.equal(twoStepSealSecret({ SUPABASE_SERVICE_ROLE_KEY: 'y'.repeat(64) }), undefined, 'no other secret stands in');
+  assert.equal(twoStepSealSecret({ GUEST_SESSION_SECRET: 'z'.repeat(64) }), 'z'.repeat(64));
+  const gate = stripComments(readFileSync(join(WEB, 'lib', 'auth', 'two-step-gate.ts'), 'utf8'));
+  assert.equal((gate.match(/process\.env/g) ?? []).length, 1, 'the key is read in ONE place');
+});
 
 test('a session cookie names its account and session (chunked or whole), and garbage names nobody', () => {
   const whole = sessionCookie(SUB, SID);

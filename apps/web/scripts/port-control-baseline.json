@@ -15150,6 +15150,7 @@
         "Box",
         "Card",
         "CardPricing",
+        "CityPin",
         "ClaimDoor",
         "Count",
         "CoverageMeter",
@@ -15204,7 +15205,6 @@
         "SwipeToDelete",
         "TakenSignIn",
         "TurnstileField",
-        "TypedRow",
         "VenueSizeFields"
       ]
     },

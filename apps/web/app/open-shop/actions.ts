@@ -39,6 +39,7 @@ import {
 } from '@/lib/shop-name-hold';
 import { parseCoordPair } from '@/lib/parse-coord';
 import { openShopLocationError } from '@/lib/open-shop-location-gate';
+import { regionByPsgc } from '@/lib/region-source';
 import { parseVendorPhone } from '@/lib/phone-rules';
 import { VENDOR_SLUG_RE } from '@/lib/vendor-slug';
 import { vendorCategoryForLeaf } from '@/lib/vendor-packages';
@@ -785,6 +786,9 @@ export async function becomeVendor(formData: FormData): Promise<void> {
     // because this is a server action reachable by direct POST.
     const country = (clean(formData.get('hq_country'), 2) ?? '').toUpperCase();
     if (/^[A-Z]{2}$/.test(country)) patch.hq_country = country;
+    // 📍 Its region (owner 8 Dec 2026, "Where are you located?"): a PSGC code the canonical table knows, or nothing.
+    const region = clean(formData.get('hq_region'), 8);
+    if (region && regionByPsgc(region)?.psgc_code === region) patch.hq_region = region;
   }
   const { error: updErr } = await admin
     .from('vendor_profiles')

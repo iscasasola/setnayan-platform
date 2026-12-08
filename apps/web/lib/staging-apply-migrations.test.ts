@@ -26,7 +26,9 @@ import {
   LEDGER_DDL,
   LEDGER_EXISTS_SQL,
   LEDGER_READ_SQL,
+  LIVE_DEFAULT_PRIVILEGES_SQL,
   OWNER_PRECONDITION_SQL,
+  OWNER_TOKEN_COLUMNS,
   SESSION_SQL,
   StopRun,
   applyPendingMigrations,
@@ -193,6 +195,8 @@ class FakeDb implements SqlClient {
   log: string[] = [];
   flaky = new Map<string, number>();
   ownerRows = 0;
+  /** Index in `log` of each LIVE_DEFAULT_PRIVILEGES_SQL call. */
+  privilegeCalls: number[] = [];
 
   has = (obj: string) => this.committed.has(obj);
   seedLedger = (version: string, name: string) => this.committed.set(`ledger:${version}`, name);
@@ -204,6 +208,7 @@ class FakeDb implements SqlClient {
     if ([SESSION_SQL, LEDGER_DDL, 'BEGIN TRANSACTION READ ONLY'].includes(text)) return { rows: [] };
     if (text === 'ROLLBACK') return ((this.tx = null), { rows: [] });
     if (text === OWNER_PRECONDITION_SQL) return (this.ownerRows++, { rows: [] });
+    if (text === LIVE_DEFAULT_PRIVILEGES_SQL) return (this.privilegeCalls.push(this.log.length - 1), { rows: [] });
     if (text === LEDGER_EXISTS_SQL) return { rows: [{ present: true }] };
     if (text === LEDGER_READ_SQL) return { rows: this.ledgerVersions().map((version) => ({ version, name: this.ledgerName(version) })) };
     if (/^SELECT to_regclass\('(cron\.job|auth\.users)'\)/.test(text)) return { rows: [{ present: false }] };
@@ -263,12 +268,16 @@ test('a back-numbered file lands right after the file that unblocks it, and ever
   assert.equal(db.ledgerName('002'), 'needs_catalog');
   assert.ok(!db.log.some((q) => q.includes('MAKE base')), 'a version the ledger holds is never sent again');
   assert.equal(db.ownerRows, 1, 'the owner precondition runs once, before the first file');
+  assert.equal(db.privilegeCalls.length, 1, "production's default privileges are set once per run");
+  const firstFile = db.log.findIndex((q) => q.includes('MAKE catalog') || q.includes('NEED catalog'));
+  assert.ok(db.privilegeCalls[0]! < firstFile, "production's default privileges are set BEFORE the first file");
   assert.deepEqual(events.filter((e) => e.startsWith('deferred')), ['deferred:002_needs_catalog.sql'], 'a deferral is reported once, not per retry');
   assert.equal(r.unexpectedOutOfOrder.length, 1, 'a landing the replay does not pin is flagged (this fake corpus is not the real one)');
   assert.equal(exitCodeFor(r), 3);
 
   const again = await applyPendingMigrations({ client: db, files, readFile, retryDelayMs: 0 });
   assert.deepEqual(again.plan.pending, [], 'a second run finds nothing to do');
+  assert.equal(db.privilegeCalls.length, 1, 'a run with nothing to apply changes no privileges');
   assert.deepEqual(again.applied, []);
 });
 
@@ -353,4 +362,24 @@ test('the dry run is one READ ONLY transaction, rolled back, and sends nothing t
   assert.equal(db.log[0], 'BEGIN TRANSACTION READ ONLY');
   assert.equal(db.log.at(-1), 'ROLLBACK');
   for (const q of db.log.slice(1, -1)) assert.match(q, /^SELECT /, q);
+});
+
+/* ── a new project's stricter defaults ────────────────────────────────────────────────────────────────────────── */
+
+test("production's default privileges: what postgres creates in public gets live's grants, functions service_role only", () => {
+  const sql = LIVE_DEFAULT_PRIVILEGES_SQL.replace(/\s+/g, ' ');
+  assert.match(sql, /FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role/);
+  assert.match(sql, /FOR ROLE postgres IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO anon, authenticated, service_role/);
+  assert.match(sql, /FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;/);
+  assert.doesNotMatch(sql, /ON FUNCTIONS TO (anon|authenticated|PUBLIC)/i, 'functions are never opened to the browser roles by default');
+  assert.doesNotMatch(sql, /\bREVOKE\b/, 'it only adds what production has; it never takes a grant away');
+  assert.match(sql, /pg_roles WHERE rolname IN \('postgres', 'anon', 'authenticated', 'service_role'\)\) = 4/, 'skipped where the Supabase roles are missing');
+});
+
+test("the stand-in owner carries '' in every token column GoTrue scans, so the branch's auth admin API can list users", () => {
+  for (const c of ['confirmation_token', 'recovery_token', 'email_change_token_new', 'email_change', 'phone_change', 'reauthentication_token']) {
+    assert.ok((OWNER_TOKEN_COLUMNS as readonly string[]).includes(c), `${c} is filled`);
+    assert.ok(OWNER_PRECONDITION_SQL.includes(`'${c}'`), `${c} is in the precondition`);
+  }
+  assert.match(OWNER_PRECONDITION_SQL, /SET %1\$I = '''' WHERE id = \$1 AND %1\$I IS NULL/, 'only a NULL becomes empty; a real value is kept');
 });

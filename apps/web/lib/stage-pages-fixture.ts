@@ -212,6 +212,7 @@ export function withEveryPart(c: StageCase, more: Partial<SiteBodyFixtureProps> 
     hostCameraOpen: true,
     // 🍽 The couple's print menu, as the page's reader hands it (`loadGuestMenu`) — drawn on The Day's Details.
     menuReader: async () => [{ title: 'Dinner', dishes: [PART_WORDS.dish, 'Leche flan'] }],
+    dayMessageReader: async () => 'coordinator' as const,
     ...more,
   };
 }

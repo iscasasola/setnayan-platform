@@ -1297,11 +1297,13 @@ export async function SiteBody({
      Hidden by the couple for The Day (`partsOff`, the Maker's Menu part) → not read at all. */
   /* 💬 WHO A GUEST'S MESSAGE REACHES (PLAN §5.3, 8 Dec 2026): the database's one answer (`dayMessageReader` →
      `guest_day_message_goes_to`) — 'coordinator', or 'hosts' when there is none. A failed read → null → no door (a door
-     whose words might be wrong is worse than none; the route re-routes by the same rule anyway). Read beside the menu. */
-  const guestOnTheDay = identity.kind === 'guest' && pageStage === 'event' && !isMakerCanvas;
+     whose words might be wrong is worse than none; the route re-routes by the same rule anyway). Read beside the menu,
+     and only when the day template draws (review 1, item 5): no other page has a door to put it on. */
+  const dayTemplateOn = pageStage === 'event' && !isMakerCanvas;
+  const guestOnTheDay = dayTemplateOn && identity.kind === 'guest';
   const [guestMenu, dayMessageTo] = await Promise.all([
     menuReader && guestOnTheDay && !partsHiddenOn(widgets, 'event', phasesEnabled).has('menu') ? menuReader(event.event_id) : null,
-    dayMessageReader && guestOnTheDay ? dayMessageReader(event.event_id).catch(() => null) : null,
+    dayMessageReader && dayTemplateOn && guestOnTheDay ? dayMessageReader(event.event_id).catch(() => null) : null,
   ]);
   /* 👁 DOES THIS STAGE SHOW THE ENTOURAGE? — our pick (`STAGE_FIXED`: the Invitation, The Day, Post Event), unless the
      couple chose for this stage ("What guests see": added to the Save the Date, or hidden — a hidden one has no
@@ -2921,7 +2923,7 @@ export async function SiteBody({
        table as its one big value, My seat · Directions · E-Gifts, and Now · Next; the rest follows in the order the
        moment of the day asks for (`liveOrder`, lib/day-moment.ts). The moment is read by the ONE reader the program
        itself uses (`dayNowNext`), at this render's instant; the Now · Next block keeps reading it while open. */
-    const dayTemplate = pageStage === 'event' && !isMakerCanvas;
+    const dayTemplate = dayTemplateOn;
     const dayRenderedAt = Date.now();
     const dayEventTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
     const dayNn = dayTemplate
@@ -2933,6 +2935,10 @@ export async function SiteBody({
     /** 🍽 The course being served — only while its program moment is on (PLAN §5.2). */
     const dayCourse =
       dayNn && dayMoment === 'during' && Array.isArray(guestMenu) ? menuCourseNow(guestMenu, dayNn.ordered[dayNn.currentIndex]?.label) : null;
+    /** 💬 The message door — ONE rule for Live and Me (review 1, item 4): only where Live's order carries it, so never
+     *  after the last moment. Each place has its own anchor (`#day-message` on Live, `#me-day-message` on Me). */
+    const dayMessageDoorTo =
+      dayTemplate && dayMessageTo && liveOrder({ moment: dayMoment, ticketHolder: dayTicketHolder }).includes('message') ? dayMessageTo : null;
 
     /*
       ── ON THE DAY, THE INVITATION LEADS WITH THE ROOM (arrival board
@@ -4033,7 +4039,9 @@ export async function SiteBody({
                   /* 🍽 While a course is on: one door to it (PLAN §5.2). */
                   menu: dayCourse ? group('live', <MenuDoor course={dayCourse} detailsHref={hubTabHref('home')} />, { chapters: true, className: 'space-y-12' }) : null,
                   /* 💬 Message the coordinator — or, with none, the hosts (PLAN §5.3). Only for a guest the page knows. */
-                  message: dayMessageTo ? group('live', <DayMessageDoor to={dayMessageTo} />, { chapters: true, className: 'space-y-12' }) : null,
+                  message: dayMessageDoorTo
+                    ? group('live', <DayMessageDoor to={dayMessageDoorTo} eventId={event.event_id} id="day-message" />, { chapters: true, className: 'space-y-12' })
+                    : null,
                 };
                 const order: LiveSection[] = dayTemplate
                   ? liveOrder({ moment: dayMoment, ticketHolder: dayTicketHolder })
@@ -4604,10 +4612,10 @@ export async function SiteBody({
                 </div>
               );
             })()}
-            {/* 💬 Message the coordinator on Me too (PLAN §4, the Me table: "same sheet as on Live"). The day only. */}
-            {dayTemplate && dayMessageTo ? (
+            {/* 💬 Message the coordinator on Me too (PLAN §4, the Me table: "same sheet as on Live") — by Live's own rule. */}
+            {dayMessageDoorTo ? (
               <div data-me-day-message="">
-                <DayMessageDoor to={dayMessageTo} />
+                <DayMessageDoor to={dayMessageDoorTo} eventId={event.event_id} id="me-day-message" />
               </div>
             ) : null}
             {guest.photo_source === 'selfie' ? (

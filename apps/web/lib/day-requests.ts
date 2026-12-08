@@ -50,7 +50,8 @@ export type DayRequestRow = {
   /** The guest lane's author (`event_day_requests.author_guest_id`); null on every other lane. Optional so a reader
    *  that does not select it keeps compiling. */
   author_guest_id?: string | null;
-  /** The guest's name as the reader resolved it (`guests` read through the viewer's own session); null = not readable. */
+  /** The name the guest sent it under (`event_day_requests.author_guest_name`, snapshotted by the writer — the same
+   *  value as the bell notice's "Message from <name>"); null on every other lane. */
   author_guest_name?: string | null;
   created_at: string;
 };

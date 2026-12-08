@@ -683,6 +683,26 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
     }
   }
 
+  // `args` carries `silent` (a muted chat) through; the defaults above are the ones the bell row got.
+  await pushForBellRow({ ...args, body, relatedUrl, eventId });
+}
+
+/**
+ * THE PHONE TWIN OF A BELL ROW ALREADY WRITTEN — the one push gate. `emitNotification` above calls it after its own
+ * insert; a SQL RPC that writes its bell rows itself in one transaction (`guest_send_day_message`, migration
+ * 20271382547823: a guest has no account, so the row is written by the RPC) hands its rows here, so the phone notice
+ * still asks the level and still goes through the one template. Never throws: a push failure never affects the row.
+ */
+export async function pushForBellRow(args: {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string | null;
+  relatedUrl: string | null;
+  eventId: string | null;
+  silent?: boolean;
+}): Promise<void> {
+  const { userId, type, title, body, relatedUrl, eventId } = args;
   // The phone notice: its level decides (lib/push-levels.ts) and the ONE template
   // writes it (lib/push-message.ts). A held notice is not lost — its bell row just
   // landed, and the 7 am release or the evening summary reads it

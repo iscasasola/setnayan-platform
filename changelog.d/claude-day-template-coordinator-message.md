@@ -12,7 +12,7 @@ The day template's last piece. Drawing: PR #8894, PLAN §5.3, approved by the ow
 
 **Where it lands: the shipped day-of stream, not a new table.**
 - `event_day_requests` gains a `guest` lane. Its own header says new lanes extend the enum.
-- One nullable `author_guest_id` is added, the twin of the vendor lane's `author_vendor_profile_id`.
+- Two nullable columns are added: `author_guest_id`, the twin of the vendor lane's `author_vendor_profile_id`, and `author_guest_name`, the name it was sent under.
 - The coordinator reads the message in Run the day › Requests as open work, with the guest's name, and marks it Seen or Done with the shipped controls.
 - A RESTRICTIVE policy keeps the guest lane to the hosts, the coordinator, a helper on The Day and admin. Another guest with an account never reads it. The other lanes are unchanged.
 
@@ -30,10 +30,18 @@ The day template's last piece. Drawing: PR #8894, PLAN §5.3, approved by the ow
   - everyone else is linked to Home.
 - It never emails.
 
+**Review 1 (HOLD) fixed**
+- **B1, the blocker.** The door sends the event it was drawn on. The route reads the pass for that event (`readGuestSession({ eventId })`) and refuses a pass to any other event (409 `other_event`). The writer is told the event too and refuses a guest who is not on it. A browser holding passes to two weddings can no longer message the other wedding's coordinator. `lib/a-day-message-lands-on-its-own-event.test.ts` runs the real route with two passes.
+- **The phone notice.** `guest_day_message` is an urgent notice. The writer now returns the notices it wrote, and the route sends each one's phone notice through the one push gate. That gate is now `pushForBellRow` in `lib/notification-emit.ts`, which `emitNotification` also calls. A push failure never fails the send.
+- **Who is a coordinator** is the one booking fact, `booking_is_a_coordinators`. A shop booked on a coordinator card is told; a shop booked for another card is not.
+- **One name.** The writer snapshots the sender's name on the row (`author_guest_name`), the same value as the bell's "Message from …". The inbox reads it and no longer reads `guests`.
+- **One door rule.** Live and Me draw the door by Live's order, so neither shows it after the last moment. Each has its own anchor: `#day-message` on Live, `#me-day-message` on Me.
+- The reader runs only when the day template draws.
+
 Migrations, **not applied anywhere**:
 - `20271381590094_guest_day_message_kinds.sql` adds two enum values, in a file of their own.
-- `20271382547823_a_guest_messages_the_coordinator.sql` adds the column, the policy, the rule and the writer.
+- `20271382547823_a_guest_messages_the_coordinator.sql` adds the two columns, the policy, the rule and the writer.
 
-🔒 `tests/db/a-guest-messages-the-coordinator.db.test.ts` and `lib/a-guest-can-message-the-coordinator.test.ts`.
+🔒 `tests/db/a-guest-messages-the-coordinator.db.test.ts`, `lib/a-guest-can-message-the-coordinator.test.ts` and `lib/a-day-message-lands-on-its-own-event.test.ts`.
 
 SPEC IMPACT: None. Builds the approved drawing's §5.3. It extends the shipped day-of stream with a lane instead of the "small table" the drawing guessed at, as that table's own rule asks.

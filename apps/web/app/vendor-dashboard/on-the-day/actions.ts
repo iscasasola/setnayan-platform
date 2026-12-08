@@ -430,16 +430,6 @@ export type DayRequestsView = {
  * supplier gets only the rows they authored. Re-narrowing here would be a
  * second, drift-prone copy of the boundary.
  */
-type GuestNameRow = { first_name: string | null; last_name: string | null; display_name: string | null };
-
-/** The guest lane's author as the inbox names them; the embedded `guest` itself does not travel on. */
-function withGuestName(row: DayRequestRow & { guest?: GuestNameRow | GuestNameRow[] | null }): DayRequestRow {
-  const { guest, ...rest } = row;
-  const g = Array.isArray(guest) ? (guest[0] ?? null) : (guest ?? null);
-  const name = g ? (g.display_name?.trim() || [g.first_name, g.last_name].filter(Boolean).join(' ').trim() || null) : null;
-  return { ...rest, author_guest_name: name };
-}
-
 export async function getDayRequestsView(eventId: string): Promise<DayRequestsView> {
   if (!(await isDataPrivacyControlActive('coordinator_requests_inbox'))) {
     return { active: false, side: null, rows: [], unreadable: false };
@@ -451,9 +441,9 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
   const { data, error } = await ctx.supabase
     .from('event_day_requests')
     .select(
-      // 💬 The guest lane (8 Dec 2026): its author, and their name through the caller's own session (`guests` RLS —
-      // a coordinator who may not read the list gets no name, and the row says "A guest").
-      'request_id, origin, kind, status, body, preset_key, author_user_id, author_vendor_profile_id, author_guest_id, created_at, guest:guests(first_name, last_name, display_name)',
+      // 💬 The guest lane (8 Dec 2026): its author and the name they sent it under — the one value the writer also put
+      // in the bell notice (`author_guest_name`, written by guest_send_day_message), so the bell and the inbox agree.
+      'request_id, origin, kind, status, body, preset_key, author_user_id, author_vendor_profile_id, author_guest_id, author_guest_name, created_at',
     )
     .eq('event_id', eventId)
     .order('created_at', { ascending: false })
@@ -470,7 +460,7 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
   return {
     active: true,
     side: ctx.side,
-    rows: error || !data ? [] : (data as Array<DayRequestRow & { guest?: GuestNameRow | GuestNameRow[] | null }>).map(withGuestName),
+    rows: error || !data ? [] : (data as DayRequestRow[]),
     // Not `!data` alone: PostgREST returns null data WITH an error, and an
     // absent-but-errorless result is a genuinely empty table.
     unreadable: Boolean(error),

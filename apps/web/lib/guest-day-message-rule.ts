@@ -43,10 +43,13 @@ export const DAY_MESSAGE_COPY = {
   rateLimited: 'You’ve sent a few already. Try again in a little while.',
   notLive: 'Messages open on the day itself.',
   keepItSweet: 'Please keep it kind.',
+  /** This browser's pass is to another event: nothing was sent (review 1, B1). */
+  otherEvent: 'Open your own invitation link to message this event.',
 } as const;
 
 export type DayMessageError =
   | 'unauthorized'
+  | 'other_event'
   | 'bad_request'
   | 'bad_body'
   | 'keep_it_sweet'
@@ -62,6 +65,7 @@ export function dayMessageErrorFor(message: string | null | undefined): { error:
   if (m.includes('daymsg:rate_limited')) return { error: 'rate_limited', status: 429 };
   if (m.includes('daymsg:bad_body')) return { error: 'bad_body', status: 400 };
   if (m.includes('daymsg:unknown_guest')) return { error: 'unauthorized', status: 401 };
+  if (m.includes('daymsg:other_event')) return { error: 'other_event', status: 409 };
   return { error: 'save_failed', status: 500 };
 }
 
@@ -76,7 +80,31 @@ export function dayMessageLineFor(error: string | null | undefined): string {
       return DAY_MESSAGE_COPY.notLive;
     case 'keep_it_sweet':
       return DAY_MESSAGE_COPY.keepItSweet;
+    case 'other_event':
+      return DAY_MESSAGE_COPY.otherEvent;
     default:
       return DAY_MESSAGE_COPY.failed;
   }
+}
+
+/** One phone notice owed for a bell row the writer already wrote. */
+export type DayMessageNotice = { userId: string; title: string; body: string | null; relatedUrl: string | null };
+
+/**
+ * The writer's `notified` rows (`guest_send_day_message` returns the notices it wrote: user and link, plus the one
+ * title and body), read as the phone notices the route owes. A row that is not a user id and a link is skipped —
+ * the bell row exists either way; only its phone twin is lost, never a wrong person rung.
+ */
+export function dayMessageNoticesOf(data: unknown): DayMessageNotice[] {
+  const d = (data ?? {}) as { notified?: unknown; title?: unknown; body?: unknown };
+  const title = typeof d.title === 'string' && d.title ? d.title : null;
+  if (!title || !Array.isArray(d.notified)) return [];
+  const body = typeof d.body === 'string' ? d.body : null;
+  const out: DayMessageNotice[] = [];
+  for (const row of d.notified as unknown[]) {
+    const r = (row ?? {}) as { user_id?: unknown; related_url?: unknown };
+    if (typeof r.user_id !== 'string' || !r.user_id) continue;
+    out.push({ userId: r.user_id, title, body, relatedUrl: typeof r.related_url === 'string' ? r.related_url : null });
+  }
+  return out;
 }

@@ -339,11 +339,11 @@ test('an empty or oversized body is refused by the CHECK', async () => {
   );
 });
 
-test('all four lanes exist in the enum, in order', async () => {
+test('every lane exists in the enum, in order — the guest lane last (Message the coordinator, 8 Dec 2026)', async () => {
   const r = await db.query<{ v: string }>(
     `SELECT unnest(enum_range(NULL::public.day_request_origin))::text AS v`,
   );
-  assert.deepEqual(r.rows.map((x) => x.v), ['couple', 'vendor', 'host', 'coordinator']);
+  assert.deepEqual(r.rows.map((x) => x.v), ['couple', 'vendor', 'host', 'coordinator', 'guest']);
 });
 
 // ─── 6. The gate, proven by neutralising it ────────────────────────────────

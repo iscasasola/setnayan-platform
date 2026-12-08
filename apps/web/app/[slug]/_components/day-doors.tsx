@@ -128,7 +128,7 @@ export function MenuDoor({ course, detailsHref }: { course: MenuMoment; detailsH
  * the page). Sent → the line says so and the box empties; refused → the line says why, and a failed send reads
  * "Not sent · tap to try again", never "Sent". The reply comes back as the coordinator's notice at the top of the page.
  */
-export function DayMessageDoor({ to }: { to: DayMessageTo }) {
+export function DayMessageDoor({ to, eventId, id }: { to: DayMessageTo; eventId: string; id: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
@@ -145,7 +145,8 @@ export function DayMessageDoor({ to }: { to: DayMessageTo }) {
       const res = await fetch('/api/guest/day-message', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ body }),
+        // The event this door was drawn on: the route reads the pass for it, never another held one (review 1, B1).
+        body: JSON.stringify({ body, event_id: eventId }),
       });
       const json = (await res.json().catch(() => null)) as { ok?: boolean; to?: DayMessageTo; error?: string } | null;
       if (res.ok && json?.ok) {
@@ -165,7 +166,7 @@ export function DayMessageDoor({ to }: { to: DayMessageTo }) {
     <>
       <DoorRow
         door="message"
-        id="day-message"
+        id={id}
         icon={<MessageCircle className="h-5 w-5" strokeWidth={1.9} />}
         title={title}
         onOpen={() => setOpen(true)}

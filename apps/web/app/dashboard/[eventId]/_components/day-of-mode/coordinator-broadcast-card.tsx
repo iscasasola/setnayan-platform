@@ -140,8 +140,8 @@ function LiveBroadcastCard({
         <ul className="divide-y divide-ink/10">
           {broadcast.items.map((item) => (
             <li key={item.broadcastId} className="min-h-14 py-2.5">
-              <p className="text-[15px] text-ink">{item.body}</p>
-              <p className="mt-0.5 text-[13px] text-ink/75">
+              <p className="text-sn-15 text-ink">{item.body}</p>
+              <p className="mt-0.5 text-sn-13 text-ink/75">
                 {SENDER_LABEL[item.senderRole]} · {formatTime(item.createdAt)}
               </p>
             </li>
@@ -159,7 +159,7 @@ function LiveBroadcastCard({
             className="input-field w-full text-sm"
           />
           {composeError ? (
-            <p role="alert" className="text-[13px] text-danger-700">{composeError}</p>
+            <p role="alert" className="text-sn-13 text-danger-700">{composeError}</p>
           ) : null}
           <ActionButton
             tone="brand"
@@ -169,7 +169,7 @@ function LiveBroadcastCard({
             waiting={sending}
           />
           {sentNote ? (
-            <p role="status" data-broadcast-sent className="text-[13px] text-ink">{sentNote}</p>
+            <p role="status" data-broadcast-sent className="text-sn-13 text-ink">{sentNote}</p>
           ) : null}
 
           <div className="border-t border-ink/10 pt-2">
@@ -182,17 +182,17 @@ function LiveBroadcastCard({
               disabled={!broadcast.emailConfigured || broadcast.callTimeCount === 0}
             />
             {broadcast.callTimeCount === 0 ? (
-              <p className="mt-1 text-[13px] text-ink/75">
+              <p className="mt-1 text-sn-13 text-ink/75">
                 Tag suppliers as responsible on schedule rows to derive their call
                 times.
               </p>
             ) : !broadcast.emailConfigured ? (
-              <p className="mt-1 text-[13px] text-ink/75">
+              <p className="mt-1 text-sn-13 text-ink/75">
                 Email sending is not configured yet — call times stay in-app.
               </p>
             ) : null}
             {emailStatus ? (
-              <p role="status" className="mt-1 text-[13px] text-ink">{emailStatus}</p>
+              <p role="status" className="mt-1 text-sn-13 text-ink">{emailStatus}</p>
             ) : null}
           </div>
         </div>

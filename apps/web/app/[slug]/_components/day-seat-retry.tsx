@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { Armchair, Gift } from 'lucide-react';
-import { DAY_ROW_TILE } from '@/app/_components/get-directions';
+import { DAY_ROW_TILE } from '@/lib/day-row-tile';
 
 /**
  * 🪑 "Seat didn't load · tap to retry" — the day row's seat tile when the seat read failed (the day template,

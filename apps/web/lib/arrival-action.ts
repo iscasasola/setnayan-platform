@@ -101,6 +101,14 @@ export type ArrivalActionInput = {
    * page (a dead press, found in the build's own render). Absent: the one-page `#site-details`, as before.
    */
   programmeHref?: string | null;
+  /**
+   * 🗓 IS THE PAGE ON THE DAY? The page's own answer (`pageStage === 'event'`, the one clock — or a test event's forced
+   * `?phase=event`), which outranks the calendar compare below when given: the ticket strip then shows whenever the
+   * page draws the day, and never otherwise (#8907 review 2). Without it a forced day on a test event drew no ticket
+   * (its date is not today, or unset), and the second day of a multi-day event read as "after". Absent = the dates
+   * decide, as before.
+   */
+  onTheDay?: boolean;
 };
 
 function isIsoDay(v: string | null | undefined): v is string {
@@ -162,8 +170,8 @@ function arrivalActionOf(input: ArrivalActionInput): ArrivalAction | null {
   const today = isIsoDay(input.today) ? input.today.slice(0, 10) : null;
 
   // String comparison, both sides YYYY-MM-DD in Manila. See the file note.
-  const isToday = day !== null && today !== null && today === day;
-  const isAfter = day !== null && today !== null && today > day;
+  const isToday = input.onTheDay ?? (day !== null && today !== null && today === day);
+  const isAfter = !isToday && day !== null && today !== null && today > day;
 
   if (isToday && rsvp !== 'declined') {
     return input.hasPass

@@ -277,10 +277,38 @@ table.map li{padding:2px 0}
 .guide{margin-top:16px;padding-top:12px;border-top:1px solid var(--hair)}
 .rows+.rows{margin-top:0}
 
+/* ── THE FIRST SCREEN (owner, 8 Dec: the important details on top) ─────────────────────────────────────────
+   One column, no boxes but the ticket. Every word on it is 15 px or more; the facts are in ink (14 : 1). */
+.annbar{font-size:15px}
+.vt{margin-top:12px}
+.vt-body .who small{display:block;font-size:15px;color:var(--ink2)}
+.vt-body .who b.big{font-size:44px;line-height:1;letter-spacing:-.01em;margin:6px 0 8px}
+.vt-body .who span{font-size:15px;color:var(--ink)}
+.vt-body .who span b{display:inline;font-family:inherit;font-size:15px;font-weight:700;line-height:inherit}
+.vt-body .who span.bad{color:var(--danger);font-weight:600}
+.vt-body .btn{font-size:16px}
+.vt-strip .say b,.vt-strip .say span{font-size:15px}
+.ph.w320 .vt-body .who b.big{font-size:38px}
 /* My seat · Directions · E-Gifts: three equal, quiet buttons under the ticket (Show my QR stays the one main button) */
 .quick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:12px}
-.quick a{min-height:64px;border-radius:12px;background:var(--wash);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 4px;text-align:center;min-width:0;text-decoration:none}
-.quick .ic{width:20px;height:20px;margin-bottom:2px}
-.quick b{font-size:13px;font-weight:700;line-height:1.2}
-.quick small{font-size:11px;color:var(--ink2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.quick a.bad,.quick a.bad small{color:var(--danger)}
+.quick a{min-height:56px;border-radius:12px;background:var(--wash);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 4px;text-align:center;min-width:0;text-decoration:none}
+.quick .ic{width:18px;height:18px;flex:none}
+.quick b{font-size:15px;font-weight:700;line-height:1.2}
+.ph.w320 .quick a{flex-direction:column;gap:2px;min-height:60px}
+.quick a.bad{flex-direction:column;gap:0;color:var(--danger)}
+.quick a.bad b{font-size:13px}.quick a.bad small{font-size:12px}
+.quick a.bad .ic{width:16px;height:16px}
+/* Now · Next, compact */
+.nowc{margin-top:20px}
+.nowc .k{font-size:15px;letter-spacing:0;text-transform:none;color:var(--ink)}
+.nowc>b{font-size:28px}
+.nowc .at{font-size:15px;color:var(--ink)}
+.nowc .nx{font-size:15px}
+.nowc .nx span:first-child b{font-size:15px}
+/* where the first screen ends, on a long page */
+.fold{position:absolute;left:0;right:0;height:0;border-top:2px dashed #9D3F1E;z-index:5;pointer-events:none}
+.fold span{position:absolute;right:8px;top:-22px;font:700 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;color:#fff;background:#9D3F1E;padding:4px 6px;border-radius:4px}
+/* a phone clipped to exactly one screen, the bar pinned */
+.ph.first{overflow:hidden}
+.ph.first .nav{position:absolute;left:0;right:0;bottom:0;z-index:4}
+.off.foot{margin-top:24px}

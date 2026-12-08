@@ -1,7 +1,8 @@
 # Event Hub: the day template (drawing, 8 Dec 2026)
 
 **Drawing:** [`day_template_2026-12-08_fable.html`](day_template_2026-12-08_fable.html) (open it in a browser; it has no scripts).
-**Screenshots:** [`shots/`](shots/) — one picture per board, plus `page-1-live` … `page-5-me` (each page, full).
+**Screenshots:** [`shots/`](shots/) — one picture per board, `first-screen-live` (what shows before any scroll), and
+`page-1-live` … `page-5-me` (each page, full; the dashed line is where the first screen ends).
 **Status:** a drawing for the owner's OK. No app code is in this PR.
 
 The owner, 8 Dec: *"the event hub will look different on the event day. because this is no longer a back story or
@@ -43,6 +44,59 @@ drawing uses the shipped names. This is already ruled, so it is not an owner que
 
 > **Live** is what is on right now. **Details** is what does not change. **Camera** takes. **Memories** shows. **Me** is yours.
 
+### The first screen (owner, 8 Dec)
+
+*"we want to prioritize important details on top before the rest of the details. so they need to be strategically
+placed."*
+
+On Live, the first screen (375 × 667, before any scroll) holds four things and nothing else:
+
+1. **The announcement**, only when one is sent.
+2. **The ticket**, read like a pass: the event on top, **your table as the one big value**, your name under it, Show
+   my QR, and the stub strip under the tear line. With no table, the name is the big value.
+3. **My seat · Directions · E-Gifts**: one row, 56 px tall, an icon and a word each.
+4. **Now · Next** in one block: what is on, where, and what follows with its time.
+
+Below the line, in the order a guest needs them during the event: Watch live (only while streaming) · Your stubs · the
+course being served · Ask the band for a song · Memory lane · the program · Message the coordinator.
+
+**The same rule on the other pages:**
+
+| Page | Its first screen holds | Then |
+|---|---|---|
+| **Details** | When and where (both venues, each row opens directions) · What to wear: your own look, the avatar beside it | the full dress code · the menu · the entourage · what to bring · E-Gifts · Walk the room in 3D · Everyone |
+| **Me** | your name, role and table · your QR ticket | the stub strip · Save my ticket · Apple Wallet · your table's plan · your stubs · who comes with you · your schedule · the rest |
+| **Camera** | the camera itself | — |
+| **Memories** | Memories of you | your shots · everyone's photos |
+
+**The look:** one column. No boxes except the ticket and the stubs, which are objects. A section is a small label and
+space. Short words.
+
+**Read in a dark room:**
+
+- Every word on Live's first screen is 15 px or more. Only the bar's labels are smaller (the shipped bar).
+- Facts are in the theme's main ink: 14.3 : 1 on the default ground, 17.2 : 1 on a dark ground. The quieter ink
+  (5.5 : 1) is used only for the event line and "Up next". Show my QR is 4.8 : 1 at 16 px bold.
+- **The Event Hub has no dark mode of its own.** It wears the couple's theme, and the text flips by itself on a dark
+  ground (`lib/hub-legibility.ts`, `AA_BODY`; the couple's shade is `HUB_MAIN_SHADES`). The dark frames in the drawing
+  are a couple who chose a dark ground. No new theme is drawn.
+- On the smallest phone (320 × 568) with an announcement showing, "Up next" sits just under the bar. With no
+  announcement it fits.
+
+### Why this order
+
+- **One big value, a few small ones, the rest on the back.** Apple's Wallet pass layout gives a pass one primary field
+  for the thing you act on and a handful of secondary fields, with short values read at a glance. The ticket follows it:
+  the table is the primary field. <https://developer.apple.com/design/human-interface-guidelines/wallet>
+- **What is on the first screen is read as what matters.** Progressive disclosure: show the few primary things first
+  and keep the rest one step away. <https://www.nngroup.com/articles/progressive-disclosure/>
+- **On the day, people check "what is on, what is next" again and again**, walking, in low light, on a weak signal. So
+  big type, the next thing within two taps, and a saved copy. <https://swoogo.events/blog/attendee-mobile-experience/>
+- **A few useful things, not everything.** <https://uxmag.com/articles/event-apps-think-tapas-not-smorgasbord>
+- Guest apps for weddings commonly land on three actions: find my seat, directions, gifts. That is the owner's row.
+
+(The research is the controller's, 8 Dec; this drawing applies it.)
+
 **Always there, at every moment (owner, 8 Dec):** *"E Gifts and Where am i seated and get directions are something they
 need to interact with immediately. so this is something we want them easy to find."* So Live keeps one row of three
 equal buttons directly under the ticket: **My seat · Directions · E-Gifts**. It does not move and it does not drop.
@@ -69,16 +123,16 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 | Item | Shipped piece | New or as-is | Full | Bare | Failed |
 |---|---|---|---|---|---|
 | Event cover | `PahinaMasthead`, `HubCoverHold` (first open takes the whole screen) | as-is; the eyebrow reads "Today" on the day (today: "You are invited") | cover photo, names, date | no photo: names and date on the page colour (shipped) | the cover is the event row: if that fails the whole page is the route's error page |
-| Ticket strip · Show my QR | `ArrivalActionRow`, `ticketStripLine`, `DAY_OF_PASS_LABEL` | as-is, on a ticket with the stub strip (PR #8885) | name · "Table 7 · 1 + 1" · Show my QR · stub strip | no table: name only. No stubs: no strip. No ticket: no strip at all | "Couldn't read your table" (shipped words) |
-| **My seat · Directions · E-Gifts** (one row) | My seat → `app/[slug]/find-seat` (the table is read as on `YourSeatBlock`). Directions → `DirectionsMenu` for the venue from `dayVenuesNow`. E-Gifts → `app/[slug]/pabuya` (`doorways.pabuya`) | **New row** (owner, 8 Dec); the three ends are shipped | three equal buttons: "My seat · Table 7", "Directions · Fiesta Pavilion", "E-Gifts" | a button whose data is not set is absent (no table, no venue, E-Gifts off) and the rest share the row; none of the three: no row | the seat button reads "Seat didn't load · Tap to retry"; the other two still work |
+| Ticket strip · Show my QR | `ArrivalActionRow`, `ticketStripLine`, `DAY_OF_PASS_LABEL` | as-is data, on a ticket with the stub strip (PR #8885); **delta**: the table is the one big value and the name sits under it (today the name is big) | the event · "Table 7" big · "Ana Reyes · 1 + 1" · Show my QR · stub strip | no table: the name is the big value. No stubs: no strip. No ticket: no strip at all | the name big, and "Couldn't read your table" (shipped words) in the danger ink |
+| **My seat · Directions · E-Gifts** (one row) | My seat → `app/[slug]/find-seat` (the table is read as on `YourSeatBlock`). Directions → `DirectionsMenu` for the venue from `dayVenuesNow`. E-Gifts → `app/[slug]/pabuya` (`doorways.pabuya`) | **New row** (owner, 8 Dec); the three ends are shipped | three equal buttons, an icon and a word each: My seat · Directions · E-Gifts (the table itself is the big value on the ticket above) | a button whose data is not set is absent (no table, no venue, E-Gifts off) and the rest share the row; none of the three: no row | the seat button reads "Seat didn't load · Tap to retry"; the other two still work |
 | What's happening now | `ScheduleWidget` + `pickTriggerNowNext` ("Happening now", "Up next") | **delta**: the two tags become the lead block under the ticket. Same reader | moment, place, since when, Up next | no program: no block | "Couldn't load the program. Your ticket still works at the door." + Try again |
 | Announcements | `DayOfAnnouncement`, `latestAnnouncementFor`, `latestNoticeForGuest` | as-is (pinned, every page) | "From the coordinator: …" | none sent: no line | shipped: it retries quietly and keeps the last one. The no-signal line covers the rest |
 | Live Watch | `WatchLiveBlock` | as-is; sits under Happening now for a ticket holder, leads for a viewer with no ticket | the player, LIVE mark, red dot on the Live tab | no stream: no block, no dot | "The stream didn't load. The event is still on." + Try again |
 | Location | `DayDirections`, `dayVenuesNow`, `DirectionsMenu` | **delta**: on Live the way in is the Directions button in the row, at every moment. The "Getting there" block keeps only the place, the address and the map picture, and only before the start. Details keeps the full section | the Directions button; before the start, the map | no venue: no button, no map | (address is part of the page's own read) |
 | Your stubs | `YourNumberCard` today; the ticket book is PR #8885 on the held #8874 | as approved (not redrawn) | the ticket book, Ready on top | no stubs: no section | "Couldn't read your stubs. Your QR still works at every booth." |
-| Schedule (whole day) | `ScheduleWidget` ("The program") | as-is, lower on the page | all moments, the current one marked | no program: no section | with Happening now (one read) |
+| Schedule (whole day) | `ScheduleWidget` ("The program") | as-is, lower on the page; **delta**: it lists what is left (the current moment and after) | the current moment marked, then the rest | no program: no section | with Happening now (one read) |
 | Song requests | `SongRequestCard`, `songRequestCardShows` ("Ask the band for a song") | **delta**: a one-line door that opens the shipped card in the sheet | the door | off: no door | shipped `SONG_REQUEST_COPY` |
-| Live Wall | `LiveWallBlock` ("Memory lane") | as-is | the newest photos, the count | no photos: no section | "We can't reach Memory lane right now." (shipped) |
+| Live Wall | `LiveWallBlock` ("Memory lane") | as-is; one row of the newest three (Memories holds the rest) | the newest photos, the count | no photos: no section | "We can't reach Memory lane right now." (shipped) |
 | The menu: the course being served | — | **New** (door only; see Details) | "Dinner is served · Lechon, kare-kare and 3 more" → the sheet | no menu, or no course on now: no door | the door is absent; the failure shows on Details |
 | E-Gifts (digital money dance) | `WelcomeGifts`, `WelcomeGiftsContent`, `doorways.pabuya` | as-is content; **delta**: on Live it is the E-Gifts button in the row (no separate door row). Details keeps the full section | the button | off: no button | the shipped door card stands in |
 | Message the coordinator | — | **New** (see §5) | the door | no coordinator: reads "Message the hosts" (owner question 1) | in the sheet: "Not sent · tap to try again" |
@@ -177,6 +231,10 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 - Our love story on Details (`OurStory`; also a row in the 7 Dec drawing).
 - The "Get directions" button inside Live's Getting there block, and a separate E-Gifts door on Live. Both are now
   buttons in the row under the ticket. Details and Me keep their full sections.
+- The big name on Live's ticket. The table is the big value; the name is the line under it. And the small event line
+  above the ticket: the ticket's own top line carries it.
+- The line "Everything from your invitation, in one page." under the Details heading (`DAY_DETAILS_WORDS`).
+- Moments that have ended, from the program on Live. More than one row of Memory lane on Live.
 - The `photo_moments` and `your_photos` scenes on Live. Photo moments moves to the Camera; photos of you is the
   Memories page.
 - From the 1 Oct drawing: the names Welcome and Gallery, and "the stream leads" for a ticket holder.
@@ -187,7 +245,7 @@ Nothing else. Every route, anchor (`#site-pass`, `#site-gallery`) and action sta
 
 | Step | Files | Note |
 |---|---|---|
-| 1. Live order by moment | `app/[slug]/_components/site-body.tsx`, `schedule-widget.tsx`, `lib/day-of-lead.ts` | Lift Happening now · Up next above the stream. Add the between and after-the-last cases beside `directionsLead`. Guard test for the order at each moment. |
+| 1. Live's first screen and order by moment | `app/[slug]/_components/site-body.tsx`, `arrival-action.tsx`, `schedule-widget.tsx`, `lib/day-of-lead.ts` | The ticket with the table as the big value, the row, then Happening now · Up next above the stream. Add the between and after-the-last cases beside `directionsLead`. Guard test for the order at each moment. |
 | 2. The row and the doors on Live | `site-body.tsx`, `arrival-action.tsx`, `day-directions.tsx`, `song-request-card.tsx` | My seat · Directions · E-Gifts as one row under the ticket strip, from the page's one batched read. Song as a door row into the Hub's one `Sheet`. Routes from `lib/routes.ts`. |
 | 3. Full dress code on the day | `lib/stage-scenes.ts` (`STAGE_SCENES.event`), `guest-welcome.tsx` | One home on Details; the Avatar door beside it. |
 | 4. The menu | `app/[slug]/page.tsx` (the one batched read), a new `day-menu.tsx`, `lib/print-pieces.ts` | Reader only. Add the part to `MAKER_STAGE_PAGES` (event › home) so a couple can hide it. |
@@ -205,6 +263,9 @@ One batched read per page stays the rule. The stubs and Happening now ask again 
 - Whether a failed read of the entourage or the program shows a failure today. The drawing says how it must look.
 - The page a viewer with no ticket gets on the day (`PublicEventDayBar`) was not walked in a browser.
 - The "Now" frame on board 2 is drawn from the code's order, not from a screenshot of the live app.
+- The first screen was measured in the drawing at 375 × 667 and 320 × 568 with the shipped bar's height taken as
+  65 px. A phone browser's own bars take more; a build must check it on a real small phone.
+- Low light was checked by contrast numbers, not on a dimmed phone in a dark room.
 - The schedule kind that says "this block is a food moment" was read from `foodMoments` only by name.
 
 ## 9 · Rebuild the drawing
@@ -229,5 +290,7 @@ Still open:
 3. **When the host has not opened the camera, is the Camera page hidden?** Drawn: hidden. Today it shows locked.
 4. **A guest with a ticket sees the ticket first; a viewer with none sees the stream first. OK?** Drawn: yes.
 
-**Look calls, for the controller (not the owner):** the order of sections on Details; the seat under the ticket on Me;
+**Look calls, for the controller (not the owner):** the first screen as drawn (table as the big value, 15 px floor,
+Now · Next compact); "Saved for offline" at the foot of Live and Me instead of the top; the program listing only what
+is left; the order of sections on Details; the seat under the ticket on Me;
 the row of three as quiet (neutral) buttons, so Show my QR stays the one main button; song as a one-line door; the pinned announcement in ink on every page; the map shown only before the start.

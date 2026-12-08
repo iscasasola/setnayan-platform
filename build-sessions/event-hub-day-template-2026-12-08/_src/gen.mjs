@@ -32,49 +32,48 @@ const songRow = { ic: 'music', t: 'Ask the band for a song' };
 const liveCover = () =>
   `<div class="cover" style="min-height:640px;margin:0 -16px -24px">${coverSvg()}<small>Today</small><b>${P.COUPLE}</b><span>Saturday, March 13 · 3:00 PM</span><span style="margin-top:20px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;gap:6px">${ic('chevron-down')}Swipe up</span></div>`;
 
-/** Before it starts: your ticket, when it starts, how to get there, what to wear. */
+const savedFoot = (t = '6:40 PM') => saved(t).replace('class="off"', 'class="off foot"');
+const NOWNEXT = { title: 'The toasts', at: 'Fiesta Pavilion · since 7:45 PM', next: ['Up next', 'First dance', '8:30 PM'] };
+
+/** Before it starts. First screen: ticket · the row · when it starts. */
 const liveBefore = (w) =>
-  head() +
-  saved('1:10 PM') +
   liveTicket(BEFORE5, { w }) +
-  quick({ dir: 'San Agustin Church' }) +
+  quick() +
   nowc({ k: 'Starts in 1 h 48 min', wait: true, title: 'The ceremony', at: '3:00 PM · San Agustin Church', next: ['Then', 'Photos at the church steps', '4:30 PM'] }) +
   where({ place: 'San Agustin Church', addr: 'General Luna St., Intramuros, Manila', btn: false }) +
-  `<div class="sec">${rows([
-    { ic: 'shirt', t: 'What to wear', s: 'Formal · Sage, sand, ivory' },
-    { ic: 'message-circle', t: 'Message the coordinator', s: 'Lost, late, or need something' },
-  ])}</div>` +
-  program({ from: 0, to: 4 });
+  `<div class="sec">${rows([{ ic: 'shirt', t: 'What to wear', s: 'Formal · Sage, sand, ivory' }])}</div>` +
+  program({}) +
+  `<div class="sec">${helpRow}</div>` +
+  savedFoot('1:10 PM');
 
-/** Happening now: the moment leads; the stream, the stubs, the doors and the wall follow. */
-const liveNow = (w, { stubs = FIVE, stream = true } = {}) =>
-  annBar +
-  head() +
+/** Happening now. First screen: (announcement) · ticket · the row · Now and Next. Then, in the order a guest needs them. */
+const liveNow = (w, { stubs = FIVE, stream = true, annc = true } = {}) =>
+  (annc ? annBar : '') +
   liveTicket(stubs, { w }) +
   quick() +
-  nowc({ title: 'The toasts', at: 'Fiesta Pavilion · since 7:45 PM', next: ['Up next', 'First dance', '8:30 PM'] }) +
+  nowc(NOWNEXT) +
   (stream ? sec('Watch live', watch('The reception')) : '') +
   `<div class="sec">${book(stubs)}</div>` +
   `<div class="sec">${rows([{ ic: 'utensils', t: 'Dinner is served', s: 'Lechon, kare-kare and 3 more' }, songRow])}</div>` +
-  liveWall(6) +
-  program({ on: 4, done: 4 }) +
-  `<div class="sec">${helpRow}</div>`;
+  liveWall(3) +
+  program({ on: 4, done: 4, from: 4 }) +
+  `<div class="sec">${helpRow}</div>` +
+  savedFoot();
 
-/** Between moments: what is next leads, with the wait. */
+/** Between moments: what is next, with the wait. */
 const liveBetween = (w) =>
-  head() +
   liveTicket(FIVE, { w }) +
-  quick({ dir: 'The garden' }) +
-  nowc({ k: 'Up next · in 18 min', wait: true, title: 'First dance', at: '8:30 PM · The garden · through the Fiesta Pavilion doors', next: ['Then', 'The party', '9:00 PM'] }) +
+  quick() +
+  nowc({ k: 'Up next · in 18 min', wait: true, title: 'First dance', at: '8:30 PM · The garden', next: ['Then', 'The party', '9:00 PM'] }) +
   `<div class="sec">${bookPart(FIVE, 3)}</div>` +
   `<div class="sec">${rows([songRow])}</div>` +
   liveWall(3, '236') +
-  program({ on: -1, done: 5, from: 4 }) +
-  `<div class="sec">${helpRow}</div>`;
+  program({ on: -1, done: 5, from: 5 }) +
+  `<div class="sec">${helpRow}</div>` +
+  savedFoot('8:10 PM');
 
 /** After the last moment: thank you, then the photos. */
 const liveAfter = (w) =>
-  head() +
   liveTicket(ALLUSED, { w }) +
   quick() +
   nowc({ k: 'The night has ended', wait: true, title: 'Thank you for coming' }) +
@@ -83,15 +82,14 @@ const liveAfter = (w) =>
 
 /** Bare: nothing is on but the event itself. Each missing piece is simply not there. */
 const bareWhere = () => where({ place: 'Casa Reyes', addr: '14 Mabini St., San Juan', btn: false });
-const liveBare = (w) => head() + liveTicket([], { w, line: null }) + quick({ seat: null, gifts: false, dir: 'Casa Reyes' }) + bareWhere();
+const liveBare = (w) => liveTicket([], { w, line: null }) + quick({ seat: false, gifts: false }) + bareWhere();
 /** No ticket: a viewer from the link. The stream leads (owner, 1 Oct); there is no strip and no Me. */
-const liveNoTicket = () => head() + sec('Watch live', watch('The reception')) + quick({ seat: null }) + nowc({ title: 'The toasts', at: 'Fiesta Pavilion · since 7:45 PM', next: ['Up next', 'First dance', '8:30 PM'] }) + program({ on: 4, done: 4, from: 3, to: 7 });
+const liveNoTicket = () => head() + sec('Watch live', watch('The reception')) + quick({ seat: false }) + nowc(NOWNEXT) + program({ on: 4, done: 4, from: 4 });
 
 /** Failed: each read that failed says so, in its own place. Nothing looks empty. */
 const stubsFailed = `<h2 class="hd"><span>Your stubs</span><span></span></h2><ul class="stubs"><li class="tk ghost"><div class="tk-body"><p>Couldn’t read your stubs. Your QR still works at every booth.</p><span class="btn neutral fit sm">${ic('rotate-ccw')}Try again</span></div></li></ul>`;
 const liveFailed = (w) =>
-  head() +
-  liveTicket(null, { w, line: 'Couldn’t read your table · 1 + 1' }) +
+  liveTicket(null, { w, fail: true }) +
   quick({ seatFail: true }) +
   `<div class="nowc">${fail('Couldn’t load the program.', 'Your ticket still works at the door.')}</div>` +
   `<div class="sec">${stubsFailed}</div>` +
@@ -100,13 +98,12 @@ const liveFailed = (w) =>
 
 const liveOffline = (w) =>
   noSignal('6:40 PM') +
-  head() +
   liveTicket(FIVE, { w }) +
   quick() +
-  nowc({ title: 'The toasts', at: 'Fiesta Pavilion · since 7:45 PM', next: ['Up next', 'First dance', '8:30 PM'] }) +
+  nowc(NOWNEXT) +
   `<div class="sec">${bookPart(FIVE, 2)}${cap('…the stubs as last saved')}</div>` +
   sec('Memory lane', `<p class="dim" style="font-size:13px">Photos need a signal.</p>`) +
-  program({ on: 4, done: 4, from: 3, to: 7 });
+  program({ on: 4, done: 4, from: 4 });
 
 /** NOW (what ships on main, 8 Dec), in its shipped order. */
 const liveShipped = () =>
@@ -124,25 +121,25 @@ const liveShipped = () =>
 const guide = `<div class="ent guide"><small>Ladies</small><p>Long gown or Filipiniana</p><small>Gentlemen</small><p>Barong or dark suit</p><small>Please avoid</small><p>White, black, denim</p></div>`;
 const wearFull = () => P.wear().replace('</section>', `${guide}</section>`);
 const doorRows = () => rows([{ ic: 'box', t: 'Walk the room in 3D' }, { ic: 'users', t: 'Everyone who will be there', s: 'For guests only' }]);
-const venueSec = () => sec('When and where', P.whenWhere() + `<span class="btn neutral" style="margin-top:12px">${ic('navigation')}Get directions</span>`);
+const venueSec = () => sec('When and where', P.whenWhere());
 const detailsFull = () =>
   annBar +
   head() +
   P.detailsHead +
-  wearFull() +
-  sec('What to bring', `<p style="font-size:15px">Your QR ticket · a light wrap for the garden</p>`) +
-  sec('The entourage', P.entourage()) +
   venueSec() +
+  wearFull() +
   sec('The menu', P.menu()) +
+  sec('The entourage', P.entourage()) +
+  sec('What to bring', `<p style="font-size:15px">Your QR ticket · a light wrap for the garden</p>`) +
   `<div class="sec">${rows([giftsRow])}${doorRows()}</div>`;
-const detailsBare = () => head() + P.detailsHead + sec('When and where', rows([{ ic: 'map-pin', t: 'Casa Reyes', s: '4:00 PM · 14 Mabini St., San Juan', door: false }]) + `<span class="btn neutral" style="margin-top:12px">${ic('navigation')}Get directions</span>`);
+const detailsBare = () => head() + P.detailsHead + sec('When and where', rows([{ ic: 'map-pin', t: 'Casa Reyes', s: '4:00 PM · 14 Mabini St., San Juan' }]));
 const detailsFailed = () =>
   head() +
   P.detailsHead +
-  sec('What to wear', fail('Couldn’t load the dress code.', '')) +
-  sec('The entourage', fail('Couldn’t load the entourage.', '')) +
   venueSec() +
+  sec('What to wear', fail('Couldn’t load the dress code.', '')) +
   sec('The menu', fail('Couldn’t load the menu.', '')) +
+  sec('The entourage', fail('Couldn’t load the entourage.', '')) +
   `<div class="sec">${doorRows()}</div>`;
 
 // ═══ MEMORIES ═══════════════════════════════════════════════════════════════
@@ -168,18 +165,18 @@ const meRows = (o = {}) =>
 const meFull = (w) =>
   annBar +
   head() +
-  saved('6:40 PM') +
   P.greet() +
   meTicket(FIVE, { w, seat: '' }) +
   P.seat() +
   `<div class="sec">${bookPart(FIVE, 2)}${cap('…the rest of Your stubs')}</div>` +
   sec('Coming with you', rows([{ ic: 'user-plus', t: 'Bea Santos', s: 'Table 7 · has a ticket', v: 'Send their invite' }])) +
   sec('Your schedule', mySched) +
-  `<div class="sec">${meRows()}</div>`;
+  `<div class="sec">${meRows()}</div>` +
+  savedFoot();
 const meBare = (w) => head() + P.greet('') + meTicket([], { w, seat: '' }) + `<div class="sec">${meRows({ face: false, made: false, help: false })}</div>`;
 const meFailed = (w) =>
   head() +
-  P.greet() +
+  P.greet('Principal sponsor') +
   `<div class="pic" style="justify-content:center"><small>${P.COUPLE}</small><span class="names">Digital ticket</span>${P.QR}<span class="g">Ana Reyes</span><small>Saved on this phone · 6:40 PM</small></div>
   <div class="keep"><span class="btn">${ic('download')}Save my ticket</span></div>` +
   sec('Your table', fail('Couldn’t load your seat.', 'The usher at the door has the list.', { btn: 'Reload' })) +
@@ -188,7 +185,7 @@ const meFailed = (w) =>
   `<div class="sec">${meRows({ face: false, made: false })}</div>`;
 
 /** The page under an open sheet: the top of Live, so the frame stays one screen tall. */
-const under = () => annBar + head() + liveTicket(FIVE, {}) + quick() + nowc({ title: 'The toasts', at: 'Fiesta Pavilion · since 7:45 PM', next: ['Up next', 'First dance', '8:30 PM'] }) + sec('Watch live', watch('The reception')) + `<div class="sec">${bookPart(FIVE, 2)}</div>`;
+const under = () => annBar + liveTicket(FIVE, {}) + quick() + nowc(NOWNEXT) + sec('Watch live', watch('The reception')) + `<div class="sec">${bookPart(FIVE, 2)}</div>`;
 
 // ═══ THE THREE ADDS, OPENED ═════════════════════════════════════════════════
 const coordSheet = () =>
@@ -209,11 +206,13 @@ const menuSheet = () => sheet(`<h3>The menu</h3><p class="sub">Dinner is being s
 const desk = () =>
   `<figure class="fr"><div class="desk">
   <div class="bar"><span class="l">${ic('x')}SETNAYAN</span><span class="tabs2">${P.TABS.map(([l, i]) => `<span class="${l === 'Live' ? 'on' : ''}">${ic(i)}${l}</span>`).join('')}</span><span class="r">The Day</span></div>
-  <div class="body"><div class="main">${watch('The reception')}${nowc({ title: 'The toasts', at: 'Fiesta Pavilion · since 7:45 PM', next: ['Up next', 'First dance', '8:30 PM'] })}<div class="two">${sec('The program', sched({ on: 4, done: 4, from: 3, to: 7 }))}${sec('Memory lane', wall(6, { cls: 'in' }), '184')}</div></div>
+  <div class="body"><div class="main">${watch('The reception')}${nowc(NOWNEXT)}<div class="two">${sec('The program', sched({ on: 4, done: 4, from: 4 }))}${sec('Memory lane', wall(6, { cls: 'in' }), '184')}</div></div>
   <div class="side">${liveTicket(FIVE, {})}${quick()}<div class="sec">${bookPart(FIVE, 4)}</div></div></div>
   </div><figcaption><b>1280 × 800 · light</b> · Live, happening now. The shipped desktop bar (the five tabs in the 68 px header); the moment on the left; your ticket, the three buttons and your stubs on the right.</figcaption></figure>`;
 
 // ═══ THE PAGE ═══════════════════════════════════════════════════════════════
+let boardNo = 0;
+const num = () => ++boardNo;
 const T3 = P.TABS.filter(([l]) => l !== 'Camera' && l !== 'Memories');
 const css = ['stubs.approved.css', 'day.css'].map((f) => readFileSync(join(here, f), 'utf8')).join('\n');
 const html = `<!DOCTYPE html>
@@ -226,18 +225,18 @@ const html = `<!DOCTYPE html>
 <span class="tag">Drawing · waiting for the owner’s OK · no app code</span>
 <h1>The Event Hub on the day itself</h1>
 <p class="lede">One template that every event follows on its day. It keeps the five pages that ship today (Live · Details · Camera · Memories · Me) and gives each of the day’s pieces one home. Each page is drawn full, bare (a piece that is off or not set is simply not there) and failed (a read that fails says so). Sample couple, guest, shops and dishes throughout. The Event Hub wears the couple’s own theme; this is its default look.</p>
-<nav class="toc"><a href="#map">Where everything lives</a><a href="#now">Now beside proposed</a><a href="#clock">Live through the day</a><a href="#live">Live · states</a><a href="#details">Details</a><a href="#camera">Camera</a><a href="#memories">Memories</a><a href="#me">Me</a><a href="#adds">The three adds</a><a href="#desk">Desktop</a><a href="#notes">Notes for the builder</a><a href="#q">Questions for the owner</a></nav>
+<nav class="toc"><a href="#map">Where everything lives</a><a href="#first">The first screen</a><a href="#now">Now beside proposed</a><a href="#clock">Live through the day</a><a href="#live">Live · states</a><a href="#details">Details</a><a href="#camera">Camera</a><a href="#memories">Memories</a><a href="#me">Me</a><a href="#adds">The three adds</a><a href="#desk">Desktop</a><a href="#notes">Notes for the builder</a><a href="#q">Questions for the owner</a></nav>
 
-<section class="board" id="map"><h2><small>1</small>Where everything lives</h2>
+<section class="board" id="map"><h2><small>${num()}</small>Where everything lives</h2>
 <p class="say">Live is what is on right now. Details is what does not change. Camera takes. Memories shows. Me is yours.</p>
 <div class="answer">
 <table class="map"><tr><th style="width:20%">Live</th><th style="width:20%">Details</th><th style="width:20%">Camera</th><th style="width:20%">Memories</th><th style="width:20%">Me</th></tr>
 <tr>
-<td><ul><li>Event cover (first open)</li><li>Your ticket strip · Show my QR</li><li>My seat · Directions · E-Gifts: one row, always there ${NEW}</li><li>Happening now · Up next</li><li>Live Watch</li><li>Your stubs</li><li>The program (the whole day)</li><li>Ask the band for a song</li><li>Memory lane (the live wall)</li><li>The menu: the course being served ${NEW}</li><li>Message the coordinator ${NEW}</li></ul></td>
-<td><ul><li>What to wear: your own look</li><li>The full dress code ${NEW}</li><li>Avatar, beside What to wear</li><li>What to bring</li><li>The entourage</li><li>When and where</li><li>The menu, whole ${NEW}</li><li>E-Gifts (the digital money dance)</li><li>Walk the room in 3D</li><li>Everyone who will be there ${NEW}</li></ul></td>
+<td><ul><li>Event cover (first open)</li><li><b>First screen:</b> the announcement · your ticket, table first, Show my QR · My seat · Directions · E-Gifts ${NEW} · Happening now · Up next</li><li>Live Watch</li><li>Your stubs</li><li>The program (the whole day)</li><li>Ask the band for a song</li><li>Memory lane (the live wall)</li><li>The menu: the course being served ${NEW}</li><li>Message the coordinator ${NEW}</li></ul></td>
+<td><ul><li><b>First screen:</b> When and where · What to wear, your own look, the avatar beside it</li><li>The full dress code ${NEW}</li><li>The menu, whole ${NEW}</li><li>The entourage</li><li>What to bring</li><li>E-Gifts (the digital money dance)</li><li>Walk the room in 3D</li><li>Everyone who will be there ${NEW}</li></ul></td>
 <td><ul><li>Camera (Papic)</li><li>Photo moments ${MOVED}</li></ul></td>
 <td><ul><li>Memories of you</li><li>Your shots</li><li>Everyone’s photos</li></ul></td>
-<td><ul><li>QR ticket · Save · Apple Wallet</li><li>Stubs, under the ticket</li><li>Your table: where am I seated</li><li>Avatar door</li><li>Coming with you: the plus-one’s own door</li><li>Your schedule</li><li>Face tagging</li><li>Who made the day?</li><li>Message the coordinator ${NEW}</li></ul></td>
+<td><ul><li><b>First screen:</b> your name, role and table · your QR ticket</li><li>Stubs, under the ticket · Save · Apple Wallet</li><li>Your table: where am I seated</li><li>Avatar door</li><li>Coming with you: the plus-one’s own door</li><li>Your schedule</li><li>Face tagging</li><li>Who made the day?</li><li>Message the coordinator ${NEW}</li></ul></td>
 </tr></table>
 <p class="say" style="margin:12px 0">On every page: the coordinator’s announcement, pinned to the top (as shipped), and “Saved for offline”.</p>
 <p class="say" style="margin:12px 0"><b>At every moment, on Live:</b> your ticket, then My seat · Directions · E-Gifts. The owner, 8 Dec: “something they need to interact with immediately … easy to find.”</p>
@@ -250,14 +249,41 @@ const html = `<!DOCTYPE html>
 <p class="say" style="margin-top:12px">Not on the day: Wi-Fi, parking, the countdown, the reply form, Our love story, the Save the Date film.</p>
 </div></section>
 
-<section class="board" id="now"><h2><small>2</small>Now beside proposed</h2>
+<section class="board" id="first"><h2><small>${num()}</small>The first screen</h2>
+<p class="say">What a guest sees on Live before any scroll, on a small phone (375 × 667). Four things only: the announcement when one is sent, the ticket with your table as its one big value, the three buttons, and Now · Next.</p>
+<div class="row">
+${ph(375, '', liveNow(375), { on: 'Live', live: true, first: true, cap: '<b>Happening now</b>, with an announcement' })}
+${ph(375, '', liveBefore(375), { on: 'Live', first: true, cap: '<b>Before it starts</b>' })}
+${ph(375, '', liveBetween(375), { on: 'Live', first: true, cap: '<b>Between moments</b>' })}
+${ph(375, '', liveAfter(375), { on: 'Live', first: true, cap: '<b>After the last moment</b>' })}
+</div>
+<div class="row">
+${ph(375, 'dk', liveNow(375), { on: 'Live', live: true, first: true, cap: 'a couple who chose a dark ground' })}
+${ph(320, '', liveNow(320), { on: 'Live', live: true, first: true, cap: 'the smallest phone: with an announcement, Up next sits just under the bar; with none, it fits' })}
+${ph(375, '', liveBare(375), { on: 'Live', first: true, st: 'empty', tabs: T3, cap: 'no table, no stubs, no program: the name is the big value' })}
+${ph(375, '', liveFailed(375), { on: 'Live', first: true, st: 'failed' })}
+<div class="note"><h3>The rule</h3><ul>
+<li><b>One big value.</b> The ticket reads like a boarding pass: the event on top, your table as the one large value, your name under it, then Show my QR. No table: the name is the big value.</li>
+<li><b>Three things within one tap.</b> My seat · Directions · E-Gifts, 56 px tall, an icon and a word each.</li>
+<li><b>Now · Next in one block.</b> What is on, where, and what follows with its time.</li>
+<li><b>Everything else is below the line</b>, in the order a guest needs it: Watch live · Your stubs · the course being served · a song · Memory lane · the program · the coordinator.</li>
+<li>One column. No boxes but the ticket and the stubs, which are objects. Sections are a small label and space.</li></ul>
+<h3 style="margin-top:16px">Read in a dark room</h3><ul>
+<li>Every word on the first screen is 15 px or more. Only the bar’s labels are smaller (the shipped bar).</li>
+<li>Facts are in the theme’s main ink: 14 : 1 on the default ground, 17 : 1 on a dark ground. The quieter ink (5.5 : 1) is used only for the event line and “Up next”.</li>
+<li>Show my QR: 4.8 : 1, at 16 px bold.</li>
+<li>The Event Hub has no dark mode of its own. It wears the couple’s theme, and its text flips by itself on a dark ground (<code>hub-legibility.ts</code>, shipped). The dark frame is a couple who chose a dark ground; no new theme is drawn.</li></ul></div>
+</div></section>
+
+<section class="board" id="now"><h2><small>${num()}</small>Now beside proposed</h2>
 <p class="say">Live, at 7:52 PM, during the toasts. Left is what ships today, in its shipped order. Right is the template.</p>
 <div class="row">
 ${ph(375, '', liveShipped(), { on: 'Live', st: 'now', cap: 'what ships on main today' })}
-${ph(375, '', liveNow(375), { on: 'Live', live: true, st: 'full', cap: '<b>Proposed</b>' })}
+${ph(375, '', liveNow(375), { on: 'Live', live: true, st: 'full', fold: true, cap: '<b>Proposed</b>' })}
 <div class="note"><h3>What changes</h3><ul>
 <li>What is happening now leads, straight under the ticket. Today it is two small tags inside the program list.</li>
-<li>The name and Show my QR sit on a ticket, with the stub strip under its tear line (approved 8 Dec, PR #8885).</li>
+<li><b>The first screen holds only what a guest acts on</b> (owner, 8 Dec): the ticket, three buttons, Now · Next. The dashed line marks where it ends.</li>
+<li>The ticket’s one big value is your table; your name sits under it. The stub strip is under its tear line (approved 8 Dec, PR #8885).</li>
 <li><b>My seat · Directions · E-Gifts</b> sit in one row under the ticket and never move (owner, 8 Dec). Today the seat is on Me, directions show only before the start, and E-Gifts is on Details.</li>
 <li>Three doors are added: the course being served, the coordinator, and (before it starts) what to wear.</li>
 <li>The song box becomes a one-line door, so the page stays short.</li>
@@ -269,22 +295,24 @@ ${ph(375, '', liveNow(375), { on: 'Live', live: true, st: 'full', cap: '<b>Propo
 <li>The locked Camera slot (“The host has not opened the camera”). A camera that is off is simply not there.</li>
 <li>Our love story on Details (shipped today, and in the 7 Dec drawing).</li>
 <li>From the 1 Oct drawing: the names Welcome and Gallery (now Details and Memories), and “the stream leads” for a guest who holds a ticket.</li>
+<li>The line “Everything from your invitation, in one page.” under Details. The heading says it.</li>
+<li>Moments that have ended, from the program on Live. It lists what is left.</li>
 <li>No page, tab or route goes away.</li></ul></div>
 </div></section>
 
-<section class="board" id="clock"><h2><small>3</small>Live through the day</h2>
+<section class="board" id="clock"><h2><small>${num()}</small>Live through the day</h2>
 <p class="say">The same page, read off the one event clock and the program. Only the order changes; a piece whose moment has passed drops off.</p>
 <div class="row">
 ${ph(375, '', liveCover(), { cap: '<b>First open of the day</b> · the cover takes the whole screen, no bars (shipped rule). “Today” stands where the countdown stood.' })}
-${ph(375, '', liveBefore(375), { on: 'Live', cap: '<b>Before it starts</b> · 1:12 PM' })}
-${ph(375, '', liveNow(375), { on: 'Live', live: true, cap: '<b>Happening now</b> · 7:52 PM' })}
-${ph(375, '', liveBetween(375), { on: 'Live', cap: '<b>Between moments</b> · 8:12 PM' })}
-${ph(375, '', liveAfter(375), { on: 'Live', cap: '<b>After the last moment</b> · 11:20 PM' })}
+${ph(375, '', liveBefore(375), { on: 'Live', fold: true, cap: '<b>Before it starts</b> · 1:12 PM' })}
+${ph(375, '', liveNow(375), { on: 'Live', live: true, fold: true, cap: '<b>Happening now</b> · 7:52 PM' })}
+${ph(375, '', liveBetween(375), { on: 'Live', fold: true, cap: '<b>Between moments</b> · 8:12 PM' })}
+${ph(375, '', liveAfter(375), { on: 'Live', fold: true, cap: '<b>After the last moment</b> · 11:20 PM' })}
 </div>
 <div class="row">
 ${ph(375, 'dk', liveBefore(375), { on: 'Live', cap: '<b>Before it starts</b>' })}
 ${ph(375, 'dk', liveNow(375), { on: 'Live', live: true, cap: '<b>Happening now</b>' })}
-${ph(320, '', liveNow(320), { on: 'Live', live: true, cap: '<b>Happening now</b>' })}
+${ph(320, '', liveNow(320), { on: 'Live', live: true, fold: true, cap: '<b>Happening now</b>' })}
 ${ph(320, 'dk', liveAfter(320), { on: 'Live', cap: '<b>After the last moment</b>' })}
 <div class="note"><h3>What decides the order</h3><ul>
 <li><b>Before it starts</b> = the clock is on The Day and the first moment has not begun (<code>directionsLead</code>, shipped).</li>
@@ -299,7 +327,7 @@ ${ph(320, 'dk', liveAfter(320), { on: 'Live', cap: '<b>After the last moment</b>
 <li><b>Never drops:</b> the ticket, and the row My seat · Directions · E-Gifts.</li></ul></div>
 </div></section>
 
-<section class="board" id="live"><h2><small>4</small>Live · bare, failed, no signal</h2>
+<section class="board" id="live"><h2><small>${num()}</small>Live · bare, failed, no signal</h2>
 <p class="say">Bare is an event that set almost nothing. Failed is the same page when its reads fail. No signal is the copy saved on the phone.</p>
 <div class="row">
 ${ph(375, '', liveBare(375), { on: 'Live', st: 'empty', tabs: T3, minH: 560, cap: 'no program, no stubs, no stream, no photos, no table, E-Gifts off: one button holds the row. The bar is three.' })}
@@ -309,16 +337,16 @@ ${ph(375, '', liveOffline(375), { on: 'Live', cap: '<b>No signal</b> · the save
 ${ph(375, '', liveNoTicket(), { on: 'Live', live: true, tabs: [P.TABS[0], P.TABS[1]], cap: '<b>No ticket</b> · a viewer from the link: the stream leads; no strip, no Me' })}
 </div></section>
 
-<section class="board" id="details"><h2><small>5</small>Details</h2>
-<p class="say">What does not change with the clock, in the order the invitation gave it. The full dress code and the menu are new here.</p>
+<section class="board" id="details"><h2><small>${num()}</small>Details</h2>
+<p class="say">What does not change with the clock, the most looked-up first: where and when, then what to wear. The full dress code and the menu are new here.</p>
 <div class="row">
-${ph(375, '', detailsFull(), { on: 'Details', st: 'full' })}
+${ph(375, '', detailsFull(), { on: 'Details', st: 'full', fold: true })}
 ${ph(375, 'dk', detailsFull(), { on: 'Details', st: 'full' })}
 ${ph(375, '', detailsBare(), { on: 'Details', st: 'empty', tabs: T3, minH: 560, cap: 'only a place and a time were set' })}
 ${ph(375, '', detailsFailed(), { on: 'Details', st: 'failed' })}
 </div></section>
 
-<section class="board" id="camera"><h2><small>6</small>Camera</h2>
+<section class="board" id="camera"><h2><small>${num()}</small>Camera</h2>
 <p class="say">The approved Papic camera (1 Oct), not redrawn: shown small so the template is whole. A photo moment sits on the camera as one card.</p>
 <div class="row">
 ${ph(375, '', P.camera(), { on: 'Camera', cls: 'cam', st: 'full' })}
@@ -327,7 +355,7 @@ ${ph(375, '', P.camera({ chal: false, off: true, left: '', cue: 'Camera', msg: `
 ${ph(375, '', liveBare(375), { on: 'Live', st: 'empty', tabs: T3, minH: 560, cap: 'the camera is off: no Camera page and, with no photos, no Memories page' })}
 </div></section>
 
-<section class="board" id="memories"><h2><small>7</small>Memories</h2>
+<section class="board" id="memories"><h2><small>${num()}</small>Memories</h2>
 <p class="say">As shipped: Memories of you on top, then your own shots, then the door to everyone’s photos.</p>
 <div class="row">
 ${ph(375, '', memFull(), { on: 'Memories', st: 'full' })}
@@ -337,19 +365,19 @@ ${ph(375, '', memFirst(), { on: 'Memories', st: 'empty', minH: 560, cap: 'the ca
 ${ph(375, '', memFailed(), { on: 'Memories', st: 'failed', minH: 560 })}
 </div></section>
 
-<section class="board" id="me"><h2><small>8</small>Me</h2>
-<p class="say">The ticket first, because Show my QR lands here. Then what is yours: your table, your stubs, who comes with you, your schedule.</p>
+<section class="board" id="me"><h2><small>${num()}</small>Me</h2>
+<p class="say">Your name, your table and your QR ticket on the first screen, because Show my QR lands here. Then what is yours: your table’s plan, your stubs, who comes with you, your schedule.</p>
 <div class="row">
-${ph(375, '', meFull(375), { on: 'Me', st: 'full' })}
+${ph(375, '', meFull(375), { on: 'Me', st: 'full', fold: true })}
 ${ph(375, 'dk', meFull(375), { on: 'Me', st: 'full' })}
 ${ph(375, '', meBare(375), { on: 'Me', st: 'empty', tabs: T3, cap: 'no table, no stubs, no role, no plus-one' })}
 ${ph(375, '', meFailed(375), { on: 'Me', st: 'failed', cap: 'the ticket is the copy saved on the phone' })}
 </div></section>
 
-<section class="board" id="adds"><h2><small>9</small>The three adds</h2>
+<section class="board" id="adds"><h2><small>${num()}</small>The three adds</h2>
 <p class="say">Dress code and the menu are already written by the couple; they only gain a place on the day. The coordinator is reached by a message inside the Event Hub.</p>
 <div class="row">
-${ph(375, '', head() + liveTicket(BEFORE5, {}) + quick({ dir: 'San Agustin Church' }) + `<div class="sec">${rows([{ ic: 'shirt', t: 'What to wear', s: 'Formal · Sage, sand, ivory' }])}</div>` + cap('Live, before it starts: one door') + wearFull() + cap('Details: your look, the avatar beside it, then the full guide'), { cap: '<b>1 · Dress code</b> · today only your own look shows on the day; the full guide hides' })}
+${ph(375, '', liveTicket(BEFORE5, {}) + quick() + `<div class="sec">${rows([{ ic: 'shirt', t: 'What to wear', s: 'Formal · Sage, sand, ivory' }])}</div>` + cap('Live, before it starts: one door') + sec('When and where', P.whenWhere()) + wearFull() + cap('Details: under When and where. Your look, the avatar beside it, then the full guide'), { cap: '<b>1 · Dress code</b> · today only your own look shows on the day; the full guide hides' })}
 ${ph(375, '', under(), { on: 'Live', over: menuSheet(), cap: '<b>2 · The menu</b> · the course being served opens from Live; the whole menu is on Details' })}
 ${ph(375, '', under(), { on: 'Live', over: coordSheet(), cap: '<b>3 · Message the coordinator</b> · owner, 8 Dec: a message inside the Event Hub; no call, no phone link' })}
 ${ph(375, 'dk', under(), { on: 'Live', over: coordSheet() })}
@@ -358,16 +386,16 @@ ${ph(375, '', under(), { on: 'Live', over: coordFailed(), st: 'failed', cap: 'a 
 <h3 style="margin-top:16px">Each has one home</h3><ul><li>Dress code: Details. Live only points at it before the start.</li><li>The menu: Details. Live only points at the course being served.</li><li>The coordinator: one sheet, opened from Live and from Me. The reply also shows in the pinned line the coordinator already uses for one guest.</li></ul></div>
 </div></section>
 
-<section class="board" id="desk"><h2><small>10</small>Desktop</h2>
+<section class="board" id="desk"><h2><small>${num()}</small>Desktop</h2>
 <p class="say">The same page on the approved desktop pieces (15 Oct): the five pages in the header, two columns, sheets open as a side panel.</p>
 <div class="row">${desk()}</div></section>
 
-<section class="board" id="notes"><h2><small>11</small>Notes for the builder</h2>
+<section class="board" id="notes"><h2><small>${num()}</small>Notes for the builder</h2>
 <div class="row">
 <div class="note" style="max-width:560px"><h3>Control kinds</h3>
 <table class="t"><tr><th>Piece</th><th>Kind</th></tr>
 <tr><td>Show my QR</td><td>the page’s one main button (shipped)</td></tr>
-<tr><td>My seat · Directions · E-Gifts</td><td>three equal neutral buttons in one row under the ticket; 64 px tall; a missing one is absent and the rest share the row</td></tr>
+<tr><td>My seat · Directions · E-Gifts</td><td>three equal neutral buttons in one row under the ticket; 56 px tall, an icon and a word; a missing one is absent and the rest share the row</td></tr>
 <tr><td>Get directions (Details) · Try again · See today’s photos</td><td>neutral button</td></tr>
 <tr><td>What to wear · Ask the band for a song · Everyone who will be there</td><td>door row: tap opens</td></tr>
 <tr><td>The menu · Message the coordinator · a stub, opened · Get directions</td><td>the Hub’s one sheet; a side panel on desktop</td></tr>
@@ -382,7 +410,7 @@ ${ph(375, '', under(), { on: 'Live', over: coordFailed(), st: 'failed', cap: 'a 
 <div class="note" style="max-width:420px"><h3>Loading</h3><ul><li>Ghost skeleton: the names, the bar, the guest’s name and “Show my QR” show at once from the saved copy. Only Happening now, the stubs and the photos are grey.</li><li>One batched read for the page. The stubs and Happening now ask again while the page is in view.</li></ul></div>
 </div></section>
 
-<section class="board" id="q"><h2><small>12</small>Questions for the owner</h2>
+<section class="board" id="q"><h2><small>${num()}</small>Questions for the owner</h2>
 <div class="row"><div class="note" style="max-width:900px"><p style="margin-bottom:12px"><b>Decided, 8 Dec:</b> the coordinator contact is a message inside the Event Hub. No call button.</p><ol>
 <li><b>An event with no coordinator: does the same row message the hosts?</b> Drawn: yes.</li>
 <li><b>Does Our love story leave the day’s pages?</b> Drawn: yes. It shows on Details today.</li>

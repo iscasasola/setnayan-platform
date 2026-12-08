@@ -84,9 +84,17 @@ export function strip(list, { alone = false, max = 5 } = {}) {
   const sub = ready ? `<span class="rdy">${ready} ready now</span>` : left ? `<span>${left} to use</span>` : `<span>All used</span>`;
   return `<a class="vt-strip${alone ? ' alone' : ''}"><span class="say"><b>${list.length} stubs</b>${sub}</span>${tabs(list, max)}${ic('chevron-down')}</a>`;
 }
-/** The day's ticket strip on Live (shipped: `ArrivalActionRow` + `TicketStrip`), on a ticket, with the stub strip under its tear line. */
-export function liveTicket(list, { w = 375, name = 'Ana Reyes', line = 'Table 7 · 1 + 1' } = {}) {
-  const body = `<div class="who"><b>${name}</b>${line ? `<span>${line}</span>` : ''}</div><span class="btn">${ic('maximize-2')}Show my QR</span>`;
+/** The day's ticket strip on Live (shipped: `ArrivalActionRow` + `TicketStrip`), on a ticket, with the stub strip under its tear line.
+ *  Read like a pass: the event on top, ONE big value (your table), your name under it, Show my QR. */
+export function liveTicket(list, { w = 375, name = 'Ana Reyes', table = 'Table 7', party = '1 + 1', line, fail = false, ev = 'Maria &amp; Jose · Today' } = {}) {
+  if (line === null) { table = null; party = null; }
+  const top = `<small>${ev}</small>`;
+  const who = fail
+    ? `${top}<b class="big">${name}</b><span class="bad">Couldn’t read your table${party ? ` · ${party}` : ''}</span>`
+    : table
+      ? `${top}<b class="big">${table}</b><span><b>${name}</b>${party ? ` · ${party}` : ''}</span>`
+      : `${top}<b class="big">${name}</b>`;
+  const body = `<div class="who">${who}</div><span class="btn">${ic('maximize-2')}Show my QR</span>`;
   if (!list || list.length === 0) return `<div class="vt"><div class="vt-body solo">${body}</div></div>`;
   return `<div class="vt"><div class="vt-body">${body}</div>${strip(list, { max: w === 320 ? 4 : 5 })}</div>`;
 }

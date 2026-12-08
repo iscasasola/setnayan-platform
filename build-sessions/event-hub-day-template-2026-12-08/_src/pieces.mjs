@@ -14,9 +14,14 @@ export function nav(on, { tabs = TABS, live = false } = {}) {
     .join('')}</div>`;
 }
 const STATE = { full: ['', 'Full'], empty: ['e', 'Bare'], failed: ['f', 'Failed'], now: ['n', 'Now'] };
-export function ph(w, th, inner, { on = null, cap = '', st = null, tabs = TABS, live = false, cls = '', over = '', minH = 0 } = {}) {
+const NAV_H = 65; // the shipped bar: 44 px cells, 8 + 12 padding, a hairline
+/** One phone. `fold` draws where the first screen ends on a long page; `first` clips the phone to exactly one screen. */
+export function ph(w, th, inner, { on = null, cap = '', st = null, tabs = TABS, live = false, cls = '', over = '', minH = 0, fold = false, first = false } = {}) {
   const tag = st ? `<span class="st ${STATE[st][0]}">${STATE[st][1]}</span>` : '';
-  return `<figure class="fr"><div class="ph w${w} ${th} ${cls}"${minH ? ` style="min-height:${minH}px"` : ''}><div class="hub${over ? ' under' : ''}">${inner}</div>${on ? nav(on, { tabs, live }) : ''}${over}</div><figcaption>${tag}<b>${w} · ${th ? 'dark' : 'light'}</b>${cap ? ` · ${cap}` : ''}</figcaption></figure>`;
+  const H = w === 320 ? 568 : 667;
+  const style = first ? ` style="height:${H}px"` : minH ? ` style="min-height:${minH}px"` : '';
+  const line = fold ? `<i class="fold" style="top:${H - NAV_H}px"><span>first screen ends · ${w} × ${H}</span></i>` : '';
+  return `<figure class="fr"><div class="ph w${w} ${th} ${cls}${first ? ' first' : ''}"${style}><div class="hub${over ? ' under' : ''}">${inner}</div>${on ? nav(on, { tabs, live }) : ''}${line}${over}</div><figcaption>${tag}<b>${w}${first ? ` × ${H}` : ''} · ${th ? 'a dark ground' : 'light'}</b>${cap ? ` · ${cap}` : ''}</figcaption></figure>`;
 }
 export const sec = (title, body, right = '') => `<section class="sec"><h2 class="hd"><span>${title}</span><span>${right}</span></h2>${body}</section>`;
 export function rows(list, cls = '') {
@@ -64,17 +69,17 @@ export const liveWall = (n = 6, count = '184') => sec('Memory lane', wall(n), `$
 
 /** The three things a guest reaches for at once (owner, 8 Dec): one row under the ticket, at every moment of the day.
  *  A button whose data is not set is absent and the others share the row; none set = no row. */
-export function quick({ seat = 'Table 7', dir = 'Fiesta Pavilion', gifts = true, seatFail = false } = {}) {
+export function quick({ seat = true, dir = true, gifts = true, seatFail = false } = {}) {
   const b = [];
   if (seatFail) b.push(`<a class="bad">${ic('rotate-ccw')}<b>Seat didn’t load</b><small>Tap to retry</small></a>`);
-  else if (seat) b.push(`<a>${ic('armchair')}<b>My seat</b><small>${seat}</small></a>`);
-  if (dir) b.push(`<a>${ic('navigation')}<b>Directions</b><small>${dir}</small></a>`);
-  if (gifts) b.push(`<a>${ic('gift')}<b>E-Gifts</b><small>Send a gift</small></a>`);
+  else if (seat) b.push(`<a>${ic('armchair')}<b>My seat</b></a>`);
+  if (dir) b.push(`<a>${ic('navigation')}<b>Directions</b></a>`);
+  if (gifts) b.push(`<a>${ic('gift')}<b>E-Gifts</b></a>`);
   return b.length ? `<div class="quick">${b.join('')}</div>` : '';
 }
 
 // ── Details ─────────────────────────────────────────────────────────────────
-export const detailsHead = `<header style="padding-top:20px"><h2 class="serif" style="font-size:26px;line-height:1.1">Details</h2><p class="dim" style="font-size:13px;margin-top:4px">Everything from your invitation, in one page.</p></header>`;
+export const detailsHead = `<header style="padding-top:20px"><h2 class="serif" style="font-size:26px;line-height:1.1">Details</h2></header>`;
 export const seat = ({ plan = true, room = true } = {}) =>
   sec(
     'Your table',
@@ -117,7 +122,7 @@ export const plate = (n = 6) =>
 export const pick = (label = 'Everyone', n = '312') => `<div class="pick"><span>${label}<small>${n}</small></span>${ic('chevron-down')}</div>`;
 
 // ── Me ──────────────────────────────────────────────────────────────────────
-export const greet = (role = 'Principal sponsor') => `<div class="greet"><b>Ana Reyes</b><span>${role}</span></div>`;
+export const greet = (role = 'Principal sponsor · Table 7') => `<div class="greet"><b>Ana Reyes</b><span>${role}</span></div>`;
 
 // ── a sheet over the page (the Hub's one sheet) ─────────────────────────────
 export const sheet = (inner) => `<div class="scrim"></div><div class="sheet"><div class="grab"></div><span class="x">${ic('x')}</span>${inner}</div>`;

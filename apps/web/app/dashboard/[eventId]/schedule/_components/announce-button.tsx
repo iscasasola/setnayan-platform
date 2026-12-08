@@ -87,15 +87,19 @@ export function AnnounceButton({
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const [pending, startTransition] = useTransition();
+  // 📣 M5 (walk #8925, 9 Dec): the press follows the send's own answer, not a transition — a transition's pending
+  // waits for the schedule page Next re-draws in the same response, so "Announcing…" outlived the saved row by seconds.
+  const [announcing, setAnnouncing] = useState(false);
   const whenLine = isEventDay
     ? 'Guests see it at the top of their Event Hub right away.'
     : 'Guests see your latest announcement at the top of their Event Hub right away, and it stays there through the day.';
 
   function send() {
+    if (announcing) return;
     setError(null);
     setSent(false);
-    startTransition(async () => {
+    setAnnouncing(true);
+    void (async () => {
       const fd = new FormData();
       fd.set('event_id', eventId);
       fd.set('body', text);
@@ -107,18 +111,20 @@ export function AnnounceButton({
       try {
         result = await sendCoordinatorBroadcast(fd);
       } catch {
+        setAnnouncing(false);
         setError(ANNOUNCE_NOT_CONFIRMED);
         // one-render: keep (after-failure) — a send that never answered revalidated nothing here; re-read whether it went.
         router.refresh();
         return;
       }
+      setAnnouncing(false);
       if (result.ok) {
         setText('');
         setSent(true);
       } else {
         setError(result.error);
       }
-    });
+    })();
   }
 
   return (
@@ -178,10 +184,10 @@ export function AnnounceButton({
               tone="brand"
               main
               icon={Send}
-              label={pending ? 'Announcing…' : 'Announce'}
+              label={announcing ? 'Announcing…' : 'Announce'}
               onClick={send}
-              waiting={pending}
-              disabled={!pending && text.trim().length === 0}
+              waiting={announcing}
+              disabled={!announcing && text.trim().length === 0}
             />
           </div>
 

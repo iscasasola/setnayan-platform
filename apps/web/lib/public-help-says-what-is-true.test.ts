@@ -269,3 +269,23 @@ test('the Papic credit controls and the no-signal answer are one line each, said
   const desk = readFileSync(join(WEB, 'app/dashboard/[eventId]/guests/checkin/_components/checkin-desk.tsx'), 'utf8');
   assert.match(desk, /import\('@\/lib\/offline\/checkin-queue'\)/, 'the door desk no longer queues offline — drop the clause');
 });
+
+/* ── Face matching is not running in production (measured 2026-12-08: one `auto_face` tag in `photo_tags`, ever, on
+   30 Oct; /help dropped the claim on 5 Dec, lib/help/user-4.ts header). The answers AI engines read still said every
+   photo "finds the people in it" — so Google repeats it. Tagging that ships is a QR held in frame
+   (tag-scanner-overlay.tsx, "Tag who's in it"). Lift this guard only when the face model is hosted in production
+   (NEXT_PUBLIC_FACE_MODEL_URL) AND real auto_face tags appear. */
+test('what answer engines read never says a photo finds people by their face', () => {
+  const FACE_CLAIM = /finds? the (people|guests)|finds? the photos|by (their )?face|sorted by face|face matching|matched to the guests/i;
+  const said: [string, string][] = [
+    ...aiAnswers({ bookingFee: null }).map((a): [string, string] => [`ai answer ${a.id}`, a.answer]),
+    ['/llms.txt', renderLlmsTxt(INPUT_FOR_GUARDS)],
+    ['/about description', stripComments(readFileSync(join(WEB, 'app/(shell)/about/page.tsx'), 'utf8'))],
+  ];
+  const hits = said.flatMap(([where, text]) => {
+    const m = FACE_CLAIM.exec(text);
+    return m ? [`${where}: "${text.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\s+/g, ' ')}"`] : [];
+  });
+  assert.deepEqual(hits, [], 'A public answer still claims face matching:\n  ' + hits.join('\n  '));
+});
+

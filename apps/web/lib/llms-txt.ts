@@ -34,7 +34,7 @@
 
 import { NOTHING_RENEWS } from '@/lib/plan-renewal-words';
 import { formatCount } from '@/lib/format-number';
-import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
+import { mobileAppAnswer } from '@/lib/where-setnayan-runs';
 import { articleHref, type IndexedArticle } from '@/lib/articles-index';
 import { JOURNAL_BYLINE } from '@/lib/journal-move';
 import type { Byline } from '@/lib/article-byline';
@@ -710,7 +710,7 @@ export function renderLlmsTxt(input: LlmsTxtInput): string {
 - **Made for:** the Philippines and Filipino families everywhere. Built and operated in the Philippines.
 - **Website:** ${url('/')}
 - **Price to start:** free. No guest limit. Not a trial.
-- **Works on:** any phone, in the browser, with nothing to install; add it to the home screen. Desktop app for Mac and Windows at setnayan.com/download.${iosAppStoreUrl() ? ` iPhone and iPad app on the App Store: ${iosAppStoreUrl()}` : ''}
+- **Works on:** ${mobileAppAnswer()}
 - **Tagline:** Set na 'yan. Every celebration, all in one place, for life.
 - **Every event type open today:** ${liveEventTypesPhrase()}. Weddings, debuts and christenings lead.
 

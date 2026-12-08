@@ -13,7 +13,8 @@ import {
 import { formatCount } from '@/lib/format-number';
 import { formatLongDate } from '@/lib/format-date';
 import { BRAND_OG_IMAGES } from '@/lib/brand-og';
-import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
+import { iosAppStoreUrl, setnayanAppJsonLd } from '@/lib/where-setnayan-runs';
+import { siteOrigin } from '@/lib/site-origin';
 
 // GEO Phase G5 (2026-05-28) — canonical URL + openGraph block added.
 // SEO/GEO Bucket 8 (CLAUDE.md 2026-05-29 SEO/GEO Sprint row) — 1hr Vercel
@@ -28,6 +29,7 @@ import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
 // (iosAppStoreUrl() — live since 2026-12-01); without it the title only ever spoke to a computer.
 const HAS_IPHONE_APP = Boolean(iosAppStoreUrl());
 const DOWNLOAD_TITLE = HAS_IPHONE_APP ? 'Download Setnayan for iPhone, iPad, Mac or Windows' : 'Download Setnayan for Mac or Windows';
+const APP_JSON_LD = { '@context': 'https://schema.org', ...setnayanAppJsonLd(siteOrigin()) };
 
 export const metadata = {
   title: DOWNLOAD_TITLE,
@@ -71,13 +73,15 @@ export default async function DownloadPage() {
   const navSlots = await getNavSlotMap();
   const macDownloadLabel = navSlots['public.download.mac-api']?.label ?? 'Download for Mac';
   const winDownloadLabel = 'Download for Windows';
-  // The iPhone app is named only once it is listed — the same switch every
-  // other surface reads (lib/where-setnayan-runs.ts). Unset today, so the
-  // phone line says only what is true: the home-screen install.
+  // The iPhone app is named only while it is listed — the same switch every
+  // other surface reads (lib/where-setnayan-runs.ts).
   const iosUrl = iosAppStoreUrl();
 
   return (
     <main className="min-h-dvh overflow-x-clip bg-page text-ink">
+      {/* 🍎 The same app node the homepage emits (one `@id`, one helper): the page people reach by searching
+          "Setnayan app download" tells search engines where the app is installed. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_JSON_LD) }} />
 
       {/* ───────────────────────── Hero ─────────────────────────
           Airy two-column editorial split. Copy leads with a hairline eyebrow + a
@@ -184,18 +188,22 @@ export default async function DownloadPage() {
 
             {/* 📱 ON A PHONE (2026-10-25). This page only ever spoke to a
                 computer, so a phone visitor tapping Download learned nothing
-                they could use. One true line, no store link until one exists. */}
+                they could use. 🍎 Since the App Store listing (2026-12-01) the
+                store LEADS (2026-12-08: Google's AI Overview quoted the browser
+                line and said there was no iPhone app); the browser line is for
+                every other phone. Unlisted, it is the browser line alone. */}
             <p data-reveal-item data-download-phone="" className="max-w-md text-sm leading-relaxed text-ink/60">
-              On a phone or tablet? Open setnayan.com in your browser and add it to your home screen
               {iosUrl ? (
                 <>
-                  , or{' '}
                   <a href={iosUrl} className="text-terracotta underline-offset-4 hover:underline">
-                    get the app for iPhone and iPad
-                  </a>
+                    Get the app for iPhone and iPad
+                  </a>{' '}
+                  on the App Store. On another phone or tablet, open setnayan.com in your browser and add it to your
+                  home screen.
                 </>
-              ) : null}
-              .
+              ) : (
+                <>On a phone or tablet? Open setnayan.com in your browser and add it to your home screen.</>
+              )}
             </p>
           </RevealGroup>
 

@@ -55,13 +55,15 @@ async function verdict(c: Record<string, unknown> | null, read: () => Promise<Fa
   return twoStepVerdict({ claims: c, sealCookie, secret: SECRET, nowS: NOW, readFactors: read });
 }
 
-test('THE OPEN LIST: only the code step, /auth/*, help and the health probe (change this test on purpose)', () => {
-  assert.deepEqual([...OPEN_TO_AN_OWED_SESSION], ['/login/code', '/auth', '/help', '/api/health']);
+test('THE OPEN LIST: sign-in and the code step, /auth/*, help and the health probe (change this test on purpose)', () => {
+  // `/login` joined in review 3 (B1): a session signed out elsewhere must never bounce between it and the code step.
+  assert.deepEqual([...OPEN_TO_AN_OWED_SESSION], ['/login/code', '/login', '/auth', '/help', '/api/health']);
 });
 
 test('open paths: the code step, sign-out and the other /auth routes, help, files', () => {
   for (const p of [
     '/login/code',
+    '/login',
     '/auth/sign-out',
     '/auth/callback',
     '/auth/confirm',
@@ -89,8 +91,8 @@ test('gated paths: every page and API a signed-in person uses, and look-alikes o
     '/vendor-dashboard',
     '/admin',
     '/reset-password',
-    '/login',
-    '/login/codex',
+    '/loginx',
+    '/logins',
     '/authx',
     '/helpdesk',
     '/api/events',
@@ -229,9 +231,14 @@ test('FAILS CLOSED when the session check timed out: a live session is owed unle
 test('the session check runs on the VERIFIED claims, and fails closed when nothing was verified', () => {
   const session = stripComments(readFileSync(join(WEB, 'lib', 'supabase', 'middleware.ts'), 'utf8'));
   assert.match(session, /twoStepVerdict\(\{\s*claims: data\?\.claims,/, 'the verdict reads the claims getClaims() verified');
-  assert.match(session, /const gated = !isOpenToAnOwedSession\(request\.nextUrl\.pathname\)/);
-  // A timeout AND a getClaims() error with a live cookie both go the fail-closed way, on private paths.
-  assert.match(session, /const holdUnchecked = gated && isPrivatePath\(request\.nextUrl\.pathname\);/);
+  // Open paths skip the check, except a server action posted there (its id can name any action: review 3 › F1).
+  assert.match(session, /const gated = !isOpenToAnOwedSession\(request\.nextUrl\.pathname\) \|\| action;/);
+  // A timeout AND a getClaims() error with a live cookie both go the fail-closed way, on private paths and actions.
+  assert.match(session, /const holdUnchecked = gated && \(isPrivatePath\(request\.nextUrl\.pathname\) \|\| action\);/);
+  // The auth server saying the session is gone is SIGNED OUT, never "unsure" (review 3 › B1).
+  assert.match(session, /user: twoStep\.signedOut \? null : authedUser/);
+  // One rule decides what is held, for the fast and the slow failure alike.
+  assert.match(session, /else if \(holdsTheRequest\(session\.twoStep, request\)\)/);
   assert.match(session, /: claimsError\s*\? await unchecked\(\)/, 'a getClaims() error must not read as "nobody signed in"');
   assert.match(session, /if \(!outcome\.ok\) \{[\s\S]{0,900}const twoStep = await unchecked\(\);/, 'a timeout must not read as "clear"');
 

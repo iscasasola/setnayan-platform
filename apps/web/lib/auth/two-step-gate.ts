@@ -46,7 +46,8 @@ import { hasVerifiedAuthenticator, tokenIsStrong, type VerifiedClaims } from './
 
 /** The paths a session that owes its code may still open. Each one is a path and everything below it. */
 export const OPEN_TO_AN_OWED_SESSION: readonly string[] = [
-  '/login/code', // the code step itself (its page and its server actions)
+  '/login/code', // the code step itself (it verifies in the browser; it has no server actions)
+  '/login', // sign in again (review 3 › B1: a session signed out elsewhere must never loop between /login and the code step)
   '/auth', // sign-out, the OAuth callback, email confirm, the phone app's doors: they finish a sign-in or end it
   '/help', // "Lost your phone?" → Message us lands here
   '/api/health', // the deploy probe (the matcher already skips `/health`)
@@ -81,9 +82,21 @@ export const PRIVATE_SEGMENTS: readonly string[] = [
   'proposals',
   'receipts',
   'reset-password',
+  'samahan',
   'site-editor',
   'vendor-dashboard',
   'vendor-invite',
+  // the signed-in tools in the (shell) group (review 3 › F2)
+  'budget',
+  'guest-list',
+  'seat-plan',
+];
+
+/** Two-segment places that are private where their first segment alone is a public page (review 3 › F2). */
+export const PRIVATE_SEGMENT_PAIRS: readonly (readonly [string, string])[] = [
+  ['panood', 'control'],
+  ['panood', 'program'],
+  ['papic', 'seat'],
 ];
 
 function segmentsOf(pathname: string): string[] {
@@ -92,7 +105,40 @@ function segmentsOf(pathname: string): string[] {
 
 /** Does this path open something of a signed-in account? (Any segment, so a rewrite's source path counts too.) */
 export function isPrivatePath(pathname: string): boolean {
-  return segmentsOf(pathname).some((s) => PRIVATE_SEGMENTS.includes(s));
+  const segs = segmentsOf(pathname);
+  if (segs.some((s) => PRIVATE_SEGMENTS.includes(s))) return true;
+  return segs.some((s, i) => PRIVATE_SEGMENT_PAIRS.some(([a, b]) => s === a && segs[i + 1] === b));
+}
+
+/**
+ * A Next.js server action: a POST carrying `next-action`. Its id names ANY action in the app, not one that belongs to
+ * the path it was posted to, so an action is treated as private wherever it is posted (review 3 › F1).
+ */
+export function isServerAction(request: Pick<NextRequest, 'method' | 'headers'>): boolean {
+  return request.method === 'POST' && request.headers.has('next-action');
+}
+
+/**
+ * Should a session the gate could not clear be stopped here? A session that owes its code: always. A session we could
+ * not CHECK (`unsure`: the auth server timed out, errored or was busy): only on a private path or a server action, so
+ * a public page renders as it always has (review 3 › B1). The slow and the fast failure answer the same.
+ */
+export function holdsTheRequest(
+  verdict: Pick<TwoStepVerdict, 'owed' | 'unsure'>,
+  request: Pick<NextRequest, 'method' | 'headers'> & { nextUrl: { pathname: string } },
+): boolean {
+  if (!verdict.owed) return false;
+  if (!verdict.unsure) return true;
+  return isPrivatePath(request.nextUrl.pathname) || isServerAction(request);
+}
+
+/**
+ * A server action posted to a path OPEN to an owed session (the help form, sign-in) runs as a signed-out visitor: the
+ * session's cookies are taken off the request before it goes on. Whatever action id it names can then do only what
+ * anyone on the internet can do (review 3 › F1), and the help form still reaches us for someone who lost their phone.
+ */
+export function withoutTheSession(request: NextRequest): void {
+  for (const c of request.cookies.getAll()) if (isSessionCookieName(c.name)) request.cookies.delete(c.name);
 }
 
 /** An API path (any `api` segment): a fetch gets a plain 401, never a page it cannot use. */
@@ -110,7 +156,7 @@ export function owedResponse(
   carry: ReturnType<NextResponse['cookies']['getAll']> = [],
 ): NextResponse {
   const { pathname } = request.nextUrl;
-  const to = isApiPath(pathname)
+  const to = isApiPath(pathname) || isServerAction(request)
     ? NextResponse.json({ error: 'two_step_required' }, { status: 401 })
     : NextResponse.redirect(
         new URL(codeStepAddress(requestPathOf(request.nextUrl), unsure), request.url),
@@ -198,15 +244,42 @@ export async function sealHolds(
   return sameMac(m[2]!, await macOf(secret, sealText(sub, sessionId, exp)));
 }
 
-/** The auth server's factor list for the signed-in user, or null when it could not be read. */
-export type FactorsRead = { userId: string; factors: unknown } | null;
+/**
+ * The auth server's factor list for the signed-in user; `'signed-out'` when the auth server says this session or
+ * account is gone (signed out on another device, revoked, deleted, banned); null when it could not be read at all.
+ */
+export type FactorsRead = { userId: string; factors: unknown } | 'signed-out' | null;
+
+/**
+ * Auth-server answers that mean "there is no such session any more". `signOut()` is global by default, so signing out
+ * on the phone ends the laptop's session too, while its access token still verifies locally for up to an hour. That
+ * person is SIGNED OUT, not unsure (review 3 › B1).
+ */
+export const SIGNED_OUT_CODES: readonly string[] = [
+  'session_not_found',
+  'session_expired',
+  'user_not_found',
+  'user_banned',
+  'bad_jwt',
+  'refresh_token_not_found',
+  'refresh_token_already_used',
+];
+
+/** Does this getUser() error say the session or account is gone (as opposed to "could not ask")? */
+export function meansSignedOut(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: unknown; name?: unknown };
+  if (e.name === 'AuthSessionMissingError') return true;
+  return typeof e.code === 'string' && SIGNED_OUT_CODES.includes(e.code);
+}
 
 /** Reads the factor list over the network (the auth server). Only reached when the token and the seal cannot answer. */
 export function factorsFrom(client: SupabaseClient): () => Promise<FactorsRead> {
   return async () => {
     try {
       const { data, error } = await client.auth.getUser();
-      if (error || !data.user) return null;
+      if (error) return meansSignedOut(error) ? 'signed-out' : null;
+      if (!data.user) return 'signed-out';
       // `factors` is left out of the row when the account has none: a read list, and it is empty.
       return { userId: data.user.id, factors: data.user.factors ?? [] };
     } catch {
@@ -220,11 +293,13 @@ export function factorsFrom(client: SupabaseClient): () => Promise<FactorsRead> 
  * then opens on "Couldn't check your sign-in" with Try again instead of forwarding on its own (no redirect loop).
  * `seal`: a new seal cookie value to set, when the auth server just said "no authenticator".
  */
-export type TwoStepVerdict = { owed: boolean; unsure: boolean; seal: string | null };
+export type TwoStepVerdict = { owed: boolean; unsure: boolean; seal: string | null; signedOut?: boolean };
 
 const CLEAR: TwoStepVerdict = { owed: false, unsure: false, seal: null };
 const OWED: TwoStepVerdict = { owed: true, unsure: false, seal: null };
 const UNSURE: TwoStepVerdict = { owed: true, unsure: true, seal: null };
+/** The auth server says the session is gone: nothing is owed, and the request is served signed-out. */
+const SIGNED_OUT: TwoStepVerdict = { owed: false, unsure: false, seal: null, signedOut: true };
 
 /**
  * The verdict for a session whose token the middleware VERIFIED. `claims` must come from `getClaims()`.
@@ -246,6 +321,7 @@ export async function twoStepVerdict(input: {
   if (await sealHolds(sealCookie, secret, sub, sessionId, nowS)) return CLEAR;
 
   const read = await readFactors();
+  if (read === 'signed-out') return SIGNED_OUT;
   if (!read || read.userId !== sub) return UNSURE; // could not read, or not this token's owner: fail closed
   if (hasVerifiedAuthenticator(read.factors)) return OWED;
   return { ...CLEAR, seal: secret && sessionId ? await makeSeal(secret, sub, sessionId, nowS) : null };

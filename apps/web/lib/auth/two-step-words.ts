@@ -18,6 +18,10 @@ export const TWO_STEP_WORDS = {
   rate: 'Too many tries. Wait a minute, then try again.',
   failed: "Couldn't check your code. Try again.",
   unread: "Couldn't check your sign-in. Try again.",
+  // The gate could not check, and no one is signed in any more (signed out on another device): no loop, one door.
+  checkSignedOutTitle: "Couldn't check your sign-in",
+  checkSignedOutLead: 'Sign in again to go on.',
+  signInAgain: 'Sign in',
   checking: 'Checking…',
   continue: 'Continue',
   useBackup: 'Use a backup code',

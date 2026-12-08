@@ -7,7 +7,9 @@
  * (`requireStrongSession`, PR 2 / PR 3). The in-place sign-in card shows the same step without coming here.
  *
  * It reads the level once (`readAssurance`, the one reader) and:
- *   · nobody signed in → the sign-in page, keeping `next`;
+ *   · nobody signed in → the sign-in page, keeping `next`; after the gate could not check (`?check=1`) it does not
+ *     redirect but draws "Couldn't check your sign-in" + Sign in (review 3 › B1: a session signed out on another
+ *     device must never bounce between this page and /login);
  *   · already strong, or nothing owed → straight on to `next`;
  *   · `?setup=1` and no authenticator yet → one line and one button to set it up (Profile › Sign-in & security);
  *   · otherwise the code step, in the sign-in card. A failed read is never a pass: the step reads the list again from
@@ -38,9 +40,12 @@ export default async function LoginCodePage({
 }) {
   const params = await searchParams;
   const next = safeNext(params.next ?? '/');
+  const unsure = params.check === '1';
   const [user, assurance] = await Promise.all([getCurrentUser(), readAssurance()]);
   if (!user || user.is_anonymous || !assurance.signedIn) {
-    redirect(next === '/' ? routes.login() : `${routes.login()}?next=${encodeURIComponent(next)}`);
+    const signInHref = next === '/' ? routes.login() : `${routes.login()}?next=${encodeURIComponent(next)}`;
+    if (unsure) return <CodeStepCard mode="signed-out" next={next} setupHref={SECURITY_PANE_HREF} signInHref={signInHref} />;
+    redirect(signInHref);
   }
   if (isStrongSession(assurance)) redirect(next);
 
@@ -50,7 +55,6 @@ export default async function LoginCodePage({
   if (params.setup === '1' && noAuthenticator) {
     return <CodeStepCard mode="setup" next={next} setupHref={SECURITY_PANE_HREF} />;
   }
-  const unsure = params.check === '1';
   if (!owesCode(assurance)) {
     if (!unsure) redirect(next);
     return <CodeStepCard mode="code" next={next} unread setupHref={SECURITY_PANE_HREF} />;

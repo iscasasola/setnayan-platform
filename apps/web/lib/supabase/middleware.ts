@@ -6,12 +6,15 @@ import {
   TWO_STEP_SEAL_COOKIE,
   TWO_STEP_SEAL_TTL_S,
   factorsFrom,
+  holdsTheRequest,
   isOpenToAnOwedSession,
   isPrivatePath,
+  isServerAction,
   owedResponse,
   twoStepSealSecret,
   twoStepVerdict,
   verdictWhenUnchecked,
+  withoutTheSession,
   type TwoStepVerdict,
 } from '@/lib/auth/two-step-gate';
 
@@ -31,7 +34,8 @@ export type UpdateSessionResult = {
   user: SessionUser | null;
   /**
    * 🚧 The two-step gate's answer for THIS path (lib/auth/two-step-gate.ts): `owed` → the caller sends the request to
-   * the code step. Always `owed: false` on a path open to an owed session (the code step, `/auth/*`, help, files).
+   * the code step (`holdsTheRequest`). Always `owed: false` on a path open to an owed session (sign-in, the code step,
+   * `/auth/*`, help, files), unless the request is a server action there (review 3 › F1).
    */
   twoStep: Pick<TwoStepVerdict, 'owed' | 'unsure'>;
 };
@@ -55,11 +59,13 @@ export async function updateSession(
   const clientHint = readClientType(
     request.cookies.get('setnayan-client-type')?.value,
   );
-  // 🚧 Two-step gate inputs. Paths a session owing its code may open are never checked (no cost on them).
-  const gated = !isOpenToAnOwedSession(request.nextUrl.pathname);
+  // 🚧 Two-step gate inputs. Paths a session owing its code may open are never checked (no cost on them), except a
+  // server action posted there: its id can name any action in the app (review 3 › F1).
+  const action = isServerAction(request);
+  const gated = !isOpenToAnOwedSession(request.nextUrl.pathname) || action;
   // When the token could not be verified (a timeout, or a getClaims() error with a live session cookie), only a
-  // PRIVATE path is held; a public page renders signed-out, as it always has (review 2 of #8896 › 3, 4).
-  const holdUnchecked = gated && isPrivatePath(request.nextUrl.pathname);
+  // PRIVATE path or a server action is held; a public page renders signed-out, as it always has (review 2 › 3, 4).
+  const holdUnchecked = gated && (isPrivatePath(request.nextUrl.pathname) || action);
   const unchecked = async (): Promise<TwoStepVerdict> =>
     holdUnchecked
       ? verdictWhenUnchecked({ cookies: request.cookies.getAll(), sealCookie, secret: sealSecret, nowS })
@@ -169,7 +175,8 @@ export async function updateSession(
       : claimsError
         ? await unchecked()
         : { owed: false, unsure: false, seal: null };
-    return { user: authedUser, twoStep };
+    // The auth server said this session is gone (signed out on another device, revoked, deleted): signed out.
+    return { user: twoStep.signedOut ? null : authedUser, twoStep };
   }, SESSION_CHECK_BUDGET_MS);
 
   if (!outcome.ok) {
@@ -214,9 +221,17 @@ export async function sessionFirst(
   route: (request: NextRequest, session: UpdateSessionResult) => Promise<NextResponse>,
   check: (request: NextRequest) => Promise<UpdateSessionResult> = updateSession,
 ): Promise<NextResponse> {
-  const session = await check(request);
+  let session = await check(request);
   const carried = session.response.cookies.getAll();
-  if (session.twoStep.owed) return owedResponse(request, session.twoStep.unsure, carried);
+  if (session.twoStep.owed && isServerAction(request) && isOpenToAnOwedSession(request.nextUrl.pathname)) {
+    // A server action on an open path (the help form, sign-in) runs as a signed-out visitor (review 3 › F1).
+    withoutTheSession(request);
+    const response = NextResponse.next({ request });
+    for (const c of carried) response.cookies.set(c);
+    session = { response, user: null, twoStep: { owed: false, unsure: false } };
+  } else if (holdsTheRequest(session.twoStep, request)) {
+    return owedResponse(request, session.twoStep.unsure, carried);
+  }
   const out = await route(request, session);
   if (out !== session.response) {
     for (const c of carried) if (!out.cookies.get(c.name)) out.cookies.set(c);

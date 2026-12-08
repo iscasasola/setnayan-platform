@@ -340,11 +340,11 @@ test('the middleware forwards them as a 308, before the session work', () => {
   assert.ok(call > 0, 'middleware no longer reads the legacy map');
   const after = src.slice(call, call + 400);
   assert.match(after, /NextResponse\.redirect\(new URL\(retiredTarget, request\.url\), 308\)/);
-  // The session check (and the two-step gate) now runs before ANY routing (`sessionFirst`, review 2 of #8896); a
-  // retired URL still forwards before the main path's own session work.
+  // The session check (and the two-step gate) runs before ANY routing (`sessionFirst`, #8896). What this protects:
+  // a retired URL forwards inside the routing BEFORE the main path's page work (no dashboard reads for a dead URL).
   assert.ok(
     call < src.indexOf('const { response, user } = session;'),
-    'the forward must run before the main path — a retired URL needs no page work',
+    'a retired URL must forward before the main path does any page work for it',
   );
 });
 

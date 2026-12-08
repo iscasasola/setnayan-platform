@@ -14,9 +14,11 @@
  *   · aal2, or a passkey sign-in → allowed;
  *   · anon is untouched.
  *
- * And it is a RATCHET: every table in `public` with RLS on that `authenticated`
- * can touch must carry the restrictive `two_step_required` policy, so a table
- * added after the migration cannot reopen the door. If this fails for your new
+ * And it is a RATCHET: EVERY table in `public` with RLS on must carry the
+ * restrictive `two_step_required` policy, so a table added after the migration
+ * cannot reopen the door. No privilege filter: a table reached only through
+ * COLUMN grants (events, vendor_payment_cards…) holds no table privilege at all,
+ * and review 1 of #8900 found eleven such tables a privilege filter skipped. If this fails for your new
  * table, add to your migration:
  *
  *   DROP POLICY IF EXISTS two_step_required ON public.<table>;
@@ -31,7 +33,7 @@ import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrat
 let replay: ReplayResult;
 let db: PGlite;
 
-type Token = { aal: 'aal1' | 'aal2'; amr?: unknown[] };
+type Token = { aal: 'aal1' | 'aal2'; amr?: unknown };
 
 async function reset(): Promise<void> {
   await db.exec('RESET ROLE').catch(() => {});
@@ -154,6 +156,12 @@ test('the same account after its code (aal2), or signed in with a passkey: allow
   assert.deepEqual(await asUser(held, { aal: 'aal1', amr: ['passkey'] }, () => ownRow(held)), { read: 1, wrote: 1 });
 });
 
+test('an amr that is not an array carries no methods (as lib/auth/assurance-token.ts › methodsOfToken reads it)', async () => {
+  for (const amr of ['passkey', { method: 'passkey' }]) {
+    assert.deepEqual(await asUser(held, { aal: 'aal1', amr }, () => ownRow(held)), { read: 0, wrote: 0 }, JSON.stringify(amr));
+  }
+});
+
 test('no authenticator, or one never verified: exactly as before, at aal1', async () => {
   assert.deepEqual(await asUser(plain, { aal: 'aal1' }, () => ownRow(plain)), { read: 1, wrote: 1 });
   assert.equal(await asUser(plain, { aal: 'aal1' }, seesObject), 1);
@@ -182,7 +190,7 @@ test('the helper is callable by a signed-in session, never by anon', async () =>
   assert.ok(f.rows[0]!.config?.some((c) => c.startsWith('search_path=')), 'search_path is pinned');
 });
 
-test('RATCHET: every table authenticated can touch carries the restrictive two_step_required policy', async () => {
+test('RATCHET: every public table with RLS on (and storage.objects) carries the restrictive two_step_required policy', async () => {
   const missing = (
     await db.query<{ t: string }>(
       `SELECT n.nspname || '.' || c.relname AS t
@@ -191,11 +199,7 @@ test('RATCHET: every table authenticated can touch carries the restrictive two_s
         WHERE ((n.nspname = 'public'
                 AND c.relkind IN ('r', 'p')
                 AND NOT c.relispartition
-                AND c.relrowsecurity
-                AND (   has_table_privilege('authenticated', c.oid, 'SELECT')
-                     OR has_table_privilege('authenticated', c.oid, 'INSERT')
-                     OR has_table_privilege('authenticated', c.oid, 'UPDATE')
-                     OR has_table_privilege('authenticated', c.oid, 'DELETE')))
+                AND c.relrowsecurity)
                OR (n.nspname = 'storage' AND c.relname = 'objects'))
           AND NOT EXISTS (
             SELECT 1 FROM pg_policies p
@@ -217,4 +221,29 @@ test('RATCHET: every table authenticated can touch carries the restrictive two_s
     [],
     `these tables let an aal1 session that owes its code through. Add the policy shown at the top of this file:\n  ${missing.join('\n  ')}`,
   );
+});
+
+test('the tables reached only through COLUMN grants are covered too (review 1 of #8900)', async () => {
+  const columnOnly = (
+    await db.query<{ t: string }>(
+      `SELECT c.relname AS t
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity
+          AND NOT (has_table_privilege('authenticated', c.oid, 'SELECT')
+                OR has_table_privilege('authenticated', c.oid, 'INSERT')
+                OR has_table_privilege('authenticated', c.oid, 'UPDATE')
+                OR has_table_privilege('authenticated', c.oid, 'DELETE'))
+          AND (has_any_column_privilege('authenticated', c.oid, 'SELECT')
+            OR has_any_column_privilege('authenticated', c.oid, 'INSERT')
+            OR has_any_column_privilege('authenticated', c.oid, 'UPDATE'))`,
+    )
+  ).rows.map((r) => r.t);
+  assert.ok(columnOnly.includes('events'), 'events is reached through column grants (the case a table-privilege filter missed)');
+  const held = (
+    await db.query<{ t: string }>(
+      `SELECT tablename AS t FROM pg_policies WHERE schemaname = 'public' AND policyname = 'two_step_required' AND tablename = ANY($1)`,
+      [columnOnly],
+    )
+  ).rows.map((r) => r.t);
+  assert.deepEqual([...held].sort(), [...columnOnly].sort());
 });

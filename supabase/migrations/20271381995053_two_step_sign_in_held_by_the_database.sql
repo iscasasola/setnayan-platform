@@ -21,14 +21,20 @@
 -- 2 · Supabase's documented MFA pattern: ONE RESTRICTIVE policy,
 --     `two_step_required`, FOR ALL TO authenticated,
 --     USING / WITH CHECK ((SELECT public.two_step_satisfied())), on
---       · every table in `public` with RLS on that `authenticated` holds any of
---         SELECT / INSERT / UPDATE / DELETE on, and
+--       · EVERY table in `public` with RLS on (no privilege filter: a table
+--         reached only through COLUMN grants, like events or
+--         vendor_payment_cards, has no table privilege at all, and a policy on
+--         a table nobody can reach does no harm; review 1 of #8900), and
 --       · storage.objects.
 --     Restrictive policies AND with the permissive ones, so this never lets
 --     anyone in; it only shuts out an `aal1` session of an account that has an
 --     authenticator. The `(SELECT …)` wrap makes it an InitPlan: asked once
 --     per statement, not once per row (policies-ask-once-per-query guard).
--- 3 · A self-check that refuses to commit unless every such table carries it.
+-- 3 · A self-check that refuses to commit unless every such table carries it,
+--     and one call of the helper as the migrating role: if it cannot read
+--     auth.mfa_factors the DEPLOY fails, not every signed-in read.
+-- lock_timeout: the policy loop locks every public table in one transaction;
+-- under traffic it fails fast (and is re-run) rather than queueing the site.
 --
 -- NOT changed, on purpose:
 --   · anon (a guest, a signed-out visitor) and service_role (the server's own
@@ -39,6 +45,8 @@
 --     migration does not reach inside them. Said plainly in the PR.
 --   · Tables with RLS switched off are out of any policy's reach; the exposure
 --     baseline lists them (`rls` lines).
+--   · Views owned by postgres without security_invoker read past RLS; listed
+--     in the PR as a follow-up that must land before enrolment is turned on.
 --
 -- A table created AFTER this migration must carry the same policy:
 -- tests/db/two-step-sign-in-is-held-by-the-database.db.test.ts fails a new
@@ -46,6 +54,8 @@
 --
 -- Idempotent: CREATE OR REPLACE, DROP POLICY IF EXISTS + CREATE POLICY.
 -- ============================================================================
+
+SET LOCAL lock_timeout = '5s';
 
 -- ── 1 · the one predicate ───────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.two_step_satisfied()
@@ -56,10 +66,12 @@ AS $$
   SELECT
     -- the code was entered on this session
     coalesce((SELECT auth.jwt()) ->> 'aal', '') = 'aal2'
-    -- or the sign-in was a passkey (Face ID / fingerprint), as a word or as {method}
+    -- or the sign-in was a passkey (Face ID / fingerprint), as a word or as {method} in an amr ARRAY
+    -- (exactly lib/auth/assurance-token.ts › methodsOfToken: anything that is not an array has no methods)
     OR coalesce(
-         jsonb_path_exists(
-           coalesce((SELECT auth.jwt()) -> 'amr', '[]'::jsonb),
+         jsonb_typeof((SELECT auth.jwt()) -> 'amr') = 'array'
+         AND jsonb_path_exists(
+           (SELECT auth.jwt()) -> 'amr',
            '$[*] ? (@ == "passkey" || @.method == "passkey")'
          ),
          false)
@@ -80,11 +92,10 @@ COMMENT ON FUNCTION public.two_step_satisfied() IS
   'authenticator on the account. The predicate of every RESTRICTIVE two_step_required policy. SQL twin of '
   'lib/auth/assurance-token.ts (tokenIsStrong / hasVerifiedAuthenticator).';
 
--- ── 2 · one restrictive policy on every table authenticated can touch ───────
+-- ── 2 · one restrictive policy on every public table with RLS on ────────────
 DO $$
 DECLARE
   r record;
-  skipped text;
 BEGIN
   FOR r IN
     SELECT n.nspname::text AS s, c.relname::text AS t
@@ -94,11 +105,6 @@ BEGIN
        AND c.relkind IN ('r', 'p')
        AND NOT c.relispartition
        AND c.relrowsecurity
-       AND pg_has_role(current_user, c.relowner, 'MEMBER')
-       AND (   has_table_privilege('authenticated', c.oid, 'SELECT')
-            OR has_table_privilege('authenticated', c.oid, 'INSERT')
-            OR has_table_privilege('authenticated', c.oid, 'UPDATE')
-            OR has_table_privilege('authenticated', c.oid, 'DELETE'))
     UNION ALL
     SELECT 'storage', 'objects' WHERE to_regclass('storage.objects') IS NOT NULL
   LOOP
@@ -109,24 +115,6 @@ BEGIN
       r.s, r.t);
   END LOOP;
 
-  -- A table this role does not own cannot take a policy. Say so loudly rather
-  -- than stop every deploy behind it; the PR lists the prod check to run first.
-  SELECT string_agg(c.relname, ', ' ORDER BY c.relname)
-    INTO skipped
-    FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-   WHERE n.nspname = 'public'
-     AND c.relkind IN ('r', 'p')
-     AND NOT c.relispartition
-     AND c.relrowsecurity
-     AND NOT pg_has_role(current_user, c.relowner, 'MEMBER')
-     AND (   has_table_privilege('authenticated', c.oid, 'SELECT')
-          OR has_table_privilege('authenticated', c.oid, 'INSERT')
-          OR has_table_privilege('authenticated', c.oid, 'UPDATE')
-          OR has_table_privilege('authenticated', c.oid, 'DELETE'));
-  IF skipped IS NOT NULL THEN
-    RAISE WARNING 'two_step_required not placed (table owned by another role): %', skipped;
-  END IF;
 END;
 $$;
 
@@ -142,12 +130,7 @@ BEGIN
    WHERE (   (n.nspname = 'public'
               AND c.relkind IN ('r', 'p')
               AND NOT c.relispartition
-              AND c.relrowsecurity
-              AND pg_has_role(current_user, c.relowner, 'MEMBER')
-              AND (   has_table_privilege('authenticated', c.oid, 'SELECT')
-                   OR has_table_privilege('authenticated', c.oid, 'INSERT')
-                   OR has_table_privilege('authenticated', c.oid, 'UPDATE')
-                   OR has_table_privilege('authenticated', c.oid, 'DELETE')))
+              AND c.relrowsecurity)
           OR (n.nspname = 'storage' AND c.relname = 'objects'))
      AND NOT EXISTS (
        SELECT 1 FROM pg_policies p
@@ -160,5 +143,7 @@ BEGIN
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'two_step_required missing on: %', missing;
   END IF;
+  -- The migrating role runs the helper once: it must be able to read auth.mfa_factors, or nothing ships.
+  PERFORM public.two_step_satisfied();
 END;
 $$;

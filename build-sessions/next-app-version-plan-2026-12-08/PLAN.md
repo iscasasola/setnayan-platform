@@ -3,6 +3,9 @@
 > **DECIDED 8 Dec** (specs DECISION_LOG `81c8fee1`): Q1–Q8 and Q12 approved as recommended, Q5 answered.
 > **Owner correction, 8 Dec:** *"let us not do supnayan and chatnayan for now."* So Q9 and Q11 are NO, Q10 is moot,
 > and #8289 stays parked. The 1.1 build brief is § 9.
+> **Owner, 8 Dec, later:** *"build them all first? let's place them all for 1.1?"* So **Q2 is reversed: one version.**
+> 1.1 (build 12) carries the supplier plans, the rating prompt **and** Papic background sending. Android (Q6) still
+> waits for the Play app; the screenshot retake rides 1.1 only if its gate opens before Submit.
 >
 > **Nothing is built until the controller assigns builders.** Owner, 8 Dec: *"we can now start creating the updates for
 > the next version that were halted"*. Re-measured on 8 Dec against `origin/main` @ `9f66c3c120`; production serves
@@ -17,9 +20,10 @@
    presigned PUT, so the "guest lane needs a PUT" question is closed. The code even has a socket for it
    (`setPapicTransport`). The record step should be **(b): the server records when the file lands**. That needs one
    migration, so it needs the owner's GO.
-3. **Recommended order: split into two versions.** **1.1 (build 12)** = supplier plans plus the re-filmed previews,
-   which can be ready within days. **1.2 (build 13)** = Papic background sending. This follows the house order
-   (suppliers and payments first), and the plans don't wait on a plugin that must be proven on a real iPhone.
+3. **One version (owner, 8 Dec: *"let's place them all for 1.1"*).** **1.1 (build 12)** = supplier plans + the
+   rating prompt + Papic background sending + the re-filmed previews. One Archive, one review, one Submit. The cost,
+   said plainly: the supplier plans in the app now wait for the slowest piece, which is the Papic migration GO, the
+   plugin build and the real-iPhone test (Level 1 is unproven). The supplier plans stay live on the web meanwhile.
 4. **Store videos are ready.** The iPhone and iPad previews were re-filmed with the new camera on 6 Dec. **Store
    screenshots should wait** for the held event dashboard (#8833) and the consolidation look fixes. Don't hold 1.1
    for them.
@@ -293,7 +297,8 @@ code under `apps/`, so the app has never asked anyone.
   are over the 10 MB browser-upload limit.
 - **Waits:** the full screenshot retake. My Home and the simpler event dashboard are live, but #8833 (the dashboard
   change) is held for the owner's walk, and the consolidation plan's look fixes would change screens again.
-  **Retake once, after those are live**, and ship them with the version after 1.1 (Q7). Cover: `setnayan.com/cale-ice`.
+  **Retake once, after those are live.** They ride 1.1 if both are live before Submit; 1.1 is **not** held for
+  them (Q7). Cover: `setnayan.com/cale-ice`.
 
 ## 5 · #8289 Supnayan: stays parked
 
@@ -314,14 +319,15 @@ its own subscriptions) is kept only as a record for whenever the owner reopens i
 | A4 | Upload the re-filmed previews; What's New; an In-App Event "Major update" for supplier plans | Owner, App Store Connect | 1.1 | Q8 |
 | B1 | Papic (b) server half: `papic_pending_records` migration, `stage` op, `/api/papic/landed`, sweep job 0, shared record function, longer app-lane TTL | **Web-only** (inert until a build announces `SetnayanBackgroundSend/1`) | any time | Q1 (migration GO) |
 | B2 | Papic web half: the replayer hands one job per shot phase to the plugin when present | **Web-only** (inert without the plugin) | any time | B1 |
-| B3 | `SetnayanBackgroundSend` iOS plugin (Level 1 + 2) + user-agent token | **Native** | **1.2** | B1, B2 |
-| B4 | Real-iPhone test (5 shots, switch apps, lock 2 min, wall) | test (TestFlight) | 1.2 | B3 |
+| B3 | `SetnayanBackgroundSend` iOS plugin (Level 1 + 2) + user-agent token | **Native** | **1.1** | B1, B2, and the A2 + A5 PR merged (same native files) |
+| B4 | Real-iPhone test (5 shots, switch apps, lock 2 min, wall) | test (TestFlight) | **1.1** | B3 |
 | B5 | Android WorkManager twin | Native (Android) | after the Play app is live | Q6 |
-| C1 | Store screenshot retake | Owner + a session | version after 1.1 | #8833 + look fixes LIVE (Q7) |
+| C1 | Store screenshot retake | Owner + a session | 1.1 **if** its gate opens before Submit; never holds 1.1 | #8833 + look fixes LIVE (Q7) |
 
-**Order:** A1 → A2 + A5 (one PR) → A3 → A4 → submit **1.1**. B1 → B2 can build **in parallel** with A (different files; B1's
-migration waits for the owner's GO and Ship). B3 → B4 → submit **1.2**. C1 whenever its gate
-opens.
+**Order (one version):** A1 (owner, now) · PR 1 = A2 + A5 and PR 2 = B1 build **in parallel** (no shared files; PR 2's
+migration waits for the owner's GO and Ship) → PR 3 = B2 + B3 after **both** merge (it touches PR 1's native files) →
+one Archive of build 12 → A3 + B4 on one TestFlight walk → A4 → submit **1.1**. C1 joins only if its gate opened. B5
+after the Play app is live.
 
 **One app version at a time:** each submit needs the owner's Archive approval and Submit, and no session builds an
 Xcode archive while the Mac is busy with the Blender render (until about 06:25).
@@ -330,13 +336,13 @@ Xcode archive while the Mac is busy with the Blender render (until about 06:25).
 
 | Q | Question | Owner's answer |
 |---|---|---|
-| **Q1** | Papic (b): the server records a shot when it lands, with the new table `papic_pending_records` | ✅ **Yes.** The migration still needs its **own GO, pinned to the blob**, once that PR exists (1.2 work) |
-| **Q2** | Split: 1.1 = supplier plans + the new previews (+ the rating prompt); 1.2 = Papic background sending | ✅ **Yes** |
+| **Q1** | Papic (b): the server records a shot when it lands, with the new table `papic_pending_records` | ✅ **Yes.** The migration still needs its **own GO, pinned to the blob**, once that PR exists (PR 2, now 1.1 work) |
+| **Q2** | Split: 1.1 = supplier plans + the new previews (+ the rating prompt); 1.2 = Papic background sending | ↩ **Reversed, 8 Dec:** *"build them all first? let's place them all for 1.1?"* One version: everything in 1.1 |
 | **Q3** | Rename the 3 subscriptions to Plus 50 GB · Pro 256 GB · Ultra 1 TB; drop "All tools" from Plus | ✅ **Yes** (owner does it in App Store Connect, § 9) |
 | **Q4** | The App Store Connect PH prices equal the catalogue rows; if not, match the catalogue | ✅ **Yes, match the catalogue** (owner checks, § 9) |
 | **Q5** | Small Business Program email arrived? | ✅ **"Yes, it arrived"**: Apple keeps 15% |
 | **Q6** | Papic background sending on Android later | ✅ **Yes (later)** |
-| **Q7** | Don't hold 1.1 for screenshots; retake after #8833 + look fixes, for the version after | ✅ **Yes** |
+| **Q7** | Don't hold 1.1 for screenshots; retake after #8833 + look fixes | ✅ **Yes** (they ride 1.1 only if live before Submit) |
 | **Q8** | Upload the re-filmed iPhone + iPad previews with 1.1 | ✅ **Yes** (owner drags them in, § 9) |
 | **Q9** | Un-park #8289 (Supnayan) | ❌ **No.** Owner, 8 Dec: *"let us not do supnayan and chatnayan for now."* #8289 stays parked |
 | **Q10** | Supnayan icon | — **Moot** (no Supnayan for now) |
@@ -377,14 +383,21 @@ Still not verified:
   - Apple decides whether the sheet appears at all, and tells us nothing.
 - I did not run the test suite. This PR changes no code.
 
-## 9 · BUILD BRIEF: 1.1 (build 12) only
+## 9 · BUILD BRIEF: 1.1 (build 12), everything in one version
 
-> Scope: the supplier plans in the app (`SetnayanIAP/4`) + Apple's rating prompt + the new store previews. **Not**
-> Papic background sending (1.2), **not** Supnayan, **not** screenshots. Builder: **Opus 5.5, one local session**
-> (it needs this Mac's Xcode to compile; **no Xcode build while the Blender render runs, until about 06:25**). Read
-> § 3 and § 3A first; they are the spec.
+> Scope (owner, 8 Dec: *"let's place them all for 1.1"*): the supplier plans in the app (`SetnayanIAP/4`) + Apple's
+> rating prompt + **Papic background sending** + the new store previews. **Not** Supnayan or Chatnayan, **not** the
+> Android twin (Q6), screenshots only if their gate opens. **Three PRs**, all Opus 5.5:
+>
+> | PR | What | Where | Starts |
+> |---|---|---|---|
+> | **PR 1** | Supplier plans + rating prompt (§ 9.1) | one **local** session (needs this Mac's Xcode) | now; Xcode part after the Blender render (about 06:25) |
+> | **PR 2** | Papic (b) server half (§ 9.1b) | cloud or local, **web only** | now, in parallel with PR 1 (no shared files); its migration needs the owner's GO pinned to the blob |
+> | **PR 3** | Papic web hand-off + `SetnayanBackgroundSend` plugin (§ 9.1c) | one **local** session (Xcode) | after PR 1 **and** PR 2 merge: it edits PR 1's `capacitor.config.ts`, `project.pbxproj` and the user-agent tests |
+>
+> Read § 2, § 3 and § 3A first; they are the spec. **No Archive until all three are merged and live.**
 
-### 9.1 · One PR: `feat(app 1.1): supplier plans in the app + Apple's rating prompt` (native + web)
+### 9.1 · PR 1: `feat(app 1.1): supplier plans in the app + Apple's rating prompt` (native + web)
 
 There is **no drawing** to match: the app adds no screen of ours. The plan door is shipped (`apple-plan-door.tsx`), and
 the rating sheet is Apple's own.
@@ -412,6 +425,33 @@ shows the rating sheet every time in a development build. Hand over to Ship with
 The web half is **inert on live** until build 12 is in people's hands (every check keys on the new tokens), so it may
 merge before Apple approves.
 
+### 9.1b · PR 2: `feat(papic): record a shot when it lands` (web only; § 2.2 is the spec)
+
+- **Migration** (`pnpm migration:new`): table `papic_pending_records` (RLS on at create, house patterns only), one row
+  per staged upload with its one-time token, lane, key and the record payload. Label `do-not-auto-merge`; a
+  `UGAT_TYPES` node in the same PR. **The owner's GO is pinned to this PR's blob.**
+- A `stage` op on each lane's sign step; a cookie-less `POST /api/papic/landed` that takes the one-time token, checks
+  the object exists in R2, and calls **one shared record function per lane** (the same one today's `record` uses, so
+  `screenCapture` still runs before promotion).
+- `runPapicUploadSweep` job 0: records staged rows whose file landed, expires the rest.
+- A longer PUT TTL for the app lane only (`CAPTURE_PUT_TTL_SECONDS` unchanged for the web).
+- **Inert on live:** nothing stages until a build announces `SetnayanBackgroundSend/1`. Guard tests: a stage without a
+  token never records; a token works once; the web lane is unchanged.
+
+### 9.1c · PR 3: `feat(app 1.1): Papic sends in the background` (native + web; § 2.3 is the spec)
+
+- **Web (B2):** the replayer hands one job per shot phase to the plugin through `setPapicTransport` when
+  `SetnayanBackgroundSend/1` is present, with chunked bytes over the bridge (never one base64 string per clip). Without
+  the token, today's path is unchanged.
+- **Native (B3):** `SetnayanBackgroundSendPlugin.swift` (new, registered in `SetnayanBridgeViewController.capacitorDidLoad`
+  and added to `project.pbxproj`): Level 1 `beginBackgroundTask`, Level 2 background `URLSession`, `landed` POST,
+  results reported on the next open, `allowsCellularAccess = false` for the `full` phase. `AppDelegate` gets
+  `handleEventsForBackgroundURLSession`.
+- `capacitor.config.ts`: iOS `appendUserAgent` gains `SetnayanBackgroundSend/1`; Android's is **unchanged**. The two
+  user-agent tests from PR 1 are extended to match.
+- **Before building Level 1**, a Simulator check of whether WebKit keeps the page's JavaScript running while
+  backgrounded. If it does not, Level 1 shrinks to "Level 2 starts at once" (said in the PR body).
+
 ### 9.2 · Order
 
 1. **Owner, App Store Connect, now (no build needed):**
@@ -421,9 +461,10 @@ merge before Apple approves.
      (`solo_vendor_monthly`, `pro_vendor_monthly`, `enterprise_vendor_monthly`). The controller holds the values read
      on 8 Dec. If one differs, the owner sets the App Store price to match the catalogue.
    - **Sandbox tester:** Users and Access › Sandbox › ＋, a fresh email that is never the owner's Apple ID.
-2. **Builder:** the § 9.1 PR (after 06:25 for the Xcode part). Then Ship merges and deploys.
-3. **Archive build 12** on this Mac (a session prepares it; the owner approves the upload) → TestFlight.
-4. **🔴 Real iPhone, TestFlight** (the owner holds the phone and does every sign-in; sessions never type passwords):
+2. **Owner:** the migration GO for PR 2 once Ship says SHIP (pinned to the blob).
+3. **Builders:** PR 1 and PR 2 in parallel, then PR 3. Ship merges and deploys each; all three live before step 4.
+4. **Archive build 12** on this Mac (a session prepares it; the owner approves the upload) → TestFlight.
+5. **🔴 Real iPhone, TestFlight** (the owner holds the phone and does every sign-in; sessions never type passwords):
    - Settings › App Store › Sandbox Account = the sandbox tester. Sign in to Setnayan as a **test shop**, never the
      owner's own shop or account.
    - Shop ⚙ › Plan and billing: buy Plus → upgrade to Pro (lands now) → downgrade to Plus (lands at renewal) → cancel in
@@ -433,9 +474,11 @@ merge before Apple approves.
    - Rating: TestFlight **never** shows Apple's sheet, so check only that nothing breaks. A finished test event and a
      completed test booking each write their device key once, and a second open asks nothing.
    - The Simulator (not TestFlight) is where the sheet itself is seen, in a Debug build.
-5. **Owner, App Store Connect, version 1.1:**
+   - **Papic:** on a test event, take 5 shots, switch apps at once, lock the phone for 2 minutes, then check the wall
+     from another device. Then swipe the app away mid-send and confirm those shots send on the next open.
+6. **Owner, App Store Connect, version 1.1:**
    - Add the "Supplier plans" group to the version (the first subscription must ride a new version). Attach one
-     review screenshot per subscription.
+     review screenshot per subscription (from step 5).
    - **Q8:** drag in the previews from specs branch `store-assets/rerender-2026-12-05` @ `2282dde3`,
      `0052_native_apps_delivery/store_assets_2026-12-05/out/`:
      - `preview-iphone-886x1920.mp4` (6.9" and 6.3" slots);
@@ -445,16 +488,18 @@ merge before Apple approves.
    - Review notes: the path to the plan door (Shop ⚙ › Plan and billing) and a test supplier account with a shop. A
      session drafts them as `build-sessions/APPLE-REVIEW-NOTES-1.1.md` (local) on request.
    - Confirm the Terms of Use (EULA) link (Apple requires it for subscriptions).
-   - "What's New": supplier plans in the app. Optionally, an In-App Event "Major update".
+   - "What's New": supplier plans in the app, and Papic photos keep sending after you leave the app. Optionally,
+     an In-App Event "Major update".
    - Pick build 12 → **Submit**, Release = **Manual**.
-6. After approval, the owner presses Release. "Live" for the app = the App Store shows 1.1. Then 1.2 (Papic background sending, § 2).
+7. After approval, the owner presses Release. "Live" for the app = the App Store shows 1.1. Next after that: the
+   Android twin (Q6) once the Play app is live.
 
 ### 9.3 · Who does what
 
 | Step | Session | Owner |
 |---|---|---|
 | App Store Connect renames, price check, sandbox tester, version setup, previews, notes, Submit, Release | drafts text on request | ✅ does it |
-| § 9.1 PR | ✅ Opus builder | — |
+| PR 1 · PR 2 · PR 3 (§ 9.1, 9.1b, 9.1c) | ✅ Opus builders | ✅ the migration GO for PR 2 |
 | Merge, deploy, live check | ✅ Ship | — |
 | Archive build 12 | ✅ prepares it | ✅ approves the upload |
-| TestFlight sandbox walk (§ 9.2 step 4) | ✅ guides it, reads Admin + logs | ✅ holds the iPhone, signs in with the sandbox tester and the test shop |
+| TestFlight walk: sandbox purchases + Papic test (§ 9.2 step 5) | ✅ guides it, reads Admin + logs | ✅ holds the iPhone, signs in with the sandbox tester and the test shop |

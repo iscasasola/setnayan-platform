@@ -27,7 +27,8 @@ test('1 · a picked booth’s bar is one row with a Pick a supplier button', () 
   assert.ok(boothBranch.length > 0 && picker.length > 0 && panelFn.length > 0, 'an anchor moved');
   assert.doesNotMatch(boothBranch, /<BoothPickerPanel/, 'the supplier list is under the bar again');
   assert.doesNotMatch(boothBranch, /panel = \(/, 'the booth hands its bar an attached panel again');
-  assert.match(boothBranch, /label=\{boothHasSupplier\(b\) \? 'Change' : 'Pick a supplier'\}/);
+  // The link itself (`event_vendor_id`), not the joined `vendor`, which stays stale until the next read.
+  assert.match(boothBranch, /label=\{b\.event_vendor_id \? 'Change' : 'Pick a supplier'\}/);
   assert.match(boothBranch, /onClick=\{\(\) => setBoothPickId\(b\.booth_id\)\}/);
   const body = boothBranch.slice(boothBranch.indexOf('mBody = ('));
   for (const step of ['{pickBtn}', "{partSizeDock('booth', b.booth_id)}", '{removeBtn}', '{doneBtn}']) {

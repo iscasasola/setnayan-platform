@@ -8713,8 +8713,8 @@ export function SeatingEditor({
         const pickBtn = (
           <ActionButton
             tone="neutral"
-            icon={boothHasSupplier(b) ? ArrowLeftRight : Store}
-            label={boothHasSupplier(b) ? 'Change' : 'Pick a supplier'}
+            icon={b.event_vendor_id ? ArrowLeftRight : Store}
+            label={b.event_vendor_id ? 'Change' : 'Pick a supplier'}
             onClick={() => setBoothPickId(b.booth_id)}
             className="shrink-0"
             data-seat-booth-pick=""

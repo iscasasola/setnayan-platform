@@ -19,6 +19,9 @@
  *       transform and opacity only, never in the guest shell.
  *   (4) THE SPEED — the press, the switch and the ripple read the ONE timing table's tokens (`--sn-m-*`, mirrored by
  *       `lib/motion-table.ts`); `--sn-pill-dur` is still declared once and still paces the pill selector's thumb.
+ *   (6) PHASE 5 (8 Dec 2026, piece-button.html) — Tap 100 in on SETTLE, Release 280 back on SPRING, both read from the
+ *       table's tokens; no control carries a press transition of its own (the universal 130 ms rule is gone); no
+ *       Tailwind `active:scale-*` doubles the listener's dip outside the guest's Event Hub; the shade is not animated.
  *   (5) THE SWITCH — the Maker's four switches wear ONE look (`.sn-switch`): grey off, terracotta on, the knob
  *       landing with the spring. No green, no red.
  */
@@ -64,11 +67,13 @@ test('(1) ONE listener plays the press — the dip to .93 and the spring back �
   for (const ev of ['pointerdown', 'pointerup', 'pointercancel']) assert.match(src, new RegExp(`document\\.addEventListener\\('${ev}', on(?:Down|Up), true\\);`), `${ev} is not delegated`);
   assert.doesNotMatch(src, /querySelectorAll\([^)]*\)\.forEach|\.addEventListener\('(?:click|touchstart)/, 'a listener per element, or a second trigger');
   // IN on touch-down — fast, ease-out, held — to 0.97 (a row 0.985); OUT on lift on the house spring; nothing held after.
-  assert.match(src, /const to = el\.matches\(ROW_PRESS_TARGETS\) \? 0\.985 : 0\.97;/, 'a press does not go in to 0.97 (a row 0.985)');
-  assert.match(src, /el\.animate\(\[\{ scale: 1 \}, \{ scale: to \}\], \{ duration: token\('--sn-m-tap', 100\), easing: PRESS_IN_EASE, fill: 'forwards' \}\)/);
-  assert.match(src, /el\.animate\(\[\{ scale: to \}, \{ scale: 1 \}\], \{ duration: token\('--sn-m-release', 280\), easing: SPRING \}\);\s*press\.cancel\(\);\s*back\.onfinish = \(\) => back\.cancel\(\);/, 'the release does not spring back, or leaves a transform held');
-  assert.match(src, /const SPRING = 'cubic-bezier\(\.34,1\.56,\.64,1\)';/);
-  assert.match(src, /const PRESS_IN_EASE = 'ease-out';/);
+  assert.match(src, /const to = el\.matches\(ROW_PRESS_TARGETS\) \|\| r\.width >= ROW_PRESS_MIN_WIDTH \? 0\.985 : 0\.97;/, 'a press does not go in to 0.97 (a row, or anything 300 px or wider, 0.985)');
+  assert.match(src, /export const ROW_PRESS_MIN_WIDTH = 300;/, 'a wide row presses as hard as a button (piece-button.html: rows 300 px or wider press to 0.985)');
+  assert.match(src, /el\.animate\(\[\{ scale: 1 \}, \{ scale: to \}\], \{ duration: token\('--sn-m-tap', 100\), easing: curve\(PRESS_IN_EASE, EASE_SETTLE\), fill: 'forwards' \}\)/);
+  assert.match(src, /el\.animate\(\[\{ scale: to \}, \{ scale: 1 \}\], \{ duration: token\('--sn-m-release', 280\), easing: curve\(SPRING, EASE_SPRING_FALLBACK\) \}\);\s*press\.cancel\(\);\s*back\.onfinish = \(\) => back\.cancel\(\);/, 'the release does not spring back, or leaves a transform held');
+  // Phase 5 (8 Dec 2026): IN on Settle, BACK on Spring — both READ from the table's tokens (fallback = the table's values).
+  assert.match(src, /const PRESS_IN_EASE = '--sn-m-settle';/);
+  assert.match(src, /const SPRING = '--sn-m-spring';/);
   // The numbers are the table's tokens, never numbers of its own — and the tokens are the approved table's.
   // 18 Nov (motion standard): the press-in is the standard's Tap. Phase 6 (19 Nov): the alias `--sn-m-press-in` is
   // retired — the press reads `--sn-m-tap` itself, and the old name is gone from the sheet.
@@ -84,7 +89,7 @@ test('(1) ONE listener plays the press — the dip to .93 and the spring back �
   // No timer, no dependency: a few hundred bytes in the root layout.
   assert.doesNotMatch(src, /setTimeout|setInterval|requestAnimationFrame|useState|framer-motion/);
   // + the one list of what a scrim is (owner 2026-10-29: a scrim is never dipped) — a string constant, no code.
-  assert.deepEqual([...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]), ['react', '@/lib/scrim']);
+  assert.deepEqual([...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]), ['react', '@/lib/scrim', '@/lib/motion-table']);
   // Mounted ONCE, in the root layout — and nowhere else.
   const layout = read('app/layout.tsx');
   assert.equal((layout.match(/<PressFeel \/>/g) ?? []).length, 1);
@@ -202,4 +207,40 @@ test('(5) the Maker’s four switches wear ONE look — grey off, terracotta on,
   assert.doesNotMatch(sw, OWN, 'Switch keeps its own colour');
   // Each is still a switch a screen reader can read, and still its own size.
   for (const [name, src] of [['PanelSwitch', panelSwitch], ['Toggle', toggle], ['Switch', sw]] as const) assert.match(src, /role="switch"/, `${name} is no longer a switch`);
+});
+
+test('(6) Phase 5 — ONE press: Tap 100 on Settle in, Release 280 on Spring back; no CSS press transition, no second dip', async () => {
+  const src = read('app/_components/press-feel.tsx');
+  // The curves are READ, so the real linear() spring plays where the browser has it and the cubic where it has not.
+  assert.match(src, /const curve = \(name: string, fallback: string\) => getComputedStyle\(document\.documentElement\)\.getPropertyValue\(name\)\.trim\(\) \|\| fallback;/);
+  assert.doesNotMatch(src, /'ease-out', fill|cubic-bezier\(\.34/, 'the press keeps a curve of its own');
+  const { EASE_SETTLE, EASE_SPRING_FALLBACK, TAP_MS, RELEASE_MS } = await import('./motion-table');
+  assert.deepEqual([TAP_MS, RELEASE_MS, EASE_SETTLE, EASE_SPRING_FALLBACK], [100, 280, 'cubic-bezier(.2,.8,.2,1)', 'cubic-bezier(.34,1.56,.64,1)']);
+  const sheet = stripComments(css);
+  // 🗑 The universal 130 ms CSS press rule is gone: no raw press timing, no retired curve, no animated shade.
+  assert.doesNotMatch(sheet, /transition: scale 0\.13s|filter 0\.13s ease/, 'the universal 130 ms press rule is back');
+  // The shade is a state, not a motion: no transition on the controls the listener presses.
+  assert.doesNotMatch(sheet, /a\[href\],\s*\.sn-press,\s*input\[type='submit'\],\s*input\[type='button'\],\s*summary \{\s*transition:/, 'every control carries a press transition again');
+  // Only the guest's Event Hub keeps a CSS press, and it is timed by the table's tokens.
+  const hub = /\.sn-editorial :is\(([^)]*)\) \{\s*transition: ([^;]+);/.exec(sheet);
+  assert.ok(hub, 'the guest’s Event Hub lost its own press');
+  assert.equal(hub[2], 'scale var(--sn-m-tap) var(--sn-m-settle)', 'the Hub’s press keeps a number of its own');
+  // No Tailwind `active:scale-*` beside the listener: it is a transform, so it composes with the listener’s `scale` and
+  // the control dips twice. The guest's Event Hub (`app/[slug]`, its renderer `site-stage`, the directions card and the
+  // map card's bigger-map button it shows: the listener stands aside inside `.sn-editorial`, so there this class IS the
+  // press) and admin keep theirs until their own pass. The Hub's day-row tile (`lib/day-row-tile.ts`) is drawn only
+  // inside `.sn-editorial` too; it moved out of the directions file into a plain module (#8907 review 2).
+  const { readdirSync, statSync } = await import('node:fs');
+  const KEEP = /^(app\/\[slug\]\/|app\/admin\/|app\/_components\/site-stage\/|app\/_components\/get-directions\.tsx$|app\/_components\/map-card-chrome\.tsx$|lib\/day-row-tile\.ts$)/;
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const n of readdirSync(join(WEB, dir))) {
+      if (n === 'node_modules' || n.startsWith('.')) continue;
+      const rel = `${dir}/${n}`;
+      if (statSync(join(WEB, rel)).isDirectory()) walk(rel);
+      else if (/\.(css|tsx?)$/.test(n) && !/\.test\.tsx?$/.test(n) && !KEEP.test(rel) && /(?<![\w-])active:scale-/.test(raw(rel))) found.push(rel);
+    }
+  };
+  for (const d of ['app', 'components', 'lib']) walk(d);
+  assert.deepEqual(found, [], 'a control dips twice (a Tailwind active:scale-* beside the one press listener)');
 });

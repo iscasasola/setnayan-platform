@@ -54,7 +54,7 @@ export function Providers({
    */
   brandMarkUrl?: string | null;
   /**
-   * SSR-resolved admin loader appearance (variant / veil / cadence / pop), or
+   * SSR-resolved admin loader settings (cover strength / word speed), or
    * the shipped default. Threaded to every <SDLoader> via LoaderConfigProvider
    * with zero call-site churn. Owner 2026-07-05.
    */
@@ -77,7 +77,7 @@ export function Providers({
           {/*
             LoaderConfigProvider sits ABOVE LoaderOverlayProvider so the
             overlay's <SDLoader> (and every other consumer) reads the admin's
-            chosen variant / cadence / pop through useLoaderConfig(). Owner
+            chosen word speed through useLoaderConfig(). Owner
             2026-07-05.
           */}
           <LoaderConfigProvider config={loaderConfig}>

@@ -95,7 +95,7 @@ export function GuestSeatPreview({
           className="relative block w-full text-left"
         >
           {/* Lit: their table (the guest's own YOU pin). Not pressable here — the full screen is. */}
-          <WayfindingMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} booths={p.booths.map((b) => ({ id: b.id, label: b.vendor?.name ?? b.label, x: b.xPct, y: b.yPct }))} />
+          <WayfindingMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} room={p.room ?? undefined} booths={p.booths.map((b) => ({ id: b.id, label: b.vendor?.name ?? b.label, x: b.xPct, y: b.yPct }))} />
           <span aria-hidden className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream/90 text-ink/70 shadow-sm">
             <Maximize2 className="h-4 w-4" />
           </span>
@@ -112,7 +112,7 @@ export function GuestSeatPreview({
           <h2 id={headId} className="text-base font-semibold text-ink">
             {seatWords}
           </h2>
-          <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} booths={p.booths} />
+          <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={table.table_id} booths={p.booths} room={p.room ?? undefined} />
           {parts.walk !== 'none' ? walk : null}
         </div>
       </Sheet>

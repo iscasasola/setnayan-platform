@@ -74,7 +74,7 @@ const ARC: ReadonlyArray<Stage> = [
     chips: [
       { key: 'mood-board' },
       { key: 'animated-monogram' },
-      { key: 'pakanta' },
+      // Music Maker (pakanta) left 8 Dec 2026: retired, no longer sold (owner, Phase 8 Q40).
       { key: 'playlist' },
     ],
   },

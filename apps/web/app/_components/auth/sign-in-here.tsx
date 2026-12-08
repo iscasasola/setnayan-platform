@@ -17,39 +17,37 @@
  * reading. On a WRONG PASSWORD every one of them redirected to
  * `/login?error=…`: one typo and the page, plus anything typed into it, gone.
  *
- * ─── WHY THIS IS A HOOK, NOT A PROVIDER — AND WHY THE IMPORT IS STATIC ────
- * 🚨 THE SHARED CLIENT BUNDLE IS FULL. `main` measures 199.8 KB gzipped
- * against the 200 KB ceiling locked in `DECISION_LOG.md` 2026-05-22 — 0.2 KB
- * of headroom for the whole product. This change took two goes to fit, and
- * BOTH failures were measured rather than guessed:
+ * ─── WHY THIS IS A HOOK, NOT A PROVIDER — AND WHY THE PANEL IS LAZY ───────
+ * A context PROVIDER in the ROOT LAYOUT puts everything its client tree
+ * touches in the shared chunk, on every page, for every visitor including the
+ * ones who never sign in (measured 2026-08: +0.6 KB on a full shared bundle).
+ * So each surface calls this hook, and nothing renders until it is opened.
  *
- *   1. A context PROVIDER in the ROOT LAYOUT → 200.4 KB. Everything the root
- *      layout's client tree touches lands in the shared chunk, on every page,
- *      for every visitor including the ones who never sign in.
- *   2. Provider removed, panel behind a lazy `import()` → STILL 200.4 KB.
- *      Diffing the per-chunk breakdown against a passing run showed five of
- *      six chunks BYTE-IDENTICAL to `main`, and the whole overage in
- *      `webpack-*.js` — the runtime that carries the CHUNK MANIFEST. It grew
- *      3.2 KB → 3.8 KB gz because a NEW ASYNC CHUNK had been created. **The
- *      lazy import was itself the cost.**
- *
- * So the import is STATIC and the panel has no chunk of its own. Every
- * consumer is already somewhere that is not the shared bundle — the front-door
- * shell and the shop page's link and the marketplace save button are ROUTE
- * chunks, and the marketing nav opens it through `HomeOverlays`, which was
- * already `dynamic(ssr:false)` and already paid for. The panel's code simply
- * rides along in chunks that already exist.
- *
- * 🔑 THAT IS THE BUDGET'S OWN POLICY, not a workaround: the checker counts the
- * shared surface only, and says outright that "a single page can carry a
- * heavier per-route bundle as long as the shared surface stays inside the
- * budget". Splitting is not free — a split you do not need costs the runtime
- * that indexes it.
+ * 📦 THE PANEL IS ITS OWN CHUNK (headroom, 2026-12-08). It used to be a STATIC
+ * import, on purpose: the shared bundle then sat at 199.8 KB against a 200 KB
+ * ceiling, and the lazy `import()`'s one new chunk-manifest entry in the
+ * every-page webpack runtime (3.2 → 3.8 KB gz then) was itself the overage.
+ * That no longer binds — the shared bundle measures ~105 KB against 202.3 KB
+ * (`scripts/check-bundle-size.mjs`) — while the static import made the panel
+ * and the whole sign-in card (password field, strength meter, Turnstile, the
+ * forming mark: ~10 KB gz) ride in the MAKER's first load through the
+ * front-door shell, ~0.4 KB under its 509 KB ceiling
+ * (`scripts/check-maker-js-budget.mjs`). One NAMED chunk (`sign-in-panel`)
+ * keeps the runtime cost to one entry. Measured with the uploader's own door
+ * (`file-upload-lazy.tsx`): the Maker 508.6 → 483.7 KB, the shared bundle
+ * 105.2 → 105.3 KB. The Maker warms it while the phone is
+ * idle (`maker-tools.tsx`), and so may any screen (`LazySignInHerePanel`); until
+ * it arrives the press draws nothing, and the caller's link still reaches
+ * `/login` before hydration.
  */
 
-import { useCallback, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
 import type { OpenSignInOptions } from './sign-in-here-types';
-import { SignInHerePanel } from './sign-in-here-panel';
+
+/** The panel, its own chunk — exported so a screen can warm it while idle (`warmDynamicExports`, `maker-tools.tsx`). */
+export const LazySignInHerePanel = lazy(() =>
+  import(/* webpackChunkName: "sign-in-panel" */ './sign-in-here-panel').then((m) => ({ default: m.SignInHerePanel })),
+);
 
 export type { OpenSignInOptions };
 
@@ -82,13 +80,14 @@ export function useSignInPanel(): {
 
   /*
     Nothing renders until it is opened — no portal, no backdrop, no effect —
-    so a visitor who never presses Sign in sees and runs none of it. What they
-    no longer avoid is DOWNLOADING it, and that is the deliberate trade: the
-    code rides in a route chunk that was being fetched anyway, instead of
-    costing every page in the product a bigger chunk manifest.
+    so a visitor who never presses Sign in sees, runs and downloads none of it.
   */
   return {
     openSignIn,
-    panel: options ? <SignInHerePanel options={options} onClose={close} /> : null,
+    panel: options ? (
+      <Suspense fallback={null}>
+        <LazySignInHerePanel options={options} onClose={close} />
+      </Suspense>
+    ) : null,
   };
 }

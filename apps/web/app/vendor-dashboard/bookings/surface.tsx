@@ -22,6 +22,7 @@ import { fetchVendorPreparationItemsByEvent } from '@/lib/preparation';
 import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 import { readUnreadChatThreadIds } from '@/lib/vendor-unread-threads';
 import { rowReadsCompleted } from '@/lib/vendor-thread-stage';
+import { RateAfterBooking, type RateBookingFacts } from './_components/rate-after-booking';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
   BOOKING_LIST_LABEL,
@@ -144,6 +145,8 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
   const bookedEventIds = new Set<string>();
   const quotedEventIds = new Set<string>();
   const completedEventIds = new Set<string>();
+  // ⭐ The same rows, handed to Apple's rating ask (1.1, lib/native-review.ts). Null when the read failed: ask nothing.
+  let rateRows: RateBookingFacts[] | null = [];
   if (eventIds.length > 0) {
     const [roomEvents, quotedRes, doneRes] = await Promise.all([
       // BOOKED — the room read (pool · agreed lock · claimed Locked QR), the
@@ -167,13 +170,15 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
       // holds no supplier-side select policy, so the shop's session reads zero.
       readInChunks<{
         event_id: string;
+        public_id: string | null;
         completion_status: string | null;
         customer_confirmed_received_at: string | null;
         status: string | null;
+        completion_disputed_at: string | null;
       }>(eventIds, (part) =>
         createAdminClient()
           .from('event_vendors')
-          .select('event_id, completion_status, customer_confirmed_received_at, status')
+          .select('event_id, public_id, completion_status, customer_confirmed_received_at, status, completion_disputed_at')
           .eq('marketplace_vendor_id', profile.vendor_profile_id)
           .in('event_id', part),
       ),
@@ -200,6 +205,15 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
     for (const r of doneRes.rows) {
       if (rowReadsCompleted(r)) completedEventIds.add(r.event_id);
     }
+    rateRows = doneRes.error
+      ? null
+      : doneRes.rows.map((r) => ({
+          public_id: r.public_id,
+          completion_status: r.completion_status,
+          customer_confirmed_received_at: r.customer_confirmed_received_at,
+          status: r.status,
+          completion_disputed_at: r.completion_disputed_at,
+        }));
   }
 
   type FactRow = Omit<BookingRow, 'lastMessagePreview' | 'lastMessageAt'>;
@@ -324,6 +338,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
 
   return (
     <section className="mx-auto w-full tab:max-w-3xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+      {rateRows && rateRows.length > 0 ? <RateAfterBooking rows={rateRows} /> : null}
       <header className="space-y-3">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-terracotta/10 text-terracotta">

@@ -134,11 +134,15 @@ test('anon holds NO privilege on event_day_requests', async () => {
 });
 
 test('authenticated gets exactly SELECT/INSERT/UPDATE — never DELETE', async () => {
-  const r = await db.query<{ privilege_type: string }>(
-    `SELECT privilege_type FROM information_schema.role_table_grants
-     WHERE table_schema = 'public' AND table_name = 'event_day_requests' AND grantee = 'authenticated'`,
+  // INSERT and UPDATE are column grants since 20271382547823 (the guest's author columns are
+  // the writer's alone), so ask what the role may do on ANY column, not what the table grants.
+  const r = await db.query<{ p: string; held: boolean }>(
+    `SELECT p, CASE WHEN p IN ('SELECT', 'INSERT', 'UPDATE')
+                    THEN has_any_column_privilege('authenticated', 'public.event_day_requests', p)
+                    ELSE has_table_privilege('authenticated', 'public.event_day_requests', p) END AS held
+       FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) AS p`,
   );
-  const got = r.rows.map((x) => x.privilege_type).sort();
+  const got = r.rows.filter((x) => x.held).map((x) => x.p).sort();
   assert.deepEqual(got, ['INSERT', 'SELECT', 'UPDATE'],
     'a shared coordination record is resolved, never quietly erased');
 });
@@ -339,11 +343,11 @@ test('an empty or oversized body is refused by the CHECK', async () => {
   );
 });
 
-test('all four lanes exist in the enum, in order', async () => {
+test('every lane exists in the enum, in order — the guest lane last (Message the coordinator, 8 Dec 2026)', async () => {
   const r = await db.query<{ v: string }>(
     `SELECT unnest(enum_range(NULL::public.day_request_origin))::text AS v`,
   );
-  assert.deepEqual(r.rows.map((x) => x.v), ['couple', 'vendor', 'host', 'coordinator']);
+  assert.deepEqual(r.rows.map((x) => x.v), ['couple', 'vendor', 'host', 'coordinator', 'guest']);
 });
 
 // ─── 6. The gate, proven by neutralising it ────────────────────────────────

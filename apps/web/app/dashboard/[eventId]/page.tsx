@@ -28,7 +28,7 @@ import { hasLiveSessionCookie } from '@/lib/session-cookie.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
-import { supplierUpdatesForCouple, updateTimeLabel, type DayRequestRow } from '@/lib/day-requests';
+import { GUEST_MESSAGES_SHOWN, supplierUpdatesForCouple, updateTimeLabel, type DayRequestRow } from '@/lib/day-requests';
 import type { SupplierUpdateCardLine } from './_components/day-of-mode/supplier-updates-card';
 import { sweepLapsedSubscriptions } from '@/lib/subscriptions';
 import { sweepExpiredConcierge } from '@/lib/concierge';
@@ -325,6 +325,7 @@ export default async function EventHomePage({
     let dayOfLiveWallActive = false;
     let dayOfBroadcast: BroadcastCardData | undefined;
     let dayOfSupplierUpdates: SupplierUpdateCardLine[] | null | undefined;
+    let dayOfGuestMessages: DayRequestRow[] | null | undefined;
     if (dayOfActive) {
       // The schedule is read ONCE and shared: the grid shows it, and the P3
       // call-time count below derives from it, so that count waits on this
@@ -422,7 +423,28 @@ export default async function EventHomePage({
         return supplierUpdatesForCouple((rowsRes.data ?? []) as DayRequestRow[], names).map((l) => ({ ...l, time: updateTimeLabel(l.at, tz) }));
       })().catch(() => null);
 
-      const [blocksRes, tablesRes, sameDayRes, liveWallRes, broadcastRes, supplierUpdatesRes] = await Promise.all([
+      // 💬 "Messages from guests" (owner, 9 Dec 2026: "Hosts get the list") — what guests sent with Message the
+      // coordinator on the Event Hub: the guest lane, the same rows and the same Seen · Done as the coordinator's inbox.
+      // Through the caller's OWN session: RLS admits the hosts and a coordinator who holds a seat
+      // (current_couple_or_coordinator_event_ids, the restrictive event_day_requests_guest_lane_read) and no one else on
+      // the event. Dark control → no card (undefined); a refused read → null, so the card says it could not load.
+      const guestMessagesRead = (async (): Promise<DayRequestRow[] | null | undefined> => {
+        if (!(await isDataPrivacyControlActive('coordinator_requests_inbox'))) return undefined;
+        const { data, error } = await supabase
+          .from('event_day_requests')
+          .select('request_id, origin, kind, status, body, preset_key, author_user_id, author_vendor_profile_id, author_guest_id, author_guest_name, created_at')
+          .eq('event_id', eventId)
+          .eq('origin', 'guest')
+          .order('created_at', { ascending: false })
+          .limit(GUEST_MESSAGES_SHOWN);
+        if (error) {
+          logQueryError('dashboard/day-of.guest-messages', error);
+          return null;
+        }
+        return (data ?? []) as DayRequestRow[];
+      })().catch(() => null);
+
+      const [blocksRes, tablesRes, sameDayRes, liveWallRes, broadcastRes, supplierUpdatesRes, guestMessagesRes] = await Promise.all([
         blocksRead,
         // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
         measuredOr(fetchTables(supabase, eventId).then(async (t) => withDisplayNames(t, await readShownTableNames(supabase, eventId))), [] as EventTableRow[], (e) =>
@@ -448,8 +470,10 @@ export default async function EventHomePage({
         liveWallRead,
         broadcastCardRead,
         supplierUpdatesRead,
+        guestMessagesRead,
       ]);
       dayOfSupplierUpdates = supplierUpdatesRes;
+      dayOfGuestMessages = guestMessagesRes;
       dayOfBlocks = blocksRes;
       dayOfSameDayVendors = sameDayRes;
       const tables = tablesRes.value;
@@ -474,6 +498,7 @@ export default async function EventHomePage({
       dayOfLiveWallActive,
       dayOfBroadcast,
       dayOfSupplierUpdates,
+      dayOfGuestMessages,
     };
   })();
 
@@ -525,6 +550,7 @@ export default async function EventHomePage({
       dayOfLiveWallActive,
       dayOfBroadcast,
       dayOfSupplierUpdates,
+      dayOfGuestMessages,
     },
     eventPlanHeld,
   ] = await Promise.all([
@@ -927,6 +953,7 @@ export default async function EventHomePage({
               liveWallActive={dayOfLiveWallActive && !storeShell}
               broadcast={dayOfBroadcast}
               supplierUpdates={dayOfSupplierUpdates}
+              guestMessages={dayOfGuestMessages}
               papic={
                 <DayPapicRow
                   eventId={eventId}

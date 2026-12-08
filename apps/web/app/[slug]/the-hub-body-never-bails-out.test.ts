@@ -14,7 +14,7 @@
  * This renders the REAL pieces — `SiteMenuBar`, `HubShell`, `HubSavedMark`, `CopySeal` — through React's real server
  * renderer INSIDE Next's own static-render store (`prerender-legacy`, what an ISR page renders in), so Next's real
  * `useSearchParams` bails out exactly as it does on the cached hub. A probe that reads the address bare proves the
- * bailout is reproduced; the hub's pieces must leave the body (and the seal) in the HTML. Then a guard: every file the
+ * bailout is reproduced; with the hub's pieces the body (and the seal) must stay in the HTML. Then a guard: every file the
  * hub's routes import that reads the address reads it only inside its own `<Suspense>`.
  */
 import test from 'node:test';
@@ -53,7 +53,7 @@ test('the harness reproduces Next: a bare address read empties the body into the
   assert.ok(html.includes('id="skeleton"') && !html.includes('id="hub-body"'), `the static render did not bail out — this test proves nothing:\n${html}`);
 });
 
-test('B3 · on the cached hub the body, the guest bar and the offline seal are all in the HTML', async () => {
+test('B3 · on the cached hub the body and the offline seal are in the HTML; only the bar waits for the browser', async () => {
   const { SiteMenuBar } = await import('./_components/site-menu-bar');
   const { HubShell } = await import('./_components/hub/hub-shell');
   const { HubSavedMark } = await import('@/app/_components/offline-ready/hub-saved-mark');
@@ -80,8 +80,8 @@ test('B3 · on the cached hub the body, the guest bar and the offline seal are a
   const { copyViewerIn } = await import('@/lib/offline-copies');
   assert.equal(copyViewerIn(html), VIEWER, 'the HTML the worker saves carries no seal — the save would answer unsealed');
   assert.match(html, /data-sn-copy-seal=""[^>]*data-sn-copy-viewer="/, 'the server-drawn seal (CopySeal) is missing');
-  assert.match(html, /<nav\b/, 'the guest bar is not in the HTML');
-  assert.ok(html.includes('href="?tab=me"'), 'the bar drew without its tabs');
+  // On the static render the bar waits for the browser (its own boundary, drawn on hydration) — the body does not.
+  assert.doesNotMatch(html.split('id="hub-body"')[0]!, /BAILOUT|<!--\$!-->/, 'the body\'s own boundary bailed out');
 });
 
 // ── The guard: who reads the address, in everything the hub's routes import ──────────────────────────────────────

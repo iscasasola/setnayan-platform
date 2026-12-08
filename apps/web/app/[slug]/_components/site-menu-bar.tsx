@@ -128,12 +128,14 @@ type SiteMenuBarProps = { slots: readonly NavSlot[]; onePage?: boolean };
  * (`app/[slug]/cached/[key]`) is rendered statically, where `useSearchParams()` throws Next's
  * BAILOUT_TO_CLIENT_SIDE_RENDERING up to the nearest Suspense. With none here, that was the page body's own boundary:
  * every cached hub that draws this bar sent only its loading skeleton, and the guest's whole page (the offline seal
- * with it) was drawn in the browser. Now only the bar waits for the address: the server draws it with no address read
- * (the default tab lit) and the browser corrects the lit tab when it hydrates. 🛡 the-hub-body-never-bails-out.test.ts
+ * with it) was drawn in the browser. Now only the bar waits for the address. On the cached hub the bar is drawn when
+ * the page hydrates; on the live render it is in the HTML as before. The fallback is nothing, not a second bar: React
+ * may stream a finished boundary out of line, and a drawn fallback would then put every tab in the HTML twice.
+ * 🛡 the-hub-body-never-bails-out.test.ts
  */
 export function SiteMenuBar(props: SiteMenuBarProps) {
   return (
-    <Suspense fallback={<SiteMenuBarAt {...props} tabParam={null} />}>
+    <Suspense fallback={null}>
       <SiteMenuBarFromAddress {...props} />
     </Suspense>
   );

@@ -14,7 +14,7 @@ import { AnonGateProvider } from '@/app/_components/anon-gate/anon-gate-context'
 import { dispatchPendingInquiries } from '@/lib/pending-inquiries';
 import { fetchUserRoleSummary } from '@/lib/roles';
 import { needsTermsAgreement } from '@/lib/terms-agreement';
-import { TermsReacceptSheet } from '@/app/_components/terms-reaccept/terms-reaccept-sheet';
+import { TermsReacceptSheetLazy } from '@/app/_components/terms-reaccept/terms-reaccept-sheet-lazy';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
 // ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
 import '@/app/_components/memories/photo-select.css';
@@ -218,7 +218,7 @@ export default async function DashboardLayout({
       <AnonGateProvider isAnonymous={!!user.is_anonymous}>{children}</AnonGateProvider>
       {/* 🔁 One-time Terms re-ask for an account whose agreement is not to the Terms in force
           (lib/terms-agreement.ts `needsTermsAgreement`) — a sheet over the page, never a redirect. */}
-      {termsAsk ? <TermsReacceptSheet neverAgreed={!profile?.terms_version} /> : null}
+      {termsAsk ? <TermsReacceptSheetLazy neverAgreed={!profile?.terms_version} /> : null}
       {!termsAsk && !(profile?.tour_seen_keys ?? []).includes('couple_welcome_v1') ? (
         <GuidedTour tourKey="couple_welcome_v1" completeAction={completeTour} />
       ) : null}

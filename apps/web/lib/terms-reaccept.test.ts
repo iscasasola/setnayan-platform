@@ -112,7 +112,7 @@ test('each layout reads the version, asks the predicate, and mounts the sheet ov
     }
     assert.match(src, /const termsAsk = needsTermsAgreement\(profile, \{ isAnonymous: !!user\.is_anonymous \}\);/, m);
     // The couple's layout hands the never-agreed words to a brand-new account (guided first login, 7 Dec 2026).
-    assert.match(src, /\{termsAsk \? <TermsReacceptSheet(?: neverAgreed=\{!profile\?\.terms_version\})? \/> : null\}/, `${m} must mount the sheet only when asked`);
+    assert.match(src, /\{termsAsk \? <TermsReacceptSheet(?:Lazy)?(?: neverAgreed=\{!profile\?\.terms_version\})? \/> : null\}/, `${m} must mount the sheet only when asked`);
     assert.doesNotMatch(src, /redirect\([^)]*terms/i, `${m}: a redirect can loop`);
   }
 });

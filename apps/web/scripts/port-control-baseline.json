@@ -719,6 +719,7 @@
         "_components/tag-list-download.tsx",
         "_components/template-rows.tsx",
         "_components/terms-reaccept/actions.ts",
+        "_components/terms-reaccept/terms-reaccept-sheet-lazy.tsx",
         "_components/terms-reaccept/terms-reaccept-sheet.tsx",
         "_components/theme-bootstrap-script.ts",
         "_components/theme-provider.tsx",
@@ -1430,6 +1431,7 @@
         "LazyCard",
         "LazyDateSheet",
         "LazyInlineNotice",
+        "LazySheet",
         "LeakRuleWords",
         "LeaveChatDialog",
         "LeaveNoteField",
@@ -2066,7 +2068,7 @@
         "QuietScheduleRefresh",
         "SecureAccountBanner",
         "Spotlight",
-        "TermsReacceptSheet",
+        "TermsReacceptSheetLazy",
         "Unihome",
         "UnihomeHome"
       ]

@@ -20,6 +20,7 @@ The walk of the Event Hub (PR #8891, row 21 of "The Day") found three gaps in th
   - Photo files are never put in the saved copy. With no signal, or on the saved copy, the Gallery's hub mark adds "Photos need a signal." (`PHOTOS_NEED_A_SIGNAL`).
   - `/venue` is kept in its bare form, so no sign-in token is kept in a saved address. With no signal, `/venue?t=…` opens that copy (`offlineReducedKey`).
   - `/venue` now draws `RoomSavedMark`, like every kept room.
+  - `lib/needs-internet.ts` no longer greys the doors to the Gallery and `/venue` with no signal, because both are kept now. The avatar maker stays greyed.
 - **The seat picture.** The 2D seat map is drawn into the `/find-seat` and `/seat` pages, so it was already kept with them. The 3D seat view is an on-demand read (`/api/venue-scene`) and is not kept. Offline, it shows the page's own "couldn't load" state.
 - **The words did not change.** "Saved for offline · updated <time>", "No signal · showing the copy from <time>" and "Couldn't save for offline · try Update now" are the shipped ones. "Photos need a signal." is new: it was named in the brief but was not in the code.
 - **Tests:**

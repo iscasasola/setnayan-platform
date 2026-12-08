@@ -44,6 +44,9 @@ import { inviteReplyPath } from '@/lib/invite-arrival';
  */
 export const PASS_ANCHOR = 'site-pass';
 
+/** 🎫 The day's one button when the guest has a pass (owner 2026-12-07, drawing C2). */
+export const DAY_OF_PASS_LABEL = 'Show my QR';
+
 /**
  * The reply SHEET's anchor (`RSVP_SHEET_ANCHORS` in rsvp-sheet-state.ts pins that it opens).
  *
@@ -113,7 +116,7 @@ export function actionOpensReply(action: ArrivalAction | null): boolean {
  * True only when the page's one action is the ASK (a reply still owed, before
  * the day) AND the reply sheet is on the page to open (`replyOpen` =
  * `plan.rsvpShouldRender`), so the button can never point at nothing. On the
- * day the action is "Show your ticket", so an unreplied guest who turns up
+ * day the action is "Show my QR", so an unreplied guest who turns up
  * keeps their ticket at the door. A plus-one keeps theirs too: their bringer
  * holds the seat, exactly as the landing shows it full (`landingTicketOf`).
  */
@@ -153,7 +156,9 @@ function arrivalActionOf(input: ArrivalActionInput): ArrivalAction | null {
   if (isToday && rsvp !== 'declined') {
     return input.hasPass
       ? {
-          label: 'Show your ticket',
+          // 🎫 "Show my QR" (owner 2026-12-07, the approved day-of drawing C2): the
+          // button on Live's ticket strip — the guest's own words, the code they show.
+          label: DAY_OF_PASS_LABEL,
           href: `/${input.slug}#${PASS_ANCHOR}`,
           // ✂ No explainer under it (owner 2026-10-03, "too much going on";
           // BUILD_PROMPTS rule 13: no small grey explainer captions).

@@ -93,6 +93,18 @@ import { formatCount } from '@/lib/format-number';
  * multiplier, and means something else entirely. `ceiling` is the word that
  * distinguishes a limit on spending from a term that sizes the pot.
  */
+/**
+ * 🗣 THE PUBLIC LINE FOR THESE CONTROLS — /help, the AI answers and llms.txt all print this one string.
+ *
+ * Google's AI Overview (2026-12-08) told hosts "one or two guests can burn through hundreds of credits in minutes",
+ * because every public answer said only "one pot for the whole event". The controls exist and are live: the
+ * "Credits per guest" switch in Papic's camera settings (guest-allotments-choice.tsx) and "Stop … shooting · this
+ * event only" in Memories (memories-photo-viewer.tsx). It says "can use up to", never "gets": the share is a LIMIT, not
+ * a reservation (see `Split` below), and the switch is OFF until the host turns it on (`papic_guest_spend_ceiling`).
+ */
+export const PAPIC_CREDIT_CONTROL_LINE =
+  'You decide how the credits are shared. Turn on Credits per guest and each guest can use up to an equal share, or give someone their own number. You can also stop one guest shooting.';
+
 export const ALLOTMENT_STORAGE = {
   /** `events` — is a per-guest ceiling in force at all? */
   enabled: 'papic_guest_spend_ceiling_on',

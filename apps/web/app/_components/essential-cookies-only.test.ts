@@ -18,6 +18,13 @@
  *
  * A tracker that comes back has to come back through one of those doors, and each door is a red here — the only
  * honest way to green it is a new DECISION_LOG row and an edit to this file. Sabotage runs are in the PR body.
+ *
+ * 🎯 NARROWED, NOT UNDONE — owner 5 Dec 2026 (DECISION_LOG "Meta learns which ads bring sign-ups — server-side only"):
+ *   (3) our SERVER may tell Meta that an account was made, an event started or a shop opened, by a person who arrived
+ *       from a Meta ad, on the web. Nothing runs in the browser, so halves (1) and (2) stand unchanged. Held below:
+ *       (3a) no Meta pixel in any form — no `fbq(`, no `facebook.com/tr` beacon (its script host is already in (1b));
+ *       (3b) ONE sender, server-only, and every send passes the gate in `lib/meta-conversions.ts`;
+ *       (3c) the sender is called from exactly the doors of those three moments, never from a client module.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -115,4 +122,42 @@ test('(2b) nothing writes a consent choice, opens a consent manager, or names it
     if (/data-cookie-consent/.test(src)) hits.push(`${f}: the banner's mark`);
   }
   assert.deepEqual(hits, [], 'a cookie-consent mechanism is back — with essential cookies only there is nothing to ask');
+});
+
+test('(3a) no Meta pixel in any form: no fbq( call and no facebook.com/tr beacon in shipped code', () => {
+  const hits: string[] = [];
+  for (const f of FILES) {
+    const src = code(f);
+    if (/\bfbq\s*\(/.test(src)) hits.push(`${f}: fbq(`);
+    if (/facebook\.com\/tr\b/i.test(src)) hits.push(`${f}: the pixel beacon`);
+  }
+  assert.deepEqual(hits, [], 'a Meta pixel is in shipped code — Meta is told server-side only (DECISION_LOG 2026-12-05)');
+});
+
+test('(3b) ONE Meta sender, server-only, and every send passes the gate', () => {
+  const SENDER = 'lib/meta-conversions.server.ts';
+  const sender = code(SENDER);
+  assert.match(sender, /^import 'server-only';/m, 'the Meta sender lost its server-only guard');
+  assert.match(sender, /if \(!shouldReportToMeta\(/, 'the Meta sender no longer asks the gate before sending');
+  assert.match(sender, /META_GRAPH_BASE\}\/\$\{datasetId\}\/events/, 'anti-vacuity: the sender\'s POST was not found');
+  // Nobody else posts conversion events to the Graph API.
+  const others = FILES.filter((f) => f !== SENDER && /\/events[`'"]/.test(code(f)) && /graph\.facebook\.com|META_GRAPH_BASE/.test(code(f)));
+  assert.deepEqual(others, [], 'a second Meta conversions sender appeared');
+});
+
+test('(3c) the sender is called from exactly the three moments\' doors, never from a client module', () => {
+  const DOORS = new Set([
+    'app/signup/actions.ts', // account made — email, anon convert
+    'app/auth/callback/route.ts', // account made — Google / Apple, brand-new only
+    'app/onboarding/_shared/commit-event.ts', // event started
+    'app/onboarding/wedding/actions.ts', // event started
+    'app/dashboard/(account)/create-event/actions.ts', // event started — create and plan-next-year
+    'app/dashboard/[eventId]/story/whats-next-actions.ts', // event started — the next event
+    'app/open-shop/actions.ts', // shop opened
+  ]);
+  const importers = FILES.filter((f) => moduleSpecifiers(code(f)).includes('@/lib/meta-conversions.server'));
+  assert.deepEqual([...importers].sort(), [...DOORS].sort(), 'the Meta sender is called from a door outside the three moments');
+  for (const f of importers) assert.doesNotMatch(readFileSync(join(WEB, f), 'utf8'), /^['"]use client['"]/m, `${f} is a client module`);
+  const moments = importers.flatMap((f) => [...code(f).matchAll(/reportToMeta\('([a-z_]+)'/g)].map((m) => m[1]));
+  assert.deepEqual([...new Set(moments)].sort(), ['account_made', 'event_started', 'shop_opened'], 'a fourth moment is reported to Meta');
 });

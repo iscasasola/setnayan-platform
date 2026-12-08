@@ -2,14 +2,20 @@
  * A SHOT RECORDS WHEN IT LANDS — app 1.1, PR 2 (PLAN § 2, § 9.1b).
  *
  * The phone stages a phase (`op: 'stage'`), hands the bytes to the OS, and the shot is recorded when the file is in
- * R2 — by a one-time cookie-less ping (`POST /api/papic/landed`) or by the sweep's job 0. Four promises hold it:
+ * R2 — by a one-time cookie-less ping (`POST /api/papic/landed`) or by the sweep's job 0. These promises hold it:
  *
- *   1. INERT — a stage without `SetnayanBackgroundSend/1` in the user-agent never stages, so it never records. No
- *      shipped build announces it (apps/mobile/capacitor.config.ts).
+ *   1. NO TOKEN, NO STAGE — a stage without `SetnayanBackgroundSend/1` in the user-agent never stages, so it never
+ *      records, and no shipped build announces it. ⚠ The user-agent is the client's to set: it keeps today's apps on
+ *      the old path, it is NOT a security gate. Promises 5–8 are what hold a stage anyone can make.
  *   2. A TOKEN WORKS ONCE — the claim is an atomic compare-and-set on `token_used_at IS NULL`; a second ping answers
  *      `spent` and records nothing.
  *   3. THE WEB LANE IS UNCHANGED — the web's 5-minute PUT, its sign/record/attach ops, and the client lanes.
  *   4. THE RECORD FUNCTION IS SHARED, NEVER COPIED — today's routes and the landed path call ONE function per lane.
+ *   5. ONE CLAIM — the phone's own `record`, the ping and the sweep take the same lease, so one shot is never recorded
+ *      (and a seat never charged) twice.
+ *   6. THE PASS IS ASKED AGAIN — a guest pass rotated or removed after the stage records nothing.
+ *   7. A PHASE ALREADY RECORDED IS MARKED, NEVER A BLOCK — asked before R2, so the phases behind it still land.
+ *   8. THE SWEEP ROTATES — rows that never land go to the back, not the front.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,9 +26,19 @@ import { stripComments } from '@/lib/strip-comments';
 import {
   APP_BACKGROUND_PUT_TTL_SECONDS,
   BACKGROUND_SEND_UA_MARKER,
+  LAND_PASS_FIELD,
   decideLanding,
   hasBackgroundSend,
+  landOnePhase,
+  landedOpBody,
+  landedPassStillCurrent,
+  passTokenDigest,
   readLandToken,
+  recordOnce,
+  stagePayload,
+  type HeldClaim,
+  type LandOutcome,
+  type StagedClaim,
 } from '@/lib/papic-upload/background-send';
 import { CAPTURE_PUT_TTL_SECONDS } from '@/lib/papic-upload/tiers';
 
@@ -41,6 +57,7 @@ const LANES = {
 } as const;
 const LANDED = 'lib/papic-upload/landed.server.ts';
 const STAGE = 'lib/papic-upload/stage.server.ts';
+const CLAIM = 'lib/papic-upload/staged-claim.server.ts';
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -64,7 +81,7 @@ function blockEnd(src: string, open: number): number {
   return -1;
 }
 
-// ── 1 · INERT: no token, no stage ────────────────────────────────────────────────────────────────────────────────
+// ── 1 · NO TOKEN, NO STAGE (not a security gate) ────────────────────────────────────────────────────────────────────────────────
 
 test('1 · no shipped build announces background send', () => {
   const cap = readFileSync(join(WEB, '..', 'mobile', 'capacitor.config.ts'), 'utf8');
@@ -101,9 +118,9 @@ test('1 · a lane never knows `stage`: without the token it is an unknown op, as
   }
 });
 
-test('1 · only stage.server.ts writes a new pending row; only it and landed.server.ts touch the table', () => {
+test('1 · only stage.server.ts writes a new pending row; only it, the claim and landed.server.ts touch the table', () => {
   const touch = filesMatching(/from\('papic_pending_records'\)/).sort();
-  assert.deepEqual(touch, [LANDED, STAGE].sort());
+  assert.deepEqual(touch, [CLAIM, LANDED, STAGE].sort());
   const writers = SOURCES.filter((f) =>
     /from\('papic_pending_records'\)\s*\.(insert|upsert)\(/.test(read(f)),
   );
@@ -261,4 +278,253 @@ test('4 · the cookie-less seat claimer is set only by the landed path', () => {
   assert.match(actions, /await seatClaimer\(\)/, 'recordSeatCapture reads its claimer through seatClaimer()');
   const landed = read(LANDED);
   assert.match(landed, /runAsLandedSeatClaimer\([^,]+,\s*\(\)\s*=>\s*runSeatCaptureOp\(/);
+});
+
+// ── 5 · ONE CLAIM: the phone, the ping and the sweep never record one shot twice ────────────────────────────────────
+
+/**
+ * An in-memory twin of one staged phase and the seat lane's record: `tried_at` / `recorded_at` behave as in
+ * claimStagedPhase / settleStagedClaim (a compare-and-set lease), and the lane's record is a check-then-insert with a
+ * pause in between — exactly the window `papic_record_seat_capture` leaves (no dedupe, no unique on the key).
+ */
+function seatShot() {
+  const row = { triedAt: null as number | null, recordedAt: null as number | null };
+  const photos: string[] = [];
+  let clock = 0;
+  const tick = () => new Promise<void>((r) => setImmediate(r));
+  const claim = async (): Promise<StagedClaim> => {
+    await tick();
+    if (row.recordedAt !== null) return { kind: 'recorded' };
+    if (row.triedAt === null) {
+      row.triedAt = ++clock;
+      return { kind: 'held', pendingId: 1, leasedAt: String(row.triedAt) };
+    }
+    return { kind: 'busy' };
+  };
+  const settle = async (held: HeldClaim, recorded: boolean) => {
+    await tick();
+    if (recorded) row.recordedAt = ++clock;
+    else if (String(row.triedAt) === held.leasedAt) row.triedAt = null;
+    return true;
+  };
+  /** The seat lane's record: "is there a photo?" … then insert (and charge). */
+  const laneRecord = async (): Promise<LandOutcome> => {
+    const already = photos.length > 0;
+    await tick();
+    await tick();
+    if (!already) photos.push('charged');
+    return 'recorded';
+  };
+  return { row, photos, claim, settle, laneRecord };
+}
+
+test('5 · without a claim, a check-then-insert recorder races itself (the defect this closes)', async () => {
+  const shot = seatShot();
+  await Promise.all([shot.laneRecord(), shot.laneRecord()]);
+  assert.equal(shot.photos.length, 2, 'the twin no longer reproduces the race — the tests below would prove nothing');
+});
+
+test('5 · the phone’s record and the landed ping, at the same moment, record a seat shot ONCE', async () => {
+  for (let order = 0; order < 2; order++) {
+    const shot = seatShot();
+    const phone = () =>
+      recordOnce<string>({
+        claim: shot.claim,
+        run: async () => ((await shot.laneRecord()) === 'recorded' ? 'ok' : 'no'),
+        recorded: async (a) => a === 'ok',
+        settle: shot.settle,
+        busy: () => 'record_busy',
+        unavailable: () => 'lookup_failed',
+      });
+    const ping = () =>
+      landOnePhase({
+        claim: shot.claim,
+        onRow: async () => shot.photos.length > 0,
+        piecesLanded: async () => true,
+        record: shot.laneRecord,
+        settle: shot.settle,
+      });
+    const answers = order === 0 ? await Promise.all([phone(), ping()]) : (await Promise.all([ping(), phone()])).reverse();
+    assert.equal(shot.photos.length, 1, `charged ${shot.photos.length} times (order ${order}): ${answers.join(', ')}`);
+    assert.notEqual(shot.row.recordedAt, null, 'the phase is marked recorded');
+  }
+});
+
+test('5 · a phone that finds the claim taken hears busy and runs nothing; its retry hears the lane', async () => {
+  const shot = seatShot();
+  const first = await shot.claim();
+  assert.equal(first.kind, 'held');
+  let ran = 0;
+  const answer = await recordOnce<string>({
+    claim: shot.claim,
+    run: async () => {
+      ran++;
+      return 'ok';
+    },
+    recorded: async () => true,
+    settle: shot.settle,
+    busy: () => 'record_busy',
+    unavailable: () => 'lookup_failed',
+  });
+  assert.equal(answer, 'record_busy');
+  assert.equal(ran, 0);
+});
+
+test('5 · every lane’s record takes the staged claim; only the landed path and the lane itself skip it', () => {
+  for (const { file, fn } of Object.values(LANES)) {
+    const src = read(file);
+    const gate = /if \(body\.op === 'record' && !opts\.stagedClaimHeld\) \{/.exec(src);
+    assert.ok(gate, `${file}: a record must take the staged claim unless the caller holds it`);
+    const inner = src.slice(gate.index, blockEnd(src, gate.index + gate[0].length - 1));
+    assert.match(inner, /return recordUnderStagedClaim\(/, `${file}: the record must run under recordUnderStagedClaim`);
+    assert.match(inner, new RegExp(`${fn}\\([\\s\\S]*stagedClaimHeld: true`), `${file}: under the claim it calls itself`);
+    const body = src.slice(src.indexOf(`export async function ${fn}(`));
+    assert.ok(body.indexOf(gate[0]) > -1, `${file}: the claim must be inside ${fn}`);
+  }
+  const holders = filesMatching(/stagedClaimHeld: true/).sort();
+  assert.deepEqual(holders, [LANDED, ...Object.values(LANES).map((l) => l.file)].sort());
+  const landed = read(LANDED);
+  for (const fn of ['runGuestCaptureOp', 'runVendorCaptureOp', 'runSeatCaptureOp']) {
+    assert.match(landed, new RegExp(`${fn}\\([\\s\\S]{0,200}?stagedClaimHeld: true`), `landed must call ${fn} as the claim holder`);
+  }
+  assert.match(landed, /landOnePhase\(\{\s*claim: \(\) => claimStagedPhase\(admin, \{ pendingId: row\.pending_id \}\)/);
+});
+
+test('5 · only the claim module moves the lease or marks a phase recorded', () => {
+  const leasers = filesMatching(/\.update\(\{\s*(tried_at|recorded_at):/).sort();
+  assert.deepEqual(leasers, [CLAIM]);
+  const claim = read(CLAIM);
+  assert.match(claim, /\.update\(\{ tried_at: leasedAt \}\)[\s\S]{0,120}\.is\('recorded_at', null\)[\s\S]{0,40}\.or\(`tried_at\.is\.null,tried_at\.lt\./);
+});
+
+// ── 6 · A GUEST'S PASS IS ASKED AGAIN WHEN THE SHOT LANDS ────────────────────────────────────────────────────────
+
+test('6 · a rotated or removed pass records nothing; an unread one waits; the same one records', () => {
+  const staged = passTokenDigest('qr-at-stage');
+  assert.equal(landedPassStillCurrent(staged, { dbToken: 'qr-at-stage' }), true);
+  assert.equal(landedPassStillCurrent(staged, { dbToken: 'qr-rotated' }), false, 'a rotated QR token still recorded');
+  assert.equal(landedPassStillCurrent(staged, { dbToken: null }), false, 'a removed guest still recorded');
+  assert.equal(landedPassStillCurrent(undefined, { dbToken: 'qr-at-stage' }), false, 'a stage with no digest recorded');
+  assert.equal(landedPassStillCurrent('qr-at-stage', { dbToken: 'qr-at-stage' }), false, 'a raw token passed as a digest');
+  assert.equal(landedPassStillCurrent(passTokenDigest(''), { dbToken: '' }), false, 'an empty token matched an empty one');
+  assert.equal(landedPassStillCurrent(staged, 'failed'), 'unavailable', 'an unread lookup must wait, never pass');
+});
+
+test('6 · the phone can never write the digest, and the lane is never handed it', () => {
+  const forged = { op: 'stage', phase: 'record', [LAND_PASS_FIELD]: passTokenDigest('mine'), owner_tag: 't' };
+  assert.equal(LAND_PASS_FIELD in stagePayload(forged), false, 'stagePayload kept a phone-sent digest');
+  const body = landedOpBody({ owner_tag: 't', [LAND_PASS_FIELD]: passTokenDigest('x') }, 'record', []);
+  assert.equal(LAND_PASS_FIELD in body, false, 'the lane was handed the digest');
+});
+
+test('6 · the guest route hands its pass to the stage; the stage keeps its digest; the landing asks it again', () => {
+  assert.match(read(ROUTES.guest), /guestPassToken: session\.qr_token,/);
+  const stage = read(STAGE);
+  assert.match(stage, /if \(lane === 'guest' && !input\.guestPassToken\) return json\(\{ error: 'no_session' \}, 401\);/);
+  assert.match(stage, /payload\[LAND_PASS_FIELD\] = passTokenDigest\(input\.guestPassToken!\)/);
+  const landed = read(LANDED);
+  const guest = landed.slice(landed.indexOf('async function recordGuestPhase('), landed.indexOf('async function recordVendorPhase('));
+  assert.match(guest, /\.select\('guest_id, qr_token'\)/);
+  assert.match(guest, /landedPassStillCurrent\(\s*row\.payload\[LAND_PASS_FIELD\]/);
+  assert.match(guest, /if \(!pass\) return 'refused';/);
+  assert.ok(guest.indexOf('landedPassStillCurrent(') < guest.indexOf('runGuestCaptureOp('), 'the pass is asked before the lane');
+});
+
+// ── 7 · A PHASE ALREADY RECORDED IS MARKED, NEVER A BLOCK ────────────────────────────────────────────────────────
+
+function phaseDeps(over: Partial<Parameters<typeof landOnePhase>[0]> = {}) {
+  const calls: string[] = [];
+  const deps: Parameters<typeof landOnePhase>[0] = {
+    claim: async () => ({ kind: 'held', pendingId: 7, leasedAt: 't0' }),
+    onRow: async () => {
+      calls.push('onRow');
+      return false;
+    },
+    piecesLanded: async () => {
+      calls.push('piecesLanded');
+      return true;
+    },
+    record: async () => {
+      calls.push('record');
+      return 'recorded';
+    },
+    settle: async (_h, recorded) => {
+      calls.push(recorded ? 'mark' : 'release');
+      return true;
+    },
+    ...over,
+  };
+  return { deps, calls };
+}
+
+test('7 · a phase the phone recorded (staging copy gone) is marked recorded before R2 is asked', async () => {
+  const { deps, calls } = phaseDeps({
+    onRow: async () => {
+      calls.push('onRow');
+      return true;
+    },
+    piecesLanded: async () => {
+      calls.push('piecesLanded');
+      return false; // the lane's record removed the staging copy
+    },
+  });
+  assert.equal(await landOnePhase(deps), 'recorded');
+  assert.deepEqual(calls, ['onRow', 'mark']);
+});
+
+test('7 · a failed mark waits, and the next try marks it from the row', async () => {
+  let markWorks = false;
+  let onRow = false;
+  const { deps } = phaseDeps({
+    onRow: async () => onRow,
+    record: async () => {
+      onRow = true; // the lane put it on the row
+      return 'recorded';
+    },
+    settle: async (_h, recorded) => (recorded ? markWorks : true),
+  });
+  assert.equal(await landOnePhase(deps), 'wait', 'an unmarked phase must not answer recorded');
+  markWorks = true;
+  // The next try, with the staging copy gone (the lane's record removed it).
+  const again = await landOnePhase({ ...deps, piecesLanded: async () => false });
+  assert.equal(again, 'recorded', 'the next try must find it on the row, even with the staging copy gone');
+});
+
+test('7 · not landed yet gives the lease back; a refusal is the caller’s to hand back; a lease held elsewhere waits', async () => {
+  const notYet = phaseDeps({
+    piecesLanded: async () => {
+      notYet.calls.push('piecesLanded');
+      return false;
+    },
+  });
+  assert.equal(await landOnePhase(notYet.deps), 'wait');
+  assert.deepEqual(notYet.calls, ['onRow', 'piecesLanded', 'release']);
+  const no = phaseDeps({ record: async () => 'refused' });
+  assert.equal(await landOnePhase(no.deps), 'refused');
+  const busy = phaseDeps({ claim: async () => ({ kind: 'busy' }) });
+  assert.equal(await landOnePhase(busy.deps), 'wait');
+  assert.deepEqual(busy.calls, []);
+  const done = phaseDeps({ claim: async () => ({ kind: 'recorded' }) });
+  assert.equal(await landOnePhase(done.deps), 'recorded');
+  assert.deepEqual(done.calls, []);
+});
+
+test('7 · landShot asks the lane’s row before R2, through landOnePhase', () => {
+  const landed = read(LANDED);
+  const shot = landed.slice(landed.indexOf('async function landShot('), landed.indexOf('function rowHolds('));
+  assert.match(shot, /onRow: \(\) => phaseOnRow\(admin, row\)/);
+  assert.match(shot, /piecesLanded: \(\) => piecesLanded\(row\)/);
+  assert.doesNotMatch(shot, /await piecesLanded\(/, 'landShot asks R2 itself again, ahead of the row');
+  assert.match(landed, /export async function seatShotRecorded|seatShotRecorded\(/);
+});
+
+// ── 8 · THE SWEEP ROTATES ─────────────────────────────────────────────────────────────────────────────────────────
+
+test('8 · the sweep takes never-tried rows first, then the longest since a try — not the oldest stage', () => {
+  const landed = read(LANDED);
+  const sweep = landed.slice(landed.indexOf('export async function landStagedRecords('));
+  const byTried = sweep.indexOf(".order('tried_at', { ascending: true, nullsFirst: true })");
+  const byStaged = sweep.indexOf(".order('staged_at', { ascending: true })");
+  assert.ok(byTried > -1, 'the sweep no longer orders by tried_at, nulls first');
+  assert.ok(byStaged === -1 || byTried < byStaged, 'staged_at must only break ties after tried_at');
 });

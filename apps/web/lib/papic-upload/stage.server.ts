@@ -5,7 +5,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { CLIENT_CAPTURE_ID_FIELD, readClientCaptureId } from '@/lib/papic-client-capture-id';
 import {
   APP_BACKGROUND_PUT_TTL_SECONDS,
+  LAND_PASS_FIELD,
   isCapturePhase,
+  passTokenDigest,
   readStagePieces,
   stagePayload,
   type StagedPiece,
@@ -36,6 +38,11 @@ export interface StageInput {
   ownerId: string;
   /** The signed-in person (vendor, seat); null for a guest's pass. */
   actorUserId: string | null;
+  /**
+   * A guest: the QR token of the pass that is staging (from `readGuestSession`). Only its sha-256 is kept, and the
+   * landing asks it again, so a pass the couple rotates or removes records nothing (landed.server.ts).
+   */
+  guestPassToken?: string;
   body: Body;
   sign: LaneSign;
 }
@@ -83,6 +90,7 @@ export async function stageCapturePhase(input: StageInput): Promise<NextResponse
     recordStaged = !!staged;
   }
 
+  if (lane === 'guest' && !input.guestPassToken) return json({ error: 'no_session' }, 401);
   const payload = stagePayload(body);
   const uploads: Array<{ tier: string; uploadUrl: string }> = [];
   const signedPieces: StagedPiece[] = [];
@@ -101,6 +109,8 @@ export async function stageCapturePhase(input: StageInput): Promise<NextResponse
   }
   if (uploads.length === 0) return json({ status: 'ok', phase, already: true });
 
+  // Written after the lane signed: the lane is never handed a server field.
+  if (lane === 'guest') payload[LAND_PASS_FIELD] = passTokenDigest(input.guestPassToken!);
   const token = newLandToken();
   const { error } = await admin.from('papic_pending_records').upsert(
     {

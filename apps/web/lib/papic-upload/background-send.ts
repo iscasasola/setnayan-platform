@@ -18,10 +18,20 @@
 //   3. the upload sweep's job 0 records a staged phase whose file landed without a ping, and forgets the rest;
 //   4. the phone's own `record` on the next open stays the last fallback — every record is idempotent on the shot.
 //
-// 🔒 INERT UNTIL A BUILD SAYS SO: a route stages only for a request whose user-agent carries
-// `SetnayanBackgroundSend/1` (BACKGROUND_SEND_UA_MARKER). No shipped build announces it (apps/mobile/capacitor.config.ts),
-// so on live nothing is staged and the landed route and the sweep's job 0 have nothing to record.
+// ⚠ NOT A SECURITY GATE. A route stages only for a request whose user-agent carries `SetnayanBackgroundSend/1`
+// (BACKGROUND_SEND_UA_MARKER). No shipped build announces it (apps/mobile/capacitor.config.ts), so today's apps keep the
+// old path. But a user-agent is whatever the client says, so ANYONE can stage. That is why a stage runs the lane's own
+// sign checks with the caller's own cookie, and why every way a staged phase is recorded is held to the same rules as
+// the phone's own record:
+//   · ONE CLAIM per phase (`StagedClaim`): the phone's foreground `record`, the ping and the sweep each take the same
+//     lease on the staged row before they record, so two of them never insert one shot twice (`recordOnce`,
+//     `landOnePhase`, lib/papic-upload/staged-claim.server.ts);
+//   · a guest's PASS is asked again when the shot lands: the stage keeps a sha-256 of the pass's QR token, and a
+//     rotated or removed pass records nothing (`landedPassStillCurrent`);
+//   · a phase the phone ALREADY recorded is marked recorded, never left blocking the phases behind it (`landOnePhase`).
 
+import { createHash } from 'node:crypto';
+import { guestSessionSurvivesTokenCheck } from '@/lib/guest-session-token-rule';
 import { PHASE_ORDER, isCaptureTier, type CaptureLane, type CapturePhase, type CaptureTier } from './tiers';
 
 /** The token a build with the background-send plugin appends to its user-agent (app 1.1, PR 3). */
@@ -88,7 +98,19 @@ export function readStagePieces(raw: unknown, phase: CapturePhase): StagedPiece[
 export function stagePayload(body: Record<string, unknown>): Record<string, unknown> {
   const { op: _op, phase: _phase, pieces: _pieces, tier: _tier, content_type: _ct, size_bytes: _sz, tiers: _tiers, ...rest } =
     body;
-  return rest;
+  return withoutServerFields(rest);
+}
+
+/**
+ * Fields only the SERVER writes into a staged payload (the guest's pass digest). A phone can never set one: the stage
+ * strips them from what the phone sent before writing its own, and the lane is never handed them.
+ */
+export const LAND_SERVER_FIELD_PREFIX = '_land_';
+/** sha-256 hex of the guest pass's QR token at stage — re-checked against `guests.qr_token` when the shot lands. */
+export const LAND_PASS_FIELD = '_land_pass_sha256';
+
+function withoutServerFields(o: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith(LAND_SERVER_FIELD_PREFIX)));
 }
 
 /** The body the lane's ONE record function is handed for a landed phase: `record` first, `attach` after. */
@@ -97,9 +119,10 @@ export function landedOpBody(
   phase: CapturePhase,
   pieces: readonly StagedPiece[],
 ): Record<string, unknown> {
+  const fields = withoutServerFields(payload);
   return phase === 'record'
-    ? { ...payload, op: 'record' }
-    : { ...payload, op: 'attach', tiers: pieces.map((p) => p.tier) };
+    ? { ...fields, op: 'record' }
+    : { ...fields, op: 'attach', tiers: pieces.map((p) => p.tier) };
 }
 
 /**
@@ -152,4 +175,106 @@ export async function decideLanding<Row>(deps: {
 /** A landing token as the app sends it: 32 random bytes, base64url (lib/papic-upload/stage.server.ts newLandToken). */
 export function readLandToken(raw: unknown): string | null {
   return typeof raw === 'string' && /^[A-Za-z0-9_-]{43}$/.test(raw) ? raw : null;
+}
+
+// ── a guest's pass, asked again when the shot lands ───────────────────────────
+
+/** sha-256 hex of a guest pass's QR token. The token itself is never written to a staged row. */
+export function passTokenDigest(qrToken: string): string {
+  return createHash('sha256').update(qrToken, 'utf8').digest('hex');
+}
+
+/**
+ * Is the pass that staged this shot still the guest's pass? The SAME rule `readGuestSession` applies to a cookie
+ * (lib/guest-session-token-rule.ts `guestSessionSurvivesTokenCheck`), asked of the digest kept at stage: a rotated QR
+ * token, a removed guest (`dbToken` null) or a stage with no digest records nothing. Unlike a page read, a lookup that
+ * did not complete never passes here: it is `unavailable`, and the shot waits for the next try.
+ */
+export function landedPassStillCurrent(
+  stagedDigest: unknown,
+  lookup: { dbToken: string | null } | 'failed',
+): boolean | 'unavailable' {
+  if (lookup === 'failed') return 'unavailable';
+  if (typeof stagedDigest !== 'string' || !/^[0-9a-f]{64}$/.test(stagedDigest)) return false;
+  return guestSessionSurvivesTokenCheck({
+    cookieToken: stagedDigest,
+    // An empty column is no pass at all (the digest of '' is not empty, so the rule's own empty check cannot see it).
+    dbToken: lookup.dbToken ? passTokenDigest(lookup.dbToken) : null,
+    lookupFailed: false,
+  });
+}
+
+// ── ONE CLAIM per staged phase ────────────────────────────────────────────────
+
+/**
+ * Where a staged phase stands when a recorder asks for it (lib/papic-upload/staged-claim.server.ts claimStagedPhase):
+ *   not_staged  — no staged row: a plain web shot, recorded exactly as before;
+ *   held        — this caller took the lease (`tried_at`, a compare-and-set) and alone may record it now;
+ *   recorded    — already recorded: the lane's own duplicate check answers;
+ *   busy        — another recorder holds the lease right now;
+ *   unavailable — the claim could not be read.
+ */
+export type StagedClaim =
+  | { kind: 'not_staged' }
+  | { kind: 'held'; pendingId: number; leasedAt: string }
+  | { kind: 'recorded' }
+  | { kind: 'busy' }
+  | { kind: 'unavailable' };
+export type HeldClaim = Extract<StagedClaim, { kind: 'held' }>;
+
+/**
+ * 🔒 THE PHONE'S OWN `record` TAKES THE SAME CLAIM as the ping and the sweep. A shot whose background PUT landed and
+ * whose app then reopened can be recorded by the queued foreground `record` and by /api/papic/landed at the same
+ * moment; without one claim both insert, and a seat shot is charged twice (`papic_record_seat_capture` has no dedupe).
+ * Now whoever holds the lease records; the other hears `busy` (the phone retries) or `recorded` (its lane answers
+ * `duplicate`). The holder marks the phase recorded, or gives the lease back.
+ */
+export async function recordOnce<R>(deps: {
+  claim: () => Promise<StagedClaim>;
+  run: () => Promise<R>;
+  recorded: (answer: R) => Promise<boolean>;
+  settle: (held: HeldClaim, recorded: boolean) => Promise<boolean>;
+  busy: () => R;
+  unavailable: () => R;
+}): Promise<R> {
+  const claim = await deps.claim();
+  if (claim.kind === 'busy') return deps.busy();
+  if (claim.kind === 'unavailable') return deps.unavailable();
+  const answer = await deps.run();
+  if (claim.kind === 'held') await deps.settle(claim, await deps.recorded(answer));
+  return answer;
+}
+
+/**
+ * ONE staged phase, as the ping or the sweep lands it:
+ *   1. the claim (the same lease the phone's own `record` takes);
+ *   2. 🔁 is the phase ALREADY on the lane's row? (the phone recorded it in the foreground, or a mark below failed) —
+ *      then it is marked recorded. This comes BEFORE the R2 check: a lane's record removes the staging copies, so a
+ *      phase the phone recorded has nothing left in staging and would otherwise block every phase behind it;
+ *   3. are its pieces in R2? Not yet: the lease is given back and the next try asks again;
+ *   4. the lane's ONE record function.
+ * A mark that fails answers `wait`; the next try finds the phase on the row at step 2 and marks it then.
+ */
+export async function landOnePhase(deps: {
+  claim: () => Promise<StagedClaim>;
+  onRow: () => Promise<boolean | 'unavailable'>;
+  piecesLanded: () => Promise<boolean>;
+  record: () => Promise<LandOutcome>;
+  settle: (held: HeldClaim, recorded: boolean) => Promise<boolean>;
+}): Promise<LandOutcome> {
+  const claim = await deps.claim();
+  if (claim.kind === 'recorded') return 'recorded';
+  if (claim.kind !== 'held') return 'wait';
+  const giveBack = async (): Promise<LandOutcome> => {
+    await deps.settle(claim, false);
+    return 'wait';
+  };
+  const on = await deps.onRow();
+  if (on === 'unavailable') return giveBack();
+  if (on === true) return (await deps.settle(claim, true)) ? 'recorded' : 'wait';
+  if (!(await deps.piecesLanded())) return giveBack();
+  const outcome = await deps.record();
+  if (outcome === 'refused') return 'refused';
+  if (outcome !== 'recorded') return giveBack();
+  return (await deps.settle(claim, true)) ? 'recorded' : 'wait';
 }

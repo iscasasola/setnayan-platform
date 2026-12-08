@@ -8,21 +8,33 @@ import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { runAsLandedSeatClaimer } from '@/lib/papic-landed-claimer.server';
 import { runGuestCaptureOp } from './guest-lane.server';
 import { runVendorCaptureOp } from './vendor-lane.server';
-import { runSeatCaptureOp } from './seat-lane.server';
+import { runSeatCaptureOp, seatShotRecorded } from './seat-lane.server';
 import { landTokenHash } from './stage.server';
+import { claimStagedPhase, settleStagedClaim } from './staged-claim.server';
 import {
+  LAND_PASS_FIELD,
   PENDING_RECORD_EXPIRE_MS,
   PENDING_RECORD_FORGET_RECORDED_MS,
   PENDING_RECORD_LEASE_MS,
   PENDING_RECORD_SWEEP_AFTER_MS,
   classifyLaneAnswer,
   decideLanding,
+  landOnePhase,
   landedOpBody,
+  landedPassStillCurrent,
   type LandAnswer,
   type LandOutcome,
   type StagedPiece,
 } from './background-send';
-import { PHASE_ORDER, captureTierKey, stagingKeyFor, type CaptureLane, type CapturePhase } from './tiers';
+import {
+  PHASE_ORDER,
+  captureTierKey,
+  refHoldsTier,
+  stagingKeyFor,
+  type CaptureLane,
+  type CapturePhase,
+  type CaptureTier,
+} from './tiers';
 
 // lib/papic-upload/landed.server.ts — a staged phase is RECORDED when its file lands (app 1.1, PR 2; PLAN § 2.2).
 //
@@ -34,8 +46,9 @@ import { PHASE_ORDER, captureTierKey, stagingKeyFor, type CaptureLane, type Capt
 // pass, window, moderation and credit check runs again against the database and the screen runs before anything is
 // shown. Identity comes from the staged row, which the lane's own sign step wrote with the person's cookie.
 //
-// Idempotent on the shot: every lane already answers a replayed record `duplicate` / `already`, so a ping, the sweep
-// and the phone's own `record` on the next open can all arrive and the shot lands once.
+// ONE CLAIM per phase (lib/papic-upload/staged-claim.server.ts): the ping, the sweep and the phone's own `record` all
+// take the same lease on the staged row before they record, so they never record one shot at the same moment. A phase
+// already on the lane's row (the phone recorded it) is marked recorded before R2 is asked (`landOnePhase`).
 
 type Admin = SupabaseClient;
 
@@ -106,7 +119,8 @@ export async function landWithToken(input: {
 
 /**
  * Record what has landed of ONE shot, earliest phase first: a display piece is attached only once the record is in.
- * Answers for the phase the caller came about.
+ * Each phase goes through `landOnePhase` (claim → already on the row? → in R2? → the lane). Answers for the phase the
+ * caller came about.
  */
 async function landShot(admin: Admin, about: PendingRow): Promise<'recorded' | 'waiting' | 'handed_back'> {
   if (about.recorded_at) return 'recorded';
@@ -126,44 +140,70 @@ async function landShot(admin: Admin, about: PendingRow): Promise<'recorded' | '
   );
   let aboutDone = false;
   for (const row of open) {
-    if (!(await lease(admin, row))) break; // the ping or the sweep is on it right now
-    if (!(await piecesLanded(row))) break;
-    const outcome = await recordPhase(admin, row);
+    const outcome = await landOnePhase({
+      claim: () => claimStagedPhase(admin, { pendingId: row.pending_id }),
+      onRow: () => phaseOnRow(admin, row),
+      piecesLanded: () => piecesLanded(row),
+      record: () => recordPhase(admin, row),
+      settle: (held, recorded) => settleStagedClaim(admin, held, recorded),
+    });
     if (outcome === 'refused') {
       // A definite no: the shot is the phone's again. Its own `record` on the next open hears the same answer.
       await forgetShot(admin, row);
       return 'handed_back';
     }
     if (outcome !== 'recorded') break;
-    const { error: doneErr } = await admin
-      .from('papic_pending_records')
-      .update({ recorded_at: new Date().toISOString() })
-      .eq('pending_id', row.pending_id);
-    if (doneErr) {
-      // Recorded on the row all the same; a later try answers `duplicate` and sets it.
-      console.error('[supabase-error] lib/papic-upload/landed.server.ts · from:papic_pending_records.update(recorded)', doneErr);
-      break;
-    }
     if (row.pending_id === about.pending_id) aboutDone = true;
   }
   return aboutDone ? 'recorded' : 'waiting';
 }
 
-/** Take a short lease on a phase, so a ping and the sweep never record it at the same moment. */
-async function lease(admin: Admin, row: PendingRow): Promise<boolean> {
-  const now = Date.now();
-  const { data, error } = await admin
-    .from('papic_pending_records')
-    .update({ tried_at: new Date(now).toISOString() })
-    .eq('pending_id', row.pending_id)
-    .is('recorded_at', null)
-    .or(`tried_at.is.null,tried_at.lt.${new Date(now - PENDING_RECORD_LEASE_MS).toISOString()}`)
-    .select('pending_id');
-  if (error) {
-    console.error('[supabase-error] lib/papic-upload/landed.server.ts · from:papic_pending_records.update(lease)', error);
-    return false;
+/** The pieces a lane's row already holds, read the way the lane's attach reads them. */
+function rowHolds(row: { tile_r2_key: string | null; display_r2_key: string | null; r2_object_key: string | null }, tier: CaptureTier): boolean {
+  return tier === 'tile' ? !!row.tile_r2_key : tier === 'display' ? !!row.display_r2_key : refHoldsTier(row.r2_object_key, tier);
+}
+
+/**
+ * 🔁 Is this phase ALREADY on the lane's row? Asked before R2: a lane's record removes the staging copies, so a phase
+ * the phone recorded in the foreground has nothing left to find in staging. Read-only — it records nothing.
+ *   record  — the shot's row exists (a seat: the photo its keys name);
+ *   display / full — the row holds every piece the phase staged (a guest row screened out counts: its attach answers
+ *   `blocked` and accepts nothing more). A seat sends every piece with its record, so its later phases follow it.
+ */
+async function phaseOnRow(admin: Admin, row: PendingRow): Promise<boolean | 'unavailable'> {
+  if (row.lane === 'seat') {
+    const media = row.payload.media_type === 'clip' ? 'clip' : 'photo';
+    const recorded = await seatShotRecorded({
+      seatId: row.owner_id,
+      eventId: row.event_id,
+      clientCaptureId: row.client_capture_id,
+      media,
+    });
+    return recorded === 'error' ? 'unavailable' : !!recorded;
   }
-  return (data ?? []).length > 0;
+  const { data, error } =
+    row.lane === 'guest'
+      ? await admin
+          .from('papic_guest_captures')
+          .select('capture_id, r2_object_key, display_r2_key, tile_r2_key, moderation_state')
+          .eq('guest_id', row.owner_id)
+          .eq('client_capture_id', row.client_capture_id)
+          .maybeSingle()
+      : await admin
+          .from('vendor_papic_captures')
+          .select('capture_id, r2_object_key, display_r2_key, tile_r2_key')
+          .eq('vendor_profile_id', row.owner_id)
+          .eq('client_capture_id', row.client_capture_id)
+          .maybeSingle();
+  if (error) {
+    console.error('[supabase-error] lib/papic-upload/landed.server.ts · phase on row', error);
+    return 'unavailable';
+  }
+  if (!data) return false;
+  if (row.phase === 'record') return true;
+  const shot = data as { r2_object_key: string | null; display_r2_key: string | null; tile_r2_key: string | null; moderation_state?: string };
+  if (shot.moderation_state === 'nsfw_blocked') return true;
+  return row.pieces.length > 0 && row.pieces.every((p) => rowHolds(shot, p.tier));
 }
 
 /** Is every piece this phase signed for in R2? (Guest and supplier: the STAGING key; a seat writes its key directly.) */
@@ -221,21 +261,30 @@ async function recordPhase(admin: Admin, row: PendingRow): Promise<LandOutcome> 
   }
 }
 
-/** A guest: still a guest of THIS event (not removed). Blocked, terms, window, credits: the lane asks them itself. */
+/**
+ * A guest: the pass that staged the shot is STILL the guest's pass — the same question `readGuestSession` asks of a
+ * cookie: the guest of THIS event, not removed, whose current QR token is the one the stage saw (kept only as its
+ * sha-256, `LAND_PASS_FIELD`). A pass the couple rotated or removed records nothing. Blocked, terms, window, credits:
+ * the lane asks them itself.
+ */
 async function recordGuestPhase(admin: Admin, row: PendingRow, body: Record<string, unknown>): Promise<LandOutcome> {
   const { data, error } = await admin
     .from('guests')
-    .select('guest_id')
+    .select('guest_id, qr_token')
     .eq('guest_id', row.owner_id)
     .eq('event_id', row.event_id)
     .is('deleted_at', null)
     .maybeSingle();
-  if (error) {
-    console.error('[supabase-error] lib/papic-upload/landed.server.ts · from:guests.select(landed)', error);
-    return 'wait';
-  }
-  if (!data) return 'refused';
-  return answerOf(await runGuestCaptureOp({ guest_id: row.owner_id, event_id: row.event_id }, body));
+  if (error) console.error('[supabase-error] lib/papic-upload/landed.server.ts · from:guests.select(landed)', error);
+  const pass = landedPassStillCurrent(
+    row.payload[LAND_PASS_FIELD],
+    error ? 'failed' : { dbToken: ((data as { qr_token?: string | null } | null)?.qr_token ?? null) || null },
+  );
+  if (pass === 'unavailable') return 'wait';
+  if (!pass) return 'refused';
+  return answerOf(
+    await runGuestCaptureOp({ guest_id: row.owner_id, event_id: row.event_id }, body, { stagedClaimHeld: true }),
+  );
 }
 
 /**
@@ -283,7 +332,9 @@ async function recordVendorPhase(admin: Admin, row: PendingRow, body: Record<str
     return null;
   };
   return answerOf(
-    await runVendorCaptureOp({ resolveProfileId: async () => vendorProfileId, db: admin, landedGate }, body),
+    await runVendorCaptureOp({ resolveProfileId: async () => vendorProfileId, db: admin, landedGate }, body, {
+      stagedClaimHeld: true,
+    }),
   );
 }
 
@@ -310,7 +361,9 @@ async function recordSeatPhase(admin: Admin, row: PendingRow, body: Record<strin
     clientCaptureId: row.client_capture_id,
     media: (row.payload.media_type === 'clip' ? 'clip' : 'photo') as 'photo' | 'clip',
   };
-  return answerOf(await runAsLandedSeatClaimer(claimerId, () => runSeatCaptureOp(who, body)));
+  return answerOf(
+    await runAsLandedSeatClaimer(claimerId, () => runSeatCaptureOp(who, body, { stagedClaimHeld: true })),
+  );
 }
 
 // ── the sweep's job 0 ─────────────────────────────────────────────────────────
@@ -342,6 +395,9 @@ export async function landStagedRecords(nowMs: number, deadlineMs: number): Prom
     .is('recorded_at', null)
     .lt('staged_at', new Date(nowMs - PENDING_RECORD_SWEEP_AFTER_MS).toISOString())
     .or(`tried_at.is.null,tried_at.lt.${new Date(nowMs - PENDING_RECORD_LEASE_MS).toISOString()}`)
+    // Never tried first, then the longest since a try: a hundred files that never arrive rotate to the back instead
+    // of holding the front of the queue (and newer landed shots behind it) until they expire.
+    .order('tried_at', { ascending: true, nullsFirst: true })
     .order('staged_at', { ascending: true })
     .limit(100);
   if (error) {

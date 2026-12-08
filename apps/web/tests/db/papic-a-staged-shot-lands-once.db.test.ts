@@ -11,6 +11,11 @@
  *   • The claim that /api/papic/landed sends (lib/papic-upload/landed.server.ts)
  *     is a compare-and-set on token_used_at, so a token works ONCE. A second
  *     claim with the same hash changes no row.
+ *   • The ONE CLAIM per phase (lib/papic-upload/staged-claim.server.ts): the
+ *     lease the phone's own record, the ping and the sweep all take is a
+ *     compare-and-set on tried_at. Two recorders at once: one lease. A recorded
+ *     phase cannot be leased. A lease is given back only by the one who took it.
+ *   • The sweep's order puts never-tried rows first, then the longest since a try.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -120,4 +125,59 @@ test('a staged row goes with its event', async () => {
   await db.query(`DELETE FROM public.events WHERE event_id = $1`, [gone]);
   const n = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.papic_pending_records WHERE event_id = $1`, [gone]);
   assert.equal(n.rows[0]!.n, 0);
+});
+
+test('🔒 one claim per phase: two recorders at once get one lease; a recorded phase none', async () => {
+  const h = hashOf('token-claim');
+  await db.query(
+    `INSERT INTO public.papic_pending_records (lane, event_id, owner_id, client_capture_id, phase, land_token_hash)
+     VALUES ('seat', $1, $2, $3, 'record', $4)`,
+    [eventId, OWNER, '8d4f0c2e-9b1f-4a3c-9d5e-6f7081920314', h],
+  );
+  // The lease claimStagedPhase sends: tried_at set where the phase is open and nobody holds a fresh lease.
+  const lease = (at: string) =>
+    db.query<{ pending_id: string }>(
+      `UPDATE public.papic_pending_records SET tried_at = $2::timestamptz
+        WHERE land_token_hash = $1 AND recorded_at IS NULL
+          AND (tried_at IS NULL OR tried_at < now() - interval '2 minutes')
+        RETURNING pending_id`,
+      [h, at],
+    );
+  const phone = new Date().toISOString();
+  const ping = new Date(Date.now() + 1).toISOString();
+  assert.equal((await lease(phone)).rows.length, 1, 'the first recorder takes the lease');
+  assert.equal((await lease(ping)).rows.length, 0, 'the second recorder must hear busy');
+
+  // Giving it back is the holder's alone (tried_at still the time it took it).
+  const giveBack = (at: string) =>
+    db.query(`UPDATE public.papic_pending_records SET tried_at = NULL WHERE land_token_hash = $1 AND tried_at = $2::timestamptz AND recorded_at IS NULL RETURNING pending_id`, [h, at]);
+  assert.equal((await giveBack(ping)).rows.length, 0, 'a recorder without the lease gave it back');
+
+  await db.query(`UPDATE public.papic_pending_records SET recorded_at = now() WHERE land_token_hash = $1`, [h]);
+  await db.query(`UPDATE public.papic_pending_records SET tried_at = now() - interval '1 hour' WHERE land_token_hash = $1`, [h]);
+  assert.equal((await lease(new Date().toISOString())).rows.length, 0, 'a recorded phase was leased again');
+});
+
+test('the sweep takes never-tried rows first, then the longest since a try', async () => {
+  const shot = '9e5a1d3f-0c2a-4b4d-8e6f-708192031425';
+  const rows: Array<[string, string | null]> = [
+    ['display', new Date(Date.now() - 10 * 60_000).toISOString()],
+    ['full', null],
+    ['record', new Date(Date.now() - 60 * 60_000).toISOString()],
+  ];
+  for (const [phase, tried] of rows) {
+    await db.query(
+      `INSERT INTO public.papic_pending_records (lane, event_id, owner_id, client_capture_id, phase, land_token_hash, tried_at, staged_at)
+       VALUES ('vendor', $1, $2, $3, $4, $5, $6, now() - interval '2 hours')`,
+      [eventId, OWNER, shot, phase, hashOf(`sweep-${phase}`), tried],
+    );
+  }
+  // The order lib/papic-upload/landed.server.ts landStagedRecords sends.
+  const q = await db.query<{ phase: string }>(
+    `SELECT phase FROM public.papic_pending_records
+      WHERE client_capture_id = $1 AND recorded_at IS NULL
+      ORDER BY tried_at ASC NULLS FIRST, staged_at ASC`,
+    [shot],
+  );
+  assert.deepEqual(q.rows.map((r) => r.phase), ['full', 'record', 'display']);
 });

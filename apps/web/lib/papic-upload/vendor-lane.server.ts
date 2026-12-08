@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse, after } from 'next/server';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordUnderStagedClaim } from '@/lib/papic-upload/staged-claim.server';
 import { isR2Configured } from '@/lib/r2';
 import { fetchVendorEventCaptureAllowance } from '@/lib/vendor-papic-grants';
 import { canCapture, captureLimitLine } from '@/lib/vendor-papic-tier';
@@ -214,6 +215,11 @@ export interface VendorLaneOptions {
   putTtlSeconds?: number;
   /** A background stage of the display phase behind this shot's staged record. */
   recordStaged?: boolean;
+  /**
+   * The caller already holds this shot's staged claim (lib/papic-upload/staged-claim.server.ts): /api/papic/landed and
+   * the upload sweep, and this lane calling itself under the claim. The web never passes it.
+   */
+  stagedClaimHeld?: boolean;
 }
 
 /**
@@ -241,6 +247,13 @@ export async function runVendorCaptureOp(actor: VendorActor, body: Body, opts: V
   // 4. Resolve the vendor profile the caller owns/admins (a landed shot: the staged row's, asked again).
   const vendorProfileId = await actor.resolveProfileId();
   if (!vendorProfileId) return json({ error: 'no_vendor' }, 403);
+  // 🔒 ONE CLAIM: a record takes the shot's staged claim first, as the ping and the sweep do (a no-op for a shot that
+  // was never staged), so the phone and /api/papic/landed never record one shot at the same moment.
+  if (body.op === 'record' && !opts.stagedClaimHeld) {
+    return recordUnderStagedClaim({ lane: 'vendor', ownerId: vendorProfileId, clientCaptureId }, () =>
+      runVendorCaptureOp({ ...actor, resolveProfileId: async () => vendorProfileId }, body, { ...opts, stagedClaimHeld: true }),
+    );
+  }
 
   const admin = createAdminClient();
   const { data: priorRow, error: priorErr } = await admin

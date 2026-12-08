@@ -1,18 +1,21 @@
-## 2026-12-08 · feat(papic): record a shot when it lands (app 1.1, PR 2, inert on live)
+## 2026-12-08 · feat(papic): record a shot when it lands (app 1.1, PR 2)
 
-The server half of Papic background sending. A camera can hand its bytes to the phone's own uploader and walk away. The shot is recorded when its file is in R2, not when the page answers. Nothing changes on live: no shipped build announces the token, so nothing is staged.
+The server half of Papic background sending. A camera can hand its bytes to the phone's own uploader and walk away. The shot is recorded when its file is in R2, not when the page answers. No shipped build announces the token, so today's apps keep the old path. The token is a user-agent, though, which any client can send, so every stage is held to the phone's own rules (below).
 
 - **`stage`, a fourth op on each capture route** (guest, supplier, seat). It runs only for a user-agent carrying `SetnayanBackgroundSend/1` (`lib/papic-upload/background-send.ts`). Without the token `stage` is an unknown op, as before.
   - It signs the phase's pieces through the lane's own `sign`, with a longer PUT life for the app lane only (`APP_BACKGROUND_PUT_TTL_SECONDS`). The web keeps `CAPTURE_PUT_TTL_SECONDS`.
   - It writes one row to the new `papic_pending_records` and answers a one-time landing token. Only the token's sha256 is stored.
 - **`POST /api/papic/landed`, cookie-less.** It takes the token, claims it once (an atomic `token_used_at IS NULL` compare-and-set), checks each piece is in R2, and records through the lane's ONE record function.
-  - A second use answers `token_used` and records nothing.
+  - A second use answers `spent` and records nothing.
   - A refusal (credits, window, put away) deletes the pending rows, handing the shot back to the phone's own record.
 - **One record function per lane, shared, never copied.** Each route's body moved unchanged into `lib/papic-upload/{guest,vendor,seat}-lane.server.ts`. The route and the landed path both call it, so the screen still runs before promotion.
   - The supplier lane restates its insert policy on the service role for a landed shot (owner or owner/admin member, booked).
   - The seat lane reads its claimer from an AsyncLocalStorage context only the landed path sets (`lib/papic-landed-claimer.server.ts`). `recordSeatCapture` takes no new argument.
-- **The sweep's job 0** (`runPapicUploadSweep`) records staged rows whose file landed and forgets the expired ones. `SETTLED_FORGET_AFTER_MS` now follows the app's PUT life.
+- **One claim per phase** (`lib/papic-upload/staged-claim.server.ts`). The phone's own `record`, the ping and the sweep all take the same compare-and-set lease on the staged row before recording. Two of them never record one shot at once, so a seat shot is never charged twice. A phone that finds the lease taken hears `record_busy` and retries.
+- **A guest's pass is asked again when the shot lands.** The stage keeps a sha-256 of the pass's QR token. A pass the couple rotated or removed records nothing (`landedPassStillCurrent`, the same rule `readGuestSession` applies).
+- **A phase the phone already recorded is marked recorded**, asked of the lane's row before R2, so it never blocks the phases behind it.
+- **The sweep's job 0** (`runPapicUploadSweep`) records staged rows whose file landed and forgets the expired ones. It takes never-tried rows first, then the longest since a try, so rows that never land cannot starve newer ones. `SETTLED_FORGET_AFTER_MS` now follows the app's PUT life.
 - **Ugat:** a `TYPE-PAPIC-PENDING` node; its writer is `stage.server.ts`, its readers `landed.server.ts` and the Ugat console count.
-- **Guards:** `lib/papic-upload/a-shot-records-when-it-lands.test.ts` holds four promises: inert without the token, a token works once, the web lane is unchanged, and the record function is shared. Route-reading guards now read the route and its lane together (`capture-route-source.test-helper.ts`).
+- **Guards:** `lib/papic-upload/a-shot-records-when-it-lands.test.ts` holds eight promises: no token no stage, a token works once, the web lane is unchanged, the record function is shared, one claim, the pass asked again, a recorded phase never blocks, and the sweep rotates. `tests/db/papic-a-staged-shot-lands-once.db.test.ts` holds the table, the claim and the sweep order against the replayed schema. Route-reading guards now read the route and its lane together (`capture-route-source.test-helper.ts`).
 
 SPEC IMPACT: None. Implements the approved plan (PLAN § 2 and § 9.1b, branch `claude/apple-next-version-plan-d7d274`) under the owner's advance migration GO of 8 Dec 2026 (one new table, nothing existing touched).

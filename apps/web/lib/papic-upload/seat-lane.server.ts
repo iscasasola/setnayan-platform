@@ -7,6 +7,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordUnderStagedClaim } from '@/lib/papic-upload/staged-claim.server';
 import { isR2Configured, r2Head, R2_BUCKETS } from '@/lib/r2';
 import { presignUploadUrl, encodeR2Ref } from '@/lib/uploads';
 import {
@@ -42,6 +43,48 @@ export interface SeatShot {
 export interface SeatLaneOptions {
   /** A background stage's longer URL life (APP_BACKGROUND_PUT_TTL_SECONDS). Omitted = CAPTURE_PUT_TTL_SECONDS. */
   putTtlSeconds?: number;
+  /**
+   * The caller already holds this shot's staged claim (lib/papic-upload/staged-claim.server.ts): /api/papic/landed and
+   * the upload sweep, and this lane calling itself under the claim. The web never passes it.
+   */
+  stagedClaimHeld?: boolean;
+}
+
+/**
+ * The photo this seat shot already made, if any — found by the keys only this shot can own. The lane asks it before a
+ * sign or a record (a first answer that was lost), and /api/papic/landed asks it before R2 (a shot the phone recorded
+ * in the foreground). Read-only.
+ */
+export async function seatShotRecorded(
+  shot: Pick<SeatShot, 'seatId' | 'eventId' | 'clientCaptureId' | 'media'>,
+): Promise<{ photo_id: string } | null | 'error'> {
+  const mainTier: CaptureTier = shot.media === 'clip' ? 'clip_raw' : 'original';
+  const refs = (RECORD_TYPES[mainTier] ?? [])
+    .map((t) =>
+      captureTierKey({
+        lane: 'seat',
+        ownerId: shot.seatId,
+        eventId: shot.eventId,
+        clientCaptureId: shot.clientCaptureId,
+        tier: mainTier,
+        contentType: t,
+      }),
+    )
+    .filter((k): k is string => !!k)
+    .map((k) => encodeR2Ref(BUCKET, k));
+  if (refs.length === 0) return null;
+  const { data, error } = await createAdminClient()
+    .from('papic_photos')
+    .select('photo_id')
+    .eq('paparazzi_seat_id', shot.seatId)
+    .in('r2_object_key', refs)
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error('[supabase-error] lib/papic-upload/seat-lane.server.ts · from:papic_photos.select(r2_object_key)', error);
+    return 'error';
+  }
+  return (data as { photo_id: string } | null) ?? null;
 }
 
 /**
@@ -54,31 +97,20 @@ export async function runSeatCaptureOp(who: SeatShot, body: Body, opts: SeatLane
   if (!isR2Configured()) return json({ error: 'uploads_unavailable' }, 503);
 
   const { seatId, token, eventId, clientCaptureId, media } = who;
+  // 🔒 ONE CLAIM (controller review of #8888): `papic_record_seat_capture` has no dedupe and `papic_photos` no unique on
+  // the key, so a seat shot recorded by the phone AND by /api/papic/landed at once was charged twice. A record takes the
+  // shot's staged claim first, as the ping and the sweep do (a no-op for a shot that was never staged).
+  if (body.op === 'record' && !opts.stagedClaimHeld) {
+    return recordUnderStagedClaim({ lane: 'seat', ownerId: seatId, clientCaptureId }, () =>
+      runSeatCaptureOp(who, body, { ...opts, stagedClaimHeld: true }),
+    );
+  }
   const keyFor = (tier: CaptureTier, contentType: string) =>
     captureTierKey({ lane: 'seat', ownerId: seatId, eventId, clientCaptureId, tier, contentType });
   const mainTier: CaptureTier = media === 'clip' ? 'clip_raw' : 'original';
 
   /** The row this shot already made, if a first answer was lost — found by the keys only this shot can own. */
-  const admin = createAdminClient();
-  const recordedRow = async (): Promise<{ photo_id: string } | null | 'error'> => {
-    const refs = (RECORD_TYPES[mainTier] ?? [])
-      .map((t) => keyFor(mainTier, t))
-      .filter((k): k is string => !!k)
-      .map((k) => encodeR2Ref(BUCKET, k));
-    if (refs.length === 0) return null;
-    const { data, error } = await admin
-      .from('papic_photos')
-      .select('photo_id')
-      .eq('paparazzi_seat_id', seatId)
-      .in('r2_object_key', refs)
-      .limit(1)
-      .maybeSingle();
-    if (error) {
-      console.error('[supabase-error] lib/papic-upload/seat-lane.server.ts · from:papic_photos.select(r2_object_key)', error);
-      return 'error';
-    }
-    return (data as { photo_id: string } | null) ?? null;
-  };
+  const recordedRow = () => seatShotRecorded({ seatId, eventId, clientCaptureId, media });
 
   const op = body.op;
 

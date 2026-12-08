@@ -60,6 +60,8 @@ const EXEMPT: Record<string, string> = {
     'the shooter’s OWN capture row (guest_id = session) — the record/attach body the guest route and /api/papic/landed share',
   'lib/papic-upload/vendor-lane.server.ts':
     'the shooter’s OWN capture row (vendor_profile_id = own profile) — the record/attach body the supplier route and /api/papic/landed share',
+  'lib/papic-upload/landed.server.ts':
+    'phaseOnRow: is a staged phase already on the shooter’s OWN row (guest_id / vendor_profile_id = the staged owner)? — reads only whether keys are set, to mark the phase recorded; no media leaves it and nothing is shown',
   'app/vendor-dashboard/on-the-day/live/[eventId]/_components/own-captures-strip.tsx': 'the supplier’s OWN strip',
   'lib/papic-fullres-drop.ts': 'storage sweep — reads keys to drop originals, shows nothing to anyone',
   'lib/event-media-sweep.ts': 'storage sweep — reads keys to delete an erased event’s media',

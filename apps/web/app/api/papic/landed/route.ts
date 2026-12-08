@@ -7,8 +7,9 @@
 // to the lane's ONE record function (lib/papic-upload/landed.server.ts) — the same function the capture routes call,
 // so every check and the screen run again before anything is shown.
 //
-// 🔒 Inert on live: only a build announcing `SetnayanBackgroundSend/1` can stage, and none does yet
-// (lib/papic-upload/background-send.ts). Answers carry nothing about the shot beyond whether it was recorded.
+// ⚠ A stage needs the `SetnayanBackgroundSend/1` user-agent, which no shipped build sends — but any client can, so
+// this route is reachable. What holds it is the token (works once), the lane's own checks, the ONE claim per phase and
+// the guest pass asked again (lib/papic-upload/background-send.ts). Answers carry nothing beyond whether it recorded.
 //
 // 🚫 JSON ONLY, and small: there are no bytes here.
 

@@ -90,6 +90,7 @@ export async function POST(req: Request) {
       eventId: session.event_id,
       ownerId: session.guest_id,
       actorUserId: null,
+      guestPassToken: session.qr_token,
       body,
       sign: (signBody, opts) => runGuestCaptureOp(session, signBody, opts),
     });

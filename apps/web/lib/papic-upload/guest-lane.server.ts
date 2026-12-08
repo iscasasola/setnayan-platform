@@ -6,6 +6,7 @@ import { NextResponse, after } from 'next/server';
 import { tellTheCouplePapicPoolIsSpent } from '@/lib/papic-pool-spent-notice';
 import { eventAcceptsNewCaptures } from '@/lib/event-accepts-captures';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordUnderStagedClaim } from '@/lib/papic-upload/staged-claim.server';
 import { isR2Configured } from '@/lib/r2';
 import { enforceRateLimit, rateLimited429 } from '@/lib/with-rate-limit';
 import {
@@ -921,6 +922,11 @@ export interface GuestLaneOptions {
   putTtlSeconds?: number;
   /** A background stage of the display phase behind this shot's staged record (see handleSign). */
   recordStaged?: boolean;
+  /**
+   * The caller already holds this shot's staged claim (lib/papic-upload/staged-claim.server.ts): /api/papic/landed and
+   * the upload sweep, and this lane calling itself under the claim. The web never passes it.
+   */
+  stagedClaimHeld?: boolean;
 }
 
 /**
@@ -941,6 +947,13 @@ export async function runGuestCaptureOp(session: GuestSession, body: Body, opts:
   const mediaType = body.media_type === 'clip' ? 'clip' : 'photo';
   if (!isR2Configured()) {
     return NextResponse.json({ error: 'uploads_unavailable' }, { status: 503 });
+  }
+  // 🔒 ONE CLAIM: a record takes the shot's staged claim first, as the ping and the sweep do (a no-op for a shot that
+  // was never staged), so the phone and /api/papic/landed never record one shot at the same moment.
+  if (body.op === 'record' && !opts.stagedClaimHeld) {
+    return recordUnderStagedClaim({ lane: 'guest', ownerId: session.guest_id, clientCaptureId }, () =>
+      runGuestCaptureOp(session, body, { ...opts, stagedClaimHeld: true }),
+    );
   }
 
   const admin = createAdminClient();

@@ -370,8 +370,19 @@ test('the in-place action returns its error instead of redirecting', () => {
   const src = code(read('login/actions.ts'));
   const fn = src.slice(src.indexOf('export async function signInInPlace'));
   assert.ok(fn.length > 0, 'signInInPlace must exist.');
+  /*
+    🔐 One redirect is allowed (two-step sign-in, 8 Dec 2026): a RIGHT password on an account that still owes its
+    code goes to `/login/code`. The action's own session cookie re-renders the page underneath, and `/` sends a
+    signed-in visitor Home before the card could ask for the code. It sits after the refusal's return, so a wrong
+    password still never leaves the page.
+  */
+  const CODE_STEP_REDIRECT = 'if (result.secondStep && landing) redirect(routes.loginCode(landing));';
+  const refused = fn.indexOf('if (!result.ok)');
+  const codeStep = fn.indexOf(CODE_STEP_REDIRECT);
+  assert.ok(refused > 0, 'signInInPlace must return its refusal (`if (!result.ok)`).');
+  assert.ok(codeStep < 0 || codeStep > refused, 'The code-step redirect must come after the refusal returns.');
   assert.doesNotMatch(
-    fn,
+    fn.split(CODE_STEP_REDIRECT).join(''),
     /redirect\(/,
     'signInInPlace must never redirect — a wrong password would take the page away for a typo.',
   );

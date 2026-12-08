@@ -28,6 +28,10 @@ No migration.
 - **Backup codes** use Supabase's recovery-code endpoints (`lib/auth/recovery-codes.ts`). When the hosted
   project has them switched off, the enrol sheet skips that step, and New codes says they are not on yet.
 - **Guards:** `lib/auth/the-level-has-one-reader.test.ts`, `app/login/the-code-step-is-honest.test.ts`.
+- **Kept off the first load.** The sign-in card loads the code step with `next/dynamic`, because the code step brings the
+  browser Supabase client and the card sits in every dashboard layout (the Maker's first-load budget caught it).
+- **One redirect in the in-place sign-in.** `seam-invariants.test.ts` now allows exactly one: a right password that still
+  owes its code goes to `/login/code`, after the refusal has returned. A wrong password still never leaves the page.
 
 SPEC IMPACT: The DECISION_LOG row for Q1–Q8 is already in the corpus (8 Dec). The `HOUSE_TEMPLATES.md` row for
 the code step (T38) is drafted in `build-sessions/auth-mfa-biometric-2026-12-08/HOUSE_TEMPLATES-T38-draft.md`

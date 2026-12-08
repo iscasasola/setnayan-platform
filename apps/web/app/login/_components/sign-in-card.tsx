@@ -52,7 +52,6 @@ import { ChevronRight } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { CODE_STEP_WORDS } from '@/lib/auth/code-step-words';
 import type { SecondStep } from '@/lib/auth/assurance-shape';
-import { CodeStep } from './code-step';
 
 const GOOGLE_DOOR_ON = envFlagEnabled(process.env.NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED);
 
@@ -78,6 +77,12 @@ const DesktopOAuthButtons = dynamic(() =>
 const NativeOAuthButtons = dynamic(() =>
   import('@/app/_components/native-oauth-buttons').then((m) => m.NativeOAuthButtons),
 );
+/*
+  🔐 The code step loads only when a sign-in owes a code. It brings the browser Supabase client with it (~70KB gzipped),
+  and this card is in every dashboard layout through the in-place sign-in, so a static import put that weight on the
+  Event Hub Maker's first load (check-maker-js-budget.mjs, 8 Dec 2026). Server-rendered on `/login/code`.
+*/
+const CodeStep = dynamic(() => import('./code-step').then((m) => m.CodeStep));
 
 export type SignInCardProps = {
   /** Post-sign-in destination. '/' lets the action route by account_type. */

@@ -463,10 +463,8 @@ export async function SettingsSurface({ searchParams }: Props) {
       />
 
       <LoaderAppearanceCard
-        initialVariant={loaderConfig.variant}
         initialVeilOpacity={loaderConfig.veilOpacity}
         initialStepIntervalMs={loaderConfig.stepIntervalMs}
-        initialPopEnabled={loaderConfig.popEnabled}
       />
 
       {/* Onboarding settings moved to their own type-organized surface

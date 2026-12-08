@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two-step and Face ID sign-in</title><style>/* TOKENS BY JOB — the shipped values (apps/web/app/globals.css; supplier-look.css 2027; HOUSE_DESIGN_STANDARD B3/B4).
+   Three families: ev = events/couple terracotta · sup = supplier Luminous Blue Hour · adm = admin monochrome.
+   Scales: space 4·8·12·16·24 · radius 4·8·12·22·999 · type 11·12·13·14·15·17·19·22·30
+   Motion (named in each frame's notes): Tap 100 · Quick 200 · Release 280 · Move 320 · Rise 700 · Settle · Spring. */
+:root{
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s6:24px;
+  --r-xs:4px;--r-sm:8px;--r-md:12px;--r-lg:22px;--r-full:999px;
+  --sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,Menlo,monospace;
+  /* the board itself (not a product surface) */
+  --b-page:#EFEDEA;--b-ink:#2C2A29;--b-ink-3:#6E6A62;--b-line:rgba(44,42,41,.14);--b-card:#FFFFFF;--b-acc:#C24E25;
+}
+@media (prefers-color-scheme:dark){:root{--b-page:#0E0D0C;--b-ink:#F7F4EE;--b-ink-3:#A49E93;--b-line:rgba(247,244,238,.14);--b-card:#1C1A16;--b-acc:#EE8456}}
+
+.fam-ev.t-light{--page:#F7F5F4;--card:#FFFFFF;--tile:#F4F2EC;--wash:#EDEAE0;--ink:#2C2A29;--ink-2:#3A382F;--ink-3:#6E6A62;--line:rgba(44,42,41,.12);
+  --acc:#C24E25;--on-acc:#FFFFFF;--acc-word:#9D3F1E;--ok:#2B744A;--warn:#965A00;--danger:#B3261E;--link:#3B4E67;--neutral:rgba(44,42,41,.06);
+  --top:#FAE0D1;--glow:none;--scrim:rgba(44,42,41,.42);--float:0 -14px 32px -14px rgba(44,42,41,.38)}
+.fam-ev.t-dark{--page:#121110;--card:#1C1A16;--tile:#26231E;--wash:#302C26;--ink:#F7F4EE;--ink-2:#D2CCC1;--ink-3:#A49E93;--line:rgba(247,244,238,.12);
+  --acc:#EE8456;--on-acc:#1A120C;--acc-word:#F2A07D;--ok:#6FCF97;--warn:#F0B45A;--danger:#F2817A;--link:#9DB2CE;--neutral:rgba(247,244,238,.08);
+  --top:#1C1A16;--glow:radial-gradient(120% 95% at 88% -8%,rgb(238 132 86 / .4) 0%,rgb(238 132 86 / 0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(203 167 102 / .16) 0%,rgb(203 167 102 / 0) 60%);
+  --scrim:rgba(0,0,0,.55);--float:none}
+.fam-sup.t-light{--page:#EEF2F8;--card:#FFFFFF;--tile:#F4F7FC;--wash:#D9E6FF;--ink:#101B30;--ink-2:#2E3A50;--ink-3:#566275;--line:#E1E7F0;
+  --acc:#1F5FD6;--on-acc:#FFFFFF;--acc-word:#175AB9;--ok:#2B744A;--warn:#8A5A00;--danger:#B3261E;--link:#175AB9;--neutral:rgba(16,27,48,.06);
+  --top:#D9E6FF;--glow:none;--scrim:rgba(16,27,48,.42);--float:0 -14px 32px -14px rgba(16,27,48,.38)}
+.fam-sup.t-dark{--page:#0B1F4D;--card:#152854;--tile:#1F315B;--wash:#283A62;--ink:#EEF2F8;--ink-2:#B4BECE;--ink-3:#9AA6B9;--line:#283A62;
+  --acc:#F2B86B;--on-acc:#0B1F4D;--acc-word:#F2B86B;--ok:#6FCF97;--warn:#F2A93B;--danger:#F2817A;--link:#9DB2CE;--neutral:rgba(238,242,248,.08);
+  --top:#152854;--glow:radial-gradient(120% 95% at 88% -8%,rgb(31 95 214 / .4) 0%,rgb(31 95 214 / 0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(242 184 107 / .16) 0%,rgb(242 184 107 / 0) 60%);
+  --scrim:rgba(0,0,0,.55);--float:none}
+.fam-adm.t-light{--page:#F7F5F4;--card:#FFFFFF;--tile:#F2F1EF;--wash:#E9E7E4;--ink:#2C2A29;--ink-2:#3A382F;--ink-3:#6E6A62;--line:rgba(44,42,41,.12);
+  --acc:#C24E25;--on-acc:#FFFFFF;--acc-word:#9D3F1E;--ok:#2B744A;--warn:#965A00;--danger:#B3261E;--link:#3B4E67;--neutral:rgba(44,42,41,.06);
+  --top:#F7F5F4;--glow:none;--scrim:rgba(44,42,41,.42);--float:0 -14px 32px -14px rgba(44,42,41,.38)}
+.fam-adm.t-dark{--page:#121110;--card:#1C1A16;--tile:#26231E;--wash:#302C26;--ink:#F7F4EE;--ink-2:#D2CCC1;--ink-3:#A49E93;--line:rgba(247,244,238,.12);
+  --acc:#EE8456;--on-acc:#1A120C;--acc-word:#F2A07D;--ok:#6FCF97;--warn:#F0B45A;--danger:#F2817A;--link:#9DB2CE;--neutral:rgba(247,244,238,.08);
+  --top:#121110;--glow:none;--scrim:rgba(0,0,0,.55);--float:none}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body.board{margin:0;background:var(--b-page);color:var(--b-ink);font-family:var(--sans);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+svg.i{display:block;width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i.big{width:36px;height:36px;color:var(--acc-word)}
+code{font-family:var(--mono);font-size:13px}
+
+/* ══ the board ══ */
+.wrap{max-width:1320px;margin:0 auto;padding:var(--s6) var(--s4) 64px}
+.eyebrow{font-size:12px;font-weight:600;color:var(--b-ink-3);margin:0}
+.wrap>h1{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:var(--s1) 0 var(--s2)}
+.lede{color:var(--b-ink-3);max-width:720px;margin:0 0 var(--s4)}
+input[name=v]{position:absolute;opacity:0;pointer-events:none}
+.switch{position:sticky;top:0;z-index:5;display:inline-flex;gap:var(--s1);padding:var(--s1);background:var(--b-card);border:1px solid var(--b-line);border-radius:var(--r-full);margin-bottom:var(--s6)}
+.switch label{min-height:44px;display:inline-flex;align-items:center;padding:0 var(--s4);border-radius:var(--r-full);font-weight:600;font-size:14px;cursor:pointer}
+#v-p:checked~.wrap label[for=v-p],#v-n:checked~.wrap label[for=v-n],#v-x:checked~.wrap label[for=v-x]{background:var(--b-acc);color:#fff}
+.v{display:none}
+#v-p:checked~.wrap .v-p,#v-n:checked~.wrap .v-n,#v-x:checked~.wrap .v-x{display:grid;gap:40px}
+.pair-h{display:flex;align-items:baseline;gap:var(--s2);margin-bottom:var(--s3)}
+.pair-n{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--b-acc)}
+.pair-h h3{margin:0;font-size:17px;font-weight:700}
+.pair-row{display:flex;flex-wrap:wrap;gap:var(--s4)}
+.pair-notes{display:grid;grid-template-columns:auto 1fr;gap:2px var(--s3);font-size:13px;color:var(--b-ink-3);margin:var(--s3) 0 0;max-width:770px}
+.pair-notes dt{font-weight:700}.pair-notes dd{margin:0}
+.notes{max-width:760px;background:var(--b-card);border:1px solid var(--b-line);border-radius:var(--r-md);padding:var(--s4) var(--s6)}
+.notes h2{font-size:19px;margin:var(--s4) 0 var(--s2)}
+.notes li{margin:var(--s1) 0}
+
+/* ══ a phone (375 wide) ══ */
+.ph{margin:0;width:375px;max-width:100%;height:760px;border-radius:36px;border:1px solid var(--b-line);overflow:hidden;position:relative;background:var(--page);color:var(--ink);flex:none}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+.sb{height:44px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:15px;font-weight:600}
+.sb-r{display:flex;gap:5px}.sb-r i{width:16px;height:10px;border-radius:2px;background:var(--ink);opacity:.8}.sb-r .bat{width:24px}
+.pad{padding:0 var(--s4)}
+.pad-top{padding-top:var(--s6)}
+.mast{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s4) var(--s3);background:var(--glow),var(--page)}
+.t-dark .mast{background:var(--glow),var(--top)}
+.mast h1{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:0}
+.mast-back{width:44px;height:44px;display:grid;place-items:center;margin-left:-12px}
+.grp small{font-size:12px;font-weight:600;color:var(--ink-3)}
+.grp h2{font-size:19px;font-weight:700;margin:2px 0 var(--s3)}
+.cap{font-size:12px;color:var(--ink-3);margin:var(--s2) 0}
+
+/* tiles and rows (sn-tile · sn-row · DatesRow) */
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s3) var(--s4);margin-bottom:var(--s3);display:grid;gap:var(--s2)}
+.tile b{font-size:14px;font-weight:600}
+.tile small{display:block;font-size:12px;color:var(--ink-3)}
+.tile-row{display:flex;align-items:center;gap:var(--s3)}
+.tile-row>span:not(.ab):not(.tile-ic){flex:1;min-width:0}
+.tile-ic{width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--tile);color:var(--acc-word);flex:none}
+.tile-ic.ok{color:var(--ok)}
+.tile-new{outline:2px dashed color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:3px}
+.okw{font-style:normal;font-weight:700;color:var(--ok)}
+.sub-rows{border-top:1px solid var(--line);margin:0 calc(var(--s4) * -1);padding:0 var(--s4)}
+.row{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:var(--s2) 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row-lead{color:var(--ink-3)}
+.row-txt{flex:1;min-width:0;display:grid}
+.row-txt b{font-size:15px;font-weight:600}
+.row-txt small{font-size:13px;color:var(--ink-3)}
+.row-danger .row-txt b,.row-danger .row-lead{color:var(--danger)}
+.chev{color:var(--ink-3)}
+.row-new{outline:2px dashed color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px;border-radius:var(--r-sm)}
+.tag{font-size:13px;font-weight:600;color:var(--link)}
+.swipe-hint{font-size:11px;color:var(--ink-3)}
+.badge{font-size:12px;font-weight:700;padding:2px var(--s2);border-radius:var(--r-full)}
+.badge-wait{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.badge-quiet{color:var(--ink-3);background:var(--neutral)}
+.add-row{padding:var(--s2) 0 var(--s1)}
+.k2{font-size:12px;font-weight:700;color:var(--ink-3);margin:var(--s3) 0 0;text-transform:none}
+.dim-list{opacity:1}
+
+/* ActionButton: icon + word, 40 paint in a 44 press; tone required */
+.ab{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;margin:2px 0;padding:0 14px;border-radius:var(--r-full);font-size:14px;font-weight:600;white-space:nowrap;flex:none}
+.ab-brand{background:var(--acc);color:var(--on-acc)}
+.ab-neutral{background:var(--neutral);color:var(--ink)}
+.ab-danger{background:var(--danger);color:var(--card)}
+.ab-wide{display:flex;width:100%}
+.ab-tall{height:52px;font-size:15px}
+.ab-dim{opacity:.45}
+.ab-icon{width:40px;padding:0}.ab-icon span{display:none}
+.two{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s2)}
+
+/* form rows (form-row + .input-field) */
+.fld{display:grid;gap:6px;margin:var(--s2) 0}
+.fld label{font-size:13px;font-weight:600;color:var(--ink-2)}
+.inp{display:flex;align-items:center;min-height:48px;padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);font-size:16px}
+.ph-txt{color:var(--ink-3)}
+.otp{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--s2);margin:var(--s2) 0}
+.otp span{height:52px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);display:grid;place-items:center;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.otp span.f{border:2px solid var(--acc)}
+.otp-bad span{border-color:var(--danger)}
+.key{display:flex;align-items:center;gap:var(--s3);background:var(--tile);border-radius:var(--r-sm);padding:var(--s2) var(--s3);margin:var(--s2) 0}
+.key>span:first-child{flex:1;display:grid}.key small{font-size:12px;color:var(--ink-3)}
+.key code{font-size:16px;font-weight:700;letter-spacing:.04em;color:var(--ink)}
+.qr-row{display:flex;align-items:center;gap:var(--s3);margin:var(--s1) 0}
+.qr-row small{font-size:13px;color:var(--ink-3)}
+.qr{width:84px;height:84px;border-radius:var(--r-xs);flex:none}
+.qr rect{fill:#1A1816}.qr .qr-bg{fill:#FFFFFF}
+.warnline{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--warn);margin:var(--s2) 0}
+.warnline svg{width:16px;height:16px}
+.err{display:flex;gap:6px;align-items:flex-start;font-size:13px;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);border-radius:var(--r-sm);padding:var(--s2) var(--s3);margin:0 0 var(--s2)}
+.err svg{width:16px;height:16px;margin-top:2px}
+.codes{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:var(--s3) 0}
+.codes code{background:var(--tile);border-radius:var(--r-xs);padding:var(--s2);text-align:center;font-size:15px;font-weight:700;color:var(--ink)}
+.body{font-size:14px;color:var(--ink-2)}
+hr{border:0;border-top:1px solid var(--line);margin:var(--s4) 0}
+.toast{position:absolute;left:var(--s4);right:var(--s4);bottom:28px;display:flex;align-items:center;gap:var(--s2);background:var(--ink);color:var(--page);border-radius:var(--r-md);padding:var(--s3) var(--s4);font-size:14px;font-weight:600}
+
+/* the sign-in card */
+.si{display:grid;gap:var(--s2);text-align:center}
+.si .ab{margin:0}
+.wm{font-size:15px;font-weight:800;letter-spacing:.15em;margin-bottom:var(--s3)}
+.si-t{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:0 0 var(--s2)}
+.si-s{margin:-8px 0 var(--s2);color:var(--ink-3);font-size:14px}
+.g{width:18px;height:18px;border-radius:var(--r-full);border:1px solid var(--line);font-size:11px;font-weight:800;display:grid;place-items:center}
+.use-email{display:flex;align-items:center;justify-content:center;gap:var(--s2);min-height:48px;font-size:15px;font-weight:500}
+.fine{font-size:12px;color:var(--ink-3);margin:0}
+.links{display:flex;justify-content:space-between;gap:var(--s2);margin-top:var(--s1)}
+.links span{min-height:44px;display:inline-flex;align-items:center;font-size:14px;font-weight:600;color:var(--link)}
+.links.one{justify-content:center}
+.dimmed{opacity:.5}
+
+/* sheets: one scrim, one floating surface */
+.scrim{position:absolute;inset:0;background:var(--scrim);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--float);padding:var(--s2) var(--s4) 34px;max-height:88%;overflow:hidden}
+.sheet-tall{top:64px}
+.sheet-kb{padding-bottom:0}
+.grab{display:block;width:36px;height:5px;border-radius:var(--r-full);background:var(--wash);margin:0 auto var(--s3)}
+.sh-h{display:flex;gap:var(--s3);align-items:flex-start;margin-bottom:var(--s3)}
+.sh-h>span:first-child{flex:1;display:grid;gap:2px}
+.sh-t{font-size:19px;font-weight:700;line-height:1.2}
+.sh-h small{font-size:13px;color:var(--ink-3)}
+.offer{display:grid;justify-items:center;text-align:center;gap:var(--s1);padding:var(--s2) 0 var(--s4)}
+.offer small{font-size:14px;color:var(--ink-3)}
+.kb{margin:var(--s3) calc(var(--s4) * -1) 0;background:var(--wash);padding:var(--s2) var(--s2) 30px}
+.kb-bar{display:none}
+.kb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kb-grid span{height:44px;border-radius:var(--r-sm);background:var(--card);display:grid;place-items:center;font-size:22px}
+.kb-grid .kb-e{background:transparent;font-size:18px}
+.gate{display:grid;justify-items:center;text-align:center;gap:var(--s2);background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s6) var(--s4);margin-top:var(--s4)}
+.gate b{font-size:19px}.gate p{margin:0 0 var(--s2);color:var(--ink-3);font-size:14px}
+
+/* the phone's own passkey sheet (iOS draws it; drawn here in iOS's own neutral look, not our tokens) */
+.os-sheet{position:absolute;left:8px;right:8px;bottom:8px;background:var(--card);border-radius:var(--r-lg);padding:var(--s4);text-align:center;box-shadow:0 0 0 1px var(--line)}
+.os-h{display:flex;justify-content:space-between;font-size:15px}
+.os-x{color:var(--link)}
+.os-face{display:grid;place-items:center;padding:var(--s4) 0}
+.os-ic{width:56px;height:56px;color:var(--link)}
+.os-t{font-size:17px;font-weight:600;margin:0}
+.os-s{font-size:13px;color:var(--ink-3);margin:var(--s1) 0 var(--s4)}
+.os-btn{display:flex;justify-content:center;align-items:center;height:50px;border-radius:var(--r-md);background:var(--link);color:var(--card);font-weight:600}
+
+@media (max-width:420px){.ph{width:100%;max-width:375px}}
+</style></head>
+<body class="board">
+<input type="radio" name="v" id="v-p" checked><input type="radio" name="v" id="v-n"><input type="radio" name="v" id="v-x">
+<div class="wrap">
+  <p class="eyebrow">Setnayan · drawing · 8 Dec 2026 · plan only, nothing built</p>
+  <h1>Two-step sign-in and Face ID sign-in</h1>
+  <p class="lede">For suppliers and Setnayan admins: a code from an authenticator app, and Face ID or a fingerprint for a quick sign-in. Every frame light and dark. Plan: <code>build-sessions/auth-mfa-biometric-2026-12-08/PLAN.md</code>.</p>
+  <nav class="switch"><label for="v-p">Proposed</label><label for="v-n">Now</label><label for="v-x">Notes</label></nav>
+  <main>
+    <div class="v v-p"><section class="pair" id="P1">
+    <header class="pair-h"><span class="pair-n">P1</span><h3>Profile › Sign-in &amp; security: two new rows (both off)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P1-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile"><div class="tile-row"><span><b>Email</b><small>bea@example.com</small></span></div></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Two-step sign-in</b><small>Off · a 6-digit code from an authenticator app</small></span><span class="ab ab-brand "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Turn on</span></span></div></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></span><span><b>Quick sign-in</b><small>Off · Face ID on this phone</small></span><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Turn on</span></span></div></div><div class="tile"><b>Sign out other devices</b><small>Keeps you signed in here.</small><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg><span>Sign out other devices</span></span></div><p class="cap">Change password sits above, unchanged (folded here to fit).</p></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P1-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile"><div class="tile-row"><span><b>Email</b><small>bea@example.com</small></span></div></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Two-step sign-in</b><small>Off · a 6-digit code from an authenticator app</small></span><span class="ab ab-brand "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Turn on</span></span></div></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></span><span><b>Quick sign-in</b><small>Off · Face ID on this phone</small></span><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Turn on</span></span></div></div><div class="tile"><b>Sign out other devices</b><small>Keeps you signed in here.</small><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg><span>Sign out other devices</span></span></div><p class="cap">Change password sits above, unchanged (folded here to fit).</p></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>sn-tile · ActionButton: brand "Turn on" (the one main button) · neutral "Turn on"</dd><dt>Motion</dt><dd>Rows arrive with the page; no new motion</dd></dl>
+  </section><section class="pair" id="P2">
+    <header class="pair-h"><span class="pair-n">P2</span><h3>Enrol: one sheet, phone first (QR for another device)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P2-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile"><div class="tile-row"><span><b>Email</b><small>bea@example.com</small></span></div></div></div><div class="scrim"></div><div class="sheet sheet-tall"><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Add Setnayan to your authenticator</b><small>Google Authenticator, 1Password or the iPhone's Passwords app.</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <div class="two"><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg><span>Open authenticator app</span></span></div>
+        <div class="key"><span><small>Or type this key</small><code>JBSW Y3DP EHPK 3PXP</code></span><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy</span></span></div>
+        <div class="qr-row"><svg class="qr" viewBox="-1 -1 23 23" aria-label="QR code (drawn, not real)"><rect x="-1" y="-1" width="23" height="23" class="qr-bg"/><rect x="0" y="0" width="1" height="1"/><rect x="1" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="3" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/><rect x="9" y="0" width="1" height="1"/><rect x="14" y="0" width="1" height="1"/><rect x="15" y="0" width="1" height="1"/><rect x="16" y="0" width="1" height="1"/><rect x="17" y="0" width="1" height="1"/><rect x="18" y="0" width="1" height="1"/><rect x="19" y="0" width="1" height="1"/><rect x="20" y="0" width="1" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="11" y="1" width="1" height="1"/><rect x="14" y="1" width="1" height="1"/><rect x="20" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="10" y="2" width="1" height="1"/><rect x="14" y="2" width="1" height="1"/><rect x="16" y="2" width="1" height="1"/><rect x="17" y="2" width="1" height="1"/><rect x="18" y="2" width="1" height="1"/><rect x="20" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="14" y="3" width="1" height="1"/><rect x="16" y="3" width="1" height="1"/><rect x="17" y="3" width="1" height="1"/><rect x="18" y="3" width="1" height="1"/><rect x="20" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect x="14" y="4" width="1" height="1"/><rect x="16" y="4" width="1" height="1"/><rect x="17" y="4" width="1" height="1"/><rect x="18" y="4" width="1" height="1"/><rect x="20" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="12" y="5" width="1" height="1"/><rect x="14" y="5" width="1" height="1"/><rect x="20" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="8" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="14" y="6" width="1" height="1"/><rect x="15" y="6" width="1" height="1"/><rect x="16" y="6" width="1" height="1"/><rect x="17" y="6" width="1" height="1"/><rect x="18" y="6" width="1" height="1"/><rect x="19" y="6" width="1" height="1"/><rect x="20" y="6" width="1" height="1"/><rect x="9" y="7" width="1" height="1"/><rect x="12" y="7" width="1" height="1"/><rect x="3" y="8" width="1" height="1"/><rect x="5" y="8" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="11" y="8" width="1" height="1"/><rect x="18" y="8" width="1" height="1"/><rect x="19" y="8" width="1" height="1"/><rect x="20" y="8" width="1" height="1"/><rect x="4" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="12" y="9" width="1" height="1"/><rect x="13" y="9" width="1" height="1"/><rect x="14" y="9" width="1" height="1"/><rect x="15" y="9" width="1" height="1"/><rect x="16" y="9" width="1" height="1"/><rect x="17" y="9" width="1" height="1"/><rect x="18" y="9" width="1" height="1"/><rect x="19" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="13" y="10" width="1" height="1"/><rect x="15" y="10" width="1" height="1"/><rect x="16" y="10" width="1" height="1"/><rect x="19" y="10" width="1" height="1"/><rect x="20" y="10" width="1" height="1"/><rect x="3" y="11" width="1" height="1"/><rect x="4" y="11" width="1" height="1"/><rect x="5" y="11" width="1" height="1"/><rect x="6" y="11" width="1" height="1"/><rect x="8" y="11" width="1" height="1"/><rect x="13" y="11" width="1" height="1"/><rect x="14" y="11" width="1" height="1"/><rect x="15" y="11" width="1" height="1"/><rect x="4" y="12" width="1" height="1"/><rect x="8" y="12" width="1" height="1"/><rect x="15" y="12" width="1" height="1"/><rect x="17" y="12" width="1" height="1"/><rect x="19" y="12" width="1" height="1"/><rect x="20" y="12" width="1" height="1"/><rect x="8" y="13" width="1" height="1"/><rect x="12" y="13" width="1" height="1"/><rect x="18" y="13" width="1" height="1"/><rect x="0" y="14" width="1" height="1"/><rect x="1" y="14" width="1" height="1"/><rect x="2" y="14" width="1" height="1"/><rect x="3" y="14" width="1" height="1"/><rect x="4" y="14" width="1" height="1"/><rect x="5" y="14" width="1" height="1"/><rect x="6" y="14" width="1" height="1"/><rect x="8" y="14" width="1" height="1"/><rect x="9" y="14" width="1" height="1"/><rect x="10" y="14" width="1" height="1"/><rect x="13" y="14" width="1" height="1"/><rect x="14" y="14" width="1" height="1"/><rect x="16" y="14" width="1" height="1"/><rect x="17" y="14" width="1" height="1"/><rect x="19" y="14" width="1" height="1"/><rect x="20" y="14" width="1" height="1"/><rect x="0" y="15" width="1" height="1"/><rect x="6" y="15" width="1" height="1"/><rect x="10" y="15" width="1" height="1"/><rect x="11" y="15" width="1" height="1"/><rect x="12" y="15" width="1" height="1"/><rect x="13" y="15" width="1" height="1"/><rect x="14" y="15" width="1" height="1"/><rect x="15" y="15" width="1" height="1"/><rect x="16" y="15" width="1" height="1"/><rect x="19" y="15" width="1" height="1"/><rect x="20" y="15" width="1" height="1"/><rect x="0" y="16" width="1" height="1"/><rect x="2" y="16" width="1" height="1"/><rect x="3" y="16" width="1" height="1"/><rect x="4" y="16" width="1" height="1"/><rect x="6" y="16" width="1" height="1"/><rect x="8" y="16" width="1" height="1"/><rect x="10" y="16" width="1" height="1"/><rect x="11" y="16" width="1" height="1"/><rect x="14" y="16" width="1" height="1"/><rect x="15" y="16" width="1" height="1"/><rect x="19" y="16" width="1" height="1"/><rect x="20" y="16" width="1" height="1"/><rect x="0" y="17" width="1" height="1"/><rect x="2" y="17" width="1" height="1"/><rect x="3" y="17" width="1" height="1"/><rect x="4" y="17" width="1" height="1"/><rect x="6" y="17" width="1" height="1"/><rect x="9" y="17" width="1" height="1"/><rect x="12" y="17" width="1" height="1"/><rect x="15" y="17" width="1" height="1"/><rect x="20" y="17" width="1" height="1"/><rect x="0" y="18" width="1" height="1"/><rect x="2" y="18" width="1" height="1"/><rect x="3" y="18" width="1" height="1"/><rect x="4" y="18" width="1" height="1"/><rect x="6" y="18" width="1" height="1"/><rect x="9" y="18" width="1" height="1"/><rect x="11" y="18" width="1" height="1"/><rect x="12" y="18" width="1" height="1"/><rect x="14" y="18" width="1" height="1"/><rect x="18" y="18" width="1" height="1"/><rect x="19" y="18" width="1" height="1"/><rect x="0" y="19" width="1" height="1"/><rect x="6" y="19" width="1" height="1"/><rect x="16" y="19" width="1" height="1"/><rect x="18" y="19" width="1" height="1"/><rect x="19" y="19" width="1" height="1"/><rect x="0" y="20" width="1" height="1"/><rect x="1" y="20" width="1" height="1"/><rect x="2" y="20" width="1" height="1"/><rect x="3" y="20" width="1" height="1"/><rect x="4" y="20" width="1" height="1"/><rect x="5" y="20" width="1" height="1"/><rect x="6" y="20" width="1" height="1"/><rect x="13" y="20" width="1" height="1"/><rect x="14" y="20" width="1" height="1"/><rect x="16" y="20" width="1" height="1"/><rect x="20" y="20" width="1" height="1"/></svg><small>On another device? Scan this.</small></div>
+        <div class="fld"><label>Enter the 6-digit code</label><div class="otp"><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div></div>
+        <p class="warnline"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Your other devices will sign out.</p>
+        <span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Turn on</span></span></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P2-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile"><div class="tile-row"><span><b>Email</b><small>bea@example.com</small></span></div></div></div><div class="scrim"></div><div class="sheet sheet-tall"><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Add Setnayan to your authenticator</b><small>Google Authenticator, 1Password or the iPhone's Passwords app.</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <div class="two"><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg><span>Open authenticator app</span></span></div>
+        <div class="key"><span><small>Or type this key</small><code>JBSW Y3DP EHPK 3PXP</code></span><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy</span></span></div>
+        <div class="qr-row"><svg class="qr" viewBox="-1 -1 23 23" aria-label="QR code (drawn, not real)"><rect x="-1" y="-1" width="23" height="23" class="qr-bg"/><rect x="0" y="0" width="1" height="1"/><rect x="1" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="3" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/><rect x="9" y="0" width="1" height="1"/><rect x="14" y="0" width="1" height="1"/><rect x="15" y="0" width="1" height="1"/><rect x="16" y="0" width="1" height="1"/><rect x="17" y="0" width="1" height="1"/><rect x="18" y="0" width="1" height="1"/><rect x="19" y="0" width="1" height="1"/><rect x="20" y="0" width="1" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="11" y="1" width="1" height="1"/><rect x="14" y="1" width="1" height="1"/><rect x="20" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="10" y="2" width="1" height="1"/><rect x="14" y="2" width="1" height="1"/><rect x="16" y="2" width="1" height="1"/><rect x="17" y="2" width="1" height="1"/><rect x="18" y="2" width="1" height="1"/><rect x="20" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="14" y="3" width="1" height="1"/><rect x="16" y="3" width="1" height="1"/><rect x="17" y="3" width="1" height="1"/><rect x="18" y="3" width="1" height="1"/><rect x="20" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect x="14" y="4" width="1" height="1"/><rect x="16" y="4" width="1" height="1"/><rect x="17" y="4" width="1" height="1"/><rect x="18" y="4" width="1" height="1"/><rect x="20" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="12" y="5" width="1" height="1"/><rect x="14" y="5" width="1" height="1"/><rect x="20" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="8" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="14" y="6" width="1" height="1"/><rect x="15" y="6" width="1" height="1"/><rect x="16" y="6" width="1" height="1"/><rect x="17" y="6" width="1" height="1"/><rect x="18" y="6" width="1" height="1"/><rect x="19" y="6" width="1" height="1"/><rect x="20" y="6" width="1" height="1"/><rect x="9" y="7" width="1" height="1"/><rect x="12" y="7" width="1" height="1"/><rect x="3" y="8" width="1" height="1"/><rect x="5" y="8" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="11" y="8" width="1" height="1"/><rect x="18" y="8" width="1" height="1"/><rect x="19" y="8" width="1" height="1"/><rect x="20" y="8" width="1" height="1"/><rect x="4" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="12" y="9" width="1" height="1"/><rect x="13" y="9" width="1" height="1"/><rect x="14" y="9" width="1" height="1"/><rect x="15" y="9" width="1" height="1"/><rect x="16" y="9" width="1" height="1"/><rect x="17" y="9" width="1" height="1"/><rect x="18" y="9" width="1" height="1"/><rect x="19" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="13" y="10" width="1" height="1"/><rect x="15" y="10" width="1" height="1"/><rect x="16" y="10" width="1" height="1"/><rect x="19" y="10" width="1" height="1"/><rect x="20" y="10" width="1" height="1"/><rect x="3" y="11" width="1" height="1"/><rect x="4" y="11" width="1" height="1"/><rect x="5" y="11" width="1" height="1"/><rect x="6" y="11" width="1" height="1"/><rect x="8" y="11" width="1" height="1"/><rect x="13" y="11" width="1" height="1"/><rect x="14" y="11" width="1" height="1"/><rect x="15" y="11" width="1" height="1"/><rect x="4" y="12" width="1" height="1"/><rect x="8" y="12" width="1" height="1"/><rect x="15" y="12" width="1" height="1"/><rect x="17" y="12" width="1" height="1"/><rect x="19" y="12" width="1" height="1"/><rect x="20" y="12" width="1" height="1"/><rect x="8" y="13" width="1" height="1"/><rect x="12" y="13" width="1" height="1"/><rect x="18" y="13" width="1" height="1"/><rect x="0" y="14" width="1" height="1"/><rect x="1" y="14" width="1" height="1"/><rect x="2" y="14" width="1" height="1"/><rect x="3" y="14" width="1" height="1"/><rect x="4" y="14" width="1" height="1"/><rect x="5" y="14" width="1" height="1"/><rect x="6" y="14" width="1" height="1"/><rect x="8" y="14" width="1" height="1"/><rect x="9" y="14" width="1" height="1"/><rect x="10" y="14" width="1" height="1"/><rect x="13" y="14" width="1" height="1"/><rect x="14" y="14" width="1" height="1"/><rect x="16" y="14" width="1" height="1"/><rect x="17" y="14" width="1" height="1"/><rect x="19" y="14" width="1" height="1"/><rect x="20" y="14" width="1" height="1"/><rect x="0" y="15" width="1" height="1"/><rect x="6" y="15" width="1" height="1"/><rect x="10" y="15" width="1" height="1"/><rect x="11" y="15" width="1" height="1"/><rect x="12" y="15" width="1" height="1"/><rect x="13" y="15" width="1" height="1"/><rect x="14" y="15" width="1" height="1"/><rect x="15" y="15" width="1" height="1"/><rect x="16" y="15" width="1" height="1"/><rect x="19" y="15" width="1" height="1"/><rect x="20" y="15" width="1" height="1"/><rect x="0" y="16" width="1" height="1"/><rect x="2" y="16" width="1" height="1"/><rect x="3" y="16" width="1" height="1"/><rect x="4" y="16" width="1" height="1"/><rect x="6" y="16" width="1" height="1"/><rect x="8" y="16" width="1" height="1"/><rect x="10" y="16" width="1" height="1"/><rect x="11" y="16" width="1" height="1"/><rect x="14" y="16" width="1" height="1"/><rect x="15" y="16" width="1" height="1"/><rect x="19" y="16" width="1" height="1"/><rect x="20" y="16" width="1" height="1"/><rect x="0" y="17" width="1" height="1"/><rect x="2" y="17" width="1" height="1"/><rect x="3" y="17" width="1" height="1"/><rect x="4" y="17" width="1" height="1"/><rect x="6" y="17" width="1" height="1"/><rect x="9" y="17" width="1" height="1"/><rect x="12" y="17" width="1" height="1"/><rect x="15" y="17" width="1" height="1"/><rect x="20" y="17" width="1" height="1"/><rect x="0" y="18" width="1" height="1"/><rect x="2" y="18" width="1" height="1"/><rect x="3" y="18" width="1" height="1"/><rect x="4" y="18" width="1" height="1"/><rect x="6" y="18" width="1" height="1"/><rect x="9" y="18" width="1" height="1"/><rect x="11" y="18" width="1" height="1"/><rect x="12" y="18" width="1" height="1"/><rect x="14" y="18" width="1" height="1"/><rect x="18" y="18" width="1" height="1"/><rect x="19" y="18" width="1" height="1"/><rect x="0" y="19" width="1" height="1"/><rect x="6" y="19" width="1" height="1"/><rect x="16" y="19" width="1" height="1"/><rect x="18" y="19" width="1" height="1"/><rect x="19" y="19" width="1" height="1"/><rect x="0" y="20" width="1" height="1"/><rect x="1" y="20" width="1" height="1"/><rect x="2" y="20" width="1" height="1"/><rect x="3" y="20" width="1" height="1"/><rect x="4" y="20" width="1" height="1"/><rect x="5" y="20" width="1" height="1"/><rect x="6" y="20" width="1" height="1"/><rect x="13" y="20" width="1" height="1"/><rect x="14" y="20" width="1" height="1"/><rect x="16" y="20" width="1" height="1"/><rect x="20" y="20" width="1" height="1"/></svg><small>On another device? Scan this.</small></div>
+        <div class="fld"><label>Enter the 6-digit code</label><div class="otp"><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div></div>
+        <p class="warnline"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Your other devices will sign out.</p>
+        <span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Turn on</span></span></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>Sheet · ActionButton neutral ×2 · code boxes (one-time-code) · ActionButton brand</dd><dt>Motion</dt><dd>Sheet rises from "Turn on": Move 320 Spring; scrim Quick 200</dd></dl>
+  </section><section class="pair" id="P2k">
+    <header class="pair-h"><span class="pair-n">P2k</span><h3>Enrol, keyboard up: the code box scrolls into view, the sheet slims</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P2k-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet sheet-kb"><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Enter the 6-digit code</b><small>From the app you just added Setnayan to.</small></span></div>
+        <div class="otp"><span class="">4</span><span class="">8</span><span class="">2</span><span class="">1</span><span class="f"></span><span class=""></span></div>
+        <p class="warnline"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Your other devices will sign out.</p>
+        <span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Turn on</span></span><div class="kb"><div class="kb-bar"><span>1</span><span>2</span><span>3</span></div>
+  <div class="kb-grid"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="kb-e"></span><span>0</span><span class="kb-e">⌫</span></div></div></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P2k-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet sheet-kb"><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Enter the 6-digit code</b><small>From the app you just added Setnayan to.</small></span></div>
+        <div class="otp"><span class="">4</span><span class="">8</span><span class="">2</span><span class="">1</span><span class="f"></span><span class=""></span></div>
+        <p class="warnline"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Your other devices will sign out.</p>
+        <span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Turn on</span></span><div class="kb"><div class="kb-bar"><span>1</span><span>2</span><span>3</span></div>
+  <div class="kb-grid"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="kb-e"></span><span>0</span><span class="kb-e">⌫</span></div></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>code boxes · numeric keyboard · sends at the 6th digit</dd><dt>Motion</dt><dd>Sheet follows the keyboard (no extra motion)</dd></dl>
+  </section><section class="pair" id="P3">
+    <header class="pair-h"><span class="pair-n">P3</span><h3>Backup codes (shown once; only if Supabase recovery codes are on)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P3-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Save your backup codes</b><small>Each works once if you lose your phone. We show them only now.</small></span></div>
+        <div class="codes"><code>4k7q-9m2x</code><code>b3tz-81pe</code><code>w6rn-q4d2</code><code>h9cv-7yfa</code><code>m2pk-3xe8</code><code>r5jd-6tq1</code><code>f8ls-2nwb</code><code>z4ag-9hc7</code><code>p1ue-5vkr</code><code>y7xm-8db3</code></div>
+        <div class="two"><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy</span></span><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>Download</span></span></div>
+        <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>I saved them</span></span></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P3-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Save your backup codes</b><small>Each works once if you lose your phone. We show them only now.</small></span></div>
+        <div class="codes"><code>4k7q-9m2x</code><code>b3tz-81pe</code><code>w6rn-q4d2</code><code>h9cv-7yfa</code><code>m2pk-3xe8</code><code>r5jd-6tq1</code><code>f8ls-2nwb</code><code>z4ag-9hc7</code><code>p1ue-5vkr</code><code>y7xm-8db3</code></div>
+        <div class="two"><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy</span></span><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>Download</span></span></div>
+        <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>I saved them</span></span></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>Sheet · code grid · ActionButton neutral Copy / Download · brand "I saved them"</dd><dt>Motion</dt><dd>The sheet swaps content in place: Move 320, 8 px travel. Done ✓ pop Quick 200</dd></dl>
+  </section><section class="pair" id="P1b">
+    <header class="pair-h"><span class="pair-n">P1b</span><h3>After: both on (Quick sign-in lists each passkey)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P1b-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Two-step sign-in</b><small><em class="okw">On</em> · since 8 Dec</small></span></div>
+  <div class="sub-rows">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+    <span class="row-txt"><b>Authenticator</b><small>Setnayan · bea@example.com · added 8 Dec</small></span>
+    
+    <span class="tag">Remove</span>
+  </div>
+  
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+    <span class="row-txt"><b>Backup codes</b><small>9 of 10 left</small></span>
+    
+    <span class="tag">New codes</span>
+  </div></div></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></span><span><b>Quick sign-in</b><small><em class="okw">On</em> · Face ID</small></span></div>
+  <div class="sub-rows">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+    <span class="row-txt"><b>iCloud Keychain</b><small>This iPhone · last used today</small></span>
+    
+    <span class="swipe-hint">swipe ←</span>
+  </div>
+  
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg></span>
+    <span class="row-txt"><b>Google Password Manager</b><small>Added 2 Dec · last used 5 Dec</small></span>
+    
+    <span class="swipe-hint">swipe ←</span>
+  </div>
+  <div class="add-row"><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Add this device</span></span></div></div></div></div><div class="toast"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Two-step sign-in is on.</div></div></figure><figure class="ph fam-ev t-dark" data-frame="P1b-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Two-step sign-in</b><small><em class="okw">On</em> · since 8 Dec</small></span></div>
+  <div class="sub-rows">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+    <span class="row-txt"><b>Authenticator</b><small>Setnayan · bea@example.com · added 8 Dec</small></span>
+    
+    <span class="tag">Remove</span>
+  </div>
+  
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+    <span class="row-txt"><b>Backup codes</b><small>9 of 10 left</small></span>
+    
+    <span class="tag">New codes</span>
+  </div></div></div><div class="tile tile-new"><div class="tile-row"><span class="tile-ic ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></span><span><b>Quick sign-in</b><small><em class="okw">On</em> · Face ID</small></span></div>
+  <div class="sub-rows">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+    <span class="row-txt"><b>iCloud Keychain</b><small>This iPhone · last used today</small></span>
+    
+    <span class="swipe-hint">swipe ←</span>
+  </div>
+  
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg></span>
+    <span class="row-txt"><b>Google Password Manager</b><small>Added 2 Dec · last used 5 Dec</small></span>
+    
+    <span class="swipe-hint">swipe ←</span>
+  </div>
+  <div class="add-row"><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Add this device</span></span></div></div></div></div><div class="toast"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Two-step sign-in is on.</div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>sn-tile with sn-row list · swipe left to remove (Undo toast) · Toast</dd><dt>Motion</dt><dd>Toast from the bottom: Move 320 Spring, out Quick 200</dd></dl>
+  </section><section class="pair" id="P4">
+    <header class="pair-h"><span class="pair-n">P4</span><h3>Sign-in: the code step, in the same card</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P4-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Enter your code</h2><p class="si-s">From your authenticator app</p>
+        <div class="otp"><span class="f"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div><span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span>Continue</span></span>
+        <span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Use Face ID instead</span></span>
+        <div class="links"><span>Use a backup code</span><span>Lost your phone?</span></div></div></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P4-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Enter your code</h2><p class="si-s">From your authenticator app</p>
+        <div class="otp"><span class="f"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div><span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span>Continue</span></span>
+        <span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Use Face ID instead</span></span>
+        <div class="links"><span>Use a backup code</span><span>Lost your phone?</span></div></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>the sign-in card · code boxes · ActionButton neutral "Use Face ID instead" · text links</dd><dt>Motion</dt><dd>Card content swaps in place: old out Tap 100, new in Move 320</dd></dl>
+  </section><section class="pair" id="P4e">
+    <header class="pair-h"><span class="pair-n">P4e</span><h3>Sign-in: a wrong code (said in words, never a silent shake only)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P4e-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Enter your code</h2><p class="si-s">From your authenticator app</p>
+        <p class="err"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>That code didn't work. Codes change every 30 seconds. Try the newest one.</p>
+        <div class="otp otp-bad"><span class="">7</span><span class="">3</span><span class="">9</span><span class="">2</span><span class="">0</span><span class="">4</span></div><span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span>Continue</span></span>
+        <div class="links"><span>Use a backup code</span><span>Lost your phone?</span></div></div></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P4e-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Enter your code</h2><p class="si-s">From your authenticator app</p>
+        <p class="err"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>That code didn't work. Codes change every 30 seconds. Try the newest one.</p>
+        <div class="otp otp-bad"><span class="">7</span><span class="">3</span><span class="">9</span><span class="">2</span><span class="">0</span><span class="">4</span></div><span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span>Continue</span></span>
+        <div class="links"><span>Use a backup code</span><span>Lost your phone?</span></div></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>error banner (hr-si-banner--error) · boxes keep the digits</dd><dt>Motion</dt><dd>Invalid box shakes once (Tap 100), then stays still</dd></dl>
+  </section><section class="pair" id="P5">
+    <header class="pair-h"><span class="pair-n">P5</span><h3>Lost your phone? (backup code, or ask Setnayan)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P5-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si dimmed"><div class="wm">SETNAYAN</div><h2 class="si-t">Enter your code</h2></div></div><div class="scrim"></div><div class="sheet sheet-tall"><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Lost your phone?</b><small>Two ways back in.</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <div class="fld"><label>Use a backup code</label><span class="inp ph-txt">xxxx-xxxx</span></div>
+        <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><span>Sign in</span></span>
+        <hr>
+        <p class="body"><b>No backup code?</b> Message us from your account email. We check it's you, then reset it. You'll set it up again.</p>
+        <span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg><span>Message Setnayan</span></span></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P5-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si dimmed"><div class="wm">SETNAYAN</div><h2 class="si-t">Enter your code</h2></div></div><div class="scrim"></div><div class="sheet sheet-tall"><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Lost your phone?</b><small>Two ways back in.</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <div class="fld"><label>Use a backup code</label><span class="inp ph-txt">xxxx-xxxx</span></div>
+        <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><span>Sign in</span></span>
+        <hr>
+        <p class="body"><b>No backup code?</b> Message us from your account email. We check it's you, then reset it. You'll set it up again.</p>
+        <span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg><span>Message Setnayan</span></span></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>Sheet · form row (.input-field) · ActionButton brand · ActionButton neutral "Message Setnayan" → Talk to Setnayan</dd><dt>Motion</dt><dd>Sheet rises from the link: Move 320 Spring</dd></dl>
+  </section><section class="pair" id="P6">
+    <header class="pair-h"><span class="pair-n">P6</span><h3>Sign-in with Face ID on top (only where the device has it)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P6-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Sign in</h2>
+  <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Sign in with Face ID</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g">G</span><span>Continue with Google</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g"></span><span>Continue with Apple</span></span>
+  <div class="use-email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><span>Use email</span></div>
+  <p class="fine">Face ID shows only on a phone or computer that has it.</p></div></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P6-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Sign in</h2>
+  <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Sign in with Face ID</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g">G</span><span>Continue with Google</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g"></span><span>Continue with Apple</span></span>
+  <div class="use-email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><span>Use email</span></div>
+  <p class="fine">Face ID shows only on a phone or computer that has it.</p></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>ActionButton brand (the one main button) · passkey autofill on the email box</dd><dt>Motion</dt><dd>—</dd></dl>
+  </section><section class="pair" id="P6s">
+    <header class="pair-h"><span class="pair-n">P6s</span><h3>The phone's own passkey sheet (iOS draws this, not us)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P6s-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si dimmed"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Sign in</h2>
+  <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Sign in with Face ID</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g">G</span><span>Continue with Google</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g"></span><span>Continue with Apple</span></span>
+  <div class="use-email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><span>Use email</span></div>
+  <p class="fine">Face ID shows only on a phone or computer that has it.</p></div></div></div><div class="os-sheet"><div class="os-h"><b>Sign in</b><span class="os-x">Cancel</span></div>
+        <div class="os-face"><svg class="i os-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></div><p class="os-t">Use your saved passkey for "www.setnayan.com"?</p><p class="os-s">bea@example.com</p><span class="os-btn">Continue</span></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P6s-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si dimmed"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Sign in</h2>
+  <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Sign in with Face ID</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g">G</span><span>Continue with Google</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g"></span><span>Continue with Apple</span></span>
+  <div class="use-email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><span>Use email</span></div>
+  <p class="fine">Face ID shows only on a phone or computer that has it.</p></div></div></div><div class="os-sheet"><div class="os-h"><b>Sign in</b><span class="os-x">Cancel</span></div>
+        <div class="os-face"><svg class="i os-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></div><p class="os-t">Use your saved passkey for "www.setnayan.com"?</p><p class="os-s">bea@example.com</p><span class="os-btn">Continue</span></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>system UI · not ours to style</dd><dt>Motion</dt><dd>system</dd></dl>
+  </section><section class="pair" id="P6o">
+    <header class="pair-h"><span class="pair-n">P6o</span><h3>After a password sign-in, once per device: the offer</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="P6o-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Home</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></span>
+    <span class="row-txt"><b>Bea &amp; Paolo · 14 Feb</b><small>Your event</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="offer"><svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><b class="sh-t">Sign in faster next time?</b><small>Use Face ID on this phone. No password to type.</small></div>
+        <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Turn on Face ID</span></span><div class="links one"><span>Not now</span></div></div></div></figure><figure class="ph fam-ev t-dark" data-frame="P6o-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Home</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></span>
+    <span class="row-txt"><b>Bea &amp; Paolo · 14 Feb</b><small>Your event</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="offer"><svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><b class="sh-t">Sign in faster next time?</b><small>Use Face ID on this phone. No password to type.</small></div>
+        <span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Turn on Face ID</span></span><div class="links one"><span>Not now</span></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>Sheet · ActionButton brand "Turn on Face ID" · text "Not now"</dd><dt>Motion</dt><dd>Sheet: Move 320 Spring. Not now = close, remembered on this device</dd></dl>
+  </section><section class="pair" id="P7">
+    <header class="pair-h"><span class="pair-n">P7</span><h3>Supplier: changing where couples pay you asks for the second step</h3></header>
+    <div class="pair-row"><figure class="ph fam-sup t-light" data-frame="P7-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Getting paid</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+    <span class="row-txt"><b>GCash</b><small>0917 ••• 4821</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+    <span class="row-txt"><b>BPI · savings</b><small>•••• 2209</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Confirm it's you</b><small>Money settings need your second step.</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <div class="otp"><span class="f"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div><span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Confirm</span></span><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Use Face ID</span></span></div></div></figure><figure class="ph fam-sup t-dark" data-frame="P7-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Getting paid</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+    <span class="row-txt"><b>GCash</b><small>0917 ••• 4821</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+    <span class="row-txt"><b>BPI · savings</b><small>•••• 2209</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Confirm it's you</b><small>Money settings need your second step.</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <div class="otp"><span class="f"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div><span class="ab ab-brand ab-wide ab-tall ab-dim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Confirm</span></span><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span>Use Face ID</span></span></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>Sheet over Getting paid · code boxes · ActionButton neutral "Use Face ID" · brand "Confirm"</dd><dt>Motion</dt><dd>Sheet rises from Save: Move 320 Spring; the save runs after the code</dd></dl>
+  </section><section class="pair" id="P7n">
+    <header class="pair-h"><span class="pair-n">P7n</span><h3>Supplier Settings: the nudge row (until it is on)</h3></header>
+    <div class="pair-row"><figure class="ph fam-sup t-light" data-frame="P7n-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Settings</h1></div><div class="pad">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/></svg></span>
+    <span class="row-txt"><b>Your page</b><small>Look, link, reviews</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>
+    <span class="row-txt"><b>Papers</b><small>Your papers and their dates</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+    <span class="row-txt"><b>Getting paid</b><small>Couples can see how to pay you</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        <div class="row-new">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+    <span class="row-txt"><b>Two-step sign-in</b><small>Protect your payouts · 1 minute</small></span>
+    <span class="badge badge-wait">Set up</span>
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div>
+        
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Account</b><small>Profile · password · delete account</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div></div></figure><figure class="ph fam-sup t-dark" data-frame="P7n-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Settings</h1></div><div class="pad">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/></svg></span>
+    <span class="row-txt"><b>Your page</b><small>Look, link, reviews</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>
+    <span class="row-txt"><b>Papers</b><small>Your papers and their dates</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+    <span class="row-txt"><b>Getting paid</b><small>Couples can see how to pay you</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        <div class="row-new">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+    <span class="row-txt"><b>Two-step sign-in</b><small>Protect your payouts · 1 minute</small></span>
+    <span class="badge badge-wait">Set up</span>
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div>
+        
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Account</b><small>Profile · password · delete account</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>DatesRow + badge "Set up" (the shipped Getting paid badge shape)</dd><dt>Motion</dt><dd>—</dd></dl>
+  </section><section class="pair" id="P8">
+    <header class="pair-h"><span class="pair-n">P8</span><h3>Admin › person ⋯: the Two-step sign-in section and Reset</h3></header>
+    <div class="pair-row"><figure class="ph fam-adm t-light" data-frame="P8-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Accounts</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Bea Santos</b><small>Supplier · Bea Florals</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Bea Santos</b><small>Supplier · bea@example.com · S89USR-4K7Q9M2XWA</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <p class="k2">Two-step sign-in</p>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+    <span class="row-txt"><b>On</b><small>Authenticator added 3 Dec · 1 passkey · 9 backup codes</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        
+  <div class="row row-danger">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span>
+    <span class="row-txt"><b>Reset two-step sign-in</b><small>Removes them all and signs out every device</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        <p class="k2">Account</p>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></span>
+    <span class="row-txt"><b>Force sign-out</b><small>Every device, now</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+    <span class="row-txt"><b>Suspend</b><small>They can't sign in until you lift it</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div></div></figure><figure class="ph fam-adm t-dark" data-frame="P8-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Accounts</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Bea Santos</b><small>Supplier · Bea Florals</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Bea Santos</b><small>Supplier · bea@example.com · S89USR-4K7Q9M2XWA</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <p class="k2">Two-step sign-in</p>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+    <span class="row-txt"><b>On</b><small>Authenticator added 3 Dec · 1 passkey · 9 backup codes</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        
+  <div class="row row-danger">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span>
+    <span class="row-txt"><b>Reset two-step sign-in</b><small>Removes them all and signs out every device</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        <p class="k2">Account</p>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></span>
+    <span class="row-txt"><b>Force sign-out</b><small>Every device, now</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+    <span class="row-txt"><b>Suspend</b><small>They can't sign in until you lift it</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>PersonMore Sheet · sn-row · danger row → ConfirmForm</dd><dt>Motion</dt><dd>as today</dd></dl>
+  </section><section class="pair" id="P8c">
+    <header class="pair-h"><span class="pair-n">P8c</span><h3>Admin reset: the confirm, with the reason typed</h3></header>
+    <div class="pair-row"><figure class="ph fam-adm t-light" data-frame="P8c-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Reset Bea's two-step sign-in?</b><small>Bea's authenticator, passkey and backup codes are removed. Every device signs out. Bea sets it up again at the next sign-in. We email Bea.</small></span></div>
+        <div class="fld"><label>What did you check?</label><span class="inp">Lost phone · wrote from the account email · name matches the verification ID</span></div>
+        <div class="two"><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Cancel</span></span><span class="ab ab-danger "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Reset</span></span></div></div></div></figure><figure class="ph fam-adm t-dark" data-frame="P8c-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Reset Bea's two-step sign-in?</b><small>Bea's authenticator, passkey and backup codes are removed. Every device signs out. Bea sets it up again at the next sign-in. We email Bea.</small></span></div>
+        <div class="fld"><label>What did you check?</label><span class="inp">Lost phone · wrote from the account email · name matches the verification ID</span></div>
+        <div class="two"><span class="ab ab-neutral "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Cancel</span></span><span class="ab ab-danger "><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Reset</span></span></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>ConfirmForm (the irreversible gets one confirm) · form row · ActionButton danger</dd><dt>Motion</dt><dd>Confirm: Pop Quick 200</dd></dl>
+  </section><section class="pair" id="P8t">
+    <header class="pair-h"><span class="pair-n">P8t</span><h3>Admin reset of another admin: two admins</h3></header>
+    <div class="pair-row"><figure class="ph fam-adm t-light" data-frame="P8t-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Ana Cruz</b><small>Setnayan team · ana@setnayan.com</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <p class="k2">Two-step sign-in</p>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span>
+    <span class="row-txt"><b>Reset asked by you · 8 Dec 3:12 pm</b><small>Another admin approves it in Approvals</small></span>
+    <span class="badge badge-quiet">Waiting</span>
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        <p class="cap">You can't reset your own. An admin's reset takes two admins.</p></div></div></figure><figure class="ph fam-adm t-dark" data-frame="P8t-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Ana Cruz</b><small>Setnayan team · ana@setnayan.com</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        <p class="k2">Two-step sign-in</p>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span>
+    <span class="row-txt"><b>Reset asked by you · 8 Dec 3:12 pm</b><small>Another admin approves it in Approvals</small></span>
+    <span class="badge badge-quiet">Waiting</span>
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+        <p class="cap">You can't reset your own. An admin's reset takes two admins.</p></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>sn-row · status pill "Waiting for a second admin"</dd><dt>Motion</dt><dd>—</dd></dl>
+  </section><section class="pair" id="P9">
+    <header class="pair-h"><span class="pair-n">P9</span><h3>Admin without two-step sign-in: the gate</h3></header>
+    <div class="pair-row"><figure class="ph fam-adm t-light" data-frame="P9-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Admin</h1></div><div class="pad"><div class="gate"><svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><b>Set up two-step sign-in</b><p>Admin needs a code from an authenticator app, or Face ID, at each new sign-in.</p><span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Set it up</span></span></div></div></div></figure><figure class="ph fam-adm t-dark" data-frame="P9-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Admin</h1></div><div class="pad"><div class="gate"><svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><b>Set up two-step sign-in</b><p>Admin needs a code from an authenticator app, or Face ID, at each new sign-in.</p><span class="ab ab-brand ab-wide ab-tall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Set it up</span></span></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>PageMasthead · EmptyState shape (fact + one action)</dd><dt>Motion</dt><dd>Enter: Move 320, 8 px travel</dd></dl>
+  </section></div>
+    <div class="v v-n"><section class="pair" id="N1">
+    <header class="pair-h"><span class="pair-n">N1</span><h3>Now · Profile › Sign-in &amp; security (the shipped pane)</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="N1-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile"><div class="tile-row"><span><b>Email</b><small>bea@example.com</small></span></div></div><div class="tile"><b>Change password</b><small>Use at least 8 characters.</small>
+  <div class="fld"><label>Current password</label><span class="inp">••••••••</span></div>
+  <div class="fld"><label>New password</label><span class="inp ph-txt">New password</span></div>
+  <span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Save password</span></span></div><div class="tile"><b>Sign out other devices</b><small>Keeps you signed in here.</small><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg><span>Sign out other devices</span></span></div></div></div></figure><figure class="ph fam-ev t-dark" data-frame="N1-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><span class="mast-back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span><h1>Profile &amp; settings</h1></div><div class="pad"><div class="grp"><small>Keeping your account yours</small><h2>Sign-in &amp; security</h2></div><div class="tile"><div class="tile-row"><span><b>Email</b><small>bea@example.com</small></span></div></div><div class="tile"><b>Change password</b><small>Use at least 8 characters.</small>
+  <div class="fld"><label>Current password</label><span class="inp">••••••••</span></div>
+  <div class="fld"><label>New password</label><span class="inp ph-txt">New password</span></div>
+  <span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Save password</span></span></div><div class="tile"><b>Sign out other devices</b><small>Keeps you signed in here.</small><span class="ab ab-neutral ab-wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg><span>Sign out other devices</span></span></div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>sn-tile ×3 · ActionButton neutral</dd><dt>Motion</dt><dd>—</dd></dl>
+  </section><section class="pair" id="N2">
+    <header class="pair-h"><span class="pair-n">N2</span><h3>Now · the sign-in card</h3></header>
+    <div class="pair-row"><figure class="ph fam-ev t-light" data-frame="N2-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Sign in</h2>
+  
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g">G</span><span>Continue with Google</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g"></span><span>Continue with Apple</span></span>
+  <div class="use-email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><span>Use email</span></div>
+  </div></div></div></figure><figure class="ph fam-ev t-dark" data-frame="N2-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="pad pad-top"><div class="si"><div class="wm">SETNAYAN</div><h2 class="si-t">Sign in</h2>
+  
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g">G</span><span>Continue with Google</span></span>
+  <span class="ab ab-neutral ab-wide ab-tall"><span class="g"></span><span>Continue with Apple</span></span>
+  <div class="use-email"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><span>Use email</span></div>
+  </div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>Provider buttons · "Use email" fold (UseEmailFold)</dd><dt>Motion</dt><dd>—</dd></dl>
+  </section><section class="pair" id="N3">
+    <header class="pair-h"><span class="pair-n">N3</span><h3>Now · Admin › Accounts › a person › ⋯</h3></header>
+    <div class="pair-row"><figure class="ph fam-adm t-light" data-frame="N3-light"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Accounts</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Bea Santos</b><small>Supplier · Bea Florals</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Paolo Reyes</b><small>Host</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Bea Santos</b><small>Supplier · bea@example.com · S89USR-4K7Q9M2XWA</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></span>
+    <span class="row-txt"><b>Force sign-out</b><small>Every device, now</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+    <span class="row-txt"><b>Suspend</b><small>They can't sign in until you lift it</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row row-danger">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+    <span class="row-txt"><b>Delete account</b><small>Two admins</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div></div></figure><figure class="ph fam-adm t-dark" data-frame="N3-dark"><div class="scr"><div class="sb"><span>9:41</span><span class="sb-r"><i></i><i></i><i class="bat"></i></span></div><div class="mast"><h1>Accounts</h1></div><div class="pad dim-list">
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Bea Santos</b><small>Supplier · Bea Florals</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
+    <span class="row-txt"><b>Paolo Reyes</b><small>Host</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div><div class="scrim"></div><div class="sheet "><span class="grab"></span><div class="sh-h"><span><b class="sh-t">Bea Santos</b><small>Supplier · bea@example.com · S89USR-4K7Q9M2XWA</small></span><span class="ab ab-neutral ab-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Close</span></span></div>
+        
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></span>
+    <span class="row-txt"><b>Force sign-out</b><small>Every device, now</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+    <span class="row-txt"><b>Suspend</b><small>They can't sign in until you lift it</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div>
+  <div class="row row-danger">
+    <span class="row-lead"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+    <span class="row-txt"><b>Delete account</b><small>Two admins</small></span>
+    
+    <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </div></div></div></figure></div>
+    <dl class="pair-notes"><dt>Controls</dt><dd>PersonMore Sheet · ConfirmForm rows</dd><dt>Motion</dt><dd>Sheet: Move 320 Spring, dim Quick 200</dd></dl>
+  </section></div>
+    <div class="v v-x">
+<section class="notes">
+  <h2>What this drawing extends</h2>
+  <ul>
+    <li><b>Profile › Sign-in &amp; security</b> (<code>app/dashboard/(account)/profile/page.tsx</code>, <code>securityPane</code>): two tiles added between Email/password and Sign out other devices. Nothing removed.</li>
+    <li><b>The sign-in card</b> (<code>app/login/_components/sign-in-card.tsx</code>): a code step in the same card; a Face ID button on top only on devices that have it.</li>
+    <li><b>Admin › Accounts › person ⋯</b> (<code>person-more.tsx</code>, <code>users-surface.tsx</code>): a Two-step sign-in section and one danger row. Drawing it extends: <code>prototypes/admin_accounts_insights_2026-11-14_fable.html</code>.</li>
+    <li><b>Supplier Settings</b> (<code>settings-view.tsx</code>): one nudge row, the shipped badge shape. Getting paid gets a step-up sheet.</li>
+    <li>New: <code>/login/code</code> (the code step when arriving by redirect), and the admin gate page.</li>
+  </ul>
+  <h2>What it removes</h2>
+  <p>Nothing from earlier approvals. No SMS anywhere (locked decision).</p>
+  <h2>Rules held</h2>
+  <ul>
+    <li>One main (accent) button per screen or sheet; every other button is neutral or a text link.</li>
+    <li>Families: events terracotta (Profile, sign-in), supplier blue (Getting paid, Settings), admin monochrome (buttons keep their colour). Dark: flat page; the glow sits on the top block only; admin has no glow.</li>
+    <li>Every sheet uses the one shared scrim; the page behind is inert.</li>
+    <li>Honest states: a wrong code, too many tries and "couldn't check your sign-in" each have their own words. A failed factor read never lets an admin in.</li>
+    <li>The phone's own passkey sheet (P6s) is iOS's, not ours; drawn so the flow reads end to end.</li>
+    <li>The QR and all codes here are drawn samples, not real secrets.</li>
+  </ul>
+  <h2>Words</h2>
+  <p>"Two-step sign-in" (never 2FA or MFA in the UI) · "Quick sign-in" for the passkey row; the button says what the device has: Face ID · Touch ID · fingerprint · Windows Hello · "Face ID or fingerprint" when unknown · "backup codes" · "Talk to Setnayan" · supplier, never vendor.</p>
+</section></div>
+  </main>
+</div></body></html>

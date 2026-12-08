@@ -2,7 +2,7 @@
  * loader-steps.ts — the single place to edit brand-loader narration copy.
  *
  * Each entry is the ordered list of status lines <SDLoader> cycles through for
- * one context. Keep them SPECIFIC and TRUE to the actual work (3–5 lines) —
+ * one context (the "what is being done" words under the bar). Keep them SPECIFIC and TRUE to the actual work (3–5 lines) —
  * generic copy ("Loading…") kills the "we're personalizing your stuff"
  * effect. The loader advances through these and HOLDS on the last line.
  *
@@ -11,6 +11,10 @@
  *   useLoader().show({ steps: LOADER_STEPS.signin })
  */
 export const LOADER_STEPS = {
+  /** App start — the splash (`#sn-init-splash`, app/layout.tsx). ONE line, because it is the one true thing the
+   *  splash knows before any script runs; when the app is ready it says "Ready" (owner 2026-12-08). */
+  appStart: ['Opening Setnayan'],
+
   /** Sign-in → dashboard boot (global overlay on the login form). */
   signin: [
     'Verifying your details',
@@ -62,6 +66,16 @@ export const LOADER_STEPS = {
 } as const;
 
 export type LoaderStepKey = keyof typeof LOADER_STEPS;
+
+/**
+ * The loader's own three words (owner-approved drawing, 2026-12-08): the end of the work, and the give-up after
+ * `LOAD_GIVE_UP_MS` with no answer — the bar leaves, these words show, and ONE main button reloads.
+ */
+export const LOADER_WORDS = {
+  ready: 'Ready',
+  failed: 'Couldn’t open Setnayan',
+  retry: 'Try again',
+} as const;
 
 /**
  * ROUTE_STEPS — narration for the route-navigation brand loader (the gold mark

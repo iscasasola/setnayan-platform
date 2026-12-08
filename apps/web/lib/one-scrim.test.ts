@@ -66,7 +66,9 @@ test('1 · the darkness, the blur and the fade are tokens — light on :root, da
   assert.ok(aSolid > a, 'the no-blur dark is not deeper than the blurred one');
   const blur = Number(/^(\d+)px$/.exec(tokenIn(CSS, ':root', '--sn-scrim-blur') ?? '')?.[1]);
   assert.ok(blur >= 4 && blur <= 6, `--sn-scrim-blur is ${blur}px — the owner asked for a PARTIAL blur (4–6 px)`);
-  const fade = scrimFadeMs(tokenIn(CSS, ':root', '--sn-scrim-fade') ?? '');
+  // Phase 5 (8 Dec 2026): the fade is an alias of the standard's Quick — follow it to the number.
+  assert.equal(tokenIn(CSS, ':root', '--sn-scrim-fade'), 'var(--sn-m-quick)', 'the scrim keeps a speed of its own');
+  const fade = scrimFadeMs(tokenIn(CSS, ':root', '--sn-m-quick') ?? '');
   assert.ok(fade >= 150 && fade <= 300, `--sn-scrim-fade is ${fade}ms — a clean fade is ~200 ms`);
   /* Dark mode: ink turns LIGHT there, so the dark is black (deeper), on the tokens themselves. */
   const dark = tokenIn(CSS, 'html.dark', '--sn-scrim');

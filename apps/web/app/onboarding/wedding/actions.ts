@@ -71,6 +71,7 @@ import {
   RECEPTION_PICK_TO_VENUE_SETTING,
   venueSettingForReceptionPicks,
 } from '@/lib/reception-pick-to-venue-setting';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 /**
@@ -705,6 +706,8 @@ export async function commitOnboardingWedding(
     console.error('[commitOnboardingWedding] event_members INSERT failed:', memberError.message, memberError.code, memberError.details);
     return { ok: false, error: memberError.message };
   }
+  // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
+  await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
   // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
   recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: 'wedding' });
 

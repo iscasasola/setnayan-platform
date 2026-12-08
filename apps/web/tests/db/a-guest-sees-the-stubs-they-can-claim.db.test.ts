@@ -5,12 +5,14 @@
  *
  *   1 · the guests' list is every BOOKED service with its scanner ON — a booking that names its services admits only
  *       those, a booking that names none admits the shop's every service; a shop only being considered, and a scanner
- *       switched off, are not on it. Each row carries its mode, its shop and its booking (for the schedule's end time).
+ *       switched off, are not on it. Each row carries its mode, its shop and its booking (for the schedule's end time),
+ *       and the shop's own logo with its saved crop (owner 2026-12-08, tickets drawing: the stub wears the logo) — a
+ *       shop with none answers NULL, and the stub draws the service's icon (owner answer 5).
  *   2 · server only: anon and a signed-in person cannot call it, nor the rule it asks.
  *   3 · the supplier's scanner answers exactly as before — the rule moved, it was not changed: the booked shop's own
  *       service → its shop; the service the booking did not name, a stranger, a shop only considered → NULL.
  *
- * Sabotage (recorded in the PR): drop `AND s.enabled` → 1 red; GRANT the list to authenticated → 2 red; make
+ * Sabotage (recorded in the PR): drop `AND s.enabled` → 1 red; return NULL for `logo_url` → 1 red; GRANT the list to authenticated → 2 red; make
  * `supplier_scan_shop_for` skip its caller check → 3 red.
  *
  * Run: pnpm --filter @setnayan/web test:db
@@ -58,7 +60,18 @@ const F = {
   souvenirBooking: '',
 };
 
-type Stub = { coverage_id: string; canonical_service: string; mode: string; vendor_profile_id: string; shop_name: string | null; event_vendor_id: string | null };
+type Stub = {
+  coverage_id: string;
+  canonical_service: string;
+  mode: string;
+  vendor_profile_id: string;
+  shop_name: string | null;
+  event_vendor_id: string | null;
+  logo_url: string | null;
+  logo_focal_x: number | null;
+  logo_focal_y: number | null;
+  logo_zoom: number | null;
+};
 
 async function stubs(): Promise<Stub[]> {
   await asService();
@@ -111,6 +124,11 @@ before(async () => {
     );
   F.boothVp = await profile(F.booth, 'Sample Booth', 'photo_booth');
   F.boothCov = await coverage(F.boothVp, 'photo_booth');
+  // The booth has a logo with a saved crop; the souvenir shop has none.
+  await db.query(`UPDATE public.vendor_profiles SET logo_url = $2, logo_focal_x = 40, logo_focal_y = 60, logo_zoom = 120 WHERE vendor_profile_id = $1`, [
+    F.boothVp,
+    'vendors/booth/logo.png',
+  ]);
   F.mirrorCov = await coverage(F.boothVp, 'mirror_booth');
   F.souvenirVp = await profile(souvenir, 'Sample Souvenirs', 'souvenirs_giveaways');
   F.souvenirCov = await coverage(F.souvenirVp, 'souvenirs_giveaways');
@@ -182,6 +200,13 @@ test('1 · every booked service with its scanner on — its mode, shop and booki
   assert.equal(byCov.get(F.boothCov)!.event_vendor_id, F.boothBooking, 'the booking rides along, for the schedule’s end time');
   assert.equal(byCov.get(F.souvenirCov)!.canonical_service, 'souvenirs_giveaways');
   assert.equal(byCov.get(F.foodCov)!.event_vendor_id, F.souvenirBooking);
+  const booth = byCov.get(F.boothCov)!;
+  assert.deepEqual(
+    [booth.logo_url, booth.logo_focal_x, booth.logo_focal_y, booth.logo_zoom],
+    ['vendors/booth/logo.png', 40, 60, 120],
+    'the shop’s own logo and its saved crop ride along — the stub wears it (one read)',
+  );
+  assert.equal(byCov.get(F.souvenirCov)!.logo_url, null, 'a shop with no logo answers NULL — the stub draws the service’s icon');
 });
 
 test('2 · server only: anon and a signed-in person cannot call the list, nor the rule it asks', async () => {

@@ -20,6 +20,8 @@
  */
 import { SCAN_MODES_BUILT, guestNumberStateWords, scanNumberLabel, type ScanMode } from './supplier-scan';
 import type { GuestScanNumber } from './supplier-scan.server';
+import type { LogoFrame } from './open-shop-logo';
+import { formatCount } from './format-number';
 
 /** One number this guest holds on a stub, newest first. `at` is already the venue's clock ("7:41 pm"). */
 export type StubClaim = {
@@ -39,6 +41,14 @@ export type ClaimStub = {
   /** The service's tile (`resolveCoverageLabels().tileId`) — its drawn icon is `tileIcon(tile)`; null if unknown. */
   tile: string | null;
   shop: string | null;
+  /**
+   * 🎫 The shop's own logo (`vendor_profiles.logo_url`), already a display URL — the stub's one brand colour (tickets
+   * drawing 2026-12-08, owner answer 5: no logo → the service's own icon, `tileIcon(tile)`; answer 6: the shop logo
+   * only, never a picture picked for the stub). Null = none on file, or it could not be read: the icon stands in.
+   */
+  logo: string | null;
+  /** The logo's saved crop (`readLogoFrame`): the same framing as every other place the logo shows. */
+  logoFrame: LogoFrame | null;
   /** The scanner's mode; null when only an old claim is known. */
   mode: ScanMode | null;
   claims: StubClaim[];
@@ -49,7 +59,16 @@ export type ClaimStub = {
  *  todo (To claim · Unlimited, not used yet) has the hollow dot; open (Being made · Later) is plain; done is dimmed, still showing its number. */
 export type StubTone = 'ready' | 'soon' | 'live' | 'todo' | 'open' | 'done';
 
-export type StubView = { badge: string; tone: StubTone; number: string | null; line: string };
+export type StubView = {
+  badge: string;
+  tone: StubTone;
+  number: string | null;
+  line: string;
+  /** 🎫 The guest's end has come free: a claim-once or ordered stub after its first scan. A pass is never torn. */
+  torn: boolean;
+  /** 🎫 A pass's claims (Unlimited · Group session · Roaming) — its count stamp ("×3"); 0 for every other stub. */
+  count: number;
+};
 
 /** "Ends soon": the last fifteen minutes (owner Q5, 7 Dec). */
 export const STUB_ENDS_SOON_MS = 15 * 60_000;
@@ -61,8 +80,18 @@ function counted(claims: StubClaim[]): string {
   return claims.length === 1 ? `Claimed once · ${latest.at}` : `Claimed ${claims.length} times · last ${latest.at}`;
 }
 
-/** The stub's status, number and line at `nowMs`. */
+/** Unlimited · Group session · Roaming: a pass, used again and again — stamped and counted, never torn. */
+export function isPassStub(stub: Pick<ClaimStub, 'mode'>): boolean {
+  return stub.mode != null && REPEATABLE.has(stub.mode);
+}
+
+/** The stub's status, number and line at `nowMs` — and whether it is torn, or how often a pass was stamped. */
 export function claimStubView(stub: ClaimStub, nowMs: number): StubView {
+  const pass = isPassStub(stub);
+  return { ...stubWords(stub, nowMs), torn: !pass && stub.claims.length > 0, count: pass ? stub.claims.length : 0 };
+}
+
+function stubWords(stub: ClaimStub, nowMs: number): Omit<StubView, 'torn' | 'count'> {
   const latest = stub.claims[0] ?? null;
   const number = latest ? scanNumberLabel(latest.number) : null;
 
@@ -72,7 +101,7 @@ export function claimStubView(stub: ClaimStub, nowMs: number): StubView {
   const making = stub.claims.find((c) => c.state === 'ordered');
   if (making) return { badge: 'Being made', tone: 'open', number: scanNumberLabel(making.number), line: guestNumberStateWords('ordered')! };
 
-  if (stub.mode && REPEATABLE.has(stub.mode)) {
+  if (isPassStub(stub)) {
     const w = stub.window;
     if (w) {
       if (nowMs >= w.endMs) return { badge: 'Closed', tone: 'done', number, line: `Closed · ended ${w.end}` };
@@ -117,7 +146,16 @@ export function buildClaimStubs({
   numbers,
   clock,
 }: {
-  services: { key: string; service: string; tile: string | null; shop: string | null; mode: string; window: StubWindow | null }[];
+  services: {
+    key: string;
+    service: string;
+    tile: string | null;
+    shop: string | null;
+    logo: string | null;
+    logoFrame: LogoFrame | null;
+    mode: string;
+    window: StubWindow | null;
+  }[];
   numbers: GuestScanNumber[];
   /** A real instant → the venue's clock ("7:41 pm"). */
   clock: (iso: string) => string;
@@ -138,6 +176,8 @@ export function buildClaimStubs({
     service: s.service,
     tile: s.tile,
     shop: s.shop,
+    logo: s.logo,
+    logoFrame: s.logoFrame,
     mode: asMode(s.mode),
     claims: newestFirst(byService.get(s.key) ?? []),
     window: s.window,
@@ -146,7 +186,96 @@ export function buildClaimStubs({
   for (const [key, list] of byService) {
     if (listed.has(key)) continue;
     const first = list[0]!;
-    stubs.push({ key, service: first.service, tile: null, shop: first.shop, mode: asMode(first.mode), claims: newestFirst(list), window: null });
+    stubs.push({
+      key,
+      service: first.service,
+      tile: null,
+      shop: first.shop,
+      logo: null,
+      logoFrame: null,
+      mode: asMode(first.mode),
+      claims: newestFirst(list),
+      window: null,
+    });
   }
   return stubs;
 }
+
+// ─── 🎫 THE TICKET BOOK (tickets drawing 2026-12-08, frames D and E; owner answers 2 and 3, 8 Dec) ─────────────────
+
+/** Used stubs tuck into one pile only PAST six stubs (owner answer 3); with six or fewer every stub stays in view. */
+export const STUB_PILE_AFTER = 6;
+/** …and only when at least two are used — a pile of one is just a stub behind a press (drawing § 9, the threshold). */
+export const STUB_PILE_MIN_USED = 2;
+
+export type StubRow = { stub: ClaimStub; view: StubView };
+
+/**
+ * The ticket book: what is still in use on top (Ready first — `sortedStubViews`), and the used stubs (Claimed ·
+ * Received · Closed — the `done` tone) folded into one "N used" pile when there are more than six stubs. `pile` is
+ * empty when nothing folds: every row is then in `inUse`, in the list's own order.
+ */
+export function stubBook(rows: StubRow[]): { inUse: StubRow[]; pile: StubRow[] } {
+  const used = rows.filter((r) => r.view.tone === 'done');
+  if (rows.length <= STUB_PILE_AFTER || used.length < STUB_PILE_MIN_USED) return { inUse: rows, pile: [] };
+  return { inUse: rows.filter((r) => r.view.tone !== 'done'), pile: used };
+}
+
+/** What the open page last showed of each stub: torn, and a pass's count. */
+export type StubSeen = ReadonlyMap<string, { torn: boolean; count: number; tone: StubTone }>;
+
+export function stubSeen(rows: StubRow[]): Map<string, { torn: boolean; count: number; tone: StubTone }> {
+  return new Map(rows.map((r) => [r.stub.key, { torn: r.view.torn, count: r.view.count, tone: r.view.tone }]));
+}
+
+/**
+ * 🎞 Which stubs the phone has just learned were scanned (owner answer 2): a stub that tore since the page last showed
+ * it, or a pass whose count rose. A stub the page has never shown is NOT news — a stub already used when the page
+ * opens is drawn torn, with no motion. `tear` plays the tear (or the stamp, for a pass); `lift` is a stub that turned
+ * Ready, which moves to the top.
+ */
+export function stubNews(seen: StubSeen, rows: StubRow[]): { tear: string[]; lift: string[] } {
+  const tear: string[] = [];
+  const lift: string[] = [];
+  for (const { stub, view } of rows) {
+    const was = seen.get(stub.key);
+    if (!was) continue;
+    if ((view.torn && !was.torn) || view.count > was.count) tear.push(stub.key);
+    if (view.tone === 'ready' && was.tone !== 'ready') lift.push(stub.key);
+  }
+  return { tear, lift };
+}
+
+/** The tear-off strip on the guest's own ticket shows at most five logos, then "+N" (frame E). */
+export const STUB_STRIP_LOGOS = 5;
+
+/**
+ * 🎫 THE STRIP ON THE GUEST'S TICKET (frame E): how many stubs, the one fact worth saying under it, and the logos —
+ * Ready first (ringed), then in the book's order. "1 ready now" when something waits; "All used" once every stub is
+ * done; otherwise nothing more. Null when the event gives no stub: the ticket then looks as it does today.
+ */
+export function stubStrip(
+  rows: StubRow[],
+): { words: string; note: string | null; ready: boolean; logos: StubRow[]; more: number } | null {
+  if (rows.length === 0) return null;
+  const ready = rows.filter((r) => r.view.tone === 'ready').length;
+  const allUsed = rows.every((r) => r.view.tone === 'done');
+  return {
+    words: rows.length === 1 ? '1 stub' : `${formatCount(rows.length)} stubs`,
+    note: ready > 0 ? `${formatCount(ready)} ready now` : allUsed ? 'All used' : null,
+    ready: ready > 0,
+    logos: rows.slice(0, STUB_STRIP_LOGOS),
+    more: Math.max(0, rows.length - STUB_STRIP_LOGOS),
+  };
+}
+
+/** Your stubs' own mark on the page — where the strip on the guest's ticket jumps to. */
+export const STUB_YOUR_STUBS_ID = 'your-stubs';
+
+/**
+ * 🎞 The guest's own stubs, asked again by their open page on the event day (`app/api/guest/stubs/route.ts`; the
+ * caller adds `?event=` with `passRouteForEvent`). Owner answer 2: a stub tears "within about ten seconds" of the scan.
+ */
+export const GUEST_STUBS_ROUTE = '/api/guest/stubs';
+/** …about every ten seconds (spread 8–10 s so phones drift apart), only while the page is visible. */
+export const STUB_ASK_MS = 10_000;

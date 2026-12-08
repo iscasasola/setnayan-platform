@@ -64,7 +64,7 @@
  *                     skip asks waiting on the floor, 2026-11-05)
  *                     🎟 &scan=on|two|fresh|unread the supplier claim scanner · &answer=claimed|already|souvenir-desk|not|
  *                     nosignal|name its result line (2026-11-04)
- *   ?s=scan-guest     🎟 the guest's claim stubs (&stubs=all|arrival|unread) · ?s=scan-couple the couple's Suppliers' scans
+ *   ?s=scan-guest     🎟 the guest's claim stubs, as tickets (&stubs=all|arrival|unread|book|me|used|tear) · ?s=scan-couple the couple's Suppliers' scans
  *                     (&state=empty|unread) — `scan-lab.tsx`
  *   ?s=schedule       🤝 the supplier's part of the schedule (Step 4b, `schedule-lab.tsx`): + My moment · My times · Suggest ·
  *                     Take back · Seen · Confirm my times; &state=week|confirmed|auto|seen|unlinked|fail · 🏛 venue|held (venue hours) · 🚗 clash|clashfail

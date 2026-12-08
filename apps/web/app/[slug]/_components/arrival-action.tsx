@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Maximize2 } from 'lucide-react';
 import type { ArrivalAction } from '@/lib/arrival-action';
+import type { stubStrip } from '@/lib/claim-stubs';
+import { StubStrip } from './claim-stub-ticket';
 
 /**
  * The one accented control, directly under the mark.
@@ -39,10 +41,14 @@ export function ticketStripLine(strip: TicketStrip): string | null {
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+/** 🎫 The stubs' tear-off strip for the guest's ticket (`stubStrip`) and where a press lands (Your stubs). */
+export type TicketStubStrip = { strip: NonNullable<ReturnType<typeof stubStrip>>; href: string };
+
 export function ArrivalActionRow({
   action,
   landed = false,
   strip = null,
+  stubs = null,
 }: {
   action: ArrivalAction | null;
   /** The guest has JUST replied (the page's rsvp flash). The words fade in
@@ -50,19 +56,19 @@ export function ArrivalActionRow({
   landed?: boolean;
   /** 🎫 The day's ticket strip — given only on the day, to a guest with a pass. */
   strip?: TicketStrip | null;
+  /**
+   * 🎟 THE STUBS ON THE TICKET (owner 2026-12-08, tickets drawing frame E): with stubs, the name, table and "Show my QR"
+   * sit on a ticket and the stubs' strip hangs under its tear line — still one main button, still no second QR. No
+   * stubs (null): the ticket looks as it does today.
+   */
+  stubs?: TicketStubStrip | null;
 }) {
   if (!action) return null;
 
   if (strip && action.kind === 'day-of') {
     const line = ticketStripLine(strip);
-    return (
-      <div
-        data-arrival-action={action.kind}
-        data-ticket-strip=""
-        data-motion="arrive-action"
-        data-pahina-first-screen=""
-        className="flex flex-col gap-3 pt-2"
-      >
+    const who = (
+      <>
         <div className="flex flex-col text-left">
           <b className="font-pahina text-sn-3xl font-medium leading-tight text-ink">{strip.name}</b>
           {line ? (
@@ -78,6 +84,24 @@ export function ArrivalActionRow({
           <Maximize2 aria-hidden className="h-4 w-4" />
           <span>{action.label}</span>
         </Link>
+      </>
+    );
+    return (
+      <div
+        data-arrival-action={action.kind}
+        data-ticket-strip=""
+        data-motion="arrive-action"
+        data-pahina-first-screen=""
+        className={stubs ? 'st-vt pt-2' : 'flex flex-col gap-3 pt-2'}
+      >
+        {stubs ? (
+          <>
+            <div className="st-vt-body">{who}</div>
+            <StubStrip strip={stubs.strip} href={stubs.href} />
+          </>
+        ) : (
+          who
+        )}
       </div>
     );
   }

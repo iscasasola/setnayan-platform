@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveCoverageLabels } from '@/lib/vendor-coverages';
@@ -8,6 +9,8 @@ import { isCoordinatorPrepReleaseEnabled } from '@/lib/coordinator-prep-release'
 import { plannedInstant } from '@/lib/run-of-show';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { checkedInClock } from '@/lib/find-your-seat';
+import { displayUrlForStoredAsset } from '@/lib/uploads';
+import { readLogoFrame } from '@/lib/open-shop-logo';
 import { buildClaimStubs, type ClaimStub, type StubWindow } from '@/lib/claim-stubs';
 
 /**
@@ -26,8 +29,18 @@ import { buildClaimStubs, type ClaimStub, type StubWindow } from '@/lib/claim-st
  *
  * null = a read failed. The stubs then say "Couldn't read your stubs" — never an empty list, which would read as
  * "nothing to claim" (the honest-read rule, `lib/guests-read-is-honest.test.ts`).
+ *
+ * 🎫 THE SHOP'S LOGO rides on the same list (`logo_url` + its saved crop, tickets drawing 2026-12-08), turned into a
+ * display URL beside it. A logo that cannot be read is null — the service's icon stands in — and never fails the
+ * stubs.
+ *
+ * ♻ ONE READ PER SCREEN: `cache()`d per request, so the ticket's strip and the list under it (Live, and Me) share one
+ * read. The guest's phone asks again on the event day through `/api/guest/stubs` (`claim-stub-list.tsx`), which calls
+ * this same reader.
  */
-export async function readGuestClaimStubs(eventId: string, guestId: string, venueTz: string): Promise<ClaimStub[] | null> {
+export const readGuestClaimStubs = cache(readGuestClaimStubsOnce);
+
+async function readGuestClaimStubsOnce(eventId: string, guestId: string, venueTz: string): Promise<ClaimStub[] | null> {
   try {
     const admin = createAdminClient();
     const [services, numbers, blocks, tasks, labels] = await Promise.all([
@@ -48,15 +61,23 @@ export async function readGuestClaimStubs(eventId: string, guestId: string, venu
       vendor_profile_id: string;
       shop_name: string | null;
       event_vendor_id: string | null;
+      logo_url: string | null;
+      logo_focal_x: number | null;
+      logo_focal_y: number | null;
+      logo_zoom: number | null;
     };
+    const rows = (services.data ?? []) as ServiceRow[];
+    const logos = await Promise.all(rows.map((s) => logoOf(s.logo_url)));
     const windows = windowsByBooking(blocks, (tasks.data ?? []) as { block_id: string; vendor_id: string }[], venueTz);
     const clock = (iso: string) => checkedInClock(iso, venueTz) ?? '';
     return buildClaimStubs({
-      services: ((services.data ?? []) as ServiceRow[]).map((s) => ({
+      services: rows.map((s, i) => ({
         key: String(s.coverage_id),
         service: labels.leafLabel(s.canonical_service),
         tile: labels.tileId(s.canonical_service),
         shop: s.shop_name,
+        logo: logos[i] ?? null,
+        logoFrame: logos[i] ? readLogoFrame(s) : null,
         mode: s.mode,
         window: s.event_vendor_id ? (windows.get(s.event_vendor_id) ?? null) : null,
       })),
@@ -65,6 +86,16 @@ export async function readGuestClaimStubs(eventId: string, guestId: string, venu
     });
   } catch (err) {
     logQueryError('readGuestClaimStubs', err, { eventId });
+    return null;
+  }
+}
+
+/** A stored logo → its display URL; null when there is none, or it cannot be read (the icon then stands in). */
+async function logoOf(ref: string | null): Promise<string | null> {
+  if (!ref) return null;
+  try {
+    return await displayUrlForStoredAsset(ref);
+  } catch {
     return null;
   }
 }

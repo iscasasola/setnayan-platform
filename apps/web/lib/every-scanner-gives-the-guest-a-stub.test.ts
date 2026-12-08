@@ -12,20 +12,49 @@
  *   5 · a read that failed says so ("Couldn't read your stubs" + Try again) — never an empty list.
  *   6 · the timed end comes ONLY through the guests' schedule fence; a task's words are never read.
  *
+ * 🎫 THE STUB AS A TICKET (owner 2026-12-08, `claim_stub_tickets_2026-12-08_fable.html`; owner "Yes, all six"):
+ *   7 · torn and count, for every mode: claim-once and ordered stubs tear at their first scan; a pass (Unlimited ·
+ *       Group session · Roaming) is NEVER torn, it is stamped and counted.
+ *   8 · the logo: the shop's own logo and its crop ride on the stub; none (or a number with no service) → null, and
+ *       the ticket draws the service's icon in the same slot (owner answer 5); a logo that will not load does too.
+ *   9 · the ticket book: used stubs fold into one pile ONLY past six stubs (owner answer 3), and only two or more.
+ *  10 · the tear plays only for news: a stub already used when the page opens does not move; one that tore since the
+ *       page last showed it, or a pass whose count rose, does; a stub turning Ready lifts.
+ *  11 · the strip on the guest's own ticket: "N stubs", "1 ready now" / "All used", five logos then "+N", Ready first;
+ *       no stubs → no strip.
+ *  12 · the event day's ask: ONE timer in the list, the ask only on the event day and only while visible, the route
+ *       takes no guest id from the browser and is never cached.
+ *  (The ticket as drawn — logo or icon, torn, the stamp, the strip on the guest's ticket — is rendered and held by
+ *  `app/[slug]/_components/the-stub-is-a-ticket.test.ts`.)
+ *
  * Sabotage (recorded in the PR): make Closed say Open → 1 red; make "Ends soon" 30 min → 2 red; drop the RANK sort
- * → 3 red; return [] instead of null on a failed read → 5 red.
+ * → 3 red; return [] instead of null on a failed read → 5 red; tear a pass → 7 red; drop the logo in buildClaimStubs
+ * → 8 red; pile at six → 9 red; treat an unseen stub as news → 10 red; Ready not first on the strip → 11 red; ask on
+ * every day → 12 red.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildClaimStubs, claimStubView, sortedStubViews, STUB_ENDS_SOON_MS, type ClaimStub } from './claim-stubs';
+import {
+  buildClaimStubs,
+  claimStubView,
+  sortedStubViews,
+  stubBook,
+  stubNews,
+  stubSeen,
+  stubStrip,
+  STUB_ENDS_SOON_MS,
+  STUB_PILE_AFTER,
+  type ClaimStub,
+} from './claim-stubs';
+
 import { stripComments } from './strip-comments';
 import type { GuestScanNumber } from './supplier-scan.server';
 
 const NOW = Date.parse('2026-12-18T12:30:00Z');
 const MIN = 60_000;
-const base = { key: 'k', service: 'Photo booth', tile: 'photo_booth', shop: 'Sample Booth', claims: [], window: null } as const;
+const base = { key: 'k', service: 'Photo booth', tile: 'photo_booth', shop: 'Sample Booth', logo: null, logoFrame: null, claims: [], window: null } as const;
 const stub = (s: Partial<ClaimStub>): ClaimStub => ({ ...base, mode: 'once', ...s }) as ClaimStub;
 const said = (s: Partial<ClaimStub>, now = NOW) => {
   const v = claimStubView(stub(s), now);
@@ -102,10 +131,10 @@ test('4 · the stubs: one per listed service, newest number first, and a held nu
   });
   const stubs = buildClaimStubs({
     services: [
-      { key: '1', service: 'Donut wall', tile: 'dessert', shop: 'Sample Donuts', mode: 'unlimited', window: null },
-      { key: '2', service: 'Photo prints', tile: 'prints', shop: 'Sample Prints', mode: 'ordered_received', window: null },
-      { key: '3', service: 'Souvenir', tile: null, shop: 'Sample Gifts', mode: 'once', window: null },
-      { key: '4', service: 'Odd', tile: null, shop: null, mode: 'not_a_mode', window: null },
+      { key: '1', service: 'Donut wall', tile: 'dessert', shop: 'Sample Donuts', logo: null, logoFrame: null, mode: 'unlimited', window: null },
+      { key: '2', service: 'Photo prints', tile: 'prints', shop: 'Sample Prints', logo: null, logoFrame: null, mode: 'ordered_received', window: null },
+      { key: '3', service: 'Souvenir', tile: null, shop: 'Sample Gifts', logo: null, logoFrame: null, mode: 'once', window: null },
+      { key: '4', service: 'Odd', tile: null, shop: null, logo: null, logoFrame: null, mode: 'not_a_mode', window: null },
     ],
     numbers: [
       n(5, '1', '2026-12-18T10:00:00Z'),
@@ -131,11 +160,14 @@ test('4 · the stubs: one per listed service, newest number first, and a held nu
 });
 
 test('5 · a failed read says so, with Try again — never an empty list', () => {
-  const reader = src('lib/guest-claim-stubs.server.ts');
+  const file = src('lib/guest-claim-stubs.server.ts');
+  const reader = file.slice(file.indexOf('async function readGuestClaimStubsOnce'), file.indexOf('async function logoOf'));
+  assert.ok(reader.length > 200, 'precondition: the reader’s body was found');
   assert.equal((reader.match(/return null;/g) ?? []).length, 2, 'both failure paths return null (an error, a throw)');
   assert.doesNotMatch(reader, /return \[\];/, 'a failed read never becomes "nothing to claim"');
   const card = src('app/[slug]/_components/your-number-card.tsx');
   assert.match(card, /stubs === null \?/);
+  assert.match(card, /className="st-ghost"/, 'the failed read is the dashed ghost ticket (drawing frame B)');
   assert.match(card, /Couldn&rsquo;t read your stubs/);
   assert.match(card, /<SeatReloadButton label="Try again" \/>/);
 });
@@ -146,4 +178,116 @@ test('6 · the end time comes only through the guests’ schedule fence; a task�
   assert.doesNotMatch(reader, /from\('event_schedule_blocks'\)/, 'never the blocks table directly');
   assert.match(reader, /from\('event_schedule_tasks'\)\.select\('block_id, vendor_id'\)/, 'only which booking a moment is for');
   assert.match(reader, /admin\.rpc\('event_claim_stub_services'/);
+});
+
+const claim = (number: number, state: 'ordered' | 'ready' | 'received' = 'received') => ({ number, state, at: '8:00 pm' });
+
+test('7 · torn and count: claim-once and ordered stubs tear at their first scan; a pass never tears, it is counted', () => {
+  const tc = (s: Partial<ClaimStub>) => {
+    const v = claimStubView(stub(s), NOW);
+    return `${v.torn ? 'torn' : 'whole'} ×${v.count}`;
+  };
+  assert.equal(tc({ mode: 'once' }), 'whole ×0', 'To claim is whole');
+  assert.equal(tc({ mode: 'once', claims: [claim(89)] }), 'torn ×0', 'Claimed is torn');
+  assert.equal(tc({ mode: 'ordered_received' }), 'whole ×0');
+  assert.equal(tc({ mode: 'ordered_received', claims: [claim(42, 'ordered')] }), 'torn ×0', 'torn at the order (Being made)');
+  assert.equal(tc({ mode: 'ordered_received', claims: [claim(42, 'ready')] }), 'torn ×0', 'the torn end carries Ready');
+  assert.equal(tc({ mode: 'ordered_received', claims: [claim(42)] }), 'torn ×0', '…and Received');
+  for (const mode of ['unlimited', 'group_session', 'roaming'] as const) {
+    assert.equal(tc({ mode }), 'whole ×0', `${mode}: not used yet`);
+    assert.equal(tc({ mode, claims: [claim(3), claim(2), claim(1)] }), 'whole ×3', `${mode}: a pass is stamped and counted, never torn`);
+  }
+  assert.equal(tc({ mode: null, claims: [claim(7)] }), 'torn ×0', 'an old desk number with no service is a used stub');
+});
+
+test('8 · the shop’s logo rides on the stub; none → the service’s own icon in the same slot', () => {
+  const frame = { x: 40, y: 60, zoom: 120 };
+  const stubs = buildClaimStubs({
+    services: [
+      { key: '1', service: 'Souvenir', tile: 'souvenir_giveaways', shop: 'Sample Gifts', logo: 'https://media.example/logo.png', logoFrame: frame, mode: 'once', window: null },
+      { key: '2', service: 'Coffee cart', tile: 'coffee_espresso', shop: 'Sample Kape', logo: null, logoFrame: null, mode: 'unlimited', window: null },
+    ],
+    numbers: [{ number: 3, service: 'Old desk', shop: 'Old shop', at: '2026-12-18T09:00:00Z', state: 'received', coverageId: null, mode: 'once', receivedAt: null }],
+    clock: (iso) => iso.slice(11, 16),
+  });
+  assert.deepEqual(
+    stubs.map((s) => [s.key, s.logo, s.logoFrame]),
+    [
+      ['1', 'https://media.example/logo.png', frame],
+      ['2', null, null],
+      ['n3', null, null],
+    ],
+  );
+  // The drawing of the logo (img with its crop, or the icon) is held by app/[slug]/_components/the-stub-is-a-ticket.test.ts.
+  const reader = src('lib/guest-claim-stubs.server.ts');
+  assert.match(reader, /displayUrlForStoredAsset\(ref\)/, 'the stored logo becomes a display URL');
+  assert.match(reader, /catch \{\s*return null;\s*\}/, 'a logo that cannot be read is null — it never fails the stubs');
+});
+
+test('9 · the ticket book: used stubs fold into one pile only past six stubs', () => {
+  const used = (k: string) => stub({ key: k, mode: 'once', claims: [claim(1)] });
+  const open = (k: string) => stub({ key: k, mode: 'once' });
+  const book = (list: ClaimStub[]) => {
+    const b = stubBook(sortedStubViews(list, NOW));
+    return `${b.inUse.map((r) => r.stub.key).join(',')} | ${b.pile.map((r) => r.stub.key).join(',')}`;
+  };
+  assert.equal(STUB_PILE_AFTER, 6);
+  assert.equal(book([used('u1'), used('u2'), open('a'), open('b'), open('c'), open('d')]), 'a,b,c,d,u1,u2 | ', 'six stubs: every stub stays in view');
+  assert.equal(book([used('u1'), used('u2'), used('u3'), open('a'), open('b'), open('c'), open('d')]), 'a,b,c,d | u1,u2,u3', 'seven: the used fold away');
+  assert.equal(book([used('u1'), open('a'), open('b'), open('c'), open('d'), open('e'), open('f')]), 'a,b,c,d,e,f,u1 | ', 'a pile of one is not a pile');
+});
+
+test('10 · the tear plays only for news — never for a stub already used when the page opened', () => {
+  const before = [stub({ key: 'souv', mode: 'once' }), stub({ key: 'donut', mode: 'unlimited', claims: [claim(1)] }), stub({ key: 'print', mode: 'ordered_received', claims: [claim(2, 'ordered')] })];
+  const after = [
+    stub({ key: 'souv', mode: 'once', claims: [claim(9)] }),
+    stub({ key: 'donut', mode: 'unlimited', claims: [claim(5), claim(1)] }),
+    stub({ key: 'print', mode: 'ordered_received', claims: [claim(2, 'ready')] }),
+    stub({ key: 'new', mode: 'once', claims: [claim(4)] }),
+  ];
+  const seen = stubSeen(sortedStubViews(before, NOW));
+  assert.deepEqual(stubNews(seen, sortedStubViews(after, NOW)), { tear: ['donut', 'souv'], lift: ['print'] }, 'the pass stamped again and the souvenir torn; the print turned Ready lifts (it was already torn at the order); a stub never shown is not news');
+  assert.deepEqual(stubNews(new Map(), sortedStubViews(after, NOW)), { tear: [], lift: [] }, 'first paint: everything already used is drawn torn, nothing moves');
+  assert.deepEqual(stubNews(stubSeen(sortedStubViews(after, NOW)), sortedStubViews(after, NOW)), { tear: [], lift: [] }, 'the same copy again: nothing replays');
+});
+
+test('11 · the strip on the guest’s own ticket', () => {
+  const rows = (list: ClaimStub[]) => sortedStubViews(list, NOW);
+  assert.equal(stubStrip(rows([])), null, 'no stubs: no strip — the ticket as it is today');
+  const many = [
+    ...Array.from({ length: 9 }, (_, i) => stub({ key: `s${i}`, mode: 'once' })),
+    stub({ key: 'used', mode: 'once', claims: [claim(1)] }),
+    stub({ key: 'ready', mode: 'ordered_received', claims: [claim(43, 'ready')] }),
+  ];
+  const s = stubStrip(rows(many))!;
+  assert.equal(s.words, '11 stubs');
+  assert.equal(s.note, '1 ready now');
+  assert.equal(s.ready, true);
+  assert.equal(s.logos.length, 5);
+  assert.equal(s.logos[0]!.stub.key, 'ready', 'the Ready one first (ringed)');
+  assert.equal(s.more, 6);
+  const allUsed = stubStrip(rows([stub({ key: 'a', claims: [claim(1)] }), stub({ key: 'b', claims: [claim(2)] })]))!;
+  assert.equal(`${allUsed.words} · ${allUsed.note}`, '2 stubs · All used');
+  assert.equal(stubStrip(rows([stub({ key: 'a' })]))!.note, null, 'nothing ready, not all used: only the count');
+  assert.equal(stubStrip(rows([stub({ key: 'a' })]))!.words, '1 stub');
+});
+
+test('12 · the event day’s ask: one timer, the event day only, visible only; the route speaks only for the caller', () => {
+  const list = src('app/[slug]/_components/claim-stub-list.tsx');
+  assert.equal((list.match(/setInterval\(/g) ?? []).length, 1, 'one timer in the list');
+  assert.match(list, /if \(!askUrl && !timed\) return;/, 'no timer when nothing is timed and it is not the event day');
+  assert.match(list, /document\.visibilityState !== 'visible'/, 'asks only while the page is visible');
+  assert.match(list, /addEventListener\('visibilitychange'/, '…and at once on coming back to it');
+  const card = src('app/[slug]/_components/your-number-card.tsx');
+  assert.match(card, /askUrl=\{dayOf \? passRouteForEvent\(GUEST_STUBS_ROUTE, eventId\) : null\}/, 'the ask is given on the event day only');
+  const body = src('app/[slug]/_components/site-body.tsx');
+  assert.match(body, /dayOf=\{pageStage === 'event'\}/, 'Live: the event stage');
+  const page = src('app/[slug]/page.tsx');
+  assert.match(page, /const meDayOf = pageStageFor\(\{ phasesEnabled, lifecyclePhase, dayOfPhase \}\) === 'event';/, 'Me: the event stage');
+  const route = src('app/api/guest/stubs/route.ts');
+  assert.match(route, /readGuestSessionForPassRoute\(eventParam\)/, 'the guest is the session’s, never an id from the browser');
+  assert.doesNotMatch(route, /searchParams\.get\('guest/, 'no guest id is read from the URL');
+  assert.match(route, /session\.event_id !== eventParam/, 'only the event the session is for');
+  assert.match(route, /'Cache-Control': 'private, no-store'/);
+  assert.match(route, /readGuestClaimStubs\(/, 'the same ONE reader the page uses');
 });

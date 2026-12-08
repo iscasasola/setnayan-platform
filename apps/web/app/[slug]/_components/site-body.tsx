@@ -191,6 +191,11 @@ import type {
 import { DayOfBanner } from './day-of-banner';
 import { FaceDataNotice } from './face-data-notice';
 import { YourNumberCard } from './your-number-card';
+import { readGuestClaimStubs } from '@/lib/guest-claim-stubs.server';
+import { STUB_YOUR_STUBS_ID, sortedStubViews, stubStrip } from '@/lib/claim-stubs';
+import { guestMePath } from '@/lib/offline-copy-addresses';
+import { SIMULATED_GUEST_ID } from '@/lib/simulated-guest-preview';
+import type { TicketStubStrip } from './arrival-action';
 import { ScanTrailNotice } from './scan-trail-notice';
 import { HeroBackgroundMedia } from './hero-background-media';
 import { hubCanvasMediaRefs, hubSlotClipStillRefs, sanitizeHubCanvas } from '@/lib/hub-canvas';
@@ -3630,6 +3635,8 @@ export async function SiteBody({
                   }
                 : null
             }
+            /* 🎟 …and the stubs' strip under its tear line (tickets drawing frame E). None: today's strip. */
+            stubs={ticketStubs}
           />
           )}
           </HubCoverHold>
@@ -3804,7 +3811,16 @@ export async function SiteBody({
                   {/* 🎟 The guest's claim stubs under Now (claim stubs drawing 2026-12-07, frame B; it grew from the
                       supplier scan prototype's "Your number", frame E), inside Now's own block: no new group, and
                       nothing drawn when the event has no stub to give. The same stubs are on Me. */}
-                  <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} venueTz={eventTzForDay} preview={isEditorCanvas} className="mt-8" />
+                  <YourNumberCard
+                    eventId={event.event_id}
+                    guestId={guest.guest_id}
+                    venueTz={eventTzForDay}
+                    preview={isEditorCanvas}
+                    dayOf={pageStage === 'event'}
+                    showHref={arrivalAction?.kind === 'day-of' && g.passCard === 'pass' ? arrivalAction.href : null}
+                    eventLine={event.display_name ?? null}
+                    className="mt-8"
+                  />
                 </section>
               ) : null, { chapters: true, className: 'space-y-12' })}
 
@@ -4576,7 +4592,27 @@ export async function SiteBody({
     shell needs the name only to leave its paper off a themed ground. The Pro
     gate inside is `cache()`d, so this costs no second order lookup.
   */
-  const hubLook = await resolveHubTheme(event);
+  /* 🎟 THE STUBS ON THE GUEST'S TICKET (owner 2026-12-08, tickets drawing frame E): on the day, a guest with a pass
+     sees the stubs' strip under "Show my QR". The page's ONE stubs read (`cache()`d — the list under Now shares it),
+     run beside the theme's read. A press lands on Your stubs: under Now on Live when it is drawn there, else on Me. */
+  const liveStubList = dayOfPhase === 'live' && scheduleBlocks.length > 0 && dayOn('schedule', true);
+  const stubsHref = liveStubList ? `#${STUB_YOUR_STUBS_ID}` : (() => {
+    const me = guestMePath(event.slug ?? '');
+    return me ? `${me}#${STUB_YOUR_STUBS_ID}` : null;
+  })();
+  const [hubLook, dayTicketStubs] = await Promise.all([
+    resolveHubTheme(event),
+    identity.kind === 'guest' &&
+    pageStage === 'event' &&
+    identity.passCard === 'pass' &&
+    !isEditorCanvas &&
+    stubsHref &&
+    identity.guest.guest_id !== SIMULATED_GUEST_ID
+      ? readGuestClaimStubs(event.event_id, identity.guest.guest_id, eventTzForDay)
+      : null,
+  ]);
+  const dayTicketStrip = dayTicketStubs && stubsHref ? stubStrip(sortedStubViews(dayTicketStubs, Date.now())) : null;
+  const ticketStubs: TicketStubStrip | null = dayTicketStrip && stubsHref ? { strip: dayTicketStrip, href: stubsHref } : null;
 
   return (
     <InvitationShell

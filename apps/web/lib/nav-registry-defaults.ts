@@ -73,12 +73,14 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     customRef: null,
     sortOrder: 1,
   },
+  // 🏷 2026-12-06 (owner, "Keep about remove our story" → "Rename the menu item to About"): this slot names /about now.
+  // The key keeps its old name on purpose: admin overrides key off it (see the header), so renaming it would orphan one.
   {
     key: "public.site-nav.our-story",
     scope: "public",
     area: "marketing-site-nav",
-    route: "/our-story",
-    label: "Our story",
+    route: "/about",
+    label: "About",
     labelKind: "literal",
     iconKind: "none",
     lucideName: null,

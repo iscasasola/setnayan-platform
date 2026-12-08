@@ -1,0 +1,18 @@
+# lint:one-confirm baseline — per file, a browser dialog (`window.confirm`, `alert`, `prompt`)
+# Phase 4 of the consolidation plan (owner, 8 Dec 2026): a ratchet at the day it was switched on.
+# GENERATED — never hand-edit:
+#   node apps/web/scripts/lint-one-confirm.mjs --update-baseline
+# A RATCHET: a count may fall, never rise; a file not listed may hold none.
+# 12 files · 15 uses
+1 apps/web/app/admin/categories/_components/onboarding-editor.tsx
+1 apps/web/app/admin/events/[eventId]/_components/supplier-scans-admin.tsx
+1 apps/web/app/admin/hub-music/hub-music-manager.tsx
+1 apps/web/app/admin/search-memory/search-memory-table.tsx
+1 apps/web/app/admin/spotlight-awards/_components/spotlight-actions.tsx
+3 apps/web/app/admin/studio/_surfaces/songs-danger-controls.tsx
+1 apps/web/app/admin/website-media/media-table.tsx
+1 apps/web/app/dashboard/[eventId]/monogram/upload-mark.tsx
+1 apps/web/app/dashboard/[eventId]/pabuya/_components/pabuya-manager.tsx
+2 apps/web/app/dashboard/[eventId]/seating/walkthrough/_components/walkthrough-manager.tsx
+1 apps/web/app/dashboard/[eventId]/studio/mood-board/_components/template-gallery.tsx
+1 apps/web/app/vendor-dashboard/services/_components/coverage-panel.tsx

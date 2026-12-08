@@ -577,6 +577,42 @@ jobs:
         continue-on-error: true
         run: node apps/web/scripts/lint-label-on-fill-contrast.mjs
 
+      # ══ PHASE 4 DESIGN GUARDS, PR B (consolidation plan; owner 8 Dec 2026) ══
+      # Each is a per-file RATCHET at the day it was switched on — the mechanism of `Lint no new cards`, shared
+      # through apps/web/scripts/lib/file-ratchet.mjs. A file's count may fall, never rise, and a file not in the
+      # guard's baseline may hold none, so only NEW drift fails while Phase 8 moves the old screens onto the five
+      # templates. Baselines are generated (`--update-baseline`) by Ship only, and only to lock in a LOWER count.
+      # (one-scrim is not here: lib/one-scrim.test.ts already holds hand-made scrims at ZERO, in the unit suite.)
+      #
+      # ONE POP-UP: no new hand-built modal — `aria-modal`, `role="dialog"`, `<dialog>` — outside Sheet / RiseScreen /
+      # ConfirmDialog / OverlayBackdrop (CLAUDE.md § 3 "Floating surface"). apps/web/scripts/lint-one-pop-up.mjs.
+      - name: Lint one pop-up
+        id: guard_one_pop_up
+        continue-on-error: true
+        run: node apps/web/scripts/lint-one-pop-up.mjs
+
+      # ONE BUTTON: no new `.button-primary` / `.button-secondary`, per-page `.btn`, or self-styled SubmitButton — a
+      # button is ActionButton / actionButtonClass() (CLAUDE.md § 3 "Button"). apps/web/scripts/lint-one-button.mjs.
+      - name: Lint one button
+        id: guard_one_button
+        continue-on-error: true
+        run: node apps/web/scripts/lint-one-button.mjs
+
+      # ONE STATE: no new local `…Empty…` / `…ReadFailed` component, no error.tsx without ErrorState — the states are
+      # app/_components/states/ and ReadFailed (CLAUDE.md § 3 "Empty / error"). apps/web/scripts/lint-one-state.mjs.
+      - name: Lint one state
+        id: guard_one_state
+        continue-on-error: true
+        run: node apps/web/scripts/lint-one-state.mjs
+
+      # ONE TEMPLATE: no new page outside the five templates (T-Public · T-Host · T-Supplier · T-Guest · T-Admin,
+      # consolidation audit § 4.1), and no new Host / Admin page without PageMasthead.
+      # apps/web/scripts/lint-one-template.mjs.
+      - name: Lint one template
+        id: guard_one_template
+        continue-on-error: true
+        run: node apps/web/scripts/lint-one-template.mjs
+
       # THE REQUIRED CHECK IS A GATE, AND A GATE IS ONLY AS GOOD AS ITS LIST.
       # "typecheck + lint" (the last job in this file) passes when every job in
       # its `needs:` passed. That fails OPEN in four quiet ways, and this reads
@@ -935,6 +971,10 @@ jobs:
           SCENE_FILL: ${{ steps.guard_scene_fill.outcome }}
           FUNCTION_LEVEL_SET: ${{ steps.guard_function_level_set.outcome }}
           LABEL_CONTRAST: ${{ steps.guard_label_contrast.outcome }}
+          ONE_POP_UP: ${{ steps.guard_one_pop_up.outcome }}
+          ONE_BUTTON: ${{ steps.guard_one_button.outcome }}
+          ONE_STATE: ${{ steps.guard_one_state.outcome }}
+          ONE_TEMPLATE: ${{ steps.guard_one_template.outcome }}
           AUTOMERGE_HOLD: ${{ steps.guard_automerge_hold.outcome }}
           STORED_ASSET_REFS: ${{ steps.guard_stored_asset_refs.outcome }}
           ENCODER_TESTS: ${{ steps.guard_encoder_tests.outcome }}
@@ -998,6 +1038,10 @@ jobs:
           check 'lint migrations kept'        "$MIGRATIONS_KEPT"
           check 'lint no function-level custom SET' "$FUNCTION_LEVEL_SET"
           check 'lint label-on-fill contrast' "$LABEL_CONTRAST"
+          check 'lint one pop-up'            "$ONE_POP_UP"
+          check 'lint one button'            "$ONE_BUTTON"
+          check 'lint one state'             "$ONE_STATE"
+          check 'lint one template'          "$ONE_TEMPLATE"
           check 'lint auto-merge hold'        "$AUTOMERGE_HOLD"
           check 'lint stored-asset refs'      "$STORED_ASSET_REFS"
           check 'lint pool-config global columns' "$POOL_CONFIG_COLUMNS"

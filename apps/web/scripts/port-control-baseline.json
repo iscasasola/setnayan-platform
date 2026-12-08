@@ -1795,6 +1795,7 @@
         "Scheduler",
         "Scope.Provider",
         "Script",
+        "SdFace",
         "Seal",
         "SearchAddIcon",
         "SearchAddRow",
@@ -7221,7 +7222,6 @@
         "InfoTip",
         "Link",
         "LoaderAppearanceCard",
-        "LoaderVariant",
         "Mode",
         "MorningDigestCard",
         "PageMasthead",
@@ -17839,6 +17839,7 @@
       "actions": [],
       "blocks": [
         "EventLockedPage",
+        "Icon",
         "PartList",
         "PartNote",
         "PartRow",

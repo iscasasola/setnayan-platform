@@ -467,6 +467,7 @@ export const REGENERATE = [
   [/lint-port-no-lost-controls/, 'a control really removed on purpose? regenerate: pnpm -C apps/web port:baseline'],
   [/check-ugat-screens/, 'stale map → pnpm -C apps/web ugat:screens (a NEW finding is a real fault: fix the screen, do not baseline it)'],
   [/lint-no-card/, 'fewer cards → node apps/web/scripts/lint-no-card.mjs --update-baseline (more cards is the fault itself)'],
+  [/lint-one-(pop-up|button|state|template)\b/, 'a count FELL → Ship runs node apps/web/scripts/<guard>.mjs --update-baseline (a count that ROSE is the fault: use the shared piece the message names)'],
   [/lint-guest-legibility/, 'after a legitimate change: pnpm -C apps/web lint:legibility -- --update-baseline'],
   [/lint-migrations-never-deleted/, 'a NEW migration → pnpm -C apps/web migrations:manifest (a missing one is a real fault)'],
   [/lint-scene-fills-its-frame/, 'node apps/web/scripts/lint-scene-fills-its-frame.mjs --write'],

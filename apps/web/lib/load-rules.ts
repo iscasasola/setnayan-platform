@@ -4,6 +4,8 @@
  *   1. WAIT BEFORE SHOWING — a loader shows only if the work is still running after `LOAD_WAIT_MS` (150).
  *      A page that answers faster shows no loader at all: no flash.
  *   2. ONCE SHOWN, STAY — a loader that did show stays at least `LOAD_STAY_MS` (400), so it never blinks.
+ *   (+) THE COVER'S OWN WAIT — the full-screen brand cover over a page change waits `COVER_WAIT_MS` (700) instead of
+ *       150 (owner 2026-12-08), and every brand loader gives up after `LOAD_GIVE_UP_MS` (12 s).
  *
  * "150 ms and 400 ms are waiting rules, not new speeds" (the prototype's Load card).
  *
@@ -23,6 +25,18 @@
 export const LOAD_WAIT_MS = 150;
 /** A loader that showed stays at least this long. */
 export const LOAD_STAY_MS = 400;
+/**
+ * 🖼 THE FULL-SCREEN COVER WAITS LONGER (owner 2026-12-08, DECISION_LOG "LOADER NEW LOOK"): the brand loading screen
+ * covers a page change only if it is STILL waiting after 0.7 s — the house speed target (every load under 0.7 s).
+ * Below that the page's own Ghost skeleton and the top line are the loading state, so a fast tap never flashes the
+ * whole brand screen. Used by `components/loading-activity.tsx`; the top line and the skeleton keep `LOAD_WAIT_MS`.
+ */
+export const COVER_WAIT_MS = 700;
+/**
+ * ⏳ A LOADER GIVES UP after this long with no answer (house standard Part F, "gives up gracefully after 12 s"): the
+ * brand loader's bar leaves, it says it couldn't open, and offers one Try again. Mirror: `--sn-m-load-give-up`.
+ */
+export const LOAD_GIVE_UP_MS = 12_000;
 
 /** May a loader show yet, `elapsedMs` after the work began? */
 export function loaderMayShow(elapsedMs: number): boolean {
@@ -53,7 +67,7 @@ const REAL_CLOCK: LoadGateClock = {
 };
 
 export type LoadGate = {
-  /** The work began. The loader shows `LOAD_WAIT_MS` later — if the work is still running. */
+  /** The work began. The loader shows `LOAD_WAIT_MS` (or the gate's own named `wait`) later — if still running. */
   start: () => void;
   /** The work is done. A loader never shown stays hidden; a shown one hides once it has stayed `LOAD_STAY_MS`. */
   finish: () => void;
@@ -68,9 +82,11 @@ export type LoadGate = {
  * decides WHEN. The clock is injectable so the rule is executed by a test rather than read out of a component.
  */
 export function createLoadGate(
-  moves: { show: () => void; hide: () => void },
+  /** `wait` is one of the NAMED waits above (`LOAD_WAIT_MS` by default; the full-screen cover passes `COVER_WAIT_MS`). */
+  moves: { show: () => void; hide: () => void; wait?: typeof LOAD_WAIT_MS | typeof COVER_WAIT_MS },
   clock: LoadGateClock = REAL_CLOCK,
 ): LoadGate {
+  const waitMs = moves.wait ?? LOAD_WAIT_MS;
   let wait: Timer | undefined;
   let stay: Timer | undefined;
   let shownAt: number | null = null;
@@ -90,7 +106,7 @@ export function createLoadGate(
         wait = undefined;
         shownAt = clock.now();
         moves.show();
-      }, LOAD_WAIT_MS);
+      }, waitMs);
     },
     finish() {
       clear();

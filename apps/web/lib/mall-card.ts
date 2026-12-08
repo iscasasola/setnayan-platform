@@ -113,5 +113,5 @@ export function aboutKmLine(km: number | null | undefined): string | null {
  * 🔖 Card 14's Save on the photo (drawing `.sv`): a 44 press holding a 36 px round dark scrim with a white bookmark — it reads on any photo, light or dark. Saved = the bookmark filled.
  */
 const MALL_SAVE_LOOK =
-  'grid h-11 w-11 place-items-center rounded-full bg-black/45 bg-clip-content p-1 text-white backdrop-blur-[8px] transition-transform active:scale-95';
+  'grid h-11 w-11 place-items-center rounded-full bg-black/45 bg-clip-content p-1 text-white backdrop-blur-[8px]';
 export const MALL_SAVE_ON_PHOTO = { className: MALL_SAVE_LOOK, savedClassName: MALL_SAVE_LOOK };

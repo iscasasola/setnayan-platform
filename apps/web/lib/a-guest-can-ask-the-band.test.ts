@@ -71,8 +71,9 @@ test('the card is mounted ONCE, in the guest tree, behind the render rule', () =
   const guestTree = src.indexOf("const isLive = dayOfPhase === 'live';");
   assert.ok(guestTree > 0, 'guest-tree marker not found — this guard is pointing at nothing');
   assert.ok(mounts[0]!.index! > guestTree, 'the card is mounted outside the guest tree');
-  const before = src.slice(Math.max(0, mounts[0]!.index! - 200), mounts[0]!.index!);
-  assert.match(before, /songRequestCardShows\(\{\s*isLive,\s*door:\s*songRequestDoor\s*\}\)\s*\?/);
+  const before = src.slice(Math.max(0, mounts[0]!.index! - 400), mounts[0]!.index!);
+  // On the day template (owner 8 Dec 2026) the same gate draws the one-line Song door into the Hub's Sheet instead.
+  assert.match(before, /songRequestCardShows\(\{\s*isLive,\s*door:\s*songRequestDoor\s*\}\)\s*\?\s*\(?\s*(?:dayTemplate \? <SongDoor paused=\{songRequestDoor === 'paused'\} \/> : )?$/);
 });
 
 test('the page loads the door, and the route re-checks it BEFORE the RPC', () => {

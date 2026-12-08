@@ -448,6 +448,10 @@ export const routes = {
   /** The public Live Watch page — where "Try the control room with two phones" opens a fresh demo (A1-032). */
   liveWatch: () => `/panood`,
   guest: {
+    /** 🪪 The guest's avatar maker (`guestAvatarsEnabled`). */
+    avatar: (slug: string) => `/${slug}/avatar`,
+    /** 👥 "Everyone who will be there" — guests and hosts only (`app/[slug]/everyone`). */
+    everyone: (slug: string) => `/${slug}/everyone`,
     findSeat: (slug: string) => `/${slug}/find-seat`,
     home: (slug: string) => `/${slug}`,
     livePulse: (slug: string) => `/${slug}/live-pulse`,

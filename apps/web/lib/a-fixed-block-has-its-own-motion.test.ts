@@ -435,7 +435,8 @@ test('4 · a guest’s page: a mark only for a block that has a look, and the on
   for (const mount of passSamples) assert.match(mount, /mark=\{guestSceneMark\}/, 'a sample of the pass is drawn with no block mark: a look picked in the Maker would not show');
   assert.match(src('app/[slug]/_components/maker-guest-scenes.tsx'), /\{mark\('f:pass'\)\}\s*<section className="flex flex-col items-center gap-2 text-center" data-maker-guest-scene="pass">/);
   /* Happening now is drawn in TWO places (never both at once): the look reaches both. */
-  assert.equal((BODY.match(/blockMark\('spotlight'\) : null\}\s*\{plan\.spotlight[^}]*makerMark\('f:spotlight'\) : null\}/g) ?? []).length, 2, 'Happening now is marked in one of its two places only');
+  // (#8907 review 1: the guest tree reads `guestSpotlight` — none on the day template, `plan.spotlight` otherwise.)
+  assert.equal((BODY.match(/blockMark\('spotlight'\) : null\}\s*\{(?:plan\.spotlight|guestSpotlight)[^}]*makerMark\('f:spotlight'\) : null\}/g) ?? []).length, 2, 'Happening now is marked in one of its two places only');
   /* E-Gifts is drawn by the welcome block, which takes its marker as a prop — in every tree that can show a gift link. */
   assert.match(BODY, /const giftsBlockMark = \(key: string\) => \(key === 'f:gifts' \? blockMark\('gifts'\) : null\);/);
   const gifted = (BODY.match(/giftHref=\{doorways\.pabuya\}/g) ?? []).length;
@@ -477,7 +478,7 @@ test('4 · a guest’s page: a mark only for a block that has a look, and the on
   /* 📺 THE LIVE HUB — one mark before the arrangement, or before each piece of Player and wall, in both trees, only
      where that piece is drawn: 7 places, and no wrapper. */
   assert.equal((BODY.match(/blockMark\('live_hub'\)/g) ?? []).length, 7, 'a piece of the live hub is drawn with no mark (or in a new place)');
-  assert.equal((BODY.match(/\{blockMark\('live_hub'\)\}\s*<(?:LiveHubArrangement|WatchLiveBlock|LiveWallBlock|section className="mt-10">|section id="live-photo-wall")/g) ?? []).length, 7, 'a live hub mark is not right before a piece’s root');
+  assert.equal((BODY.match(/\{blockMark\('live_hub'\)\}\s*<(?:LiveHubArrangement|WatchLiveBlock|LiveWallBlock|section className="mt-10">|section id=\{SITE_WATCH_LIVE_ANCHOR\} className="mt-10 scroll-mt-24">|section id="live-photo-wall")/g) ?? []).length, 7, 'a live hub mark is not right before a piece’s root');
   assert.equal((BODY.match(/<LiveHubArrangement\s/g) ?? []).length, 2);
   assert.equal((BODY.match(/<LiveWallBlock\s/g) ?? []).length, 3);
   assert.equal(BLOCK_MARK_ATTR, 'data-block-mark');

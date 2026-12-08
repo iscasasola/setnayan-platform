@@ -36,7 +36,7 @@ export const SETTINGS_GROUP_META: Record<SettingsGroup, { label: string; hint: s
   profile: { label: 'Profile', hint: 'Photo, name, birthday, phone' },
   'guest-details': { label: 'Guest details', hint: 'Meal, allergies, optional details' },
   privacy: { label: 'Privacy', hint: 'Public page, photo with hosts, face profile, your data' },
-  security: { label: 'Sign-in & security', hint: 'Email, password, other devices' },
+  security: { label: 'Sign-in & security', hint: 'Email, password, two-step, other devices' },
   preferences: {
     label: 'Preferences',
     hint: 'Appearance, reminders, notifications',

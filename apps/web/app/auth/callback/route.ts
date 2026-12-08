@@ -7,6 +7,7 @@ import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { stampLastLogin } from '@/lib/login-activity';
+import { secondStepLanding } from '@/lib/auth/assurance';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
 import { shouldPromoteToVendor } from '@/lib/oauth-signup';
@@ -240,6 +241,10 @@ export async function GET(request: NextRequest) {
         landing = youHref(fallbackNext);
       }
     }
+
+    // 🔐 TWO-STEP SIGN-IN (plan `auth-mfa-biometric-2026-12-08` § 3.5): Google, Apple and an email link are a FIRST
+    // step. An account with an authenticator goes to the code step, carrying the landing — the one reader decides.
+    landing = await secondStepLanding(supabase, landing, exchangedSession ? (data as { session?: { access_token?: string } | null }).session?.access_token : null);
 
     /*
       NO ACCOUNT-HOME HOP HERE EITHER — this must agree with

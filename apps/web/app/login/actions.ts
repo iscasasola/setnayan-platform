@@ -14,6 +14,9 @@ import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { CREDENTIALS_REFUSAL, explainFailedSignIn, type KnownProvider } from '@/lib/sign-in-door';
 import { lookupSignInDoor } from '@/lib/sign-in-door.server';
 import { FORM_INVALID_RULE, isWrongCredentials } from '@/lib/form-refusal';
+import { secondStepOwed } from '@/lib/auth/assurance';
+import type { SecondStep } from '@/lib/auth/assurance-shape';
+import { routes } from '@/lib/routes';
 
 /**
  * "Stay signed in" cookie downgrade.
@@ -76,7 +79,7 @@ function downgradeSupabaseCookiesToSessionOnly(
  * navigate to it, or ignore it and stay put.
  */
 async function exchangeCredentials(formData: FormData): Promise<
-  | { ok: true; destination: string }
+  | { ok: true; destination: string; secondStep: SecondStep | null }
   | {
       ok: false;
       error: string;
@@ -108,7 +111,7 @@ async function exchangeCredentials(formData: FormData): Promise<
   // Turnstile token (present only once captcha is configured + enabled). Empty
   // → captchaOptions() yields {} → identical to the pre-captcha call.
   const captchaToken = captchaTokenFromForm(formData);
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: signedIn, error } = await supabase.auth.signInWithPassword({
     email,
     password,
     options: captchaOptions(captchaToken),
@@ -185,8 +188,11 @@ async function exchangeCredentials(formData: FormData): Promise<
     }
   }
   const destination = signInDestination(rawNext, accountType);
+  // 🔐 TWO-STEP SIGN-IN (plan `auth-mfa-biometric-2026-12-08` § 3.5): an account with an authenticator owes its code
+  // before the sign-in is done. Asked of the ONE reader (`lib/auth/assurance.ts`) with the session just made.
+  const secondStep = await secondStepOwed(supabase, signedIn.session?.access_token);
 
-  return { ok: true, destination };
+  return { ok: true, destination, secondStep };
 }
 
 export async function signInWithPassword(formData: FormData) {
@@ -197,7 +203,8 @@ export async function signInWithPassword(formData: FormData) {
         (result.provider ? `&provider=${result.provider}` : ''),
     );
   }
-  return redirect(result.destination);
+  // 🔐 Two-step sign-in on: the code step first, carrying where the sign-in was going (`/login/code`).
+  return redirect(result.secondStep ? routes.loginCode(result.destination) : result.destination);
 }
 
 export type SignInInPlaceState = {
@@ -213,6 +220,11 @@ export type SignInInPlaceState = {
   rule?: typeof FORM_INVALID_RULE;
   /** True only when the "email me a link to set a password" send was accepted (intent=reset). */
   resetSent: boolean;
+  /**
+   * 🔐 The password was right and the account has two-step sign-in on: the card turns into "Enter your code" in place
+   * (`CodeStep`). `ok` stays false until Supabase accepts the code — a first step alone is never a finished sign-in.
+   */
+  secondStep?: SecondStep | null;
   /** Bumped on every completed submit so a repeated identical failure still
    *  re-renders (two wrong attempts with the same password are two events). */
   attempt: number;
@@ -354,5 +366,13 @@ export async function signInInPlace(
   // Discover) has `next = '/'`: there the resolved landing — the person's profile page — goes back to the panel, which
   // navigates to it instead of refreshing Discover. Any other page keeps "stay put" exactly as before.
   const landing = safeNext(formData.get('next')) === '/' ? result.destination : null;
+  // 🔐 The code step, with nothing behind the card to keep (a panel opened from `/`): the session cookie this action
+  // just set makes Next draw `/` again, and `/` sends a signed-in person on to Home — over the code step, which was
+  // skipped (walked 8 Dec, a race it lost one run in two). So it goes to `/login/code` carrying the landing instead.
+  // Every other page keeps the card in place: there is something behind it to keep, and that page stays.
+  if (result.secondStep && landing) redirect(routes.loginCode(landing));
+  if (result.secondStep) {
+    return { error: null, provider: null, ok: false, resetSent: false, attempt, landing, secondStep: result.secondStep };
+  }
   return { error: null, provider: null, ok: true, resetSent: false, attempt, landing };
 }

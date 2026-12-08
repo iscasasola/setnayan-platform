@@ -30,6 +30,8 @@ import {
   signOutOtherDevices,
 } from '@/lib/account-security-actions';
 import { HapticsToggle } from './_components/haptics-toggle';
+import { TwoStepRow } from './_components/two-step-row';
+import { readAssurance } from '@/lib/auth/assurance';
 import { PushToggle } from '@/app/_components/push-toggle';
 import { SHARE_ARTIFACT_LABEL, type ShareArtifactType } from '@/lib/social-sharing';
 import { resolvePublicProfile } from '@/lib/public-profile';
@@ -138,13 +140,18 @@ export default async function ProfilePage({ searchParams }: Props) {
   // read uses `profile?.field` and the page renders a coherent first-load
   // state even when the row hasn't been created yet (auth.users-vs-public.users
   // race during signup).
-  const { data: profile, error: profileErr } = await supabase
-    .from('users')
-    .select(
-      'public_id, email, display_name, name_prefix, first_name, middle_name, last_name, name_suffix, phone, profile_photo_url, profile_focal_x, profile_focal_y, profile_zoom, account_type, is_internal, is_team_member, locale, marketing_opt_in, birth_date, public_greeting_opt_in, religion, civil_status, sex, meal_preference, dietary_restrictions, reminders_enabled, slug, public_profile_enabled, discoverable_by_name, share_profile_photo_with_hosts, created_at',
-    )
-    .eq('user_id', user.id)
-    .maybeSingle();
+  // 🔐 Two-step sign-in (plan `auth-mfa-biometric-2026-12-08` § 3.4) is read beside the profile, from the ONE reader
+  // (`lib/auth/assurance.ts`) — one batched read, never a second request after the first.
+  const [{ data: profile, error: profileErr }, assurance] = await Promise.all([
+    supabase
+      .from('users')
+      .select(
+        'public_id, email, display_name, name_prefix, first_name, middle_name, last_name, name_suffix, phone, profile_photo_url, profile_focal_x, profile_focal_y, profile_zoom, account_type, is_internal, is_team_member, locale, marketing_opt_in, birth_date, public_greeting_opt_in, religion, civil_status, sex, meal_preference, dietary_restrictions, reminders_enabled, slug, public_profile_enabled, discoverable_by_name, share_profile_photo_with_hosts, created_at',
+      )
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    readAssurance(),
+  ]);
   if (profileErr) {
     logQueryError(
       'ProfilePage (users)',
@@ -1206,6 +1213,15 @@ export default async function ProfilePage({ searchParams }: Props) {
                 Change password
               </SubmitButton>
             </form>
+
+            {/* 🔐 TWO-STEP SIGN-IN (drawing `auth_mfa_biometric_2026-12-08.html` P1 / P1b): the account's, whatever
+                roles it holds — the same row for a host, a supplier and an admin (owner 8 Dec 2026). */}
+            <TwoStepRow
+              read={assurance.factors === 'read'}
+              factors={assurance.totp}
+              hasBackupCodes={assurance.hasBackupCodes}
+              email={profile?.email ?? user.email ?? null}
+            />
 
             <div className="sn-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">

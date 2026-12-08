@@ -92,7 +92,8 @@ test('W1-B25 · a link with no destination lands a SUPPLIER on the shop — from
   assert.equal(landingForAccount('/', 'customer'), '/dashboard?hub=1');
   assert.equal(landingForAccount('/x', 'vendor'), '/x', 'a real destination is honoured');
   const confirm = stripComments(read('app/auth/confirm/route.ts'));
-  assert.match(confirm, /NextResponse\.redirect\(new URL\(landingForAccount\(next, accountType\), url\.origin\)\)/);
+  // Through the two-step hop (8 Dec 2026): the same landing, carried to /login/code when the account owes its code.
+  assert.match(confirm, /const landing = await secondStepLanding\(supabase, landingForAccount\(next, accountType\), verified\?\.session\?\.access_token\);\s*return NextResponse\.redirect\(new URL\(landing, url\.origin\)\);/);
   const callback = stripComments(read('app/auth/callback/route.ts'));
   assert.match(callback, /if \(rawNext === '\/'\) landing = landingForAccount\(rawNext, accountType\);/);
 });

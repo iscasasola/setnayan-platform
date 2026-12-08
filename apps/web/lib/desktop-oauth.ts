@@ -37,6 +37,7 @@
 // (`scripts/check-maker-js-budget.mjs`, 2026-11-04). Only the desktop shell's sign-in button ever reaches it.
 import { googleQueryParams } from '@/lib/google-address';
 import { safeNext } from '@/lib/safe-next';
+import { routes } from '@/lib/routes';
 import { acceptTermsNow } from '@/app/_components/terms-reaccept/actions';
 import { TERMS_FIELD } from '@/lib/terms-agreement';
 
@@ -163,7 +164,9 @@ export async function signInWithProviderDesktop(
           // Best-effort: a missed record leaves the one-time re-ask as the net, never a failed sign-in.
           await acceptTermsNow(fd).catch(() => undefined);
         }
-        window.location.assign(safeNext(next)); // THE ONE RULE (lib/safe-next.ts)
+        // 🔐 Through the code step: `/login/code` goes straight on when the account has no two-step sign-in, and asks
+        // for the code when it has (plan `auth-mfa-biometric-2026-12-08` § 3.5). `next` stays THE ONE RULE's.
+        window.location.assign(routes.loginCode(safeNext(next)));
       } catch (err) {
         settled = true;
         cleanup();

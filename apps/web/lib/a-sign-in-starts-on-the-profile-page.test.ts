@@ -76,7 +76,9 @@ test('password, whole page: the destination is the rule WITH the account type, r
   assert.match(fn, /if \(rawNext === '\/'\) \{[\s\S]*?from\('users'\)\.select\('account_type'\)/, 'the account type is read for a `/` sign-in');
   assert.match(fn, /const destination = signInDestination\(rawNext, accountType\);/, 'the destination must carry the account type');
   const route = src.slice(src.indexOf('export async function signInWithPassword'));
-  assert.match(route, /return redirect\(result\.destination\);/);
+  // Two-step sign-in (PR 1, 8 Dec 2026): an account that owes its code goes to /login/code CARRYING the destination,
+  // so the account-type landing still holds after the code (`lib/auth/the-level-has-one-reader.test.ts`).
+  assert.match(route, /return redirect\(result\.secondStep \? routes\.loginCode\(result\.destination\) : result\.destination\);/);
 });
 
 test('password, in place: `landing` is handed back only for `/`, and the panel goes there', () => {
@@ -105,5 +107,7 @@ test('Google / Apple / magic link: every account type with no `next` goes throug
 test('the any-device email link: the rule with the account type', () => {
   const src = read('auth/confirm/route.ts');
   assert.match(src, /if \(next === '\/'\) \{[\s\S]*?from\('users'\)\.select\('account_type'\)/);
-  assert.match(src, /NextResponse\.redirect\(new URL\(landingForAccount\(next, accountType\), url\.origin\)\)/);
+  // Through the two-step hop (8 Dec 2026): the landing is still the rule with the account type, carried to /login/code
+  // when the account owes its code.
+  assert.match(src, /const landing = await secondStepLanding\(supabase, landingForAccount\(next, accountType\), verified\?\.session\?\.access_token\);\s*return NextResponse\.redirect\(new URL\(landing, url\.origin\)\);/);
 });

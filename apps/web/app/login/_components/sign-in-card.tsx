@@ -48,6 +48,11 @@ import { earlyGoogleFold, EARLY_FOLD_GIVE_BACK_MS } from '@/lib/google-address';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { UseEmailFold } from '@/app/_components/auth/use-email-fold';
+import { ChevronRight } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { CODE_STEP_WORDS } from '@/lib/auth/code-step-words';
+import type { SecondStep } from '@/lib/auth/assurance-shape';
+import { CodeStep } from './code-step';
 
 const GOOGLE_DOOR_ON = envFlagEnabled(process.env.NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED);
 
@@ -126,6 +131,13 @@ export type SignInCardProps = {
    * brand-new account comes in as a supplier and opens its shop.
    */
   door?: Door | null;
+  /**
+   * 🔐 THE CODE STEP ON ITS OWN ROUTE (`/login/code`, plan `auth-mfa-biometric-2026-12-08` § 3.5): a first step that
+   * arrived by redirect (password via the route, Google, Apple, an email link) and still owes its code. The card is
+   * "Enter your code" and nothing else; a right code goes on to `next`. In place, the card reaches the same step from
+   * its own action (`state.secondStep`) and needs no prop.
+   */
+  secondStep?: SecondStep | null;
 };
 
 export function SignInCard({
@@ -144,6 +156,7 @@ export function SignInCard({
   forGuest = false,
   linkExpired = false,
   door = null,
+  secondStep = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
   const [state, submitInPlace] = useActionState(
@@ -185,6 +198,15 @@ export function SignInCard({
     if (back) setTyped(back);
   }, []);
 
+  // 🔐 The code step: from the route (`/login/code`) or from the in-place action. `codeNote` is a line to read before
+  // going on ("You have 9 backup codes left.").
+  const owed = secondStep ?? (inPlace ? (state.secondStep ?? null) : null);
+  const [codeNote, setCodeNote] = useState<string | null>(null);
+  const goOn = () => {
+    if (inPlace) onSignedIn?.(state.landing ?? null);
+    else window.location.assign(next);
+  };
+
   // Success is reported by the ACTION, not by the click — a submit that never
   // reached the server must never look like a sign-in.
   useEffect(() => {
@@ -211,6 +233,34 @@ export function SignInCard({
   const shownError = humanAuthError(inPlace ? state.error : errorMessage);
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
   const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
+
+  if (owed) {
+    // P4 / P4e / P5: the same card, its content swapped for "Enter your code". Success is Supabase's answer only.
+    return (
+      <>
+        <div className="hr-si-head">
+          <FormingMark />
+          <h2 className="hr-ov-title">{CODE_STEP_WORDS.title}</h2>
+        </div>
+        {codeNote ? (
+          <div className="hr-si-form">
+            <p role="status" className="hr-si-banner">
+              {codeNote}
+            </p>
+            <ActionButton tone="brand" main icon={ChevronRight} label={CODE_STEP_WORDS.continue} onClick={goOn} className="w-full" />
+          </div>
+        ) : (
+          <CodeStep
+            step={owed}
+            onDone={(note) => {
+              if (note) setCodeNote(note);
+              else goOn();
+            }}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>

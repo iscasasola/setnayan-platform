@@ -482,6 +482,13 @@ export const routes = {
     success: (eventId: string) => `/join/${eventId}/success`,
   },
   login: () => `/login`,
+  /**
+   * 🔐 The second step of a sign-in (two-step sign-in, plan `auth-mfa-biometric-2026-12-08` § 3.5): "Enter your code"
+   * when a first step arrives by redirect. `next` is where the sign-in was going (kept through `safeNext` on the page);
+   * `setup` asks an account with no authenticator yet to add one (PR 2's admin gate).
+   */
+  loginCode: (next = '/', opts?: { setup?: boolean }) =>
+    `/login/code?next=${encodeURIComponent(next)}${opts?.setup ? '&setup=1' : ''}`,
   onboarding: {
     wedding: () => `/onboarding/wedding`,
   },

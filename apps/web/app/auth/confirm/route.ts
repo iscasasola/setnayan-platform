@@ -20,6 +20,7 @@
  * single-use, short-lived, minted only by us, and `type` is checked against an
  * allowlist rather than passed through.
  */
+import { secondStepLanding } from '@/lib/auth/assurance';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  const { data: verified, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
 
   if (error && isDeadLinkError(error.message)) {
     // W1-B24: an expired or spent link gets plain words and a "Send a new link" button on the sign-in card.
@@ -75,5 +76,7 @@ export async function GET(request: NextRequest) {
       accountType = (row?.account_type as string | null | undefined) ?? null;
     }
   }
-  return NextResponse.redirect(new URL(landingForAccount(next, accountType), url.origin));
+  // 🔐 An email link is a FIRST step: an account with two-step sign-in on takes its code next (`/login/code`).
+  const landing = await secondStepLanding(supabase, landingForAccount(next, accountType), verified?.session?.access_token);
+  return NextResponse.redirect(new URL(landing, url.origin));
 }

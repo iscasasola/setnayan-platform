@@ -30,9 +30,9 @@ export function TryAgain({ main = false, reset }: { main?: boolean; reset?: () =
       icon={<RefreshCw aria-hidden />}
       label="Try again"
       waiting={pending}
-      // one-render: keep (retry) — Try again re-runs a read that failed; nothing was written, so no action rendered it.
       onClick={() =>
         start(() => {
+          // one-render: keep (retry) — Try again re-runs a read that failed; nothing was written, so no action rendered it.
           router.refresh();
           reset?.();
         })

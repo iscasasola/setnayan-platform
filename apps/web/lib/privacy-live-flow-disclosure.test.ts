@@ -94,7 +94,7 @@ test('the policy states its own last-updated date as the day it last changed', (
   // It caught exactly that on 2026-09-15: a PR that removed a false analytics
   // claim and named four undisclosed processors had moved the page's date and
   // would otherwise have been judged only by whether it compiled.
-  assert.match(privacySrc, /last updated 2026-11-03/); // the photo rule: originals kept until 3 months after the event’s last day, then the 720p copy
+  assert.match(privacySrc, /last updated 2026-12-05/); // our ads on Facebook and Instagram: the server-only Meta note (DECISION_LOG 2026-12-05)
 });
 
 test('the coverage map still shows the filing gap — the alarm is not silenced', async () => {

@@ -7,6 +7,7 @@ import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordSignupSource } from '@/lib/signup-source.server';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 import { sendEmail } from '@/lib/email';
 import { isEmailBlacklisted } from '@/lib/blacklist';
 import { safeNext } from '@/lib/auth';
@@ -228,6 +229,8 @@ export async function signUp(formData: FormData) {
         await applyReferralAtSignup(referralCode, userId);
       }
       await recordSignupSource(userId);
+      // 🎯 Tell Meta an ad brought an account — only a Meta-ad arrival, web only, hashed (lib/meta-conversions.ts).
+      await reportToMeta('account_made', { userId, email });
       // 👣 First-run step record: the draft is an account now (the same uid). After the response, never blocking.
       recordFirstRunStepAfter(existingUser, { step: 'signed_up' });
 
@@ -287,6 +290,7 @@ export async function signUp(formData: FormData) {
     const userId = data.user.id;
     // 🎯 Which ad brought this account (first-touch cookie → signup_sources). Best-effort, never blocks.
     await recordSignupSource(userId);
+    await reportToMeta('account_made', { userId, email });
     // 👣 First-run step record (lib/first-run-steps.ts). After the response, never blocking.
     recordFirstRunStepAfter(data.user, { step: 'signed_up' });
     try {

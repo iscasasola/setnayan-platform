@@ -8,6 +8,7 @@ import { CONNECTION_REQUEST_RETENTION_DAYS } from '@/lib/connection-request-expi
 import { DB_BACKUP_RETENTION_DAYS, ERROR_LOG_RETENTION_DAYS } from '@/lib/rule-constants';
 // The sign-in button's own words, so this page quotes the button exactly (lib/one-oauth-wording.test.ts).
 import { OAUTH_VERB } from '@/lib/oauth-words';
+import { FIRST_TOUCH_DAYS } from '@/lib/signup-source';
 
 // GEO Phase G5 (2026-05-28) — canonical URL + enriched description. AI
 // engines extract privacy-policy content for "is X RA 10173 compliant"
@@ -62,7 +63,7 @@ export default function PrivacyPage() {
             How we handle your data
           </h1>
           <p className="text-xs text-ink/55">
-            Effective 2026-05-13 · last updated 2026-11-03 · subject to RA 10173 (Philippines Data Privacy Act)
+            Effective 2026-05-13 · last updated 2026-12-05 · subject to RA 10173 (Philippines Data Privacy Act)
           </p>
         </header>
 
@@ -218,7 +219,12 @@ export default function PrivacyPage() {
             your guests open; to deliver and keep your event&rsquo;s photos and
             videos; to record payments and issue receipts; to keep the
             marketplace safe from fake accounts; and to find and fix bugs. We do
-            not sell personal data, and we do not use it for advertising.
+            not sell personal data. Its one advertising use is measuring our own
+            ads — see{' '}
+            <a href="#our-ads" className="text-terracotta hover:underline">
+              Our ads on Facebook and Instagram
+            </a>
+            .
           </p>
         </Section>
 
@@ -430,6 +436,49 @@ export default function PrivacyPage() {
               If you arrived by tapping one of our own ads, the totals also
               note which ad it was, using that ad&rsquo;s short code. The code
               names our ad, never you.
+            </li>
+          </ul>
+        </Section>
+
+        {/* 🎯 Owner 5 Dec 2026, DECISION_LOG "Meta learns which ads bring sign-ups — server-side only". Mechanism:
+            lib/meta-conversions.ts (the rules) + lib/meta-conversions.server.ts (the one sender); held by
+            lib/meta-conversions.test.ts and app/_components/essential-cookies-only.test.ts (3a–3c). */}
+        <Section id="our-ads" title="Our ads on Facebook and Instagram">
+          <p>
+            When you tap one of our own ads, a Setnayan cookie (
+            <code className="font-mono">sn_first_touch</code>, kept {FIRST_TOUCH_DAYS} days)
+            remembers which ad it was. It names our ad, never you.
+          </p>
+          <ul className="ml-5 mt-2 list-disc space-y-1">
+            <li>
+              If that ad was on Facebook or Instagram, and you then make an
+              account, start an event or open a shop on setnayan.com, our server
+              tells Meta that it happened. This lets Meta show our ads to people
+              more likely to find Setnayan useful.
+            </li>
+            <li>
+              What Meta receives: which of those three it was and when; your
+              email and your Setnayan account number, both scrambled one way
+              first (hashed), so Meta can match them but not read them; and your
+              IP address and browser.
+            </li>
+            <li>
+              What Meta never receives: your name, phone number, guests, event
+              details, photos, messages or payments, or anything else you do on
+              Setnayan.
+            </li>
+            <li>
+              Nothing runs in your browser for this: no Meta script, pixel or
+              cookie. It is never sent from the Setnayan phone or desktop app,
+              and never for a visit that did not come from one of our Meta ads.
+            </li>
+            <li>
+              Meta handles what it receives under its own privacy policy. You can
+              ask us to stop sending yours at any time — see{' '}
+              <a href="#your-rights" className="text-terracotta hover:underline">
+                Your rights
+              </a>
+              .
             </li>
           </ul>
         </Section>
@@ -1911,6 +1960,13 @@ export default function PrivacyPage() {
               connection is not possible — transit only, nothing stored)
             </li>
             <li>Resend (transactional email)</li>
+            <li>
+              Meta (measuring our own ads only · server to server, no cookie) —
+              see{' '}
+              <a href="#our-ads" className="text-terracotta hover:underline">
+                Our ads on Facebook and Instagram
+              </a>
+            </li>
             <li>Sentry (error monitoring · stack traces, and a masked screen replay when something breaks · sets no cookies)</li>
             <li>
               OpenAI (content moderation · United States · never trained on your

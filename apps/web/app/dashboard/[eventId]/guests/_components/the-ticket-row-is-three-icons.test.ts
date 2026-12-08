@@ -128,8 +128,15 @@ test('2 · Send invite is the card’s ONE sender — the device’s share sheet
   const fn = CELL.slice(CELL.indexOf('async function cardSend('));
   const send = fn.slice(0, fn.indexOf('\n  }\n'));
   // A phone: the ONE share (message + ticket), at once — and an app taking it is the send.
-  assert.match(send, /if \(typeof navigator\.share !== 'function' \|\| file === undefined\) return rowShare\(at\);/, 'no share sheet (or a ticket still on its way) does not get our menu');
-  assert.match(send, /await shareInvite\(file, message\)/, 'a phone’s Send invite does not open the phone’s share sheet');
+  assert.match(send, /if \(typeof navigator\.share !== 'function'\) return rowShare\(at\);/, 'no share sheet does not get our menu');
+  // 🎟 A ticket still on its way WAITS for the sheet — it never falls to our menu (owner, live iPad 2026-12-08: "Still not a share button").
+  assert.doesNotMatch(send, /file === undefined\) return rowShare/, 'a ticket still on its way sends the tap to our menu again');
+  assert.match(send, /const ticket = file === undefined \? await ticketWithin\(\(\) => fileNow\.current\) : file;/, 'the tap does not wait for a ticket still on its way');
+  assert.match(send, /await shareInvite\(ticket, message\)/, 'a phone’s Send invite does not open the phone’s share sheet');
+  // ⏳ One sheet per tap: a second tap while it opens does nothing (it used to cancel the first sheet), and the button says its step.
+  assert.match(send, /if \(opening\) return;/, 'a second tap can cancel the sheet that is opening');
+  assert.match(send, /finally \{\s*setOpening\(null\);/, 'the button can stay pressed after the sheet closes');
+  assert.equal((body.match(/busy=\{opening\}/g) ?? []).length, 2, 'Send invite and its pinned copy do not both say they are opening');
   assert.match(send, /if \(out === 'shared'\) return mark\(true\);/, 'an app taking it does not stamp Sent ✓');
   assert.match(send, /if \(out === 'closed'\) return;\s*rowShare\(at\);/, 'a refused sheet is a dead tap — it must fall back to our menu');
   assert.doesNotMatch(send, /isTouchDevice/, 'a computer is kept off its share sheet — owner 2026-11-26: "Computer too"');
@@ -162,4 +169,23 @@ test('4 · NFC · New QR · Unlink are labelled buttons inside the opened ticket
   const view = thumb.slice(thumb.indexOf('<GuestPopup'));
   assert.match(view, /data-guest-ticket-tools="">\s*\{tools\}/, 'the opened ticket does not draw the buttons');
   assert.doesNotMatch(thumb.slice(0, thumb.indexOf('<GuestPopup')), /\{tools\}/, 'the buttons are drawn on the row, outside the opened ticket');
+});
+
+test('5 · a ticket still on its way: the tap waits for it, then opens the sheet with it — or without it after TICKET_WAIT_MS', async () => {
+  const { ticketWithin, TICKET_WAIT_MS } = await import('./guest-invite-cell');
+  // Measured 2026-12-08 in the iOS app's web view: 3 s after the tap the sheet still opens. Never past WebKit's 5 s.
+  assert.ok(TICKET_WAIT_MS > 0 && TICKET_WAIT_MS <= 3000, `TICKET_WAIT_MS ${TICKET_WAIT_MS} risks the tap's activation`);
+  const png = new File([new Uint8Array([1])], 'Cita-Ramos-ticket.png', { type: 'image/png' });
+  // Arrives during the wait → the sheet gets the ticket.
+  let now: File | null | undefined;
+  setTimeout(() => (now = png), 30);
+  assert.equal(await ticketWithin(() => now, 1000, 10), png);
+  // There is none → at once, no wait.
+  const t0 = Date.now();
+  assert.equal(await ticketWithin(() => null, 1000, 10), null);
+  assert.ok(Date.now() - t0 < 100, 'a guest with no ticket waited');
+  // Never arrives → null after the wait (the message alone, which carries their link).
+  const t1 = Date.now();
+  assert.equal(await ticketWithin(() => undefined, 60, 10), null);
+  assert.ok(Date.now() - t1 >= 55, 'gave up before the wait was over');
 });

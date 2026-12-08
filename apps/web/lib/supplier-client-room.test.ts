@@ -14,12 +14,12 @@ import { storageWords } from './downgrade-limits';
 import { STORAGE_GB, STORAGE_MB, TIER_CAPS, VENDOR_TIERS } from './vendor-tier-caps';
 import { CLIENTS_FOOTNOTE, CLIENT_WORDS_FROM, clientsKept, clientsKeptWords, friendlyFloor, planStorageLine } from './supplier-client-room';
 
-test('1 · each plan keeps about: Free 50 MB · Verified 1 GB · Plus 50 GB · Pro 256 GB · Ultra 1 TB', () => {
+test('1 · each plan keeps about: Free 50 MB · Verified 1 GB · Plus 50 GB · Pro 250 GB · Ultra 750 GB (owner 8–9 Dec)', () => {
   assert.equal(clientsKept(TIER_CAPS.free.storageBytes), 60);
   assert.equal(clientsKept(TIER_CAPS.verified.storageBytes), 1_300);
   assert.equal(clientsKept(TIER_CAPS.solo.storageBytes), 65_000);
   assert.equal(clientsKept(TIER_CAPS.pro.storageBytes), 330_000);
-  assert.equal(clientsKept(TIER_CAPS.enterprise.storageBytes), 1_300_000);
+  assert.equal(clientsKept(TIER_CAPS.enterprise.storageBytes), 980_000);
 });
 
 test('1b · it follows the size, not a typed table', () => {
@@ -32,7 +32,7 @@ test('2 · the headline on each plan card, with its asterisk, and the one footno
   assert.equal(clientsKeptWords('verified'), 'Keeps about 1,300 clients at a time*');
   assert.equal(clientsKeptWords('solo'), 'Keeps tens of thousands of clients*');
   assert.equal(clientsKeptWords('pro'), 'Keeps hundreds of thousands of clients*');
-  assert.equal(clientsKeptWords('enterprise'), 'Keeps over a million clients*');
+  assert.equal(clientsKeptWords('enterprise'), 'Keeps hundreds of thousands of clients*', 'Ultra 750 GB (owner 2026-12-08) keeps about 980,000');
   assert.equal(clientsKeptWords(null), clientsKeptWords('free'), 'an unknown plan reads as Free');
   assert.equal(CLIENTS_FOOTNOTE, '*An estimate: one booked client with 5 photos collected for that event only.');
   for (const t of VENDOR_TIERS) {
@@ -46,7 +46,7 @@ test('2 · the headline on each plan card, with its asterisk, and the one footno
 test('3 · the size line under it is the size from storageWords; a counted plan says how to make room', () => {
   assert.equal(planStorageLine('free'), '50 MB storage · clear older clients’ photos to make room');
   assert.equal(planStorageLine('verified'), '1 GB storage · clear older clients’ photos to make room');
-  assert.equal(planStorageLine('pro'), '256 GB storage');
+  assert.equal(planStorageLine('pro'), '250 GB storage');
   for (const t of VENDOR_TIERS) assert.ok(planStorageLine(t)!.startsWith(`${storageWords(TIER_CAPS[t].storageBytes!)} storage`), t);
 });
 

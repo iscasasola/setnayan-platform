@@ -29,15 +29,15 @@
 import { EVENT_CLOCK_COLUMNS } from './event-clock';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
 import { getMenuLifecyclePhase, morningAfterInstantMs } from '@/lib/day-of-mode';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB_ROOT = join(process.cwd(), process.cwd().endsWith('/apps/web') ? '' : 'apps/web');
 const ROUTE = 'app/api/vendor/papic-capture/route.ts';
-const route = () => stripComments(readFileSync(join(WEB_ROOT, ROUTE), 'utf8'));
+const route = () => stripComments(readCaptureSource(WEB_ROOT, ROUTE));
 
 const MNL = 'Asia/Manila';
 const DAY = '2026-12-12';
@@ -170,7 +170,7 @@ test('the route no longer claims the lane is switched off', () => {
   // /default OFF/ match finds the fix and calls it the defect. Assert the
   // original ASSERTION is gone — the parenthetical that stated it as fact —
   // and that the correction is present.
-  const raw = readFileSync(join(WEB_ROOT, ROUTE), 'utf8');
+  const raw = readCaptureSource(WEB_ROOT, ROUTE);
   assert.ok(
     !/`vendor_papic_capture`, default OFF\)/.test(raw),
     'the route must not state the control is off — it has been active since 2026-07-16',

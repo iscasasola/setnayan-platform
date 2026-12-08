@@ -154,6 +154,7 @@ import {
   loadEntourage,
   loadHostPreviewDraft,
   loadEventRoleNames,
+  loadGuestMenu,
   guestLookFrom,
   type EventShellRow,
 } from './_lib/loaders';
@@ -1572,10 +1573,13 @@ async function invitationBody({
   }
   const {
     scheduleBlocks,
+    scheduleUnreadable,
     invitationChapters,
     backdropConfig,
     liveWall,
+    liveWallUnreadable,
     watchLive,
+    watchLiveUnreadable,
     broadcastPlanned,
     publicCandidCameraActive,
     hostCameraOpen,
@@ -1857,16 +1861,23 @@ async function invitationBody({
     ourPhotoUrls,
     widgets,
     scheduleBlocks,
+    scheduleUnreadable,
     invitationChapters,
     backdrop,
     liveWall,
+    /* 🔑 A failed read reaches the render (#8907 review 1): the wall's flag was read by the loader and dropped here. */
+    liveWallUnreadable,
     watchLive,
+    watchLiveUnreadable,
     broadcastPlanned,
     doorwayFacts,
     /* 🎁 E-Gifts on Welcome is the content (owner 2026-10-14): the gift page's OWN reader, the same one `/pabuya`
        calls — identifiers withheld from a reader the event does not recognise. SiteBody calls it only where the gift
        door would stand (`doorways.pabuya`) on a Welcome that carries E-Gifts. */
     giftPageReader: (e: GiftPageEvent) => loadGiftPage(admin, e),
+    /* 🍽 The day's menu reader (`loadGuestMenu`, the print menu off the event row). SiteBody calls it only for a guest
+       on The Day whose couple has not hidden the menu there. */
+    menuReader: (eventId: string) => loadGuestMenu(admin, eventId),
     proWatermarkHidden,
     setnayanMark,
     hubParts,
@@ -2629,6 +2640,7 @@ async function invitationBody({
           qrSrc={passRouteForEvent(GUEST_QR_ROUTE, event.event_id)}
           replyHref={me.inMe ? null : replyHref}
           appleWallet={meAppleWallet}
+          replyChangeable={repliesNow.state === 'open'}
           keep={keepOnTicket ? keepNode : null}
           mark={passBlockMark}
         />

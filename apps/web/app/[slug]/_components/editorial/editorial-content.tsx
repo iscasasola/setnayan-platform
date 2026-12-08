@@ -1457,7 +1457,9 @@ function GracefulFallback({ words: w }: { words: EventWords }): ReactElement {
           {`This ${w.eventWord}’s story isn’t available yet.`}
         </h2>
         <p className="text-sm text-ink/65">
-          The recap is composed a few days after the celebration. Please check back soon.
+          {/* ⏳ No time promise (walk fault F8, 8 Dec 2026): weeks after the day "a few days after … check back soon"
+              was false. The story is here once the hosts share it. */}
+          It will be here once it’s shared.
         </p>
       </div>
     </div>

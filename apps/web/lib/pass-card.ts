@@ -175,8 +175,13 @@ export type PassCardEligibility = 'pass' | 'awaiting' | 'cannotCome' | 'none';
 export const PASS_CARD_AWAITING_LINE = `Your ${PASS_CARD_WORDS.noun} appears once the couple confirms you.`;
 export const PASS_CARD_CANNOT_COME_LINE = `Changed your plans? Update your reply and your ${PASS_CARD_WORDS.noun} will appear.`;
 
-export function passCardLine(e: PassCardEligibility): string | null {
-  return e === 'awaiting' ? PASS_CARD_AWAITING_LINE : e === 'cannotCome' ? PASS_CARD_CANNOT_COME_LINE : null;
+/** 🚫 Can't come, and the reply cannot be changed right now (replies not open yet, or closed): no promise to update it
+ *  (walk fault F6, 8 Dec 2026 — the old line offered an update the reply form then refused). */
+export const PASS_CARD_DECLINED_LINE = 'You said you can’t make it.';
+
+export function passCardLine(e: PassCardEligibility, replyChangeable = true): string | null {
+  if (e === 'cannotCome') return replyChangeable ? PASS_CARD_CANNOT_COME_LINE : PASS_CARD_DECLINED_LINE;
+  return e === 'awaiting' ? PASS_CARD_AWAITING_LINE : null;
 }
 
 /**

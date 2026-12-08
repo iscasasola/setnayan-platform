@@ -50,7 +50,9 @@ test('the solemn register gets no card at all', () => {
 
 test('both first screens render the card, and the masthead has the card branch', () => {
   const body = stripComments(read(join(C, 'site-body.tsx')));
-  const mounts = body.split('card={inviteCard ?? undefined}').length - 1;
+  // On The Day the same card is drawn as the day's cover (`coverCard`: "Today", details ↓ to Details — day template, 8 Dec 2026).
+  assert.match(body, /const coverCard = pageStage === 'event' \? dayCoverCard\(inviteCard, /, 'the day cover is the invitation card, re-worded');
+  const mounts = body.split('card={coverCard ?? undefined}').length - 1;
   assert.equal(mounts, 2, `the stranger's and the guest's text-only mastheads (found ${mounts})`);
   const mast = stripComments(read(join(C, 'pahina-masthead.tsx')));
   assert.match(mast, /if \(card\) \{/);

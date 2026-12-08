@@ -422,6 +422,7 @@ const TIMERS: Record<string, { count: number; network: boolean; why: string }> =
   'app/[slug]/_components/hub-scrub-engine.ts': { count: 1, network: false, why: 'the scrub animation’s pulse' },
   'app/[slug]/_components/reply-panel.tsx': { count: 1, network: false, why: 'watches the side panel’s frame (150 ms, no network)' },
   'app/[slug]/_components/schedule-widget.tsx': { count: 1, network: false, why: 'a 30 s wall clock for "now"' },
+  'app/[slug]/_components/day-now-next.tsx': { count: 1, network: false, why: 'a 30 s wall clock for Live\'s Now · Next (the day template, 8 Dec 2026)' },
   'app/[slug]/_components/watch-live-embed.tsx': {
     count: 1,
     network: true,

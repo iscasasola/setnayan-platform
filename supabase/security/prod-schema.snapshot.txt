@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2079
-# tables: 569
-# columns: 6870
-# notnull: 4131
+# ledger: 2080
+# tables: 570
+# columns: 6884
+# notnull: 4141
 [ledger]
 20260512000000
 20260513000000
@@ -2091,6 +2091,7 @@
 20271380719864
 20271381157723
 20271381303764
+20271382259175
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -5731,6 +5732,20 @@ papic_pass_tiers.points
 papic_pass_tiers.service_code
 papic_pass_tiers.sort_order
 papic_pass_tiers.updated_at
+papic_pending_records.actor_user_id
+papic_pending_records.client_capture_id
+papic_pending_records.event_id
+papic_pending_records.land_token_hash
+papic_pending_records.lane
+papic_pending_records.owner_id
+papic_pending_records.payload
+papic_pending_records.pending_id
+papic_pending_records.phase
+papic_pending_records.pieces
+papic_pending_records.recorded_at
+papic_pending_records.staged_at
+papic_pending_records.token_used_at
+papic_pending_records.tried_at
 papic_photos.captured_at
 papic_photos.captured_by_person_id
 papic_photos.clip_web_bytes
@@ -11145,6 +11160,16 @@ papic_pass_tiers.points
 papic_pass_tiers.service_code
 papic_pass_tiers.sort_order
 papic_pass_tiers.updated_at
+papic_pending_records.client_capture_id
+papic_pending_records.event_id
+papic_pending_records.land_token_hash
+papic_pending_records.lane
+papic_pending_records.owner_id
+papic_pending_records.payload
+papic_pending_records.pending_id
+papic_pending_records.phase
+papic_pending_records.pieces
+papic_pending_records.staged_at
 papic_photos.captured_at
 papic_photos.consent_to_public
 papic_photos.couple_approved_for_showcase

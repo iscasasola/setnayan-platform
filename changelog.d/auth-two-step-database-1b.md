@@ -18,6 +18,9 @@ The database half of two-step sign-in. The app half is #8896, which keeps enrolm
 - 🔒 `tests/db/two-step-sign-in-is-held-by-the-database.db.test.ts`: aal1 + an authenticator is denied; no authenticator is allowed; aal2 or a passkey is allowed. It is also a ratchet: a new table without the policy fails.
 - The replay harness gains an `auth.mfa_factors` stub.
 
+- Re-allocated to `20271382775997` (content unchanged) so it runs after `papic_pending_records`, which main had sorted after it.
+- 🔒 `tests/db/app-policies.ts`: the ONE helper the policy-shape tests read the catalog through. It leaves out exactly the restrictive `two_step_required` policy, so 25 tests keep asserting what they did about each table's own policies. Its own test proves the lock alone grants nothing, even at aal2.
+
 Not covered: SECURITY DEFINER functions (RPCs) run as their owner and skip RLS.
 
 SPEC IMPACT: None. This is the database half of PLAN.md § 6 row 1 (#8879); no product decision changes.

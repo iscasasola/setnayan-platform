@@ -26,6 +26,10 @@
 -- never reads `guests` (no second name rule, nothing a later rename rewrites).
 -- A row that is not the guest lane never names a guest (CHECKs). A guest erased
 -- later leaves the message with no author id (SET NULL), never a broken row.
+-- ONLY the writer (`guest_send_day_message`, SECURITY DEFINER) writes them: the
+-- stream's INSERT and UPDATE move from a table grant to column grants that
+-- leave both out, so a host marking Seen can never rewrite who wrote it
+-- (review 5). Signed-in users keep reading them — that is the inbox's "who".
 --
 -- ── WHO MAY READ IT: NOT ANOTHER GUEST ──────────────────────────────────────
 -- The stream's read and update policies admit `current_event_ids()` — every
@@ -108,6 +112,25 @@ ALTER TABLE public.event_day_requests
 
 COMMENT ON COLUMN public.event_day_requests.author_guest_name IS
   'The name a guest-lane row''s writer was known by when they sent it — written by guest_send_day_message in the same statement as the bell notices'' "Message from <name>", so the inbox and the bell say one name. Kept after the guest is erased. NULL on every other lane (CHECK).';
+
+-- ── 1b · Only the writer writes the author ──────────────────────────────────
+-- 20271013100000 granted `authenticated` INSERT and UPDATE on the WHOLE table,
+-- and a table grant covers every column added later — these two included. A
+-- column REVOKE cannot carve a column out of a table grant, so the table-level
+-- INSERT and UPDATE go (which also clears any column grants of those kinds) and
+-- come back per column: every column the stream had before, unchanged, and NOT
+-- `author_guest_id` / `author_guest_name`. SELECT stays on the table. The same
+-- form as `GRANT UPDATE (read_at) ON public.event_stage_notes` (20271111090000).
+-- A column added to this table later gets no INSERT/UPDATE until it is listed.
+REVOKE INSERT, UPDATE ON public.event_day_requests FROM authenticated;
+GRANT INSERT (request_id, event_id, origin, kind, status, body, preset_key,
+              author_user_id, author_vendor_profile_id,
+              created_at, updated_at, resolved_at, resolved_by_user_id)
+  ON public.event_day_requests TO authenticated;
+GRANT UPDATE (request_id, event_id, origin, kind, status, body, preset_key,
+              author_user_id, author_vendor_profile_id,
+              created_at, updated_at, resolved_at, resolved_by_user_id)
+  ON public.event_day_requests TO authenticated;
 
 -- ── 2 · The guest lane is read only by the people running the day ──────────
 DROP POLICY IF EXISTS event_day_requests_guest_lane_read ON public.event_day_requests;

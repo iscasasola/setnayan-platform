@@ -47,6 +47,10 @@ The day template's last piece. Drawing: PR #8894, PLAN §5.3, approved by the ow
 - **A send never answers 500 after the row is written**, or the guest's retry sends it twice. The pushes are settled one by one (`Promise.allSettled`), an unreadable `to` answers null, and `pushForBellRow` keeps its level check inside its try.
 - The enum migration's header no longer says no push can follow a guest message.
 
+**Review 5 fixed: only the writer writes who wrote it**
+- The stream's INSERT and UPDATE were table grants, so the two new author columns came in writable by every signed-in user the row policy admits. A host marking Seen could have rewritten a guest's name. INSERT and UPDATE now come back as column grants: every column the stream had, unchanged, and not `author_guest_id` / `author_guest_name`. SELECT stays. Only `guest_send_day_message` writes them.
+- The database test now shows a host, the coordinator seat, the booked shop and a lone host refused (42501) when they rename, unlink or forge a guest author, and still marking Seen then Done.
+
 
 - `20271381590094_guest_day_message_kinds.sql` adds two enum values, in a file of their own.
 - `20271382547823_a_guest_messages_the_coordinator.sql` adds the two columns, the policy, the rule and the writer.

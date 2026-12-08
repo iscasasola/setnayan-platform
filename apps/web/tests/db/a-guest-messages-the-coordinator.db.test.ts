@@ -356,3 +356,72 @@ test('6 · hosts get the list: a host, and a coordinator seat, mark a guest’s 
   assert.equal(await mark(W.guestMember, W.withCoord, 'resolved'), 0, 'another guest with an account cleared a guest’s message');
   assert.deepEqual(await statusOf(W.withCoord), ['acknowledged']);
 });
+
+test('7 · only the writer writes who wrote it: a host, the coordinator seat and the booked shop cannot touch author_guest_*, and can still mark Seen · Done', async () => {
+  // Review 5: 20271013100000 granted INSERT/UPDATE on the WHOLE table, so the two new
+  // columns came in writable by every signed-in user the row policy admits. They are
+  // now left out of the column grants; only guest_send_day_message writes them.
+  const authorOf = async (eventId: string) =>
+    (await db.query<{ id: string | null; name: string | null }>(
+      `SELECT author_guest_id::text AS id, author_guest_name AS name FROM public.event_day_requests WHERE event_id = $1 AND origin = 'guest' ORDER BY created_at LIMIT 1`,
+      [eventId],
+    )).rows[0]!;
+  /** The rows the statement touched, or the SQLSTATE it was refused with. */
+  const tryAs = (uid: string, sql: string, params: unknown[]) =>
+    asUser(uid, async () => {
+      try {
+        return { rows: (await db.query(sql, params)).rows.length, code: null as string | null };
+      } catch (e) {
+        return { rows: 0, code: (e as { code?: string }).code ?? String(e) };
+      }
+    });
+
+  const before = { with: await authorOf(W.withCoord), no: await authorOf(W.noCoord) };
+  assert.ok(before.with.id && before.with.name, 'the guest’s message on the event with a coordinator has no author to protect');
+  assert.ok(before.no.id && before.no.name, 'the guest’s message on the event with no coordinator has no author to protect');
+
+  const people: Array<[string, string, string]> = [
+    ['a host', W.host, W.withCoord],
+    ['the coordinator seat', W.seatCoord, W.withCoord],
+    ['the booked shop', W.shopOwner, W.withCoord],
+    ['the host of an event with no coordinator', W.soloHost, W.noCoord],
+  ];
+  for (const [who, uid, eventId] of people) {
+    const rename = await tryAs(uid,
+      `UPDATE public.event_day_requests SET author_guest_name = 'Someone else' WHERE event_id = $1 AND origin = 'guest' RETURNING request_id`,
+      [eventId]);
+    assert.equal(rename.rows, 0, `${who} rewrote the guest’s name on a guest’s message`);
+    assert.equal(rename.code, '42501', `${who}: renaming the guest was not refused for want of the privilege (got ${rename.code})`);
+
+    const unlink = await tryAs(uid,
+      `UPDATE public.event_day_requests SET author_guest_id = NULL WHERE event_id = $1 AND origin = 'guest' RETURNING request_id`,
+      [eventId]);
+    assert.equal(unlink.rows, 0, `${who} cut the guest off their own message`);
+    assert.equal(unlink.code, '42501', `${who}: unlinking the guest was not refused for want of the privilege (got ${unlink.code})`);
+
+    const forge = await tryAs(uid,
+      `INSERT INTO public.event_day_requests (event_id, origin, kind, body, author_user_id, author_guest_name) VALUES ($1, 'guest', 'request', 'forged', $2, 'Rosa') RETURNING request_id`,
+      [eventId, uid]);
+    assert.equal(forge.rows, 0, `${who} wrote a message in a guest’s name`);
+    assert.equal(forge.code, '42501', `${who}: writing in a guest’s name was not refused for want of the privilege (got ${forge.code})`);
+  }
+  assert.deepEqual(await authorOf(W.withCoord), before.with, 'the guest’s author changed on the event with a coordinator');
+  assert.deepEqual(await authorOf(W.noCoord), before.no, 'the guest’s author changed on the event with no coordinator');
+
+  // The triage the hosts and the coordinator do is untouched: status + who cleared it.
+  for (const [who, uid, eventId] of [people[1]!, people[3]!]) {
+    for (const status of ['acknowledged', 'resolved'] as const) {
+      const res = await tryAs(uid,
+        `UPDATE public.event_day_requests SET status = $2::public.day_request_status, resolved_by_user_id = CASE WHEN $2 = 'resolved' THEN $3::uuid END WHERE event_id = $1 AND origin = 'guest' RETURNING request_id`,
+        [eventId, status, uid]);
+      assert.equal(res.code, null, `${who} could not mark the guest’s message ${status} (${res.code})`);
+      assert.ok(res.rows > 0, `${who} marked the guest’s message ${status} on no row`);
+    }
+  }
+  // The stream's own lanes still file as before: an insert that names no guest column passes.
+  const filed = await tryAs(W.host,
+    `INSERT INTO public.event_day_requests (event_id, origin, kind, body, author_user_id) VALUES ($1, 'host', 'issue', 'a host note', $2) RETURNING request_id`,
+    [W.withCoord, W.host]);
+  assert.equal(filed.code, null, `a host could no longer file on the host lane (${filed.code})`);
+  assert.equal(filed.rows, 1);
+});

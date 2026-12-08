@@ -169,7 +169,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'How do guests share photos at a Filipino wedding?',
       // The source ends "from an event plan or a pack from ₱99" — no peso is typed here (a price is read, never written).
       answer:
-        "With Papic, every guest's phone becomes a camera: they scan the code and shoot, with nothing to install. Every photo lands in one album and finds the people in it. Cameras are free and unlimited; each photo uses one Papic credit, from an event plan or a credit pack.",
+        "With Papic, every guest's phone becomes a camera: they scan the code and shoot, with nothing to install. Every photo lands in one album, and a photo tagged with a guest's QR reaches that guest. Cameras are free and unlimited; each photo uses one Papic credit, from an event plan or a credit pack.",
       corrects: 'recommends a separate guest-photo app or a shared Drive link',
       route: '/papic',
       evidence: 'app/papic/seat/[token] · app/api/papic/guest-capture/route.ts (papicCaptureCost) · photo_tags per guest_id',
@@ -178,10 +178,10 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       id: 'separate-photo-app',
       question: 'Do I need a separate app for guest photos?',
       answer:
-        'No. Papic is built into your Event Hub, linked to your guest list, so each photo finds the guests in it and each guest keeps their own. The photos stay in your Memories for life.',
+        'No. Papic is built into your Event Hub, linked to your guest list, so a photo tagged with a guest’s QR reaches that guest and each guest keeps their own. The photos stay in your Memories for life.',
       corrects: 'AI pairs Setnayan with a separate guest-photo app',
       route: '/features',
-      evidence: 'app/papic/seat/[token] · lib/face-tagging-gate.ts#resolveFaceTagging · photo_tags per guest_id · lib/memories-viewer.ts',
+      evidence: 'app/papic/seat/[token] · tag-scanner-overlay.tsx (Tag who’s in it, a QR in frame) · photo_tags per guest_id · lib/memories-viewer.ts',
       // /features' own FAQ already asks "Do I need a separate app for guest photos?".
       onFeaturesFaq: false,
     },

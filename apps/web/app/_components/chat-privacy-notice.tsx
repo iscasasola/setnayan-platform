@@ -45,7 +45,7 @@ const COPY = {
       lead: 'Everything you need for this event is already in Setnayan',
       body: '— their profile and this conversation carry it. Never ask for private info in chat.',
       examples: 'government IDs · card numbers · full addresses · OTPs · passwords',
-      report: 'Couples are told to report a supplier who asks for these.',
+      report: 'Hosts are told to report a supplier who asks for these.',
     },
   },
   // TL / CEB placeholders — wire the locale key now, copy lands in the next

@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripComments } from '../../../lib/strip-comments';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const web = resolve(here, '../../..');
@@ -53,7 +54,7 @@ test('3 · panel-body.css stops drawing the page’s own way back and drawn titl
     assert.match(src(join(EVENT, page, 'page.tsx')), /<h1 data-page-name="" /, `${page}: its h1 is said twice in a panel`);
   }
   // Every rule of the file is scoped to a panel's body: the page on its own address is untouched.
-  const block = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const block = stripComments(css);
   const selectors = block.split('{').slice(0, -1).map((s) => s.split('}').pop()!.trim());
   assert.ok(selectors.length >= 5, `found ${selectors.length} rules in the block`);
   for (const list of selectors) for (const one of list.split(/,\s*\n/)) assert.match(one.trim(), /^\[data-panel-body\] /, one);
@@ -81,9 +82,10 @@ test('4 · every back arrow on a panel page is the first thing in its link, so t
   assert.ok(files.length >= 40, `found only ${files.length} panel pages`);
   const missed: string[] = [];
   for (const f of files) {
-    const s = src(f);
+    const s = stripComments(src(f));
     for (const m of s.matchAll(/<(ArrowLeft|ChevronLeft)\b/g)) {
-      const before = s.slice(0, m.index).replace(/\{\/\*[\s\S]*?\*\/\}/g, '').trimEnd();
+      // A JSX comment is left as an empty `{ }` by the stripper: step over it.
+      const before = s.slice(0, m.index).replace(/\{\s*\}\s*$/, '').trimEnd();
       const open = /<([A-Za-z][\w.]*)\b[^<]*$/.exec(before);
       const parent = before.endsWith('>') ? open?.[1] : undefined;
       if (parent === 'Link' || parent === 'a') continue;

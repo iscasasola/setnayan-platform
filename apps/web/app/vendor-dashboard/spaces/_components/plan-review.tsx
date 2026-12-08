@@ -50,6 +50,7 @@ import { ALONGS, WALLS, type Along, type Wall } from '@/lib/space-tables';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { paidNeed } from './space-sheet';
 import styles from './read-plan.module.css';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 const SOURCE_TONE: Record<SizeFrom, 'success' | 'ink' | 'warn'> = { written: 'success', scale: 'success', length: 'ink', typed: 'ink', none: 'warn' };
 
@@ -189,7 +190,7 @@ export function PlanReview({
         <div>
           {askedLength ? (
             <FormRows width="wide" data="plan-one-length">
-              <p className="pt-3 text-sn-sm font-semibold uppercase tracking-widest text-ink/70">{PLAN_WORDS.oneLength}</p>
+              <SheetGroup name={PLAN_WORDS.oneLength} />
               <ChosenRow
                 name={PLAN_WORDS.whichWall}
                 line={PLAN_WORDS.whichWallLine}
@@ -480,7 +481,7 @@ function HallSheet({
           ) : null}
         </FormRows>
 
-        <p className="pt-4 text-sn-sm font-semibold uppercase tracking-widest text-ink/70">Doors · {doors.filter((d) => d.keep).length}</p>
+        <SheetGroup name={`Doors · ${doors.filter((d) => d.keep).length}`} />
         {doors.length === 0 ? <p className="py-2 text-sn-md text-ink/70">No doors read. Add them later in the hall&rsquo;s Base layout.</p> : null}
         {doors.map((d) => {
           const clash = clashLineFor(d, clashes);
@@ -506,7 +507,7 @@ function HallSheet({
           );
         })}
 
-        <p className="pt-4 text-sn-sm font-semibold uppercase tracking-widest text-ink/70">Fixed things</p>
+        <SheetGroup name="Fixed things" />
         {h.fixed.length === 0 ? <p className="py-2 text-sn-md text-ink/70">None read · pillars, stage or a built-in bar</p> : null}
         <FormRows width="narrow">
           {h.fixed.map((f, k) => (

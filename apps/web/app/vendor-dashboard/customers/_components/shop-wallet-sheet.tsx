@@ -184,14 +184,10 @@ function BuyAPack({
       {openRails.length === 0 ? (
         <PaymentsPausedNote className="mt-2" />
       ) : !pack ? (
-        <>
-          <div className="mt-3">
-            <ActionButton tone="brand" main disabled icon={ShoppingBag} label="Pack unavailable" />
-          </div>
-          <p className="mt-2 text-[13px] text-danger-700" role="status" data-shop-wallet-pack-unavailable="">
-            The Papic credit pack is temporarily unavailable. Your {count(balance)} credits are safe; try again later.
-          </p>
-        </>
+        /* No dead "Pack unavailable" button (simpler pop-ups, 8 Dec 2026): the line says why. */
+        <p className="mt-2 text-[13px] text-danger-700" role="status" data-shop-wallet-pack-unavailable="">
+          The Papic credit pack is temporarily unavailable. Your {count(balance)} credits are safe; try again later.
+        </p>
       ) : (
         <form action={formAction} className="mt-3 flex flex-wrap items-center gap-2">
           {/* The pack: the couple's three (owner 2026-11-04). One dropdown, never a pill row. */}

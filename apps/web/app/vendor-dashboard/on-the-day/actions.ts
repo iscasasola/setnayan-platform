@@ -569,9 +569,14 @@ export async function setDayRequestStatus(
   // booked coordinator. Asked first: a host who also runs a shop is a host on their own event. The boundary is RLS
   // (event_day_requests_event_update + the restrictive event_day_requests_guest_lane_update); this only keeps the
   // hosts to the guest lane, and asks the Limited-helper gate ("may view but may not edit") on the day's area.
+  // 🔀 ONLY A GUEST'S MESSAGE takes this path (#8909 review 3): the row's lane is read first. One person can be a
+  // coordinator seat AND the booked coordinator shop on the same event; their Seen on a supplier's row goes on to the
+  // shop path below, exactly as before the hosts got the list.
   const host = await eventSideOf(eventId);
   if (host === 'unread') return { ok: false, error: 'Could not update that item.' };
-  if (host) {
+  const lane = host ? await laneOf(host.supabase, eventId, requestId) : null;
+  if (lane === 'unread') return { ok: false, error: 'Could not update that item.' };
+  if (host && lane === 'guest') {
     const refusal = await limitedHelperRefusal(eventId, 'schedule');
     if (refusal) return { ok: false, error: refusal };
     const { data, error } = await host.supabase
@@ -613,6 +618,24 @@ export async function setDayRequestStatus(
   // 💬 The hosts' Messages from guests shows the same Seen · Done.
   revalidatePath(`/dashboard/${eventId}`);
   return { ok: true };
+}
+
+/**
+ * The lane of one row of the day's stream, read through the caller's own session: 'unread' when the read failed,
+ * null when the caller cannot see the row (RLS) — never guessed as a guest's message.
+ */
+async function laneOf(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, requestId: string) {
+  const { data, error } = await supabase
+    .from('event_day_requests')
+    .select('origin')
+    .eq('request_id', requestId)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (error) {
+    logQueryError('on-the-day.request-lane', error);
+    return 'unread' as const;
+  }
+  return (data as { origin?: string } | null)?.origin ?? null;
 }
 
 /**

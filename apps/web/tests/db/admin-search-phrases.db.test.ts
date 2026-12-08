@@ -18,6 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../supabase/migrations');
 
@@ -39,7 +40,7 @@ test('the learned-phrase memory is reachable by the service role and nobody else
   // signed-in account the shape of the admin's own navigation for no feature,
   // and the exposure freeze refused the first cut that tried it.
   const policies = await db.query<{ cmd: string }>(
-    `SELECT cmd FROM pg_policies
+    `SELECT cmd FROM ${appPolicies()}
       WHERE schemaname = 'public' AND tablename = 'admin_search_phrases'`,
   );
   assert.deepEqual(

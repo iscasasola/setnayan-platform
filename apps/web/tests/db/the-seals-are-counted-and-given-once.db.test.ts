@@ -18,6 +18,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { appPolicy } from './app-policies';
 
 let replay: ReplayResult;
 let db: ReplayResult['db'];
@@ -318,7 +319,7 @@ test('shop_seals has RLS, and a signed-in session cannot write it', async () => 
   const rls = await db.query<{ relrowsecurity: boolean }>(`SELECT relrowsecurity FROM pg_class WHERE oid = 'public.shop_seals'::regclass`);
   assert.equal(rls.rows[0]!.relrowsecurity, true);
   const pol = await db.query<{ polname: string; polcmd: string }>(
-    `SELECT polname, polcmd::text AS polcmd FROM pg_policy WHERE polrelid = 'public.shop_seals'::regclass ORDER BY polname`,
+    `SELECT polname, polcmd::text AS polcmd FROM ${appPolicy()} WHERE polrelid = 'public.shop_seals'::regclass ORDER BY polname`,
   );
   assert.deepEqual(
     pol.rows.map((p) => p.polname),

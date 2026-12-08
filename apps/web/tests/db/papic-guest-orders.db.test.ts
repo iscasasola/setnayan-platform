@@ -38,6 +38,7 @@ import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { appPolicy } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -321,7 +322,7 @@ test('⭐ papic_guest_orders grants NOTHING to anon or authenticated', async () 
 test('papic_guest_orders has RLS enabled and no policies', async () => {
   const r = await db.query<{ relrowsecurity: boolean; policies: number }>(
     `SELECT c.relrowsecurity,
-            (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
+            (SELECT count(*)::int FROM ${appPolicy('p')} WHERE p.polrelid = c.oid) AS policies
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relname = 'papic_guest_orders'`,
   );

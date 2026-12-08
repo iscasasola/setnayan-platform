@@ -41,6 +41,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: ReplayResult['db'];
@@ -185,7 +186,7 @@ test('no browser role holds UPDATE on event_song_requests — table or decision 
 
 test('no UPDATE policy is left for a reflexive re-GRANT to reopen', async () => {
   const r = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM pg_policies
+    `SELECT count(*)::int AS n FROM ${appPolicies()}
       WHERE schemaname='public' AND tablename='event_song_requests' AND cmd IN ('UPDATE','ALL')`,
   );
   assert.equal(r.rows[0]!.n, 0);

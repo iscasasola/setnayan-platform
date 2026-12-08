@@ -25,6 +25,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { appPolicy } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -149,7 +150,7 @@ test('NEUTRALISED: give the table an UPDATE policy and the same write lands — 
 
 test('the shape that keeps it closed: no UPDATE/ALL policy and no INSERT grant for a browser role', async () => {
   const pol = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM pg_policy
+    `SELECT count(*)::int AS n FROM ${appPolicy()}
       WHERE polrelid = 'public.payments'::regclass AND polcmd IN ('w', '*')`,
   );
   assert.equal(pol.rows[0]!.n, 0, 'payments gained an UPDATE (or ALL) policy — a buyer can now rewrite screenshot_url');

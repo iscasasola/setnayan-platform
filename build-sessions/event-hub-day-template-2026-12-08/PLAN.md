@@ -3,7 +3,9 @@
 **Drawing:** [`day_template_2026-12-08_fable.html`](day_template_2026-12-08_fable.html) (open it in a browser; it has no scripts).
 **Screenshots:** [`shots/`](shots/) — one picture per board, `first-screen-live` (what shows before any scroll), and
 `page-1-live` … `page-5-me` (each page, full; the dashed line is where the first screen ends).
-**Status:** a drawing for the owner's OK. No app code is in this PR.
+**Status: APPROVED by the owner, 8 Dec 2026 — "Approve, build it"** (at commit `060e48a23c`), with yes to every question at
+the end. This is a drawing; no app code is in this PR and **this PR is never merged**. The build goes in its own PRs.
+The corpus copy is `prototypes/event_hub_day_template_2026-12-08/` with its DECISION_LOG row.
 
 The owner, 8 Dec: *"the event hub will look different on the event day. because this is no longer a back story or
 history, this is the event itself."* and *"each guest, event, user, supplier, follow the same template. so we only
@@ -135,7 +137,7 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 | Live Wall | `LiveWallBlock` ("Memory lane") | as-is; one row of the newest three (Memories holds the rest) | the newest photos, the count | no photos: no section | "We can't reach Memory lane right now." (shipped) |
 | The menu: the course being served | — | **New** (door only; see Details) | "Dinner is served · Lechon, kare-kare and 3 more" → the sheet | no menu, or no course on now: no door | the door is absent; the failure shows on Details |
 | E-Gifts (digital money dance) | `WelcomeGifts`, `WelcomeGiftsContent`, `doorways.pabuya` | as-is content; **delta**: on Live it is the E-Gifts button in the row (no separate door row). Details keeps the full section | the button | off: no button | the shipped door card stands in |
-| Message the coordinator | — | **New** (see §5) | the door | no coordinator: reads "Message the hosts" (owner question 1) | in the sheet: "Not sent · tap to try again" |
+| Message the coordinator | — | **New** (see §5) | the door | no coordinator: reads "Message the hosts" (decided 8 Dec) | in the sheet: "Not sent · tap to try again" |
 | Works with no signal | `HubSavedMark`, `GuestPreload` | as-is | "Saved for offline · updated 6:40 PM" | — | "No signal · showing what was saved at 6:40 PM"; photos say "Photos need a signal." Shipped: "Couldn't save for offline · try Update now" |
 
 ### Details
@@ -157,7 +159,7 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 
 | Item | Shipped piece | New or as-is | Full | Bare | Failed |
 |---|---|---|---|---|---|
-| Camera (Papic) | the bar's Camera door to `/papic/…` (`cameraExitHref`), `PapicGuestCapture` | as approved 1 Oct | viewfinder, cue, shots left | camera off: **no Camera page** (today: a locked slot — owner question 3) | "The camera didn't start. Your 3 photos are saved and will send." + Try again |
+| Camera (Papic) | the bar's Camera door to `/papic/…` (`cameraExitHref`), `PapicGuestCapture` | as approved 1 Oct | viewfinder, cue, shots left | camera off: **no Camera page** (today: a locked slot; decided 8 Dec: hidden) | "The camera didn't start. Your 3 photos are saved and will send." + Try again |
 | Photo moments | `PhotoMomentsWidget` (a scene on Live today) | **Moves** to the camera as one card (approved 1 Oct, not built) | "Photo moment · A toast with someone new · 2 of 6 done" | none set: no card | no card |
 
 ### Memories
@@ -185,16 +187,16 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 | Sign out | "Sign out of this invitation" | as-is | — | — | — |
 
 **Not on the day** (owner, 8 Dec): Wi-Fi, parking. Also dropped by this drawing: the countdown, the reply form
-(`MeReply` is already Invitation-only), the Save the Date film, Our love story (owner question 2).
+(`MeReply` is already Invitation-only), the Save the Date film, Our love story (decided 8 Dec).
 
 ---
 
 ## 4 · Where two rulings met
 
 - **"The stream leads Live" (1 Oct) and "the day leads with your ticket" (7 Dec).** A guest who holds a ticket sees the
-  ticket, then what is on, then the stream. A viewer with no ticket sees the stream first. Owner question 4.
+  ticket, then what is on, then the stream. A viewer with no ticket sees the stream first. Decided 8 Dec: yes.
 - **"Empty means absent" (8 Dec) and the locked Camera slot** (`lockedReason: 'The host has not opened the camera'`).
-  Drawn absent. Owner question 3.
+  Drawn absent. Decided 8 Dec: hidden, not locked.
 - **"No link that takes anyone outside the app" (10 Sep) and Directions.** `DirectionsMenu` opens the phone's map
   app, and Live Watch can open Facebook or YouTube. Both ship today and are left as they are. The coordinator contact is
   drawn in-app, with no `tel:` link.
@@ -250,7 +252,7 @@ Nothing else. Every route, anchor (`#site-pass`, `#site-gallery`) and action sta
 | 3. Full dress code on the day | `lib/stage-scenes.ts` (`STAGE_SCENES.event`), `guest-welcome.tsx` | One home on Details; the Avatar door beside it. |
 | 4. The menu | `app/[slug]/page.tsx` (the one batched read), a new `day-menu.tsx`, `lib/print-pieces.ts` | Reader only. Add the part to `MAKER_STAGE_PAGES` (event › home) so a couple can hide it. |
 | 5. Everyone door | `guest-doorway-strip.tsx`, `lib/routes.ts` | A door for guests only. |
-| 6. Remove | `day-of-banner.tsx` use on the day, the Live camera card, the locked slot in `site-nav.ts` | After the owner answers questions 2 and 3. |
+| 6. Remove | `day-of-banner.tsx` use on the day, the Live camera card, the locked slot in `site-nav.ts` | Both decided 8 Dec: go. |
 | 7. Message the coordinator | new migration, `app/[slug]/actions.ts`, a new sheet, the coordinator's desk | Last. Decided 8 Dec: a message; no call. |
 | Stubs | PR #8885 on the held #8874 | Not part of this build. |
 
@@ -274,21 +276,32 @@ One batched read per page stays the rule. The stubs and Happening now ask again 
 node build-sessions/event-hub-day-template-2026-12-08/_src/gen.mjs <path to node_modules/lucide-react>
 ```
 
+The pictures in `shots/` (needs a Chromium binary in `EXE`):
+
+```bash
+node build-sessions/event-hub-day-template-2026-12-08/_src/shoot.mjs <path to node_modules/playwright>
+```
+
 `_src/stubs.approved.css` is the approved stub drawing's stylesheet, unchanged. `_src/day.css` is this drawing's own.
 Icons are the app's Lucide shapes. Photos, names, shops and dishes are samples.
 
 ---
 
-## Questions for the owner (function calls only)
+## The owner's answers (8 Dec 2026)
 
-**Decided, 8 Dec 2026:** the coordinator contact on the day is an in-app message, reusing Ask the hosts. No call button.
+Owner: **"Approve, build it."** Nothing is left open.
 
-Still open:
+| Question | Answer |
+|---|---|
+| Coordinator contact: message or call? | **An in-app message**, reusing Ask the hosts. No call button. |
+| An event with no coordinator: does the same row message the hosts? | **Yes.** |
+| Does Our love story leave the day's pages? | **Yes.** |
+| When the host has not opened the camera, is the Camera page hidden? | **Hidden**, not locked. |
+| A guest with a ticket sees the ticket first; a viewer with none sees the stream first? | **Yes.** |
+| My seat · Directions · E-Gifts | One row under the ticket, at every moment: *"something they need to interact with immediately."* |
+| The order of each page | The important details on top: *"prioritize important details on top before the rest of the details."* |
 
-1. **An event with no coordinator: does the same row message the hosts?** Drawn: yes.
-2. **Does Our love story leave the day's pages?** Drawn: yes. It shows on Details today.
-3. **When the host has not opened the camera, is the Camera page hidden?** Drawn: hidden. Today it shows locked.
-4. **A guest with a ticket sees the ticket first; a viewer with none sees the stream first. OK?** Drawn: yes.
+Also ruled with the approval: the faults found by the Event Hub walk (PR #8891) are fixed in the same build.
 
 **Look calls, for the controller (not the owner):** the first screen as drawn (table as the big value, 15 px floor,
 Now · Next compact); "Saved for offline" at the foot of Live and Me instead of the top; the program listing only what

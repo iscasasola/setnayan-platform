@@ -222,10 +222,10 @@ const html = `<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Hanken+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>${css}</style></head><body><div class="doc">
 
-<span class="tag">Drawing · waiting for the owner’s OK · no app code</span>
+<span class="tag">Drawing · approved by the owner, 8 Dec 2026 · no app code</span>
 <h1>The Event Hub on the day itself</h1>
 <p class="lede">One template that every event follows on its day. It keeps the five pages that ship today (Live · Details · Camera · Memories · Me) and gives each of the day’s pieces one home. Each page is drawn full, bare (a piece that is off or not set is simply not there) and failed (a read that fails says so). Sample couple, guest, shops and dishes throughout. The Event Hub wears the couple’s own theme; this is its default look.</p>
-<nav class="toc"><a href="#map">Where everything lives</a><a href="#first">The first screen</a><a href="#now">Now beside proposed</a><a href="#clock">Live through the day</a><a href="#live">Live · states</a><a href="#details">Details</a><a href="#camera">Camera</a><a href="#memories">Memories</a><a href="#me">Me</a><a href="#adds">The three adds</a><a href="#desk">Desktop</a><a href="#notes">Notes for the builder</a><a href="#q">Questions for the owner</a></nav>
+<nav class="toc"><a href="#map">Where everything lives</a><a href="#first">The first screen</a><a href="#now">Now beside proposed</a><a href="#clock">Live through the day</a><a href="#live">Live · states</a><a href="#details">Details</a><a href="#camera">Camera</a><a href="#memories">Memories</a><a href="#me">Me</a><a href="#adds">The three adds</a><a href="#desk">Desktop</a><a href="#notes">Notes for the builder</a><a href="#q">The owner’s answers</a></nav>
 
 <section class="board" id="map"><h2><small>${num()}</small>Where everything lives</h2>
 <p class="say">Live is what is on right now. Details is what does not change. Camera takes. Memories shows. Me is yours.</p>
@@ -410,13 +410,15 @@ ${ph(375, '', under(), { on: 'Live', over: coordFailed(), st: 'failed', cap: 'a 
 <div class="note" style="max-width:420px"><h3>Loading</h3><ul><li>Ghost skeleton: the names, the bar, the guest’s name and “Show my QR” show at once from the saved copy. Only Happening now, the stubs and the photos are grey.</li><li>One batched read for the page. The stubs and Happening now ask again while the page is in view.</li></ul></div>
 </div></section>
 
-<section class="board" id="q"><h2><small>${num()}</small>Questions for the owner</h2>
-<div class="row"><div class="note" style="max-width:900px"><p style="margin-bottom:12px"><b>Decided, 8 Dec:</b> the coordinator contact is a message inside the Event Hub. No call button.</p><ol>
-<li><b>An event with no coordinator: does the same row message the hosts?</b> Drawn: yes.</li>
-<li><b>Does Our love story leave the day’s pages?</b> Drawn: yes. It shows on Details today.</li>
-<li><b>When the host has not opened the camera, is the Camera page hidden?</b> Drawn: hidden. Today it shows locked.</li>
-<li><b>A guest with a ticket sees the ticket first; a viewer with none sees the stream first. OK?</b> Drawn: yes.</li>
-</ol></div></div></section>
+<section class="board" id="q"><h2><small>${num()}</small>The owner’s answers</h2>
+<div class="row"><div class="note" style="max-width:900px"><p style="margin-bottom:12px"><b>Approved, 8 Dec 2026: “Approve, build it.”</b> Nothing is left open.</p>
+<table class="t"><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Coordinator contact: message or call?</td><td><b>A message inside the Event Hub.</b> No call button.</td></tr>
+<tr><td>An event with no coordinator: does the same row message the hosts?</td><td><b>Yes.</b></td></tr>
+<tr><td>Does Our love story leave the day’s pages?</td><td><b>Yes.</b></td></tr>
+<tr><td>When the host has not opened the camera, is the Camera page hidden?</td><td><b>Hidden</b>, not locked.</td></tr>
+<tr><td>A guest with a ticket sees the ticket first; a viewer with none sees the stream first?</td><td><b>Yes.</b></td></tr>
+</table></div></div></section>
 
 </div></body></html>`;
 writeFileSync(out, html);

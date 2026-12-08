@@ -484,11 +484,24 @@ test('the sign-in never enters the shared client bundle', () => {
     is not free. Every consumer here is already a route chunk or the
     already-lazy HomeOverlays chunk, so the panel needs no chunk of its own.
   */
+  /*
+    🔁 8 DEC 2026 — REVERSED, owner's pick (option 2 of three, PR 1 of two-step sign-in). The front-door shell draws
+    every SIGNED-IN page too, so the static import put the whole panel and sign-in card in the Event Hub Maker's first
+    load, for people who are already signed in, and two-step sign-in took the Maker 0.1 KB over its own ceiling. The
+    shared-bundle ceiling now has room (`bundle size check` reports it, and fails the PR that eats it), so the async
+    chunk's manifest entry is the cheaper cost. The panel now loads on the first press, never server-rendered: it
+    draws nothing until it is opened.
+  */
   const hook = code(read('_components/auth/sign-in-here.tsx'));
+  assert.match(
+    hook,
+    /dynamic\(\s*\(\)\s*=>\s*import\('\.\/sign-in-here-panel'\)[\s\S]*?\{\s*ssr:\s*false\s*\}\s*\)/,
+    'The panel loads on the first press (next/dynamic, ssr: false), so no first load carries the sign-in it never opens.',
+  );
   assert.doesNotMatch(
     hook,
-    /import\(/,
-    'The panel must NOT get its own async chunk — the chunk manifest it adds to webpack-*.js costs more shared bytes than the budget has.',
+    /^import[^;]*from '\.\/sign-in-here-panel'/m,
+    'A static import of the panel puts it back in the first load of every page the front-door shell draws, the Maker included.',
   );
 
   /*

@@ -17,7 +17,7 @@
  * reading. On a WRONG PASSWORD every one of them redirected to
  * `/login?error=…`: one typo and the page, plus anything typed into it, gone.
  *
- * ─── WHY THIS IS A HOOK, NOT A PROVIDER — AND WHY THE IMPORT IS STATIC ────
+ * ─── WHY THIS IS A HOOK, NOT A PROVIDER — AND WHY THE IMPORT WAS STATIC ───
  * 🚨 THE SHARED CLIENT BUNDLE IS FULL. `main` measures 199.8 KB gzipped
  * against the 200 KB ceiling locked in `DECISION_LOG.md` 2026-05-22 — 0.2 KB
  * of headroom for the whole product. This change took two goes to fit, and
@@ -45,11 +45,24 @@
  * heavier per-route bundle as long as the shared surface stays inside the
  * budget". Splitting is not free — a split you do not need costs the runtime
  * that indexes it.
+ *
+ * ─── 8 DEC 2026: NOW IT LOADS WHEN IT OPENS ───────────────────────────────
+ * The front-door shell draws every signed-in page too, the Event Hub Maker
+ * included, so the static import put the whole sign-in panel and card in the
+ * Maker's first load for people who are already signed in. Two-step sign-in
+ * (PR 1, plan `auth-mfa-biometric-2026-12-08`) took the Maker 0.1 KB over its
+ * own ceiling (`scripts/check-maker-js-budget.mjs`). The trade above no longer
+ * holds: the shared bundle's ceiling has room now, and one new async chunk
+ * costs the runtime far less than the panel cost every page. So the panel
+ * loads with `next/dynamic`, `ssr: false` (it only ever opens from a press, and
+ * draws nothing until then). Owner's pick, 8 Dec 2026 (option 2 of three).
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import type { OpenSignInOptions } from './sign-in-here-types';
-import { SignInHerePanel } from './sign-in-here-panel';
+
+const SignInHerePanel = dynamic(() => import('./sign-in-here-panel').then((m) => m.SignInHerePanel), { ssr: false });
 
 export type { OpenSignInOptions };
 
@@ -82,10 +95,9 @@ export function useSignInPanel(): {
 
   /*
     Nothing renders until it is opened — no portal, no backdrop, no effect —
-    so a visitor who never presses Sign in sees and runs none of it. What they
-    no longer avoid is DOWNLOADING it, and that is the deliberate trade: the
-    code rides in a route chunk that was being fetched anyway, instead of
-    costing every page in the product a bigger chunk manifest.
+    so a visitor who never presses Sign in sees and runs none of it, and (since
+    8 Dec 2026) downloads none of it either: the panel's chunk is fetched on
+    the first press.
   */
   return {
     openSignIn,

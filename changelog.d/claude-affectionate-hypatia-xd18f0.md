@@ -31,6 +31,10 @@ No migration.
 - **Kept off the first load.** The sign-in card loads the whole code step (`CodeStepCard`: heading, words, buttons and
   the browser Supabase client) with `next/dynamic`, because the card sits in every dashboard layout. The Maker's
   first-load budget caught it at 72.5KB over.
+- **The sign-in panel loads when it opens** (owner's pick, 8 Dec). `sign-in-here.tsx` loads the panel with
+  `next/dynamic` (`ssr: false`) instead of statically. The front-door shell draws every signed-in page, so the whole
+  panel and sign-in card were in the Maker's first load for people already signed in. `seam-invariants.test.ts` now pins
+  the lazy shape; its old "no async chunk" rule dated from a shared bundle with 0.2KB of headroom.
 - **One redirect in the in-place sign-in.** `seam-invariants.test.ts` now allows exactly one: a right password that still
   owes its code goes to `/login/code`, after the refusal has returned. A wrong password still never leaves the page. It is
   listed in `STAY_NAVIGATION` with that reason.

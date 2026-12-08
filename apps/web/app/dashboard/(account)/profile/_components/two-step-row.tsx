@@ -105,6 +105,7 @@ export function TwoStepRow({
   function finish(toastWords: string) {
     setView(null);
     toast.success(toastWords);
+    // one-render: keep (client-write) — the authenticator was changed by the browser's auth client, no server action rendered; re-read the row.
     router.refresh();
   }
 
@@ -123,6 +124,7 @@ export function TwoStepRow({
       setView(null);
       toast.success(W.turnedOn);
       if (made.kind === 'failed') toast.error(W.backupMakeFailed);
+      // one-render: keep (client-write) — the code was verified by the browser's auth client, no server action rendered; re-read the row.
       router.refresh();
     }
     return 'ok';
@@ -187,7 +189,16 @@ export function TwoStepRow({
         </span>
       </span>
       {factors === null ? (
-        <ActionButton type="button" tone="neutral" icon={RotateCw} label="Try again" onClick={() => router.refresh()} />
+        <ActionButton
+          type="button"
+          tone="neutral"
+          icon={RotateCw}
+          label="Try again"
+          onClick={() => {
+            // one-render: keep (retry) — nothing was written; the row could not read the authenticators, so it asks again.
+            router.refresh();
+          }}
+        />
       ) : on ? null : (
         <ActionButton type="button" tone="brand" filled icon={ShieldCheck} label={W.turnOn} onClick={startEnrol} />
       )}
@@ -195,7 +206,7 @@ export function TwoStepRow({
   );
 
   return (
-    <div className="sn-tile" data-two-step={factors === null ? 'unread' : on ? 'on' : 'off'}>
+    <div className="sn-row p-4" data-two-step={factors === null ? 'unread' : on ? 'on' : 'off'}>
       {head}
       {on && first ? (
         <ul className="mt-sn-3 divide-y divide-ink/10 border-t border-ink/10">

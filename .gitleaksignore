@@ -279,3 +279,12 @@ c4b24c5c876643ea29a5936516634808bc395fe7:.gitleaksignore:generic-api-key:269
 # built from a variable at HEAD; the introducing commit is pinned, as the PR range is
 # scanned per commit.
 1f935693093f19e44f8622ace8939c31951e5e66:apps/web/lib/apns-request.test.ts:private-key:113
+#
+# Two-step sign-in tests (#8896): made-up values the tests set for themselves, a
+# signing string for the seal and a stand-in Supabase anon value, readable text with
+# no real credential behind them. Pinned by their introducing commits, as the PR
+# range is scanned per commit.
+b31866cefd397c328f6b444d85675db0c3d08e6a:apps/web/lib/auth/two-step-gate.test.ts:generic-api-key:36
+f8c421ae42764706861c23c45814b171832c3070:apps/web/lib/auth/two-step-gate.test.ts:generic-api-key:35
+ac8fe3716e5d1597f18ceef498b2e1a92a20df2a:apps/web/lib/auth/signed-out-elsewhere-never-loops.test.ts:generic-api-key:40
+ac8fe3716e5d1597f18ceef498b2e1a92a20df2a:apps/web/lib/auth/signed-out-elsewhere-never-loops.test.ts:generic-api-key:41

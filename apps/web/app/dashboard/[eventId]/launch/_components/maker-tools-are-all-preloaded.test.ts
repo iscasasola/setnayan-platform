@@ -109,6 +109,7 @@ const NOT_A_TOOL: Record<string, string> = {
   'app/_components/native-oauth-buttons.tsx': 'the sign-in card\'s Google/Apple buttons for the PHONE app only (lazy since 2026-10-18, `rd/google-login-same`) — rendered only in that shell and only on a signed-out card; the Maker is signed in',
   'lib/native-oauth.ts': 'the phone app’s Apple/Google sign-in (Capacitor bridge, Turnstile) — loaded on the sign-in tap inside the app only, never in the Maker; a web visitor must not download it (train 2026-10-04 e)',
   'lib/last-seen/client.ts': 'the last-seen store (a host’s kept Home/Guests/Suppliers/Schedule/Details pages) — warmed on idle by the event layout itself, not a Maker panel',
+  'app/login/_components/code-step.tsx': "the two-step sign-in's six-digit code step (plan #8879 § 3.5, #8896) — the sign-in card the Maker's save door reaches import()s it only after a password sign-in on an account that has an authenticator, and draws the card's own wait until it answers; nothing in the Maker opens it, and preloading it would put it in every couple's first load; not a panel",
 };
 
 const rel = (p: string) => relative(WEB, p);

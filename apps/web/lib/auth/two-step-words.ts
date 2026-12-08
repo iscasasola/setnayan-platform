@@ -7,6 +7,7 @@
  *
  * Plain module (no `server-only`, no React): the browser code step, the profile sheets and the tests all read it.
  */
+import { formatCount } from '@/lib/format-number';
 
 export type CodeOutcome = 'ok' | 'wrong' | 'rate' | 'failed';
 
@@ -105,7 +106,7 @@ export function codeOutcome(error: unknown): CodeOutcome {
 
 /** "9 of 10 left" (P1b). */
 export function backupsLeftWords(remaining: number, total: number): string {
-  return `${remaining} of ${total} left`;
+  return `${formatCount(remaining)} of ${formatCount(total)} left`;
 }
 
 /** Six digits, nothing else. */

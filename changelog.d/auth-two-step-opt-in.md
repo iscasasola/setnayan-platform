@@ -30,3 +30,4 @@ Owner, 8 Dec 2026: two-step sign-in for supplier shops and admin accounts, Q1–
 Not changed: nobody is required to use two-step sign-in. Public pages answered before the session check (cached Event Hubs, shops, door hosts) are not gated; they show nothing private.
 
 SPEC IMPACT: corpus `HOUSE_TEMPLATES.md` gains T38, the sign-in code step (PLAN.md § 10); the DECISION_LOG rows of 8 Dec (two-step sign-in, Q1–Q8) already record the rules.
+- CI on the review-5 sha: the backup codes are saved through `saveFileToDevice` with the Share icon (the phone's share sheet, not a bare download); the two-step row's refreshes carry their `one-render: keep` reasons; "9 of 10 left" goes through `formatCount`; the row wears `sn-row` (the profile page's template score stays at its baseline); the lazy code step is named in the Maker's NOT_A_TOOL list; and the test fixtures' made-up values are pinned in `.gitleaksignore`.

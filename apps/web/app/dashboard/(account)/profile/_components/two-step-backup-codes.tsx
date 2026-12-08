@@ -4,9 +4,10 @@
  * P3 · "Save your backup codes" (plan #8879 § 3.4 step 4, § 4). Shown once, straight from Supabase: these are the
  * codes the server made, never codes made up here. Copy · Download · I saved them.
  */
-import { Check, Copy, Download } from 'lucide-react';
+import { Check, Copy, Share } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
+import { saveFileToDevice } from '@/lib/save-to-device';
 import { TWO_STEP_WORDS as W } from '@/lib/auth/two-step-words';
 
 export function TwoStepBackupCodes({ titleId, codes, onSaved }: { titleId: string; codes: string[]; onSaved: () => void }) {
@@ -44,16 +45,18 @@ export function TwoStepBackupCodes({ titleId, codes, onSaved }: { titleId: strin
         <ActionButton
           type="button"
           tone="neutral"
-          icon={Download}
+          icon={Share}
           label={W.download}
           className="w-full"
-          onClick={() => {
-            const url = URL.createObjectURL(new Blob([`Setnayan backup codes\n\n${text}\n`], { type: 'text/plain' }));
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'setnayan-backup-codes.txt';
-            a.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          onClick={async () => {
+            // The phone's share sheet on a touch device (the app's web view has no Downloads folder), a plain
+            // download on a computer: lib/save-to-device.ts, the one way a file made in the page is handed over.
+            const file = new File([`Setnayan backup codes\n\n${text}\n`], 'setnayan-backup-codes.txt', {
+              type: 'text/plain',
+            });
+            const r = await saveFileToDevice(file);
+            if (r === 'expired') toast.error("Couldn't save yet. Tap Download again.");
+            else if (r === 'failed') toast.error("Couldn't save. Use Copy instead.");
           }}
         />
       </div>

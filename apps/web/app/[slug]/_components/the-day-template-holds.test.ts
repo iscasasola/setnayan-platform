@@ -14,14 +14,22 @@
  *   8 · F6 — a guest who said No is not promised a QR, nor an update the reply form would refuse; F5 — the reply form
  *       names a linked seat by its profile.
  *   9 · The real guest page on the day: the first screen's order, and each removal (the "Live now" box, the second
- *       camera, "You are invited", Our love story, the Details sub-line).
+ *       camera, "You are invited", Our love story, the Details sub-line). The first screen is walked ELEMENT BY ELEMENT
+ *       (#8907 review 2, B2): every element from Live's top to the end of `[data-day-first-screen]` must be one the
+ *       drawing holds — for a guest with no reply yet AND for a ticket holder, whose strip must lead.
+ *   3b · Rendered, not read off the source (#8907 review 2, B1): a failed stream read says so to the anonymous visitor
+ *       (plain and Theatre), and to a guest whose couple arranged the stream with the wall; a failed program read says
+ *       so on the day's first screen, on the Invitation's Details › Schedule and on the anonymous day page.
  *
  * Sabotage seen red (restored): `liveOrder`'s no-ticket rule dropped (1 red); `pickHomeSpotlight`'s stream gate
  * dropped (4 red); `storyOffHere`'s `pageStage === 'event'` dropped (9 red); the cover put back on the day (9 red, by the
  * render: "something stands before Now · Next"); the second "Happening now" card put back (9 red, by the source).
+ * Review 2: a `<SpotlightCard>` put above My seat (9 red, by the render); the anonymous `playerShown` back on
+ * `watchLive` alone (3b red); the guest's arranged player back to `null` on a failed read (3b red); `onTheDay` dropped
+ * from the arrival action (9 red: no ticket strip).
  */
 /* FIRST: this import brings in the renderer, which installs its seam before anything draws the guest page. */
-import { STAGE_CASES, STAGE_WORDS, caseName, renderStagePage, withEveryPart } from '@/lib/stage-pages-fixture';
+import { STAGE_CASES, STAGE_WORDS, asTicketHolder, caseName, renderStagePage, stageProps, withEveryPart, type StageCase } from '@/lib/stage-pages-fixture';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,6 +43,7 @@ import { DAY_EYEBROW, dayCoverCard, invitationCard, mastheadEyebrow } from '../_
 import { resolveSiteNav } from '../_lib/site-nav';
 import { SITE_WATCH_LIVE_ANCHOR } from '../_lib/site-menu';
 import { dayQuickRowTiles } from './day-quick-row';
+import { waitWords } from './day-now-next';
 
 const body = stripComments(readFileSync(join(__dirname, 'site-body.tsx'), 'utf8'));
 const TZ = 'Asia/Manila';
@@ -45,6 +54,107 @@ const PROGRAM: DayMomentRow[] = [
 ];
 const manila = (hh: number, mm = 0) => Date.UTC(2026, 11, 18, hh - 8, mm);
 const momentAt = (nowMs: number) => dayMomentOf(dayNowNext({ blocks: PROGRAM, eventTz: TZ, nowMs, nowTrigger: false }));
+
+/* ── A small walker over React's HTML: the ELEMENT children of a range, in order (React writes well-formed HTML). ── */
+type El = { open: string; tag: string; start: number; end: number; inner: [number, number] };
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+function children(html: string, from: number, to: number = html.length): El[] {
+  const out: El[] = [];
+  const re = /<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+  re.lastIndex = from;
+  let depth = 0;
+  let cur: El | null = null;
+  for (let m = re.exec(html); m && m.index < to; m = re.exec(html)) {
+    const [whole, close, tag, , self] = m;
+    if (close) {
+      depth -= 1;
+      if (depth < 0) break;
+      if (depth === 0 && cur) {
+        cur.inner[1] = m.index;
+        cur.end = m.index + whole.length;
+        out.push(cur);
+        cur = null;
+      }
+      continue;
+    }
+    const leaf = Boolean(self) || VOID.has(tag!.toLowerCase());
+    if (depth === 0) {
+      cur = { open: whole, tag: tag!.toLowerCase(), start: m.index, end: -1, inner: [m.index + whole.length, -1] };
+      if (leaf) {
+        cur.end = cur.inner[1] = cur.inner[0];
+        out.push(cur);
+        cur = null;
+        continue;
+      }
+    }
+    if (!leaf) depth += 1;
+  }
+  return out;
+}
+const textOf = (html: string, el: El) => html.slice(el.inner[0], el.inner[1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const has = (el: El, attr: string) => new RegExp(`\\s${attr}(=|\\s|>)`).test(el.open);
+/** An element that draws nothing a reader sees: a hidden mark, or an empty aria-hidden landing anchor. */
+const invisible = (html: string, el: El) =>
+  has(el, 'hidden') || (has(el, 'aria-hidden') && el.inner[1] === el.inner[0]);
+
+/**
+ * 📐 THE FIRST SCREEN, ELEMENT BY ELEMENT (drawing C2; #8907 reviews 1 and 2). From Live's top to the end of
+ * `[data-day-first-screen]`, every element must be one the drawing holds — a new card, a cover or a second "Happening
+ * now" fails here by being there, whatever attributes it carries. Returns what stands there, in order.
+ */
+function firstScreenOf(html: string, name: string): string[] {
+  const art = html.indexOf('<article');
+  assert.ok(art > -1, `${name}: no article`);
+  const fs = html.indexOf('data-day-first-screen');
+  assert.ok(fs > -1, `${name}: no first screen`);
+  const seen: string[] = [];
+  const stray = (el: El) => `${name}: something stands on the first screen that the drawing does not hold: ${el.open.slice(0, 120)} “${textOf(html, el).slice(0, 80)}”`;
+  for (const group of children(html, html.indexOf('>', art) + 1)) {
+    const holdsFirst = group.start < fs && fs < group.end;
+    if (!holdsFirst) {
+      if (/\sdata-hub-tab="(?!live")/.test(group.open)) continue; // another tab's page: not on Live
+      if (invisible(html, group)) continue;
+      // Before the first screen, Live may hold only the stream (a viewer with no ticket: the stream leads).
+      assert.ok(/\sid="site-watch-live"/.test(group.open), stray(group));
+      seen.push('stream');
+      continue;
+    }
+    for (const el of children(html, group.inner[0], group.inner[1])) {
+      if (invisible(html, el)) continue;
+      if (has(el, 'data-ticket-strip')) seen.push('ticket');
+      else if (has(el, 'data-arrival-action')) seen.push('action');
+      else if (has(el, 'data-day-first-screen')) {
+        for (const part of children(html, el.inner[0], el.inner[1])) {
+          if (invisible(html, part)) continue;
+          if (has(part, 'data-day-quick-row')) seen.push('row');
+          else if (has(part, 'data-program-unreadable')) seen.push('program-unreadable');
+          else if (has(part, 'data-day-now-next')) seen.push('now-next');
+          else assert.fail(stray(part));
+        }
+        return seen;
+      } else assert.fail(stray(el));
+    }
+    assert.fail(`${name}: the first screen was not reached`);
+  }
+  assert.fail(`${name}: the first screen was not reached`);
+}
+
+const dayCase = (reader: StageCase['reader']) => STAGE_CASES.find((c) => c.stage === 'event' && c.reader === reader && c.arrangement === 'plain')!;
+/** The day page with the stream and program reads FAILED, the couple's live media public, and `more` on top. */
+async function failedReads(c: StageCase, more: Record<string, unknown> = {}) {
+  const props = { ...withEveryPart(c), ...more };
+  const event = stageProps(c, undefined, props).event as Record<string, unknown>;
+  return renderStagePage(c, undefined, {
+    ...props,
+    watchLive: null,
+    watchLiveUnreadable: true,
+    scheduleBlocks: [],
+    scheduleUnreadable: true,
+    event: { ...event, live_media_public: true, ...((more.eventPatch as object) ?? {}) } as never,
+  });
+}
+const THEATRE = { style_preferences: { scene_styles: { live_hub: 'theatre' } } };
+const WALL = { tiles: [], count: 0, caption: null, challenge: null, challengeMeasured: true };
 
 test('1 · Live’s order by moment, and the stream first for a viewer with no ticket', () => {
   assert.deepEqual(liveOrder({ moment: 'before', ticketHolder: true }), ['watch', 'directions', 'wear', 'program', 'wall', 'rite']);
@@ -83,6 +193,15 @@ test('2 · the moment comes from the program, and the course being served from t
   assert.equal(menuCourseNow(null, 'Dinner'), null);
 });
 
+test('2b · the wait reads in days past a day — never "1552 h" (#8907 review 2)', () => {
+  assert.equal(waitWords(48), '48 min');
+  assert.equal(waitWords(108), '1 h 48 min');
+  assert.equal(waitWords(23 * 60 + 59), '23 h 59 min');
+  assert.equal(waitWords(24 * 60), '1 day');
+  assert.equal(waitWords(26 * 60 + 15), '1 day 2 h');
+  assert.equal(waitWords(1552 * 60 + 23), '64 days 16 h');
+});
+
 test('3 · My seat · Directions · E-Gifts: absent when not set, honest when a read failed', () => {
   const venue = { role: 'both', name: 'The Hall', address: '1 Road', latitude: 14.5, longitude: 121 } as never;
   assert.deepEqual(dayQuickRowTiles({ table: '7', seatUnreadable: false, venue, eGiftsHref: '/x/pabuya' }), ['seat', 'directions', 'gifts']);
@@ -99,7 +218,8 @@ test('3 · My seat · Directions · E-Gifts: absent when not set, honest when a 
   assert.doesNotMatch(retry, /text-sn-(?:3xs|2xs|xs|sm|md|base)\b/);
 });
 
-test('3b · a failed stream or program read says so — never "no broadcast", never a broken page (#8907 review 1)', () => {
+test('3b · a failed stream or program read says so — rendered, for every reader and arrangement (#8907 reviews 1–2)', async () => {
+  // The loaders turn a failure into a flag, never a thrown page (source: their catch arms).
   const loaders = stripComments(readFileSync(join(__dirname, '../_lib/loaders.ts'), 'utf8'));
   assert.match(loaders, /\} catch \{\s*watchLive = null;\s*watchLiveUnreadable = true;\s*\}/, 'a thrown stream read is unreadable');
   assert.match(loaders, /onUnreadable: \(\) => \{\s*watchLiveUnreadable = true;/, 'a refused stream read is unreadable');
@@ -108,10 +228,36 @@ test('3b · a failed stream or program read says so — never "no broadcast", ne
   for (const flag of ['watchLiveUnreadable', 'scheduleUnreadable', 'liveWallUnreadable']) {
     assert.equal((page.match(new RegExp(`\\b${flag},`, 'g')) ?? []).length, 2, `${flag}: read by the loader and handed to the page`);
   }
-  assert.match(body, /\{scheduleUnreadable \? \(/);
-  assert.match(body, /\{PROGRAM_UNREADABLE_LINE\}/);
-  assert.match(body, /\) : streamUnreadableNote, \{ chapters: true, className: 'space-y-12 scroll-mt-24', id: SITE_WATCH_LIVE_ANCHOR \}\);/);
-  assert.match(body, /\) : plan\.liveMediaVisible && streamUnreadableNote \? \(/, 'the no-ticket tree says it too');
+
+  // RENDERED: the stream's line stands where the player would, inside the "Watch live" landing.
+  const streamLineInLanding = (html: string, name: string) => {
+    const line = html.indexOf('data-stream-unreadable');
+    assert.ok(line > -1, `${name}: a failed stream read looks like "no broadcast"`);
+    const landing = html.lastIndexOf('id="site-watch-live"', line);
+    assert.ok(landing > -1, `${name}: the stream's line is not where "Watch live" lands`);
+    assert.match(html, /Couldn’t load the stream/);
+  };
+  const anon = dayCase('anonymous');
+  streamLineInLanding((await failedReads(anon)).html, 'anonymous · plain');
+  streamLineInLanding((await failedReads(anon, { eventPatch: THEATRE })).html, 'anonymous · Theatre');
+  const guest = dayCase('guest');
+  streamLineInLanding((await failedReads(guest)).html, 'guest · plain');
+  streamLineInLanding((await failedReads(guest, { eventPatch: THEATRE, liveWall: WALL })).html, 'guest · Theatre with the wall');
+
+  // RENDERED: the program's line, on the day's first screen, on the anonymous day page, and on Details › Schedule.
+  const programLine = (html: string, name: string) => {
+    assert.ok(html.includes('data-program-unreadable'), `${name}: a failed program read looks like "nothing planned"`);
+    assert.match(html, /Couldn’t load the program/);
+  };
+  programLine((await failedReads(guest)).html, 'guest · the day');
+  programLine((await failedReads(anon)).html, 'anonymous · the day');
+  const invitation = STAGE_CASES.find((c) => c.stage === 'rsvp' && c.reader === 'guest' && c.arrangement === 'plain')!;
+  programLine((await failedReads(invitation)).html, 'guest · the Invitation’s Details › Schedule');
+  const anonInvitation = STAGE_CASES.find((c) => c.stage === 'rsvp' && c.reader === 'anonymous' && c.arrangement === 'plain')!;
+  programLine((await failedReads(anonInvitation)).html, 'anonymous · the Invitation’s schedule');
+  // Read fine → no line: the failure line is not a decoration.
+  assert.ok(!(await renderStagePage(guest, undefined, withEveryPart(guest))).html.includes('data-program-unreadable'));
+  assert.ok(!(await renderStagePage(guest, undefined, withEveryPart(guest))).html.includes('data-stream-unreadable'));
 });
 
 test('4 · F1: no "Watch the event live" without a stream; with one it lands on the player', () => {
@@ -202,6 +348,18 @@ test('8 · F6: a guest who said No is promised no QR and no update the form woul
   assert.match(reply, /display_name: \(named\.display_name as string \| null\) \?\? null,\s*first_name: \(named\.first_name/);
 });
 
+test('9b · the ticket follows the page’s day: a forced day on a test event, and day two of a multi-day event', () => {
+  const base = { slug: 'test-walk', rsvpStatus: 'attending' as const, hasPass: true };
+  // A test event's forced `?phase=event`, no date set: the page draws the day, so the ticket's button is there.
+  assert.equal(resolveArrivalAction({ ...base, eventDate: null, today: '2026-12-08', onTheDay: true })?.label, 'Show my QR');
+  // Day two of a two-day event: the clock says the day, the first date is behind — still the ticket, never "See the photos".
+  assert.equal(resolveArrivalAction({ ...base, eventDate: '2026-12-07', today: '2026-12-08', onTheDay: true })?.kind, 'day-of');
+  // Not given: the dates decide, as before.
+  assert.equal(resolveArrivalAction({ ...base, eventDate: '2026-12-08', today: '2026-12-08' })?.kind, 'day-of');
+  assert.equal(resolveArrivalAction({ ...base, eventDate: null, today: '2026-12-08' })?.kind, 'going');
+  assert.match(body, /onTheDay: pageStage === 'event' \? true : undefined,/, 'the page does not hand the arrival action its day');
+});
+
 test('9 · the real guest page on the day: the first screen in order, and every removal', async () => {
   // Source: the removed pieces are not mounted on the day.
   assert.doesNotMatch(body, /<DayOfBanner[^>]*kind="live"/, 'the "Live now" box is gone');
@@ -222,24 +380,10 @@ test('9 · the real guest page on the day: the first screen in order, and every 
       assert.ok(!html.includes(STAGE_WORDS.howWeMet), `${caseName(c)}: Our love story on the day`);
       assert.doesNotMatch(html, /Everything from your invitation, in one page\./);
       if (c.reader === 'guest') {
-        const first = html.indexOf('data-day-first-screen');
-        assert.ok(first > -1, `${caseName(c)}: no first screen`);
-        const strip = html.indexOf('data-ticket-strip');
-        const row = html.indexOf('data-day-quick-row');
-        if (strip > -1 && row > -1) assert.ok(strip < row, 'the ticket comes before the row');
-        assert.ok(row > -1, `${caseName(c)}: My seat · Directions · E-Gifts is missing`);
-        const nowNext = html.indexOf('data-day-now-next');
-        if (nowNext > -1) assert.ok(row < nowNext, 'the row comes before Now · Next');
-        // 📐 NOTHING ELSE BEFORE NOW · NEXT (#8907 review 1; drawing C2): from Live's top to Now · Next stand only the
-        // ticket (or, with no ticket, the stream and the row's one action in its slot), My seat · Directions · E-Gifts,
-        // and the honest lines when a read failed. No cover, no second "Happening now" card. (The announcement is
-        // pinned by the layout, outside this page.)
-        const top = html.indexOf(`data-hub-tab="live"`);
-        const end = nowNext > -1 ? nowNext : html.indexOf('</nav>', row);
-        const seen = new Set(html.slice(top, end).match(/data-[a-z-]+/g) ?? []);
-        const FIRST_SCREEN = /^data-(hub-tab|hub-page|pahina-first-screen|pahina-chapters|motion|day-first-screen|day-quick-row|day-row|read-failed|get-directions|venue-directions|needs-internet|arrival-action|ticket-[a-z-]+|your-number(-state)?|stream-unreadable|program-unreadable|watch-live[a-z-]*|block-look)$/;
-        const extra = [...seen].filter((a) => !FIRST_SCREEN.test(a));
-        assert.deepEqual(extra, [], `${caseName(c)}: something stands before Now · Next that the drawing does not hold`);
+        // No reply yet: the stream leads (no ticket to open on), then the row, then Now · Next — nothing else.
+        const order = firstScreenOf(html, caseName(c));
+        assert.ok(order.includes('row'), `${caseName(c)}: My seat · Directions · E-Gifts is missing`);
+        assert.ok(!order.includes('ticket'), `${caseName(c)}: a ticket for a guest with no pass`);
         assert.match(html, /data-everyone-door=""/, 'the door to Everyone, for a guest');
         days += 1;
       } else {
@@ -250,5 +394,16 @@ test('9 · the real guest page on the day: the first screen in order, and every 
     }
   }
   assert.ok(days >= 1, 'anti-vacuity: no day page was drawn');
+
+  // 🎫 A TICKET HOLDER — the drawing's own first screen: the ticket leads, then the row, then Now · Next.
+  const holder = dayCase('guest');
+  const { html: ticketPage } = await renderStagePage(holder, undefined, asTicketHolder(withEveryPart(holder)));
+  assert.deepEqual(
+    firstScreenOf(ticketPage, 'a ticket holder').filter((p) => p !== 'program-unreadable'),
+    ['ticket', 'row', 'now-next'],
+    'a ticket holder’s first screen is not ticket · row · Now · Next',
+  );
+  assert.match(ticketPage, /Show my QR/);
+  assert.match(ticketPage, /data-ticket-big=""[^>]*>Table 12</, 'the ticket’s one big value is not the table');
   assert.ok(before >= 1, 'anti-vacuity: the love story never drew before the day either');
 });

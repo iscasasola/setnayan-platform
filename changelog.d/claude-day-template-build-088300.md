@@ -34,4 +34,12 @@ Owner-approved drawing (PR #8894, `build-sessions/event-hub-day-template-2026-12
 
 🔒 `app/[slug]/_components/the-day-template-holds.test.ts`.
 
+**Review 2 (HOLD) fixed**:
+- An anonymous visitor on the day now sees "Couldn't load the stream" when the stream read fails, where the player would stand: plain, and in the couple's Theatre or Wall-first arrangement. A guest whose couple arranged the stream with the wall sees it too.
+- "Couldn't load the program" now also shows on the Invitation's Details › Schedule and on the anonymous day page. It is one shared line (`program-unreadable-line.tsx`), never "nothing planned".
+- The Reload beside those lines (and the seat's line) is 15 px, like the tiles.
+- The ticket follows the page's day, not the calendar. The arrival action takes the page's own answer (`onTheDay`), so a test event's forced `?phase=event` draws the ticket. Day two of a multi-day event shows the ticket, not "See the photos".
+- The wait reads in days past 24 hours ("63 days 2 h", never "1552 h").
+- The first-screen guard now walks every rendered element from Live's top to the end of the first screen against the drawing's list. A new card fails by being there, whatever its attributes. It also renders a ticket holder, whose first screen must be ticket · row · Now · Next. The stream and program failure lines are rendered for every reader instead of read off the source. The fixture renderer mounts an inert app router so a Reload can render.
+
 SPEC IMPACT: None. Builds the approved drawing as specified; no new data or rule (the menu part is a new "What guests see" row, same mechanism).

@@ -40,7 +40,7 @@ import { DayNowNext } from './day-now-next';
 import { DayQuickRow } from './day-quick-row';
 import { MenuDoor, SongDoor } from './day-doors';
 import { DayMenu } from './day-menu';
-import { DAY_SCENES_OFF_LIVE, dayMomentOf, dayNowNext, liveOrder, menuCourseNow, PROGRAM_UNREADABLE_LINE, type LiveSection } from '@/lib/day-moment';
+import { DAY_SCENES_OFF_LIVE, dayMomentOf, dayNowNext, liveOrder, menuCourseNow, type LiveSection } from '@/lib/day-moment';
 import { withoutBackstage } from '@/lib/chapter-section';
 import { DEFAULT_NAME_STYLE } from '@/lib/name-style';
 import { resolveMonogram, type MonogramConfig } from '@/lib/monogram';
@@ -280,6 +280,7 @@ import { marchPlaceOf } from '@/lib/march-place';
 import { LIVE_WALL_UNREADABLE_LINE } from '@/lib/live-wall-read-state';
 import { WATCH_LIVE_UNREADABLE_LINE } from '@/lib/watch-live-links';
 import { SeatReloadButton } from './seat-reload-button';
+import { ProgramUnreadableLine } from './program-unreadable-line';
 import type { HubPartId } from '@/lib/hub-parts';
 import { STORY_LATER_WORDS } from '../_lib/story-later';
 
@@ -1381,6 +1382,8 @@ export async function SiteBody({
           // 🗓 On the day template the programme is Now · Next right below — no "Today's programme" press to a
           // `#site-details` the tabbed day does not have.
           programmeHref: pageStage === 'event' && !isMakerCanvas ? null : undefined,
+          // 🎫 The page's day decides the ticket, not the calendar (#8907 review 2): a test event's forced day draws it.
+          onTheDay: pageStage === 'event' ? true : undefined,
         })
       : null;
   const doorways = doorwayFacts
@@ -1966,6 +1969,7 @@ export async function SiteBody({
         roleNames={roleNames}
         words={clientWords}
         scheduleBlocks={scheduleBlocks}
+        scheduleUnreadable={scheduleUnreadable}
         isLive={dayOfPhase === 'live'}
         scheduleEstimated={
           isGuestNowTriggerEnabled() &&
@@ -2551,7 +2555,8 @@ export async function SiteBody({
               );
               // The same two gates the blocks above carry — an arrangement never
               // draws a frame around a block this visitor would not be shown.
-              const playerShown = Boolean(plan.liveMediaVisible && watchLive);
+              /* 📺 A failed stream read stands where the player would (#8907 review 2, B1): the same slot, every path. */
+              const playerShown = Boolean(plan.liveMediaVisible && (watchLive || streamUnreadableNote));
               const wallShown = Boolean(
                 insideAllowed && dayOfPhase === 'live' && plan.liveMediaVisible && (liveWall || liveWallUnreadable),
               );
@@ -2648,6 +2653,7 @@ export async function SiteBody({
                         event={event}
                         words={clientWords}
                         scheduleBlocks={scheduleBlocks}
+                        scheduleUnreadable={scheduleUnreadable}
                         isLive={dayOfPhase === 'live'}
                         ourPhotoUrls={ourPhotoUrls}
                       />
@@ -2688,6 +2694,7 @@ export async function SiteBody({
                         event={event}
                         words={clientWords}
                         scheduleBlocks={scheduleBlocks}
+                        scheduleUnreadable={scheduleUnreadable}
                         isLive={dayOfPhase === 'live'}
                         ourPhotoUrls={ourPhotoUrls}
                       />
@@ -3310,7 +3317,7 @@ export async function SiteBody({
                 {blockMark('live_hub')}
                 <LiveHubArrangement
                   sceneStyle={liveHubStyle}
-                  player={watchLive ? <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} /> : null}
+                  player={watchLive ? <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} /> : streamUnreadableNote}
                   wall={
                     isLive && liveWall ? (
                       <LiveWallBlock
@@ -3550,6 +3557,7 @@ export async function SiteBody({
       guest={guest}
       sideLabel={sideLabel}
       scheduleBlocks={scheduleBlocks}
+      scheduleUnreadable={scheduleUnreadable}
       invitationChapters={invitationChapters}
       isLive={isLive}
       scheduleEstimated={
@@ -3774,13 +3782,8 @@ export async function SiteBody({
                 eGiftsHref={doorways.pabuya}
                 eGiftsUnreadable={Boolean(doorwayFacts?.egiftsUnreadable && doorwayFacts.pabuyaViewerAllowed && doorwayFacts.pabuyaRouteEnabled)}
               />
-              {scheduleUnreadable ? (
-                /* 📋 The program could not be read (#8907 review 1): said where Now · Next stands, with a Reload. */
-                <p data-program-unreadable="" className="flex flex-wrap items-center justify-center gap-x-2 rounded-2xl bg-ink/5 px-4 py-3 text-center text-sn-lg text-ink/70">
-                  <span>{PROGRAM_UNREADABLE_LINE}</span>
-                  <SeatReloadButton />
-                </p>
-              ) : null}
+              {/* 📋 The program could not be read (#8907 review 1): said where Now · Next stands, with a Reload. */}
+              {scheduleUnreadable ? <ProgramUnreadableLine /> : null}
               <DayNowNext
                 blocks={scheduleBlocks}
                 eventTz={dayEventTz}
@@ -4242,6 +4245,7 @@ export async function SiteBody({
                       guest={guest}
                       sideLabel={sideLabel}
                       scheduleBlocks={scheduleBlocks}
+                      scheduleUnreadable={scheduleUnreadable}
                       invitationChapters={invitationChapters}
                       isLive={isLive}
                       isLimitedPlusOne={isLimitedPlusOne}
@@ -4292,6 +4296,7 @@ export async function SiteBody({
                         guest={guest}
                         sideLabel={sideLabel}
                         scheduleBlocks={scheduleBlocks}
+                        scheduleUnreadable={scheduleUnreadable}
                         invitationChapters={invitationChapters}
                         isLive={isLive}
                         isLimitedPlusOne={isLimitedPlusOne}
@@ -4337,6 +4342,7 @@ export async function SiteBody({
                     guest={guest}
                     sideLabel={sideLabel}
                     scheduleBlocks={scheduleBlocks}
+                    scheduleUnreadable={scheduleUnreadable}
                     invitationChapters={invitationChapters}
                     isLive={isLive}
                     isLimitedPlusOne={isLimitedPlusOne}

@@ -215,3 +215,23 @@ export function withEveryPart(c: StageCase, more: Partial<SiteBodyFixtureProps> 
     ...more,
   };
 }
+
+/**
+ * 🎫 A TICKET HOLDER ON THE DAY (#8907 review 2): the fixture's guest has not replied, so the page draws no ticket for
+ * her. These props make her what the drawing's first screen is about — replied Yes, a pass to show (`passCard:
+ * 'pass'`, a QR token) — so Live opens on her ticket strip. Laid over `withEveryPart`'s props.
+ */
+export const TICKET_TOKEN = 'fxtr-ticket-qr-token';
+export function asTicketHolder(props: Partial<SiteBodyFixtureProps>): Partial<SiteBodyFixtureProps> {
+  const identity = props.identity ?? base().siteBodyFixtureProps().identity;
+  if (identity.kind !== 'guest') throw new Error('a ticket holder is a guest');
+  return {
+    ...props,
+    identity: {
+      ...identity,
+      passCard: 'pass',
+      guest: { ...identity.guest, rsvp_status: 'attending', qr_token: TICKET_TOKEN },
+      guestHubData: { ...identity.guestHubData, rsvpStatus: 'attending' },
+    },
+  };
+}

@@ -102,6 +102,13 @@ export function DayNowNext({
 /** "18 min", "1 h 48 min", "2 h". */
 export function waitWords(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
+  /* 📅 A day or more away (a multi-day event's next day; #8907 review 2 saw "1552 h"): days and hours, no minutes. */
+  if (minutes >= 24 * 60) {
+    const d = Math.floor(minutes / (24 * 60));
+    const hours = Math.floor((minutes % (24 * 60)) / 60);
+    const days = `${d} ${d === 1 ? 'day' : 'days'}`;
+    return hours === 0 ? days : `${days} ${hours} h`;
+  }
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;

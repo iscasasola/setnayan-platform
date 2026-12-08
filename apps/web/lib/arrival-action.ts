@@ -89,6 +89,12 @@ export type ArrivalActionInput = {
    * OPTIONAL and absent = open, so every caller written before it is unchanged.
    */
   replyOpen?: boolean;
+  /**
+   * 📸 Where "See the photos" lands after the day. Absent: the page's Memories anchor, as shipped. NULL: the page
+   * draws no photos for this reader (a recap not yet published to them, or with no photos), so there is no
+   * "See the photos" — never a button to an anchor that is not on the page (walk fault F2, 8 Dec 2026).
+   */
+  photosHref?: string | null;
 };
 
 function isIsoDay(v: string | null | undefined): v is string {
@@ -174,7 +180,8 @@ function arrivalActionOf(input: ArrivalActionInput): ArrivalAction | null {
   }
 
   if (isAfter) {
-    return { label: 'See the photos', href: `/${input.slug}#${SITE_MENU_ANCHORS.gallery}`, note: null, kind: 'after' };
+    if (input.photosHref === null) return null;
+    return { label: 'See the photos', href: input.photosHref ?? `/${input.slug}#${SITE_MENU_ANCHORS.gallery}`, note: null, kind: 'after' };
   }
 
   /* ☝ ONE CONTROL, NOT TWO TO ONE PLACE (owner 2026-10-03, on the live hub:

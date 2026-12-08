@@ -465,7 +465,8 @@ async function inviteReplyPage({ params, searchParams }: Props) {
                 className="font-medium text-link underline-offset-2 hover:underline"
                 href={inviteEnterPath(home)}
               >
-                Open your invitation and your QR
+                {/* 🚫 After a No there is no QR to open (walk fault F6, 8 Dec 2026). */}
+                {(guest.rsvp_status as string | null) === 'declined' ? 'Open your invitation' : 'Open your invitation and your QR'}
               </Link>
               {replyLocked || repliesShut ? null : <> &mdash; or change your answer below.</>}
             </DoorNotice>

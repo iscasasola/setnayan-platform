@@ -222,6 +222,8 @@ export const MAKER_PART_KEYS = [
   'details',
   'spotlight',
   'livehub',
+  /* 🍽 THE MENU ON THE DAY (day template, owner 8 Dec 2026, PLAN §5.2) — the couple's print menu, on Details. */
+  'menu',
   /* 🕯 THE CLOSING — "See you soon." at the foot of every page (owner 2026-10-17: "Make the closing (See you soon) its
      own scene in the Maker, with Style › Accent ◆ ▾: None · Oval frame"). */
   'closing',
@@ -462,6 +464,8 @@ export const MAKER_PARTS: Readonly<Record<MakerPartKey, MakerPartDef>> = {
   spotlight: { label: 'Happening now', source: 'tool', canvas: 'f:spotlight', layouts: NONE },
   /* The Day's "Watch live · Live photo wall" part (`MakerDayPartStandIn` `live_hub`) — a tap on it picked nothing. */
   livehub: { label: 'Live hub', source: 'tool', canvas: 'f:live_hub', layouts: scene('live_hub') },
+  /* 🍽 Written in the print menu (`PrintMenuEditor`); hidden for The Day in "What guests see" (part `menu`). */
+  menu: { label: 'The menu', source: 'tool', canvas: null, layouts: NONE },
   /* 🕯 The closing (`invitation-shell.tsx`, the page's footer, marked `f:closing` on the Maker's canvas): its Style is
      the Accent ◆ ▾ — None · Oval frame (`lib/art-kit-accents.ts` scene `sign-off`) — and, since 2026-10-17 (owner:
      "allow styles on the see you soon and customization"), its LINE is a part like a cover word: `el` 'closing', its
@@ -739,7 +743,7 @@ export const MAKER_STAGE_PAGES: Readonly<Record<MakerStageKey, Readonly<Record<s
   },
   event: {
     live: ['spotlight', 'announce', 'livehub', 'coverscene', 'logo', 'ename', 'names', 'heroline', 'date', 'place', 'coverphoto', 'herolink', 'schedule', 'closing'],
-    home: ['venue', 'dress', 'march', 'bring', 'closing'],
+    home: ['venue', 'dress', 'menu', 'march', 'bring', 'closing'],
     camera: ['camera', 'closing'],
     gallery: ['gallery', 'myphotos', 'closing'],
     me: ['seats', 'pass', 'closing'],

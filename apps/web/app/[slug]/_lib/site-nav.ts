@@ -213,6 +213,12 @@ export type NavInput = {
    * rules decide exactly as before; a refused read is never a confident zero.
    */
   memoriesHasPhotos?: boolean | null;
+  /**
+   * 🖼 Does this page draw the Memories section it would point at? FALSE (the after-day recap draws no photos for this
+   * reader — not published to them, or none) → no Memories tab: a tab only when its section is drawn (walk fault F2,
+   * 8 Dec 2026). Absent = drawn, every caller written before it unchanged.
+   */
+  galleryDrawn?: boolean;
   /** Did the couple write a story section? */
   hasStory?: boolean;
   /** Is a details section actually on the page? Without this the Details tab
@@ -425,17 +431,12 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
     // whose only way out left the event entirely. Fixed there instead — the
     // camera link now carries the event so the refusal can send them back to
     // the invitation rather than to Setnayan's homepage.
-    slots.push(
-      hostAllowsCamera && dest.camera
-        ? { key: 'camera', label: 'Camera', state: 'live', href: dest.camera }
-        : {
-            key: 'camera',
-            label: 'Camera',
-            state: 'locked',
-            href: '#',
-            lockedReason: 'The host has not opened the camera',
-          },
-    );
+    // 🚫 A CAMERA THAT IS OFF IS NOT THERE (owner 8 Dec 2026, day template PLAN §6 + question 3: *"camera off
+    // means no Camera page (not a locked slot)"*). A guest whose host has not opened the camera gets no Camera slot;
+    // the bar closes up. The couple keeps their locked stand-in above — it is theirs to open.
+    if (hostAllowsCamera && dest.camera) {
+      slots.push({ key: 'camera', label: 'Camera', state: 'live', href: dest.camera });
+    }
   }
   // Suppliers get no camera slot: they shoot on their own gear, and Papic is a
   // guest product (owner, 2026-08-03: "papic is not used by photographers").
@@ -461,7 +462,7 @@ export function resolveSiteNav(input: NavInput): NavSlot[] {
     viewer.kind === 'guest' &&
     hostAllowsCamera &&
     (phase === 'day' || (phase === 'before' && input.earlyOwnShots === true));
-  const noMemories = input.memoriesHasPhotos === false && !anyChapterPublic && !papicOpensMemories;
+  const noMemories = input.galleryDrawn === false || (input.memoriesHasPhotos === false && !anyChapterPublic && !papicOpensMemories);
   if (noMemories) {
     // Nothing to open.
   } else if (!isVendor && (phase === 'after' || (phase === 'day' && !isStranger))) {

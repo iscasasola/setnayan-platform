@@ -2628,6 +2628,7 @@ async function invitationBody({
           src={passRouteForEvent(PASS_CARD_ROUTE, event.event_id)}
           qrSrc={passRouteForEvent(GUEST_QR_ROUTE, event.event_id)}
           replyHref={me.inMe ? null : replyHref}
+          replyChangeable={repliesNow.state === 'open'}
           appleWallet={meAppleWallet}
           keep={keepOnTicket ? keepNode : null}
           mark={passBlockMark}

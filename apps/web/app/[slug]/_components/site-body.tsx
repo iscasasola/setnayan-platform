@@ -10,11 +10,14 @@ import { actionOpensReply, resolveArrivalAction } from '@/lib/arrival-action';
 import { inviteReplyPath } from '@/lib/invite-arrival';
 import { PASS_CARD_ROUTE } from '@/lib/pass-card';
 import { ArrivalActionRow } from './arrival-action';
-import { DayDetailsHeading } from './day-details-heading';
+import { DayDetailsEmpty, DayDetailsHeading } from './day-details-heading';
+import { routes } from '@/lib/routes';
+import { guestAvatarsEnabled } from '@/lib/venue-avatars';
+import { DayLinkDoor } from './day-quick-row';
 import { GuestMeParts, ReplyCardRow } from './guest-me-parts';
 import { guestMeFacts, guestMeNoteShown, guestMePartsShown, readerIsListed, replyCardOf } from '@/lib/guest-me-parts';
 import { readGuestsGetIn } from '@/lib/who-can-reply';
-import { MapPin } from 'lucide-react';
+import { MapPin, Shirt } from 'lucide-react';
 import { resolveDayOfLead } from '@/lib/day-of-lead';
 import { hasVenueContent } from '@/lib/website-section-content';
 import { firstVenue, receptionVenue, venueNamesLine } from '@/lib/event-venues';
@@ -31,10 +34,15 @@ import { guestFullName, plusOneSeats, type RsvpStatus } from '@/lib/guests';
 import { guestAttireOf, guestNamePartsOf } from '@/lib/attire-rows';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { countGalleryFrames } from '@/lib/papic-gallery';
-import { loadEventNameStyle, loadEventRoleNames } from '../_lib/loaders';
+import { loadEventNameStyle, loadEventRoleNames, loadGuestMenu } from '../_lib/loaders';
+import { DayNowNext } from './day-now-next';
+import { DayQuickRow } from './day-quick-row';
+import { MenuDoor, SongDoor } from './day-doors';
+import { DayMenu } from './day-menu';
+import { DAY_SCENES_OFF_LIVE, dayMomentOf, dayNowNext, liveOrder, menuCourseNow, type LiveSection } from '@/lib/day-moment';
+import { withoutBackstage } from '@/lib/chapter-section';
 import { DEFAULT_NAME_STYLE } from '@/lib/name-style';
 import { resolveMonogram, type MonogramConfig } from '@/lib/monogram';
-import { PapicGuestCapture } from '@/app/papic/guest/_components/papic-guest-capture';
 import { HeroMonogram } from '@/app/_components/hero-monogram';
 import type { StudioAnim } from '@/app/_components/studio-reveal-player';
 import { type MonogramMotionKey } from '@/lib/monogram-motion';
@@ -80,11 +88,12 @@ import {
 } from './editorial/post-event-bar-facts';
 import { resolveSectionOrder, shippedSections } from './editorial/editorial-order';
 import { openUpHash } from '@/lib/post-event-scenes';
-import { siteMenuEnabled, browsableBodyRenders, SITE_MENU_ANCHORS } from '../_lib/site-menu';
-import { hubLinkWords, invitationCard, mastheadEyebrow } from '../_lib/invitation-card';
+import { siteMenuEnabled, browsableBodyRenders, SITE_MENU_ANCHORS, SITE_WATCH_LIVE_ANCHOR } from '../_lib/site-menu';
+import { dayCoverCard, hubLinkWords, invitationCard, mastheadEyebrow } from '../_lib/invitation-card';
 import { coverMoment, guestsArriveTime } from '@/lib/guests-arrive';
 import { belongsToThisEvent } from '../_lib/belongs-to-this-event';
 import { redactStoryLayers } from '@/lib/the-guests-layer-is-theirs-until-you-publish';
+import { storyAudienceAdmits } from '@/lib/who-can-see-your-story';
 import { VendorDoorway } from './vendor-doorway';
 import { SupplierRibbon } from './supplier-ribbon';
 import type { SupplierDeskModel } from '../_lib/supplier-desk.server';
@@ -269,8 +278,6 @@ import { roleWordOfGuest, type EntourageGroup } from '@/lib/entourage';
 import { marchPlaceOf } from '@/lib/march-place';
 import { LIVE_WALL_UNREADABLE_LINE } from '@/lib/live-wall-read-state';
 import type { HubPartId } from '@/lib/hub-parts';
-import { cameraDressTintOfEvent } from '@/lib/camera-dress-of-event';
-import { EventMonogram } from '@/app/_components/event-monogram';
 import { STORY_LATER_WORDS } from '../_lib/story-later';
 
 /**
@@ -1113,6 +1120,7 @@ export async function SiteBody({
     phasesEnabled,
     lifecyclePhase,
     stdFilm,
+    streamOn: Boolean(watchLive),
     isSample: Boolean(event.is_sample),
     hasHeroMedia,
     hasBgMusic: Boolean(bgMusicUrl),
@@ -1193,7 +1201,12 @@ export async function SiteBody({
             }),
           )
         : false;
-      if (recap) {
+      /* 🔒 THE BAR ASKS THE RECAP'S OWN DOOR (walk fault F2, 8 Dec 2026): a story not yet published to this reader is
+         drawn as its "not available yet" page (`editorial-content.tsx`, `storyAudienceAdmits`), with no film, no team
+         and no photos — so its Film, Suppliers and Memories tabs would all point at nothing. Same gate, same viewer. */
+      if (recap && recap.audience && !storyAudienceAdmits(recap.audience, storyViewer)) {
+        recapHasPhotos = false;
+      } else if (recap) {
         // In the Maker's canvas the bar follows the couple's DRAFT, like the story does.
         const drafted = isEditorCanvas ? editorialDraft : null;
         const barInput = {
@@ -1251,6 +1264,13 @@ export async function SiteBody({
   // 🧭 The stage this page is showing (a host's `?phase=` preview included) —
   // its Event Bar (`STAGE_BAR`) names the header and filters the tab bar.
   const pageStage = pageStageFor({ phasesEnabled, lifecyclePhase, dayOfPhase });
+  /* 🍽 THE MENU ON THE DAY (the day template, owner-approved 8 Dec 2026 — PR #8894 PLAN §5.2): a guest's day reads what
+     the couple wrote for print, from the event row this render already holds (`loadGuestMenu`, no new round trip).
+     Hidden by the couple for The Day (`partsOff`, the Maker's Menu part) → not read at all. */
+  const guestMenu =
+    identity.kind === 'guest' && pageStage === 'event' && !isMakerCanvas && !partsHiddenOn(widgets, 'event', phasesEnabled).has('menu')
+      ? await loadGuestMenu(createAdminClient(), event.event_id)
+      : null;
   /* 👁 DOES THIS STAGE SHOW THE ENTOURAGE? — our pick (`STAGE_FIXED`: the Invitation, The Day, Post Event), unless the
      couple chose for this stage ("What guests see": added to the Save the Date, or hidden — a hidden one has no
      names left to draw, above). Every mount below asks this one question. Its name says how it differs from the
@@ -1333,6 +1353,8 @@ export async function SiteBody({
           // A door to the reply only where the reply is open — never "RSVP" on the Save the Date,
           // nor outside the couple's reply window (📬 2026-10-14).
           replyOpen: replyOpenHere,
+          // 📸 After the day, "See the photos" only where the recap draws them for this guest (F2).
+          photosHref: recapBody && recapGalleryAnchorId === null ? null : undefined,
         })
       : null;
   const doorways = doorwayFacts
@@ -1392,6 +1414,8 @@ export async function SiteBody({
     stagesCanvas: stagesTabs && isMakerCanvas && canvasOnly === null,
     bodyFilm: plan.body === 'save_the_date',
   });
+  /* ☀ The cover on The Day: "Today", and "the details ↓" opens the Details page (F4) — `dayCoverCard`. */
+  const coverCard = pageStage === 'event' ? dayCoverCard(inviteCard, tabsOn ? hubTabHref('home') : null) : inviteCard;
   /* 📜 THE INVITATION AND SAVE THE DATE ARE ONE PAGE (owner 2026-10-15, DECISION_LOG "THE INVITATION AND SAVE THE
      DATE BECOME ONE PAGE"; the approved `prototypes/event_hub_one_page_and_desktop_2026-10-15_fable.html` §1). The
      groups below are filed exactly as before — on Home · Details · Story · Me — but on these two stages every
@@ -1479,7 +1503,9 @@ export async function SiteBody({
             </div>
           ))
         : null;
-    return { on, active, group, attrs, bar, rest, inPage };
+    /** Whether anything that makes a page was filed on a tab (read after the tree ran — the day's Details empty line). */
+    const has = (tab: string) => filled.has(tab);
+    return { on, active, group, attrs, bar, rest, inPage, has };
   };
   /* The tabs the tree below resolved for its reader — set by whichever tree
      renders (they are evaluated in JSX order, before the blocks after them that
@@ -1508,7 +1534,10 @@ export async function SiteBody({
      and the gallery the Save-the-Date film carries itself. With no choice for
      the stage they all do what they did (a scene hidden by the event-wide eye
      still falls back to the prose). */
-  const storyOffHere = hiddenOnStage(widgets, 'our_love_story', lifecyclePhase, phasesEnabled);
+  /* 📖 OUR LOVE STORY LEAVES THE DAY'S PAGES (owner 8 Dec 2026, day template PLAN §2: "Our love story leaves
+     the day's pages"). On The Day a guest is at the event; the story stays on the invitation and comes back in
+     Memories. Held by `the-day-template-holds.test.ts`. */
+  const storyOffHere = pageStage === 'event' || hiddenOnStage(widgets, 'our_love_story', lifecyclePhase, phasesEnabled);
   const dayWelcomeFacts = {
     bodyNormal: plan.body === 'normal' && pageStage === 'event',
     dressCodeOn: dayOn('dress_code', widgetShouldRender(widgetByType(widgets, 'dress_code'))),
@@ -1517,6 +1546,8 @@ export async function SiteBody({
     giftHref: doorways.pabuya,
     maker: isMakerCanvas,
   };
+  /** 👗 The couple's Dress code scene on The Day — the full guide on Details and Live's "What to wear" door read it. */
+  const dayDressRow = dayWelcomeFacts.dressCodeOn ? widgetByType(widgets, 'dress_code') : null;
   const dayRemindersRow = dayOn('what_to_bring', widgetShouldRender(widgetByType(widgets, 'what_to_bring')))
     ? widgetByType(widgets, 'what_to_bring')
     : null;
@@ -1833,7 +1864,7 @@ export async function SiteBody({
     // 📱 On a tabbed page the "Our love story" scene is Our Love Story's page,
     // not a Details section (owner 2026-09-30: each tab its own page). One
     // scene, one tab: it moves, it is never drawn twice.
-    const storyScene = tabsOn ? (detailsScenes.find((w) => w.widget_type === 'our_love_story') ?? null) : null;
+    const storyScene = tabsOn && !storyOffHere ? (detailsScenes.find((w) => w.widget_type === 'our_love_story') ?? null) : null;
     const detailsSceneList = storyScene ? detailsScenes.filter((w) => w !== storyScene) : detailsScenes;
     // 📖 THE LOVE STORY ONCE (guest text audit 2026-09-30): the "Our love story"
     // scene and the prose `OurStory` below both drew it, so a guest read the
@@ -2030,6 +2061,8 @@ export async function SiteBody({
         anyChapterPublic: menuSections.gallery,
         // 🖼 Memories once there are photos (owner 2026-10-30) — the couple's and the canvas guest's bar.
         memoriesHasPhotos,
+        // 🖼 After the day the recap is the page: Memories only where it draws photos for this reader (F2).
+        galleryDrawn: recapBody ? recapGalleryAnchorId !== null : undefined,
         hasStory: menuSections.story,
         hasDetails: menuSections.details,
         hasSchedule: plan.publicSafeWidgets.some((w) => w.widget_type === 'schedule'),
@@ -2282,7 +2315,7 @@ export async function SiteBody({
              demoted to the cover plate below the type (STRUCTURAL: was a
              text-over-scrim banner). Monogram mount + personalization unchanged. */
           <PahinaMasthead
-            eyebrow={mastheadEyebrow(clientWords)}
+            eyebrow={mastheadEyebrow(clientWords, pageStage === 'event')}
             displayName={event.display_name}
             {...heroElements}
             kitSlot={kitCover}
@@ -2326,11 +2359,11 @@ export async function SiteBody({
               {!hasHeroMedia && !storyLeads ? (
                 /* Pahina masthead, text-only variant (wave A PR-2). */
                 <PahinaMasthead
-                  eyebrow={mastheadEyebrow(clientWords)}
+                  eyebrow={mastheadEyebrow(clientWords, pageStage === 'event')}
                   displayName={event.display_name}
                   {...heroElements}
                   kitSlot={kitCover}
-                  card={inviteCard ?? undefined}
+                  card={coverCard ?? undefined}
                   /* 🔗 The link down names only what this viewer's page holds (`hubLinkWords`). */
                   linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
                   twoPeople={clientWords.twoPeople}
@@ -2844,6 +2877,24 @@ export async function SiteBody({
     const isLive = dayOfPhase === 'live';
     const isPost = dayOfPhase === 'post';
 
+    /* 📅 THE DAY TEMPLATE (owner-approved 8 Dec 2026, "Approve, build it" — PR #8894 `PLAN.md`): on The Day, Live is
+       what is on right now. Its first screen holds only the announcement (pinned by the layout), the ticket with the
+       table as its one big value, My seat · Directions · E-Gifts, and Now · Next; the rest follows in the order the
+       moment of the day asks for (`liveOrder`, lib/day-moment.ts). The moment is read by the ONE reader the program
+       itself uses (`dayNowNext`), at this render's instant; the Now · Next block keeps reading it while open. */
+    const dayTemplate = pageStage === 'event' && !isMakerCanvas;
+    const dayRenderedAt = Date.now();
+    const dayEventTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
+    const dayNn = dayTemplate
+      ? dayNowNext({ blocks: withoutBackstage(scheduleBlocks), eventTz: dayEventTz, nowMs: dayRenderedAt, nowTrigger: isGuestNowTriggerEnabled() })
+      : null;
+    const dayMoment = dayNn ? dayMomentOf(dayNn) : 'none';
+    /** 🎫 A guest who holds a ticket on the day sees the ticket first; a viewer with none, the stream (owner 8 Dec, Q4). */
+    const dayTicketHolder = pageStage === 'event' && g.passCard === 'pass';
+    /** 🍽 The course being served — only while its program moment is on (PLAN §5.2). */
+    const dayCourse =
+      dayNn && dayMoment === 'during' && Array.isArray(guestMenu) ? menuCourseNow(guestMenu, dayNn.ordered[dayNn.currentIndex]?.label) : null;
+
     /*
       ── ON THE DAY, THE INVITATION LEADS WITH THE ROOM (arrival board
          "5 · On the day"). What is happening now, the pass, the camera; the
@@ -3004,7 +3055,7 @@ export async function SiteBody({
     const detailsScenes = scenesLeftForDetails(plan.hideableInOrder, welcome);
     // 📱 On a tabbed page the "Our love story" scene is Our Love Story's page —
     // see the stranger's tree above. It moves; it is never drawn twice.
-    const storyScene = tabsOn ? (detailsScenes.find((w) => w.widget_type === 'our_love_story') ?? null) : null;
+    const storyScene = tabsOn && !storyOffHere ? (detailsScenes.find((w) => w.widget_type === 'our_love_story') ?? null) : null;
     const detailsSceneList = storyScene ? detailsScenes.filter((w) => w !== storyScene) : detailsScenes;
     // 📖 The love story once — see the stranger's tree above.
     const storySceneShown = detailsScenes.some((w) => w.widget_type === 'our_love_story');
@@ -3144,6 +3195,8 @@ export async function SiteBody({
       anyChapterPublic: menuSections.gallery,
       // 🖼 Memories once the event has a Papic shot or upload; none → no tab (owner 2026-10-30).
       memoriesHasPhotos,
+      // 🖼 After the day the recap is the page: Memories only where it draws photos for this reader (F2).
+      galleryDrawn: recapBody ? recapGalleryAnchorId !== null : undefined,
       hasStory: menuSections.story,
       hasDetails: menuSections.details,
       hasSchedule: plan.hideableInOrder.some((w) => w.widget_type === 'schedule'),
@@ -3317,7 +3370,11 @@ export async function SiteBody({
     const sceneTab = (w: { widget_type: string }) => readerAt(`w:${w.widget_type}`, scenesTab);
     const hereTab = tabs.on ? hubTabFor(scenesTab, tabs.inPage) : scenesTab;
     const { lead: leadScenes, here: hereScenes, away: awayScenes } = fileScenes({
-      scenes: detailsSceneList,
+      /* 📸 NOT ON LIVE ON THE DAY (day template PLAN §6): Photo moments is the Camera's and photos of you is the
+         Memories page — those two scenes leave Live; anywhere else they stand as filed. */
+      scenes: dayTemplate
+        ? detailsSceneList.filter((w) => !(DAY_SCENES_OFF_LIVE.includes(w.widget_type) && sceneTab(w) === 'live'))
+        : detailsSceneList,
       on: tabs.on,
       leadTab: pageStage === 'rsvp' ? leadTab : null,
       hereTab,
@@ -3503,11 +3560,9 @@ export async function SiteBody({
               event.website_open_browse is TRUE; identity-aware (guest → RSVP /
               event → Watch Live). */}
 
-          {isLive ? (
-            <DayOfBanner words={clientWords} kind="live" />
-          ) : isPost ? (
-            <DayOfBanner words={clientWords} kind="post" />
-          ) : null}
+          {/* ✂ NO "LIVE NOW" BOX ON THE DAY (the day template, PLAN §6): the one line "Saved for offline · updated …"
+              says what its paragraph said. After the day its thank-you stays. */}
+          {isPost ? <DayOfBanner words={clientWords} kind="post" /> : null}
 
           {/* "DIDN'T REPLY · YOU'RE IN" (owner 2026-09-26 "yes to all" (b);
               2026-09-27: shown to the guest). The final count is locked and this
@@ -3549,7 +3604,7 @@ export async function SiteBody({
             /* Pahina masthead (wave A PR-2) — typographic hero + cover plate
                (STRUCTURAL: was text-over-scrim). HeroMonogram mount unchanged. */
             <PahinaMasthead
-              eyebrow={mastheadEyebrow(clientWords)}
+              eyebrow={mastheadEyebrow(clientWords, pageStage === 'event')}
               displayName={event.display_name}
               {...heroElements}
               badgeSlot={guestStageBadge}
@@ -3573,14 +3628,14 @@ export async function SiteBody({
             />
           ) : guestCoverDrawn ? (
             <PahinaMasthead
-              eyebrow={mastheadEyebrow(clientWords)}
+              eyebrow={mastheadEyebrow(clientWords, pageStage === 'event')}
               displayName={event.display_name}
               {...heroElements}
               badgeSlot={guestStageBadge}
               rsvp={guestRsvp}
               switchLine={switchAccountName !== null && event.slug && !isEditorCanvas ? <NotYouSwitch slug={event.slug} account={{ firstName: switchAccountName }} /> : null}
               kitSlot={kitCover}
-              card={inviteCard ?? undefined}
+              card={coverCard ?? undefined}
               /* 🔗 The link down names only what this viewer's page holds (`hubLinkWords`). */
               linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
               twoPeople={clientWords.twoPeople}
@@ -3627,12 +3682,43 @@ export async function SiteBody({
                     table: guestHubData.tableLabel,
                     tableUnreadable: Boolean(guestHubData.seatUnreadable),
                     extraSeats: plusOneSeats(guest),
+                    /* 🎫 "Maria & Jose · Today" — the ticket's own top line (the day template): it carries the event. */
+                    eventLine: event.display_name ? `${event.display_name} · Today` : 'Today',
                   }
                 : null
+            }
+            /* 🎟 Under the tear line: the guest's stubs. The stub book is #8874's (held); until it lands the shipped
+               "Your number" card stands where the stubs go, and draws nothing for a guest with no number. */
+            stubs={
+              pageStage === 'event' && g.passCard === 'pass' ? (
+                <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} preview={isEditorCanvas} />
+              ) : null
             }
           />
           )}
           </HubCoverHold>
+          {/* 🧭 MY SEAT · DIRECTIONS · E-GIFTS, then NOW · NEXT — the rest of Live's first screen, straight under the
+              ticket, at every moment of the day (owner 8 Dec 2026; PLAN §2). Each tile is absent when its data is not
+              set; no program → no Now · Next. */}
+          {dayTemplate ? (
+            <div data-day-first-screen="" className="space-y-6">
+              <DayQuickRow
+                slug={event.slug ?? ''}
+                table={guestHubData.tableLabel}
+                seatUnreadable={Boolean(guestHubData.seatUnreadable)}
+                venue={dayVenues[0] ?? null}
+                giftHref={doorways.pabuya}
+              />
+              <DayNowNext
+                blocks={scheduleBlocks}
+                eventTz={dayEventTz}
+                nowTrigger={isGuestNowTriggerEnabled()}
+                renderedAtMs={dayRenderedAt}
+                thanks={clientWords.solemn ? 'Thank you for being here' : 'Thank you for coming'}
+                photosHref={tabs.inPage.includes('gallery') ? hubTabHref('gallery') : null}
+              />
+            </div>
+          ) : null}
           {/* 📜 ON THE ONE PAGE "HOME" JUMPS TO THE FIRST SECTION AFTER THE COVER (owner 2026-10-15, Q3 approved:
               Home lands on the welcome line, so the bar never re-hides itself; the cover is reached by scrolling
               up). Out of the group's rhythm (`!mt-0`); its height (under the top bar, enough that what follows
@@ -3640,14 +3726,15 @@ export async function SiteBody({
           {menuOn && onePage ? <div id={SITE_MENU_ANCHORS.home} aria-hidden data-home-after-cover="" className={ONE_PAGE_HOME_MARK} /> : null}
           </>, { chapters: true, className: 'space-y-12' })}
 
-          {group('home', <>
-
           {/* 📋 THE DAY'S DETAILS PAGE (owner 2026-12-07, Q6; drawing C3): on the day the second tab is "Details" and
-              it opens on what it is — everything from the invitation, on one page. Only where the reader's bar has
-              that page (`tabs.inPage`), so a page that is one scroll never grows a second title. */}
-          {pageStage === 'event' && tabs.on && tabs.inPage.includes('home') && !isMakerCanvas ? (
-            <DayDetailsHeading />
-          ) : null}
+              it opens on what it is. Only where the reader's bar has that page (`tabs.inPage`), so a page that is one
+              scroll never grows a second title. `quiet`: a title alone does not make a page — with nothing else on
+              Details, `DayDetailsEmpty` says so below (walk fault F3). */}
+          {pageStage === 'event' && tabs.on && tabs.inPage.includes('home') && !isMakerCanvas
+            ? group('home', <DayDetailsHeading />, { quiet: true, className: 'space-y-12' })
+            : null}
+
+          {group('home', <>
 
           {/* ── THE PAGE OPENS ON THE MARK (owner 2026-09-20).
               Until now an identified guest met a box about THEMSELVES — "Hi
@@ -3744,7 +3831,6 @@ export async function SiteBody({
                   personalized welcome. */}
               {/* 🗺 THE DAY'S LIVE LEADS WITH DIRECTIONS until the programme
                   begins (owner 2026-09-30, "THE DAY'S MENU HAS FIVE"). */}
-              {directionsOnTop ? group('live', <DayDirections venues={dayVenues} />, { chapters: true, className: 'space-y-12' }) : null}
               {/* 📱 The Welcome's own scenes (owner 2026-10-08), in the prototype's order: countdown · greeting · message. */}
               {scenesOnTabs(leadBefore, detailsMarkOnLead ? SITE_MENU_ANCHORS.details : undefined)}
               {scenesOnTabs(leadAfter, detailsMarkOnLead && leadBefore.length === 0 ? SITE_MENU_ANCHORS.details : undefined)}
@@ -3762,6 +3848,16 @@ export async function SiteBody({
                   style A keeps the wall in its own place further down. */}
               {/* 🧱 The live hub's own Animate (`lib/block-looks.ts`): its mark before the one arrangement, or before
                   each piece of Player and wall (the stream here, the wall further down), only where it is drawn. */}
+              {/* 🧭 LIVE'S SECTIONS, IN THE ORDER OF THE MOMENT (the day template, owner-approved 8 Dec 2026 — PLAN §2's
+                  table). Each section is drawn exactly as before; on The Day `liveOrder` decides their order (before ·
+                  during · between · after, and the stream first for a viewer with no ticket). Off the day the order is
+                  the shipped one. A section with nothing to draw is absent. */}
+              {(() => {
+                const liveSections: Record<LiveSection, React.ReactNode> = {
+                  directions: <>
+              {directionsOnTop ? group('live', <DayDirections venues={dayVenues} button={!dayTemplate} />, { chapters: true, className: 'space-y-12' }) : null}
+              </>,
+                  watch: <>
               {group('live', liveHubArranged && (watchLive || (isLive && liveWall)) ? (
                 <>
                 {blockMark('live_hub')}
@@ -3786,8 +3882,10 @@ export async function SiteBody({
                 {blockMark('live_hub')}
                 <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} />
                 </>
-              ) : null, { chapters: true, className: 'space-y-12' })}
+              ) : null, { chapters: true, className: 'space-y-12 scroll-mt-24', id: SITE_WATCH_LIVE_ANCHOR })}
 
+              </>,
+                  program: <>
               {/* Pahina §7 · functional-color exile STARTS HERE: the day-of
                   promotion used to wrap the whole widget in an app-green box.
                   The emphasis now lives inside the programme rail — the live
@@ -3800,20 +3898,24 @@ export async function SiteBody({
                     eventTz={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
                     nowTrigger={isGuestNowTriggerEnabled()}
                     eventType={event.event_type}
+                    /* 📋 Live lists what is left (the day template, PLAN §6). */
+                    leftOnly={dayTemplate}
                   />
-                  {/* 🎟 "Your number #0042 · Photo booth" — one quiet card under Now (supplier scan prototype frame E),
-                      inside Now's own block: no new group, and nothing drawn until a supplier's scanner gives this
-                      guest a number. The same card is on Me. */}
-                  <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} preview={isEditorCanvas} className="mt-8" />
+                  {/* 🎟 "Your number" now stands under the ticket's tear line on the day (the day template), where the
+                      stubs go — and on Me. It is no longer drawn a second time here. */}
                 </section>
               ) : null, { chapters: true, className: 'space-y-12' })}
 
 
+              </>,
+                  rite: <>
               {/* Chinese (Tsinoy) tea-ceremony card — static, guest-safe tradition copy
                   (no roster / no PII). Mirrors the public + identified-guest paths for
                   parity; gates on isChineseWedding (primary OR secondary rite). */}
               {group(pageStage === 'event' ? 'live' : 'details', isChineseWedding(event) ? <TeaCeremonyCard event={event} /> : null, { chapters: true, className: 'space-y-12' })}
 
+              </>,
+                  wall: <>
               {/* Live Photo Wall mirror — the venue wall on the guest's own phone
                   while the celebration runs (owner 2026-06-12: the wall + live
                   gallery belong ON the on-the-day page). Renders only when the
@@ -3849,6 +3951,8 @@ export async function SiteBody({
                 </>
               ) : null, { chapters: true, className: 'space-y-12', id: tabs.on ? undefined : SITE_MENU_ANCHORS.gallery })}
 
+              </>,
+                  song: <>
               {/* Ask the band for a song (SUP-52) — the guest's end of the song
                   desk. Live window only, and only when a booked act can READ
                   the requests (the inbox is paid): a card on a band-less night
@@ -3856,8 +3960,28 @@ export async function SiteBody({
                   "What do you ask your guests?" toggle (owner 2026-09-25) — its
                   own open/paused window stays a separate, second gate. */}
               {group('live', rsvpAsk.song_request && songRequestCardShows({ isLive, door: songRequestDoor }) ? (
-                <SongRequestCard paused={songRequestDoor === 'paused'} />
+                /* 🚪 On the day it is a one-line door into the Sheet (the day template, PLAN §3); `#song-request` stays. */
+                dayTemplate ? <SongDoor paused={songRequestDoor === 'paused'} /> : <SongRequestCard paused={songRequestDoor === 'paused'} />
               ) : null, { chapters: true, className: 'space-y-12' })}
+
+              </>,
+                  /* 👗 Before the start: one door to the full dress code, on Details (PLAN §5.1). */
+                  wear: dayTemplate && dayDressRow ? group('live', (
+                    <DayLinkDoor
+                      door="wear"
+                      href={`${hubTabHref('home')}#${DRESS_CODE_ANCHOR}`}
+                      icon={<Shirt className="h-5 w-5" strokeWidth={1.9} />}
+                      title="What to wear"
+                    />
+                  ), { chapters: true, className: 'space-y-12' }) : null,
+                  /* 🍽 While a course is on: one door to it (PLAN §5.2). */
+                  menu: dayCourse ? group('live', <MenuDoor course={dayCourse} detailsHref={hubTabHref('home')} />, { chapters: true, className: 'space-y-12' }) : null,
+                };
+                const order: LiveSection[] = dayTemplate
+                  ? liveOrder({ moment: dayMoment, ticketHolder: dayTicketHolder })
+                  : ['directions', 'watch', 'program', 'rite', 'wall', 'song'];
+                return order.map((k) => <Fragment key={k}>{liveSections[k]}</Fragment>);
+              })()}
 
               {/* ⛔ NO STATIC "ADD YOUR FACE" CARD ON THE EVENT HUB — owner,
                   2026-09-21: "so many text. we want the event hub to be
@@ -3870,56 +3994,9 @@ export async function SiteBody({
                   sheet's optional selfie is unchanged. Pinned by
                   `the-face-step-waits-for-the-camera.test.ts`. */}
 
-              {/* Inline Papic guest camera — auto-shown in-context when the couple owns
-                  the active (admin-approved) PAPIC_GUEST pack, so an identified guest
-                  can shoot candids without leaving their landing page. Same surface as
-                  the standalone /papic/guest route (still live as the QR-scan fallback +
-                  the floating CTA). papicGuest is non-null only behind the active gate +
-                  an unblocked guest, resolved on the page. */}
-              {/* 📷 THE CAMERA'S CONSENT CARD BELONGS TO THE DAY, NOT THE INVITATION
-                  (owner 2026-10-01 walk-through: Welcome opened on "Before you
-                  start shooting" 162 days out; DECISION_LOG face-tagging rows —
-                  Papic asks only when it is on, the selfie only on the day).
-                  Asked of the stage's OWN bar, never a second list: the Event Bar
-                  (`STAGE_BAR`) carries a Camera slot only on The Day and after it,
-                  so a guest on Save the Date / Invitation meets no camera card. */}
-              {group('live', papicGuest && STAGE_BAR[pageStage].slots.includes('camera') ? (
-                <PapicGuestCapture
-                  /* Inside the hub: the terms / blocked / no-camera states are
-                     ONLY the small card — no full-page frame (owner 2026-09-30,
-                     "space is too big also should only be the small frame"). */
-                  embedded
-                  guestName={guest.first_name}
-                  eventName={event.display_name}
-                  eventId={event.event_id}
-                  uploadOwner={papicGuest.uploadOwner}
-                  shareChoice={papicGuest.shareChoice}
-                  initialRemaining={papicGuest.initialRemaining}
-                  remainingUnread={papicGuest.remainingUnread === true}
-                  total={papicGuest.total}
-                  termsAccepted={papicGuest.termsAccepted}
-                  needsFaceEnroll={needsFaceEnroll}
-                  faceTaggingWish={guest.face_tagging_wanted ?? null}
-                  capApplies={papicGuest.capApplies}
-                  poolLow={papicGuest.poolLow}
-                  poolEmpty={papicGuest.poolEmpty}
-                  sponsorShare={papicGuest.sponsorShare}
-                  eventStyle={papicGuest.eventStyle}
-                  faceMode={papicGuest.faceMode}
-                  photoMark={papicGuest.photoMark}
-                  dress={{
-                    pro: papicGuest.dressPro,
-                    tint: cameraDressTintOfEvent(papicGuest.dressPro, event),
-                    logo: papicGuest.dressPro ? (
-                      <EventMonogram
-                        event={{ ...event, display_name: event.display_name ?? null, monogram_text: event.monogram_text ?? null, monogram_color: event.monogram_color ?? null }}
-                        size="lg"
-                      />
-                    ) : null,
-                  }}
-                />
-              ) : null, { chapters: true, className: 'space-y-12' })}
-
+              {/* ✂ NO SECOND CAMERA ON LIVE (the day template, owner-approved 8 Dec 2026 — PLAN §6). The Camera page (the
+                  bar's Camera, `/papic/…`) is its one home: the consent card, the viewfinder and the shots left all live
+                  there. Before this it was also drawn here as an inline card (`PapicGuestCapture embedded`). */}
               {/* Per-guest LIVE gallery — "photos of you, so far". The personalized
                   half of the on-the-day gallery pair (the wall mirror above is the
                   shared half): this guest's clean-screened tagged photos, arriving
@@ -4184,6 +4261,48 @@ export async function SiteBody({
                   giftContent={giftPage}
                 />
               ) : null, { chapters: true, className: 'space-y-12' })}
+
+              {/* 👗 THE FULL DRESS CODE ON THE DAY (day template, owner 8 Dec 2026, PLAN §3 Details + §5.1): under the
+                  guest's own look, the Avatar door beside What to wear, then every role's guide — the couple's own
+                  Dress code scene (`dressCodeEveryRole`: Ladies · Gentlemen · Please avoid). `STAGE_SCENES.event` still
+                  leaves the scene out of the day's scene list (`DAY_WELCOME_SCENES`), so it is drawn here, once.
+                  Dress code not set, or hidden for The Day: no section, no door. */}
+              {group('home', dayTemplate && dayDressRow ? (
+                <div data-day-dress-guide="" className="space-y-4">
+                  {guestAvatarsEnabled() ? (
+                    <DayLinkDoor
+                      door="avatar"
+                      href={routes.guest.avatar(event.slug ?? '')}
+                      icon={<Shirt className="h-5 w-5" strokeWidth={1.9} />}
+                      title="Make your avatar"
+                      line="See yourself in the colours"
+                    />
+                  ) : null}
+                  <HideableWidgetRender
+                    widget={dayDressRow}
+                    canvasMediaUrls={canvasMediaUrls}
+                    hubTheme={sceneTheme}
+                    artKit={artKit}
+                    ownClipPlays={isMakerCanvas}
+                    guestView
+                    dressCodeEveryRole
+                    event={event}
+                    guest={guest}
+                    sideLabel={sideLabel}
+                    scheduleBlocks={scheduleBlocks}
+                    invitationChapters={invitationChapters}
+                    isLive={isLive}
+                    isLimitedPlusOne={isLimitedPlusOne}
+                    ourPhotoUrls={ourPhotoUrls}
+                    words={clientWords}
+                  />
+                </div>
+              ) : null, { chapters: true, className: 'space-y-12' })}
+
+              {/* 🍽 THE MENU, WHOLE (day template, PLAN §5.2): the couple's own print menu (`events.print_details.menu`,
+                  `loadGuestMenu`), every course with its dishes. No dishes: nothing. A failed read says so. Hidden for
+                  The Day (Maker part `menu`): not read at all. */}
+              {group('home', dayTemplate && guestMenu ? <DayMenu menu={guestMenu} /> : null, { chapters: true, className: 'space-y-12' })}
 
               {/* 🙂 The face-data controls (blur · receipt · remove) are Me's on a
                   tabbed page, beside the Face tagging row (owner 2026-10-03:
@@ -4777,6 +4896,12 @@ export async function SiteBody({
           screen. Cards under it would be debris, and the film runs months
           ahead — the seating plan is not published and nothing here is what a
           guest came for at that moment. */}
+      {/* 🫙 THE DAY'S DETAILS WITH NOTHING ON IT SAYS SO (walk fault F3, 8 Dec 2026): the trees above ran, and
+          nothing that makes a page was filed on Details — one honest line instead of a title over a blank page. */}
+      {pageStage === 'event' && pageTabs.on && pageTabs.inPage.includes('home') && !pageTabs.has('home') &&
+      chaptersOnThisDay.length === 0 && !isMakerCanvas && !isEditorCanvas ? (
+        <DayDetailsEmpty tabAttrs={pageTabs.attrs('home')} />
+      ) : null}
       {plan.fullBleed || isEditorCanvas ? null : (
         <GuestDoorwayStrip words={clientWords}
           /* 📱 On a tabbed page these doors are the Welcome's. */
@@ -4786,6 +4911,8 @@ export async function SiteBody({
              APPROVED"), one quiet line. `doorways.venueWalk` is null unless
              the ONE seat rule opens the room (lib/guests-may-see-seats.ts). */
           venueWalk={pageStage === 'event' ? doorways.venueWalk : null}
+          /* 👥 "Everyone who will be there" — The Day, a guest only (day template, owner 8 Dec 2026). */
+          everyone={pageStage === 'event' && identity.kind === 'guest' && !isMakerCanvas ? routes.guest.everyone(event.slug ?? '') : null}
           /* 🏠 On the Invitation the gift door is on the Welcome page instead
              (owner 2026-09-30) — one door per page, never two. */
           pabuya={

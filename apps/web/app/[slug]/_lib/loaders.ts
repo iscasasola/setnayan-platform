@@ -47,6 +47,7 @@ import { loadRoleNames } from '@/lib/role-names.server';
 import { withHeldDraftedRoleNames } from '@/lib/drafted-role-names';
 import type { RoleNames } from '@/lib/role-names';
 import { loadNameStyle } from '@/lib/name-style.server';
+import { parseMenu, type MenuMoment } from '@/lib/print-pieces';
 import type { NameStyle } from '@/lib/name-style';
 import {
   buildEntourage,
@@ -2305,6 +2306,27 @@ export const loadEventNameStyle = cache(
   async (admin: AdminClient, eventId: string): Promise<NameStyle> =>
     loadNameStyle(admin, eventId, 'loadEventNameStyle'),
 );
+
+/**
+ * 🍽 THE MENU, FOR A GUEST ON THE DAY (the day template, owner-approved 8 Dec 2026 — PR #8894 PLAN §5.2). The couple
+ * writes it once for print (`PrintMenuEditor` → `events.print_details.menu`); this is its guest reader, through the
+ * print pieces' own parser (`parseMenu`), so the menu a guest reads is the menu that prints. No new data, no new
+ * writer. Served from the event row the render already holds (`eventRowOnce`), so it is not another round trip.
+ *
+ * Honest: a read that failed is `'failed'` — Details then says "Couldn't load the menu." — and never an empty menu.
+ */
+export const loadGuestMenu = cache(async (admin: AdminClient, eventId: string): Promise<MenuMoment[] | 'failed'> => {
+  const { data, error } = await eventRowOnce(admin, eventId, 'print_details', () =>
+    admin.from('events').select('print_details').eq('event_id', eventId).maybeSingle(),
+  );
+  if (error) {
+    logQueryError('loadGuestMenu', error, { event_id: eventId }, 'graceful_degrade');
+    return 'failed';
+  }
+  const details = (data as { print_details?: unknown } | null)?.print_details;
+  const raw = details && typeof details === 'object' && !Array.isArray(details) ? (details as { menu?: unknown }).menu : undefined;
+  return parseMenu(raw);
+});
 
 export const loadEntourage = cache(
   /* `nameStyle` — the host's DRAFTED style, for the Maker's canvas only (owner

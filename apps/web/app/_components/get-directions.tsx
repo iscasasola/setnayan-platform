@@ -23,7 +23,15 @@ import { directionApps, mapDeviceFrom, type DirectionLinks, type MapDevice } fro
  * first client render are the same closed button — no hydration mismatch.
  */
 
-export type DirectionsLook = 'couple' | 'template';
+export type DirectionsLook = 'couple' | 'template' | 'tile';
+
+/**
+ * 🧭 ONE OF THREE EQUAL TILES — the Event Hub's day row, My seat · Directions · E-Gifts (the day template,
+ * owner-approved 8 Dec 2026, PR #8894 PLAN §2): an icon and a word, 56 px tall, quiet (neutral) so Show my QR stays
+ * the one main button. The row's other two tiles wear this same class (`day-quick-row.tsx`).
+ */
+export const DAY_ROW_TILE =
+  'flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-ink/5 px-2 text-sn-lg font-semibold text-ink transition-transform duration-100 active:scale-[.97]';
 
 type Props = {
   /** The sheet's title: the place's name (or, with none, its address). */
@@ -111,7 +119,12 @@ export function GetDirections({ title, address, copyText, links, look }: Props) 
 
   return (
     <>
-      {look === 'template' ? (
+      {look === 'tile' ? (
+        <button type="button" onClick={show} aria-haspopup="dialog" aria-expanded={open} data-get-directions="" className={`${DAY_ROW_TILE} ${pressed}`}>
+          <Navigation aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.9} />
+          <span className="truncate">Directions</span>
+        </button>
+      ) : look === 'template' ? (
         // 🔘 A SECONDARY, NOT A SECOND MAIN (walkthrough 5 § 2b, owner 1 Dec 2026 "Build all"): on a supplier's page the
         // floating Inquire is the one filled button, so Get directions wears the same secondary as Check a date · Share.
         <ActionButton

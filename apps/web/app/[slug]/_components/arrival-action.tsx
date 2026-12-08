@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Maximize2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { ArrivalAction } from '@/lib/arrival-action';
 
 /**
@@ -28,7 +29,29 @@ export type TicketStrip = {
   tableUnreadable: boolean;
   /** The extra seats this guest brings (`plusOneSeats`): "1 + 1". 0 draws nothing. */
   extraSeats: number;
+  /** 🎫 The ticket's own top line (the day template, 8 Dec 2026): "Maria & Jose · Today". Absent: no top line. */
+  eventLine?: string | null;
 };
+
+/** The table as the ticket prints it: a bare "7" reads "Table 7". Null when none is set. */
+export function ticketTableWords(table: string | null): string | null {
+  const t = table?.trim();
+  if (!t) return null;
+  return /^\d+$/.test(t) ? `Table ${t}` : t;
+}
+
+/**
+ * 🎫 THE TICKET, READ LIKE A PASS (the day template, owner-approved 8 Dec 2026; PR #8894 PLAN §2 "The first screen"):
+ * one big value — the guest's table — and the small ones under it. With no table, the name is the big value; with a
+ * seat read that failed, the name is big and "Couldn't read your table" says so in the danger ink (never a blank that
+ * reads as "no table"). The Wallet pass rule: one primary field for the thing you act on.
+ */
+export function ticketFields(strip: TicketStrip): { big: string; name: string | null; party: string | null; tableFailed: boolean } {
+  const table = ticketTableWords(strip.table);
+  const party = strip.extraSeats > 0 ? `1 + ${strip.extraSeats}` : null;
+  if (table) return { big: table, name: strip.name, party, tableFailed: false };
+  return { big: strip.name, name: null, party, tableFailed: strip.tableUnreadable };
+}
 
 /** The strip's second line: table · party. Null when there is nothing true to say. */
 export function ticketStripLine(strip: TicketStrip): string | null {
@@ -43,6 +66,7 @@ export function ArrivalActionRow({
   action,
   landed = false,
   strip = null,
+  stubs = null,
 }: {
   action: ArrivalAction | null;
   /** The guest has JUST replied (the page's rsvp flash). The words fade in
@@ -50,34 +74,54 @@ export function ArrivalActionRow({
   landed?: boolean;
   /** 🎫 The day's ticket strip — given only on the day, to a guest with a pass. */
   strip?: TicketStrip | null;
+  /** 🎟 What sits under the ticket's tear line: the guest's stubs (today the shipped "Your number" card). */
+  stubs?: ReactNode;
 }) {
   if (!action) return null;
 
   if (strip && action.kind === 'day-of') {
-    const line = ticketStripLine(strip);
+    const f = ticketFields(strip);
     return (
       <div
         data-arrival-action={action.kind}
         data-ticket-strip=""
         data-motion="arrive-action"
         data-pahina-first-screen=""
-        className="flex flex-col gap-3 pt-2"
+        className="overflow-hidden rounded-2xl border border-ink/15 bg-cream text-left"
       >
-        <div className="flex flex-col text-left">
-          <b className="font-pahina text-sn-3xl font-medium leading-tight text-ink">{strip.name}</b>
-          {line ? (
-            <span data-ticket-strip-line="" className="text-sn-md text-ink/70">
-              {line}
-            </span>
-          ) : null}
+        <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col">
+            {strip.eventLine ? (
+              <span data-ticket-event-line="" className="text-sn-lg text-ink/70">
+                {strip.eventLine}
+              </span>
+            ) : null}
+            <b data-ticket-big="" className="font-pahina text-sn-title font-medium leading-tight text-ink">
+              {f.big}
+            </b>
+            {f.name || f.party || f.tableFailed ? (
+              <span data-ticket-strip-line="" className="text-sn-lg text-ink">
+                {f.name ? <b className="font-semibold">{f.name}</b> : null}
+                {f.tableFailed ? <span className="text-terracotta-700">{f.name ? ' · ' : ''}Couldn&rsquo;t read your table</span> : null}
+                {f.party ? <span>{f.name || f.tableFailed ? ' · ' : ''}{f.party}</span> : null}
+              </span>
+            ) : null}
+          </div>
+          <Link
+            href={action.href}
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-mulberry px-7 text-sn-xl font-semibold tracking-wide text-cream transition-colors hover:bg-mulberry-600"
+          >
+            <Maximize2 aria-hidden className="h-4 w-4" />
+            <span>{action.label}</span>
+          </Link>
         </div>
-        <Link
-          href={action.href}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-mulberry px-7 text-sm font-semibold tracking-wide text-cream transition-colors hover:bg-mulberry-600"
-        >
-          <Maximize2 aria-hidden className="h-4 w-4" />
-          <span>{action.label}</span>
-        </Link>
+        {/* 🎟 THE STUB STRIP, under the tear line (approved drawing PR #8885). The stub book itself is #8874's; until
+            it lands, the shipped "Your number" card stands here — and draws nothing when the guest has no number. */}
+        {stubs ? (
+          <div data-ticket-stubs="" className="border-t border-dashed border-ink/25 px-4 py-3 empty:hidden">
+            {stubs}
+          </div>
+        ) : null}
       </div>
     );
   }

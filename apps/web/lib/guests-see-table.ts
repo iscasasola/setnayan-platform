@@ -163,6 +163,7 @@ export const FIXED_PART_LABEL = {
   live: 'Live',
   camera: 'Camera',
   photosofyou: 'Memories of you',
+  menu: 'The menu',
 } as const;
 /* (Keyed by `FixedPart`, `lib/stage-scenes.ts` — held to it where the table is built, so this file imports no rule.) */
 

@@ -40,6 +40,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
+import { PAPIC_CREDIT_CONTROL_LINE } from './papic-guest-allotments';
+import { VENUE_NO_SIGNAL_ANSWER } from './offline-copies';
+import { aiAnswers } from './seo/ai-answers';
 
 import { HELP_TOPICS, HELP_ROLES, PUBLIC_HELP_ROLES, ALL_HELP_ARTICLES, findHelpArticle } from './help';
 import { ADMIN_HELP_TOPICS } from './help-admin';
@@ -231,4 +234,38 @@ test('the mobile-app answer is one function, true in both App Store states (A3)'
   // Every surface prints the same answer, so they cannot drift apart again.
   assert.equal(findHelpArticle('does-setnayan-have-mobile-app')?.article.body, mobileAppAnswer(), '/help types its own mobile-app answer');
   assert.ok(renderLlmsTxt(INPUT_FOR_GUARDS).includes(mobileAppAnswer()), '/llms.txt types its own mobile-app answer');
+});
+
+/* ── Google's AI Overview, 2026-12-08: "one or two guests can burn the shared credits" · "no signal stalls everything".
+   Both were what our own answers left out. Each is now ONE line, said by /help, the AI answers and llms.txt alike,
+   and each clause is pinned to the code that makes it true. */
+test('the Papic credit controls and the no-signal answer are one line each, said everywhere and true', () => {
+  const body = (slug: string) => findHelpArticle(slug)?.article.body ?? '';
+  const ai = (id: string) => aiAnswers({ bookingFee: null }).find((a) => a.id === id)?.answer ?? '';
+  const llms = renderLlmsTxt(INPUT_FOR_GUARDS);
+
+  // Every public Papic answer that names the one pot also says the host decides how it is shared.
+  for (const slug of ['how-papic-works', 'share-wedding-photos-with-guests-automatically']) {
+    assert.ok(body(slug).includes(PAPIC_CREDIT_CONTROL_LINE), `/help/${slug} does not say the host can limit credits`);
+  }
+  assert.ok(ai('papic-credit-share').includes(PAPIC_CREDIT_CONTROL_LINE), 'the AI answer on credit sharing is missing');
+  assert.ok(llms.includes(PAPIC_CREDIT_CONTROL_LINE), '/llms.txt does not say the host can limit credits');
+  // A LIMIT, not a reservation, and off until the host turns it on: never "each guest gets".
+  assert.match(PAPIC_CREDIT_CONTROL_LINE, /can use up to an equal share/);
+  assert.doesNotMatch(PAPIC_CREDIT_CONTROL_LINE, /\bgets\b|reserved|guaranteed/i);
+  // …and both controls it names are on screen.
+  const choice = readFileSync(join(WEB, 'app/dashboard/[eventId]/studio/papic/_components/guest-allotments-choice.tsx'), 'utf8');
+  assert.match(choice, /aria-label="Credits per guest"/, 'the "Credits per guest" switch is gone — the line names a control nobody can find');
+  assert.match(choice, /Give someone their own number/);
+  const viewer = readFileSync(join(WEB, 'app/_components/memories/memories-photo-viewer.tsx'), 'utf8');
+  assert.match(viewer, /`Stop \$\{who \?\? 'this guest'\} shooting/, '"Stop … shooting" is gone from Memories');
+
+  // The no-signal answer: one string on /help, in the AI answers and in llms.txt.
+  assert.equal(body('what-if-the-venue-has-no-signal'), VENUE_NO_SIGNAL_ANSWER, '/help types its own no-signal answer');
+  assert.equal(ai('venue-no-signal'), VENUE_NO_SIGNAL_ANSWER, 'the AI answers type their own no-signal answer');
+  assert.ok(llms.includes(VENUE_NO_SIGNAL_ANSWER), '/llms.txt does not carry the no-signal answer');
+  // Its door clause is true only while the desk queues scans on the phone.
+  assert.match(VENUE_NO_SIGNAL_ANSWER, /check-in desk keeps your list on the phone/);
+  const desk = readFileSync(join(WEB, 'app/dashboard/[eventId]/guests/checkin/_components/checkin-desk.tsx'), 'utf8');
+  assert.match(desk, /import\('@\/lib\/offline\/checkin-queue'\)/, 'the door desk no longer queues offline — drop the clause');
 });

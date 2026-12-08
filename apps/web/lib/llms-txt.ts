@@ -49,6 +49,7 @@ import { aiAnswers } from './seo/ai-answers';
 // unlocks) — one sentence, two readers.
 import { EVERYTHING_PEEK, PLUS_MORE } from '@/app/_components/frontdoor/front-door-landing-data';
 import { PAPIC_BOOKING_GIFT_LINE } from './setnayan-gift';
+import { PAPIC_CREDIT_CONTROL_LINE } from './papic-guest-allotments';
 import { DAILY_CAPACITY_MAX, TIER_LABEL, type VendorTier } from './vendor-tier-caps';
 // Build 6 Lane K — the supplier plans are the SAME table /for-suppliers draws (Lane J's one pure module), so what an
 // assistant quotes and what a supplier reads cannot disagree. Pure: no I/O, no env.
@@ -767,7 +768,7 @@ ${pillarPages('Plan it')}
 - **Every guest gets their own key:** a personal link and QR for the reply, the seat, the pass (Apple Wallet), the door and their photos. No app, no account.
 - **Door check-in:** scan the guest's QR; the headcount follows. Souvenir and tea-ceremony desks keep their own counts.
 - **Find my seat:** each guest sees their table and the live schedule on their own page.
-- **Papic, every guest's phone a camera:** point at the code and shoot, with nothing to install. Each photo finds the people in it. Cameras are free and unlimited; each photo uses one Papic credit.
+- **Papic, every guest's phone a camera:** point at the code and shoot, with nothing to install. Each photo finds the people in it. Cameras are free and unlimited; each photo uses one Papic credit. ${PAPIC_CREDIT_CONTROL_LINE}
 - **Papic Crew:** name the friends who shoot without limits.
 - **Memory lane:** guests' photos on the venue screen, live, each through a safety check.
 - **Live Watch:** family abroad watch on the event's own page; up to 12 cameras, guests' phones included. A one-camera livestream is included.

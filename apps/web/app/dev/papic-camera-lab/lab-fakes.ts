@@ -12,7 +12,7 @@
  *   · completing, sharing and tagging answer OK;
  *   · the upload lane: `&up=ok` (default) lands every shot · `hang` keeps it sending · `off` cuts the signal ·
  *     `memory` is a private window (the phone keeps nothing) · `bad` the event refuses it · `lost` the phone's copy is
- *     gone before it was sent ("Couldn't save 1").
+ *     gone before it was sent ("Couldn't save 1") · `fail` the server faults every time (the stuck words, Try again).
  *
  * Installed once, at module load, before the camera mounts (a child's effects run before its parent's).
  */
@@ -178,6 +178,7 @@ function install() {
       if (UP === 'off') throw new TypeError('Failed to fetch');
       if (UP === 'hang') return new Promise<Response>(() => {});
       if (UP === 'bad') return json({ error: 'guest_capture_closed' }, 403);
+      if (UP === 'fail') return json({ error: 'lab_fault' }, 500);
       const body = JSON.parse(String(init?.body ?? '{}')) as { op?: string };
       if (body.op === 'sign') return json({ uploadUrl: 'https://lab.invalid/put' });
       if (body.op === 'record') return json({ captureId: `lab-capture-${++captureN}`, wantFull: false });

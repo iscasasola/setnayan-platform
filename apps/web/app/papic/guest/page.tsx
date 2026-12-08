@@ -4,6 +4,7 @@ import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { Camera, Images, MailOpen } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -182,9 +183,7 @@ export default async function PapicGuestPage({
             on. A bare visit that names no event draws no back (lib/page-home.ts, owner 2026-10-28:
             a guest page never sends anyone to the marketing front page). */}
         {backSlug ? (
-          <Link href={`/${backSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={backSlug} />
         ) : null}
       </DoorShell>
     );
@@ -267,9 +266,7 @@ export default async function PapicGuestPage({
         }
       >
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -325,9 +322,7 @@ export default async function PapicGuestPage({
           </Link>
         ) : null}
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -434,9 +429,7 @@ export default async function PapicGuestPage({
         }
       >
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );

@@ -713,3 +713,41 @@ export function railShare(t: VendorTier): number {
   const b = TIER_CAPS[t].storageBytes ?? 0;
   return max > 0 ? b / max : 0;
 }
+
+/* ───────────────────────── the page's door: new supplier, or an owner ───────────────────────── */
+
+/**
+ * What the page's calls to act SAY and where they GO, by who is reading (owner, 8 Dec 2026: *"it is asking to open a new
+ * shop but this account on the browser already has a shop"*). A signed-in owner of a named shop (`readViewerHasShop`,
+ * the read `/open-shop` decides on) gets "Go to your shop" straight to the console; everyone else — signed out, no shop,
+ * or a read that failed — gets exactly the page as drawn. Pure, so the guard runs it.
+ * 🔒 `app/(shell)/for-suppliers/an-owner-is-sent-to-their-shop.test.ts`.
+ */
+export type FrontDoor = {
+  /** Every button's word: the hero, the Free plan card, the close and the following pill. */
+  cta: string;
+  href: string;
+  closeTitle: string;
+  /** Under the closing title; null = not drawn. */
+  closeLede: string | null;
+  /** Under the hero button; null = not drawn. */
+  freeLine: string | null;
+  /** The "Today" row's line in #verified. */
+  todayLine: string;
+};
+
+export const OPEN_SHOP_CTA = 'Open your shop';
+
+export function frontDoor(hasShop: boolean, href: { openShop: string; console: string }): FrontDoor {
+  if (hasShop) {
+    return { cta: 'Go to your shop', href: href.console, closeTitle: 'Your shop is open.', closeLede: null, freeLine: null, todayLine: 'Bring your clients.' };
+  }
+  return {
+    cta: OPEN_SHOP_CTA,
+    href: href.openShop,
+    closeTitle: 'Open your shop.',
+    closeLede: 'Then make your first service card. Free.',
+    freeLine: 'No card needed.', // L9 P4 + L4b (brand.md claim 3): no "free to start" or "free to stay" promise
+    todayLine: 'Open your shop. Bring your clients.',
+  };
+}

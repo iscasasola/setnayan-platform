@@ -13,7 +13,7 @@ import { featurePriceLabel, resolveFeaturePrice } from './feature-pages/price';
 const WEB = join(import.meta.dirname, '..');
 const src = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
-test('A1-100 · the customer catalogue read keeps its failure, and Home, /pricing and /pricing/plan say it', () => {
+test('A1-100 · the customer catalogue read keeps its failure, and Home and /pricing say it', () => {
   const cat = src('lib/v2-catalog.ts');
   const read = cat.slice(cat.indexOf('export async function fetchV2CustomerCatalogRead('));
   const body = read.slice(0, read.indexOf('\nexport '));
@@ -30,8 +30,6 @@ test('A1-100 · the customer catalogue read keeps its failure, and Home, /pricin
   assert.match(reads, /pricesRead: catalog\.ok/);
   const pricing = src('app/(shell)/pricing/page.tsx');
   assert.match(pricing, /\{pricesRead \? null : \([\s\S]*?Couldn&rsquo;t read the prices of the paid extras/);
-  const plan = src('app/(shell)/pricing/plan/page.tsx');
-  assert.match(plan, /: pricesRead \? null : \([\s\S]*?Couldn&rsquo;t read the plan prices/);
 });
 
 test('A1-023 · /papic says it could not read the prices, with Try again, and never draws a free-only dial', () => {
@@ -50,9 +48,6 @@ test('A1-034 · A1-114 · these pesos go through lib/php.ts, never a hand-built 
     'app/_components/frontdoor/front-door-landing.tsx',
     'app/(shell)/pricing/page.tsx',
     'app/(shell)/pricing/_pricing-reads.ts',
-    'app/(shell)/pricing/plan/page.tsx',
-    'app/(shell)/pricing/plan/_plan-quiz.tsx',
-    'app/(shell)/pricing/plan/_plan-steps.ts',
     'lib/feature-pages/price.ts',
   ];
   const handBuilt = /'₱'\s*\+|₱\$\{|₱\{/;

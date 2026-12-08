@@ -12,6 +12,7 @@ import {
   manilaTodayIso,
 } from '@/lib/supplier-night-before-email-core';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { routes } from '@/lib/routes';
 
 /**
  * The night-before supplier email (S5 — cron-free, ships OFF).
@@ -139,7 +140,7 @@ export async function runSupplierNightBeforeEmailReminders(): Promise<{ scanned:
         eventDisplayName: (event.display_name as string | null) ?? '',
         eventDayLabel: formatEventDate(event.event_date as string),
         callTimeLabel,
-        ctaHref: `${APP_URL}/vendor-dashboard/clients/${booking.event_id}`,
+        ctaHref: `${APP_URL}${routes.vendorDashboard.clients.detail(booking.event_id)}`,
       });
 
       const result = await sendEmail({ to, subject: built.subject, text: built.text, html: built.html });

@@ -7,7 +7,8 @@
  *
  *   1 · The pieces as saved are NOT whole; the same spots at the angles 15° back ARE (the joints meet within 5 mm).
  *   2 · A whole S-curve and a whole curve laid by the engine are whole; one piece pulled away is not.
- *   3 · The editor's set write (`persistGroupTransform`) checks it first and never saves a broken serpentine.
+ *   3 · The editor's set write (`persistGroupTransform`) checks it first and never BREAKS a whole serpentine. (7 Dec 2026,
+ *       review of #8828: it used to refuse every turn of one already apart — see a-broken-serpentine-is-mended.test.ts.)
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,9 +38,8 @@ test('2 · engine-laid chains are whole; a piece pulled away is not', () => {
   assert.equal(serpentineIsWhole([first]), true);
 });
 
-test('3 · the set write refuses a broken serpentine', () => {
+test('3 · the set write refuses to break a whole serpentine', () => {
   const ed = readFileSync(join(__dirname, '..', '..', 'app', 'dashboard', '[eventId]', 'seating', '_components', 'seating-editor.tsx'), 'utf8');
   const fn = ed.slice(ed.indexOf('const persistGroupTransform = ('), ed.indexOf('startTransition(async () => {', ed.indexOf('const persistGroupTransform = (')));
-  assert.match(fn, /serpentineIsWhole\(/);
-  assert.match(fn, /if \(!whole\) \{[\s\S]*sayRefused\([\s\S]*return;\s*\}/);
+  assert.match(fn, /if \(setTurnBreaksSerpentine\(was, now\)\) \{[\s\S]*sayRefused\([\s\S]*return;\s*\}/);
 });

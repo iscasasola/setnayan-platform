@@ -15,6 +15,8 @@
  *   4 · HOME COUNT = LIST COUNT — Home's To do tile, the board and the list's own filter come from one rule, and the
  *       count-only read (`only: 'todo'`) gives exactly what the full list gives.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
+import { planningTodoHref } from './checklist-anchor';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -267,9 +269,9 @@ test('1 · the plan’s tasks are read in ONE place, and only the one list calls
 });
 
 test('1 · the old Checklist address forwards to Planning Stage’s To do filter and reads nothing', () => {
-  const page = src('app/dashboard/[eventId]/checklist/page.tsx');
-  assert.match(page, /redirect\(planningTodoHref\(eventId\)\)/);
-  assert.ok(!/supabase|from\(/.test(page));
+  // 6 Dec 2026 (B4): the stub page became a row of the middleware list — it reads nothing, by construction, and must
+  // land exactly where planningTodoHref says.
+  assert.equal(legacyRedirectTarget('/dashboard/E1/checklist'), planningTodoHref('E1'));
   const anchor = src('lib/checklist-anchor.ts');
   assert.match(anchor, /schedule\?view=preparation&filter=todo/);
 });

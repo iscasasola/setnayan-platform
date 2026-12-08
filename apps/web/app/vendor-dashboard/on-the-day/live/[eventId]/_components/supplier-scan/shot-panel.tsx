@@ -121,10 +121,10 @@ export function ShotPanel({
               {roaming ? 'Scan the guests in frame, then take the photo' : 'Scan everyone in the photo'} — they share this number.
             </p>
           )}
-          <ActionButton tone="brand" main icon={Check} label={guests > 0 ? 'Done' : 'Cancel this shot'} disabled={pending} onClick={done} />
+          <ActionButton tone="brand" main icon={Check} label={guests > 0 ? 'Done' : 'Cancel this shot'} disabled={pending} onClick={done} data-needs-internet="" />
         </>
       ) : (
-        <ActionButton tone="brand" main icon={Camera} label="New shot" disabled={pending} onClick={newShot} />
+        <ActionButton tone="brand" main icon={Camera} label="New shot" disabled={pending} onClick={newShot} data-needs-internet="" />
       )}
       {line ? (
         <p role="status" className="text-sm text-ink">

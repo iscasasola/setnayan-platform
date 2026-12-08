@@ -2,6 +2,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitAdminNotice } from '@/lib/notification-emit';
 import type { NotificationType } from '@/lib/notifications';
+import { routes } from '@/lib/routes';
 
 /**
  * 🔔 TELL EVERY SETNAYAN ADMIN THAT A MESSAGE LANDED IN /admin/help — the loop `submitHelpMessage` (app/help/actions.ts)
@@ -31,7 +32,7 @@ export async function notifyAdminsOfHelpMessage(args: {
         type: args.type,
         title: args.title,
         body: args.body,
-        relatedUrl: `/admin/help#message-${args.messageId}`,
+        relatedUrl: `${routes.admin.help()}#message-${args.messageId}`,
       });
     }
   } catch {

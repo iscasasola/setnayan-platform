@@ -9,6 +9,7 @@ import {
   type LapseCandidate,
 } from '@/lib/papers-lapse';
 import { planHoldAtLapse } from '@/lib/papers-renewal';
+import { routes } from '@/lib/routes';
 
 /**
  * Stamp every shop whose renewal day passed with no renewed papers — the
@@ -77,7 +78,7 @@ export async function stampLapsedPapers(_admin: SupabaseClient, now: Date = new 
           type: 'vendor_status_change',
           title: PAPERS_LAPSED_NOTICE.title,
           body: PAPERS_LAPSED_NOTICE.body,
-          relatedUrl: '/vendor-dashboard/profile#docs',
+          relatedUrl: `${routes.vendorDashboard.profile()}#docs`,
         }).catch(() => undefined);
       }
     }

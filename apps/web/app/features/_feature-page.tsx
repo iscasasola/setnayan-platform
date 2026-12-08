@@ -14,7 +14,7 @@ import {
 } from '@/lib/feature-pages';
 import { featurePriceLabel, resolveFeaturePrice } from '@/lib/feature-pages/price';
 import { featureJsonLd } from '@/lib/feature-pages/seo';
-import { readFeatureCatalogue } from './_feature-price';
+import { readFeatureCatalogue } from '@/lib/v2-catalog';
 import { featureIcon } from './_icons';
 
 /**

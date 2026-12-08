@@ -70,7 +70,7 @@ import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { PillSelector } from '@/app/_components/pill-selector';
-import { TypedRow } from '@/app/_components/form-row';
+import { CityPin } from './city-pin';
 import { COORDINATOR_TRADE_SERVICES, firstCoordinationPick } from '@/lib/coordinator-trade';
 // 🔵 The supplier blue look (owner 19 Nov: the onboarding wears it) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
@@ -247,8 +247,13 @@ export function OpenShopWizard({
   const [pickedLabel, setPickedLabel] = useState<string | null>(null);
   // "Change" was pressed — the picker opens with the cursor in its search.
   const [changing, setChanging] = useState(false);
-  // 🏙 The city (owner 2026-12-01: the pin comes after opening — the door asks the city only).
-  const [city, setCity] = useState(defaults.locationCity);
+  // 📍 Where are you located? (owner 8 Dec 2026, "Where are you located instead of based" — the 10 Aug CityPin flow,
+  // worldwide). CityPin reports the pin, the yes, and the city that will post; the step gate reads them.
+  const [located, setLocated] = useState({ hasPin: false, confirmed: false, city: '' });
+  const city = located.city;
+  /** The words in the "Where are you located?" box — parked with the draft; a restored draft remounts CityPin with them. */
+  const [placeWords, setPlaceWords] = useState(defaults.locationCity);
+  const [restoredPlace, setRestoredPlace] = useState<string | null>(null);
   // 🧑‍💼 Your role in the shop — Owner first and picked; Other opens a short box (`shopRoleOf` reads a saved title back).
   const savedRole = shopRoleOf(defaults.contactPosition);
   const [role, setRole] = useState<ShopRole>(savedRole.role);
@@ -367,8 +372,8 @@ export function OpenShopWizard({
       // Same shared flag the server action gates on — the two can't drift.
       if (OPEN_SHOP_LOGO_REQUIRED && !logoUrl.trim()) return OPEN_SHOP_ERRORS.logo;
       if (!service) return OPEN_SHOP_ERRORS.service;
-      // 🏙 The city — the pin is asked after opening (owner 2026-12-01). The server runs the same rule.
-      const where = openShopLocationError({ hasPin: false, confirmed: false, city });
+      // 📍 The place — a pin needs its yes, and a city must post (owner 8 Dec 2026). The server runs the same rule.
+      const where = openShopLocationError({ hasPin: located.hasPin, confirmed: located.confirmed, city });
       if (where) return where;
       if (!readBox('contact_phone').trim()) return OPEN_SHOP_ERRORS.contactPhone;
       if (!isPhPhone(readBox('contact_phone'))) return OPEN_SHOP_PHONE_BOX_ERROR;
@@ -398,7 +403,7 @@ export function OpenShopWizard({
     if (!field || field === 'submit' || field === 'way' || field === 'events' || field === 'extras') return;
     window.requestAnimationFrame(() => {
       const id =
-        field === 'location' ? 'open-shop-location_city' : field === 'venue_size' ? 'open-shop-venue_size' : `open-shop-${field}`;
+        field === 'location' ? 'open-shop-hq_address' : field === 'venue_size' ? 'open-shop-venue_size' : `open-shop-${field}`;
       document.getElementById(id)?.focus({ preventScroll: false });
     });
   };
@@ -502,6 +507,7 @@ export function OpenShopWizard({
           serviceLabel: pickedLabel,
           events: postedEvents,
           city,
+          address: placeWords,
           position: shopRoleTitle(role, roleOther),
           phone: readBox('contact_phone'),
           email: readBox('contact_email'),
@@ -566,7 +572,8 @@ export function OpenShopWizard({
       setService(d.service);
       setPickedLabel(d.serviceLabel);
     }
-    if (d.city) setCity(d.city);
+    // The words come back in the box and are looked up again — the person says yes to the place once more.
+    if (d.address || d.city) setRestoredPlace(d.address || d.city || null);
     if (d.phone) setPhoneDigits(phoneDigitsFromTyped(d.phone));
     write('contact_email', d.email);
     if (d.email) setTakenEmail(d.email);
@@ -1033,26 +1040,26 @@ export function OpenShopWizard({
                 {fieldError('extras')}
               </div>
 
-              {/* 🏙 Where are you based? — the CITY only. The exact address and its pin come after opening. The house
-                  one-line field (`TypedRow boxed`); the city it keeps is posted by the hidden box beside it. */}
+              {/* 📍 Where are you located? (owner 8 Dec 2026: "this must identify cities around the world. states, region.
+                  or exact pin of their address" · "we already have this designed before. on how Where are you located
+                  instead of based"). The shipped CityPin flow, `located`: one line until a place is found, then the map
+                  and "Are you located in …?" / "Is this your address?" → "Yes, that's right". */}
               <div className="max-w-[620px] space-y-1" data-open-shop-city="">
-                <TypedRow
-                  boxed
-                  name="Where are you based?"
-                  value={city}
-                  placeholder="City or town"
-                  empty="City or town"
-                  maxLength={64}
-                  autoComplete="address-level2"
-                  autoCapitalize="words"
-                  onType={(v) => {
-                    setCity(v);
-                    if (errorField === 'location') setBanner(null);
+                {label('Where are you located?', 'open-shop-hq_address')}
+                <CityPin
+                  key={restoredPlace ?? 'typed'}
+                  located
+                  defaultCity=""
+                  defaultAddress={restoredPlace ?? defaults.locationCity}
+                  active={step === 1}
+                  error={errorFor('location')}
+                  sideSlot={null}
+                  onLocationChange={(next) => {
+                    setLocated(next);
+                    if (next.city && errorField === 'location') setBanner(null);
                   }}
-                  onKeep={setCity}
+                  onAddressChange={setPlaceWords}
                 />
-                <input type="hidden" id="open-shop-location_city" name="location_city" value={city} />
-                {fieldError('location')}
               </div>
 
               {/* ☎ Mobile number — fixed +63; posts E.164 as `contact_phone`. Its refusal is drawn under it, by the box. */}

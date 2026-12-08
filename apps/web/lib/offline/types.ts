@@ -33,7 +33,10 @@ export type ServiceCode =
   | 'live_wall'
   // 🎫 EV3 (owner 2026-10-28, "scans … QUEUE offline and sync later; double claims surfaced, never lost"): a check-in
   // made at the door with no signal. Not a media service — the same bus, so the scanner has ONE queue, not a second.
-  | 'checkin';
+  | 'checkin'
+  // 🎟 The supplier's claim scanner (owner 2026-10-28 EV3 + 2026-11-23 "Scanner … must work offline"): a guest scanned
+  // for a supplier's item (a souvenir, a drink, a print) with no signal. The same bus — the supplier scanner's ONE queue.
+  | 'supplier_scan';
 
 /**
  * Canonical ordered list of ServiceCode values. Use this when iterating
@@ -51,6 +54,7 @@ export const SERVICE_CODES: readonly ServiceCode[] = [
   'camera_bridge',
   'live_wall',
   'checkin',
+  'supplier_scan',
 ] as const;
 
 /**
@@ -67,6 +71,7 @@ export const SERVICE_LABELS: Record<ServiceCode, string> = {
   camera_bridge: 'Camera Bridge — DSLR transit',
   live_wall: 'Memory lane — Memories cache',
   checkin: 'Check-in desk — arrivals scanned with no signal',
+  supplier_scan: 'Supplier scanner — items handed out with no signal',
 };
 
 /**

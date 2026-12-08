@@ -1,3 +1,4 @@
+import { routes } from '@/lib/routes';
 /**
  * 🤝 A BOOKED COORDINATOR IS TOLD THEIR INVITE IS WAITING (supplier gate audit 2026-11-02, row E1). The pure half of
  * `autoInviteCoordinator`'s notice (lib/coordinator-grant.ts).
@@ -59,6 +60,6 @@ export function coordinatorOpenedNotice(input: { eventId: string; eventName: str
   return {
     title: `You can now open ${event}`,
     body: 'You’re booked as their coordinator. Their dashboard is open to you — everything except Memories and paying.',
-    relatedUrl: `/dashboard/${input.eventId}`,
+    relatedUrl: routes.dashboard.detail(input.eventId),
   };
 }

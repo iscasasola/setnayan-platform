@@ -570,7 +570,8 @@ type BudgetLedgerRowLike = {
 /**
  * ✅ WHERE A LOGGED PAYMENT STANDS (`event_vendor_payments`; words from `lib/payment-history.ts`).
  *   confirmed  the supplier said it arrived — it stays
- *   waiting    a supplier on Setnayan has not answered — it counts, and the hosts may still remove it
+ *   waiting    a supplier on Setnayan has not answered — NOT Paid yet (owner 6 Dec 2026: Paid only after the confirm;
+ *              `paymentCounts` in `lib/paid-to-vendor.ts`), and the hosts may still remove it
  *   refused    the supplier said it never arrived — it does NOT count as Paid (answer 2)
  *   own        a supplier off Setnayan: nobody is asked to confirm — it counts, and may be removed
  */
@@ -594,7 +595,7 @@ export function paymentRemovable(standing: PaymentStanding): boolean {
 /** The words under a payment, as the couple reads them. */
 export function standingWords(standing: PaymentStanding, supplier: string): string | null {
   if (standing === 'confirmed') return `Confirmed by ${supplier}`;
-  if (standing === 'waiting') return `Waiting for ${supplier} to confirm`;
+  if (standing === 'waiting') return `Logged · waiting for ${supplier} to confirm`;
   if (standing === 'refused') return `${supplier} says it hasn’t arrived`;
   return null;
 }

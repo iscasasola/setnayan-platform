@@ -33,6 +33,7 @@ import { entourageSheet } from '@/lib/supplier-march';
 import { EventDayBody } from './_components/event-day-body';
 import { HubToolPanels, hubToolModules } from './_components/hub-tools/hub-tool-panels';
 import { EventHubAnnounce, EventHubScanner } from './_components/event-hub-views';
+import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
 import { eventHubViewOf } from '@/lib/event-hub-views';
 import { readEventScanServices } from '@/lib/supplier-scan.server';
 import { hubDayWords, hubHref } from '@/lib/hub-events';
@@ -138,7 +139,7 @@ export default async function VendorOnTheDayLivePage({
       // Resolve the granting vendor + booking via the admin client (the grant is
       // the authorization). One grantee → one vendor per event in practice.
       const admin = createAdminClient();
-      const { data: grantRow } = await admin
+      const { data: grantRow, error: grantRowError } = await admin
         .from('vendor_event_access_grants')
         .select('vendor_profile_id')
         .eq('event_id', eventId)
@@ -146,13 +147,22 @@ export default async function VendorOnTheDayLivePage({
         .is('revoked_at', null)
         .limit(1)
         .maybeSingle();
+      // A refused read of the grant (or of the granting shop) is not "you have no shop": said, with Try again.
+      if (grantRowError) {
+        logQueryError('vendorDayConsole.grantRow', grantRowError, { eventId }, 'graceful_degrade');
+        return <DayReadFailed eventId={eventId} />;
+      }
       const vpid = (grantRow as { vendor_profile_id: string } | null)?.vendor_profile_id ?? null;
       if (vpid) {
-        const { data: vp } = await admin
+        const { data: vp, error: vpError } = await admin
           .from('vendor_profiles')
           .select('vendor_profile_id, business_name, business_slug, services')
           .eq('vendor_profile_id', vpid)
           .maybeSingle();
+        if (vpError) {
+          logQueryError('vendorDayConsole.grantingShop', vpError, { eventId }, 'graceful_degrade');
+          return <DayReadFailed eventId={eventId} />;
+        }
         if (vp) {
           profile = vp as { vendor_profile_id: string; services: string[] };
           profileClient = admin;
@@ -207,9 +217,15 @@ export default async function VendorOnTheDayLivePage({
   }
 
   // Brief (couple / pax / booked tiles), run-of-show, override, reviews.
-  const { data: briefData } = await supabase.rpc('get_vendor_event_brief', {
+  const { data: briefData, error: briefError } = await supabase.rpc('get_vendor_event_brief', {
     p_event_id: eventId,
   });
+  // The brief carries the couple, the headcount and the booked tiles: refused, the day's console would draw a
+  // headcount and a tile set it never read. Said, with Try again — never a quiet zero.
+  if (briefError) {
+    logQueryError('vendorDayConsole.brief', briefError, { eventId }, 'graceful_degrade');
+    return <DayReadFailed eventId={eventId} />;
+  }
   const brief = briefData as
     | {
         event: { display_name: string | null; venue_name: string | null };
@@ -243,10 +259,12 @@ export default async function VendorOnTheDayLivePage({
   // Best-effort and UNION-only: if this returns nothing (no booking, no
   // services authored, a failure), the answer is exactly the summary category —
   // the behaviour that shipped before any of this.
-  const { data: bookedSvcCats } = await supabase.rpc(
+  const { data: bookedSvcCats, error: bookedSvcCatsError } = await supabase.rpc(
     'get_vendor_booked_service_categories',
     { p_event_id: eventId },
   );
+  // Best-effort by design (above): refused, the tiles fall back to the summary category, which states no absence.
+  if (bookedSvcCatsError) logQueryError('vendorDayConsole.bookedServiceCategories', bookedSvcCatsError, { eventId }, 'graceful_degrade');
   const bookedServiceCategories = Array.isArray(bookedSvcCats)
     ? (bookedSvcCats as unknown[]).filter((c): c is string => typeof c === 'string')
     : [];
@@ -392,7 +410,11 @@ export default async function VendorOnTheDayLivePage({
       }
       otherView={
         view === 'scanner' ? (
-          <EventHubScanner eventId={eventId} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+          <>
+            {/* 📶 R15 — Ready, New shot and Done grey to "Needs internet" with no signal; scans themselves are kept. */}
+            <NeedsInternetGuard />
+            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+          </>
         ) : view === 'announce' ? (
           <EventHubAnnounce eventId={eventId} run={run} enabled={announceOn} recent={recent} />
         ) : null

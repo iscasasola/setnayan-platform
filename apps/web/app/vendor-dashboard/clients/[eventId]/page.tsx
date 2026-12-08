@@ -692,7 +692,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       </PartPage>
     );
   }
-  if (error || !data) redirect('/vendor-dashboard/clients');
+  if (error || !data) redirect(routes.vendorDashboard.customersList());
   const rawBrief = data as Brief;
   const isBooked = rawBrief.stage === 'booked';
   // 📞 Call · Viber under ⋯ (Unichat v3) — the ONE booking check, started now beside the page's other reads; the
@@ -3484,7 +3484,7 @@ function OverviewTab(props: {
             </p>
           </div>
           <Link
-            href="/vendor-dashboard/clients"
+            href={routes.vendorDashboard.customersList()}
             className="shrink-0 text-sm font-semibold text-mulberry hover:underline"
           >
             Invite →

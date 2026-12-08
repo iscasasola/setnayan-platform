@@ -59,8 +59,9 @@ test('amp scales every channel and the out-buffer is reused', () => {
 
 test('the walk dances the chibi under the SAME condition the rig figure dances, and still mounts one bounce', () => {
   const w = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
-  assert.match(w, /pose=\{waving \? 'stand' : atRest \? \(dance \? 'dance' : 'stand'\) : 'run'\}/, 'the rig condition, unchanged');
-  assert.match(w, /<ChibiBounce phaseRef=\{phaseRef\} moving=\{!atRest\} dancing=\{atRest && dance && !waving\} id=\{selfSpec\.id\}>/);
+  // 🏛 Both stand, never dance, when the walk stopped short of a closed airwall (`walledOff`, lib/venue-parts-3d.ts).
+  assert.match(w, /pose=\{waving \? 'stand' : atRest \? \(dance && !walledOff \? 'dance' : 'stand'\) : 'run'\}/, 'the rig condition, unchanged');
+  assert.match(w, /<ChibiBounce phaseRef=\{phaseRef\} moving=\{!atRest\} dancing=\{atRest && dance && !walledOff && !waving\} id=\{selfSpec\.id\}>/);
   assert.equal((w.match(/<ChibiBounce/g) ?? []).length, 1);
   assert.match(w, /const d = chibiDance\(id, state\.clock\.elapsedTime, danceAmp\.current, dance\.current\);/, 'wall-clock beat, not the gait phase');
   assert.match(w, /if \(head\) head\.rotation\.set\(d\.headNod, 0, d\.headTilt\);/, 'the head group is what bobs');

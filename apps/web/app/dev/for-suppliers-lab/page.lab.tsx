@@ -11,7 +11,8 @@
  *     `platform_retail_catalog_v2` on 23 Nov 2026 so the shot matches what production draws. Labs may carry sample data
  *     (`no-typed-price-on-a-customer-screen.test.ts` leaves `app/dev` out); the live page never reads this file.
  *
- * States: `?gifts=unread` (the gift read failed) · `?fee=unread` (the fee schedule could not be read). (No `?tools=`
+ * States: `?gifts=unread` (the gift read failed) · `?fee=unread` (the fee schedule could not be read) · `?viewer=owner` (a
+ * signed-in owner of a named shop: every button says "Go to your shop" — owner, 8 Dec 2026). (No `?tools=`
  * state any more: the special tools' start date opens nothing since owner a02673ac, so there is nothing to vary.)
  */
 import { notFound } from 'next/navigation';
@@ -46,7 +47,7 @@ const UNREAD_GIFTS: SupplierFrontGifts = { packs: null, bundles: null, credits: 
 /** A sample count of the admin's starting card templates — the lab's stand-in for `readCardTemplateCount`. */
 const LAB_CARD_TEMPLATES = 320;
 
-export default async function ForSuppliersLabPage({ searchParams }: { searchParams: Promise<{ gifts?: string; fee?: string; toolkit?: string }> }) {
+export default async function ForSuppliersLabPage({ searchParams }: { searchParams: Promise<{ gifts?: string; fee?: string; toolkit?: string; viewer?: string }> }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
   return (
@@ -59,6 +60,7 @@ export default async function ForSuppliersLabPage({ searchParams }: { searchPara
         paywallOn={false}
         // a lab's sample template count (the route reads the live one); `?toolkit=unread` draws the no-number line
         cardTemplates={q.toolkit === 'unread' ? null : LAB_CARD_TEMPLATES}
+        hasShop={q.viewer === 'owner'}
       />
     </main>
   );

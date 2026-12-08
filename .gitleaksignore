@@ -265,3 +265,17 @@ c2cb13cdb1f52cec75b6ddd52edf04c4a76da4a5:apps/web/lib/iap/a-retired-replay-is-se
 # IndexNow key (apps/web/lib/indexnow.ts) — public by design: Bing fetches it from /indexnow-key.txt to
 # prove the sender runs the site. Later commits carry an inline gitleaks:allow; this is the first commit.
 1ee3cc343b7d4efdfabf87b808760935fb6daabc:apps/web/lib/indexnow.ts:generic-api-key:15
+#
+# My shots' row field `key: r.thumb_r2_key ?? r.display_r2_key` (apps/web/lib/guest-live-gallery.ts, readOwnShots) —
+# an R2 object-key column, not a credential. Renamed to `stored` in the next commit; these pin the introducing one.
+f8db8770d2c91c724cb947c2476c8ea1f42d657b:apps/web/lib/guest-live-gallery.ts:generic-api-key:508
+f8db8770d2c91c724cb947c2476c8ea1f42d657b:apps/web/lib/guest-live-gallery.ts:generic-api-key:511
+c4b24c5c876643ea29a5936516634808bc395fe7:.gitleaksignore:generic-api-key:269
+#
+# #8872 (APNs .p8 paste shapes): the private-key rule matched across two lines of
+# lib/apns-request.test.ts in the introducing commit: a test regex for the PEM header
+# and, further down, a garbage fixture whose body is the base64 of a six-letter word.
+# No key is in the file (the test makes its own key at run time). The label is now
+# built from a variable at HEAD; the introducing commit is pinned, as the PR range is
+# scanned per commit.
+1f935693093f19e44f8622ace8939c31951e5e66:apps/web/lib/apns-request.test.ts:private-key:113

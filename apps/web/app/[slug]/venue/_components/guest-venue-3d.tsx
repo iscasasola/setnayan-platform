@@ -85,6 +85,8 @@ import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { damp, lerpAngle } from '@/lib/figure-rig';
 import { VenueFixtures } from '@/app/_components/plan3d/venue-objects';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
+import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
+import { stopShortOfAirwall, venueParts3D, walkInFrom, type VenueParts3D as VenueParts3DWorld } from '@/lib/venue-parts-3d';
 import { boothHitVolume, templateBoothObstacles } from '@/app/_components/plan3d/kit/booth-templates';
 import {
   Figure,
@@ -137,7 +139,9 @@ export type VenueScene = {
     // the entrance kind yet, so the guest walk defaults to a 'door' (see the
     // construction below). Present here so a future payload can thread them.
     entrance: { enabled: boolean; xPct: number; yPct: number; kind?: 'door' | 'tunnel'; depthM?: number };
-    dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number };
+    dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number; shape?: 'rect' | 'round'; raiseM?: number | null };
+    /** 🏛 Joined server-side (`withVenueParts`); absent on an old cached payload → the room as before. */
+    venueParts?: Lab3DFloor['venueParts'];
   };
   /** 🪑 `serpentineSides` is joined in server-side (`withSerpentineSides`); absent on an old cached payload → one side. */
   tables: VenueSceneTable[];
@@ -600,6 +604,7 @@ function GuestAvatar({
   room,
   seatObstacles,
   roamObstacles,
+  walls,
   onArrive,
   palette,
   posRef,
@@ -626,6 +631,9 @@ function GuestAvatar({
   /** Obstacle set with the guest's own table skipped, for free-roam taps (and,
    *  for a dance target, the dance-floor disc skipped too — parent-swapped). */
   roamObstacles: { c: Vec2; r: number }[];
+  /** 🏛 The room's venue parts in world metres: a walk the guest steers themselves stops short of a closed airwall
+   *  (`stopShortOfAirwall`) — its steering cannot route round a wall the hall's whole depth. */
+  walls: VenueParts3DWorld;
   /** Fired once when a walk-to-seat reaches the chair — hides the beacon. */
   /** Seat walks only: fired once when the figure reaches the approach point,
    *  with the heading it stopped on and its frozen gait phase — both feed the
@@ -685,6 +693,8 @@ function GuestAvatar({
   // is in the future (optimistic — the wave is broadcast to peers separately).
   const [waving, setWaving] = useState(false);
   const wavingRef = useRef(false);
+  // 🏛 True when the walk stopped short of a closed airwall: the guest stands there, never dances at the wall.
+  const [walledOff, setWalledOff] = useState(false);
 
   // The viewer's own figure — accent-tinted mannequin (self semantics; the
   // pre-kit avatar was the accent capsule), never a photo. Neutral stays
@@ -719,13 +729,16 @@ function GuestAvatar({
       if (p.length > 0) p[p.length - 1] = approachPoint(sp, SIT_TIMING.APPROACH_M);
       path.current = p;
     } else {
-      path.current = steerPath(start, target, roamObstacles, 0.2);
+      // 🏛 Never past a closed airwall: the walk ends on the guest's own side of it.
+      const end = stopShortOfAirwall(walls, start, target);
+      path.current = steerPath(start, end, roamObstacles, 0.2);
+      setWalledOff(end !== target);
     }
     idx.current = 0;
     arrivedRef.current = false; // a new destination → not there yet
     restedRef.current = false;
     setAtRest(false);
-  }, [target, isSeatTarget, seat, room, seatObstacles, roamObstacles, dance]);
+  }, [target, isSeatTarget, seat, room, seatObstacles, roamObstacles, walls, dance]);
 
   useFrame((_, delta) => {
     const g = ref.current;
@@ -862,13 +875,13 @@ function GuestAvatar({
       {bodyHidden ? null : (
         <>
           {avatar ? (
-            <ChibiBounce phaseRef={phaseRef} moving={!atRest} dancing={atRest && dance && !waving} id={selfSpec.id}>
+            <ChibiBounce phaseRef={phaseRef} moving={!atRest} dancing={atRest && dance && !walledOff && !waving} id={selfSpec.id}>
               <ChibiFigure id={selfSpec.id} config={avatar} castShadow />
             </ChibiBounce>
           ) : (
             <Figure
               spec={selfSpec}
-              pose={waving ? 'stand' : atRest ? (dance ? 'dance' : 'stand') : 'run'}
+              pose={waving ? 'stand' : atRest ? (dance && !walledOff ? 'dance' : 'stand') : 'run'}
               idleClip={waving ? 'wave' : undefined}
               phase={phaseRef}
               quality="high"
@@ -986,6 +999,7 @@ export default function GuestVenue3D({
       },
       dance: scene.floor.dance,
       published: true,
+      venueParts: scene.floor.venueParts ?? null,
     }),
     [scene],
   );
@@ -1322,10 +1336,17 @@ export default function GuestVenue3D({
     setSit(null);
   }, [target]);
   const isSeatTarget = target === seatTarget;
+  // 🏛 The door the guest walks in through: the room's entrance — or, with a closed airwall between it and their seat,
+  // a door on their own side of the wall (`walkInFrom`), so the walk never goes through a wall the room draws.
+  const parts3D = useMemo(() => venueParts3D(floor.venueParts, room), [floor.venueParts, room]);
+  const walkDoor = useMemo(
+    () => (seatTarget ? walkInFrom(parts3D, entrance, seatTarget) : entrance),
+    [seatTarget, parts3D, entrance],
+  );
   // 🎥 On "Your seat" the view follows the guest from the door (`ChaseCam`). Facing their seat from the start.
   const chase = useMemo(
-    () => (embedded && !reduced && seatTarget ? { dir: chaseDirFrom(entrance, seatTarget) } : null),
-    [embedded, reduced, seatTarget, entrance],
+    () => (embedded && !reduced && seatTarget ? { dir: chaseDirFrom(walkDoor, seatTarget) } : null),
+    [embedded, reduced, seatTarget, walkDoor],
   );
 
   // The booth whose vendor card is open (tap a booth → card). Null = closed.
@@ -1441,8 +1462,15 @@ export default function GuestVenue3D({
             side walls + a lintel running INWARD from the wall by the couple's
             depth (clamped by coldSparkFrame so it never crosses the far wall),
             open inward. Gated on entrance.enabled — a disabled entrance draws
-            nothing (unlike the lab, which always sits at an enabled entrance). */}
-        {floor.entrance.enabled &&
+            nothing (unlike the lab, which always sits at an enabled entrance).
+            🏛 A floor with saved venue parts draws every door and tunnel from
+            them INSTEAD (drawing 5 Dec 2026: the tunnel "replaces the Entrance's
+            Walk-through"), as the lab does — never both, or the guest walks
+            through two tunnels at one door. The entrance is their first Main
+            door, so the walk still starts there. */}
+        {floor.venueParts ? (
+          <VenueParts3D floor={floor} room={room} palette={palette} />
+        ) : floor.entrance.enabled &&
           (floor.entrance.kind === 'tunnel'
             ? (() => {
                 const frame = coldSparkFrame(entrance, room);
@@ -1488,7 +1516,7 @@ export default function GuestVenue3D({
             an invisible rectangle. Palette-only here (the anonymised public
             payload carries no monogram source); raycast is off inside the
             component so tap-to-roam passes through to the floor beneath. */}
-        <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} />
+        <DanceFloorMural floor={floor} room={room} rolePalette={scene.rolePalette ?? null} platformColor={palette.stage ?? palette.wall} />
         </Rise>
 
         <Rise layer={1}>
@@ -1638,7 +1666,7 @@ export default function GuestVenue3D({
           <GuestAvatar
             key={walkFrom}
             holdRef={embedded ? glidingRef : undefined}
-            entrance={entrance}
+            entrance={walkDoor}
             target={target}
             seat={youSeat}
             isSeatTarget={isSeatTarget}
@@ -1648,6 +1676,7 @@ export default function GuestVenue3D({
             // A dance target steers with the dance-floor disc dropped so the
             // walk can reach the floor; every other roam tap keeps it (rounds it).
             roamObstacles={danceTarget ? danceObstacles : roamObstacles}
+            walls={parts3D}
             onArrive={(arriveHeading, arrivePhase) => {
               setSeatReached(true);
               // Hand the body to the sit clip. The walker STAYS MOUNTED (just
@@ -1729,15 +1758,15 @@ export default function GuestVenue3D({
             reduced={reduced}
             glidingRef={glidingRef}
             rest={() =>
-              chase ? chaseEye(entrance, chase.dir, room, entrance) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
+              chase ? chaseEye(walkDoor, chase.dir, room, walkDoor) : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6)
             }
-            restTarget={chase ? () => chaseAim(entrance, chase.dir) : undefined}
+            restTarget={chase ? () => chaseAim(walkDoor, chase.dir) : undefined}
             layerAttr="data-your-seat-3d"
             roomBox="[data-your-seat-room]"
           />
         ) : null}
         {chase ? (
-          <ChaseCam key={walkFrom} posRef={walkerPosRef} door={entrance} firstDir={chase.dir} room={room} glidingRef={glidingRef} />
+          <ChaseCam key={walkFrom} posRef={walkerPosRef} door={walkDoor} firstDir={chase.dir} room={room} glidingRef={glidingRef} />
         ) : null}
         <OrbitControls
           makeDefault

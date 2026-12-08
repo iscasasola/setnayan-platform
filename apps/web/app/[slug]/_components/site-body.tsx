@@ -41,7 +41,7 @@ import { DayQuickRow } from './day-quick-row';
 import { DayMessageDoor, MenuDoor, SongDoor } from './day-doors';
 import type { DayMessageTo } from '@/lib/guest-day-message-rule';
 import { DayMenu } from './day-menu';
-import { DAY_SCENES_OFF_LIVE, dayMomentOf, dayNowNext, liveOrder, menuCourseNow, type LiveSection } from '@/lib/day-moment';
+import { DAY_SCENES_OFF_LIVE, dayMomentOf, dayNowNext, liveOrder, menuCourseNow, PROGRAM_UNREADABLE_LINE, type LiveSection } from '@/lib/day-moment';
 import { withoutBackstage } from '@/lib/chapter-section';
 import { DEFAULT_NAME_STYLE } from '@/lib/name-style';
 import { resolveMonogram, type MonogramConfig } from '@/lib/monogram';
@@ -279,6 +279,8 @@ import { hostPitchShows } from '@/lib/guest-one-path';
 import { roleWordOfGuest, type EntourageGroup } from '@/lib/entourage';
 import { marchPlaceOf } from '@/lib/march-place';
 import { LIVE_WALL_UNREADABLE_LINE } from '@/lib/live-wall-read-state';
+import { WATCH_LIVE_UNREADABLE_LINE } from '@/lib/watch-live-links';
+import { SeatReloadButton } from './seat-reload-button';
 import type { HubPartId } from '@/lib/hub-parts';
 import { STORY_LATER_WORDS } from '../_lib/story-later';
 
@@ -486,6 +488,8 @@ type SiteBodyProps = {
   // visitors). Hoisted to the page level 2026-05-23 so both identity tiers
   // can render the Schedule widget.
   scheduleBlocks: ScheduleBlockRow[];
+  /** 📋 TRUE when the program's read FAILED (#8907 review 1): say so where the program stands, never an empty day. */
+  scheduleUnreadable?: boolean;
   /**
    * ✉ GUESTS AND RSVP BY CHAPTER (owner 2026-11-01, plan §3 · §11c, Step 5). The invitation's chapters (`null` = the
    * read failed or none were read — the page then draws the reply and Details › Schedule as before), this guest's own
@@ -506,6 +510,8 @@ type SiteBodyProps = {
   liveWallUnreadable?: boolean;
   /** Panood Watch-Live — non-null only during the live window when a watch URL is staged (single-cam Panood live is free for every host). */
   watchLive?: WatchLiveData | null;
+  /** 📺 TRUE when the stream's read FAILED — said where the player would stand, never drawn as "no broadcast". */
+  watchLiveUnreadable?: boolean;
   /** Has the couple staged a broadcast worth ANNOUNCING before the day? The
    *  player above is live-window-only; this is the one fact the "we'll be
    *  streaming" notice needs, and the loader reads it in every phase that
@@ -690,6 +696,7 @@ export async function SiteBody({
   ourPhotoUrls,
   widgets: widgetsIn,
   scheduleBlocks,
+  scheduleUnreadable = false,
   invitationChapters = null,
   chapterReplies = null,
   removedChapterLabels,
@@ -697,6 +704,7 @@ export async function SiteBody({
   liveWall,
   liveWallUnreadable = false,
   watchLive,
+  watchLiveUnreadable = false,
   broadcastPlanned = false,
   doorwayFacts = null,
   giftPageReader = null,
@@ -982,6 +990,15 @@ export async function SiteBody({
   // look (a page with none is byte-identical to before); the Maker's canvas has every mark, so a look picked there
   // has something to land on. `hidden`: out of layout and out of the `space-y` rhythm, like the marker above.
   const blockLooks = readBlockLooks((event as { style_preferences?: unknown }).style_preferences);
+  /** 📺 THE STREAM COULD NOT BE READ (#8907 review 1) — said where the player stands, on the day only, with a Reload
+   *  that re-runs the page's reads and keeps the viewer where they are. Never drawn as "no broadcast". */
+  const streamUnreadableNote =
+    watchLiveUnreadable && !watchLive && dayOfPhase === 'live' ? (
+      <p data-stream-unreadable="" className="flex flex-wrap items-center justify-center gap-x-2 rounded-2xl bg-ink/5 px-4 py-3 text-center text-sn-lg text-ink/70">
+        <span>{WATCH_LIVE_UNREADABLE_LINE}</span>
+        <SeatReloadButton />
+      </p>
+    ) : null;
   const blockMark = (block: BlockLookBlock) => (isEditorCanvas || blockLooks[block] ? <span hidden {...{ [BLOCK_MARK_ATTR]: block }} /> : null);
   const blockCss = blockLooksCss(blockLooks);
   /** E-Gifts is drawn by the welcome block, which takes its marker as a prop: the gifts' own mark rides there. */
@@ -2485,11 +2502,15 @@ export async function SiteBody({
                 <>
                 {plan.liveMediaVisible && watchLive ? (
                   <>
+                  {/* 📺 The "Watch live" card's door lands HERE for a viewer with no ticket (#8907 review 1) — the
+                      guest tree's group carries the same id; only one tree renders per request. */}
                   {blockMark('live_hub')}
-                  <section className="mt-10">
+                  <section id={SITE_WATCH_LIVE_ANCHOR} className="mt-10 scroll-mt-24">
                     <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} />
                   </section>
                   </>
+                ) : plan.liveMediaVisible && streamUnreadableNote ? (
+                  <section id={SITE_WATCH_LIVE_ANCHOR} className="mt-10 scroll-mt-24">{streamUnreadableNote}</section>
                 ) : null}
                 </>
               );
@@ -3275,7 +3296,11 @@ export async function SiteBody({
        no names, while a stranger with the same link got the cover. Now the same cover on both bodies; never on the
        editorial (the after-the-day cover leads that page), and never in the Maker's canvas, where the Save the Date is
        laid out as its own slides (film → names → …) and stays as it was. `the-guests-save-the-date-opens-on-the-cover.test.ts`. */
-    const guestCoverDrawn = (plan.body === 'normal' || (plan.body === 'save_the_date' && !isMakerCanvas)) && plan.heroShouldRender;
+    /* 📅 …AND NOT ON THE DAY TEMPLATE (#8907 review 1, 8 Dec 2026; drawing PR #8894 C2): on The Day Live opens on the
+       ticket — the names ride on the ticket's top line ("Maria & Jose · Today"), so a cover above it was a screen of
+       what the guest already knows between them and their table. */
+    const guestCoverDrawn = !dayTemplate && (plan.body === 'normal' || (plan.body === 'save_the_date' && !isMakerCanvas)) && plan.heroShouldRender;
+    const guestSpotlight = dayTemplate ? null : plan.spotlight;
     /** The event stage, said on the cover (drawing: a quiet "Save the date" pill) — the Save the Date only: the
      *  Invitation's cover carries the RSVP button, and the day has its own banner. */
     const guestStageBadge =
@@ -3285,6 +3310,35 @@ export async function SiteBody({
         </p>
       ) : null;
     const { group } = tabs;
+    /** 📺 LIVE'S STREAM — the player (or the Theatre / Wall-first arrangement of player and wall), landing of the
+     *  "Watch live" card. Built once, drawn in ONE place: in Live's order, or — for a guest with no ticket on the day
+     *  (owner 8 Dec, question 4; #8907 review 1) — above the first screen, since they have no ticket to open on. */
+    const streamLeads = dayTemplate && !dayTicketHolder && liveOrder({ moment: dayMoment, ticketHolder: false }).includes('watch');
+    const liveWatchSection = group('live', liveHubArranged && (watchLive || (isLive && liveWall)) ? (
+                <>
+                {blockMark('live_hub')}
+                <LiveHubArrangement
+                  sceneStyle={liveHubStyle}
+                  player={watchLive ? <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} /> : null}
+                  wall={
+                    isLive && liveWall ? (
+                      <LiveWallBlock
+                        slug={event.slug}
+                        initialTiles={liveWall.tiles}
+                        initialCount={liveWall.count}
+                        initialCaption={liveWall.caption}
+                        timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
+                      />
+                    ) : null
+                  }
+                />
+                </>
+              ) : watchLive ? (
+                <>
+                {blockMark('live_hub')}
+                <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} />
+                </>
+              ) : streamUnreadableNote, { chapters: true, className: 'space-y-12 scroll-mt-24', id: SITE_WATCH_LIVE_ANCHOR });
     /** 🖼 The guest's gallery block — Photos of you, Your shots, the supplier notice — as ONE mount, drawn in one of
      *  two places (on the day: where it always stood; before the day: after the stage's scenes). A function, so it is
      *  built where it is drawn, in the page's order. */
@@ -3566,6 +3620,7 @@ export async function SiteBody({
         {/* 🧍 THE PAGE'S OWN HOLD — as on the stranger's tree above: the whole article stands still during a hand-over. */}
         <HubPageHold holds={pageHolds}>
         <article data-pahina-chapters className="space-y-12">
+          {streamLeads ? liveWatchSection : null}
           {/* 📱 THE FIRST TAB'S TOP — the Invitation's Welcome, The Day's Live
               (`group`: a no-op on a page that is one scroll). */}
           {group(leadTab, <>
@@ -3726,7 +3781,15 @@ export async function SiteBody({
                 seatUnreadable={Boolean(guestHubData.seatUnreadable)}
                 venue={dayVenues[0] ?? null}
                 eGiftsHref={doorways.pabuya}
+                eGiftsUnreadable={Boolean(doorwayFacts?.egiftsUnreadable && doorwayFacts.pabuyaViewerAllowed && doorwayFacts.pabuyaRouteEnabled)}
               />
+              {scheduleUnreadable ? (
+                /* 📋 The program could not be read (#8907 review 1): said where Now · Next stands, with a Reload. */
+                <p data-program-unreadable="" className="flex flex-wrap items-center justify-center gap-x-2 rounded-2xl bg-ink/5 px-4 py-3 text-center text-sn-lg text-ink/70">
+                  <span>{PROGRAM_UNREADABLE_LINE}</span>
+                  <SeatReloadButton />
+                </p>
+              ) : null}
               <DayNowNext
                 blocks={scheduleBlocks}
                 eventTz={dayEventTz}
@@ -3808,10 +3871,12 @@ export async function SiteBody({
           ) : null}
           </>, { chapters: true, className: 'space-y-12' })}
           {/* 📱 The "Happening now" card is Live's on the day (prototype: Live · Happening now). */}
+          {/* 📅 Not on the day template (#8907 review 1): there Live's stream is its own section (`liveOrder`'s
+              'watch'), so a "Happening now · Watch live" card under Now · Next was the same door twice. */}
           {group(readerAt('f:spotlight', 'home'), <>
-          {plan.spotlight ? blockMark('spotlight') : null}
-          {plan.spotlight ? makerMark('f:spotlight') : null}
-          {plan.spotlight ? <SpotlightCard spotlight={plan.spotlight} occasion={clientWords.occasion} replyHref={replyDoor} /> : null}
+          {guestSpotlight ? blockMark('spotlight') : null}
+          {guestSpotlight ? makerMark('f:spotlight') : null}
+          {guestSpotlight ? <SpotlightCard spotlight={guestSpotlight} occasion={clientWords.occasion} replyHref={replyDoor} /> : null}
           {/* 🎫 NO "HI AGAIN · YOUR INVITATION SUMMARY" CARD (owner 2026-09-30).
               Its reply, seat, meal and "coming up" were a second statement of
               what the top control, the Digital ticket on Me and the Your details
@@ -3875,34 +3940,7 @@ export async function SiteBody({
                   directions: <>
               {directionsOnTop ? group('live', <DayDirections venues={dayVenues} button={!dayTemplate} />, { chapters: true, className: 'space-y-12' }) : null}
               </>,
-                  watch: <>
-              {group('live', liveHubArranged && (watchLive || (isLive && liveWall)) ? (
-                <>
-                {blockMark('live_hub')}
-                <LiveHubArrangement
-                  sceneStyle={liveHubStyle}
-                  player={watchLive ? <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} /> : null}
-                  wall={
-                    isLive && liveWall ? (
-                      <LiveWallBlock
-                        slug={event.slug}
-                        initialTiles={liveWall.tiles}
-                        initialCount={liveWall.count}
-                        initialCaption={liveWall.caption}
-                        timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
-                      />
-                    ) : null
-                  }
-                />
-                </>
-              ) : watchLive ? (
-                <>
-                {blockMark('live_hub')}
-                <WatchLiveBlock watchLive={watchLive} slug={event.slug ?? ''} occasion={clientWords.occasion} />
-                </>
-              ) : null, { chapters: true, className: 'space-y-12 scroll-mt-24', id: SITE_WATCH_LIVE_ANCHOR })}
-
-              </>,
+                  watch: streamLeads ? null : liveWatchSection,
                   program: <>
               {/* Pahina §7 · functional-color exile STARTS HERE: the day-of
                   promotion used to wrap the whole widget in an app-green box.

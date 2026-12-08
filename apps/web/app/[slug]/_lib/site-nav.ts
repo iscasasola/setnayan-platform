@@ -658,7 +658,10 @@ export type DoorwayFacts = Pick<
   | 'enabledEgiftCount'
   | 'pabuyaViewerAllowed'
   | 'openWishCount'
->;
+> & {
+  /** 🎁 The ways to give could not be read (#8907 review 1): the day row says so instead of dropping the tile. */
+  egiftsUnreadable?: boolean;
+};
 
 export type GuestDoorways = {
   /** `/[slug]/venue`, with the personal token when we have one. */

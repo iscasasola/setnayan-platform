@@ -8,7 +8,6 @@
 //
 // The benefit is PER-REQUEST dedup + orchestrator shrinkage, NOT cross-route
 // sharing — do NOT import these loaders from other routes (`cache()` scopes to
-import { readGuestShareChoice } from '@/lib/papic-share-choice';
 import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
 import { venueSceneUrl } from '@/lib/your-seat-room';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
@@ -74,12 +73,10 @@ import { compositeOver } from '@/lib/hub-legibility';
 import { hubButtonPage, resolveHubButtons, type HubButtonsLook } from '@/lib/hub-buttons';
 import { siteFontLook } from '@/lib/site-role-look';
 import { pageWordBase, pinPlateInk, pinWordInks, proSiteVarsFor } from './pro-site-vars';
-import { hubOwnershipFor, hubPartActiveFor, proPlanActiveFor, resolveHubTheme, websiteProActiveFor } from './hub-look';
+import { hubOwnershipFor, proPlanActiveFor, resolveHubTheme, websiteProActiveFor } from './hub-look';
 import { HUB_PART_IDS, type HubPartId } from '@/lib/hub-parts';
-import { eventPapicGuestActive, fetchGuestQuota } from '@/lib/papic-guest';
+import { eventPapicGuestActive } from '@/lib/papic-guest';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
-import { asPapicStyle, type PapicStyle } from '@/lib/papic-photo-styles';
-import { resolveFaceMode, type PapicFaceMode } from '@/lib/papic-face-mode';
 import { resolveFaceTagging } from '@/lib/face-tagging-gate';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
@@ -87,7 +84,7 @@ import { dayOfFaceCatchShows, type FaceTaggingWish } from '@/lib/face-tagging-wi
 import { resolveGuestCamera } from '@/lib/papic-limited';
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
-import { fetchEgiftMethods, isPabuyaPublicRouteEnabled } from '@/lib/egift';
+import { fetchEgiftMethodsRead, isPabuyaPublicRouteEnabled } from '@/lib/egift';
 import { readOpenWishCount } from '@/lib/wish-list.server';
 import { DEFAULT_STUDIO_ANIM, heroMarkSvg } from '@/lib/hero-monogram-data';
 import { sanitizeStudioConfig, markAnimationSwitchedOff } from '@/lib/monogram-studio-shared';
@@ -96,7 +93,7 @@ import {
   resolveMonogramMotion,
   type MonogramMotionKey,
 } from '@/lib/monogram-motion';
-import { fetchPublicScheduleBlocks } from '@/lib/schedule';
+import { fetchPublicScheduleBlocks, type ScheduleBlockRow } from '@/lib/schedule';
 import { isCoordinatorPrepReleaseEnabled } from '@/lib/coordinator-prep-release';
 import { isGuestNowTriggerEnabled } from '@/lib/guest-now-trigger';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -146,8 +143,6 @@ import type {
   LiveWallData,
   WatchLiveData,
 } from './types';
-import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
-import { photoMarkOfEvent } from '@/lib/papic-photo-mark-of-event';
 import { readInvitationChapters } from '@/lib/invitation-chapters.server';
 
 /** The service-role Supabase client the orchestrator creates once per request
@@ -978,8 +973,19 @@ export const loadMedia = cache(
 );
 
 /** The public schedule — asked once the one platform switch its filter turns on has answered. */
-async function readPublicSchedule(admin: AdminClient, eventId: string) {
-  return fetchPublicScheduleBlocks(admin, eventId, await isCoordinatorPrepReleaseEnabled());
+async function readPublicSchedule(
+  admin: AdminClient,
+  eventId: string,
+): Promise<{ scheduleBlocks: ScheduleBlockRow[]; scheduleUnreadable: boolean }> {
+  /* 📋 A FAILED PROGRAM READ IS NOT A BROKEN PAGE (#8907 review 1): it threw through the loader and took the whole
+     Event Hub down with it. Now the page draws, with no program, and says "Couldn't load the program" where the
+     program stands (`scheduleUnreadable`) — never an empty day that reads as "nothing planned". */
+  try {
+    return { scheduleBlocks: await fetchPublicScheduleBlocks(admin, eventId, await isCoordinatorPrepReleaseEnabled()), scheduleUnreadable: false };
+  } catch (err) {
+    console.error('[supabase-error] app/[slug]/_lib/loaders.ts · readPublicSchedule', err);
+    return { scheduleBlocks: [], scheduleUnreadable: true };
+  }
 }
 
 /** The reply card's backdrop as stored — read only when the row in hand does not already carry it. */
@@ -994,11 +1000,17 @@ async function readStoredBackdrop(admin: AdminClient, eventId: string) {
  * The watch links, and — when Live Studio is on — the cameras a guest may roam.
  * `loadLiveLayer`'s own block, lifted out whole so it can LEAVE beside the
  * loader's other reads (it needs none of their answers). Nothing inside it
- * changed: the same reads in the same order, and any failure is still
- * "no broadcast" — never an error on the page.
+ * changed: the same reads in the same order, and a failure is never an error
+ * on the page — it comes back as `watchLiveUnreadable` (#8907 review 1).
  */
-async function readWatchLive(admin: AdminClient, event: EventShellRow): Promise<WatchLiveData | null> {
+async function readWatchLive(
+  admin: AdminClient,
+  event: EventShellRow,
+): Promise<{ watchLive: WatchLiveData | null; watchLiveUnreadable: boolean }> {
   let watchLive: WatchLiveData | null = null;
+  /* 📺 A FAILED READ IS NOT "NO BROADCAST" (#8907 review 1): the page still never errors, but it says the stream could
+     not be loaded where the player would stand — the live wall's own rule (`liveWallUnreadable`). */
+  let watchLiveUnreadable = false;
   // ⭐ THE PLAYER FOLLOWS THE BROADCAST, NOT THE CALENDAR (owner-ruled
   // 2026-09-02). `dayOfPhase` is pure calendar arithmetic — event date,
   // timezone, now — and knows nothing about whether a broadcast is actually
@@ -1022,7 +1034,11 @@ async function readWatchLive(admin: AdminClient, event: EventShellRow): Promise<
   // original live-window rule — it is on-the-day chrome about BEING AT the
   // event, not about being on air.
   try {
-    const watchUrls = await readEventWatchUrls(admin, event.event_id);
+    const watchUrls = await readEventWatchUrls(admin, event.event_id, {
+      onUnreadable: () => {
+        watchLiveUnreadable = true;
+      },
+    });
     // DUAL-STREAM (owner-approved 2026-07-26). resolveWatchLinks re-validates
     // BOTH stored URLs on every render — `events` UPDATE RLS is ROW-level and
     // the anon key is public, so a forged value must degrade to "no link"
@@ -1132,8 +1148,9 @@ async function readWatchLive(admin: AdminClient, event: EventShellRow): Promise<
     }
   } catch {
     watchLive = null;
+    watchLiveUnreadable = true;
   }
-  return watchLive;
+  return { watchLive, watchLiveUnreadable };
 }
 
 /**
@@ -1226,7 +1243,7 @@ export const loadLiveLayer = cache(
     const wallAhead = dayOfPhase === 'live' ? startAhead(readGuestWallMirror(admin, event)) : null;
     const albumDoorAhead = dayOfPhase === 'live' ? null : startAhead(resolveAlbumDoor(event));
 
-    const scheduleBlocks = await scheduleAhead;
+    const { scheduleBlocks, scheduleUnreadable } = await scheduleAhead;
     const invitationChapters = await chaptersAhead;
 
 
@@ -1278,7 +1295,7 @@ export const loadLiveLayer = cache(
     // PANOOD_SYSTEM SKU gates the PAID multi-camera control-room + broadcast
     // overlays upgrade (built at studio/panood/broadcast). (The LIVE_WALL gate
     // below is unchanged.)
-    const watchLive = await watchAhead;
+    const { watchLive, watchLiveUnreadable } = await watchAhead;
     const broadcastPlanned = watchLive !== null;
 
     // Live Photo Wall mirror (owner 2026-06-12: "photo wall live and the
@@ -1337,11 +1354,13 @@ export const loadLiveLayer = cache(
 
     return {
       scheduleBlocks,
+      scheduleUnreadable,
       invitationChapters,
       backdropConfig,
       liveWall,
       liveWallUnreadable,
       watchLive,
+      watchLiveUnreadable,
       broadcastPlanned,
       publicCandidCameraActive,
       hostCameraOpen,
@@ -1384,18 +1403,21 @@ export const loadDoorwayFacts = cache(
     pabuyaRouteEnabled: boolean;
     enabledEgiftCount: number;
     openWishCount: number;
+    /** 🎁 The ways to give could not be read (#8907 review 1) — then `enabledEgiftCount` is 0 but it is not "no gifts". */
+    egiftsUnreadable: boolean;
   }> => {
     const seatingSurfaceEnabled = surfaceEnabled(
       await resolveProfile(eventType ?? 'wedding'),
       'seating',
     );
     const pabuyaRouteEnabled = isPabuyaPublicRouteEnabled();
-    const [seatingPublished, enabledEgiftCount] = await Promise.all([
+    const [seatingPublished, egifts] = await Promise.all([
       seatingSurfaceEnabled ? guestsMaySeeSeatsFor(admin, eventId) : Promise.resolve(false),
       pabuyaRouteEnabled
-        ? fetchEgiftMethods(admin, eventId, { enabledOnly: true }).then((m) => m.length)
-        : Promise.resolve(0),
+        ? fetchEgiftMethodsRead(admin, eventId, { enabledOnly: true })
+        : Promise.resolve({ methods: [], read: true }),
     ]);
+    const enabledEgiftCount = egifts.methods.length;
     /* 🎁 The wish list's open wishes (owner 2026-10-08) — ONE count, event-level, asked at most
        once per render (`readOpenWishCount`), and SKIPPED ENTIRELY when a guest could not be
        shown a list anyway. The fact that decides the skip is one this loader has already
@@ -1410,6 +1432,7 @@ export const loadDoorwayFacts = cache(
       pabuyaRouteEnabled,
       enabledEgiftCount,
       openWishCount: openWishes ?? 0,
+      egiftsUnreadable: !egifts.read,
     };
   },
 );
@@ -1864,75 +1887,16 @@ export const loadGuestContext = cache(
     // ONE declaration of this shape, in ./types — see GuestPapicCamera.
     let papicGuest: GuestPapicCamera | null = null;
     if (papicGuestActive) {
-      const [quota, { data: ugcRow }, { data: blockRow }, { data: styleRow }, shareChoice] =
-        await Promise.all([
-          fetchGuestQuota(admin, event.event_id, guest.guest_id),
-          // The terms flag rode in with their row; read on its own only when it could not.
-          ownAnswers
-            ? { data: { ugc_terms_accepted_at: ownAnswers.ugc_terms_accepted_at } }
-            : admin
-                .from('guests')
-                .select('ugc_terms_accepted_at')
-                .eq('guest_id', guest.guest_id)
-                .maybeSingle(),
-          admin
-            .from('event_blocked_users')
-            .select('id')
-            .eq('event_id', event.event_id)
-            .eq('blocked_guest_id', guest.guest_id)
-            .maybeSingle(),
-          // Locked event-wide Papic look + face-tag mode — defensive read so a
-          // pre-migration DB (no papic_style / papic_face_mode column) falls back
-          // to ORIG / mode_b instead of breaking.
-          eventRowOnce(admin, event.event_id, 'papic_style, papic_face_mode, face_tagging_declined_by_couple', () =>
-            admin
-              .from('events')
-              .select('papic_style, papic_face_mode, face_tagging_declined_by_couple')
-              .eq('event_id', event.event_id)
-              .maybeSingle(),
-          ),
-          // 🔒 "Can the hosts feature your shots?" — asked once, before the camera opens (owner 5 Dec 2026).
-          readGuestShareChoice(admin, guest.guest_id),
-        ]);
-      if (!blockRow) {
-        papicGuest = {
-          // 🏷 One rule for both camera mounts (owner 2026-10-24): Pro = the Logo & QR part or Full Pro.
-          ...(await (async () => {
-            // 📷 One camera, one entitlement (owner 2026-10-24): the Logo & QR part or Full Pro
-            // dresses the inline camera and picks the mark on its photos, as on /papic/guest.
-            const dressPro = await hubPartActiveFor(event.event_id, 'logo_qr').catch(() => false);
-            return { dressPro, photoMark: photoMarkOfEvent(event, dressPro) };
-          })()),
-          uploadOwner: papicOwnerTag('guest', guest.guest_id, event.event_id),
-          shareChoice,
-          initialRemaining: quota.remaining,
-          remainingUnread: quota.countUnread === true,
-          total: quota.total,
-          termsAccepted: Boolean(
-            (ugcRow as { ugc_terms_accepted_at?: string | null } | null)
-              ?.ugc_terms_accepted_at,
-          ),
-          capApplies: quota.capApplies,
-          poolLow: quota.poolLow,
-          poolEmpty: quota.poolEmpty,
-          sponsorShare: quota.sponsorShare,
-          eventStyle: asPapicStyle(
-            (styleRow as { papic_style?: string } | null)?.papic_style,
-          ),
-          // Face-tag mode gate (One-Pool spec §3.4). Fail-closed to mode_b;
-          // forced to mode_b for christening/debut via event.event_type.
-          faceMode: resolveFaceMode(
-            (styleRow as { papic_face_mode?: string | null } | null)?.papic_face_mode,
-            event.event_type,
-            // The couple's decline is the last word — without it this asked
-            // "what did the admin set", not "what runs on this event".
-            (styleRow as { face_tagging_declined_by_couple?: boolean | null } | null)
-              ?.face_tagging_declined_by_couple,
-            // ⚖ Automatic (owner 2026-09-30): this block runs only with Papic on.
-            papicGuestActive,
-          ),
-        };
-      }
+      /* ✂ THE GATE, NOT THE CAMERA (#8907 review 1): since the day template the hub draws no camera — the Camera page
+         (`/papic/guest`) is its one home and reads its quota, terms, mark, dress, share choice and face mode itself.
+         Here only "is the camera open to THIS guest": Papic on, and the guest not blocked. */
+      const { data: blockRow } = await admin
+        .from('event_blocked_users')
+        .select('id')
+        .eq('event_id', event.event_id)
+        .eq('blocked_guest_id', guest.guest_id)
+        .maybeSingle();
+      if (!blockRow) papicGuest = { open: true };
     }
 
     // Guest Hub Card — seat assignment for THIS guest only (one targeted query;

@@ -32,7 +32,8 @@ test('the server says whether the pot is ALREADY empty — a state, never a figu
 
 test('the camera mount hands it over (the hub draws none)', () => {
   assert.match(read('app', 'papic', 'guest', 'page.tsx'), /poolEmpty=\{quota\.poolEmpty\}/);
-  assert.match(read('app', '[slug]', '_lib', 'loaders.ts'), /poolEmpty: quota\.poolEmpty,/);
+  // ✂ The hub's loader builds no camera since #8907 review 1 — only the gate, so it reads no quota.
+  assert.doesNotMatch(read('app', '[slug]', '_lib', 'loaders.ts'), /fetchGuestQuota\(/, 'the hub reads the quota again for a camera it does not draw');
   // ✂ the day template (owner-approved 8 Dec 2026, PLAN §6) took the hub's inline camera out — the Camera page is its one home.
   assert.equal(read('app', '[slug]', '_components', 'site-body.tsx').indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — it must hand poolEmpty too');
 });

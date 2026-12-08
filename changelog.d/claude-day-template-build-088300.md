@@ -12,9 +12,25 @@ Owner-approved drawing (PR #8894, `build-sessions/event-hub-day-template-2026-12
 
 **Removed**: the "Live now" box, the second camera on Live, the guest's locked Camera slot (a camera that is off is not there), "You are invited" on the day (reads "Today"), Our love story on the day, the Details sub-line, Live's own Get directions button (the row has it), the Photo moments and Your photos scenes on Live.
 
-**Walk faults fixed**: F1 no "Watch the event live" without a stream (lands on the player) · F2 after the day, Film/Suppliers/Memories and "See the photos" only where the recap draws them for this reader · F3 empty Details · F4 the cover's "details ↓" opens Details · F6 a guest who said No is not promised a QR or an update · F8 no "check back soon" / "updates by itself" weeks after the day. F9 checked and not a fault: the three controls it flagged carry their text ("Scan QR", "Lost QR? Login", "Home"); the walk read them while hidden. F5 and F7 are not in this PR.
+**Walk faults fixed**: F1 no "Watch the event live" without a stream (lands on the player) · F2 after the day, Film/Suppliers/Memories and "See the photos" only where the recap draws them for this reader · F3 empty Details · F4 the cover's "details ↓" opens Details · F6 a guest who said No is not promised a QR or an update · F8 no "check back soon" / "updates by itself" weeks after the day. F5 the reply form names a linked seat by its profile name (the Event Hub's rule, `linkedNamesOnce` + `wearProfileNames`), never the couple's typing. F9 checked and not a fault: the three controls it flagged carry their text ("Scan QR", "Lost QR? Login", "Home"); the walk read them while hidden. F7 is not in this PR (the speed job owns it).
 
 **The Maker follows the page**: Our love story is one rule (`SCENES_OFF_THE_DAY`, `lib/what-guests-see.ts`) read by the page, the Maker's list (no "Our story" tile on The Day) and "What guests see" (a dash on The Day: "On the day, guests see what is happening now."). The tabbed day draws no "Today's programme" press for a guest with no pass (it led to an anchor the day's tabs do not have). The page record `every-stage-is-todays-page.golden.json` moved on The Day's 6 cases (this build) and Post Event's 6 (F8's words).
+
+**Review 1 (HOLD) fixed**:
+- "Watch live" is drawn on the player's own condition, a stream AND live media this viewer may see (`pickHomeSpotlight` call in `lib/site-body-plan.ts`). It lands on the player in both trees: the no-ticket tree's player carries `#site-watch-live` too.
+- Live's first screen holds only what the drawing holds:
+  - no cover above the ticket (`guestCoverDrawn` is false on the day template);
+  - no second "Happening now · Watch live" card under Now · Next.
+  - The guard reads the rendered page, from Live's top to Now · Next, against an allow-list.
+- A guest with no ticket gets the stream ABOVE the first screen; it is drawn once (`streamLeads`, `liveWatchSection`).
+- After the last moment there is no stream (`liveOrder` after → Memory lane only).
+- Honest failures:
+  - A failed stream read says "Couldn't load the stream · Reload" where the player stands, never "no broadcast" (`watchLiveUnreadable`; `readEventWatchUrls` takes an `onUnreadable`).
+  - A failed program read no longer throws the whole Event Hub. Where Now · Next stands it says "Couldn't load the program · Reload" (`scheduleUnreadable`).
+  - A failed E-Gifts read draws "E-Gifts didn't load · tap to retry" in the row (`fetchEgiftMethodsRead`, `egiftsUnreadable`).
+  - The live wall's `liveWallUnreadable` now reaches the page: the loader read it and page.tsx dropped it.
+- The failed-read tiles are 15 px (`text-sn-lg`).
+- The hub's camera is a gate only: `GuestPapicCamera = { open: true }`. The loader no longer reads the quota, terms, style, share choice, mark or dress for a camera the hub does not draw (the Camera page reads its own). That is five fewer reads per guest render.
 
 🔒 `app/[slug]/_components/the-day-template-holds.test.ts`.
 

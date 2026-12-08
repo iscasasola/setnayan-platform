@@ -425,7 +425,15 @@ export function resolveSiteBodyPlan(input: {
       phase: lifecyclePhase,
       content,
     }).filter((w) => cap.canRenderType(w.widget_type));
-    spotlight = pickHomeSpotlight(identity, lifecyclePhase, stdFilm, Boolean(input.streamOn));
+    // 📺 THE CARD FOLLOWS THE PLAYER (#8907 review 1, 8 Dec 2026): the "Watch live" card points at the player, so it
+    // is drawn on exactly the condition the player is — a stream AND live media this viewer may see. An anonymous
+    // viewer of a couple who kept live media to guests got a card whose door led nowhere.
+    spotlight = pickHomeSpotlight(
+      identity,
+      lifecyclePhase,
+      stdFilm,
+      Boolean(input.streamOn) && (identity === 'guest' || liveMediaPublic),
+    );
     // The terminal-state seam for PR8: every guest-visible hideable widget +
     // rsvp, mapped to its state for this phase (even non-`active` ones, which
     // PR7 excludes above but PR8 renders as archive/closed copy).

@@ -169,10 +169,10 @@ export const DAY_SCENES_OFF_LIVE: readonly string[] = ['photo_moments', 'your_ph
  *            when there is one)
  *   during   Watch live → the course being served → song → Memory lane → the program → Message the coordinator
  *   between  Memory lane → the program → Watch live → Message the coordinator (the course and the song wait)
- *   after    Memory lane                                       (the stream stays while it is on: it follows the
- *                                                               broadcast, not the calendar — owner 2026-09-02)
+ *   after    Memory lane                                       (no stream: the last moment is over — #8907 review 1)
  *
- * 🎫 A VIEWER WITH NO TICKET SEES THE STREAM FIRST (owner 8 Dec, question 4): for them `watch` leads at every moment.
+ * 🎫 A VIEWER WITH NO TICKET SEES THE STREAM FIRST (owner 8 Dec, question 4): for them `watch` leads at every moment
+ * it is in — and on the page it sits ABOVE the first screen, since that viewer has no ticket to open on.
  */
 export function liveOrder(input: { moment: DayMoment; ticketHolder: boolean }): LiveSection[] {
   const { moment, ticketHolder } = input;
@@ -182,8 +182,10 @@ export function liveOrder(input: { moment: DayMoment; ticketHolder: boolean }): 
       : moment === 'between'
         ? ['wall', 'program', 'watch', 'rite', 'message']
         : moment === 'after'
-          ? ['watch', 'wall']
+          ? ['wall']
           : ['watch', 'directions', 'wear', 'program', 'wall', 'rite', 'message'];
+  /* 📺 After the last moment the broadcast is over (#8907 review 1): no stream, for a ticket or none. */
+  if (moment === 'after') return order;
   if (!ticketHolder && order[0] !== 'watch') return ['watch', ...order.filter((s) => s !== 'watch')];
   return order;
 }
@@ -206,3 +208,6 @@ export function menuCourseNow<M extends { title: string; dishes: readonly string
     null
   );
 }
+
+/** 📋 The program's read FAILED — said where Now · Next stands, never an empty day (#8907 review 1). */
+export const PROGRAM_UNREADABLE_LINE = 'Couldn’t load the program';

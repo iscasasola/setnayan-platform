@@ -1575,10 +1575,13 @@ async function invitationBody({
   }
   const {
     scheduleBlocks,
+    scheduleUnreadable,
     invitationChapters,
     backdropConfig,
     liveWall,
+    liveWallUnreadable,
     watchLive,
+    watchLiveUnreadable,
     broadcastPlanned,
     publicCandidCameraActive,
     hostCameraOpen,
@@ -1860,10 +1863,14 @@ async function invitationBody({
     ourPhotoUrls,
     widgets,
     scheduleBlocks,
+    scheduleUnreadable,
     invitationChapters,
     backdrop,
     liveWall,
+    /* 🔑 A failed read reaches the render (#8907 review 1): the wall's flag was read by the loader and dropped here. */
+    liveWallUnreadable,
     watchLive,
+    watchLiveUnreadable,
     broadcastPlanned,
     doorwayFacts,
     /* 🎁 E-Gifts on Welcome is the content (owner 2026-10-14): the gift page's OWN reader, the same one `/pabuya`

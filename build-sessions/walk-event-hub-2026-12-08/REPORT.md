@@ -150,6 +150,69 @@ Severity scale: money · wrong data · blocks the guest · looks broken · minor
 
 **Checked and not a fault:** the 16 px "i" info buttons (`app/_components/info-tip.tsx`) carry the `.sn-dot-btn` 46 × 46 `::after` halo, so the press meets 44 px. On Live, the tab bar appears once the guest scrolls past the hero (by design).
 
+## The Day (owner's day standard, approved 8 Dec)
+
+What a guest with a pass can reach **on the event day**, on the tabbed hub (Live · Details · Camera · Memories · Me).
+Two sources: the live walk of `test-w1-get-together?phase=event` (Walk Ben, seated) at 375 px, and a read of the
+code on `origin/main` for each item. The test event is thin. It has no programme blocks, no E-Gifts methods,
+no stream, no venue, no entourage and no dress code. So most items could only be confirmed in code, and the
+Status column says which source each verdict comes from. This section only reports what ships; it designs nothing.
+Paths are from `apps/web/app/[slug]/` unless they start with `lib/` or `public/`.
+
+**Status key**
+
+| Status | Meaning |
+|---|---|
+| **reachable** | Seen on the walk. |
+| **reachable (code)** | Drawn by the code when the event has the data. The test event has none, so it was not seen. |
+| **missing** | No guest door on the day. |
+| **broken** | Seen, and it does not work. |
+
+| # | Item | Status | Where (tab / route) | Condition and anchor |
+|---|---|---|---|---|
+| 1 | Cover page | **reachable** | Live, top ("Live now" banner + hero) | `guestCoverDrawn`; `HubCoverHold` → `PahinaMasthead`; `DayOfBanner kind="live"`. Its "the day, the details ↓" link goes to `#site-details`, which is not on the page (**F4**). |
+| 2 | What's happening now | **broken / reachable (code)** | Live | The real "now" is a row in the programme: `ScheduleWidget` when `isLive && scheduleBlocks.length>0`. The test event has no blocks, so it was not seen. What *was* seen is the "HAPPENING NOW · Watch the event live" spotlight, drawn with no stream and jumping to `#site-gallery` (**F1**, `lib/site-body-plan.ts` `pickHomeSpotlight`). |
+| 3 | Location | **reachable (code)** | Live (before the first block starts), Details (Welcome "venue") | `DayDirections` (`dayVenues` non-empty, `directionsOnTop`); `lib/invitation-welcome.ts` `welcomePartsOnTheDay` 'venue'. There is no venue on the test event. |
+| 4 | Find your seat | **reachable** | Me (seat block + `SeatDoorLine`) → `/find-seat` | `seatBlock` / `YourSeatBlock` (`seatMap` non-null); the door needs `seatPassActive`. Seen on Me (`day-me-seated_375`). The table label also rides the Live ticket strip. |
+| 5 | Camera | **reachable** | Bar slot "Camera" → `/papic/me/{token}/session?next=guest`; inline consent card on Live | `_lib/site-nav.ts` `resolveSiteNav` (locked "The host has not opened the camera" otherwise); `PapicGuestCapture embedded`. Both were seen. |
+| 6 | Memories | **reachable** | `?tab=gallery` | `galleryPart` → `PhotosOfYouGallery`, `YourShotsGallery`. Seen with its empty state ("0 so far"), `day-memories-empty_375`. |
+| 7 | Avatar | **missing** (behind a flag) | Only inside the seat room on Me (`avatarHref`) | `guestAvatarsEnabled()` = `NEXT_PUBLIC_FIGURE_CHIBI`, which is off by default. There is no hub door otherwise; `/find-seat`, `/seat` and `/venue` link to it. |
+| 8 | QR + stubs | **reachable** | Me (ticket); Live (ticket strip) | `meSlotFor` → `GuestTicket`; `ArrivalActionRow strip`. Plus-ones get a ticket row each on Me (`YourGuests`, `passCards.plusOnes`). The Live strip says "1 + N" but shows only one QR. |
+| 9 | Live Watch | **reachable (code)**, and **broken** when there is no stream | Live | The real block is `WatchLiveBlock` / `LiveHubArrangement` when `readWatchLive` finds a `panood_watch_url(_facebook)`; it follows the broadcast, not the date. The test event has no stream. The fake card with no stream is **F1**. |
+| 10 | Announcements | **reachable (code)** | Every hub page, sticky on the day | `layout.tsx` `DayOfAnnouncement` (`announcementStageOf` ≠ 'after'); GET `/announcement` needs `holdsThisEventsCurrentPass`. None was posted on the test event. The hero's `part_show.announce` switch is never read. |
+| 11 | Schedule (whole day) | **reachable (code)** | Live (public programme); Me ("Your schedule") | `ScheduleWidget`; `_components/your-schedule-card.tsx` `YourScheduleCard`. The full schedule shows only if `schedule_released_at` is set **and** the event holds Pro; otherwise a guest sees only the chapters they are invited to. The test event has 0 blocks. |
+| 12 | Entourage | **reachable (code)** | Details (Welcome 'march') | `guestEntourage` → `EntourageSection` (`entourageShownOn('event')`, list non-empty). It stays off Live (`marchOnWelcome`). There is no entourage on the test event. |
+| 13 | Song requests | **reachable (code)** | Live | `SongRequestCard`, shown when `isLive`, `rsvpAsk.song_request` is on and `eventSongRequestDoor` is set. The door needs a booked act with the paid song desk. Not on the test event. |
+| 14 | Live Wall | **reachable (code)** | Live (not Memories) | `LiveWallBlock`, shown when `isLive && liveWall`. It needs the LIVE_WALL SKU and the couple's mirror switch (`guestWallMirrorActive`). Not on the test event. |
+| 15 | E-Gifts (Pabuya) | **reachable (code)** | Details (Welcome 'gifts') → `/pabuya` | `guest-welcome.tsx` `WelcomeGifts`, shown when `doorways.pabuya` (enabled, `enabledEgiftCount>0`). The test event has 0 methods. |
+| 16 | Everyone | **missing** | none | The `/everyone` room still works for old links and is kept offline (`GUEST_HUB_ROOMS_KEPT`), but no page links to it: `site-body.tsx` says it "isn't linked from here". |
+| 17 | Photo moments | **reachable (code)** | Live (scene) | `photo-moments-widget.tsx` via `HideableWidgetRender`, shown when the scene is on for 'event'. It hides when empty. Not seen. |
+| 18 | Memories of you | **reachable** (inline) | Memories tab | `PhotosOfYouGallery`, seen ("MEMORIES OF YOU — SO FAR / 0 so far"). Its own page `/papic/me/[token]` has no door on the day (`photosLeftThePage` is after the day only). |
+| 19 | Plus-one door | **reachable** (host guest), redirect (the +1) | Me (`YourGuests addName` when `askPlusOnes`); `/welcome` for an unconfirmed +1 | `page.tsx` redirect (`unconfirmed_tba` / `plusOneGate==='welcome'`). The +1 redirect was walked earlier (`welcome-plus-one_375`). There is no separate door on the Live tab. |
+| 20 | Ask the hosts | **missing** | none | There is no guest → host message anywhere. `TakeItDown` in `photos-of-you-gallery.tsx` is a takedown request to Setnayan staff, not a question to the hosts. |
+| 21 | Works offline | **NOT VERIFIED**, with code gaps | `public/sw.js` (registered, controls the page) | The copy is saved only from 3 days before the event (`lib/offline-copies.ts` `offlineSavingOpen`). The test event is on 27 Dec, so on 8 Dec nothing was saved, and offline loads gave ERR_INTERNET_DISCONNECTED. That is correct for the date, so it is not a fault. Gaps found in the code: the worker keeps `?tab=` live/home/details/story/me and the rooms, but **not `?tab=gallery` and not `/venue`**. The ticket `<img>` comes from `/api/guest/pass-card` and `/api/guest/qr`, which the worker skips, so **the ticket image is not kept**; only the inline QR in `GuestHubBar` is. The hub uses the global `/manifest.json`, and there is no install card on the hub. |
+| 22 | What to wear (dress code) | **reachable (code)**: it does **not** hide on the day | Details (Welcome 'look') | `lib/invitation-welcome.ts` `welcomePartsOnTheDay` 'look' → `DressCodeWidget part="you" hideWhenEmpty` (`identified && dressCodeOn`). Only the everyone-scene copy is removed on the day (`lib/what-guests-see.ts` `DAY_WELCOME_SCENES`); the guest's own panel stays. Me's copy (`meParts`) is RSVP-stage only. The belief that "it hides on the day" is wrong for the guest's own panel. |
+| 23 | The menu (`events.print_details.menu`) | **missing**, as expected | Print only | Read by `lib/print-set.server.ts`, `lib/print-layout.ts` and `api/hub-print/[piece]`. The guest page reads `print_details` only for `name_style`. |
+
+**Day totals**
+
+| Status | Items |
+|---|---|
+| reachable (seen) | 6: 1 · 4 · 5 · 6 · 8 · 18 |
+| reachable (code only, needs data the test event lacks) | 11: 3 · 9 · 10 · 11 · 12 · 13 · 14 · 15 · 17 · 19 · 22 |
+| missing | 4: 7 Avatar (flag off) · 16 Everyone · 20 Ask the hosts · 23 menu (expected) |
+| broken | 2 (items 2 and 9, both via F1: the fake "Watch the event live" spotlight); plus F4 on item 1 (the cover's `#site-details` link) |
+| not verified | 1: 21 offline |
+
+The day's Details tab was walked **empty** (**F3**). In code, Details holds the venue, entourage, E-Gifts and dress code. With none of them set, a guest gets a heading and four blank rules, and no empty state.
+
+**Switches that do nothing on the guest page** (found while mapping):
+- `hub_details_on` (only the Maker reads it, `lib/event-needs.ts` `needsHidesStage`).
+- The hero's `part_show` 'pass' and 'announce'.
+- If `hasWelcome` is false, the Details tab is not drawn, and its parts fall back to Live (`hubTabFor`).
+
+**To walk for real:** an internal test event dated within 3 days, with programme blocks, a venue, an entourage, a dress code, an E-Gifts method, a stream link and an announcement. That lets the eleven "code only" rows and offline be seen. No such event exists today, and this walk did not create one.
+
 ## Off template (from the code; each is FAULT "off template", not covered by the walk)
 
 The owner's rule is one template per job. The code has no shared room frame: `room-links.ts` explains why rooms skip the bar, but each room hand-rolls its header.

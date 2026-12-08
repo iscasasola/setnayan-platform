@@ -22,7 +22,7 @@
 -- Each block below is copied VERBATIM from its latest carrier (events_host: 20271355916558 · vendor_profiles_self:
 -- 20271360126307, extracted mechanically, not retyped); the ONLY change in each is the added `AND (SELECT …)` line
 -- and the comment's last sentence.
--- Depends on 20271381995053 (#8900), which creates public.two_step_satisfied(). Idempotent.
+-- Depends on 20271382775997 (#8900), which creates public.two_step_satisfied(). Idempotent.
 -- Held by apps/web/tests/db/private-definer-views-wait-for-the-code.db.test.ts.
 -- ============================================================================
 
@@ -87,7 +87,7 @@ REVOKE ALL ON public.events_host FROM authenticated;
 GRANT SELECT ON public.events_host TO authenticated, service_role;
 
 COMMENT ON VIEW public.events_host IS
-  'Couple/moderator-scoped read path for events, including the columns denied to authenticated on the base table (20271008731642 + 20271025120000: birth data, budget, wizard_state, Drive folder, AI tier, signature_details, honoree_label, honoree_dependent_id). Guests, vendors and coordinators get ZERO rows, and so does a session that still owes its two-step code (two_step_satisfied(), 20271382375281). security_invoker=false by design.';
+  'Couple/moderator-scoped read path for events, including the columns denied to authenticated on the base table (20271008731642 + 20271025120000: birth data, budget, wizard_state, Drive folder, AI tier, signature_details, honoree_label, honoree_dependent_id). Guests, vendors and coordinators get ZERO rows, and so does a session that still owes its two-step code (two_step_satisfied(), 20271382930480). security_invoker=false by design.';
 
 -- ── 2 · vendor_profiles_self (block from 20271360126307) ───────────────────
 DROP VIEW IF EXISTS public.vendor_profiles_self;
@@ -139,6 +139,6 @@ COMMENT ON VIEW public.vendor_profiles_self IS
   'would let a teammate write past vendor_profiles_owner. Admin and public '
   'surfaces do NOT use this -- they read the table on the service-role client. '
   'A session that still owes its two-step code reads ZERO rows '
-  '(two_step_satisfied(), 20271382375281).';
+  '(two_step_satisfied(), 20271382930480).';
 
 COMMIT;

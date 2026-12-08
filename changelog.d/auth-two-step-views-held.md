@@ -2,7 +2,7 @@
 
 #8900 holds every table from a session that still owes its two-step code. A view that runs as its owner skips table policies, so it needs its own check.
 
-- **`events_host` and `vendor_profiles_self`** (migration `20271382375281`) are granted to signed-in sessions only, and show columns the tables hide: the host's budget and birth data, and the shop's tax and owner-identity details.
+- **`events_host` and `vendor_profiles_self`** (migration `20271382930480`) are granted to signed-in sessions only, and show columns the tables hide: the host's budget and birth data, and the shop's tax and owner-identity details.
   - Their row filter now also asks `(SELECT public.two_step_satisfied())`, so an owed session reads zero rows. Everyone else reads exactly what they read before.
   - They stay `security_invoker = false`. An invoker view would refuse every read, because signed-in sessions have no grant on the hidden columns.
   - Each block is copied verbatim from its latest migration, with one added line.

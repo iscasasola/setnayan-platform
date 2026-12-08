@@ -1,6 +1,6 @@
 /**
  * THE TWO PRIVATE DEFINER VIEWS WAIT FOR THE CODE TOO
- * (migration 20271382375281_events_host_and_shop_view_wait_for_the_code.sql — follow-up 1 of #8900).
+ * (migration 20271382930480_events_host_and_shop_view_wait_for_the_code.sql — follow-up 1 of #8900).
  *
  * #8900 puts the restrictive `two_step_required` policy on every public RLS table, so a session that still owes its
  * code (aal1 on an account with a verified code factor) reads nothing from a TABLE. A view with

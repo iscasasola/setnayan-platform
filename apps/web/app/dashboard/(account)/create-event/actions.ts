@@ -26,6 +26,7 @@ import { hasInPlanningWeddingForUser } from './wedding-guard';
 import { getBlockingLifeEvent } from './life-event-guard';
 import { resolvePick } from '@/app/onboarding/wedding/_data/wedding-cities';
 import { accountMayNotCreateEvents } from '@/lib/vendor-event-creation';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 /* Retired 2026-05-28 V2 cutover */
@@ -527,6 +528,8 @@ export async function createWeddingEvent(formData: FormData) {
     }
     return redirect('/dashboard/create-event?error=create_failed');
   }
+  // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
+  await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
   // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
   recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: event_type });
 
@@ -699,6 +702,8 @@ export async function planNextYearEvent(formData: FormData) {
     }
     return redirect(`/dashboard/${sourceId}?error=plan_next_year_failed`);
   }
+  // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
+  await reportToMeta('event_started', { userId: user.id, email: user.email, key: inserted.event_id });
 
   return redirect(`/dashboard/${inserted.event_id}`);
 }

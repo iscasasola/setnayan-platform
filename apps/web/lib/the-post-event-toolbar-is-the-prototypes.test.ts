@@ -328,7 +328,8 @@ test('(5) a scene with no look to pick has a grey Style that says so — exactly
   }
   /* (…and Were you there?, a part of its own since 2026-10-10 — (7).) */
   assert.deepEqual(none.sort(), ['beforeafter', 'next', 'pegifts', 'song', 'wall', 'you']);
-  assert.deepEqual([...MAKER_PARTS_NO_LOOK].sort(), ['beforeafter', 'coverphoto', 'next', 'pegifts', 'song', 'spotlight', 'wall', 'you']);
+  /* The menu (the day template, 8 Dec 2026): the hub's own printed menu, no look of its own. */
+  assert.deepEqual([...MAKER_PARTS_NO_LOOK].sort(), ['beforeafter', 'coverphoto', 'menu', 'next', 'pegifts', 'song', 'spotlight', 'wall', 'you']);
 });
 
 /* ── (6) the ⓘ ────────────────────────────────────────────────────────── */

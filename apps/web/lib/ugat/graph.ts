@@ -55,7 +55,8 @@ export type UgatEntityType =
   | 'march'
   | 'inspirationpart'
   | 'supplierscan'
-  | 'makersub';
+  | 'makersub'
+  | 'papicpending';
 
 /** Which live count key drives each type node (see lib/ugat/data.ts). */
 export type UgatCountKey = UgatEntityType;
@@ -1091,6 +1092,38 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { verb: 'are paid as', to: 'TYPE-ORDERS' },
     ],
   },
+  {
+    /**
+     * 📲 PAPIC SHOTS WAITING TO LAND — record step (b), app 1.1 PR 2 (migration 20271382259175; plan
+     * build-sessions/next-app-version-plan-2026-12-08/PLAN.md § 2.2 · § 9.1b: "a UGAT_TYPES node in the same PR").
+     * One row per STAGED phase of one Papic shot: the lane's `stage` op wrote it with the person's cookie and the hash
+     * of a one-time token (lib/papic-upload/stage.server.ts); the cookie-less POST /api/papic/landed or the upload
+     * sweep's job 0 records it through the lane's ONE record function once its file is in R2
+     * (lib/papic-upload/landed.server.ts). Service-role only. A queue, not a record of its own: the shot itself is
+     * still a TYPE-PAPIC capture row the moment it lands.
+     */
+    id: 'TYPE-PAPIC-PENDING',
+    type: 'papicpending',
+    name: 'Papic shots landing',
+    blurb: 'a shot sent from the app in the background — recorded when its file lands',
+    countKey: 'papicpending',
+    icon: 'camera',
+    color: 'var(--ug-e-papicpending)',
+    colorBg: 'var(--ug-e-papicpending-bg)',
+    table: 'papic_pending_records',
+    x: 1420,
+    y: 980,
+    fields: [
+      { key: 'fk', name: 'event_id', note: '→ events, ON DELETE CASCADE' },
+      { key: '', name: '(lane, owner_id, client_capture_id, phase)', note: 'UNIQUE — one staged phase per shot; owner is the guest, the shop or the seat' },
+      { key: '', name: 'land_token_hash', note: 'sha-256 of the one-time token; token_used_at makes it work once' },
+      { key: '', name: 'recorded_at', note: 'set when the lane’s record function answered; forgotten a day later' },
+    ],
+    edges: [
+      { verb: 'become captures of', to: 'TYPE-PAPIC' },
+      { verb: 'happen at', to: 'TYPE-EVENTS' },
+    ],
+  },
 ];
 
 export const UGAT_TYPE_BY_ID: Record<string, UgatTypeMeta> = Object.fromEntries(
@@ -1152,6 +1185,12 @@ export const UGAT_TYPE_VOCAB: Record<
     icon: 'tag',
     color: 'var(--ug-e-makersub)',
     colorBg: 'var(--ug-e-makersub-bg)',
+  },
+  papicpending: {
+    label: 'Papic shot landing',
+    icon: 'camera',
+    color: 'var(--ug-e-papicpending)',
+    colorBg: 'var(--ug-e-papicpending-bg)',
   },
   community: {
     label: 'Group',

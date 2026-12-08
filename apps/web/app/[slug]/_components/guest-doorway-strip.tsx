@@ -52,7 +52,11 @@ export function GuestDoorwayStrip({
   words,
   tabAttrs = {},
   wishes = 0,
+  everyone = null,
 }: {
+  /** 👥 "Everyone who will be there" (`routes.guest.everyone`) — on The Day, for a guest only (day template, owner
+   *  8 Dec 2026: nothing linked to the page before). Null: no line. */
+  everyone?: string | null;
   /** The event type's own words. */
   words: EventWords;
   /** 📱 Which tab of a tabbed page these doors are on (`site-body.tsx`
@@ -71,7 +75,7 @@ export function GuestDoorwayStrip({
   /** Pre-formatted event date for the broadcast notice, when the page has one. */
   dateLabel?: string | null;
 }) {
-  if (!pabuya && !broadcast && !venueWalk) return null;
+  if (!pabuya && !broadcast && !venueWalk && !everyone) return null;
 
   return (
     <aside
@@ -89,6 +93,19 @@ export function GuestDoorwayStrip({
             className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] text-ink underline-offset-4 hover:underline"
           >
             Walk the room in 3D
+            <span aria-hidden>→</span>
+          </Link>
+        </p>
+      ) : null}
+
+      {everyone ? (
+        /* The same quiet line as the 3D room — a door, not a card. */
+        <p className="text-center" data-everyone-door="">
+          <Link
+            href={everyone}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sn-lg text-ink underline-offset-4 hover:underline"
+          >
+            Everyone who will be there
             <span aria-hidden>→</span>
           </Link>
         </p>

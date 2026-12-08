@@ -7,7 +7,9 @@
  *      the same thing twice). A row with no ⓘ keeps its line. Full pages are unchanged. → `FormRowsInSheet` in
  *      `form-row.tsx`, set by the sheet (`ShowSortSheet`).
  *   2. No letter-spaced capital headings in a sheet of 3 groups or fewer: a 24 px gap tells the groups apart (the name
- *      kept for a screen reader). With 4 or more groups, a small normal-case heading. → `ShowSortTopic`.
+ *      kept for a screen reader). With 4 or more groups, a small normal-case heading. → `sheet-groups.tsx`
+ *      (`SheetGroups` / `SheetGroup` / `SHEET_LABEL`), which Show & sort's `ShowSortTopic` draws. A label that names a
+ *      value in a pop-up is `SHEET_LABEL` — small, normal case.
  *   3. A row that can't be used isn't shown until it can be (the guests' "Per-guest suppliers · None yet"). A REFUSED
  *      read is still drawn and says so — a failure never renders as nothing.
  *
@@ -26,6 +28,7 @@ import { stripComments } from '@/lib/strip-comments';
 
 const read = (p: string) => stripComments(readFileSync(join(__dirname, p), 'utf8'));
 const FRAME = read('show-sort-sheet.tsx');
+const GROUPS = read('sheet-groups.tsx');
 const PANEL = read('../dashboard/[eventId]/guests/_components/guests-filter-panel.tsx');
 
 async function row(inSheet: boolean, props: { line?: string; about?: { words: string } }): Promise<string> {
@@ -48,22 +51,24 @@ test('1 · inside a pop-up, a row with its ⓘ draws no grey line; a row with no
 });
 
 test('1b · the Show & sort frame puts its rows in the pop-up mode', () => {
-  assert.match(FRAME, /<FormRowsInSheet\.Provider value>\s*<TopicHeads\.Provider value=\{heads\}>\s*<FormRows data=\{rows\}>/, 'the Show & sort rows are not in the in-sheet mode');
+  assert.match(FRAME, /<SheetGroups className="[^"]*">\s*<FormRowsInSheet\.Provider value>\s*<FormRows data=\{rows\}>/, 'the Show & sort rows are not in the in-sheet mode, or its groups are not counted');
 });
 
 test('2 · a group in a sheet of ≤ 3 groups is a 24 px gap, never letter-spaced capitals; 4+ is a normal-case heading', async () => {
   const { ShowSortTopic, SHOW_SORT_HEADS_FROM } = await import('./show-sort-sheet');
   assert.equal(SHOW_SORT_HEADS_FROM, 4, 'the controller set headings from 4 groups');
+  assert.match(FRAME, /return <SheetGroup name=\{name\} first=\{first\} attrs=\{\{ 'data-filter-topic': name \}\} \/>;/, 'Show & sort draws a group of its own instead of the shared one');
   const gap = renderToStaticMarkup(React.createElement(ShowSortTopic, { name: 'Who you see' }));
   assert.match(gap, /data-filter-topic="Who you see"/);
   assert.match(gap, /class="h-6 /, 'the gap between groups is not 24 px');
   assert.match(gap, /<span class="sr-only">Who you see<\/span>/, 'the group lost its name for a screen reader');
   const first = renderToStaticMarkup(React.createElement(ShowSortTopic, { name: 'Who you see', first: true }));
   assert.doesNotMatch(first, /h-6/, 'the first group opens with a gap under the title');
-  // No tracked capitals anywhere in the frame — the heading form (4+ groups) included.
-  assert.doesNotMatch(FRAME, /\buppercase\b|tracking-\[/, 'letter-spaced capitals are back in the Show & sort frame');
-  assert.match(FRAME, /\(heads\) \{\s*return \(\s*<p data-filter-topic=\{name\} className=\{`[^`]*text-sn-sm font-semibold/, 'the 4+ heading is not a small normal-case heading');
-  assert.match(FRAME, /querySelectorAll\('\[data-filter-topic\]'\)\.length \?\? 0\) >= SHOW_SORT_HEADS_FROM/, 'the frame does not count its groups');
+  // No tracked capitals anywhere in the frame or the shared groups — the heading form (4+ groups) included.
+  assert.doesNotMatch(FRAME + GROUPS, /\buppercase\b|tracking-\[|font-mono/, 'letter-spaced capitals are back in the pop-up groups');
+  assert.match(GROUPS, /export const SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60';/, 'the pop-up label is not small and normal case');
+  assert.match(GROUPS, /if \(heads\) \{\s*return \(\s*<p \{\.\.\.attrs\} data-sheet-group=\{name\} className=\{`[^`]*\$\{SHEET_LABEL\}/, 'the 4+ heading is not the small normal-case label');
+  assert.match(GROUPS, /querySelectorAll\('\[data-sheet-group\]'\)\.length \?\? 0\) >= SHEET_HEADS_FROM/, 'the pop-up does not count its groups');
 });
 
 test('3 · a row that cannot be used is not drawn in the pop-up; a refused read still is, and says so', () => {
@@ -71,4 +76,33 @@ test('3 · a row that cannot be used is not drawn in the pop-up; a refused read 
   assert.doesNotMatch(PANEL, /None yet|PAX_NONE/, 'the unusable "Per-guest suppliers · None yet" row is back');
   assert.match(PANEL, /line=\{PAX_REFUSED_LINE\}/, 'a refused read is not said');
   assert.match(PANEL, /const PAX_REFUSED_LINE = 'Couldn’t load your suppliers';/);
+});
+
+/* ── PR 2 · the host's and guests' pop-ups outside the dashboards ─────────────────────────────────────────────── */
+
+const POPUPS: Array<{ file: string; groups?: string[]; label?: number; why: string }> = [
+  { file: 'get-directions.tsx', groups: ['Open in', 'Or send it'], why: 'Get directions' },
+  { file: 'memories/memories-select-sheets.tsx', groups: ['On these photos', 'Add someone'], why: 'Memories › Tag photos' },
+  { file: 'plan3d/booth-vendor-card.tsx', label: 2, why: 'the 3D venue’s booth card' },
+  { file: '../v/[slug]/_components/photos-by-service.tsx', why: 'a supplier page’s photos by service' },
+  { file: '../dashboard/(account)/people/_components/people-roster-view.tsx', label: 1, why: 'People › How is … yours? (ⓘ)' },
+];
+
+test('2b · the host’s and guests’ pop-ups tell their groups by space and label in normal case — no tracked capitals', () => {
+  for (const p of POPUPS) {
+    const src = read(p.file);
+    // Get directions keeps its sheet's own title row ("Get directions to"): the sheet header is the #8833 builder's.
+    const body = p.file === 'get-directions.tsx' ? src.slice(src.indexOf('<SheetGroups')) : src;
+    for (const g of p.groups ?? []) {
+      assert.match(body, new RegExp(`<SheetGroup name="${g}"( first)? />`), `${p.why}: "${g}" is not a shared pop-up group`);
+    }
+    if (p.label) assert.equal((src.match(/\{SHEET_LABEL\}/g) ?? []).length, p.label, `${p.why}: a label left the shared small normal-case look`);
+    if (p.file.includes('people-roster-view')) {
+      // The page's own section headings are a FULL PAGE (rule 2 is for pop-ups): only the ⓘ's label is held here.
+      assert.match(src, /labelClassName=\{SHEET_LABEL\}/, `${p.why}: the ⓘ's label is tracked capitals again`);
+      continue;
+    }
+    assert.doesNotMatch(body, /uppercase[^"'`]*tracking-|tracking-[^"'`]*uppercase/, `${p.why}: tracked capitals are back in the pop-up`);
+  }
+  assert.doesNotMatch(read('../v/[slug]/_components/photos-by-service.tsx'), />No photos yet</, 'the photos sheet says "No photos yet" over the same words again');
 });

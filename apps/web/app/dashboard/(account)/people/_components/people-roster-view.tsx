@@ -70,6 +70,7 @@ import { personPageHref } from '@/lib/person-page-link';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * people-roster-view.tsx — People, wearing the Guest List's clothes.
@@ -1388,7 +1389,7 @@ function LabelCell({
           <div className="px-2.5 pb-1 pt-1.5" data-label-footnote="">
             <InfoTip
               label={`How is ${person.name.split(/\s+/)[0]} yours?`}
-              labelClassName="text-xs font-semibold uppercase tracking-[0.12em] text-[color:var(--sn-ink-500)]"
+              labelClassName={SHEET_LABEL}
               align="start"
             >
               Lolo, lola, pinsan, biyenan and the other in-laws come out of these on their own.

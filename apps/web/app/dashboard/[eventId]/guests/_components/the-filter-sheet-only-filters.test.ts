@@ -43,7 +43,9 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   assert.match(SHEET, /export const FILTER_SHEET_TOPICS = \['Who you see', 'How it is laid out'\] as const;/);
   // 🪟 8 Dec 2026: the topics stay (their names are read to a screen reader), but at ≤ 3 groups they are drawn as a 24 px
   // gap — the frame decides — and the rows are in the frame's in-sheet mode (one explanation per row).
-  const headsFrom = Number(FRAME.match(/export const SHOW_SORT_HEADS_FROM = (\d+);/)?.[1]);
+  const GROUPS = stripComments(readFileSync(join(__dirname, '../../../../_components/sheet-groups.tsx'), 'utf8'));
+  const headsFrom = Number(GROUPS.match(/export const SHEET_HEADS_FROM = (\d+);/)?.[1]);
+  assert.match(FRAME, /export const SHOW_SORT_HEADS_FROM = SHEET_HEADS_FROM;/, 'Show & sort counts its groups by a rule of its own');
   const topics = (PANEL.match(/<ShowSortTopic /g) ?? []).length;
   assert.ok(topics > 0 && topics < headsFrom, 'the sheet grew to 4+ groups — its topics would show as headings; check the drawing');
   assert.match(FRAME, /<FormRowsInSheet\.Provider value>/, 'the Show & sort rows are not in the in-sheet mode');

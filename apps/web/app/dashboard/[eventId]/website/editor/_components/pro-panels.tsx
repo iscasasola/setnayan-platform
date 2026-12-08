@@ -416,7 +416,7 @@ function BackgroundField({
                 if (!hex && e !== 'plain') setHex(resolved);
                 setEffect(e);
               }}
-              className="group text-left transition-transform duration-sn-elem ease-sn active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              className="group text-left disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span
                 aria-hidden

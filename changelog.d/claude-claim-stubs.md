@@ -24,4 +24,4 @@ Owner, 7 Dec: *"Whichever scanner they choose, [each guest] gets virtual claim s
 
 Not in this change: the door and seat stubs (next in the plan).
 
-SPEC IMPACT: New guest-facing piece. DECISION_LOG row 2026-12-08 (ruled 7 Dec) "EVERY SCANNER GIVES THE GUEST A CLAIM STUB" records the eight rulings. The 8 Dec tickets drawing and the owner's six answers ("Yes, all six") are recorded in the drawing's PLAN.md on `claude/stub-tickets-drawing-134661`; their DECISION_LOG row is still to be written (this cloud session has no access to the specs corpus).
+SPEC IMPACT: New guest-facing piece. Two DECISION_LOG rows, both dated 2026-12-08. "EVERY SCANNER GIVES THE GUEST A CLAIM STUB" (ruled 7 Dec) records the eight rulings (iscasasola/Setnayan-specs#81). "CLAIM STUBS ARE TICKETS WITH THE SUPPLIER'S LOGO, AND THEY TEAR" records the owner's "Yes, all six" on the 8 Dec tickets drawing, the look calls taken, and the migration blob change (ed8a78ee… → 44200e73…) the GO must be re-pinned to (iscasasola/Setnayan-specs#82, stacked on #81).

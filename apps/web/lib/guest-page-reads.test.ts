@@ -149,6 +149,9 @@ const summary = (v: View) => `${v.calls} requests, ${v.depth} deep\n  ${v.steps.
 // rides the SAME Promise.all as the camera's quota / terms / block / style reads, so no view got deeper (7 and 6 held).
 // It cannot ride an existing read: the answer is its own append-only table, and the quota is an RPC.
 // +1 call on the four invited views (fix 4, live fault 6 Dec 2026): the seat holder's `papic_photos` read runs in parallel with `papic_guest_captures` — same depth.
+// 📷 −5 on the two views where a guest's Papic camera is live (8 Dec 2026, the day template, #8907 review 1): the Live
+// tab no longer mounts the second camera, so the page reads only whether the guest is blocked — the share choice,
+// style, owner mark, quota, part and face-mode reads only that camera used are gone (`loadLiveLayer`). Depth unchanged.
 const PINNED: Record<(typeof VIEWS)[number], { calls: number; depth: number }> = {
   coldInvitedOnTheDay: { calls: 26, depth: 6 },
   strangerBeforeTheDay: { calls: 4, depth: 3 },
@@ -158,9 +161,9 @@ const PINNED: Record<(typeof VIEWS)[number], { calls: number; depth: number }> =
   hostCanvas: { calls: 12, depth: 3 },
   freshAfterAWrite: { calls: 13, depth: 4 },
   warmAgainAfterTheWrite: { calls: 4, depth: 3 },
-  coldWithOrders: { calls: 31, depth: 7 },
+  coldWithOrders: { calls: 26, depth: 7 },
   strangerWithOrders: { calls: 8, depth: 6 },
-  invitedWithOrders: { calls: 22, depth: 6 },
+  invitedWithOrders: { calls: 17, depth: 6 },
 };
 
 const views = () => VIEWS.map((name) => [name, REPORT[name]] as const);

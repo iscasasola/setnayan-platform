@@ -143,6 +143,8 @@ export interface UgatCounts {
   supplierscan: number | null;
   /** 💳 Maker subscriptions: every shop × maker kept by card (renewal on or off). */
   makersub: number | null;
+  /** 📲 Papic shots landing: staged phases not recorded yet (app 1.1 record step (b)). */
+  papicpending: number | null;
   /** Sub-figures surfaced on the type-node cards. */
   detail: {
     vendorTotalOrgs: number | null;
@@ -254,6 +256,7 @@ async function loadUgatCounts(): Promise<UgatCounts> {
     inspirationPartRows,
     supplierScanRows,
     makerSubRows,
+    papicPendingRows,
   ] = await Promise.all([
     headCount(admin, 'users'),
     headCount(admin, 'events'),
@@ -334,6 +337,8 @@ async function loadUgatCounts(): Promise<UgatCounts> {
     // Supplier scans: every claim a supplier's scanner recorded.
     headCount(admin, 'supplier_scan_claims'),
     headCount(admin, 'vendor_maker_subscriptions'),
+    // Papic shots landing: staged phases still waiting for their file (recorded ones are forgotten a day later).
+    headCount(admin, 'papic_pending_records', (q) => q.is('recorded_at', null)),
   ]);
 
   return {
@@ -365,6 +370,7 @@ async function loadUgatCounts(): Promise<UgatCounts> {
     inspirationpart: inspirationPartRows,
     supplierscan: supplierScanRows,
     makersub: makerSubRows,
+    papicpending: papicPendingRows,
     detail: {
       vendorTotalOrgs: vendorsTotal,
       billingActiveSubs: activeSubs,

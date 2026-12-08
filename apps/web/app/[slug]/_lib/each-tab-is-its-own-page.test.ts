@@ -231,7 +231,8 @@ test('4 · the day’s Live leads with Directions until the programme begins —
   const BODY = stripComments(read('_components', 'site-body.tsx'));
   assert.match(BODY, /directionsLead\(\{ firstStartAt: scheduleBlocks\[0\]\?\.start_at \?\? null, venueNowMs: venueNowMs\(eventTzForDay\) \}\)/, 'Directions compare against the venue clock');
   // 🗺 …to ONE place — where things are happening now (owner 2026-10-01, `lib/day-venue-now.ts`).
-  assert.match(BODY, /directionsOnTop \? group\('live', <DayDirections venues=\{dayVenues\} \/>/);
+  // (On the day template the Live row carries the Get directions press, so the section drops its own button.)
+  assert.match(BODY, /directionsOnTop \? group\('live', <DayDirections venues=\{dayVenues\}(?: button=\{!dayTemplate\})? \/>/);
 });
 
 /* ══ 5 · ONE SHELL · ONE BAR · ONE STATE ═════════════════════════════════════ */

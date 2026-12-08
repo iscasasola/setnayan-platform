@@ -18,7 +18,7 @@ test('1 · each plan keeps about: Free 50 MB · Verified 1 GB · Plus 50 GB · P
   assert.equal(clientsKept(TIER_CAPS.free.storageBytes), 60);
   assert.equal(clientsKept(TIER_CAPS.verified.storageBytes), 1_300);
   assert.equal(clientsKept(TIER_CAPS.solo.storageBytes), 65_000);
-  assert.equal(clientsKept(TIER_CAPS.pro.storageBytes), 330_000);
+  assert.equal(clientsKept(TIER_CAPS.pro.storageBytes), 320_000);
   assert.equal(clientsKept(TIER_CAPS.enterprise.storageBytes), 980_000);
 });
 

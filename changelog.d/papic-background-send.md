@@ -27,6 +27,7 @@ this, a Papic shot still on its way up stopped when the person left the app and 
     - A lane that cannot stage sends that phase the web's way.
   - Without the token the page sends every byte itself, exactly as before.
 - **Tests:** `lib/papic-upload/papic-sends-in-the-background.test.ts` (new) holds three rules: no hand-off without the token, one job per phase, and no base64 of a whole clip. The two user-agent tests from PR 1 are extended, and the Android app never claims `SetnayanBackgroundSend`.
+  PR 2's `a-shot-records-when-it-lands.test.ts` held "no build announces it" and "the web never stages" until this PR; those two now say: only the iOS build announces it, only the replayer stages, and only `native-send.ts` names the landed path (for the app, never a page fetch).
 - **Limits, said plainly:**
   - iOS decides when background uploads run.
   - A person who swipes the app away cancels them; those shots send on the next open.

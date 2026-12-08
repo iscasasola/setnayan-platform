@@ -29,6 +29,7 @@ import { stripComments } from '@/lib/strip-comments';
 const read = (p: string) => stripComments(readFileSync(join(__dirname, p), 'utf8'));
 const FRAME = read('show-sort-sheet.tsx');
 const GROUPS = read('sheet-groups.tsx');
+const LABEL = read('sheet-label.ts');
 const PANEL = read('../dashboard/[eventId]/guests/_components/guests-filter-panel.tsx');
 
 async function row(inSheet: boolean, props: { line?: string; about?: { words: string } }): Promise<string> {
@@ -66,7 +67,9 @@ test('2 · a group in a sheet of ≤ 3 groups is a 24 px gap, never letter-space
   assert.doesNotMatch(first, /h-6/, 'the first group opens with a gap under the title');
   // No tracked capitals anywhere in the frame or the shared groups — the heading form (4+ groups) included.
   assert.doesNotMatch(FRAME + GROUPS, /\buppercase\b|tracking-\[|font-mono/, 'letter-spaced capitals are back in the pop-up groups');
-  assert.match(GROUPS, /export const SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60';/, 'the pop-up label is not small and normal case');
+  assert.match(LABEL, /export const SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60';/, 'the pop-up label is not small and normal case');
+  assert.doesNotMatch(LABEL, /'use client'/, 'the pop-up label moved into a client module — a server component would read a reference, not the string');
+  assert.match(GROUPS, /import \{ SHEET_LABEL \} from '\.\/sheet-label';[\s\S]*export \{ SHEET_LABEL \};/, 'sheet-groups keeps a second copy of the label');
   assert.match(GROUPS, /if \(heads\) \{\s*return \(\s*<p \{\.\.\.attrs\} data-sheet-group=\{name\} className=\{`[^`]*\$\{SHEET_LABEL\}/, 'the 4+ heading is not the small normal-case label');
   assert.match(GROUPS, /querySelectorAll\('\[data-sheet-group\]'\)\.length \?\? 0\) >= SHEET_HEADS_FROM/, 'the pop-up does not count its groups');
 });
@@ -180,7 +183,7 @@ test('3b · the event dashboard’s pop-ups label in normal case and tell their 
   // label writes SHEET_LABEL's classes out — held to the same look here.
   const apply = read(EV + 'website/_components/apply-pro-sheet.tsx');
   assert.match(apply, /className="mt-1 text-sn-sm font-semibold text-ink\/60"/, 'the Apply sheet’s label left the pop-up label look');
-  assert.match(GROUPS, /SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60'/, 'the Apply sheet’s written-out label no longer matches SHEET_LABEL');
+  assert.match(LABEL, /SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60'/, 'the Apply sheet’s written-out label no longer matches SHEET_LABEL');
   assert.doesNotMatch(apply, /uppercase/, 'the Apply sheet labels in tracked capitals again');
   assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet.tsx'), /const eye = '[^']*uppercase/, 'Our Story’s moment sheet labels in tracked capitals again');
   assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet-studio.tsx'), /const eye = [\s\S]{0,200}uppercase/, 'the studio moment sheet labels in tracked capitals again');
@@ -209,6 +212,7 @@ test('3c · rule 1 in the event dashboard: Papic for many guests explains its ca
 const SUP = '../vendor-dashboard/';
 const SUP_LABELS: Record<string, number> = {
   '_components/event-lines.tsx': 1,
+  'services/_components/canvas-maker.tsx': 1,
   '_components/overview-sections.tsx': 2,
   'clients/[eventId]/_components/agenda-rise.tsx': 3,
   'collections/_components/portfolio-settings.tsx': 3,
@@ -220,7 +224,6 @@ const SUP_LABELS: Record<string, number> = {
   'shop/promote/_components/shop-prints-section.tsx': 3,
 };
 const SUP_GAPS: Record<string, number> = {
-  'services/_components/canvas-maker.tsx': 1,
   'shop/_components/gown-stock-panel.tsx': 2,
   'shop/_components/gown-swatch-scan.tsx': 2,
   'spaces/_components/plan-review.tsx': 3,

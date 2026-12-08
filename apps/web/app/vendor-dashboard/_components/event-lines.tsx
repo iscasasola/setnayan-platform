@@ -8,7 +8,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import type { EventLines, EventStage } from '@/lib/supplier-event-lines';
 import { formatCount } from '@/lib/format-number';
 import { SupplierSubmit } from './supplier-submit';
-import { SHEET_LABEL } from '@/app/_components/sheet-groups';
+import { SHEET_LABEL } from '@/app/_components/sheet-label';
 
 type Act = (formData: FormData) => void | Promise<void>;
 

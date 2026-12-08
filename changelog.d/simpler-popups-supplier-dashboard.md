@@ -13,8 +13,8 @@ The owner, 8 Dec: "start with this one. then the rest for users, event dashboard
   - The prints sheet's section heads and "Front" / "Back".
   - The event lines' facts.
   - Today's "Amount" and "How".
+  - The service kind sheet's group names ("Matches what you typed", "Common for …"). They carry meaning, and the maker's field-parity guard reads every `name=` as a posted field.
 - **Groups of 3 or fewer become a 24 px gap** (`SheetGroup`):
-  - The service kind sheet's groups.
   - A plan review's "One length you know", "Doors" and "Fixed things".
   - A gown's "Photo" and "How it looks on the mannequin".
   - The swatch scan's "Swatches" and "Styles".
@@ -25,6 +25,7 @@ The owner, 8 Dec: "start with this one. then the rest for users, event dashboard
   - The portfolio ⚙: "Storage plans · Not on sale yet". `the-portfolio-is-all-media.test.ts` now holds that the row is absent; the "no storage price is typed" assertion is unchanged.
   - The cover menu: "See cover photo · No cover yet".
   - The shop wallet: the dead "Pack unavailable" button. Its status line stays.
+- **`SHEET_LABEL` now lives in a plain module, `app/_components/sheet-label.ts`.** A server component (`event-lines.tsx`) reads the string there; a value imported from a `'use client'` module reaches the server as a reference. `sheet-groups.tsx` re-exports it, so there is one copy.
 - Guard: `a-row-in-a-pop-up-explains-once.test.ts` tests 4 and 4b.
 
 Left for the controller:

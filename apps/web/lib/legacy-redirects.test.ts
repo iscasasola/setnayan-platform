@@ -340,9 +340,11 @@ test('the middleware forwards them as a 308, before the session work', () => {
   assert.ok(call > 0, 'middleware no longer reads the legacy map');
   const after = src.slice(call, call + 400);
   assert.match(after, /NextResponse\.redirect\(new URL\(retiredTarget, request\.url\), 308\)/);
+  // The session check (and the two-step gate) now runs before ANY routing (`sessionFirst`, review 2 of #8896); a
+  // retired URL still forwards before the main path's own session work.
   assert.ok(
-    call < src.indexOf('await updateSession(request)'),
-    'the forward must run before updateSession — a retired URL needs no session work',
+    call < src.indexOf('const { response, user } = session;'),
+    'the forward must run before the main path — a retired URL needs no page work',
   );
 });
 

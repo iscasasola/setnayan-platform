@@ -7,6 +7,8 @@ import {
   TWO_STEP_SEAL_TTL_S,
   factorsFrom,
   isOpenToAnOwedSession,
+  isPrivatePath,
+  owedResponse,
   twoStepSealSecret,
   twoStepVerdict,
   verdictWhenUnchecked,
@@ -55,6 +57,13 @@ export async function updateSession(
   );
   // 🚧 Two-step gate inputs. Paths a session owing its code may open are never checked (no cost on them).
   const gated = !isOpenToAnOwedSession(request.nextUrl.pathname);
+  // When the token could not be verified (a timeout, or a getClaims() error with a live session cookie), only a
+  // PRIVATE path is held; a public page renders signed-out, as it always has (review 2 of #8896 › 3, 4).
+  const holdUnchecked = gated && isPrivatePath(request.nextUrl.pathname);
+  const unchecked = async (): Promise<TwoStepVerdict> =>
+    holdUnchecked
+      ? verdictWhenUnchecked({ cookies: request.cookies.getAll(), sealCookie, secret: sealSecret, nowS })
+      : { owed: false, unsure: false, seal: null };
   const sealSecret = twoStepSealSecret();
   const sealCookie = request.cookies.get(TWO_STEP_SEAL_COOKIE)?.value;
   const nowS = Math.floor(Date.now() / 1000);
@@ -123,7 +132,7 @@ export async function updateSession(
   // without two-step sign-in) the auth server's factor list. See
   // lib/auth/two-step-gate.ts.
   const outcome = await withBudget(async (): Promise<{ user: SessionUser | null; twoStep: TwoStepVerdict }> => {
-    const { data } = await supabase.auth.getClaims();
+    const { data, error: claimsError } = await supabase.auth.getClaims();
     // `sub` is the user id. No claims (no session, an expired session that
     // could not refresh, a bad signature) is exactly the old "no user".
     const sub = data?.claims?.sub;
@@ -144,8 +153,11 @@ export async function updateSession(
         }
       }
     }
-    const twoStep: TwoStepVerdict =
-      authedUser && gated
+    // 🔒 No verified claims but the request still carries a live session (a bad signature, a key that could not be
+    // fetched, a refresh that errored rather than being refused): nothing was verified, so it fails closed.
+    // (A refused refresh writes the session cookie back EMPTY onto `request` in setAll above: not live, so not held.)
+    const twoStep: TwoStepVerdict = authedUser
+      ? gated
         ? await twoStepVerdict({
             claims: data?.claims,
             sealCookie,
@@ -153,6 +165,9 @@ export async function updateSession(
             nowS,
             readFactors: factorsFrom(supabase),
           })
+        : { owed: false, unsure: false, seal: null }
+      : claimsError
+        ? await unchecked()
         : { owed: false, unsure: false, seal: null };
     return { user: authedUser, twoStep };
   }, SESSION_CHECK_BUDGET_MS);
@@ -167,11 +182,10 @@ export async function updateSession(
       `[session] sign-in check gave up after ${SESSION_CHECK_BUDGET_MS}ms (${outcome.reason}) — ` +
         'serving this request signed-out',
     );
-    // 🔒 The gate fails closed: no verified token, so only a seal for this same account and session lets a signed-in
-    // request through to a gated path (lib/auth/two-step-gate.ts › verdictWhenUnchecked).
-    const twoStep = gated
-      ? await verdictWhenUnchecked({ cookies: request.cookies.getAll(), sealCookie, secret: sealSecret, nowS })
-      : { owed: false, unsure: false };
+    // 🔒 The gate fails closed on a PRIVATE path: no verified token, so only a seal for this same account and session
+    // lets a signed-in request through (lib/auth/two-step-gate.ts › verdictWhenUnchecked). A public page renders
+    // signed-out, as before.
+    const twoStep = await unchecked();
     return { response, user: null, twoStep: { owed: twoStep.owed, unsure: twoStep.unsure } };
   }
 
@@ -186,4 +200,26 @@ export async function updateSession(
     });
   }
   return { response, user, twoStep: { owed: twoStep.owed, unsure: twoStep.unsure } };
+}
+
+/**
+ * 🚧 THE SESSION CHECK, AND THE TWO-STEP GATE, BEFORE ANY ROUTING (review 2 of #8896 › 1). The middleware's routing
+ * rewrites and redirects a lot (`/u/…`, `/{user}/{event}`, shop pages, door hosts, custom domains) and several of
+ * those branches used to return before the session was looked at, so `/u/x/dashboard` reached the dashboard at aal1.
+ * Now the check runs first, once; a request that owes its code never reaches `route` at all; and whatever `route`
+ * answers carries the session's cookies (a refreshed token is never dropped by an early branch).
+ */
+export async function sessionFirst(
+  request: NextRequest,
+  route: (request: NextRequest, session: UpdateSessionResult) => Promise<NextResponse>,
+  check: (request: NextRequest) => Promise<UpdateSessionResult> = updateSession,
+): Promise<NextResponse> {
+  const session = await check(request);
+  const carried = session.response.cookies.getAll();
+  if (session.twoStep.owed) return owedResponse(request, session.twoStep.unsure, carried);
+  const out = await route(request, session);
+  if (out !== session.response) {
+    for (const c of carried) if (!out.cookies.get(c.name)) out.cookies.set(c);
+  }
+  return out;
 }

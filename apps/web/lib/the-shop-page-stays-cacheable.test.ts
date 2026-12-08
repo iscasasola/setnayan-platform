@@ -292,8 +292,10 @@ test('§3 · the route’s own address is refused from outside, and the rewrite 
   const mw = code('middleware.ts');
   const refuse = mw.indexOf("if (isShopViewPath(pathname) && process.env.HUB_VIEW_LAB_DIRECT !== '1') return new NextResponse(");
   const rewrite = mw.indexOf('const shopView = envFlagEnabled(process.env.SHOP_CACHE_DISABLED)');
-  const session = mw.indexOf('const { response, user } = await updateSession(request);');
-  assert.ok(refuse > 0 && rewrite > refuse && session > rewrite, 'refuse the cached path, then rewrite, then refresh the session');
+  // The session check runs before routing now (`sessionFirst`, the two-step gate, review 2 of #8896). A cached open
+  // carries no Supabase session, so that check finds no cookie and costs it nothing; the main path comes after.
+  const session = mw.indexOf('const { response, user } = session;');
+  assert.ok(refuse > 0 && rewrite > refuse && session > rewrite, 'refuse the cached path, then rewrite, then the main path');
   assert.match(mw, /rewrite\.pathname = `\/v\/\$\{shopView\.slug\}\/\$\{SHOP_VIEW_SEGMENT\}`;/);
   const visits = code('lib/visits/record-visit.ts');
   assert.match(visits, /if \(isShopViewPath\(target\)\) return request\.nextUrl\.pathname;/, 'a cached open is still counted as /v/{slug}');

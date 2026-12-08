@@ -226,22 +226,116 @@ test('FAILS CLOSED when the session check timed out: a live session is owed unle
   );
 });
 
-test('the middleware runs the gate on the VERIFIED claims, fails closed on a timeout, and redirects when owed', () => {
+test('the session check runs on the VERIFIED claims, and fails closed when nothing was verified', () => {
   const session = stripComments(readFileSync(join(WEB, 'lib', 'supabase', 'middleware.ts'), 'utf8'));
   assert.match(session, /twoStepVerdict\(\{\s*claims: data\?\.claims,/, 'the verdict reads the claims getClaims() verified');
-  assert.match(session, /verdictWhenUnchecked\(/, 'the timed-out path still asks the gate (fail closed)');
   assert.match(session, /const gated = !isOpenToAnOwedSession\(request\.nextUrl\.pathname\)/);
-
-  const mw = stripComments(readFileSync(join(WEB, 'middleware.ts'), 'utf8'));
-  assert.match(mw, /const \{ response, user, twoStep \} = await updateSession\(request\);/);
-  assert.match(mw, /if \(twoStep\.owed\) \{[\s\S]{0,400}codeStepAddress\(requestPathOf\(request\.nextUrl\), twoStep\.unsure\)/);
+  // A timeout AND a getClaims() error with a live cookie both go the fail-closed way, on private paths.
+  assert.match(session, /const holdUnchecked = gated && isPrivatePath\(request\.nextUrl\.pathname\);/);
+  assert.match(session, /: claimsError\s*\? await unchecked\(\)/, 'a getClaims() error must not read as "nobody signed in"');
+  assert.match(session, /if \(!outcome\.ok\) \{[\s\S]{0,900}const twoStep = await unchecked\(\);/, 'a timeout must not read as "clear"');
 
   const gate = stripComments(readFileSync(join(WEB, 'lib', 'auth', 'two-step-gate.ts'), 'utf8'));
   assert.doesNotMatch(gate, /getSession\(/, 'the gate never reads the unverified cookie session for its verdict');
+});
+
+test('NO REWRITE OR REDIRECT RUNS BEFORE THE GATE: the middleware checks the session first, then routes', () => {
+  const mw = stripComments(readFileSync(join(WEB, 'middleware.ts'), 'utf8'));
+  const entry = mw.indexOf('export async function middleware(request: NextRequest) {');
+  const gate = mw.indexOf('const response = await sessionFirst(request, middlewareCore);', entry);
+  assert.ok(entry > 0 && gate > entry, 'middleware() no longer hands routing to sessionFirst');
+  const before = mw.slice(entry, gate);
+  assert.doesNotMatch(before, /NextResponse\.|return\b/, 'something answers the request before the gate');
+  // The only thing before it touches the request's cookies, never answers.
+  const activate = mw.slice(mw.indexOf('async function activatePassForEvent('), mw.indexOf('export async function middleware('));
+  assert.doesNotMatch(activate, /NextResponse\.(rewrite|redirect|next|json)|new NextResponse/);
+  // Routing (every rewrite and redirect) lives in middlewareCore, which is reached ONLY through sessionFirst, and
+  // never runs a session check of its own.
+  const core = mw.slice(mw.indexOf('async function middlewareCore('));
+  assert.doesNotMatch(core, /updateSession\(/, 'middlewareCore asks for the session itself again');
+  assert.equal((mw.match(/middlewareCore\b/g) ?? []).length, 2, 'middlewareCore is defined once and passed once');
+  // And the rewrites the review named are in it (so they are behind the gate).
+  for (const branch of ['userNestingRewritePath(pathname)', 'shopSubPageRewrite(', 'bareNestingRewrite(pathname, reservedWord)']) {
+    assert.ok(core.includes(branch), `${branch} is no longer behind the gate`);
+  }
+});
+
+test('BEHAVIOUR: /u/x/dashboard at aal1 + an authenticator goes to the code step, and the route never runs', async () => {
+  const { NextRequest, NextResponse } = await import('next/server');
+  const { sessionFirst } = await import('@/lib/supabase/middleware');
+  const owedSession = async () => ({
+    response: NextResponse.next(),
+    user: { id: SUB },
+    twoStep: { owed: true, unsure: false },
+  });
+  let routed = 0;
+  // The route stands for middlewareCore's `/u/` branch: it would rewrite straight to the dashboard.
+  const route = async (req: InstanceType<typeof NextRequest>) => {
+    routed++;
+    const to = req.nextUrl.clone();
+    to.pathname = '/dashboard';
+    return NextResponse.rewrite(to);
+  };
+  const page = await sessionFirst(new NextRequest('https://www.setnayan.com/u/x/dashboard'), route, owedSession);
+  assert.equal(page.status, 307);
+  assert.equal(page.headers.get('location'), 'https://www.setnayan.com/login/code?next=%2Fu%2Fx%2Fdashboard');
+  const api = await sessionFirst(new NextRequest('https://www.setnayan.com/u/x/api/events', { method: 'POST' }), route, owedSession);
+  assert.equal(api.status, 401, 'an API path behind a rewrite answers 401');
+  const write = await sessionFirst(new NextRequest('https://www.setnayan.com/u/x/dashboard', { method: 'POST' }), route, owedSession);
+  assert.equal(write.status, 303, 'a write is sent to the code step as a GET');
+  assert.equal(routed, 0, 'a request that owes its code reached the routing');
+
+  // Not owed → routed as before, and the session check's cookies ride on whatever routing answered.
+  const fresh = NextResponse.next();
+  fresh.cookies.set('sb-abcdefgh-auth-token', 'refreshed');
+  const clear = async () => ({ response: fresh, user: { id: SUB }, twoStep: { owed: false, unsure: false } });
+  const routedPage = await sessionFirst(new NextRequest('https://www.setnayan.com/u/x/dashboard'), route, clear);
+  assert.equal(routed, 1);
+  assert.equal(routedPage.cookies.get('sb-abcdefgh-auth-token')?.value, 'refreshed', 'a refreshed token was dropped by a rewrite');
+});
+
+test('PRIVATE PATHS (held when the check could not run): a segment anywhere, so a rewrite source counts', async () => {
+  const { isPrivatePath } = await import('./two-step-gate');
+  for (const p of ['/dashboard', '/u/x/dashboard', '/u/x/vendor-dashboard/settings', '/admin', '/u/x/admin', '/api/events', '/u/x/api/y', '/pay/S89P-1', '/reset-password', '/onboarding']) {
+    assert.ok(isPrivatePath(p), p);
+  }
+  for (const p of ['/', '/maria-and-jose', '/v/setnaprod', '/for-suppliers', '/help', '/login', '/u/maria']) {
+    assert.ok(!isPrivatePath(p), `${p} is public: it renders signed-out when the check could not run`);
+  }
+});
+
+test('THE KEY IS DERIVED (HKDF, own label): a seal made with the raw secret is refused', async () => {
+  const { SEAL_KEY_LABEL } = await import('./two-step-gate');
+  assert.equal(SEAL_KEY_LABEL, 'setnayan/two-step-seal/v1');
+  const seal = await makeSeal(SECRET, SUB, SID, NOW);
+  const [exp] = seal.split('.');
+  // HMAC under the RAW secret over the same text: what the seal would be without the derived key.
+  const enc = new TextEncoder();
+  const raw = await crypto.subtle.importKey('raw', enc.encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', raw, enc.encode(`two-step-v1|none|${SUB}|${SID}|${exp}`)));
+  const rawMac = Buffer.from(sig.slice(0, 16)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  assert.equal(await sealHolds(`${exp}.${rawMac}`, SECRET, SUB, SID, NOW), false, 'the raw secret signs seals');
+  assert.equal(await sealHolds(seal, SECRET, SUB, SID, NOW), true);
 });
 
 test('/login/code never forwards on its own after a check that could not run (no redirect loop)', () => {
   const page = stripComments(readFileSync(join(WEB, 'app', 'login', 'code', 'page.tsx'), 'utf8'));
   assert.match(page, /const unsure = params\.check === '1';/);
   assert.match(page, /if \(!unsure\) redirect\(next\);/);
+});
+
+test('ENROLMENT WAITS FOR THE DATABASE: the switch is off by default, and the copy promises only what is true', async () => {
+  const { twoStepEnrolmentOpen } = await import('./two-step-flag');
+  const { TWO_STEP_WORDS } = await import('./two-step-words');
+  assert.equal(twoStepEnrolmentOpen(undefined), false, 'unset is off');
+  assert.equal(twoStepEnrolmentOpen(''), false);
+  assert.equal(twoStepEnrolmentOpen('false'), false);
+  assert.equal(twoStepEnrolmentOpen('true'), true);
+  const profile = stripComments(readFileSync(join(WEB, 'app', 'dashboard', '(account)', 'profile', 'page.tsx'), 'utf8'));
+  assert.match(profile, /\{twoStepEnrolmentOpen\(\) \|\| twoStepFactors\.length > 0 \? \(\s*<TwoStepRow/, 'the row is offered while the database does not check the level');
+  const code = stripComments(readFileSync(join(WEB, 'app', 'login', 'code', 'page.tsx'), 'utf8'));
+  assert.match(code, /if \(params\.setup === '1' && noAuthenticator && !twoStepEnrolmentOpen\(\)\) redirect\(next\);/);
+  for (const words of Object.values(TWO_STEP_WORDS)) {
+    assert.doesNotMatch(String(words), /whole account|everywhere|every device|can't get in/i, `${words} promises more than the database keeps`);
+  }
 });

@@ -37,6 +37,8 @@
  * Edge-safe: WebCrypto and plain functions only. The level itself (`aal` / `amr`) is read by `./assurance-token`.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { NextResponse, type NextRequest } from 'next/server';
+import { requestPathOf } from '@/lib/shop-console-path';
 import { sameMac } from '@/lib/hub-view-key';
 import { routes } from '@/lib/routes';
 import { isLiveSessionCookie, isSessionCookieName } from '@/lib/appearance';
@@ -60,14 +62,72 @@ export function isOpenToAnOwedSession(pathname: string): boolean {
   return OPEN_TO_AN_OWED_SESSION.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/**
+ * PRIVATE PATHS: what a signed-in person's account opens (a segment ANYWHERE in the path, so `/u/x/dashboard` counts).
+ * Used only when the check could NOT run (the session check timed out, or the token could not be verified): then a
+ * private path is held (fail closed) and a public page renders signed-out, as it always has (review 2 of #8896 › 4).
+ * A VERIFIED session that owes its code is held on every path not open to it, public or private.
+ */
+export const PRIVATE_SEGMENTS: readonly string[] = [
+  'admin',
+  'api',
+  'claim',
+  'dashboard',
+  'host',
+  'join',
+  'onboarding',
+  'open-shop',
+  'pay',
+  'proposals',
+  'receipts',
+  'reset-password',
+  'site-editor',
+  'vendor-dashboard',
+  'vendor-invite',
+];
+
+function segmentsOf(pathname: string): string[] {
+  return pathname.split('/').filter(Boolean).map((s) => s.toLowerCase());
+}
+
+/** Does this path open something of a signed-in account? (Any segment, so a rewrite's source path counts too.) */
+export function isPrivatePath(pathname: string): boolean {
+  return segmentsOf(pathname).some((s) => PRIVATE_SEGMENTS.includes(s));
+}
+
+/** An API path (any `api` segment): a fetch gets a plain 401, never a page it cannot use. */
+export function isApiPath(pathname: string): boolean {
+  return segmentsOf(pathname).includes('api');
+}
+
+/**
+ * The answer for a request that owes its code: `/login/code?next=…` (307 for a read, 303 for a write), or a 401 for an
+ * API path. The session check's cookies ride along (a refreshed token must not be lost).
+ */
+export function owedResponse(
+  request: NextRequest,
+  unsure: boolean,
+  carry: ReturnType<NextResponse['cookies']['getAll']> = [],
+): NextResponse {
+  const { pathname } = request.nextUrl;
+  const to = isApiPath(pathname)
+    ? NextResponse.json({ error: 'two_step_required' }, { status: 401 })
+    : NextResponse.redirect(
+        new URL(codeStepAddress(requestPathOf(request.nextUrl), unsure), request.url),
+        request.method === 'GET' || request.method === 'HEAD' ? 307 : 303,
+      );
+  for (const c of carry) to.cookies.set(c);
+  return to;
+}
+
 /** The seal cookie: "no authenticator on this account", for this session, for 10 minutes. */
 export const TWO_STEP_SEAL_COOKIE = 'sn-two-step';
 export const TWO_STEP_SEAL_TTL_S = 10 * 60;
 
 /**
- * 🔑 The key the seal is signed with: the server's `GUEST_SESSION_SECRET` (Vercel env), the dedicated HMAC key the
- * guest pass already uses; the payload starts `two-step-v1|` so a seal and a guest pass can never stand for each other.
- * NEVER A FALLBACK: missing, blank, whitespace or shorter than 32 characters (the guest pass's own floor) → no key →
+ * 🔑 The seal's key is DERIVED, never the secret itself: HKDF-SHA256 over the server's `GUEST_SESSION_SECRET` (Vercel
+ * env) with its own label (`SEAL_KEY_LABEL`), so the seal's key and the guest pass's key are different keys and
+ * neither can stand for the other (review 2 of #8896). NEVER A FALLBACK: missing, blank, whitespace or shorter than 32 characters (the guest pass's own floor) → no key →
  * no seal is made or accepted, and every check asks the auth server (correct, only slower). Never a constant, never
  * another secret.
  */
@@ -76,9 +136,36 @@ export function twoStepSealSecret(env: { readonly [key: string]: string | undefi
   return typeof s === 'string' && s.trim().length >= 32 ? s : undefined;
 }
 
+/** HKDF `info`: this key's own label. Changing it retires every seal (each is only 10 minutes long). */
+export const SEAL_KEY_LABEL = 'setnayan/two-step-seal/v1';
+
+/** One derived key per secret, per instance (deriving is cheap, but it runs in front of every gated page). */
+const derived = new Map<string, Promise<CryptoKey>>();
+
+/** HKDF-SHA256(secret, salt = none, info = SEAL_KEY_LABEL) → an HMAC-SHA256 signing key. */
+export function sealKeyFrom(secret: string): Promise<CryptoKey> {
+  let key = derived.get(secret);
+  if (!key) {
+    const enc = new TextEncoder();
+    key = crypto.subtle
+      .importKey('raw', enc.encode(secret), 'HKDF', false, ['deriveKey'])
+      .then((base) =>
+        crypto.subtle.deriveKey(
+          { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode(SEAL_KEY_LABEL) },
+          base,
+          { name: 'HMAC', hash: 'SHA-256', length: 256 },
+          false,
+          ['sign'],
+        ),
+      );
+    derived.set(secret, key);
+  }
+  return key;
+}
+
 async function macOf(secret: string, text: string): Promise<string> {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await sealKeyFrom(secret);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
   let bin = '';
   for (const b of sig.slice(0, 16)) bin += String.fromCharCode(b);

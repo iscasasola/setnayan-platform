@@ -87,6 +87,7 @@ import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { StayForm } from '@/app/_components/stay-form';
 import { TwoStepRow, type TwoStepFactorRow } from './_components/two-step-row';
 import { isStrongSession, readAssurance } from '@/lib/auth/assurance';
+import { twoStepEnrolmentOpen } from '@/lib/auth/two-step-flag';
 import { whoMayRemoveTwoStep } from '@/lib/auth/two-step-remove';
 import { dayMonth } from '@/lib/format-date';
 import { manilaDayOf } from '@/lib/not-available';
@@ -1224,14 +1225,18 @@ export default async function ProfilePage({ searchParams }: Props) {
               </SubmitButton>
             </form>
 
-            {/* 🔐 Two-step sign-in (P1 / P1b): the same row on every account's page; it belongs to the account. */}
-            <TwoStepRow
-              email={user.email ?? null}
-              factors={twoStepRead ? twoStepFactors : null}
-              since={twoStepFactors[0]?.added || null}
-              strong={twoStepStrong}
-              removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false })}
-            />
+            {/* 🔐 Two-step sign-in (P1 / P1b): the same row on every account's page; it belongs to the account. Offered
+                only once the database checks the level too (`twoStepEnrolmentOpen`, default off until PR 1b is live);
+                an account that already has an authenticator always sees its row, so it can remove it. */}
+            {twoStepEnrolmentOpen() || twoStepFactors.length > 0 ? (
+              <TwoStepRow
+                email={user.email ?? null}
+                factors={twoStepRead ? twoStepFactors : null}
+                since={twoStepFactors[0]?.added || null}
+                strong={twoStepStrong}
+                removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false })}
+              />
+            ) : null}
 
             <div className="sn-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">

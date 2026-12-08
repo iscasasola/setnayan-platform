@@ -1,8 +1,10 @@
 /**
- * GUARD — THE PER-GUEST SUPPLIER ROW GREYS, NEVER HIDES (owner 2026-11-13).
- * Owner, verbatim: "do not hide it. just grey it out until there is an available pax related booked supplier" ·
- * "same on guest card". Both places draw a greyed, unpressable row while no supplier is priced per head, and a
- * refused read says "Couldn't load" — never "none yet" (a failure must not render as emptiness).
+ * GUARD — THE PER-GUEST SUPPLIER ROW (owner 2026-11-13, amended 8 Dec 2026 for the Show & sort pop-up).
+ * Owner, verbatim (13 Nov): "do not hide it. just grey it out until there is an available pax related booked supplier" ·
+ * "same on guest card". The guest card still draws a greyed, unpressable row while no supplier is priced per head.
+ * Show & sort (owner 8 Dec: "this pop up is not simplified?"; the controller's look rule 3 — a row that can't be used
+ * isn't shown in a pop-up until it can be) no longer draws the "None yet" row. In BOTH places a refused read is drawn,
+ * greyed, and says "Couldn't load" — never "none yet", never nothing (a failure must not render as emptiness).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,13 +15,14 @@ import { stripComments } from './strip-comments';
 const G = join(__dirname, '..', 'app', 'dashboard', '[eventId]', 'guests');
 const read = (p: string) => stripComments(readFileSync(join(G, p), 'utf8'));
 
-test('Show & sort always draws the pax topic; with no service it is greyed, and a refusal says so', () => {
+test('Show & sort draws the pax topic once a service is per head; a refusal is drawn greyed and says so', () => {
   const screen = read('_components/guests-screen.tsx');
-  assert.match(screen, /pax=\{\{\s*services: paxServices,\s*refused: paxRefused,/, 'pax is always handed to the sheet');
-  assert.doesNotMatch(screen, /paxServices\.length > 0\s*\?/, 'the pax topic is not gated on having services');
+  assert.match(screen, /pax=\{\{\s*services: paxServices,\s*refused: paxRefused,/, 'pax is always handed to the sheet (it decides)');
   const panel = read('_components/guests-filter-panel.tsx');
-  assert.match(panel, /pax\.services\.length === 0 \?[\s\S]{0,200}aria-disabled="true"[\s\S]{0,120}opacity-50/);
-  assert.match(panel, /pax\.refused \? PAX_REFUSED_LINE : PAX_NONE_LINE/);
+  assert.match(panel, /\{pax && \(pax\.services\.length > 0 \|\| pax\.refused\) \? \(/, 'the pax topic is drawn with no service and no refusal (a row that cannot be used), or hidden on a refusal');
+  assert.match(panel, /pax\.services\.length === 0 \?[\s\S]{0,200}aria-disabled="true"[\s\S]{0,120}opacity-50/, 'the refused row is not greyed');
+  assert.match(panel, /line=\{PAX_REFUSED_LINE\}/, 'the refused row does not say it could not load');
+  assert.doesNotMatch(panel, /None yet/, 'the unusable "None yet" row is back in the pop-up');
   assert.match(read('page.tsx'), /paxRefused=\{!notCountedList\}/);
 });
 

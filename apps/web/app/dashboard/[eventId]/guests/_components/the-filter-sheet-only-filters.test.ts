@@ -5,6 +5,9 @@
  *   1. The List's ≡ is the "Show & sort" sheet (`guests-filter-sheet.tsx`) — a `GuestPopup` from the bottom, mounted only
  *      while open: two topics (Who you see · How it is laid out), Show ▾ · +1s ▾ · Group by ▾ · Sort ▾ each ONE dropdown
  *      (`ChosenRow`), "· N applied" in the title, Clear all + "Show N guests" at the foot.
+ *      8 Dec 2026 (owner, "this pop up is not simplified?"): the topics are told apart by a 24 px gap, not letter-spaced
+ *      capitals (3 groups or fewer), and a row with its ⓘ draws no grey line under its name — the frame's in-sheet mode.
+ *      The rules for every pop-up: app/_components/a-row-in-a-pop-up-explains-once.test.ts
  *   2. It holds NO action: no Select, no Excel, no way to add.
  *   3. Every option the old ≡ held is still offered (Show's five + Asking to join, +1s' two, Group by's five, Sort's three).
  *   4. The four actions live in their new homes: ＋ Add ▾ (Type a name · From your people · Import a file), ☑ Select on the
@@ -38,6 +41,13 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   assert.match(FRAME, /return \(\s*<GuestPopup/, 'the sheet is not the shared pop-up');
   assert.match(SHEET, /absolute inset-x-0 bottom-0/, 'the sheet does not rise from the bottom (thumb reach)');
   assert.match(SHEET, /export const FILTER_SHEET_TOPICS = \['Who you see', 'How it is laid out'\] as const;/);
+  // 🪟 8 Dec 2026: the topics stay (their names are read to a screen reader), but at ≤ 3 groups they are drawn as a 24 px
+  // gap — the frame decides — and the rows are in the frame's in-sheet mode (one explanation per row).
+  const headsFrom = Number(FRAME.match(/export const SHOW_SORT_HEADS_FROM = (\d+);/)?.[1]);
+  const topics = (PANEL.match(/<ShowSortTopic /g) ?? []).length;
+  assert.ok(topics > 0 && topics < headsFrom, 'the sheet grew to 4+ groups — its topics would show as headings; check the drawing');
+  assert.match(FRAME, /<FormRowsInSheet\.Provider value>/, 'the Show & sort rows are not in the in-sheet mode');
+  assert.match(PANEL, /<ShowSortTopic name=\{FILTER_SHEET_TOPICS\[0\]\} first \/>[\s\S]*<ShowSortTopic name=\{FILTER_SHEET_TOPICS\[1\]\} \/>/, 'a topic left the sheet');
   for (const name of ['Show', '+1s', 'Group by', 'Sort']) {
     assert.match(SHEET, new RegExp(`<ChosenRow[\\s\\S]{0,80}name="${name.replace('+', '\\+')}"[\\s\\S]{0,60}line=\\{`), `${name} is not ONE dropdown with its one line`);
   }

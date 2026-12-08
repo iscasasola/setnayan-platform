@@ -27,7 +27,9 @@ import {
   APP_BACKGROUND_PUT_TTL_SECONDS,
   BACKGROUND_SEND_UA_MARKER,
   LAND_PASS_FIELD,
+  PENDING_RECORD_HEAD_TIMEOUT_MS,
   PENDING_RECORD_LEASE_MS,
+  PENDING_RECORD_MIN_LEASE_LEFT_MS,
   decideLanding,
   hasBackgroundSend,
   landOnePhase,
@@ -290,6 +292,9 @@ test('4 · the cookie-less seat claimer is set only by the landed path', () => {
  * claimStagedPhase / settleStagedClaim (a compare-and-set lease), and the lane's record is a check-then-insert with a
  * pause in between — exactly the window `papic_record_seat_capture` leaves (no dedupe, no unique on the key).
  */
+const SEAT_T = Date.parse('2026-12-08T08:00:00.000Z');
+const seatLeaseAt = (tick: number) => new Date(SEAT_T + tick).toISOString();
+
 function seatShot() {
   const row = { triedAt: null as number | null, recordedAt: null as number | null };
   const photos: string[] = [];
@@ -300,14 +305,14 @@ function seatShot() {
     if (row.recordedAt !== null) return { kind: 'recorded' };
     if (row.triedAt === null) {
       row.triedAt = ++clock;
-      return { kind: 'held', pendingId: 1, leasedAt: String(row.triedAt) };
+      return { kind: 'held', pendingId: 1, leasedAt: seatLeaseAt(row.triedAt) };
     }
     return { kind: 'busy' };
   };
   const settle = async (held: HeldClaim, recorded: boolean) => {
     await tick();
     if (recorded) row.recordedAt = ++clock;
-    else if (String(row.triedAt) === held.leasedAt) row.triedAt = null;
+    else if (row.triedAt !== null && seatLeaseAt(row.triedAt) === held.leasedAt) row.triedAt = null;
     return true;
   };
   /** The seat lane's record: "is there a photo?" … then insert (and charge). */
@@ -318,7 +323,8 @@ function seatShot() {
     if (!already) photos.push('charged');
     return 'recorded';
   };
-  return { row, photos, claim, settle, laneRecord };
+  const now = () => SEAT_T + clock;
+  return { row, photos, claim, settle, laneRecord, now };
 }
 
 test('5 · without a claim, a check-then-insert recorder races itself (the defect this closes)', async () => {
@@ -346,6 +352,7 @@ test('5 · the phone’s record and the landed ping, at the same moment, record 
         piecesLanded: async () => true,
         record: shot.laneRecord,
         settle: shot.settle,
+        now: shot.now,
       });
     const answers = order === 0 ? await Promise.all([phone(), ping()]) : (await Promise.all([ping(), phone()])).reverse();
     assert.equal(shot.photos.length, 1, `charged ${shot.photos.length} times (order ${order}): ${answers.join(', ')}`);
@@ -445,10 +452,13 @@ test('6 · the guest route hands its pass to the stage; the stage keeps its dige
 
 // ── 7 · A PHASE ALREADY RECORDED IS MARKED, NEVER A BLOCK ────────────────────────────────────────────────────────
 
+const LEASED = Date.parse('2026-12-08T09:00:00.000Z');
+
 function phaseDeps(over: Partial<Parameters<typeof landOnePhase>[0]> = {}) {
   const calls: string[] = [];
   const deps: Parameters<typeof landOnePhase>[0] = {
-    claim: async () => ({ kind: 'held', pendingId: 7, leasedAt: 't0' }),
+    claim: async () => ({ kind: 'held', pendingId: 7, leasedAt: new Date(LEASED).toISOString() }),
+    now: () => LEASED + 1000,
     onRow: async () => {
       calls.push('onRow');
       return false;
@@ -520,6 +530,39 @@ test('7 · not landed yet gives the lease back; a refusal is the caller’s to h
   const done = phaseDeps({ claim: async () => ({ kind: 'recorded' }) });
   assert.equal(await landOnePhase(done.deps), 'recorded');
   assert.deepEqual(done.calls, []);
+});
+
+test('7 · a HEAD that stalls past the lease records nothing: the lease is given back', async () => {
+  let clock = LEASED + 1000;
+  const stalled = phaseDeps({
+    now: () => clock,
+    piecesLanded: async () => {
+      stalled.calls.push('piecesLanded');
+      clock = LEASED + PENDING_RECORD_LEASE_MS + 5000; // the HEAD hung past the lease
+      return true;
+    },
+  });
+  assert.equal(await landOnePhase(stalled.deps), 'wait');
+  assert.deepEqual(stalled.calls, ['onRow', 'piecesLanded', 'release'], 'a recorder past its lease called the lane');
+});
+
+test('7 · a lease with less than PENDING_RECORD_MIN_LEASE_LEFT_MS left records nothing; with enough, it records', async () => {
+  const tight = phaseDeps({ now: () => LEASED + PENDING_RECORD_LEASE_MS - PENDING_RECORD_MIN_LEASE_LEFT_MS + 1 });
+  assert.equal(await landOnePhase(tight.deps), 'wait');
+  assert.ok(!tight.calls.includes('record'), 'a recorder with under 20 s of lease called the lane');
+  const roomy = phaseDeps({ now: () => LEASED + PENDING_RECORD_LEASE_MS - PENDING_RECORD_MIN_LEASE_LEFT_MS });
+  assert.equal(await landOnePhase(roomy.deps), 'recorded');
+  assert.deepEqual(roomy.calls, ['onRow', 'piecesLanded', 'record', 'mark']);
+});
+
+test('7 · every R2 HEAD a landing asks has a hard ceiling', () => {
+  const landed = read(LANDED);
+  const pieces = landed.slice(landed.indexOf('async function piecesLanded('), landed.indexOf('async function forgetShot('));
+  assert.match(pieces, /r2Head\(\{ bucket: BUCKET, key: at, timeoutMs: PENDING_RECORD_HEAD_TIMEOUT_MS \}\)/);
+  const r2 = read('lib/r2.ts');
+  const head = r2.slice(r2.indexOf('export async function r2Head('), r2.indexOf('export async function r2HeadOutcome('));
+  assert.match(head, /abortSignal: AbortSignal\.timeout\(args\.timeoutMs\)/, 'r2Head ignores its timeout');
+  assert.ok(PENDING_RECORD_HEAD_TIMEOUT_MS < PENDING_RECORD_MIN_LEASE_LEFT_MS);
 });
 
 test('7 · landShot asks the lane’s row before R2, through landOnePhase', () => {
@@ -677,7 +720,9 @@ test('9 · a lease given back goes to the BACK of the sweep, behind a phase neve
   const now = T0 + 60 * MIN;
   const tried = await claimStagedPhase(admin, { ...SHOT, clientCaptureId: 'never-lands' }, now - 5 * MIN);
   assert.equal(tried.kind, 'held');
-  assert.equal(await settleStagedClaim(admin, tried as HeldClaim, false), true); // its pieces are not in R2: give back
+  // Its pieces are not in R2: give back.
+  assert.equal(await settleStagedClaim(admin, tried as HeldClaim, false, now - 5 * MIN + 1000), true);
+  assert.notEqual(rows[0]!.tried_at, null, 'a give-back cleared the lease to null');
   const { rows: batch } = await readSweepBatch(admin, { nowMs: now, sweepAfterMs: MIN, limit: 1 });
   assert.deepEqual(
     (batch as FakeRow[]).map((r) => r.client_capture_id),
@@ -700,6 +745,60 @@ test('9 · a holder whose lease ran out marks nothing; the new holder marks it',
   assert.equal(rows[0]!.recorded_at, null);
   assert.equal(await settleStagedClaim(admin, next as HeldClaim, true), true);
   assert.notEqual(rows[0]!.recorded_at, null);
+});
+
+test('9 · a give-back frees the phase at once: the next ping is not stuck behind it', async () => {
+  const rows: FakeRow[] = [];
+  const admin = fakeAdmin(rows);
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'first'), T0);
+  const sweep = await claimStagedPhase(admin, SHOT, T0 + 1000);
+  assert.equal(sweep.kind, 'held');
+  assert.equal(await settleStagedClaim(admin, sweep as HeldClaim, false, T0 + 2000), true);
+  assert.equal((await claimStagedPhase(admin, SHOT, T0 + 3000)).kind, 'held', 'a ping waited out a lease given back');
+});
+
+test('9 · a give-back never touches a lease another recorder holds by then', async () => {
+  const rows: FakeRow[] = [];
+  const admin = fakeAdmin(rows);
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'first'), T0);
+  const slow = await claimStagedPhase(admin, SHOT, T0 + 1000);
+  const later = T0 + 1000 + PENDING_RECORD_LEASE_MS + 1;
+  const phone = await claimStagedPhase(admin, SHOT, later);
+  assert.equal(phone.kind, 'held');
+  await settleStagedClaim(admin, slow as HeldClaim, false, later + 1000);
+  assert.equal(rows[0]!.tried_at, (phone as HeldClaim).leasedAt, 'a stale give-back wiped the live lease');
+  assert.equal((await claimStagedPhase(admin, SHOT, later + 2000)).kind, 'busy');
+});
+
+test('9 · the sweep stalled on a HEAD while the phone took over: the sweep records nothing, the phone’s lease stands', async () => {
+  const rows: FakeRow[] = [];
+  const admin = fakeAdmin(rows);
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'first'), T0);
+  let clock = T0 + 1000;
+  let phone: StagedClaim | null = null;
+  let recordCalls = 0;
+  const outcome = await landOnePhase({
+    now: () => clock,
+    claim: () => claimStagedPhase(admin, SHOT, clock),
+    onRow: async () => false,
+    piecesLanded: async () => {
+      // The HEAD hangs; the lease runs out; the phone's own record takes it.
+      clock = T0 + 1000 + PENDING_RECORD_LEASE_MS + 1;
+      phone = await claimStagedPhase(admin, SHOT, clock);
+      clock += 5000;
+      return true;
+    },
+    record: async () => {
+      recordCalls += 1;
+      return 'recorded';
+    },
+    settle: (held, recorded) => settleStagedClaim(admin, held, recorded, clock),
+  });
+  assert.equal(outcome, 'wait');
+  assert.equal(recordCalls, 0, 'the sweep recorded on a lease the phone held — a seat shot charged twice');
+  assert.equal((phone as StagedClaim | null)?.kind, 'held');
+  assert.equal(rows[0]!.tried_at, (phone as unknown as HeldClaim).leasedAt, 'the sweep’s give-back wiped the phone’s lease');
+  assert.equal(rows[0]!.recorded_at, null);
 });
 
 test('9 · every route that can hold a lease ends before it runs out', () => {

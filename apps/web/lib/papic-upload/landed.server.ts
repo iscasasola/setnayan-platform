@@ -15,6 +15,7 @@ import {
   LAND_PASS_FIELD,
   PENDING_RECORD_EXPIRE_MS,
   PENDING_RECORD_FORGET_RECORDED_MS,
+  PENDING_RECORD_HEAD_TIMEOUT_MS,
   PENDING_RECORD_SWEEP_AFTER_MS,
   classifyLaneAnswer,
   decideLanding,
@@ -205,7 +206,10 @@ async function phaseOnRow(admin: Admin, row: PendingRow): Promise<boolean | 'una
   return row.pieces.length > 0 && row.pieces.every((p) => rowHolds(shot, p.tier));
 }
 
-/** Is every piece this phase signed for in R2? (Guest and supplier: the STAGING key; a seat writes its key directly.) */
+/**
+ * Is every piece this phase signed for in R2? (Guest and supplier: the STAGING key; a seat writes its key directly.)
+ * Each HEAD has a hard ceiling (PENDING_RECORD_HEAD_TIMEOUT_MS): a HEAD that hangs answers "not there yet".
+ */
 async function piecesLanded(row: PendingRow): Promise<boolean> {
   for (const p of row.pieces) {
     const key = captureTierKey({
@@ -218,7 +222,7 @@ async function piecesLanded(row: PendingRow): Promise<boolean> {
     });
     const at = key ? (row.lane === 'seat' ? key : stagingKeyFor(key)) : null;
     if (!at) return false;
-    if (!(await r2Head({ bucket: BUCKET, key: at }))) return false;
+    if (!(await r2Head({ bucket: BUCKET, key: at, timeoutMs: PENDING_RECORD_HEAD_TIMEOUT_MS }))) return false;
   }
   return true;
 }

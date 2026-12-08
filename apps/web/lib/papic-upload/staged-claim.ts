@@ -11,12 +11,13 @@ import type { CaptureLane, CapturePhase } from './tiers';
 // A staged phase can be recorded three ways: the phone's own foreground `record`, the cookie-less ping
 // (/api/papic/landed) and the upload sweep's job 0. All three take `claimStagedPhase`, a compare-and-set lease on
 // `tried_at`, before they record, so no two record one shot at the same moment. The rules that keep it one:
-//   · a lease is never CLEARED — giving it back leaves `tried_at` as it was and lets it run out
-//     (PENDING_RECORD_LEASE_MS). So a phase whose file never lands goes to the BACK of the sweep's queue, and a lease
-//     can never be wiped from under its holder;
+//   · a lease is never CLEARED (`tried_at` never goes back to null) — giving it back EXPIRES it, and only where
+//     `tried_at = leasedAt`. So a phase whose file never lands goes to the BACK of the sweep's queue, a ping that
+//     arrives next is not stuck behind it, and a lease can never be wiped from under another holder;
 //   · a re-stage never writes `tried_at` or `recorded_at` (`writeStagedPhase`): a phone re-staging the same phase
 //     mid-record cannot free the lease for a second recorder, and a recorded phase stays recorded;
-//   · only the holder whose lease is still the row's marks it recorded (`tried_at = leasedAt`);
+//   · only the holder whose lease is still the row's marks it recorded (`tried_at = leasedAt`), and a holder
+//     records only while its lease has PENDING_RECORD_MIN_LEASE_LEFT_MS left (`landOnePhase`);
 //   · every route that can hold a lease ends before it runs out (`maxDuration` below PENDING_RECORD_LEASE_MS).
 // Plain module (no `server-only`): the caller hands in the service-role client.
 
@@ -77,13 +78,33 @@ export async function claimStagedPhase(admin: Admin, at: StagedPhaseAt, nowMs = 
 }
 
 /**
- * End a held claim. Recorded: mark it — only while the lease is still ours (`tried_at = leasedAt`); a holder whose
- * lease ran out marks nothing and answers false (the next try finds the phase on the lane's row and marks it then).
- * Not recorded: NOTHING is written. The lease stays and runs out, so the phase waits its turn at the back of the
- * sweep's queue, and no write can ever clear a lease another recorder may by then hold.
+ * End a held claim. Every write is conditioned on `tried_at = leasedAt`, so a holder only ever touches its OWN lease:
+ *   · recorded — mark it. A holder whose lease ran out (and was retaken) marks nothing and answers false; the next try
+ *     finds the phase on the lane's row and marks it then;
+ *   · not recorded — give the lease back by EXPIRING it: `tried_at` moves to just past the lease's end, never to null.
+ *     The phase is free at once (a ping that arrives next is not stuck behind it) and its `tried_at` is the newest of
+ *     any free phase, so it goes to the BACK of the sweep's queue. A lease another recorder holds by then is untouched.
  */
-export async function settleStagedClaim(admin: Admin, held: HeldClaim, recorded: boolean): Promise<boolean> {
-  if (!recorded) return true;
+export async function settleStagedClaim(
+  admin: Admin,
+  held: HeldClaim,
+  recorded: boolean,
+  nowMs = Date.now(),
+): Promise<boolean> {
+  if (!recorded) {
+    const { error } = await admin
+      .from('papic_pending_records')
+      .update({ tried_at: expiredLeaseAt(nowMs) })
+      .eq('pending_id', held.pendingId)
+      .eq('tried_at', held.leasedAt)
+      .is('recorded_at', null);
+    if (error) {
+      // Not given back: the lease runs out on its own.
+      console.error('[supabase-error] lib/papic-upload/staged-claim.ts · from:papic_pending_records.update(give back)', error);
+      return false;
+    }
+    return true;
+  }
   const { data, error } = await admin
     .from('papic_pending_records')
     .update({ recorded_at: new Date().toISOString() })
@@ -96,6 +117,11 @@ export async function settleStagedClaim(admin: Admin, held: HeldClaim, recorded:
     return false;
   }
   return (data ?? []).length > 0;
+}
+
+/** A `tried_at` that has already run out at `nowMs`, by a millisecond: free now, and the newest of the free. */
+export function expiredLeaseAt(nowMs: number): string {
+  return new Date(nowMs - PENDING_RECORD_LEASE_MS - 1).toISOString();
 }
 
 /** What a stage writes: everything a phase is, and never its lease or its recorded mark. */
@@ -139,8 +165,8 @@ export async function writeStagedPhase(admin: Admin, w: StagedPhaseWrite, nowMs 
 
 /**
  * The sweep's next batch: open phases older than `sweepAfterMs` whose lease is free, NEVER TRIED first, then the
- * longest since a try. A phase whose file never lands keeps the `tried_at` of its last try (a lease is never cleared),
- * so it rotates to the back instead of holding the front of the queue until it expires.
+ * longest since a try. A phase whose file never lands is given back with a just-expired `tried_at` (never null), so it
+ * rotates to the back instead of holding the front of the queue until it expires.
  */
 export async function readSweepBatch(
   admin: Admin,

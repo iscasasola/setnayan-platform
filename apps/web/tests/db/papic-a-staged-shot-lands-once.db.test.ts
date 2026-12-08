@@ -162,6 +162,39 @@ test('🔒 one claim per phase: two recorders at once get one lease; a recorded 
   assert.equal((await lease(new Date().toISOString())).rows.length, 0, 'a recorded phase was leased again');
 });
 
+test('🔒 a give-back expires only its own lease, and frees the phase at once', async () => {
+  const h = hashOf('token-give-back');
+  await db.query(
+    `INSERT INTO public.papic_pending_records (lane, event_id, owner_id, client_capture_id, phase, land_token_hash)
+     VALUES ('seat', $1, $2, $3, 'record', $4)`,
+    [eventId, OWNER, '1b7e2c4d-5f60-4a71-8b92-a3b4c5d6e7f8', h],
+  );
+  const lease = (at: string) =>
+    db.query(
+      `UPDATE public.papic_pending_records SET tried_at = $2::timestamptz
+        WHERE land_token_hash = $1 AND recorded_at IS NULL
+          AND (tried_at IS NULL OR tried_at < now() - interval '2 minutes')
+        RETURNING pending_id`,
+      [h, at],
+    );
+  // The give-back settleStagedClaim sends: tried_at to just past the lease's end, only where it is the holder's own.
+  const giveBack = (at: string) =>
+    db.query(
+      `UPDATE public.papic_pending_records SET tried_at = now() - interval '2 minutes' - interval '1 millisecond'
+        WHERE land_token_hash = $1 AND tried_at = $2::timestamptz AND recorded_at IS NULL RETURNING pending_id`,
+      [h, at],
+    );
+  const sweep = new Date().toISOString();
+  assert.equal((await lease(sweep)).rows.length, 1);
+  assert.equal((await giveBack(new Date(Date.now() - 60_000).toISOString())).rows.length, 0, 'a stale holder gave back a lease it does not hold');
+  assert.equal((await giveBack(sweep)).rows.length, 1, 'the holder could not give its lease back');
+  const ping = new Date(Date.now() + 5).toISOString();
+  assert.equal((await lease(ping)).rows.length, 1, 'a ping waited out a lease that was given back');
+  assert.equal((await giveBack(sweep)).rows.length, 0, 'the old holder wiped the new lease');
+  const { rows } = await db.query<{ tried_at: Date | null }>(`SELECT tried_at FROM public.papic_pending_records WHERE land_token_hash = $1`, [h]);
+  assert.equal(rows[0]!.tried_at?.toISOString(), ping);
+});
+
 test('the sweep takes never-tried rows first, then the longest since a try', async () => {
   const shot = '9e5a1d3f-0c2a-4b4d-8e6f-708192031425';
   const rows: Array<[string, string | null]> = [

@@ -59,6 +59,14 @@ export const PENDING_RECORD_EXPIRE_MS = APP_BACKGROUND_PUT_TTL_SECONDS * 1000 + 
 export const PENDING_RECORD_FORGET_RECORDED_MS = 24 * 60 * 60 * 1000;
 /** Two workers (a ping and the sweep) never record one phase at once: whoever leased it holds it this long. */
 export const PENDING_RECORD_LEASE_MS = 2 * 60 * 1000;
+/**
+ * A holder records only while its lease has at least this long left (`landOnePhase`). A lane's record can take a few
+ * seconds; a holder that started late (a slow R2 HEAD, a stalled worker) gives the lease back instead of recording on
+ * a lease another recorder may take mid-record — which, for a seat, would charge the shot twice.
+ */
+export const PENDING_RECORD_MIN_LEASE_LEFT_MS = 20 * 1000;
+/** A hard ceiling on each R2 HEAD a landing asks (`piecesLanded`): a HEAD that hangs answers "not there yet". */
+export const PENDING_RECORD_HEAD_TIMEOUT_MS = 10 * 1000;
 /** The sweep leaves a fresh stage to its ping for this long before recording it itself. */
 export const PENDING_RECORD_SWEEP_AFTER_MS = 60 * 1000;
 
@@ -245,6 +253,11 @@ export async function recordOnce<R>(deps: {
   return answer;
 }
 
+/** How long a held lease has left at `nowMs` (negative once it has run out). */
+export function leaseLeftMs(held: HeldClaim, nowMs: number): number {
+  return Date.parse(held.leasedAt) + PENDING_RECORD_LEASE_MS - nowMs;
+}
+
 /**
  * ONE staged phase, as the ping or the sweep lands it:
  *   1. the claim (the same lease the phone's own `record` takes);
@@ -252,7 +265,8 @@ export async function recordOnce<R>(deps: {
  *      then it is marked recorded. This comes BEFORE the R2 check: a lane's record removes the staging copies, so a
  *      phase the phone recorded has nothing left in staging and would otherwise block every phase behind it;
  *   3. are its pieces in R2? Not yet: the lease is given back and the next try asks again;
- *   4. the lane's ONE record function.
+ *   4. ⏱ the lease still has PENDING_RECORD_MIN_LEASE_LEFT_MS left — else it is given back, nothing recorded;
+ *   5. the lane's ONE record function.
  * A mark that fails answers `wait`; the next try finds the phase on the row at step 2 and marks it then.
  */
 export async function landOnePhase(deps: {
@@ -261,7 +275,10 @@ export async function landOnePhase(deps: {
   piecesLanded: () => Promise<boolean>;
   record: () => Promise<LandOutcome>;
   settle: (held: HeldClaim, recorded: boolean) => Promise<boolean>;
+  /** The clock (tests stall it). */
+  now?: () => number;
 }): Promise<LandOutcome> {
+  const now = deps.now ?? Date.now;
   const claim = await deps.claim();
   if (claim.kind === 'recorded') return 'recorded';
   if (claim.kind !== 'held') return 'wait';
@@ -273,6 +290,8 @@ export async function landOnePhase(deps: {
   if (on === 'unavailable') return giveBack();
   if (on === true) return (await deps.settle(claim, true)) ? 'recorded' : 'wait';
   if (!(await deps.piecesLanded())) return giveBack();
+  // ⏱ The checks above can stall (an R2 HEAD, a slow read). Record only on a lease with time left to finish it.
+  if (leaseLeftMs(claim, now()) < PENDING_RECORD_MIN_LEASE_LEFT_MS) return giveBack();
   const outcome = await deps.record();
   if (outcome === 'refused') return 'refused';
   if (outcome !== 'recorded') return giveBack();

@@ -179,9 +179,11 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
     table: 'papic_pending_records',
     decision: 'excluded',
     why:
-      'A short-lived hand-off note for a Papic shot still uploading: which lane, which pieces, a one-time token stored only as a hash, and a guest pass digest. ' +
-      'It is not the shot. Once the shot lands it is recorded in the capture tables and exported from there; the note is service-role only (no grant to any person) and is forgotten soon after. ' +
-      'actor_user_id only stamps who pressed the shutter. Exporting it would hand out token hashes and nothing the person does not already get.',
+      'A short-lived hand-off note for a Papic shot still uploading, service-role only (no grant to any person). ' +
+      'It holds which lane and pieces, a one-time landing token stored only as a sha-256, a guest pass digest, and a copy of the shot’s record body: ' +
+      'its `face_vectors`, `geo` and `captured_at_ms`. That copy is not the shot: once the shot lands the lane records the same fields in its capture table, which is exported from there. ' +
+      'Kept only while the upload can still land: an unrecorded note is forgotten 13 hours after it is staged (the 12-hour upload link plus an hour, PENDING_RECORD_EXPIRE_MS), ' +
+      'a recorded one a day after it is recorded (PENDING_RECORD_FORGET_RECORDED_MS). actor_user_id only stamps who pressed the shutter. Exporting it would hand out token hashes and nothing the person does not already get.',
   },
   {
     table: 'communities',

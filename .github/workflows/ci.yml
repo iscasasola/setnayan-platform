@@ -107,11 +107,18 @@ jobs:
     # those 24 were seconds-long jobs that each held a runner for its checkout:
     # `source guards` and the eight below, each a REQUIRED check under its own
     # name. They are now steps of this job, and this job reports each of the
-    # eight back to the PR under its EXACT old name (the last step, through the
-    # Checks API — scripts/ci-report-checks.mjs). Branch protection matches a
-    # name plus the GitHub Actions app, and a check run created with this job's
+    # eight back to the PR under its EXACT old name (the last step, as a COMMIT
+    # STATUS — scripts/ci-report-checks.mjs). Branch protection matches a name
+    # plus the GitHub Actions app, and a status created with this job's
     # GITHUB_TOKEN is the GitHub Actions app, so nothing in branch protection
     # changes. lint-ci-gate holds each name to exactly one reporter.
+    #
+    # 🚨 STATUSES, NEVER CHECK RUNS (2026-12-08, #8881). A check run posted
+    # through the API lands in the commit's FIRST github-actions check suite; a
+    # later `labeled` / `ready_for_review` run of that workflow supersedes the
+    # suite and branch protection drops the check: BLOCKED with everything green.
+    # A status has no suite, so nothing can strand it. lint-ci-gate fails any
+    # script that creates check runs (ci-shape.mjs › strandableCheckProblems).
     #
     #   secret scan · migration timestamp guard · lint bottom-nav template ·
     #   lint nav icon source · lint entitlement gates · lint guest legibility ·
@@ -120,8 +127,8 @@ jobs:
       contents: read
       pull-requests: read
       actions: read
-      # Only to post the eight required checks above under their own names.
-      checks: write
+      # Only to post the eight required checks above under their own names (commit statuses).
+      statuses: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1030,8 +1037,8 @@ jobs:
       # ══ THE EIGHT REQUIRED CHECKS, REPORTED UNDER THEIR OWN NAMES ════════
       #
       # Branch protection waits for each of these names. They used to be jobs;
-      # they are steps above now, so this step posts one check run per name to
-      # the PR's head commit, green only when every step listed after its `=`
+      # they are steps above now, so this step posts one commit status per name
+      # to the PR's head commit, green only when every step listed after its `=`
       # finished exactly `success` (fail-closed: failure, skipped, cancelled and
       # an empty outcome are all red). scripts/ci-report-checks.mjs.
       #
@@ -1325,7 +1332,7 @@ jobs:
     # `bundle size check` used to be a job of its own that ran a SECOND full
     # `next build` of the same commit with the same env, only to measure it.
     # Its two budget steps now read THIS job's build, and the last step posts
-    # "bundle size check" under its exact required name (Checks API,
+    # "bundle size check" under its exact required name (a commit status,
     # scripts/ci-report-checks.mjs — see the guards job header). It is green
     # only when the build AND both budgets passed. A budget failure does not
     # turn "production build" red — the two checks keep their old meanings.
@@ -1333,8 +1340,8 @@ jobs:
     # the PR is marked ready (the draft's gate is red anyway).
     permissions:
       contents: read
-      # Only to post "bundle size check" under its own name.
-      checks: write
+      # Only to post "bundle size check" under its own name (a commit status).
+      statuses: write
     # Catches errors that typecheck misses — most notably Next's
     # compile-time `server-only` guard, which only fires in `next build`.
     # Vercel runs the same build, so if this passes locally + here, deploy

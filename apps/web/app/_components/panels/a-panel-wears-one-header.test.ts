@@ -24,10 +24,12 @@ test('1 · the Sheet has a named title row: one 48 px row, the name in the title
   assert.match(sheet, /named = false,/, 'the Sheet takes `named`, off by default');
   const row = /\) : title && named \? \(([\s\S]*?)<\/header>/.exec(sheet)?.[1];
   assert.ok(row, 'the named title row is drawn before the eyebrow form');
-  assert.match(row, /<header data-sheet-named="" className="flex min-h-12 shrink-0 items-center/);
+  assert.match(row, /<header data-sheet-named="" className="pointer-events-none flex min-h-12 shrink-0 items-center/);
+  // The handle's 44 px press shares one block with the row (72 px of chrome on a phone, not 92); its ✕ still presses.
+  assert.match(sheet, /data-sheet-handle=""[\s\S]{0,400}\$\{named && title \? ' -mb-5' : ''\}/);
+  assert.match(row, /className="pointer-events-auto inline-flex h-11 w-11 /);
   assert.match(row, /<h2 id=\{labelledById\} className="[^"]*\btext-sn-xl\b[^"]*\bfont-bold\b/);
   assert.equal(row.match(/data-sheet-close=""/g)?.length, 1, 'one ✕');
-  assert.match(row, /className="inline-flex h-11 w-11 /, 'the ✕ keeps its 44 px press');
   assert.doesNotMatch(row, /font-mono|uppercase|tracking-/, 'no eyebrow');
 });
 

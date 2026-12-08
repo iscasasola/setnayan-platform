@@ -487,7 +487,9 @@ export function Sheet({
             type="button"
             aria-label={snap === 'half' ? 'Show more' : 'Show less'}
             data-sheet-handle=""
-            className={`${at.handle} flex h-6 w-full shrink-0 touch-none items-center justify-center`}
+            // Under a `named` row the handle's 44 px press reaches 20 px into the row (the row lets a press through,
+            // but its ✕): the two share one block, 72 px of chrome, not 92 (look rule, 8 Dec).
+            className={`${at.handle} flex h-6 w-full shrink-0 touch-none items-center justify-center${named && title ? ' -mb-5' : ''}`}
             onClick={() => {
               if (dragged.current) {
                 dragged.current = false;
@@ -541,7 +543,7 @@ export function Sheet({
             {pinned.more ?? null}
           </header>
         ) : title && named ? (
-          <header data-sheet-named="" className="flex min-h-12 shrink-0 items-center gap-2 pl-4 pr-1">
+          <header data-sheet-named="" className="pointer-events-none flex min-h-12 shrink-0 items-center gap-2 pl-4 pr-1">
             <h2 id={labelledById} className="min-w-0 flex-1 truncate text-sn-xl font-bold leading-tight text-ink">
               {title}
             </h2>
@@ -550,7 +552,7 @@ export function Sheet({
               onClick={close}
               aria-label="Close"
               data-sheet-close=""
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/55 hover:bg-ink/5 hover:text-ink"
+              className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/55 hover:bg-ink/5 hover:text-ink"
             >
               <X aria-hidden className="h-4 w-4" strokeWidth={2} />
             </button>

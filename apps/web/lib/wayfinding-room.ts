@@ -88,7 +88,11 @@ export function wayScale(
       const a = others[i]!;
       const b = others[j]!;
       if (nameOf(a.id) !== '' && nameOf(a.id) === nameOf(b.id)) continue; // one joined set
-      room2grow = Math.min(room2grow, roomToGrow(a, b));
+      const grow = roomToGrow(a, b);
+      // A pair that already overlaps in the saved plan (older plans can hold one; the editor's own mount audit expects
+      // them) is drawn overlapping, honestly; it must not shrink every other table on the map to nothing.
+      if (grow < 1) continue;
+      room2grow = Math.min(room2grow, grow);
     }
   }
   const smallest = others.reduce((m, t) => Math.min(m, Math.max(t.w, t.d)), Infinity);

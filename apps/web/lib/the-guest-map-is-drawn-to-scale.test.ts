@@ -201,6 +201,12 @@ test('1 · every seat map a guest or the couple sees is given the room’s real 
   assert.match(read('app/[slug]/find-seat/_components/name-search.tsx'), /<WayfindingMap [^>]*room=\{room \?\? undefined\}/, 'the name search’s found table draws a long hall in a 4:3 box');
   assert.match(read('app/[slug]/find-seat/page.tsx'), /<NameSearch[\s\S]{0,400}?room=\{roomShape\}/);
   assert.match(read('app/[slug]/find-seat/_components/your-seat-room.tsx'), /<GuestSeatMap [^>]*room=\{room \?\? undefined\}/);
+  // The guest's own "Your seat" page: the 2D-only seat picture and the faint not-seated map (review of #8873).
+  assert.equal(
+    (read('app/[slug]/find-seat/_components/your-seat.tsx').match(/<GuestSeatMap [^>]*room=\{p\.roomShape \?\? undefined\}/g) ?? []).length,
+    2,
+    'the guest’s own seat page draws a long hall in a 4:3 box',
+  );
   // One select for the room: the seat picture's own (lib/your-seat-grows-into-the-room.test.ts § 11 holds its columns).
   assert.match(read('lib/your-seat-picture.server.ts'), /export async function readRoomShape[\s\S]{0,300}?\.select\(SEAT_VIEW_AND_ROOM\)/);
 });
@@ -211,4 +217,13 @@ test('the YOU pin never hangs past the map’s edge — their table by the front
   const side = youPinSide({ x: 8, y: 22 }, [{ x: 17, y: 22 }, { x: 8, y: 48 }], 43 / 15);
   assert.ok(side === 'right' || side === 'bottom', `the pin is drawn ${side}, past the map’s edge`);
   assert.equal(youPinSide({ x: 8, y: 22 }, [], 43 / 15), 'right');
+});
+
+test('one pair already overlapping in the saved plan never shrinks the other tables to nothing', () => {
+  const room = { w: 40, d: 15 };
+  const t = (id: string, x: number, y: number) => ({ id, x, y, type: 'round_10' as const, capacity: 10 });
+  const tables = [t('a', 20, 20), t('b', 20, 20), t('c', 50, 50), t('d', 80, 80), t('me', 50, 20)];
+  const s = wayScale(tables, room, 340, 'me', (id) => id);
+  assert.ok(s.factor >= 1, `factor ${s.factor}: one stacked pair shrank the whole map`);
+  assert.ok((s.boxes.get('c')?.px ?? 0) >= 4, 'an unrelated table vanished');
 });

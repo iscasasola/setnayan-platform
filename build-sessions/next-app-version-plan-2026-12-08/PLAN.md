@@ -336,7 +336,7 @@ Xcode archive while the Mac is busy with the Blender render (until about 06:25).
 
 | Q | Question | Owner's answer |
 |---|---|---|
-| **Q1** | Papic (b): the server records a shot when it lands, with the new table `papic_pending_records` | ✅ **Yes.** The migration still needs its **own GO, pinned to the blob**, once that PR exists (PR 2, now 1.1 work) |
+| **Q1** | Papic (b): the server records a shot when it lands, with the new table `papic_pending_records` | ✅ **Yes.** **Migration GO given in advance, 8 Dec:** *"give the migration GO for PR 2"*. It covers only a migration that matches § 9.1b; the controller pins it to the blob after Ship's SHIP |
 | **Q2** | Split: 1.1 = supplier plans + the new previews (+ the rating prompt); 1.2 = Papic background sending | ↩ **Reversed, 8 Dec:** *"build them all first? let's place them all for 1.1?"* One version: everything in 1.1 |
 | **Q3** | Rename the 3 subscriptions to Plus 50 GB · Pro 256 GB · Ultra 1 TB; drop "All tools" from Plus | ✅ **Yes** (owner does it in App Store Connect, § 9) |
 | **Q4** | The App Store Connect PH prices equal the catalogue rows; if not, match the catalogue | ✅ **Yes, match the catalogue** (owner checks, § 9) |
@@ -392,7 +392,7 @@ Still not verified:
 > | PR | What | Where | Starts |
 > |---|---|---|---|
 > | **PR 1** | Supplier plans + rating prompt (§ 9.1) | one **local** session (needs this Mac's Xcode) | now; Xcode part after the Blender render (about 06:25) |
-> | **PR 2** | Papic (b) server half (§ 9.1b) | cloud or local, **web only** | now, in parallel with PR 1 (no shared files); its migration needs the owner's GO pinned to the blob |
+> | **PR 2** | Papic (b) server half (§ 9.1b) | cloud or local, **web only** | now, in parallel with PR 1 (no shared files); its migration has the owner's advance GO (§ 9.1b), pinned to the blob by the controller after Ship's SHIP |
 > | **PR 3** | Papic web hand-off + `SetnayanBackgroundSend` plugin (§ 9.1c) | one **local** session (Xcode) | after PR 1 **and** PR 2 merge: it edits PR 1's `capacitor.config.ts`, `project.pbxproj` and the user-agent tests |
 >
 > Read § 2, § 3 and § 3A first; they are the spec. **No Archive until all three are merged and live.**
@@ -429,7 +429,12 @@ merge before Apple approves.
 
 - **Migration** (`pnpm migration:new`): table `papic_pending_records` (RLS on at create, house patterns only), one row
   per staged upload with its one-time token, lane, key and the record payload. Label `do-not-auto-merge`; a
-  `UGAT_TYPES` node in the same PR. **The owner's GO is pinned to this PR's blob.**
+  `UGAT_TYPES` node in the same PR.
+- **Owner's GO, given in advance (8 Dec):** *"give the migration GO for PR 2"*. The controller pins it to this PR's
+  migration blob once Ship says SHIP; the pipeline applies it, never a hand. **It covers only:** one new table
+  `papic_pending_records`, RLS on at `CREATE TABLE` with the house patterns and helpers, its indexes and grants, and
+  nothing that alters, drops or backfills any existing table, function or policy. Anything beyond that goes back to
+  the owner for a fresh GO.
 - A `stage` op on each lane's sign step; a cookie-less `POST /api/papic/landed` that takes the one-time token, checks
   the object exists in R2, and calls **one shared record function per lane** (the same one today's `record` uses, so
   `screenCapture` still runs before promotion).
@@ -461,7 +466,7 @@ merge before Apple approves.
      (`solo_vendor_monthly`, `pro_vendor_monthly`, `enterprise_vendor_monthly`). The controller holds the values read
      on 8 Dec. If one differs, the owner sets the App Store price to match the catalogue.
    - **Sandbox tester:** Users and Access › Sandbox › ＋, a fresh email that is never the owner's Apple ID.
-2. **Owner:** the migration GO for PR 2 once Ship says SHIP (pinned to the blob).
+2. **Owner: done 8 Dec** (advance GO for PR 2's migration, § 9.1b). The controller pins it to the blob after Ship's SHIP.
 3. **Builders:** PR 1 and PR 2 in parallel, then PR 3. Ship merges and deploys each; all three live before step 4.
 4. **Archive build 12** on this Mac (a session prepares it; the owner approves the upload) → TestFlight.
 5. **🔴 Real iPhone, TestFlight** (the owner holds the phone and does every sign-in; sessions never type passwords):
@@ -499,7 +504,7 @@ merge before Apple approves.
 | Step | Session | Owner |
 |---|---|---|
 | App Store Connect renames, price check, sandbox tester, version setup, previews, notes, Submit, Release | drafts text on request | ✅ does it |
-| PR 1 · PR 2 · PR 3 (§ 9.1, 9.1b, 9.1c) | ✅ Opus builders | ✅ the migration GO for PR 2 |
+| PR 1 · PR 2 · PR 3 (§ 9.1, 9.1b, 9.1c) | ✅ Opus builders | ✅ the migration GO for PR 2 (given 8 Dec, in advance) |
 | Merge, deploy, live check | ✅ Ship | — |
 | Archive build 12 | ✅ prepares it | ✅ approves the upload |
 | TestFlight walk: sandbox purchases + Papic test (§ 9.2 step 5) | ✅ guides it, reads Admin + logs | ✅ holds the iPhone, signs in with the sandbox tester and the test shop |

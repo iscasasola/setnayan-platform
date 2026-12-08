@@ -27,7 +27,7 @@ Source: who decided, where (DECISION_LOG row, PR, ruling)
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions here | Accepted, 8 Dec 2026 |
-| [0002](0002-one-redirect-list-in-middleware.md) | Every retired address forwards from one list, answered in the middleware | Accepted, 2 Oct 2026; widened 6 Dec 2026 |
+| [0002](0002-one-redirect-list-in-middleware.md) | Every retired address forwards from one list, answered in the middleware | Accepted, 2 Oct 2026; widened 6 and 8 Dec 2026 |
 | [0003](0003-this-repo-is-the-design-master.md) | This repo holds the master copy of the design rules and tokens | Accepted, 6 Dec 2026 |
 | [0004](0004-site-md-is-generated.md) | `SITE.md` is generated from the page files and the redirect list | Accepted, 8 Dec 2026 |
 | [0005](0005-the-corpus-is-the-product-truth.md) | Product decisions live once, in the specs corpus | Accepted, 22 Nov 2026 |

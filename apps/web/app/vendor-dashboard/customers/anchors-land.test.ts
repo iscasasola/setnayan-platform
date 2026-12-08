@@ -42,13 +42,13 @@ test('the calendar anchor wraps the month grid, not some other block', () => {
   assert.equal(HUB_.slice(at, grid).includes('</div>'), false, 'the calendar anchor closes before the grid');
 });
 
-test('the bookings stub always lands on the Bookings list', () => {
-  const src = read('bookings/page.tsx');
-  assert.match(src, /import \{ BOOKINGS_ANCHOR \} from '\.\.\/customers\/anchors'/);
-  const redirects = [...src.matchAll(/redirect\(`[^`]*`\)/g)].map((m) => m[0]);
-  assert.equal(redirects.length, 1, `one redirect expected, found ${redirects.length}`);
-  assert.ok(redirects[0], 'one redirect was asserted to exist above');
-  assert.ok(redirects[0].endsWith('${BOOKINGS_ANCHOR}`)'), `the redirect drops the anchor: ${redirects[0]}`);
+test('the old bookings address always lands on the Bookings list', () => {
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  for (const search of ['', '?thread=x', '?tab=other&seg=other']) {
+    const to = legacyRedirectTarget('/vendor-dashboard/bookings', search) ?? '';
+    assert.ok(to.startsWith('/vendor-dashboard/customers?tab=bookings&seg=money'), `the old Bookings address left Money › Bookings: ${to}`);
+    assert.ok(to.endsWith(BOOKINGS_ANCHOR), `the forward drops the anchor: ${to}`);
+  }
 });
 
 test('a bare calendar link lands on the grid; a link with params keeps landing on the tools', () => {

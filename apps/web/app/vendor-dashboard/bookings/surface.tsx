@@ -1,5 +1,7 @@
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
+import { BOOKINGS_ANCHOR } from '../customers/anchors';
 import { redirect } from 'next/navigation';
 import { ArrowRight, ClipboardList } from 'lucide-react';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
@@ -343,12 +345,11 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
           const params = new URLSearchParams();
           if (f !== 'all') params.set('status', f);
           if (!upcoming) params.set('upcoming', '0');
-          const qs = params.toString();
           const isActive = filter === f;
           return (
             <Link
               key={f}
-              href={`/vendor-dashboard/bookings${qs ? `?${qs}` : ''}`}
+              href={`${routes.vendorDashboard.customers({ tab: 'bookings', seg: 'money', ...Object.fromEntries(params) })}${BOOKINGS_ANCHOR}`}
               className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm transition-colors ${
                 isActive
                   ? 'bg-terracotta text-cream'
@@ -376,8 +377,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
             const params = new URLSearchParams();
             if (filter !== 'all') params.set('status', filter);
             if (upcoming) params.set('upcoming', '0');
-            const qs = params.toString();
-            return `/vendor-dashboard/bookings${qs ? `?${qs}` : ''}`;
+            return `${routes.vendorDashboard.customers({ tab: 'bookings', seg: 'money', ...Object.fromEntries(params) })}${BOOKINGS_ANCHOR}`;
           })()}
           className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm transition-colors ${
             upcoming

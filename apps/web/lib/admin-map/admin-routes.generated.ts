@@ -2,8 +2,8 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:map
 //
 // Every place inside /admin a person can land, scanned from the route tree.
-// 105 destinations (69 real pages, 36 redirect stubs)
-// as of 26729d263. admin-map-is-generated.test.ts fails if this drifts from the tree.
+// 107 destinations (69 real pages, 38 redirect stubs)
+// as of 6a7f96b94. admin-map-is-generated.test.ts fails if this drifts from the tree.
 
 import type { AdminRoute } from './scan-admin-routes';
 
@@ -60,6 +60,12 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "path": "/admin/background-videos",
     "kind": "page",
     "redirectsTo": null,
+    "inMenuSource": true
+  },
+  {
+    "path": "/admin/badges",
+    "kind": "redirect",
+    "redirectsTo": "/admin/offers?view=badges",
     "inMenuSource": true
   },
   {
@@ -179,7 +185,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
   {
     "path": "/admin/discount-codes",
     "kind": "redirect",
-    "redirectsTo": "/admin/studio?tab=discount-codes",
+    "redirectsTo": "/admin/offers?view=discount-codes",
     "inMenuSource": true
   },
   {
@@ -333,6 +339,12 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
     "inMenuSource": true
   },
   {
+    "path": "/admin/more",
+    "kind": "redirect",
+    "redirectsTo": "/admin/work?view=all",
+    "inMenuSource": true
+  },
+  {
     "path": "/admin/notifications",
     "kind": "redirect",
     "redirectsTo": "/admin/switches?view=email",
@@ -431,7 +443,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
   {
     "path": "/admin/queues",
     "kind": "redirect",
-    "redirectsTo": "/admin/work",
+    "redirectsTo": "/admin/work?view=all",
     "inMenuSource": true
   },
   {
@@ -455,7 +467,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
   {
     "path": "/admin/referrals",
     "kind": "redirect",
-    "redirectsTo": "/admin/studio?tab=referrals",
+    "redirectsTo": "/admin/offers?view=referrals",
     "inMenuSource": true
   },
   {
@@ -527,7 +539,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
   {
     "path": "/admin/spotlight-awards",
     "kind": "redirect",
-    "redirectsTo": "/admin/studio?tab=spotlight-awards",
+    "redirectsTo": "/admin/offers?view=badges",
     "inMenuSource": true
   },
   {

@@ -1,5 +1,7 @@
 /**
- * redirect-keeps-params.test.ts — /vendor-dashboard/verify is RETIRED as a
+ * the-old-verify-address-keeps-params.test.ts (was `verify/redirect-keeps-params.test.ts`; it moved here, beside the
+ * papers it lands on, when consolidation Phase 3 (8 Dec 2026) turned the `/verify` stub page into a row of the one
+ * redirect list, `lib/legacy-redirects.ts`) — /vendor-dashboard/verify is RETIRED as a
  * standalone destination (2026-09-11): its 701-line "12-document … unlock Pro
  * Vendor" checklist is superseded by the current papers flow on My Shop
  * (#5395). This route now exists only to redirect to
@@ -17,9 +19,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { routes } from '@/lib/routes';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { inlineBuilderCalls, routeExists } from '../../../scripts/lib/route-builders.mjs';
 
 const HERE = import.meta.dirname;
@@ -29,29 +32,29 @@ function stripComments(src: string): string {
 }
 
 test('the route redirects to the papers — Your details › Your documents (step 5, 2026-10-14)', () => {
-  const src = stripComments(readFileSync(path.join(HERE, 'page.tsx'), 'utf8'));
-  assert.match(
-    src,
-    /redirect\(`\/vendor-dashboard\/profile\$\{query \? `\?\$\{query\}` : ''\}#docs`\)/,
-    'The verify route no longer redirects to /vendor-dashboard/profile#docs with its query preserved.',
+  assert.equal(
+    legacyRedirectTarget('/vendor-dashboard/verify'),
+    '/vendor-dashboard/profile#docs',
+    'The verify address no longer forwards to /vendor-dashboard/profile#docs.',
   );
 });
 
 test('every deep-link query param the old page recognised is forwarded', () => {
-  const src = stripComments(readFileSync(path.join(HERE, 'page.tsx'), 'utf8'));
   for (const param of ['error', 'slot_saved', 'submitted', 'withdrawn']) {
-    assert.ok(
-      src.includes(param),
-      `The redirect dropped the "${param}" deep-link param the old verify page recognised.`,
+    assert.equal(
+      legacyRedirectTarget('/vendor-dashboard/verify', `?${param}=x`),
+      `/vendor-dashboard/profile?${param}=x#docs`,
+      `The forward dropped the "${param}" deep-link param the old verify page recognised.`,
     );
   }
 });
 
 test('the route no longer renders the retired 12-document form', () => {
-  const src = stripComments(readFileSync(path.join(HERE, 'page.tsx'), 'utf8'));
-  assert.ok(
-    !src.includes('DocSlotCard') && !src.includes('ApplicationProgress') && !src.includes('<main'),
-    'The verify route still renders the old checklist body — it should be a pure redirect.',
+  // Since consolidation Phase 3 it is no page at all — only a row of the one redirect list.
+  assert.equal(
+    existsSync(path.join(HERE, '..', 'verify', 'page.tsx')),
+    false,
+    'The verify route draws a page again — it should only forward.',
   );
 });
 

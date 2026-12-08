@@ -4496,7 +4496,10 @@ export function SeatingEditor({
     };
     return splitPick(nextPickUnder(pickStackAt(document, x, y).filter(lets), picked) ?? key);
   };
-  const runTap = (tap: NonNullable<typeof tapRef.current>) => {
+  const runTap = (pressed: NonNullable<typeof tapRef.current>) => {
+    // 👆 A second tap on the same spot picks the one under it (`pickAgain`), from where the press landed.
+    const under = pickAgain(pressed.sx, pressed.sy, `${pressed.kind}:${pressed.id}`);
+    const tap = { ...pressed, kind: under.kind as typeof pressed.kind, id: under.id };
     // 🏪 A supplier spot's chip says its name on a tap (drawing § 5) — to look at, so no editing lock is needed.
     if (roomOnly && tap.kind === 'booth') nameSpot(tap.id);
     // 🏪 2D is the room: a booth a booked supplier runs opens their card — to look at it, so no editing lock is needed.
@@ -5297,10 +5300,7 @@ export function SeatingEditor({
     // 📱 The phone's tap (planPress 'tap') — select / seat / link, never a move.
     const tap = tapRef.current;
     tapRef.current = null;
-    if (tap && e && Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) <= 8) {
-      const under = pickAgain(e.clientX, e.clientY, `${tap.kind}:${tap.id}`);
-      runTap({ ...tap, kind: under.kind as typeof tap.kind, id: under.id });
-    }
+    if (tap && e && Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) <= 8) runTap(tap);
     // End of a two-finger rotate: persist the final angle once (only if it
     // actually latched past the dead-zone) when either finger lifts.
     const rg = rotateGestureRef.current;
@@ -11202,7 +11202,7 @@ export function SeatingEditor({
         return (
           <div
             data-seat-part-bar={partBarBeside ? 'beside' : peek ? 'peek' : 'open'}
-            className={`flex min-w-0 flex-col gap-1.5 rounded-2xl bg-cream px-1 py-1.5 ${partBarBeside ? 'm-2 border border-ink/10' : 'shadow-lg'} ${partBarArmed ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            className={`flex min-w-0 flex-col gap-1.5 rounded-2xl bg-cream px-1 py-1.5 shadow-lg ${partBarBeside ? 'm-2 border border-ink/10 !shadow-none' : ''} ${partBarArmed ? 'pointer-events-auto' : 'pointer-events-none'}`}
           >
             {peek ? (
               <div className="flex min-w-0 items-center gap-1.5">
@@ -13863,8 +13863,12 @@ export function SeatingEditor({
           right part — drawn by this editor, so they are its state, live. */}
       {details ? (
         <>
+          {/* 🖥 The picked part's bar, at the head of the place list beside the plan (`partBarBeside`): its own portal,
+              drawn first in the list's column (`order-first`) whenever it mounts, and held there as the list scrolls. */}
+          <SeatPlanPortal name="place" on={partBarBeside && partBar !== null}>
+            <div data-seat-part-bar-beside="" className="sticky top-0 z-10 order-first -mx-2 -mt-2 mb-1 bg-cream">{partBar}</div>
+          </SeatPlanPortal>
           <SeatPlanPortal name="place" on>
-            {partBarBeside && partBar ? <div className="sticky top-0 z-10 -mx-2 -mt-2 mb-1 bg-cream">{partBar}</div> : null}
             {placeList}
           </SeatPlanPortal>
           <SeatPlanPortal name="guests" on={!peopleInSheet && !roomOnly}>

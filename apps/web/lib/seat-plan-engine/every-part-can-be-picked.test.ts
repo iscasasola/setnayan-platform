@@ -67,14 +67,14 @@ test('3 · every press carries its pick key; a table is a 44 px press; both taps
   assert.match(ed, /data-pick="stage:stage"[\s\S]{0,400}style=\{\{ height: '100%', minHeight: PLAN_PRESS \}\}/);
   assert.match(ed, /data-pick="cocktail:cocktail"[\s\S]{0,1000}data-press-floor="" [^\n]*height: `max\(100%, \$\{PLAN_PRESS\}\)`/);
   // The phone's tap and the computer's click both ask for the one under.
-  assert.match(ed, /const under = pickAgain\(e\.clientX, e\.clientY, `\$\{tap\.kind\}:\$\{tap\.id\}`\);\s*runTap\(\{ \.\.\.tap, kind: under\.kind/);
+  assert.match(ed, /const runTap = \(pressed: [^)]+\) => \{\s*\/\/[^\n]*\n\s*const under = pickAgain\(pressed\.sx, pressed\.sy, `\$\{pressed\.kind\}:\$\{pressed\.id\}`\);/);
   assert.match(ed, /const under = pickAgain\(e \? e\.clientX : d\.sx, e \? e\.clientY : d\.sy, `\$\{d\.kind\}:\$\{d\.id\}`\);/);
   assert.match(ed, /nextPickUnder\(pickStackAt\(document, x, y\)\.filter\(lets\), picked\)/, 'only what the step lets a tap pick is counted');
 });
 
 test('4 · the part bar never blocks the plan', () => {
   assert.match(ed, /const partBarBeside = roomOnly && !isNarrow;/);
-  assert.match(ed, /<SeatPlanPortal name="place" on>\s*\{partBarBeside && partBar \? <div className="sticky top-0[^"]*">\{partBar\}<\/div> : null\}\s*\{placeList\}/, 'on a wide screen it stands at the top of the place list, beside the plan');
+  assert.match(ed, /<SeatPlanPortal name="place" on=\{partBarBeside && partBar !== null\}>\s*<div data-seat-part-bar-beside="" className="sticky top-0 z-10 order-first[^"]*">\{partBar\}<\/div>/, 'on a wide screen it stands at the head of the place list, beside the plan');
   assert.match(ed, /tableBar \?\? \(partBarBeside \? null : partBar\) \?\?/, 'and never over the plan as well');
   assert.match(ed, /const peek = !partBarBeside && !partBarOpen;/, 'elsewhere it opens as a peek');
   assert.match(ed, /\$\{partBarArmed \? 'pointer-events-auto' : 'pointer-events-none'\}/, 'the picking tap never presses what rose under it');

@@ -144,6 +144,8 @@ export default async function SouvenirTablePage({ params }: Props) {
   const guests: DeskGuest[] = roster.map((g) => ({
     guestId: g.guest_id,
     name: guestDisplayName(g),
+    // 🚪 W1: the progress counts souvenirs given AMONG the guests coming (`arrivalsAmongComing`), the rest apart.
+    rsvpStatus: g.rsvp_status,
     photoUrl: g.photo_url ? photoDisplayUrls[g.photo_url] ?? null : null,
     // 🪑 Every named seat, from the rows — never the one-name mirror alone (lib/extra-seats.ts `companionNames`).
     plusOneNames: companionNames(g, roster),

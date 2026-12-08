@@ -53,7 +53,7 @@ import { commitOnboardingEvent } from '@/app/onboarding/_shared/commit-event';
 import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 import { firstRunScreen } from '@/lib/first-run-steps';
 import { FirstRunStepLine } from '@/app/_components/first-run-step-line';
-import { OTHER_RUN_TOTAL, otherRunEventName, otherRunStep } from '@/lib/first-run-path';
+import { OTHER_RUN_TOTAL, otherRunStep } from '@/lib/first-run-path';
 import { mintTurnstileToken } from '@/lib/turnstile-client';
 import type { GenericOnboardingPayload } from '@/lib/onboarding/types';
 import {
@@ -66,7 +66,7 @@ import type { GenericPersonaReveal } from '@/lib/onboarding/generic-content';
 import type { OnboardingIntro } from '@/lib/onboarding/onboarding-db';
 import type { OnboardingPickChip } from '@/lib/onboarding-refinements';
 import { getSpecialtyFields } from '@/lib/onboarding/specialty-catalog';
-import { eventNameExample, specialtyAskedElsewhere } from '@/lib/onboarding/asked-once';
+import { eventNameExample, otherRunEventName, specialtyAskedElsewhere } from '@/lib/onboarding/asked-once';
 import { normalizeSpecialtyValues } from '@/lib/onboarding/specialty-values';
 import { EMPTY_PREFILL, partitionOnboardingPrefill, type OnboardingPrefill } from '@/lib/onboarding/prefill';
 import type { ServicesStepView } from '@/lib/onboarding/services-step-data';

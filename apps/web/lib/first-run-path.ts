@@ -1,6 +1,5 @@
 import type { FirstRunStep } from '@/lib/first-run-steps';
 import type { LoveStoryMoment } from '@/lib/love-story-moments';
-import { eventNameExample } from '@/lib/onboarding/asked-once';
 import { formatCount } from '@/lib/format-number';
 
 /**
@@ -69,17 +68,6 @@ export function otherRunScreens(asksWho: boolean): readonly string[] {
 export function otherRunStep(screenId: string): number | null {
   const i = ['honoree', 'name'].includes(screenId) ? 0 : screenId === 'date' ? 1 : screenId === 'region' ? 2 : -1;
   return i === -1 ? null : firstRunStepNumber({ at: 'question', index: i });
-}
-
-/**
- * The event's name when the run asked WHO and not WHAT — written from the name they gave, never a guess: a birthday
- * the way its own name field suggests ("Lola Rosa turns 80", `eventNameExample`), any other type "Maria’s Debut".
- * Null for a blank name: the caller keeps its shipped fallback. Renamed any time in Event Details.
- */
-export function otherRunEventName(i: { eventType: string; label: string; who: string | null | undefined; age?: number | null }): string | null {
-  const who = (i.who ?? '').trim();
-  if (!who) return null;
-  return eventNameExample({ eventType: i.eventType, name: who, age: i.age ?? null }) ?? `${who}’s ${i.label}`;
 }
 
 /* ── Resume: "Pick up where you left off · Step N of 9" — read from the account's OWN `first_run_steps` rows ── */

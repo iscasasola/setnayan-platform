@@ -24,12 +24,12 @@ import {
   firstRunStepNumber,
   firstRunTotal,
   loveStoryKept,
-  otherRunEventName,
   otherRunScreens,
   otherRunStep,
   momentHasWords,
   weddingRunStep,
 } from './first-run-path';
+import { otherRunEventName } from './onboarding/asked-once';
 import { firstRunHomeRows, type FirstRunHomeRead } from './first-run-home';
 import { buildEventToday } from './event-today';
 import { fixtureControl } from './home-control-fixture';
@@ -212,6 +212,12 @@ test('7 · any other type asks THREE questions in the run — who or what · whe
   assert.equal(otherRunEventName({ eventType: 'birthday', label: 'Birthday', who: 'Lola Rosa', age: 80 }), 'Lola Rosa turns 80');
   assert.equal(otherRunEventName({ eventType: 'corporate', label: 'Corporate', who: ' Acme ' }), 'Acme’s Corporate');
   assert.equal(otherRunEventName({ eventType: 'debut', label: 'Debut', who: '  ' }), null, 'a blank name is no name');
+  // first-run-path rides in every dashboard page (spotlight-mount): the Maker's first-load budget has no room for more.
+  const pathImports = read('lib/first-run-path.ts').match(/^import .*$/gm) ?? [];
+  assert.ok(
+    pathImports.every((l) => l.startsWith('import type ') || l.includes("'@/lib/format-number'")),
+    `lib/first-run-path.ts stays import-light (types + formatCount only): ${pathImports.join(' | ')}`,
+  );
 
   // The wizard draws the run's own count (Step 3–5 of 5) and ends on "Create my event"; the page turns the run on
   // only for a signed-in account with no event yet (the same count the type picker's `nothingBehind` reads).

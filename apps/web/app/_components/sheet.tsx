@@ -345,6 +345,12 @@ export type SheetProps = {
    * carries the way out (Esc, the backdrop and the phone's Back still close). Default none: every caller renders as before.
    */
   head?: ReactNode;
+  /**
+   * 🪪 THE `head` IS ONE 48 px NAME ROW (owner 8 Dec 2026, a page opened on top; look rule
+   * `look-rule-panel-header-2026-12-08.md`; the row itself is `panel-frame.tsx`'s, so it loads with the panel, not with
+   * every page — the Maker ceiling, #8833): the handle's 44 px press reaches 20 px into it. Default false.
+   */
+  named?: boolean;
   /** 👍 A row pinned BELOW the scrolling body — the thumb dock (Prints: Design ▾ · QR ▾). Default none. */
   foot?: ReactNode;
   children: ReactNode;
@@ -363,6 +369,7 @@ export function Sheet({
   full = false,
   page = false,
   head,
+  named = false,
   foot,
   children,
 }: SheetProps) {
@@ -479,7 +486,9 @@ export function Sheet({
             type="button"
             aria-label={snap === 'half' ? 'Show more' : 'Show less'}
             data-sheet-handle=""
-            className={`${at.handle} flex h-6 w-full shrink-0 touch-none items-center justify-center`}
+            // Under a `named` head the handle's 44 px press reaches 20 px into the row (the row lets a press through,
+            // but its ✕): the two share one block, 72 px of chrome, not 92 (look rule, 8 Dec).
+            className={`${at.handle} flex h-6 w-full shrink-0 touch-none items-center justify-center${named && head ? ' -mb-5' : ''}`}
             onClick={() => {
               if (dragged.current) {
                 dragged.current = false;
@@ -512,7 +521,7 @@ export function Sheet({
           </button>
         )}
         {head ? (
-          <div data-sheet-head="" className="shrink-0">
+          <div data-sheet-head="" className={named ? 'pointer-events-none shrink-0' : 'shrink-0'}>
             {head}
           </div>
         ) : pinned && back ? (

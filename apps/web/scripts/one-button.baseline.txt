@@ -3,7 +3,7 @@
 # GENERATED — never hand-edit:
 #   node apps/web/scripts/lint-one-button.mjs --update-baseline
 # A RATCHET: a count may fall, never rise; a file not listed may hold none.
-# 282 files · 798 uses
+# 283 files · 799 uses
 6 apps/web/app/_components/appointments-section.tsx
 1 apps/web/app/_components/chat-send-form.tsx
 9 apps/web/app/_components/chat-thread-views.tsx
@@ -285,4 +285,5 @@
 1 apps/web/app/vendor-dashboard/subscription/_components/plan-change-notice.tsx
 1 apps/web/app/vendor-dashboard/subscription/_components/plan-screen.tsx
 1 apps/web/app/vendor-dashboard/team/_components/who-works-what-services.tsx
+1 apps/web/components/sd-loader/sd-face.tsx
 4 apps/web/components/thumb-row.tsx

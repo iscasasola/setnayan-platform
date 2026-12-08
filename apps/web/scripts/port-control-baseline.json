@@ -17841,6 +17841,7 @@
       "actions": [],
       "blocks": [
         "EventLockedPage",
+        "Icon",
         "PartList",
         "PartNote",
         "PartRow",

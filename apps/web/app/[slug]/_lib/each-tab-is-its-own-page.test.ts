@@ -90,7 +90,7 @@ test('1 · the Invitation: Welcome · Details · Our Love Story · Me — keys h
 test('1 · The Day: Live · Welcome · Camera · Memories · Me — broadcast or not', () => {
   for (const liveBroadcast of [false, true]) {
     const bar = guestAt('event', { liveBroadcast });
-    assert.deepEqual(bar.map((s) => s.label), ['Live', 'Home', 'Camera', 'Memories', 'Me']);
+    assert.deepEqual(bar.map((s) => s.label), ['Live', 'Details', 'Camera', 'Memories', 'Me']);
     assert.deepEqual(bar.map((s) => s.key), ['live', 'home', 'camera', 'gallery', 'me'], 'the day’s Welcome is `home`, the guest’s own page');
   }
   // A reader with no Welcome on the day → no dead tab.
@@ -111,7 +111,7 @@ test('1 · NO RSVP SLOT — for anyone, in any phase, tabbed or not', () => {
 
 test('1 · the Maker’s Page ▾ offers the same pages, in the same words', () => {
   assert.deepEqual(makerGuestPages('rsvp', []).map((p) => p.label), ['Home', 'Details', 'Story', 'Me']);
-  assert.deepEqual(makerGuestPages('event', []).map((p) => p.label), ['Live', 'Home', 'Camera', 'Memories', 'Me']);
+  assert.deepEqual(makerGuestPages('event', []).map((p) => p.label), ['Live', 'Details', 'Camera', 'Memories', 'Me']);
 });
 
 /* ══ 2 · EACH TAB HAS ITS OWN ADDRESS ════════════════════════════════════════ */

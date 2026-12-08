@@ -10,6 +10,7 @@ import { actionOpensReply, resolveArrivalAction } from '@/lib/arrival-action';
 import { inviteReplyPath } from '@/lib/invite-arrival';
 import { PASS_CARD_ROUTE } from '@/lib/pass-card';
 import { ArrivalActionRow } from './arrival-action';
+import { DayDetailsHeading } from './day-details-heading';
 import { GuestMeParts, ReplyCardRow } from './guest-me-parts';
 import { guestMeFacts, guestMeNoteShown, guestMePartsShown, readerIsListed, replyCardOf } from '@/lib/guest-me-parts';
 import { readGuestsGetIn } from '@/lib/who-can-reply';
@@ -3076,8 +3077,8 @@ export async function SiteBody({
        (owner 2026-09-30, on `#site-pass`: "i thought this will be the digital
        ticket" — then: the ticket belongs on the guest's Me page only, not on
        Home/Details). `GuestTicket` (guest-ticket.tsx) is mounted into the Me
-       section by page.tsx and carries `PASS_ANCHOR`, so the day-of "Show your
-       ticket" link still lands on it. Do NOT re-add a pass or QR block here:
+       section by page.tsx and carries `PASS_ANCHOR`, so the day-of "Show my
+       QR" link still lands on it. Do NOT re-add a pass or QR block here:
        two would mean two elements with one id, and a second drawing of the
        ticket. Guarded by `the-hub-shows-the-ticket.test.ts`. */
 
@@ -3617,6 +3618,18 @@ export async function SiteBody({
           <ArrivalActionRow
             action={arrivalAction}
             landed={Boolean(rsvpFlash && rsvpFlash.tone !== 'error')}
+            /* 🎫 THE TICKET STRIP (owner 2026-12-07, Q1; drawing C2): on the day, to a guest with a pass, Live
+               opens on their name and table over "Show my QR". The ticket itself stays on Me. */
+            strip={
+              pageStage === 'event' && g.passCard === 'pass'
+                ? {
+                    name: guestHubData.displayName,
+                    table: guestHubData.tableLabel,
+                    tableUnreadable: Boolean(guestHubData.seatUnreadable),
+                    extraSeats: plusOneSeats(guest),
+                  }
+                : null
+            }
           />
           )}
           </HubCoverHold>
@@ -3628,6 +3641,13 @@ export async function SiteBody({
           </>, { chapters: true, className: 'space-y-12' })}
 
           {group('home', <>
+
+          {/* 📋 THE DAY'S DETAILS PAGE (owner 2026-12-07, Q6; drawing C3): on the day the second tab is "Details" and
+              it opens on what it is — everything from the invitation, on one page. Only where the reader's bar has
+              that page (`tabs.inPage`), so a page that is one scroll never grows a second title. */}
+          {pageStage === 'event' && tabs.on && tabs.inPage.includes('home') && !isMakerCanvas ? (
+            <DayDetailsHeading />
+          ) : null}
 
           {/* ── THE PAGE OPENS ON THE MARK (owner 2026-09-20).
               Until now an identified guest met a box about THEMSELVES — "Hi
@@ -3673,6 +3693,12 @@ export async function SiteBody({
                 return left?.kind === 'days' ? left.days : null;
               })()}
               dateLabel={event.event_date ? formatEventDate(event.event_date) : null}
+              /* 🌙 The eve (owner 2026-12-07, C1): the same clock as the countdown, so the line and the number agree. */
+              eve={daysToGo(event.event_date, eventTzForDay, Date.now())?.kind === 'tomorrow'}
+              /* 🎟 Only promise a ticket Me will actually show: a guest still owing a reply gets the
+                 reply card on Me, not the ticket (review of #8877, 2026-12-08), and the ticket
+                 widget must be on. */
+              hasTicket={g.passCard === 'pass' && meReplyCard?.kind !== 'ask' && widgetShouldRender(widgetByType(widgets, 'qr_card'))}
             />
           ) : null}
           </>, { chapters: true, className: 'space-y-12' })}

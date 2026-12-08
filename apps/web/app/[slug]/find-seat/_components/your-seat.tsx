@@ -125,7 +125,7 @@ function SeatPicture(p: Seated) {
       />
     );
   }
-  return <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={p.table.table_id} booths={p.booths ?? []} walk={1} />;
+  return <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={p.table.table_id} booths={p.booths ?? []} room={p.roomShape ?? undefined} walk={1} />;
 }
 function walkLinkOf(p: YourSeatProps): string | null {
   if (growsInPlace(p)) return null; // the switch over the map is the way into 3D now
@@ -250,7 +250,7 @@ function NotSeatedYet(p: YourSeatProps) {
       <Lace className="my-4" />
       {p.published && p.tables.length > 0 ? (
         <div className="relative mx-6">
-          <GuestSeatMap look="theme" faint tables={p.tables} entrance={p.entrance} targetTableId={null} booths={p.booths ?? []} />
+          <GuestSeatMap look="theme" faint tables={p.tables} entrance={p.entrance} targetTableId={null} booths={p.booths ?? []} room={p.roomShape ?? undefined} />
           <span className="absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-[var(--hub-radius,0.375rem)] border border-ink/25 bg-cream/95 px-4 py-2.5 text-[0.8125rem] italic text-ink/75">
             Your table will appear here
           </span>

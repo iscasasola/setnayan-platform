@@ -56,6 +56,8 @@ const ADDED: Record<string, readonly string[]> = {
   'rsvp/details': ['details'],
   /* …the day's "Happening now" card, and the day's cover draws its Title too. */
   'event/live': ['spotlight', 'livehub', 'coverscene', 'ename', 'heroline', 'coverphoto', 'herolink'],
+  /* 🍽 …and the day's menu on Details (the day template, owner-approved 8 Dec 2026 — PR #8894 PLAN §5.2). */
+  'event/home': ['menu'],
   /* …and the RSVP stage's two after-screens draw the couple's mark, their names and their invitation line over the
      note (`invite/enter`'s masthead) — each a part there (`lib/the-rsvp-stage-is-parts.test.ts`). */
   'rsvp_stage/thanks': ['logo', 'names', 'heroline'],

@@ -2,10 +2,12 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Music, UtensilsCrossed } from 'lucide-react';
+import { ChevronRight, MessageCircle, Music, Send, UtensilsCrossed } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Sheet } from '@/app/_components/sheet';
+import { ActionButton } from '@/components/action-button';
 import type { MenuMoment } from '@/lib/print-pieces';
+import { DAY_MESSAGE_COPY, DAY_MESSAGE_MAX, dayMessageDoorLabel, dayMessageLineFor, type DayMessageTo } from '@/lib/guest-day-message-rule';
 import { SongRequestCard } from './song-request-card';
 
 /**
@@ -14,6 +16,8 @@ import { SongRequestCard } from './song-request-card';
  *
  *   SongDoor  "Ask the band for a song" → the shipped song card (`SongRequestCard`), its own words and states.
  *   MenuDoor  "Now serving · Dinner" (only while a course is on) → that course, and a door to the whole menu on Details.
+ *   DayMessageDoor  "Message the coordinator" (or, with none, "Message the hosts") → a short message, sent in the app
+ *             (PLAN §5.3; POST /api/guest/day-message). No call button.
  */
 function DoorRow({
   icon,
@@ -113,6 +117,102 @@ export function MenuDoor({ course, detailsHref }: { course: MenuMoment; detailsH
             See the whole menu
           </Link>
         </div>
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * 💬 MESSAGE THE COORDINATOR (owner-approved 8 Dec 2026, PLAN §5.3: "an in-app message … No call button"; with no
+ * coordinator the same row messages the hosts). `to` is the database's one answer (`guest_day_message_goes_to`, read by
+ * the page). Sent → the line says so and the box empties; refused → the line says why, and a failed send reads
+ * "Not sent · tap to try again", never "Sent". The reply comes back as the coordinator's notice at the top of the page.
+ */
+export function DayMessageDoor({ to }: { to: DayMessageTo }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const [line, setLine] = useState<string | null>(null);
+  const headingId = useId();
+  const fieldId = useId();
+  const title = dayMessageDoorLabel(to);
+  const send = async () => {
+    const body = text.trim();
+    if (!body || state === 'sending') return;
+    setState('sending');
+    setLine(null);
+    try {
+      const res = await fetch('/api/guest/day-message', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ body }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; to?: DayMessageTo; error?: string } | null;
+      if (res.ok && json?.ok) {
+        setState('sent');
+        setText('');
+        setLine(DAY_MESSAGE_COPY.sent(json.to ?? to));
+        return;
+      }
+      setState('failed');
+      setLine(dayMessageLineFor(json?.error));
+    } catch {
+      setState('failed');
+      setLine(DAY_MESSAGE_COPY.failed);
+    }
+  };
+  return (
+    <>
+      <DoorRow
+        door="message"
+        id="day-message"
+        icon={<MessageCircle className="h-5 w-5" strokeWidth={1.9} />}
+        title={title}
+        onOpen={() => setOpen(true)}
+      />
+      <Sheet open={open} onClose={() => setOpen(false)} labelledById={headingId} rise>
+        <form
+          className="space-y-3 px-4 pb-6 pt-2"
+          data-day-message={state}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          <h2 id={headingId} className="text-sn-xl font-semibold text-ink">
+            {title}
+          </h2>
+          <label htmlFor={fieldId} className="sr-only">
+            {DAY_MESSAGE_COPY.placeholder}
+          </label>
+          <textarea
+            id={fieldId}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (state !== 'sending') setState('idle');
+            }}
+            maxLength={DAY_MESSAGE_MAX}
+            rows={3}
+            placeholder={DAY_MESSAGE_COPY.placeholder}
+            className="input-field w-full resize-none"
+          />
+          {line ? (
+            <p role="status" className={`text-sn-lg ${state === 'failed' ? 'text-terracotta-700' : 'text-ink/70'}`} data-day-message-line={state}>
+              {line}
+            </p>
+          ) : null}
+          <ActionButton
+            type="submit"
+            tone="brand"
+            main
+            icon={Send}
+            label={DAY_MESSAGE_COPY.send}
+            busy={state === 'sending' ? DAY_MESSAGE_COPY.sending : null}
+            disabled={text.trim().length === 0}
+            className="w-full"
+          />
+        </form>
       </Sheet>
     </>
   );

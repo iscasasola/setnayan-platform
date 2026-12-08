@@ -52,6 +52,7 @@ const LANE_TONE: Record<string, string> = {
   vendor: 'bg-ink/10 text-ink',
   host: 'bg-success-500/10 text-success-700',
   coordinator: 'bg-warn-600/10 text-warn-700',
+  guest: 'bg-info-500/10 text-info-700',
 };
 
 export function RequestsInbox({ eventId, initialRows, side }: Props) {
@@ -231,6 +232,12 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
                     >
                       {laneLabel(row.origin)}
                     </span>
+                    {/* 💬 Who wrote a guest's message (8 Dec 2026) — "A guest" when the list is not theirs to read. */}
+                    {row.origin === 'guest' ? (
+                      <span className="text-xs text-[color:var(--m-slate-2)]" data-guest-author="">
+                        {row.author_guest_name ?? 'A guest'}
+                      </span>
+                    ) : null}
                     {preset ? (
                       <span className="rounded-full bg-ink/5 px-2 py-0.5 text-xs text-[color:var(--m-slate-2)]">
                         {preset.label}

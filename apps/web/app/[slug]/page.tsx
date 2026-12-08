@@ -1,4 +1,5 @@
 import { readGuestSupplierPageNotices } from '@/lib/supplier-page-notice.server';
+import { asDayMessageTo } from '@/lib/guest-day-message-rule';
 import { DemoOnlyMarker } from '@/app/_components/sample-marker';
 import { readGuestChapterReplies, readGuestNotInvited, readRemovedChapterLabels } from '@/lib/invitation-chapters.server';
 import { chaptersForGuest } from '@/lib/invitation-chapters';
@@ -1871,6 +1872,12 @@ async function invitationBody({
     /* 🍽 The day's menu reader (`loadGuestMenu`, the print menu off the event row). SiteBody calls it only for a guest
        on The Day whose couple has not hidden the menu there. */
     menuReader: (eventId: string) => loadGuestMenu(admin, eventId),
+    /* 💬 Who a guest's "Message the coordinator" reaches — the database's one rule (`guest_day_message_goes_to`,
+       migration 20271382547823). SiteBody calls it only for a guest on The Day. A failed read → no door. */
+    dayMessageReader: async (eventId: string) => {
+      const { data, error } = await admin.rpc('guest_day_message_goes_to', { p_event_id: eventId });
+      return error ? null : asDayMessageTo(data);
+    },
     proWatermarkHidden,
     setnayanMark,
     hubParts,

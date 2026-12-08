@@ -45,9 +45,9 @@ const manila = (hh: number, mm = 0) => Date.UTC(2026, 11, 18, hh - 8, mm);
 const momentAt = (nowMs: number) => dayMomentOf(dayNowNext({ blocks: PROGRAM, eventTz: TZ, nowMs, nowTrigger: false }));
 
 test('1 · Live’s order by moment, and the stream first for a viewer with no ticket', () => {
-  assert.deepEqual(liveOrder({ moment: 'before', ticketHolder: true }), ['watch', 'directions', 'wear', 'program', 'wall', 'rite']);
-  assert.deepEqual(liveOrder({ moment: 'during', ticketHolder: true }), ['watch', 'menu', 'song', 'wall', 'program', 'rite']);
-  assert.deepEqual(liveOrder({ moment: 'between', ticketHolder: true }), ['wall', 'program', 'watch', 'rite']);
+  assert.deepEqual(liveOrder({ moment: 'before', ticketHolder: true }), ['watch', 'directions', 'wear', 'program', 'wall', 'rite', 'message']);
+  assert.deepEqual(liveOrder({ moment: 'during', ticketHolder: true }), ['watch', 'menu', 'song', 'wall', 'program', 'rite', 'message']);
+  assert.deepEqual(liveOrder({ moment: 'between', ticketHolder: true }), ['wall', 'program', 'watch', 'rite', 'message']);
   assert.deepEqual(liveOrder({ moment: 'after', ticketHolder: true }), ['watch', 'wall']);
   assert.equal(liveOrder({ moment: 'between', ticketHolder: false })[0], 'watch', 'no ticket: the stream leads');
   for (const moment of ['before', 'during', 'between', 'after', 'none'] as const) {

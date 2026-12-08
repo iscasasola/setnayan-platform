@@ -20,7 +20,9 @@
 
 import { isCoordinatorTrade } from './coordinator-trade';
 
-export type DayRequestOrigin = 'couple' | 'vendor' | 'host' | 'coordinator';
+/** 💬 `guest` (8 Dec 2026, the Event Hub day template): a guest's "Message the coordinator" — written only by the
+ *  service-role `guest_send_day_message` (migration 20271382547823), read only by the people running the day. */
+export type DayRequestOrigin = 'couple' | 'vendor' | 'host' | 'coordinator' | 'guest';
 export type DayRequestKind = 'issue' | 'request' | 'status_update';
 export type DayRequestStatus = 'open' | 'acknowledged' | 'resolved';
 
@@ -32,6 +34,7 @@ export const DAY_REQUEST_ORIGINS: readonly DayRequestOrigin[] = [
   'vendor',
   'host',
   'coordinator',
+  'guest',
 ];
 
 /** A row as every reader sees it. Kept to what the inbox actually renders. */
@@ -44,6 +47,11 @@ export type DayRequestRow = {
   preset_key: string | null;
   author_user_id: string | null;
   author_vendor_profile_id: string | null;
+  /** The guest lane's author (`event_day_requests.author_guest_id`); null on every other lane. Optional so a reader
+   *  that does not select it keeps compiling. */
+  author_guest_id?: string | null;
+  /** The guest's name as the reader resolved it (`guests` read through the viewer's own session); null = not readable. */
+  author_guest_name?: string | null;
   created_at: string;
 };
 
@@ -202,6 +210,7 @@ export function summarizeInbox(rows: readonly DayRequestRow[]): InboxSummary {
     vendor: 0,
     host: 0,
     coordinator: 0,
+    guest: 0,
   };
   let openWork = 0;
   let statusUpdates = 0;
@@ -304,6 +313,7 @@ const LANE_LABEL: Record<DayRequestOrigin, string> = {
   vendor: 'Supplier',
   host: 'Host',
   coordinator: 'Coordinator',
+  guest: 'Guest',
 };
 
 /** Falls back to the raw value so a lane added later still renders readably. */

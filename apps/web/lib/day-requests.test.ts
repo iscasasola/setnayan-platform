@@ -100,14 +100,14 @@ test('summarizeInbox separates open work from status pings and tallies each lane
   assert.equal(s.openWork, 3, 'couple issue + host request + coordinator issue');
   assert.equal(s.statusUpdates, 1);
   assert.equal(s.resolved, 1);
-  assert.deepEqual(s.byLane, { couple: 1, vendor: 2, host: 1, coordinator: 1 });
+  assert.deepEqual(s.byLane, { couple: 1, vendor: 2, host: 1, coordinator: 1, guest: 0 });
 });
 
 test('an empty inbox summarizes to all-zero rather than throwing', () => {
   const s = summarizeInbox([]);
   assert.equal(s.total, 0);
   assert.equal(s.openWork, 0);
-  assert.deepEqual(s.byLane, { couple: 0, vendor: 0, host: 0, coordinator: 0 });
+  assert.deepEqual(s.byLane, { couple: 0, vendor: 0, host: 0, coordinator: 0, guest: 0 });
 });
 
 test('an origin from a future ALTER TYPE still counts in total and does not crash', () => {
@@ -164,8 +164,8 @@ test('nobody but a plain booked supplier can write the vendor lane', () => {
   }
 });
 
-test('all four lanes are covered and labelled', () => {
-  assert.deepEqual([...DAY_REQUEST_ORIGINS], ['couple', 'vendor', 'host', 'coordinator']);
+test('every lane is covered and labelled (the guest lane since 8 Dec 2026)', () => {
+  assert.deepEqual([...DAY_REQUEST_ORIGINS], ['couple', 'vendor', 'host', 'coordinator', 'guest']);
   for (const o of DAY_REQUEST_ORIGINS) {
     assert.ok(laneLabel(o).length > 0, `${o} needs a label`);
   }

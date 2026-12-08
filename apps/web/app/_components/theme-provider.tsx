@@ -1,12 +1,15 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   DEFAULT_APPEARANCE,
   appearanceCookieAssignment,
   appearanceFromCookie,
   isAppearance,
+  PANEL_OVER_ATTR,
+  PANEL_OVER_EVENT,
+  themeAddress,
   type Appearance,
 } from '@/lib/appearance';
 
@@ -78,14 +81,34 @@ export function ThemeProvider({
     setModeState(appearanceFromCookie(document.cookie));
   }, []);
 
-  // Re-apply the head script's rule whenever the screen or the choice changes.
-  useEffect(() => {
+  // Re-apply the head script's rule whenever the screen or the choice changes. 🗂 While a page is open ON TOP of a
+  // tab (`PANEL_OVER_ATTR`), the tab's address decides — the screen keeps the tab's look (`themeAddress`).
+  const before = useRef<string | null>(null);
+  const now = useRef<string | null>(null);
+  const held = useRef<string | null>(null);
+  const apply = useCallback(() => {
+    const panelOver = document.documentElement.hasAttribute(PANEL_OVER_ATTR);
+    const overAt = document.documentElement.getAttribute(PANEL_OVER_ATTR) || null;
+    const next = themeAddress(window.location.pathname, before.current, held.current, panelOver, overAt);
+    held.current = next.held;
     const t = snTheme();
-    const dark = t ? t.decide(pathname) : false;
+    const dark = t ? t.decide(next.at) : false;
     if (t) t.paint(dark);
     else document.documentElement.classList.remove('dark');
     setResolved(dark ? 'dark' : 'light');
-  }, [pathname, mode]);
+  }, []);
+  useEffect(() => {
+    if (now.current !== pathname) {
+      before.current = now.current;
+      now.current = pathname;
+    }
+    apply();
+  }, [pathname, mode, apply]);
+  // A panel that lands after its address (it streams in) re-asks once it is up, and once it is gone.
+  useEffect(() => {
+    window.addEventListener(PANEL_OVER_EVENT, apply);
+    return () => window.removeEventListener(PANEL_OVER_EVENT, apply);
+  }, [apply]);
 
   // 🌗 Automatic follows the phone LIVE (owner 2026-10-23): when the OS flips light ↔ dark while the app is
   // open, the head script's same rule is asked again. Its `decide` reads the media query itself, so a person
@@ -97,7 +120,7 @@ export function ThemeProvider({
     const onFlip = () => {
       const t = snTheme();
       if (!t) return;
-      const dark = t.decide(window.location.pathname);
+      const dark = t.decide(held.current ?? window.location.pathname);
       t.paint(dark);
       setResolved(dark ? 'dark' : 'light');
     };

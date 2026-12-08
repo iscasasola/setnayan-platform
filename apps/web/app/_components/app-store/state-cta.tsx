@@ -128,8 +128,8 @@ function DisabledChip({
 }
 
 // Map a resolved AddOnState to the hero.statusPill (label + tone) so the
-// hero pill always agrees with the CTA below. Returns null when the
-// caller wants the default (e.g. "Web V1") for the 'add' state.
+// hero pill always agrees with the CTA below. Returns null for the 'add'
+// state: nothing is bought yet, so there is no status to show.
 export function statusPillForState(
   state: AddOnState,
 ): { label: string; tone: 'accent' | 'muted' | 'success' } | null {

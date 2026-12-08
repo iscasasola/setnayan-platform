@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordSignupSource } from '@/lib/signup-source.server';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
@@ -150,6 +151,7 @@ export async function GET(request: NextRequest) {
       // by an established one must never be stamped with this browser's cookie.
       if (isBrandNewAccount({ createdAt: data.user?.created_at, now: Date.now() })) {
         await recordSignupSource(userId);
+        await reportToMeta('account_made', { userId, email: data.user?.email });
         // 👣 First-run step record (lib/first-run-steps.ts) — after the response, never in the way of the landing.
         recordFirstRunStepAfter(data.user, { step: 'signed_up' });
       }

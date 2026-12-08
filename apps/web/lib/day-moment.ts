@@ -153,7 +153,10 @@ export type LiveSection =
   /** The program: what is left. */
   | 'program'
   /** A rite's own card (the tea ceremony). */
-  | 'rite';
+  | 'rite'
+  /** 💬 Message the coordinator (or, with none, the hosts) — a one-line door, last (PLAN §2, §5.3). Gone after the
+   *  last moment. */
+  | 'message';
 
 /** 📸 Scenes that leave Live on the day (PLAN §6): Photo moments is the Camera's, photos of you the Memories page. */
 export const DAY_SCENES_OFF_LIVE: readonly string[] = ['photo_moments', 'your_photos'];
@@ -162,9 +165,10 @@ export const DAY_SCENES_OFF_LIVE: readonly string[] = ['photo_moments', 'your_ph
  * 🧭 LIVE'S ORDER AT EACH MOMENT (PLAN §2, the table "Moment of the day"). The first screen above these — the
  * announcement, the ticket, My seat · Directions · E-Gifts, Now · Next — never moves and is not in this list.
  *
- *   before   Getting there → What to wear → the program → Memory lane (the stream leads when there is one)
- *   during   Watch live → the course being served → song → Memory lane → the program
- *   between  Memory lane → the program → Watch live             (the course and the song wait for the next moment)
+ *   before   Getting there → What to wear → the program → Memory lane → Message the coordinator (the stream leads
+ *            when there is one)
+ *   during   Watch live → the course being served → song → Memory lane → the program → Message the coordinator
+ *   between  Memory lane → the program → Watch live → Message the coordinator (the course and the song wait)
  *   after    Memory lane                                       (no stream: the last moment is over — #8907 review 1)
  *
  * 🎫 A VIEWER WITH NO TICKET SEES THE STREAM FIRST (owner 8 Dec, question 4): for them `watch` leads at every moment
@@ -174,12 +178,12 @@ export function liveOrder(input: { moment: DayMoment; ticketHolder: boolean }): 
   const { moment, ticketHolder } = input;
   const order: LiveSection[] =
     moment === 'during'
-      ? ['watch', 'menu', 'song', 'wall', 'program', 'rite']
+      ? ['watch', 'menu', 'song', 'wall', 'program', 'rite', 'message']
       : moment === 'between'
-        ? ['wall', 'program', 'watch', 'rite']
+        ? ['wall', 'program', 'watch', 'rite', 'message']
         : moment === 'after'
           ? ['wall']
-          : ['watch', 'directions', 'wear', 'program', 'wall', 'rite'];
+          : ['watch', 'directions', 'wear', 'program', 'wall', 'rite', 'message'];
   /* 📺 After the last moment the broadcast is over (#8907 review 1): no stream, for a ticket or none. */
   if (moment === 'after') return order;
   if (!ticketHolder && order[0] !== 'watch') return ['watch', ...order.filter((s) => s !== 'watch')];

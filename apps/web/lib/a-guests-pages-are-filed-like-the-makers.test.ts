@@ -652,7 +652,8 @@ test('5 · every group in both trees is filed by one of these — a new group ca
        date and venues are the top of Me, which `group('me', …)` files. The Maker's canvas keeps its stand-in.) */
     // 🔁 8 Dec 2026 (the day template): the camera card left (the Camera page is its one home); the "What to wear" door and
     // the "Now serving" door joined — neither is a part (the menu part files on Details, below).
-    ["'live'", 7, 'directions · the stream · the day’s programme · the wall · the song request · the What to wear door · the Now serving door'],
+    // 💬 8 Dec 2026 (PR B): 7 → 8 — the Message the coordinator door, last on Live.
+    ["'live'", 8, 'directions · the stream · the day’s programme · the wall · the song request · the What to wear door · the Now serving door · the Message the coordinator door'],
     ["pageStage === 'event' ? 'live' : 'details'", 1, 'the tea ceremony card (no part names it)'],
     ["'gallery'", 1, 'Photos of you · your shots (f:photos_of_you — the prototype’s Gallery)'],
     // 🔁 2026-10-11: 8 → 7 — the scan-trail switch left the page body; it is one element drawn directly above the

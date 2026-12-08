@@ -13,6 +13,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveBoothStudioContent } from '@/lib/booth-studio';
 import type { VenueScene } from './_components/guest-venue-3d';
 import { withDayNote } from '../_lib/day-words';
+import { venueNotPostedWords } from './_lib/venue-not-posted';
 import { withYourTableName } from '@/lib/venue-your-table';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
 
@@ -45,7 +46,7 @@ export default async function VenuePage({
       // `event_date` joins the row that was ALREADY being read — the room strip
       // needs it to know whether the live hub's window is open. One more column
       // on an existing query, not a second round trip.
-      .select('event_id, event_type, role_palette, event_date, slug, landing_page_visibility')
+      .select('event_id, event_type, role_palette, event_date, event_date_precision, slug, landing_page_visibility')
       .ilike('slug', slug)
       .maybeSingle(),
   ]);
@@ -144,6 +145,7 @@ export default async function VenuePage({
     slug: string | null;
     event_type: string | null;
     event_date: string | null;
+    event_date_precision: string | null;
   };
   // The guest's own table by its NAME (the RPC sends only the public id), read beside the room links so
   // the page makes no extra round trip. The live-refresh route makes the same join.
@@ -268,12 +270,13 @@ export default async function VenuePage({
   }
 
   if (!scene.published) {
+    const notPosted = venueNotPostedWords(eventRow.event_date, eventRow.event_date_precision);
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0b0d12] p-6 text-center">
         <div className="max-w-sm">
-          <p className="text-lg font-medium text-white">The 3D room opens on the day</p>
+          <p className="text-lg font-medium text-white">{notPosted.title}</p>
           <p className="mt-2 text-sm text-white/60">
-            {withDayNote('Come back on the day to walk the room and find your seat.', eventRow.event_date)}
+            {notPosted.line ?? withDayNote('Come back on the day to walk the room and find your seat.', eventRow.event_date)}
           </p>
           <Link href={`/${slug}`} className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/20">
             ← Back to the invitation

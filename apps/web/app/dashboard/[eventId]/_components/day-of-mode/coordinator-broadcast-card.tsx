@@ -60,25 +60,39 @@ function LiveBroadcastCard({
   broadcast: BroadcastCardData;
 }) {
   const [isPending, startTransition] = useTransition();
+  // 📣 M5 (walk #8925, 9 Dec): "Sending…" stayed up ~5 s after the row was saved. The send's own answer comes back as
+  // soon as the insert lands; what took the time was the dashboard page Next re-draws in the same response (any
+  // revalidate in an action re-renders the current page), and a transition's `isPending` holds until that page
+  // commits. So the send keeps its own `sending` state, cleared by the action's answer, not by the re-draw.
+  const [sending, setSending] = useState(false);
+  const [sentNote, setSentNote] = useState<string | null>(null);
   const [composeError, setComposeError] = useState<string | null>(null);
   const [emailStatus, setEmailStatus] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSend = broadcast.senderRole !== null;
 
-  const handleSend = () => {
+  const handleSend = async () => {
+    if (sending) return;
     const body = textareaRef.current?.value ?? '';
     setComposeError(null);
-    startTransition(async () => {
-      const formData = new FormData();
-      formData.set('event_id', eventId);
-      formData.set('body', body);
+    setSentNote(null);
+    setSending(true);
+    const formData = new FormData();
+    formData.set('event_id', eventId);
+    formData.set('body', body);
+    try {
       const result = await sendCoordinatorBroadcast(formData);
       if (result.ok) {
         if (textareaRef.current) textareaRef.current.value = '';
+        setSentNote('Sent. Guests see it the next time their page checks.');
       } else {
         setComposeError(result.error);
       }
-    });
+    } catch {
+      setComposeError('Could not send the broadcast. Try again.');
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleEmailCallTimes = () => {
@@ -150,10 +164,13 @@ function LiveBroadcastCard({
           <ActionButton
             tone="brand"
             icon={Send}
-            label={isPending ? 'Sending…' : 'Broadcast'}
+            label={sending ? 'Sending…' : 'Broadcast'}
             onClick={handleSend}
-            waiting={isPending}
+            waiting={sending}
           />
+          {sentNote ? (
+            <p role="status" data-broadcast-sent className="text-[13px] text-ink">{sentNote}</p>
+          ) : null}
 
           <div className="border-t border-ink/10 pt-2">
             <ActionButton

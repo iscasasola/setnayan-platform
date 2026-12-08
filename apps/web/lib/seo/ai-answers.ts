@@ -353,7 +353,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'What if the venue has no signal?',
       answer: VENUE_NO_SIGNAL_ANSWER,
       corrects: '"RSVPs, QR door passes, seating lookups and photo uploads all stall without signal"',
-      route: '/help/what-if-the-venue-has-no-signal',
+      route: '/features',
       evidence: 'lib/offline-copies.ts#VENUE_NO_SIGNAL_ANSWER · lib/papic-upload/ (save-first) · lib/offline/checkin-queue.ts (the door desk)',
       // The /features FAQ already answers the photo half ("Do guests need mobile data to take photos?").
       onFeaturesFaq: false,

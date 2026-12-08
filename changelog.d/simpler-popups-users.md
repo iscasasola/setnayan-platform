@@ -7,6 +7,8 @@ The owner, 8 Dec: "start with this one. then the rest for users, event dashboard
 - **Memories › Tag photos:** "On these photos" and "Add someone" become a gap.
 - **3D venue › booth card:** the booth type and "What they're serving" become small normal-case labels (`SHEET_LABEL`).
 - **A supplier page's photos by service:** the tracked-caps "No photos yet" over "No event photos for … yet." becomes the one line.
+- **People › a person's card:** "Together" and "What … is to you" become a gap, no longer a gold mono eyebrow. The now-unused `.eyebrow` style is removed from `people-screen.module.css` (it carried a hex fallback).
+- **People › a person found on Setnayan:** "On Setnayan" becomes a small normal-case label.
 - **People › a person's label ⓘ:** "How is … yours?" becomes a small normal-case label.
 - Rule 1 (a sub-line plus an ⓘ): no host or guest pop-up outside the dashboards has a row with both. Rule 3 (unusable rows): none found here.
 - Guard: `a-row-in-a-pop-up-explains-once.test.ts` test 2b holds each pop-up above.

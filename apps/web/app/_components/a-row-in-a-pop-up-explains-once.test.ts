@@ -85,7 +85,8 @@ const POPUPS: Array<{ file: string; groups?: string[]; label?: number; why: stri
   { file: 'memories/memories-select-sheets.tsx', groups: ['On these photos', 'Add someone'], why: 'Memories › Tag photos' },
   { file: 'plan3d/booth-vendor-card.tsx', label: 2, why: 'the 3D venue’s booth card' },
   { file: '../v/[slug]/_components/photos-by-service.tsx', why: 'a supplier page’s photos by service' },
-  { file: '../dashboard/(account)/people/_components/people-roster-view.tsx', label: 1, why: 'People › How is … yours? (ⓘ)' },
+  { file: '../dashboard/(account)/people/_components/people-roster-view.tsx', groups: ['Together'], label: 1, why: 'People › a person’s card, and its label’s ⓘ' },
+  { file: '../dashboard/(account)/people/_components/found-person-card.tsx', label: 1, why: 'People › a person found on Setnayan' },
 ];
 
 test('2b · the host’s and guests’ pop-ups tell their groups by space and label in normal case — no tracked capitals', () => {
@@ -100,9 +101,12 @@ test('2b · the host’s and guests’ pop-ups tell their groups by space and la
     if (p.file.includes('people-roster-view')) {
       // The page's own section headings are a FULL PAGE (rule 2 is for pop-ups): only the ⓘ's label is held here.
       assert.match(src, /labelClassName=\{SHEET_LABEL\}/, `${p.why}: the ⓘ's label is tracked capitals again`);
+      assert.match(src, /<SheetGroup name=\{`What \$\{first\} is to you`\} \/>/, `${p.why}: "What … is to you" is not a shared pop-up group`);
+      assert.doesNotMatch(src, /ps\.eyebrow/, `${p.why}: the card's mono eyebrow is back`);
       continue;
     }
     assert.doesNotMatch(body, /uppercase[^"'`]*tracking-|tracking-[^"'`]*uppercase/, `${p.why}: tracked capitals are back in the pop-up`);
   }
   assert.doesNotMatch(read('../v/[slug]/_components/photos-by-service.tsx'), />No photos yet</, 'the photos sheet says "No photos yet" over the same words again');
+  assert.doesNotMatch(readFileSync(join(__dirname, '../dashboard/(account)/people/_components/people-screen.module.css'), 'utf8'), /\.eyebrow\s*\{/, 'the People mono eyebrow style is back');
 });

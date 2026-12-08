@@ -20,6 +20,9 @@ import { landWithToken } from '@/lib/papic-upload/landed.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// ⏱ Ends before a staged phase's lease runs out (PENDING_RECORD_LEASE_MS, 2 minutes; lib/papic-upload/staged-claim.ts):
+// a recorder stalled past its lease could otherwise record beside the next holder. A literal, for Next to read.
+export const maxDuration = 60;
 
 const MAX_JSON_BYTES = 2_000;
 

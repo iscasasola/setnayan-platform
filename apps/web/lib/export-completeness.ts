@@ -174,6 +174,15 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'first_run_steps', decision: 'exported', as: 'first_run_steps' },
 
   // ── Excluded, with the reason ───────────────────────────────────────────
+  // 📸 App 1.1 (PR 2, "record a shot when it lands"): the phone's hand-off note for a shot still on its way.
+  {
+    table: 'papic_pending_records',
+    decision: 'excluded',
+    why:
+      'A short-lived hand-off note for a Papic shot still uploading: which lane, which pieces, a one-time token stored only as a hash, and a guest pass digest. ' +
+      'It is not the shot. Once the shot lands it is recorded in the capture tables and exported from there; the note is service-role only (no grant to any person) and is forgotten soon after. ' +
+      'actor_user_id only stamps who pressed the shutter. Exporting it would hand out token hashes and nothing the person does not already get.',
+  },
   {
     table: 'communities',
     decision: 'excluded',

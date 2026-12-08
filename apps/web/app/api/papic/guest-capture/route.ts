@@ -41,6 +41,9 @@ import { stageCapturePhase } from '@/lib/papic-upload/stage.server';
 // `SetnayanBackgroundSend/1` (lib/papic-upload/background-send.ts): without it `stage` is an unknown op, as before.
 
 export const runtime = 'nodejs';
+// ⏱ Ends before a staged phase's lease runs out (PENDING_RECORD_LEASE_MS, 2 minutes; lib/papic-upload/staged-claim.ts):
+// a recorder stalled past its lease could otherwise record beside the next holder. A literal, for Next to read.
+export const maxDuration = 60;
 
 // The JSON body carries at most the on-device face vectors (mode_a events) —
 // 200 KB covers dozens of 128-d descriptors; anything bigger is not ours.

@@ -12,6 +12,7 @@ import {
   stagePayload,
   type StagedPiece,
 } from './background-send';
+import { writeStagedPhase } from './staged-claim';
 import type { CaptureLane } from './tiers';
 
 // lib/papic-upload/stage.server.ts — `stage`: a phase of one shot, signed for the background (app 1.1, PR 2).
@@ -112,25 +113,18 @@ export async function stageCapturePhase(input: StageInput): Promise<NextResponse
   // Written after the lane signed: the lane is never handed a server field.
   if (lane === 'guest') payload[LAND_PASS_FIELD] = passTokenDigest(input.guestPassToken!);
   const token = newLandToken();
-  const { error } = await admin.from('papic_pending_records').upsert(
-    {
-      lane,
-      event_id: eventId,
-      owner_id: ownerId,
-      actor_user_id: actorUserId,
-      client_capture_id: clientCaptureId,
-      phase,
-      pieces: signedPieces,
-      payload,
-      land_token_hash: landTokenHash(token),
-      staged_at: new Date().toISOString(),
-      // A re-stage (the URL ran out) is a fresh, open phase with a fresh token.
-      token_used_at: null,
-      tried_at: null,
-      recorded_at: null,
-    },
-    { onConflict: 'lane,owner_id,client_capture_id,phase' },
-  );
+  // A re-stage (the URL ran out) gets a fresh token; it never touches the phase's lease or its recorded mark.
+  const { error } = await writeStagedPhase(admin, {
+    lane,
+    event_id: eventId,
+    owner_id: ownerId,
+    actor_user_id: actorUserId,
+    client_capture_id: clientCaptureId,
+    phase,
+    pieces: signedPieces,
+    payload,
+    land_token_hash: landTokenHash(token),
+  });
   if (error) {
     console.error('[supabase-error] lib/papic-upload/stage.server.ts · from:papic_pending_records.upsert', error);
     // The URLs are not handed out: the phone sends this phase the web's way instead.

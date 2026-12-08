@@ -10,12 +10,11 @@ import { runGuestCaptureOp } from './guest-lane.server';
 import { runVendorCaptureOp } from './vendor-lane.server';
 import { runSeatCaptureOp, seatShotRecorded } from './seat-lane.server';
 import { landTokenHash } from './stage.server';
-import { claimStagedPhase, settleStagedClaim } from './staged-claim.server';
+import { claimStagedPhase, readSweepBatch, settleStagedClaim } from './staged-claim';
 import {
   LAND_PASS_FIELD,
   PENDING_RECORD_EXPIRE_MS,
   PENDING_RECORD_FORGET_RECORDED_MS,
-  PENDING_RECORD_LEASE_MS,
   PENDING_RECORD_SWEEP_AFTER_MS,
   classifyLaneAnswer,
   decideLanding,
@@ -389,17 +388,8 @@ export async function landStagedRecords(nowMs: number, deadlineMs: number): Prom
     .lt('staged_at', new Date(nowMs - PENDING_RECORD_EXPIRE_MS).toISOString());
   if (expErr) console.error('[supabase-error] lib/papic-upload/landed.server.ts · from:papic_pending_records.delete(expired)', expErr);
 
-  const { data, error } = await admin
-    .from('papic_pending_records')
-    .select('pending_id, lane, event_id, owner_id, actor_user_id, client_capture_id, phase, pieces, payload, staged_at, recorded_at')
-    .is('recorded_at', null)
-    .lt('staged_at', new Date(nowMs - PENDING_RECORD_SWEEP_AFTER_MS).toISOString())
-    .or(`tried_at.is.null,tried_at.lt.${new Date(nowMs - PENDING_RECORD_LEASE_MS).toISOString()}`)
-    // Never tried first, then the longest since a try: a hundred files that never arrive rotate to the back instead
-    // of holding the front of the queue (and newer landed shots behind it) until they expire.
-    .order('tried_at', { ascending: true, nullsFirst: true })
-    .order('staged_at', { ascending: true })
-    .limit(100);
+  // Never tried first, then the longest since a try (lib/papic-upload/staged-claim.ts readSweepBatch).
+  const { rows: data, error } = await readSweepBatch(admin, { nowMs, sweepAfterMs: PENDING_RECORD_SWEEP_AFTER_MS, limit: 100 });
   if (error) {
     console.error('[supabase-error] lib/papic-upload/landed.server.ts · from:papic_pending_records.select(open)', error);
     return recorded;

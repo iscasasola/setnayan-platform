@@ -27,6 +27,7 @@ import {
   APP_BACKGROUND_PUT_TTL_SECONDS,
   BACKGROUND_SEND_UA_MARKER,
   LAND_PASS_FIELD,
+  PENDING_RECORD_LEASE_MS,
   decideLanding,
   hasBackgroundSend,
   landOnePhase,
@@ -41,6 +42,7 @@ import {
   type StagedClaim,
 } from '@/lib/papic-upload/background-send';
 import { CAPTURE_PUT_TTL_SECONDS } from '@/lib/papic-upload/tiers';
+import { claimStagedPhase, readSweepBatch, settleStagedClaim, writeStagedPhase } from '@/lib/papic-upload/staged-claim';
 
 const WEB = process.cwd().endsWith('/apps/web') ? process.cwd() : join(process.cwd(), 'apps', 'web');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -57,7 +59,7 @@ const LANES = {
 } as const;
 const LANDED = 'lib/papic-upload/landed.server.ts';
 const STAGE = 'lib/papic-upload/stage.server.ts';
-const CLAIM = 'lib/papic-upload/staged-claim.server.ts';
+const CLAIM = 'lib/papic-upload/staged-claim.ts';
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -118,13 +120,14 @@ test('1 · a lane never knows `stage`: without the token it is an unknown op, as
   }
 });
 
-test('1 · only stage.server.ts writes a new pending row; only it, the claim and landed.server.ts touch the table', () => {
+test('1 · only the claim module writes a pending row (stage calls it); only it, stage and landed touch the table', () => {
   const touch = filesMatching(/from\('papic_pending_records'\)/).sort();
   assert.deepEqual(touch, [CLAIM, LANDED, STAGE].sort());
   const writers = SOURCES.filter((f) =>
     /from\('papic_pending_records'\)\s*\.(insert|upsert)\(/.test(read(f)),
   );
-  assert.deepEqual(writers, [STAGE]);
+  assert.deepEqual(writers, [CLAIM]);
+  assert.match(read(STAGE), /await writeStagedPhase\(admin, \{/, 'the stage writes through writeStagedPhase');
 });
 
 // ── 2 · A TOKEN WORKS ONCE ───────────────────────────────────────────────────────────────────────────────────────
@@ -390,10 +393,20 @@ test('5 · every lane’s record takes the staged claim; only the landed path an
   assert.match(landed, /landOnePhase\(\{\s*claim: \(\) => claimStagedPhase\(admin, \{ pendingId: row\.pending_id \}\)/);
 });
 
-test('5 · only the claim module moves the lease or marks a phase recorded', () => {
-  const leasers = filesMatching(/\.update\(\{\s*(tried_at|recorded_at):/).sort();
+test('5 · only the claim module writes a lease or a recorded mark — by update, insert or upsert', () => {
+  // ANY object key `tried_at:` / `recorded_at:` outside the claim module: an update, an upsert (a re-stage once wiped a
+  // live lease this way) or an insert. Reads (.is('tried_at', …), .order('tried_at', …)) carry no colon; a type's
+  // field (`recorded_at: string | null`) is not a write.
+  const KEY = /\b(tried_at|recorded_at)\s*:(?!\s*string\b)/;
+  const leasers = filesMatching(KEY).sort();
   assert.deepEqual(leasers, [CLAIM]);
   const claim = read(CLAIM);
+  const stageWriteSrc = claim.slice(
+    claim.indexOf('export async function writeStagedPhase('),
+    claim.indexOf('export async function readSweepBatch('),
+  );
+  assert.ok(stageWriteSrc.length > 200, 'writeStagedPhase could not be located');
+  assert.doesNotMatch(stageWriteSrc, KEY, 'the stage write names the lease or the recorded mark');
   assert.match(claim, /\.update\(\{ tried_at: leasedAt \}\)[\s\S]{0,120}\.is\('recorded_at', null\)[\s\S]{0,40}\.or\(`tried_at\.is\.null,tried_at\.lt\./);
 });
 
@@ -520,11 +533,179 @@ test('7 · landShot asks the lane’s row before R2, through landOnePhase', () =
 
 // ── 8 · THE SWEEP ROTATES ─────────────────────────────────────────────────────────────────────────────────────────
 
-test('8 · the sweep takes never-tried rows first, then the longest since a try — not the oldest stage', () => {
+test('8 · the sweep reads its batch through readSweepBatch (whose order section 9 runs for real)', () => {
   const landed = read(LANDED);
   const sweep = landed.slice(landed.indexOf('export async function landStagedRecords('));
-  const byTried = sweep.indexOf(".order('tried_at', { ascending: true, nullsFirst: true })");
-  const byStaged = sweep.indexOf(".order('staged_at', { ascending: true })");
-  assert.ok(byTried > -1, 'the sweep no longer orders by tried_at, nulls first');
-  assert.ok(byStaged === -1 || byTried < byStaged, 'staged_at must only break ties after tried_at');
+  assert.match(sweep, /await readSweepBatch\(admin, \{/, 'the sweep reads its own batch again');
+  assert.doesNotMatch(sweep, /\.order\(/, 'the sweep orders its batch itself, outside the tested reader');
+});
+
+// ── 9 · THE CLAIM, RUN FOR REAL against an in-memory twin of papic_pending_records ─────────────────────────────────
+
+type FakeRow = Record<string, unknown>;
+const ms = (v: unknown) => Date.parse(String(v));
+
+/** Enough of a PostgREST query builder for lib/papic-upload/staged-claim.ts — every filter it sends, and no more. */
+function fakeAdmin(rows: FakeRow[]) {
+  let nextId = 1;
+  class Query {
+    private filters: Array<(r: FakeRow) => boolean> = [];
+    private mode: 'select' | 'update' = 'select';
+    private patch: FakeRow = {};
+    private returning = false;
+    private single = false;
+    private orders: Array<{ col: string; asc: boolean; nullsFirst: boolean }> = [];
+    private lim = Infinity;
+    select() {
+      if (this.mode === 'update') this.returning = true;
+      return this;
+    }
+    update(patch: FakeRow) {
+      this.mode = 'update';
+      this.patch = patch;
+      return this;
+    }
+    upsert(row: FakeRow, opts: { onConflict: string }) {
+      const keys = opts.onConflict.split(',');
+      const hit = rows.find((r) => keys.every((k) => r[k] === row[k]));
+      if (hit) Object.assign(hit, row); // ON CONFLICT DO UPDATE SET <exactly the columns sent>
+      else rows.push({ pending_id: nextId++, tried_at: null, recorded_at: null, token_used_at: null, ...row });
+      return Promise.resolve({ data: null, error: null });
+    }
+    eq(col: string, v: unknown) {
+      this.filters.push((r) => (col.endsWith('_at') ? r[col] != null && ms(r[col]) === ms(v) : r[col] === v));
+      return this;
+    }
+    is(col: string, v: null) {
+      this.filters.push((r) => r[col] == v);
+      return this;
+    }
+    lt(col: string, v: string) {
+      this.filters.push((r) => r[col] != null && ms(r[col]) < ms(v));
+      return this;
+    }
+    or(expr: string) {
+      const parts = expr.split(',').map((p) => {
+        const [col, op, ...rest] = p.split('.');
+        const v = rest.join('.');
+        return (r: FakeRow) => (op === 'is' ? r[col!] == null : r[col!] != null && ms(r[col!]) < ms(v));
+      });
+      this.filters.push((r) => parts.some((f) => f(r)));
+      return this;
+    }
+    order(col: string, o: { ascending: boolean; nullsFirst?: boolean }) {
+      this.orders.push({ col, asc: o.ascending, nullsFirst: !!o.nullsFirst });
+      return this;
+    }
+    limit(n: number) {
+      this.lim = n;
+      return this;
+    }
+    maybeSingle() {
+      this.single = true;
+      return this;
+    }
+    then<T>(ok: (v: { data: unknown; error: null }) => T) {
+      const hit = rows.filter((r) => this.filters.every((f) => f(r)));
+      if (this.mode === 'update') {
+        for (const r of hit) Object.assign(r, this.patch);
+        return Promise.resolve(ok({ data: this.returning ? hit.map((r) => ({ ...r })) : null, error: null }));
+      }
+      const sorted = [...hit].sort((a, b) => {
+        for (const o of this.orders) {
+          const x = a[o.col];
+          const y = b[o.col];
+          if (x == null && y == null) continue;
+          if (x == null) return o.nullsFirst ? -1 : 1;
+          if (y == null) return o.nullsFirst ? 1 : -1;
+          const d = ms(x) - ms(y);
+          if (d !== 0) return o.asc ? d : -d;
+        }
+        return 0;
+      });
+      const out = sorted.slice(0, this.lim).map((r) => ({ ...r }));
+      return Promise.resolve(ok({ data: this.single ? (out[0] ?? null) : out, error: null }));
+    }
+  }
+  return { from: () => new Query() } as unknown as Parameters<typeof claimStagedPhase>[0];
+}
+
+const SHOT = { lane: 'seat' as const, ownerId: 'seat-1', clientCaptureId: 'ccid-1', phase: 'record' as const };
+const stageWrite = (ccid: string, token: string) => ({
+  lane: 'seat' as const,
+  event_id: 'ev-1',
+  owner_id: 'seat-1',
+  actor_user_id: 'u-1',
+  client_capture_id: ccid,
+  phase: 'record' as const,
+  pieces: [],
+  payload: {},
+  land_token_hash: passTokenDigest(token),
+});
+const T0 = Date.parse('2026-12-08T10:00:00.000Z');
+const MIN = 60_000;
+
+test('9 · a re-stage mid-lease leaves the lease: a second recorder still hears busy', async () => {
+  const rows: FakeRow[] = [];
+  const admin = fakeAdmin(rows);
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'first'), T0);
+  const phone = await claimStagedPhase(admin, SHOT, T0 + 1000);
+  assert.equal(phone.kind, 'held');
+  // The phone re-stages the same phase while its own record holds the lease.
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'second'), T0 + 2000);
+  const ping = await claimStagedPhase(admin, SHOT, T0 + 3000);
+  assert.equal(ping.kind, 'busy', 'a re-stage freed the lease — a second recorder could charge the seat again');
+  assert.equal(rows.length, 1);
+});
+
+test('9 · a re-stage never reopens a recorded phase', async () => {
+  const rows: FakeRow[] = [];
+  const admin = fakeAdmin(rows);
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'first'), T0);
+  const held = await claimStagedPhase(admin, SHOT, T0 + 1000);
+  assert.equal(held.kind, 'held');
+  assert.equal(await settleStagedClaim(admin, held as HeldClaim, true), true);
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'again'), T0 + 10 * MIN);
+  assert.equal((await claimStagedPhase(admin, SHOT, T0 + 11 * MIN)).kind, 'recorded');
+});
+
+test('9 · a lease given back goes to the BACK of the sweep, behind a phase never tried', async () => {
+  const rows: FakeRow[] = [];
+  const admin = fakeAdmin(rows);
+  await writeStagedPhase(admin, stageWrite('never-lands', 'a'), T0); // the oldest stage
+  await writeStagedPhase(admin, stageWrite('landed-later', 'b'), T0 + 30 * MIN);
+  const now = T0 + 60 * MIN;
+  const tried = await claimStagedPhase(admin, { ...SHOT, clientCaptureId: 'never-lands' }, now - 5 * MIN);
+  assert.equal(tried.kind, 'held');
+  assert.equal(await settleStagedClaim(admin, tried as HeldClaim, false), true); // its pieces are not in R2: give back
+  const { rows: batch } = await readSweepBatch(admin, { nowMs: now, sweepAfterMs: MIN, limit: 1 });
+  assert.deepEqual(
+    (batch as FakeRow[]).map((r) => r.client_capture_id),
+    ['landed-later'],
+    'a phase that never lands came back to the front of the queue',
+  );
+  const { rows: all } = await readSweepBatch(admin, { nowMs: now, sweepAfterMs: MIN, limit: 10 });
+  assert.deepEqual((all as FakeRow[]).map((r) => r.client_capture_id), ['landed-later', 'never-lands']);
+});
+
+test('9 · a holder whose lease ran out marks nothing; the new holder marks it', async () => {
+  const rows: FakeRow[] = [];
+  const admin = fakeAdmin(rows);
+  await writeStagedPhase(admin, stageWrite('ccid-1', 'first'), T0);
+  const slow = await claimStagedPhase(admin, SHOT, T0 + 1000);
+  assert.equal(slow.kind, 'held');
+  const next = await claimStagedPhase(admin, SHOT, T0 + 1000 + PENDING_RECORD_LEASE_MS + 1);
+  assert.equal(next.kind, 'held', 'an expired lease must be takeable');
+  assert.equal(await settleStagedClaim(admin, slow as HeldClaim, true), false, 'a stale holder marked the phase');
+  assert.equal(rows[0]!.recorded_at, null);
+  assert.equal(await settleStagedClaim(admin, next as HeldClaim, true), true);
+  assert.notEqual(rows[0]!.recorded_at, null);
+});
+
+test('9 · every route that can hold a lease ends before it runs out', () => {
+  for (const route of [...Object.values(ROUTES), 'app/api/papic/landed/route.ts']) {
+    const m = /export const maxDuration = (\d+);/.exec(read(route));
+    assert.ok(m, `${route}: no maxDuration — a stalled recorder could outlive its lease`);
+    assert.ok(Number(m[1]) * 1000 < PENDING_RECORD_LEASE_MS, `${route}: maxDuration ${m[1]}s is not below the lease`);
+  }
 });

@@ -14,7 +14,8 @@
  *   • The ONE CLAIM per phase (lib/papic-upload/staged-claim.server.ts): the
  *     lease the phone's own record, the ping and the sweep all take is a
  *     compare-and-set on tried_at. Two recorders at once: one lease. A recorded
- *     phase cannot be leased. A lease is given back only by the one who took it.
+ *     phase cannot be leased. Only the holder whose lease is still the row's
+ *     marks it recorded (a lease is never cleared; it runs out).
  *   • The sweep's order puts never-tried rows first, then the longest since a try.
  */
 import { test, before, after } from 'node:test';
@@ -148,12 +149,15 @@ test('🔒 one claim per phase: two recorders at once get one lease; a recorded 
   assert.equal((await lease(phone)).rows.length, 1, 'the first recorder takes the lease');
   assert.equal((await lease(ping)).rows.length, 0, 'the second recorder must hear busy');
 
-  // Giving it back is the holder's alone (tried_at still the time it took it).
-  const giveBack = (at: string) =>
-    db.query(`UPDATE public.papic_pending_records SET tried_at = NULL WHERE land_token_hash = $1 AND tried_at = $2::timestamptz AND recorded_at IS NULL RETURNING pending_id`, [h, at]);
-  assert.equal((await giveBack(ping)).rows.length, 0, 'a recorder without the lease gave it back');
-
-  await db.query(`UPDATE public.papic_pending_records SET recorded_at = now() WHERE land_token_hash = $1`, [h]);
+  // The mark settleStagedClaim sends: only while tried_at is still the holder's own lease.
+  const mark = (at: string) =>
+    db.query(
+      `UPDATE public.papic_pending_records SET recorded_at = now()
+        WHERE land_token_hash = $1 AND tried_at = $2::timestamptz AND recorded_at IS NULL RETURNING pending_id`,
+      [h, at],
+    );
+  assert.equal((await mark(ping)).rows.length, 0, 'a recorder without the lease marked the phase');
+  assert.equal((await mark(phone)).rows.length, 1, 'the holder could not mark its own phase');
   await db.query(`UPDATE public.papic_pending_records SET tried_at = now() - interval '1 hour' WHERE land_token_hash = $1`, [h]);
   assert.equal((await lease(new Date().toISOString())).rows.length, 0, 'a recorded phase was leased again');
 });

@@ -32,6 +32,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: ReplayResult['db'];
@@ -207,7 +208,7 @@ test('the couple do not depend on the member door at all — FOUR policies, not 
   // spend the same hour: `guests` has FOUR authenticated read paths, and a
   // change to one of them says nothing about the other two.
   const r = await db.query<{ policyname: string }>(
-    `SELECT policyname FROM pg_policies
+    `SELECT policyname FROM ${appPolicies()}
       WHERE schemaname = 'public' AND tablename = 'guests'
         AND (cmd = 'SELECT' OR cmd = 'ALL')
       ORDER BY policyname`,

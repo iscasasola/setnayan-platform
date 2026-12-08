@@ -52,6 +52,7 @@ import {
   sumSent,
   type GiftSumRow,
 } from '../../lib/wish-list';
+import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: ReplayResult['db'];
@@ -295,7 +296,7 @@ test('anon cannot read either table at all, nor write one', async () => {
   assert.deepEqual(grants.rows, [], 'anon holds no privilege on either table');
 
   const anonPolicies = await db.query<{ policyname: string }>(
-    `SELECT policyname FROM pg_policies
+    `SELECT policyname FROM ${appPolicies()}
       WHERE schemaname = 'public' AND tablename IN ('event_wish_items', 'event_gift_records')
         AND ('anon' = ANY (roles) OR 'public' = ANY (roles))`,
   );
@@ -526,7 +527,7 @@ test('the gift limits: amount, message, giver name', async () => {
 
 test('both host policies carry exactly the E-Gifts ways-to-give predicate', async () => {
   const all = await db.query<{ tablename: string; permissive: string; cmd: string; roles: string[]; qual: string; with_check: string }>(
-    `SELECT tablename, permissive, cmd, roles::text[] AS roles, qual, with_check FROM pg_policies
+    `SELECT tablename, permissive, cmd, roles::text[] AS roles, qual, with_check FROM ${appPolicies()}
       WHERE schemaname = 'public'
         AND tablename IN ('event_egift_methods', 'event_wish_items', 'event_gift_records')
       ORDER BY tablename`,

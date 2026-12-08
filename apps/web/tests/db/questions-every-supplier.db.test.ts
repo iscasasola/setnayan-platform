@@ -17,6 +17,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -36,7 +37,7 @@ async function policies(table: string): Promise<Policy[]> {
   const r = await db.query<Policy>(
     `SELECT policyname, cmd, roles::text AS roles,
             coalesce(qual, '') AS qual, coalesce(with_check, '') AS with_check
-     FROM pg_policies WHERE schemaname='public' AND tablename=$1`,
+     FROM ${appPolicies()} WHERE schemaname='public' AND tablename=$1`,
     [table],
   );
   return r.rows;

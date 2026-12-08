@@ -16,6 +16,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 const TABLE = 'taxonomy_category_request_drafts';
 
@@ -98,7 +99,7 @@ test('row security is ON and the ONLY policy is the admin one', async () => {
   assert.equal(rls?.relrowsecurity, true);
 
   const pol = await db.query<{ policyname: string; roles: string; qual: string | null; cmd: string }>(
-    `SELECT policyname, roles::text AS roles, qual, cmd FROM pg_policies
+    `SELECT policyname, roles::text AS roles, qual, cmd FROM ${appPolicies()}
      WHERE schemaname='public' AND tablename=$1`,
     [TABLE],
   );

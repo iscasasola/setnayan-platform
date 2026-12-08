@@ -44,6 +44,7 @@ import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -206,7 +207,7 @@ test('RLS is enabled with ZERO policies — deny-all, not policy-shaped', async 
   assert.equal(rls.rows[0]!.on, true, 'RLS must be enabled at CREATE TABLE time');
 
   const policies = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM pg_policies WHERE schemaname = 'public' AND tablename = $1`,
+    `SELECT count(*)::int AS n FROM ${appPolicies()} WHERE schemaname = 'public' AND tablename = $1`,
     [TABLE],
   );
   assert.equal(policies.rows[0]!.n, 0, 'a policy here would be a silent widening');

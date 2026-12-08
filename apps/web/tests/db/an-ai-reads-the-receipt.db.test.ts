@@ -21,6 +21,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../supabase/migrations');
 const FILE = '20271176980266_an_ai_reads_the_payment_receipt.sql';
@@ -38,7 +39,7 @@ after(async () => {
 
 test('the read is reachable by the service role and by nobody else', async () => {
   const policies = await db.query<{ cmd: string }>(
-    `SELECT cmd FROM pg_policies
+    `SELECT cmd FROM ${appPolicies()}
       WHERE schemaname = 'public' AND tablename = 'payment_receipt_reads'`,
   );
   assert.deepEqual(

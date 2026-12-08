@@ -19,6 +19,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { appPolicy } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -208,7 +209,7 @@ test('nobody else can read a person’s story rows — RLS keeps the raw presenc
   // could never be computed from a normal session.
   const r = await db.query<{ qual: string }>(
     `SELECT pg_get_expr(polqual, polrelid) AS qual
-       FROM pg_policy WHERE polrelid = 'public.person_story_items'::regclass`,
+       FROM ${appPolicy()} WHERE polrelid = 'public.person_story_items'::regclass`,
   );
   assert.equal(r.rows.length, 1, 'exactly one policy is expected on person_story_items');
   const qual = r.rows[0]!.qual;

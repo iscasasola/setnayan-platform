@@ -19,6 +19,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { appPolicies } from './app-policies';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -224,7 +225,7 @@ test('a NULL event cannot be used to AUTHOR an ask belonging to no celebration',
 test('there is still no UPDATE or DELETE policy for anybody', async () => {
   await reset();
   const r = await db.query<{ cmd: string }>(
-    `SELECT cmd FROM pg_policies WHERE schemaname='public' AND tablename='vendor_payment_asks'`);
+    `SELECT cmd FROM ${appPolicies()} WHERE schemaname='public' AND tablename='vendor_payment_asks'`);
   const cmds = r.rows.map((x) => x.cmd);
   for (const bad of ['UPDATE', 'DELETE', 'ALL']) {
     assert.ok(!cmds.includes(bad), `a ${bad} policy appeared on vendor_payment_asks`);

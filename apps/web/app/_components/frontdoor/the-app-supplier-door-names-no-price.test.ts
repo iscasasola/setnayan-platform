@@ -164,7 +164,7 @@ test('② the fee line in the app keeps its words and loses its ⓘ and its numb
   const m = /<p data-open-shop-fee-plain=""[^>]*>([\s\S]*?)<\/p>/.exec(w);
   assert.ok(m, 'the app has no plain fee line');
   const body = m[1]!.trim();
-  assert.equal(body, 'Free to open, free to run. You pay only when a couple books you through Setnayan.');
+  assert.equal(body, 'Free to open, free to run. You pay only when a host books you through Setnayan.');
   assert.doesNotMatch(body, /[{<₱%\d]/);
 });
 

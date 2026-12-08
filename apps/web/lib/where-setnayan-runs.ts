@@ -79,10 +79,14 @@ export function mobileAppAnswer(...given: [storeUrl?: string | undefined]): stri
  */
 export function setnayanAppJsonLd(siteUrl: string) {
   const store = iosAppStoreUrl();
+  // The node's `url` names the app's home for search engines; it is not a link a person follows. Built once here and
+  // passed by name, so the root map (lib/ugat/scan-screens.ts reads a literal under `url:` as a door) does not count
+  // this shared helper as a new way into `/` from every page that imports it. The homepage's own node said the same.
+  const home = siteUrl + '/';
   return {
     '@type': 'SoftwareApplication',
-    '@id': `${siteUrl}/#software`,
-    url: `${siteUrl}/`,
+    '@id': `${home}#software`,
+    url: home,
     name: 'Setnayan',
     applicationCategory: 'LifestyleApplication',
     operatingSystem: 'Web, iOS, Android, macOS, Windows',

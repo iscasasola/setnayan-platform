@@ -134,5 +134,11 @@ test('6 · the eve: one quiet line and a quiet link to the ticket; nothing on an
   assert.doesNotMatch(notEve, /data-checklist-eve/);
 
   assert.match(body, /eve=\{daysToGo\(event\.event_date, eventTzForDay, Date\.now\(\)\)\?\.kind === 'tomorrow'\}/, 'the eve is the countdown’s own clock');
-  assert.match(body, /hasTicket=\{g\.passCard === 'pass'\}/);
+  // The eve's link promises only a ticket Me will show: a guest still owing a reply gets Me's reply
+  // card instead of the ticket, and the ticket widget must be on (review of #8877, 2026-12-08).
+  assert.match(
+    body,
+    /hasTicket=\{g\.passCard === 'pass' && meReplyCard\?\.kind !== 'ask' && widgetShouldRender\(widgetByType\(widgets, 'qr_card'\)\)\}/,
+    'a guest who still owes a reply is not sent to a ticket Me does not draw',
+  );
 });

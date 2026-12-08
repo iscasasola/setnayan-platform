@@ -3695,7 +3695,10 @@ export async function SiteBody({
               dateLabel={event.event_date ? formatEventDate(event.event_date) : null}
               /* 🌙 The eve (owner 2026-12-07, C1): the same clock as the countdown, so the line and the number agree. */
               eve={daysToGo(event.event_date, eventTzForDay, Date.now())?.kind === 'tomorrow'}
-              hasTicket={g.passCard === 'pass'}
+              /* 🎟 Only promise a ticket Me will actually show: a guest still owing a reply gets the
+                 reply card on Me, not the ticket (review of #8877, 2026-12-08), and the ticket
+                 widget must be on. */
+              hasTicket={g.passCard === 'pass' && meReplyCard?.kind !== 'ask' && widgetShouldRender(widgetByType(widgets, 'qr_card'))}
             />
           ) : null}
           </>, { chapters: true, className: 'space-y-12' })}

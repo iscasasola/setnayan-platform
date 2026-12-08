@@ -34,7 +34,7 @@ export function SeatDoorLine({
 }) {
   if (unreadable && !tableLabel?.trim()) {
     return (
-      <p className={`flex items-center justify-center gap-1.5 text-center text-sm text-ink/70 ${className}`} data-seat-door="unreadable" role="status">
+      <p className={`flex items-center justify-center gap-1.5 text-center text-sn-lg text-ink/70 ${className}`} data-seat-door="unreadable" role="status">
         <span>Couldn&rsquo;t load your seat &mdash;</span>
         <SeatReloadButton />
       </p>

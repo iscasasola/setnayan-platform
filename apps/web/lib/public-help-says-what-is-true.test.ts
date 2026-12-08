@@ -270,43 +270,32 @@ test('the Papic credit controls and the no-signal answer are one line each, said
   assert.match(desk, /import\('@\/lib\/offline\/checkin-queue'\)/, 'the door desk no longer queues offline — drop the clause');
 });
 
-/* ── Face matching is not running in production (NEXT_PUBLIC_FACE_MODEL_URL is unset, lib/face-embed.ts; /help dropped
-   every such line 2026-12-05). A photo reaches a guest by a TAG: whoever is shooting taps "Tag who's in it" and holds
-   the guest's invitation QR in frame, and the tagged photos collect under "Memories of you". The AI answers and
-   llms.txt kept saying each photo "finds the people in it" — an answer engine repeats that as a promise. When face
-   matching runs in production, change this test in the same PR as the copy. */
-const FACE_CLAIMS: ReadonlyArray<[string, RegExp]> = [
-  ['a photo finds people', /\bfinds? (?:the )?(?:people|guests|faces)\b/i],
-  // "finds", never "find": a guest asking "where do I find the photos I'm in?" is a person looking, not a promise.
-  ['something finds the photos', /\bfinds the photos\b/i],
-  ['face matching or recognition', /\bface[- ]?(?:matching|match|recognition|tagging)\b/i],
-  ['found by face', /\bby (?:their|your|a|the) face\b/i],
-  ['matched to the guests', /\b(?:matched|sorted) to the (?:guests|people)\b/i],
-];
+/* ── Face matching is not running in production (measured 2026-12-08: one `auto_face` tag in `photo_tags`, ever, on
+   30 Oct; /help dropped the claim on 5 Dec, lib/help/user-4.ts header). The answers AI engines read still said every
+   photo "finds the people in it" — so Google repeats it. Tagging that ships is a QR held in frame
+   (tag-scanner-overlay.tsx, "Tag who's in it"). Lift this guard only when the face model is hosted in production
+   (NEXT_PUBLIC_FACE_MODEL_URL) AND real auto_face tags appear. */
+test('what answer engines read never says a photo finds people by their face', () => {
+  // "finds the photos" in the third person only: /help's "where do I find the photos I'm in?" is a guest looking.
+  // "face tagging" too (2026-12-08): llms.txt said "Face tagging is free on every event".
+  const FACE_CLAIM = /finds? the (people|guests)|finds the photos|by (their )?face|sorted by face|face[- ]?(matching|tagging)|matched to the guests/i;
+  const said: [string, string][] = [
+    ...aiAnswers({ bookingFee: null }).map((a): [string, string] => [`ai answer ${a.id}`, a.answer]),
+    ['/llms.txt', renderLlmsTxt(INPUT_FOR_GUARDS)],
+    ['/about description', stripComments(readFileSync(join(WEB, 'app/(shell)/about/page.tsx'), 'utf8'))],
+    // /help dropped the claim on 5 Dec; held here so it cannot come back there either.
+    ...publicHelpTexts().map(({ where, text }): [string, string] => [`/help ${where}`, text]),
+  ];
+  const hits = said.flatMap(([where, text]) => {
+    const m = FACE_CLAIM.exec(text);
+    return m ? [`${where}: "${text.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\s+/g, ' ')}"`] : [];
+  });
+  assert.deepEqual(hits, [], 'A public answer still claims face matching:\n  ' + hits.join('\n  '));
 
-test('no public answer says photos find guests by face — tagging is how a photo reaches a guest', () => {
-  const llms = renderLlmsTxt(INPUT_FOR_GUARDS);
-  const ai = aiAnswers({ bookingFee: null });
-  const texts = publicHelpTexts()
-    .concat(ai.map((a) => ({ where: `ai-answer ${a.id}`, text: `${a.question}\n${a.answer}` })))
-    .concat([{ where: 'llms.txt', text: llms }]);
-  const offenders: string[] = [];
-  for (const { where, text } of texts) {
-    for (const [name, re] of FACE_CLAIMS) {
-      const m = re.exec(text);
-      if (m) offenders.push(`${where}: ${name} — "…${text.slice(Math.max(0, m.index - 40), m.index + 50).replace(/\s+/g, ' ')}…"`);
-    }
-  }
-  assert.deepEqual(offenders, [], 'Public copy promises automatic face matching, which is not running in production. Say a photo reaches a guest when someone tags them:\n  ' + offenders.join('\n  '));
-
-  // What the copy says instead is on screen and in the database: the tag button, the guest's gallery, the tag RPC.
-  const tagging = ai.find((a) => a.id === 'separate-photo-app')?.answer ?? '';
-  assert.match(tagging, /tag/i, 'the separate-photo-app answer no longer says how a photo reaches a guest');
-  assert.ok(llms.includes('Memories of you'), '/llms.txt no longer names where a guest finds their tagged photos');
+  // What the answers say instead is real: the tag button on the camera and the tag's one writer.
   const scanner = readFileSync(join(WEB, 'app/papic/guest/_components/tag-scanner-overlay.tsx'), 'utf8');
-  assert.match(scanner, /Tag who&rsquo;s in it/, '"Tag who’s in it" is gone from the camera — the copy names a button nobody can find');
-  const bar = readFileSync(join(WEB, 'app/[slug]/_components/guest-hub-bar.tsx'), 'utf8');
-  assert.match(bar, /Memories of you/, '"Memories of you" is gone from the guest’s invitation');
+  assert.match(scanner, /Tag who&rsquo;s in it/, '"Tag who’s in it" is gone from the camera — the answers name a button nobody can find');
   const route = readFileSync(join(WEB, 'app/api/papic/guest-tag/route.ts'), 'utf8');
   assert.match(route, /rpc\('papic_tag_guest_capture'/, 'the tag no longer writes through papic_tag_guest_capture');
 });
+

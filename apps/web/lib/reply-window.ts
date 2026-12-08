@@ -27,7 +27,7 @@
  *       whatever the open date AND the close date say (it is how a couple re-opens after a close);
  *       Closed shuts them whatever the dates say.
  *   "On the event day" closes when the Invitation hands over to The Day — the same moment the page's one
- *       action stops asking for a reply ("Show your ticket"). So the default is today's behaviour.
+ *       action stops asking for a reply ("Show my QR"). So the default is today's behaviour.
  *   "On the reply-by date" / "On a date…" close AFTER that day — a guest may still reply on it.
  *   "On a date…" (open) opens at the START of that day. A pick with no date set yet, or "On the
  *       reply-by date" with no reply-by date, reads as the default until a date is set.

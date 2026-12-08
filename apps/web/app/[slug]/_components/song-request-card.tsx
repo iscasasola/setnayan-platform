@@ -25,7 +25,15 @@ import {
   type SongRequestOutcome,
 } from '@/lib/guest-song-request-rule';
 
-export function SongRequestCard({ paused }: { paused: boolean }) {
+export function SongRequestCard({
+  paused,
+  bare = false,
+}: {
+  paused: boolean;
+  /** 🚪 Inside the day's song door (`SongDoor`, the day template 8 Dec 2026): the Sheet carries the title and the
+   *  anchor, so the card draws no frame, no heading and no `#song-request` of its own. */
+  bare?: boolean;
+}) {
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
   const [name, setName] = useState('');
@@ -60,14 +68,16 @@ export function SongRequestCard({ paused }: { paused: boolean }) {
 
   return (
     <section
-      id="song-request"
+      id={bare ? undefined : 'song-request'}
       data-song-request-card
-      className="scroll-mt-24 rounded-2xl border border-ink/10 bg-white/60 p-5"
+      className={bare ? '' : 'scroll-mt-24 rounded-2xl border border-ink/10 bg-white/60 p-5'}
     >
-      <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
-        <Music aria-hidden className="h-4 w-4 text-terracotta" strokeWidth={2} />
-        Ask the band for a song
-      </h2>
+      {bare ? null : (
+        <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+          <Music aria-hidden className="h-4 w-4 text-terracotta" strokeWidth={2} />
+          Ask the band for a song
+        </h2>
+      )}
 
       {paused ? (
         <p className="mt-2 text-sm text-ink/70">{SONG_REQUEST_COPY.paused}</p>

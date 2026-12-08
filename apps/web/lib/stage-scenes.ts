@@ -172,7 +172,8 @@ export function configWithStageShow(
  * WHAT it decides: `partOnStage` in `lib/what-guests-see.ts`.
  */
 export const PART_SHOW_KEY = 'part_show';
-export const FIXED_PARTS = ['gifts', 'entourage', 'reply', 'seat', 'pass', 'announce', 'live', 'camera', 'photosofyou'] as const;
+/* 🍽 `menu` — the couple's print menu read on the guest page on The Day (day template, owner 8 Dec 2026, PLAN §5.2). */
+export const FIXED_PARTS = ['gifts', 'entourage', 'reply', 'seat', 'pass', 'announce', 'live', 'camera', 'photosofyou', 'menu'] as const;
 export type FixedPart = (typeof FIXED_PARTS)[number];
 export type PartShow = Partial<Record<FixedPart, Partial<Record<LifecyclePhase, boolean | null>>>>;
 

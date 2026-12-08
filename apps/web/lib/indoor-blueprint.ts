@@ -52,7 +52,8 @@ export function wayfindingShapeFor(type: TableType): WayfindingShape {
   if (type.startsWith('family_head_')) return 'family_head';
   if (type === 'sweetheart_2') return 'sweetheart';
   if (type === 'square') return 'square';
-  if (type.startsWith('serpentine_')) return 'serpentine';
+  // The catalog's serpentine piece is `serpentine` itself (geometry.ts `TABLE_TYPE_CATALOG`); it fell through to a circle.
+  if (type === 'serpentine' || type.startsWith('serpentine_')) return 'serpentine';
   return 'circle';
 }
 

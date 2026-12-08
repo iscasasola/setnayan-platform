@@ -9,7 +9,7 @@
  * below the card, and nested a <main> inside the hub's <main>.
  *
  * Executed against the source (comments stripped):
- *   1. the hub mounts the camera `embedded`; /papic/guest mounts it not;
+ *   1. the hub mounts no camera since the day template (8 Dec 2026); /papic/guest keeps its full page;
  *   2. the embedded frame carries no <main>, no min-h-screen, no bg/centring;
  *   3. every small-card state (terms · blocked · no camera) goes through that
  *      frame — none opens its own full-page <main> again.
@@ -35,10 +35,11 @@ function mount(rel: string): string {
 
 const PAGE_FRAME = /<main\b|min-h-(?:screen|dvh)|\bbg-cream\b|justify-center/;
 
-test('the hub mounts the camera embedded; the standalone page does not', () => {
-  const hub = mount('app/[slug]/_components/site-body.tsx');
-  assert.match(hub, /\bembedded(?:\s|=\{true\}|$)/, 'the Event Hub passes `embedded`');
-  assert.doesNotMatch(hub, /embedded=\{false\}/);
+test('the hub mounts no camera of its own; the standalone page keeps its full page', () => {
+  // ✂ The day template (owner-approved 8 Dec 2026, PLAN §6): the Camera page is the camera's one home, so the
+  // Event Hub no longer draws the inline `embedded` card. A mount coming back must come back embedded.
+  const hub = read('app/[slug]/_components/site-body.tsx');
+  assert.equal(hub.indexOf('<PapicGuestCapture'), -1, 'the Event Hub draws no second camera (day template PLAN §6)');
   assert.match(mount('app/papic/guest/page.tsx'), /embedded=\{false\}/, '/papic/guest keeps its full page');
 });
 

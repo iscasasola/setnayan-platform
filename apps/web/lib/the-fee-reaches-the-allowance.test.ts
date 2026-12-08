@@ -37,9 +37,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { stripComments } from '@/lib/strip-comments';
 import { fetchVendorPapicCreditsGranted } from '@/lib/vendor-papic-grants';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = dirname(dirname(fileURLToPath(import.meta.url)));
-const ROUTE_SRC = readFileSync(join(WEB, 'app/api/vendor/papic-capture/route.ts'), 'utf8');
+const ROUTE_SRC = readCaptureSource(WEB, 'app/api/vendor/papic-capture/route.ts');
 const ACTIVATION_SRC = readFileSync(join(WEB, 'lib/sku-activation.ts'), 'utf8');
 
 /** Source with comments removed — the explanation of a fix must not satisfy the check for it. */
@@ -167,7 +168,7 @@ test('🚨 the retired rate has no application caller left — it was replaced, 
   // of-truth trap; a lingering reader of booking_fee_charges on the capture
   // path would quietly re-derive the old allowance beside the new one.
   for (const rel of ['app/api/vendor/papic-capture/route.ts', 'lib/vendor-papic-grants.ts', 'lib/vendor-papic-tier.ts']) {
-    const c = code(readFileSync(join(WEB, rel), 'utf8'));
+    const c = code(readCaptureSource(WEB, rel));
     assert.ok(!/fetchVendorBookingFeePaidPhp/.test(c), `${rel}: the retired fee reader is back`);
     assert.ok(!/vendorPapicPointsForBookingFee/.test(c), `${rel}: the retired ₱5/point rule is back`);
   }

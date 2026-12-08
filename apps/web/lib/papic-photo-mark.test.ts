@@ -8,7 +8,7 @@
  *   2. the original is never in the marked tiers, and the only painter call is
  *      inside the copy-maker (`resizeTo`), reached only by the copies;
  *   3. the chip sits bottom-right, inside the picture, small;
- *   4. both camera mounts ask the one resolver, with the Logo & QR part.
+ *   4. every camera mount asks the one resolver, with the Logo & QR part (the hub's inline mount is gone, 8 Dec 2026).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,16 +71,17 @@ test('3 · small, bottom-right, inside the picture — on a phone tile and a dis
   }
 });
 
-test('4 · both camera mounts ask the one resolver, with the Logo & QR part', () => {
+test('4 · every camera mount asks the one resolver, with the Logo & QR part', () => {
   const page = read('app/papic/guest/page.tsx');
   assert.match(page, /cameraProFor\(admin, session\.event_id\)/);
   assert.match(read('lib/papic-photo-mark.server.ts'), /return eventHubPartActive\(admin, eventId, 'logo_qr'\)\.catch\(\(\) => false\);/);
   assert.match(page, /photoMarkOfEvent\(dressRow, pro\)/);
   assert.match(page, /photoMark=\{photoMark\}/);
-  const loaders = read('app/[slug]/_lib/loaders.ts');
-  assert.match(loaders, /const dressPro = await hubPartActiveFor\(event\.event_id, 'logo_qr'\)/);
-  assert.match(loaders, /return \{ dressPro, photoMark: photoMarkOfEvent\(event, dressPro\) \}/);
-  assert.match(read('app/[slug]/_components/site-body.tsx'), /photoMark=\{papicGuest\.photoMark\}/);
+  // ✂ The hub's loader builds no camera since #8907 review 1 — only the gate (`GuestPapicCamera = { open: true }`).
+  assert.match(read('app/[slug]/_lib/types.ts'), /export type GuestPapicCamera = \{ open: true \};/, 'the hub\'s camera gate carries camera props again — the hub draws no camera');
+  assert.doesNotMatch(read('app/[slug]/_lib/loaders.ts'), /photoMarkOfEvent\(/, 'the hub picks a camera mark again for a camera it does not draw');
+  // ✂ the day template (owner-approved 8 Dec 2026, PLAN §6) took the hub's inline camera out — the Camera page is its one home.
+  assert.equal(read('app/[slug]/_components/site-body.tsx').indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — it must pass photoMark too');
   // Every guest shot hands its mark to the queue (photo and clip).
   const cam = read('app/papic/guest/_components/papic-guest-capture.tsx');
   assert.equal((cam.match(/ownerTag: shotOwner,\s*mark,/g) ?? []).length, 2);
@@ -91,9 +92,9 @@ test('4 · both camera mounts ask the one resolver, with the Logo & QR part', ()
   assert.match(seat, /tint: cameraDressTintOfEvent\(pro, dressRow\)/);
 });
 
-test('5 · the Event Hub’s inline camera wears the SAME Pro dress as /papic/guest — one entitlement, one tint rule', () => {
+test('5 · every camera wears the SAME Pro dress — one entitlement, one tint rule (the hub draws no camera since 8 Dec 2026)', () => {
   const body = read('app/[slug]/_components/site-body.tsx');
-  assert.match(body, /pro: papicGuest\.dressPro,\s*tint: cameraDressTintOfEvent\(papicGuest\.dressPro, event\),\s*logo: papicGuest\.dressPro \? \(\s*<EventMonogram\s+event=\{\{ \.\.\.event,/);
+  assert.equal(body.indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — it must wear cameraDressTintOfEvent too');
   const page = read('app/papic/guest/page.tsx');
   assert.match(page, /tint: cameraDressTintOfEvent\(pro, dressRow\)/);
 });

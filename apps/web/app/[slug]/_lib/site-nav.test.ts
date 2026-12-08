@@ -94,19 +94,18 @@ test('nav · RULING: the couple always have their Papic — no switch, no phase 
     }
 });
 
-test('nav · RULING: for a GUEST the HOST’S SWITCH is the gate — and a closed camera is LOCKED, never absent', () => {
+test('nav · RULING: for a GUEST the HOST’S SWITCH is the gate — and a closed camera is NOT THERE, never locked', () => {
   // ⚖ 2026-09-27 the owner moved the STRANGER out of this ruling ("TWO LEVELS
   // OF ACCESS": the camera is inside content, a stranger gets no camera tab at
-  // all — see the stranger test below). For a guest holding their key, unchanged.
+  // all — see the stranger test below).
+  // ⚖ 8 Dec 2026 the owner retired the guest's locked slot too (day template, question 3: *"camera off means no
+  // Camera page (not a locked slot)"*). Empty means absent: a guest whose host has not opened the camera has no slot.
   for (const kind of ['guest'] as const) {
     const open = cam(at({ viewer: { kind }, hostAllowsCamera: true }));
     assert.equal(open?.state, 'live');
 
     const shut = cam(at({ viewer: { kind }, hostAllowsCamera: false }));
-    assert.ok(shut, `${kind} lost the camera slot entirely — it must be DRAWN and locked, because ` +
-      `the camera is part of what the invitation promises`);
-    assert.equal(shut.state, 'locked');
-    assert.match(shut.lockedReason ?? '', /host/i);
+    assert.equal(shut, undefined, `${kind} still sees a camera slot the host has not opened — a locked slot is retired (8 Dec 2026)`);
   }
 });
 

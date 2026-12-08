@@ -99,13 +99,24 @@ export async function fetchEgiftMethods(
   eventId: string,
   opts: { enabledOnly?: boolean } = {},
 ): Promise<EgiftMethodView[]> {
+  return (await fetchEgiftMethodsRead(supabase, eventId, opts)).methods;
+}
+
+/**
+ * `fetchEgiftMethods`, saying whether it was READ — the same one question per render. The Event Hub's day row uses
+ * it so a refused read draws "E-Gifts didn't load", never the couple-takes-no-gifts row (#8907 review 1).
+ */
+export async function fetchEgiftMethodsRead(
+  supabase: SupabaseClient,
+  eventId: string,
+  opts: { enabledOnly?: boolean } = {},
+): Promise<{ methods: EgiftMethodView[]; read: boolean }> {
   /* ⚡ ASKED ONCE PER RENDER (2026-10-14, E-Gifts drawn on the Welcome page): the guest page counts the ways to give
      for its doorway facts, and the Welcome then draws them — one question, one request (`lib/request-once.ts`:
      per authority, per event, per filter; outside a render every call reads, as before). Nobody changes the list. */
-  const asked = askedOnce(supabase, 'egift methods', [eventId, opts.enabledOnly ? 'enabled' : 'all'], () =>
+  return askedOnce(supabase, 'egift methods', [eventId, opts.enabledOnly ? 'enabled' : 'all'], () =>
     readEgiftMethods(supabase, eventId, opts),
   );
-  return (await asked).methods;
 }
 
 /**

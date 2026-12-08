@@ -2,9 +2,15 @@
  * file-ratchet.test.ts — the shared per-file ratchet (`scripts/lib/file-ratchet.mjs`) behaves exactly like the one it
  * was lifted from (`lint-no-card.mjs`): a rise fails, holding or falling passes, a new file may hold none, the
  * baseline round-trips, the house exemptions hold, and a guard that has gone blind fails instead of passing.
+ * `isEntry` still knows it is the entry when node is started through a symlinked folder (a macOS `/tmp` worktree).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { compare, fileRatchet, isExempt, parseBaseline, usesOf } from '../scripts/lib/file-ratchet.mjs';
 
 test('the ratchet: a rise fails, holding or falling passes, a new file may hold none', () => {
@@ -66,5 +72,26 @@ test('a guard that has gone blind fails: too few files, or zero uses against a n
     assert.equal(blindWalk.main(['node', 'x']), 1, 'a walk that saw no files passed');
   } finally {
     console.error = err;
+  }
+});
+
+test('isEntry holds through a symlinked folder, so a guard started there still runs', () => {
+  // Node gives the entry module its real path but leaves argv[1] as typed. Before this, the two never
+  // matched through a link, main() never ran, and the guard exited 0 having checked nothing.
+  const real = mkdtempSync(join(tmpdir(), 'ratchet-entry-'));
+  const link = `${real}-link`;
+  try {
+    const ratchet = pathToFileURL(resolve(__dirname, '../scripts/lib/file-ratchet.mjs')).href;
+    writeFileSync(
+      join(real, 'probe.mjs'),
+      `import { isEntry } from ${JSON.stringify(ratchet)};\nprocess.stdout.write(String(isEntry(import.meta.url)));\n`,
+    );
+    symlinkSync(real, link, 'dir');
+    const run = (dir: string) => execFileSync(process.execPath, [join(dir, 'probe.mjs')], { encoding: 'utf8' });
+    assert.equal(run(real), 'true', 'started by its real path');
+    assert.equal(run(link), 'true', 'started through the symlinked folder');
+  } finally {
+    rmSync(link, { force: true });
+    rmSync(real, { recursive: true, force: true });
   }
 });

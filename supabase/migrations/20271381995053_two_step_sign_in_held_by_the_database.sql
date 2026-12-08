@@ -25,12 +25,13 @@
 --         reached only through COLUMN grants, like events or
 --         vendor_payment_cards, has no table privilege at all, and a policy on
 --         a table nobody can reach does no harm; review 1 of #8900), and
---       · storage.objects.
+--       · storage.objects, when this role may (2b; a refusal is a WARNING,
+--         never an abort).
 --     Restrictive policies AND with the permissive ones, so this never lets
 --     anyone in; it only shuts out an `aal1` session of an account that has an
 --     authenticator. The `(SELECT …)` wrap makes it an InitPlan: asked once
 --     per statement, not once per row (policies-ask-once-per-query guard).
--- 3 · A self-check that refuses to commit unless every such table carries it,
+-- 3 · A self-check that refuses to commit unless every public RLS table carries it,
 --     and one call of the helper as the migrating role: if it cannot read
 --     auth.mfa_factors the DEPLOY fails, not every signed-in read.
 -- lock_timeout: the policy loop locks every public table in one transaction;
@@ -105,8 +106,6 @@ BEGIN
        AND c.relkind IN ('r', 'p')
        AND NOT c.relispartition
        AND c.relrowsecurity
-    UNION ALL
-    SELECT 'storage', 'objects' WHERE to_regclass('storage.objects') IS NOT NULL
   LOOP
     EXECUTE format('DROP POLICY IF EXISTS two_step_required ON %I.%I', r.s, r.t);
     EXECUTE format(
@@ -117,6 +116,29 @@ BEGIN
 
 END;
 $$;
+
+-- ── 2b · storage.objects: placed when this role may, never fatal ───────────
+-- In prod storage.objects belongs to supabase_storage_admin, and the migrating
+-- role is not a member of it (review 2 of #8900), so CREATE POLICY may be
+-- refused. A refusal here must not abort the deploy (every later merge would
+-- stop deploying): it becomes a WARNING, and stored files stay a follow-up
+-- that must land before enrolment is turned on. Public tables stay fatal.
+DO $$
+BEGIN
+  IF to_regclass('storage.objects') IS NULL THEN
+    RETURN;
+  END IF;
+  BEGIN
+    DROP POLICY IF EXISTS two_step_required ON storage.objects;
+    CREATE POLICY two_step_required ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated
+      USING ((SELECT public.two_step_satisfied())) WITH CHECK ((SELECT public.two_step_satisfied()));
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE WARNING 'two_step_required NOT placed on storage.objects (owner %, and % may not alter it): stored files are not held at aal1 until it is',
+      (SELECT pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = 'storage.objects'::regclass), current_user;
+  END;
+END;
+$$;
+-- ── end 2b
 
 -- ── 3 · self-check ──────────────────────────────────────────────────────────
 DO $$
@@ -131,7 +153,11 @@ BEGIN
               AND c.relkind IN ('r', 'p')
               AND NOT c.relispartition
               AND c.relrowsecurity)
-          OR (n.nspname = 'storage' AND c.relname = 'objects'))
+              -- storage.objects only when 2b placed a policy there: then it must be the right one
+          OR (n.nspname = 'storage' AND c.relname = 'objects'
+              AND EXISTS (SELECT 1 FROM pg_policies q
+                           WHERE q.schemaname = 'storage' AND q.tablename = 'objects'
+                             AND q.policyname = 'two_step_required')))
      AND NOT EXISTS (
        SELECT 1 FROM pg_policies p
         WHERE p.schemaname = n.nspname AND p.tablename = c.relname

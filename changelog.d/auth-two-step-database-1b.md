@@ -10,7 +10,8 @@ The database half of two-step sign-in. The app half is #8896, which keeps enrolm
   - It goes on **every** `public` table with RLS on, and on `storage.objects`. There is no privilege filter: tables reached only through column grants, such as `events` and `vendor_payment_cards`, are covered too.
   - An `aal1` session of an account that has an authenticator now reads and writes nothing, through any route, until the code is entered.
   - Everyone else is exactly as before. Anon and the service role are untouched.
-- A self-check in the migration refuses to commit if any such table lacks it.
+- A self-check in the migration refuses to commit if any public RLS table lacks it.
+- `storage.objects` gets the policy only where the deploying role may alter it. In prod its owner is `supabase_storage_admin`, so a refusal there is a WARNING, not an abort, and stored files stay a follow-up.
 - The migration runs the helper once, so the deploy fails if the auth tables can't be read.
 - `lock_timeout` is 5 s, so it fails fast under traffic instead of stalling.
 - An `amr` that isn't an array has no methods, the same as the app's reader.

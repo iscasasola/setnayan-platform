@@ -27,6 +27,8 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
 
@@ -246,4 +248,41 @@ test('the tables reached only through COLUMN grants are covered too (review 1 of
     )
   ).rows.map((r) => r.t);
   assert.deepEqual([...held].sort(), [...columnOnly].sort());
+});
+
+test('a storage.objects the deploying role may not alter (prod: supabase_storage_admin) warns, never aborts', async () => {
+  const sql = readFileSync(
+    join(__dirname, '..', '..', '..', '..', 'supabase/migrations/20271381995053_two_step_sign_in_held_by_the_database.sql'),
+    'utf8',
+  );
+  const step = sql.slice(sql.indexOf('-- ── 2b · storage.objects'), sql.indexOf('-- ── end 2b'));
+  const check = sql.slice(sql.indexOf('-- ── 3 · self-check'));
+  assert.ok(step.includes('EXCEPTION WHEN insufficient_privilege') && check.includes('RAISE EXCEPTION'), 'the migration lost its 2b or §3 block');
+  const me = (await db.query<{ u: string }>(`SELECT current_user AS u`)).rows[0]!.u;
+  await db.exec(`
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'storage_admin_stub') THEN CREATE ROLE storage_admin_stub NOLOGIN; END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deployer_stub') THEN CREATE ROLE deployer_stub NOLOGIN; END IF;
+    END $$;
+    GRANT USAGE ON SCHEMA storage, public, auth TO deployer_stub;
+    DROP POLICY IF EXISTS two_step_required ON storage.objects;
+    ALTER TABLE storage.objects OWNER TO storage_admin_stub;
+  `);
+  const placed = async () =>
+    (await db.query(`SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'two_step_required'`))
+      .rows.length;
+  try {
+    await db.exec('SET ROLE deployer_stub');
+    await db.exec(step); // must not throw: a refusal is a WARNING
+    await db.exec('RESET ROLE');
+    assert.equal(await placed(), 0, 'the refused policy cannot be there');
+    await db.exec(check); // the self-check does not demand what 2b could not place
+  } finally {
+    await db.exec('RESET ROLE').catch(() => {});
+    await db.exec(`ALTER TABLE storage.objects OWNER TO ${me}`);
+  }
+  // Where the role may (the replay's owner, a future grant), 2b places it and the self-check holds its shape.
+  await db.exec(step);
+  assert.equal(await placed(), 1);
+  await db.exec(check);
 });

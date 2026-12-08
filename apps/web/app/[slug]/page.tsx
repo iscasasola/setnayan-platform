@@ -2283,8 +2283,8 @@ async function invitationBody({
   /* ⚡ THE TAIL LEAVES TOGETHER (2026-12-08, walk F7: a guest's hub and Me 2–4 s; production's timing line put a median
      284 ms in `unnamed`, the stretch from here to the end). From here the page asked about THIS guest one read after
      another — whose account holds the seat, the checklist, their plus-ones, the pass card, their chapters — and none
-     needs another's answer (the chapter reads, the account's two and the wallet need only the read they follow, so each
-     is CHAINED to it, never asked early). Each now leaves here, under the SAME condition it was asked on, and is
+     needs another's answer (the chapter reads and the celebrants need only the read they follow, so each is CHAINED to
+     it, never asked early). Each now leaves here, under the SAME condition it was asked on, and is
      awaited at the line that always awaited it: the same value, the same thrown error, the same fallback, no read
      added. Nothing here writes; nothing is cached across guests. `lib/start-ahead.ts`; 🛡 lib/guest-hub-speed.test.ts */
   const profileDetailsAhead = viewerAccount?.id
@@ -2327,17 +2327,19 @@ async function invitationBody({
           ]),
         )
       : null;
-  const checklistAhead = checklistShows({ eventDate: event.event_date, today: manilaToday() })
-    ? startAhead(
-        Promise.resolve(
-          admin
-            .from('guest_checklist_ticks')
-            .select('ticks')
-            .eq('guest_id', guest.guest_id)
-            .maybeSingle(),
-        ),
-      )
-    : null;
+  // The checklist's ticks — THIS guest's only, and only inside the window (read where the checklist is built, below).
+  const readTicks = () =>
+    Promise.resolve(
+      admin
+        .from('guest_checklist_ticks')
+        .select('ticks')
+        .eq('guest_id', guest.guest_id)
+        .maybeSingle(),
+    );
+  let checklistAhead: ReturnType<typeof readTicks> | null = null;
+  if (checklistShows({ eventDate: event.event_date, today: manilaToday() })) {
+    checklistAhead = startAhead(readTicks());
+  }
   const myGuestsAhead =
     event.slug && !isEditorCanvas
       ? startAhead(
@@ -2364,25 +2366,15 @@ async function invitationBody({
           ),
         )
       : null;
-  const seatNameOfferAhead =
-    !isEditorCanvas && viewerAccount?.id
-      ? startAhead(
-          accountAhead.then((acct) =>
-            acct.kind === 'linked' ? seatNameOfferFor(admin, viewerAccount.id, event.event_id, guest.guest_id) : null,
-          ),
-        )
-      : null;
-  const appleWalletAhead = passCardAhead
-    ? startAhead(passCardAhead.then(([card]) => (card === 'pass' ? appleWalletOffered() : false)))
-    : null;
   const notInvitedAhead =
     invitationChapters && invitationChapters.length > 0 ? startAhead(readGuestNotInvited(admin, guest.guest_id)) : null;
   const chapterRepliesAhead = notInvitedAhead
     ? startAhead(
-        notInvitedAhead.then((notInvited) => {
-          const mine = invitationChapters && notInvited ? chaptersForGuest(invitationChapters, notInvited) : null;
-          return mine && mine.length > 0 ? readGuestChapterReplies(admin, guest.guest_id) : null;
-        }),
+        notInvitedAhead.then((notInvited) =>
+          invitationChapters && notInvited && chaptersForGuest(invitationChapters, notInvited).length > 0
+            ? readGuestChapterReplies(admin, guest.guest_id)
+            : null,
+        ),
       )
     : null;
 
@@ -2566,13 +2558,17 @@ async function invitationBody({
           ),
         }
       : null;
+  // 🪪 "Use this on your profile" (B9) — only a viewer whose OWN account holds this
+  // seat. Read-only here; only the person's confirm writes. (Asked before the
+  // celebrants are awaited: theirs left with the tail above, so the two overlap.)
+  const seatNameOffer =
+    !isEditorCanvas && viewerAccount?.id && account.kind === 'linked'
+      ? await seatNameOfferFor(admin, viewerAccount.id, event.event_id, guest.guest_id)
+      : null;
   // "The celebrants" (owner 2026-09-28) — Follow or Add the people this event
-  // is for. Only for a viewer whose OWN account holds this seat; nothing is read
-  // for anybody else. Add re-checks all of it server-side.
+  // is for. The same door: only for a viewer whose OWN account holds this seat;
+  // nothing is read for anybody else. Add re-checks all of it server-side.
   const celebrants = celebrantsAhead ? await celebrantsAhead : [];
-  // 🪪 "Use this on your profile" (B9) — the same door: only a viewer whose OWN
-  // account holds this seat. Read-only here; only the person's confirm writes.
-  const seatNameOffer = seatNameOfferAhead ? await seatNameOfferAhead : null;
   // Read before the slot is built: the slot is a function now (Me's answer to
   // "lead with the reply?" comes from the body), and a function cannot await.
   // 🗄 On the cached hub the request is never read (lib/hub-request.ts): the device facts come from its address, there
@@ -2586,8 +2582,8 @@ async function invitationBody({
   const meAppleWallet =
     passCard === 'pass' && !isEditorCanvas
       ? hubViewer
-        ? appleWalletLinkFor(hubViewer.ua ?? hubUaFacts(null), invitationUrl, Boolean(await appleWalletAhead), { storeShell: false })
-        : appleWalletLink(meUserAgent, invitationUrl, Boolean(await appleWalletAhead), { storeShell: await isStoreShellRequest() })
+        ? appleWalletLinkFor(hubViewer.ua ?? hubUaFacts(null), invitationUrl, await appleWalletOffered(), { storeShell: false })
+        : appleWalletLink(meUserAgent, invitationUrl, await appleWalletOffered(), { storeShell: await isStoreShellRequest() })
       : null;
   const meTermsCarried = rsvpTermsCarried(hubViewer ? undefined : (await cookies()).get(RSVP_TERMS_COOKIE)?.value);
   // ✉ `replyHref` — set when Me leads with the reply (`meLeadsWithReply`,

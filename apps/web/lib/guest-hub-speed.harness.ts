@@ -85,6 +85,8 @@ const GUEST_ID = '00000000-0000-4000-8000-0000000000a1';
 const SLUG = 'maria-and-jose';
 const TOKEN = 'qr0harness0token00000000000000aa';
 const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
+/** The stand-in event's landing is open to everyone (a row the fake database serves; nothing writes it). */
+const OPEN_TO_ALL = 'public';
 type Row = Record<string, unknown>;
 const STORE: Record<string, Row[]> = {
   events: [
@@ -97,7 +99,7 @@ const STORE: Record<string, Row[]> = {
       event_date: today,
       event_end_date: null,
       event_date_precision: 'day',
-      landing_page_visibility: 'public',
+      landing_page_visibility: OPEN_TO_ALL,
       archived: false,
       venue_name: 'San Agustin Church',
     },
@@ -113,7 +115,6 @@ const STORE: Record<string, Row[]> = {
       rsvp_status: 'attending',
       plus_one_of_guest_id: null,
       plus_one_name_confirmed_at: null,
-      entry_source: 'host',
       deleted_at: null,
       custom_tags: [],
       scan_tracking_opt_out: false,
@@ -125,7 +126,6 @@ const STORE: Record<string, Row[]> = {
   ],
   event_seat_assignments: [{ event_id: EVENT_ID, guest_id: GUEST_ID, table_id: 't1', seat_number: 1 }],
   event_tables: [{ table_id: 't1', event_id: EVENT_ID, table_label: 'Table 1', capacity: 8, shape: 'round', pos_x: 0, pos_y: 0 }],
-  scan_events: [{ guest_id: GUEST_ID, event_id: EVENT_ID, scanned_at: '2026-01-01T00:00:00Z' }],
 };
 
 let sent: number[] = [];
@@ -210,7 +210,7 @@ async function view(run: () => Promise<unknown>): Promise<ViewReport> {
 }
 
 async function main() {
-  const { signGuestSessionUntil, GUEST_SESSION_COOKIE_NAME } = await import('@/lib/guest-session');
+  const { setGuestSession } = await import('@/lib/guest-session');
   const { GET } = await import('@/app/[slug]/redeem/route');
   const { NextRequest } = await import('next/server');
   const findSeat = (await import('@/app/[slug]/find-seat/page')).default as (p: unknown) => Promise<unknown>;
@@ -219,10 +219,14 @@ async function main() {
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const { startAhead } = await import('@/lib/start-ahead');
 
-  const pass = await signGuestSessionUntil({ guest_id: GUEST_ID, event_id: EVENT_ID, qr_token: TOKEN }, Math.floor(Date.now() / 1000) + 3600);
+  /* The pass is made the way the redeem makes it (`setGuestSession`), once, before any view is measured — the
+     harness never names the pass cookies itself (the-account-outranks-the-pass.test.ts). */
+  jar.clear();
+  await setGuestSession({ guest_id: GUEST_ID, event_id: EVENT_ID, qr_token: TOKEN }, { slug: SLUG });
+  const pass = new Map(jar);
   const holdingThePass = () => {
     jar.clear();
-    jar.set(GUEST_SESSION_COOKIE_NAME, pass);
+    for (const [name, value] of pass) jar.set(name, value);
   };
   /** The hub's body is the async child the page hands to Suspense (`InvitationBody`); React would call it next. */
   const bodyOf = (node: unknown): { type: (p: unknown) => Promise<unknown>; props: unknown } | null => {

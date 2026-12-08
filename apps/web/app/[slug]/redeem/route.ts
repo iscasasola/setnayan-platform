@@ -215,16 +215,6 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
 
   const admin = createAdminClient();
 
-  /* ⚡ THE KEY LEAVES BESIDE THE EVENT (2026-12-08, walk F7: opening a personal link took 2.0–4.5 s — eight round
-     trips in single file before the redirect). The key's own row needs nothing from the event's; it is still CHECKED
-     against it below (`keyRow.event_id !== event.event_id`), on the same line, with the same answer. Only a link that
-     carries a key asks; a re-entry code never does. */
-  const keyRowAhead = token
-    ? startAhead(
-        withSchemaRetry(() => admin.from('guests').select(KEY_ROW_COLUMNS).eq('qr_token', token).maybeSingle()),
-      )
-    : null;
-
   const { data: event, error: eventError } = await withSchemaRetry(() =>
     admin.from('events').select('event_id, slug').ilike('slug', slug).maybeSingle(),
   );
@@ -304,8 +294,9 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
 
   // Read WITH removed rows: a Declined or Linked request's key still answers
   // (lib/request-key.ts). Every other removed row stays `invalid_token` below.
-  const { data: keyRow, error: keyRowError } = await (keyRowAhead ??
-    withSchemaRetry(() => admin.from('guests').select(KEY_ROW_COLUMNS).eq('qr_token', token).maybeSingle()));
+  const { data: keyRow, error: keyRowError } = await withSchemaRetry(() =>
+    admin.from('guests').select(KEY_ROW_COLUMNS).eq('qr_token', token).maybeSingle(),
+  );
   // Could not READ the code ≠ no such code. Answered before `invalid_token`.
   if (keyRowError) {
     logQueryError('redeem (guests by code)', keyRowError, { event_id: event.event_id }, 'graceful_degrade');
@@ -360,21 +351,15 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
   const wasRequest =
     keyState.kind === 'linked' || request.cookies.get(REQUEST_KEY_COOKIE)?.value === keyRow.qr_token;
 
-  /* ⚡ THE PASS, THE SCAN AND THE LANDING LEAVE TOGETHER (2026-12-08, walk F7). The pass is a cookie (its book takes
-     this event's slug from the row just read — `setGuestSession`'s `known`), the scan is its own row, and the landing's
-     face and code need only the guest. They were asked one after another. Now: the pass and the scan as before, on
-     every path from here — and the landing's two, only where the landing is CERTAIN: not a requester's first opening
-     ("You're in!") and not a plus-one (whose name or welcome may come first, below). Everything is still awaited
-     before the redirect, so the landing page reads the scan and the code it always read. */
-  const passWritten = setGuestSession(
-    {
-      guest_id: guest.guest_id,
-      event_id: guest.event_id,
-      qr_token: guest.qr_token,
-    },
-    { slug: event.slug },
-  );
+  /* The link's pass is written first, unconditionally (its book takes this event's slug from the row just read —
+     `setGuestSession`'s `known`, one round trip fewer: 2026-12-08, walk F7). */
+  await setGuestSession({ guest_id: guest.guest_id, event_id: guest.event_id, qr_token: guest.qr_token }, { slug: event.slug });
 
+  /* ⚡ THE SCAN AND THE LANDING'S CODE LEAVE TOGETHER (2026-12-08, walk F7: eight round trips in single file before
+     the redirect). Both are writes that need only the guest, and both now happen on this path anyway: the scan on
+     every path from here, the landing's code only where the landing is CERTAIN — not a requester's first opening
+     ("You're in!") and not a plus-one (whose name or welcome may come first, below). Both are awaited before the
+     redirect, so the landing page reads the scan and the code it always read. */
   // Record the scan. Best-effort; failures don't block the redirect — and a
   // guest who set `scan_tracking_opt_out` gets no row at all (lib/scan-trail.ts,
   // the one door that writes this table).
@@ -387,12 +372,12 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
   });
 
   const landingIsCertain = !wasRequest && guest.plus_one_of_guest_id === null;
-  const destinationAhead = landingIsCertain ? startAhead(personalLinkDestination(admin, event.event_id)) : null;
   const landingCodeAhead = landingIsCertain
     ? startAhead(mintReentryCode({ eventId: guest.event_id, guestId: guest.guest_id, purpose: 'landing' }))
     : null;
-  await passWritten;
-  await scanRecorded;
+  // The paths below that leave early (a requester, a plus-one) wait for the scan here; the landing waits for it at
+  // its own redirect, beside its face and its code.
+  if (!landingIsCertain) await scanRecorded;
 
   // TBA +1 onboarding gate: a +1 row with a placeholder first_name routes to
   // the name-capture screen before they see the personal invitation site.
@@ -444,12 +429,10 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
      to the reply page — while the Event Hub is still the Save the Date (N05) the Save the Date landing stays, and
      asks nothing. Decided by `personalLinkLandingPath` (lib/invite-destination.ts) from the SAME face the page
      will wear (`arrivalDestinationFor`); a read that fails keeps the landing, the answer before this row. */
-  const landing = new URL(
-    personalLinkLandingPath(event.slug, await (destinationAhead ?? personalLinkDestination(admin, event.event_id))),
-    url.origin,
-  );
+  const landing = new URL(personalLinkLandingPath(event.slug, await personalLinkDestination(admin, event.event_id)), url.origin);
   const landingCode = await (landingCodeAhead ??
     mintReentryCode({ eventId: guest.event_id, guestId: guest.guest_id, purpose: 'landing' }));
   if (landingCode) landing.searchParams.set(REENTRY_PARAM, landingCode);
+  await scanRecorded;
   return NextResponse.redirect(landing);
 }

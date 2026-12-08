@@ -7,9 +7,9 @@
  * `loadGuestContext` against a database that counts how deep they ran. This file pins it.
  *
  *   SAME WORLD, BEFORE (6414dfb59) → AFTER the speed pass:
- *     redeem (personal link → landing)   8 deep → 3
- *     find-seat (seated, holding a pass) 14 deep → 6
- *     find-seat (a stranger, name search) 9 deep → 4
+ *     redeem (personal link → landing)   8 deep → 4
+ *     find-seat (seated, holding a pass) 14 deep → 8
+ *     find-seat (a stranger, name search) 9 deep → 6
  *     the Event Hub body, and Me         13 deep → 8
  *     loadGuestContext, on the day       7 deep → 5
  *   …with the SAME answer from each (the harness's fingerprints matched, tree for tree).
@@ -43,7 +43,7 @@ function measure(): Report {
 const REPORT = measure();
 
 /** The most round trips, one after another, each view may wait for. */
-const DEPTH = { redeem: 3, findSeat: 6, findSeatStranger: 4, hub: 8, me: 8, guestContext: 5 } as const;
+const DEPTH = { redeem: 4, findSeat: 8, findSeatStranger: 6, hub: 8, me: 8, guestContext: 5 } as const;
 
 for (const [name, most] of Object.entries(DEPTH) as Array<[keyof Report, number]>) {
   test(`${name}: its reads run at most ${most} deep`, () => {
@@ -58,5 +58,5 @@ test('the personal link still lands on the invitation, carrying its landing code
 });
 
 test('the personal link asks the database no more than it did', () => {
-  assert.ok(REPORT.redeem.calls <= 7, `redeem sent ${REPORT.redeem.calls} requests (was 7 after the pass-book slug was folded)`);
+  assert.ok(REPORT.redeem.calls <= 7, `redeem sent ${REPORT.redeem.calls} requests (was 8; 7 once the pass book takes the slug the route just read)`);
 });

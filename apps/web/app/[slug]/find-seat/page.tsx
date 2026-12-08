@@ -11,7 +11,7 @@ import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventWordsFromProfile } from '../_lib/event-words';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { readGuestViewerForEvent } from '@/lib/guest-one-path.server';
-import { fetchEntrance } from '@/lib/indoor-blueprint';
+import { DEFAULT_ENTRANCE, fetchEntrance } from '@/lib/indoor-blueprint';
 import type { GuestSeatView } from '@/lib/guest-seat-view';
 import type { Lab3DBooth } from '@/lib/seating-3d';
 import type { EventTableRow } from '@/lib/seating';
@@ -98,7 +98,8 @@ type Props = {
 export default async function FindSeatPage({ params, searchParams }: Props) {
   const { slug } = await params;
   if (!slug) notFound();
-  // ⏱ One timing line per render (lib/server-timing.ts) — the walk measured this page, nobody had (F7, 2026-12-08).
+  // ⏱ One timing line per render (lib/server-timing.ts) — the walk measured this page and nothing here said where (F7,
+  // 2026-12-08).
   const timer = new ServerTimer('slug/find-seat');
   // ⬅ The invitation itself, with its Event Bar — never its front cover.
   const backHref = findSeatBackHref(slug, searchParams ? await searchParams : null);
@@ -129,79 +130,39 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   // "seatplan will show on the date of the event"): open from 00:00 Manila on
   // the event's day, or earlier only if the couple turned on "Show guests their
   // seats early". A failed read goes to the error boundary, never "not yet".
-  /* ⚡ THE PAGE'S FIRST READS LEAVE TOGETHER (2026-12-08, walk F7). The seat gate, the couple's hidden parts, who is
-     looking and the event's look need nothing from one another; they were asked one after another. They now leave
-     together and are AWAITED in the order they always were — the gate's thrown read first, then the hidden part's
-     exit, then the viewer — so every exit and every error is the one it was. */
-  const publishedAhead = startAhead(guestsMaySeeSeatsFor(admin, event.event_id, { throwOnReadError: true }));
-  const seatHiddenAhead = startAhead(partDoorHidden(admin, event.event_id, 'seat'));
+  const published = await guestsMaySeeSeatsFor(admin, event.event_id, { throwOnReadError: true });
+  // 👁 The couple hid "Find your seat" on the stage the event is at ("What guests see"): a guest who kept this address
+  // goes back to the event's page — the exit this page already takes above. One reading: `_lib/part-door.server.ts`.
+  if (await partDoorHidden(admin, event.event_id, 'seat')) redirect(`/${slug}`);
+
+  /* ⚡ Who is looking and the event's look leave beside the room (2026-12-08, walk F7): neither needs the other's
+     answer. Still asked only past the gate and the hidden part; awaited once the room is read. */
   const viewerAndLookAhead = startAhead(
     Promise.all([readGuestViewerForEvent(event.event_id), loadGuestLook(slug).catch(() => null)]),
   );
-  const published = await publishedAhead;
-  // 👁 The couple hid "Find your seat" on the stage the event is at ("What guests see"): a guest who kept this address
-  // goes back to the event's page — the exit this page already takes above. One reading: `_lib/part-door.server.ts`.
-  if (await seatHiddenAhead) redirect(`/${slug}`);
-  // The room's picture (below) leaves now, beside the viewer's own reads; awaited where it always was.
-  const pictureAhead = published ? startAhead(loadYourSeatPicture(admin, event.event_id)) : null;
-  // (While nothing is published the entrance is the room's only fact; once it is, the picture carries its own.)
-  const entranceAhead = published ? null : startAhead(fetchEntrance(admin, event.event_id));
-  const [viewer, look] = await viewerAndLookAhead;
-  // The live pulse — read where it is drawn, as before: a guest's page always, a stranger's only on the name search.
-  const pulseAhead =
-    viewer.kind !== 'anonymous' || findSeatMode({ viewer: 'anonymous', published, tableId: null }) === 'search'
-      ? startAhead(pulseBaseline(slug, null, renderedAt))
-      : null;
-  const viewerKind: SeatViewerKind = viewer.kind;
-  const postmark =
-    look?.theme && INVITE_THEMES[look.theme]?.ornament === 'lace-postmark' ? postmarkDate(event.event_date) : null;
 
   // The published room — tables, entrance, its real shape, how the couple chose guests see their seat, the booths — for
   // the map. Never read for a draft: a draft plan reveals nothing (the RPC's and `/seat`'s own rule). The one reader
   // the event hub's "Your table" block uses too (`loadYourSeatPicture`). A failed table read throws to the error boundary.
-  // ⚡ Somebody we know: their own three reads leave now, beside the room's picture (asked below, unchanged).
-  const guestId = viewer.kind === 'anonymous' ? null : viewer.session.guest_id;
-  const linkedAhead = guestId ? linkedProfileNamesForEvent(admin, event.event_id) : null;
-  const guestReadsAhead = guestId
-    ? startAhead(
-        Promise.all([
-          admin
-            .from('guests')
-            .select('guest_id, name_prefix, first_name, middle_name, last_name, name_suffix, display_name, qr_token, plus_one_allowed, plus_one_name')
-            .eq('event_id', event.event_id)
-            .eq('guest_id', guestId)
-            .is('deleted_at', null)
-            .maybeSingle(),
-          admin
-            .from('event_seat_assignments')
-            .select('table_id')
-            .eq('event_id', event.event_id)
-            .eq('guest_id', guestId)
-            .maybeSingle(),
-          // 🪑 Who they bring is their seat ROWS — every one (lib/extra-seats.ts `companionNames`), never the one-name mirror.
-          admin
-            .from('guests')
-            .select('guest_id, plus_one_of_guest_id, first_name, last_name, plus_one_name_confirmed_at, rsvp_status, created_at')
-            .eq('event_id', event.event_id)
-            .eq('plus_one_of_guest_id', guestId)
-            .is('deleted_at', null),
-        ]),
-      )
-    : null;
-  const anonymousRoomLinksAhead = guestId ? null : startAhead(loadRoomLinks({ event, current: 'seat', pabuyaViewerAllowed: true }));
+  let tables: EventTableRow[] = [];
+  // (Once seats are published the picture carries the entrance itself — it is no longer read twice.)
+  let entrance = published ? DEFAULT_ENTRANCE : await fetchEntrance(admin, event.event_id);
+  let roomShape: YourSeatRoomShape | null = null;
+  let seatView: GuestSeatView = 'both';
+  let booths: Lab3DBooth[] = [];
+  if (published) {
+    ({ tables, entrance, roomShape, seatView, booths } = await loadYourSeatPicture(admin, event.event_id));
+  }
 
-  const picture = pictureAhead ? await pictureAhead : null;
-  const tables: EventTableRow[] = picture ? picture.tables : [];
-  const entrance = picture ? picture.entrance : await (entranceAhead ?? fetchEntrance(admin, event.event_id));
-  const roomShape: YourSeatRoomShape | null = picture ? picture.roomShape : null;
-  const seatView: GuestSeatView = picture ? picture.seatView : 'both';
-  const booths: Lab3DBooth[] = picture ? picture.booths : [];
+  const [viewer, look] = await viewerAndLookAhead;
+  const viewerKind: SeatViewerKind = viewer.kind;
+  const postmark =
+    look?.theme && INVITE_THEMES[look.theme]?.ornament === 'lace-postmark' ? postmarkDate(event.event_date) : null;
 
   // ── B · THE OPEN LINK ────────────────────────────────────────────────────
-  if (viewer.kind === 'anonymous' || !guestReadsAhead || !linkedAhead || !guestId) {
-    const roomLinks = await (anonymousRoomLinksAhead ?? loadRoomLinks({ event, current: 'seat', pabuyaViewerAllowed: true }));
+  if (viewer.kind === 'anonymous') {
+    const roomLinks = await loadRoomLinks({ event, current: 'seat', pabuyaViewerAllowed: true });
     const mode = findSeatMode({ viewer: 'anonymous', published, tableId: null });
-    const pulse = mode === 'search' && pulseAhead ? await pulseAhead : null;
     timer.mark('anonymous');
     timer.flush();
     return (
@@ -222,7 +183,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
             tables={tables}
             entrance={entrance}
             room={roomShape}
-            pulse={pulse}
+            pulse={await pulseBaseline(slug, null, renderedAt)}
           />
         ) : (
           <NotPostedYet slug={slug} backHref={backHref} eventDate={event.event_date as string | null} />
@@ -232,9 +193,30 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   }
 
   // ── A · SOMEBODY WE KNOW ─────────────────────────────────────────────────
-  // (`guestId`, `linkedAhead` and the three reads were started above, beside the room's picture.)
-  const [{ data: guestAsTyped, error: guestErr }, { data: assignment, error: assignmentErr }, { data: seatRowsAsTyped, error: seatRowsErr }] =
-    await guestReadsAhead;
+  const guestId = viewer.session.guest_id;
+  const linkedAhead = linkedProfileNamesForEvent(admin, event.event_id);
+  const [{ data: guestAsTyped, error: guestErr }, { data: assignment, error: assignmentErr }, { data: seatRowsAsTyped, error: seatRowsErr }] = await Promise.all([
+    admin
+      .from('guests')
+      .select('guest_id, name_prefix, first_name, middle_name, last_name, name_suffix, display_name, qr_token, plus_one_allowed, plus_one_name')
+      .eq('event_id', event.event_id)
+      .eq('guest_id', guestId)
+      .is('deleted_at', null)
+      .maybeSingle(),
+    admin
+      .from('event_seat_assignments')
+      .select('table_id')
+      .eq('event_id', event.event_id)
+      .eq('guest_id', guestId)
+      .maybeSingle(),
+    // 🪑 Who they bring is their seat ROWS — every one (lib/extra-seats.ts `companionNames`), never the one-name mirror.
+    admin
+      .from('guests')
+      .select('guest_id, plus_one_of_guest_id, first_name, last_name, plus_one_name_confirmed_at, rsvp_status, created_at')
+      .eq('event_id', event.event_id)
+      .eq('plus_one_of_guest_id', guestId)
+      .is('deleted_at', null),
+  ]);
   // 🪪 A linked seat wears its person's profile name (owner 2026-12-03) — the greeting and the party line alike.
   const linked = await linkedAhead;
   const guest = guestAsTyped ? wearProfileNames([guestAsTyped], linked)[0]! : guestAsTyped;
@@ -248,6 +230,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
 
   const firstName = guest.first_name?.trim() || 'there';
   const guestToken = (guest.qr_token as string | null) ?? viewer.session.qr_token;
+  // ⚡ The room links leave now, beside the table's reads below; awaited after them (2026-12-08, walk F7).
   const roomLinksAhead = startAhead(
     loadRoomLinks({
       event,
@@ -266,77 +249,63 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   const venueTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
   const dayOf = event.event_date ? clockPartOpen(eventClockNow(event), 'seats') : false;
 
-  /* ⚡ The table's reads leave beside the room links (2026-12-08, walk F7): who sits there (then their names), the
-     check-in and the QR, the Name style and the day's first block need only the table. Each is awaited where it
-     always was, so a refused read throws from the same line. */
-  const tableAhead = table
-    ? {
-        mates: startAhead(
-          (async (): Promise<Tablemate[]> => {
-            const { data: seatRows, error: seatErr } = await admin
-              .from('event_seat_assignments')
-              .select('guest_id, seat_number')
-              .eq('event_id', event.event_id)
-              .eq('table_id', table.table_id)
-              .order('seat_number', { ascending: true });
-            if (seatErr) throw new Error(`find-seat: could not read the table: ${seatErr.message}`);
-            const ids = (seatRows ?? []).map((r) => r.guest_id as string);
-            if (ids.length === 0) return [];
-            // 🔒 DELIBERATELY NARROW (baselined in dup-rule.baseline.txt): a tablemate
-            // is shown as first name + last initial and nothing else, so the read
-            // takes nothing else — no display name, role or pairing of other guests.
-            const { data: people, error: peopleErr } = await admin
-              .from('guests')
-              .select('guest_id, first_name, last_name')
-              .eq('event_id', event.event_id)
-              .in('guest_id', ids)
-              .is('deleted_at', null);
-            if (peopleErr) throw new Error(`find-seat: could not read the table's guests: ${peopleErr.message}`);
-            const byId = new Map((people ?? []).map((g) => [g.guest_id as string, g]));
-            return ids
-              .map((id) => {
-                const g = byId.get(id);
-                return g ? { name: publicDisplayName(g.first_name, g.last_name), you: id === guestId } : null;
-              })
-              .filter((m): m is Tablemate => Boolean(m && m.name))
-              .sort((a, b) => Number(b.you) - Number(a.you));
-          })(),
-        ),
-        checkinAndQr: startAhead(
-          Promise.all([
-            Promise.resolve(
-              admin
-                .from('guest_checkins')
-                .select('checked_in_at')
-                .eq('event_id', event.event_id)
-                .eq('guest_id', guestId)
-                .maybeSingle(),
-            ),
-            renderInvitationQrSvg({
-              appUrl: SITE_URL,
-              slug: event.slug ?? slug,
-              qrToken: guestToken,
-            }),
-          ]),
-        ),
-        nameStyle: startAhead(loadNameStyle(admin, event.event_id, 'find-seat')),
-        blocks: dayOf ? startAhead(fetchPublicScheduleBlocks(admin, event.event_id, true).catch(() => [])) : null,
-      }
-    : null;
-
-  const roomLinks: RoomLink[] = await roomLinksAhead;
-  const venueHref = roomLinks.find((l) => l.key === 'venue')?.href ?? null;
-  // 🧊 The same room /venue draws, asked by the page when the guest taps 3D (the endpoint /venue already polls).
-  const sceneUrl = venueHref ? venueSceneUrl(slug, guestToken) : null;
-
   // Own table only — first name + last initial, the viewer first.
   let mates: Tablemate[] = [];
   let pass: DoorPassData | null = null;
   let doorsOpenLabel: string | null = null;
-  if (table && tableAhead) {
-    mates = await tableAhead.mates;
+  if (table) {
+    /* ⚡ The pass's other reads — the check-in and the QR, the Name style, the day's first block — need only the
+       table; they leave beside who sits there (2026-12-08, walk F7) and are awaited on the lines that always awaited
+       them, so a refused read is said where it always was. */
+    const checkinAndQrAhead = startAhead(
+      Promise.all([
+        Promise.resolve(
+          admin
+            .from('guest_checkins')
+            .select('checked_in_at')
+            .eq('event_id', event.event_id)
+            .eq('guest_id', guestId)
+            .maybeSingle(),
+        ),
+        renderInvitationQrSvg({
+          appUrl: SITE_URL,
+          slug: event.slug ?? slug,
+          qrToken: guestToken,
+        }),
+      ]),
+    );
+    const nameStyleAhead = startAhead(loadNameStyle(admin, event.event_id, 'find-seat'));
+    const blocksAhead = dayOf ? startAhead(fetchPublicScheduleBlocks(admin, event.event_id, true).catch(() => [])) : null;
+    const { data: seatRows, error: seatErr } = await admin
+      .from('event_seat_assignments')
+      .select('guest_id, seat_number')
+      .eq('event_id', event.event_id)
+      .eq('table_id', table.table_id)
+      .order('seat_number', { ascending: true });
+    if (seatErr) throw new Error(`find-seat: could not read the table: ${seatErr.message}`);
+    const ids = (seatRows ?? []).map((r) => r.guest_id as string);
+    if (ids.length > 0) {
+      // 🔒 DELIBERATELY NARROW (baselined in dup-rule.baseline.txt): a tablemate
+      // is shown as first name + last initial and nothing else, so the read
+      // takes nothing else — no display name, role or pairing of other guests.
+      const { data: people, error: peopleErr } = await admin
+        .from('guests')
+        .select('guest_id, first_name, last_name')
+        .eq('event_id', event.event_id)
+        .in('guest_id', ids)
+        .is('deleted_at', null);
+      if (peopleErr) throw new Error(`find-seat: could not read the table's guests: ${peopleErr.message}`);
+      const byId = new Map((people ?? []).map((g) => [g.guest_id as string, g]));
+      mates = ids
+        .map((id) => {
+          const g = byId.get(id);
+          return g ? { name: publicDisplayName(g.first_name, g.last_name), you: id === guestId } : null;
+        })
+        .filter((m): m is Tablemate => Boolean(m && m.name))
+        .sort((a, b) => Number(b.you) - Number(a.you));
+    }
 
-    const [{ data: checkin, error: checkinErr }, qrSvg] = await tableAhead.checkinAndQr;
+    const [{ data: checkin, error: checkinErr }, qrSvg] = await checkinAndQrAhead;
     const checkedIn = (checkin?.checked_in_at as string | null) ?? null;
     /* 🪑 "party of N" counts EVERY named seat who is coming (2026-10-22: a guest bringing two printed "party of 2" with
        one name, from the one-name mirror). A refused read omits the line — never a guessed party. */
@@ -352,7 +321,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       /* 🪪 A PASS PRINTS THE FULL NAME, in the event's Name style — the same rule as the Digital and Printed ticket
          (`ticketName`). "Shown as" never replaces it (owner 2026-10-20, DECISION_LOG "THE INVITATION PRINTS A GUEST'S
          FULL NAME — SHOWN AS NEVER REPLACES IT"). */
-      guestName: ticketName(guest, await tableAhead.nameStyle),
+      guestName: ticketName(guest, await nameStyleAhead),
       partyLine: companions.length > 0 ? `party of ${companions.length + 1} · ${companionWords.join(', ')}` : null,
       qrSvg,
       seal: resolveMonogram(event).text,
@@ -360,20 +329,24 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       checkInUnread: Boolean(checkinErr),
     };
 
-    if (tableAhead.blocks) {
-      const blocks = await tableAhead.blocks;
+    if (blocksAhead) {
+      const blocks = await blocksAhead;
       const first = blocks[0]?.start_at ? formatBlockTimeRange(blocks[0].start_at, null) : '';
       doorsOpenLabel = first ? `Today · doors open ${first.toLowerCase()}` : null;
     }
   }
 
+  const roomLinks: RoomLink[] = await roomLinksAhead;
+  const venueHref = roomLinks.find((l) => l.key === 'venue')?.href ?? null;
+  // 🧊 The same room /venue draws, asked by the page when the guest taps 3D (the endpoint /venue already polls).
+  const sceneUrl = venueHref ? venueSceneUrl(slug, guestToken) : null;
+  timer.mark('guest');
+  timer.flush();
+
   const who = viewer.kind === 'seat' ? `Signed in · ${firstName}` : `For ${firstName}`;
   const venueName = event.venue_name?.trim() || null;
   const dateLabel = event.event_date ? formatEventDate(event.event_date) : null;
   const occasionLine = [venueName, dateLabel].filter(Boolean).join(' · ') || null;
-  const pulse = pulseAhead ? await pulseAhead : null;
-  timer.mark('guest');
-  timer.flush();
 
   return (
     <SeatFrame
@@ -393,7 +366,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       <LiveRefresher
         eventDate={theDayFor(event)}
         slug={slug}
-        pulse={pulse}
+        pulse={await pulseBaseline(slug, null, renderedAt)}
       />
       <RefreshOnReturn />
       {/* 🪑 ONE WAITING STATE, FOR EVERY VIEWER (owner 2026-10-11; the tester's walk as a named guest): before seats

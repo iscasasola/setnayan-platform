@@ -1,0 +1,12 @@
+## 2026-12-08 · perf(hub): the guest's own pages ask their reads side by side (walk F7)
+
+The Event Hub walk (PR #8891, F7) measured the personal link at 2.0–4.5 s and a guest's hub or Me at 2–4 s, against the 0.7 s house budget. Production's own timing line for the hub body put a median 679 ms in the body, most of it in two places: 284 ms `unnamed` (the guest's tail) and 203 ms `guest-context`. The cause was reads that need nothing from one another, asked one after another. Nothing a guest sees changes.
+
+- **The personal link (`app/[slug]/redeem/route.ts`):** the key's row is read beside the event's row. The pass book takes the slug the route just read (`setGuestSession`'s new `known`). The scan, the landing's face and its code leave together, the last two only where the landing is certain. The code's clear-out runs beside its insert (`lib/guest-reentry.ts` `mintReentryCode`). 8 round trips in single file → 3.
+- **The Event Hub and Me (`app/[slug]/page.tsx`):** the tail after `loadGuestContext` (whose account holds the seat, the checklist, the plus-ones, the pass card, the wallet, the chapters, the account's two) starts together, each awaited where it was. Its stretch is now named `guest-tail` on the timing line.
+- **The guest's own reads (`app/[slug]/_lib/loaders.ts` `loadGuestContext`):** their shots, the face step, the inline camera, the seat (with its map) and their plus-one seats are five blocks started together. The seat starts first and the map's reads leave beside the table's name.
+- **Find your seat (`app/[slug]/find-seat/page.tsx`):** the seat gate, hidden parts, viewer and look leave together; the room's picture and the guest's three reads leave together; the table's reads leave beside the room links. The entrance is no longer read twice once seats are published. It now writes a `slug/find-seat` timing line, and the redeem a `slug/redeem` one.
+- **Measured** with `lib/guest-hub-speed.harness.ts` (the real route, page and loader against a counting database): hub and Me 13 → 8 deep, find-seat 14 → 6 (a stranger 9 → 4), `loadGuestContext` on the day 7 → 5. Same output, fingerprint for fingerprint. Pinned by `lib/guest-hub-speed.test.ts` (sabotage seen red: the key read put back behind the event read).
+- No migration, no cache, no auth or pass check changed, no markup changed.
+
+SPEC IMPACT: None. A speed fix to shipped pages; what each page shows is unchanged.

@@ -1,0 +1,58 @@
+import type { PanelModules } from '@/app/_components/panels/panel-modules';
+import type { EventPanelKey } from '@/lib/event-panels';
+
+/**
+ * 🗂 THE SHIPPED PAGE BEHIND EACH PANEL OPENED BY QUERY — a static import map, so every panel is the page's own module
+ * (never a copy) and the bundler knows each one. Generated from `EVENT_PANELS` (the `query` rows); the `address` rows
+ * keep their intercept folders under `@panel`. A page's own layout rides with it when it gates the page or adds to it,
+ * never when it only joins parallel slots. 🔒 app/dashboard/[eventId]/@panel/every-panel-is-the-shipped-page.test.ts
+ */
+export const EVENT_PANEL_PAGES: Partial<Record<EventPanelKey, PanelModules>> = {
+  'budget': { page: () => import('@/app/dashboard/[eventId]/budget/page'), loading: () => import('@/app/dashboard/[eventId]/budget/loading') },
+  'find-date': { page: () => import('@/app/dashboard/[eventId]/find-date/page'), loading: () => import('@/app/dashboard/[eventId]/find-date/loading') },
+  'date-selection': { page: () => import('@/app/dashboard/[eventId]/date-selection/page'), loading: () => import('@/app/dashboard/[eventId]/date-selection/loading') },
+  'activity': { page: () => import('@/app/dashboard/[eventId]/activity/page'), loading: () => import('@/app/dashboard/[eventId]/activity/loading') },
+  'clearance': { page: () => import('@/app/dashboard/[eventId]/clearance/page') },
+  'documents': { page: () => import('@/app/dashboard/[eventId]/documents/page'), loading: () => import('@/app/dashboard/[eventId]/documents/loading') },
+  'contracts': { page: () => import('@/app/dashboard/[eventId]/contracts/page'), loading: () => import('@/app/dashboard/[eventId]/contracts/loading') },
+  'paperwork': { page: () => import('@/app/dashboard/[eventId]/paperwork/page'), loading: () => import('@/app/dashboard/[eventId]/paperwork/loading') },
+  'orders': { page: () => import('@/app/dashboard/[eventId]/orders/page'), loading: () => import('@/app/dashboard/[eventId]/orders/loading') },
+  'nikah': { page: () => import('@/app/dashboard/[eventId]/nikah/page'), loading: () => import('@/app/dashboard/[eventId]/nikah/loading') },
+  'refer': { page: () => import('@/app/dashboard/[eventId]/refer/page') },
+  'people': { page: () => import('@/app/dashboard/[eventId]/people/page'), loading: () => import('@/app/dashboard/[eventId]/people/loading') },
+  'guests/invite': { page: () => import('@/app/dashboard/[eventId]/guests/invite/page') },
+  'guests/claims': { page: () => import('@/app/dashboard/[eventId]/guests/claims/page') },
+  'guests/souvenirs': { page: () => import('@/app/dashboard/[eventId]/guests/souvenirs/page') },
+  'guests/tea-ceremony': { page: () => import('@/app/dashboard/[eventId]/guests/tea-ceremony/page') },
+  'access-requests': { page: () => import('@/app/dashboard/[eventId]/access-requests/page'), loading: () => import('@/app/dashboard/[eventId]/access-requests/loading') },
+  'event-qr': { page: () => import('@/app/dashboard/[eventId]/event-qr/page'), loading: () => import('@/app/dashboard/[eventId]/event-qr/loading') },
+  'guests/checkin': { page: () => import('@/app/dashboard/[eventId]/guests/checkin/page') },
+  'guests/import': { page: () => import('@/app/dashboard/[eventId]/guests/import/page'), loading: () => import('@/app/dashboard/[eventId]/guests/import/loading') },
+  'seating/walkthrough': { page: () => import('@/app/dashboard/[eventId]/seating/walkthrough/page') },
+  'contracts/[contractId]': { page: () => import('@/app/dashboard/[eventId]/contracts/[contractId]/page'), loading: () => import('@/app/dashboard/[eventId]/contracts/[contractId]/loading') },
+  'disputes': { page: () => import('@/app/dashboard/[eventId]/disputes/page'), loading: () => import('@/app/dashboard/[eventId]/disputes/loading') },
+  'vendors/[vendorId]/review': { page: () => import('@/app/dashboard/[eventId]/vendors/[vendorId]/review/page'), loading: () => import('@/app/dashboard/[eventId]/vendors/[vendorId]/review/loading') },
+  'vendors/packages/[bookingId]': { page: () => import('@/app/dashboard/[eventId]/vendors/packages/[bookingId]/page'), loading: () => import('@/app/dashboard/[eventId]/vendors/packages/[bookingId]/loading') },
+  '(...)proposals/[publicId]': { page: () => import('@/app/proposals/[publicId]/page'), loading: () => import('@/app/proposals/[publicId]/loading'), layout: () => import('@/app/proposals/[publicId]/layout') },
+  'studio/playlist': { page: () => import('@/app/dashboard/[eventId]/studio/playlist/page'), loading: () => import('@/app/dashboard/[eventId]/studio/playlist/loading') },
+  'invitation': { page: () => import('@/app/dashboard/[eventId]/invitation/page'), loading: () => import('@/app/dashboard/[eventId]/invitation/loading') },
+  'studio/save-the-date': { page: () => import('@/app/dashboard/[eventId]/studio/save-the-date/page'), loading: () => import('@/app/dashboard/[eventId]/studio/save-the-date/loading') },
+  'website/living-hero': { page: () => import('@/app/dashboard/[eventId]/website/living-hero/page') },
+  'website/stories': { page: () => import('@/app/dashboard/[eventId]/website/stories/page') },
+  'monogram': { page: () => import('@/app/dashboard/[eventId]/monogram/page'), loading: () => import('@/app/dashboard/[eventId]/monogram/loading') },
+  'studio/mood-board': { page: () => import('@/app/dashboard/[eventId]/studio/mood-board/page'), loading: () => import('@/app/dashboard/[eventId]/studio/mood-board/loading') },
+  'website/our-story': { page: () => import('@/app/dashboard/[eventId]/website/our-story/page') },
+  'pabuya': { page: () => import('@/app/dashboard/[eventId]/pabuya/page'), loading: () => import('@/app/dashboard/[eventId]/pabuya/loading') },
+  'studio/website-pro': { page: () => import('@/app/dashboard/[eventId]/studio/website-pro/page') },
+  'studio/about/[addon]': { page: () => import('@/app/dashboard/[eventId]/studio/about/[addon]/page') },
+  'orders/[orderId]': { page: () => import('@/app/dashboard/[eventId]/orders/[orderId]/page'), loading: () => import('@/app/dashboard/[eventId]/orders/[orderId]/loading') },
+  'studio/live-studio-control': { page: () => import('@/app/dashboard/[eventId]/studio/live-studio-control/page') },
+  'alaala/assignments': { page: () => import('@/app/dashboard/[eventId]/alaala/assignments/page'), loading: () => import('@/app/dashboard/[eventId]/alaala/assignments/loading') },
+  'memories/download-all': { page: () => import('@/app/dashboard/[eventId]/memories/download-all/page') },
+  'studio/photo-delivery': { page: () => import('@/app/dashboard/[eventId]/studio/photo-delivery/page'), loading: () => import('@/app/dashboard/[eventId]/studio/photo-delivery/loading') },
+  'studio/papic/crew': { page: () => import('@/app/dashboard/[eventId]/studio/papic/crew/page'), loading: () => import('@/app/dashboard/[eventId]/studio/papic/crew/loading') },
+  'studio/papic/moderation': { page: () => import('@/app/dashboard/[eventId]/studio/papic/moderation/page'), loading: () => import('@/app/dashboard/[eventId]/studio/papic/moderation/loading') },
+  'studio/papic/recap': { page: () => import('@/app/dashboard/[eventId]/studio/papic/recap/page'), loading: () => import('@/app/dashboard/[eventId]/studio/papic/recap/loading') },
+  'live': { page: () => import('@/app/dashboard/[eventId]/live/page') },
+  'memories/thank-you': { page: () => import('@/app/dashboard/[eventId]/memories/thank-you/page') },
+};

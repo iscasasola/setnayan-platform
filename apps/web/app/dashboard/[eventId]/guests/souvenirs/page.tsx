@@ -180,7 +180,7 @@ export default async function SouvenirTablePage({ params }: Props) {
       ) : null}
 
       <header className="mt-3 space-y-1">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+        <h1 data-page-name="" className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           <Gift className="h-6 w-6 text-terracotta" /> Souvenir table
         </h1>
         <p className="text-sm text-ink/60">

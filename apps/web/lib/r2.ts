@@ -373,11 +373,18 @@ export type R2HeadResult = {
 export async function r2Head(args: {
   bucket: R2BucketName;
   key: string;
+  /**
+   * Optional hard ceiling: past it the request is aborted and the answer is
+   * `null` ("cannot prove custody"), never a hang. Papic's landing passes one
+   * so a stalled HEAD cannot outlive its record lease.
+   */
+  timeoutMs?: number;
 }): Promise<R2HeadResult | null> {
   const client = requireR2Client();
   try {
     const res = await client.send(
       new HeadObjectCommand({ Bucket: args.bucket, Key: args.key }),
+      args.timeoutMs ? { abortSignal: AbortSignal.timeout(args.timeoutMs) } : undefined,
     );
     return {
       size: typeof res.ContentLength === 'number' ? res.ContentLength : Number.NaN,

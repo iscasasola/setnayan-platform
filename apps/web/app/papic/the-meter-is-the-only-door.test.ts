@@ -171,12 +171,16 @@ test('4 · the caller identity is passed to the function, never left to it', () 
   assert.ok(call, 'the record call could not be located — the rules below are vacuous');
   assert.match(
     call,
-    /p_claimer_user_id:\s*user\.id/,
+    /p_claimer_user_id:\s*claimerId/,
     "the record call no longer passes the signed-in caller's id. The function " +
       'cannot derive it (current_user is its OWNER; there is no JWT under the ' +
       'service role), so it would compare the claimer to NULL and refuse ' +
       'every capture.',
   );
+  // 📲 claimerId is resolved by seatClaimer(): the caller's own sign-in, or, for a shot that
+  // landed in the background, the claimer the staged row names (set only by server code).
+  assert.match(src, /const claimer = await seatClaimer\(\);/, 'the claimer is no longer resolved by seatClaimer()');
+  assert.match(src, /const \{ reader, claimerId, landed \} = claimer;/, 'claimerId no longer comes from seatClaimer()');
   assert.match(
     call,
     /p_cost:\s*meterCost/,

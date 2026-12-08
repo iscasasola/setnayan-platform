@@ -71,6 +71,7 @@ export const PUSH_LEVEL: Record<NotificationType, PushLevel> = {
   schedule_released: 'normal', // a guest's own full schedule and call time are on Me (Release)
   chat_message: 'normal',
   chat_message_in_app: 'normal', // the same message, to a shop's team · another co-host · a coordinator (8 Nov 2026)
+  guest_day_message: 'urgent', // a guest at the event, on the day, writing to the coordinator or the hosts (8 Dec 2026)
   vendor_inquiry_received: 'normal',
   inquiry_accepted: 'normal',
   inquiry_declined: 'normal',

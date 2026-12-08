@@ -53,7 +53,11 @@ export function GuestTicket({
   appleWallet = null,
   keep = null,
   stubs = null,
+  replyChangeable = true,
 }: {
+  /** 🚫 Can the reply be changed right now? False (not open yet, or closed): a "can't come" ticket says so plainly and
+   *  promises no update (F6). Default true — the shipped line. */
+  replyChangeable?: boolean;
   state: PassCardEligibility;
   name: string;
   invitationUrl: string;
@@ -117,7 +121,7 @@ export function GuestTicket({
   if (state === 'cannotCome') {
     return (
       <section id={PASS_ANCHOR} data-guest-ticket="cannotCome" className="scroll-mt-6 text-center">
-        <p className="text-sm text-ink/70">{passCardLine(state)}</p>
+        <p className="text-sm text-ink/70">{passCardLine(state, replyChangeable)}</p>
       </section>
     );
   }

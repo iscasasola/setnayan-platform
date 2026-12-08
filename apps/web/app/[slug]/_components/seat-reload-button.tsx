@@ -18,7 +18,7 @@ export function SeatReloadButton({ label = 'Reload' }: { label?: string } = {}) 
     <button
       type="button"
       onClick={reload}
-      className="inline-flex min-h-[44px] items-center text-sm font-medium text-ink/80 underline decoration-ink/30 underline-offset-4 hover:text-ink"
+      className="inline-flex min-h-[44px] items-center text-sn-lg font-medium text-ink/80 underline decoration-ink/30 underline-offset-4 hover:text-ink"
     >
       {label}
     </button>

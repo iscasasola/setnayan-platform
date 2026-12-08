@@ -16,6 +16,7 @@
 
 .st-book,
 .st-in-sheet,
+.st-in-ticket,
 .st-vt {
   --st-behind: rgb(var(--color-cream));
   --st-paper: rgb(var(--color-ink) / 0.035);
@@ -26,8 +27,9 @@
   --st-ready-paper: rgb(var(--color-terracotta-700) / 0.12);
   --st-ready-edge: rgb(var(--color-terracotta-700) / 0.55);
 }
-/* The sheet a pressed stub opens paints the frame's surface, so the bites do too. */
-.st-in-sheet {
+/* The sheet a pressed stub opens, and the day ticket (a frame), paint the frame's surface, so the bites do too. */
+.st-in-sheet,
+.st-in-ticket {
   --st-behind: rgb(var(--sn-frame-bg));
 }
 
@@ -445,6 +447,19 @@
   border-radius: 0 0 0 100%;
   border-left-width: 1px;
   border-bottom-width: 1px;
+}
+/* Under the day ticket's tear line (the day template): the ticket's frame and dashed line already hold the strip,
+   so it draws no box and no bites of its own. */
+.st-vt-strip.st-strip-bare {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 0;
+}
+.st-vt-strip.st-strip-bare::before,
+.st-vt-strip.st-strip-bare::after {
+  display: none;
 }
 /* On Me the strip hangs alone under the ticket picture, as wide as it. */
 .st-vt-strip.st-alone {

@@ -57,15 +57,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = process.cwd();
 /** Comment-stripped, ALWAYS: every file here explains the removed figure in
  *  prose, and prose about a banned construct must never satisfy — or trip — a
  *  check about the construct. */
-const src = (...p: string[]) => stripComments(readFileSync(join(WEB, ...p), 'utf8'));
+const src = (...p: string[]) => stripComments(readCaptureSource(WEB, join(...p)));
 
 const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
 
@@ -133,14 +133,6 @@ const SHAPES = [
     surface: 'the guest camera’s server shape (GuestQuota · lib/papic-guest.ts)',
     file: ['lib', 'papic-guest.ts'],
     opens: /export type GuestQuota = \{/,
-    keeps: /\bpoolLow\s*:\s*boolean\b/,
-    keepsLabel: 'poolLow: boolean',
-    forbids: POT_NUMBER,
-  },
-  {
-    surface: 'the inline camera’s shape (GuestPapicCamera · app/[slug]/_lib/types.ts)',
-    file: ['app', '[slug]', '_lib', 'types.ts'],
-    opens: /export type GuestPapicCamera = \{/,
     keeps: /\bpoolLow\s*:\s*boolean\b/,
     keepsLabel: 'poolLow: boolean',
     forbids: POT_NUMBER,
@@ -280,14 +272,6 @@ const MOUNTS = [
     surface: 'the standalone guest camera (app/papic/guest/page.tsx)',
     file: ['app', 'papic', 'guest', 'page.tsx'],
   },
-  {
-    surface: 'the inline camera on the public page (app/[slug]/_components/site-body.tsx)',
-    file: ['app', '[slug]', '_components', 'site-body.tsx'],
-  },
-  {
-    surface: 'the loader that feeds the inline camera (app/[slug]/_lib/loaders.ts)',
-    file: ['app', '[slug]', '_lib', 'loaders.ts'],
-  },
 ] as const;
 
 for (const mount of MOUNTS) {
@@ -306,6 +290,29 @@ for (const mount of MOUNTS) {
     );
   });
 }
+
+// ✂ The public page draws no camera since the day template (owner-approved 8 Dec 2026, PLAN §6: the Camera page is
+// its one home). It still must not carry the pot's balance anywhere.
+// ✂ The hub's camera shape is a GATE since #8907 review 1 (`GuestPapicCamera = { open: true }`): no pot field of any
+// kind — so no figure, and no warning either (the hub draws no camera; the Camera page carries `poolLow`).
+test('the hub’s camera gate (GuestPapicCamera · app/[slug]/_lib/types.ts) carries nothing about the pot', () => {
+  const body = block(src('app', '[slug]', '_lib', 'types.ts'), /export type GuestPapicCamera = \{/, 'the hub’s camera gate');
+  assert.equal(body.trim(), 'open: true', 'the hub’s camera gate grew fields — the hub draws no camera');
+});
+
+// ✂ …and since #8907 review 1 its loader builds only the camera's GATE (`GuestPapicCamera = { open: true }`): no quota,
+// so neither the warning nor the balance rides into the public page's payload.
+test('the hub\'s loader (app/[slug]/_lib/loaders.ts) builds the gate only — no warning, no balance', () => {
+  const s = src('app', '[slug]', '_lib', 'loaders.ts');
+  assert.doesNotMatch(s, /fetchGuestQuota\(/, 'the hub reads the quota again — add it back to MOUNTS (poolLow, never the balance)');
+  assert.deepEqual(s.match(/poolRemaining/g) ?? [], [], 'the hub\'s loader references the pot\'s balance — PRIV-1');
+});
+
+test('the public page (app/[slug]/_components/site-body.tsx) mounts no camera and carries no balance', () => {
+  const s = src('app', '[slug]', '_components', 'site-body.tsx');
+  assert.equal(s.indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — add it back to MOUNTS (poolLow, never the balance)');
+  assert.deepEqual(s.match(/poolRemaining/g) ?? [], [], 'the public page references the pot\'s balance — PRIV-1');
+});
 
 // ═════════════════════════════════════════════════════════════════════════
 // 3 · THE PROPERTY — sealed and unsealed must be indistinguishable

@@ -1,6 +1,7 @@
 -- a_guest_sees_the_stubs_they_can_claim
--- Created via `pnpm migration:new`. Idempotent: CREATE OR REPLACE FUNCTION only (and one DROP FUNCTION IF EXISTS, so a
--- database that holds an earlier shape of the guests' list takes the new one). No table, no column, no policy.
+-- Created via `pnpm migration:new`. Idempotent: CREATE OR REPLACE FUNCTION (and one DROP FUNCTION IF EXISTS, so a
+-- database that holds an earlier shape of the guests' list takes the new one), and ONE nullable column with its CHECK
+-- (ADD COLUMN IF NOT EXISTS · DROP CONSTRAINT IF EXISTS). No table, no policy.
 --
 -- 🎟 THE GUEST'S CLAIM STUBS (owner 2026-12-07, "OK all" on the drawing
 -- `qr_ticket_and_event_day_2026-12-07_fable.html`): "whichever scanner they choose, [each guest] gets virtual claim
@@ -15,6 +16,31 @@
 -- same four the old body typed out: contracted · deposit_paid · delivered · complete).
 --
 -- ⚠ Never applied by hand: the pipeline applies it (`supabase db push --include-all`).
+
+-- ─── 0 · the supplier's one line on the stub ─────────────────────────────────────────────────────────────────────
+-- ✍ Owner 2026-12-08: "add the supplier's one line under the service name". One short line per SERVICE, written by
+-- the supplier, shown under the service name on each guest's stub. No column held it: vendor_coverages has no text,
+-- and vendor_services.description is up to 1,000 characters per CARD. The scanner's own setting is one row per service
+-- — the stub's own grain — so the line lives beside it.
+-- The cap, 23, is what fits on ONE line of the slim stub at 320 px (measured; lib/supplier-scan.ts STUB_LINE_MAX, the
+-- same number). NULL = no line, and the stub draws nothing in its place.
+-- WHO may write it: the scanner's own rules, unchanged (20271320327933) — RLS `supplier_scan_settings_vendor_all`
+-- (FOR ALL, USING and WITH CHECK `vendor_profile_id IN current_vendor_profile_ids()`: the shop's owner and its admin
+-- team members) admits an UPDATE of this column only on the shop's own services, and the trigger
+-- `supplier_scan_settings_owner()` (BEFORE INSERT OR UPDATE) re-derives vendor_profile_id from the coverage on every
+-- write, so a row can never be pointed at another shop. No column-level grant exists on the table, so the new column
+-- rides the table's existing grant to authenticated.
+ALTER TABLE public.supplier_scan_settings ADD COLUMN IF NOT EXISTS stub_line TEXT NULL;
+ALTER TABLE public.supplier_scan_settings DROP CONSTRAINT IF EXISTS supplier_scan_settings_stub_line_check;
+ALTER TABLE public.supplier_scan_settings
+  ADD CONSTRAINT supplier_scan_settings_stub_line_check
+  CHECK (stub_line IS NULL OR char_length(btrim(stub_line)) BETWEEN 1 AND 23);
+
+COMMENT ON COLUMN public.supplier_scan_settings.stub_line IS
+  'The supplier''s own one line under the service name on each guest''s claim stub (owner 2026-12-08). NULL = none, '
+  'and the stub shows nothing. At most 23 characters: what fits on one line of the stub at 320 px (measured; '
+  'lib/supplier-scan.ts STUB_LINE_MAX). Written by the shop (owner + admin team members) through its own RLS '
+  '(supplier-scan-actions set_stub_line); read by event_claim_stub_services. 20271381536499.';
 
 -- ─── 1 · the booked-service rule, once ───────────────────────────────────────────────────────────────────────────
 -- The coverage's shop when that shop is booked at this event AND this service is one it was booked for. A booking
@@ -116,6 +142,8 @@ GRANT EXECUTE ON FUNCTION public.supplier_scan_shop_for(UUID, BIGINT) TO authent
 -- logo_focal_y, logo_zoom), so the stub needs no second read. The shop's logo only — a supplier does not pick another
 -- picture for the stub (owner answer 6). No logo: NULL, and the app draws the service's own icon (answer 5).
 --
+-- ✍ The supplier's one line for the service rides along too (`stub_line`, section 0; owner 2026-12-08).
+--
 -- A function's return shape cannot change under CREATE OR REPLACE, so the old shape is dropped first. Nothing else
 -- calls this function (the app's one reader is lib/guest-claim-stubs.server.ts), so nothing depends on it.
 DROP FUNCTION IF EXISTS public.event_claim_stub_services(UUID);
@@ -130,7 +158,8 @@ RETURNS TABLE (
   logo_url TEXT,
   logo_focal_x SMALLINT,
   logo_focal_y SMALLINT,
-  logo_zoom SMALLINT
+  logo_zoom SMALLINT,
+  stub_line TEXT
 )
 LANGUAGE SQL
 STABLE
@@ -140,7 +169,7 @@ AS $$
   -- Starts from THIS event's bookings (never every scanner on the platform); one row per service, with the shop's
   -- first booking when it has more than one.
   SELECT x.coverage_id, x.canonical_service, x.mode, x.vendor_profile_id, x.shop_name, x.event_vendor_id,
-         x.logo_url, x.logo_focal_x, x.logo_focal_y, x.logo_zoom
+         x.logo_url, x.logo_focal_x, x.logo_focal_y, x.logo_zoom, x.stub_line
     FROM (
       SELECT DISTINCT ON (vc.id)
              vc.id AS coverage_id,
@@ -153,6 +182,7 @@ AS $$
              vp.logo_focal_x,
              vp.logo_focal_y,
              vp.logo_zoom,
+             s.stub_line,
              vc.created_at AS coverage_created_at
         FROM public.event_vendors ev
         JOIN public.vendor_coverages vc ON vc.vendor_profile_id = ev.marketplace_vendor_id
@@ -170,6 +200,7 @@ GRANT EXECUTE ON FUNCTION public.event_claim_stub_services(UUID) TO service_role
 
 COMMENT ON FUNCTION public.event_claim_stub_services(UUID) IS
   'The guest''s claim stubs before a claim (owner 2026-12-07): the event''s booked services with the scanner on, with '
-  'their mode, shop (its name, and its logo with the saved crop — the stub is a ticket, owner 2026-12-08) and booking. '
+  'their mode, shop (its name, and its logo with the saved crop — the stub is a ticket, owner 2026-12-08), booking, and '
+  'the supplier''s one line for the service (stub_line, owner 2026-12-08). '
   'Server only (service_role), after the guest is resolved from their pass; read by '
   'lib/guest-claim-stubs.server.ts. 20271381536499.';

@@ -18,7 +18,7 @@
  * `claimStubView` again every minute so a timed stub turns on its own — with no signal too. Times arrive already
  * written on the venue's clock; this file never formats a date.
  */
-import { SCAN_MODES_BUILT, guestNumberStateWords, scanNumberLabel, type ScanMode } from './supplier-scan';
+import { SCAN_MODES_BUILT, guestNumberStateWords, scanNumberLabel, stubLineOf, type ScanMode } from './supplier-scan';
 import type { GuestScanNumber } from './supplier-scan.server';
 import type { LogoFrame } from './open-shop-logo';
 import { formatCount } from './format-number';
@@ -38,6 +38,13 @@ export type ClaimStub = {
   /** The service (`vendor_coverages.id`), or `n<number>` for an old desk number with no service. */
   key: string;
   service: string;
+  /**
+   * ✍ The supplier's own one line for this service, shown under the service name (owner 2026-12-08: "add the
+   * supplier's one line under the service name"). `supplier_scan_settings.stub_line` — one row per service, the stub's
+   * own grain — read on the same list (`event_claim_stub_services`). Trimmed; null = the supplier wrote none, and the
+   * stub then draws nothing in its place (no gap, no placeholder).
+   */
+  stubLine: string | null;
   /** The service's tile (`resolveCoverageLabels().tileId`) — its drawn icon is `tileIcon(tile)`; null if unknown. */
   tile: string | null;
   shop: string | null;
@@ -149,6 +156,8 @@ export function buildClaimStubs({
   services: {
     key: string;
     service: string;
+    /** The supplier's raw line as read (`stub_line`); `stubLineOf` (lib/supplier-scan.ts) makes it the stub's. */
+    stubLine?: string | null;
     tile: string | null;
     shop: string | null;
     logo: string | null;
@@ -174,6 +183,7 @@ export function buildClaimStubs({
   const stubs: ClaimStub[] = services.map((s) => ({
     key: s.key,
     service: s.service,
+    stubLine: stubLineOf(s.stubLine),
     tile: s.tile,
     shop: s.shop,
     logo: s.logo,
@@ -189,6 +199,7 @@ export function buildClaimStubs({
     stubs.push({
       key,
       service: first.service,
+      stubLine: null,
       tile: null,
       shop: first.shop,
       logo: null,

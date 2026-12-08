@@ -11,8 +11,13 @@
  *   2 · server only: anon and a signed-in person cannot call it, nor the rule it asks.
  *   3 · the supplier's scanner answers exactly as before — the rule moved, it was not changed: the booked shop's own
  *       service → its shop; the service the booking did not name, a stranger, a shop only considered → NULL.
+ *   4 · ✍ the supplier's one line (owner 2026-12-08, `supplier_scan_settings.stub_line`): the shop writes its own
+ *       service's line through the scanner's own RLS; a stranger's write touches nothing; the CHECK holds it to one
+ *       stub line (1–23 characters after trimming — what fits at 320 px), and blank is refused (empty is NULL); the
+ *       guests' list carries it, and NULL where none is written.
  *
- * Sabotage (recorded in the PR): drop `AND s.enabled` → 1 red; return NULL for `logo_url` → 1 red; GRANT the list to authenticated → 2 red; make
+ * Sabotage (recorded in the PR): drop `AND s.enabled` → 1 red; return NULL for `stub_line` → 4 red; widen the CHECK
+ * to 24 → 4 red; return NULL for `logo_url` → 1 red; GRANT the list to authenticated → 2 red; make
  * `supplier_scan_shop_for` skip its caller check → 3 red.
  *
  * Run: pnpm --filter @setnayan/web test:db
@@ -71,6 +76,7 @@ type Stub = {
   logo_focal_x: number | null;
   logo_focal_y: number | null;
   logo_zoom: number | null;
+  stub_line: string | null;
 };
 
 async function stubs(): Promise<Stub[]> {
@@ -239,4 +245,40 @@ test('3 · the supplier’s scanner answers as before — the rule moved, it did
   assert.equal(await shopFor(F.booth, F.mirrorCov), null, 'a service the booking did not name');
   assert.equal(await shopFor(F.stranger, F.boothCov), null, 'a stranger is not the shop');
   assert.equal(await shopFor(F.considered, F.consideredCov), null, 'a shop only considered is not booked');
+});
+
+test('4 · ✍ the supplier’s one line: the shop writes its own, a stranger nothing; one stub line at most; the list carries it', async () => {
+  const update = async (uid: string, cov: number, line: string | null): Promise<number> => {
+    await asUser(uid);
+    try {
+      return (await db.query(`UPDATE public.supplier_scan_settings SET stub_line = $2 WHERE coverage_id = $1`, [cov, line])).affectedRows ?? 0;
+    } finally {
+      await asOwner();
+    }
+  };
+  assert.equal(await update(F.booth, F.boothCov, 'Slow-mo spins to keep'), 1, 'the shop writes its own service’s line, through the scanner’s own RLS');
+  assert.equal(await update(F.stranger, F.boothCov, 'Not my booth at all'), 0, 'a stranger’s write touches nothing');
+  const twentyThree = 'x'.repeat(23);
+  assert.equal(await update(F.booth, F.mirrorCov, twentyThree), 1, '23 characters — what fits on one line at 320 px — is kept');
+  await asUser(F.booth);
+  await assert.rejects(
+    db.query(`UPDATE public.supplier_scan_settings SET stub_line = $2 WHERE coverage_id = $1`, [F.mirrorCov, 'x'.repeat(24)]),
+    /supplier_scan_settings_stub_line_check/,
+    'a 24th character is refused by the CHECK',
+  );
+  await asUser(F.booth);
+  await assert.rejects(
+    db.query(`UPDATE public.supplier_scan_settings SET stub_line = $2 WHERE coverage_id = $1`, [F.mirrorCov, '   ']),
+    /supplier_scan_settings_stub_line_check/,
+    'a blank line is refused — no line is NULL',
+  );
+  await asOwner();
+  assert.equal(await update(F.booth, F.mirrorCov, null), 1, 'cleared to NULL');
+
+  const byCov = new Map((await stubs()).map((r) => [Number(r.coverage_id), r]));
+  assert.equal(byCov.get(F.boothCov)!.stub_line, 'Slow-mo spins to keep', 'the guests’ list carries the line (one read)');
+  assert.equal(byCov.get(F.souvenirCov)!.stub_line, null, 'none written: NULL, and the stub draws nothing');
+  await asOwner();
+  const kept = (await db.query<{ stub_line: string | null }>(`SELECT stub_line FROM public.supplier_scan_settings WHERE coverage_id = $1`, [F.boothCov])).rows[0]!;
+  assert.equal(kept.stub_line, 'Slow-mo spins to keep', 'the stranger’s write did not land');
 });

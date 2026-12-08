@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveCoverageLabels } from '@/lib/vendor-coverages';
 import { guestShownName } from '@/lib/guest-reviews';
-import { openReviewAsks, type ReviewAskProof, type ScanMode } from '@/lib/supplier-scan';
+import { openReviewAsks, stubLineOf, type ReviewAskProof, type ScanMode } from '@/lib/supplier-scan';
 
 /**
  * 🎟 THE SUPPLIER CLAIM SCANNER — the reads (the pure half is `lib/supplier-scan.ts`; every permission check is in the
@@ -20,7 +20,12 @@ import { openReviewAsks, type ReviewAskProof, type ScanMode } from '@/lib/suppli
  *   · the couple's view, with names — their souvenir desk (their own RLS: couple/coordinator members).
  */
 
-export type ScanSetting = { enabled: boolean; mode: ScanMode };
+export type ScanSetting = {
+  enabled: boolean;
+  mode: ScanMode;
+  /** ✍ The supplier's one line on the guest's stub (owner 2026-12-08); null = none. */
+  stubLine?: string | null;
+};
 
 /** The shop's scanner setting per service (coverage id). null = the read failed. */
 export async function readShopScanSettings(
@@ -29,15 +34,15 @@ export async function readShopScanSettings(
 ): Promise<Map<number, ScanSetting> | null> {
   const { data, error } = await supabase
     .from('supplier_scan_settings')
-    .select('coverage_id, enabled, mode')
+    .select('coverage_id, enabled, mode, stub_line')
     .eq('vendor_profile_id', vendorProfileId);
   if (error) {
     logQueryError('readShopScanSettings', error, { vendorProfileId });
     return null;
   }
   const out = new Map<number, ScanSetting>();
-  for (const r of (data ?? []) as { coverage_id: number | string; enabled: boolean; mode: ScanMode }[]) {
-    out.set(Number(r.coverage_id), { enabled: r.enabled, mode: r.mode });
+  for (const r of (data ?? []) as { coverage_id: number | string; enabled: boolean; mode: ScanMode; stub_line: string | null }[]) {
+    out.set(Number(r.coverage_id), { enabled: r.enabled, mode: r.mode, stubLine: stubLineOf(r.stub_line) });
   }
   return out;
 }

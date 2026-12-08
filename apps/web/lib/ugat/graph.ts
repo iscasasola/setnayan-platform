@@ -4087,6 +4087,10 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'fk', table: 'supplier_scan_settings', column: 'coverage_id', references: 'vendor_coverages' },
       { kind: 'fk', table: 'supplier_scan_settings', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'check', table: 'supplier_scan_settings', name: 'supplier_scan_settings_mode_check', mentions: 'mode' },
+      // ✍ The supplier's one line on each guest's stub, per service (20271381536499, owner 2026-12-08): written by the
+      // shop through this table's own RLS (set_stub_line), read by event_claim_stub_services; one stub line at most.
+      { kind: 'column', table: 'supplier_scan_settings', column: 'stub_line' },
+      { kind: 'check', table: 'supplier_scan_settings', name: 'supplier_scan_settings_stub_line_check', mentions: 'stub_line' },
       { kind: 'table', table: 'supplier_scan_counters' },
       { kind: 'fk', table: 'supplier_scan_counters', column: 'event_id', references: 'events' },
       { kind: 'fk', table: 'supplier_scan_counters', column: 'coverage_id', references: 'vendor_coverages' },

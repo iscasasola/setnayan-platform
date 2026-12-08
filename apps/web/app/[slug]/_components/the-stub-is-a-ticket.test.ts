@@ -38,6 +38,7 @@ const LOGO = 'https://media.example/pabaon.png';
 const stub = (s: Partial<ClaimStub>): ClaimStub => ({
   key: 'k',
   service: 'Souvenir / Giveaways',
+  stubLine: null,
   tile: 'souvenir_giveaways',
   shop: 'Pabaon PH',
   logo: null,
@@ -87,6 +88,19 @@ test('3 · the stub opened: the tall ticket, logo and number large; a pass lists
   const pass = tall(stub({ mode: 'unlimited', claims: [{ number: 131, state: 'received', at: '8:12 pm' }, { number: 97, state: 'received', at: '8:02 pm' }, { number: 54, state: 'received', at: '7:40 pm' }] }));
   assert.match(pass, /8:12 pm · 8:02 pm · 7:40 pm/, 'every time it was used, from the stub’s own claims');
   assert.match(tall(stub({})), /Given at the booth/, 'no number yet: said, never a blank');
+});
+
+test('3b · ✍ the supplier’s one line: under the service name, small and big; none → nothing at all', () => {
+  const LINE = 'Two 4R prints in 10 min';
+  const small = ticket(stub({ stubLine: LINE }));
+  assert.match(small, /Souvenir \/ Giveaways<\/span><span class="[^"]*\btruncate\b[^"]*text-sn-sm[^"]*" data-stub-line="">Two 4R prints in 10 min<\/span><span class="text-sn-sm text-ink\/65">Pabaon PH/, 'directly under the service name, before the shop: small, one line that never wraps');
+  const tallOf = (s: ClaimStub) => html(React.createElement(StubTicketTall, { stub: s, view: claimStubView(s, NOW), eventLine: null, headingId: 'h' }));
+  assert.match(tallOf(stub({ stubLine: LINE })), /<\/h2><span class="[^"]*\btruncate\b[^"]*text-sn-base[^"]*" data-stub-line="">Two 4R prints in 10 min<\/span>/, 'the opened stub carries it under its heading');
+  for (const s of [stub({ stubLine: null }), stub({})]) {
+    assert.doesNotMatch(ticket(s), /data-stub-line/, 'no line: nothing drawn on the stub — no gap, no placeholder');
+    assert.doesNotMatch(tallOf(s), /data-stub-line/, '…nor on the opened stub');
+  }
+  assert.match(ticket(stub({})), /Souvenir \/ Giveaways<\/span><span class="text-sn-sm text-ink\/65">Pabaon PH/, 'the shop follows the service name directly');
 });
 
 const STRIP = { name: 'Ana Reyes', table: 'Table 7', tableUnreadable: false, extraSeats: 1 };

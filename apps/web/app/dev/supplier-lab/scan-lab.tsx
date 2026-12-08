@@ -27,6 +27,7 @@ import '@/app/[slug]/_components/claim-stubs.css';
  *   ?side=guest&stubs=me        Me: the strip under the ticket picture (a stand-in box here), then Your stubs (frame E)
  *   ?side=guest&stubs=used      after the night: every stub used — "5 stubs · All used" on the ticket
  *   ?side=guest&stubs=tear      🎞 the tear, walked: "booth scans" presses hand the list a new copy (frame C)
+ *   ✍ Four services carry the supplier's own one line (owner 2026-12-08); the rest have none and draw nothing for it.
  *   The shops' logos are sample marks; the coffee cart and the food cart have none (the service's icon stands in).
  *   ?s=scan-guest&review=1 ⭐ slice 5 — "How was the Photo booth?" under the stubs (nothing is sent from the lab).
  *                          Where the review lands — the shop page's one "From guests" group — is /dev/review-lab?s=shop.
@@ -41,27 +42,28 @@ const win = (startMin: number, endMin: number, start: string, end: string): Stub
   start,
   end,
 });
-type StubBits = Omit<ClaimStub, 'claims' | 'window' | 'logo' | 'logoFrame'> & {
+type StubBits = Omit<ClaimStub, 'claims' | 'window' | 'logo' | 'logoFrame' | 'stubLine'> & {
   claims?: ClaimStub['claims'];
+  stubLine?: string | null;
   window?: StubWindow | null;
   logo?: string | null;
 };
-const stub = (s: StubBits): ClaimStub => ({ claims: [], window: null, logo: null, logoFrame: null, ...s });
+const stub = (s: StubBits): ClaimStub => ({ claims: [], window: null, logo: null, logoFrame: null, stubLine: null, ...s });
 
 /** Sample shop logos (`public/demo/stub-logos/`): the stub wears a shop's own picture; two lab shops have none. */
 const LOGO = Object.fromEntries(
   (['pabaon', 'prints', 'lumina', 'donuts', 'kraft', 'ikot', 'sorbetes', 'hapag'] as const).map((k) => [k, `/demo/stub-logos/${k}.svg`]),
 ) as Record<'pabaon' | 'prints' | 'lumina' | 'donuts' | 'kraft' | 'ikot' | 'sorbetes' | 'hapag', string>;
 
-const SOUVENIR = { key: 'souvenir', service: 'Souvenir / Giveaways', tile: 'souvenir_giveaways', shop: 'Pabaon PH', mode: 'once', logo: LOGO.pabaon } as const;
-const PRINTS = { key: 'prints', service: 'Photo prints', tile: 'printing', shop: 'Print Hause', mode: 'ordered_received', logo: LOGO.prints } as const;
-const DONUTS = { key: 'donuts', service: 'Donut wall', tile: 'dessert', shop: 'Dough Day', mode: 'unlimited', logo: LOGO.donuts } as const;
+const SOUVENIR = { key: 'souvenir', service: 'Souvenir / Giveaways', tile: 'souvenir_giveaways', shop: 'Pabaon PH', mode: 'once', logo: LOGO.pabaon, stubLine: 'One jar of ube jam each' } as const;
+const PRINTS = { key: 'prints', service: 'Photo prints', tile: 'printing', shop: 'Print Hause', mode: 'ordered_received', logo: LOGO.prints, stubLine: 'Two 4R prints in 10 min' } as const;
+const DONUTS = { key: 'donuts', service: 'Donut wall', tile: 'dessert', shop: 'Dough Day', mode: 'unlimited', logo: LOGO.donuts, stubLine: 'Glazed, ube or choco' } as const;
 const BOOTH = { key: 'booth', service: 'Photo booth', tile: 'photo_booth', shop: 'Lumina Studio', mode: 'unlimited', logo: LOGO.lumina } as const;
 const FOOD = { key: 'food', service: 'Food cart', tile: 'food_cart', shop: 'Sample Kitchen', mode: 'once' } as const;
 const COFFEE = { key: 'coffee', service: 'Coffee cart', tile: 'coffee_espresso', shop: 'Kape Kariton', mode: 'unlimited' } as const;
 const KIT = { key: 'kit', service: 'Welcome kit', tile: 'souvenir_giveaways', shop: 'Kraft & Co.', mode: 'once', logo: LOGO.kraft } as const;
 const CARICATURE = { key: 'caricature', service: 'Caricature', tile: 'caricature_calligraphy_painting', shop: 'Guhit Studio', mode: 'ordered_received' } as const;
-const V360 = { key: 'v360', service: '360 video booth', tile: 'photo_booth', shop: 'Ikot 360', mode: 'unlimited', logo: LOGO.ikot } as const;
+const V360 = { key: 'v360', service: '360 video booth', tile: 'photo_booth', shop: 'Ikot 360', mode: 'unlimited', logo: LOGO.ikot, stubLine: 'Slow-mo spins to keep' } as const;
 const ICECREAM = { key: 'icecream', service: 'Ice cream cart', tile: 'dessert', shop: 'Sorbetes ni Mang Ben', mode: 'unlimited', logo: LOGO.sorbetes } as const;
 const STRIP = { key: 'strip', service: 'Photo strip', tile: 'printing', shop: 'Lumina Studio', mode: 'ordered_received', logo: LOGO.lumina } as const;
 const GRAZING = { key: 'grazing', service: 'Grazing table', tile: 'catering', shop: 'Hapag Co.', mode: 'unlimited', logo: LOGO.hapag } as const;

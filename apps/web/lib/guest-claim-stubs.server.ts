@@ -34,6 +34,9 @@ import { buildClaimStubs, type ClaimStub, type StubWindow } from '@/lib/claim-st
  * display URL beside it. A logo that cannot be read is null — the service's icon stands in — and never fails the
  * stubs.
  *
+ * ✍ THE SUPPLIER'S ONE LINE (owner 2026-12-08) rides on the same list too (`stub_line`); `buildClaimStubs` trims it and
+ * an empty one is null. No second query.
+ *
  * ♻ ONE READ PER SCREEN: `cache()`d per request, so the ticket's strip and the list under it (Live, and Me) share one
  * read. The guest's phone asks again on the event day through `/api/guest/stubs` (`claim-stub-list.tsx`), which calls
  * this same reader.
@@ -65,6 +68,7 @@ async function readGuestClaimStubsOnce(eventId: string, guestId: string, venueTz
       logo_focal_x: number | null;
       logo_focal_y: number | null;
       logo_zoom: number | null;
+      stub_line: string | null;
     };
     const rows = (services.data ?? []) as ServiceRow[];
     const logos = await Promise.all(rows.map((s) => logoOf(s.logo_url)));
@@ -74,6 +78,7 @@ async function readGuestClaimStubsOnce(eventId: string, guestId: string, venueTz
       services: rows.map((s, i) => ({
         key: String(s.coverage_id),
         service: labels.leafLabel(s.canonical_service),
+        stubLine: s.stub_line,
         tile: labels.tileId(s.canonical_service),
         shop: s.shop_name,
         logo: logos[i] ?? null,

@@ -14,7 +14,8 @@ import { isPassStub, type ClaimStub, type StubRow, type StubTone, type StubView 
  * draws them. The shape and motion are `claim-stubs.css` (house tokens only), loaded once for the guest tree by
  * `[slug]/layout.tsx` (and by the dev lab) — not here, so a test can render these pieces without a stylesheet.
  *
- *   StubTicket       the slim stub in the ticket book: the supplier's part (logo · service · shop · one line), the
+ *   StubTicket       the slim stub in the ticket book: the supplier's part (logo · service · the supplier's own line
+ *                    when they wrote one · shop · one line), the
  *                    tear line, the guest's end (status · number). Pressable: it opens big (owner answer 1).
  *   StubTicketTall   the same stub opened, as the tall ticket, in the Hub's sheet: logo and number large.
  *   StubStrip        the tear-off strip on the guest's OWN ticket (Live and Me): count, "1 ready now", the logos.
@@ -98,6 +99,20 @@ function PassCount({ view, big = false }: { view: StubView; big?: boolean }) {
   );
 }
 
+/**
+ * ✍ The supplier's own one line, directly under the service name (owner 2026-12-08). Smaller, secondary, ONE line that
+ * never wraps (a wide letter past the cap ends in "…", never a second line). No line → nothing at all: no gap, no
+ * placeholder.
+ */
+export function StubLine({ stub, big = false }: { stub: Pick<ClaimStub, 'stubLine'>; big?: boolean }) {
+  if (!stub.stubLine) return null;
+  return (
+    <span className={`block min-w-0 max-w-full truncate text-ink/65 ${big ? 'text-sn-base' : 'text-sn-sm'}`} data-stub-line="">
+      {stub.stubLine}
+    </span>
+  );
+}
+
 /** The slim stub in the book. `onOpen` opens it big; the press is the whole ticket. */
 export function StubTicket({ stub, view, onOpen }: { stub: ClaimStub; view: StubView; onOpen: () => void }) {
   const t = STUB_TONE[view.tone];
@@ -110,6 +125,7 @@ export function StubTicket({ stub, view, onOpen }: { stub: ClaimStub; view: Stub
           <StubLogo stub={stub} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={`text-sn-lg font-bold leading-tight ${done ? 'text-ink/65' : 'text-ink'}`}>{stub.service}</span>
+            <StubLine stub={stub} />
             {stub.shop ? <span className="text-sn-sm text-ink/65">{stub.shop}</span> : null}
             <span className={`mt-px text-sn-md ${t.line}`}>{view.line}</span>
           </span>
@@ -161,6 +177,7 @@ export function StubTicketTall({
         <h2 id={headingId} className={`font-pahina text-sn-3xl font-medium leading-tight ${view.tone === 'done' ? 'text-ink/65' : 'text-ink'}`}>
           {stub.service}
         </h2>
+        <StubLine stub={stub} big />
         <span className={`mt-1.5 text-sn-base ${t.line}`}>{view.line}</span>
         {times ? <span className="mt-2 text-sn-sm tabular-nums text-ink/65">{times}</span> : null}
       </div>

@@ -482,6 +482,15 @@ export const routes = {
     success: (eventId: string) => `/join/${eventId}/success`,
   },
   login: () => `/login`,
+  /**
+   * 🔐 The sign-in code step (two-step sign-in, plan #8879 § 3.5): after a password sign-in on an account that has an
+   * authenticator, the six digits are asked here. `next` keeps where the sign-in was going; `setup` says the account
+   * has no authenticator yet and a page asked for a strong session (`requireStrongSession`).
+   */
+  loginCode: (next = '/', setup = false) => {
+    const q = [setup ? 'setup=1' : '', next !== '/' ? `next=${encodeURIComponent(next)}` : ''].filter(Boolean).join('&');
+    return q ? `/login/code?${q}` : `/login/code`;
+  },
   onboarding: {
     wedding: () => `/onboarding/wedding`,
   },

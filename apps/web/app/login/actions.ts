@@ -14,6 +14,8 @@ import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { CREDENTIALS_REFUSAL, explainFailedSignIn, type KnownProvider } from '@/lib/sign-in-door';
 import { lookupSignInDoor } from '@/lib/sign-in-door.server';
 import { FORM_INVALID_RULE, isWrongCredentials } from '@/lib/form-refusal';
+import { assuranceOf, owesCode } from '@/lib/auth/assurance';
+import { routes } from '@/lib/routes';
 
 /**
  * "Stay signed in" cookie downgrade.
@@ -76,7 +78,7 @@ function downgradeSupabaseCookiesToSessionOnly(
  * navigate to it, or ignore it and stay put.
  */
 async function exchangeCredentials(formData: FormData): Promise<
-  | { ok: true; destination: string }
+  | { ok: true; destination: string; secondStep: boolean }
   | {
       ok: false;
       error: string;
@@ -186,7 +188,12 @@ async function exchangeCredentials(formData: FormData): Promise<
   }
   const destination = signInDestination(rawNext, accountType);
 
-  return { ok: true, destination };
+  // 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.5): an account with an authenticator owes its six digits before it goes on.
+  // Read from the session this sign-in just made (`assuranceOf`, the one reader); a read that fails owes the code too
+  // (fail closed — the code step then says it couldn't check). An account without one is untouched.
+  const secondStep = owesCode(await assuranceOf(supabase));
+
+  return { ok: true, destination, secondStep };
 }
 
 export async function signInWithPassword(formData: FormData) {
@@ -197,6 +204,8 @@ export async function signInWithPassword(formData: FormData) {
         (result.provider ? `&provider=${result.provider}` : ''),
     );
   }
+  // The code step keeps where the sign-in was going (`next`), so a deep link still lands after the six digits.
+  if (result.secondStep) return redirect(routes.loginCode(result.destination));
   return redirect(result.destination);
 }
 
@@ -209,6 +218,8 @@ export type SignInInPlaceState = {
   ok: boolean;
   /** Set only on a success whose `next` was `/` (nowhere of its own): the profile page to open (landingForAccount). */
   landing?: string | null;
+  /** 🔐 The password was accepted and the account has an authenticator: the card turns into "Enter your code". */
+  secondStep?: boolean;
   /** Set only when the refusal was the person's own input (`lib/form-refusal.ts`): the fault observer skips it. */
   rule?: typeof FORM_INVALID_RULE;
   /** True only when the "email me a link to set a password" send was accepted (intent=reset). */
@@ -354,5 +365,5 @@ export async function signInInPlace(
   // Discover) has `next = '/'`: there the resolved landing — the person's profile page — goes back to the panel, which
   // navigates to it instead of refreshing Discover. Any other page keeps "stay put" exactly as before.
   const landing = safeNext(formData.get('next')) === '/' ? result.destination : null;
-  return { error: null, provider: null, ok: true, resetSent: false, attempt, landing };
+  return { error: null, provider: null, secondStep: result.secondStep, ok: true, resetSent: false, attempt, landing };
 }

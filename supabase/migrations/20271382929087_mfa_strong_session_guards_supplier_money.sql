@@ -45,28 +45,28 @@ DROP POLICY IF EXISTS vendor_payment_methods_insert_needs_two_step ON public.ven
 CREATE POLICY vendor_payment_methods_insert_needs_two_step ON public.vendor_payment_methods
   AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (
-    (SELECT auth.jwt() ->> 'aal') = 'aal2'
-    OR coalesce((SELECT auth.jwt() -> 'amr'), '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
+    ((SELECT auth.jwt()) ->> 'aal') = 'aal2'
+    OR coalesce((SELECT auth.jwt()) -> 'amr', '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
   );
 
 DROP POLICY IF EXISTS vendor_payment_methods_update_needs_two_step ON public.vendor_payment_methods;
 CREATE POLICY vendor_payment_methods_update_needs_two_step ON public.vendor_payment_methods
   AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (
-    (SELECT auth.jwt() ->> 'aal') = 'aal2'
-    OR coalesce((SELECT auth.jwt() -> 'amr'), '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
+    ((SELECT auth.jwt()) ->> 'aal') = 'aal2'
+    OR coalesce((SELECT auth.jwt()) -> 'amr', '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
   )
   WITH CHECK (
-    (SELECT auth.jwt() ->> 'aal') = 'aal2'
-    OR coalesce((SELECT auth.jwt() -> 'amr'), '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
+    ((SELECT auth.jwt()) ->> 'aal') = 'aal2'
+    OR coalesce((SELECT auth.jwt()) -> 'amr', '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
   );
 
 DROP POLICY IF EXISTS vendor_payment_methods_delete_needs_two_step ON public.vendor_payment_methods;
 CREATE POLICY vendor_payment_methods_delete_needs_two_step ON public.vendor_payment_methods
   AS RESTRICTIVE FOR DELETE TO authenticated
   USING (
-    (SELECT auth.jwt() ->> 'aal') = 'aal2'
-    OR coalesce((SELECT auth.jwt() -> 'amr'), '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
+    ((SELECT auth.jwt()) ->> 'aal') = 'aal2'
+    OR coalesce((SELECT auth.jwt()) -> 'amr', '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb
   );
 
 COMMIT;

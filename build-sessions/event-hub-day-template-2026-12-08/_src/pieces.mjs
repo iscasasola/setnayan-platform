@@ -38,8 +38,8 @@ export function nowc({ k = 'Happening now', wait = false, title, at, next = null
 export const annBar = (text = 'Please take your seats. The toasts are starting.') => `<p class="annbar">${ic('megaphone')}<span><b>From the coordinator:</b> ${text}</span></p>`;
 export const ann = (text, time, from = `From ${COUPLE}`) => `<div class="ann">${ic('megaphone')}<div><b>${from}</b><p>${text}</p><time>${time}</time></div></div>`;
 export const watch = (cap = 'The reception') => `<div class="watch">${streamPic()}<span class="pill"><i></i>LIVE</span><span class="play">${ic('play')}</span><span class="cap2"><span>${cap}</span></span></div>`;
-export function where({ k = 'Getting there', place, addr, map = true }) {
-  return `<section class="where"><h2 class="hd"><span>${k}</span><span></span></h2><p class="pl">${place}</p><p class="ad">${addr}</p>${map ? `<div class="mapbox">${mapPic()}<span class="pin">${ic('map-pin')}</span></div>` : ''}<span class="btn neutral" style="margin-top:12px">${ic('navigation')}Get directions</span></section>`;
+export function where({ k = 'Getting there', place, addr, map = true, btn = true }) {
+  return `<section class="where"><h2 class="hd"><span>${k}</span><span></span></h2><p class="pl">${place}</p><p class="ad">${addr}</p>${map ? `<div class="mapbox">${mapPic()}<span class="pin">${ic('map-pin')}</span></div>` : ''}${btn ? `<span class="btn neutral" style="margin-top:12px">${ic('navigation')}Get directions</span>` : ''}</section>`;
 }
 export const DAY = [
   ['3:00 PM', 'The ceremony', 'San Agustin Church'],
@@ -61,6 +61,17 @@ export function sched({ on = -1, done = 0, from = 0, to = DAY.length } = {}) {
     .join('')}</ol>`;
 }
 export const liveWall = (n = 6, count = '184') => sec('Memory lane', wall(n), `${count}`);
+
+/** The three things a guest reaches for at once (owner, 8 Dec): one row under the ticket, at every moment of the day.
+ *  A button whose data is not set is absent and the others share the row; none set = no row. */
+export function quick({ seat = 'Table 7', dir = 'Fiesta Pavilion', gifts = true, seatFail = false } = {}) {
+  const b = [];
+  if (seatFail) b.push(`<a class="bad">${ic('rotate-ccw')}<b>Seat didn’t load</b><small>Tap to retry</small></a>`);
+  else if (seat) b.push(`<a>${ic('armchair')}<b>My seat</b><small>${seat}</small></a>`);
+  if (dir) b.push(`<a>${ic('navigation')}<b>Directions</b><small>${dir}</small></a>`);
+  if (gifts) b.push(`<a>${ic('gift')}<b>E-Gifts</b><small>Send a gift</small></a>`);
+  return b.length ? `<div class="quick">${b.join('')}</div>` : '';
+}
 
 // ── Details ─────────────────────────────────────────────────────────────────
 export const detailsHead = `<header style="padding-top:20px"><h2 class="serif" style="font-size:26px;line-height:1.1">Details</h2><p class="dim" style="font-size:13px;margin-top:4px">Everything from your invitation, in one page.</p></header>`;

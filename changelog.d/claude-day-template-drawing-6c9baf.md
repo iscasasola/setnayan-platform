@@ -7,6 +7,7 @@ A drawing for the owner's OK; **no app code**. Folder `build-sessions/event-hub-
 - Keeps the five shipped pages (Live · Details · Camera · Memories · Me) and gives each of the day's pieces one home.
 - Live is ordered by the moment: before it starts, happening now, between moments, after the last moment.
 - Every page is drawn full, bare (a piece that is off is simply not there) and failed (a failed read says so).
+- Owner, 8 Dec: My seat · Directions · E-Gifts sit in one row of three buttons under the ticket, at every moment.
 - Three pieces gain a place on the day: the full dress code, the menu the couple already wrote for Prints, and a message
   to the coordinator that stays inside the Event Hub.
 - The claim stubs are the approved drawing from PR #8885, copied unchanged.

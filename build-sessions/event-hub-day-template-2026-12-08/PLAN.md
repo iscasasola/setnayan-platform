@@ -43,12 +43,18 @@ drawing uses the shipped names. This is already ruled, so it is not an owner que
 
 > **Live** is what is on right now. **Details** is what does not change. **Camera** takes. **Memories** shows. **Me** is yours.
 
-| Moment of the day | What decides it (shipped) | The guest sees first, on Live | What has dropped |
+**Always there, at every moment (owner, 8 Dec):** *"E Gifts and Where am i seated and get directions are something they
+need to interact with immediately. so this is something we want them easy to find."* So Live keeps one row of three
+equal buttons directly under the ticket: **My seat · Directions · E-Gifts**. It does not move and it does not drop.
+
+| Moment of the day | What decides it (shipped) | The guest sees on Live, under the ticket and the row | What has dropped |
 |---|---|---|---|
-| **Before it starts** | the clock is on The Day and the first moment has not begun (`directionsLead`) | ticket → "Starts in…" with the first moment → Get directions (the first venue, with the map) → What to wear → the program | the countdown, the reply form |
-| **Happening now** | a moment of the program is on (`pickTriggerNowNext`) | ticket → Happening now · Up next → Watch live → Your stubs → doors (the course being served, song, E-Gifts) → Memory lane → the program | What to wear, the map |
-| **Between moments** | one moment ended, the next has not begun | ticket → "Up next · in 18 min" → where it is → stubs that are ready | the course being served, once its moment ends |
-| **After the last moment** | the last moment ended; the clock still holds The Day until 06:00 next morning (`THE_DAY_PARTS`) | ticket (stubs "All used") → "Thank you for coming" → See today's photos → Memories of you → E-Gifts | Happening now, Watch live, the program, the song door, directions, the coordinator |
+| **Before it starts** | the clock is on The Day and the first moment has not begun (`directionsLead`) | "Starts in…" with the first moment → the map of the first venue → What to wear → the program | the countdown, the reply form |
+| **Happening now** | a moment of the program is on (`pickTriggerNowNext`) | Happening now · Up next → Watch live → Your stubs → doors (the course being served, song) → Memory lane → the program | What to wear, the map picture |
+| **Between moments** | one moment ended, the next has not begun | "Up next · in 18 min", with where it is → stubs that are ready → Memory lane | the course being served, once its moment ends |
+| **After the last moment** | the last moment ended; the clock still holds The Day until 06:00 next morning (`THE_DAY_PARTS`) | "Thank you for coming" → See today's photos → Memories of you. Stubs read "All used". Directions points at the reception venue | Happening now, Watch live, the program, the song door, the coordinator |
+
+Never dropped: the ticket, and the row My seat · Directions · E-Gifts.
 
 The announcement stays pinned to the top of every page, as shipped (`DayOfAnnouncement` in `app/[slug]/layout.tsx`).
 
@@ -64,16 +70,17 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 |---|---|---|---|---|---|
 | Event cover | `PahinaMasthead`, `HubCoverHold` (first open takes the whole screen) | as-is; the eyebrow reads "Today" on the day (today: "You are invited") | cover photo, names, date | no photo: names and date on the page colour (shipped) | the cover is the event row: if that fails the whole page is the route's error page |
 | Ticket strip · Show my QR | `ArrivalActionRow`, `ticketStripLine`, `DAY_OF_PASS_LABEL` | as-is, on a ticket with the stub strip (PR #8885) | name · "Table 7 · 1 + 1" · Show my QR · stub strip | no table: name only. No stubs: no strip. No ticket: no strip at all | "Couldn't read your table" (shipped words) |
+| **My seat · Directions · E-Gifts** (one row) | My seat → `app/[slug]/find-seat` (the table is read as on `YourSeatBlock`). Directions → `DirectionsMenu` for the venue from `dayVenuesNow`. E-Gifts → `app/[slug]/pabuya` (`doorways.pabuya`) | **New row** (owner, 8 Dec); the three ends are shipped | three equal buttons: "My seat · Table 7", "Directions · Fiesta Pavilion", "E-Gifts" | a button whose data is not set is absent (no table, no venue, E-Gifts off) and the rest share the row; none of the three: no row | the seat button reads "Seat didn't load · Tap to retry"; the other two still work |
 | What's happening now | `ScheduleWidget` + `pickTriggerNowNext` ("Happening now", "Up next") | **delta**: the two tags become the lead block under the ticket. Same reader | moment, place, since when, Up next | no program: no block | "Couldn't load the program. Your ticket still works at the door." + Try again |
 | Announcements | `DayOfAnnouncement`, `latestAnnouncementFor`, `latestNoticeForGuest` | as-is (pinned, every page) | "From the coordinator: …" | none sent: no line | shipped: it retries quietly and keeps the last one. The no-signal line covers the rest |
 | Live Watch | `WatchLiveBlock` | as-is; sits under Happening now for a ticket holder, leads for a viewer with no ticket | the player, LIVE mark, red dot on the Live tab | no stream: no block, no dot | "The stream didn't load. The event is still on." + Try again |
-| Location | `DayDirections`, `dayVenuesNow`, `DirectionsMenu` | as-is. One venue: where it is happening now or next | "Getting there", place, address, Get directions; the map before the start | no venue: no block | (address is part of the page's own read) |
+| Location | `DayDirections`, `dayVenuesNow`, `DirectionsMenu` | **delta**: on Live the way in is the Directions button in the row, at every moment. The "Getting there" block keeps only the place, the address and the map picture, and only before the start. Details keeps the full section | the Directions button; before the start, the map | no venue: no button, no map | (address is part of the page's own read) |
 | Your stubs | `YourNumberCard` today; the ticket book is PR #8885 on the held #8874 | as approved (not redrawn) | the ticket book, Ready on top | no stubs: no section | "Couldn't read your stubs. Your QR still works at every booth." |
 | Schedule (whole day) | `ScheduleWidget` ("The program") | as-is, lower on the page | all moments, the current one marked | no program: no section | with Happening now (one read) |
 | Song requests | `SongRequestCard`, `songRequestCardShows` ("Ask the band for a song") | **delta**: a one-line door that opens the shipped card in the sheet | the door | off: no door | shipped `SONG_REQUEST_COPY` |
 | Live Wall | `LiveWallBlock` ("Memory lane") | as-is | the newest photos, the count | no photos: no section | "We can't reach Memory lane right now." (shipped) |
 | The menu: the course being served | — | **New** (door only; see Details) | "Dinner is served · Lechon, kare-kare and 3 more" → the sheet | no menu, or no course on now: no door | the door is absent; the failure shows on Details |
-| E-Gifts (digital money dance) | `WelcomeGifts`, `WelcomeGiftsContent`, `doorways.pabuya` | as-is content; **delta**: one door on Live | the door | off: no door | the shipped door card stands in |
+| E-Gifts (digital money dance) | `WelcomeGifts`, `WelcomeGiftsContent`, `doorways.pabuya` | as-is content; **delta**: on Live it is the E-Gifts button in the row (no separate door row). Details keeps the full section | the button | off: no button | the shipped door card stands in |
 | Message the coordinator | — | **New** (see §5) | the door | no coordinator: reads "Message the hosts" (owner question 1) | in the sheet: "Not sent · tap to try again" |
 | Works with no signal | `HubSavedMark`, `GuestPreload` | as-is | "Saved for offline · updated 6:40 PM" | — | "No signal · showing what was saved at 6:40 PM"; photos say "Photos need a signal." Shipped: "Couldn't save for offline · try Update now" |
 
@@ -114,7 +121,7 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 |---|---|---|---|---|---|
 | Greeting | `MeGreeting` | as-is | name, role | no role: name only | — |
 | QR ticket | `GuestTicket`, "Save my ticket", "Add to Apple Wallet" | as-is, stub strip under it (PR #8885) | the ticket picture | — | the copy saved on the phone, with its time |
-| Where am I seated | `YourSeatBlock`, `HubSeatPicture`, `SeatDoorLine`; `app/[slug]/find-seat` | as-is, on Me (shipped filing); **moves** under the ticket | "Your table", Table 7, the plan, See the venue map, Make your avatar | no table: no section | "Couldn't load your seat." + Reload (shipped) |
+| Where am I seated | `YourSeatBlock`, `HubSeatPicture`, `SeatDoorLine`; `app/[slug]/find-seat` | as-is, on Me (shipped filing); **moves** under the ticket. Live's My seat button is the fast way in, not a second home | "Your table", Table 7, the plan, See the venue map, Make your avatar | no table: no section | "Couldn't load your seat." + Reload (shipped) |
 | Your stubs | as on Live | as approved | the book | none: absent | as on Live |
 | The plus-one's own door | `YourGuests`, `SendTheirInvite`, `app/[slug]/welcome` | as-is | the name, "Send their invite" | no plus-one: no section | — |
 | Your schedule | `YourScheduleCard` | as-is | your own moments | none: no section | "We couldn't load your schedule right now." (shipped) |
@@ -134,7 +141,7 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
   ticket, then what is on, then the stream. A viewer with no ticket sees the stream first. Owner question 4.
 - **"Empty means absent" (8 Dec) and the locked Camera slot** (`lockedReason: 'The host has not opened the camera'`).
   Drawn absent. Owner question 3.
-- **"No link that takes anyone outside the app" (10 Sep) and Get directions.** `DirectionsMenu` opens the phone's map
+- **"No link that takes anyone outside the app" (10 Sep) and Directions.** `DirectionsMenu` opens the phone's map
   app, and Live Watch can open Facebook or YouTube. Both ship today and are left as they are. The coordinator contact is
   drawn in-app, with no `tel:` link.
 
@@ -168,6 +175,8 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 - "You are invited" over the names on the day. It reads "Today".
 - The locked Camera slot. A camera that is off is not there.
 - Our love story on Details (`OurStory`; also a row in the 7 Dec drawing).
+- The "Get directions" button inside Live's Getting there block, and a separate E-Gifts door on Live. Both are now
+  buttons in the row under the ticket. Details and Me keep their full sections.
 - The `photo_moments` and `your_photos` scenes on Live. Photo moments moves to the Camera; photos of you is the
   Memories page.
 - From the 1 Oct drawing: the names Welcome and Gallery, and "the stream leads" for a ticket holder.
@@ -179,7 +188,7 @@ Nothing else. Every route, anchor (`#site-pass`, `#site-gallery`) and action sta
 | Step | Files | Note |
 |---|---|---|
 | 1. Live order by moment | `app/[slug]/_components/site-body.tsx`, `schedule-widget.tsx`, `lib/day-of-lead.ts` | Lift Happening now · Up next above the stream. Add the between and after-the-last cases beside `directionsLead`. Guard test for the order at each moment. |
-| 2. Doors on Live | `site-body.tsx`, `song-request-card.tsx`, `guest-doorway-strip.tsx` | Song and E-Gifts as door rows into the Hub's one `Sheet`. |
+| 2. The row and the doors on Live | `site-body.tsx`, `arrival-action.tsx`, `day-directions.tsx`, `song-request-card.tsx` | My seat · Directions · E-Gifts as one row under the ticket strip, from the page's one batched read. Song as a door row into the Hub's one `Sheet`. Routes from `lib/routes.ts`. |
 | 3. Full dress code on the day | `lib/stage-scenes.ts` (`STAGE_SCENES.event`), `guest-welcome.tsx` | One home on Details; the Avatar door beside it. |
 | 4. The menu | `app/[slug]/page.tsx` (the one batched read), a new `day-menu.tsx`, `lib/print-pieces.ts` | Reader only. Add the part to `MAKER_STAGE_PAGES` (event › home) so a couple can hide it. |
 | 5. Everyone door | `guest-doorway-strip.tsx`, `lib/routes.ts` | A door for guests only. |
@@ -221,4 +230,4 @@ Still open:
 4. **A guest with a ticket sees the ticket first; a viewer with none sees the stream first. OK?** Drawn: yes.
 
 **Look calls, for the controller (not the owner):** the order of sections on Details; the seat under the ticket on Me;
-song and E-Gifts as one-line doors; the pinned announcement in ink on every page; the map shown only before the start.
+the row of three as quiet (neutral) buttons, so Show my QR stays the one main button; song as a one-line door; the pinned announcement in ink on every page; the map shown only before the start.

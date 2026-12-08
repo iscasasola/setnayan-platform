@@ -276,3 +276,11 @@ table.map li{padding:2px 0}
 .vt-body.solo::before,.vt-body.solo::after{display:none}
 .guide{margin-top:16px;padding-top:12px;border-top:1px solid var(--hair)}
 .rows+.rows{margin-top:0}
+
+/* My seat · Directions · E-Gifts: three equal, quiet buttons under the ticket (Show my QR stays the one main button) */
+.quick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:12px}
+.quick a{min-height:64px;border-radius:12px;background:var(--wash);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 4px;text-align:center;min-width:0;text-decoration:none}
+.quick .ic{width:20px;height:20px;margin-bottom:2px}
+.quick b{font-size:13px;font-weight:700;line-height:1.2}
+.quick small{font-size:11px;color:var(--ink2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick a.bad,.quick a.bad small{color:var(--danger)}

@@ -33,16 +33,82 @@ export type ApnsConfig = {
   env: ApnsEnv;
 };
 
-/** Reads the five server env vars. null (the channel is a quiet no-op) when any is missing. */
-export function apnsConfigFrom(env: Record<string, string | undefined>): ApnsConfig | null {
-  const keyP8 = env.APNS_KEY_P8?.replace(/\\n/g, '\n').trim();
+/** The one line logged when APNS_KEY_P8 is present but no paste shape yields a key. Never carries the key. */
+export const APNS_KEY_UNREADABLE_LINE = '[apns] APNS_KEY_P8 is set but is not a readable .p8 key';
+
+const WRAPPING_QUOTES = /^(["'`])([\s\S]*)\1$/;
+const PEM_BLOCK = /-----BEGIN ([A-Z ]+?)-----([\s\S]*?)-----END \1-----/;
+const BASE64_ONLY = /^[A-Za-z0-9+/]+={0,2}$/;
+
+function pemFrom(label: string, body: string): string {
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----\n`;
+}
+
+/** A PEM that node can read as an EC private key, re-exported as PKCS#8. null when it is not one. */
+function readableEcPkcs8(pem: string): string | null {
+  try {
+    const key = createPrivateKey(pem);
+    if (key.asymmetricKeyType !== 'ec') return null;
+    return key.export({ format: 'pem', type: 'pkcs8' }).toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every common way the Apple .p8 gets pasted into an env var, made into one valid
+ * PKCS#8 PEM (Vercel runtime errors 30 Nov–7 Dec 2026: `DECODER routines::unsupported`
+ * on every send — the stored value was not a PEM node could read). Accepts:
+ * wrapping quotes · `\r\n` · literal `\n` · a one-line PEM whose newlines became
+ * spaces · the base64 body alone (no BEGIN/END) · the whole .p8 file base64-encoded.
+ * null when none of those yields an EC private key. Never logs, never throws.
+ */
+export function normalizeApnsKeyP8(raw: string | undefined, depth = 0): string | null {
+  if (!raw) return null;
+  let s = raw.trim();
+  for (let m = WRAPPING_QUOTES.exec(s); m; m = WRAPPING_QUOTES.exec(s)) s = m[2]!.trim();
+  s = s.replace(/\\r\\n|\\n|\\r/g, '\n').replace(/\r\n?/g, '\n').trim();
+  if (!s) return null;
+
+  const block = PEM_BLOCK.exec(s);
+  if (block) {
+    const body = block[2]!.replace(/\s+/g, '');
+    return BASE64_ONLY.test(body) ? readableEcPkcs8(pemFrom(block[1]!.trim(), body)) : null;
+  }
+
+  const compact = s.replace(/\s+/g, '');
+  if (!BASE64_ONLY.test(compact)) return null;
+  const decoded = Buffer.from(compact, 'base64');
+  // The whole .p8 file, base64-encoded: its text holds the BEGIN line.
+  const asText = decoded.toString('utf8');
+  if (depth === 0 && asText.includes('-----BEGIN ')) return normalizeApnsKeyP8(asText, depth + 1);
+  // The base64 body alone: Apple's .p8 is PKCS#8; an older SEC1 export is accepted too.
+  return readableEcPkcs8(pemFrom('PRIVATE KEY', compact)) ?? readableEcPkcs8(pemFrom('EC PRIVATE KEY', compact));
+}
+
+/**
+ * Reads the five server env vars. null (the channel is a quiet no-op) when any is
+ * missing — or when APNS_KEY_P8 is set but no paste shape yields a readable key; then
+ * `onUnreadableKey` gets the one `APNS_KEY_UNREADABLE_LINE` (never the key).
+ */
+export function apnsConfigFrom(
+  env: Record<string, string | undefined>,
+  onUnreadableKey?: (line: string) => void,
+): ApnsConfig | null {
+  const keyP8 = env.APNS_KEY_P8?.trim();
   const keyId = env.APNS_KEY_ID?.trim();
   const teamId = env.APNS_TEAM_ID?.trim();
   const bundleId = env.APNS_BUNDLE_ID?.trim();
   const rawEnv = env.APNS_ENV?.trim().toLowerCase();
   if (!keyP8 || !keyId || !teamId || !bundleId) return null;
+  const pkcs8 = normalizeApnsKeyP8(keyP8);
+  if (!pkcs8) {
+    onUnreadableKey?.(APNS_KEY_UNREADABLE_LINE);
+    return null;
+  }
   const apnsEnv: ApnsEnv = rawEnv === 'sandbox' ? 'sandbox' : 'production';
-  return { keyP8, keyId, teamId, bundleId, env: apnsEnv };
+  return { keyP8: pkcs8, keyId, teamId, bundleId, env: apnsEnv };
 }
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');

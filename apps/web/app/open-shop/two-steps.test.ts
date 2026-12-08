@@ -108,12 +108,18 @@ test('2 · the door’s picker: search, or ONE plain A–Z list — no group hea
     assert.doesNotMatch(read(f), /plainList/, `${f} changed how its picker looks`);
 });
 
-test('3 · no map and no pin on the door — the city only, written as the city', () => {
-  assert.doesNotMatch(WIZARD, /<CityPin\b|hq_latitude|hq_longitude|name="hq_address"|location_confirmed/, 'a map or pin is back on the door');
-  // The house one-line field (`TypedRow boxed`, the onboarding's field template); the kept city is posted beside it.
-  assert.match(WIZARD, /<TypedRow\s+boxed\s+name="Where are you based\?"\s+value=\{city\}/);
-  assert.match(WIZARD, /<input type="hidden" id="open-shop-location_city" name="location_city" value=\{city\} \/>/);
-  assert.match(WIZARD, /openShopLocationError\(\{ hasPin: false, confirmed: false, city \}\)/);
+// 🔁 8 Dec 2026 (DECISION_LOG 2026-12-08, “WHERE ARE YOU LOCATED?” — owner: "Where are you located instead of based"): step 1's location is the shipped CityPin
+// confirm flow again, for this one field, worldwide. Retargeted from the 1 Dec "no map and no pin on the door".
+test('3 · "Where are you located?" — a confirmed CityPin place, never the free-text "based" box', () => {
+  assert.match(WIZARD, /label\('Where are you located\?', 'open-shop-hq_address'\)/);
+  assert.match(WIZARD, /<CityPin\s+key=\{restoredPlace \?\? 'typed'\}\s+located\b/, 'step 1 is no longer the located CityPin');
+  assert.match(WIZARD, /onLocationChange=\{/);
+  for (const f of ['app/open-shop/_components/open-shop-wizard.tsx', 'app/open-shop/_components/city-pin.tsx']) {
+    assert.doesNotMatch(read(f), /Where are you based/, `${f}: "Where are you based?" is back`);
+  }
+  // The wizard posts none of the place's fields itself: CityPin does, only once the place is confirmed.
+  assert.doesNotMatch(WIZARD, /name="(?:location_city|hq_address|hq_latitude|hq_longitude|hq_region|location_confirmed)"/);
+  assert.match(WIZARD, /openShopLocationError\(\{ hasPin: located\.hasPin, confirmed: located\.confirmed, city \}\)/);
 });
 
 test('4 · "Your role in the shop": Owner · Manager · Other, Owner first — posted as contact_position', () => {

@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { shopConsolePath } from '@/lib/shop-console-path';
+import { OPEN_SHOP_CTA, frontDoor } from './_components/supplier-front-data';
 
 /*
  * The invite page itself. Until 2026-11-06 this file also pinned `inviteLinkHref` / `INVITE_LINK_PATH`, which lived in
@@ -43,9 +44,15 @@ test('the approved page draws no invite button, and every CTA opens a shop', () 
   // 2026-11-20 (approved drawing `prototypes/for_suppliers_2026-11-20/`): the CTA's words moved to "Open your shop
   // free" — moved, not loosened: still one constant, still at least three doors to /open-shop.
   // 23 Nov redesign (v4.3.1, owner-APPROVED): the drawing's words are "Open your shop" — moved, not loosened.
-  assert.match(front, /const CTA = 'Open your shop';/);
+  // 8 Dec 2026 (owner: an owner was pitched "Open your shop"): the words and the door moved into `frontDoor`, which
+  // gives a visitor with no shop exactly this CTA and /open-shop — moved, not loosened. An owner's door is held by
+  // `app/(shell)/for-suppliers/an-owner-is-sent-to-their-shop.test.ts`.
+  assert.equal(OPEN_SHOP_CTA, 'Open your shop');
+  assert.deepEqual(frontDoor(false, { openShop: 'OPEN', console: 'CONSOLE' }).cta, OPEN_SHOP_CTA);
+  assert.equal(frontDoor(false, { openShop: 'OPEN', console: 'CONSOLE' }).href, 'OPEN');
+  assert.match(front, /const door = frontDoor\(hasShop, \{ openShop: OPEN_SHOP, console: SHOP_CONSOLE \}\);/);
   // The hero, the close and the following pill each carry the CTA; the Free and Verified plan cards open a shop.
   // 24 Nov 2026 re-walk: Verified's door carries its choice (`/open-shop?plan=verified`), moved, not loosened.
-  assert.ok((front.match(/href(=\{|: )OPEN_SHOP\b/g) ?? []).length >= 3, 'the hero, the close and the following pill each carry the CTA');
-  assert.match(front, /cta: t === 'free' \? CTA : 'Get verified', href: t === 'free' \? OPEN_SHOP : onSiteHref\(OPEN_SHOP_VERIFIED_HREF, SITE\)/, 'the Free and Verified plan cards no longer open a shop');
+  assert.ok((front.match(/href=\{door\.href\}/g) ?? []).length >= 3, 'the hero, the close and the following pill each carry the CTA');
+  assert.match(front, /cta: t === 'free' \? door\.cta : 'Get verified', href: t === 'free' \? door\.href : onSiteHref\(OPEN_SHOP_VERIFIED_HREF, SITE\)/, 'the Free and Verified plan cards no longer open a shop');
 });

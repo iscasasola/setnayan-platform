@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Armchair, ChevronRight, Gift } from 'lucide-react';
 import { DirectionsMenu } from '@/app/_components/nav-links';
-import { DAY_ROW_TILE } from '@/app/_components/get-directions';
+import { DAY_ROW_TILE } from '@/lib/day-row-tile';
 import { venueSearchQuery, type EventVenue } from '@/lib/event-venues';
 import { routes } from '@/lib/routes';
 import { DaySeatRetry } from './day-seat-retry';

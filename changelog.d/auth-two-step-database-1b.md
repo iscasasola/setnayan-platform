@@ -1,26 +1,32 @@
-## 2026-12-08 · feat(sign-in): two-step sign-in is held by the database too (PR 1b of #8879)
+## 2026-12-09 · feat(sign-in): changing a supplier's payment options needs two-step sign-in, in the database (M1 of #8879)
 
-The database half of two-step sign-in. The app half is #8896, which keeps enrolment switched off until this is live.
+The owner chose **B** on 9 Dec: two-step sign-in is required for supplier payment settings only (plan § 7 M1, Q1). This replaces the earlier draft of this PR, which locked every table.
 
-- **`public.two_step_satisfied()`** (migration `20271382775997`):
-  - STABLE and SECURITY DEFINER, with `search_path` pinned. It reads `auth.mfa_factors`.
-  - TRUE when the session entered its code (`aal2`), signed in with a passkey, or the account has no verified code authenticator.
-  - It is the SQL twin of `lib/auth/assurance-token.ts` (#8896).
-- **One RESTRICTIVE policy, `two_step_required`**, FOR ALL TO authenticated, `USING / WITH CHECK ((SELECT public.two_step_satisfied()))`. This is Supabase's documented MFA pattern.
-  - It goes on **every** `public` table with RLS on, and on `storage.objects`. There is no privilege filter: tables reached only through column grants, such as `events` and `vendor_payment_cards`, are covered too.
-  - An `aal1` session of an account that has an authenticator now reads and writes nothing, through any route, until the code is entered.
-  - Everyone else is exactly as before. Anon and the service role are untouched.
-- A self-check in the migration refuses to commit if any public RLS table lacks it.
-- `storage.objects` gets the policy only where the deploying role may alter it. In prod its owner is `supabase_storage_admin`, so a refusal there is a WARNING, not an abort, and stored files stay a follow-up.
-- The migration runs the helper once, so the deploy fails if the auth tables can't be read.
-- `lock_timeout` is 5 s, so it fails fast under traffic instead of stalling.
-- An `amr` that isn't an array has no methods, the same as the app's reader.
-- 🔒 `tests/db/two-step-sign-in-is-held-by-the-database.db.test.ts`: aal1 + an authenticator is denied; no authenticator is allowed; aal2 or a passkey is allowed. It is also a ratchet: a new table without the policy fails.
-- The replay harness gains an `auth.mfa_factors` stub.
+- **Migration M1** `20271382929087_mfa_strong_session_guards_supplier_money` adds three RESTRICTIVE policies on `public.vendor_payment_methods`, one per write command, all `TO authenticated`:
+  - `vendor_payment_methods_insert_needs_two_step` (`WITH CHECK`);
+  - `vendor_payment_methods_update_needs_two_step` (`USING` + `WITH CHECK`);
+  - `vendor_payment_methods_delete_needs_two_step` (`USING`).
+- **The check:** each policy carries the same inline predicate. A write needs `aal = 'aal2'`, or an `amr` holding `passkey` (Face ID counts, Q4).
+  - There is no helper function, so the RLS canon stays at 8 patterns + 4 helpers.
+  - A person with no authenticator is refused too (Q1: "set up two-step first").
+- **Untouched:**
+  - SELECT, because the two permissive `FOR ALL` owner and team-admin policies stay as they are;
+  - the moderation trigger and the column grants;
+  - the service role (auto-approve and the admin desk);
+  - `vendor_payouts` and every other table.
+- 🔒 `tests/db/supplier-payment-options-need-two-step.db.test.ts` covers, for insert, update and delete:
+  - `aal1` is refused, and a token with no `aal` claim is refused;
+  - `aal2` and a passkey sign-in are allowed;
+  - SELECT at `aal1` and the service role are unchanged;
+  - the policy shape;
+  - nothing else in the database carries a two-step policy or helper;
+  - a neutralisation case.
+- `tests/db/payment-method-moderation-not-self-approvable.db.test.ts`:
+  - its vendor now signs in with the code (`aal2`), so it keeps testing moderation and not the new lock;
+  - its "owner policies are FOR ALL" check now looks at permissive policies only.
 
-- Re-allocated to `20271382775997` (content unchanged) so it runs after `papic_pending_records`, which main had sorted after it.
-- 🔒 `tests/db/app-policies.ts`: the ONE helper the policy-shape tests read the catalog through. It leaves out exactly the restrictive `two_step_required` policy, so 25 tests keep asserting what they did about each table's own policies. Its own test proves the lock alone grants nothing, even at aal2.
+**Must land with PR 3, not before:** the four payment-options actions write through the supplier's own session. With M1 live and no `requireStrongSessionAction` in front of them:
+- an insert shows a raw RLS error;
+- an update or delete matches no row and still says it worked.
 
-Not covered: SECURITY DEFINER functions (RPCs) run as their owner and skip RLS.
-
-SPEC IMPACT: None. This is the database half of PLAN.md § 6 row 1 (#8879); no product decision changes.
+SPEC IMPACT: None. This is M1 exactly as written in PLAN.md § 7 (@ 3e34aa1c18); the owner's B is already recorded there.

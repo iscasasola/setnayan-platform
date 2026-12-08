@@ -28,8 +28,9 @@ No migration.
 - **Backup codes** use Supabase's recovery-code endpoints (`lib/auth/recovery-codes.ts`). When the hosted
   project has them switched off, the enrol sheet skips that step, and New codes says they are not on yet.
 - **Guards:** `lib/auth/the-level-has-one-reader.test.ts`, `app/login/the-code-step-is-honest.test.ts`.
-- **Kept off the first load.** The sign-in card loads the code step with `next/dynamic`, because the code step brings the
-  browser Supabase client and the card sits in every dashboard layout (the Maker's first-load budget caught it).
+- **Kept off the first load.** The sign-in card loads the whole code step (`CodeStepCard`: heading, words, buttons and
+  the browser Supabase client) with `next/dynamic`, because the card sits in every dashboard layout. The Maker's
+  first-load budget caught it at 72.5KB over.
 - **One redirect in the in-place sign-in.** `seam-invariants.test.ts` now allows exactly one: a right password that still
   owes its code goes to `/login/code`, after the refusal has returned. A wrong password still never leaves the page. It is
   listed in `STAY_NAVIGATION` with that reason.

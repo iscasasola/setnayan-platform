@@ -48,9 +48,6 @@ import { earlyGoogleFold, EARLY_FOLD_GIVE_BACK_MS } from '@/lib/google-address';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { UseEmailFold } from '@/app/_components/auth/use-email-fold';
-import { ChevronRight } from 'lucide-react';
-import { ActionButton } from '@/components/action-button';
-import { CODE_STEP_WORDS } from '@/lib/auth/code-step-words';
 import type { SecondStep } from '@/lib/auth/assurance-shape';
 
 const GOOGLE_DOOR_ON = envFlagEnabled(process.env.NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED);
@@ -78,11 +75,12 @@ const NativeOAuthButtons = dynamic(() =>
   import('@/app/_components/native-oauth-buttons').then((m) => m.NativeOAuthButtons),
 );
 /*
-  🔐 The code step loads only when a sign-in owes a code. It brings the browser Supabase client with it (~70KB gzipped),
-  and this card is in every dashboard layout through the in-place sign-in, so a static import put that weight on the
-  Event Hub Maker's first load (check-maker-js-budget.mjs, 8 Dec 2026). Server-rendered on `/login/code`.
+  🔐 The code step loads only when a sign-in owes a code: its heading, words and buttons, and the browser Supabase client
+  it brings (~70KB gzipped). This card is in every dashboard layout through the in-place sign-in, so a static import
+  put that weight on the Event Hub Maker's first load (check-maker-js-budget.mjs, 8 Dec 2026). Server-rendered on
+  `/login/code`.
 */
-const CodeStep = dynamic(() => import('./code-step').then((m) => m.CodeStep));
+const CodeStepCard = dynamic(() => import('./code-step').then((m) => m.CodeStepCard));
 
 export type SignInCardProps = {
   /** Post-sign-in destination. '/' lets the action route by account_type. */
@@ -203,10 +201,8 @@ export function SignInCard({
     if (back) setTyped(back);
   }, []);
 
-  // 🔐 The code step: from the route (`/login/code`) or from the in-place action. `codeNote` is a line to read before
-  // going on ("You have 9 backup codes left.").
+  // 🔐 The code step: from the route (`/login/code`) or from the in-place action.
   const owed = secondStep ?? (inPlace ? (state.secondStep ?? null) : null);
-  const [codeNote, setCodeNote] = useState<string | null>(null);
   const goOn = () => {
     if (inPlace) onSignedIn?.(state.landing ?? null);
     else window.location.assign(next);
@@ -241,30 +237,7 @@ export function SignInCard({
 
   if (owed) {
     // P4 / P4e / P5: the same card, its content swapped for "Enter your code". Success is Supabase's answer only.
-    return (
-      <>
-        <div className="hr-si-head">
-          <FormingMark />
-          <h2 className="hr-ov-title">{CODE_STEP_WORDS.title}</h2>
-        </div>
-        {codeNote ? (
-          <div className="hr-si-form">
-            <p role="status" className="hr-si-banner">
-              {codeNote}
-            </p>
-            <ActionButton tone="brand" main icon={ChevronRight} label={CODE_STEP_WORDS.continue} onClick={goOn} className="w-full" />
-          </div>
-        ) : (
-          <CodeStep
-            step={owed}
-            onDone={(note) => {
-              if (note) setCodeNote(note);
-              else goOn();
-            }}
-          />
-        )}
-      </>
-    );
+    return <CodeStepCard step={owed} onGoOn={goOn} />;
   }
 
   return (

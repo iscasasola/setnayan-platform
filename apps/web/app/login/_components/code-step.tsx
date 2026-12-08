@@ -23,6 +23,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, KeyRound, LifeBuoy, RotateCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { CodeBoxes, CODE_LENGTH } from '@/app/_components/auth/code-boxes';
+import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { createClient } from '@/lib/supabase/client';
 import { readBackupCodes, signInWithBackupCode } from '@/lib/auth/recovery-codes';
 import {
@@ -36,6 +37,39 @@ import {
   type CodeRefusal,
 } from '@/lib/auth/code-step-words';
 import { secondStepFromFactors, type SecondStep } from '@/lib/auth/assurance-shape';
+
+/**
+ * The sign-in card's whole content while a code is owed: the heading, the code step, then the line to read before going
+ * on ("You have 9 backup codes left."). `SignInCard` loads this with `next/dynamic`, so a page that never owes a code
+ * never downloads any of it.
+ */
+export function CodeStepCard({ step, onGoOn }: { step: SecondStep; onGoOn: () => void }) {
+  const [codeNote, setCodeNote] = useState<string | null>(null);
+  return (
+    <>
+      <div className="hr-si-head">
+        <FormingMark />
+        <h2 className="hr-ov-title">{CODE_STEP_WORDS.title}</h2>
+      </div>
+      {codeNote ? (
+        <div className="hr-si-form">
+          <p role="status" className="hr-si-banner">
+            {codeNote}
+          </p>
+          <ActionButton tone="brand" main icon={ChevronRight} label={CODE_STEP_WORDS.continue} onClick={onGoOn} className="w-full" />
+        </div>
+      ) : (
+        <CodeStep
+          step={step}
+          onDone={(note) => {
+            if (note) setCodeNote(note);
+            else onGoOn();
+          }}
+        />
+      )}
+    </>
+  );
+}
 
 export function CodeStep({
   step,

@@ -234,7 +234,7 @@ export function SiteMenuBar({ slots, onePage = false }: { slots: readonly NavSlo
    *  the wedding has no such thing, a dead link says the app is broken, and a
    *  padlock with its reason says the truth. */
   const renderSlot = (slot: NavSlot) => {
-    const Icon = ICONS[slot.key];
+    const Icon = ICONS[slot.icon ?? slot.key];
     return (
       <li key={slot.key} className="min-w-0 flex-1">
         {slot.state === 'locked' ? (
@@ -313,7 +313,7 @@ export function SiteMenuBar({ slots, onePage = false }: { slots: readonly NavSlo
    *  camera's action colour only when it is current) — laid out horizontally (glyph then label) because
    *  a rail is read left-to-right at rest, unlike a stacked tab. */
   const renderRailSlot = (slot: NavSlot) => {
-    const Icon = ICONS[slot.key];
+    const Icon = ICONS[slot.icon ?? slot.key];
     const isCamera = slot.key === 'camera';
     // Stacked icon-over-label, the SAME grammar as the bar — because "icon +
     // label, always, never icons alone" is an owner design lock, and a 7rem

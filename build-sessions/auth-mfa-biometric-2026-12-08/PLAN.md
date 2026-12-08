@@ -3,7 +3,8 @@
 > **PLAN AND DRAWING ONLY.** No app code, no migration, no merge.
 > **Owner, 8 Dec 2026: "Go with all your recommendations, Q1–Q8 approved."** § 9 now records the answers, and every
 > "if Q… = yes" below is settled. M2 is dropped (Q1 = money settings only). **Controller, 8 Dec: no fifth RLS helper.** M1 checks the
-> JWT claim inline in restrictive write policies (§ 7). Builds start when the controller assigns them. Drawing: [`auth_mfa_biometric_2026-12-08.html`](auth_mfa_biometric_2026-12-08.html)
+> JWT claim inline in restrictive write policies (§ 7). **Owner, 8 Dec: drawing approved ("zpproved"), plus one rule:
+> two-step sign-in and Face ID belong to the account, not the role** (§ 3.1, § 9). Builds start when the controller assigns them. Drawing: [`auth_mfa_biometric_2026-12-08.html`](auth_mfa_biometric_2026-12-08.html)
 > (open it on a phone: Proposed · Now · Notes at the top, light and dark side by side).
 
 Owner, 8 Dec, verbatim: *"Authenticator for accounts with Suppliers(their own shop) and Admin(Admin Accounts of
@@ -77,12 +78,23 @@ Sources: Supabase docs (MFA, TOTP, Passkeys, JWT claims), the `supabase/auth` se
 
 ### 3.1 Who must use it
 
-| Who | Rule (recommended) | Asked where |
+**Two-step sign-in and Face ID belong to the ACCOUNT, not the role.** One email is one account, and that account can
+be a host, a supplier and a Setnayan admin at the same time. A person sets it up once, and it covers every role they
+hold. The table below only says **when a role asks for it**:
+
+- always, for admin pages and admin actions;
+- for supplier money settings;
+- never as a requirement for hosts.
+
+Hosts, coordinators and photographers stay Optional. Guests stay Never. (Owner, 8 Dec: *"we should also allow users
+for this. anyway, users have the same email address as suppliers and admin"*.)
+
+| Who | Rule (approved) | Asked where |
 |---|---|---|
 | Setnayan admins (`isAdminProfile`: `is_internal` / `is_team_member` / admin `account_type`) | **Required.** No grace period, no opt-out. An admin without it is sent to set it up at the next admin page. | Every `/admin` page and every admin action. |
 | Supplier: shop owner and Shop Manager (`resolveVendorRole` owner/admin rank, duty `shop_manager`) | **Optional, nudged.** **Required to change money settings** (Getting paid: the payment options couples pay into, `vendor_payment_methods`). Approved (Q1, Q2). | The four `/vendor-dashboard/payment-options` actions. Suppliers have no payout settings of their own: `vendor_payouts` is written only by the service-role client in `lib/payouts.ts` (admin dispatch, paid, hold), which PR 2's admin gate covers. |
 | Supplier staff (other duties) | Optional. | — |
-| Hosts, coordinators, photographers | Optional (the same row on the same page; it costs nothing to offer). | — |
+| Hosts, coordinators, photographers | **Optional**, offered on the same Account › Sign-in & security page every account sees. Never required. | — |
 | Guests | Never. Guests never sign in. | — |
 
 The code is asked **once per sign-in on a device**, not per visit. A Supabase session stays `aal2` for its life, so a
@@ -99,6 +111,21 @@ New `apps/web/lib/auth/assurance.ts`, the **only** place that reads the level:
   "Couldn't check your sign-in. Try again", never the admin page and never "no factor".
 - `requireStrongSession(next)` for pages (redirects to the code step, or to set-up when there is no factor) and
   `requireStrongSessionAction()` for actions (throws `NeedsSecondStep`, which the UI turns into the code sheet).
+
+**Because it belongs to the account, the role decides only when it is asked.** The consequences, spelled out:
+
+- **An admin who is also a host** gets the code step the moment they open `/admin`, not when they plan their own
+  wedding. Their host pages never ask for it. A session that is already `aal2` (or a Face ID sign-in) passes both.
+- **One session, one level.** A code entered for `/admin` also covers that person's supplier money settings on the
+  same device, and the reverse. Nothing is asked twice.
+- **Turning two-step off is blocked while the account holds an admin role** (admins are Required). The Remove
+  button is replaced by *"Admins keep two-step sign-in on"* (§ 3.6). If someone removes the factor anyway through
+  the API, the admin gate finds no factor and sends them to set-up at the next admin page, so the rule still holds.
+- **Turning it off needs a strong session while the account holds a shop-owner or Shop Manager role.**
+  `requireStrongSession` applies before the Remove step, and a Face ID sign-in counts (Q4). Supabase itself also
+  needs `aal2` to remove a verified factor, so a Face ID session is asked for one code at that step.
+- **Hosts, coordinators and photographers** can turn it off freely. Supabase still asks for the code first, as for
+  every account.
 
 ### 3.3 Where it is enforced
 
@@ -146,6 +173,8 @@ Everything runs on the browser Supabase client. **No new server action** (the 1,
 
 The row opens the factor list (name, added date) with **Remove** (asks for a code: Supabase needs `aal2`) and
 **New backup codes**. **Admins can't remove their last factor** (the row says *"Admins keep two-step sign-in on"*).
+The account's roles decide this, not the page it is opened from (§ 3.2): the same rule applies on a host's
+Profile if the account is also an admin. Shop owners and Shop Managers need a strong session to remove it.
 
 ---
 
@@ -312,6 +341,11 @@ code sheet. **That case is not drawn as its own frame;** it reuses P2 as drawn.
 | **Q6** | A lost phone: how does Setnayan check it's really them before a reset? | **A message from the account email, and for a supplier a name that matches the verification ID on file.** The admin writes what was checked in the reason. An admin's reset takes two admins. |
 | **Q7** | Ship Face ID sign-in while Supabase still calls passkeys "experimental"? | **Yes, behind a switch.** Password, Google and Apple always stay, so a Supabase change can't lock anyone out. |
 | **Q8** | The iPhone app: try Face ID in the app as it is today (no new build), and only if that fails add a fix to 1.2? | **Yes.** 1.1 (build 12) is untouched either way. |
+
+**Drawing approved.** Owner, 8 Dec 2026, verbatim: *"zpproved"*. Then: *"we should also allow users for this. anyway,
+users have the same email address as suppliers and admin"*. Recorded as the account rule in § 3.1: two-step sign-in
+and Face ID belong to the account, not the role. Hosts, coordinators and photographers are Optional and are offered
+it on the same Sign-in & security page; it is never required for them. Consequences are in § 3.2 and § 3.6.
 
 ---
 

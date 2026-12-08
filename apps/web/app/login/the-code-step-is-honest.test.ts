@@ -61,6 +61,9 @@ test('backup-code status: some · none · switched off · failed', async () => {
     remaining: 9,
   });
   assert.deepEqual(await recoveryCodesStatus('t', stubFetch(404, { error_code: 'mfa_factor_not_found' })), { kind: 'none' });
+  // A 404 is "none" only in the auth server's own words; a missing route (an older auth server) means not available.
+  assert.deepEqual(await recoveryCodesStatus('t', stubFetch(404, { message: 'Not Found' })), { kind: 'off' }, 'a missing route is not "none"');
+  assert.deepEqual(await recoveryCodesStatus('t', stubFetch(404, undefined)), { kind: 'off' }, 'an empty 404 is not "none"');
   assert.deepEqual(await recoveryCodesStatus('t', stubFetch(500, { error_code: 'unexpected_failure' })), { kind: 'failed' });
   assert.deepEqual(await recoveryCodesStatus('t', stubFetch(200, { total: 'ten' })), { kind: 'failed' }, 'a strange body is not a count');
   assert.deepEqual(await recoveryCodesStatus('t', throwing), { kind: 'failed' });

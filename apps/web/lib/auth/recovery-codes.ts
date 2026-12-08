@@ -3,7 +3,7 @@
  *
  * supabase-js has no wrapper for these yet, so this file calls the auth server's own endpoints (Auth v2.197+,
  * `internal/api/recovery_codes.go`), with the signed-in person's token:
- *   GET    /auth/v1/factors/recovery-codes             how many are left ({ total, remaining }); 404 = none
+ *   GET    /auth/v1/factors/recovery-codes             how many are left ({ total, remaining }); 404 `mfa_factor_not_found` = none
  *   POST   /auth/v1/factors/recovery-codes             make the first set (needs aal2 + one other verified factor)
  *   POST   /auth/v1/factors/recovery-codes/regenerate  a new set; the old codes stop working (needs aal2)
  *   POST   /auth/v1/factors/recovery-codes/verify      sign in with one ({ code }) → new tokens at aal2
@@ -67,10 +67,17 @@ function codesFrom(body: unknown): string[] | null {
   return codes as string[];
 }
 
+/** The auth server's own words for "this person has no backup codes" (`ErrorCodeMFAFactorNotFound`, recovery_codes.go). */
+export const NO_RECOVERY_CODES = 'mfa_factor_not_found';
+
+/**
+ * How many backup codes are left. A 404 means "none" ONLY with the auth server's own error code for it; a 404 without
+ * it is a route this auth server does not have (an older version): backup codes are not available, so `off`.
+ */
 export async function recoveryCodesStatus(token: string, f: Fetcher = fetch): Promise<RecoveryCodesStatus> {
   try {
     const res = await f(base(), { method: 'GET', headers: headers(token), cache: 'no-store' });
-    if (res.status === 404) return { kind: 'none' };
+    if (res.status === 404) return (await errorCode(res)) === NO_RECOVERY_CODES ? { kind: 'none' } : { kind: 'off' };
     if (!res.ok) return isSwitchedOff(await errorCode(res)) ? { kind: 'off' } : { kind: 'failed' };
     const body = (await res.json()) as { total?: unknown; remaining?: unknown };
     if (typeof body.total !== 'number' || typeof body.remaining !== 'number') return { kind: 'failed' };

@@ -2,6 +2,7 @@ import { customDomainShopPath, setnayanAddressFor } from '@/lib/custom-domain-sh
 import { NextResponse, after, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { updateSession } from '@/lib/supabase/middleware';
+import { codeStepAddress } from '@/lib/auth/two-step-gate';
 import {
   DEMO_MODE_COOKIE_NAME,
   DEMO_MODE_COOKIE_MAX_AGE_S,
@@ -681,7 +682,22 @@ async function middlewareCore(request: NextRequest) {
   const appDoor = appShellDoor(request.headers.get('user-agent'), request.cookies.get(DOOR_COOKIE)?.value);
   if (appDoor) request.headers.set(DOOR_HEADER, appDoor);
   else request.headers.delete(DOOR_HEADER);
-  const { response, user } = await updateSession(request);
+  const { response, user, twoStep } = await updateSession(request);
+
+  // 🚧 THE TWO-STEP GATE (lib/auth/two-step-gate.ts · review of #8896). A signed-in session that owes its code (the
+  // account has an authenticator, the token is aal1) opens nothing but the code step, `/auth/*` (sign-out included),
+  // help and files, whichever way it signed in. `updateSession` answered from the token it verified and fails closed;
+  // it never marks an open path owed. A fetch to `/api/*` gets a plain 401 instead of a page it cannot use.
+  if (twoStep.owed) {
+    const to = pathname.startsWith('/api/')
+      ? NextResponse.json({ error: 'two_step_required' }, { status: 401 })
+      : NextResponse.redirect(
+          new URL(codeStepAddress(requestPathOf(request.nextUrl), twoStep.unsure), request.url),
+          request.method === 'GET' || request.method === 'HEAD' ? 307 : 303,
+        );
+    for (const c of response.cookies.getAll()) to.cookies.set(c);
+    return to;
+  }
 
   // Demo-mode URL flag bootstrap (PR brief 2026-05-22 · CLAUDE.md row
   // 458 follow-on). `?demo=1` from any admin page sets the cookie and

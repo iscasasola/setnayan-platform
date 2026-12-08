@@ -1,0 +1,205 @@
+/**
+ * 🚧 THE TWO-STEP GATE: one check, in the middleware, in front of every page (review of #8896, controller 8 Dec 2026).
+ *
+ * A sign-in that has not entered its code is `aal1`. Before this gate nothing held it: a password sign-in could type
+ * `/dashboard` and skip `/login/code`, and Google, Apple, a magic link, the phone app's sign-in and the sign-up sign-in
+ * were never asked at all, while the profile told the person the code "covers your whole account". Now:
+ *
+ *   A SIGNED-IN SESSION THAT OWES THE CODE (the account has a verified authenticator, the token is `aal1` and not a
+ *   passkey sign-in) is sent to `/login/code?next=…`. Only the paths in `OPEN_TO_AN_OWED_SESSION` (the code step, the
+ *   `/auth/*` routes including sign-out, help, the health probe) and static files go through.
+ *
+ * HOW IT READS, CHEAPEST FIRST, ALL FROM VERIFIED SOURCES:
+ *   1. The token the middleware already verified (`getClaims()`: the signature is checked on this server). `aal2`, a
+ *      passkey sign-in, or a guest's anonymous session owe nothing. No network.
+ *   2. A SEAL this gate gave the browser in the last 10 minutes, saying "this account had no authenticator", bound with
+ *      an HMAC to the account, the session and its expiry. A browser cannot write one: it is signed with the server's
+ *      secret. No network.
+ *   3. Otherwise the auth server's own answer (`getUser()`): the account's factor list. A verified authenticator → owed.
+ *      None → not owed, and a new seal is set, so a person without two-step sign-in costs one auth call per 10 minutes,
+ *      not one per page (the middleware's rule since 29 Sep: no round trip in front of every page).
+ *
+ * 🔒 FAILS CLOSED. The factor list cannot be read → owed. The session check ran out of its time budget → the token
+ * cannot be verified, so only a seal for that same account and session lets it through; anything else → owed. The
+ * code step then says "Couldn't check your sign-in" and offers Try again; it never auto-forwards from that state, so
+ * a slow auth server makes a person press a button, never a redirect loop.
+ *
+ * Edge-safe: WebCrypto and plain functions only. The level itself (`aal` / `amr`) is read by `./assurance-token`.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { sameMac } from '@/lib/hub-view-key';
+import { routes } from '@/lib/routes';
+import { isLiveSessionCookie, isSessionCookieName } from '@/lib/appearance';
+import { hasVerifiedAuthenticator, tokenIsStrong, type VerifiedClaims } from './assurance-token';
+
+/** The paths a session that owes its code may still open. Each one is a path and everything below it. */
+export const OPEN_TO_AN_OWED_SESSION: readonly string[] = [
+  '/login/code', // the code step itself (its page and its server actions)
+  '/auth', // sign-out, the OAuth callback, email confirm, the phone app's doors: they finish a sign-in or end it
+  '/help', // "Lost your phone?" → Message us lands here
+  '/api/health', // the deploy probe (the matcher already skips `/health`)
+];
+
+/** Files, not pages: robots, sitemaps, the service worker and manifest, fonts and sounds. Never under `/api/`. */
+const STATIC_FILE = /\.(?:txt|xml|ico|webmanifest|js|mjs|css|map|json|woff2?|ttf|otf|mp3|mp4|webm|pdf|avif)$/i;
+
+/** May a session that owes its code open this path? */
+export function isOpenToAnOwedSession(pathname: string): boolean {
+  if (pathname.startsWith('/_next/')) return true;
+  if (!pathname.startsWith('/api/') && STATIC_FILE.test(pathname)) return true;
+  return OPEN_TO_AN_OWED_SESSION.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/** The seal cookie: "no authenticator on this account", for this session, for 10 minutes. */
+export const TWO_STEP_SEAL_COOKIE = 'sn-two-step';
+export const TWO_STEP_SEAL_TTL_S = 10 * 60;
+
+/** The secret the seal is signed with (shared with the guest pass; the payload is domain-separated below). */
+export function twoStepSealSecret(): string | undefined {
+  const s = process.env.GUEST_SESSION_SECRET;
+  return s && s.length >= 16 ? s : undefined;
+}
+
+async function macOf(secret: string, text: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
+  let bin = '';
+  for (const b of sig.slice(0, 16)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function sealText(sub: string, sessionId: string, exp: number): string {
+  return `two-step-v1|none|${sub.toLowerCase()}|${sessionId}|${exp}`;
+}
+
+/** Seal "no authenticator" for this account and session until `nowS + TTL`. Cookie value: `<exp>.<mac>`. */
+export async function makeSeal(secret: string, sub: string, sessionId: string, nowS: number): Promise<string> {
+  const exp = nowS + TWO_STEP_SEAL_TTL_S;
+  return `${exp}.${await macOf(secret, sealText(sub, sessionId, exp))}`;
+}
+
+/** Is this cookie a live seal for exactly this account and session? Anything malformed or late is no seal. */
+export async function sealHolds(
+  value: string | undefined,
+  secret: string | undefined,
+  sub: string,
+  sessionId: string,
+  nowS: number,
+): Promise<boolean> {
+  if (!value || !secret || !sub || !sessionId) return false;
+  const m = /^(\d{9,12})\.([A-Za-z0-9_-]{22})$/.exec(value);
+  if (!m) return false;
+  const exp = Number(m[1]);
+  if (!(exp > nowS) || exp > nowS + TWO_STEP_SEAL_TTL_S) return false;
+  return sameMac(m[2]!, await macOf(secret, sealText(sub, sessionId, exp)));
+}
+
+/** The auth server's factor list for the signed-in user, or null when it could not be read. */
+export type FactorsRead = { userId: string; factors: unknown } | null;
+
+/** Reads the factor list over the network (the auth server). Only reached when the token and the seal cannot answer. */
+export function factorsFrom(client: SupabaseClient): () => Promise<FactorsRead> {
+  return async () => {
+    try {
+      const { data, error } = await client.auth.getUser();
+      if (error || !data.user) return null;
+      // `factors` is left out of the row when the account has none: a read list, and it is empty.
+      return { userId: data.user.id, factors: data.user.factors ?? [] };
+    } catch {
+      return null;
+    }
+  };
+}
+
+/**
+ * `owed`: send to the code step. `unsure`: owed only because the check could not be done (fail closed); the code step
+ * then opens on "Couldn't check your sign-in" with Try again instead of forwarding on its own (no redirect loop).
+ * `seal`: a new seal cookie value to set, when the auth server just said "no authenticator".
+ */
+export type TwoStepVerdict = { owed: boolean; unsure: boolean; seal: string | null };
+
+const CLEAR: TwoStepVerdict = { owed: false, unsure: false, seal: null };
+const OWED: TwoStepVerdict = { owed: true, unsure: false, seal: null };
+const UNSURE: TwoStepVerdict = { owed: true, unsure: true, seal: null };
+
+/**
+ * The verdict for a session whose token the middleware VERIFIED. `claims` must come from `getClaims()`.
+ * No `sub` → nobody signed in → nothing owed.
+ */
+export async function twoStepVerdict(input: {
+  claims: VerifiedClaims | null | undefined;
+  sealCookie: string | undefined;
+  secret: string | undefined;
+  nowS: number;
+  readFactors: () => Promise<FactorsRead>;
+}): Promise<TwoStepVerdict> {
+  const { claims, sealCookie, secret, nowS, readFactors } = input;
+  const sub = typeof claims?.sub === 'string' ? claims.sub : '';
+  if (!claims || !sub) return CLEAR;
+  if (claims.is_anonymous === true) return CLEAR;
+  if (tokenIsStrong(claims)) return CLEAR;
+  const sessionId = typeof claims.session_id === 'string' ? claims.session_id : '';
+  if (await sealHolds(sealCookie, secret, sub, sessionId, nowS)) return CLEAR;
+
+  const read = await readFactors();
+  if (!read || read.userId !== sub) return UNSURE; // could not read, or not this token's owner: fail closed
+  if (hasVerifiedAuthenticator(read.factors)) return OWED;
+  return { ...CLEAR, seal: secret && sessionId ? await makeSeal(secret, sub, sessionId, nowS) : null };
+}
+
+/** Base64url (or plain base64) → text. Throws on garbage; callers catch. */
+function fromBase64Url(s: string): string {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+/**
+ * The account and session a session cookie NAMES, read without verifying it: only to look up a seal when the
+ * session check ran out of time. A forged cookie can name anyone, but it can only match a seal this server signed
+ * for that same account and session, and every page still verifies the token itself before showing anything.
+ */
+export function sessionNamedByCookies(cookies: ReadonlyArray<{ name: string; value?: string | null }>): {
+  sub: string;
+  sessionId: string;
+} | null {
+  try {
+    const parts = cookies
+      .filter((c) => isSessionCookieName(c.name) && (c.value ?? '') !== '')
+      .map((c) => ({ i: Number(/\.(\d+)$/.exec(c.name)?.[1] ?? -1), v: c.value ?? '' }))
+      .sort((a, b) => a.i - b.i);
+    if (parts.length === 0) return null;
+    let raw = parts.map((p) => p.v).join('');
+    if (raw.startsWith('base64-')) raw = fromBase64Url(raw.slice('base64-'.length));
+    const stored = JSON.parse(raw) as unknown;
+    const token = Array.isArray(stored) ? stored[0] : (stored as { access_token?: unknown } | null)?.access_token;
+    if (typeof token !== 'string') return null;
+    const payload = JSON.parse(fromBase64Url(token.split('.')[1] ?? '')) as { sub?: unknown; session_id?: unknown };
+    if (typeof payload.sub !== 'string' || typeof payload.session_id !== 'string') return null;
+    return { sub: payload.sub, sessionId: payload.session_id };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The verdict when the session check ran out of its time budget, so no token was verified. A request carrying a live
+ * session cookie owes the code unless it also carries a seal for the same account and session (fail closed).
+ */
+export async function verdictWhenUnchecked(input: {
+  cookies: ReadonlyArray<{ name: string; value?: string | null }>;
+  sealCookie: string | undefined;
+  secret: string | undefined;
+  nowS: number;
+}): Promise<TwoStepVerdict> {
+  if (!input.cookies.some(isLiveSessionCookie)) return CLEAR;
+  const named = sessionNamedByCookies(input.cookies);
+  if (!named) return UNSURE;
+  return (await sealHolds(input.sealCookie, input.secret, named.sub, named.sessionId, input.nowS)) ? CLEAR : UNSURE;
+}
+
+/** Where an owed request goes: the code step, keeping where it was going. `check=1` marks a check that could not run. */
+export function codeStepAddress(next: string, unsure: boolean): string {
+  return routes.loginCode(next || '/', false, unsure);
+}

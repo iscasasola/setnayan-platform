@@ -1,9 +1,12 @@
 /**
  * the-level-has-one-reader.test.ts — "how strong is this sign-in" has ONE reader (plan #8879 § 3.2, § 8).
  *
- * Only `lib/auth/assurance.ts` may ask Supabase for the level (`getAuthenticatorAssuranceLevel`) or read the token's
+ * Only `lib/auth/assurance.ts` (the reader pages and actions ask) and `lib/auth/assurance-token.ts` (its pure,
+ * edge-safe token half, shared with the middleware's two-step gate) may ask Supabase for the level or read the token's
  * `aal` / `amr`. A second reader would be a second answer to "may this person open /admin" — and the day the two
  * disagree, one of them lets a stolen password through. Every page and action asks `readAssurance()` instead.
+ *
+ * Both read VERIFIED sources only (review of #8896): `getClaims()` and `getUser()`, never `getSession()`.
  *
  * Also proves the reader FAILS CLOSED (Hard rule 4): a failed or strange answer is never a pass and never "no
  * authenticator". Behaviour is executed on the pure half (`assuranceFromLevels`), not just read from source.
@@ -14,9 +17,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import { ASSURANCE_UNREAD, assuranceFromLevels, isStrongSession, owesCode } from './assurance';
+import { hasVerifiedAuthenticator, levelsFromToken, refusedUntilTheCode, tokenIsStrong } from './assurance-token';
 
 const WEB = join(__dirname, '..', '..');
 const READER = 'lib/auth/assurance.ts';
+const TOKEN_HALF = 'lib/auth/assurance-token.ts';
 /** Asking Supabase for the level, or reading the token's claims for it. */
 const READS_THE_LEVEL =
   /getAuthenticatorAssuranceLevel|currentAuthenticationMethods|\.aal\b|\[\s*['"`]aal['"`]\s*\]|['"`]aal['"`]|\.amr\b|\[\s*['"`]amr['"`]\s*\]|['"`]amr['"`]/;
@@ -38,7 +43,7 @@ test('only lib/auth/assurance.ts reads the sign-in level (aal / amr)', () => {
     for (const f of sourceFiles(join(WEB, root))) {
       scanned++;
       const rel = relative(WEB, f).split('\\').join('/');
-      if (rel === READER) continue;
+      if (rel === READER || rel === TOKEN_HALF) continue;
       if (READS_THE_LEVEL.test(stripComments(readFileSync(f, 'utf8')))) offenders.push(rel);
     }
   }
@@ -46,10 +51,34 @@ test('only lib/auth/assurance.ts reads the sign-in level (aal / amr)', () => {
   assert.deepEqual(offenders, [], `a second reader of the sign-in level — import readAssurance from ${READER} instead`);
 });
 
-test('the reader itself still reads it (a guard on an empty file proves nothing)', () => {
+test('the reader itself still reads it, from verified sources only (a guard on an empty file proves nothing)', () => {
   const src = stripComments(readFileSync(join(WEB, READER), 'utf8'));
-  assert.match(src, /getAuthenticatorAssuranceLevel\(/);
+  assert.match(src, /supabase\.auth\.getClaims\(\)/, 'the level comes from the verified token');
+  assert.match(src, /supabase\.auth\.getUser\(\)/, 'the factors come from the auth server');
+  assert.doesNotMatch(src, /getSession\(/, 'getSession() is the cookie as sent: never a source for the level');
   assert.match(src, /export const readAssurance = cache\(/, 'readAssurance is read once per request');
+  const token = stripComments(readFileSync(join(WEB, TOKEN_HALF), 'utf8'));
+  assert.match(token, /claims\.aal/);
+  assert.match(token, /claims\.amr/);
+  assert.doesNotMatch(token, /^import (?!type)/m, 'the token half stays pure (the middleware loads it)');
+});
+
+test('the token half: strong, "has an authenticator", and the code-first refusal', () => {
+  assert.equal(tokenIsStrong({ aal: 'aal2' }), true);
+  assert.equal(tokenIsStrong({ aal: 'aal1', amr: [{ method: 'passkey' }] }), true);
+  assert.equal(tokenIsStrong({ aal: 'aal1', amr: [{ method: 'password' }] }), false);
+  assert.equal(tokenIsStrong({}), false);
+  assert.equal(hasVerifiedAuthenticator([{ factor_type: 'totp', status: 'verified' }]), true);
+  assert.equal(hasVerifiedAuthenticator([{ factor_type: 'totp', status: 'unverified' }]), false);
+  assert.equal(hasVerifiedAuthenticator(undefined), false);
+  // A verified token + the auth server's list → the same answer as Supabase's own level reader.
+  const owes = assuranceFromLevels(levelsFromToken({ aal: 'aal1', amr: [] }, [{ factor_type: 'totp', status: 'verified' }]), null);
+  assert.equal(owesCode(owes), true);
+  const none = assuranceFromLevels(levelsFromToken({ aal: 'aal1', amr: [] }, []), null);
+  assert.equal(owesCode(none), false);
+  assert.equal(refusedUntilTheCode({ code: 'insufficient_aal' }), true);
+  assert.equal(refusedUntilTheCode({ code: 'weak_password' }), false);
+  assert.equal(refusedUntilTheCode(null), false);
 });
 
 test('the pattern catches the shapes a second reader would take', () => {

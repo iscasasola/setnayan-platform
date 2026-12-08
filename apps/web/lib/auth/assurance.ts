@@ -4,6 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/safe-next';
 import { routes } from '@/lib/routes';
+import { levelOfToken, levelsFromToken, signedInWithPasskey, type AssuranceLevel, type LevelsData } from './assurance-token';
+
+export type { AssuranceLevel } from './assurance-token';
 
 /**
  * 🔐 THE ONE READER OF "HOW STRONG IS THIS SIGN-IN" (two-step sign-in, plan #8879 § 3.2).
@@ -22,11 +25,16 @@ import { routes } from '@/lib/routes';
  * so its pure half (`assuranceFromLevels`, `isStrongSession`, `owesCode`) runs in the unit tests, which cannot load that
  * package; a client file importing it still fails the build on `next/headers`.
  *
- * PR 1 ENFORCES NOTHING. `requireStrongSession*` exist for PR 2 (admins) and PR 3 (supplier money settings); nothing
- * calls them yet, so nobody is asked for a code unless they turned two-step sign-in on themselves.
+ * 🔒 VERIFIED SOURCES ONLY (review of #8896). The level and methods come from `getClaims()` (the token's signature is
+ * checked on this server) and the factor list from `getUser()` (the auth server's own answer). Never `getSession()`:
+ * that is the cookie as the browser sent it. The token half is shared with the middleware's gate through
+ * `./assurance-token`, so the page and the gate give one answer.
+ *
+ * WHO IS ASKED. Only people who turned two-step sign-in on. Once they have, every sign-in that has not entered the code
+ * is held at `/login/code` by the middleware (`lib/auth/two-step-gate.ts`), whatever way it signed in (password,
+ * Google, Apple, a link, the phone app). `requireStrongSession*` exist for PR 2 (admins) and PR 3 (supplier money
+ * settings), where the code becomes required for people who have not turned it on.
  */
-
-export type AssuranceLevel = 'aal1' | 'aal2';
 
 export type Assurance = {
   /** False when nobody is signed in (no session to judge). */
@@ -45,13 +53,6 @@ export type Assurance = {
 export const ASSURANCE_UNREAD: Assurance = { signedIn: true, level: 'aal1', next: 'aal2', viaPasskey: false, factors: 'failed' };
 const SIGNED_OUT: Assurance = { signedIn: false, level: 'aal1', next: 'aal1', viaPasskey: false, factors: 'read' };
 
-type LevelsData = {
-  currentLevel: string | null;
-  nextLevel: string | null;
-  /** Supabase types it as `AMREntry[]` or `string[]` (older tokens): both are read. */
-  currentAuthenticationMethods?: ReadonlyArray<unknown> | null;
-};
-
 /** Pure: Supabase's answer → our shape. Anything unexpected is a failed read, never a pass. */
 export function assuranceFromLevels(data: LevelsData | null, error: unknown): Assurance {
   if (error || !data) return ASSURANCE_UNREAD;
@@ -65,7 +66,7 @@ export function assuranceFromLevels(data: LevelsData | null, error: unknown): As
     signedIn: true,
     level: currentLevel,
     next: nextLevel,
-    viaPasskey: methods.some((m) => m === 'passkey' || (typeof m === 'object' && m !== null && (m as { method?: unknown }).method === 'passkey')),
+    viaPasskey: signedInWithPasskey(methods),
     factors: 'read',
   };
 }
@@ -73,17 +74,22 @@ export function assuranceFromLevels(data: LevelsData | null, error: unknown): As
 /**
  * Read the level for a given client, uncached. The login action uses it right after the password was accepted (the
  * session it just made is on that client, not yet in the request's cookies); everything else uses `readAssurance()`.
- * The token is checked by Supabase (`getAuthenticatorAssuranceLevel(jwt)` asks the auth server for the user), so a
- * forged cookie cannot claim `aal2`.
+ *
+ * Both halves are verified: the level from `getClaims()` (signature checked here, so a forged cookie cannot claim
+ * `aal2`) and the factors from `getUser()` (the auth server). Either failing is a failed read, never a pass. A user
+ * row that is not the token's owner is a failed read too.
  */
 export async function assuranceOf(supabase: SupabaseClient): Promise<Assurance> {
   try {
-    const { data: s, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) return ASSURANCE_UNREAD;
-    const token = s.session?.access_token;
-    if (!token) return SIGNED_OUT;
-    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel(token);
-    return assuranceFromLevels(data, error);
+    const { data: verified, error: claimsError } = await supabase.auth.getClaims();
+    if (claimsError) return ASSURANCE_UNREAD;
+    const claims = verified?.claims;
+    if (!claims) return SIGNED_OUT;
+    if (typeof claims.sub !== 'string' || levelOfToken(claims) === null) return ASSURANCE_UNREAD;
+    const { data: who, error: userError } = await supabase.auth.getUser();
+    if (userError || !who.user || who.user.id !== claims.sub) return ASSURANCE_UNREAD;
+    // `factors` is left out of the user row when the account has none: that is a read list, and it is empty.
+    return assuranceFromLevels(levelsFromToken(claims, who.user.factors ?? []), null);
   } catch {
     return ASSURANCE_UNREAD;
   }

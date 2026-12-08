@@ -20,7 +20,7 @@ export type TwoStepAccount = {
 export type RemoveRule = { allowed: true } | { allowed: false; words: string };
 
 export function whoMayRemoveTwoStep(account: TwoStepAccount): RemoveRule {
-  // PR 1 enforces nothing; the account is read so PR 2 / PR 3 change this body only.
+  // PR 1 lets everyone remove it (removing needs the code: the gate holds an aal1 session); PR 2 / PR 3 change this body only.
   void account;
   return { allowed: true };
 }

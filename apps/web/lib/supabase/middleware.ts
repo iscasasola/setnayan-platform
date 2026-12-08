@@ -2,6 +2,16 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { applyPersistentCookieDefaults, readClientType } from './cookies';
 import { SESSION_CHECK_BUDGET_MS, withBudget } from './session-budget';
+import {
+  TWO_STEP_SEAL_COOKIE,
+  TWO_STEP_SEAL_TTL_S,
+  factorsFrom,
+  isOpenToAnOwedSession,
+  twoStepSealSecret,
+  twoStepVerdict,
+  verdictWhenUnchecked,
+  type TwoStepVerdict,
+} from '@/lib/auth/two-step-gate';
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
@@ -17,6 +27,11 @@ export type SessionUser = { id: string };
 export type UpdateSessionResult = {
   response: NextResponse;
   user: SessionUser | null;
+  /**
+   * 🚧 The two-step gate's answer for THIS path (lib/auth/two-step-gate.ts): `owed` → the caller sends the request to
+   * the code step. Always `owed: false` on a path open to an owed session (the code step, `/auth/*`, help, files).
+   */
+  twoStep: Pick<TwoStepVerdict, 'owed' | 'unsure'>;
 };
 
 // Proactively refresh the session when the access token is within this many
@@ -38,6 +53,11 @@ export async function updateSession(
   const clientHint = readClientType(
     request.cookies.get('setnayan-client-type')?.value,
   );
+  // 🚧 Two-step gate inputs. Paths a session owing its code may open are never checked (no cost on them).
+  const gated = !isOpenToAnOwedSession(request.nextUrl.pathname);
+  const sealSecret = twoStepSealSecret();
+  const sealCookie = request.cookies.get(TWO_STEP_SEAL_COOKIE)?.value;
+  const nowS = Math.floor(Date.now() / 1000);
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -82,7 +102,8 @@ export async function updateSession(
   // ⚖ THE TRADE, STATED: the auth server knows about a sign-out-everywhere, a
   // ban or a deleted account the instant it happens; a still-valid token does
   // not, until it expires (up to an hour). That trade reaches ONLY those two
-  // uses. Every protected surface still does its own server-side
+  // uses and the two-step gate (which asks the auth server itself when the
+  // token and its seal cannot answer). Every protected surface still does its own server-side
   // `auth.getUser()` / `getCurrentUser()` and redirects (see session-budget.ts),
   // so no door that is shut there is opened here.
   //
@@ -96,7 +117,12 @@ export async function updateSession(
   // 504s across the entire site — public pages included, for visitors with no
   // session at all. See ./session-budget.ts for the incident and for why the
   // safe direction is "nobody is signed in".
-  const outcome = await withBudget(async (): Promise<SessionUser | null> => {
+  //
+  // 🚧 THE TWO-STEP GATE rides the same deadline: it reads the claims verified
+  // here, then a seal cookie, and only then (once per 10 minutes for a person
+  // without two-step sign-in) the auth server's factor list. See
+  // lib/auth/two-step-gate.ts.
+  const outcome = await withBudget(async (): Promise<{ user: SessionUser | null; twoStep: TwoStepVerdict }> => {
     const { data } = await supabase.auth.getClaims();
     // `sub` is the user id. No claims (no session, an expired session that
     // could not refresh, a bad signature) is exactly the old "no user".
@@ -118,7 +144,17 @@ export async function updateSession(
         }
       }
     }
-    return authedUser;
+    const twoStep: TwoStepVerdict =
+      authedUser && gated
+        ? await twoStepVerdict({
+            claims: data?.claims,
+            sealCookie,
+            secret: sealSecret,
+            nowS,
+            readFactors: factorsFrom(supabase),
+          })
+        : { owed: false, unsure: false, seal: null };
+    return { user: authedUser, twoStep };
   }, SESSION_CHECK_BUDGET_MS);
 
   if (!outcome.ok) {
@@ -131,8 +167,23 @@ export async function updateSession(
       `[session] sign-in check gave up after ${SESSION_CHECK_BUDGET_MS}ms (${outcome.reason}) — ` +
         'serving this request signed-out',
     );
-    return { response, user: null };
+    // 🔒 The gate fails closed: no verified token, so only a seal for this same account and session lets a signed-in
+    // request through to a gated path (lib/auth/two-step-gate.ts › verdictWhenUnchecked).
+    const twoStep = gated
+      ? await verdictWhenUnchecked({ cookies: request.cookies.getAll(), sealCookie, secret: sealSecret, nowS })
+      : { owed: false, unsure: false };
+    return { response, user: null, twoStep: { owed: twoStep.owed, unsure: twoStep.unsure } };
   }
 
-  return { response, user: outcome.value };
+  const { user, twoStep } = outcome.value;
+  if (twoStep.seal) {
+    response.cookies.set(TWO_STEP_SEAL_COOKIE, twoStep.seal, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: TWO_STEP_SEAL_TTL_S,
+    });
+  }
+  return { response, user, twoStep: { owed: twoStep.owed, unsure: twoStep.unsure } };
 }

@@ -487,8 +487,12 @@ export const routes = {
    * authenticator, the six digits are asked here. `next` keeps where the sign-in was going; `setup` says the account
    * has no authenticator yet and a page asked for a strong session (`requireStrongSession`).
    */
-  loginCode: (next = '/', setup = false) => {
-    const q = [setup ? 'setup=1' : '', next !== '/' ? `next=${encodeURIComponent(next)}` : ''].filter(Boolean).join('&');
+  /** The sign-in code step. `setup`: the account has no authenticator yet. `check`: the two-step gate could not check
+   *  this sign-in (lib/auth/two-step-gate.ts), so the step opens on "Couldn't check" + Try again, never forwarding. */
+  loginCode: (next = '/', setup = false, check = false) => {
+    const q = [setup ? 'setup=1' : '', check ? 'check=1' : '', next !== '/' ? `next=${encodeURIComponent(next)}` : '']
+      .filter(Boolean)
+      .join('&');
     return q ? `/login/code?${q}` : `/login/code`;
   },
   onboarding: {

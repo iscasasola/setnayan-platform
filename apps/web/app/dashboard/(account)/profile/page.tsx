@@ -261,12 +261,16 @@ export default async function ProfilePage({ searchParams }: Props) {
     profile?.account_type === 'admin';
 
   /* 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.4): the account's verified authenticators come with the signed-in user
-     (`getCurrentUser` → Supabase `getUser`, already read above); the level comes from the one reader. */
+     (`getCurrentUser` → Supabase `getUser`, already read above); the level comes from the one reader. When the level
+     could not be read, the row says "Couldn't read" (`factors={null}`) rather than draw on or off beside a level it
+     does not know. */
   const twoStepFactors: TwoStepFactorRow[] = (user.factors ?? [])
     .filter((f) => f.factor_type === 'totp' && f.status === 'verified')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((f) => ({ id: f.id, added: dayMonth(manilaDayOf(f.created_at)) ?? '' }));
-  const twoStepStrong = isAnon ? false : isStrongSession(await readAssurance());
+  const twoStepAssurance = isAnon ? null : await readAssurance();
+  const twoStepStrong = twoStepAssurance ? isStrongSession(twoStepAssurance) : false;
+  const twoStepRead = twoStepAssurance?.factors !== 'failed';
 
   // Social Sharing & Featuring Program (migration 20261203000000) — the
   // user's LIVE share consents across their events, for the "Featured on
@@ -1223,7 +1227,7 @@ export default async function ProfilePage({ searchParams }: Props) {
             {/* 🔐 Two-step sign-in (P1 / P1b): the same row on every account's page; it belongs to the account. */}
             <TwoStepRow
               email={user.email ?? null}
-              factors={twoStepFactors}
+              factors={twoStepRead ? twoStepFactors : null}
               since={twoStepFactors[0]?.added || null}
               strong={twoStepStrong}
               removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false })}

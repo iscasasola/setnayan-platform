@@ -84,7 +84,8 @@ export function OpenShopGhost({ step, guest, claim }: { step: OpenShopStep; gues
 
         {/* "Your shop at a glance" (≥768) — its words are fixed; what the person types is not here yet. */}
         <aside className="hidden md:block" aria-hidden>
-          <div className="grid gap-3 rounded-2xl border p-[18px]" style={{ borderColor: 'var(--m-line)', background: 'var(--m-paper)' }}>
+          {/* The one frame (lint:no-card): the wizard's own glance box is a legacy hand-made frame, not copied here. */}
+          <div className="sn-frame grid gap-3">
             <Ghost known="Your shop at a glance" textClassName="font-mono text-sn-xs uppercase tracking-[0.16em] text-[color:var(--m-slate-3)]" />
             <Sk className="h-6 w-40 rounded" />
             <div className="flex justify-between gap-2.5 border-t pt-2 text-sn-md" style={{ borderColor: 'var(--m-line)' }}>

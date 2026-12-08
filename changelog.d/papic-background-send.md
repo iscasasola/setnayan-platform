@@ -28,6 +28,10 @@ this, a Papic shot still on its way up stopped when the person left the app and 
   - Without the token the page sends every byte itself, exactly as before.
 - **Tests:** `lib/papic-upload/papic-sends-in-the-background.test.ts` (new) holds three rules: no hand-off without the token, one job per phase, and no base64 of a whole clip. The two user-agent tests from PR 1 are extended, and the Android app never claims `SetnayanBackgroundSend`.
   PR 2's `a-shot-records-when-it-lands.test.ts` held "no build announces it" and "the web never stages" until this PR; those two now say: only the iOS build announces it, only the replayer stages, and only `native-send.ts` names the landed path (for the app, never a page fetch).
+- **Review 1 fixes:**
+  - The user-agent reader moved to `lib/papic-upload/background-send-ua.ts` (no `node:` import), so the uploader no longer pulls `node:crypto` into every browser's bundle. New guard `lib/no-client-module-reaches-node.test.ts`: no module a `'use client'` file reaches imports `node:*`.
+  - An original iOS still has (waiting for Wi-Fi, or on its way) is its own state: not a network failure, not an attempt, and it frees its slot after 2 s, so a new shot's web copy never waits on it. The plugin ends every held `wait` itself.
+  - iOS gives a task up when its 12-hour PUT URL dies, ends a job it never hears about by age (so `begin` never answers `already_sending` for ever), logs a ledger it cannot write, stores the background-events handler first (Apple's order), and ends the landed ping's background task inside the expiration handler.
 - **Limits, said plainly:**
   - iOS decides when background uploads run.
   - A person who swipes the app away cancels them; those shots send on the next open.

@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import UIKit
 import Capacitor
 
@@ -21,17 +22,23 @@ import Capacitor
  *             server records the shot (apps/web/app/api/papic/landed/route.ts).
  *   Results · every finished phase is kept in a small ledger file until the page reads it on its next open
  *             (`results`, then `forget`) — the page then marks those pieces sent instead of sending them again.
- *   Wi-Fi   · the `full` phase (the original) keeps the web's rule (`fullAllowed`): it runs on a second session with
- *             `allowsCellularAccess = false`.
+ *   Wi-Fi   · the `full` phase (the original) is Wi-Fi only (PLAN § 2.3): it runs on a second session with
+ *             `allowsCellularAccess = false`, and `wait` says `waiting_wifi` while the phone is not on Wi-Fi.
+ *   Ends    · a PUT URL lives `putUrlLife` (the web's APP_BACKGROUND_PUT_TTL_SECONDS), so both sessions give a task up
+ *             then (`timeoutIntervalForResource`): an upload started later could only be refused. A job iOS never
+ *             reports on is ended by age (`staleAfter`), so `begin` never answers "already_sending" for ever.
  *
  * The web calls (apps/web/lib/papic-upload/native-send.ts):
  *
  *   begin({ key, clientCaptureId, phase, landUrl, landToken, wifiOnly, uploads: [{ tier, url, contentType, size }] })
- *       → {}           opens a phase job (a stale job with the same key is replaced).
+ *       → {}           opens a phase job (a stale job with the same key is replaced); rejects "already_sending"
+ *                      while iOS still sends that phase (the page then asks `wait` instead).
  *   append({ key, tier, offset, data })      → { written }   one base64 chunk, written at `offset`.
  *   start({ key })                           → { state: "sending" }   every file must be its full size.
- *   wait({ key })     → { state: "none" } · { state: "sent", landed } · { state: "failed", status?, tier? }
- *                       held (not answered) while the phase is still sending.
+ *   wait({ key, holdMs }) → { state: "none" } · { state: "sent", landed } · { state: "failed", status?, tier? }
+ *                       · { state: "waiting_wifi" } at once for an original while the phone is not on Wi-Fi
+ *                       · { state: "sending" } when `holdMs` ends first. Held at most `holdMs`, then answered by
+ *                         the plugin itself, so no waiter is ever left behind.
  *   results()         → { jobs: [{ key, clientCaptureId, phase, state, landed?, status?, tier? }] } finished phases.
  *   forget({ keys })  → {}   the page has applied those results.
  *   holdOpen({ busy }) → {}  Level 1: the page has sends in progress (true) or none (false).
@@ -167,7 +174,9 @@ public class SetnayanBackgroundSendPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func wait(_ call: CAPPluginCall) {
         guard let key = call.getString("key") else { return call.reject("bad_request") }
-        sender.wait(key: key) { answer in call.resolve(answer) }
+        // The page always sends a hold; a missing one is answered at once rather than held for ever.
+        let holdMs = max(0, min(call.getDouble("holdMs") ?? 0, PapicBackgroundSender.maxHoldMs))
+        sender.wait(key: key, holdMs: holdMs) { answer in call.resolve(answer) }
     }
 
     @objc func results(_ call: CAPPluginCall) {
@@ -203,6 +212,14 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     static let keepFinishedFor: TimeInterval = 7 * 24 * 60 * 60
     /// A phase whose bytes never finished crossing the bridge (the page died mid-copy) is cleared after a day.
     static let keepUnstartedFor: TimeInterval = 24 * 60 * 60
+    /// How long a PUT URL from `stage` lives: the web's APP_BACKGROUND_PUT_TTL_SECONDS (lib/papic-upload/background-send.ts).
+    static let putUrlLife: TimeInterval = 12 * 60 * 60
+    /// A job still "sending" or "landing" this long after it began is ended here: no URL of it can still land, and
+    /// iOS has said nothing (a task lost with the app). An unfinished PUT ends `failed` (the page stages it again);
+    /// every PUT in but the ping unheard ends `sent` (the server's sweep records it; the page's own record is idempotent).
+    static let staleAfter: TimeInterval = putUrlLife + 60 * 60
+    /// The longest a `wait` may be held, whatever the page asks.
+    static let maxHoldMs: Double = 10 * 60 * 1000
 
     struct Upload: Codable {
         let tier: String
@@ -242,10 +259,26 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     }()
     private var jobs: [String: Job] = [:]
     private var loaded = false
-    private var waiters: [String: [(JSObject) -> Void]] = [:]
+    /// Held `wait` answers, each with its own id so the hold's end removes exactly that one.
+    private var waiters: [String: [(id: Int, answer: (JSObject) -> Void)]] = [:]
+    private var nextWaiterId = 0
+    /// Is the phone on Wi-Fi (or wired)? Written by `pathMonitor` on `queue`.
+    private var onWifi = false
+    private lazy var pathMonitor: NWPathMonitor = {
+        let m = NWPathMonitor()
+        m.pathUpdateHandler = { [weak self] path in
+            self?.onWifi = path.status == .satisfied && (path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet))
+        }
+        return m
+    }()
+    private var monitoring = false
+    /// iOS's completion handlers for background-session events, stored the moment AppDelegate is given one.
+    private let handlerLock = NSLock()
+    /// Sessions whose events all arrived before AppDelegate handed over their completion handler.
+    private var finishedBeforeHandler: Set<String> = []
     private var landedBodies: [String: Data] = [:]
     private var sessions: [String: URLSession] = [:]
-    private var eventHandlers: [String: () -> Void] = [:]
+    private var eventHandlers: [String: () -> Void] = [:]  // guarded by handlerLock
 
     static func isSafeKey(_ s: String) -> Bool {
         !s.isEmpty && s.count <= 128 && s.unicodeScalars.allSatisfy {
@@ -297,9 +330,16 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         }
     }
 
+    /// A ledger that cannot be written is said in the log (never the tokens): the jobs live on in memory for this
+    /// launch, and a phase the ledger lost is staged again by the page, never recorded twice.
     private func save() {
-        guard let data = try? JSONEncoder().encode(Array(jobs.values)) else { return }
-        try? data.write(to: ledgerURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        do {
+            let data = try JSONEncoder().encode(Array(jobs.values))
+            try data.write(to: ledgerURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            NSLog("SetnayanBackgroundSend: the ledger could not be written (%@); %d job(s) kept in memory",
+                  (error as NSError).localizedDescription, jobs.count)
+        }
     }
 
     private func prune() {
@@ -310,9 +350,28 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
                 drop(key)
             } else if job.state == "writing", now - job.createdAt > Self.keepUnstartedFor {
                 drop(key)
+            } else if job.state == "sending" || job.state == "landing", now - job.createdAt > Self.staleAfter {
+                endStale(key)
             }
         }
         save()
+    }
+
+    /// A job iOS never reported on (see `staleAfter`). Every PUT in → `sent` (landed unheard); else → `failed`.
+    private func endStale(_ key: String) {
+        guard var job = jobs[key] else { return }
+        NSLog("SetnayanBackgroundSend: ended a %@ job iOS never reported on", job.state)
+        if job.state == "landing" || job.uploads.allSatisfy({ $0.ok }) {
+            job.state = "sent"
+            job.landed = "unreachable"
+        } else {
+            let open = job.uploads.first { !$0.ok }
+            job.state = "failed"
+            job.failStatus = open?.status
+            job.failTier = open?.tier
+        }
+        jobs[key] = job
+        finish(key)
     }
 
     private func drop(_ key: String) {
@@ -326,22 +385,49 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     func reconnect() {
         queue.async { [self] in
             loadIfNeeded()
+            startPathMonitor()
             _ = session(Self.sessionId)
             _ = session(Self.wifiSessionId)
         }
     }
 
+    private func startPathMonitor() {
+        guard !monitoring else { return }
+        monitoring = true
+        // The first path arrives on `queue` right after `start`; launch (`reconnect`) starts it before any page asks.
+        pathMonitor.start(queue: queue)
+    }
+
     /// AppDelegate: iOS woke the app for a session's events; `completion` runs once they are all delivered.
+    ///
+    /// Apple's order: the handler is stored FIRST, synchronously, before anything touches the session. `reconnect()`
+    /// at launch may already have re-created it and its events may all have arrived; `finishedBeforeHandler` catches
+    /// that, so the handler is always called exactly once.
     func handleEvents(identifier: String, completion: @escaping () -> Void) {
+        guard identifier == Self.sessionId || identifier == Self.wifiSessionId else {
+            DispatchQueue.main.async(execute: completion)
+            return
+        }
+        handlerLock.lock()
+        eventHandlers[identifier] = completion
+        handlerLock.unlock()
         queue.async { [self] in
-            guard identifier == Self.sessionId || identifier == Self.wifiSessionId else {
-                DispatchQueue.main.async(execute: completion)
-                return
-            }
+            if finishedBeforeHandler.remove(identifier) != nil { callEventHandler(identifier) }
             loadIfNeeded()
-            eventHandlers[identifier] = completion
             _ = session(identifier)
         }
+    }
+
+    /// Runs on `queue`: the session's events are all delivered; tell iOS (on the main thread), once.
+    private func callEventHandler(_ identifier: String) {
+        handlerLock.lock()
+        let handler = eventHandlers.removeValue(forKey: identifier)
+        handlerLock.unlock()
+        guard let handler else {
+            finishedBeforeHandler.insert(identifier)
+            return
+        }
+        DispatchQueue.main.async(execute: handler)
     }
 
     private func session(_ identifier: String) -> URLSession {
@@ -352,6 +438,8 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         config.allowsCellularAccess = identifier != Self.wifiSessionId
         config.httpCookieAcceptPolicy = .never
         config.httpShouldSetCookies = false
+        // A task iOS has not finished when the URL dies could only be refused: give it up then (the page re-stages).
+        config.timeoutIntervalForResource = Self.putUrlLife
         let s = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
         sessions[identifier] = s
         return s
@@ -367,6 +455,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
                wifiOnly: Bool, uploads: [Upload], done: @escaping (String?) -> Void) {
         queue.async { [self] in
             loadIfNeeded()
+            prune()
             if let existing = jobs[key], existing.state == "sending" || existing.state == "landing" {
                 return done("already_sending")
             }
@@ -439,13 +528,34 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         }
     }
 
-    func wait(key: String, answer: @escaping (JSObject) -> Void) {
+    func wait(key: String, holdMs: Double, answer: @escaping (JSObject) -> Void) {
         queue.async { [self] in
             loadIfNeeded()
+            startPathMonitor()
+            prune()
             guard let job = jobs[key], job.state != "writing" else { return answer(["state": "none"]) }
             if job.state == "sent" || job.state == "failed" { return answer(Self.outcome(job)) }
-            waiters[key, default: []].append(answer)
+            if let now = pendingWord(job), now == "waiting_wifi" || holdMs <= 0 { return answer(["state": now]) }
+            let id = nextWaiterId
+            nextWaiterId += 1
+            waiters[key, default: []].append((id: id, answer: answer))
+            queue.asyncAfter(deadline: .now() + holdMs / 1000) { [self] in
+                guard var list = waiters[key], let i = list.firstIndex(where: { $0.id == id }) else { return }
+                let held = list.remove(at: i)
+                waiters[key] = list.isEmpty ? nil : list
+                if let job = jobs[key] {
+                    held.answer(job.state == "sent" || job.state == "failed" ? Self.outcome(job) : ["state": pendingWord(job) ?? "sending"])
+                } else {
+                    held.answer(["state": "none"])
+                }
+            }
         }
+    }
+
+    /// A job iOS still has: its original waits for Wi-Fi, or it is on its way.
+    private func pendingWord(_ job: Job) -> String? {
+        guard job.state == "sending" || job.state == "landing" else { return nil }
+        return job.wifiOnly && job.state == "sending" && !onWifi ? "waiting_wifi" : "sending"
     }
 
     func results(answer: @escaping ([JSObject]) -> Void) {
@@ -487,7 +597,7 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         try? FileManager.default.removeItem(at: jobDir(key))
         save()
         let answer = Self.outcome(job)
-        for w in waiters.removeValue(forKey: key) ?? [] { w(answer) }
+        for w in waiters.removeValue(forKey: key) ?? [] { w.answer(answer) }
     }
 
     /// The ping's own session: a plain request, no cookies, a short timeout.
@@ -521,17 +631,11 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = data
-        // `beginBackgroundTask` / `endBackgroundTask` are safe off the main thread; `hold` is only touched on `queue`.
-        var hold: UIBackgroundTaskIdentifier = .invalid
-        let release = {
-            guard hold != .invalid else { return }
-            UIApplication.shared.endBackgroundTask(hold)
-            hold = .invalid
-        }
-        hold = UIApplication.shared.beginBackgroundTask(withName: "papic-landed") { [queue] in queue.async(execute: release) }
+        // Ended exactly once: by the answer, or by iOS's expiration handler — synchronously, before that handler returns.
+        let hold = BackgroundHold(name: "papic-landed")
         pingSession.dataTask(with: req) { [self] body, response, error in
             queue.async { [self] in
-                defer { release() }
+                defer { hold.end() }
                 let status = (response as? HTTPURLResponse)?.statusCode
                 if error == nil, let status, status < 500 {
                     landed(key, word: Self.landedWord(status: status, body: body))
@@ -608,8 +712,8 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-        guard let id = session.configuration.identifier, let handler = eventHandlers.removeValue(forKey: id) else { return }
-        DispatchQueue.main.async(execute: handler)
+        guard let id = session.configuration.identifier else { return }
+        callEventHandler(id)
     }
 
     /// The server's answer to the ping, in the route's own words (apps/web/app/api/papic/landed/route.ts).
@@ -622,5 +726,29 @@ final class PapicBackgroundSender: NSObject, URLSessionDataDelegate {
             if e == "unknown_token" { return "unknown" }
         }
         return status >= 500 ? "unavailable" : "unreachable"
+    }
+}
+
+/**
+ * One `beginBackgroundTask`, ended exactly once from any thread: by its owner, or by iOS's expiration handler, which
+ * must end it before it returns (so it ends it there, synchronously).
+ */
+final class BackgroundHold {
+    private let lock = NSLock()
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        // Held strongly until it ends: a hold nobody ends would be killed by iOS with the app.
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { self.end() }
+    }
+
+    func end() {
+        lock.lock()
+        let ending = id
+        id = .invalid
+        lock.unlock()
+        if ending != .invalid { UIApplication.shared.endBackgroundTask(ending) }
     }
 }

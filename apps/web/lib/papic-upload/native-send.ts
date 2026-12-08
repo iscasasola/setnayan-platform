@@ -14,7 +14,7 @@
 // 🧱 NEVER ONE BASE64 STRING PER CLIP: a phase's bytes cross the bridge in CHUNK_BYTES slices (`append`), each written
 // into the app's own files at its offset. A 12.5 MB clip is ~25 small messages, never one 17 MB string.
 
-import { hasBackgroundSend } from './background-send';
+import { hasBackgroundSend } from './background-send-ua';
 import { fetchTransport, setPapicTransport, type FinishedPhase, type PhaseJob, type PhaseResult, type PhaseSender } from './transport';
 import { PHASE_ORDER, isCaptureTier, type CapturePhase } from './tiers';
 
@@ -45,6 +45,15 @@ function browserEnv(): NativeSendEnv | null {
     capacitor: (window as unknown as { Capacitor?: CapacitorLike }).Capacitor,
     origin: window.location.origin,
   };
+}
+
+/** The plugin's refusal of a `begin` for a phase it is still sending (SetnayanBackgroundSendPlugin.swift). */
+export const ALREADY_SENDING = 'already_sending';
+
+/** A bridge rejection's word: Capacitor rejects with the plugin's `call.reject(message)` as the error's message. */
+function errorWord(e: unknown): string | null {
+  if (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') return (e as { message: string }).message;
+  return typeof e === 'string' ? e : null;
 }
 
 /** The phase job's key, the same on both sides of the bridge. */
@@ -83,6 +92,7 @@ function readResult(raw: unknown): PhaseResult | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   if (o.state === 'sent') return { sent: true, landed: typeof o.landed === 'string' ? o.landed : null };
+  if (o.state === 'sending' || o.state === 'waiting_wifi') return { sent: false, pending: o.state };
   if (o.state === 'failed') {
     return {
       sent: false,
@@ -104,28 +114,37 @@ export function nativePhaseSender(env: NativeSendEnv | null = browserEnv()): Pha
   const call: NativePromise = cap.nativePromise.bind(cap);
   const landUrl = new URL(LANDED_PATH, env.origin).href;
   let lastBusy: boolean | null = null;
+  const beginJob = (key: string, job: PhaseJob) =>
+    call(NATIVE_SEND_PLUGIN, 'begin', {
+      key,
+      clientCaptureId: job.clientCaptureId,
+      phase: job.phase,
+      landUrl,
+      landToken: job.landToken,
+      // The original is Wi-Fi only (PLAN § 2.3): on the plugin's second session, `allowsCellularAccess = false`.
+      wifiOnly: job.phase === 'full',
+      uploads: job.pieces.map((p) => ({ tier: p.tier, url: p.url, contentType: p.contentType, size: p.body.size })),
+    });
 
   return {
-    async handedOver(clientCaptureId, phase) {
-      return readResult(await call(NATIVE_SEND_PLUGIN, 'wait', { key: phaseKey(clientCaptureId, phase) }));
+    async handedOver(clientCaptureId, phase, holdMs) {
+      return readResult(await call(NATIVE_SEND_PLUGIN, 'wait', { key: phaseKey(clientCaptureId, phase), holdMs }));
     },
 
     async send(job: PhaseJob) {
       const key = phaseKey(job.clientCaptureId, job.phase);
-      await call(NATIVE_SEND_PLUGIN, 'begin', {
-        key,
-        clientCaptureId: job.clientCaptureId,
-        phase: job.phase,
-        landUrl,
-        landToken: job.landToken,
-        // The original keeps the web's rule (`fullAllowed`): Wi-Fi only, on the plugin's second session.
-        wifiOnly: job.phase === 'full',
-        uploads: job.pieces.map((p) => ({ tier: p.tier, url: p.url, contentType: p.contentType, size: p.body.size })),
-      });
+      const answer = async (): Promise<PhaseResult> =>
+        readResult(await call(NATIVE_SEND_PLUGIN, 'wait', { key, holdMs: job.holdMs })) ?? { sent: false, status: null, tier: null };
+      try {
+        await beginJob(key, job);
+      } catch (e) {
+        // iOS already has this phase (a hand-off the page lost track of): its answer, never a second copy.
+        if (errorWord(e) === ALREADY_SENDING) return answer();
+        throw e;
+      }
       for (const p of job.pieces) await appendInChunks(call, key, p.tier, p.body);
       await call(NATIVE_SEND_PLUGIN, 'start', { key });
-      const result = readResult(await call(NATIVE_SEND_PLUGIN, 'wait', { key }));
-      return result ?? { sent: false, status: null, tier: null };
+      return answer();
     },
 
     async finished() {

@@ -45,7 +45,7 @@ import {
 import type { CaptureLane, CapturePhase, CaptureTier } from './tiers';
 import type { LocalPiece } from './store';
 import type { LaneAnswer } from './lanes';
-import { putTimeoutMs, type PapicTransport, type PhaseResult, type PhaseSender } from './transport';
+import { isPhasePending, putTimeoutMs, type PapicTransport, type PhasePending, type PhaseResult, type PhaseSender } from './transport';
 
 /** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
 export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -89,6 +89,16 @@ export const LANE_CALL_BUDGET_MS = 30_000;
  * asks iOS for that phase's answer before anything is staged again.
  */
 export const PHASE_HANDOFF_EXTRA_MS = 30_000;
+/**
+ * 📶 THE ORIGINAL NEVER HOLDS A SLOT (review 1 of PR 3). Once its bytes are in the app's files, iOS owns the `full`
+ * phase: the page waits only this long for iOS to say how it is going, then frees the slot, so a new shot's web copy
+ * never queues behind an original. On cellular iOS answers `waiting_wifi` at once (the original is Wi-Fi only).
+ */
+export const FULL_PHASE_HOLD_MS = 2_000;
+/** iOS still sending a phase it was handed: ask it again in this long. Not a failure, not an attempt. */
+export const HANDED_RECHECK_MS = 60_000;
+/** An original waiting for Wi-Fi: ask iOS again in this long. Not a failure, not an attempt. */
+export const WIFI_RECHECK_MS = 5 * 60_000;
 
 /** A shot phase the replayer hands to the native sender as ONE job (its PUTs + the landed ping). */
 type PhaseHandoff = { kind: 'phase'; shotId: string; phase: CapturePhase };
@@ -842,16 +852,20 @@ export class PapicUploader {
     const missing = tiersInPhase(shot, phase).filter((t) => !shot.tiers[t]!.uploaded);
     if (missing.length === 0) return;
     const bytes = missing.reduce((n, t) => n + (shot.tiers[t]?.size ?? 0), 0);
-    const budget = putTimeoutMs(bytes) + PHASE_HANDOFF_EXTRA_MS;
+    // iOS answers by itself once `hold` ends (sent · failed · still pending), so no waiter is left behind on its
+    // side. `budget` is only the page's give-up for a bridge that never answers at all.
+    const hold = phase === 'full' ? FULL_PHASE_HOLD_MS : putTimeoutMs(bytes);
+    const budget = hold + PHASE_HANDOFF_EXTRA_MS;
     const gaveUp = 'gave_up' as const;
 
     const before = await withinMs<PhaseResult | null | typeof gaveUp>(
-      sender.handedOver(shot.id, phase),
+      sender.handedOver(shot.id, phase, hold),
       budget,
       gaveUp,
       this.deps,
     );
     if (before === gaveUp) return this.netFail(shot, 'put_timeout');
+    if (before && isPhasePending(before)) return this.stillWithIos(shot, phase, before);
     if (before && before.sent) return this.markPhaseUploaded(shot, missing);
 
     const pieces: Array<{ tier: CaptureTier; blob: Blob }> = [];
@@ -902,6 +916,7 @@ export class PapicUploader {
         clientCaptureId: shot.id,
         phase,
         landToken: token,
+        holdMs: hold,
         pieces: sending.map((p) => ({
           tier: p.tier,
           url: signed.get(p.tier)!,
@@ -915,9 +930,22 @@ export class PapicUploader {
     );
     // Still sending (iOS carries on) or the bridge failed: the next try asks iOS first.
     if (result === gaveUp) return this.netFail(shot, 'put_timeout');
+    if (isPhasePending(result)) return this.stillWithIos(shot, phase, result);
     if (result.sent) return this.markPhaseUploaded(shot, sending.map((p) => p.tier));
     if (result.status === null) return this.netFail(shot, 'put_network');
     return this.retry(shot, `put_${result.status}`);
+  }
+
+  /**
+   * iOS still has this phase after the hold. The ORIGINAL is iOS's to finish: waiting for Wi-Fi, or on its way — that
+   * is neither a failure nor an attempt, the chip never says offline for it, and the page only asks again later. A
+   * record or display phase still sending after its whole PUT budget is slow like any PUT: a network failure, as on
+   * the web path (the next try asks iOS first, so it is never staged twice).
+   */
+  private async stillWithIos(shot: QueuedShot, phase: CapturePhase, r: PhasePending): Promise<void> {
+    if (phase !== 'full' && r.pending === 'sending') return this.netFail(shot, 'put_timeout');
+    shot.nextAttemptAtMs = this.deps.now() + (r.pending === 'waiting_wifi' ? WIFI_RECHECK_MS : HANDED_RECHECK_MS);
+    await this.persist(shot);
   }
 
   private async markPhaseUploaded(shot: QueuedShot, tiers: readonly CaptureTier[]): Promise<void> {

@@ -47,6 +47,8 @@ export interface PhaseJob {
   phase: CapturePhase;
   pieces: PhasePiece[];
   landToken: string;
+  /** How long iOS may hold its answer while the phase still sends; past it, iOS answers `pending` itself. */
+  holdMs: number;
 }
 
 /**
@@ -56,7 +58,20 @@ export interface PhaseJob {
  */
 export type PhaseResult =
   | { sent: true; landed: string | null }
-  | { sent: false; status: number | null; tier: CaptureTier | null };
+  | { sent: false; status: number | null; tier: CaptureTier | null }
+  | PhasePending;
+
+/**
+ * iOS still has the phase — never a failure, and never staged again while it does:
+ * sending — its PUTs are on their way (the hold ended first);
+ * waiting_wifi — the original (`full`) waits for Wi-Fi: the phone is on cellular, and iOS starts it on Wi-Fi.
+ */
+export type PhasePending = { sent: false; pending: 'sending' | 'waiting_wifi' };
+
+/** Narrows a result to iOS-still-has-it. */
+export function isPhasePending(r: PhaseResult): r is PhasePending {
+  return 'pending' in r;
+}
 
 /** A phase iOS finished while the page was away, reported on the next open. */
 export interface FinishedPhase {
@@ -67,9 +82,12 @@ export interface FinishedPhase {
 }
 
 export interface PhaseSender {
-  /** A phase this phone already handed to iOS: its result (waited for while it still sends). Null = never handed. */
-  handedOver(clientCaptureId: string, phase: CapturePhase): Promise<PhaseResult | null>;
-  /** Hand a staged phase to iOS; settles when iOS has sent it (or could not). */
+  /**
+   * A phase this phone already handed to iOS: its result, held up to `holdMs` while it still sends (then `pending`).
+   * Null = never handed (or its bytes never finished crossing the bridge).
+   */
+  handedOver(clientCaptureId: string, phase: CapturePhase, holdMs: number): Promise<PhaseResult | null>;
+  /** Hand a staged phase to iOS; settles when iOS has sent it, could not, or still has it after `job.holdMs`. */
   send(job: PhaseJob): Promise<PhaseResult>;
   /** Phases iOS finished while the page was away. */
   finished(): Promise<FinishedPhase[]>;

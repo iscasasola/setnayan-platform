@@ -8182,7 +8182,6 @@ html.dark :is(.m-btn-primary, .m-btn-orange, .sn-btn-primary) { color: rgb(var(-
 
 /* ---------- live signatures (pulse ONLY on genuinely live states) ---------- */
 @keyframes sn-pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.7); } }
-@keyframes sn-ring  { 0% { box-shadow:0 0 0 0 rgba(169,131,75,.45); } 100% { box-shadow:0 0 0 14px rgba(169,131,75,0); } }
  /* duplicate run once */
 
 /* ---------- expand / collapse (no height measuring) ---------- */

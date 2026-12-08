@@ -12,14 +12,14 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import { MARKED_TIERS, markBox, papicMarkFor, SETNAYAN_PHOTO_MARK } from './papic-photo-mark';
 import { photoMarkOfEvent } from './papic-photo-mark-of-event';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = join(__dirname, '..');
-const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
+const read = (rel: string) => stripComments(readCaptureSource(WEB, rel));
 
 const ROW = {
   display_name: 'Ana & Ben',

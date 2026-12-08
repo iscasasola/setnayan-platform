@@ -211,7 +211,9 @@ test('8 · exactly three things record a capture — a fourth must answer for th
     'app/dashboard/[eventId]/studio/papic/_components/add-to-library.tsx',
     'app/papic/seat/[token]/_components/camera-bridge-panel.tsx',
     // 📷 ONE CAMERA (owner 2026-11-22): the seat camera's lane on the one camera — every seat shot records here.
-    'app/api/papic/seat-capture/route.ts',
+    // The route is thin now: its record lives in the seat lane, which the route and
+    // the background-send landing (`/api/papic/landed`) both call — one path, not two.
+    'lib/papic-upload/seat-lane.server.ts',
   ];
 
   const found = execFileSync(

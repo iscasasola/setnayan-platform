@@ -16,9 +16,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = join(__dirname, '..');
-const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
+const read = (rel: string) => readCaptureSource(WEB, rel);
 const MIG_DIR = join(WEB, '..', '..', 'supabase', 'migrations');
 const MIG = readFileSync(
   join(MIG_DIR, readdirSync(MIG_DIR).find((f) => f.endsWith('_papic_guest_share_asked_once.sql'))!),

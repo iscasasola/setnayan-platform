@@ -74,7 +74,7 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 | Live Wall | `LiveWallBlock` ("Memory lane") | as-is | the newest photos, the count | no photos: no section | "We can't reach Memory lane right now." (shipped) |
 | The menu: the course being served | — | **New** (door only; see Details) | "Dinner is served · Lechon, kare-kare and 3 more" → the sheet | no menu, or no course on now: no door | the door is absent; the failure shows on Details |
 | E-Gifts (digital money dance) | `WelcomeGifts`, `WelcomeGiftsContent`, `doorways.pabuya` | as-is content; **delta**: one door on Live | the door | off: no door | the shipped door card stands in |
-| Message the coordinator | — | **New** (see §5) | the door | no coordinator: reads "Message the hosts" (owner question 2) | in the sheet: "Not sent · tap to try again" |
+| Message the coordinator | — | **New** (see §5) | the door | no coordinator: reads "Message the hosts" (owner question 1) | in the sheet: "Not sent · tap to try again" |
 | Works with no signal | `HubSavedMark`, `GuestPreload` | as-is | "Saved for offline · updated 6:40 PM" | — | "No signal · showing what was saved at 6:40 PM"; photos say "Photos need a signal." Shipped: "Couldn't save for offline · try Update now" |
 
 ### Details
@@ -96,7 +96,7 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 
 | Item | Shipped piece | New or as-is | Full | Bare | Failed |
 |---|---|---|---|---|---|
-| Camera (Papic) | the bar's Camera door to `/papic/…` (`cameraExitHref`), `PapicGuestCapture` | as approved 1 Oct | viewfinder, cue, shots left | camera off: **no Camera page** (today: a locked slot — owner question 4) | "The camera didn't start. Your 3 photos are saved and will send." + Try again |
+| Camera (Papic) | the bar's Camera door to `/papic/…` (`cameraExitHref`), `PapicGuestCapture` | as approved 1 Oct | viewfinder, cue, shots left | camera off: **no Camera page** (today: a locked slot — owner question 3) | "The camera didn't start. Your 3 photos are saved and will send." + Try again |
 | Photo moments | `PhotoMomentsWidget` (a scene on Live today) | **Moves** to the camera as one card (approved 1 Oct, not built) | "Photo moment · A toast with someone new · 2 of 6 done" | none set: no card | no card |
 
 ### Memories
@@ -124,16 +124,16 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 | Sign out | "Sign out of this invitation" | as-is | — | — | — |
 
 **Not on the day** (owner, 8 Dec): Wi-Fi, parking. Also dropped by this drawing: the countdown, the reply form
-(`MeReply` is already Invitation-only), the Save the Date film, Our love story (owner question 3).
+(`MeReply` is already Invitation-only), the Save the Date film, Our love story (owner question 2).
 
 ---
 
 ## 4 · Where two rulings met
 
 - **"The stream leads Live" (1 Oct) and "the day leads with your ticket" (7 Dec).** A guest who holds a ticket sees the
-  ticket, then what is on, then the stream. A viewer with no ticket sees the stream first. Owner question 5.
+  ticket, then what is on, then the stream. A viewer with no ticket sees the stream first. Owner question 4.
 - **"Empty means absent" (8 Dec) and the locked Camera slot** (`lockedReason: 'The host has not opened the camera'`).
-  Drawn absent. Owner question 4.
+  Drawn absent. Owner question 3.
 - **"No link that takes anyone outside the app" (10 Sep) and Get directions.** `DirectionsMenu` opens the phone's map
   app, and Live Watch can open Facebook or YouTube. Both ship today and are left as they are. The coordinator contact is
   drawn in-app, with no `tel:` link.
@@ -146,7 +146,8 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
 2. **The menu.** One new read of `events.print_details` on the guest page, through `parseMenu`. Details shows all of
    it. Live shows a door only while a course is being served: match the menu moment's `title` to the program block that
    is on (`foodMoments` already seeds the menu's moments from the program's food blocks). No new data, no new writer.
-3. **Coordinator contact: a message, in the app.** Guests have no way to message anyone today. "Ask the hosts"
+3. **Coordinator contact: a message, in the app. DECIDED by the owner, 8 Dec 2026:** an in-app message, reusing Ask
+   the hosts. No call button. Guests have no way to message anyone today. "Ask the hosts"
    (`AskTheHosts`, RPC `ask_hosts_for_more_access`) is the helpers' ask in the dashboard, not a guest piece.
    - **To the coordinator:** new. A small table and one action (a writer), and a reader on the coordinator's day desk
      and the hosts' notifications. This is a migration: both ends in the same PR, a `UGAT_TYPES` node, and
@@ -155,9 +156,10 @@ The announcement stays pinned to the top of every page, as shipped (`DayOfAnnoun
      `lib/coordinator-broadcasts-server.ts`). The reply shows in the pinned line and in the sheet.
    - **Who is the coordinator:** `event_members.member_type = 'coordinator'` (`HOST_MEMBER_TYPES`), or the booked
      supplier whose services match `COORDINATOR_TRADE_SERVICES`.
-   - **The alternative, an in-app call:** `joinCall` in `lib/call-webrtc.ts`. It is a one-to-one call between a couple
-     and a supplier today (`thread-call-room.tsx`). A guest call needs signalling for a reader with no account and a
-     coordinator who is free to pick up. A message is the smaller build and works with weak signal.
+   - **What "reusing Ask the hosts" means for the build:** copy its pattern, not its table. `ask_hosts_for_more_access`
+     takes a helper's ask and lands an in-app notice on every host; the guest's message does the same toward the
+     coordinator (and the hosts when there is no coordinator).
+   - **Not chosen:** an in-app call (`joinCall` in `lib/call-webrtc.ts`). Nothing in the drawing calls.
 
 ## 6 · What this drawing removes
 
@@ -181,8 +183,8 @@ Nothing else. Every route, anchor (`#site-pass`, `#site-gallery`) and action sta
 | 3. Full dress code on the day | `lib/stage-scenes.ts` (`STAGE_SCENES.event`), `guest-welcome.tsx` | One home on Details; the Avatar door beside it. |
 | 4. The menu | `app/[slug]/page.tsx` (the one batched read), a new `day-menu.tsx`, `lib/print-pieces.ts` | Reader only. Add the part to `MAKER_STAGE_PAGES` (event › home) so a couple can hide it. |
 | 5. Everyone door | `guest-doorway-strip.tsx`, `lib/routes.ts` | A door for guests only. |
-| 6. Remove | `day-of-banner.tsx` use on the day, the Live camera card, the locked slot in `site-nav.ts` | After the owner answers questions 3 and 4. |
-| 7. Message the coordinator | new migration, `app/[slug]/actions.ts`, a new sheet, the coordinator's desk | Last, and only after the owner picks message or call. |
+| 6. Remove | `day-of-banner.tsx` use on the day, the Live camera card, the locked slot in `site-nav.ts` | After the owner answers questions 2 and 3. |
+| 7. Message the coordinator | new migration, `app/[slug]/actions.ts`, a new sheet, the coordinator's desk | Last. Decided 8 Dec: a message; no call. |
 | Stubs | PR #8885 on the held #8874 | Not part of this build. |
 
 One batched read per page stays the rule. The stubs and Happening now ask again while the page is in view.
@@ -209,11 +211,14 @@ Icons are the app's Lucide shapes. Photos, names, shops and dishes are samples.
 
 ## Questions for the owner (function calls only)
 
-1. **Coordinator: message or call?** Drawn: a message inside the Event Hub. The other choice is an in-app call (§5).
-2. **An event with no coordinator: does the same row message the hosts?** Drawn: yes.
-3. **Does Our love story leave the day's pages?** Drawn: yes. It shows on Details today.
-4. **When the host has not opened the camera, is the Camera page hidden?** Drawn: hidden. Today it shows locked.
-5. **A guest with a ticket sees the ticket first; a viewer with none sees the stream first. OK?** Drawn: yes.
+**Decided, 8 Dec 2026:** the coordinator contact on the day is an in-app message, reusing Ask the hosts. No call button.
+
+Still open:
+
+1. **An event with no coordinator: does the same row message the hosts?** Drawn: yes.
+2. **Does Our love story leave the day's pages?** Drawn: yes. It shows on Details today.
+3. **When the host has not opened the camera, is the Camera page hidden?** Drawn: hidden. Today it shows locked.
+4. **A guest with a ticket sees the ticket first; a viewer with none sees the stream first. OK?** Drawn: yes.
 
 **Look calls, for the controller (not the owner):** the order of sections on Details; the seat under the ticket on Me;
 song and E-Gifts as one-line doors; the pinned announcement in ink on every page; the map shown only before the start.

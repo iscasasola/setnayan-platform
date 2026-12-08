@@ -344,7 +344,7 @@ ${ph(375, '', meFailed(375), { on: 'Me', st: 'failed', cap: 'the ticket is the c
 <div class="row">
 ${ph(375, '', head() + liveTicket(BEFORE5, {}) + `<div class="sec">${rows([{ ic: 'shirt', t: 'What to wear', s: 'Formal · Sage, sand, ivory' }])}</div>` + cap('Live, before it starts: one door') + wearFull() + cap('Details: your look, the avatar beside it, then the full guide'), { cap: '<b>1 · Dress code</b> · today only your own look shows on the day; the full guide hides' })}
 ${ph(375, '', under(), { on: 'Live', over: menuSheet(), cap: '<b>2 · The menu</b> · the course being served opens from Live; the whole menu is on Details' })}
-${ph(375, '', under(), { on: 'Live', over: coordSheet(), cap: '<b>3 · Message the coordinator</b> · stays inside the Event Hub; no phone link' })}
+${ph(375, '', under(), { on: 'Live', over: coordSheet(), cap: '<b>3 · Message the coordinator</b> · owner, 8 Dec: a message inside the Event Hub; no call, no phone link' })}
 ${ph(375, 'dk', under(), { on: 'Live', over: coordSheet() })}
 ${ph(375, '', under(), { on: 'Live', over: coordFailed(), st: 'failed', cap: 'a message that did not send says so' })}
 <div class="note"><h3>Bare</h3><ul><li>No dress code set, or hidden for The Day: no door on Live, no section on Details.</li><li>No menu written: no row on Live, no section on Details.</li><li>No coordinator on the event: the row reads “Message the hosts” and goes to the hosts.</li></ul>
@@ -375,8 +375,7 @@ ${ph(375, '', under(), { on: 'Live', over: coordFailed(), st: 'failed', cap: 'a 
 </div></section>
 
 <section class="board" id="q"><h2><small>12</small>Questions for the owner</h2>
-<div class="row"><div class="note" style="max-width:900px"><ol>
-<li><b>Coordinator: message or call?</b> Drawn: a message inside the Event Hub. The other choice is an in-app call.</li>
+<div class="row"><div class="note" style="max-width:900px"><p style="margin-bottom:12px"><b>Decided, 8 Dec:</b> the coordinator contact is a message inside the Event Hub. No call button.</p><ol>
 <li><b>An event with no coordinator: does the same row message the hosts?</b> Drawn: yes.</li>
 <li><b>Does Our love story leave the day’s pages?</b> Drawn: yes. It shows on Details today.</li>
 <li><b>When the host has not opened the camera, is the Camera page hidden?</b> Drawn: hidden. Today it shows locked.</li>

@@ -10,8 +10,8 @@ A drawing for the owner's OK; **no app code**. Folder `build-sessions/event-hub-
 - Three pieces gain a place on the day: the full dress code, the menu the couple already wrote for Prints, and a message
   to the coordinator that stays inside the Event Hub.
 - The claim stubs are the approved drawing from PR #8885, copied unchanged.
-- `PLAN.md` maps every item to its page, its shipped component, new or as-is, and each state, and ends with five
-  function questions for the owner.
+- `PLAN.md` maps every item to its page, its shipped component, new or as-is, and each state, and ends with four
+  function questions for the owner. Decided 8 Dec: the coordinator contact is an in-app message, no call.
 
 SPEC IMPACT: None until the owner approves. On approval: a DECISION_LOG row "THE DAY TEMPLATE — APPROVED" and the
 drawing copied to the corpus `prototypes/`.

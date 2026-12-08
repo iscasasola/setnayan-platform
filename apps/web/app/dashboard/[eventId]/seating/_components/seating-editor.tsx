@@ -364,6 +364,11 @@ import {
   type VenuePartsState,
   type VenueDoor,
   type VenueRooms,
+  BOOTHS_AT_CAP_WORDS,
+  FLOOR_BOOTHS_MAX,
+  FLOOR_SIGNS_MAX,
+  FloorSaveRefused,
+  SIGNS_AT_CAP_WORDS,
 } from '@/lib/seat-plan-engine';
 import { SeatPlanPortal } from './seat-plan-slots';
 import { useOneOpen } from '@/lib/one-open';
@@ -1790,7 +1795,7 @@ export function SeatingEditor({
   const handleLockLost = (err: unknown): boolean => {
     if (!isSeatingLockLost(err)) return false;
     lock.notifyLost();
-    setNotice('Editing was taken over by another co-host — you’re viewing only now. Your last change wasn’t saved.');
+    sayRefused('Editing was taken over by another co-host — you’re viewing only now. Your last change wasn’t saved.');
     return true;
   };
   /* 📵 …and NEVER throws (owner 2026-10-11: "make sure requests does not cause a crash"). Every caller awaits this
@@ -1803,7 +1808,7 @@ export function SeatingEditor({
     try {
       return await fn();
     } catch (err) {
-      if (!handleLockLost(err)) setNotice(failed);
+      if (!handleLockLost(err)) sayRefused(failed);
       /* ↩ A move's one line ("Andrea → Sponsors · seat 7 · Undo") is said as it is drawn, before the save answers; a
          save that fails takes it back, so a failure never reads as done. */
       setMoveNote(null);
@@ -2946,7 +2951,7 @@ export function SeatingEditor({
         if (saidLocked(await swapTableOccupants(fd))) return;
         setNotice('Swapped — each table now seats the other’s guests, in the same chairs.');
       } catch (err) {
-        if (!handleLockLost(err)) setNotice('Couldn’t swap those tables — please try again.');
+        if (!handleLockLost(err)) sayRefused('Couldn’t swap those tables — please try again.');
       }
     });
   };
@@ -2962,7 +2967,7 @@ export function SeatingEditor({
         setNotice('Broken apart — every table in that unit is independent again, with its own name and QR sign.');
       } catch (err) {
         if (!handleLockLost(err)) {
-          setNotice(`Couldn't break the unit apart — please try again.`);
+          sayRefused(`Couldn't break the unit apart — please try again.`);
         }
       }
     });
@@ -3057,7 +3062,7 @@ export function SeatingEditor({
           `Linked — “${nameOf(a)}” and “${nameOf(b)}” are one table now: one name, one count, one sign. ${formatCount(together)} seats, shared evenly: ${evenSeats(together, members).map((n) => formatCount(n)).join(' · ')}.`,
         );
       } catch (err) {
-        if (!handleLockLost(err)) setNotice('Couldn’t link those tables — please try again.');
+        if (!handleLockLost(err)) sayRefused('Couldn’t link those tables — please try again.');
         // Re-read the saved plan so the screen shows what was really kept.
         // one-render: keep (after-failure) — a link that threw revalidated nothing; this shows what landed.
         router.refresh();
@@ -5998,6 +6003,8 @@ export function SeatingEditor({
   // immediately so the next step is obvious.
   /** 🍽 Buffet (Room step; controller ruling 2 Dec, no migration): a 'custom' booth labelled "Buffet". */
   const addBooth = (preset?: { type: Exclude<BoothType, 'unassigned'>; label: string }) => {
+    // 🏪 The ONE cap the save takes (`FLOOR_BOOTHS_MAX`): the ＋ stays pressable and says why it adds nothing.
+    if (booths.length >= FLOOR_BOOTHS_MAX) return sayRefused(BOOTHS_AT_CAP_WORDS);
     const p = venueScaled
       ? clampBoothToPerimeter(
           50,
@@ -6135,7 +6142,7 @@ export function SeatingEditor({
       })),
     );
   const addSign = () => {
-    if (signs.length >= 24) return;
+    if (signs.length >= FLOOR_SIGNS_MAX) return sayRefused(SIGNS_AT_CAP_WORDS);
     tmpSignSeq.current += 1;
     setSigns((ss) => [
       ...ss,
@@ -6737,7 +6744,8 @@ export function SeatingEditor({
       fd.set('lock_id', lockId);
       fd.set('booths', boothsPayload(booths));
       fd.set(MERGE_BASE_FIELD, boothsPayload(boothsBase.current));
-      await saveBooths(fd);
+      const res = await saveBooths(fd);
+      if (res?.refusedWhy) throw new FloorSaveRefused(res.refusedWhy);
       boothsBase.current = booths;
       setBoothsDirty(false);
     }
@@ -6747,7 +6755,8 @@ export function SeatingEditor({
       fd.set('lock_id', lockId);
       fd.set('signs', signsPayload(signs));
       fd.set(MERGE_BASE_FIELD, signsPayload(signsBase.current));
-      await saveSigns(fd);
+      const res = await saveSigns(fd);
+      if (res?.refusedWhy) throw new FloorSaveRefused(res.refusedWhy);
       signsBase.current = signs;
       setSignsDirty(false);
     }
@@ -6841,13 +6850,14 @@ export function SeatingEditor({
         await writeLayoutNow();
       } catch (err) {
         if (handleLockLost(err)) {
-          setNotice('Editing was taken over by another co-host — you’re viewing only now. Your unsaved layout changes weren’t saved.');
+          sayRefused('Editing was taken over by another co-host — you’re viewing only now. Your unsaved layout changes weren’t saved.');
           return;
         }
         /* 📵 A step that never answered (no signal, a 5xx) is SAID — thrown into this transition it replaced the whole
            plan with the app's error screen, and every unsaved move with it. The steps that landed are no longer
-           marked unsaved; the rest still are, so Save sends exactly what is left. */
-        setNotice(SEAT_PLAN_NOT_SAVED);
+           marked unsaved; the rest still are, so Save sends exactly what is left. A save the server refused for a reason
+           (`FloorSaveRefused`: too many booths) says that reason. Either is a failure, never the ✓. */
+        sayRefused(err instanceof FloorSaveRefused ? err.message : SEAT_PLAN_NOT_SAVED);
       }
     });
   };
@@ -7479,7 +7489,7 @@ export function SeatingEditor({
         onDone={() => setShowAddTable(false)}
         onLockLost={handleLockLost}
         venue={isVenue}
-        onNotSaved={() => setNotice(SEAT_PLAN_NOT_SAVED)}
+        onNotSaved={() => sayRefused(SEAT_PLAN_NOT_SAVED)}
       />
     ) : null;
 
@@ -8189,7 +8199,7 @@ export function SeatingEditor({
     const chairs = clampChairs(next.chairs ?? t.capacity);
     startTransition(async () => {
       const res = await save({ id: t.table_id, name: t.table_label, shape, chairs, ends });
-      if (!res.ok) setNotice(res.error ?? 'Couldn’t save that table. Try again.');
+      if (!res.ok) sayRefused(res.error ?? 'Couldn’t save that table. Try again.');
     });
   };
   const venueChairsStepper = (t: EventTableRow) => (

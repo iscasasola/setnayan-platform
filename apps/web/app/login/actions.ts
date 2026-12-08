@@ -14,6 +14,7 @@ import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { CREDENTIALS_REFUSAL, explainFailedSignIn, type KnownProvider } from '@/lib/sign-in-door';
 import { lookupSignInDoor } from '@/lib/sign-in-door.server';
 import { FORM_INVALID_RULE, isWrongCredentials } from '@/lib/form-refusal';
+import { afterFirstStep } from '@/lib/auth/assurance';
 
 /**
  * "Stay signed in" cookie downgrade.
@@ -76,7 +77,7 @@ function downgradeSupabaseCookiesToSessionOnly(
  * navigate to it, or ignore it and stay put.
  */
 async function exchangeCredentials(formData: FormData): Promise<
-  | { ok: true; destination: string }
+  | { ok: true; destination: string; owesCode: boolean }
   | {
       ok: false;
       error: string;
@@ -185,8 +186,11 @@ async function exchangeCredentials(formData: FormData): Promise<
     }
   }
   const destination = signInDestination(rawNext, accountType);
-
-  return { ok: true, destination };
+  // 🔐 TWO-STEP SIGN-IN (plan auth-mfa-biometric § 3.5): someone who turned it on owes their code before they go on,
+  // so the destination becomes /login/code carrying it (`afterFirstStep`). Anyone who did not turn it on pays one local
+  // read and goes on exactly as before.
+  const onward = await afterFirstStep(supabase, destination);
+  return { ok: true, destination: onward, owesCode: onward !== destination };
 }
 
 export async function signInWithPassword(formData: FormData) {
@@ -205,8 +209,13 @@ export type SignInInPlaceState = {
   error: string | null;
   /** The door the account actually uses, when the refusal was "no such password" (lib/sign-in-door). */
   provider: KnownProvider | null;
-  /** True only after the credentials were actually accepted by Supabase. */
+  /** True only after the credentials were actually accepted by Supabase (and no code is still owed). */
   ok: boolean;
+  /**
+   * 🔐 Set only when the password was right and this person turned two-step sign-in on: the /login/code address,
+   * carrying where the panel was going. The card goes there itself (`SignInCard`) — this action never redirects.
+   */
+  codeAt?: string | null;
   /** Set only on a success whose `next` was `/` (nowhere of its own): the profile page to open (landingForAccount). */
   landing?: string | null;
   /** Set only when the refusal was the person's own input (`lib/form-refusal.ts`): the fault observer skips it. */
@@ -354,5 +363,11 @@ export async function signInInPlace(
   // Discover) has `next = '/'`: there the resolved landing — the person's profile page — goes back to the panel, which
   // navigates to it instead of refreshing Discover. Any other page keeps "stay put" exactly as before.
   const landing = safeNext(formData.get('next')) === '/' ? result.destination : null;
+  // 🔐 The password was right and a code is still owed: the card goes on to /login/code, carrying where the panel was
+  // going (`codeAt`). Not asked inside the panel: the new session re-renders the page under it (the front door becomes
+  // the signed-in home), which unmounts it — the step would vanish with the code still owed (walked 8 Dec).
+  if (result.owesCode) {
+    return { error: null, provider: null, ok: false, resetSent: false, attempt, landing: null, codeAt: result.destination };
+  }
   return { error: null, provider: null, ok: true, resetSent: false, attempt, landing };
 }

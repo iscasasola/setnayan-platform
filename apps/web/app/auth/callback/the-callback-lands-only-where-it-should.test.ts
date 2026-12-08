@@ -88,6 +88,13 @@ function fakeClient() {
     auth: {
       getUser: async () => ({ data: { user: currentUser }, error: null }),
       exchangeCodeForSession: async () => ({ data: { user: currentUser }, error: null }),
+      // Two-step sign-in (lib/auth/assurance.ts `afterFirstStep`): these accounts never turned it on.
+      mfa: {
+        getAuthenticatorAssuranceLevel: async () => ({
+          data: { currentLevel: 'aal1', nextLevel: 'aal1', currentAuthenticationMethods: [] },
+          error: null,
+        }),
+      },
     },
     from: (table: string) => chain(table),
     rpc: async (fn: string) => {

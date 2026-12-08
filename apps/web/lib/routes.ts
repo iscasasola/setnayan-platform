@@ -402,6 +402,8 @@ export const routes = {
     accessRequests: (eventId: string) => `/dashboard/${eventId}/access-requests`,
     profile: {
       index: () => `/dashboard/profile`,
+      /** Sign-in & security with the two-step enrol sheet open (the code step's door for someone with no authenticator). */
+      twoStep: () => `/dashboard/profile?tab=security&two_step=on`,
     },
     schedule: (eventId: string) => `/dashboard/${eventId}/schedule`,
     seating: {
@@ -467,6 +469,8 @@ export const routes = {
     topic: (key: string) => `/help/topics/${key}`,
     /** One guide: numbered steps, a real app picture, Take me there at the thumb. */
     guide: (key: string) => `/help/guides/${key}`,
+    /** Talk to Setnayan, opened and pre-filled for a lost phone (two-step sign-in, plan § 4 step 3). */
+    lostPhone: () => `/help?topic=other&subject=${encodeURIComponent('I lost the phone with my two-step sign-in')}#contact`,
   },
   host: {
     accept: {
@@ -482,6 +486,18 @@ export const routes = {
     success: (eventId: string) => `/join/${eventId}/success`,
   },
   login: () => `/login`,
+  /**
+   * 🔐 The sign-in's code step (two-step sign-in, plan `auth-mfa-biometric-2026-12-08` § 3.5): "Enter your code",
+   * carrying where the person was going. `setup` = they have no authenticator yet and a strong session was asked for.
+   * The page itself sends anyone who owes no code straight on to `next`.
+   */
+  loginCode: (next?: string, opts?: { setup?: boolean }) => {
+    const q = new URLSearchParams();
+    if (next && next !== '/') q.set('next', next);
+    if (typeof opts === 'object' && opts?.setup) q.set('setup', '1');
+    const s = q.toString();
+    return s ? `/login/code?${s}` : `/login/code`;
+  },
   onboarding: {
     wedding: () => `/onboarding/wedding`,
   },

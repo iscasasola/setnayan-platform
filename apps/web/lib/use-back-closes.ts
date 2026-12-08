@@ -148,6 +148,23 @@ function closeStep(id: string): boolean {
   return step === 'back';
 }
 
+/**
+ * Run `then` once a layer that was just closed has stepped back through its own entry (or shortly after, when it had
+ * none to take). A navigation or `router.refresh()` started in the same press as the close is otherwise undone: the
+ * layer's deferred Back lands after it, and the router's popstate restore puts the old page back.
+ */
+export function afterLayerBack(then: () => void, waitMs = 400): void {
+  let ran = false;
+  const once = () => {
+    if (ran) return;
+    ran = true;
+    window.removeEventListener('popstate', once);
+    then();
+  };
+  window.addEventListener('popstate', once);
+  window.setTimeout(once, waitMs);
+}
+
 let nextLayer = 0;
 
 export function useBackCloses(open: boolean, onClose: () => void, { over = false }: { over?: boolean } = {}): () => void {

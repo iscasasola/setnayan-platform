@@ -1963,6 +1963,10 @@ html.hr-snap {
 }
 
 /* ===== Top-nav overlays (Prices / Download / Vendors / Sign in) ===== */
+/* A sheet opened FROM the sign-in card (the code step's "Lost your phone?", `<Sheet overSignIn>`) stands one above it. */
+[data-sheet][data-over-sign-in] {
+  z-index: 201;
+}
 .home-reskin-ov {
   position: fixed;
   inset: 0;

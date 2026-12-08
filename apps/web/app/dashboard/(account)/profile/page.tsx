@@ -85,6 +85,11 @@ import { getIapGate } from '@/lib/request-platform';
 import { PasswordField } from '@/app/_components/password-field';
 import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { StayForm } from '@/app/_components/stay-form';
+import { readAssurance, readBackupCodes, type Assurance } from '@/lib/auth/assurance';
+import type { RecoveryCodesRead } from '@/lib/auth/recovery-codes';
+import { dayMonth } from '@/lib/format-date';
+import { manilaDayOfInstant } from '@/lib/supplier-store';
+import { TwoStepRow, type TwoStepRowProps } from './_components/two-step-row';
 import type { AccProfileStayDoor } from '@/lib/stay-doors/accProfile';
 
 export const metadata = { title: 'Profile' };
@@ -105,6 +110,8 @@ type Props = {
     discoverable_saved?: string;
     photo_sharing_saved?: string;
     tab?: string;
+    /** `on` opens the two-step enrol sheet (`routes.dashboard.profile.twoStep`, the code step's set-up door). */
+    two_step?: string;
   }>;
 };
 
@@ -126,6 +133,8 @@ export default async function ProfilePage({ searchParams }: Props) {
   // sections for them — the "Not secured yet" email banner below already nudges
   // them to add an email (which IS where they set their first password).
   const isAnon = !!user.is_anonymous;
+  // 🔐 Two-step sign-in (Sign-in & security): started now, beside the reads below, awaited where the pane is drawn.
+  const twoStepRead = isAnon ? null : Promise.all([readAssurance(), readBackupCodes()]).catch(() => null);
 
   // Use `.maybeSingle()` per the canonical guard pattern established in
   // `apps/web/app/dashboard/[eventId]/layout.tsx` (post-third-hotfix-pass):
@@ -1133,6 +1142,7 @@ export default async function ProfilePage({ searchParams }: Props) {
   );
 
   /* ── SIGN-IN & SECURITY ──────────────────────────────────────────────────── */
+  const twoStep = twoStepRead ? twoStepRowProps(await twoStepRead, emailShown, search.two_step === 'on') : null;
   const securityPane = (
     <>
       <GroupHeader eyebrow="Keeping your account yours" title="Sign-in & security" />
@@ -1206,6 +1216,9 @@ export default async function ProfilePage({ searchParams }: Props) {
                 Change password
               </SubmitButton>
             </form>
+
+            {/* 🔐 Two-step sign-in (drawing auth_mfa_biometric_2026-12-08 P1 · P1b): under Change password, above Other devices. */}
+            {twoStep ? <TwoStepRow {...twoStep} /> : null}
 
             <div className="sn-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -1507,6 +1520,22 @@ const ACCOUNT_ROW =
   'flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-ink hover:bg-ink/5';
 
 /** A group's title block. `id` keeps an old in-page anchor pointing at its group. */
+/** The two-step row's state from the server's read: a failed read is `failed`, never Off. "8 Dec" in Manila. */
+function twoStepRowProps(read: [Assurance, RecoveryCodesRead] | null, email: string, openOnLoad: boolean): TwoStepRowProps {
+  if (!read || read[0].factors === 'failed') return { state: 'failed' };
+  const [a, codes] = read;
+  if (a.totp.length === 0) return { state: 'off', email, openOnLoad };
+  const day = (iso: string) => (iso ? dayMonth(manilaDayOfInstant(iso)) ?? '' : '');
+  const first = [...a.totp].sort((x, y) => x.createdAt.localeCompare(y.createdAt))[0]!;
+  return {
+    state: 'on',
+    email,
+    since: day(first.createdAt),
+    factors: a.totp.map((f) => ({ id: f.id, name: f.friendlyName ?? `Setnayan · ${email}`, added: day(f.createdAt) })),
+    backup: codes.state === 'some' ? { remaining: codes.remaining, total: codes.total } : null,
+  };
+}
+
 function GroupHeader({
   eyebrow,
   title,

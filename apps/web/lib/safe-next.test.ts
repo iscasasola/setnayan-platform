@@ -139,7 +139,8 @@ test('no second sanitiser: every redirect helper that used to carry its own copy
     ['lib/app-url-path.ts', /return isSafeNext\(mapped\) \? mapped : null;/],
     ['lib/notification-actions.ts', /if \(isSafeNext\(returnTo\)\)/],
     ['lib/chat-actions.ts', /isSafeNext\(returnTo\)/],
-    ['lib/desktop-oauth.ts', /window\.location\.assign\(safeNext\(next\)\)/],
+    // Through the code step's page since two-step sign-in (it sends anyone who owes no code straight on to `next`).
+    ['lib/desktop-oauth.ts', /window\.location\.assign\(routes\.loginCode\(safeNext\(next\)\)\)/],
     ['app/_components/appointments-actions.ts', /safeNext\(str\(v, 300\), '\/dashboard'\)/],
     ['app/_components/negotiation-actions.ts', /isSafeNext\(p\) \? p : null/],
     ['app/papic/buy/actions.ts', /!isSafeNext\(v\)/],

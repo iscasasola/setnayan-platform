@@ -318,6 +318,12 @@ export type SheetProps = {
    */
   backCloses?: boolean;
   /**
+   * The sheet opens over the sign-in card (`.home-reskin-ov`, a legacy overlay standing at z 200 above the ruled
+   * scale): the code step's "Lost your phone?" (`app/login/_components/code-step.tsx`). Its z sits beside that
+   * overlay's own in `home-reskin.css`. Default false: every other sheet keeps the modal layer.
+   */
+  overSignIn?: boolean;
+  /**
    * ‹ A way BACK drawn at the left of the `title` row — for a sheet that is one step inside a place (Admin › Categories'
    * drawer: ‹ the level it was opened from; owner 2026-10-29, *"add a back button properly"*). It names where it goes;
    * the ✕ still closes. Needs `title` (it lives in that row). Default none: every other caller renders as before.
@@ -358,6 +364,7 @@ export function Sheet({
   wide = false,
   rise = false,
   backCloses = true,
+  overSignIn = false,
   back,
   pinned,
   full = false,
@@ -460,6 +467,7 @@ export function Sheet({
       aria-labelledby={labelledById}
       data-sheet=""
       className={at.root}
+      data-over-sign-in={overSignIn ? '' : undefined}
       data-sheet-closing={closing ? '' : undefined}
       style={closing ? { pointerEvents: 'none' } : undefined}
     >

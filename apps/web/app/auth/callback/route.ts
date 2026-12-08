@@ -7,6 +7,7 @@ import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { stampLastLogin } from '@/lib/login-activity';
+import { afterFirstStep } from '@/lib/auth/assurance';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
 import { shouldPromoteToVendor } from '@/lib/oauth-signup';
@@ -240,6 +241,9 @@ export async function GET(request: NextRequest) {
         landing = youHref(fallbackNext);
       }
     }
+    // 🔐 TWO-STEP SIGN-IN (plan auth-mfa-biometric § 3.5): Google or Apple was the FIRST step. Someone who turned the
+    // code on is sent to it first, carrying `landing`; everyone else goes on exactly as before (one local read).
+    landing = await afterFirstStep(supabase, landing);
 
     /*
       NO ACCOUNT-HOME HOP HERE EITHER — this must agree with

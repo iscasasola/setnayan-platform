@@ -34,7 +34,7 @@ import Link from 'next/link';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { OAuthButtonRow } from '@/app/_components/oauth-button-row';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
-import { signInWithPassword, signInInPlace } from '../actions';
+import { signInWithPassword, signInInPlace, type SignInInPlaceState } from '../actions';
 import { humanAuthError } from '@/lib/human-auth-error';
 import { DEAD_LINK_WORDS } from '@/lib/dead-link-words';
 import { inboxFor } from '@/lib/reset-sent';
@@ -48,6 +48,7 @@ import { earlyGoogleFold, EARLY_FOLD_GIVE_BACK_MS } from '@/lib/google-address';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { UseEmailFold } from '@/app/_components/auth/use-email-fold';
+import type { SecondStep } from '@/lib/auth/assurance';
 
 const GOOGLE_DOOR_ON = envFlagEnabled(process.env.NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED);
 
@@ -73,6 +74,12 @@ const DesktopOAuthButtons = dynamic(() =>
 const NativeOAuthButtons = dynamic(() =>
   import('@/app/_components/native-oauth-buttons').then((m) => m.NativeOAuthButtons),
 );
+
+/*
+  🔐 The code step loads only when a code is owed (two-step sign-in): it carries the browser Supabase client and a sheet,
+  and this card is on every page's first load (see GoogleAddressDoor above). Nobody who did not turn it on downloads it.
+*/
+const CodeStep = dynamic(() => import('./code-step').then((m) => m.CodeStep));
 
 export type SignInCardProps = {
   /** Post-sign-in destination. '/' lets the action route by account_type. */
@@ -126,6 +133,12 @@ export type SignInCardProps = {
    * brand-new account comes in as a supplier and opens its shop.
    */
   door?: Door | null;
+  /**
+   * 🔐 THE CODE STEP (two-step sign-in, drawing `auth_mfa_biometric_2026-12-08.html` P4): the /login/code page passes
+   * what it read, and the card is "Enter your code" instead of "Sign in". (In place, a right password that owes a code
+   * goes on to /login/code — `signInInPlace`.)
+   */
+  secondStep?: SecondStep | null;
 };
 
 export function SignInCard({
@@ -144,12 +157,16 @@ export function SignInCard({
   forGuest = false,
   linkExpired = false,
   door = null,
+  secondStep = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
-  const [state, submitInPlace] = useActionState(
-    signInInPlace,
-    SIGN_IN_IN_PLACE_INITIAL,
-  );
+  const [state, submitInPlace] = useActionState(async (prev: SignInInPlaceState, formData: FormData) => {
+    const answer = await signInInPlace(prev, formData);
+    // 🔐 A right password that still owes a code (two-step sign-in): on to /login/code, from HERE — this closure runs
+    // even when the new session's re-render has already taken the panel away.
+    if (answer.codeAt) window.location.assign(answer.codeAt);
+    return answer;
+  }, SIGN_IN_IN_PLACE_INITIAL);
 
   // The "email me a link to set a password" send: the SAME action, intent=reset,
   // its own state so it never disturbs the sign-in's banner.
@@ -211,6 +228,11 @@ export function SignInCard({
   const shownError = humanAuthError(inPlace ? state.error : errorMessage);
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
   const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
+
+  // 🔐 A code is owed (the /login/code page's read): the card is the code step, nothing else.
+  if (secondStep) {
+    return <CodeStep {...secondStep} next={next} />;
+  }
 
   return (
     <>

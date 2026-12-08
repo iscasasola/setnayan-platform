@@ -24,6 +24,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { stampLastLogin } from '@/lib/login-activity';
+import { owesCodeAfterSignIn } from '@/lib/auth/assurance';
+import { routes } from '@/lib/routes';
 import { confirmNextFrom, deadLinkLanding, isDeadLinkError, landingForAccount, parseConfirmOtpType } from '@/lib/auth-confirm-link';
 
 export async function GET(request: NextRequest) {
@@ -74,6 +76,11 @@ export async function GET(request: NextRequest) {
       const { data: row } = await supabase.from('users').select('account_type').eq('user_id', auth.user.id).maybeSingle();
       accountType = (row?.account_type as string | null | undefined) ?? null;
     }
+  }
+  // 🔐 An email link is a FIRST step too (plan auth-mfa-biometric § 3.5): the code first for someone who turned it on,
+  // carrying where they were going. Everyone else lands exactly as before.
+  if (await owesCodeAfterSignIn(supabase)) {
+    return NextResponse.redirect(new URL(routes.loginCode(landingForAccount(next, accountType)), url.origin));
   }
   return NextResponse.redirect(new URL(landingForAccount(next, accountType), url.origin));
 }

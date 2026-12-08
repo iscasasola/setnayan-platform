@@ -1,4 +1,5 @@
 import { RoomFooter } from '../_components/room-footer';
+import { RoomSavedMark } from '../_components/room-saved-mark';
 import { loadRoomLinks } from '../_lib/room-links.server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -285,6 +286,8 @@ export default async function VenuePage({
 
   return (
     <main className="min-h-screen bg-[#0b0d12] p-3 sm:p-5">
+      {/* 📶 The 3D walk is one of the guest's kept rooms (8 Dec 2026): the hub's own saved mark, for its own viewer. */}
+      <RoomSavedMark slug={slug} />
       <div className="mx-auto max-w-5xl">
         <div className="mb-3 flex items-center justify-between px-1">
           <h1 className="text-lg font-medium text-white">Explore the venue</h1>

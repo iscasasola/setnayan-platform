@@ -108,29 +108,81 @@ export const OFFLINE_COPY_SHAPES = [
  *   · its own pages (`?tab=`, `GUEST_HUB_TABS_KEPT`) — The Day's Live (the program: Now · Next), Home, Details, Story
  *     and Me (the pass, the table, "Your schedule");
  *   · its rooms (`GUEST_HUB_ROOMS_KEPT`) — seat and table (`/find-seat`, `/seat`), E-Gifts with the
- *     couple's own numbers (`/pabuya`), and the guest list (`/everyone`);
- *   · the latest announcement's answer (`GUEST_HUB_ANSWER`, what the announcement card asks on every open).
- * Left out on purpose — small data, no albums: The Day's photos tab (`?tab=gallery`), the 3D walk (`/venue`,
- * whose scene and models load on demand), the reply and its meal choices (`/invite/…`, which need internet — R15) and
- * the door screens. The venue's address, its saved directions and "Open in Maps" are on the hub page itself.
+ *     couple's own numbers (`/pabuya`), the guest list (`/everyone`) and the 3D walk (`/venue`);
+ *   · the latest announcement's answer (`GUEST_HUB_ANSWER`, what the announcement card asks on every open);
+ *   · 🎟 the guest's OWN ticket picture and code (`guestPassAddress`, below) — kept for that viewer alone.
+ * 📸 THE DAY'S PHOTOS TAB AND THE 3D WALK (walk of the Event Hub, 8 Dec 2026, row 21): `?tab=gallery` and `/venue` are
+ * kept as PAGES — the gallery's shell (its words, its buttons, the way back) and the walk's page with its scene, which
+ * the server draws into the page. The photos themselves are not: no photo or album file is ever put in this copy, so
+ * a no-signal gallery says `PHOTOS_NEED_A_SIGNAL` instead of drawing an empty album. `/venue` is kept in its bare form
+ * (no `?t=`): the room as every guest sees it, never a sign-in token in a saved address; the guest's own seat is kept
+ * by `/find-seat` and `/seat`, whose 2D map is drawn into the page. Opened with `?t=…` and no signal, the bare copy
+ * answers (`public/sw.js` `offlineReducedKey`).
+ * Left out on purpose: the reply and its meal choices (`/invite/…`, which need internet — R15) and the door screens.
+ * The venue's address, its saved directions and "Open in Maps" are on the hub page itself.
  *
  * 🔗 ONE COPY PER PAGE, WHICHEVER ADDRESS (the address move, PR #7868, behind `NEXT_PUBLIC_U_NESTING_CUTOVER`): a guest
  * page is `/<event>…` today and `/{username}/<event>…` once the switch is on, and the hub's own links may still name the
  * bare form (one forward hop). Both are the SAME copy, kept under the bare form (`offlineCopyKey`), so turning the
  * switch on never strands a saved hub. The event word is one pool with people and shops, so it alone names the event.
  */
-export const GUEST_HUB_TABS_KEPT = ['live', 'home', 'details', 'story', 'me'] as const;
-export const GUEST_HUB_ROOMS_KEPT = ['find-seat', 'seat', 'pabuya', 'everyone'] as const;
+export const GUEST_HUB_TABS_KEPT = ['live', 'home', 'details', 'story', 'gallery', 'me'] as const;
+export const GUEST_HUB_ROOMS_KEPT = ['find-seat', 'seat', 'pabuya', 'everyone', 'venue'] as const;
 export const GUEST_HUB_ANSWER = 'announcement';
 
+/** 📸 What a saved Gallery says with no signal (the walk of 8 Dec 2026): its photos are never in the saved copy. */
+export const PHOTOS_NEED_A_SIGNAL = 'Photos need a signal.';
+
 /**
- * 📏 THE MOST PAGES ONE SAVE MAY HOLD — the guest's whole Event Hub: the arrival page, its five pages, its five rooms
- * and the announcement's answer = 12. Raised from four (the coordinator's Home + desk, the supplier's Hub + console +
- * desk) on 24 Nov 2026 for R18. Measured on setnayan.com that day: a hub page is ~370 KB (57 KB on the wire), a room
- * 70–130 KB, the announcement 13 bytes — about 2 MB for a whole hub, no photos. `public/sw.js` holds the number as a
- * literal; `app/sw-offline-copies.test.ts` holds the two equal.
+ * 📏 THE MOST PAGES ONE SAVE MAY HOLD — the guest's whole Event Hub: the arrival page, its six pages, its five rooms
+ * and the announcement's answer = 13. Raised from four (the coordinator's Home + desk, the supplier's Hub + console +
+ * desk) on 24 Nov 2026 for R18, and by two on 8 Dec 2026 (the Gallery's shell and the 3D walk). Measured on
+ * setnayan.com on 24 Nov: a hub page is ~370 KB (57 KB on the wire), a room 70–130 KB, the announcement 13 bytes —
+ * about 2.5 MB for a whole hub, no photos. `public/sw.js` holds the number as a literal; `app/sw-offline-copies.test.ts`
+ * holds the two equal.
  */
 export const OFFLINE_MAX_PAGES = 1 + GUEST_HUB_TABS_KEPT.length + GUEST_HUB_ROOMS_KEPT.length + 1;
+
+/**
+ * 🎟 THE GUEST'S OWN TICKET, KEPT FOR THAT GUEST ONLY (walk of the Event Hub, 8 Dec 2026, row 21). The ticket on Me is
+ * a picture the server draws (`PASS_CARD_ROUTE`, `/api/guest/pass-card`) and its code a second one (`GUEST_QR_ROUTE`,
+ * `/api/guest/qr`); both answer the CALLER's own pass (the httpOnly guest cookie, or the signed-in seat holder with
+ * `?event=`), so their address names nobody. The worker therefore keeps them only:
+ *   · at the exact addresses the guest's OWN sealed hub page drew (`guestPassAddressesIn`) — never `?guest=` (a
+ *     plus-one's or a host's look), never any other query;
+ *   · fetched with that guest's own cookies, beside that sealed page, inside the same window, for the same viewer;
+ *   · under a key that names the viewer (`/__setnayan-sw/offline/pass/<viewer>/…`), so no other viewer's ask can find it;
+ *   · as an image no bigger than `OFFLINE_PASS_MAX_BYTES`;
+ * and opens them with no signal only to a page the worker knows is that viewer's (it opened that viewer's saved copy,
+ * or the page told it who it is). The network answering the route with a refusal (401, 403, 404 — signed out, a
+ * removed guest, "can't come") erases the kept picture; so do a broken seal (a rotated QR), sign-out, another viewer
+ * and the end of the window. `public/sw.js` holds a COPY of `guestPassAddress`; `app/sw-the-ticket-is-kept-for-its-
+ * guest.test.ts` runs both over one table.
+ */
+export const GUEST_PASS_ROUTES = ['/api/guest/pass-card', '/api/guest/qr'] as const;
+/** A ticket picture is 1080 × 1440 (`lib/pass-card.ts`); anything larger than this is not a ticket, and is not kept. */
+export const OFFLINE_PASS_MAX_BYTES = 4 * 1024 * 1024;
+
+/** The guest's own ticket address — one of `GUEST_PASS_ROUTES`, bare or with `?event=<id>` and nothing else — or null. */
+export function guestPassAddress(address: string): string | null {
+  const q = address.indexOf('?');
+  const pathname = q === -1 ? address : address.slice(0, q);
+  if (!(GUEST_PASS_ROUTES as readonly string[]).includes(pathname)) return null;
+  if (q === -1) return address;
+  return /^\?event=[A-Za-z0-9-]{8,64}$/.test(address.slice(q)) ? address : null;
+}
+
+/** The guest's own ticket addresses a page's HTML draws (an `<img src>`, a save link's `href`), each once, at most two. */
+export function guestPassAddressesIn(html: string): string[] {
+  const out = new Set<string>();
+  const re = /\/api\/guest\/(?:pass-card|qr)(?:\?[^"'\s<>\\]*)?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.size < GUEST_PASS_ROUTES.length) {
+    const a = guestPassAddress(m[0].replace(/&amp;/g, '&'));
+    if (a) out.add(a);
+  }
+  return [...out];
+}
 
 /**
  * 🔒 THE COPY'S OWNER, IN THE PAGE ITSELF — the seal of the cached hub (`lib/hub-view-key.ts`) carried into the copy.

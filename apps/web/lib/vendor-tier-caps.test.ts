@@ -45,7 +45,7 @@ test('allowances · the owner\'s 2026-11-22 FINAL LADDER, Free / Verified / Plus
   assert.deepEqual(row('agentAccounts'), [0, 0, 2, Infinity, Infinity], 'people beyond the owner: 0 / 0 / 2 / no limit / no limit');
   assert.deepEqual(row('waitlistAcceptances'), [10, 10, 10, 10, 10], 'waitlist: no plan limit — the setting\'s own ceiling on every plan');
   assert.deepEqual(row('branchesIncluded'), [0, 0, 0, Infinity, Infinity], 'branches besides the main shop: 0 / 0 / 0 / no limit / no limit');
-  assert.deepEqual(LADDER.map((t) => TIER_CAPS[t].storageBytes), [50 * STORAGE_MB, ...[1, 50, 256, 1000].map((gb) => gb * STORAGE_GB)], 'storage (owner 2026-11-23 "SUPPLIER SIZES FIXED"): 50 MB / 1 GB / 50 GB / 256 GB / 1 TB');
+  assert.deepEqual(LADDER.map((t) => TIER_CAPS[t].storageBytes), [50 * STORAGE_MB, ...[1, 50, 250, 750].map((gb) => gb * STORAGE_GB)], 'storage (owner 2026-11-23 "SUPPLIER SIZES FIXED"; Pro and Ultra 2026-12-09 "SUPPLIER PRO = 250 GB, ULTRA = 750 GB"): 50 MB / 1 GB / 50 GB / 250 GB / 750 GB');
   assert.deepEqual(LADDER.map((t) => TIER_CAPS[t].eventPhotosPerEvent), [10, 10, Infinity, Infinity, Infinity], 'event photos (owner 2026-11-23): Free 10 · Verified 10 · Plus and up no limit');
   assert.deepEqual(LADDER.map((t) => TIER_CAPS[t].eventVideos), [false, false, true, true, true], 'event videos: Plus and up');
   assert.deepEqual(LADDER.map((t) => TIER_CAPS[t].customWebsiteName), [false, false, true, true, true], 'own web address: Plus, Pro, Ultra');
@@ -110,14 +110,14 @@ test('ladder · Plus (50 GB): analytics and Market Intel — every tool on every
   assert.equal(c.agentAccounts, 2, 'Plus = the owner + 2 people');
 });
 
-test('ladder · Pro (256 GB): no people limit', () => {
+test('ladder · Pro (250 GB): no people limit', () => {
   const c = TIER_CAPS.pro;
   assert.equal(c.marketIntel, true, 'Pro gets Market Intel (Demand Radar + Price-Position)');
   assert.equal(canSeeMarketIntel('pro'), true);
   assert.equal(c.agentAccounts, Infinity, 'Pro = no people limit (owner 2026-11-22)');
 });
 
-test('ladder · Ultra (enterprise, 1 TB): no people or category limit', () => {
+test('ladder · Ultra (enterprise, 750 GB): no people or category limit', () => {
   const c = TIER_CAPS.enterprise;
   assert.equal(c.agentAccounts, Infinity, 'Ultra = no people limit (owner 2026-11-22)');
   assert.equal(c.parentCategories, Infinity, 'Ultra = every main category (owner 2026-11-22)');

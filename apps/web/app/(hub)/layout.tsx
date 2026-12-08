@@ -173,7 +173,6 @@ export default async function HubLayout({ children }: { children: React.ReactNod
               href="/dashboard/notifications"
               ariaBaseLabel="Notifications"
               ariaUnreadSuffix="unread"
-              pulse
               who={placeWhoFromSwitcher(switcherData)}
             />
             <AccountSwitcher data={switcherData} />

@@ -191,10 +191,10 @@ export const USER_4_TOPICS: HelpTopic[] = [
         body: 'Show your ticket’s QR at the door. Once you are scanned, your invitation greets you as checked in and shows your table.',
       },
       {
-        // lib/reply-window.ts (the_day); guest-ticket.tsx "Show your ticket"
+        // lib/reply-window.ts (the_day); arrival-action.tsx ticket strip "Show my QR"; site-nav.ts DAY_DETAILS_TAB_LABEL
         slug: 'guest-what-changes-on-the-day',
         title: 'Guest: what changes on the day?',
-        body: 'Your reply button becomes Show your ticket, Live shows what is happening now and next, and your ticket shows your table.',
+        body: 'Live opens with your name, your table and Show my QR, then what is happening now and next. Details keeps everything from your invitation.',
       },
       {
         // chapter-notices.tsx; day-of-announcement.tsx "From the coordinator"

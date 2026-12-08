@@ -20,11 +20,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
-const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), 'utf8');
+const read = (...p: string[]) => readCaptureSource(process.cwd(), join(...p));
 
 /**
  * 🪤 THE CONSTANTS ARE READ FROM SOURCE, NOT IMPORTED. `app/papic/actions.ts`

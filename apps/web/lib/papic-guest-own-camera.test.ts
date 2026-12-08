@@ -23,14 +23,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { stripComments } from './strip-comments';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
-const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
+const read = (rel: string) => readCaptureSource(WEB, rel);
 
 /** Strip comments — a note explaining a rule must not satisfy its own test.
  *

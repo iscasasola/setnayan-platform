@@ -34,6 +34,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
+import { ADMIN_MERGED_FORWARDS, adminMergedForward } from '@/lib/admin/admin-pages';
+import { MOVED_STUB_OLD_PATHS, legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 export type AdminRouteKind = 'page' | 'redirect';
 
@@ -187,6 +189,25 @@ export function scanAdminRoutes(adminRoot: string, navGroupsFile?: string): Admi
       kind: isStub ? 'redirect' : 'page',
       redirectsTo: isStub ? target : null,
       // Quoted, so `/admin/venues` can never be matched by `/admin/venues/new`.
+      inMenuSource: menuSource.includes(`'${path}'`) || menuSource.includes(`"${path}"`),
+    });
+  }
+  // 📋 A retired address with no page that the middleware still forwards is an alias too. Consolidation Phase 3 (8 Dec
+  // 2026) moved the admin's forwarding stubs into the one redirect list (`lib/legacy-redirects.ts`); a merged page's
+  // old address forwards through `adminMergedForward`. Their words still belong to the page they land on, so they stay
+  // in the map, aimed where the middleware really sends them (its order: the merged forward first, then the list).
+  // The hash is dropped: an alias attaches by address and query, as the stub scan above always did.
+  const seen = new Set(routes.map((r) => r.path));
+  const retired = [...MOVED_STUB_OLD_PATHS.filter((p) => p.startsWith('/admin/') && !p.includes('<')), ...ADMIN_MERGED_FORWARDS.keys()];
+  for (const path of retired) {
+    if (seen.has(path)) continue;
+    const to = adminMergedForward(path) ?? legacyRedirectTarget(path);
+    if (to === null) continue;
+    seen.add(path);
+    routes.push({
+      path,
+      kind: 'redirect',
+      redirectsTo: to.split('#')[0] ?? to,
       inMenuSource: menuSource.includes(`'${path}'`) || menuSource.includes(`"${path}"`),
     });
   }

@@ -13,10 +13,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { shopToolShelves } from '../shop-tool-shelves';
 import { SPECIALIST_TOOLS } from '@/lib/vendor-service-tools';
 
@@ -53,12 +54,10 @@ test('2 · the section reuses the shipped share + story-card buttons on the same
 test('3 · the old routes only forward to #share', () => {
   // 🗞✂ 2026-11-16 — `/vendor-dashboard/real-stories` left this list: retired with Real Stories (owner, DECISION_LOG
   // "THE BLOG AND REAL STORIES ARE RETIRED"), it is no page at all now — `lib/legacy-redirects.ts` forwards it
-  // (held by `lib/no-page-links-a-retired-page.test.ts`).
-  for (const r of ['vendor-dashboard/recaps/page.tsx']) {
-    const src = read(r);
-    assert.match(src, /redirect\('\/vendor-dashboard\/shop\/promote#share'\)/, `${r} does not forward`);
-    assert.doesNotMatch(src, /fetchVendorPoolBookings|ShareButtons|createClient/, `${r} still draws or reads`);
-  }
+  // (held by `lib/no-page-links-a-retired-page.test.ts`). `/vendor-dashboard/recaps` followed it into the one redirect
+  // list in consolidation Phase 3 (8 Dec 2026): no page, so it can neither draw nor read.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/recaps'), '/vendor-dashboard/shop/promote#share', '/recaps does not forward');
+  assert.equal(existsSync(join(APP, 'vendor-dashboard/recaps/page.tsx')), false, '/recaps draws a page again');
 });
 
 test('4 · no other door: shelves / More tools, Services specialist tools, the Shop tab', () => {

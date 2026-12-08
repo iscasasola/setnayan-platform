@@ -16,7 +16,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { LEGACY_REDIRECT_OLD_PATHS, legacyRedirectTarget } from '../lib/legacy-redirects';
+import { LEGACY_REDIRECT_OLD_PATHS, MOVED_STUB_OLD_PATHS, legacyRedirect } from '../lib/legacy-redirects';
 import { ADMIN_MERGED_FORWARDS } from '../lib/admin/admin-pages';
 import { stripComments } from '../lib/strip-comments';
 
@@ -71,12 +71,12 @@ const SAMPLES: readonly (readonly [placeholder: string, sample: string])[] = [
 function forwardOf(old: string): { to: string; status: number } | null {
   let sample = old;
   for (const [p, s] of SAMPLES) sample = sample.split(p).join(s);
-  const hit = legacyRedirectTarget(sample, '');
-  if (hit === null) return null;
-  let to = hit;
+  // The status is the row's own: 308 for the older rows, 307 for the Phase 3 stub rows (the stubs' `redirect()`).
+  const hit = legacyRedirect(sample, '');
+  if (!hit) return null;
+  let to = hit.to;
   for (const [p, s] of SAMPLES) to = to.split(s).join(p);
-  // Every row of the list is a permanent forward (the middleware answers 308).
-  return { to, status: 308 };
+  return { to, status: hit.status };
 }
 
 /** The `source` → `destination` rows of next.config.ts `redirects()`, read from the file. */
@@ -106,7 +106,7 @@ const cell = (s: string): string => `\`${s.replace(/\|/g, '\\|')}\``;
 export function buildSiteMd(): string {
   const pages = walkPages(path.join(WEB, 'app')).sort((a, b) => a.address.localeCompare(b.address) || a.file.localeCompare(b.file));
   const forwards = [
-    ...LEGACY_REDIRECT_OLD_PATHS.map((from) => {
+    ...[...LEGACY_REDIRECT_OLD_PATHS, ...MOVED_STUB_OLD_PATHS].map((from) => {
       const f = forwardOf(from);
       return { from, to: f?.to ?? '(computed per request; see lib/legacy-redirects.ts)', status: f?.status ?? 308, source: 'lib/legacy-redirects.ts' };
     }),
@@ -145,7 +145,7 @@ export function buildSiteMd(): string {
   out.push('');
   out.push('## Forwards (the address stays alive as a one-hop redirect)');
   out.push('');
-  out.push('Placeholders: `<eventId>`, `<slug>`, `<type>`, `<anything>` stand for one path segment (`<anything>`: any depth).');
+  out.push('Placeholders: `<eventId>`, `<slug>`, `<type>`, `<YYYY-MM-DD>`, `<anything>` stand for one path segment (`<anything>`: any depth).');
   out.push('');
   out.push('| Old address | Forwards to | Status | Row lives in |');
   out.push('|---|---|---|---|');

@@ -6,21 +6,24 @@
  * publishes. It wore a literal "Coming soon" tag over that empty state, which
  * told a new supplier the feature was unfinished. Same fix and same guard as
  * real-stories/the-empty-state-promises-nothing.test.ts.
+ *
+ * Moved here from `recaps/` when consolidation Phase 3 (8 Dec 2026) turned the `/recaps` stub page into a row of the
+ * one redirect list (`lib/legacy-redirects.ts`), beside the section it guards.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 // 📣 The list lives in Shop › Promote › Share your work since 2026-11-06 (owner, "ONE HOME FOR EVERY PROMOTE TOOL");
 // this route only forwards there — so the empty state this guard keeps honest is the section's.
-const code = stripComments(readFileSync(join(__dirname, '../shop/promote/_components/share-your-work.tsx'), 'utf8'));
-const forward = stripComments(readFileSync(join(__dirname, 'page.tsx'), 'utf8'));
+const code = stripComments(readFileSync(join(__dirname, '_components/share-your-work.tsx'), 'utf8'));
 
 test('the old Recaps route forwards to Promote › Share your work, and draws nothing itself', () => {
-  assert.match(forward, /redirect\('\/vendor-dashboard\/shop\/promote#share'\)/);
-  assert.doesNotMatch(forward, /loadVendorRecaps|ShareButtons|<section/);
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/recaps'), '/vendor-dashboard/shop/promote#share');
+  assert.equal(existsSync(join(__dirname, '..', '..', 'recaps', 'page.tsx')), false, 'the old Recaps route draws a page again');
 });
 
 test('the empty Recaps page carries no "Coming soon" tag', () => {

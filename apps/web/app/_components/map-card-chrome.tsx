@@ -56,7 +56,7 @@ export function BiggerMapButton({ href }: { href: string }) {
       rel="noopener noreferrer"
       aria-label="Open a bigger map"
       data-map-bigger=""
-      className="absolute right-1.5 top-1.5 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-ink-on-light shadow-sm"
+      className="absolute right-1.5 top-1.5 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-ink-on-light shadow-sm transition-transform active:scale-95"
     >
       <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
         <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />

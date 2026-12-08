@@ -226,10 +226,11 @@ test('(6) Phase 5 — ONE press: Tap 100 on Settle in, Release 280 on Spring bac
   assert.ok(hub, 'the guest’s Event Hub lost its own press');
   assert.equal(hub[2], 'scale var(--sn-m-tap) var(--sn-m-settle)', 'the Hub’s press keeps a number of its own');
   // No Tailwind `active:scale-*` beside the listener: it is a transform, so it composes with the listener’s `scale` and
-  // the control dips twice. The guest's Event Hub (`app/[slug]`, its renderer `site-stage`, the directions card it shows)
-  // and admin keep theirs until their own pass.
+  // the control dips twice. The guest's Event Hub (`app/[slug]`, its renderer `site-stage`, the directions card and the
+  // map card's bigger-map button it shows: the listener stands aside inside `.sn-editorial`, so there this class IS the
+  // press) and admin keep theirs until their own pass.
   const { readdirSync, statSync } = await import('node:fs');
-  const KEEP = /^(app\/\[slug\]\/|app\/admin\/|app\/_components\/site-stage\/|app\/_components\/get-directions\.tsx$)/;
+  const KEEP = /^(app\/\[slug\]\/|app\/admin\/|app\/_components\/site-stage\/|app\/_components\/get-directions\.tsx$|app\/_components\/map-card-chrome\.tsx$)/;
   const found: string[] = [];
   const walk = (dir: string) => {
     for (const n of readdirSync(join(WEB, dir))) {

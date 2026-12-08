@@ -37,7 +37,7 @@ Everything went through the app's own screens. No SQL was written.
 1. **Opening personal links** writes `scan_events` and `guest_reentry_codes` rows, plus the hub's view beacons. This happened for Walk Ben, Lea, Alex, and TEST Run Guest One and Two.
 2. **Host screens (testnayan3, on `test-w1-date-rule-off`):**
    - three guests added: "TEST Run Guest One / Two / Three"; One set to **Coming**;
-   - **Table 1** added (round, 10 seats). The app auto-seated all three guests (see M3);
+   - **Table 1** added (round, 10 seats). The app gave all three guests held seats (by design, owner ruling 2026-06-22);
    - **one announcement** sent: "TEST walk: dinner moves up 15 minutes." (`coordinator_broadcasts`, 19:42:52 UTC);
    - **one check-in**: Guest Two marked arrived at 3:58 AM Manila (manual search). It was then undone and redone once while testing Undo, and left arrived;
    - **one chat message** to the supplier: "TEST walk: host to coordinator, are you at the venue?".
@@ -52,13 +52,13 @@ Everything went through the app's own screens. No SQL was written.
 | | Count |
 |---|---|
 | Features (rows in the table below) | **31** |
-| Works | **20** (5 of them with a minor fault) |
+| Works | **20** (4 of them with a minor fault) |
 | Broken, walked | **5** (W1, L1, L2, B3, M6) |
 | Broken, code-confirmed, live proof pending | **2** (B1, B2) |
 | Not live yet | **2** (#8909) |
 | Not verified | **1** (crew join, needs testnayan4) |
 | Not wired (no way in) | **1** (`/papic/join/[token]`) |
-| Distinct faults | **13** (3 blocks the guest · 1 wrong data · 2 looks broken · 1 slow · 6 minor) |
+| Distinct faults | **12** (3 blocks the guest · 1 wrong data · 2 looks broken · 1 slow · 5 minor) |
 | Guest page loads timed | **68** walk loads + **44** speed repeats |
 
 There were no console errors and no page errors on the guest pages walked.
@@ -77,11 +77,12 @@ Severity scale: money · wrong data · blocks the guest · looks broken · minor
 | **L2** | looks broken (walked) | Guest → "Walk the room in 3D" (`/[slug]/venue`) | **On the day**, for a seated guest: "The 3D room opens on the day". | The room, or no door. | `supabase/migrations/20271254054934_seats_show_on_the_day.sql`: `public_venue_scene` selects `guests_may_see_seats(...)` **`FROM event_floor_plan`**. With no floor-plan row the result is NULL, so `published: false`. `app/[slug]/venue/page.tsx` then draws the "opens on the day" line. The test event has tables but no floor-plan row. **Real events are likely fine:** a read-only check found a floor-plan row on `maria-and-jose` (10 tables) and `cale-ice` (25 tables). |
 | **M1** | minor | Guest hub → announcement card | A **couple**-sent announcement is labelled "FROM THE COORDINATOR". | "From Indigo" / "From the hosts" when `sender_role` is couple. | `app/[slug]/_components/day-of-announcement.tsx` (`{live ? 'From the coordinator' : 'Announcement'}` and the `title=` line; `sender_role` is ignored). |
 | **M2** | minor | Guest Me, replies closed | "Need to change? Message the couple / host" is plain text with no way to message anyone. | A real door, once #8909 lands, or no line. | `app/[slug]/_components/reply-window-note.tsx` |
-| **M3** | minor | Host → seat plan, first table | Adding the first table **auto-seated all three guests**, including the two who had not replied. | Nobody seated without the host's press, or a clear "We seated 3 guests · Undo". | `app/dashboard/[eventId]/seating/actions.ts` (`autoSeatGuests` → `autoSeatRoom`), reached from the first add-table. Not traced further. |
 | **M4** | minor | Guest Papic camera | After the shot, the camera stayed on "Sending 1 of 1" for **more than 8 s**, although the server had saved the photo at about 5 s. | "Sent" when the server says saved. | `lib/papic-upload/schedule.ts` (the `Sending ${n} of ${of}` line) and its queue in `app/papic/guest/_components/papic-guest-capture.tsx` |
 | **M5** | minor | Host → announce | "Sending…" for about 5 s before it showed as sent. | Under the 0.7 s budget, or an optimistic send. | `app/dashboard/[eventId]/_components/day-of-mode/coordinator-broadcast-card.tsx` (or `schedule/_components/announce-button.tsx`) → `lib/coordinator-broadcasts-server.ts` |
 | **M6** | minor | Guest → The Day → "Everyone who will be there" | The guest sees **their own name** under "Also coming". | Everyone except the viewer. | `app/[slug]/everyone/page.tsx` (the "Also coming" list is not filtered by the viewing guest) |
 | **S1** | looks broken (slow) | Guest, all on-the-day pages | **46 of 68** walk loads were over 0.7 s. Median 940 ms. The first Live load was 4.7 s. Opening a personal link took 2.9–3.2 s. Warm, a day tab is still 1.0–1.3 s and Me 1.2–1.8 s. | Under 0.7 s. | `app/[slug]/redeem/route.ts`, `app/[slug]/_lib/loaders.ts` (`loadGuestContext`). #8914 is still open. |
+
+**By design, not a fault (M3 withdrawn):** adding the first table seated all three guests, including the two who had not replied. The owner ruled on 2026-06-22 that pending and maybe guests get held seats with a "held" badge (specs `DECISION_LOG.md`, "Seating now holds a seat for PENDING guests"). The ID M3 is kept retired so the other IDs don't move.
 
 **Not a fault, but not wired:** nothing in the app generates a `/papic/join/[token]` link. `papicSeatJoinUrl` and `papicSeatClaimUrl` in `lib/papic-seats.ts` have no callers, so a photographer can't be sent that door from any screen.
 
@@ -103,7 +104,7 @@ Status: **works** · **broken** (fault ID) · **not live yet** · **not verified
 | 4 | Read and reply to on-the-day requests | Host chat → supplier thread | Host to supplier message sent and shown in the thread | works (host side) | – |
 | 5 | Guest → coordinator messages | – | #8909 in flight | not live yet | – |
 | 6 | Guest check-in | `/dashboard/[eventId]/guests/checkin` → search "Two" → Mark arrived → Undo → Mark arrived | Search, Mark arrived and Undo all work. The count then said "1 / 1 attending" (W1). | broken · W1 | `host-checkin-1-of-1-attending_375` |
-| 7 | Seat plan | Guests → seats → Add table | Table 1 drawn in 2D and List. Three guests seated without asking (M3). | works · M3 | `host-seatplan-table1_375` |
+| 7 | Seat plan | Guests → seats → Add table | Table 1 drawn in 2D and List. Three guests got held seats, as designed (owner ruling 2026-06-22). | works | `host-seatplan-table1_375` |
 | 8 | Find a guest's table (host) | Seat plan search "Two" | 1 of 1, Table 1 | works | `host-seatplan-search_375` |
 | 9 | Guest photos reach the host | Host Memories | "1 photo" with Guest One's shot | works | `host-memories-guest-photo_375` |
 | 10 | Add guests | Guests → add three | Added; One set to Coming | works | `host-add-guests_375` |

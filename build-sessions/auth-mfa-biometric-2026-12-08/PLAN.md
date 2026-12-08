@@ -311,6 +311,11 @@ can't do: the helper let a person with no factor through, and the inline check r
 app, a supplier with no factor who presses Save on Getting paid gets the enrol sheet (drawing P2) where P7 shows the
 code sheet. **That case is not drawn as its own frame;** it reuses P2 as drawn.
 
+**Owner, 9 Dec: "B".** The draft migration in #8900 had gone further: a `public.two_step_satisfied()` helper plus a
+restrictive `two_step_required` policy on every public table and `storage.objects`. The owner was asked to pick
+A (that, as an exception to the RLS canon) or B (M1 as written above) and chose **B**. M1 stays as written: supplier
+payment settings only, checked inline, no helper. #8900, #8912 and #8896 are reworked to match.
+
 ---
 
 ## 8 · Guards (each fails the build when the rule breaks)

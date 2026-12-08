@@ -282,14 +282,20 @@ test('(3) it lands with a bounce and pulses once on a pick — transform, size, 
   // ONE SPEED for the family, in ONE place: the thumb's travel, the words, the pulse; the ring is a multiple of it.
   const css = raw('app/globals.css');
   assert.equal((css.match(/--sn-pill-dur:/g) ?? []).length, 1, 'the family’s speed is declared more than once');
-  const ms = Number(/--sn-pill-dur:\s*(\d+)ms;/.exec(css)?.[1]);
+  // Phase 5 (8 Dec 2026): the family's speed is an alias of the standard's Rise (700 ms) — follow it to the number.
+  assert.match(css, /--sn-pill-dur:\s*var\(--sn-m-rise\);/, 'the family speed keeps a number of its own');
+  const ms = Number(/--sn-m-rise:\s*(\d+)ms;/.exec(css)?.[1]);
   assert.equal(ms, 700, `the speed (${ms} ms) is not the owner’s “0.7 seconds” (after trying normal · in between · slow on the gallery)`);
   const tw = raw('tailwind.config.ts');
   assert.match(tw, /'sn-pill': 'var\(--sn-pill-dur\)'/, '`duration-sn-pill` does not read the token');
   assert.match(tw, /'sn-spring': 'var\(--sn-pill-spring\)'/);
   // The landing overshoots (a control point above 1) — a bounce.
-  const spring = (/--sn-pill-spring:\s*cubic-bezier\(([^)]+)\);/.exec(css)?.[1] ?? '').split(',').map(Number);
+  // Phase 5: the family's spring is the table's Spring (a real linear() spring; its cubic fallback under @supports not).
+  assert.match(css, /--sn-pill-spring:\s*var\(--sn-m-spring\);/, 'the family keeps a spring of its own');
+  const spring = (/--sn-m-spring:\s*cubic-bezier\(([^)]+)\);/.exec(css)?.[1] ?? '').split(',').map(Number);
   assert.ok(spring.length === 4 && spring[1]! > 1, `the thumb's landing does not overshoot (${spring.join(', ')})`);
+  const stops = (/--sn-m-spring:\s*linear\(([^)]+)\);/.exec(css)?.[1] ?? '').split(',').map(Number);
+  assert.ok(stops.length > 4 && Math.max(...stops) > 1, 'the real spring does not overshoot');
   // ⚠ Never an arbitrary `duration-[…]`: with tailwindcss-animate loaded Tailwind emits NOTHING for it (seen in the
   //   review copy: the thumb ran at the 150 ms default while its class said 220).
   // (Any plugin may follow it — tailwind.config.ts adds the gold-icon rule after it, 2026-10-13.)

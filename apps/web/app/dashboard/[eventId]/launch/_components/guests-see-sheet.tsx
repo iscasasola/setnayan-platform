@@ -251,7 +251,7 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
                         data-gs-cell="box"
                         disabled={pending}
                         onClick={() => tap(row, col)}
-                        className={`${CELL} active:scale-95`}
+                        className={CELL}
                       >
                         <Mark cell={cell} on={on} dim={row.empty} />
                       </button>
@@ -280,7 +280,7 @@ export function GuestsSeeSheet({ onClose }: { onClose: () => void }) {
               data-gs-rsvp-fold={rsvpShown ? 'hide' : 'show'}
               aria-expanded={rsvpShown}
               onClick={() => setRsvpShown((v) => !v)}
-              className="ml-1 inline-flex min-h-11 items-center rounded-full px-3 text-[12px] font-semibold text-ink ring-1 ring-ink/15 active:scale-95"
+              className="ml-1 inline-flex min-h-11 items-center rounded-full px-3 text-[12px] font-semibold text-ink ring-1 ring-ink/15"
             >
               {rsvpShown ? W.rsvpHide : W.rsvpShow}
             </button>

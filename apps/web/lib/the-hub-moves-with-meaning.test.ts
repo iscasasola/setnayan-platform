@@ -38,10 +38,15 @@ const moving = noComments.slice(0, offAt);
 const off = noComments.slice(offAt);
 
 test('one token set: the hub reads the EXISTING tokens, and lib/motion.ts mirrors them', () => {
-  assert.match(css, new RegExp(`--sn-dur-elem:\\s*${MOTION.elem};`));
-  assert.match(css, new RegExp(`--sn-dur-enter:\\s*${MOTION.enter};`));
+  // Phase 5 (8 Dec 2026): the three are ALIASES of the motion standard (MOTION_STANDARD § 2) — Move, Rise, Settle —
+  // and lib/motion.ts mirrors the standard's numbers.
+  assert.match(css, /--sn-dur-elem:\s*var\(--sn-m-move\);/);
+  assert.match(css, /--sn-dur-enter:\s*var\(--sn-m-rise\);/);
+  assert.match(css, /--sn-ease-out:\s*var\(--sn-m-settle\);/);
+  assert.match(css, new RegExp(`--sn-m-move:\\s*${MOTION.elem};`));
+  assert.match(css, new RegExp(`--sn-m-rise:\\s*${MOTION.enter};`));
   const ease = MOTION.easeOut.replace(/[().]/g, (c) => `\\${c}`);
-  assert.match(css, new RegExp(`--sn-ease-out:\\s*${ease};`));
+  assert.match(css, new RegExp(`--sn-m-settle:\\s*${ease};`));
   assert.doesNotMatch(css, /--sn-motion-/, 'a second token set has appeared');
 });
 

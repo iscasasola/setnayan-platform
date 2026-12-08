@@ -6393,6 +6393,9 @@ export function SeatingEditor({
   }));
   const listLooks = onSeatList ? cardLookOptions : [];
   const [boothCardId, setBoothCardId] = useState<string | null>(null);
+  /** 🏪 The booth whose supplier picker is open (owner 8 Dec 2026: *"the whole seatplan is covered"*). Closed, the
+   *  booth's bar is ONE row and the plan stays clear; "Pick a supplier" opens the list in a Sheet. */
+  const [boothPickId, setBoothPickId] = useState<string | null>(null);
   /** The slim bar's ⋯ › Name… — the bar shows the table's name row until it is kept. */
   const [renamingTable, setRenamingTable] = useState<string | null>(null);
   const seatPlanShowing =
@@ -8704,15 +8707,17 @@ export function SeatingEditor({
         if (!b) return null;
         glyph = <BoothIcon type={b.booth_type} className="h-3.5 w-3.5 text-terracotta-700" />;
         name = b.booth_type === 'unassigned' ? 'Pick type' : boothPresenceLabel(b);
-        panel = (
-          <BoothPickerPanel
-            booth={b}
-            booths={booths}
-            bookedVendors={bookedVendors}
-            eventId={eventId}
-            onSetVendor={(v) => setBoothVendor(b.booth_id, v)}
-            onSetType={(t) => setBoothType(b.booth_id, t)}
-            onSetOfferings={(v) => setBoothOfferings(b.booth_id, v)}
+        /* 🏪 ONE ROW, THE LIST ON ASK (owner 8 Dec 2026, mid-wedding: *"i cannot control the elements anymore. the whole
+           seatplan is covered"*). The supplier list is never the bar's attached panel: "Pick a supplier" (or "Change"
+           once one is set) opens it in a Sheet (`boothPicker`), so the plan stays visible and draggable. */
+        const pickBtn = (
+          <ActionButton
+            tone="neutral"
+            icon={boothHasSupplier(b) ? ArrowLeftRight : Store}
+            label={boothHasSupplier(b) ? 'Change' : 'Pick a supplier'}
+            onClick={() => setBoothPickId(b.booth_id)}
+            className="shrink-0"
+            data-seat-booth-pick=""
           />
         );
         // 🏪 A booked supplier's booth, selected while the Room step is edited: their card is one press from here.
@@ -8733,6 +8738,7 @@ export function SeatingEditor({
               ],
               'Booth shape',
             )}
+            {pickBtn}
             {partSizeDock('booth', b.booth_id)}
             {cardBtn}
             {removeBtn}
@@ -11116,6 +11122,36 @@ export function SeatingEditor({
         );
       })()
     : null;
+  /* 🏪 THE BOOTH'S SUPPLIER PICKER (owner 8 Dec 2026): booked suppliers, then Stations, then Offerings — in a Sheet that
+     closes on a pick, on Done, or on a tap outside. Only while that booth is still the picked part. */
+  const boothPickRow = boothPickId && selM?.kind === 'booth' && selM.id === boothPickId ? booths.find((b) => b.booth_id === boothPickId) ?? null : null;
+  const closeBoothPick = () => setBoothPickId(null);
+  const boothPicker = boothPickRow ? (
+    <Sheet open onClose={closeBoothPick} labelledById="seat-booth-pick-title">
+      <div className="flex min-w-0 flex-col gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" data-seat-booth-picker="">
+        <h2 id="seat-booth-pick-title" className="flex min-h-11 items-center gap-1.5 pr-10 text-sn-17 font-semibold leading-snug text-ink">
+          <BoothIcon type={boothPickRow.booth_type} className="h-4 w-4 shrink-0 text-terracotta-700" />
+          <span className="min-w-0 truncate">{boothPickRow.booth_type === 'unassigned' ? 'Pick type' : boothPresenceLabel(boothPickRow)}</span>
+        </h2>
+        <BoothPickerPanel
+          booth={boothPickRow}
+          booths={booths}
+          bookedVendors={bookedVendors}
+          eventId={eventId}
+          onSetVendor={(v) => {
+            setBoothVendor(boothPickRow.booth_id, v);
+            closeBoothPick();
+          }}
+          onSetType={(t) => {
+            setBoothType(boothPickRow.booth_id, t);
+            closeBoothPick();
+          }}
+          onSetOfferings={(v) => setBoothOfferings(boothPickRow.booth_id, v)}
+        />
+        <ActionButton tone="brand" main icon={Check} label="Done" onClick={closeBoothPick} />
+      </div>
+    </Sheet>
+  ) : null;
   /* 🏪 The supplier card a 2D booth opens — the 3D walk's own, inspect-only (no walker here), "View" (they booked them). */
   const boothCardRow = roomOnly && boothCardId ? booths.find((b) => b.booth_id === boothCardId) ?? null : null;
   const boothCard = roomOnly ? (
@@ -13492,6 +13528,8 @@ export function SeatingEditor({
       {phoneFoot}
       {/* 📱 "Move … to…" — one Table ▾, over everything. */}
       {moveSheet}
+      {/* 🏪 A picked booth's supplier picker — in Guests and in the Studio alike, over everything. */}
+      {boothPicker}
       {/* ↩ Who loses a seat if the venue's layout comes back — asked before anything is written. */}
       {askLayoutBack ? (
         <Sheet open onClose={() => setAskLayoutBack(null)} labelledById="seat-layout-back-title" rise>
@@ -14430,9 +14468,8 @@ function AddTablePanel({
   );
 }
 
-// The booth type-picker, now the selected-booth dock's attached panel (§1.4).
-// Booked-vendor rows + Station rows + the 280-char Offerings copy — the same
-// content the old on-canvas popover held, extracted so the dock reuses it.
+// The booth type-picker: booked-supplier rows + Station rows + the 280-char Offerings copy. Drawn only inside the
+// booth's picker Sheet (`boothPicker`), opened by the bar's "Pick a supplier" — never under the bar (owner 8 Dec 2026).
 function BoothPickerPanel({
   booth,
   booths,

@@ -44,6 +44,8 @@ import { isCoordinatorP3Enabled, fetchLatestBroadcasts } from '@/lib/coordinator
 import { deriveRunOfShow } from '@/lib/run-of-show';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
+import { EVENT_CLOCK_COLUMNS, clockPartOpen } from '@/lib/event-clock';
+import { eventClockOf } from '@/lib/event-clock.server';
 
 export const metadata = { title: 'Live · Hub' };
 
@@ -82,11 +84,6 @@ export const metadata = { title: 'Live · Hub' };
  * it draws light-on-dark), the phone's jump bar, and the tools as one list of
  * rows. On a computer the clock and the desk sit left, the tools right.
  */
-
-/** PH wall-clock today (UTC+8) as 'YYYY-MM-DD'. */
-function phToday(): string {
-  return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
 
 export default async function VendorOnTheDayLivePage({
   params,
@@ -177,13 +174,25 @@ export default async function VendorOnTheDayLivePage({
 
   if (!booking && ownRoomUnread) return <DayReadFailed eventId={eventId} />;
 
-  // Booked-today gate: the launched console only opens for a booking dated today.
-  const today = phToday();
-  if (!booking || booking.bookedDate !== today) {
-    // F-W1-76 (walk 13 Nov 2026): back to the Hub ON THIS EVENT, and the Hub says when the live page opens — the bare
-    // redirect dropped the event and said nothing.
-    redirect(`/vendor-dashboard/on-the-day?event=${encodeURIComponent(eventId)}&live=not-yet`);
+  // 🕰 THE DAY ON THE ONE CLOCK (B1, 9 Dec 2026). The console — the Scanner with it — is open exactly while the event's
+  // The Day is (`clockPartOpen(…, 'supplier_today')`, lib/event-clock.ts): 06:00 on the day to 06:00 the morning after
+  // the LAST day, venue time. It used to compare the booked date with a midnight-Manila "today", so a reception past
+  // 00:00 lost its scanner mid-party while the guests' Hub kept The Day, and day 2 of a two-day event never opened.
+  // F-W1-76 (walk 13 Nov 2026): closed, it goes back to the Hub ON THIS EVENT, which says when the live page opens.
+  const notYet = `/vendor-dashboard/on-the-day?event=${encodeURIComponent(eventId)}&live=not-yet`;
+  if (!booking) redirect(notYet);
+  // The booking above is the proof (own room or grant), so the clock's columns are read with the service role, for
+  // this one event. A refused read is said (`DayReadFailed`, Try again) — never "not yet".
+  const { data: clockRow, error: clockError } = await createAdminClient()
+    .from('events')
+    .select(EVENT_CLOCK_COLUMNS)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (clockError) {
+    logQueryError('vendorDayConsole.eventClock', clockError, { eventId }, 'graceful_degrade');
+    return <DayReadFailed eventId={eventId} />;
   }
+  if (!clockRow || !clockPartOpen(eventClockOf(clockRow), 'supplier_today')) redirect(notYet);
 
   // Q7 (owner 2026-09-11) — the day-of tools' dated end. Unset by default (the
   // public-launch date is not decided yet), so this never fires today. Once

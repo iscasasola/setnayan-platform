@@ -5,7 +5,7 @@
  */
 /* The frame's head names the page once and holds the one ✕ (`panel-frame.tsx`),
    so inside it the page's own way back is not drawn: a link that opens on ‹ or ←, and the box it stood in alone. Its
-   drawn title — the masthead's, or an h1 marked `data-page-name` that only says the name again — stays for a screen
+   drawn title — the masthead's, or an h1 (or its head block) marked `data-page-name` that only says the name again — stays for a screen
    reader only. What came next loses the gap above it: the body's own 12 px is
    the gap. A link that steps back INSIDE the page (`data-step-back`) stays. On its own address the page draws all of it.
    🔒 app/_components/panels/a-panel-wears-one-header.test.ts */
@@ -40,6 +40,6 @@
 [data-panel-body] a:not([data-step-back]):has(> .lucide-chevron-left:first-child) + *,
 [data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-arrow-left:first-child) + *,
 [data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-chevron-left:first-child) + *,
-[data-panel-body] h1:is([data-masthead-shown], [data-page-name]):not([hidden]) + :not([hidden]) {
+[data-panel-body] :is([data-masthead-shown], [data-page-name]):not([hidden]) + :not([hidden]) {
   margin-top: 0;
 }

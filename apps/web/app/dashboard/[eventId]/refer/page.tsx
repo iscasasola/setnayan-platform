@@ -46,7 +46,7 @@ export default async function ReferACouplePage({ params }: Props) {
   if (!referral) {
     return (
       <div className="space-y-4 tab:mx-auto tab:w-full tab:max-w-3xl">
-        <h1 className="sn-h1">Refer a couple</h1>
+        <h1 data-page-name="" className="sn-h1">Refer a couple</h1>
         <p className="text-sm text-ink/65">
           We couldn&rsquo;t load your referral link just now. Please refresh and try again.
         </p>

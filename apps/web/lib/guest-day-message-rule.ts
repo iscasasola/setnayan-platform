@@ -10,6 +10,11 @@
  * reads it for the door's words and the writer routes by it. Nothing here decides it.
  */
 import { DAY_REQUEST_BODY_MAX } from './day-requests';
+import type { NotificationType } from './notifications';
+
+/** The in-app notice the writer (`guest_send_day_message`, SQL) leaves each coordinator or host — named here so the
+ *  app states the one type it is (the DB test holds the writer to it). In-app only: never on the email allowlist. */
+export const GUEST_DAY_MESSAGE_NOTICE: NotificationType = 'guest_day_message';
 
 /** Who the guest's message reaches — `guest_day_message_goes_to`'s two answers. */
 export type DayMessageTo = 'coordinator' | 'hosts';

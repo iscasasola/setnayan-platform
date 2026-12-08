@@ -1,5 +1,6 @@
 import { readGuestSupplierPageNotices } from '@/lib/supplier-page-notice.server';
 import { asDayMessageTo } from '@/lib/guest-day-message-rule';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { DemoOnlyMarker } from '@/app/_components/sample-marker';
 import { readGuestChapterReplies, readGuestNotInvited, readRemovedChapterLabels } from '@/lib/invitation-chapters.server';
 import { chaptersForGuest } from '@/lib/invitation-chapters';
@@ -1876,7 +1877,11 @@ async function invitationBody({
        migration 20271382547823). SiteBody calls it only for a guest on The Day. A failed read → no door. */
     dayMessageReader: async (eventId: string) => {
       const { data, error } = await admin.rpc('guest_day_message_goes_to', { p_event_id: eventId });
-      return error ? null : asDayMessageTo(data);
+      if (error) {
+        logQueryError('[slug]/page.dayMessageReader', error, { event_id: eventId }, 'graceful_degrade');
+        return null;
+      }
+      return asDayMessageTo(data);
     },
     proWatermarkHidden,
     setnayanMark,

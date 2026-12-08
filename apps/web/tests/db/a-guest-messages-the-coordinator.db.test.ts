@@ -24,6 +24,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
+import { GUEST_DAY_MESSAGE_NOTICE } from '../../lib/guest-day-message-rule';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -76,8 +77,8 @@ async function send(guestId: string, body: string): Promise<{ r: Sent | null; er
 }
 async function notices(eventId: string): Promise<Array<{ user_id: string; title: string; body: string; related_url: string }>> {
   return (await db.query<{ user_id: string; title: string; body: string; related_url: string }>(
-    `SELECT user_id, title, body, related_url FROM public.notifications WHERE type = 'guest_day_message' AND event_id = $1 ORDER BY user_id`,
-    [eventId],
+    `SELECT user_id, title, body, related_url FROM public.notifications WHERE type = $2::public.notification_type AND event_id = $1 ORDER BY user_id`,
+    [eventId, GUEST_DAY_MESSAGE_NOTICE],
   )).rows;
 }
 async function guestRows(eventId: string): Promise<number> {

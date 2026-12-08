@@ -28,7 +28,7 @@ import { resolveAddOnState } from '@/lib/add-on-state';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { formatV2Sku, readV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { PLAN_UNREAD } from '@/lib/plan-unread';
-import { TryAgain } from '@/app/vendor-dashboard/_components/set-two/try-again';
+import { TryAgain } from '@/app/_components/states/try-again';
 import { getCustomerSkuPriceLabel } from '@/lib/v2-catalog';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { liveStudioControlPath, LIVE_STUDIO_HOSTED_CHANNEL_SKU } from '@/lib/live-studio-control';

@@ -128,10 +128,14 @@ export function skipReason(name: string, list: readonly SkipRule[] = SKIP_CONTRO
 /**
  * The words every error boundary in the app puts in its heading. The root
  * boundary and `global-error.tsx` say the first; the supplier console, the seat
- * plan and Next's own fallback say the others.
+ * plan and Next's own fallback say the others. Since Phase 5 (8 Dec 2026) the
+ * supplier console and the seat plan draw the ONE ErrorState inside
+ * `[data-error-boundary]`; its title is that boundary's heading.
  */
 export const ERROR_SCREEN_TEXT =
-  /Something on our end didn.t work|Your shop console is temporarily unavailable|This seat plan hit a snag|Application error: a client-side exception has occurred/i;
+  /Something on our end didn.t work|Couldn.t open your shop console|Couldn.t open the seat plan|Application error: a client-side exception has occurred/i;
+/** Where an error boundary that draws the one ErrorState puts its heading. */
+export const ERROR_SCREEN_HEADINGS = 'h1, h2, [data-error-boundary] h3';
 
 /**
  * The rehearsal stubs storage and refuses every address that is not this

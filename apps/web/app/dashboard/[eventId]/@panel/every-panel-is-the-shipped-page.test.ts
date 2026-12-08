@@ -137,7 +137,7 @@ test('4 · the frame is the shared one: Sheet or RiseRoute, ✕ back to the tab,
   assert.match(frame, /const home = \(\): boolean => \{\s*left\.current = true;/);
   // ✕ on a panel loaded on its own goes to the tab — decided at close, from the address as it then is.
   assert.match(frame, /if \(!here\.searchParams\.has\(query\) \|\| panelOpenedHere\(here\.pathname \+ here\.search\)\) return false;\s*here\.searchParams\.delete\(query\);\s*router\.replace\(here\.pathname \+ here\.search \+ here\.hash, \{ scroll: false \}\);/);
-  assert.match(frame, /<Sheet open=\{open\} onClose=\{close\} labelledById=\{id\} title=\{title\} named wide backCloses=\{false\}>/);
+  assert.match(frame, /<Sheet\s+open=\{open\}\s+onClose=\{close\}\s+labelledById=\{id\}\s+named\s+head=\{[\s\S]*?\s+wide\s+backCloses=\{false\}\s*>/);
   assert.match(frame, /setOpen\(false\);\s*window\.setTimeout\(\(\) => home\(\) \|\| router\.back\(\), RISE_CLOSE_MS\);/);
   assert.match(frame, /document\.documentElement\.setAttribute\(PANEL_OVER_ATTR, byQuery \? window\.location\.pathname : ''\);/);
   const panel = src(join(EVENT, '_components/event-panel.tsx'));

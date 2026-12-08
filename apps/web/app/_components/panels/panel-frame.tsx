@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { RiseRoute } from '@/app/_components/rise/rise-route';
 import { RISE_CLOSE_MS } from '@/lib/rise-motion';
@@ -24,7 +25,7 @@ import { panelOpenedHere } from './use-panel-doors';
  * the tab's — decided when it closes, from the address as it then is (the router may not have written it at mount).
  * `column` gives a risen page the page column its area's layout drew it in. 🌗 While up, the screen keeps the tab's look.
  * 🪪 ONE HEADER (owner 8 Dec, *"simple but still ergonomically correct"*; `look-rule-panel-header-2026-12-08.md`): the
- * frame's head names the page once and holds the one ✕ — the Sheet's 48 px `named` row, or RiseScreen's ✕ · title — so
+ * frame's head names the page once and holds the one ✕ — the 48 px row below (the Sheet's `named` head), or RiseScreen's ✕ · title — so
  * inside `[data-panel-body]` panel-body.css stops drawing the page's own "‹ Back to …" link and its drawn masthead title
  * (kept for a screen reader). The sheet's body starts 12 px under the head with one 16 px side margin. On its own
  * address the page draws both, as shipped. 🔒 app/_components/panels/a-panel-wears-one-header.test.ts
@@ -110,7 +111,30 @@ function SheetRoute({ title, data, home, children }: { title: string; data: stri
     window.setTimeout(() => home() || router.back(), RISE_CLOSE_MS);
   };
   return (
-    <Sheet open={open} onClose={close} labelledById={id} title={title} named wide backCloses={false}>
+    <Sheet
+      open={open}
+      onClose={close}
+      labelledById={id}
+      named
+      head={
+        <header data-sheet-named="" className="flex min-h-12 items-center gap-2 pl-4 pr-1">
+          <h2 id={id} className="min-w-0 flex-1 truncate text-sn-xl font-bold leading-tight text-ink">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            data-sheet-close=""
+            className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/55 hover:bg-ink/5 hover:text-ink"
+          >
+            <X aria-hidden className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </header>
+      }
+      wide
+      backCloses={false}
+    >
       <div data-event-panel={data} data-panel-body="" className="px-4 pt-3">
         {children}
       </div>

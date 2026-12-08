@@ -346,10 +346,9 @@ export type SheetProps = {
    */
   head?: ReactNode;
   /**
-   * 🪪 THE TITLE IS THE PAGE'S NAME (owner 8 Dec 2026, a page opened on top: *"we want it to be simple but still
-   * ergonomically correct"*; look rule `look-rule-panel-header-2026-12-08.md`): the `title` row is drawn as ONE 48 px
-   * row — the name in the title size, said once, and the one ✕ in its 44 px press — instead of the eyebrow over the
-   * body. Needs `title`. Default false: every other caller renders as before.
+   * 🪪 THE `head` IS ONE 48 px NAME ROW (owner 8 Dec 2026, a page opened on top; look rule
+   * `look-rule-panel-header-2026-12-08.md`; the row itself is `panel-frame.tsx`'s, so it loads with the panel, not with
+   * every page — the Maker ceiling, #8833): the handle's 44 px press reaches 20 px into it. Default false.
    */
   named?: boolean;
   /** 👍 A row pinned BELOW the scrolling body — the thumb dock (Prints: Design ▾ · QR ▾). Default none. */
@@ -487,9 +486,9 @@ export function Sheet({
             type="button"
             aria-label={snap === 'half' ? 'Show more' : 'Show less'}
             data-sheet-handle=""
-            // Under a `named` row the handle's 44 px press reaches 20 px into the row (the row lets a press through,
+            // Under a `named` head the handle's 44 px press reaches 20 px into the row (the row lets a press through,
             // but its ✕): the two share one block, 72 px of chrome, not 92 (look rule, 8 Dec).
-            className={`${at.handle} flex h-6 w-full shrink-0 touch-none items-center justify-center${named && title ? ' -mb-5' : ''}`}
+            className={`${at.handle} flex h-6 w-full shrink-0 touch-none items-center justify-center${named && head ? ' -mb-5' : ''}`}
             onClick={() => {
               if (dragged.current) {
                 dragged.current = false;
@@ -522,7 +521,7 @@ export function Sheet({
           </button>
         )}
         {head ? (
-          <div data-sheet-head="" className="shrink-0">
+          <div data-sheet-head="" className={named ? 'pointer-events-none shrink-0' : 'shrink-0'}>
             {head}
           </div>
         ) : pinned && back ? (
@@ -541,21 +540,6 @@ export function Sheet({
               {pinned.name}
             </p>
             {pinned.more ?? null}
-          </header>
-        ) : title && named ? (
-          <header data-sheet-named="" className="pointer-events-none flex min-h-12 shrink-0 items-center gap-2 pl-4 pr-1">
-            <h2 id={labelledById} className="min-w-0 flex-1 truncate text-sn-xl font-bold leading-tight text-ink">
-              {title}
-            </h2>
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Close"
-              data-sheet-close=""
-              className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/55 hover:bg-ink/5 hover:text-ink"
-            >
-              <X aria-hidden className="h-4 w-4" strokeWidth={2} />
-            </button>
           </header>
         ) : title ? (
           <header className={`flex items-center justify-between gap-3 py-3 ${back ? 'pl-2 pr-5' : 'px-5'}`}>

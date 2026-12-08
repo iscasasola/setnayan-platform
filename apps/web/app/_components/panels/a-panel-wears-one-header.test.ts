@@ -19,23 +19,28 @@ const web = resolve(here, '../../..');
 const src = (p: string) => readFileSync(p, 'utf8');
 const EVENT = join(web, 'app/dashboard/[eventId]');
 
-test('1 · the Sheet has a named title row: one 48 px row, the name in the title size, one ✕, no eyebrow', () => {
+test('1 · the sheet names the page in one row: one 48 px row, the name in the title size, one ✕, no eyebrow', () => {
   const sheet = src(join(web, 'app/_components/sheet.tsx'));
+  const frame = src(join(web, 'app/_components/panels/panel-frame.tsx'));
   assert.match(sheet, /named = false,/, 'the Sheet takes `named`, off by default');
-  const row = /\) : title && named \? \(([\s\S]*?)<\/header>/.exec(sheet)?.[1];
-  assert.ok(row, 'the named title row is drawn before the eyebrow form');
-  assert.match(row, /<header data-sheet-named="" className="pointer-events-none flex min-h-12 shrink-0 items-center/);
+  // The row is the frame's own `head` (it loads with the panel, not with every page: the Maker ceiling, #8833).
+  const row = /head=\{\s*(<header data-sheet-named=""[\s\S]*?<\/header>)\s*\}/.exec(frame)?.[1];
+  assert.ok(row, 'the frame hands the Sheet its named row as its head');
+  assert.match(row, /<header data-sheet-named="" className="flex min-h-12 items-center/);
   // The handle's 44 px press shares one block with the row (72 px of chrome on a phone, not 92); its ✕ still presses.
-  assert.match(sheet, /data-sheet-handle=""[\s\S]{0,400}\$\{named && title \? ' -mb-5' : ''\}/);
+  assert.match(sheet, /data-sheet-handle=""[\s\S]{0,400}\$\{named && head \? ' -mb-5' : ''\}/);
+  assert.match(sheet, /<div data-sheet-head="" className=\{named \? 'pointer-events-none shrink-0' : 'shrink-0'\}>/);
   assert.match(row, /className="pointer-events-auto inline-flex h-11 w-11 /);
-  assert.match(row, /<h2 id=\{labelledById\} className="[^"]*\btext-sn-xl\b[^"]*\bfont-bold\b/);
+  assert.match(row, /<h2 id=\{id\} className="[^"]*\btext-sn-xl\b[^"]*\bfont-bold\b/);
   assert.equal(row.match(/data-sheet-close=""/g)?.length, 1, 'one ✕');
+  assert.match(row, /onClick=\{close\}/);
   assert.doesNotMatch(row, /font-mono|uppercase|tracking-/, 'no eyebrow');
 });
 
 test('2 · the frame uses it: the sheet names the page, both bodies are marked, 12 px gap and one 16 px margin', () => {
   const frame = src(join(web, 'app/_components/panels/panel-frame.tsx'));
-  assert.match(frame, /<Sheet open=\{open\} onClose=\{close\} labelledById=\{id\} title=\{title\} named wide backCloses=\{false\}>/);
+  assert.match(frame, /<Sheet\s+open=\{open\}\s+onClose=\{close\}\s+labelledById=\{id\}\s+named\s+head=\{/);
+  assert.match(frame, /\s+wide\s+backCloses=\{false\}\s*>/);
   assert.match(frame, /<div data-event-panel=\{data\} data-panel-body="" className="px-4 pt-3">/);
   assert.match(frame, /<div className=\{column\} data-panel-body="">/, 'a risen page is marked as in a panel too');
 });

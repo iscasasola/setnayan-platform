@@ -13,6 +13,7 @@ import {
 } from '@/lib/find-your-seat';
 import type { EventTableRow } from '@/lib/seating';
 import type { EntrancePos } from '@/lib/indoor-blueprint';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import { useDayOfLiveTick } from '@/lib/use-day-of-live-refresh';
 import { useEventPulse } from '@/lib/use-event-pulse';
 import type { PulseBaseline } from '@/lib/event-pulse';
@@ -79,6 +80,7 @@ export function NameSearch({
   eventDate,
   tables,
   entrance,
+  room = null,
   postmark = null,
   pulse = null,
 }: {
@@ -90,6 +92,8 @@ export function NameSearch({
   /** The PUBLISHED plan's tables (the room a found table is lit in). */
   tables: EventTableRow[];
   entrance: EntrancePos;
+  /** 🧊 The room's real shape (`loadYourSeatPicture`): the found table's map draws the hall to scale. Null = the 4:3 map. */
+  room?: YourSeatRoomShape | null;
   /** The Vintage postmark, drawn only while the head is up (B1). */
   postmark?: string | null;
   /** 🧯 The event's pulse baseline (live-day polling). With it, a found table is re-asked only when the event's
@@ -239,7 +243,7 @@ export function NameSearch({
         </div>
 
         {found ? (
-          <FoundCard matches={found} tables={tables} entrance={entrance} litId={lit?.table_id ?? null} />
+          <FoundCard matches={found} tables={tables} entrance={entrance} room={room} litId={lit?.table_id ?? null} />
         ) : null}
 
         {outcome.kind === 'none' ? (
@@ -303,11 +307,13 @@ export function FoundCard({
   matches,
   tables,
   entrance,
+  room = null,
   litId,
 }: {
   matches: OpenSeatMatch[];
   tables: EventTableRow[];
   entrance: EntrancePos;
+  room?: YourSeatRoomShape | null;
   litId: string | null;
 }) {
   const [walkOpen, setWalkOpen] = useState(false);
@@ -322,7 +328,7 @@ export function FoundCard({
       </p>
       {tables.length > 0 ? (
         <div className="-mx-1 mt-2.5">
-          <WayfindingMap look="theme" tables={tables} entrance={entrance} targetTableId={litId} />
+          <WayfindingMap look="theme" tables={tables} entrance={entrance} targetTableId={litId} room={room ?? undefined} />
         </div>
       ) : null}
       <p className="m-0 mt-2 text-[0.84rem] leading-normal text-ink/75">

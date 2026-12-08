@@ -17,7 +17,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { LOAD_STAY_MS, LOAD_WAIT_MS, createLoadGate, loaderMayShow, loaderStayLeft, type LoadGateClock } from '@/lib/load-rules';
+import {
+  COVER_WAIT_MS,
+  LOAD_GIVE_UP_MS,
+  LOAD_STAY_MS,
+  LOAD_WAIT_MS,
+  createLoadGate,
+  loaderMayShow,
+  loaderStayLeft,
+  type LoadGateClock,
+} from '@/lib/load-rules';
 
 const WEB = join(__dirname, '..');
 const read = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
@@ -49,10 +58,10 @@ function fakeClock() {
   return { clock, advanceTo };
 }
 
-function gateWithLog() {
+function gateWithLog(wait?: typeof LOAD_WAIT_MS | typeof COVER_WAIT_MS) {
   const { clock, advanceTo } = fakeClock();
   const log: string[] = [];
-  const gate = createLoadGate({ show: () => log.push(`show@${clock.now()}`), hide: () => log.push(`hide@${clock.now()}`) }, clock);
+  const gate = createLoadGate({ wait, show: () => log.push(`show@${clock.now()}`), hide: () => log.push(`hide@${clock.now()}`) }, clock);
   return { gate, log, advanceTo };
 }
 
@@ -119,7 +128,36 @@ test('2d · a second start while the loader is up never blinks it; cancel is sil
   assert.deepEqual(log, ['show@150', 'hide@3000'], 'a cancelled gate still moved its loader');
 });
 
+test('1b · the cover waits 700 and every brand loader gives up at 12 s — named, and the same in JS and CSS (owner 2026-12-08)', () => {
+  assert.equal(COVER_WAIT_MS, 700, 'owner 2026-12-08: the full-screen cover shows only on a page change still waiting after 0.7 s');
+  assert.equal(LOAD_GIVE_UP_MS, 12_000, 'house standard Part F: a loader gives up after 12 s');
+  const decl = (name: string) => [...css.matchAll(new RegExp(`${name}:\\s*([^;]+);`, 'g'))].map((m) => m[1]!.trim());
+  assert.deepEqual(decl('--sn-m-cover-wait'), [`${COVER_WAIT_MS}ms`]);
+  assert.deepEqual(decl('--sn-m-load-give-up'), [`${LOAD_GIVE_UP_MS}ms`]);
+});
+
+test('2e · the cover gate: a page that answers inside 0.7 s never shows the brand screen; a slower one shows at 700 and still stays 400 (owner 2026-12-08)', () => {
+  const fast = gateWithLog(COVER_WAIT_MS);
+  fast.gate.start();
+  fast.advanceTo(699);
+  fast.gate.finish();
+  fast.advanceTo(5000);
+  assert.deepEqual(fast.log, [], 'a page change that answered inside 0.7 s flashed the full brand screen');
+  const slow = gateWithLog(COVER_WAIT_MS);
+  slow.gate.start();
+  slow.advanceTo(700);
+  assert.deepEqual(slow.log, ['show@700']);
+  slow.gate.finish();
+  slow.advanceTo(1099);
+  assert.deepEqual(slow.log, ['show@700'], 'the cover left before it had stayed 400 ms');
+  slow.advanceTo(1100);
+  assert.deepEqual(slow.log, ['show@700', 'hide@1100']);
+});
+
 test('3 · every shared loading part goes through the one helper', () => {
+  // The brand cover over a page change waits the cover's own NAMED wait, not a number of its own (owner 2026-12-08).
+  assert.match(read('components/loading-activity.tsx'), /createLoadGate\(\{\s*wait: COVER_WAIT_MS,/, 'the page-change cover no longer waits COVER_WAIT_MS');
+  assert.doesNotMatch(read('app/_components/nav-progress.tsx'), /COVER_WAIT_MS/, 'the top line must keep the 150 ms load rule — only the full-screen cover waits 0.7 s');
   for (const part of ['app/_components/nav-progress.tsx', 'components/loading-activity.tsx']) {
     const src = read(part);
     assert.match(src, /from '@\/lib\/load-rules'/, `${part} does not read the load rules`);

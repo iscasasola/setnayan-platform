@@ -56,8 +56,10 @@ const EXEMPT: Record<string, string> = {
   'app/dashboard/[eventId]/studio/papic/moderation/_components/kwento-queue.tsx':
     'the couple’s moderation queue (Kwento leg) — same reason',
   'app/papic/actions.ts': 'the shooter’s OWN seat photo (claimer_user_id = user), to attach its web copy',
-  'app/api/papic/guest-capture/route.ts': 'the shooter’s OWN capture row (guest_id = session) — the record/attach route itself',
-  'app/api/vendor/papic-capture/route.ts': 'the shooter’s OWN capture row (vendor_profile_id = own profile) — the record/attach route itself',
+  'lib/papic-upload/guest-lane.server.ts':
+    'the shooter’s OWN capture row (guest_id = session) — the record/attach body the guest route and /api/papic/landed share',
+  'lib/papic-upload/vendor-lane.server.ts':
+    'the shooter’s OWN capture row (vendor_profile_id = own profile) — the record/attach body the supplier route and /api/papic/landed share',
   'app/vendor-dashboard/on-the-day/live/[eventId]/_components/own-captures-strip.tsx': 'the supplier’s OWN strip',
   'lib/papic-fullres-drop.ts': 'storage sweep — reads keys to drop originals, shows nothing to anyone',
   'lib/event-media-sweep.ts': 'storage sweep — reads keys to delete an erased event’s media',

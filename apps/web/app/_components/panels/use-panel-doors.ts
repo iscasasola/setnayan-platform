@@ -1,7 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { notePointerDown, notePress } from '@/lib/panel-place';
 
 /**
@@ -39,49 +37,54 @@ export function pressedDoor(
   return a.href ?? a.getAttribute('href');
 }
 
-export function usePanelDoors(toPanel: (url: URL) => string | null) {
-  const router = useRouter();
-  useEffect(() => {
-    let pending: { href: string; claimed: boolean } | null = null;
-    const capture = (e: MouseEvent) => {
-      pending = null;
-      const raw = pressedDoor(e.target as Element | null, e);
-      if (!raw || e.defaultPrevented) return;
-      let url: URL;
-      try {
-        url = new URL(raw, window.location.href);
-      } catch {
-        return;
-      }
-      if (url.origin !== window.location.origin) return;
-      const href = toPanel(url);
-      if (!href) return;
-      const mine = { href, claimed: false };
-      pending = mine;
-      e.preventDefault();
-      // A handler after this one that stops the press too has a step of its own: note it, let it run.
-      e.preventDefault = () => {
-        mine.claimed = true;
-      };
+/**
+ * Starts listening; returns the stop. Not a hook: an area's doors load this module by `import()` once the page has
+ * drawn (`event-panel-doors.tsx`), so it is never in the first load of the pages under them (the Maker's ceiling,
+ * `scripts/check-maker-js-budget.mjs`, #8833).
+ */
+export function listenForPanelDoors(
+  router: { push: (href: string, options: { scroll: boolean }) => void },
+  toPanel: (url: URL) => string | null,
+): () => void {
+  let pending: { href: string; claimed: boolean } | null = null;
+  const capture = (e: MouseEvent) => {
+    pending = null;
+    const raw = pressedDoor(e.target as Element | null, e);
+    if (!raw || e.defaultPrevented) return;
+    let url: URL;
+    try {
+      url = new URL(raw, window.location.href);
+    } catch {
+      return;
+    }
+    if (url.origin !== window.location.origin) return;
+    const href = toPanel(url);
+    if (!href) return;
+    const mine = { href, claimed: false };
+    pending = mine;
+    e.preventDefault();
+    // A handler after this one that stops the press too has a step of its own: note it, let it run.
+    e.preventDefault = () => {
+      mine.claimed = true;
     };
-    const bubble = () => {
-      const p = pending;
-      pending = null;
-      if (!p || p.claimed) return;
-      lastOpened = p.href;
-      // ↕ Where the tab stood: at this press's pointer-down, before anything in the press could move it
-      // (`lib/panel-place.ts`); the frame it opens takes it, whether or not the address is written yet.
-      notePress(window.scrollY, performance.now(), locked());
-      router.push(p.href, { scroll: false });
-    };
-    const down = () => notePointerDown(window.scrollY, performance.now(), locked());
-    document.addEventListener('pointerdown', down, true);
-    document.addEventListener('click', capture, true);
-    document.addEventListener('click', bubble);
-    return () => {
-      document.removeEventListener('pointerdown', down, true);
-      document.removeEventListener('click', capture, true);
-      document.removeEventListener('click', bubble);
-    };
-  }, [router, toPanel]);
+  };
+  const bubble = () => {
+    const p = pending;
+    pending = null;
+    if (!p || p.claimed) return;
+    lastOpened = p.href;
+    // ↕ Where the tab stood: at this press's pointer-down, before anything in the press could move it
+    // (`lib/panel-place.ts`); the frame it opens takes it, whether or not the address is written yet.
+    notePress(window.scrollY, performance.now(), locked());
+    router.push(p.href, { scroll: false });
+  };
+  const down = () => notePointerDown(window.scrollY, performance.now(), locked());
+  document.addEventListener('pointerdown', down, true);
+  document.addEventListener('click', capture, true);
+  document.addEventListener('click', bubble);
+  return () => {
+    document.removeEventListener('pointerdown', down, true);
+    document.removeEventListener('click', capture, true);
+    document.removeEventListener('click', bubble);
+  };
 }

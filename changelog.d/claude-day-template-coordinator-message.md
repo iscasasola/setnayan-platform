@@ -38,10 +38,19 @@ The day template's last piece. Drawing: PR #8894, PLAN §5.3, approved by the ow
 - **One door rule.** Live and Me draw the door by Live's order, so neither shows it after the last moment. Each has its own anchor: `#day-message` on Live, `#me-day-message` on Me.
 - The reader runs only when the day template draws.
 
-Migrations, **not applied anywhere**:
+**Review 2 fixed (owner ruling "Hosts get the list")**
+- **The hosts get the list.** Home's day-of grid gains **Messages from guests**: the guest lane, with the same rows and the same Seen · Done box as the coordinator's Requests inbox. A coordinator who holds a seat on the event opens the same Home, so it is their list too. With no coordinator booked, the hosts are the ones rung, and the notice links here.
+  - One row: `DayRequestItem` (`app/_components/day-request-item.tsx`) now draws every row of both lists.
+  - One triage: `setDayRequestStatus` admits the event side (a host or a coordinator seat) before the shop check, keeps them to the guest lane, and asks the Limited-helper gate on The Day's area. No new server action.
+  - The read goes through the caller's own session, in the day's one batch. A refused read says "Couldn't load", never "No messages yet".
+  - RLS needed no change: the base policies admit the event side, and the guest lane's restrictive policies admit `current_couple_or_coordinator_event_ids()`. The database test now shows a host and a coordinator seat marking Seen then Done, and another guest changing nothing.
+- **A send never answers 500 after the row is written**, or the guest's retry sends it twice. The pushes are settled one by one (`Promise.allSettled`), an unreadable `to` answers null, and `pushForBellRow` keeps its level check inside its try.
+- The enum migration's header no longer says no push can follow a guest message.
+
+
 - `20271381590094_guest_day_message_kinds.sql` adds two enum values, in a file of their own.
 - `20271382547823_a_guest_messages_the_coordinator.sql` adds the two columns, the policy, the rule and the writer.
 
-🔒 `tests/db/a-guest-messages-the-coordinator.db.test.ts`, `lib/a-guest-can-message-the-coordinator.test.ts` and `lib/a-day-message-lands-on-its-own-event.test.ts`.
+🔒 `tests/db/a-guest-messages-the-coordinator.db.test.ts`, `lib/a-guest-can-message-the-coordinator.test.ts`, `lib/a-day-message-lands-on-its-own-event.test.ts` and `lib/hosts-get-the-guest-list.test.ts`.
 
-SPEC IMPACT: None. Builds the approved drawing's §5.3. It extends the shipped day-of stream with a lane instead of the "small table" the drawing guessed at, as that table's own rule asks.
+SPEC IMPACT: None. Builds the approved drawing's §5.3, plus the owner's 9 Dec ruling "Hosts get the list" (relayed by the controller). It extends the shipped day-of stream with a lane instead of the "small table" the drawing guessed at, as that table's own rule asks.

@@ -14,8 +14,10 @@
 --   · `notification_type` gains `guest_day_message`: the in-app notice each
 --     coordinator (or, with none, each host) gets. No existing type says it
 --     truthfully — `chat_message_in_app` is a supplier thread, `access_more_asked`
---     a helper's ask. In-app only: it never passes emitNotification, so no email
---     and no push can follow it.
+--     a helper's ask. Never emailed: the writer puts the rows straight into
+--     `notifications`, never through emitNotification. It IS pushed: the route
+--     hands each row the writer wrote to the one push gate (`pushForBellRow`,
+--     lib/notification-emit.ts), where the type is 'urgent' (lib/push-levels.ts).
 --
 -- ⚠ ITS OWN FILE, AND NOTHING ELSE IN IT, ON PURPOSE. Both are Postgres ENUMs and
 -- Postgres forbids USING a newly-added value in the same transaction that adds

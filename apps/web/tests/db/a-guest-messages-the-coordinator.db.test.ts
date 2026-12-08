@@ -18,6 +18,9 @@
  *       reads the lanes it read before; and a row that is not the guest lane cannot name a guest.
  *   5 · who is a coordinator is THE booking fact (`booking_is_a_coordinators`, review 1 item 2): a shop booked on a
  *       coordinator CARD is told though its own list is another trade; a shop booked for another card is not.
+ *   6 · HOSTS GET THE LIST (owner, 9 Dec 2026): with no coordinator, a host marks a guest's message Seen, then Done,
+ *       through their own session — the Seen · Done of Home's "Messages from guests" (`setDayRequestStatus`); a
+ *       coordinator who holds a seat (not a booked shop) does too; another guest with an account changes nothing.
  *
  * 🛡 Sabotage (run 8 Dec 2026, restored → green): the RESTRICTIVE read policy dropped → test 4 red (the guest member
  *    read the guest's message); the coordinator branch made to notify the couple → test 1 red;
@@ -326,4 +329,30 @@ test('5 · a coordinator is THE booking fact: booked on a coordinator card → t
     [W.cardShopOwner],
     'the card-booked coordinator was not told, or the lights shop was',
   );
+});
+
+test('6 · hosts get the list: a host, and a coordinator seat, mark a guest’s message Seen then Done; another guest cannot', async () => {
+  // Test 2 sent Nena's message on the event with no coordinator; test 1 sent Rosa's on the event with one.
+  const mark = (uid: string, eventId: string, status: string) =>
+    asUser(uid, async () =>
+      (await db.query<{ request_id: string }>(
+        `UPDATE public.event_day_requests SET status = $2::public.day_request_status WHERE event_id = $1 AND origin = 'guest' RETURNING request_id`,
+        [eventId, status],
+      )).rows.length,
+    );
+  const statusOf = async (eventId: string) =>
+    (await db.query<{ s: string }>(`SELECT DISTINCT status::text AS s FROM public.event_day_requests WHERE event_id = $1 AND origin = 'guest'`, [eventId])).rows.map((r) => r.s);
+
+  assert.ok((await readsAs(W.soloHost, W.noCoord)).includes('guest'), 'the host of an event with no coordinator cannot read the guest’s message');
+  assert.ok((await mark(W.soloHost, W.noCoord, 'acknowledged')) > 0, 'the host could not mark the guest’s message Seen');
+  assert.deepEqual(await statusOf(W.noCoord), ['acknowledged']);
+  assert.ok((await mark(W.soloHost, W.noCoord, 'resolved')) > 0, 'the host could not mark the guest’s message Done');
+  assert.deepEqual(await statusOf(W.noCoord), ['resolved']);
+
+  assert.equal(await mark(W.guestMember, W.noCoord, 'open'), 0, 'another guest with an account reopened a guest’s message');
+  assert.deepEqual(await statusOf(W.noCoord), ['resolved']);
+
+  assert.ok((await mark(W.seatCoord, W.withCoord, 'acknowledged')) > 0, 'the coordinator seat could not mark the guest’s message Seen');
+  assert.equal(await mark(W.guestMember, W.withCoord, 'resolved'), 0, 'another guest with an account cleared a guest’s message');
+  assert.deepEqual(await statusOf(W.withCoord), ['acknowledged']);
 });

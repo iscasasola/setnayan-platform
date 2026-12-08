@@ -11,6 +11,7 @@ import { saveDayOfOverride } from '@/lib/vendor-dayof-config';
 import { resolveModules } from '@/lib/vendor-dayof-modules';
 import { readHubToolSuggestions } from '@/lib/hub-tool-suggestions.server';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { PLAYLIST_SLOT_TYPES } from '@/lib/playlist';
 import { nextSetPosition } from '@/lib/vendor-sets';
 import {
@@ -563,6 +564,31 @@ export async function setDayRequestStatus(
     return { ok: false, gated: true };
   }
 
+  // 💬 HOSTS GET THE LIST (owner, 9 Dec 2026): the hosts — and a coordinator who holds a seat on the event, not a
+  // booked shop — mark a guest's message Seen or Done from their own day (Home's "Messages from guests"), like the
+  // booked coordinator. Asked first: a host who also runs a shop is a host on their own event. The boundary is RLS
+  // (event_day_requests_event_update + the restrictive event_day_requests_guest_lane_update); this only keeps the
+  // hosts to the guest lane, and asks the Limited-helper gate ("may view but may not edit") on the day's area.
+  const host = await eventSideOf(eventId);
+  if (host === 'unread') return { ok: false, error: 'Could not update that item.' };
+  if (host) {
+    const refusal = await limitedHelperRefusal(eventId, 'schedule');
+    if (refusal) return { ok: false, error: refusal };
+    const { data, error } = await host.supabase
+      .from('event_day_requests')
+      .update({ status, resolved_by_user_id: status === 'resolved' ? host.userId : null })
+      .eq('request_id', requestId)
+      .eq('event_id', eventId)
+      .eq('origin', 'guest')
+      .select('request_id');
+    if (error) return { ok: false, error: error.message };
+    if (!data || data.length === 0) return { ok: false, error: 'Could not update that item.' };
+    revalidatePath(`/dashboard/${eventId}`);
+    revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
+    revalidatePath('/vendor-dashboard/on-the-day');
+    return { ok: true };
+  }
+
   const ctx = await requireBookedVendor(eventId);
   if ('error' in ctx) return { ok: false, error: ctx.error };
   if (ctx.side !== 'coordinator') {
@@ -584,7 +610,34 @@ export async function setDayRequestStatus(
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   revalidatePath('/vendor-dashboard/on-the-day');
+  // 💬 The hosts' Messages from guests shows the same Seen · Done.
+  revalidatePath(`/dashboard/${eventId}`);
   return { ok: true };
+}
+
+/**
+ * The event side of a day — a host (`couple`) or a coordinator who holds a seat (`coordinator`), the two
+ * `current_couple_or_coordinator_event_ids()` admits — read through the caller's own session. Null when the caller is
+ * neither; 'unread' when the read failed (refused, never guessed as "not a host").
+ */
+async function eventSideOf(eventId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await supabase
+    .from('event_members')
+    .select('member_type')
+    .eq('event_id', eventId)
+    .eq('user_id', user.id)
+    .in('member_type', ['couple', 'coordinator'])
+    .limit(1);
+  if (error) {
+    logQueryError('on-the-day.event-side', error);
+    return 'unread' as const;
+  }
+  return data && data.length > 0 ? { supabase, userId: user.id } : null;
 }
 
 /**

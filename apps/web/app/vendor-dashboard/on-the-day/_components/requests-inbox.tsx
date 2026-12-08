@@ -17,19 +17,16 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
-import { AlertTriangle, Check, Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
 
+import { DayRequestItem } from '@/app/_components/day-request-item';
 import {
-  countsAsOpenWork,
-  laneLabel,
   nextStatus,
   normalizeRequestBody,
-  presetByKey,
   sortInbox,
-  statusLabel,
   summarizeInbox,
   DAY_REQUEST_BODY_MAX,
   type DayRequestRow,
@@ -44,15 +41,6 @@ type Props = {
   eventId: string;
   initialRows: DayRequestRow[];
   side: 'coordinator' | 'vendor';
-};
-
-/** Which lane raised it — a soft fill per lane, words in full strength (gold stays a fill, never small words). */
-const LANE_TONE: Record<string, string> = {
-  couple: 'bg-terracotta/10 text-ink',
-  vendor: 'bg-ink/10 text-ink',
-  host: 'bg-success-500/10 text-success-700',
-  coordinator: 'bg-warn-600/10 text-warn-700',
-  guest: 'bg-info-500/10 text-info-700',
 };
 
 export function RequestsInbox({ eventId, initialRows, side }: Props) {
@@ -183,85 +171,9 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
         {ordered.length === 0 ? (
           <li className="py-3 text-sm text-[color:var(--m-slate-2)]">All clear — nothing logged yet.</li>
         ) : (
-          ordered.map((row) => {
-            const done = row.status === 'resolved';
-            const isWork = countsAsOpenWork(row);
-            const preset = presetByKey(row.preset_key);
-            return (
-              <li key={row.request_id} className="flex min-h-14 items-start gap-3 py-2.5">
-                {canTriageHere ? (
-                  // The box is drawn 24 px; the button around it presses at 44.
-                  <button
-                    type="button"
-                    onClick={() => advance(row)}
-                    aria-label={`Mark ${statusLabel(nextStatus(row.status)).toLowerCase()}`}
-                    className="-my-2.5 -ml-2.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center"
-                  >
-                    <span
-                      className={`inline-flex size-6 items-center justify-center rounded-md border transition duration-sn-micro ease-sn ${
-                        done
-                          ? 'border-success-400 bg-success-500 text-cream'
-                          : row.status === 'acknowledged'
-                            ? 'border-terracotta bg-terracotta/15 text-ink'
-                            : 'border-[color:var(--m-line)] bg-white text-transparent hover:border-terracotta dark:bg-raised'
-                      }`}
-                    >
-                      <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
-                    </span>
-                  </button>
-                ) : (
-                  <span
-                    aria-hidden
-                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                      done ? 'bg-success-500' : 'bg-terracotta'
-                    }`}
-                  />
-                )}
-
-                <span className="min-w-0 flex-1">
-                  <span
-                    className={`block text-sm ${done ? 'text-[color:var(--m-slate-2)] line-through' : 'font-medium text-ink'}`}
-                  >
-                    {row.body}
-                  </span>
-                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        LANE_TONE[row.origin] ?? 'bg-ink/10 text-ink'
-                      }`}
-                    >
-                      {laneLabel(row.origin)}
-                    </span>
-                    {/* 💬 Who wrote a guest's message (8 Dec 2026) — "A guest" when the list is not theirs to read. */}
-                    {row.origin === 'guest' ? (
-                      <span className="text-xs text-[color:var(--m-slate-2)]" data-guest-author="">
-                        {row.author_guest_name ?? 'A guest'}
-                      </span>
-                    ) : null}
-                    {preset ? (
-                      <span className="rounded-full bg-ink/5 px-2 py-0.5 text-xs text-[color:var(--m-slate-2)]">
-                        {preset.label}
-                      </span>
-                    ) : null}
-                    {!isWork && !done ? (
-                      <span className="text-xs text-[color:var(--m-slate-2)]">status update</span>
-                    ) : null}
-                    {row.status !== 'open' ? (
-                      <span className="text-xs text-[color:var(--m-slate-2)]">{statusLabel(row.status)}</span>
-                    ) : null}
-                  </span>
-                </span>
-
-                {isWork && row.kind === 'issue' ? (
-                  <AlertTriangle
-                    aria-hidden
-                    className="mt-0.5 h-4 w-4 shrink-0 text-warn-600"
-                    strokeWidth={1.75}
-                  />
-                ) : null}
-              </li>
-            );
-          })
+          ordered.map((row) => (
+            <DayRequestItem key={row.request_id} row={row} onAdvance={canTriageHere ? advance : undefined} />
+          ))
         )}
       </ul>
     </section>

@@ -708,10 +708,12 @@ export async function pushForBellRow(args: {
   // landed, and the 7 am release or the evening summary reads it
   // (lib/push-schedule.server.ts). A push failure never affects the bell row or
   // the email that already landed.
-  if (isAnyPushConfigured() && pushDecision(type, Date.now()) === 'send') {
-    // 🔕 A muted chat (lib/chat-mutes.ts): the bell row above has landed; the phone stays quiet.
-    if (args.silent === true) return;
-    try {
+  // 🛡 The level check sits INSIDE the try too (9 Dec 2026): this runs after a row is written, so nothing here may
+  // throw to the caller — a guest's message answered 500 after it landed would be sent again on their retry.
+  try {
+    if (isAnyPushConfigured() && pushDecision(type, Date.now()) === 'send') {
+      // 🔕 A muted chat (lib/chat-mutes.ts): the bell row above has landed; the phone stays quiet.
+      if (args.silent === true) return;
       // A reply counts the host's unread replies for its event and replaces the
       // last one on the lock screen; everything else is the bell row's twin.
       if (type === 'rsvp_received' && eventId) {
@@ -719,9 +721,9 @@ export async function pushForBellRow(args: {
       } else {
         await sendPushForNotice({ userId, type, title, body, relatedUrl, eventId });
       }
-    } catch (e) {
-      console.error('[notifications] push-on-emit failed:', e);
     }
+  } catch (e) {
+    console.error('[notifications] push-on-emit failed:', e);
   }
 }
 

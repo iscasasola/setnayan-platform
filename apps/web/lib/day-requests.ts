@@ -307,6 +307,12 @@ export function sortInbox(rows: readonly DayRequestRow[]): DayRequestRow[] {
   });
 }
 
+/**
+ * 💬 How many guest messages the hosts' "Messages from guests" lists on their day (owner, 9 Dec 2026: "Hosts get the
+ * list") — newest first, open work sorted to the top by `sortInbox`. A list length, not a rule about anyone.
+ */
+export const GUEST_MESSAGES_SHOWN = 30;
+
 // ─── 6. Labels ─────────────────────────────────────────────────────────────
 
 const LANE_LABEL: Record<DayRequestOrigin, string> = {

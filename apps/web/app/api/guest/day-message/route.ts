@@ -29,7 +29,8 @@ import {
 //     event (`readGuestSession({ eventId })`) and a pass to any other event is refused (409 other_event), never used.
 //     The writer is told the event too and refuses a guest who is not on it.
 //   * The notices the writer wrote are 'urgent' (lib/push-levels.ts): their phone notices go through the one push gate
-//     (`pushForBellRow`), after the write. A push failure never fails the send.
+//     (`pushForBellRow`), after the write, under Promise.allSettled. Once the row is written the route answers 200
+//     whatever follows — a 500 there would make the guest's retry send the message twice.
 // A static route: it adds no dynamic route to Vercel's count (scripts/check-vercel-route-count.mjs).
 
 export const dynamic = 'force-dynamic';
@@ -72,11 +73,12 @@ export async function POST(req: Request) {
     const mapped = dayMessageErrorFor(error.message);
     return NextResponse.json({ error: mapped.error }, { status: mapped.status });
   }
+  // ⛔ FROM HERE THE MESSAGE HAS LANDED (review 2 of #8909): nothing below may answer an error, or the guest's retry
+  // sends it twice. An unreadable `to` answers null (the door keeps the words it was drawn with); each bell row's phone
+  // twin goes through the one gate, settled one by one — the gate catches its own throws, and allSettled holds the
+  // line even if a later change lets one escape.
   const to = asDayMessageTo((data as { to?: unknown } | null)?.to);
-  if (!to) return NextResponse.json({ error: 'save_failed' }, { status: 500 });
-
-  // The bell rows are written; each one's phone twin goes through the one gate (it never throws).
-  await Promise.all(
+  await Promise.allSettled(
     dayMessageNoticesOf(data).map((n) =>
       pushForBellRow({ ...n, type: GUEST_DAY_MESSAGE_NOTICE, eventId }),
     ),

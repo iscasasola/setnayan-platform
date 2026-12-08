@@ -12,14 +12,23 @@
  *   2 · the door on an event this browser holds NO pass for (Z) → 409 other_event; the writer is never called;
  *   3 · no event named → 400; the writer is never called (the door always names it);
  *   4 · the notices the writer wrote each get their phone notice through the one push gate (`pushForBellRow`), for
- *       the event the message was written on.
+ *       the event the message was written on;
+ *   5 · once the writer has written the row, the route answers 200 whatever follows (#8909 review 2, item 3): a push
+ *       that throws, and a `to` it cannot read, never answer 500 — the guest's retry would send the message twice.
+ *       The gate's own level check sits inside its try.
  *
  * Sabotages seen red (each restored): the route back on `readGuestSession()` (1 and 2 red) · the mismatch check removed
- * (2 red) · `p_event_id` dropped from the RPC call (1 red) · the push loop removed (4 red).
+ * (2 red) · `p_event_id` dropped from the RPC call (1 red) · the push loop removed (4 red) · `allSettled` back to
+ * `Promise.all` (5 red) · the `if (!to) return … 500` restored (5 red) · the gate's `try {` moved back below its level
+ * check (5 red).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 
 (globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage = AsyncLocalStorage;
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://db.test';
@@ -37,6 +46,9 @@ const store = {
 };
 type Pushed = { userId: string; type: string; title: string; body: string | null; relatedUrl: string | null; eventId: string | null };
 const pushed: Pushed[] = [];
+/** Test 5: the push gate throws (a later change letting one escape), and the writer answers a `to` nobody can read. */
+let pushThrows = false;
+let rpcTo: unknown = 'coordinator';
 {
   const Module = require('node:module') as { _load: (request: string, ...rest: unknown[]) => unknown };
   const real = Module._load;
@@ -45,7 +57,12 @@ const pushed: Pushed[] = [];
     if (request === 'server-only') return {};
     // The one push gate, recorded (its own gate and template are held by every-push-goes-through-the-template.test.ts).
     if (request === '@/lib/notification-emit') {
-      return { pushForBellRow: async (n: Pushed) => void pushed.push(n) };
+      return {
+        pushForBellRow: async (n: Pushed) => {
+          if (pushThrows) throw new Error('push gate fell over');
+          pushed.push(n);
+        },
+      };
     }
     // The day is open (the clock itself is held by its own tests); this file is about WHICH event.
     if (request === '@/lib/event-clock.server') return { eventClockNow: () => ({ theDayOpen: true }) };
@@ -99,7 +116,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!guest || guest.event_id !== args.p_event_id) return json({ message: 'daymsg:other_event' }, 400);
     return json({
       status: 'ok',
-      to: 'coordinator',
+      to: rpcTo,
       event_id: guest.event_id,
       told: 1,
       notified: [{ user_id: COORDINATOR_OF_X, related_url: `/vendor-dashboard/on-the-day?event=${guest.event_id}` }],
@@ -117,6 +134,8 @@ async function twoPasses() {
   forgetRecentGuestSessionChecksForTest();
   rpcCalls.length = 0;
   pushed.length = 0;
+  pushThrows = false;
+  rpcTo = 'coordinator';
   const y = guests[1]!;
   const x = guests[0]!;
   jar.set(GUEST_SESSION_COOKIE_NAME, await signGuestSession({ guest_id: y.guest_id, event_id: y.event_id, qr_token: y.qr_token }));
@@ -172,4 +191,36 @@ test('4 · every notice the writer wrote gets its phone notice, through the one 
       eventId: EVENT_X,
     },
   ]);
+});
+
+test('5 · once the row is written the route answers 200: a push that throws, a `to` it cannot read', async () => {
+  await twoPasses();
+  pushThrows = true;
+  const thrown = await send({ body: 'Where are the restrooms?', event_id: EVENT_X });
+  assert.equal(thrown.status, 200, 'a push that threw after the write answered an error — the retry sends it twice');
+  assert.deepEqual(await thrown.json(), { ok: true, to: 'coordinator' });
+  assert.equal(rpcCalls.length, 1);
+
+  await twoPasses();
+  rpcTo = 'somebody';
+  const unread = await send({ body: 'Where are the restrooms?', event_id: EVENT_X });
+  assert.equal(unread.status, 200, 'an unreadable `to` after the write answered an error — the retry sends it twice');
+  assert.deepEqual(await unread.json(), { ok: true, to: null });
+  assert.equal(pushed.length, 1, 'the notices were not pushed');
+
+  // Nothing after the writer answers anything but 200.
+  const route = read('app/api/guest/day-message/route.ts');
+  const after = route.slice(route.indexOf("rpc('guest_send_day_message'"));
+  const afterError = after.slice(after.indexOf('if (error) {'));
+  const tail = afterError.slice(afterError.indexOf('}') + 1);
+  assert.doesNotMatch(tail, /status: 5\d\d/, 'the route can answer 5xx after the message is written');
+  assert.doesNotMatch(tail, /Promise\.all\(/, 'one push that rejects fails the send');
+
+  // The one gate keeps even its level check inside its try (it runs after a row is written, for every caller).
+  const emit = read('lib/notification-emit.ts');
+  const gate = emit.slice(emit.indexOf('export async function pushForBellRow('), emit.indexOf('\n}\n', emit.indexOf('export async function pushForBellRow(')));
+  assert.ok(gate.length > 200, 'anti-vacuity: the gate was not found');
+  const tryAt = gate.indexOf('try {');
+  assert.ok(tryAt > 0 && tryAt < gate.indexOf('isAnyPushConfigured()'), 'the level check can throw past the gate');
+  assert.ok(tryAt < gate.indexOf('pushDecision('), 'the level check can throw past the gate');
 });

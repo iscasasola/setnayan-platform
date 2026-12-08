@@ -87,7 +87,7 @@ test('4 · the wiring: session for THIS event and the day before the writer; the
   assert.ok(session > 0 && mismatch > session && day > mismatch && rpc > day && push > rpc, 'the writer is reached before the session, its event or the day is checked');
   assert.match(route, /p_event_id: eventId,/, 'the writer is not told the page’s event');
   assert.match(route, /moderateKwentoText\(text\)/, 'the message reaches the coordinator unmoderated');
-  assert.match(route, /dayMessageNoticesOf\(data\)\.map\(\(n\) =>\s*pushForBellRow\(\{ \.\.\.n, type: GUEST_DAY_MESSAGE_NOTICE, eventId \}\)/, 'the urgent notice reaches no phone');
+  assert.match(route, /Promise\.allSettled\(\s*dayMessageNoticesOf\(data\)\.map\(\(n\) =>\s*pushForBellRow\(\{ \.\.\.n, type: GUEST_DAY_MESSAGE_NOTICE, eventId \}\)/, 'the urgent notice reaches no phone');
 
   const page = read('app/[slug]/page.tsx');
   assert.match(page, /dayMessageReader: async \(eventId: string\) => \{[\s\S]{0,200}rpc\('guest_day_message_goes_to'/);

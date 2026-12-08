@@ -1,0 +1,82 @@
+/**
+ * every-part-can-be-picked.test.ts — owner, 8 Dec 2026, on the seat-plan editor's Room step: every venue part and
+ * table is easy to pick at 375 and at 1440; where parts lie on each other a second tap on the same spot picks the next
+ * one under; and a part's edit bar never blocks the plan (beside it on a wide screen, a peek on a phone, and the tap
+ * that picked a part never presses what rose under the finger).
+ *
+ *   1 · `nextPickUnder` walks the stack under the tap, top first, round to the top again; nothing picked, or what is
+ *       picked not under the tap, means the tap picks the top one as a first tap does.
+ *   2 · `pickStackAt` reads `data-pick` from what is under the point, top first, each key once.
+ *   3 · Every press on the plan carries its pick key, a table's press is 44 px at the least at any zoom, and both the
+ *       phone's tap and the computer's click go through `pickAgain`.
+ *   4 · The part's bar: beside the plan atop the place list when that list is drawn, a peek elsewhere, and deaf to presses
+ *       for `PART_BAR_ARM_MS` after a new pick.
+ *
+ * SABOTAGE (each seen RED, then restored): `nextPickUnder` returning `stack[i]` (test 1 never moves) · the table's
+ * `data-press-table` span dropped (test 3) · `partBarArmed` no longer gating `pointer-events` (test 4).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick } from './pick-under';
+
+test('1 · a second tap on the same spot picks the next one under, round to the top again', () => {
+  const stack = ['vpart:door:q2', 'vpart:standing:s1', 'cocktail:cocktail'];
+  assert.equal(nextPickUnder(stack, 'vpart:door:q2'), 'vpart:standing:s1');
+  assert.equal(nextPickUnder(stack, 'vpart:standing:s1'), 'cocktail:cocktail');
+  assert.equal(nextPickUnder(stack, 'cocktail:cocktail'), 'vpart:door:q2', 'after the last, the top again');
+  assert.equal(nextPickUnder(stack, null), null, 'nothing picked: a first tap');
+  assert.equal(nextPickUnder(stack, 'table:t9'), null, 'what is picked is elsewhere: a first tap');
+  assert.equal(nextPickUnder(['table:t1'], 'table:t1'), null, 'one alone: nothing under it');
+  assert.ok(PICK_AGAIN_PX > 0 && PICK_AGAIN_PX <= 16, 'the same spot is a finger-tip, not a stretch of the plan');
+});
+
+test('2 · the stack under a point is read top first, each key once', () => {
+  const el = (key: string | null) => ({ closest: () => (key === null ? null : { getAttribute: () => key }) });
+  const doc = {
+    elementsFromPoint: () =>
+      [el('vpart:truss:t1'), el('vpart:truss:t1'), el(null), el('dance:dance'), el('table:a')] as unknown as Element[],
+  };
+  assert.deepEqual(pickStackAt(doc, 10, 10), ['vpart:truss:t1', 'dance:dance', 'table:a']);
+  assert.deepEqual(splitPick('vpart:standing:s1'), { kind: 'vpart', id: 'standing:s1' }, 'a venue part keeps its own kind:id');
+  assert.deepEqual(splitPick('table:abc'), { kind: 'table', id: 'abc' });
+  assert.deepEqual(splitPick('stage:stage'), { kind: 'stage', id: 'stage' });
+});
+
+const root = join(__dirname, '..', '..');
+const ed = readFileSync(join(root, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
+const layer = readFileSync(join(root, 'app/dashboard/[eventId]/seating/_components/venue-parts-layer.tsx'), 'utf8');
+
+test('3 · every press carries its pick key; a table is a 44 px press; both taps go through pickAgain', () => {
+  // Every venue part's press (truss, divider, tunnel, standing piece, door) names itself.
+  const layerPresses = layer.match(/onPointerDown=\{onPress\(\{ kind: '(\w+)'/g) ?? [];
+  const layerPicks = layer.match(/data-pick=\{`vpart:\w+:/g) ?? [];
+  assert.ok(layerPresses.length >= 5);
+  assert.equal(layerPicks.length, layerPresses.length, 'a venue part with no pick key cannot be reached under another');
+  // Every editor press that remembers a tap (tables, the stage, the dance floor, the Foyer, booths, signs…) names itself.
+  const taps = ed.match(/onTapDown\('\w+', [^)]+\)\}\n\s*data-pick=/g) ?? [];
+  const allTaps = ed.match(/onPointerDown=\{[^\n]*onTapDown\('\w+', [^)]+\)\}\n/g) ?? [];
+  assert.ok(allTaps.length >= 10);
+  assert.equal(taps.length, allTaps.length, 'every press on the plan carries data-pick right after its handler');
+  // A table's press is 44 px at the least, at any zoom.
+  assert.match(ed, /const tablePressSize = \(tableScale: number\) => `calc\(44px \/ \(var\(--seat-zoom, 1\) \* \$\{tableScale\}\)\)`;/);
+  assert.match(ed, /data-press-table="" [^\n]*width: `max\(100%, \$\{tablePressSize\(tableScale\)\}\)`, height: `max\(100%, \$\{tablePressSize\(tableScale\)\}\)`/);
+  // The Stage and the Foyer's label, drawn on the world layer itself, are 44 px over the plan's zoom.
+  assert.match(ed, /const PLAN_PRESS = 'calc\(44px \/ var\(--seat-zoom, 1\)\)';/);
+  assert.match(ed, /data-pick="stage:stage"[\s\S]{0,400}style=\{\{ height: '100%', minHeight: PLAN_PRESS \}\}/);
+  assert.match(ed, /data-pick="cocktail:cocktail"[\s\S]{0,1000}data-press-floor="" [^\n]*height: `max\(100%, \$\{PLAN_PRESS\}\)`/);
+  // The phone's tap and the computer's click both ask for the one under.
+  assert.match(ed, /const under = pickAgain\(e\.clientX, e\.clientY, `\$\{tap\.kind\}:\$\{tap\.id\}`\);\s*runTap\(\{ \.\.\.tap, kind: under\.kind/);
+  assert.match(ed, /const under = pickAgain\(e \? e\.clientX : d\.sx, e \? e\.clientY : d\.sy, `\$\{d\.kind\}:\$\{d\.id\}`\);/);
+  assert.match(ed, /nextPickUnder\(pickStackAt\(document, x, y\)\.filter\(lets\), picked\)/, 'only what the step lets a tap pick is counted');
+});
+
+test('4 · the part bar never blocks the plan', () => {
+  assert.match(ed, /const partBarBeside = roomOnly && !isNarrow;/);
+  assert.match(ed, /<SeatPlanPortal name="place" on>\s*\{partBarBeside && partBar \? <div className="sticky top-0[^"]*">\{partBar\}<\/div> : null\}\s*\{placeList\}/, 'on a wide screen it stands at the top of the place list, beside the plan');
+  assert.match(ed, /tableBar \?\? \(partBarBeside \? null : partBar\) \?\?/, 'and never over the plan as well');
+  assert.match(ed, /const peek = !partBarBeside && !partBarOpen;/, 'elsewhere it opens as a peek');
+  assert.match(ed, /\$\{partBarArmed \? 'pointer-events-auto' : 'pointer-events-none'\}/, 'the picking tap never presses what rose under it');
+  assert.match(ed, /const t = setTimeout\(\(\) => setPartBarArmed\(true\), PART_BAR_ARM_MS\);/);
+});

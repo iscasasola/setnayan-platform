@@ -66,6 +66,7 @@ export function VenuePartsLayer({
               <button
                 type="button"
                 onPointerDown={onPress({ kind: 'truss', id: t.id })}
+                data-pick={`vpart:truss:${t.id}`}
                 aria-label="Truss · ceiling design — tap to edit, drag to move"
                 className="pointer-events-auto absolute bottom-0 left-0 flex min-h-11 min-w-11 items-end justify-start p-1"
                 style={{ minWidth: PRESS, minHeight: PRESS }}
@@ -110,6 +111,7 @@ export function VenuePartsLayer({
             type="button"
             data-venue-part="divider"
             onPointerDown={onPress({ kind: 'divider', id: dv.id })}
+            data-pick={`vpart:divider:${dv.id}`}
             aria-label={`Section divider, ${dv.open ? 'open' : 'closed'} — tap to edit, drag to move`}
             className="absolute top-0 z-0 h-full -translate-x-1/2 cursor-ew-resize"
             style={{ left: `${dv.at}%`, width: PRESS }}
@@ -137,6 +139,7 @@ export function VenuePartsLayer({
             data-venue-part="tunnel"
             data-tunnel-free={t.doorId === null ? '' : undefined}
             onPointerDown={onPress({ kind: 'tunnel', id: t.id })}
+            data-pick={`vpart:tunnel:${t.id}`}
             aria-label={`Tunnel, ${t.widthM} by ${t.lengthM} metres${t.doorId === null ? ', standing free' : ''} — tap to edit, drag to move`}
             className={`absolute z-0 bg-terracotta/[0.1] [container-type:size] ${ring(on)}`}
             style={{ left: `${px(r.x)}%`, top: `${py(r.y)}%`, width: `${px(r.w)}%`, height: `${py(r.h)}%` }}
@@ -200,6 +203,7 @@ export function VenuePartsLayer({
               type="button"
               data-venue-part="standing"
               onPointerDown={onPress({ kind: 'standing', id: s.id })}
+              data-pick={`vpart:standing:${s.id}`}
               aria-label={`${p.label} — tap to edit, drag to move`}
               className="absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-full"
               style={{ left: `${s.x}%`, top: `${s.y}%`, width: PRESS, height: PRESS }}
@@ -230,6 +234,7 @@ export function VenuePartsLayer({
               data-venue-part="door"
               data-door-kind={d.kind}
               onPointerDown={onPress({ kind: 'door', id: d.id })}
+              data-pick={`vpart:door:${d.id}`}
               aria-label={`${main ? 'Main door' : 'Service door'} — tap to edit, drag along the wall`}
               className="absolute z-10 inline-flex min-h-11 min-w-11 -translate-x-1/2 -translate-y-1/2 select-none items-center justify-center"
               style={{ left: `${px(c.x)}%`, top: `${py(c.y)}%`, minWidth: PRESS, minHeight: PRESS }}

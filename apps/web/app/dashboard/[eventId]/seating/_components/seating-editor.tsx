@@ -222,6 +222,7 @@ import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace 
 import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
 import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
 import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
+import { nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick } from '@/lib/seat-plan-engine/pick-under';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -402,6 +403,14 @@ const LAYOUT_BACK_KEY = 'hallback';
 /** 🧭 How far a dropped table may slide to keep the walkway (the 2 Dec drawing's `settle(list, 1.5)`), metres. Further
  *  than that, the drop is refused with the reason instead. */
 const SLIDE_MAX_M = 1.5;
+/** 🫥 How long a part's bar takes no press after a new pick: the browser's click that follows the picking tap lands
+ *  ~300 ms later on whatever rose under the finger (the 8 Dec wall menu). One beat longer than that. */
+const PART_BAR_ARM_MS = 400;
+/** ✋ A table's press at the least, whatever the zoom — the venue parts' own (`venue-parts-layer.tsx` `PRESS`), over
+ *  the table's own to-scale factor too (`tableScale`: a table is drawn at its true footprint, ~0.12 on a 375 phone). */
+const tablePressSize = (tableScale: number) => `calc(44px / (var(--seat-zoom, 1) * ${tableScale}))`;
+/** ✋ The same 44 px for a part drawn on the world layer itself (the Stage, the Foyer's label): over the plan's zoom. */
+const PLAN_PRESS = 'calc(44px / var(--seat-zoom, 1))';
 /** 🪑 A serpentine piece is checked for room at its fullest (6 chairs, both sides), so a later seat never crowds it. */
 const SERPENTINE_FIT_CAP = 6;
 /** 👁 How light a thing outside the step's focus is drawn (Room · Tables · People — owner 6 Dec 2026). */
@@ -1123,6 +1132,20 @@ export function SeatingEditor({
   // exclusive with a selected TABLE (highlightId) — selecting one clears the other.
   type MarkerKind = 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail' | 'booth' | 'sign' | 'vpart';
   const [selMarker, setSelMarker] = useState<{ kind: MarkerKind; id: string | null } | null>(null);
+  /* 🫥 THE PICKED PART'S BAR NEVER BLOCKS THE PLAN (owner 8 Dec 2026: the edit sheet covered the floor, and the tap
+     that picked a part also pressed the wall menu that rose under the finger). On a phone the bar opens as a PEEK —
+     the part's name, Edit and Done — and grows only when Edit is pressed; it takes no press for `PART_BAR_ARM_MS`
+     after a new pick, so the browser's click that follows the picking tap lands on nothing. */
+  const [partBarOpen, setPartBarOpen] = useState(false);
+  const [partBarArmed, setPartBarArmed] = useState(true);
+  const partBarKey = selMarker ? `${selMarker.kind}:${selMarker.id ?? ''}` : '';
+  useEffect(() => {
+    setPartBarOpen(false);
+    if (!partBarKey) return;
+    setPartBarArmed(false);
+    const t = setTimeout(() => setPartBarArmed(true), PART_BAR_ARM_MS);
+    return () => clearTimeout(t);
+  }, [partBarKey]);
   const [canvasW, setCanvasW] = useState(0);
   const [floorDirty, setFloorDirty] = useState(false);
   // 🪑 Details: the plan can change in the 3D lab beside this editor (Details ›
@@ -4457,6 +4480,22 @@ export function SeatingEditor({
     (kind: NonNullable<typeof tapRef.current>['kind'], id: string) => (e: React.PointerEvent) => {
       tapRef.current = { kind, id, sx: e.clientX, sy: e.clientY };
     };
+  /* 👆 TAP AGAIN, THE NEXT ONE UNDER (owner 8 Dec 2026: a Foyer standing table lay under a Main door's press, the dance
+     floor under the truss, a divider under the tables). A second tap on the same spot, while the top one is picked, picks
+     the one under it (`nextPickUnder`); only what this step lets a tap pick is counted, so the round never sticks. */
+  const pickTapRef = useRef<{ x: number; y: number } | null>(null);
+  const pickAgain = (x: number, y: number, key: string): { kind: string; id: string } => {
+    const last = pickTapRef.current;
+    pickTapRef.current = { x, y };
+    if (!last || Math.hypot(x - last.x, y - last.y) > PICK_AGAIN_PX) return splitPick(key);
+    const picked = highlightId ? `table:${highlightId}` : selMarker ? `${selMarker.kind}:${selMarker.id ?? selMarker.kind}` : null;
+    const lets = (k: string) => {
+      if (!stepsOn) return true;
+      const kind = k.startsWith('table:') ? 'table' : 'part';
+      return !wrongStepWords(seatStep, kind) && (seatStep !== 'people' || kind === 'table');
+    };
+    return splitPick(nextPickUnder(pickStackAt(document, x, y).filter(lets), picked) ?? key);
+  };
   const runTap = (tap: NonNullable<typeof tapRef.current>) => {
     // 🏪 A supplier spot's chip says its name on a tap (drawing § 5) — to look at, so no editing lock is needed.
     if (roomOnly && tap.kind === 'booth') nameSpot(tap.id);
@@ -5258,7 +5297,10 @@ export function SeatingEditor({
     // 📱 The phone's tap (planPress 'tap') — select / seat / link, never a move.
     const tap = tapRef.current;
     tapRef.current = null;
-    if (tap && e && Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) <= 8) runTap(tap);
+    if (tap && e && Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) <= 8) {
+      const under = pickAgain(e.clientX, e.clientY, `${tap.kind}:${tap.id}`);
+      runTap({ ...tap, kind: under.kind as typeof tap.kind, id: under.id });
+    }
     // End of a two-finger rotate: persist the final angle once (only if it
     // actually latched past the dead-zone) when either finger lifts.
     const rg = rotateGestureRef.current;
@@ -5553,19 +5595,22 @@ export function SeatingEditor({
       // A tap (no drag) selects the object → its verbs render in the Context Dock
       // (§1.4). Tables + every marker/booth/sign now share the one selection model
       // (the ambient ×/toggle scatter is gone). Tap-to-link stays retired.
-      if (d.kind === 'table') selectTable(d.id);
-      else if (d.kind === 'booth') selectMarker('booth', d.id);
-      else if (d.kind === 'sign') selectMarker('sign', d.id);
-      else if (d.kind === 'vpart') selectMarker('vpart', d.id);
+      // 👆 A second tap on the same spot picks the one under it (`pickAgain`).
+      const under = pickAgain(e ? e.clientX : d.sx, e ? e.clientY : d.sy, `${d.kind}:${d.id}`);
+      const pk = { kind: under.kind as typeof d.kind, id: under.id };
+      if (pk.kind === 'table') selectTable(pk.id);
+      else if (pk.kind === 'booth') selectMarker('booth', pk.id);
+      else if (pk.kind === 'sign') selectMarker('sign', pk.id);
+      else if (pk.kind === 'vpart') selectMarker('vpart', pk.id);
       else if (
-        d.kind === 'stage' ||
-        d.kind === 'entrance' ||
-        d.kind === 'service' ||
-        d.kind === 'speakers' ||
-        d.kind === 'dance' ||
-        d.kind === 'cocktail'
+        pk.kind === 'stage' ||
+        pk.kind === 'entrance' ||
+        pk.kind === 'service' ||
+        pk.kind === 'speakers' ||
+        pk.kind === 'dance' ||
+        pk.kind === 'cocktail'
       ) {
-        selectMarker(d.kind, null);
+        selectMarker(pk.kind, null);
       }
     }
     if (e) pointersRef.current.delete(e.pointerId);
@@ -11139,21 +11184,44 @@ export function SeatingEditor({
      dance floor, a sign or the stage reads like a table: its name, its steps, then Remove and Done at the row's end. A
      part's picker (a booth's supplier list) rides INSIDE the card above the row, scrolling in its own height — never
      floated over the plan with no ground. */
+  /* 🖥 BESIDE THE PLAN ON A WIDE SCREEN: where the place's list is drawn beside the plan (Guests › Seats from `lg`,
+     `seat-plan-in-guests.tsx`), the bar stands at the top of that list, so the whole floor stays free to pick and drag
+     while the part's steps are open. Narrower, it rides over the thumb row as a peek. */
+  const partBarBeside = roomOnly && !isNarrow;
   const partBar = partBarParts
     ? (() => {
         const pb = partBarParts;
+        const peek = !partBarBeside && !partBarOpen;
+        const nameRow =
+          pb.glyph !== undefined || pb.name !== undefined ? (
+            <span className={`ml-1 flex min-w-0 shrink items-center gap-1 text-ink/70 ${peek ? 'flex-1' : 'max-w-[10rem]'}`}>
+              {pb.glyph}
+              {pb.name !== undefined ? <span className="min-w-0 truncate text-xs font-medium">{pb.name}</span> : null}
+            </span>
+          ) : null;
         return (
-          <div data-seat-part-bar="" className="pointer-events-auto flex min-w-0 flex-col gap-1.5 rounded-2xl bg-cream px-1 py-1.5 shadow-lg">
-            {pb.panel ? <div className="max-h-[40vh] overflow-y-auto [&>*:first-child]:border-t-0">{pb.panel}</div> : null}
-            <div className={`flex min-w-0 flex-wrap items-center gap-1.5 ${pb.panel ? 'border-t border-ink/10 pt-1.5' : ''}`}>
-              {pb.glyph !== undefined || pb.name !== undefined ? (
-                <span className="ml-1 flex min-w-0 max-w-[10rem] shrink items-center gap-1 text-ink/70">
-                  {pb.glyph}
-                  {pb.name !== undefined ? <span className="min-w-0 truncate text-xs font-medium">{pb.name}</span> : null}
-                </span>
-              ) : null}
-              {pb.body}
-            </div>
+          <div
+            data-seat-part-bar={partBarBeside ? 'beside' : peek ? 'peek' : 'open'}
+            className={`flex min-w-0 flex-col gap-1.5 rounded-2xl bg-cream px-1 py-1.5 ${partBarBeside ? 'm-2 border border-ink/10' : 'shadow-lg'} ${partBarArmed ? 'pointer-events-auto' : 'pointer-events-none'}`}
+          >
+            {peek ? (
+              <div className="flex min-w-0 items-center gap-1.5">
+                {nameRow}
+                <ActionButton tone="neutral" quiet icon={ChevronUp} label="Edit" aria-expanded={false} onClick={() => setPartBarOpen(true)} data-seat-part-bar-open="" />
+                <ActionButton tone="neutral" quiet iconOnly icon={X} label="Done" onClick={clearSelection} className="!h-11 !w-11 shrink-0" />
+              </div>
+            ) : (
+              <>
+                {pb.panel ? <div className="max-h-[40vh] overflow-y-auto [&>*:first-child]:border-t-0">{pb.panel}</div> : null}
+                <div className={`flex min-w-0 flex-wrap items-center gap-1.5 ${pb.panel ? 'border-t border-ink/10 pt-1.5' : ''}`}>
+                  {nameRow}
+                  {partBarBeside ? null : (
+                    <ActionButton tone="neutral" quiet iconOnly icon={ChevronDown} label="Show less" aria-expanded onClick={() => setPartBarOpen(false)} className="!h-11 !w-11 shrink-0" />
+                  )}
+                  {pb.body}
+                </div>
+              </>
+            )}
           </div>
         );
       })()
@@ -11196,7 +11264,7 @@ export function SeatingEditor({
   /* ✋ Over the thumb row: the picked seat's or table's bar — or, with neither picked, the people still to seat (the tray
      under the floor, `seatTray`, Guests › Seats › 2D on a phone). */
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
-  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : tableBar ?? partBar ?? startCard ?? seatTray);
+  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : tableBar ?? (partBarBeside ? null : partBar) ?? startCard ?? seatTray);
   const seatThumb =
     lens && lens.slot
       ? createPortal(
@@ -12057,6 +12125,7 @@ export function SeatingEditor({
               <button
                 type="button"
                 onPointerDown={partPress('dance') === 'drag' ? onMarkerPointerDown('dance') : onTapDown('dance', 'dance')}
+                data-pick="dance:dance"
                 aria-label={`Dance floor${vparts.danceRaiseM !== null ? `, raised ${vparts.danceRaiseM} metres` : ''} — tap to edit, drag to move`}
                 data-dance-shape={vparts.danceShape}
                 data-dance-raised={vparts.danceRaiseM !== null ? '' : undefined}
@@ -12152,6 +12221,7 @@ export function SeatingEditor({
               <button
                 type="button"
                 onPointerDown={!roomsLocked && partPress('cocktail') === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
+                data-pick="cocktail:cocktail"
                 aria-label={roomsLocked ? `${cocktail.label} — tap to select` : `${cocktail.label} — tap to edit, drag to move`}
                 className={`pointer-events-auto absolute left-1.5 top-1.5 inline-flex select-none items-center gap-1 rounded-md border bg-cream px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-terracotta shadow-sm ${
                   dragId === '__cocktail__'
@@ -12159,6 +12229,8 @@ export function SeatingEditor({
                     : 'border-terracotta/40 cursor-grab'
                 }`}
               >
+                {/* ✋ A 44 px press over the plan's zoom, the chip drawn as it was. */}
+                <span aria-hidden data-press-floor="" className="absolute inset-x-0 top-1/2 -translate-y-1/2" style={{ height: `max(100%, ${PLAN_PRESS})` }} />
                 <Martini className="h-3 w-3" />
                 {cocktail.label}
                 {venueScaled ? (
@@ -12224,9 +12296,10 @@ export function SeatingEditor({
             <button
               type="button"
               onPointerDown={partPress('stage') === 'drag' ? onMarkerPointerDown('stage') : onTapDown('stage', 'stage')}
+              data-pick="stage:stage"
               aria-label="Stage — tap to select, drag to move"
               className={`absolute inset-x-0 top-1/2 min-h-11 -translate-y-1/2 select-none rounded-md ${dragId === '__stage__' ? 'cursor-grabbing' : 'cursor-grab'}`}
-              style={{ height: '100%' }}
+              style={{ height: '100%', minHeight: PLAN_PRESS }}
             />
             {/* Resize grip only while selected (§1.4). Stage keeps NO remove. */}
             {selMarker?.kind === 'stage' ? (
@@ -12309,6 +12382,7 @@ export function SeatingEditor({
               <button
                 type="button"
                 onPointerDown={partPress('entrance') === 'drag' ? onMarkerPointerDown('entrance') : onTapDown('entrance', 'entrance')}
+                data-pick="entrance:entrance"
                 aria-label="Entrance — tap to edit, drag to move"
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'entrance'
@@ -12335,6 +12409,7 @@ export function SeatingEditor({
               <button
                 type="button"
                 onPointerDown={partPress('service') === 'drag' ? onMarkerPointerDown('service') : onTapDown('service', 'service')}
+                data-pick="service:service"
                 aria-label="Service entrance — tap to edit, drag to move"
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'service'
@@ -12360,6 +12435,7 @@ export function SeatingEditor({
               <button
                 type="button"
                 onPointerDown={partPress('speakers') === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
+                data-pick="speakers:speakers"
                 aria-label="Speakers — tap to edit, drag to move"
                 title="Speakers"
                 className={`flex h-11 w-11 select-none items-center justify-center rounded-md border bg-cream/85 text-ink/70 shadow-sm backdrop-blur-sm ${
@@ -12419,6 +12495,7 @@ export function SeatingEditor({
                     named={spotNamed === b.booth_id}
                     picked={(selMarker?.kind === 'booth' && selMarker.id === b.booth_id) || dragId === `__booth_${b.booth_id}__`}
                     onPointerDown={partPress('booth', b.booth_id) === 'drag' && canEdit ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                    data-pick={`booth:${b.booth_id}`}
                   />
                 </div>
               );
@@ -12455,6 +12532,7 @@ export function SeatingEditor({
                       <button
                         type="button"
                         onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                        data-pick={`booth:${b.booth_id}`}
                         aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
                         style={{ width: `${fpW}px`, height: `${b.shape === 'round' ? fpW : fpH}px`, transform: `rotate(${deg}deg)` }}
                         data-booth-shape={b.shape ?? 'rect'}
@@ -12488,6 +12566,7 @@ export function SeatingEditor({
                   <button
                     type="button"
                     onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
+                    data-pick={`booth:${b.booth_id}`}
                     aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
                     data-booth-shape={b.shape ?? 'rect'}
                     className={`flex select-none items-center gap-1.5 ${b.shape === 'round' ? 'rounded-full' : 'rounded-md'} border px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] shadow-sm backdrop-blur-sm ${
@@ -12523,6 +12602,7 @@ export function SeatingEditor({
               <button
                 type="button"
                 onPointerDown={partPress('sign', s.sign_id) === 'drag' ? onSignPointerDown(s.sign_id) : onTapDown('sign', s.sign_id)}
+                data-pick={`sign:${s.sign_id}`}
                 aria-label={`${s.label} sign — tap to edit, drag to move`}
                 className={`flex select-none items-center gap-1 rounded-full border bg-cream px-2 py-1 text-[10px] font-semibold text-mulberry shadow-sm ${
                   selMarker?.kind === 'sign' && selMarker.id === s.sign_id
@@ -12806,6 +12886,7 @@ export function SeatingEditor({
                     className="absolute inset-0 h-full w-full overflow-visible"
                     viewBox={`${-geo.box.w / 2} ${-geo.box.h / 2} ${geo.box.w} ${geo.box.h}`}
                     onPointerDown={tablePress(t) === 'drag' ? onHubPointerDown(t) : onTapDown('table', t.table_id)}
+                    data-pick={`table:${t.table_id}`}
                     style={{ cursor: pickedId || pickedGroupId ? 'pointer' : dragging ? 'grabbing' : 'grab' }}
                   >
                     <path
@@ -13017,6 +13098,7 @@ export function SeatingEditor({
                   <button
                     type="button"
                     onPointerDown={tablePress(t) === 'drag' ? onHubPointerDown(t) : onTapDown('table', t.table_id)}
+                    data-pick={`table:${t.table_id}`}
                     aria-label={`${nameOf(t)} — drag to move`}
                     // Blueprint: hairline footprint (directive) — border-2 → border.
                     className={`absolute left-1/2 top-1/2 flex select-none flex-col items-center justify-center border bg-cream text-center shadow-sm transition ${
@@ -13031,6 +13113,9 @@ export function SeatingEditor({
                       transform: rot ? `translate(-50%, -50%) rotate(${rot}deg)` : undefined,
                     }}
                   >
+                    {/* ✋ A 44 px press at the least, centred on the table top, at every zoom (owner 8 Dec 2026: a table on a
+                        375 phone was a 12 px target). `--seat-zoom` is the world layer's scale, `tableScale` the table's. */}
+                    <span aria-hidden data-press-table="" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ width: `max(100%, ${tablePressSize(tableScale)})`, height: `max(100%, ${tablePressSize(tableScale)})` }} />
                     {/* 🧺 The cloth (2 Dec 2026 drawing): a faint line inset from the table top's edge. */}
                     {farLook && !chairsOn ? null : (
                       <span
@@ -13779,6 +13864,7 @@ export function SeatingEditor({
       {details ? (
         <>
           <SeatPlanPortal name="place" on>
+            {partBarBeside && partBar ? <div className="sticky top-0 z-10 -mx-2 -mt-2 mb-1 bg-cream">{partBar}</div> : null}
             {placeList}
           </SeatPlanPortal>
           <SeatPlanPortal name="guests" on={!peopleInSheet && !roomOnly}>

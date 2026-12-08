@@ -2,7 +2,8 @@
 
 > **PLAN AND DRAWING ONLY.** No app code, no migration, no merge.
 > **Owner, 8 Dec 2026: "Go with all your recommendations, Q1–Q8 approved."** § 9 now records the answers, and every
-> "if Q… = yes" below is settled. M2 is dropped (Q1 = money settings only). Builds start when the controller assigns them. Drawing: [`auth_mfa_biometric_2026-12-08.html`](auth_mfa_biometric_2026-12-08.html)
+> "if Q… = yes" below is settled. M2 is dropped (Q1 = money settings only). **Controller, 8 Dec: no fifth RLS helper.** M1 checks the
+> JWT claim inline in restrictive write policies (§ 7). Builds start when the controller assigns them. Drawing: [`auth_mfa_biometric_2026-12-08.html`](auth_mfa_biometric_2026-12-08.html)
 > (open it on a phone: Proposed · Now · Notes at the top, light and dark side by side).
 
 Owner, 8 Dec, verbatim: *"Authenticator for accounts with Suppliers(their own shop) and Admin(Admin Accounts of
@@ -14,7 +15,7 @@ Setnayan). Face recognition, finger, for quick log in."*
    already switched on for our project. Hosts and guests are not affected.
 2. **Admins must use it.** No opt-out. Every `/admin` page and every admin action asks for it.
 3. **Suppliers (recommended):** optional for everyone, with a nudge. It is **required to change money settings**
-   (where couples pay you, payouts), so a stolen password can't redirect a shop's money. **Approved (Q1).**
+   (where couples pay you), so a stolen password can't redirect a shop's money. **Approved (Q1).**
 4. **Face ID / fingerprint = passkeys,** on the web and inside the iPhone app. The iPhone app already has what a
    passkey needs (`webcredentials:www.setnayan.com`, shipped in 1.0.1 build 11), **so this needs no new app
    version.** It does not touch 1.1 (build 12). If a device test fails, the small native fix rides **1.2**.
@@ -79,7 +80,7 @@ Sources: Supabase docs (MFA, TOTP, Passkeys, JWT claims), the `supabase/auth` se
 | Who | Rule (recommended) | Asked where |
 |---|---|---|
 | Setnayan admins (`isAdminProfile`: `is_internal` / `is_team_member` / admin `account_type`) | **Required.** No grace period, no opt-out. An admin without it is sent to set it up at the next admin page. | Every `/admin` page and every admin action. |
-| Supplier: shop owner and Shop Manager (`resolveVendorRole` owner/admin rank, duty `shop_manager`) | **Optional, nudged.** **Required to change money settings** (Getting paid: payment methods, payout details). Approved (Q1, Q2). | `/vendor-dashboard/payment-options` actions and their twins in `lib/vendor-payment-methods.server.ts`, `lib/payouts.ts`. |
+| Supplier: shop owner and Shop Manager (`resolveVendorRole` owner/admin rank, duty `shop_manager`) | **Optional, nudged.** **Required to change money settings** (Getting paid: the payment options couples pay into, `vendor_payment_methods`). Approved (Q1, Q2). | The four `/vendor-dashboard/payment-options` actions. Suppliers have no payout settings of their own: `vendor_payouts` is written only by the service-role client in `lib/payouts.ts` (admin dispatch, paid, hold), which PR 2's admin gate covers. |
 | Supplier staff (other duties) | Optional. | — |
 | Hosts, coordinators, photographers | Optional (the same row on the same page; it costs nothing to offer). | — |
 | Guests | Never. Guests never sign in. | — |
@@ -107,7 +108,7 @@ New `apps/web/lib/auth/assurance.ts`, the **only** place that reads the level:
 | Every admin action | inside `requireAdminAction` | Throws; the action's caller shows the code sheet. |
 | Admin layout | already calls `requireAdmin` | — |
 | Supplier money actions | `requireStrongSessionAction()` at the top of the payment-options actions | "Confirm it's you" sheet (code or Face ID), then the save runs. |
-| Database (the backstop for a stolen password used straight against the API) | **Migration M1**: restrictive RLS on `vendor_payment_methods` and `vendor_payouts` | A session from a person **with** a verified factor must be `aal2` (or a passkey sign-in) to read or write those rows. A person with no factor is not blocked by the database; the app gate covers them. |
+| Database (the backstop for a stolen password used straight against the API) | **Migration M1**: three restrictive write policies on `vendor_payment_methods`, the JWT claim checked inline (no helper) | An insert, update or delete needs `aal2` or a Face ID (passkey) sign-in. Reads are untouched (couples' pay screens and proposals read these rows). A person with no factor is refused too: Q1 means "set up two-step first". In the app they get the enrol sheet (P2) in place of the code sheet (P7). |
 | Middleware | **unchanged** | Layouts are not a safe boundary (see `require-admin.ts`); the gates live where they already live. |
 
 Admin writes run on the service-role client, so RLS can't hold the admin console. `requireAdmin` /
@@ -227,7 +228,7 @@ In order:
 
 - **Why:** a passkey on the phone is something you have (the phone) plus something you are (the face). It can't be
   phished, which the 6-digit code can.
-- **How:** `isStrongSession` accepts `amr` method `passkey`. The M1 database helper accepts it too.
+- **How:** `isStrongSession` accepts `amr` method `passkey`. M1's inline check accepts it too (`amr` contains `{"method":"passkey"}`). A plain `aal = 'aal2'` check would lock a Face ID supplier out of their own payment options, against Q4.
 - **Limits, said plainly:**
   - Supabase marks the session `aal1`. So Supabase's own `aal2`-only steps still ask for the code: removing a
     factor, new backup codes, adding a passkey.
@@ -256,7 +257,7 @@ needed.
 |---|---|---|---|---|
 | **1 · Two-step sign-in, opt-in** | `lib/auth/assurance.ts` (`readAssurance`, `isStrongSession`, `requireStrongSession*`); the Two-step sign-in row + enrol `Sheet` + backup codes on Profile; the code step in the sign-in card and `/login/code` (route builder in `lib/routes.ts`, Ugat door); Remove / New backup codes. **Enforces nothing yet.** | `app/dashboard/(account)/profile/page.tsx` (security pane only), new `profile/_components/two-step-*.tsx`, `app/login/_components/sign-in-card.tsx`, new `app/login/code/page.tsx`, `lib/auth/assurance.ts`, `lib/auth/recovery-codes.ts` (REST, since supabase-js has no wrapper), `lib/routes.ts` | none | — |
 | **2 · Admins: required + reset** | `aal` inside `getAdminGate` / `requireAdmin` / `requireAdminAction`; admins can't remove their last factor; the person ⋯ section and Reset (two admins for an admin target); audit row; the email. | `lib/admin/require-admin.ts`, `app/admin/users/actions.ts`, `app/admin/accounts/_surfaces/users-surface.tsx`, `lib/two-admin-promise.ts`, email template | none | PR 1 |
-| **3 · Suppliers: money needs two steps** | `requireStrongSessionAction()` on the payment-options and payout actions; the "Confirm it's you" sheet; the nudge row on Settings and Today (dismissible); M1. | `app/vendor-dashboard/payment-options/actions.ts`, `lib/vendor-payment-methods.server.ts`, `lib/payouts.ts` (writes only), `app/vendor-dashboard/settings/settings-view.tsx` (nudge), `supabase/migrations/<M1>`, `tests/db/…`, `ugat-concept.baseline.txt` line | **M1** | PR 1 |
+| **3 · Suppliers: money needs two steps** | `requireStrongSessionAction()` at the top of the four payment-options actions (`addPaymentMethod`, `deletePaymentMethod`, `setPrimaryPaymentMethod`, `togglePaymentMethodShown`); the "Confirm it's you" sheet; the nudge row on Settings and Today (dismissible); M1. | `app/vendor-dashboard/payment-options/actions.ts`, `app/vendor-dashboard/settings/settings-view.tsx` (nudge), `supabase/migrations/<M1>`, `tests/db/…`, `ugat-concept.baseline.txt` line | **M1** | PR 1 |
 | **4 · Face ID sign-in (passkeys)** | `lib/auth/passkey.ts`; Face ID button + autofill on the sign-in card; the "Sign in faster" sheet; Quick sign-in row; `isStrongSession` accepts passkey (Q4); exact supabase-js pin; env switch. Device test on build 11 (iOS 16+) and Android Chrome, recorded in the PR. | `lib/auth/passkey.ts`, `lib/auth/assurance.ts` (one line), `app/login/_components/sign-in-card.tsx`, profile security pane, `package.json` | none | PR 1; dashboard config (§ 5.2) |
 | 5 · *(only if the device test fails)* | The native fix in `apps/mobile` | `apps/mobile/ios/…` | none | rides **app 1.2**, never 1.1 |
 
@@ -271,12 +272,15 @@ Allocate prefixes with `pnpm migration:new`. Never applied by hand.
 
 | Name (slug for `pnpm migration:new`) | What it does | Both ends | PR |
 |---|---|---|---|
-| **M1 · `mfa_strong_session_guards_supplier_money`** | (a) `public.session_is_strong()`: `stable`, `security definer`, `search_path = ''`. True when the JWT `aal` is `aal2`, **or** the `amr` has `passkey` (Q4), **or** the user has no verified row in `auth.mfa_factors`. Grant execute to `authenticated`. (b) `AS RESTRICTIVE` policies `FOR ALL TO authenticated USING (public.session_is_strong()) WITH CHECK (public.session_is_strong())` on `vendor_payment_methods` and `vendor_payouts`. | Reader: RLS itself. Writer: Supabase Auth (factors). A `ugat-concept.baseline.txt` line ("policy helper, no table"). PGlite test: aal1 + verified factor → refused; aal2 → allowed; no factor → allowed; passkey amr → allowed. | 3 |
+| **M1 · `mfa_strong_session_guards_supplier_money`** | **No helper function** (controller, 8 Dec: the RLS canon is 8 patterns + 4 helpers). Adds three `AS RESTRICTIVE` policies on `public.vendor_payment_methods`, one per write command, each with the same inline predicate: `(select auth.jwt() ->> 'aal') = 'aal2' OR coalesce((select auth.jwt() -> 'amr'), '[]'::jsonb) @> '[{"method":"passkey"}]'::jsonb`. They are `vendor_payment_methods_insert_needs_two_step` (`FOR INSERT … WITH CHECK`), `vendor_payment_methods_update_needs_two_step` (`FOR UPDATE … USING … WITH CHECK`) and `vendor_payment_methods_delete_needs_two_step` (`FOR DELETE … USING`), all `TO authenticated`. **Touched: nothing else.** The two existing permissive `FOR ALL` policies, `vendor_payment_methods_owner` and `vendor_payment_methods_team_admin`, stay as they are (a restrictive policy is ANDed with them), so SELECT is unchanged. The moderation trigger `vendor_payment_methods_pin_moderation` and the column grants stay as they are. **`vendor_payouts` is not touched:** `authenticated` has only SELECT policies there (`vendor_payouts_self_read`, `vendor_payouts_team_admin`), and every write is service-role. Precedent for the shape: `events_anon_cannot_publish` (a restrictive `FOR INSERT` policy with an inline `auth.jwt()` claim). | Reader: RLS itself, plus `isStrongSession` in the four actions (same rule in both places). Writer of the claim: Supabase Auth. A `ugat-concept.baseline.txt` line ("policies only, no table"). PGlite test, per command: `aal1` → refused; `aal1` with no factor → refused; `aal2` → allowed; `aal1` + `amr` passkey → allowed; SELECT at `aal1` → still allowed; service role → unaffected (so the auto-approve flip after an insert still lands). | 3 |
 | ~~M2 · `platform_settings_supplier_two_step_required_from`~~ **Dropped: Q1 = money settings only.** Kept here in case the owner later asks for every shop. | `platform_settings.supplier_two_step_required_from timestamptz null`. Null = not required. A date = the nudge says "by <date>", and after it the console asks for set-up. | Writer: Admin › Settings (one date row). Reader: the supplier gate. | 3 |
 
-**Note for the controller:** M1 adds a fifth RLS helper. CLAUDE.md § 5 allows "the 8 patterns and 4 helpers only",
-so this needs your ruling. The alternative (no M1) leaves a stolen password able to read and change a shop's payout
-details straight through the API, past the app gate.
+**Controller ruling, 8 Dec: no fifth helper.** The first draft had a `public.session_is_strong()` helper; it is gone.
+The check is written inline in the three policies and repeated in the server actions. One thing the inline check
+can't do: the helper let a person with no factor through, and the inline check refuses them. That is what Q1 says
+("required to change money settings"), so a supplier sets up two-step before their first payment option. In the
+app, a supplier with no factor who presses Save on Getting paid gets the enrol sheet (drawing P2) where P7 shows the
+code sheet. **That case is not drawn as its own frame;** it reuses P2 as drawn.
 
 ---
 
@@ -286,8 +290,8 @@ details straight through the API, past the app gate.
 |---|---|
 | `lib/auth/the-level-has-one-reader.test.ts` | Only `lib/auth/assurance.ts` calls `getAuthenticatorAssuranceLevel` or reads `aal` / `amr`. |
 | `lib/admin/admin-needs-a-strong-session.test.ts` | `getAdminGate` reads `readAssurance`; `requireAdmin` sends `aal1` to the code step; `requireAdminAction` throws. A failed factor read is not a pass. |
-| `app/vendor-dashboard/payment-options/money-needs-two-steps.test.ts` | Every exported action in the payment-options and payout write paths calls `requireStrongSessionAction` first. |
-| `tests/db/session-is-strong.db.test.ts` | M1's four cases. |
+| `app/vendor-dashboard/payment-options/money-needs-two-steps.test.ts` | Every exported action in `app/vendor-dashboard/payment-options/actions.ts` calls `requireStrongSessionAction` first. |
+| `tests/db/supplier-payment-options-need-two-step.db.test.ts` | M1's cases, for insert, update and delete, plus SELECT unchanged. |
 | `lib/auth/passkey-experiment-lives-in-one-file.test.ts` | `experimental: { passkey` and `auth.passkey.` appear only in `lib/auth/passkey.ts`. |
 | `app/login/the-code-step-is-honest.test.ts` | A wrong code, a rate limit and a failed read each show their own words; none shows success. |
 | `lib/two-admin-promise.ts` new row + `the-two-admin-promise-is-tracked.test.ts` | Resetting an admin's two-step sign-in takes two admins. |

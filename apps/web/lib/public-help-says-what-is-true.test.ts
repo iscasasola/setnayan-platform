@@ -276,16 +276,26 @@ test('the Papic credit controls and the no-signal answer are one line each, said
    (tag-scanner-overlay.tsx, "Tag who's in it"). Lift this guard only when the face model is hosted in production
    (NEXT_PUBLIC_FACE_MODEL_URL) AND real auto_face tags appear. */
 test('what answer engines read never says a photo finds people by their face', () => {
-  const FACE_CLAIM = /finds? the (people|guests)|finds? the photos|by (their )?face|sorted by face|face matching|matched to the guests/i;
+  // "finds the photos" in the third person only: /help's "where do I find the photos I'm in?" is a guest looking.
+  // "face tagging" too (2026-12-08): llms.txt said "Face tagging is free on every event".
+  const FACE_CLAIM = /finds? the (people|guests)|finds the photos|by (their )?face|sorted by face|face[- ]?(matching|tagging)|matched to the guests/i;
   const said: [string, string][] = [
     ...aiAnswers({ bookingFee: null }).map((a): [string, string] => [`ai answer ${a.id}`, a.answer]),
     ['/llms.txt', renderLlmsTxt(INPUT_FOR_GUARDS)],
     ['/about description', stripComments(readFileSync(join(WEB, 'app/(shell)/about/page.tsx'), 'utf8'))],
+    // /help dropped the claim on 5 Dec; held here so it cannot come back there either.
+    ...publicHelpTexts().map(({ where, text }): [string, string] => [`/help ${where}`, text]),
   ];
   const hits = said.flatMap(([where, text]) => {
     const m = FACE_CLAIM.exec(text);
     return m ? [`${where}: "${text.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\s+/g, ' ')}"`] : [];
   });
   assert.deepEqual(hits, [], 'A public answer still claims face matching:\n  ' + hits.join('\n  '));
+
+  // What the answers say instead is real: the tag button on the camera and the tag's one writer.
+  const scanner = readFileSync(join(WEB, 'app/papic/guest/_components/tag-scanner-overlay.tsx'), 'utf8');
+  assert.match(scanner, /Tag who&rsquo;s in it/, '"Tag who’s in it" is gone from the camera — the answers name a button nobody can find');
+  const route = readFileSync(join(WEB, 'app/api/papic/guest-tag/route.ts'), 'utf8');
+  assert.match(route, /rpc\('papic_tag_guest_capture'/, 'the tag no longer writes through papic_tag_guest_capture');
 });
 

@@ -201,7 +201,7 @@ export const ADD_ON_DETAILS: Record<string, AddOnDetail> = {
       'Your guests become the photographers — every candid shot and clip, in your Memories by morning.',
     paragraphs: [
       'You’ll be too busy living your day to see half of it. Papic catches the rest.',
-      'A few friends shoot freely all night, and every guest goes home with the photos they’re in.',
+      'A few friends shoot freely all night, and every guest goes home with the photos they’re tagged in.',
     ],
     highlights: [
       'The candids no hired lens catches',
@@ -233,11 +233,11 @@ export const ADD_ON_DETAILS: Record<string, AddOnDetail> = {
       },
       {
         caption: 'Scan a guest’s QR and they’re tagged on the spot.',
-        hint: 'No typing — and face-tagging finds more, when it’s on.',
+        hint: 'No typing — just the QR on their invitation.',
         accent: '#241f2a',
       },
       {
-        caption: 'Each guest finds the photos they’re in.',
+        caption: 'Each guest gets the photos they’re tagged in.',
         hint: '“Memories of you” fills through the day — theirs to keep.',
         accent: '#2a1f24',
       },
@@ -251,7 +251,7 @@ export const ADD_ON_DETAILS: Record<string, AddOnDetail> = {
       'Your photographer’s full-resolution photos, delivered to your Drive — and shared with the guests who were there.',
     paragraphs: [
       'After the day, you want everything — not compressed previews.',
-      'Connect your Drive, your photographer hands off the originals, and your guests get the photos they’re in. No chasing.',
+      'Connect your Drive, your photographer hands off the originals, and your guests get the photos they’re tagged in. No chasing.',
     ],
     highlights: [
       'Full-resolution, not previews',

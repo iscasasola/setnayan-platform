@@ -79,7 +79,7 @@ export type SendProposalError =
   | 'failed';
 
 export type SendProposalResult =
-  | { ok: true; proposalId: string; publicId: string; cardPosted: boolean; priceLabel: string }
+  | { ok: true; proposalId: string; publicId: string; cardPosted: boolean; priceLabel: string; /** The thread's event — the supplier's client page to refresh. */ eventId: string | null }
   | { ok: false; code: SendProposalError; message: string };
 
 export interface SendProposalInput {
@@ -487,6 +487,7 @@ export async function sendProposalCore(
 
   return {
     ok: true,
+    eventId: eventId ?? null,
     proposalId: inserted.proposal_id,
     publicId: inserted.public_id,
     cardPosted,
@@ -870,6 +871,7 @@ export async function sendCustomProposalCore(
 
   return {
     ok: true,
+    eventId: eventId ?? null,
     proposalId: inserted.proposal_id,
     publicId: inserted.public_id,
     cardPosted,

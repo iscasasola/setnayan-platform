@@ -15,7 +15,7 @@ import {
   planTablePositions,
   roomBoxM,
   sectionBounds,
-  tunnelRect,
+  tunnelPlaceOf,
   type PartShape,
   type TableType,
 } from '@/lib/seat-plan-engine';
@@ -191,7 +191,7 @@ const HALL_BOX = { x: 50, y: 50, w: 100, h: 100 };
 /**
  * 🏛 U12 · THE SUPPLIER'S MAP DRAWS WHAT THE HOSTS' PLAN DRAWS (owner 5 Dec 2026, drawing
  * `seat_plan_venue_parts_2026-12-05`; the foyer, owner 6 Dec 2026). Pure. The parts come through the A3's and the 3D
- * room's own reader (`savedVenueParts`) and the engine's geometry (`tunnelRect`, `sectionBounds`, `danceRaiseOf`); the
+ * room's own reader (`savedVenueParts`) and the engine's geometry (`tunnelPlaceOf`, `sectionBounds`, `danceRaiseOf`); the
  * doors, the free-standing pieces, the booths' footprints and the frame are the supplier foyer's own drawing
  * (`lib/supplier-cocktail-room.ts`, #8856). The frame is the hall AND the cocktail room — and every part, booth and
  * footprint that stands outside the hall — so a foyer booth (y past 100 %) is on the map, never clipped. Its shape is
@@ -206,15 +206,13 @@ export function supplierMapOf(plan: Plan): SupplierMap {
   let parts: SupplierVenueParts | null = null;
   if (saved) {
     const { parts: p, rooms } = saved;
-    const byId = new Map(p.doors.map((d) => [d.id, d]));
     parts = {
       doors: doorsDrawnOf(p.doors, rooms),
       tunnels: p.tunnels.flatMap((t) => {
-        const door = byId.get(t.doorId);
-        const r = door ? tunnelRect(rooms, door, t) : null;
-        if (!door || !r) return [];
-        // It runs straight away from its door: across the page from a side wall, down it from a top / bottom wall.
-        const along: 'x' | 'y' = door.wall === 'left' || door.wall === 'right' ? 'x' : 'y';
+        // 🚇 On its door or free, as the hosts' plan draws it (`tunnelPlaceOf`, the one reader).
+        const place = tunnelPlaceOf(rooms, p.doors, t);
+        if (!place) return [];
+        const { rect: r, along } = place;
         return [{ id: t.id, x: pctX(r.x), y: pctY(r.y), w: pctX(r.w), h: pctY(r.h), along, widthM: t.widthM, lengthM: t.lengthM }];
       }),
       sections: sectionBounds(p.sections),

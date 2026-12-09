@@ -44,11 +44,13 @@ import {
   floorTunnelsOf,
   legacyDoorColumns,
   venuePartsFrom,
-  tunnelRect,
+  storedTunnelOf,
+  tunnelPlaceOf,
   VENUE_PART_MAX,
   venueRoomsOf,
   wallLengthM,
   type RectM,
+  type StoredTunnel,
   type Tunnel,
   type VenueDoor,
   type VenueRooms,
@@ -107,7 +109,7 @@ export type FloorBeforeHall = Pick<
 
 /** A door / a tunnel as the floor row stores it (the editor's `venuePartsPostFields` shape). */
 type StoredDoor = { id: string; kind: 'main' | 'service'; room: 'hall' | 'second'; wall: PlanWall; at: number; width_m: number | null };
-type StoredTunnel = { id: string; door_id: string; side: 'in' | 'out'; width_m: number; length_m: number };
+
 
 /** The `event_floor_plan` columns the hall sets — ONLY these; a column the hall has nothing for is left as the couple had it. */
 export type HallFloorFields = Partial<ReturnType<typeof legacyDoorColumns>> & {
@@ -215,7 +217,7 @@ function doorsMeet(rooms: VenueRooms, a: VenueDoor, b: VenueDoor): boolean {
 }
 
 const storedDoor = (d: VenueDoor): StoredDoor => ({ id: d.id, kind: d.kind, room: d.room, wall: d.wall, at: d.at, width_m: d.widthM });
-const storedTunnel = (t: Tunnel): StoredTunnel => ({ id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM });
+const storedTunnel = (t: Tunnel): StoredTunnel => storedTunnelOf(t);
 const pct1 = (v: number) => Math.round(v * 1000) / 10;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -330,7 +332,8 @@ export function hallFloorForEvent(p: HallPlan, before: FloorBeforeHall): HallOnt
     // Service door now) goes with it.
     const mains = new Set(list.filter((d) => d.kind === 'main').map((d) => d.id));
     const tunnels = floorTunnelsOf(before);
-    const stay = tunnels.filter((t) => mains.has(t.doorId));
+    // A free tunnel (dragged off every door) has no door to lose: it stays where the couple stood it.
+    const stay = tunnels.filter((t) => t.doorId === null || mains.has(t.doorId));
     replaced.tunnels = tunnels.length - stay.length;
     floor.doors = list.map(storedDoor);
     floor.tunnels = stay.map(storedTunnel);
@@ -369,10 +372,8 @@ export function hallFloorForEvent(p: HallPlan, before: FloorBeforeHall): HallOnt
     const r = doorFrontRect(rooms, d);
     if (r) taken.push(r);
   }
-  const doorById = new Map(onFloor.doors.map((d) => [d.id, d]));
   for (const t of onFloor.tunnels) {
-    const d = doorById.get(t.doorId);
-    const r = d ? tunnelRect(rooms, d, t) : null;
+    const r = tunnelPlaceOf(rooms, onFloor.doors, t)?.rect;
     if (r) taken.push(r);
   }
 

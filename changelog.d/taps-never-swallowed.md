@@ -7,6 +7,7 @@ Owner, verbatim: *"why are there moments, buttons are unresponsive and it is on 
   - Before → after, standalone page in Chromium: 0 of 4 → 4 of 4 presses landed (touch and mouse, during the wait and during the slide). Live dashboard with the module injected: the Memories tap now lands.
   - Every rescued press works exactly once. A link, a submit button, a toggle and a sheet trigger, by touch and by mouse, with no slide, during the wait and during the slide: 1 activation each. A drag (over 10 px) or a long press (over 500 ms) is never turned into a click. Keyboard and screen-reader clicks are left alone. Under reduced motion nothing changes. Every handed-on click goes through one helper (`reaimClick`) and is marked (`isReaimedClick`).
   - When it skips a slide, that slide's "Transition was skipped" rejection is not reported as a crash. Only that one is quieted, and only right after its own skip.
+  - The slide is ended through its own handle (`activeViewTransition`; where a browser lacks it, the handle is remembered as the slide starts). The module never starts a View Transition of its own.
   - No slide file was edited. `::view-transition { pointer-events: none }` was tried and does not help.
 - **Hover-first taps (iPhone):** a `:hover` that makes something appear turns the first tap into a hover. Fixed:
   - Story › Make it yours: the photo ✓ (`.film:hover .tick`), and the words' × (already hidden on a phone), now only show on hover where the pointer can hover.

@@ -8,8 +8,8 @@
  *   1 · a press during a slide ends it; a press with no slide touches nothing;
  *   2 · a touch click that already found its button is left alone (the browser re-aims a tap once the slide is gone);
  *   3 · a mouse click stuck on `<html>` is stopped and handed to the element under the pointer, once the slide is gone;
- *   4 · the slide is ended through its own handle when the browser exposes it, else by starting (and skipping) an empty
- *       one, whose rejected `ready` is caught;
+ *   4 · the slide is ended through its own handle: `activeViewTransition`, else the one remembered as its owner
+ *       started it. The module never starts a View Transition of its own;
  *   5 · it is mounted once, in the root layout, and listens on the window in capture (ahead of every slide owner).
  */
 import test from 'node:test';
@@ -30,11 +30,14 @@ import {
 
 type Listener = (e: never) => void;
 
-/** A window just big enough for the module: a document with one running-or-not slide, and a button under (10, 10). */
-function fakeWindow(opts: { active?: boolean; handle?: boolean } = {}) {
+/**
+ * A window just big enough for the module: a document whose slides start the way the owners start them
+ * (`document.startViewTransition`), and a button under (10, 10). `handle`: the browser exposes `activeViewTransition`.
+ */
+function fakeWindow(opts: { handle?: boolean } = {}) {
   const listeners = new Map<string, Listener>();
   const frames: Array<() => void> = [];
-  const state = { running: !!opts.active, skipped: 0, emptyStarted: 0, readyCaught: false };
+  const state = { running: false, skipped: 0, started: 0 };
   const body = { tag: 'BODY' };
   const received: Array<{ type: string; clientX: number }> = [];
   const events: unknown[] = [];
@@ -47,15 +50,8 @@ function fakeWindow(opts: { active?: boolean; handle?: boolean } = {}) {
       return true;
     },
   };
-  const handle = {
-    ready: Promise.resolve(),
-    finished: Promise.resolve(),
-    skipTransition: () => {
-      state.skipped += 1;
-      state.running = false;
-    },
-  };
-  const doc = {
+  let current: { skipTransition: () => void } | null = null;
+  const doc: Record<string, unknown> & { documentElement: object } = {
     documentElement: {
       matches: (sel: string) => {
         assert.equal(sel, ':active-view-transition');
@@ -63,22 +59,32 @@ function fakeWindow(opts: { active?: boolean; handle?: boolean } = {}) {
       },
     },
     body,
-    get activeViewTransition() {
-      return opts.handle && state.running ? handle : null;
-    },
-    startViewTransition: () => {
-      state.emptyStarted += 1;
-      // Starting one skips the running one (the spec).
-      state.running = false;
-      const ready = Promise.reject(Object.assign(new Error('skipped'), { name: 'AbortError' }));
-      return {
-        ready: { catch: (f: (e: unknown) => unknown) => ((state.readyCaught = true), ready.catch(f)) },
-        finished: Promise.resolve(),
-        skipTransition: () => undefined,
+    // The slide owners' call. Its `finished` settles when the slide ends.
+    startViewTransition: (cb: () => unknown) => {
+      state.started += 1;
+      state.running = true;
+      cb();
+      let end: () => void = () => undefined;
+      const finished = new Promise<void>((r) => (end = r));
+      const handle = {
+        ready: Promise.resolve(),
+        finished,
+        skipTransition: () => {
+          state.skipped += 1;
+          state.running = false;
+          end();
+        },
       };
+      current = handle;
+      return handle;
     },
     elementFromPoint: (x: number, y: number): unknown => (x === 10 && y === 10 ? button : doc.documentElement),
   };
+  if (opts.handle) {
+    Object.defineProperty(doc, 'activeViewTransition', { enumerable: true, get: () => (state.running ? current : null) });
+  }
+  /** A slide owner starts a slide, the way NavSlideController / BarSetSlide do. */
+  const startSlide = () => (doc.startViewTransition as (cb: () => unknown) => unknown)(() => undefined);
   const win = {
     document: doc,
     // Time moves a frame per read, so a slide that never ends is waited out (RETARGET_WAIT_MS), never forever.
@@ -110,27 +116,33 @@ function fakeWindow(opts: { active?: boolean; handle?: boolean } = {}) {
   const flush = () => {
     while (frames.length) frames.shift()!();
   };
-  return { win, doc, state, button, received, events, fire, flush, listeners };
+  return { win, doc, state, button, received, events, fire, flush, listeners, startSlide };
+}
+
+/** The module installed, then a slide started by its owner (no `activeViewTransition`: the harder browser). */
+function slidingWindow() {
+  const w = fakeWindow();
+  installPressCutsThroughSlides(w.win as never);
+  w.startSlide();
+  return w;
 }
 
 test('1 · a press during a slide ends it; a press with no slide touches nothing', () => {
   const idle = fakeWindow();
   installPressCutsThroughSlides(idle.win as never);
   idle.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
-  assert.equal(idle.state.emptyStarted + idle.state.skipped, 0, 'a press with no slide running started or skipped one');
+  assert.equal(idle.state.started + idle.state.skipped, 0, 'a press with no slide running started or skipped one');
   const out = idle.fire('click', { target: idle.button, clientX: 10, clientY: 10, timeStamp: 50, isTrusted: true, detail: 1 });
   assert.equal(out.stopped || out.prevented, false, 'an ordinary click was interfered with');
 
-  const sliding = fakeWindow({ active: true });
-  installPressCutsThroughSlides(sliding.win as never);
+  const sliding = slidingWindow();
   assert.equal(slideRunning(sliding.doc as never), true);
   sliding.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
   assert.equal(sliding.state.running, false, 'the press did not end the slide: every button stays dead until it ends');
 });
 
 test('2 · a touch click that already found its button is left alone', () => {
-  const w = fakeWindow({ active: true });
-  installPressCutsThroughSlides(w.win as never);
+  const w = slidingWindow();
   w.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
   const out = w.fire('click', { target: w.button, clientX: 10, clientY: 10, timeStamp: 80, isTrusted: true, detail: 1 });
   assert.equal(out.stopped, false, 'a click on the real button was stopped');
@@ -139,8 +151,7 @@ test('2 · a touch click that already found its button is left alone', () => {
 });
 
 test('3 · a mouse click stuck on <html> is stopped and handed to what is under the pointer', () => {
-  const w = fakeWindow({ active: true });
-  installPressCutsThroughSlides(w.win as never);
+  const w = slidingWindow();
   w.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
   const out = w.fire('click', { target: w.doc.documentElement, clientX: 10, clientY: 10, timeStamp: 90, isTrusted: true, detail: 1 });
   assert.equal(out.stopped, true, 'the lost click went on to <html> listeners');
@@ -150,8 +161,7 @@ test('3 · a mouse click stuck on <html> is stopped and handed to what is under 
   assert.deepEqual(w.received, [{ type: 'click', clientX: 10 }], 'the button under the pointer never got the click');
 
   // Only the press that cut a slide, only once, and never a click long after it.
-  const late = fakeWindow({ active: true });
-  installPressCutsThroughSlides(late.win as never);
+  const late = slidingWindow();
   late.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
   late.fire('click', { target: late.doc.documentElement, clientX: 10, clientY: 10, timeStamp: 5000, isTrusted: true, detail: 1 });
   late.flush();
@@ -170,17 +180,37 @@ test('3b · the page itself is never the element a lost click is given to', () =
   assert.equal(retargetFor(b, doc), b);
 });
 
-test('4 · the slide is ended by its own handle when there is one, else by an empty one whose ready is caught', async () => {
-  const withHandle = fakeWindow({ active: true, handle: true });
-  skipRunningSlide(withHandle.doc as never);
+test('4 · the slide is ended by its own handle; the module never starts a View Transition of its own', async () => {
+  // Chromium: `activeViewTransition`.
+  const withHandle = fakeWindow({ handle: true });
+  installPressCutsThroughSlides(withHandle.win as never);
+  withHandle.startSlide();
+  withHandle.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
   assert.equal(withHandle.state.skipped, 1);
-  assert.equal(withHandle.state.emptyStarted, 0);
+  assert.equal(withHandle.state.started, 1, 'the module started a View Transition of its own');
 
-  const without = fakeWindow({ active: true });
-  skipRunningSlide(without.doc as never);
-  assert.equal(without.state.emptyStarted, 1, 'no slide was started to skip the running one');
-  assert.equal(without.state.readyCaught, true, "the empty slide's AbortError is left unhandled");
-  assert.equal(without.state.running, false);
+  // No `activeViewTransition`: the handle remembered as the owner started it.
+  const without = slidingWindow();
+  without.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
+  assert.equal(without.state.skipped, 1, 'the running slide was not ended');
+  assert.equal(without.state.started, 1, 'the module started a View Transition of its own');
+  // Once a slide has finished, its handle is let go: a later press with no slide touches nothing.
+  await new Promise((r) => setTimeout(r, 0));
+  without.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 900 });
+  assert.equal(without.state.skipped, 1, 'a finished slide was skipped again');
+
+  // No handle at all: nothing is ended, nothing is started.
+  const bare = fakeWindow();
+  assert.equal(skipRunningSlide(bare.doc as never), false);
+  assert.equal(bare.state.started, 0);
+
+  // The undo gives the owners their own startViewTransition back.
+  const own = fakeWindow();
+  const original = own.doc.startViewTransition;
+  const undo = installPressCutsThroughSlides(own.win as never);
+  assert.notEqual(own.doc.startViewTransition, original);
+  undo();
+  assert.equal(own.doc.startViewTransition, original, 'the undo left the pass-through in place');
 });
 
 test('5 · mounted once in the root layout, installed from an effect', () => {
@@ -206,8 +236,7 @@ test("7 · the slide WE skipped does not report its expected rejection as a cras
   assert.equal(isSkippedSlideRejection(new Error('Transition was skipped')), false);
   assert.equal(isSkippedSlideRejection('Transition was skipped'), false);
 
-  const w = fakeWindow({ active: true });
-  installPressCutsThroughSlides(w.win as never);
+  const w = slidingWindow();
   const before = w.fire('unhandledrejection', { reason: skipped });
   assert.equal(before.stopped, false, 'a skip nobody here made was quieted');
   w.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
@@ -226,8 +255,7 @@ test('8 · a drag or a long press that began during a slide never becomes a clic
     ['drag', { clientX: 90, clientY: 10, timeStamp: 150 }],
     ['long press', { clientX: 10, clientY: 10, timeStamp: 900 }],
   ] as const) {
-    const w = fakeWindow({ active: true });
-    installPressCutsThroughSlides(w.win as never);
+    const w = slidingWindow();
     w.fire('pointerdown', { clientX: 10, clientY: 10, timeStamp: 0 });
     const out = w.fire('click', { target: w.doc.documentElement, isTrusted: true, detail: 1, ...click });
     w.flush();
@@ -237,8 +265,7 @@ test('8 · a drag or a long press that began during a slide never becomes a clic
 });
 
 test('9 · keyboard and screen-reader clicks (detail 0, or no press here) are never touched', () => {
-  const w = fakeWindow({ active: true });
-  installPressCutsThroughSlides(w.win as never);
+  const w = slidingWindow();
   // A keyboard click during a slide: no pointerdown came first.
   const key = w.fire('click', { target: w.button, clientX: 0, clientY: 0, timeStamp: 10, isTrusted: true, detail: 0 });
   assert.equal(key.stopped || key.prevented, false);

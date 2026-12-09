@@ -12,6 +12,7 @@ button{display:block;width:100%;height:90px;margin:16px 0;font-size:22px}
 <script>
 /* Bundled copy of apps/web/lib/press-cuts-through-a-slide.ts (esbuild, 9 Dec 2026). */
 "use strict";
+"use strict";
 var PressCut = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -41,6 +42,7 @@ var PressCut = (() => {
     installPressCutsThroughSlides: () => installPressCutsThroughSlides,
     isReaimedClick: () => isReaimedClick,
     isSkippedSlideRejection: () => isSkippedSlideRejection,
+    rememberSlides: () => rememberSlides,
     retargetFor: () => retargetFor,
     skipRunningSlide: () => skipRunningSlide,
     slideRunning: () => slideRunning,
@@ -63,16 +65,33 @@ var PressCut = (() => {
       return false;
     }
   }
-  function skipRunningSlide(doc) {
-    const active = doc.activeViewTransition;
-    if (active) {
-      active.skipTransition();
-      return;
-    }
-    if (typeof doc.startViewTransition !== "function") return;
-    const t = doc.startViewTransition(() => void 0);
-    t.ready.catch(() => void 0);
-    t.skipTransition();
+  function skipRunningSlide(doc, remembered = null) {
+    const running = doc.activeViewTransition ?? remembered;
+    if (!running) return false;
+    running.skipTransition();
+    return true;
+  }
+  function rememberSlides(doc) {
+    const own = doc.startViewTransition;
+    if ("activeViewTransition" in doc || typeof own !== "function") return { running: () => null, undo: () => {
+    } };
+    let last = null;
+    const passThrough = function(...args) {
+      const t = own.apply(this, args);
+      last = t;
+      const drop = () => {
+        if (last === t) last = null;
+      };
+      t.finished.then(drop, drop);
+      return t;
+    };
+    doc.startViewTransition = passThrough;
+    return {
+      running: () => last,
+      undo: () => {
+        if (doc.startViewTransition === passThrough) doc.startViewTransition = own;
+      }
+    };
   }
   function retargetFor(hit, doc) {
     if (!hit || hit === doc.documentElement || hit === doc.body) return null;
@@ -95,12 +114,13 @@ var PressCut = (() => {
     const doc = win.document;
     if (typeof doc.startViewTransition !== "function") return () => {
     };
+    const slides = rememberSlides(doc);
     let cut = null;
     let skippedAt = -Infinity;
     const onPointerDown = (e) => {
-      if (!slideRunning(doc)) return;
+      if (!slideRunning(doc) && !slides.running()) return;
       skippedAt = win.performance.now();
-      skipRunningSlide(doc);
+      skipRunningSlide(doc, slides.running());
       cut = { x: e.clientX, y: e.clientY, at: e.timeStamp };
     };
     const onRejection = (e) => {
@@ -147,6 +167,7 @@ var PressCut = (() => {
       win.removeEventListener("pointerdown", onPointerDown, true);
       win.removeEventListener("click", onClick, true);
       win.removeEventListener("unhandledrejection", onRejection, true);
+      slides.undo();
     };
   }
   return __toCommonJS(press_cuts_through_a_slide_exports);

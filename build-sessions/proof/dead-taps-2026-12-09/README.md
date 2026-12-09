@@ -34,3 +34,13 @@ Page: `exactly-once.html`. It has a link, a submit button, a toggle and a sheet 
 | Reduced motion: no slide starts; tap the link or the sheet trigger | n/a | 1 |
 
 No control ever activated twice.
+
+## The same table without `document.activeViewTransition`
+
+The iPhone's WebKit may not have `activeViewTransition`; it was not available to check here. So the run above was repeated in Chromium 148 with `Document.prototype.activeViewTransition` deleted before the page loaded. That forces the module's other path: the handle it remembers as the slide starts.
+
+- **Before the fix:** every press during the hold or the slide gave 0 activations (16 of 16).
+- **After the fix:** the link, submit, toggle and sheet trigger each gave exactly 1, by touch and by mouse, idle, during the hold and during the slide.
+- A drag gave 0, and so did a long press.
+- A keyboard Enter gave 1. Under reduced motion a tap gave 1.
+- The module never starts a View Transition of its own (`one-tab-slide-everywhere.test.ts` #2 is green).

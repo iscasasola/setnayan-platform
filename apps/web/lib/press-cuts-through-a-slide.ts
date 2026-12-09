@@ -21,8 +21,10 @@
  *     lands on the button (measured).
  *   · Mouse: the `click` keeps the `<html>` target its `mousedown` got. It is stopped there, and the same click is
  *     given to the element under the pointer once the slide has gone.
- * A slide is skipped without its handle: starting a View Transition skips the one running (the spec), and the new,
- * empty one is skipped at once. So this module needs nothing from the three slide owners.
+ * The slide is ended through its own handle: `document.activeViewTransition` where the browser has it (Chromium).
+ * Where it does not, the module remembers the handle each slide returns when it starts (`rememberSlides`, a
+ * pass-through: it starts nothing and changes no argument), so the owners' files are not touched and this module
+ * never starts a View Transition of its own (`one-tab-slide-everywhere.test.ts` #2 holds that).
  *
  * WHAT IT NEVER DOES (controller's conditions, 9 Dec 2026):
  *   · activate twice. A click is handed on ONLY when the browser's own click is stuck on `<html>`/`<body>`; that one is
@@ -74,18 +76,44 @@ export function slideRunning(doc: VTDoc): boolean {
   }
 }
 
-/** End whatever slide is running: it jumps to its last frame. The navigation inside it is not touched. */
-export function skipRunningSlide(doc: VTDoc): void {
-  const active = doc.activeViewTransition;
-  if (active) {
-    active.skipTransition();
-    return;
-  }
-  if (typeof doc.startViewTransition !== 'function') return;
-  // Starting one skips the running one; this empty one is then skipped too. Its `ready` rejects (AbortError), on purpose.
-  const t = doc.startViewTransition(() => undefined);
-  t.ready.catch(() => undefined);
-  t.skipTransition();
+/**
+ * End whatever slide is running: it jumps to its last frame. The navigation inside it is not touched. `remembered` is
+ * the handle `rememberSlides` kept, for a browser without `activeViewTransition`. False: no handle, nothing ended.
+ */
+export function skipRunningSlide(doc: VTDoc, remembered: VT | null = null): boolean {
+  const running = doc.activeViewTransition ?? remembered;
+  if (!running) return false;
+  running.skipTransition();
+  return true;
+}
+
+/**
+ * For a browser without `document.activeViewTransition`: keep the handle of the slide that is running, as the slide
+ * owners start it. A pass-through around `startViewTransition` (same `this`, same arguments, same return): it starts
+ * nothing itself. The handle is dropped when its slide finishes. Returns the reader and the undo.
+ */
+export function rememberSlides(doc: VTDoc): { running: () => VT | null; undo: () => void } {
+  const own = doc.startViewTransition;
+  if ('activeViewTransition' in doc || typeof own !== 'function') return { running: () => null, undo: () => {} };
+  let last: VT | null = null;
+  const passThrough = function (this: VTDoc, ...args: Parameters<NonNullable<VTDoc['startViewTransition']>>) {
+    const t = own.apply(this, args);
+    last = t;
+    const drop = () => {
+      if (last === t) last = null;
+    };
+    t.finished.then(drop, drop);
+    return t;
+  };
+  // The DOM's own overloads (options object, types) are passed through untouched, so the slot is typed loosely.
+  const slot = doc as unknown as { startViewTransition: unknown };
+  slot.startViewTransition = passThrough;
+  return {
+    running: () => last,
+    undo: () => {
+      if (slot.startViewTransition === passThrough) slot.startViewTransition = own;
+    },
+  };
 }
 
 /**
@@ -125,13 +153,14 @@ export function wasATap(press: { x: number; y: number; at: number }, click: { x:
 export function installPressCutsThroughSlides(win: Window & typeof globalThis): () => void {
   const doc = win.document as VTDoc;
   if (typeof doc.startViewTransition !== 'function') return () => {};
+  const slides = rememberSlides(doc);
   let cut: { x: number; y: number; at: number } | null = null;
 
   let skippedAt = -Infinity;
   const onPointerDown = (e: PointerEvent) => {
-    if (!slideRunning(doc)) return;
+    if (!slideRunning(doc) && !slides.running()) return;
     skippedAt = win.performance.now();
-    skipRunningSlide(doc);
+    skipRunningSlide(doc, slides.running());
     cut = { x: e.clientX, y: e.clientY, at: e.timeStamp };
   };
 
@@ -187,5 +216,6 @@ export function installPressCutsThroughSlides(win: Window & typeof globalThis): 
     win.removeEventListener('pointerdown', onPointerDown, true);
     win.removeEventListener('click', onClick, true);
     win.removeEventListener('unhandledrejection', onRejection, true);
+    slides.undo();
   };
 }

@@ -20,6 +20,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { stripComments } from './strip-comments';
 
 const WEB = process.cwd();
 const ROOTS = ['app', 'components', 'lib'];
@@ -78,7 +79,7 @@ export function hoverRevealsWithoutHoverMedia(src: string): string[] {
 
 /** The `:hover` rules in a stylesheet that show something and are not inside `@media (hover: hover)`. */
 export function cssHoverRevealsOutsideHoverMedia(css: string): string[] {
-  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const src = stripComments(css);
   const out: string[] = [];
   const stack: string[] = [];
   let prelude = '';

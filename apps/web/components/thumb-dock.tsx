@@ -7,7 +7,7 @@
  * · Phone and tablet (< 1024): drawn into <body> (a transformed ancestor would
  *   capture `position: fixed`), on the bottom dock (`--sn-bottomdock-h`, which
  *   the iPhone shell publishes with its home-indicator inset), sliding up once
- *   the page has rendered — the same plumbing `SupplierThumbRow` and Find carry.
+ *   the page has arrived (lib/page-arrival.ts) — the same plumbing `SupplierThumbRow` and Find carry.
  * · Computer (≥ 1024): not floating — the row is the content column's first
  *   line, drawn where the host mounted it.
  * · 🧭 INSIDE A SHEET OR A RISEN SCREEN (`InSheet`, set by `Sheet` and `RiseScreen`): drawn IN PLACE, standing at the
@@ -19,6 +19,7 @@
  */
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives } from '@/lib/page-arrival';
 import { InSheet } from '@/app/_components/sheet';
 import styles from './thumb-row.module.css';
 
@@ -40,14 +41,11 @@ export function ThumbDock({
     const sync = () => setDesk(mq.matches);
     sync();
     mq.addEventListener('change', sync);
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setOn(true));
-    });
+    // Slides up once the page has ARRIVED — after its entrance, never over a page still at opacity 0.
+    const stop = afterPageArrives(() => setOn(true));
     return () => {
       mq.removeEventListener('change', sync);
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
+      stop();
     };
   }, []);
   if (inSheet) {

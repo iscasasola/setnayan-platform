@@ -94,6 +94,9 @@ export type MyListView = {
 export const LIST_WORDS = {
   notAsked: 'Not asked yet',
   asked: 'Asked · waiting',
+  /** ✍ Live walk M13 (9 Dec 2026): the supplier ACCEPTED the inquiry (`chat_threads.inquiry_status`) — their answer
+   *  is said, never "Asked · waiting" as if they had not. */
+  askAccepted: 'Said yes · waiting for their quote',
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
   booked: THREAD_STAGE_LABEL.booked,
@@ -153,11 +156,17 @@ export function listLineOf(state: ListState, quotePhp: number | null): string {
  * "ask, agree, decline, lapse, withdraw all show on both pages in the same words"). A booking or a fee due outranks
  * the ask; an ask that ended outranks a quote, because the quote is no longer what is next.
  */
-export function askAwareLineOf(state: ListState, lockState: LockRequestState | null | undefined, quotePhp: number | null): string {
+export function askAwareLineOf(
+  state: ListState,
+  lockState: LockRequestState | null | undefined,
+  quotePhp: number | null,
+  inquiryStatus: string | null | undefined = null,
+): string {
   if (state === 'booked' || state === 'to_pay') return listLineOf(state, quotePhp);
   const ended = askEndedOf(lockState);
   if (ended) return coupleAskEndedLine(ended);
   if (lockState === 'requested') return askLine('requested', 'couple');
+  if (state === 'asked' && inquiryStatus === 'accepted') return LIST_WORDS.askAccepted;
   return listLineOf(state, quotePhp);
 }
 
@@ -218,7 +227,7 @@ export function buildMyList(args: {
           tile: t.tile,
           planGroupId: v.planGroupId,
           state,
-          line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing)),
+          line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing), v.inquiryStatus),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
           href: listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),

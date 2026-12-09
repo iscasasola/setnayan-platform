@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Maker Done and Back</title>
+<title>Maker Done and Close</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <style>
 /* Extends the Event Hub Maker as it ships on origin/main (ba16f5025d): the full-screen shell (maker-shell.tsx), its one
    toolbar (‹ · Stage ▾ · 👁 · ✓ Apply · ⚙), the draft bar (hub-draft-bar.tsx) and the Apply sheet (apply-pro-sheet.tsx).
-   It takes the seat plan's approved concept (drawing PR 8958 @ d08a78c16d + the owner's Back amendment): Done, no Undo,
-   Discard changes, and Back asks Save · Discard · Keep editing. Tokens are the app's own, by job (globals.css, the same
+   It takes the seat plan's approved concept (drawing PR 8958 @ d08a78c16d + the owner's amendments): Done, no Undo,
+   Discard changes, and an X (close; owner 10 Dec "i thought X", replacing the shipped ‹) that asks Save · Discard · Keep editing.
+   Done never leaves the screen. Tokens are the app's own, by job (globals.css, the same
    set the seat plan drawing used). Script-free: the switch below is CSS only. */
 :root,.lt{
   --page:#F7F5F4;--card:#FFFFFF;--ink:44 42 41;--ink2:#5E5955;--ink3:#77716B;--accent:#C24E25;--accentInk:#FFFFFF;--accentWord:#9D3F1E;
@@ -204,9 +205,9 @@ table.t tr:last-child td{border-bottom:0}
 <div class="wrap">
   <header class="pagehead">
     <div class="kicker">Drawing · plan only · 10 Dec 2026 · Event Hub Maker (Hub › the Maker, /dashboard/[event]/launch)</div>
-    <h1>Event Hub Maker takes the seat plan's Done + Back</h1>
-    <p>The same rule as the approved seat plan. Apply becomes Done. Undo goes. Restore becomes Discard changes. The shipped ‹ beside Done asks Save · Discard · Keep editing when changes are waiting. Only the delta is drawn: the shell, the stages, the scenes and the editors stay as they ship.</p>
-    <blockquote class="quote">"on seats and event hub maker. they should have the same concept" · "done and the back has the question"<span>Owner, 10 Dec 2026, verbatim. The seat plan's concept: drawing PR 8958 @ d08a78c16d, approved with the Back amendment ("Save, Discard or Keep editing").</span></blockquote>
+    <h1>Event Hub Maker takes the seat plan's Done + close</h1>
+    <p>The same rule as the approved seat plan. Apply becomes Done. Undo goes. Restore becomes Discard changes. An X takes the shipped ‹'s place and asks Save · Discard · Keep editing when changes are waiting. Done never leaves the screen. Only the delta is drawn: the shell, the stages, the scenes and the editors stay as they ship.</p>
+    <blockquote class="quote">"on seats and event hub maker. they should have the same concept" · "done and the back has the question"<span>Owner, 10 Dec 2026, verbatim. The seat plan's concept: drawing PR 8958 @ d08a78c16d, approved with the Back amendment ("Save, Discard or Keep editing"). Then, 10 Dec: "maybe an X button instead of back button? Done will not leave the screen?", "will not exit", "i thought X".</span></blockquote>
   </header>
 
   <div class="switch" role="group" aria-label="View">
@@ -225,8 +226,9 @@ table.t tr:last-child td{border-bottom:0}
     <p class="lede">Today every Maker edit already saves into a draft as you type, and Apply puts the draft live for guests. That stays. What changes is the words and the doors around it, so the Maker and the seat plan work the same way.</p>
     <ul class="rules">
       <li><span class="tag chg">Change</span><b>Apply is renamed Done.</b> Same place (the bar's right end, before ⚙), same count, same sheet first. It becomes a button with its word, like the seat plan's Done, instead of a bare ✓ circle.</li>
-      <li><span class="tag chg">Change</span><b>The shipped ‹ asks when changes are waiting.</b> Save · Discard · Keep editing, the seat plan's exact words. With nothing waiting it leaves at once, as today. Android back and a browser's back ask the same.</li>
+      <li><span class="tag chg">Change</span><b>The shipped ‹ is replaced by an X (close), in the same spot.</b> With changes waiting it asks Save · Discard · Keep editing, the seat plan's exact words. With nothing waiting it closes at once. Android back and a browser's back ask the same.</li>
       <li><span class="tag rem">Remove</span><b>Every Undo in the Maker.</b> ⚙ › "Undo last change" and "All changes" (the History list that steps back to an older edit), the scene line's Undo after a move or remove, and the Wedding March toast's Undo.</li>
+      <li><span class="tag keep">Keep</span><b>Done never leaves the screen.</b> It puts the changes live, shows "Live now", and the couple keeps editing. Only X leaves.</li>
       <li><span class="tag new">New</span><b>Discard changes, at the foot of the Done sheet.</b> It is the shipped Restore under the seat plan's words. It asks once, because it cannot be taken back.</li>
       <li><span class="tag chg">Change</span><b>Settings › "Restore what guests see" reads "Discard changes".</b> Same act, same question.</li>
       <li><span class="tag chg">Change</span><b>The stage pill goes quiet.</b> Done is the bar's one accent button (house rule K1: one main button per screen). Today the pill and the ✓ are both accent.</li>
@@ -243,7 +245,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb" title="Back"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb" title="Back"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -257,14 +259,14 @@ table.t tr:last-child td{border-bottom:0}
           </div></div>
           <nav class="lt3"><span class="tile on">Cover</span><span class="tile">Our story</span><span class="tile">Schedule</span><span class="tile">RSVP</span></nav>
         </div>
-        <figcaption><b>1 · The bar: ‹ · Invitation ▾ · 👁 · ✓ Done ³ · ⚙</b>The shipped bar, improved in place. ‹ is the shipped way out (owner 20 Nov), now the seat plan's Back. ✓ Apply becomes ✓ Done with its word, and the count stays on its corner. The stage pill goes quiet so Done is the one accent button.</figcaption>
+        <figcaption><b>1 · The bar: ✕ · Invitation ▾ · 👁 · ✓ Done ³ · ⚙</b>The shipped bar, improved in place. The shipped ‹ (owner 20 Nov) is replaced by ✕ (close) in the same spot (owner 10 Dec, "i thought X"): it is the one way out. ✓ Apply becomes ✓ Done with its word, and the count stays on its corner. The stage pill goes quiet so Done is the one accent button.</figcaption>
       </figure>
 
       <!-- P2 -->
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -294,7 +296,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">4</b></span>
@@ -326,7 +328,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">4</b></span>
@@ -356,7 +358,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -381,7 +383,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb ring"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -400,14 +402,14 @@ table.t tr:last-child td{border-bottom:0}
             <span class="ab quiet wide"><span>Keep editing</span></span>
           </div>
         </div>
-        <figcaption><b>6 · ‹ with changes waiting: Save · Discard · Keep editing</b>The seat plan's leave sheet, laid out the same, built from the one shared piece the seat plan's builder is making. Save keeps the draft and leaves to the event's Today (pick 2: the owner's). Discard drops the draft and leaves; the sheet is the question, so it does not ask twice. Keep editing closes the sheet. Android back and a browser's back raise the same sheet.</figcaption>
+        <figcaption><b>6 · ✕ with changes waiting: Save · Discard · Keep editing</b>The seat plan's leave sheet, laid out the same, built from the one shared piece the seat plan's builder is making. Save keeps the draft and closes the Maker to the event's Today (pick 2: the owner's). Discard drops the draft and closes; the sheet is the question, so it does not ask twice. Keep editing closes the sheet. Android back and a browser's back raise the same sheet.</figcaption>
       </figure>
 
       <!-- P7 -->
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb ring"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab off"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
@@ -417,17 +419,17 @@ table.t tr:last-child td{border-bottom:0}
             <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
             <div class="scene"><b>Our story</b><span>Since 2019</span></div>
           </div></div>
-          <span class="mark" style="left:8px;top:58px">‹ goes straight to Today</span>
+          <span class="mark" style="left:8px;top:58px">✕ closes straight to Today</span>
           <nav class="lt3"><span class="tile on">Cover</span><span class="tile">Our story</span><span class="tile">Schedule</span><span class="tile">RSVP</span></nav>
         </div>
-        <figcaption><b>7 · ‹ with nothing waiting leaves at once</b>No sheet, no question: the shipped ‹ to the event's Today. Done rests switched off and says why on a press ("No changes to put live"), as Apply does today.</figcaption>
+        <figcaption><b>7 · ✕ with nothing waiting closes at once</b>No sheet, no question: ✕ closes the Maker to the event's Today, where ‹ went. Done rests switched off and says why on a press ("No changes to put live"), as Apply does today.</figcaption>
       </figure>
 
       <!-- P8 -->
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab off"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
@@ -438,15 +440,16 @@ table.t tr:last-child td{border-bottom:0}
             <div class="scene"><b>Schedule</b><span>Ceremony 3:00 pm · Reception 6:00 pm</span></div>
           </div></div>
           <div class="toast"><svg class="ic s ok"><use href="#i-check"/></svg><span class="w">Live now. Guests see your 3 changes.</span></div>
+          <nav class="lt3"><span class="tile">Cover</span><span class="tile">Our story</span><span class="tile on">Schedule</span><span class="tile">RSVP</span></nav>
         </div>
-        <figcaption><b>8 · Done went through</b>The shipped answer: "Live now" and the go-live moment over the canvas (<code>MakerGoLive</code>), leaving by itself. The count goes; the Maker stays open. Unlike the seat plan's Done, nothing is handed back, because the Maker has no edit lock.</figcaption>
+        <figcaption><b>8 · Done went through, and the couple keeps editing</b>Done never leaves the screen (owner 10 Dec: "will not exit"). The shipped answer: "Live now" and the go-live moment over the canvas (<code>MakerGoLive</code>), which fades by itself. The count goes; the Maker stays open on the same stage and scene, ready for the next edit. Only ✕ closes it. Unlike the seat plan's Done, nothing is handed back, because the Maker has no edit lock.</figcaption>
       </figure>
 
       <!-- P9 -->
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">1</b></span>
@@ -462,7 +465,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">4</b></span>
@@ -483,7 +486,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -503,7 +506,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill" style="justify-content:flex-start;background:transparent;font-size:17px"><span>Dress code</span></span>
             <span class="rb ring"><svg class="ic"><use href="#i-min"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
@@ -513,7 +516,7 @@ table.t tr:last-child td{border-bottom:0}
             <div class="field" style="margin-top:8px">A line for guests<i>Light layers; the lawn is soft.</i></div>
           </div>
         </div>
-        <figcaption><b>12 · A risen editor keeps its own ✓ Done</b>Shipped (owner 20 Nov): a full-screen editor's head is its name, ⤡ and ✓ Done, and the bar's Done steps aside while it is up. Its Done (and ‹, Esc, Android back) only returns to the scene; it puts nothing live. Back on the stage, the bar's Done is there with the count. The word stays: one word for "I'm finished here" at both levels (pick 9).</figcaption>
+        <figcaption><b>12 · A risen editor keeps its own ✓ Done</b>Shipped (owner 20 Nov): a full-screen editor's head is its name, ⤡ and ✓ Done, and the bar's Done steps aside while it is up. Its Done (and Esc, Android back) only returns to the scene; it puts nothing live. Back on the stage, the bar's Done is there with the count. The word stays: one word for "I'm finished here" at both levels (pick 9).</figcaption>
       </figure>
     </div>
   </section>
@@ -525,7 +528,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph dk">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -543,7 +546,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph dk">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -571,7 +574,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph dk">
           <header class="mbar">
-            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb ring"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
             <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
@@ -602,7 +605,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph desk lt">
           <header class="mbar">
-            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="gap"></span>
             <span class="words"><svg class="ic"><use href="#i-share"/></svg>Share</span>
@@ -641,7 +644,7 @@ table.t tr:last-child td{border-bottom:0}
       <figure>
         <div class="ph desk dk">
           <header class="mbar">
-            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="rb ring"><svg class="ic"><use href="#i-x"/></svg></span>
             <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
             <span class="gap"></span>
             <span class="words"><svg class="ic"><use href="#i-share"/></svg>Share</span>
@@ -669,7 +672,7 @@ table.t tr:last-child td{border-bottom:0}
             </div>
           </div>
         </div>
-        <figcaption><b>D2 · ‹ on a computer, dark</b>The leave question as a small centred box, its three buttons in one row (Esc is Keep editing). A browser's back raises it too. Closing the tab cannot ask and loses nothing (the server draft).</figcaption>
+        <figcaption><b>D2 · ✕ on a computer, dark</b>The leave question as a small centred box, its three buttons in one row (Esc is Keep editing). A browser's back raises it too. Closing the tab cannot ask and loses nothing (the server draft).</figcaption>
       </figure>
     </div>
   </section>
@@ -776,6 +779,7 @@ table.t tr:last-child td{border-bottom:0}
     <h2>What Proposed removes</h2>
     <ul class="rules">
       <li><span class="tag rem">Remove</span><b>⚙ › History group:</b> "Undo last change", "All changes" and the History list it opens (<code>hub-history-sheet.tsx</code>, the step back to any older edit, owner 9 Nov).</li>
+      <li><span class="tag rem">Replace</span><b>The bar's ‹</b> (<code>MakerLeave</code>, the house <code>BackButton</code>): ✕ (close) in the same spot.</li>
       <li><span class="tag rem">Remove</span><b>The hidden step-back button</b> (<code>data-maker-step-back</code>) and the drawn undo behind it (<code>lib/maker-drawn-undo.ts</code>, <code>lib/maker-undo-run.ts</code>).</li>
       <li><span class="tag rem">Remove</span><b>The scene line's Undo</b> (<code>scene-drag.tsx</code>) and <b>the Wedding March toast's Undo</b> (<code>details-march.tsx</code>, <code>marchUndo</code>).</li>
       <li><span class="tag rem">Remove</span><b>The words "Undo", "Restore" and "Apply"</b> wherever the Maker says them to a couple (theme picker, Reset's line, the logo layer cards, the guide).</li>
@@ -789,13 +793,14 @@ table.t tr:last-child td{border-bottom:0}
   <section>
     <h2>The questions, each with a pick</h2>
     <p class="lede">"Owner" marks a call that changes what a couple can do. "Controller" marks a look or build call.</p>
+    <div class="q"><span class="who owner">Owner · ruled</span><h3>0 · ✕ instead of ‹; Done never leaves</h3><p>Owner, 10 Dec: "maybe an X button instead of back button? Done will not leave the screen?", "will not exit", "i thought X".</p><p class="rec">Ruled: <b>the shipped ‹ is replaced by ✕ (close) in the same spot</b>, not reused. ✕ with changes waiting asks Save · Discard · Keep editing; with none it closes at once. <b>Done puts the changes live and keeps the couple in the Maker.</b></p></div>
     <div class="q"><span class="who">Controller</span><h3>1 · Where Done sits, and what it is</h3><p>Done is the shipped Apply, renamed in place: same spot, same count, same sheet first, same <code>hubDraftAction</code> intent <code>apply</code>. It grows a word (✓ Done) like the seat plan's.</p><p class="rec">Pick: <b>map Done onto Apply.</b> The Maker's draft already waits; Done is the press that makes it what guests see, as the seat plan's Done makes its changes the plan.</p></div>
     <div class="q"><span class="who owner">Owner</span><h3>2 · What "Save" means in the leave question, when the draft is not live</h3><p>(a) Save keeps the draft and leaves: guests see nothing new until someone taps Done. (b) Save is Done: the changes go live for guests on the way out (any ◆ ones stay in the draft, marked; leaving never opens a payment).</p><p class="rec">Pick: <b>(a) keep the draft.</b> Leaving should never put a half-finished invitation in front of guests, and should never turn into a purchase question. It also matches the seat plan: there, Save keeps the plan for the couple and guests see it only through its own publish step; here, Done is that step. (b) is the closer copy of the seat plan's words; choose it if "Save" must always mean "finish".</p></div>
     <div class="q"><span class="who owner">Owner</span><h3>3 · Undo goes from the whole Maker, History list included</h3><p>The seat plan dropped Undo for Discard. In the Maker that removes ⚙'s "Undo last change", the History list (which steps back to an older edit; owner 9 Nov "instead of undo, show all history"), the scene line's Undo and the Wedding March toast's Undo.</p><p class="rec">Pick: <b>remove them all; Discard changes is the way back.</b> Keeping History would be Undo by another name (seat plan pick 6). This reverses the 9 Nov History ruling, so it is yours. A wrong edit is fixed by editing again.</p></div>
     <div class="q"><span class="who">Controller</span><h3>4 · Restore becomes Discard changes</h3><p>Same act (<code>restore</code>: the draft goes back to what guests see), the seat plan's words and question.</p><p class="rec">Pick: <b>at the foot of the Done sheet, and Settings › "Restore what guests see" renamed in place to "Discard changes"</b> (the way in stays). One question: "Discard N changes? … This can't be taken back."</p></div>
     <div class="q"><span class="who owner">Owner</span><h3>5 · Done opens its sheet first, or goes live at once</h3><p>The seat plan's Done saves at once. The Maker's Apply opens a sheet first (owner 4 Oct, mis-tap rule) that names each change and asks for Pro.</p><p class="rec">Pick: <b>keep the sheet first.</b> The Maker's Done puts things in front of guests, the sheet is where ◆ Pro is asked for, and it is now also where Discard lives. One extra tap, on purpose.</p></div>
-    <div class="q"><span class="who">Controller</span><h3>6 · When ‹ asks</h3><p>Whenever any change is waiting (Done has a count), or only when this visit changed something.</p><p class="rec">Pick: <b>whenever Done has a count.</b> One rule, the count is already on screen, and it reminds a couple that guests do not see it yet. With (a) above, Save costs one tap.</p></div>
-    <div class="q"><span class="who">Controller</span><h3>7 · Closing the app or the tab</h3><p>It cannot ask. The seat plan keeps a draft on the device.</p><p class="rec">Pick: <b>nothing new is kept on the device; the server draft already holds every edit</b> (shipped). The next visit shows the count on Done and one peek toast. Saves still in flight when ‹ is pressed finish before the sheet's Save or Discard runs.</p></div>
+    <div class="q"><span class="who">Controller</span><h3>6 · When ✕ asks</h3><p>Whenever any change is waiting (Done has a count), or only when this visit changed something.</p><p class="rec">Pick: <b>whenever Done has a count.</b> One rule, the count is already on screen, and it reminds a couple that guests do not see it yet. With (a) above, Save costs one tap.</p></div>
+    <div class="q"><span class="who">Controller</span><h3>7 · Closing the app or the tab</h3><p>It cannot ask. The seat plan keeps a draft on the device.</p><p class="rec">Pick: <b>nothing new is kept on the device; the server draft already holds every edit</b> (shipped). The next visit shows the count on Done and one peek toast. Saves still in flight when ✕ is pressed finish before the sheet's Save or Discard runs.</p></div>
     <div class="q"><span class="who">Controller</span><h3>8 · Pro-paid parts</h3><p><code>ApplyProSheet</code>, the store-shell "waiting for Plus", Apple's page where Apple sells, and the return with <code>?apply=1</code> all stay; only their words move from Apply to Done.</p><p class="rec">Pick: <b>keep every Pro path; rename the words.</b> "Unlock Pro and Apply" → "Get the full Event Hub and finish"; "Apply without the ◆ changes" → "Done without the ◆". If ◆ changes are waiting, the leave question adds one line: "2 ◆ changes need the full Event Hub; they wait in your draft too."</p></div>
     <div class="q"><span class="who">Controller</span><h3>9 · The risen editor's own ✓ Done</h3><p>A full-screen editor (Logo, Love Story, Dress code…) already has ✓ Done that returns to its scene (owner 20 Nov); the bar's Done steps aside while it is up.</p><p class="rec">Pick: <b>keep its word.</b> Its Done finishes that part; the bar's Done finishes the edit. They never show together.</p></div>
     <div class="q"><span class="who">Controller</span><h3>10 · The stage pill and the one main button</h3><p>Today the stage pill and ✓ are both accent-filled.</p><p class="rec">Pick: <b>the stage pill goes to the quiet wash; Done is the one accent</b> (house K1).</p></div>
@@ -807,8 +812,9 @@ table.t tr:last-child td{border-bottom:0}
     <div class="tblwrap"><table class="t">
       <thead><tr><th>Way out</th><th>Nothing waiting</th><th>Changes waiting</th></tr></thead>
       <tbody>
-        <tr><td>‹ on the bar</td><td>Leaves to Today (shipped).</td><td>Save · Discard · Keep editing.</td></tr>
+        <tr><td>✕ on the bar (where ‹ was)</td><td>Closes to Today.</td><td>Save · Discard · Keep editing.</td></tr>
         <tr><td>Android back, browser back, iPhone app swipe back</td><td>Leaves, as today.</td><td>Same sheet. A risen editor or open sheet closes first (shipped <code>useBackCloses</code>).</td></tr>
+        <tr><td>✓ Done on the bar</td><td colspan="2">Puts the changes live ("Live now"). Never leaves the screen.</td></tr>
         <tr><td>✓ Done in a risen editor</td><td colspan="2">Returns to the scene. Never asks, never puts anything live.</td></tr>
         <tr><td>Closing the app or tab, losing signal</td><td colspan="2">Cannot ask. Nothing is lost: the server draft holds every edit. Next visit: the count on Done and one peek toast.</td></tr>
         <tr><td>Purchase page and back (<code>?apply=1</code>)</td><td colspan="2">Shipped: paid → Done runs by itself; not paid → the sheet again, draft untouched.</td></tr>
@@ -823,7 +829,7 @@ table.t tr:last-child td{border-bottom:0}
       <tbody>
         <tr><td>Done</td><td><code>DraftButton label="Apply"</code>, icon-only ✓ in <code>IconPill tone="apply"</code>, count badge.</td><td>✓ Done with its word, count on the corner; name "Done, N changes". Stage pill to the wash.</td></tr>
         <tr><td>Done sheet</td><td><code>ApplyProSheet</code> "Ready to apply" / "Apply needs …".</td><td>Words to Done; Discard changes at the foot (runs <code>restore</code> after one confirm).</td></tr>
-        <tr><td>Back</td><td><code>MakerLeave</code> = <code>BackButton route</code>, no question.</td><td>The seat plan's shared Back + leave question, fed <code>applyCount</code>; Save = leave (draft kept), Discard = <code>restore</code> then leave. Same guard on popstate.</td></tr>
+        <tr><td>Close</td><td><code>MakerLeave</code> = <code>BackButton route</code> (‹), no question.</td><td>Replaced by ✕ (close) in the same spot, through the seat plan's shared close + leave question, fed <code>applyCount</code>; Save = close (draft kept), Discard = <code>restore</code> then close. Same guard on popstate.</td></tr>
         <tr><td>Undo</td><td>⚙ History group, <code>hub-history-sheet.tsx</code>, hidden step-back, drawn undo, scene line Undo, march toast Undo.</td><td>Removed. <code>MakerDraftDoor.history</code> goes. Server intents <code>undo</code> and <code>history</code> retire.</td></tr>
         <tr><td>Restore row</td><td>Settings › "Restore what guests see".</td><td>"Discard changes", same act, with the question.</td></tr>
       </tbody>

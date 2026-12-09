@@ -223,7 +223,7 @@ import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace 
 import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
 import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
 import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
-import { nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick } from '@/lib/seat-plan-engine/pick-under';
+import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick, type PickBox } from '@/lib/seat-plan-engine/pick-under';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -4497,6 +4497,22 @@ export function SeatingEditor({
      floor under the truss, a divider under the tables). A second tap on the same spot, while the top one is picked, picks
      the one under it (`nextPickUnder`); only what this step lets a tap pick is counted, so the round never sticks. */
   const pickTapRef = useRef<{ x: number; y: number } | null>(null);
+  /** Where a press on the bare floor (no piece under it) went down: a tap there may be a near miss (`nearMissAt`). */
+  const floorTapRef = useRef<{ x: number; y: number } | null>(null);
+  /* 👆 A NEAR MISS PICKS THE NEAREST (drawing PR #8920 § 3): a tap on the bare floor within 22 px of a piece picks it —
+     the step's own kind first (tables in Tables and People, room parts in Room). This is what makes a phone's 12 px table
+     press, a door's strip or a 0.5 m booth pickable at the opening zoom. */
+  const nearMissAt = (x: number, y: number): string | null => {
+    const floor = regionRef.current;
+    if (!floor) return null;
+    const boxes: PickBox[] = [];
+    floor.querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      boxes.push({ key: el.getAttribute('data-pick')!, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    });
+    const ownIsTable = stepsOn && seatStep !== 'room';
+    return nearestPick(boxes, x, y, (k) => (k.startsWith('table:') ? ownIsTable : !ownIsTable));
+  };
   const pickAgain = (x: number, y: number, key: string): { kind: string; id: string } => {
     const last = pickTapRef.current;
     pickTapRef.current = { x, y };
@@ -4518,6 +4534,15 @@ export function SeatingEditor({
     const tap = { ...pressed, kind: under.kind as typeof pressed.kind, id: under.id };
     // 🏪 A supplier spot's chip says its name on a tap (drawing § 5) — to look at, so no editing lock is needed.
     if (roomOnly && tap.kind === 'booth') nameSpot(tap.id);
+    /* 👆 THE WRONG STEP'S PIECE WEARS ONE QUIET BUTTON (drawing PR #8920 § 3: "Edit in Room" / "Edit in Tables" changes
+       the step and keeps the pick). In 2D the tap picks it — nothing moves, its drag still refuses in this step — and its
+       small menu's one button goes to the step that moves it; the old "moves in step N" line is for the other views. */
+    const pressKind = tap.kind === 'table' ? 'table' : 'part';
+    if (roomOnly && stepsOn && (wrongStepWords(seatStep, pressKind) || (seatStep === 'people' && pressKind === 'part'))) {
+      setStepNote(null);
+      if (tap.kind === 'table') return selectTable(tap.id);
+      return selectMarker(tap.kind, tap.kind === 'booth' || tap.kind === 'sign' || tap.kind === 'vpart' ? tap.id : null);
+    }
     // 🏪 2D is the room: a booth a booked supplier runs opens their card — to look at it, so no editing lock is needed.
     // While the Room step is being edited it is a part like any other: a tap selects it (size, move), its card one press on.
     if (roomOnly && !roomPartsEditing && tap.kind === 'booth' && booths.some((b) => b.booth_id === tap.id && boothHasSupplier(b))) {
@@ -4536,15 +4561,6 @@ export function SeatingEditor({
       setHighlightId(tap.id);
       requestAnimationFrame(() => zoomToTable(tap.id));
       return;
-    }
-    /* 👆 THE WRONG STEP'S PIECE WEARS ONE QUIET BUTTON (drawing PR #8920 § 3: "Edit in Room" / "Edit in Tables" changes
-       the step and keeps the pick). In 2D the tap picks it — nothing moves, its drag still refuses in this step — and its
-       small menu's one button goes to the step that moves it; the old "moves in step N" line is for the other views. */
-    const pressKind = tap.kind === 'table' ? 'table' : 'part';
-    if (roomOnly && stepsOn && (wrongStepWords(seatStep, pressKind) || (seatStep === 'people' && pressKind === 'part'))) {
-      setStepNote(null);
-      if (tap.kind === 'table') return selectTable(tap.id);
-      return selectMarker(tap.kind, tap.kind === 'booth' || tap.kind === 'sign' || tap.kind === 'vpart' ? tap.id : null);
     }
     if (!stepLets(pressKind)) return;
     /* ✋ A PART'S TAP TAKES THE LOCK TOO (live fault 4 Dec, DEAD_TAP "Stage — tap to select, drag to move"): only a table's
@@ -4620,7 +4636,8 @@ export function SeatingEditor({
   // Drag the floor-plan elements (same pointer model as a table hub).
   const onMarkerPointerDown =
     (kind: 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail') => (e: React.PointerEvent) => {
-      if (stepsOn && seatStep !== 'room' && !(kind === 'speakers' && foyerHolds('speakers', null))) return; // the tap says where to go (runTap)
+      // The tap says where to go (runTap): it still picks the part, its menu's one button says where it moves.
+      if (stepsOn && seatStep !== 'room' && !(kind === 'speakers' && foyerHolds('speakers', null))) return onTapDown(kind, kind)(e);
       if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: floor-plan markers aren't draggable.
       if (pickedId) {
         // Don't seat onto a marker, and don't start a pan.
@@ -4645,7 +4662,7 @@ export function SeatingEditor({
   // Drag a vendor booth — same pointer model; it drops wherever it is let go, in the hall or the second room (owner
   // 6 Dec 2026 — no wall snap mid-drag, see the move handler).
   const onBoothPointerDown = (boothId: string) => (e: React.PointerEvent) => {
-    if (stepsOn && seatStep !== 'room' && !foyerHolds('booth', boothId)) return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('booth', boothId)) return onTapDown('booth', boothId)(e); // the tap still picks it (its menu says where it moves), like a table's hub
     if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: booths aren't draggable.
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -4661,7 +4678,7 @@ export function SeatingEditor({
   };
 
   const onSignPointerDown = (signId: string) => (e: React.PointerEvent) => {
-    if (stepsOn && seatStep !== 'room' && !foyerHolds('sign', signId)) return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('sign', signId)) return onTapDown('sign', signId)(e); // the tap still picks it (its menu says where it moves), like a table's hub
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -4783,6 +4800,8 @@ export function SeatingEditor({
     } else {
       panStartRef.current = { px: panRef.current.x, py: panRef.current.y, sx: e.clientX, sy: e.clientY };
     }
+    // A press on the bare floor (no piece under it) may be a near miss; a second finger makes it a pinch.
+    floorTapRef.current = pointersRef.current.size === 1 && !(e.target as Element | null)?.closest?.('[data-pick]') ? { x: e.clientX, y: e.clientY } : null;
   };
 
   const onCanvasPointerMove = (e: React.PointerEvent) => {
@@ -5332,6 +5351,16 @@ export function SeatingEditor({
     const tap = tapRef.current;
     tapRef.current = null;
     if (tap && e && Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) <= 8) runTap(tap);
+    // 👆 A tap on the bare floor beside a piece picks it (`nearMissAt`, 22 px).
+    const ft = floorTapRef.current;
+    floorTapRef.current = null;
+    if (!tap && ft && e && e.type === 'pointerup' && roomOnly && Math.hypot(e.clientX - ft.x, e.clientY - ft.y) <= 8) {
+      const key = nearMissAt(e.clientX, e.clientY);
+      if (key) {
+        const k = splitPick(key);
+        runTap({ kind: k.kind as NonNullable<typeof tapRef.current>['kind'], id: k.id, sx: e.clientX, sy: e.clientY });
+      }
+    }
     // End of a two-finger rotate: persist the final angle once (only if it
     // actually latched past the dead-zone) when either finger lifts.
     const rg = rotateGestureRef.current;
@@ -5907,7 +5936,7 @@ export function SeatingEditor({
   const onVpartPress = (sel: VenuePartSel) => (e: React.PointerEvent) => {
     const key = vpKey(sel);
     if (partPress('vpart', key) !== 'drag') return onTapDown('vpart', key)(e);
-    if (stepsOn && seatStep !== 'room' && !foyerHolds('vpart', key)) return;
+    if (stepsOn && seatStep !== 'room' && !foyerHolds('vpart', key)) return onTapDown('vpart', key)(e); // the tap still picks it (its menu says where it moves), like a table's hub
     if (stepsOn ? !touchTakes() : !canEdit) return;
     if (pickedId || pickedGroupId) {
       e.stopPropagation();
@@ -13721,76 +13750,9 @@ export function SeatingEditor({
               flip heuristic are DELETED (their verbs live in the Context Dock,
               rendered at the canvas bottom-center below). A ghost footprint shows
               while the shape picker previews a candidate type (§4). */}
-          {/* 💬 NAMES COME ON A TAP (owner 2026-11-20, drawing § 5): zoomed out, a tapped table says who sits there, at a
-              size you can read, with a way into that table (› = that table, open, on Seats › List — where people are
-              seated). It keeps its presses from the floor's pan. */}
-          {(() => {
-            const st = roomOnly && !detail && !dragId && highlightId ? tables.find((t) => t.table_id === highlightId) : null;
-            if (!st) return null;
-            const rect = canvasRef.current?.getBoundingClientRect();
-            const pos = positions[st.table_id];
-            if (!rect || !pos) return null;
-            const z = zoomRef.current;
-            const cx = (pos.x / 100) * rect.width * z + panRef.current.x;
-            const cy = (pos.y / 100) * rect.height * z + panRef.current.y;
-            /* 🪧 THE CARD STANDS CLEAR OF THE TABLE (owner 6 Dec 2026, a 4-piece serpentine: *"the black part
-               intersects"*). It sat 6 px over the ONE piece tapped, so on a joined set it covered the other pieces, their
-               chairs and the turn dot. It now stands over the whole set — each piece's TURNED height, chairs included —
-               and over the turn dot when that shows; with no room above, it hangs under the set instead. */
-            const ppmZ = (metricPpm ? M_PER_PX * metricPpm : 1) * z;
-            let unitTop = Infinity;
-            let unitBottom = -Infinity;
-            let unitX = 0;
-            let unitN = 0;
-            for (const id of groupMemberIds(st.table_id)) {
-              const mt = tables.find((t) => t.table_id === id);
-              const mp = positions[id];
-              if (!mt || !mp) continue;
-              const g = rowGeometry(mt);
-              const th = (rotationOf(mt) * Math.PI) / 180;
-              const hy = metricPpm ? (Math.abs((g.box.w / 2) * Math.sin(th)) + Math.abs((g.box.h / 2) * Math.cos(th))) * ppmZ : 20;
-              const my = (mp.y / 100) * rect.height * z + panRef.current.y;
-              unitTop = Math.min(unitTop, my - hy);
-              unitBottom = Math.max(unitBottom, my + hy);
-              unitX += (mp.x / 100) * rect.width * z + panRef.current.x;
-              unitN += 1;
-            }
-            if (!unitN) return null;
-            const cardX = unitX / unitN;
-            // The turn dot (a 44 px press, 30 px over the tapped piece) shows where the plan can be edited.
-            const dotShows = canEdit && (!isPhone || (stepsOn && seatStep === 'tables'));
-            const geo = rowGeometry(st);
-            const dotTop = cy - (geo.box.h / 2) * ppmZ - 30 - 22;
-            const above = Math.min(unitTop, dotShows ? dotTop : unitTop) - 6;
-            const below = unitBottom + 6;
-            const flip = above < 110 && below + 110 < rect.height;
-            const { occ, cap } = tipSeatsOf(st);
-            const who = occ.flatMap((g) => (g ? [g.name.trim().split(/\s+/)[0] ?? g.name] : []));
-            const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === st.table_id));
-            return (
-              <button
-                type="button"
-                data-plan-table-names={st.table_id}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => {
-                  if (unit) setFaceOpen((c) => (c.has(unit.key) ? c : new Set([...c, unit.key])));
-                  onSelectView('list');
-                }}
-                aria-label={`${nameOf(st)}, ${formatCount(who.length)} of ${formatCount(cap)} seated — open this table`}
-                data-plan-table-names-at={flip ? 'below' : 'above'}
-                className={`sn-press absolute z-[32] flex min-h-11 max-w-[min(260px,70vw)] -translate-x-1/2 ${flip ? '' : '-translate-y-full'} items-center gap-2 rounded-xl bg-ink px-3 py-1.5 text-left text-cream shadow-lg`}
-                style={{ left: Math.max(10, Math.min(rect.width - 10, cardX)), top: flip ? below : above }}
-              >
-                <span className="min-w-0 flex-1">
-                  <b className="block text-[13px] font-semibold leading-tight">
-                    {nameOf(st)} · {formatCount(who.length)} of {formatCount(cap)}
-                  </b>
-                  <span className="block text-[12px] leading-snug text-cream/80 [overflow-wrap:anywhere]">{who.length ? who.join(', ') : 'No one seated yet'}</span>
-                </span>
-                <ChevronRight aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
-              </button>
-            );
-          })()}
+          {/* 💬 The dark names card a tapped table wore (owner 2026-11-20) is retired by the tap menu (drawing PR #8920,
+              "Removed: … the dark names card on a tapped table"): the table's menu names it and counts its seats, and in
+              People its People button lists who sits there over the plan. */}
           {(() => {
             const st = highlightId ? tables.find((t) => t.table_id === highlightId) : null;
             if (!st) return null;

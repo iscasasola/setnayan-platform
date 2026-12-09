@@ -150,8 +150,19 @@ export function SeatTapMenu({
       const anchor = floor.querySelector(`[data-pick="${CSS.escape(pickKey)}"]`);
       if (!el || !anchor) return;
       const f = floor.getBoundingClientRect();
-      const a = anchor.getBoundingClientRect();
-      const piece = { left: a.left - f.left, top: a.top - f.top, width: a.width, height: a.height };
+      // The piece, and the turn dot over a picked table when it shows: the card never lies on the dot (iOS walk, 9 Dec).
+      let { left: l, top: t, right: r, bottom: b } = anchor.getBoundingClientRect();
+      if (pickKey.startsWith('table:')) {
+        for (const extra of floor.querySelectorAll('[data-seat-turn-handle], [data-seat-turn-line]')) {
+          const x = extra.getBoundingClientRect();
+          if (x.width + x.height === 0) continue;
+          l = Math.min(l, x.left);
+          t = Math.min(t, x.top);
+          r = Math.max(r, x.right);
+          b = Math.max(b, x.bottom);
+        }
+      }
+      const piece = { left: l - f.left, top: t - f.top, width: r - l, height: b - t };
       // Off the floor altogether: a chip on that edge instead of a card floating over nothing.
       const off =
         piece.top + piece.height < insetTop ? 'top' : piece.top > f.height ? 'bottom' : piece.left + piece.width < 0 ? 'left' : piece.left > f.width ? 'right' : null;

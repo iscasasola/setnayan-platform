@@ -7,9 +7,12 @@
  *   3 · Every action has its word and icon; a number action turns the card into one line with a back arrow; More is the
  *       house Sheet.
  *   4 · The tools row is the one `ThumbRow`, drawn in the top block on 2D; the mini map draws only what is in memory.
+ *   5 · The wrong step's piece is picked, not refused: its menu's one button is "Edit in Room" / "Edit in Tables" (a
+ *       computer's press on a part in the wrong step is still a tap), and a supplier spot carries its pick key.
  *
  * SABOTAGE (each turns this file red): drop the rAF placement · give the card a backdrop · decide a button with
- * `kind === 'booth'` in the editor's menu code · delete a word from `TAP_LOOK` · let the mini map `fetch`.
+ * `kind === 'booth'` in the editor's menu code · delete a word from `TAP_LOOK` · let the mini map `fetch` · let the
+ * wrong step's tap fall back to the "moves in step N" line · drop `data-pick` from `SpotChip`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +25,7 @@ import type { TapAction } from '@/lib/seat-plan-tap-menu';
 const MENU = stripComments(readFileSync(join(__dirname, 'seat-tap-menu.tsx'), 'utf8'));
 const MAP = stripComments(readFileSync(join(__dirname, 'seat-mini-map.tsx'), 'utf8'));
 const ED = stripComments(readFileSync(join(__dirname, 'seating-editor.tsx'), 'utf8'));
+const SPOTS = stripComments(readFileSync(join(__dirname, 'seat-floor-spots.tsx'), 'utf8'));
 
 test('1 · the card stands beside the piece, rides with it, and dims nothing', () => {
   assert.match(MENU, /const anchor = floor\.querySelector\(`\[data-pick="\$\{CSS\.escape\(pickKey\)\}"\]`\);/, 'the card is not anchored to the picked piece');
@@ -69,4 +73,16 @@ test('4 · the tools row is the one ThumbRow, at the top on 2D; the mini map rea
   assert.doesNotMatch(MAP, /fetch\(|supabase|createClient/, 'the mini map reads on its own');
   assert.match(MAP, /const at = miniMapFrame\(/, 'the mini map does not show only while part of the room is off screen');
   assert.match(MAP, /if \(!show \|\| hidden\) return null;/);
+});
+
+test("5 · the wrong step's piece wears one quiet button; a supplier spot can be picked", () => {
+  const run = ED.slice(ED.indexOf('const runTap = '), ED.indexOf('const onHubPointerDown = '));
+  const wrong = run.indexOf('if (roomOnly && stepsOn && (wrongStepWords(seatStep, pressKind)');
+  assert.ok(wrong > 0, 'a wrong-step tap in 2D no longer picks its piece');
+  assert.ok(wrong < run.indexOf('if (!stepLets(pressKind)) return;'), 'the "moves in step N" line answers before the pick');
+  assert.ok(wrong < run.indexOf('setBoothCardId(tap.id)'), "a booth in the wrong step opens its card, not its menu");
+  for (const k of ["return onTapDown(kind, kind)(e);", "return onTapDown('booth', boothId)(e);", "return onTapDown('sign', signId)(e);", "return onTapDown('vpart', key)(e);"])
+    assert.ok(ED.includes(k), `a computer's press on a part in the wrong step is lost: ${k}`);
+  assert.match(SPOTS, /data-pick=\{pick\}/, 'the supplier spot drops its pick key: the menu has nothing to stand on');
+  assert.match(MENU, /querySelectorAll\('\[data-seat-turn-handle\], \[data-seat-turn-line\]'\)/, 'the card lies on the table\'s turn dot again');
 });

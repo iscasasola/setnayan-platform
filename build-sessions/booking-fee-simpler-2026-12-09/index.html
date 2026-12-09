@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A simpler booking fee · drawing · 9 Dec 2026</title>
+<style>
+/* The supplier look (Luminous Blue Hour), by job. Values copied from
+   apps/web/app/vendor-dashboard/_components/supplier-look.css and design/design-tokens.json. Nothing invented.
+   A drawing: script-free. The Proposed / Now / Notes switch is three radio inputs. */
+:root,.lt{
+  --page:#EEF2F8;--card:#FFFFFF;--tile:#F4F7FB;--ink:16 27 48;--ink2:#566275;--ink3:#6B7688;
+  --accent:#1F5FD6;--accentInk:#FFFFFF;--accentWord:#175AB9;--soft:#D9E6FF;
+  --ok:#2B744A;--warn:#8A5A00;--bad:#B3261E;--line:rgba(16,27,48,.12);--wash:rgba(16,27,48,.06);
+  --band:#1F5FD6;--bandInk:#FFFFFF;--bandInk2:rgba(255,255,255,.82);--bandGlow:none;
+  --scrim:rgba(16,27,48,.42);--shadow:0 12px 32px rgba(16,27,48,.18);
+  --font:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --tap:100ms;--quick:200ms;--release:280ms;--move:320ms;--rise:700ms;--settle:cubic-bezier(.2,.8,.2,1);
+  --r-xs:4px;--r-sm:8px;--r-md:12px;--r-lg:22px;--r-full:999px;
+  color-scheme:light;
+}
+.dk{
+  --page:#0B1F4D;--card:#152854;--tile:#1F315B;--ink:238 242 248;--ink2:#B4BECE;--ink3:#9AA6B9;
+  --accent:#F2B86B;--accentInk:#0B1F4D;--accentWord:#F2B86B;--soft:#283A62;
+  --ok:#6FCF97;--warn:#F2A93B;--bad:#F3867F;--line:rgba(238,242,248,.12);--wash:#283A62;
+  --band:#152854;--bandInk:#EEF2F8;--bandInk2:#B4BECE;
+  --bandGlow:radial-gradient(120% 95% at 88% -8%,rgb(31 95 214 / .4) 0%,rgb(31 95 214 / 0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(242 184 107 / .16) 0%,rgb(242 184 107 / 0) 60%);
+  --scrim:rgba(0,0,0,.55);--shadow:none;color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:rgb(var(--ink));font-family:var(--font);font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+svg.ic{display:inline-block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+
+/* ---------- the drawing's own page ---------- */
+.wrap{max-width:1212px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.pagehead{padding:16px 0 12px}
+.kicker{font-size:12px;font-weight:600;color:var(--ink2)}
+.pagehead h1{margin:2px 0 4px;font-size:22px;line-height:1.15;letter-spacing:-.01em;font-weight:700;text-wrap:balance}
+.pagehead p{margin:0;color:var(--ink2);font-size:14px;max-width:72ch}
+.quote{margin:12px 0 0;padding:0 0 0 12px;border-left:2px solid var(--accent);font-size:14px;max-width:72ch}
+.quote span{display:block;color:var(--ink2);font-size:12px;margin-top:4px}
+.verdict{margin:16px 0 0;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.verdict div{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.verdict div:last-child{border-bottom:0}
+.verdict b{color:rgb(var(--ink));font-weight:700;display:block;font-size:15px}
+.sw-in{position:absolute;opacity:0;pointer-events:none}
+.switch{position:sticky;top:0;z-index:40;background:var(--page);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--wash);border-radius:var(--r-full);padding:3px}
+.seg label{height:44px;padding:0 16px;border-radius:var(--r-full);font-size:14px;font-weight:600;color:var(--ink2);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+#v-new:checked~.wrap .switch label[for="v-new"],#v-now:checked~.wrap .switch label[for="v-now"],#v-notes:checked~.wrap .switch label[for="v-notes"]{background:var(--card);color:rgb(var(--ink));box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.sw-in:focus-visible~.wrap .switch{outline:2px solid var(--accent);outline-offset:2px}
+.view{display:none}
+#v-new:checked~.wrap .view.new,#v-now:checked~.wrap .view.now,#v-notes:checked~.wrap .view.notes{display:block}
+section{padding:24px 0 8px}
+section>h2{margin:0 0 4px;font-size:19px;font-weight:700;letter-spacing:-.01em}
+section>.lede{margin:0 0 16px;color:var(--ink2);font-size:14px;max-width:72ch}
+.boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(311px,1fr));gap:24px 16px;align-items:start}
+figure{margin:0;min-width:0}
+figcaption{padding:8px 0 0;font-size:13px;color:var(--ink2);max-width:60ch}
+figcaption b{color:rgb(var(--ink));font-weight:700;display:block;font-size:14px}
+figcaption .cnt{display:block;margin-top:4px;font-weight:600;color:rgb(var(--ink))}
+figcaption .cnt i{font-style:normal;color:var(--ink2);font-weight:500}
+.rules{margin:0;padding:0;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.rules li{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.rules li:last-child{border-bottom:0}
+.rules li b{color:rgb(var(--ink));font-weight:600}
+.tag{font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-right:8px}
+.tag.chg{color:var(--warn)}.tag.rem{color:var(--bad)}.tag.ask{color:var(--accentWord)}.tag.keep{color:var(--ok)}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card)}
+table.t{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+table.t th,table.t td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap}
+table.t tr:last-child td{border-bottom:0}
+table.t td.n{font-weight:700;white-space:nowrap}
+table.t td b{font-weight:600}
+table.t .mut{color:var(--ink2)}
+.st{font-weight:700;font-size:12px;white-space:nowrap}
+.st.ship{color:var(--ok)}.st.dark{color:var(--warn)}.st.plan{color:var(--ink2)}
+.q{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;margin-bottom:12px}
+.q h3{margin:0 0 4px;font-size:15px;font-weight:700}
+.q p{margin:0 0 8px;font-size:14px;color:var(--ink2);max-width:72ch}
+.q .rec{font-size:14px;margin:0;color:rgb(var(--ink))}.q .rec b{color:var(--accentWord)}
+.foot{padding:24px 0 48px;color:var(--ink2);font-size:13px}
+.count{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 16px}
+.count div{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 16px;min-width:150px}
+.count .big{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em;display:block}
+.count .lbl{font-size:13px;color:var(--ink2)}
+.count .was{font-size:12px;color:var(--ink3)}
+
+/* ---------- the app frame: the supplier shell ---------- */
+.ph{position:relative;width:100%;max-width:375px;min-height:560px;margin:0 auto;background:var(--page);overflow:hidden;border-radius:var(--r-lg);border:1px solid var(--line);display:flex;flex-direction:column;color:rgb(var(--ink))}
+.ph.short{min-height:0}
+.top{background:var(--bandGlow),var(--band);color:var(--bandInk);padding:12px 16px 16px;flex:none}
+.top .eyebrow{font-size:12px;font-weight:600;color:var(--bandInk2)}
+.top h3{margin:2px 0 0;font-size:30px;line-height:1.08;letter-spacing:-.02em;font-weight:700}
+.top h3.sm{font-size:22px;line-height:1.15;letter-spacing:-.01em}
+.top .sub{margin:4px 0 0;font-size:14px;color:var(--bandInk2)}
+.plain{padding:12px 16px 4px}
+.plain .eyebrow{font-size:12px;font-weight:600;color:var(--ink2)}
+.plain h3{margin:2px 0 0;font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.body{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
+.frame{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.frame.pad{padding:16px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:52px}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.row .t{font-size:15px;font-weight:600}
+.row .s{font-size:13px;color:var(--ink2)}
+.row .end{font-size:14px;font-weight:700;white-space:nowrap}
+.row .ic{color:var(--ink2)}
+.row.ok .ic{color:var(--ok)}
+.sec{font-size:13px;font-weight:700;color:var(--ink2);margin:4px 0 -4px}
+.p{margin:0;font-size:14px;color:var(--ink2)}
+.p b{color:rgb(var(--ink))}
+.hero{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em}
+.kick{font-size:12px;font-weight:600;color:var(--ink2)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:var(--r-full);font-size:15px;font-weight:700;width:100%}
+.btn.main{background:var(--accent);color:var(--accentInk)}
+.btn.neutral{background:var(--wash);color:rgb(var(--ink))}
+.btn.link{background:none;color:var(--accentWord);font-weight:600;min-height:44px}
+.btn.sm{width:auto;font-size:14px;padding:0 12px;min-height:44px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:var(--r-xs);padding:2px 8px;border:1px solid var(--line);white-space:nowrap}
+.pill.warn{color:var(--warn)}.pill.ok{color:var(--ok)}.pill.info{color:var(--accentWord)}
+.pill i{width:6px;height:6px;border-radius:999px;background:currentColor;display:block}
+.note{border:1px solid var(--line);border-radius:var(--r-md);padding:12px 16px;font-size:14px;color:var(--ink2);background:var(--card)}
+.note b{color:rgb(var(--ink))}
+.note.warn{border-left:3px solid var(--warn)}
+.note.ok{border-left:3px solid var(--ok)}
+/* an amount is read, never typed: a slot names its source */
+.amt{font-weight:700;border-bottom:1px dashed currentColor;white-space:nowrap}
+.hero .amt{border-bottom-width:2px}
+.qr{width:148px;height:148px;margin:0 auto;border-radius:var(--r-sm);background:#fff;border:1px solid var(--line);display:grid;place-items:center}
+.qr svg{width:124px;height:124px;display:block}
+.steps3{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--ink2)}
+.steps3 .d{width:24px;height:24px;border-radius:999px;display:grid;place-items:center;background:var(--wash)}
+.steps3 .d.on{background:rgb(var(--ink));color:var(--page)}
+.drop{border:1px dashed rgb(var(--ink) / .35);border-radius:var(--r-sm);padding:16px;text-align:center;font-size:14px;color:var(--ink2)}
+.field{border:1px solid var(--line);border-radius:var(--r-sm);min-height:48px;padding:12px;font-size:16px;color:var(--ink3);background:var(--card)}
+.bubble{max-width:86%;border-radius:var(--r-md);padding:10px 12px;font-size:14px;background:var(--card);border:1px solid var(--line)}
+.bubble.me{align-self:flex-end;background:var(--soft);border-color:transparent}
+.card-in-chat{align-self:stretch}
+.lock{display:flex;gap:12px;align-items:flex-start}
+.lock .ic{margin-top:2px;color:var(--ink2)}
+.sheet{margin-top:auto;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0;padding:8px 16px 16px;box-shadow:var(--shadow);border:1px solid var(--line);border-bottom:0;display:flex;flex-direction:column;gap:12px;position:relative;z-index:2}
+.sheet .grab{width:36px;height:4px;border-radius:999px;background:rgb(var(--ink) / .2);margin:0 auto 4px}
+.sheet h4{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.dim{position:absolute;inset:0;background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);z-index:1}
+.under{filter:none;opacity:1}
+.gets{list-style:none;margin:0;padding:0}
+.gets li{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.gets li:last-child{border-bottom:0}
+.gets .ic{color:var(--ok);margin-top:1px}
+.gets b{display:block;font-size:15px;font-weight:600}
+.gets span{color:var(--ink2)}
+.n{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:999px;background:rgb(var(--ink));color:var(--page);font-size:12px;font-weight:700;margin-right:6px}
+.flow{counter-reset:s;list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.flow li{counter-increment:s;display:grid;grid-template-columns:28px 1fr auto;gap:8px 12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;align-items:start}
+.flow li:last-child{border-bottom:0}
+.flow li::before{content:counter(s);display:grid;place-items:center;width:24px;height:24px;border-radius:999px;background:var(--wash);font-size:12px;font-weight:700}
+.flow li b{display:block;font-weight:600;color:rgb(var(--ink))}
+.flow li span{color:var(--ink2)}
+.flow li em{font-style:normal;font-weight:700;font-size:12px;white-space:nowrap;color:var(--ink2);padding-top:3px}
+.flow li.gone b{text-decoration:line-through;color:var(--ink2)}
+.flow li.wait::before{background:none;border:1px dashed rgb(var(--ink) / .4)}
+@media (prefers-reduced-motion:no-preference){.btn{transition:transform var(--release) var(--settle)}.btn:active{transform:scale(.97);transition-duration:var(--tap)}}
+</style>
+</head>
+<body>
+<svg class="defs" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4h12l-2 4 2 4H4"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 29 29"><path fill="#1A1816" stroke="none" d="M1 1h9v9H1zM3 3v5h5V3zM19 1h9v9h-9zM21 3v5h5V3zM1 19h9v9H1zM3 21v5h5v-5zM12 1h2v4h-2zM15 4h2v3h-2zM12 8h5v2h-5zM12 12h3v3h-3zM17 12h2v2h-2zM21 12h7v2h-7zM1 12h4v2H1zM7 12h3v2H7zM1 15h2v2H1zM5 15h5v2H5zM12 17h2v5h-2zM16 16h3v3h-3zM21 16h2v2h-2zM25 16h3v5h-3zM15 21h5v2h-5zM21 20h2v4h-2zM12 24h3v4h-3zM17 25h4v3h-4zM23 26h5v2h-5z"/></symbol>
+</svg>
+
+<input class="sw-in" type="radio" name="v" id="v-new" checked>
+<input class="sw-in" type="radio" name="v" id="v-now">
+<input class="sw-in" type="radio" name="v" id="v-notes">
+
+<div class="wrap">
+  <header class="pagehead">
+    <div class="kicker">Drawing and plan · supplier side · 9 Dec 2026 · Fable · no product code</div>
+    <h1>A simpler booking fee</h1>
+    <p>What the fee is today, every step a supplier takes to pay it, a shorter way, and one honest panel on what booking here gets them.</p>
+    <p class="quote">Is our booking fee the simplest it can be, and is it worth enough to a supplier that they book inside Setnayan instead of outside? What does a supplier unlock by paying it?<span>The owner's ask, as given by the controller, 9 Dec 2026.</span></p>
+    <div class="verdict">
+      <div><b>Simplest it can be? No.</b>A supplier presses five times on four of our screens before a payment page opens. The bill page still explains the backup route (transfer, a note, a 24-hour check) while the live route is Maya. The rule has two schedules and eight ways to be free.</div>
+      <div><b>Worth it? The parts that are real are never shown.</b>Paying opens the full event, the day-of screen, a review that moves the stars and a held date. All shipped. None of it is said where the supplier decides. There, the fee reads as a cost and the locked event reads as a toll.</div>
+      <div><b>The weak point is timing, not the rate.</b>Today the fee is due at the supplier's yes, before the couple has paid them one peso, and the couple is told nothing until it is paid. That is the strongest reason to take a booking outside. Two owner rulings disagree on this. It is question 4.</div>
+    </div>
+  </header>
+
+  <nav class="switch" aria-label="View">
+    <div class="seg">
+      <label for="v-new">Proposed</label>
+      <label for="v-now">Now</label>
+      <label for="v-notes">Notes and questions</label>
+    </div>
+  </nav>
+
+  <!-- ====================================================== PROPOSED -->
+  <div class="view new">
+    <section>
+      <h2>1 · The count</h2>
+      <p class="lede">From the couple's ask to a paid fee, with Maya on (as it is in production today). Amounts with a dashed line are read from the bill, never typed, so this drawing names no price.</p>
+      <div class="count">
+        <div><span class="big">2</span><span class="lbl">presses on Setnayan</span><br><span class="was">was 5</span></div>
+        <div><span class="big">2</span><span class="lbl">Setnayan screens</span><br><span class="was">was 4</span></div>
+        <div><span class="big">0</span><span class="lbl">fields to type</span><br><span class="was">was 0</span></div>
+        <div><span class="big">1</span><span class="lbl">line about the fee at the yes</span><br><span class="was">was a paragraph</span></div>
+      </div>
+      <ol class="flow">
+        <li><div><b>Agree to this booking</b><span>On the customer's card. The fee, the gift and "What booking here gets you" are on the same card.</span></div><em>1 press</em></li>
+        <li><div><b>Pay <span class="amt">₱ fee</span></b><span>The yes lands on the pay page. One button opens Maya.</span></div><em>1 press</em></li>
+        <li class="wait"><div><b>Maya's own page</b><span>QR Ph first, card second. Not ours to draw. It answers by itself; nobody approves by hand.</span></div><em>Maya</em></li>
+        <li><div><b>Paid. The event is open.</b><span>The couple is told, the date is held, the full event opens.</span></div><em>0 presses</em></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>2 · The flow, phone, light</h2>
+      <p class="lede">The supplier look (blue). Every piece is a shipped one: the customer's card, <code>ActionButton</code>, <code>Sheet</code>, the pay page. Nothing new is invented.</p>
+      <div class="boards">
+
+        <figure>
+          <div class="ph lt">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027 · 180 guests</p></div>
+            <div class="body">
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">They want to book you</div><div class="s">Full catering · <span class="amt">₱ agreed price</span></div></div><span class="pill info"><i></i>Asked</span></div>
+                <div class="row"><div class="grow"><div class="t">Booking fee <span class="amt">₱ fee</span></div><div class="s">You pay it once, after you agree. Your couple never pays it.</div></div><svg class="ic"><use href="#i-info"/></svg></div>
+                <div class="row"><div class="grow"><div class="t">Your gift to them</div><div class="s">Papic photo pack · from your gifts</div></div><span class="btn link sm">Change</span></div>
+                <div class="row"><div class="grow"><div class="t">What booking here gets you</div><div class="s">See what opens with this booking</div></div><svg class="ic"><use href="#i-right"/></svg></div>
+              </div>
+              <div class="btn main"><svg class="ic"><use href="#i-check"/></svg>Agree to this booking</div>
+              <div class="btn neutral">Turn it down</div>
+            </div>
+          </div>
+          <figcaption><b>A · The ask</b>One card, four rows. The fee is one line: the amount, when, and who never pays. The rule (bands, minimum, most it can be) moves behind ⓘ. One main button; "Turn it down" is neutral (K1).<span class="cnt">1 press <i>· main button: ActionButton, tone brand · ⓘ: InfoTip · rows: one frame with hairlines</i></span></figcaption>
+        </figure>
+
+        <figure>
+          <div class="ph lt">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027 · 180 guests</p></div>
+            <div class="dim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <h4>What booking here gets you</h4>
+              <div class="frame">
+                <ul class="gets">
+                  <li><div><b>Your couple sees you as booked</b><span>They hear it is confirmed the moment the fee is paid.</span></div></li>
+                  <li><div><b>The full event opens</b><span>Exact venue, the day's timeline, the seat plan, meal counts.</span></div></li>
+                  <li><div><b>Numbers that stay current</b><span>The guest count follows their answers. No need to ask.</span></div></li>
+                  <li><div><b>Your day-of screen</b><span>This event's own screen for your team, on the day.</span></div></li>
+                  <li><div><b>A review that counts</b><span>Their review moves your stars. The event joins your record.</span></div></li>
+                  <li><div><b>Your date is held</b><span>This date closes on your calendar by itself.</span></div></li>
+                </ul>
+              </div>
+              <p class="p">New to Setnayan, or you're the first to bring their event? They book you free. Verified shops only.</p>
+              <div class="btn neutral">Close</div>
+            </div>
+          </div>
+          <figcaption><b>B · What booking here gets you</b>The shared <code>Sheet</code>, opened from the fourth row. Six lines, each one shipped and true in production today (section 4 names the code behind each). No icon tiles, no count, no promise. The last line is the shipped free rule, word for word.<span class="cnt">Optional <i>· Sheet rises with the Sheet's own motion; one backdrop dims, blurs and locks the page (K3); a backdrop tap closes it</i></span></figcaption>
+        </figure>
+
+        <figure>
+          <div class="ph lt">
+            <div class="plain"><div class="eyebrow">Pay · Setnayan booking fee</div></div>
+            <div class="body">
+              <div class="note ok"><b>You took the booking.</b> It stands for the couple whatever happens. One thing left: the booking fee.</div>
+              <div><div class="kick">Pay this exact amount</div><div class="hero"><span class="amt">₱ fee</span></div></div>
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">Setnayan booking fee</div><div class="s">Ana &amp; Marco · Wedding · 14 Feb 2027</div></div><div class="end"><span class="amt">₱ fee</span></div></div>
+                <div class="row"><div class="grow"><div class="s">Reference</div><div class="t">SN4K7P2M9Q</div></div><span class="btn link sm">Copy</span></div>
+                <div class="row"><div class="grow"><div class="s">Pay with</div><div class="t">QR Ph · Card</div></div></div>
+              </div>
+              <div class="btn main">Pay <span class="amt">₱ fee</span></div>
+              <div class="btn link">Pay later</div>
+            </div>
+          </div>
+          <figcaption><b>C · The yes lands on the pay page</b>Today's pay page (<code>MayaPayStage</code>), reached straight from the yes. New: the one-line note on top, and "Pay later", which goes back to the customer's card. Skipped: the Booking fees list and the bill page, which only passed the person along.<span class="cnt">1 press, then Maya <i>· main: ActionButton · "Pay later": a text link, third rank</i></span></figcaption>
+        </figure>
+
+        <figure>
+          <div class="ph lt">
+            <div class="plain"><div class="eyebrow">Pay · Setnayan booking fee</div></div>
+            <div class="body">
+              <div><span class="pill ok"><i></i>Paid</span></div>
+              <div><div class="hero">This event is open</div><p class="p" style="margin-top:4px">Paid <span class="amt">₱ fee</span> · reference SN4K7P2M9Q</p></div>
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">Your couple has been told</div><div class="s">Their booking with you reads confirmed.</div></div></div>
+                <div class="row"><div class="grow"><div class="t">Your date is held</div><div class="s">Sat 14 Feb 2027</div></div></div>
+                <div class="row"><div class="grow"><div class="t">Receipt</div><div class="s">Also in Booking fees</div></div><svg class="ic"><use href="#i-right"/></svg></div>
+              </div>
+              <div class="btn main">Open the event</div>
+            </div>
+          </div>
+          <figcaption><b>D · Paid</b>The pay page's paid state, back from Maya. It says what just happened in three rows, then one door. Success is said once, here; no second toast.<span class="cnt">0 presses to be paid <i>· the settle is Maya's answer, read by the page (shipped)</i></span></figcaption>
+        </figure>
+
+        <figure>
+          <div class="ph lt">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027 · 180 guests</p></div>
+            <div class="body">
+              <div class="frame pad" style="display:flex;flex-direction:column;gap:12px">
+                <div><span class="pill warn"><i></i>One step left</span></div>
+                <div><div class="kick">Booking fee</div><div class="hero"><span class="amt">₱ fee</span></div></div>
+                <p class="p">You took this booking. Your couple hears it is confirmed once this is paid.</p>
+                <div class="btn main">Pay <span class="amt">₱ fee</span></div>
+              </div>
+              <div class="sec">Opens when paid</div>
+              <div class="frame">
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">The exact venue and address</div></div></div>
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">The day-of timeline and seat plan</div></div></div>
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">Meal counts</div></div></div>
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">Your day-of screen</div></div></div>
+              </div>
+              <p class="p">Open now: your chat with the couple and this booking's money page.</p>
+            </div>
+          </div>
+          <figcaption><b>E · If they pay later</b>The customer's card while the fee is due. The same lock piece as today (<code>EventLockedByFee</code>), with new words: what is left, one amount, one button that goes straight to the pay page, then a plain list of what opens. The long paragraph goes.<span class="cnt">1 press to the pay page <i>· was 3 (door, list row, "Send your payment")</i></span></figcaption>
+        </figure>
+
+        <figure>
+          <div class="ph lt short">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Bea &amp; Paolo</h3><p class="sub">Wedding · Sat 6 Mar 2027</p></div>
+            <div class="body">
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">They want to book you</div><div class="s">Full catering · <span class="amt">₱ agreed price</span></div></div><span class="pill info"><i></i>Asked</span></div>
+                <div class="row"><div class="grow"><div class="t">Booking fee <span class="amt">₱ fee</span> → ₱0</div><div class="s">You brought this client. Nothing to pay.</div></div><svg class="ic"><use href="#i-info"/></svg></div>
+                <div class="row"><div class="grow"><div class="t">Your gift to them</div><div class="s">Papic photo pack · from your gifts</div></div><span class="btn link sm">Change</span></div>
+              </div>
+              <div class="btn main"><svg class="ic"><use href="#i-check"/></svg>Agree to this booking</div>
+              <div class="btn neutral">Turn it down</div>
+              <div class="note ok"><b>After the yes:</b> "You took the booking. The couple has been told." No pay page. The event opens at once.</div>
+            </div>
+          </div>
+          <figcaption><b>F · A free booking</b>The same card, the same line shape: the fee is named, then what happens to it, with the one reason that applies. The eight free reasons stay in billing as ruled; the supplier reads only the one that is theirs.<span class="cnt">1 press <i>· no payment, no wait</i></span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>3 · Dark, and a computer</h2>
+      <p class="lede">Dark: the page is flat, the top block carries the glow (blue from the top right, a faint gold bottom left), cards are one step lighter, the main button is gold (K2). No typed field anywhere in this flow, so there is no keyboard-up frame.</p>
+      <div class="boards">
+        <figure>
+          <div class="ph dk">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027 · 180 guests</p></div>
+            <div class="body">
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">They want to book you</div><div class="s">Full catering · <span class="amt">₱ agreed price</span></div></div><span class="pill info"><i></i>Asked</span></div>
+                <div class="row"><div class="grow"><div class="t">Booking fee <span class="amt">₱ fee</span></div><div class="s">You pay it once, after you agree. Your couple never pays it.</div></div><svg class="ic"><use href="#i-info"/></svg></div>
+                <div class="row"><div class="grow"><div class="t">Your gift to them</div><div class="s">Papic photo pack · from your gifts</div></div><span class="btn link sm">Change</span></div>
+                <div class="row"><div class="grow"><div class="t">What booking here gets you</div><div class="s">See what opens with this booking</div></div><svg class="ic"><use href="#i-right"/></svg></div>
+              </div>
+              <div class="btn main"><svg class="ic"><use href="#i-check"/></svg>Agree to this booking</div>
+              <div class="btn neutral">Turn it down</div>
+            </div>
+          </div>
+          <figcaption><b>A in dark</b>One bright pill: the gold main button. Everything else is ink on the card.</figcaption>
+        </figure>
+        <figure>
+          <div class="ph dk">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027 · 180 guests</p></div>
+            <div class="body">
+              <div class="frame pad" style="display:flex;flex-direction:column;gap:12px">
+                <div><span class="pill warn"><i></i>One step left</span></div>
+                <div><div class="kick">Booking fee</div><div class="hero"><span class="amt">₱ fee</span></div></div>
+                <p class="p">You took this booking. Your couple hears it is confirmed once this is paid.</p>
+                <div class="btn main">Pay <span class="amt">₱ fee</span></div>
+              </div>
+              <div class="sec">Opens when paid</div>
+              <div class="frame">
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">The exact venue and address</div></div></div>
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">The day-of timeline and seat plan</div></div></div>
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">Meal counts</div></div></div>
+                <div class="row"><svg class="ic"><use href="#i-lock"/></svg><div class="grow"><div class="t">Your day-of screen</div></div></div>
+              </div>
+              <p class="p">Open now: your chat with the couple and this booking's money page.</p>
+            </div>
+          </div>
+          <figcaption><b>E in dark</b>The status pill is a dot and a coloured word on the card. No white surface, no shadow.</figcaption>
+        </figure>
+        <figure style="grid-column:1/-1">
+          <div class="ph lt" style="max-width:none;min-height:0">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027 · 180 guests</p></div>
+            <div class="body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start">
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <div class="frame">
+                  <div class="row"><div class="grow"><div class="t">They want to book you</div><div class="s">Full catering · <span class="amt">₱ agreed price</span></div></div><span class="pill info"><i></i>Asked</span></div>
+                  <div class="row"><div class="grow"><div class="t">Booking fee <span class="amt">₱ fee</span></div><div class="s">You pay it once, after you agree. Your couple never pays it.</div></div><svg class="ic"><use href="#i-info"/></svg></div>
+                  <div class="row"><div class="grow"><div class="t">Your gift to them</div><div class="s">Papic photo pack · from your gifts</div></div><span class="btn link sm">Change</span></div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="btn main sm"><svg class="ic"><use href="#i-check"/></svg>Agree to this booking</div><div class="btn neutral sm">Turn it down</div></div>
+              </div>
+              <div>
+                <div class="sec" style="margin:0 0 8px">What booking here gets you</div>
+                <div class="frame">
+                  <ul class="gets">
+                    <li><div><b>Your couple sees you as booked</b><span>They hear it is confirmed the moment the fee is paid.</span></div></li>
+                    <li><div><b>The full event opens</b><span>Exact venue, the day's timeline, the seat plan, meal counts.</span></div></li>
+                    <li><div><b>Numbers that stay current</b><span>The guest count follows their answers. No need to ask.</span></div></li>
+                    <li><div><b>Your day-of screen</b><span>This event's own screen for your team, on the day.</span></div></li>
+                    <li><div><b>A review that counts</b><span>Their review moves your stars. The event joins your record.</span></div></li>
+                    <li><div><b>Your date is held</b><span>This date closes on your calendar by itself.</span></div></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption><b>A on a computer</b>The same card in the left column; the panel sits open in the right column, so there is no sheet and no fourth row. The yes opens the pay page in the same place the customer's card was.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>4 · Each line of the panel, and the code that makes it true</h2>
+      <p class="lede">Only shipped things, and only ones that hold in production today (the fee lock is on there). "Booked" means the booking alone opens it; "fee" means it waits for the fee.</p>
+      <div class="tblwrap"><table class="t">
+        <tr><th>Line</th><th>Opens on</th><th>Where it lives</th></tr>
+        <tr><td class="n">Your couple sees you as booked</td><td>fee</td><td><code>tellCoupleTheBookingIsConfirmed</code>; the yes is held back while <code>feeBilledUnpaid</code> (<code>vendorAgreeToLock</code>)</td></tr>
+        <tr><td class="n">The full event opens</td><td>fee</td><td><code>STAGE_THREE_ONLY_BRIEF_FIELDS</code> in <code>lib/event-access-stage.ts</code>; SQL twin <code>vendor_event_fee_gate_stage</code> inside <code>get_vendor_event_brief</code></td></tr>
+        <tr><td class="n">Numbers that stay current</td><td>fee</td><td><code>readVendorHeadcountRule</code>; for food shops also the production sheet (<code>get_vendor_catering_metrics</code>)</td></tr>
+        <tr><td class="n">Your day-of screen</td><td>fee</td><td><code>app/vendor-dashboard/on-the-day/live/[eventId]</code>, gated by <code>resolveEventFeeGate</code> and <code>eventFeeBlocksAction</code></td></tr>
+        <tr><td class="n">A review that counts</td><td>booked, found on Setnayan</td><td><code>fetchTrustedReviewStats</code>, <code>vendor_event_proof_route</code>; the record: <code>service_card_records</code></td></tr>
+        <tr><td class="n">Your date is held</td><td>fee</td><td><code>vendor_hold_date_on_fee_settled</code>, called from <code>lib/sku-activation.ts</code> and, for a free booking, from <code>mintBookingFeeForBooking</code></td></tr>
+      </table></div>
+      <p class="lede" style="margin-top:12px">Line 2 and line 3 follow the shop's trade: a caterer reads "meal counts", a floor supplier "the seat plan". The builder reads the trade the page already knows; no new data.</p>
+    </section>
+
+    <section>
+      <h2>5 · What this changes, removes and keeps</h2>
+      <ul class="rules">
+        <li><span class="tag chg">Changes</span><b>The yes lands on the pay page.</b> Today it returns to the same card with a note and a door to the Booking fees list. Owner question 5.</li>
+        <li><span class="tag chg">Changes</span><b>Every "Pay" for one fee opens that fee's pay page.</b> Today each goes to the list, then the bill, then the pay page.</li>
+        <li><span class="tag chg">Changes</span><b>The fee line at the yes is one sentence.</b> The count of bookings, the full rule and the route move behind ⓘ.</li>
+        <li><span class="tag chg">Changes</span><b>The words follow the route that is on.</b> With Maya on, nothing says transfer note, screenshot or 24 hours. With Maya off, today's backup words stand.</li>
+        <li><span class="tag chg">Changes</span><b>The locked event leads with what is left and what opens</b>, not with "Pay to unlock".</li>
+        <li><span class="tag rem">Removes</span><b>The stop at the Booking fees list and the bill page on the way to paying.</b> Both pages stay, reached from Money and from the receipt, as the record.</li>
+        <li><span class="tag rem">Removes</span><b>"Payment instructions" on the bill page while Maya is on</b> (copy the amount, copy the reference, put it in your transfer note).</li>
+        <li><span class="tag keep">Keeps</span><b>The rate, the minimum, who pays, every free reason, the top-up, the dispute, the lock, the admin desk.</b> No price moves. No table changes.</li>
+        <li><span class="tag keep">Keeps</span><b>The host never sees the fee.</b> Nothing here touches a host or guest screen.</li>
+        <li><span class="tag keep">Keeps</span><b>The backup route</b> (BDO QR, a screenshot, a hand check) when Maya is off: three steps, as ruled 20 Sep. It only loses the two pages in front of it.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- ====================================================== NOW -->
+  <div class="view now">
+    <section>
+      <h2>1 · The count today</h2>
+      <p class="lede">Read from the code on <code>origin/main</code> at <code>55ca68554b</code>, not walked in a browser. Production, measured 9 Dec: Maya is on, the fee lock is on.</p>
+      <div class="count">
+        <div><span class="big">5</span><span class="lbl">presses on Setnayan</span><br><span class="was">Maya on</span></div>
+        <div><span class="big">4</span><span class="lbl">Setnayan screens</span><br><span class="was">card · list · bill · pay</span></div>
+        <div><span class="big">8</span><span class="lbl">presses, Maya off</span><br><span class="was">plus a wait of up to 24 hours</span></div>
+        <div><span class="big">0</span><span class="lbl">fees paid so far</span><br><span class="was">2 charges, both free</span></div>
+      </div>
+      <ol class="flow">
+        <li><div><b>Send quote</b><span>In the chat. The fee is first shown here, beside the total (<code>BookingFeeNotice</code>).</span></div><em>before</em></li>
+        <li><div><b>Agree to this booking</b><span><code>LockAnswerForms</code> or <code>BookingAskPanel</code>. The fee is made here (<code>mintBookingFeeForBooking</code>, door <code>supplier_yes</code>). Needs a gift in stock, or the yes is refused.</span></div><em>press 1</em></li>
+        <li><div><b>Pay the booking fee</b><span>A note on the same card. The door opens the Booking fees list. An email and a notice arrive too.</span></div><em>press 2</em></li>
+        <li><div><b>The Due row</b><span><code>/vendor-dashboard/booking-fees</code>. A list of every fee.</span></div><em>press 3</em></li>
+        <li><div><b>Send your payment</b><span>The bill page. It shows the bill; it takes no payment.</span></div><em>press 4</em></li>
+        <li><div><b>Pay <span class="amt">₱ fee</span></b><span><code>/pay/[reference]</code>, <code>MayaPayStage</code>. Opens Maya.</span></div><em>press 5</em></li>
+        <li class="wait"><div><b>Maya's page, then back</b><span>Paid is read from Maya. The event opens and the couple is told.</span></div><em>Maya</em></li>
+      </ol>
+      <p class="lede" style="margin-top:12px">Maya off: presses 1 to 4 as above, then Continue, Upload Payment Receipt, the screenshot, I've sent the payment, then an admin's Approve.</p>
+    </section>
+
+    <section>
+      <h2>2 · The screens today, in their own words</h2>
+      <div class="boards">
+        <figure>
+          <div class="ph lt">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027 · 180 guests</p></div>
+            <div class="body">
+              <div class="note"><b>Booking fee <span class="amt">₱ fee</span> (<span class="amt">rate</span>) — payable if they book.</b><br>[Where this booking stands in your count.] <span class="amt">The whole rule</span>, on the agreed total of <span class="amt">₱ total</span>. You are billed when the booking is agreed, and you pay it the same way your couples pay — into our receiving accounts, by QR or transfer.</div>
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">Setnayan gift for the couple's event services</div><div class="s">Papic photo pack</div></div></div>
+                <div class="row"><div class="grow"><div class="t">You pay if you agree</div></div><div class="end"><span class="amt">₱ fee</span></div></div>
+              </div>
+              <div class="btn main"><svg class="ic"><use href="#i-check"/></svg>Agree to this booking</div>
+              <div class="btn neutral">Turn it down</div>
+            </div>
+          </div>
+          <figcaption><b>The ask</b><code>bookingFeeForecast</code> writes the note. It carries the rate, the count, the whole rule, the total and the route in one paragraph, and the route it names is the backup one.</figcaption>
+        </figure>
+        <figure>
+          <div class="ph lt short">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027</p></div>
+            <div class="body">
+              <div class="note ok">You took the booking — it stands for the couple whatever happens. Your Setnayan booking fee for it is due. We tell the couple their booking is confirmed once it is paid. Paying it also opens this event's details and day-of tools.<br><span class="btn link sm" style="padding:0">Pay the booking fee</span></div>
+            </div>
+          </div>
+          <figcaption><b>After the yes</b><code>AGREE.ok</code> in <code>lib/lock-answer-notice.ts</code>. The door goes to the list, not to this fee.</figcaption>
+        </figure>
+        <figure>
+          <div class="ph lt short">
+            <div class="plain"><h3>Booking fees</h3></div>
+            <div class="body">
+              <div class="sec">Due</div>
+              <div class="frame"><div class="row"><div class="grow"><div class="t">Ana &amp; Marco</div><div class="s">Setnayan booking fee</div></div><div class="end"><span class="amt">₱ fee</span></div><svg class="ic"><use href="#i-right"/></svg></div></div>
+              <div class="sec">Paid</div><p class="p">Nothing here yet.</p>
+              <div class="sec">Waived — nothing owed</div><p class="p">Nothing here yet.</p>
+            </div>
+          </div>
+          <figcaption><b>The list</b><code>booking-fees-body.tsx</code>. A good record. A needless stop on the way to paying one fee.</figcaption>
+        </figure>
+        <figure>
+          <div class="ph lt">
+            <div class="plain"><div class="eyebrow">Reference SN4K7P2M9Q</div><h3>Booking fee</h3></div>
+            <div class="body">
+              <div class="frame pad"><div class="kick">Order S89ORD-…</div><p class="p">Setnayan booking fee (<span class="amt">the whole rule</span>) — up for verification, confirmation within 24 hrs</p><div class="kick" style="margin-top:12px">Amount to send</div><div class="hero"><span class="amt">₱ fee</span></div><p class="p" style="margin-top:4px">Up for verification — once you pay and we confirm it (within 24 hours), this fee moves to paid automatically.</p></div>
+              <div class="sec">Payment instructions</div>
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t"><span class="amt">₱ fee</span></div><div class="s">Amount to send</div></div><span class="btn link sm">Copy</span></div>
+                <div class="row"><div class="grow"><div class="t">SN4K7P2M9Q</div><div class="s">Reference code</div></div><span class="btn link sm">Copy</span></div>
+              </div>
+              <p class="p">Include the <b>reference code</b> in your transfer note so we can match it to this fee.</p>
+              <div class="btn main"><svg class="ic"><use href="#i-send"/></svg>Send your payment</div>
+              <div class="sec">Think this fee is wrong?</div>
+              <div class="btn neutral"><svg class="ic"><use href="#i-flag"/></svg>Dispute this fee</div>
+            </div>
+          </div>
+          <figcaption><b>The bill</b><code>BookingFeeBody</code>. It names a transfer note, a 24-hour check and two things to copy. With Maya on, none of that is asked on the next page.</figcaption>
+        </figure>
+        <figure>
+          <div class="ph lt short">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027</p></div>
+            <div class="body">
+              <div class="frame pad" style="display:flex;flex-direction:column;gap:12px">
+                <div class="lock"><svg class="ic"><use href="#i-lock"/></svg><div><div class="t" style="font-weight:700;font-size:17px">Pay <span class="amt">₱ fee</span> to unlock this event</div></div></div>
+                <p class="p">The exact venue and address, meal counts, the day-of timeline, the seat plan and the couple's monogram — and this event's day-of tools — open the moment your Setnayan booking fee is settled. Your booking stands and your couple sees nothing about it — but this event's details and day-of tools stay locked until the fee is settled. Your conversation with the couple, this booking's money page and this fee screen stay open.</p>
+                <div class="btn main">Pay the booking fee</div>
+              </div>
+            </div>
+          </div>
+          <figcaption><b>The locked event</b><code>feeLockCopy</code>, drawn by <code>EventLockedByFee</code>. True, and it reads as a toll: the first word is Pay, the list of what opens is buried in a paragraph.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>3 · The rule today, by its home in the code</h2>
+      <div class="tblwrap"><table class="t">
+        <tr><th>Part</th><th>What it is</th><th>Home</th></tr>
+        <tr><td class="n">Rate</td><td>A verified shop: a head rate on a first band, a lower rate above it, a minimum, and a most-it-can-be. An unverified shop: the head rate on the whole booking, the same minimum and top. Four numbers are admin settings; the minimum is fixed in code.</td><td><code>bookingFeePhp</code>, <code>unverifiedBookingFeePhp</code>, <code>bookingFeePhpFor</code> in <code>lib/booking-fee.ts</code>; read by <code>getBookingFeeSchedule</code>; SQL twins <code>booking_fee_centavos</code>, <code>booking_fee_flat_centavos</code></td></tr>
+        <tr><td class="n">When it is made</td><td>At the supplier's yes. Four other doors make it too (a claimed Locked QR, the first payment confirmed, a catch-up, the couple's approve of a supplier they added). One charge per booking, never two.</td><td><code>mintBookingFeeForBooking</code> in <code>lib/booking-fee-mint.server.ts</code>, called by <code>vendorAgreeToLock</code>; the collector is <code>collectBookingFeeAtLock</code></td></tr>
+        <tr><td class="n">Whether it is free</td><td>Eight reasons, tried in order: a test run · a client the supplier brought · a launch place already held · a place frozen free before 20 Nov · a zero total · a free-fee window · Setnayan's every-Nth fee · a free booking fee ticket. All but two need a "For you" event.</td><td><code>decideLockFee</code> in <code>lib/booking-fee-lock.ts</code>; SQL <code>booking_fee_open_lock_charge</code>; who brought whom: <code>booking_fee_attribution_for</code>, <code>bookingFeeAttributionFromFacts</code></td></tr>
+        <tr><td class="n">Test-run waiver</td><td>Every couple on the event and the shop's owner are test accounts (or the owner's own). Free at the yes. One real account and it bills.</td><td><code>isTestRunBooking</code> in <code>lib/booking-fee-test-run.ts</code>; SQL <code>booking_fee_is_test_run</code></td></tr>
+        <tr><td class="n">How it is paid</td><td>On the one pay page. Maya Checkout when the switch is on (it is): Maya answers, nobody approves. Maya off: a QR that carries the amount, a screenshot, an admin's check.</td><td><code>app/pay/[reference]</code>, <code>MayaPayStage</code>, <code>PayPanel</code>, <code>PAY_STAGES</code>; switch <code>platform_settings.maya_checkout_enabled</code>; settle arm <code>vendor_booking_fee__</code> in <code>lib/sku-activation.ts</code></td></tr>
+        <tr><td class="n">The gate</td><td>Three stages for one shop on one event: quoting, booked with the fee due, unlocked. Paid or free both unlock. A read that fails unlocks.</td><td><code>resolveEventFeeGate</code>, <code>resolveFeeEnforcement</code> in <code>lib/vendor-event-fee-access.server.ts</code>; rule <code>resolveEventAccessStage</code>; switch <code>platform_settings.fee_unlocks_event_enforced</code></td></tr>
+        <tr><td class="n">The words</td><td>Before the yes, on the bill, when due and overdue, when free.</td><td><code>bookingFeeForecast</code>, <code>feeDueCopy</code>, <code>waivedFeeCopy</code>, <code>bookingFeeNoticeCopy</code> in <code>lib/booking-fee-disclosure.ts</code>; who is free: <code>lib/booking-fee-who-words.ts</code></td></tr>
+        <tr><td class="n">When the price rises</td><td>A top-up, held until the event day, then due.</td><td><code>lib/booking-fee-top-up.ts</code>, charge kind <code>amendment_delta</code></td></tr>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>4 · Every place the fee is seen</h2>
+      <div class="tblwrap"><table class="t">
+        <tr><th>Who</th><th>Where</th><th>Piece</th></tr>
+        <tr><td class="n">Supplier</td><td>The quote builder and the chat's quote card</td><td><code>BookingFeeNotice</code> in <code>ProposalMaker</code>, <code>SendProposalCard</code></td></tr>
+        <tr><td class="n">Supplier</td><td>The yes, in chat and on the customer's card</td><td><code>LockAnswerForms</code>, <code>BookingAskPanel</code>, the gift picker</td></tr>
+        <tr><td class="n">Supplier</td><td>Today, the customer's page, Customers › Money</td><td><code>BookingFeeBills</code>, <code>BookingFeeBillRow</code>, <code>WaivedFeeRows</code></td></tr>
+        <tr><td class="n">Supplier</td><td>Booking fees, and one bill</td><td><code>booking-fees-body.tsx</code>, <code>BookingFeeBody</code></td></tr>
+        <tr><td class="n">Supplier</td><td>A locked event</td><td><code>EventLockedByFee</code>, <code>EventLockedPage</code></td></tr>
+        <tr><td class="n">Supplier</td><td>A price rise; the chat pin; account billing</td><td><code>top-up-settle-sheet.tsx</code>, <code>lib/chat-pin-facts.ts</code>, <code>supplier-billing-sections.tsx</code></td></tr>
+        <tr><td class="n">Supplier</td><td>Email and notices</td><td><code>order_quoted</code> ("Booking fee due"), <code>booking_fee_waived</code>, the dispute notices</td></tr>
+        <tr><td class="n">Host</td><td>Nowhere. An unpaid fee shows only as "Your supplier has not finished confirming this booking yet".</td><td><code>COUPLE_MONEY_NOT_YET</code>; held by <code>the-couple-sees-booked-when-settled.test.ts</code></td></tr>
+        <tr><td class="n">Public</td><td>For Suppliers; the terms; the plan sheet when opening a shop</td><td><code>supplier-front-page.tsx</code>, <code>BookingFeeLine</code>, <code>FEE_FREE_CHIP</code></td></tr>
+        <tr><td class="n">Admin</td><td>Fees owed, the payments desk, Pricing, the launch offer, disputes, switches</td><td><code>app/admin/booking-fees</code>, <code>admin/payments</code>, <code>booking-fee-form.tsx</code></td></tr>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>5 · What a supplier booked here gets, from the code</h2>
+      <p class="lede">Against a booking taken outside. A couple can still type an outside supplier into their plan, but that record opens nothing for the supplier until they join and are booked here.</p>
+      <div class="tblwrap"><table class="t">
+        <tr><th>What</th><th>Opens on</th><th>State</th><th>Where</th></tr>
+        <tr><td class="n">The couple is told "confirmed"</td><td>fee</td><td><span class="st ship">Shipped</span></td><td><code>tellCoupleTheBookingIsConfirmed</code></td></tr>
+        <tr><td class="n">Exact venue, timeline, seat plan, meal counts, monogram</td><td>fee</td><td><span class="st ship">Shipped</span></td><td><code>STAGE_THREE_ONLY_BRIEF_FIELDS</code></td></tr>
+        <tr><td class="n">Floor plan, caterer's production sheet, crew meals, who to count</td><td>fee, by trade</td><td><span class="st ship">Shipped</span></td><td><code>get_vendor_seat_plan</code>, <code>get_vendor_catering_metrics</code>, <code>readVendorHeadcountRule</code></td></tr>
+        <tr><td class="n">Mood board, cocktail area, song desk, the schedule file</td><td>fee, some by trade</td><td><span class="st ship">Shipped</span></td><td><code>clients/[eventId]/mood-board</code>, <code>cocktail</code>, <code>showSongs</code></td></tr>
+        <tr><td class="n">Ask the host for access; suggest changes</td><td>fee</td><td><span class="st ship">Shipped</span></td><td><code>eventFeeBlocksAction</code> in the change-request actions</td></tr>
+        <tr><td class="n">The day-of screen</td><td>fee</td><td><span class="st ship">Shipped</span></td><td><code>on-the-day/live/[eventId]</code></td></tr>
+        <tr><td class="n">The date held on the calendar</td><td>fee</td><td><span class="st ship">Shipped</span></td><td><code>vendor_hold_date_on_fee_settled</code></td></tr>
+        <tr><td class="n">"Your booking" card, the other booked suppliers, forms sent to the couple, schedule-change notices</td><td>booked</td><td><span class="st ship">Shipped</span></td><td><code>YourBookingCard</code>, <code>vendor_roster</code></td></tr>
+        <tr><td class="n">Mark complete, then the couple's review</td><td>booked</td><td><span class="st ship">Shipped</span></td><td><code>VendorCompletionCard</code>, <code>shop-review-door.ts</code></td></tr>
+        <tr><td class="n">The review moves the stars; events done; medals</td><td>booked, found on Setnayan</td><td><span class="st ship">Shipped</span></td><td><code>fetchTrustedReviewStats</code>, <code>service_card_records</code></td></tr>
+        <tr><td class="n">"Trusted by" with the event's other suppliers</td><td>both booked here, completed</td><td><span class="st ship">Shipped</span></td><td><code>vendor_served_together_rows</code></td></tr>
+        <tr><td class="n">A lift in Find</td><td>same</td><td><span class="st ship">Shipped</span> (the step is set in production)</td><td><code>compareTrust</code>, <code>trust_search_step</code>. Left out of the panel: it would read as a promise about rank.</td></tr>
+        <tr><td class="n">The coordinator's seat on the host's side</td><td>booked, coordinators</td><td><span class="st ship">Shipped</span></td><td><code>openTheCoordinatorsSeatForBooking</code></td></tr>
+        <tr><td class="n">The supplier's own Papic camera on the day</td><td>fee, by plan</td><td><span class="st dark">Built, off</span></td><td><code>isVendorPapicCaptureEnabled</code> (waits for an admin privacy control)</td></tr>
+        <tr><td class="n">Booth Studio; supplier photo challenges</td><td>booked</td><td><span class="st dark">Built, off</span></td><td><code>NEXT_PUBLIC_BOOTH_STUDIO_ENABLED</code>, <code>NEXT_PUBLIC_PAPIC_GAMES_V1</code></td></tr>
+        <tr><td class="n">Papic credits back from the fee</td><td>fee paid</td><td><span class="st plan">Retired by ruling, 24 Nov</span></td><td><code>grantVendorPapicCreditsForBookingFee</code> is still called; see Notes</td></tr>
+      </table></div>
+      <p class="lede" style="margin-top:12px"><b>What it costs beside the fee:</b> every booking also needs at least one gift for the couple, bought by the supplier (ruled 20 Nov). A supplier with no gift in stock is refused at the yes and sent to buy one first.</p>
+    </section>
+  </div>
+
+  <!-- ====================================================== NOTES -->
+  <div class="view notes">
+    <section>
+      <h2>Owner decisions: function and money</h2>
+      <p class="lede">These are yours. Each has my pick and why. I recommend no price change in any of them.</p>
+
+      <div class="q"><h3>1 · The rate</h3>
+        <p>Ruled 20 Nov, 19 days ago: two bands, a minimum, a most-it-can-be; an unverified shop pays the head rate on everything. Production has no paid fee yet (two charges, both free), so there is nothing to judge the rate by.</p>
+        <p class="rec"><b>My pick: keep it.</b> The supplier never needs the formula if every quote shows the peso amount, which it does. Look again after the first twenty paid fees.</p></div>
+
+      <div class="q"><h3>2 · The minimum</h3>
+        <p>It is the one fee number fixed in code; the other four are yours at Admin › Pricing. On the smallest bookings the minimum is a far bigger share than the head rate, and those are the bookings easiest to take outside.</p>
+        <p class="rec"><b>My pick: keep the amount; make it a setting beside the other four.</b> Then you can move it without a build once real small bookings arrive.</p></div>
+
+      <div class="q"><h3>3 · Who pays</h3>
+        <p>Ruled 24 Jul: "vendors will pay it not the customers". The host never sees the fee, and For Suppliers says "Your couple never pays it."</p>
+        <p class="rec"><b>My pick: keep it. The supplier pays.</b> A host-paid fee breaks "planning is free" and puts a Setnayan charge between the couple and their supplier.</p></div>
+
+      <div class="q"><h3>4 · When it is due</h3>
+        <p>Two of your rulings disagree. 12 Oct: the fee is created at the supplier's yes ("no handshake, no access"). 17 Nov: the supplier reads "Booked" only after the first payment, and "booking fee stays on that payment". The code follows 12 Oct: the fee is due at the yes, before the couple has paid the supplier anything, and the couple is told nothing until it is paid.</p>
+        <p>A · Due at the yes (today). B · Made at the yes, so the amount is fixed and shown, and due when the couple's first payment is confirmed.</p>
+        <p class="rec"><b>My pick: B.</b> The supplier pays us out of money already in hand, and the couple hears the yes at once. It removes the strongest reason to take a booking outside. The event stays locked until the fee is paid, as now. To stop a supplier who sits on the confirmation, the couple's own record of that payment starts the same clock.</p></div>
+
+      <div class="q"><h3>5 · How it is paid, and where the yes lands</h3>
+        <p>Ruled 21 Nov: Maya first, BDO QR only as the safety when Maya is off. That is live. The drawing only shortens the way there: the yes lands on the pay page.</p>
+        <p class="rec"><b>My pick: keep Maya first; approve the yes landing on the pay page</b>, with "Pay later" as the quiet way out.</p></div>
+
+      <div class="q"><h3>6 · A paid fee on a booking that never happens</h3>
+        <p>12 Oct: a paid fee stays paid and "becomes Papic credits if the event never happens". 24 Nov: the credit pool retired and nothing grants credits any more. So today a paid fee on a cancelled booking becomes nothing. No refunds (22 Oct).</p>
+        <p class="rec"><b>My pick: carry it to that shop's next booking fee.</b> Not a refund; the money stays with Setnayan. If you pick B in question 4, this case becomes rare.</p></div>
+    </section>
+
+    <section>
+      <h2>Look and word calls I made (the controller's to change)</h2>
+      <ul class="rules">
+        <li><b>The panel has no icons and no count.</b> Six plain lines in one frame (no icon tiles, no hand-typed counts).</li>
+        <li><b>The lift in Find is left out of the panel.</b> It is shipped and on, but it would read as a promise about rank.</li>
+        <li><b>"Pay later" is a text link.</b> One main button on the pay page.</li>
+        <li><b>The locked card says "One step left".</b> It replaces "Pay to unlock this event".</li>
+        <li><b>On a computer the panel sits open</b> beside the card, with no sheet.</li>
+        <li><b>No amounts are typed in this drawing.</b> Dashed words stand for figures read from the bill and the settings.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Found while mapping, not fixed here</h2>
+      <ul class="rules">
+        <li><span class="tag chg">Words</span><b>Supplier words still describe the backup route while Maya is on</b>: "by QR or transfer" (<code>bookingFeeForecast</code>), "up for verification, confirmation within 24 hrs" (the order's description, <code>lib/booking-fee-lock.server.ts</code>), "Payment instructions" and "transfer note" (<code>BookingFeeBody</code>).</li>
+        <li><span class="tag chg">Words</span><b><code>BOOKING_FEE_CHARGED_WHEN</code></b> says the fee is charged "once a couple we brought you agrees to book". It is made at the supplier's yes.</li>
+        <li><span class="tag ask">Check</span><b>Papic credits from a paid fee.</b> The 24 Nov ruling retired them; <code>grantVendorPapicCreditsForBookingFee</code> is still called on approval. I did not read whether it still writes anything.</li>
+        <li><span class="tag ask">Check</span><b>The gift and the bill.</b> A gift at the yes comes from the shop's own stock and never rides the fee bill (<code>lib/agree-gifts.server.ts</code>). <code>withGiftOnTheBill</code> still writes "booking fee + gift" as one sum for a gift on a quote. I did not trace whether that sentence can still show.</li>
+        <li><span class="tag ask">Check</span><b>The fee lock is on in production with no admin control that writes it</b> (Admin › Switches shows it read-only).</li>
+        <li><span class="tag ask">Rulings</span><b>The trigger</b> (question 4) and <b>the cancelled paid fee</b> (question 6) each have two rulings that disagree in the DECISION_LOG.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Not verified</h2>
+      <ul class="rules">
+        <li><b>"Now" is read from code, not walked.</b> No browser, no screenshots. The press count follows the links and buttons in the source.</li>
+        <li><b>Maya's own page</b> was not opened; its presses are not counted.</li>
+        <li><b>The day-of screen and each trade page</b> were located by a code search; I did not open them.</li>
+        <li><b>Production was read with two SELECTs only</b> (the switches, the charge counts). Nothing was written.</li>
+        <li><b>The 14 "approve all" answers of 12 Oct</b> are cited from the DECISION_LOG row; their source audit file was not found in the corpus.</li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="foot">Drawing only. No product file is touched. Build notes for Opus are in <code>PLAN.md</code> beside this file.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,231 @@
+# A simpler booking fee: drawing and plan
+
+> Fable, 9 Dec 2026. A drawing and a plan. No product code, no price change, no migration.
+> The drawing is [`index.html`](index.html) (three views: Proposed · Now · Notes and questions; script-free).
+> Code was read from a worktree of `origin/main` at `55ca68554b`. Rulings were read from the specs corpus
+> `DECISION_LOG.md` at its `origin/main`.
+> **No amount or rate is typed in this folder** (house rule). Where a figure matters, the file names its home.
+
+The owner asked: is our booking fee the simplest it can be, and is it worth enough to a supplier that they book
+inside Setnayan instead of outside? What does a supplier unlock by paying it?
+
+## 0 · The short answer
+
+| Question | Answer |
+|---|---|
+| Is it the simplest it can be? | **No.** Five presses on four of our screens before a payment page opens (Maya on). The bill page still explains the backup route. The rule has two schedules and eight ways to be free. |
+| Is it worth it to a supplier? | **The real parts are never shown where they decide.** Paying opens the full event, the day-of screen, a review that moves the stars and a held date. All shipped. At the yes the fee reads only as a cost; on a locked event it reads as a toll. |
+| The weak point | **Timing, not the rate.** The fee is due at the supplier's yes, before the couple has paid them anything, and the couple is told nothing until it is paid. Two owner rulings disagree on this (owner question 4). |
+| Evidence so far | Production holds **no paid fee**: two charges, both free. Nothing yet says the rate is wrong or right. |
+
+## 1 · What exists (RULE 0)
+
+**Exists:** the whole fee system, shipped and on. **Missing:** a statement of what the booking gets the supplier,
+at the moment they decide. **Delta:** shorten the path to the pay page, cut the words, add one panel. No new
+table, no new page, no new primitive.
+
+Open PRs checked (`gh pr list --state open`): none touches the booking fee. PR 8900 touches supplier payment
+settings only.
+
+| Part | What it is today | Home (greppable) |
+|---|---|---|
+| Rate | Verified shop: a head rate on a first band, a lower rate above, a minimum, a most-it-can-be. Unverified shop: the head rate on the whole booking, same minimum and top. Four numbers are admin settings (`/admin/pricing`); the minimum is fixed in code. | `bookingFeePhp`, `unverifiedBookingFeePhp`, `bookingFeePhpFor`, `BOOKING_FEE` in `apps/web/lib/booking-fee.ts`; `getBookingFeeSchedule` in `lib/booking-fee-settings.server.ts`; SQL twins `booking_fee_centavos`, `booking_fee_flat_centavos`; version `BOOKING_FEE_SCHEDULE_VERSION` |
+| When it is made | At the supplier's yes. Four more doors make it: a claimed Locked QR, the first payment confirmed, a catch-up sweep, the couple's approve of a supplier they added. One live charge per booking. | `mintBookingFeeForBooking`, `BookingFeeMintDoor` in `lib/booking-fee-mint.server.ts`; caller `vendorAgreeToLock` in `app/vendor-dashboard/clients/[eventId]/actions.ts`; collector `collectBookingFeeAtLock`; held by `lib/booking-fee-single-trigger.test.ts` |
+| Whether it is free | Eight reasons, tried in order: test run · a client the supplier brought · a launch place already held · a place frozen free before 20 Nov · a zero total · a free-fee window · Setnayan's every-Nth fee · a free booking fee ticket. All but the two already-granted ones need a "For you" event. | `decideLockFee`, `LockFeeReason` in `lib/booking-fee-lock.ts`; SQL `booking_fee_open_lock_charge`; who brought whom: `booking_fee_attribution_for`, `bookingFeeAttributionFromFacts`, `SOURCED_INQUIRY_SOURCES` in `lib/booking-fee-gate.ts` |
+| Test-run waiver | Every couple on the event and the shop's owner are test accounts (or the owner's own account). Free at the yes. One real account and it bills. | `isTestRunBooking` in `lib/booking-fee-test-run.ts`; SQL `booking_fee_is_test_run`; cases `TEST_RUN_CASES` |
+| How it is paid | On the one pay page. Maya Checkout when the switch is on: Maya answers, nobody approves by hand. Maya off: a QR that carries the amount, a screenshot, an admin's Approve. | `app/pay/[reference]/page.tsx` (`mayaOpen`), `MayaPayStage`, `PayPanel`, `PAY_STAGES` in `lib/pay-stages.ts`; switch `platform_settings.maya_checkout_enabled`; settle: the `vendor_booking_fee__` arm in `lib/sku-activation.ts`, `settleBookingFeeCharge` |
+| The fee gate | Three stages for one shop on one event: `quoting` · `booked_fee_due` · `unlocked`. Paid or free both unlock. A failed read unlocks. Chat, the booking's money page and the fee screen are always open. | `resolveEventFeeGate`, `resolveFeeEnforcement`, `eventFeeBlocksAction` in `lib/vendor-event-fee-access.server.ts`; `resolveEventAccessStage`, `STAGE_THREE_ONLY_BRIEF_FIELDS`, `ALWAYS_OPEN_SURFACES` in `lib/event-access-stage.ts`; SQL `vendor_event_fee_gate_stage`; switch `platform_settings.fee_unlocks_event_enforced` |
+| The words | Before the yes, on the bill, due and overdue, free. | `bookingFeeForecast`, `feeDueCopy`, `waivedFeeCopy`, `bookingFeeNoticeCopy` in `lib/booking-fee-disclosure.ts`; `lib/booking-fee-who-words.ts`; after the yes: `AGREE.ok` in `lib/lock-answer-notice.ts`; the lock: `feeLockCopy` |
+| A price rise | A top-up, held until the event day, then due. | `lib/booking-fee-top-up.ts`, charge kind `TOP_UP_CHARGE_KIND` |
+| A dispute | Unpaid fees only; the first is accepted on the spot. | `lib/booking-fee-dispute.ts`, `bookingFeeDispute` |
+
+### Every place the fee is seen
+
+| Who | Where | Piece |
+|---|---|---|
+| Supplier | Quote builder, chat quote card | `BookingFeeNotice` in `ProposalMaker`, `SendProposalCard` |
+| Supplier | The yes (chat and customer's card) | `LockAnswerForms`, `BookingAskPanel`, `agree-gift-picker.tsx` |
+| Supplier | Today, the customer's page, Customers › Money | `BookingFeeBills`, `BookingFeeBillRow`, `WaivedFeeRows` |
+| Supplier | Booking fees (the list) and one bill | `booking-fees-body.tsx`, `BookingFeeBody` |
+| Supplier | A locked event | `EventLockedByFee`, `EventLockedPage` |
+| Supplier | A price rise, the chat pin, account billing | `top-up-settle-sheet.tsx`, `lib/chat-pin-facts.ts`, `supplier-billing-sections.tsx` |
+| Supplier | Email and notices | `order_quoted`, `booking_fee_waived`, `fee_dispute_opened`, `fee_dispute_answered` |
+| Host | Nowhere. An unpaid fee shows only as "Your supplier has not finished confirming this booking yet". | `COUPLE_MONEY_NOT_YET`; `lib/the-couple-sees-booked-when-settled.test.ts`; fee orders hidden by `COUPLE_ORDERS_HIDE_VENDOR_FILTER` |
+| Public | For Suppliers, the terms, the plan sheet when opening a shop | `supplier-front-page.tsx`, `BookingFeeLine`, `FEE_FREE_CHIP` |
+| Admin | Fees owed, the payments desk, Pricing, the launch offer, disputes, switches | `app/admin/booking-fees`, `admin/payments`, `booking-fee-form.tsx`, `admin/switches` |
+
+## 2 · What a supplier booked here gets that an outside booking does not
+
+From the code, not from docs. "Fee" means it waits for the fee to be paid or free; "booked" means the booking
+alone opens it. The fee lock is on in production, so "fee" rows are enforced today.
+
+| What | Opens on | State | Where |
+|---|---|---|---|
+| The couple is told "confirmed" | fee | Shipped | `tellCoupleTheBookingIsConfirmed`; held back while `feeBilledUnpaid` |
+| Exact venue and address, day-of timeline, seat plan, meal counts, monogram | fee | Shipped | `STAGE_THREE_ONLY_BRIEF_FIELDS`; SQL inside `get_vendor_event_brief` |
+| Floor plan, caterer's production sheet, crew meals, who to count | fee, by trade | Shipped | `get_vendor_seat_plan`, `get_vendor_catering_metrics`, `get_vendor_crew_meals`, `readVendorHeadcountRule` |
+| Mood board, cocktail area, song desk, the schedule file | fee, some by trade | Shipped | `clients/[eventId]/mood-board`, `cocktail`, `showSongs`, `calendar.ics` |
+| Ask the host for access, suggest changes | fee | Shipped | `eventFeeBlocksAction` in `app/_actions/change-request-actions.ts` |
+| The day-of screen | fee | Shipped | `app/vendor-dashboard/on-the-day/live/[eventId]` |
+| The date held on the calendar | fee | Shipped | `vendor_hold_date_on_fee_settled` |
+| "Your booking" card, the other booked suppliers, forms to the couple, schedule-change notices | booked | Shipped | `YourBookingCard`, `vendor_roster`, `lib/vendor-forms-on-booking.server.ts` |
+| Mark complete, then the couple's review | booked | Shipped | `VendorCompletionCard`, `shop-review-door.ts` |
+| The review moves the stars; events done; medals | booked, found on Setnayan | Shipped | `fetchTrustedReviewStats`, `vendor_event_proof_route`, `service_card_records` |
+| "Trusted by" with the event's other suppliers | both booked here, completed | Shipped | `vendor_served_together_rows` |
+| A lift in Find | same | Shipped; `trust_search_step` is set in production | `compareTrust` in `lib/trust-rank.ts` |
+| The coordinator's seat on the host's side | booked, coordinators | Shipped | `openTheCoordinatorsSeatForBooking` |
+| The supplier's own Papic camera on the day | fee, by plan | Built, off | `isVendorPapicCaptureEnabled` |
+| Booth Studio; supplier photo challenges | booked | Built, off | `NEXT_PUBLIC_BOOTH_STUDIO_ENABLED`, `NEXT_PUBLIC_PAPIC_GAMES_V1` |
+| Papic credits back from the fee | fee paid | Retired by ruling (24 Nov) | `grantVendorPapicCreditsForBookingFee` is still called; see § 7 |
+
+**Read honestly:**
+
+- Hosts pay suppliers directly, so "booking inside" is one press: the supplier's yes. Everything above hangs on it.
+- Much of what the fee opens is information the couple could also tell the supplier in chat, which stays open at
+  every stage. The parts a supplier cannot get any other way are the review that counts, the record, "Trusted by",
+  the lift in Find, the live numbers, the day-of screen and the couple's own "confirmed".
+- A booking a supplier brings is free and keeps every tool. It gives up the star-moving review unless the event had
+  enough real guests (`proof_real_guests_min`).
+- Beside the fee, every booking needs at least one gift for the couple, bought by the supplier (ruled 20 Nov). A
+  supplier with no gift in stock is refused at the yes and sent to the gift store first (`lib/agree-gifts.server.ts`).
+
+## 3 · The flow today, counted
+
+Maya on, as in production. Read from code, not walked.
+
+| # | Screen | Press | Piece |
+|---|---|---|---|
+| before | Chat | Send quote (the fee is first shown here) | `ProposalMaker`, `BookingFeeNotice` |
+| 1 | Customer's card or chat | **Agree to this booking** | `LockAnswerForms`, `BookingAskPanel` |
+| 2 | Same card, a note | **Pay the booking fee** (opens the list) | `AGREE.ok`, `PAY_THE_FEE_HREF` |
+| 3 | Booking fees (list) | **the Due row** | `booking-fees-body.tsx` |
+| 4 | One bill | **Send your payment** | `BookingFeeBody` |
+| 5 | Pay page | **Pay** (opens Maya) | `MayaPayStage` |
+| Maya | Maya's page | theirs | |
+| done | Pay page, paid | | settle arm in `lib/sku-activation.ts` |
+
+**5 presses, 4 Setnayan screens, 0 typed fields.** Maya off: presses 1 to 4, then Continue, Upload Payment
+Receipt, the screenshot, I've sent the payment: **8 presses**, then an admin's Approve, up to 24 hours.
+
+The words at press 1 are one paragraph from `bookingFeeForecast`: the amount, the share, where the booking stands
+in the shop's count, the whole rule, the total, and the route ("by QR or transfer", which is the backup route).
+
+## 4 · The simpler flow
+
+| # | Screen | Press |
+|---|---|---|
+| 1 | Customer's card (drawing A) | **Agree to this booking** |
+| 2 | Pay page, reached from the yes (drawing C) | **Pay** (opens Maya) |
+| Maya | Maya's page | theirs |
+| done | Pay page, paid (drawing D) | one door: Open the event |
+
+**2 presses, 2 Setnayan screens, 0 typed fields.** Maya off: Agree, Continue, Upload Payment Receipt, the
+screenshot, I've sent the payment: 5 presses (the three steps ruled 20 Sep stay).
+
+| | |
+|---|---|
+| Changes | The yes lands on the pay page (owner question 5). |
+| Changes | Every "Pay" for one fee opens that fee's pay page, not the list. |
+| Changes | The fee line at the yes is one sentence: the amount, when, who never pays. The rule moves behind ⓘ. |
+| Changes | Words follow the route that is on. With Maya on, nothing says transfer note, screenshot or 24 hours. |
+| Changes | The locked event says what is left and lists what opens (drawing E), not "Pay to unlock". |
+| Adds | One panel, "What booking here gets you" (drawing B): a row on the card that opens the shared `Sheet`; open beside the card on a computer. |
+| Removes | The stop at the list and the bill page on the way to paying. Both stay as the record, reached from Money and the receipt. |
+| Removes | "Payment instructions" on the bill page while Maya is on. |
+| Keeps | The rate, the minimum, who pays, all eight free reasons, the top-up, the dispute, the lock, the admin desk, the backup route. The host still never sees the fee. |
+
+### The panel: six lines, each shipped
+
+| Line | Opens on | Source |
+|---|---|---|
+| Your couple sees you as booked | fee | `tellCoupleTheBookingIsConfirmed` |
+| The full event opens | fee | `STAGE_THREE_ONLY_BRIEF_FIELDS` |
+| Numbers that stay current | fee | `readVendorHeadcountRule`; food shops: `get_vendor_catering_metrics` |
+| Your day-of screen | fee | `on-the-day/live/[eventId]` |
+| A review that counts | booked, found on Setnayan | `fetchTrustedReviewStats`, `service_card_records` |
+| Your date is held | fee | `vendor_hold_date_on_fee_settled` |
+
+Left out on purpose: the lift in Find (it would read as a promise about rank), the Papic camera and Booth Studio
+(off), Papic credits (retired). The closing line is the shipped free rule, `FEE_FREE_RULE`, word for word.
+
+## 5 · Owner decisions: function and money
+
+I recommend. The owner decides. **No price change is recommended in any of them.**
+
+| # | Question | Where it stands | My recommendation |
+|---|---|---|---|
+| 1 | **The rate** | Ruled 20 Nov (two bands, a minimum, a top; an unverified shop pays the head rate on everything). No paid fee exists yet. | **Keep it.** The supplier sees the peso amount on every quote, so the formula is not what makes it hard. Look again after the first twenty paid fees. |
+| 2 | **The minimum** | Fixed in code (`minPhp`), the only fee number not at `/admin/pricing`. On the smallest bookings it is a far larger share than the head rate. | **Keep the amount. Make it a setting beside the other four**, so it can move without a build once small bookings arrive. |
+| 3 | **Who pays** | Ruled 24 Jul: "vendors will pay it not the customers". Hosts never see it. | **Keep: the supplier pays.** A host-paid fee breaks "planning is free". |
+| 4 | **When it is due** | 12 Oct: created at the supplier's yes. 17 Nov (Q10): "Booked" only after the first payment, and "booking fee stays on that payment". Code follows 12 Oct: due at the yes, and the couple is told nothing until it is paid. | **B: made at the yes, due when the couple's first payment is confirmed.** The supplier pays out of money in hand and the couple hears the yes at once. The event stays locked until the fee is paid. The couple's own record of that payment starts the same clock, so a supplier cannot sit on the confirmation. |
+| 5 | **How it is paid, and where the yes lands** | Ruled 21 Nov: Maya first, BDO QR only as the safety. Live. | **Keep Maya first. Approve the yes landing on the pay page**, with "Pay later" as the quiet way out. |
+| 6 | **A paid fee on a booking that never happens** | 12 Oct: it "becomes Papic credits". 24 Nov: the credit pool retired. So today it becomes nothing. No refunds (22 Oct). | **Carry it to that shop's next booking fee.** Not a refund. Rare if question 4 is B. |
+
+## 6 · Look and word calls I made (the controller's to change)
+
+- The panel has no icons and no count: six plain lines in one frame.
+- The lift in Find is left out of the panel.
+- "Pay later" is a text link; the pay page keeps one main button.
+- The locked card's label is "One step left".
+- On a computer the panel sits open beside the card, with no sheet.
+- Amounts in the drawing are dashed slots, never figures.
+
+## 7 · Found while mapping, not fixed here
+
+1. **Supplier words describe the backup route while Maya is on.** "by QR or transfer" (`bookingFeeForecast`);
+   "up for verification, confirmation within 24 hrs" (the order description written in
+   `lib/booking-fee-lock.server.ts`); "Payment instructions" and "transfer note" (`BookingFeeBody`).
+2. **`BOOKING_FEE_CHARGED_WHEN`** says the fee is charged "once a couple we brought you agrees to book". It is made
+   at the supplier's yes.
+3. **Papic credits from a paid fee.** Retired by the 24 Nov ruling; `grantVendorPapicCreditsForBookingFee` is still
+   called on approval. Not read: whether it still writes anything.
+4. **`withGiftOnTheBill`** still writes "booking fee + gift" as one sum for a gift on a quote, while a gift at the
+   yes never rides the fee bill (`lib/agree-gifts.server.ts`). Not traced: whether that sentence can still show.
+5. **The fee lock is on in production with no admin control that writes it** (`admin/switches` shows it read-only).
+6. **Two pairs of rulings disagree** in the DECISION_LOG: the trigger (question 4) and the cancelled paid fee
+   (question 6). The 23 Nov row on free paths still lists "the launch offer", which the 16 Nov row removed.
+
+## 8 · Build notes for Opus (after the owner answers 4 and 5)
+
+No migration for the drawn flow. One PR, supplier side only.
+
+1. **Pay doors go to the fee's pay page.** `PAY_THE_FEE_HREF` in `lib/lock-answer-notice.ts`, the "Pay" / "Pay now"
+   in `BookingFeeBills` / `BookingFeeBillRow`, and the button in `EventLockedByFee` all open
+   `payPath(order.reference_code)` (`lib/pay-path`) for that one fee. "All booking fees" keeps the list.
+2. **The yes lands on the pay page** (question 5). In `vendorAgreeToLock`, when the fee is billed and unpaid and its
+   order is read, redirect to that pay path with one marker; the pay page draws the one-line note from the shipped
+   `BOOKING_STANDS`. A fee that cannot be read falls back to today's note. "Pay later" returns to `return_to`.
+3. **One sentence at the yes.** The billable arm of `bookingFeeForecast` returns the short line; the position
+   sentence and `bookingFeeScheduleSummary` move into the ⓘ that `BookingFeeNotice` draws. The free arms keep their
+   shape: the amount, then the one reason.
+4. **Words follow the route.** The forecast names no route. `BookingFeeBody` hides "Payment instructions" and the
+   "up for verification" lines while Maya is open, using the same answer the pay page uses (`mayaOpen`);
+   `feeOrderDescriptionNow` trims the 24-hour clause the same way.
+5. **The lock's words.** `feeLockCopy` returns the "One step left" headline, the amount, and the withheld list as
+   rows (`WITHHELD_FIELD_LABEL`), not a paragraph. Keep `feeEnforcementSentence` as the one source of what stays open.
+6. **The panel.** One component beside `BookingAskPanel`, its lines in `lib/` as data keyed by gate and trade, opened
+   in the shared `Sheet` on a phone and drawn open in the right column when wide. It reads nothing new.
+7. **Read first, these guards hold today's words and wiring:** `lib/booking-fee-copy.test.ts`,
+   `lib/the-fee-finds-the-supplier.test.ts`, `app/vendor-dashboard/the-fee-unlocks-the-event.test.ts`,
+   `lib/fee-copy-reads-the-live-rate.test.ts`, `lib/booking-fee-single-trigger.test.ts`,
+   `app/pay/[reference]/_components/one-stage-at-a-time.test.ts`, `lib/the-couple-sees-booked-when-settled.test.ts`.
+8. **Proof:** 375 light and dark and desktop beside drawings A to F; the yes walked for a billed fee, a free one, and
+   Maya off; a test run stays free.
+
+**If the owner picks 4-B**, that is its own PR with a migration (`do-not-auto-merge`), a DECISION_LOG row first, and
+the couple's "said yes" no longer held behind the fee. **If the owner says yes to 2**, the minimum moves to
+`platform_settings` with its SQL twin in the same migration. Neither is drawn here.
+
+## 9 · Measured in production, 9 Dec (two SELECTs, nothing written)
+
+- `maya_checkout_enabled` true · `fee_unlocks_event_enforced` true · `trust_search_step` set · `proof_real_guests_min` set
+- `booking_fee_charges`: 2 rows, both `waived_import`. No paid, pending or expired charge.
+- 3 booked marketplace bookings · 10 shops.
+
+## 10 · Not verified
+
+- "Now" is read from code. Nothing was walked in a browser and there are no screenshots of today's screens.
+- Maya's own page was not opened; its presses are not counted.
+- The day-of screen and the trade pages were located by code search, not opened.
+- The source audit of the 12 Oct "approve all" answers was not found in the corpus; the DECISION_LOG row was read.
+- The drawing itself was opened at 390 wide (Proposed, Now, Notes): no sideways scroll; dark frames glow on the top block.

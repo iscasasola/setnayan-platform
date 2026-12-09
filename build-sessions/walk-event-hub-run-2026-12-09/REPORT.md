@@ -67,8 +67,8 @@ There were no console errors and no page errors on the guest pages walked.
 - **B3 is fixed and live** (`f1ede8f`, S-14).
 - **B1's fix is live:** the supplier Live route redirects after 06:00.
 - **New faults:** **10** (B4, B5 blocks the guest · W2 wrong data · L3 looks broken · S2 slow · M7–M11 minor).
-- **All faults found:** **22** distinct.
-- **Open after 9 Dec:** **20**, i.e. 22 minus B1 and B3, which are fixed live: 3 blocks the guest (B2, B4, B5) · 2 wrong data (W1, W2) · 3 looks broken (L1–L3) · 2 slow (S1, S2) · 10 minor. M3 is withdrawn and not counted. B2 is still code-confirmed only.
+- **All faults found:** **25** distinct (M12–M14 added in the booking path).
+- **Open after 9 Dec:** **23**, i.e. 25 minus B1 and B3, which are fixed live: 3 blocks the guest (B2, B4, B5) · 2 wrong data (W1, W2) · 3 looks broken (L1–L3) · 2 slow (S1, S2) · 13 minor. M3 is withdrawn and not counted. B2 is still code-confirmed only.
 
 ## Faults, most severe first
 
@@ -236,6 +236,25 @@ The 06:00 Day window of `test-w1-date-rule-off` had closed, so the controller or
 
 Shots: `supplier-*`, `crew-join-signed-out_375`, `guest-b3-*`, `guest-stub-one-me_375`, `guest-s9-ana-open*_375`.
 
+### The booking path, 9 Dec (owner: "Yes, book on test accounts")
+
+The booking was walked on `test-supplier-day-10-dec` (event_id `b24a4f2f-46d5-4e1c-b5cc-ce3b90ccbd6f`, 10 Dec), switching accounts from the app's own account menu. The owner had both accounts signed in, so no password was typed.
+
+| Step | Who | Saw | Status |
+|---|---|---|---|
+| Lock on the same-day event (`test-supplier-day-9-dec`) | host | No quote, so no Lock anywhere: Book & Budget says "No quote from Liwanag Lights & Sound yet". The lock (`AccordionLockButton`) renders only on an accepted quote card in chat. | blocked by L3 |
+| Host list after the supplier accepted | host | Still "Asked · waiting" | **M13** |
+| Accept the request, send the quote | supplier | Quote v1 sent. "Good until" defaulted to 10 Dec. Afterwards the header still said "QUOTE · Not sent yet" and the request card still said "Your turn · Reply with an offer". | works · **M12** |
+| Accept the quote | host | Saved (`accepted`), but the open quote sheet kept showing "Accept quote" until a reload | works · **M14** |
+| Lock ("Ask Liwanag Lights & Sound to confirm your booking") | host | Returned **requested**: "Booking requested — waiting for Liwanag Lights & Sound to agree. Undo". The host saw no booking fee and no payment screen. | works |
+| Agree | supplier | "Booking fee ₱2,250.00 (5.0%) — payable if they book… You are billed when the booking is agreed". No gift picker. The ₱0 test-run fee was **not** applied to testnayan4. | **stopped: not pressed** (money, owner decides) |
+
+New minor faults:
+- **M12:** the supplier's quote status is stale after sending.
+- **M13:** the supplier's Accept is not shown to the host; the host still reads "Asked · waiting".
+- **M14:** the host's quote sheet doesn't update after Accept.
+- Also seen: "Their 2nd event · see their first" on a host with 9 events.
+
 ### Writes on 9 Dec (all through the app's screens)
 
 - **testnayan3:**
@@ -249,6 +268,15 @@ Shots: `supplier-*`, `crew-join-signed-out_375`, `guest-b3-*`, `guest-stub-one-m
   - a crew QR made on `test-w1-date-rule-off`;
   - 1 supplier update ("Packed up · TEST walk: supplier update after the day.");
   - 1 chat reply ("TEST walk: coordinator to host, yes, at the venue.").
+- **testnayan3, booking path:**
+  - event `test-supplier-day-10-dec` created;
+  - 5 guests "TEST Ten Ana/Ben/Cara/Dan/Eli", 4 Coming;
+  - seated at 2 tables;
+  - date set to 10 Dec;
+  - a request to Liwanag;
+  - quote accepted;
+  - lock asked (requested).
+- **testnayan4, booking path:** the request accepted; quote v1 sent. Agree NOT pressed.
 - **Guest links opened:** TEST Day Ana (several times, including the offline test) and TEST Run Guest One. These write scan and re-entry rows.
 - No money was touched, no host lock was used, and no SQL was written. Everything stays on the two test events.
 

@@ -138,47 +138,61 @@ screenshot, I've sent the payment: 5 presses (the three steps ruled 20 Sep stay)
 | Changes | The fee line at the yes is one sentence: the amount, when, who never pays. The rule moves behind ⓘ. |
 | Changes | Words follow the route that is on. With Maya on, nothing says transfer note, screenshot or 24 hours. |
 | Changes | The locked event says what is left and lists what opens (drawing E), not "Pay to unlock". |
-| Adds | One panel, "What booking here gets you" (drawing B), in four groups: a row on the card that opens the shared `Sheet`; open beside the card on a computer. |
+| Adds | One panel, "What booking here gets you" (drawing B), on the owner's seven points: a row on the card that opens the shared `Sheet`; open beside the card on a computer. |
 | Removes | The stop at the list and the bill page on the way to paying. Both stay as the record, reached from Money and the receipt. |
 | Removes | "Payment instructions" on the bill page while Maya is on. |
 | Keeps | The rate, the minimum, who pays, all eight free reasons, the top-up, the dispute, the lock, the admin desk, the backup route. The host still never sees the fee. |
 
-### The panel: four groups, only what is live
+### The panel: the owner's seven points, only what is live
 
-Re-mapped on 9 Dec (second pass, after the owner said the first panel missed things) from every caller of
-`resolveEventFeeGate`, `eventFeeBlocksAction` and the SQL twin `vendor_event_fee_gate_stage`. "Fee" = opens when the
-fee is paid or free. "Booked" = the booking alone. "Plan" = the shop's plan decides how much.
+Third pass, 9 Dec. The owner's ruling of 20 Sep is kept word for word at the top of `apps/web/lib/event-access-stage.ts`:
+"when they pay the booking fee, that is when we unlock the rest of the controls for that event", then seven points.
+The panel is those seven points, in his order and words. Under each title it says what opens today, traced from the
+callers of `resolveEventFeeGate`, `eventFeeBlocksAction` and the SQL twin `vendor_event_fee_gate_stage`. The lock is
+on in production. A free fee opens what a paid one does, with one exception under point 5.
 
-| Group | Line | Opens on | Source |
-|---|---|---|---|
-| **Your event** | Your couple sees you as booked | fee | `tellCoupleTheBookingIsConfirmed` |
-| | The full brief (exact venue, timeline, dietary notes, seat plan) | fee | `STAGE_THREE_ONLY_BRIEF_FIELDS`, sealed in `get_vendor_event_brief` |
-| | The pages for your trade (floor plan, production sheet, mood board, cocktail area) | fee, then the trade | `clients/[eventId]/seat-plan`, `production-sheet`, `mood-board`, `cocktail`: each returns `EventLockedPage` until unlocked |
-| | Numbers that stay current | fee | `readVendorHeadcountRule`, `get_vendor_catering_metrics`, `get_vendor_crew_meals` |
-| | Your date is held | fee | `vendor_hold_date_on_fee_settled` |
-| **Your day** | Your day-of screen | fee, then the event's clock | `on-the-day/live/[eventId]/page.tsx`; `clockPartOpen(…, 'supplier_today')`; tools past the free set by plan (`lib/specialized-tools-access.ts`) |
-| | Your crew joins by QR | fee (the shop's) | `app/join/crew/[token]/page.tsx` |
-| | Ask for access, suggest changes | fee | `eventFeeBlocksAction` in `floor-command/access-actions.ts`, `app/_actions/change-request-actions.ts` |
-| **Your photos and portfolio** | Your Papic camera on the day | fee, then the plan | `on-the-day/live/[eventId]/papic/page.tsx`, `eventCaptureRule` |
-| | This event's album in your portfolio | fee; today a **paid** fee (see below) | `PortfolioAlbumSection`, `api/vendor/papic-portfolio-import`, `lib/portfolio-groups.ts` |
-| | Photos on your shop page | the album, then the guests' notice | `putAlbumPhotoOnMyPage` |
-| | Your album in their story | the album, then the plan (Plus, Pro, Ultra) | `AlbumShareSwitch`, `readUltraAlbums` |
-| **Your reputation** | A review that counts | booked, found on Setnayan | `fetchTrustedReviewStats`, `vendor_event_proof_route` |
-| | The event joins your record (events done, medals, "Trusted by") | booked | `service_card_records`, `vendor_served_together_rows` |
-| | Named in their story; a fuller card on Plus, Pro and Ultra | the couple's list; not the fee | `readStorySupplierCards`, `storySupplierTap` |
+| His point | What opens today (live) | Where it lives |
+|---|---|---|
+| 1 · "the access to full details and actual updates of the event" | Exact venue and address, the day's timeline, dietary notes, the seat plan, the monogram. The trade's pages: floor plan, production sheet and crew meals, mood board, cocktail area. Guest numbers as they change. The event's files. | `STAGE_THREE_ONLY_BRIEF_FIELDS`, sealed in `get_vendor_event_brief`; `clients/[eventId]/seat-plan`, `production-sheet`, `mood-board`, `cocktail` (each returns `EventLockedPage`); `readVendorHeadcountRule` |
+| 2 · "the request to access features" | Ask the host to open parts of their event (the areas in `DELEGATE_AREAS`). Suggest changes. Needs a verified shop. | `askHostForAccess` in `floor-command/access-actions.ts` (`eventFeeBlocksAction`, `shopPlusGate`); `app/_actions/change-request-actions.ts` |
+| 3 · "their papic service for that event" | The supplier's own Papic camera on the day and the look-back. The plan sets how many photos and whether video. Privacy control `vendor_papic_capture` active in production since 23 Oct; PR 8930 keeps it open to the end of the day. | `on-the-day/live/[eventId]/papic/page.tsx` ("Gated WHOLE"); `eventCaptureRule` in `TIER_CAPS` |
+| 4 · "the event hub access" | The day-of screen: run of show, headcount, the trade's tools (song desk, stage script, floor command, shot list and more), every button on it, and the crew's QR passes. Opens on the event's clock. A crew phone signs in first. | `on-the-day/live/[eventId]/page.tsx`; `lib/vendor-dayof-modules.ts`; `specialization-registry.tsx`; `on-the-day/actions.ts`; `shot-list-actions.ts`; `app/join/crew/[token]/page.tsx` |
+| 5 · "the portfolio for that event" | The event's photos are listed in the portfolio (before: "Unlisted until your booking fee is settled"). The private album: add finished photos and videos. An album photo on the public shop page after a notice to the guests. | `event-files-board.tsx` (`data-hub-fee-hold`); `PortfolioAlbumSection`; `api/vendor/papic-portfolio-import`; `lib/portfolio-groups.ts`; `putAlbumPhotoOnMyPage` |
+| 6 · "the being part of the story for that event" | Share the album into the couple's story (Plus, Pro, Ultra). Add the shop's media to the couple's editorial (their first pick, once the job is confirmed). | `AlbumShareSwitch`, `readUltraAlbums`; `clients/[eventId]/editorial-media`, `getEditorialEligibility` |
+| 7 · "whatever functions should only work after the booking fee" | The couple is told the booking is confirmed. The date is held. The couple's answers to the shop's forms open. | `tellCoupleTheBookingIsConfirmed`; `vendor_hold_date_on_fee_settled`; `answersOpen={ctx.feeUnlocked}` in `_pages/forms.tsx` |
+| With the booking itself, no fee | A review that moves the stars; events done, medals, "Trusted by". | `fetchTrustedReviewStats`, `service_card_records`, `vendor_served_together_rows` |
 
-Each group says when it opens: "Opens when the fee is paid" for the first three, "Comes with the booking" for the
-last. A line that depends on the plan carries a quiet word on the right.
+The words on the panel (seven rows, then one short group):
 
-**Build first.** The album line is true today only for a paid fee. Adding a photo still spends credits
-(`fetchVendorPapicPortfolioCredits` in the import route), and credits come only from a paid fee
-(`grantVendorPapicCreditsForBookingFee`). The pack that sold more (`vendor_papic_portfolio_pack`) is off in
-production. So a free booking opens the album and can add nothing. The owner ruled the album free on 24 Nov ("Yes,
-make it free"); that is not built. Build it before this panel, or hide the three album lines on a free booking.
+1. **Full details and live updates.** Exact venue, the day's timeline, the seat plan, dietary notes. Your trade's pages. Guest numbers as they change.
+2. **Requests to access features.** Ask the host to open parts of their event to you. Suggest changes.
+3. **Your Papic service for this event.** Your camera on the day. Your plan sets how much you shoot. (By plan)
+4. **Event Hub access.** Your day-of screen and your trade's tools. Your crew joins by QR.
+5. **The portfolio for this event.** Its photos count in your portfolio. Add your finished work. Put photos on your shop page.
+6. **Being part of their story.** Your album and your work, in the couple's story. (By plan)
+7. **Everything else that waits for the fee.** Your couple hears "confirmed". Your date is held. Their answers to your forms open.
+
+With the booking itself: **A review that counts** · **The event joins your record**.
+
+**Three things the owner or controller should know:**
+
+- **Credits from the fee are live in code and retired by ruling.** An approved, paid fee still writes portfolio
+  credits for that shop and event (`grantVendorPapicCreditsForBookingFee`; the share and the top are
+  `VENDOR_PAPIC_PHP_PER_CREDIT` and `VENDOR_PAPIC_FEE_CREDITS_CAP`). A free fee writes none. The album spends them
+  (`fetchVendorPapicPortfolioCredits`). Production holds no grant, because no fee has been paid. The DECISION_LOG row
+  of 24 Nov is about this very pool, not the couples' credits: "The supplier's private portfolio album is free; its
+  credit pool retires … Nothing grants credits any more (the booking-fee approval and pack activation in
+  `lib/sku-activation.ts`)". That ruling is not built. So the panel names the album, not credits.
+- **Point 5 today: a free booking opens the album and can add nothing.** No credits, and the pack
+  (`vendor_papic_portfolio_pack`) is off in production. Build the 24 Nov ruling, or keep "Add your finished work"
+  off the panel on a free booking.
+- **Point 6 has a gap: being named in the story does not wait for the fee.** The story lists every supplier on the
+  couple's list, with a link and (Plus, Pro, Ultra) a fuller card, paid fee or not (`supplierRows` in
+  `app/[slug]/_components/editorial/data.ts`; `readStorySupplierCards`). Only the shop's own part (the album, the
+  editorial media) is behind the fee.
 
 Left out on purpose: the lift in Find (it would read as a promise about rank); photo challenges and Booth Studio (not
-confirmed on in production); the shop's media in the couple's editorial (live, but only for the couple's first pick
-once the job is confirmed). The closing line is the shipped free rule, `FEE_FREE_RULE`, word for word.
+confirmed on in production). The closing line is the shipped free rule, `FEE_FREE_RULE`, word for word.
 
 ## 5 · Owner decisions: function and money
 
@@ -195,8 +209,8 @@ I recommend. The owner decides. **No price change is recommended in any of them.
 
 ## 6 · Look and word calls I made (the controller's to change)
 
-- The panel has no icons and no counts: four groups, each a plain heading over one frame of lines.
-- Each group says when it opens; a line that depends on the plan carries a quiet word on the right.
+- The panel is the owner's seven points in his order and words: one frame of seven rows, then a short group for what the booking brings with no fee. No icons; "By plan" is a quiet word on the right.
+- On a free booking the heading reads "Open now".
 - The lift in Find is left out of the panel.
 - "Pay later" is a text link; the pay page keeps one main button.
 - The locked card's label is "One step left".
@@ -237,7 +251,7 @@ No migration for the drawn flow. One PR, supplier side only.
    `feeOrderDescriptionNow` trims the 24-hour clause the same way.
 5. **The lock's words.** `feeLockCopy` returns the "One step left" headline, the amount, and the withheld list as
    rows (`WITHHELD_FIELD_LABEL`), not a paragraph. Keep `feeEnforcementSentence` as the one source of what stays open.
-6. **The panel.** One component beside `BookingAskPanel`, its four groups and lines in `lib/` as data keyed by gate, trade and plan, opened
+6. **The panel.** One component beside `BookingAskPanel`, its seven rows in `lib/` as data keyed by gate, trade and plan (beside the ruling in `lib/event-access-stage.ts`), opened
    in the shared `Sheet` on a phone and drawn open in the right column when wide. It reads nothing new.
 7. **Read first, these guards hold today's words and wiring:** `lib/booking-fee-copy.test.ts`,
    `lib/the-fee-finds-the-supplier.test.ts`, `app/vendor-dashboard/the-fee-unlocks-the-event.test.ts`,

@@ -8,7 +8,9 @@
  * bar converts to add. just only those that needs conversion"*).
  *
  * A search that can ADD what was typed wears this icon in place of its magnifier:
- *   · 🔍 while something matches (and while the box is empty);
+ *   · 🔍＋ — the glass with a small ＋ inside it — while something matches (and while the box is empty), so it reads as
+ *     search AND add before anything is typed (owner 10 Dec 2026, verbatim: *"On the guests when we are searching or
+ *     adding a guest. It should not just show search icon, but a combination of search and add"*);
  *   · ＋ BY ITSELF when the words match nothing;
  *   · a tap on 🔍 while there are matches switches it to ＋ ("they search but they want to add");
  *   · as ＋, a tap on it — or Enter — adds what was typed;
@@ -140,7 +142,8 @@ export function pressOnTouchEnd(onPress: () => void) {
   };
 }
 
-/** The icon: ONE svg, three strokes, switched by `data-mode` (the drawing's `.mg-ring` · `.mg-bar1` · `.mg-bar2`). */
+/** The icon: ONE svg, four strokes, switched by `data-mode` (the drawing's `.mg-ring` · `.mg-bar1` · `.mg-bar2`, and
+    `.mg-bar3`, the small ＋'s upright — at rest the glass, its handle and a small ＋ inside it; as ＋ the outline and ＋). */
 export function SearchAddIcon({ mode, onPress, place, tour, className = '' }: { mode: SearchAddMode; onPress: () => void; /** "guests" — for its name. */ place?: string; /** 🔦 `data-tour`. */ tour?: string; /** Where it stands in its host's box (margins only). */ className?: string }) {
   return (
     <button
@@ -159,6 +162,7 @@ export function SearchAddIcon({ mode, onPress, place, tour, className = '' }: { 
         <circle className={`mg-ring ${styles.ring}`} cx="12" cy="12" r="6.5" />
         <line className={`mg-bar1 ${styles.bar1}`} x1="0" y1="-5" x2="0" y2="5" />
         <line className={`mg-bar2 ${styles.bar2}`} x1="0" y1="-5" x2="0" y2="5" />
+        <line className={`mg-bar3 ${styles.bar3}`} x1="0" y1="-5" x2="0" y2="5" />
       </svg>
     </button>
   );

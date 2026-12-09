@@ -31,7 +31,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { earliestKnownEventDate, type EventDateFields } from '@/lib/event-dates';
 import { isMissingRelationError, logQueryError } from '@/lib/supabase/error-detect';
 import { DEFAULT_EVENT_TZ } from './schedule';
-import { studioHubHref } from './studio-hub';
+import { routes } from './routes';
+import { budgetPageHref, schedulePageHref } from './pillar-parts';
+import { guestsViewHref } from './guests-views';
+import { recordFieldHref } from './event-details-record';
+import { paperworkDocAnchor, type PaperworkDocumentType } from './paperwork';
 
 export type ChecklistCategory =
   | 'foundations'
@@ -1093,143 +1097,304 @@ export const BUDGET_PAPERWORK_TASK_KEYS = [
 ] as const;
 
 /**
- * Deep-link a template task to the surface where it actually gets done, when
- * there's an obvious one. Returns null for tasks with no single destination
- * (the row then renders without a jump arrow). Shared by the home card and the
- * full checklist page so the routing lives in one place.
+ * ✅ EVERY TASK OPENS ITS PLACE, OR SAYS WHAT TO DO (owner 9 Dec 2026: *"The checklist tasks to do must jump to their
+ * task inside the events dashboard or have a note on what to do for that task."*).
+ *
+ * Each seeded task key has ONE of two answers, never neither:
+ *   · a DOOR (`CHECKLIST_TASK_DOORS`) — the exact page, tab or section where the task gets done (a supplier category
+ *     open on Find, a document on Paperwork, the Event Day timeline, a guest filter, an Event details field); or
+ *   · a NOTE (`CHECKLIST_TASK_NOTES`) — one plain line drawn under the task, for work done outside the app (a fitting,
+ *     the parish office, packing).
+ * A host-added task (no key) has neither: it is the host's own words.
+ * 🔒 lib/every-checklist-task-opens-or-says.test.ts — fails a key with neither, a door to no page, or a dead category.
+ */
+type TaskDoor = (eventId: string) => string;
+
+/** Find with one supplier category open (`?tab=shortlist&open=<tile>`, `routes.dashboard.vendors.findCategory`). */
+const find = (tile: string): TaskDoor => (e) => routes.dashboard.vendors.findCategory(e, tile);
+/** My list — the suppliers this event is booking, where each one's chat and page open (`?tab=budget`). */
+const myList: TaskDoor = (e) => routes.dashboard.vendors.myList(e);
+/** The Budget page, opened at its supplier money list when a task is about paying. */
+const budget: TaskDoor = (e) => budgetPageHref(e);
+const budgetPayments: TaskDoor = (e) => `${budgetPageHref(e)}#budget-payments`;
+/** The Event Day timeline — never bare `/schedule`, which opens on this very checklist. */
+const eventDay: TaskDoor = (e) => schedulePageHref(e, { view: 'event-day' });
+const guests: TaskDoor = (e) => guestsViewHref(e, 'list');
+/** One document's card on the Paperwork page (`paperworkDocAnchor`). */
+const paperDoc = (doc: PaperworkDocumentType): TaskDoor => (e) => `${routes.dashboard.paperwork(e)}#${paperworkDocAnchor(doc)}`;
+const moodBoard: TaskDoor = (e) => routes.dashboard.addOns.moodBoard.index(e);
+const sponsorsTier = (tier: string): TaskDoor => (e) => `${routes.dashboard.sponsors(e)}#tier-${tier}`;
+
+export const CHECKLIST_TASK_DOORS: Readonly<Record<string, TaskDoor>> = {
+  // ── Wedding (`CHECKLIST_TEMPLATE`) ──
+  decide_type: (e) => recordFieldHref(e, 'kind'),
+  who_pays: budget,
+  shortlist_dates: (e) => routes.dashboard.dateSelection(e),
+  draft_guest_list: guests,
+  pick_party: (e) => guestsViewHref(e, 'march'),
+  guest_estimate: (e) => recordFieldHref(e, 'estimate'),
+  set_budget: budget,
+  shortlist_reception_venue: find('reception'),
+  shortlist_venues: find('ceremony_venue'),
+  ask_parish: (e) => routes.dashboard.paperwork(e),
+  find_date: (e) => routes.dashboard.findDate(e),
+  set_date: (e) => routes.dashboard.dateSelection(e),
+  lock_theme: moodBoard,
+  book_reception_venue: find('reception'),
+  book_venue: find('ceremony_venue'),
+  book_host: find('host_mc'),
+  book_ceremony_music: find('choir'),
+  book_reception_music: find('live_band'),
+  book_florist: find('florist'),
+  hotel_block: find('accommodation'),
+  honeymoon_plan: find('travel_honeymoon'),
+  invite_sponsors: sponsorsTier('principal'),
+  inc_invite_sponsor_pair: sponsorsTier('principal'),
+  book_caterer: find('catering'),
+  collect_contacts: guests,
+  book_photo: find('photo_video'),
+  save_the_dates: (e) => routes.dashboard.addOns.saveTheDate(e),
+  order_cake: find('cake'),
+  book_photobooth: find('photo_booth'),
+  book_hmua: find('hmua'),
+  book_lights_sound: find('lights_sound'),
+  book_coordinator: find('coordinator'),
+  book_bridal_car: find('bridal_car'),
+  book_groom_attire: find('grooms_attire'),
+  choose_secondary_sponsors: sponsorsTier('cord'),
+  attire: find('brides_attire'),
+  psa_cenomar: paperDoc('psa_birth_cert_partner_1'),
+  order_invitations: (e) => routes.dashboard.invitation.index(e),
+  mood_board: moodBoard,
+  prenup_shoot: find('photo_video'),
+  pre_cana: paperDoc('pre_cana_certificate'),
+  inc_premarital_guidance: paperDoc('inc_counseling_complete'),
+  choose_favours: find('souvenir_giveaways'),
+  reception_flow: eventDay,
+  pick_songs: (e) => routes.dashboard.addOns.playlist(e),
+  canonical_interview: paperDoc('canonical_interview_complete'),
+  marriage_license: paperDoc('marriage_license'),
+  invitations: (e) => routes.dashboard.invitation.index(e),
+  submit_church_reqs: paperDoc('baptismal_cert_partner_1'),
+  monogram: (e) => routes.dashboard.monogram(e),
+  confirm_banns: paperDoc('banns_posted'),
+  guest_list: guests,
+  sponsors: sponsorsTier('principal'),
+  menu_tasting: myList,
+  party_gifts: budget,
+  schedule: eventDay,
+  rings: find('jewelleries_accessories'),
+  final_vendor_meetings: myList,
+  shot_list: myList,
+  seating: (e) => guestsViewHref(e, 'seats'),
+  rsvp_followup: (e) => `${guestsViewHref(e, 'list')}?gshow=none`,
+  reconfirm_vendors: myList,
+  distribute_calltimes: eventDay,
+  master_timeline: eventDay,
+  cash_envelopes: budgetPayments,
+  final_headcount: guests,
+  final_payments: budgetPayments,
+  confirm_vendors: myList,
+  emcee_script: eventDay,
+  rehearsal: eventDay,
+  settle_after: budgetPayments,
+  thank_you_notes: (e) => `${routes.dashboard.memories(e)}/thank-you`,
+  rate_vendors: myList,
+
+  // ── Debut ──
+  debut_theme: moodBoard,
+  debut_budget: budget,
+  debut_guest_list: guests,
+  debut_venue: find('reception'),
+  debut_catering: find('catering'),
+  debut_photo: find('photo_video'),
+  debut_hmua: find('hmua'),
+  debut_gown: find('womens_attire'),
+  debut_host: find('host_mc'),
+  debut_lights_sounds: find('lights_sound'),
+  debut_cotillion: find('choreographer'),
+  debut_program: eventDay,
+  debut_final_headcount: guests,
+  // ── Birthday ──
+  bday_theme: moodBoard,
+  bday_budget: budget,
+  bday_guest_list: guests,
+  bday_venue: find('reception'),
+  bday_catering: find('catering'),
+  bday_cake: find('cake'),
+  bday_entertainment: find('performers'),
+  bday_photo: find('photo_video'),
+  bday_favors: find('souvenir_giveaways'),
+  bday_final_headcount: guests,
+  // ── Christening ──
+  christ_budget: budget,
+  christ_guest_list: guests,
+  christ_reception: find('reception'),
+  christ_photo: find('photo_video'),
+  christ_cake: find('cake'),
+  christ_final_headcount: guests,
+  // ── Corporate ──
+  corp_budget: budget,
+  corp_headcount: guests,
+  corp_venue: find('reception'),
+  corp_catering: find('catering'),
+  corp_av: find('speaker_talent'),
+  corp_host: find('host_mc'),
+  corp_photo: find('photo_video'),
+  corp_program: eventDay,
+  corp_giveaways: find('souvenir_giveaways'),
+  // ── Tournament ──
+  tourn_budget: budget,
+  tourn_venue: (e) => routes.dashboard.vendors.index(e),
+  tourn_officials: find('referee_official'),
+  tourn_medic: find('event_medic'),
+  tourn_awards: find('trophies_awards'),
+  tourn_catering: find('catering'),
+  tourn_fixtures: eventDay,
+  // ── Gender reveal ──
+  gr_budget: budget,
+  gr_guest_list: guests,
+  gr_venue: find('reception'),
+  gr_catering: find('catering'),
+  gr_photo: find('photo_video'),
+  gr_final_headcount: guests,
+  // ── Travel ──
+  travel_budget: budget,
+  travel_transport: find('guest_shuttle'),
+  travel_accommodation: find('accommodation'),
+  travel_itinerary: eventDay,
+  travel_activities: find('tour_activity'),
+  // ── Celebration (and every typeless event) ──
+  celeb_purpose: moodBoard,
+  celeb_budget: budget,
+  celeb_guest_list: guests,
+  celeb_venue: find('reception'),
+  celeb_catering: find('catering'),
+  celeb_photo: find('photo_video'),
+  celeb_host: find('host_mc'),
+  celeb_program: eventDay,
+  celeb_final_headcount: guests,
+  // ── Date · Hangout ──
+  date_book: find('restaurant_reservation'),
+  hang_who: guests,
+  hang_split: budget,
+  // ── Wake ──
+  fun_funeral_home: find('funeral_home'),
+  fun_schedule: eventDay,
+  fun_notify: guests,
+  fun_food: find('catering'),
+  fun_flowers: find('florist'),
+  fun_transport: find('guest_shuttle'),
+  // ── Suggested from what the host told us (lib/onboarding/specialty-recommendations.ts) ──
+  debut_cotillion_rehearsals: find('choreographer'),
+  debut_brief_stylist_peg: myList,
+  birthday_milestone_program: eventDay,
+  reveal_book_supplier: (e) => routes.dashboard.vendors.index(e),
+  reunion_lock_date: (e) => recordFieldHref(e, 'date'),
+};
+
+/**
+ * The tasks done outside the app: one line on how, drawn under the task in place of its area. Plain words, no
+ * promise, no price — short enough to read on a phone at a glance.
+ */
+export const CHECKLIST_TASK_NOTES: Readonly<Record<string, string>> = {
+  // ── Wedding ──
+  inc_lokal_coordinate: 'Visit your lokal’s office. They set the chapel date and give you their list.',
+  choose_witnesses: 'Pick two adults you trust. Each brings a valid ID on the day.',
+  first_fitting: 'Set the date with your designer. Bring your shoes and the undergarments you’ll wear.',
+  work_leave: 'File your leave early. Cover the week before and the week after.',
+  church_fee: 'Pay at the parish office and keep the official receipt.',
+  inc_confirm_minister: 'Ask your lokal’s office to confirm the minister and the chapel time in writing.',
+  second_fitting: 'Bring your shoes again. Ask for the changes in writing.',
+  final_fittings: 'Try everything on with shoes and accessories. Take it home after this one.',
+  hmua_trial: 'Set it with your hair and makeup artist. Bring photos of looks you like.',
+  write_vows: 'Write a first draft now. Read it out loud once before the day.',
+  confirm_honeymoon: 'Check every booking, ticket and visa. Passports must be valid six months past your trip.',
+  break_in_shoes: 'Wear them around the house for an hour a day this week.',
+  confirm_officiant: 'Ask the parish office for the fee and donation. Bring it in a marked envelope.',
+  handoff_docs: 'Put the rings, licence and IDs in one pouch. Give it to your coordinator.',
+  pack_overnight: 'Pack one bag for the night and one for the trip. Keep the passports in hand.',
+  pack_emergency: 'Safety pins, sewing kit, meds, tissues, snacks, phone charger, a spare shirt.',
+  beauty_prep: 'Book nails and grooming two days out, so nothing is fresh on the day.',
+  lay_out_everything: 'Attire, shoes, rings, vows, IDs and licence in one place, ready to carry.',
+  confirm_prep_meals: 'Ask someone to bring food and water to the prep room.',
+  early_night: 'No more errands tonight. Hand any loose ends to your coordinator.',
+  eat_breakfast: 'Eat before your makeup starts. It is a long day.',
+  hand_to_coordinator: 'Give them your phone list. Let them answer every question today.',
+  sign_contract: 'Check every signature before the officiant leaves.',
+  enjoy_day: 'Leave your phone with someone you trust.',
+  claim_marriage_cert: 'Request it from PSA online or at a PSA outlet, about three weeks after.',
+  name_change: 'Start with your PSA marriage certificate, then IDs, bank, SSS, PhilHealth, Pag-IBIG, passport.',
+  // ── Debut ──
+  debut_court: 'Write your 18 of each, then tell every person their part early.',
+  // ── Christening ──
+  christ_parish: 'Visit the parish office to book the date and ask for its list.',
+  christ_godparents: 'Ask each godparent early. Check what the parish needs from them.',
+  christ_application: 'Bring the baby’s birth certificate and the godparents’ details to the parish.',
+  christ_seminar: 'Ask the parish for the seminar schedule. Parents and godparents usually attend.',
+  christ_outfit: 'Most parishes give the candle and shell. Ask before you buy.',
+  // ── Corporate ──
+  corp_objective: 'Write one line on what the event must achieve and who it is for.',
+  corp_tech_run: 'Run every slide, mic and video once with the AV team, a day before.',
+  // ── Tournament ──
+  tourn_format: 'Pick knockout or round robin, then set the number of teams.',
+  tourn_registration: 'Share a sign-up form with a deadline and the entry rules.',
+  tourn_close_reg: 'Close the form on the deadline and confirm each team’s roster.',
+  // ── Gender reveal ──
+  gr_mechanic: 'Pick one that suits the place: smoke and confetti need open air.',
+  gr_keeper: 'Give the sealed result to one person who will not tell.',
+  gr_reveal_order: 'Order it from a party shop, plus a backup in case it fails.',
+  // ── Travel ──
+  travel_destination: 'Pick the place first, then the dates that fit everyone.',
+  travel_docs: 'Check every passport and visa. Passports must be valid six months past the trip.',
+  travel_insurance: 'Buy a plan that covers every traveller for every day of the trip.',
+  travel_pack: 'Pack light, then check each booking and ticket once more.',
+  // ── Date · Hangout ──
+  date_where: 'Pick somewhere you both like and check it is open.',
+  date_when: 'Agree on a time and send it to each other.',
+  date_extras: 'Anything to order ahead, like flowers or a cake? Do it now.',
+  hang_where: 'Pick a place that is easy for everyone to reach.',
+  hang_when: 'Agree on a time and send it to the group.',
+  // ── Wake ──
+  fun_documents: 'Get the death certificate first. The funeral home can help with the permits.',
+  fun_resting_place: 'Call the cemetery or columbarium to confirm the slot and the time.',
+  fun_service: 'Ask the parish or your minister for the time of the service or mass.',
+  fun_memorial_cards: 'Choose one photo and a short prayer or verse for the cards.',
+  // ── Suggested from what the host told us ──
+  debut_collect_candle_messages: 'Ask each Candle for a short message a week before, to read on the night.',
+  debut_confirm_treasures: 'Check each Treasure’s gift and the order they are given in.',
+  christening_collect_sponsor_certs: 'Ask each godparent for a confirmation certificate from their parish.',
+  christening_seminar: 'Ask the parish for the seminar date. Bring the godparents with you.',
+  anniversary_gather_photos: 'Ask family for old photos now and keep them in one folder.',
+  anniversary_renewal: 'Ask your parish or minister for a date and what they need from you.',
+  birthday_palabunutan: 'Buy and wrap the prizes, then number each one.',
+  reveal_confirm_secret_keeper: 'Check they have the sealed result and will not tell anyone.',
+  reveal_team_game: 'Hand out pink and blue as guests arrive, and keep a tally.',
+  reunion_shirts: 'Ask every guest for a shirt size, then order from a printer.',
+  graduation_thanksgiving_mass: 'Ask your parish for a Mass date and the intention form.',
+  corporate_blessing: 'Ask a priest or minister early and agree on the time.',
+};
+
+/**
+ * Deep-link a template task to the exact place where it gets done (`CHECKLIST_TASK_DOORS`). Returns null for a task
+ * done outside the app (it has a note instead, `checklistItemNote`) and for a host-added task (no key). Shared by the
+ * Planning Stage To do rows and its desktop step pane so the routing lives in one place.
  */
 export function checklistItemHref(
   eventId: string,
   key: string | null,
-  /**
-   * The task's category — used ONLY as a fallback for per-type task keys
-   * (birthday/debut/…) not in the wedding map below, so every per-type task is
-   * still a clickable decision. Wedding tasks are all explicitly mapped, so
-   * passing category never changes a wedding href.
-   */
-  category?: ChecklistCategory,
+  /** Unused since 9 Dec 2026: every per-type key is mapped by name. Kept so callers read the same. */
+  _category?: ChecklistCategory,
 ): string | null {
   if (!key) return null;
-  const base = `/dashboard/${eventId}`;
+  const door = CHECKLIST_TASK_DOORS[key];
+  return door ? door(eventId) : null;
+}
 
-  // Booking tasks jump STRAIGHT to that category in the vendor Shortlist
-  // (`?tab=shortlist&open=<tile>` opens the Find tab with the right folder/tile
-  // expanded) instead of the generic collapsed list. Tiles mirror PLAN_GROUPS
-  // catalogTile. Other vendor tasks (tastings, follow-ups) fall through to the
-  // plain vendors surface below.
-  const VENDOR_TILE: Record<string, string> = {
-    shortlist_venues: 'ceremony_venue',
-    shortlist_reception_venue: 'reception',
-    book_venue: 'ceremony_venue',
-    book_reception_venue: 'reception',
-    book_caterer: 'catering',
-    book_photo: 'photo_video',
-    book_hmua: 'hmua',
-    book_coordinator: 'coordinator',
-    book_florist: 'florist',
-    book_host: 'host_mc',
-    book_ceremony_music: 'music_entertainment',
-    book_reception_music: 'live_band',
-    book_photobooth: 'photo_booth',
-    book_lights_sound: 'lights_sound',
-    book_bridal_car: 'bridal_car',
-    order_cake: 'cake',
-  };
-  if (VENDOR_TILE[key]) return `${base}/vendors?tab=shortlist&open=${VENDOR_TILE[key]}`;
-
-  const map: Record<string, string> = {
-    // Date-finding flow
-    shortlist_dates: `${base}/date-selection`,
-    find_date: `${base}/find-date`,
-    set_date: `${base}/date-selection`,
-    // Budget & money
-    set_budget: `${base}/budget`,
-    who_pays: `${base}/budget`,
-    final_payments: `${base}/budget`,
-    settle_after: `${base}/budget`,
-    party_gifts: `${base}/budget`,
-    cash_envelopes: `${base}/budget`,
-    // Vendors
-    shortlist_venues: `${base}/vendors`,
-    shortlist_reception_venue: `${base}/vendors`,
-    book_venue: `${base}/vendors`,
-    book_reception_venue: `${base}/vendors`,
-    book_caterer: `${base}/vendors`,
-    book_photo: `${base}/vendors`,
-    book_hmua: `${base}/vendors`,
-    book_coordinator: `${base}/vendors`,
-    book_host: `${base}/vendors`,
-    book_ceremony_music: `${base}/vendors`,
-    book_reception_music: `${base}/vendors`,
-    book_florist: `${base}/vendors`,
-    book_photobooth: `${base}/vendors`,
-    book_lights_sound: `${base}/vendors`,
-    book_bridal_car: `${base}/vendors`,
-    prenup_shoot: `${base}/vendors`,
-    order_cake: `${base}/vendors`,
-    menu_tasting: `${base}/vendors`,
-    final_vendor_meetings: `${base}/vendors`,
-    shot_list: `${base}/vendors`,
-    reconfirm_vendors: `${base}/vendors`,
-    rate_vendors: `${base}/vendors`,
-    // Guests
-    draft_guest_list: `${base}/guests`,
-    guest_estimate: `${base}/guests`,
-    collect_contacts: `${base}/guests`,
-    guest_list: `${base}/guests`,
-    sponsors: `${base}/guests`,
-    invite_sponsors: `${base}/guests`,
-    choose_secondary_sponsors: `${base}/guests`,
-    rsvp_followup: `${base}/guests`,
-    final_headcount: `${base}/guests`,
-    thank_you_notes: `${base}/guests`,
-    // Invitations
-    save_the_dates: `${base}/studio/save-the-date`,
-    order_invitations: `${base}/invitation`,
-    invitations: `${base}/invitation`,
-    // Design
-    lock_theme: `${base}/studio/mood-board`,
-    mood_board: `${base}/studio/mood-board`,
-    // The services hub page is gone (owner 2026-10-02, tracker d1) — the More menu.
-    choose_favours: studioHubHref(eventId),
-    monogram: `${base}/monogram`,
-    // Schedule
-    schedule: `${base}/schedule`,
-    reception_flow: `${base}/schedule`,
-    distribute_calltimes: `${base}/schedule`,
-    master_timeline: `${base}/schedule`,
-    emcee_script: `${base}/schedule`,
-    rehearsal: `${base}/schedule`,
-    // Seating
-    seating: `${base}/seating`,
-    // Paperwork
-    psa_cenomar: `${base}/paperwork`,
-    marriage_license: `${base}/paperwork`,
-    pre_cana: `${base}/paperwork`,
-    ask_parish: `${base}/paperwork`,
-    submit_church_reqs: `${base}/paperwork`,
-    confirm_banns: `${base}/paperwork`,
-    church_fee: `${base}/paperwork`,
-    canonical_interview: `${base}/paperwork`,
-    confirm_officiant: `${base}/paperwork`,
-    sign_contract: `${base}/paperwork`,
-    claim_marriage_cert: `${base}/paperwork`,
-    name_change: `${base}/paperwork`,
-  };
-  if (map[key]) return map[key]!;
-
-  // Fallback for per-type task keys (debut_/bday_/christ_/…) not in the wedding
-  // map: route by category so a non-wedding task is still a clickable decision.
-  // Scoped to the per-type key prefixes so no wedding key is affected.
-  if (category && /^(debut|bday|christ|corp|tourn|gr|travel|celeb)_/.test(key)) {
-    if (category === 'vendors') return `${base}/vendors?tab=shortlist`;
-    if (category === 'guests') return `${base}/guests`;
-    if (category === 'design') return `${base}/studio/mood-board`;
-    if (category === 'logistics') return `${base}/schedule`;
-    if (category === 'paperwork') return `${base}/paperwork`;
-    if (category === 'foundations' && /budget/.test(key)) return `${base}/budget`;
-  }
-  return null;
+/** The one line on what to do for a task done outside the app — null when the task has a door (or no key). */
+export function checklistItemNote(key: string | null): string | null {
+  if (!key || CHECKLIST_TASK_DOORS[key]) return null;
+  return CHECKLIST_TASK_NOTES[key] ?? null;
 }
 
 /** Event-type-aware display strings for the checklist chrome. */

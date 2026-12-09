@@ -421,6 +421,8 @@ export const routes = {
         `/dashboard/${eventId}/vendors?tab=shortlist&open=${encodeURIComponent(tile)}`,
       /** My list with one category's Compare open (S8) — the service card's "Compare with N others" door (S6). */
       compareInList: (eventId: string, tile: string) => `/dashboard/${eventId}/vendors?tab=budget&compare=${encodeURIComponent(tile)}`,
+      /** My list — the suppliers this event is booking, each one's chat and page a press away (`?tab=budget`). */
+      myList: (eventId: string) => `/dashboard/${eventId}/vendors?tab=budget`,
       categories: (eventId: string) => `/dashboard/${eventId}/vendors/categories`,
       packages: {
         detail: (eventId: string, bookingId: string) => `/dashboard/${eventId}/vendors/packages/${bookingId}`,

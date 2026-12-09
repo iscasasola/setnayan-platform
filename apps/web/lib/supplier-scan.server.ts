@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveCoverageLabels } from '@/lib/vendor-coverages';
 import { guestShownName } from '@/lib/guest-reviews';
-import { openReviewAsks, stubLineOf, type ReviewAskProof, type ScanMode } from '@/lib/supplier-scan';
+import { openReviewAsks, scannerLinesOf, stubLineOf, type ReviewAskProof, type ScanMode, type ScannerLine } from '@/lib/supplier-scan';
 
 /**
  * 🎟 THE SUPPLIER CLAIM SCANNER — the reads (the pure half is `lib/supplier-scan.ts`; every permission check is in the
@@ -45,6 +45,34 @@ export async function readShopScanSettings(
     out.set(Number(r.coverage_id), { enabled: r.enabled, mode: r.mode, stubLine: stubLineOf(r.stub_line) });
   }
   return out;
+}
+
+/**
+ * 🎟 THE SCANNER WIDGET'S LINES — every service the shop offers (`vendor_coverages`, oldest first), named by the one
+ * taxonomy, with its saved setting. Both reads start at once and run under the shop's own session (its RLS).
+ * null = either read failed: the widget says "Couldn't load", never a list of Offs a tap could act on.
+ */
+export async function readShopScannerLines(supabase: SupabaseClient, vendorProfileId: string): Promise<ScannerLine[] | null> {
+  try {
+    const [cov, settings, labels] = await Promise.all([
+      supabase.from('vendor_coverages').select('id, canonical_service').eq('vendor_profile_id', vendorProfileId).order('created_at', { ascending: true }),
+      readShopScanSettings(supabase, vendorProfileId),
+      resolveCoverageLabels(),
+    ]);
+    if (cov.error) {
+      logQueryError('readShopScannerLines.coverages', cov.error, { vendorProfileId });
+      return null;
+    }
+    if (settings === null) return null;
+    const services = ((cov.data ?? []) as { id: number | string; canonical_service: string }[]).map((c) => ({
+      id: Number(c.id),
+      label: labels.leafLabel(c.canonical_service),
+    }));
+    return scannerLinesOf(services, settings);
+  } catch (err) {
+    logQueryError('readShopScannerLines', err, { vendorProfileId });
+    return null;
+  }
 }
 
 export type ScanTally = {

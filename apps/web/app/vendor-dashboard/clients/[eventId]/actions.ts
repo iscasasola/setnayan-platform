@@ -1834,6 +1834,9 @@ export async function vendorAgreeToLock(formData: FormData) {
   const back = lockAnswerReturnTo(formData.get('return_to'));
   revalidatePath('/vendor-dashboard');
   if (back !== '/vendor-dashboard') revalidatePath(back);
+  // 🤝 Live walk M15 (9 Dec 2026): the thread forwards to the client page, where the "They asked to book you" layer is
+  // drawn — refreshed too, so the answer closes it (the layer closes only when the page says the ask is no longer open).
+  if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   // 📶 A teammate holds this day for expo mode (`event_vendors_respect_offline_holds`): only they can take it.
   const flag = error
     ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : 'error'
@@ -1932,6 +1935,8 @@ export async function vendorDeclineLock(formData: FormData) {
   const back = lockAnswerReturnTo(formData.get('return_to'));
   revalidatePath('/vendor-dashboard');
   if (back !== '/vendor-dashboard') revalidatePath(back);
+  // 🤝 Live walk M15: the no closes the "They asked to book you" layer on the client page too.
+  if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   const flag = error ? 'error' : (env.status ?? 'ok');
   redirect(`${back}?lock_decline=${flag}`);
 }

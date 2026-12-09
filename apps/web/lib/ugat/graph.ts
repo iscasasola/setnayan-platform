@@ -1054,7 +1054,7 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { key: 'fk', name: '(event_id, guest_id)', note: 'composite → guests, ON DELETE CASCADE — always a guest OF THIS EVENT' },
       { key: 'fk', name: 'coverage_id', note: '→ vendor_coverages: the SERVICE scanned for (its scanner is supplier_scan_settings, set once per service)' },
       { key: '', name: 'scan_number', note: 'the shared #0001 sequence per service per event (supplier_scan_counters), moved only under the claim’s own lock' },
-      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc — a tag carries the same link as the QR' },
+      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc · supplier_manual — a tag carries the same link as the QR; manual = a guest picked from Find by name (supplier_scan_find)' },
     ],
     edges: [
       { verb: 'claim for', to: 'TYPE-GUESTS' },

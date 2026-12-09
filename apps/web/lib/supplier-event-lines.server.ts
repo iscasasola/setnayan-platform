@@ -26,6 +26,7 @@ import {
   type EventLines,
   type EventStage,
   type ShopPeopleSource,
+  nthEventWithShop,
 } from '@/lib/supplier-event-lines';
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -407,6 +408,7 @@ export async function readSupplierEventLines(
               .join(' · ') || 'Their first event',
             // The same chat address every supplier chat door uses (CHAT-07/15) — the picked client on Chat.
             href: supplierChatHref(first.event_id, first.thread_id),
+            nth: nthEventWithShop(earlier, first.created_by_user_id as string, eventId),
           }
         : null,
     });

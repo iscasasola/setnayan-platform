@@ -191,7 +191,7 @@ export type ReplyCard =
       /**
        * 📬 THE COUPLE'S REPLY WINDOW IS SHUT (owner 2026-10-14, DECISION_LOG 📬 items 2–3):
        *   not yet  "Replies open on Saturday, 14 November" — no button
-       *   closed   "Replies are closed." · "Need to change? Message the couple." — no Reply, no Change
+       *   closed   "Replies are closed." (the "Message …" line only where a guest can message them) — no Reply, no Change
        */
       kind: 'not_yet' | 'closed';
       line: string;

@@ -87,7 +87,8 @@ test('1 · Love Story › Add a moment: the app’s form on the Schedule’s she
   assert.match(field, /text-ink/, 'the Studio’s fields are not ink');
   assert.match(field, /placeholder:text-ink\/45/, 'the Studio’s placeholders are not readable');
   assert.doesNotMatch(field, /--ls-/, 'the Studio’s fields wear the event’s palette');
-  assert.doesNotMatch(/const eye = studio\s*\?\s*'([^']+)'/.exec(src)?.[1] ?? '--ls-', /--ls-/, 'the Studio’s labels wear the event’s palette');
+  // The Studio arm is the app's pop-up label (`SHEET_LABEL`, simpler pop-ups 8 Dec 2026) or a class string of app tokens.
+  assert.doesNotMatch(/const eye = studio\s*\?\s*(SHEET_LABEL\b|'[^']+')/.exec(src)?.[1] ?? '--ls-', /--ls-/, 'the Studio’s labels wear the event’s palette');
   /* ONE dropdown per set of choices. */
   for (const [what, attr] of [['When', 'data-moment-when'], ['This one is…', 'data-moment-anchor'], ['Added by', 'data-moment-added-by-pick']] as const) {
     assert.match(src, new RegExp(`studio \\?[\\s\\S]{0,900}?<PickMenu[\\s\\S]{0,200}?dataAttr="${attr}"`), `${what} is not one dropdown in the Studio`);
@@ -271,7 +272,8 @@ test('5 · Seat plan: the map gets the space — one head row, tools in the thum
   assert.match(ed, /<PeopleSheet[\s\S]{0,900}?\{guestsNode\}\s*<\/PeopleSheet>/, 'the people sheet does not hold the editor’s own list');
   assert.match(ed, /const openDetailsEditor = \(\) => \(peopleInSheet \? setPeopleOpen\(true\) : openDetailsEditorShipped\(\)\);/, 'a table tap / Rules / the people do not raise the sheet in the Studio');
   // (…except a TABLE on Guests › Seats › 2D, whose verbs are the slim thumb bar — owner 2026-11-01 "SEATS 2D IS THE ROOM".)
-  assert.match(ed, /if \(peopleInSheet && seatPieceKey && !\(roomOnly && highlightId\)\) setPeopleOpen\(true\);/, 'tapping a table does not raise the sheet');
+  // (7 Dec 2026, review of #8827/#8831: …nor any part picked there — its verbs are the part bar, the sheet would cover them.)
+  assert.match(ed, /if \(peopleInSheet && seatPieceKey && !roomOnly\) setPeopleOpen\(true\);/, 'tapping a table does not raise the sheet');
   assert.match(ed, /const ro = new ResizeObserver\(fit\);\s*ro\.observe\(region\);/, 'the room is not fitted to the map’s box on open');
   // In Guests (2026-10-30 "ALWAYS FULL SCREEN") the stack sits just above the thumb row via --sn-thumb-room; elsewhere as before.
   assert.match(ed, /\$\{(?:inGuests \? '' : )?studioSeat \? 'top-3' : 'bottom-\[64px\] lg:bottom-3'\}/, 'the zoom controls sit under the thumb-zone tools');

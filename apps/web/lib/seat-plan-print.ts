@@ -167,6 +167,7 @@ export function seatPlanPrintModel(input: {
  */
 export function unitPlanName(unit: Pick<SeatPlanPrintUnit, 'label'>, memberLabels: ReadonlyArray<string>): string {
   const nums = memberLabels.map((l) => l.match(/\d+/)?.[0] ?? null);
-  if (nums.length > 0 && nums.every((n) => n !== null)) return nums.join(' + ');
+  // A serpentine's pieces share one name: "3", never "3 + 3 + 3 + 3".
+  if (nums.length > 0 && nums.every((n) => n !== null)) return [...new Set(nums)].join(' + ');
   return unit.label;
 }

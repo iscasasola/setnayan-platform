@@ -9,8 +9,8 @@ import { DEFAULT_LOADER_CONFIG, type LoaderConfig } from '@/lib/loader-config';
  *
  * The root layout reads the loader settings once (server, cached) and passes the
  * resolved config into this provider via <Providers>. <SDLoader> reads
- * `variant` + `stepIntervalMs` + `popEnabled` through `useLoaderConfig()` when a
- * caller doesn't pass explicit props, falling back to DEFAULT_LOADER_CONFIG when
+ * `stepIntervalMs` (the word speed) through `useLoaderConfig()` when a caller
+ * doesn't pass it (one look since owner 2026-12-08 — no variant, no tap-to-pop), falling back to DEFAULT_LOADER_CONFIG when
  * no provider is mounted (e.g. an isolated preview). Because the value is
  * threaded as a serialized prop from the server, SSR and hydration agree.
  *

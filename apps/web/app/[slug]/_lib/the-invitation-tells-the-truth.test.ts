@@ -108,8 +108,8 @@ test('the refusal sends them back to the invitation, not off the event', () => {
     join(__dirname, '..', '..', 'papic', 'guest', 'page.tsx'),
     'utf8',
   );
-  assert.match(page, /Back to the invitation/, 'the way back to the event is gone');
-  assert.match(page, /href=\{`\/\$\{backSlug\}`\}/, 'the link no longer points at the event');
+  // 6 Dec 2026: the way back is the shared "Open my invitation" (`OpenMyInvitation`, app/_components/door/).
+  assert.match(page, /<OpenMyInvitation slug=\{backSlug\} \/>/, 'the way back to the event is gone');
   // The homepage link survives ONLY as the fallback for a visit naming no event.
   assert.match(page, /backSlug \? \(/, 'the fallback and the real way back got collapsed');
 });

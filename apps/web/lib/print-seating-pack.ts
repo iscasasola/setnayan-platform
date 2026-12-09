@@ -55,6 +55,7 @@ import type { SeatingFold } from '@/lib/print-seating-pack-words';
 import { layoutReport, reportPage, REPORT_INK, REPORT_MUTED } from '@/lib/print-report';
 import { PT_PER_MM } from '@/lib/print-pieces';
 import { formatCount } from '@/lib/format-number';
+import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL } from '@/lib/guest-names-not-given';
 
 /**
  * The sign's line from the event's words (`EventWords`, app/[slug]/_lib/event-words):
@@ -129,7 +130,18 @@ export type SeatingPackInput = {
   theme?: SeatingPackTheme | null;
   /** How the pages carry Setnayan (`seatingPackTier`) — absent: the free line, on every page. */
   brand?: PrintBrand;
+  /**
+   * 🙈 The person printing was NOT given the guest list (`guestNamesWithheld`, lib/guest-names-not-given.ts): the route hands
+   * in no names, and the pack says why — the directory's line and each table's cell say the names are not shown, and no
+   * sign prints a count of nobody ("0 seated"). The signs and their QR codes still print: the seat plan WAS given.
+   */
+  namesWithheld?: boolean;
 };
+
+/** The line under a sign: "8 seated · 12 December 2026" — the date alone when the names were not given (never "0 seated"). */
+function signFootLine(input: SeatingPackInput, u: SeatingPackUnit): string {
+  return [input.namesWithheld ? null : `${formatCount(u.guests.length)} seated`, input.dateLabel].filter(Boolean).join(' · ');
+}
 
 /** A guest's card, with the table it follows. */
 type Card = { name: string; qrRef: string; table: string; premium: boolean };
@@ -311,7 +323,7 @@ function tableFace(input: SeatingPackInput, u: SeatingPackUnit, f: Face): PrintD
   const h = mm(TABLE_TENT_FACE_MM.h);
   const doc = faceDoc(w, h, f.paper);
   const ops = doc.ops;
-  const seatedLine = `${formatCount(u.guests.length)} seated${input.dateLabel ? ` · ${input.dateLabel}` : ''}`;
+  const seatedLine = signFootLine(input, u);
   if (f.premium) doubleBorder(ops, f, w, h, mm(7));
   if (f.themed && f.premium) {
     // The theme's picture on the left, faded into its deep colour; the words in the right-hand panel (drawing "VIP 1 · premium").
@@ -558,7 +570,7 @@ function flatSignPage(input: SeatingPackInput, u: SeatingPackUnit): PrintDoc {
   y += q + 26;
   drawText(ops, input.signLine, cx, y, { font: 'poppins', size: 11, color: REPORT_MUTED, align: 'center' });
   y += 18;
-  drawText(ops, `${formatCount(u.guests.length)} seated${input.dateLabel ? ` · ${input.dateLabel}` : ''}`, cx, y, { font: 'poppins', size: 9, color: REPORT_MUTED, align: 'center' });
+  drawText(ops, signFootLine(input, u), cx, y, { font: 'poppins', size: 9, color: REPORT_MUTED, align: 'center' });
   return brandPage(doc, input); // 🏷 every page carries Setnayan once — on a card page, in the margin below the cut lines
 }
 
@@ -632,7 +644,8 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
     piece: 'seating-pack',
     title: input.coupleName,
     subtitle: [input.dateLabel, 'Seating pack'].filter(Boolean).join(' · '),
-    summary: `${input.units.length} ${input.units.length === 1 ? 'table' : 'tables'} · ${seated} seated ${seated === 1 ? 'guest' : 'guests'}`,
+    // 🙈 Not given the guest list: the count of seated guests is not known to this printer — the line says why instead.
+    summary: `${input.units.length} ${input.units.length === 1 ? 'table' : 'tables'} · ${input.namesWithheld ? GUEST_NAMES_NOT_GIVEN : `${seated} seated ${seated === 1 ? 'guest' : 'guests'}`}`,
     sections: [
       {
         columns: [
@@ -640,16 +653,21 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
           { label: 'Guests', width: 0.7, wrap: true },
         ],
         rows: input.units.map((u) => ({
-          cells: [u.label, u.guests.map((g) => g.name).join(', ') || '— no one seated —'],
+          cells: [u.label, input.namesWithheld ? NAMES_NOT_SHOWN_CELL : u.guests.map((g) => g.name).join(', ') || '— no one seated —'],
           sub: [u.premium ? 'VIP · premium' : null, u.joined > 1 ? `${u.joined} tables joined` : null].filter(Boolean).join(' · ') || null,
         })),
         empty: 'No tables yet.',
       },
     ],
     footnote: [
-      tent
-        ? 'One table tent per page follows: fold along the dotted line. Then the place tents, six to a page: cut along the dashed lines, fold along the dotted line.'
-        : 'One table sign per page follows, then the place cards — eight to a page, cut along the dashed lines.',
+      // 🙈 No names given, no place cards follow — the footnote never promises pages the file does not hold.
+      input.namesWithheld
+        ? tent
+          ? 'One table tent per page follows: fold along the dotted line.'
+          : 'One table sign per page follows.'
+        : tent
+          ? 'One table tent per page follows: fold along the dotted line. Then the place tents, six to a page: cut along the dashed lines, fold along the dotted line.'
+          : 'One table sign per page follows, then the place cards — eight to a page, cut along the dashed lines.',
       paper,
     ]
       .filter(Boolean)
@@ -658,7 +676,8 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
 
   const pages: PrintDoc[] = input.cardsOnly ? [] : directory.map((d) => (input.brand && input.brand !== 'line' ? stripLine(d, input) : d));
   for (const u of input.cardsOnly ? [] : input.units) pages.push(tent ? tableTentPage(input, u) : flatSignPage(input, u));
-  const cards = seatingPackCards(input.units);
+  // 🙈 A card is a guest's name — none print for a printer who was not given the names, whatever the units carry.
+  const cards = input.namesWithheld ? [] : seatingPackCards(input.units);
   pages.push(...(tent ? placeTentPages(input, cards) : flatCardPages(input, cards)));
   return pages;
 }

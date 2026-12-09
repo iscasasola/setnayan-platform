@@ -77,6 +77,7 @@ import { saveManualVenuePin } from '../[vendorId]/workspace/actions';
 import { shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
 import { CityPick } from '../../launch/_components/details-city-pick';
 import { lockedPlaceWhy, placeLockedByReception } from '@/lib/your-place';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /* ── THE DOORS (the real ones; the lab stands in) ─────────────────────────────────────────────────────────────── */
 
@@ -273,7 +274,6 @@ function Ladder({ rungs }: { rungs: readonly LadderRung[] }) {
   );
 }
 
-const SECTION_HEAD = 'font-mono text-xs uppercase tracking-[0.06em] text-ink/70';
 
 /* ── DATE ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -501,7 +501,7 @@ function FewDates({
   const label = saving ? 'Saving…' : w.mode === 'specific' ? (w.candidates.length ? `Save ${w.candidates.length} ${noun}` : `Save ${noun}`) : 'Save range';
   return (
     <section className="flex flex-col gap-2" data-date-few="">
-      <p className={SECTION_HEAD}>Dates you’re considering</p>
+      <p className={SHEET_LABEL}>Dates you’re considering</p>
       <p className="text-[12.5px] text-ink/70">
         Your venue’s booked day becomes your date. Until then, these are options — Find checks suppliers against all of them.
       </p>
@@ -678,7 +678,7 @@ function HelpBody({
   const current = ranked.find((d) => d.dateKey === pick) ?? ranked[0] ?? null;
   return (
     <div className="flex flex-col gap-3" data-help-me-choose="">
-      <p className={SECTION_HEAD}>The days you’re considering — ranked by your suppliers</p>
+      <p className={SHEET_LABEL}>The days you’re considering — ranked by your suppliers</p>
       {help.pricedCount > 0 ? (
         <p className="text-[12.5px] text-ink/70" data-help-priced="">
           Only days all {formatCount(help.pricedCount)} of your priced suppliers can take are offered.
@@ -708,7 +708,7 @@ function HelpBody({
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className={`text-[17px] font-semibold tracking-tight ${on ? 'text-sn-accent' : 'text-ink'}`}>{d.label}</span>
-                        <span className="text-xs uppercase tracking-[0.06em] text-ink/70">{d.dow}</span>
+                        <span className="text-xs text-ink/70">{d.dow}</span>
                         {d.isBest ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-sn-accent/15 px-2 py-0.5 text-xs font-medium text-sn-accent">
                             <Star aria-hidden className="h-3 w-3" strokeWidth={2.25} />
@@ -730,7 +730,7 @@ function HelpBody({
           ) : null}
           {current ? (
             <div className="flex flex-col gap-1" data-find-date-picked={current.dateKey}>
-              <p className={SECTION_HEAD}>Who works together on {current.label}</p>
+              <p className={SHEET_LABEL}>Who works together on {current.label}</p>
               <ul className="divide-y divide-ink/[0.06]">
                 {current.categories.map((cat) => (
                   <CategoryLine key={cat.category} cat={cat} />
@@ -864,7 +864,7 @@ function PlaceBody({
       {locked ? (
         <section className="flex flex-col gap-1.5" data-place-locked="">
           <div className="flex items-center justify-between gap-3">
-            <span className={SECTION_HEAD}>Where</span>
+            <span className={SHEET_LABEL}>Where</span>
             <span className="min-w-0 text-right text-[15px] font-medium text-ink" data-place-locked-where="">
               {locked.where}
             </span>
@@ -1017,7 +1017,7 @@ function VenueSlotBody({
   const findTile = slot.slot === 'ceremony' ? 'ceremony' : 'reception';
   return (
     <section className="flex flex-col gap-2 border-t border-ink/10 pt-3" data-venue-slot={slot.slot}>
-      <p className={SECTION_HEAD}>{slot.label}</p>
+      <p className={SHEET_LABEL}>{slot.label}</p>
       {slot.booked ? (
         <PillSelector
           label={`${slot.label} — where its details come from`}

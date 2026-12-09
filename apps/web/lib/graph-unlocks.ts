@@ -36,6 +36,7 @@ import { SHOP_BADGE_KEYS, SHOP_BADGE_STEPS, TIER_KEYS, tierName, type ShopBadgeK
 import { BADGE_REWARDS, paidTiers } from './badge-rewards';
 import { PHP_PER_GIFT_POINT } from './gift-points';
 import { formatPhp } from './php';
+import { routes } from '@/lib/routes';
 
 /** The five shop badges — J0's `ShopBadgeKey` itself (lib/badge-tiers.ts), never a second list. */
 export type UnlockBadge = ShopBadgeKey;
@@ -199,10 +200,14 @@ export function giftsLine(g: GiftsToBookings): string {
   return `${a}; ${b}.`;
 }
 
-/** The two worked examples the drawing gives ("a Papic 1000 is 50 points, an Event Plus 300"), as their catalog codes. */
-export const GIFT_POINT_EXAMPLES: ReadonlyArray<{ code: string; name: string }> = [
-  { code: 'PAPIC_GUEST_1K', name: 'a Papic 1000' },
-  { code: 'EVENT_PLUS', name: 'an Event Plus' },
+/**
+ * The two worked examples the drawing gives ("a Papic Medium · 1,000 credits is 50 points, an Event Plus 300"), as
+ * their catalog codes. 🏷 The NAME is read from the catalogue with its size beside it (`readGiftPointExamples`, owner
+ * 9 Dec 2026: no number in a product name) — only the article is typed here.
+ */
+export const GIFT_POINT_EXAMPLES: ReadonlyArray<{ code: string; article: 'a' | 'an' }> = [
+  { code: 'PAPIC_GUEST_1K', article: 'a' },
+  { code: 'EVENT_PLUS', article: 'an' },
 ];
 
 /** What the recommendation reads besides the graph: the shop's gift points, and each example's points (from its price). */
@@ -235,7 +240,7 @@ export function giftsRec(g: GiftsToBookings | null, more: GiftsRecFacts = { gift
     impact: high ? 'high' : 'medium',
     impactLabel: high ? 'High impact' : 'Medium impact',
     ctaLabel: 'Give a gift',
-    ctaHref: '/vendor-dashboard/shop/promote',
+    ctaHref: routes.vendorDashboard.shop.promote(),
     weight: high ? 80 : 50,
   };
 }

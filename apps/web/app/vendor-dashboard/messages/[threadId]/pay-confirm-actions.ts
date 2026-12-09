@@ -136,9 +136,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<void> {
           userId: m.user_id,
           type: 'payment_confirmed',
           title: `${vendorName} confirmed your payment`,
-          body: `${vendorName} confirmed receiving your ₱${Number(
-            pay.amount_php ?? 0,
-          ).toLocaleString('en-PH')} payment.`,
+          body: `${vendorName} confirmed receiving your ${formatPhp(Number(pay.amount_php ?? 0))} payment.`,
           relatedUrl: `${routes.dashboard.vendors.workspace(pay.event_id, pay.vendor_id)}?tab=payments`,
         });
       }
@@ -151,6 +149,9 @@ export async function confirmVendorPayment(formData: FormData): Promise<void> {
   revalidatePath('/vendor-dashboard/messages');
   const card = payConfirmReturnTo(formData.get('return_to'));
   if (card) revalidatePath(card);
+  // ✅ The confirm (or the refusal) is what turns a logged payment Paid (owner 6 Dec 2026), so every host page that
+  //    reads the one money reader — Today's "to pay", the Suppliers tab, Budget, the booking — reads it again.
+  revalidatePath(routes.dashboard.detail(pay.event_id), 'layout');
 }
 
 /**
@@ -244,6 +245,9 @@ export async function refuseVendorPayment(formData: FormData): Promise<void> {
   revalidatePath('/vendor-dashboard/messages');
   const card = payConfirmReturnTo(formData.get('return_to'));
   if (card) revalidatePath(card);
+  // ✅ The confirm (or the refusal) is what turns a logged payment Paid (owner 6 Dec 2026), so every host page that
+  //    reads the one money reader — Today's "to pay", the Suppliers tab, Budget, the booking — reads it again.
+  revalidatePath(routes.dashboard.detail(pay.event_id), 'layout');
 }
 
 /**

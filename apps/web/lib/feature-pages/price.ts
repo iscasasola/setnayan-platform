@@ -1,6 +1,6 @@
 /**
  * feature-pages/price.ts — turning a feature's catalogue CODES into the price
- * a page shows. PURE: the rows are read by `app/features/_feature-price.ts`
+ * a page shows. PURE: the rows are read by `lib/v2-catalog.ts` (`readFeatureCatalogue`)
  * and handed in, so every rule here runs under `tsx --test`.
  *
  * 🔑 NEVER A TYPED NUMBER (CLAUDE.md price lock; DECISION_LOG 2026-10-01

@@ -70,6 +70,7 @@ import { personPageHref } from '@/lib/person-page-link';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
+import { SHEET_LABEL, SheetGroup } from '@/app/_components/sheet-groups';
 
 /**
  * people-roster-view.tsx — People, wearing the Guest List's clothes.
@@ -1083,8 +1084,9 @@ function PersonCard({
         askPending: p.ask?.state === 'waiting_them' || p.ask?.state === 'waiting_you',
         sharesAnEvent: p.sharesAnEvent,
       }) ? (
-        <div className="mt-5">
-          <p className={ps.eyebrow}>Together</p>
+        <div>
+          {/* 🪟 The card's groups are told by space, not letter-spaced capitals (owner 8 Dec 2026, simpler pop-ups). */}
+          <SheetGroup name="Together" />
           {p.fromEvent ? (
             <p className="mt-1.5 text-[15px] text-ink" data-card-from-event="">
               {connectionRequestSentence(p.name, p.fromEvent)}
@@ -1095,8 +1097,8 @@ function PersonCard({
       ) : null}
 
       {p.state === 'connected' ? (
-        <div className="mt-5">
-          <p className={ps.eyebrow}>What {first} is to you</p>
+        <div>
+          <SheetGroup name={`What ${first} is to you`} />
           <div className={ps.kv}>
             {/* The two notes the card used to print in full live behind this ⓘ (owner 2026-10-25). */}
             <InfoTip label="Label" className={ps.k} align="start">
@@ -1388,7 +1390,7 @@ function LabelCell({
           <div className="px-2.5 pb-1 pt-1.5" data-label-footnote="">
             <InfoTip
               label={`How is ${person.name.split(/\s+/)[0]} yours?`}
-              labelClassName="text-xs font-semibold uppercase tracking-[0.12em] text-[color:var(--sn-ink-500)]"
+              labelClassName={SHEET_LABEL}
               align="start"
             >
               Lolo, lola, pinsan, biyenan and the other in-laws come out of these on their own.

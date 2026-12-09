@@ -143,7 +143,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         body: 'Four are required: your DTI or SEC registration, your BIR Form 2303, this year’s Mayor’s or Business Permit, and the owner’s National ID, Driver’s License or Passport. Your social media links help but are optional. Send papers as a PDF, JPG or PNG.',
       },
       {
-        // app/vendor-dashboard/verify/page.tsx redirect(`/vendor-dashboard/profile…#docs`); lib/supplier-setup.ts 'Send your documents'
+        // lib/legacy-redirects.ts forwards /vendor-dashboard/verify to /vendor-dashboard/profile…#docs; lib/supplier-setup.ts 'Send your documents'
         slug: 'supplier-where-to-send-documents',
         title: 'Suppliers: where do I send my documents?',
         body: 'In Your details › Your documents, or from the Send your documents step on Today — both open the same place.',

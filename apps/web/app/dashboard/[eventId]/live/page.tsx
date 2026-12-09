@@ -91,7 +91,7 @@ export default async function LiveWallConsolePage({
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <div className="border-t border-ink/10 bg-surface py-8 text-center">
           <MonitorPlay aria-hidden className="mx-auto h-8 w-8 text-terracotta" strokeWidth={1.75} />
-          <h1 className="mt-3 text-lg font-semibold text-ink">Memory lane</h1>
+          <h1 data-page-name="" className="mt-3 text-lg font-semibold text-ink">Memory lane</h1>
           <InfoTip labelAs="p" label="Project your guests&rsquo; photos at the venue in real time" labelClassName="text-sm text-ink/70" className="mx-auto mt-2 max-w-md" align="start">
             a collage that
             fills itself as the night unfolds. Memory lane is a Papic add-on.

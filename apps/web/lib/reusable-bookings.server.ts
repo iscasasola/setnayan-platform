@@ -241,7 +241,7 @@ export async function quoteReuseRequest(
     type: 'order_quoted',
     title: 'Your re-booking has a new quote',
     body: 'The supplier re-priced your re-booking. Review and accept to book it.',
-    relatedUrl: `/dashboard/${targetEventId}/vendors`,
+    relatedUrl: routes.dashboard.vendors.index(targetEventId),
   });
   return { status: 'ok', requestId: args.requestId };
 }
@@ -281,7 +281,7 @@ export async function declineReuseRequest(
     type: 'inquiry_declined',
     title: 'A re-booking request was declined',
     body: 'The supplier can’t re-offer this booking right now.',
-    relatedUrl: `/dashboard/${targetEventId}/vendors`,
+    relatedUrl: routes.dashboard.vendors.index(targetEventId),
   });
   return { status: 'ok', requestId: args.requestId };
 }

@@ -5,7 +5,8 @@
  * summed every logged row through `paidToVendorCentavos`, so a refused payment still read as Paid on Budget, Home and
  * the supplier's client view. Now:
  *   · a refused row counts ₱0 toward Paid, on the vendor total AND on the line it was attributed to;
- *   · a row still WAITING for the supplier counts (the hosts handed it over; the supplier has not answered yet);
+ *   · a row still WAITING counts only for a supplier the host added (nobody to confirm). With a supplier on Setnayan it
+ *     waits for their confirm (owner 6 Dec 2026, `a-logged-payment-waits-for-the-confirm.test.ts`);
  *   · a refused row still means "the log has rows", so the legacy `deposit_paid_php` does not stand in for it;
  *   · Owed = Agreed − Paid, and money paid past Agreed is `overpaid`, never hidden (the invariant).
  */
@@ -55,13 +56,14 @@ test('the one reader: a refused row adds nothing; a waiting row counts', () => {
         { amount_php: 250, payment_refused_at: null },
       ],
       null,
+      false,
     ),
     250_00,
   );
 });
 
 test('a refused row still means the log has rows: the legacy deposit does not stand in', () => {
-  assert.equal(paidToVendorCentavos([{ amount_php: 5000, payment_refused_at: '2026-01-02' }], 5000), 0);
+  assert.equal(paidToVendorCentavos([{ amount_php: 5000, payment_refused_at: '2026-01-02' }], 5000, false), 0);
 });
 
 test('the resolver: a refused payment is not Paid, and Owed grows back by it', () => {

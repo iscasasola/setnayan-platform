@@ -11,6 +11,7 @@ import {
 import { emitNotification } from '@/lib/notification-emit';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
 import { requireAdminCan } from '@/lib/admin/can.server';
+import { routes } from '@/lib/routes';
 
 /**
  * /admin/event-deletions — a couple has asked us to remove a celebration that
@@ -195,7 +196,7 @@ export async function approveEventDeletion(formData: FormData) {
       type: 'event_deletion_answered',
       title: `${req.event_name} has been removed`,
       body: note.slice(0, 500),
-      relatedUrl: '/dashboard',
+      relatedUrl: routes.dashboard.index(),
     });
   } catch (err) {
     console.error('[event-deletions] could not tell the couple', err);
@@ -241,7 +242,7 @@ export async function rejectEventDeletion(formData: FormData) {
       type: 'event_deletion_answered',
       title: `About removing ${req.event_name}`,
       body: note.slice(0, 500),
-      relatedUrl: '/dashboard',
+      relatedUrl: routes.dashboard.index(),
     });
   } catch (err) {
     console.error('[event-deletions] could not tell the couple', err);

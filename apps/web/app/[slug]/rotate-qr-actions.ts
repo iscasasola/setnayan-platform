@@ -9,6 +9,7 @@ import { enforceRateLimit } from '@/lib/with-rate-limit';
 import { joinDoorIdent, readJoinDoorIp } from '@/lib/join-door-throttle';
 import { emitNotification } from '@/lib/notification-emit';
 import { envFlagEnabled } from '@/lib/env-flag';
+import { routes } from '@/lib/routes';
 
 /**
  * Guest QR self-rotation (build ④ · owner-signed 2026-07-23: rotation
@@ -134,7 +135,7 @@ export async function rotateMyGuestQr(slug: string): Promise<SelfRotateResult> {
               'Their old printed QR and previously shared links no longer work; their RSVP, ' +
               'seat, and photos are unchanged. If this seems wrong, you can replace their QR ' +
               'again from Invitations.',
-            relatedUrl: `/dashboard/${eventId}/invitation`,
+            relatedUrl: routes.dashboard.invitation.index(eventId),
           }),
         ),
       );

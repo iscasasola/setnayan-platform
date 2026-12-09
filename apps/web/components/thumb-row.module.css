@@ -66,6 +66,9 @@
 .dock[data-on='true'] { transform: none; }
 @media (prefers-reduced-motion: reduce) { .dock { transition: none; } }
 .deskLine { margin: 0 0 16px; }
+/* Inside a sheet or a risen screen (`InSheet`): the row stands at the foot of the sheet's own scroll, in the sheet's
+   layer — never on <body> under it. */
+.sheetLine { position: sticky; bottom: 0; z-index: var(--sn-z-raised); margin-top: 12px; padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px)); }
 /* A shipped component in a seat (ThumbNode): the field seat's glass draws the pill, so the component's own pill,
    fill and ring give way; the main-verb seat draws its ActionButton as the 44 terracotta round, word as its name. */
 .fieldNode { padding: 0; }

@@ -200,7 +200,9 @@ test('nothing the hub alone opened is lost: the venue map’s door now stands by
   const BODY = read('_components/site-body.tsx');
   const block = BODY.indexOf('<YourSeatBlock');
   // The address move (#7868): the door is built through `publicEventPath`, never a hand-typed `/${event.slug}`.
-  const door = BODY.indexOf('href={`${publicEventPath(event.slug)}/find-my-table`}');
+  // 6 Dec 2026: the map is find-seat now (find-my-table forwards there), which the page also links elsewhere — so the door
+  // is looked for AFTER the seat block.
+  const door = BODY.indexOf('href={`${publicEventPath(event.slug)}/find-seat`}', Math.max(0, BODY.indexOf('<YourSeatBlock')));
   assert.ok(block > 0, 'could not find the event page’s seat block — update this guard, do not delete it');
   assert.ok(door > block && door - block < 1500, 'the venue map lost its door beside the seat block');
 });

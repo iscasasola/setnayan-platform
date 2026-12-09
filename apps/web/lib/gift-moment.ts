@@ -276,7 +276,7 @@ export function badgeRewardMomentView(row: BadgeRewardMomentRow, names: RewardNa
     detail: `Your reward: ${rewardWordsSafe(row.rewardKind, row.units, names)}`,
     landedLine: row.rewardKind === 'fee_waiver' ? 'Used by itself on your next booking' : 'In your gifts',
     badge: step,
-    redeemHref: '/vendor-dashboard/shop/promote#gifts',
+    redeemHref: `${routes.vendorDashboard.shop.promote()}#gifts`,
     waitingLine: 'A gift from Setnayan is waiting',
     landedAt: row.landedAt,
     claimedAt: row.claimedAt,
@@ -297,3 +297,4 @@ export {
   queueCounter,
   type ClaimState,
 } from './gift-moment-queue';
+import { routes } from '@/lib/routes';

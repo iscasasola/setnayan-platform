@@ -126,7 +126,7 @@ async function appleSheet(next: string, accountType: OAuthIntentAccountType): Pr
   // The id-token grant is a captcha-gated sign-in once Supabase captcha is on;
   // the headless mint resolves undefined while it is off (no-op).
   const captchaToken = await mintTurnstileToken('native_apple').catch(() => undefined);
-  const { error } = await supabase.auth.signInWithIdToken({
+  const { data: signedIn, error } = await supabase.auth.signInWithIdToken({
     provider: 'apple',
     token,
     nonce: rawNonce,
@@ -154,7 +154,13 @@ async function appleSheet(next: string, accountType: OAuthIntentAccountType): Pr
   // this Sign in with Apple grant (App Store 5.1.1(v)). Never in a URL, never logged.
   const appleAuthorizationCode =
     typeof result.authorizationCode === 'string' ? result.authorizationCode : undefined;
-  const marker = await issueNativeLandingMarker({ appleAuthorizationCode })
+  // 🍎 AND THE SESSION ITSELF (fix, 9 Dec): in the app the cookies this page writes did not reliably reach the
+  // server, so the server writes them as real cookies on the action's response (lib/native-session-cookies.ts).
+  // Only the two tokens, in the POST body — never in a URL, never logged.
+  const session = signedIn?.session
+    ? { access_token: signedIn.session.access_token, refresh_token: signedIn.session.refresh_token }
+    : undefined;
+  const marker = await issueNativeLandingMarker({ appleAuthorizationCode, session })
     .then((r) => r.marker)
     .catch(() => null);
   window.location.assign(nativeSessionLandingPath(next, accountType, marker));

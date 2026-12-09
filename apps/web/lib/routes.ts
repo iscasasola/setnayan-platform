@@ -1,6 +1,7 @@
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { shopPath } from '@/lib/shop-address';
 import { papicCardHref } from '@/lib/papic-home-href';
+import type { SpecializedToolKey } from '@/lib/specialized-tools';
 
 /**
  * routes.ts — THE single source of truth for every URL in the Setnayan web app.
@@ -70,11 +71,13 @@ export const routes = {
       export: () => `/admin/growth/export`,
     },
     help: () => `/admin/help`,
+    integrations: () => `/admin/integrations`,
+    corrections: () => `/admin/corrections`,
+    chatFlags: () => `/admin/chat-flags`,
     insights: () => `/admin/insights`,
     intelligence: () => `/admin/app-performance?tab=intelligence`,
     money: () => `/admin/money`,
     moodboardLibrary: () => `/admin/moodboard-library`,
-    more: () => `/admin/more`,
     notifications: () => `/admin/email-delivery`,
     offline: () => `/admin/app-performance?tab=offline`,
     onboarding: () => `/admin/ugat?tab=onboarding`,
@@ -224,7 +227,6 @@ export const routes = {
     },
     upload: () => `/api/upload`,
     v1: {
-      index: () => `/api/v1`,
       admin: {
         siteWidgets: {
           detail: (widgetId: string) => `/api/v1/admin/site-widgets/${widgetId}`,
@@ -350,7 +352,6 @@ export const routes = {
     budget: (eventId: string) => `/dashboard/${eventId}/budget`,
     /** The Hub (the Maker) — the hosts' "Hub" tab. */
     launch: (eventId: string) => `/dashboard/${eventId}/launch`,
-    checklist: (eventId: string) => `/dashboard/${eventId}/checklist`,
     contracts: {
       index: (eventId: string) => `/dashboard/${eventId}/contracts`,
       detail: (eventId: string, contractId: string) => `/dashboard/${eventId}/contracts/${contractId}`,
@@ -385,17 +386,17 @@ export const routes = {
     /** The event's Memories — its photos and videos (the album is Memories; the Papic page is gone). */
     memories: (eventId: string) => `/dashboard/${eventId}/memories`,
     monogram: (eventId: string) => `/dashboard/${eventId}/monogram`,
-    more: (eventId: string) => `/dashboard/${eventId}/more`,
     /**
      * The Story maker. `step` opens one of its steps by the hash it already reads (`STORY_STEPS` in
      * `story/_components/story-rail.tsx`): `'publish'` is the publish step, where the clear desk and the consent tick live.
      */
     story: (eventId: string, step?: 'publish') => `/dashboard/${eventId}/story${step ? `#${step}` : ''}`,
     notifications: () => `/dashboard/notifications`,
+    /** The account's creator page (`app/dashboard/(account)/creator`): offers from suppliers land here. */
+    creator: () => `/dashboard/creator`,
     orders: {
       index: (eventId: string) => `/dashboard/${eventId}/orders`,
       detail: (eventId: string, orderId: string) => `/dashboard/${eventId}/orders/${orderId}`,
-      new: (eventId: string) => `/dashboard/${eventId}/orders/new`,
     },
     paperwork: (eventId: string) => `/dashboard/${eventId}/paperwork`,
     /** Where the host answers a coordinator's ask for access (2026-07-27). */
@@ -421,6 +422,8 @@ export const routes = {
         `/dashboard/${eventId}/vendors?tab=shortlist&open=${encodeURIComponent(tile)}`,
       /** My list with one category's Compare open (S8) — the service card's "Compare with N others" door (S6). */
       compareInList: (eventId: string, tile: string) => `/dashboard/${eventId}/vendors?tab=budget&compare=${encodeURIComponent(tile)}`,
+      /** My list — the suppliers this event is booking, each one's chat and page a press away (`?tab=budget`). */
+      myList: (eventId: string) => `/dashboard/${eventId}/vendors?tab=budget`,
       categories: (eventId: string) => `/dashboard/${eventId}/vendors/categories`,
       packages: {
         detail: (eventId: string, bookingId: string) => `/dashboard/${eventId}/vendors/packages/${bookingId}`,
@@ -429,14 +432,11 @@ export const routes = {
       workspace: (eventId: string, vendorId: string) => `/dashboard/${eventId}/vendors/${vendorId}/workspace`,
     },
     website: {
-      index: (eventId: string) => `/dashboard/${eventId}/website`,
       heroPhoto: (eventId: string) => `/dashboard/${eventId}/website/hero-photo`,
       ourPhotos: (eventId: string) => `/dashboard/${eventId}/website/our-photos`,
       photoMoments: (eventId: string) => `/dashboard/${eventId}/website/photo-moments`,
       privacy: (eventId: string) => `/dashboard/${eventId}/website/privacy`,
       siteChrome: (eventId: string) => `/dashboard/${eventId}/website/site-chrome`,
-      specialMessage: (eventId: string) => `/dashboard/${eventId}/website/special-message`,
-      whatToBring: (eventId: string) => `/dashboard/${eventId}/website/what-to-bring`,
       widgets: (eventId: string) => `/dashboard/${eventId}/website/widgets`,
     },
   },
@@ -451,7 +451,10 @@ export const routes = {
   /** The public Live Watch page — where "Try the control room with two phones" opens a fresh demo (A1-032). */
   liveWatch: () => `/panood`,
   guest: {
-    findMyTable: (slug: string) => `/${slug}/find-my-table`,
+    /** 🪪 The guest's avatar maker (`guestAvatarsEnabled`). */
+    avatar: (slug: string) => `/${slug}/avatar`,
+    /** 👥 "Everyone who will be there" — guests and hosts only (`app/[slug]/everyone`). */
+    everyone: (slug: string) => `/${slug}/everyone`,
     findSeat: (slug: string) => `/${slug}/find-seat`,
     home: (slug: string) => `/${slug}`,
     livePulse: (slug: string) => `/${slug}/live-pulse`,
@@ -486,6 +489,19 @@ export const routes = {
     success: (eventId: string) => `/join/${eventId}/success`,
   },
   login: () => `/login`,
+  /**
+   * 🔐 The sign-in code step (two-step sign-in, plan #8879 § 3.5): after a password sign-in on an account that has an
+   * authenticator, the six digits are asked here. `next` keeps where the sign-in was going; `setup` says the account
+   * has no authenticator yet and a page asked for a strong session (`requireStrongSession`).
+   */
+  /** The sign-in code step. `setup`: the account has no authenticator yet. `check`: the two-step gate could not check
+   *  this sign-in (lib/auth/two-step-gate.ts), so the step opens on "Couldn't check" + Try again, never forwarding. */
+  loginCode: (next = '/', setup = false, check = false) => {
+    const q = [setup ? 'setup=1' : '', check ? 'check=1' : '', next !== '/' ? `next=${encodeURIComponent(next)}` : '']
+      .filter(Boolean)
+      .join('&');
+    return q ? `/login/code?${q}` : `/login/code`;
+  },
   onboarding: {
     wedding: () => `/onboarding/wedding`,
   },
@@ -559,6 +575,8 @@ export const routes = {
       /** 💬 One booking's chat, opened on its Chat page (what the stub-free email "open the chat" link lands on). */
       chat: (eventId: string) => `/vendor-dashboard/clients/${eventId}?tab=chat`,
       cocktail: (eventId: string) => `/vendor-dashboard/clients/${eventId}/cocktail`,
+      editorialMedia: (eventId: string) => `/vendor-dashboard/clients/${eventId}/editorial-media`,
+      moodBoard: (eventId: string) => `/vendor-dashboard/clients/${eventId}/mood-board`,
       detail: (eventId: string) => `/vendor-dashboard/clients/${eventId}`,
       productionSheet: (eventId: string) => `/vendor-dashboard/clients/${eventId}/production-sheet`,
       seatPlan: (eventId: string) => `/vendor-dashboard/clients/${eventId}/seat-plan`,
@@ -583,6 +601,9 @@ export const routes = {
     },
     // 🔎 Deep Search: the shop's included searches and their results (owner 2026-11-22, "Deep Search 1 a month").
     deepSearch: () => `/vendor-dashboard/deep-search`,
+    collections: () => `/vendor-dashboard/collections`,
+    creators: () => `/vendor-dashboard/creators`,
+    partnerships: () => `/vendor-dashboard/partnerships`,
     messages: {
       index: () => `/vendor-dashboard/messages`,
       // Every way into a conversation lands on the picked client's Chat (lib/upcoming-schedule-door.ts).
@@ -608,8 +629,9 @@ export const routes = {
       index: () => `/vendor-dashboard/shop`,
       // 🏅 Every badge, its seven steps and what is left (owner 23 Nov 2026).
       badges: () => `/vendor-dashboard/shop/badges`,
-      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates. */
-      maker: (maker: 'forms' | 'offers' | 'templates') => `/vendor-dashboard/shop?maker=${maker}`,
+      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates ·
+       *  any widget whose own panel opens over Shop (`WIDGETS_OPEN_OVER_SHOP`: Toolkit › <widget> › Open). */
+      maker: (maker: 'forms' | 'offers' | 'templates' | SpecializedToolKey) => `/vendor-dashboard/shop?maker=${maker}`,
       // 📊 Analytics + Track record, the Shop's Business tile (five tabs, owner 1 Dec 2026).
       business: () => `/vendor-dashboard/shop/business`,
       // 📣 My QRs · prints · gifts, the Shop's Promote tile.
@@ -629,7 +651,6 @@ export const routes = {
     verify: () => `/vendor-dashboard/profile#docs`,
     website: () => `/vendor-dashboard/website`,
   },
-  waitlist: () => `/waitlist`,
   wall: {
     detail: (eventId: string) => `/wall/${eventId}`,
   },

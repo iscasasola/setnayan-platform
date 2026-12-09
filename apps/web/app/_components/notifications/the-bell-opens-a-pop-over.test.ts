@@ -94,7 +94,8 @@ test('5 · no per-row "Open" or "Mark read" button, no type pill — mark-read a
   assert.equal(marks.length, 2, `"Mark read" is drawn ${marks.length} times — only the swipe and the ⋯ menu may say it`);
   assert.match(ITEM, /data-notice-swipe-mark[\s\S]*?Mark read/, 'the phone swipe no longer reveals Mark read');
   assert.match(ITEM, /role="menu"[\s\S]*?role="menuitem"[\s\S]*?Mark read/, 'the desktop ⋯ menu lost its one item');
-  assert.match(ITEM, /lg:group-hover:inline-flex/, 'the ⋯ is no longer a desktop hover control');
+  // Hover reveals it only where the pointer can hover, so an iPad's first tap is not spent showing it (no-tap-is-spent-on-a-hover).
+  assert.match(ITEM, /lg:\[@media\(hover:hover\)\]:group-hover:inline-flex/, 'the ⋯ is no longer a desktop hover control');
 });
 
 test('6 · a refused read is not drawn as "all caught up"', () => {

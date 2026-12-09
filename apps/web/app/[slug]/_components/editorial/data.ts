@@ -210,6 +210,8 @@ export type ImpactMetrics = {
   attending: number;
   replied: number; // attending + declined + maybe (non-pending)
   rsvpPct: number | null; // replied / guests when guests > 0
+  /** The guest counts were refused: guests/attending/replied are not zeros, they are unknown. */
+  guestsUnread?: boolean;
   photos: number | null; // null = omit the photo stat
   clips: number | null; // Papic 10-second clips (living moments); null = omit
   chapters: number | null; // "As the Day Unfolded" chapter count; null = omit
@@ -1193,27 +1195,26 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
   const editionNo = asPositiveInt(editorial?.edition_no);
   const editionVolume = asPositiveInt(editorial?.edition_volume);
 
-  // 3. Guest counts (best-effort).
+  // 3. Guest counts — all three or none. A refused count is NOT a zero: one
+  // failed read would print "0 said yes" or "0% replied" on a keepsake, so any
+  // refusal leaves all three unknown and `guestsUnread` keeps the figures off.
   let guests = 0;
   let attending = 0;
   let replied = 0;
+  let guestsUnread = false;
   try {
-    const { count: total } = await ahead.guestsTotal;
-    guests = total ?? 0;
-  } catch {
-    guests = 0;
-  }
-  try {
-    const { count: att } = await ahead.guestsAttending;
-    attending = att ?? 0;
-  } catch {
-    attending = 0;
-  }
-  try {
-    const { count: rep } = await ahead.guestsReplied;
-    replied = rep ?? 0;
-  } catch {
-    replied = 0;
+    const [t, a, r] = await Promise.all([ahead.guestsTotal, ahead.guestsAttending, ahead.guestsReplied]);
+    if (t.error || a.error || r.error || t.count == null || a.count == null || r.count == null) {
+      guestsUnread = true;
+      console.error('[supabase-error] editorial/data.ts · from:guests.count', t.error ?? a.error ?? r.error);
+    } else {
+      guests = t.count;
+      attending = a.count;
+      replied = r.count;
+    }
+  } catch (err) {
+    guestsUnread = true;
+    console.error('[supabase-error] editorial/data.ts · from:guests.count', err);
   }
 
   // 4. Vendors + first-pick rate (best-effort). The first-pick + services
@@ -1992,6 +1993,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     guests: numOr(frozen.guests, guests),
     attending,
     replied,
+    guestsUnread: guestsUnread && typeof frozen.guests !== 'number',
     rsvpPct: typeof frozen.rsvp_pct === 'number' ? (frozen.rsvp_pct as number) : rsvpPct,
     /* 📷 ONE COUNT OF THE DAY'S PHOTOS (F-W2-49, the walk after #7628: the gallery said nothing was shot on the day
        while the cover, By the numbers, Memory lane and the Powered-by line all counted seven photos from four days

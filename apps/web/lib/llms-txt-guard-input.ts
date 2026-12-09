@@ -108,10 +108,10 @@ export const RETAIL: RetailRow[] = [
   // it changes here in the SAME PR (`llms-fixture-matches-the-catalog.db.test.ts`).
   // The fourteen retired rungs are off sale and absent from llms.txt, so they are
   // absent here too.
-  // 💰 Final price sheet 2026-11-04: ₱99 · ₱499 · ₱999, named "Papic 150" · "Papic 1000" · "Papic 3000".
-  { service_code: 'PAPIC_GUEST_150', title: 'Papic 150', retail_price_php: 99, is_active: true },
-  { service_code: 'PAPIC_GUEST_1K', title: 'Papic 1000', retail_price_php: 499, is_active: true },
-  { service_code: 'PAPIC_GUEST', title: 'Papic 3000', retail_price_php: 999, is_active: true },
+  // 💰 Final price sheet 2026-11-04: ₱99 · ₱499 · ₱999, named "Papic Small" · "Papic Medium" · "Papic Large" (renamed 9 Dec 2026: no number in a product name).
+  { service_code: 'PAPIC_GUEST_150', title: 'Papic Small', retail_price_php: 99, is_active: true },
+  { service_code: 'PAPIC_GUEST_1K', title: 'Papic Medium', retail_price_php: 499, is_active: true },
+  { service_code: 'PAPIC_GUEST', title: 'Papic Large', retail_price_php: 999, is_active: true },
   // ₱2,500, ONE-TIME (once per event) since 2026-09-02 (LS6, migration
   // 20271194920190) — supersedes the ₱1,500/day row from earlier the same day
   // (migration 20271192082215). This row is the SECOND hand-typed copy of the

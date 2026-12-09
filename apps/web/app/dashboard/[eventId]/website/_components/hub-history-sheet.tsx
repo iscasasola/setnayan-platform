@@ -8,6 +8,7 @@ import { riseFromRect, type RiseRect } from '@/lib/rise-motion';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { formatCount } from '@/lib/format-number';
 import type { HubDraftHistoryRow } from '@/lib/hub-draft';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * ↺ THE HISTORY LIST — the Maker bar's ↺ (Build 6 Lane F, ruling 5; owner 2026-11-09 "↺ BECOMES A HISTORY LIST",
@@ -156,7 +157,7 @@ export default function HubHistorySheet({ rows, applyCount, pending, from, onTap
 
       <div className="rounded-t-3xl bg-ink/[.04] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2">
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/20" />
-        <p className="mb-2 text-center text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">This draft · newest first</p>
+        <p className={`mb-2 text-center ${SHEET_LABEL}`}>This draft · newest first</p>
         <ActionButton
           tone="neutral"
           icon={Redo2}

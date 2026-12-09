@@ -23,8 +23,17 @@ import { APNS_HOST, apnsConfigFrom, apnsJwt, apnsRequest, apnsTokenIsGone, type 
 
 let cachedJwt: { token: string; atSec: number; keyId: string } | null = null;
 
+// The env is read once per instance: the key is checked with `createPrivateKey` once,
+// and an unreadable APNS_KEY_P8 logs ONE line (never the key) instead of throwing on every send.
+let cachedConfig: { fingerprint: string; cfg: ApnsConfig | null } | null = null;
+
 function config(): ApnsConfig | null {
-  return apnsConfigFrom(process.env);
+  const e = process.env;
+  const fingerprint = [e.APNS_KEY_P8, e.APNS_KEY_ID, e.APNS_TEAM_ID, e.APNS_BUNDLE_ID, e.APNS_ENV].join('\u0000');
+  if (cachedConfig?.fingerprint === fingerprint) return cachedConfig.cfg;
+  const cfg = apnsConfigFrom(e, (line) => console.error(line));
+  cachedConfig = { fingerprint, cfg };
+  return cfg;
 }
 
 export function isApnsConfigured(): boolean {

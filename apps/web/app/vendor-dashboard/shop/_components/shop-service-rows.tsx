@@ -24,6 +24,8 @@ import { ServiceScannerPick } from './service-scanner-pick';
  * a control is never nested in a row's tap), one dropdown — Off · Once — saved to `supplier_scan_settings`. Every event
  * booked for the service gets it on the Event Hub's Scanner view. `scan === null` (the settings could not be read)
  * draws no dropdown at all: a control showing "Off" for a service that is on would be a lie a tap could act on.
+ * ✍ With the scanner on, the same row carries the supplier's one line on the guest's stub (owner 2026-12-08), read
+ * with the setting (`stubLine`).
  * 🔒 lib/shop-services-summary.test.ts · shop/the-shop-sections-are-v13.test.ts · lib/supplier-scan.test.ts
  */
 export function ShopServiceRows({
@@ -97,6 +99,7 @@ export function ShopServiceRows({
                     coverageId={r.coverageId}
                     serviceLabel={r.label}
                     initial={scannerChoiceOf(scan.get(r.coverageId))}
+                    initialLine={scan.get(r.coverageId)?.stubLine ?? null}
                   />
                 ) : null}
               </li>

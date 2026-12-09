@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { Check, Circle, CircleAlert, CloudUpload, RotateCcw, Send, WifiOff } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { EVENT_PUT_AWAY_CAPTURE_COPY } from '@/lib/event-accepts-captures-rule';
-import { chipLabel, stuckWords, type ChipState } from '@/lib/papic-upload/schedule';
+import { chipLabel, ORIGINAL_EXPIRED, stuckWords, type ChipState } from '@/lib/papic-upload/schedule';
 import { papicUploader } from '@/lib/papic-upload/browser';
 import type { UploaderSnapshot } from '@/lib/papic-upload/replayer';
 
@@ -44,7 +44,9 @@ function refusedDetail(reason: string): string {
     case 'event_put_away':
       return EVENT_PUT_AWAY_CAPTURE_COPY;
     case 'expired':
-      return 'Couldn’t save these — they waited more than a week without signal and were removed from this phone.';
+      return 'Couldn’t save these — they couldn’t be sent for more than a week and were removed from this phone.';
+    case ORIGINAL_EXPIRED:
+      return 'These photos are saved at the event. Only their full-quality originals weren’t sent within a week, so this phone cleared them.';
     case 'lost_on_phone':
       return 'Couldn’t save these — this phone cleared its storage before they could send.';
     default:

@@ -20,6 +20,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { screenEditorialVendorMedia } from '@/lib/nsfw-screen';
 import { editorialVendorMediaPolicy, parseClientRef } from '@/lib/r2-client-ref';
 import {
@@ -49,6 +50,9 @@ export async function submitVendorEditorialMedia(
   if (!user) return { ok: false, error: 'Please sign in.' };
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
+  // The booking fee unlocks the event (owner, 2026-09-20 · items 5 + 6: the portfolio and the story).
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
 
   // ── SEC-1 lane #3: pin both refs to THIS vendor, on THIS event ─────────────
   //
@@ -149,6 +153,9 @@ export async function deleteVendorEditorialMedia(
   if (!user) return { ok: false, error: 'Please sign in.' };
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
+  // The booking fee unlocks the event (owner, 2026-09-20 · items 5 + 6: the portfolio and the story).
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
 
   const admin = createAdminClient();
   // Scope the delete to THIS vendor's own row on THIS event — never another's.

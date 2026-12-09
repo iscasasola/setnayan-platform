@@ -14,6 +14,7 @@
  * Sabotage (2026-10-23, recorded in the PR body): re-mounting a tier picker on the page, giving a refused
  * action back its `orders` insert, and drawing `standings.cameras` on the stage each turned this red.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -138,8 +139,8 @@ test('🚨 the Papic page draws no seat count, no "in your pocket" card, and no 
   const crew = stripComments(read(join(PAPIC, 'crew/page.tsx')));
   assert.doesNotMatch(crew, /fetchPapicSeats|reissuePapicSeat|provisionPapicSeats|Free camera/, 'the per-seat cards are back on /crew');
   assert.match(crew, /One code for everyone/, '/crew no longer shows the one shared code');
-  const print = stripComments(read(join(PAPIC, 'crew/print/page.tsx')));
-  assert.match(print, /redirect\(`\/dashboard\/\$\{eventId\}\/studio\/papic\/crew\/poster`\)/, 'the per-seat print pack is back');
+  // 6 Dec 2026 (B4): the old print address is a row of the one middleware list, to the poster.
+  assert.equal(legacyRedirectTarget('/dashboard/E1/studio/papic/crew/print'), '/dashboard/E1/studio/papic/crew/poster', 'the per-seat print pack is back');
 });
 
 // (The library strip's render test went with `papic-stage.tsx`, deleted 2026-10-24 — unmounted once the library moved

@@ -1,7 +1,7 @@
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import { PLAN_UNREAD } from '@/lib/plan-unread';
-import { TryAgain } from '@/app/vendor-dashboard/_components/set-two/try-again';
+import { TryAgain } from '@/app/_components/states/try-again';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';

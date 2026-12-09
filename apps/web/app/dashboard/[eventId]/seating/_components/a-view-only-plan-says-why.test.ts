@@ -53,5 +53,5 @@ test('3 · a touch after a failed open asks for the lock again', () => {
 });
 
 test('4 · opening a table sheet in People is a touch', () => {
-  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*return openTablePeople\(tap\.id\);\s*\}/);
+  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*setSelMarker\(null\);\s*setHighlightId\(tap\.id\);\s*requestAnimationFrame\(\(\) => zoomToTable\(tap\.id\)\);\s*return;\s*\}/);
 });

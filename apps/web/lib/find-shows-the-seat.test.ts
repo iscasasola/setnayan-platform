@@ -53,11 +53,12 @@ test('2 · a pill "Name · Table · Seat N" — its tap opens their table', () =
 test('3 · "1 of N", and Enter steps to the next one found', () => {
   assert.match(goTo, /const at = found && found\.words === words \? \(found\.at \+ 1\) % list\.length : 0;/, 'Enter does not step to the next match');
   assert.match(ED, /const findCount = lens && seatQ && !in3d \? \(foundList\.length \? `\$\{formatCount\(foundAt \+ 1\)\} of \$\{formatCount\(foundList\.length\)\}` : 'No match'\) : null;/);
-  assert.match(ED, /if \(v\) goToFound\(v\);/, 'Enter no longer finds');
+  // 🔎 Find follows the step (drawing #8920, decision 6): People keeps the guests' Find; Room and Tables find pieces.
+  assert.match(ED, /if \(v\) \{\s*if \(findsPieces\) goToPiece\(v\);\s*else goToFound\(v\);\s*\}/, 'Enter no longer finds');
 });
 
 test('4 · the count is the ONE thumb row’s', () => {
-  assert.match(ED, /placeholder: 'Search guests',\s*count: findCount,/);
+  assert.match(ED, /placeholder: findsPieces \? findPlaceholderOf\(seatStep\) : 'Search guests',\s*count: findsPieces \? pieceCount : findCount,/);
   assert.match(ROW, /count\?: string \| null;/);
   assert.match(ROW, /\{field\.count \? \(\s*<span className=\{`\$\{styles\.count\}[^`]*text-sn-sm[^`]*`\} data-thumb-count="" aria-live="polite">/, 'the count is not drawn in the field');
   assert.doesNotMatch(readFileSync(join(WEB, 'components/thumb-row.module.css'), 'utf8'), /:not\(:focus-within\) > \.count/, 'the count goes away when the field lets go');

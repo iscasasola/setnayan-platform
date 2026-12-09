@@ -26,6 +26,7 @@
  * `{makerView ? (` body switched off → 6 red · the 2D face's `tapFace` removed → 7 red · the list's `onOpenGuest={tapFace}` removed → 7 red · Not walking counted over an unread
  * tray → 7 red · Preview enabled before it ships → 8 red · an unread tile drawn as 0 → 8 red.
  */
+import { legacyRedirectTarget } from './legacy-redirects';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -133,9 +134,8 @@ test('2 · the old Maker address lands on the Guests view — before anything is
 
 test('3 · the old pages forward to their Guests view — by the address alone', async () => {
   assert.deepEqual(SEAT_PAGES_MOVED_TO_SEATS, { seating: null, plan3d: '3d', 'studio/indoor-blueprint': 'map' });
-  // /plan3d — run it.
-  const { default: Plan3d } = await import('../app/dashboard/[eventId]/plan3d/page');
-  assert.equal(await landsOn(() => Plan3d({ params: Promise.resolve({ eventId: EID }) })), guestsViewHref(EID, 'seats', { seat: '3d' }));
+  // /plan3d — a row of the middleware list since 6 Dec 2026 (B4): ask the list.
+  assert.equal(legacyRedirectTarget(`/dashboard/${EID}/plan3d`), guestsViewHref(EID, 'seats', { seat: '3d' }));
   // /seating — run it, with and without its List view: it leaves before it asks who is signed in.
   const { default: Seating } = await import('../app/dashboard/[eventId]/seating/page');
   assert.equal(await landsOn(() => Seating({ params: Promise.resolve({ eventId: EID }), searchParams: Promise.resolve({}) })), `${GUESTS}?gview=seats`);
@@ -298,7 +298,11 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   // ⇅ R4 slice 1: the thumb row is THE shared ThumbRow (guests-seats), drawn into the Guests screen's seat — ⇕ on the
   // list · Search guests · ⇅ (Show + the people) · ＋ Add ▾ with the plan's own placeables. Rules live in the head's ⋯.
   assert.match(ed, /<lens\.ThumbRow\s+name="guests-seats"/, 'Seats does not draw the shared thumb row');
-  assert.match(ed, /createPortal\(\s*<>[\s\S]{0,200}?<lens\.ThumbRow\s+name="guests-seats"[\s\S]*?lens\.slot,/, 'the Seats row is not drawn into the Guests seat');
+  // 🔝 Drawing #8920 (owner's ruling 1): the ONE row is built once (`seatThumbRow`) and stands in the Guests seat — or,
+  // on 2D with the steps, in the top block under the steps (`topTools`). Never a second row.
+  assert.match(ed, /const seatThumbRow = lens \? \(\s*<lens\.ThumbRow\s+name="guests-seats"/, 'the Seats row is not built once');
+  assert.match(ed, /createPortal\(\s*<>[\s\S]{0,300}?\{toolsOnTop \? null : seatThumbRow\}\s*<\/>,\s*lens\.slot,/, 'the Seats row is not drawn into the Guests seat');
+  assert.match(ed, /const seatThumbTop = toolsOnTop && topTools \? createPortal\(seatThumbRow, topTools\) : null;/, 'the Seats row is not drawn into the top block on 2D');
   for (const k of ['table', 'entrance', 'service', 'dance', 'cocktail', 'sign', 'booth']) assert.match(ed, new RegExp(`if \\(k === '${k}'\\) return add`), `＋ Add lost ${k}`);
   assert.match(ed, /\{inGuests \? \(\s*<>\s*\{phoneRules\}/, 'Who sits together left the head’s ⋯ without a home');
   assert.match(ed, /key: 'people', label: unseatedComing > 0 \? `People · \$\{formatCount\(unseatedComing\)\} to seat`/, 'the phone lost its people door');

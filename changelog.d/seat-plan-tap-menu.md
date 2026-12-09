@@ -16,9 +16,17 @@ The owner, 8 Dec 2026, with a screenshot of a real plan: *"make it easier to con
 - **A custom booth prints its own name** on the plan and the A3 print (decision 3): `boothPresenceLabel`. A custom booth's name is set in its More.
 - **Find follows the step** (decision 6): room parts first in Room, tables first in Tables, guests in People. Enter steps through them ("1 of 3").
 - **Mini map** (decision 5): bottom left, only while part of the room is off screen. Tap or drag in it to go there.
+- **Phone taps** (found on the iOS simulator):
+  - A tap on the bare floor within 22 px of a piece picks it (`nearestPick`, `NEAR_MISS_PX` in `lib/seat-plan-engine/pick-under.ts`). A table is drawn about 12 px wide at a phone's fit zoom; it was nearly impossible to hit.
+  - A tap with nothing in reach lets go of the pick (drawing § 3, "Tapping empty floor lets go"), unless a guest, a link or a swap waits for its table.
+  - The first tap picks the step's own piece first: in Room a supplier spot over a table picks the spot; in Tables the table.
+  - A tap on a piece of another step opens its menu with one action, "Edit in Room" or "Edit in Tables", which goes there and keeps the pick.
+  - A supplier spot's chip is its press (`data-pick`), not only its body.
+- **The names card is retired** (`data-plan-table-names`, the 💬 names bubble over a picked table). The drawing lists it among what the menu replaces; it stood over the menu on a phone. People lists who sits at a table.
+- The menu stands clear of the table's turn dot and line.
 - `VenuePartsDock` takes `show`, so a menu draws one slice of a part's controls.
 - Guards: `the-tap-menu-stands-on-the-plan.test.ts`, `lib/seat-plan-tap-menu.test.ts`; the guards that held the old bars now hold the menu.
 
-Not built here (said plainly): a chair tap in People (Move, Unseat, Pick a guest) and the one-save seat swap; computer keys (arrows, R, Delete, Tab, `/`); the rail footer fix; "1 of 2" on the name line for stacked pieces (a second tap still picks the one under, from #8924); a wrong-step tap still answers with "Go to Room" in a toast, not a menu. The 3D booth sign still shows SETNAYAN for a custom booth.
+Not built here (said plainly): on a phone the near-miss reach makes a pick hard to drop right beside a door (doors sit 44 px wide at both ends of the foyer); a chair tap in People (Move, Unseat, Pick a guest) and the one-save seat swap; computer keys (arrows, R, Delete, Tab, `/`); the rail footer fix; "1 of 2" on the name line for stacked pieces (a second tap still picks the one under, from #8924). The 3D booth sign still shows SETNAYAN for a custom booth.
 
 SPEC IMPACT: None. The decisions are already in the corpus (DECISION_LOG 2026-12-09, #8920); this builds them. The follow-ups above are listed in the hand-over.

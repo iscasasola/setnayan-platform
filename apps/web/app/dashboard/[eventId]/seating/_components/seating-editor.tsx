@@ -4519,13 +4519,19 @@ export function SeatingEditor({
     /* 🪑 Seating someone (a guest or a group picked), or a link or a swap waiting for its second table: the tap means
        THIS table, never the part under it — or the guest is silently not seated (review of #8924, 9 Dec 2026). */
     if (pickedId || pickedGroupId || linkFrom || swapFrom) return splitPick(key);
-    if (!last || Math.hypot(x - last.x, y - last.y) > PICK_AGAIN_PX) return splitPick(key);
-    const picked = highlightId ? `table:${highlightId}` : selMarker ? `${selMarker.kind}:${selMarker.id ?? selMarker.kind}` : null;
     const lets = (k: string) => {
       if (!stepsOn) return true;
       const kind = k.startsWith('table:') ? 'table' : 'part';
       return !wrongStepWords(seatStep, kind) && (seatStep !== 'people' || kind === 'table');
     };
+    /* 👆 THE STEP'S OWN PIECE FIRST (drawing PR #8920 § 3, "The step's own pieces come first: tables in Tables and People,
+       room parts in Room"; iOS walk 9 Dec: a supplier spot under a table's chairs picked the table in Room). A first tap
+       on another step's piece picks the step's own piece under it when there is one; else the piece itself, which then
+       wears its "Edit in …" button. */
+    if (!last || Math.hypot(x - last.x, y - last.y) > PICK_AGAIN_PX) {
+      return splitPick(lets(key) ? key : pickStackAt(document, x, y).find(lets) ?? key);
+    }
+    const picked = highlightId ? `table:${highlightId}` : selMarker ? `${selMarker.kind}:${selMarker.id ?? selMarker.kind}` : null;
     return splitPick(nextPickUnder(pickStackAt(document, x, y).filter(lets), picked) ?? key);
   };
   const runTap = (pressed: NonNullable<typeof tapRef.current>) => {
@@ -5351,7 +5357,9 @@ export function SeatingEditor({
     const tap = tapRef.current;
     tapRef.current = null;
     if (tap && e && Math.hypot(e.clientX - tap.sx, e.clientY - tap.sy) <= 8) runTap(tap);
-    // 👆 A tap on the bare floor beside a piece picks it (`nearMissAt`, 22 px).
+    // 👆 A tap on the bare floor beside a piece picks it (`nearMissAt`, 22 px); with nothing in reach it lets go of the
+    // pick (drawing PR #8920 § 3, "Tapping empty floor lets go. There is no Done button.") — unless a guest, a link or a
+    // swap is waiting for its table.
     const ft = floorTapRef.current;
     floorTapRef.current = null;
     if (!tap && ft && e && e.type === 'pointerup' && roomOnly && Math.hypot(e.clientX - ft.x, e.clientY - ft.y) <= 8) {
@@ -5359,6 +5367,8 @@ export function SeatingEditor({
       if (key) {
         const k = splitPick(key);
         runTap({ kind: k.kind as NonNullable<typeof tapRef.current>['kind'], id: k.id, sx: e.clientX, sy: e.clientY });
+      } else if ((highlightId || selMarker) && !pickedId && !pickedGroupId && !linkFrom && !swapFrom) {
+        clearSelection();
       }
     }
     // End of a two-finger rotate: persist the final angle once (only if it

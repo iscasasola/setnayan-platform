@@ -108,3 +108,13 @@ test('the editor runs a bare-floor tap through the near miss, never a press on a
   assert.match(ed, /if \(!tap && ft && e && e\.type === 'pointerup' && roomOnly && Math\.hypot\(e\.clientX - ft\.x, e\.clientY - ft\.y\) <= 8\)/);
   assert.match(ed, /return nearestPick\(boxes, x, y, /);
 });
+
+test("a first tap picks the step's own piece under the finger before another step's (drawing PR #8920 § 3)", () => {
+  const ed = readFileSync(join(__dirname, '../../app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
+  assert.match(ed, /return splitPick\(lets\(key\) \? key : pickStackAt\(document, x, y\)\.find\(lets\) \?\? key\);/, 'a table over a supplier spot steals the Room tap');
+});
+
+test('tapping empty floor lets go of the pick, never while a guest, a link or a swap waits (drawing PR #8920 § 3)', () => {
+  const ed = readFileSync(join(__dirname, '../../app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
+  assert.match(ed, /\} else if \(\(highlightId \|\| selMarker\) && !pickedId && !pickedGroupId && !linkFrom && !swapFrom\) \{\s*clearSelection\(\);/, 'a tap on the empty floor keeps the menu up');
+});

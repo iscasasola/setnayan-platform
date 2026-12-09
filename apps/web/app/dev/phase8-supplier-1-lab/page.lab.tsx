@@ -12,8 +12,8 @@
  *   ?v=open-shop       /open-shop Ghost (&step=2 · &guest=0 · &claim=1), inside the real open-shop layer
  *   ?v=open-shop-logo  /open-shop/logo Ghost, inside the layer
  *   ?v=open-shop-fail  /open-shop's failed state (`open-shop/error.tsx`), inside the layer
- *   ?v=panel           A page opened on top of its tab (#8843, `lib/supplier-panels.ts`): the lab's Shop tab under the REAL
- *                      panel frame, holding the page's own Ghost while it reads. &p=business (a sheet, the default) ·
+ *   ?v=panel           A page opened on top of its tab (#8843, `lib/supplier-panels.ts`): the Shop tab (its Ghost, as the tab
+ *                      under a panel that is still reading) with the REAL panel frame over it, holding the page's own Ghost. &p=business (a sheet, the default) ·
  *                      &p=qr (a rise). The page itself needs a signed-in shop, so only its Ghost is drawn here.
  */
 import ShopLoading from '@/app/vendor-dashboard/shop/loading';
@@ -25,7 +25,6 @@ import { OpenShopLayer } from '@/app/open-shop/_components/open-shop-layer';
 import { notFound } from 'next/navigation';
 import { FailLab } from './fail-lab';
 import { SupplierPanel } from '@/app/vendor-dashboard/_components/supplier-panel';
-import { ShopTabLab } from '../supplier-lab/shop-tab-lab';
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 
 export const dynamic = 'force-dynamic';
@@ -41,7 +40,7 @@ export default async function Phase8Supplier1Lab({ searchParams }: { searchParam
     const qr = sp.p === 'qr';
     return (
       <>
-        <ShopTabLab state="shop-tab" />
+        <ShopLoading />
         <SupplierPanel at={qr ? 'shop/qrs/[code]' : 'shop/business'} byQuery>
           {qr ? <QrLoading /> : <BusinessLoading />}
         </SupplierPanel>

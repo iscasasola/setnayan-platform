@@ -51,9 +51,9 @@ export default function OpenShopError({ error, reset }: Props) {
             icon={<RefreshCw aria-hidden />}
             label="Try again"
             waiting={pending}
-            // one-render: keep (retry) — Try again re-runs a read that failed; nothing was written.
             onClick={() =>
               start(() => {
+                // one-render: keep (retry) — Try again re-runs a read that failed; nothing was written.
                 router.refresh();
                 reset();
               })

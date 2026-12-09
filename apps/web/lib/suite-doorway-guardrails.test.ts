@@ -35,6 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ADD_ONS, addOnHref, appStoreDetailHref } from './add-ons-catalog';
+import { legacyRedirectTarget } from './legacy-redirects';
 import { addOnDetail } from './add-ons-detail';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -113,12 +114,24 @@ function walk(dir: string, segs: readonly string[]): boolean {
   return false;
 }
 
-function routeExists(href: string): boolean {
+function pageExists(href: string): boolean {
   const clean = href.split('?')[0]!.split('#')[0]!;
   return walk(
     APP_DIR,
     clean.split('/').filter((s) => s.length > 0),
   );
+}
+
+/**
+ * A door resolves when a page answers it, or when the one redirect list (`lib/legacy-redirects.ts`, read by
+ * middleware before any page) forwards it in one hop to a page. Since 8 Dec 2026 the old `studio/[addon]` stub
+ * page is a row in that list, so `/studio/papic` (kept on purpose, see `addOnHref`) answers through it.
+ */
+function routeExists(href: string): boolean {
+  if (pageExists(href)) return true;
+  const [path, query = ''] = href.split('#')[0]!.split('?');
+  const to = legacyRedirectTarget(path!, query ? `?${query}` : '');
+  return to !== null && pageExists(to);
 }
 
 /** Replicates the Suite page's free-layer partition (suite/page.tsx). */

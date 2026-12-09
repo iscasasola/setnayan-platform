@@ -26,6 +26,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
+import { adminMergedForward } from '@/lib/admin/admin-pages';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 export type AdminJob = {
   /** The function that does it, e.g. `createCanonicalLeaf`. */
@@ -158,6 +160,11 @@ function routeFolderOf(file: string, adminRoot: string): string {
  *   2. the page that IMPORTS the actions (a screen that moved into a tab);
  *   3. the nearest ancestor that is a real page (a `[param]` template).
  */
+/** Does the middleware still answer this retired admin address with a forward (the redirect list or a merged page)? */
+function stillForwards(path: string): boolean {
+  return legacyRedirectTarget(path) !== null || adminMergedForward(path) !== null;
+}
+
 function resolvePath(
   file: string,
   ownerPath: string,
@@ -165,7 +172,9 @@ function resolvePath(
   pagePaths: Set<string>,
   importers: Map<string, string>,
 ): string {
-  if (pagePaths.has(ownerPath)) return ownerPath;
+  // A folder whose stub page moved into the one redirect list (consolidation Phase 3, 8 Dec 2026) still answers at its
+  // own address: the middleware forwards it exactly where the stub did, so a job there keeps the landing it had.
+  if (pagePaths.has(ownerPath) || stillForwards(ownerPath)) return ownerPath;
 
   const viaImport = importers.get(relative(adminRoot, file).split(sep).join('/'));
   if (viaImport && pagePaths.has(viaImport)) return viaImport;
@@ -174,7 +183,7 @@ function resolvePath(
   while (parts.length > 1) {
     parts.pop();
     const candidate = '/' + parts.join('/');
-    if (pagePaths.has(candidate)) return candidate;
+    if (pagePaths.has(candidate) || stillForwards(candidate)) return candidate;
   }
   return '/admin';
 }

@@ -35,6 +35,7 @@ import { GIFT_AT_LEAST_ONE, GIFT_HOLD_RULE, bundleShape, giftSheetGrow, giftShee
 import s from './gift-store.module.css';
 import { appleCanAdd, appleCartLines, appleMostOf } from '@/lib/iap/apple-gift-lines';
 import { AppleGiftCartFoot, appleBundleNote, appleSheetPrices, appleSingleNote, type AppleGiftPrices } from './apple-gift-cart';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🛒 THE GIFT STORE — the owner-approved prototype `gifts-interactive` v16 (2026-11-17, "build it"), translated:
@@ -110,7 +111,7 @@ export function GiftTicketSheet({
     <Sheet open={pack !== null} onClose={onClose} labelledById={headingId} rise>
       <div className="px-5 pb-6 pt-5 text-center" data-gift-ticket-sheet={pack.code}>
         <GiftTicketArt pack={pack} className="mx-auto h-auto w-[70%] max-w-[260px]" />
-        <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/55">{words.eyebrow}</p>
+        <p className={`mt-3 ${SHEET_LABEL}`}>{words.eyebrow}</p>
         <h2 id={headingId} className="mt-0.5 text-[22px] font-bold text-ink">
           {pack.title}
         </h2>
@@ -554,7 +555,7 @@ export function GiftHistory({
             ) : (
               months.map((m) => (
                 <div key={m.month}>
-                  <p className="mb-1.5 mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-ink/55">{m.month}</p>
+                  <p className={`mb-1.5 mt-4 ${SHEET_LABEL}`}>{m.month}</p>
                   <div className="divide-y divide-ink/10 overflow-hidden rounded-2xl bg-frame shadow-sn-frame">
                     {m.rows.map((r) => (
                       <HistoryItem key={r.key} row={r} />

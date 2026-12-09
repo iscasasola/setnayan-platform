@@ -54,7 +54,8 @@ const OfferMaker = lazy(() => import('../../offers/_components/offer-maker').the
  *                 pay plans). Server-drawn while `?maker=templates`.
  * 🔒 shop/the-shop-tab-is-v113.test.ts · _components/the-body-panel-keeps-the-navs.test.ts · offers/the-offer-maker-is-the-prototype.test.ts
  */
-export type ScannerLine = { coverageId: number; label: string; choice: ScannerChoice };
+/** `stubLine` — the supplier's one line on the guest's stub ('' / null = none); absent = not read (no field drawn). */
+export type ScannerLine = { coverageId: number; label: string; choice: ScannerChoice; stubLine?: string | null };
 
 type MakerKey = 'forms' | 'offers' | 'templates';
 
@@ -456,7 +457,7 @@ function ToolBody({ tool, scanners, booked }: { tool: SpecializedTool; scanners:
               <li key={s.coverageId} className="py-1" data-scanner-line={s.coverageId}>
                 {/* The service this scanner belongs to — the shipped pick sat under its service row; here it says so. */}
                 <p className="pt-2 text-[15px] font-medium text-ink">{s.label}</p>
-                <ServiceScannerPick coverageId={s.coverageId} serviceLabel={s.label} initial={s.choice} />
+                <ServiceScannerPick coverageId={s.coverageId} serviceLabel={s.label} initial={s.choice} initialLine={s.stubLine} />
               </li>
             ))}
           </ul>

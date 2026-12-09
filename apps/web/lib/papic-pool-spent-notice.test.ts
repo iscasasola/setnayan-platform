@@ -25,6 +25,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -108,7 +109,9 @@ test('both refusal seams call the notifier', () => {
     ['app', 'api', 'upload', 'route.ts'],
     ['app', 'api', 'papic', 'guest-capture', 'route.ts'],
   ]) {
-    const src = stripComments(readFileSync(join(WEB, ...rel), 'utf8'));
+    // The guest route is thin: its refusal lives in the guest lane, read with it.
+    const raw = rel.includes('guest-capture') ? readCaptureSource(WEB, rel.join('/')) : readFileSync(join(WEB, ...rel), 'utf8');
+    const src = stripComments(raw);
     assert.match(
       src,
       /tellTheCouplePapicPoolIsSpent\(/,

@@ -20,14 +20,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { vendorPhotoItem } from './papic-fullres-drop-core';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const ROOT = join(import.meta.dirname, '..');
 const code = (p: string) =>
-  readFileSync(join(ROOT, p), 'utf8')
+  readCaptureSource(ROOT, p)
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 

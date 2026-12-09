@@ -130,6 +130,7 @@ Plans, audits and walk reports (#8925, #8920, #8902, #8894, #8892, #8891, #8885,
 - **Never type passwords on the live site.** Live sign-in tests are the owner's.
 - **Disk:** prune each worktree as its PR merges; delete `apps/web/.next` in any kept worktree.
 
+- **RELEASED + VERIFIED 05:15 10 Dec: `ba16f50`** — #8959 countdown clean-ups (merged 04:04) + #8960 search-or-add icon (merged 04:29; the guest-hub-speed red passed on rerun). deploy-prod success, `/api/health` = `ba16f50`, no runtime errors in 15 min, live Guests page shows the new icon (glass with + at rest, label "Search guests, or tap to add"). No migration in either.
 - **Overnight 10 Dec (after the switch time):** #8959 (countdown clean-ups: sweep pages + resumes, missing files cleared, 60-photo cap held by a top-up; no migration) and #8960 (search-or-add icon: magnifier with a small + at rest) were reviewed by the controller and set to merge when green, then one release. Check whether they merged and whether `/api/health` moved past `685df1c`. #8960 hit a red `lib/guest-hub-speed.test.ts` "findSeat: its reads run at most 8 deep" (got 10) that the same main passes on #8959 — treated as flaky and re-run; if it fails again, it is real and needs a look.
 
 ## 8 · Builders at the switch (all stopped; nothing unpushed)

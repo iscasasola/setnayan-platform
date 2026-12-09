@@ -153,13 +153,13 @@ on in production. A free fee opens what a paid one does, with one exception unde
 
 | His point | What opens today (live) | Where it lives |
 |---|---|---|
-| 1 · "the access to full details and actual updates of the event" | Exact venue and address, the day's timeline, dietary notes, the seat plan, the monogram. The trade's pages: floor plan, production sheet and crew meals, mood board, cocktail area. Guest numbers as they change. The event's files. | `STAGE_THREE_ONLY_BRIEF_FIELDS`, sealed in `get_vendor_event_brief`; `clients/[eventId]/seat-plan`, `production-sheet`, `mood-board`, `cocktail` (each returns `EventLockedPage`); `readVendorHeadcountRule` |
+| 1 · "the access to full details and actual updates of the event" | Exact venue and address, the day's timeline, dietary notes, the seat plan, the monogram. The trade's pages: floor plan, production sheet and crew meals, mood board, cocktail area. Guest numbers as they change. On the customer's page: files, schedule and its calendar file, script, song list, role names, the report. | `STAGE_THREE_ONLY_BRIEF_FIELDS`, sealed in `get_vendor_event_brief`; `clients/[eventId]/seat-plan`, `production-sheet`, `mood-board`, `cocktail` (each returns `EventLockedPage`); `readVendorHeadcountRule` |
 | 2 · "the request to access features" | Ask the host to open parts of their event (the areas in `DELEGATE_AREAS`). Suggest changes. Needs a verified shop. | `askHostForAccess` in `floor-command/access-actions.ts` (`eventFeeBlocksAction`, `shopPlusGate`); `app/_actions/change-request-actions.ts` |
 | 3 · "their papic service for that event" | The supplier's own Papic camera on the day and the look-back. The plan sets how many photos and whether video. Privacy control `vendor_papic_capture` active in production since 23 Oct; PR 8930 keeps it open to the end of the day. | `on-the-day/live/[eventId]/papic/page.tsx` ("Gated WHOLE"); `eventCaptureRule` in `TIER_CAPS` |
 | 4 · "the event hub access" | The day-of screen: run of show, headcount, the trade's tools (song desk, stage script, floor command, shot list and more), every button on it, and the crew's QR passes. Opens on the event's clock. A crew phone signs in first. | `on-the-day/live/[eventId]/page.tsx`; `lib/vendor-dayof-modules.ts`; `specialization-registry.tsx`; `on-the-day/actions.ts`; `shot-list-actions.ts`; `app/join/crew/[token]/page.tsx` |
 | 5 · "the portfolio for that event" | The event's photos are listed in the portfolio (before: "Unlisted until your booking fee is settled"). The private album: add finished photos and videos. An album photo on the public shop page after a notice to the guests. | `event-files-board.tsx` (`data-hub-fee-hold`); `PortfolioAlbumSection`; `api/vendor/papic-portfolio-import`; `lib/portfolio-groups.ts`; `putAlbumPhotoOnMyPage` |
 | 6 · "the being part of the story for that event" | Share the album into the couple's story (Plus, Pro, Ultra). Add the shop's media to the couple's editorial (their first pick, once the job is confirmed). | `AlbumShareSwitch`, `readUltraAlbums`; `clients/[eventId]/editorial-media`, `getEditorialEligibility` |
-| 7 · "whatever functions should only work after the booking fee" | The couple is told the booking is confirmed. The date is held. The couple's answers to the shop's forms open. | `tellCoupleTheBookingIsConfirmed`; `vendor_hold_date_on_fee_settled`; `answersOpen={ctx.feeUnlocked}` in `_pages/forms.tsx` |
+| 7 · "whatever functions should only work after the booking fee" | The couple is told the booking is confirmed. The date is held. The couple's answers to the shop's forms open. The completion card. | `tellCoupleTheBookingIsConfirmed`; `vendor_hold_date_on_fee_settled`; `answersOpen={ctx.feeUnlocked}` in `_pages/forms.tsx` |
 | With the booking itself, no fee | A review that moves the stars; events done, medals, "Trusted by". | `fetchTrustedReviewStats`, `service_card_records`, `vendor_served_together_rows` |
 
 The words on the panel (seven rows, then one short group):
@@ -194,9 +194,80 @@ With the booking itself: **A review that counts** · **The event joins your reco
 Left out on purpose: the lift in Find (it would read as a promise about rank); photo challenges and Booth Studio (not
 confirmed on in production). The closing line is the shipped free rule, `FEE_FREE_RULE`, word for word.
 
+## 4b · Every booking you register lifts your card (new owner direction, 9 Dec)
+
+Owner: "the more bookings they get, the more visible their service cards — bookings, NOT booking fees — so they keep
+registering ALL their bookings with us." Drawn in `index.html`, Proposed § 6 (frames G, H, I). Its own build, after
+the fee flow; it needs one migration.
+
+### Today (controller's map of 9 Dec, and my read of the three lists)
+
+| Where | What decides the order | Bookings | Home |
+|---|---|---|---|
+| Find | The pool is the shops with the most reviews; inside it, trust | Not read | `readFindGrid` in `lib/find-grid.server.ts` |
+| Category search | Relationship, fit, trust, ads, reviews, rating | Not read | `app/dashboard/[eventId]/vendors/_actions/category-search.ts` |
+| Explore | A picked sort, else a score | A small part of the score, with a low top | `MarketplaceView`; `computePlatformHealthScore` in `lib/vendor-activity.ts` |
+| Badges | Shown on the card | Shown, never a sort key | |
+| "Add a booking from outside" | A private calendar block | Counts for nothing, opens nothing | `importExternalClient` in `app/vendor-dashboard/calendar/actions.ts`, RPC `import_external_client` |
+
+### a · A registered booking becomes a real key
+
+- **One fact, one reader.** "Counted bookings" per shop and per service card, built the way trust was
+  (`lib/trust-rank.ts`, `fetchTrustSearchSteps`, `shop_trust_counts`): the database counts, turns the count into a
+  step, and each list uses the step as one more key in its sort chain. No weight in code. The strength is one admin
+  number in `platform_settings`, blank until the owner sets it (as `trust_search_step` is).
+- **Find:** the pool is cut by counted bookings, then reviews; inside it, bookings, then trust.
+- **Category search:** relationship, fit, counted bookings, trust, ads, reviews, rating.
+- **Explore:** the default order gains counted bookings as a key beside trust. A sort the person picked stays theirs.
+- **Cards:** a card's own counted bookings can order the cards in a category grid (`fetchMarketCategoryCards`).
+
+**Anti-gaming rules (all seven hold, or the booking does not count):**
+
+1. **The couple confirms it.** The event's host said yes on their own account: their lock, their claim of a Locked
+   QR, or their approve of a supplier they added (`BOOKED_EVENT_VENDOR_STATUSES`). A supplier cannot type a booking
+   into the count.
+2. **Arm's length, by the shipped rule.** It passes `vendor_event_proof_route`: not the shop's own event, team or test
+   account (`vendor_booking_is_arms_length`), and either found on Setnayan, or an event with real guests
+   (`event_real_guest_count` at or above `platform_settings.proof_real_guests_min`). An empty event never counts.
+3. **One event counts once per shop.** Each service card counts its own.
+4. **Steps, not a straight count.** More counts more, with less and less effect.
+5. **Never bought.** The count reads no plan, no fee and no payment to Setnayan. A free booking counts the same as a
+   paid one. Ads keep their own place in the chain.
+6. **It never beats fit.** It only reorders shops that already fit the work, the area and the date.
+7. **A cancelled, disputed or refunded booking stops counting.**
+
+Honest state: an unread count lifts nobody and sinks nobody.
+
+### b · A booking from outside becomes a registered one
+
+1. **G:** Calendar › "Add a booking from outside", today's sheet and fields. One line says why to register. Main button:
+   "Save and invite your couple". Neutral button: "Save as a private block" (today's behaviour).
+2. **H:** the block shows "Not registered yet" and the shop's shipped Locked QR (`locked-qr-generator.tsx`), filled
+   from the block. The couple scans it, opens their event for free and confirms they booked the shop.
+3. **I:** the couple's yes makes a real booking with a supplier-brought source (`SUPPLIER_BROUGHT_SOURCES`). The shipped
+   rule decides the fee (`booking_fee_attribution_for`): a verified shop that brings a new client books it free today
+   (`waived_import`), and a free fee opens everything on the panel. The calendar block joins the event, so the date is
+   held once. It counts once the event passes rule 2.
+
+No new page and no new piece. Until the couple says yes it stays a private block with an honest label.
+
+### c · The words
+
+- "Every booking you register lifts your card."
+- "Found here or brought by you. It counts once your couple confirms."
+- **Not before the build.** The lines ship only when the lists read the count. No number of places, no "top", no "first".
+
+### Build notes for Opus (its own PR, with a migration)
+
+- A counted-bookings view beside `vendor_proof_events` (which today holds only finished jobs and reviews), a step
+  function that mirrors the trust one, and one `platform_settings` number with its admin field. Both ends in one PR.
+- One comparator beside `compareTrust`; add it to the three chains named above. `readFindGrid` changes its pool order.
+- The outside-booking sheet gains the second button and the QR; the block links to the event on the couple's yes.
+- Ugat: a `UGAT_TYPES` node for the new view. A DECISION_LOG row first.
+
 ## 5 · Owner decisions: function and money
 
-I recommend. The owner decides. **No price change is recommended in any of them.**
+I recommend. The owner decides. **No rate or price change is recommended.** Question 7 changes who is free, not the rate. Questions 7 to 9 came with the 9 Dec direction on bookings (§ 4b).
 
 | # | Question | Where it stands | My recommendation |
 |---|---|---|---|
@@ -206,6 +277,9 @@ I recommend. The owner decides. **No price change is recommended in any of them.
 | 4 | **When it is due** | 12 Oct: created at the supplier's yes. 17 Nov (Q10): "Booked" only after the first payment, and "booking fee stays on that payment". Code follows 12 Oct: due at the yes, and the couple is told nothing until it is paid. | **B: made at the yes, due when the couple's first payment is confirmed.** The supplier pays out of money in hand and the couple hears the yes at once. The event stays locked until the fee is paid. The couple's own record of that payment starts the same clock, so a supplier cannot sit on the confirmation. |
 | 5 | **How it is paid, and where the yes lands** | Ruled 21 Nov: Maya first, BDO QR only as the safety. Live. | **Keep Maya first. Approve the yes landing on the pay page**, with "Pay later" as the quiet way out. |
 | 6 | **A paid fee on a booking that never happens** | 12 Oct: it "becomes Papic credits". 24 Nov: the credit pool retired by ruling (not built; the code still writes credits). So by ruling it becomes nothing. No refunds (22 Oct). | **Carry it to that shop's next booking fee.** Not a refund. Rare if question 4 is B. |
+| 7 | **Is a booking the supplier brings always free?** | Free today only for a verified shop that brings a new client inside the window, or is the first imported supplier on that event. Otherwise it is billed. | **Free for every verified shop, every time.** The rate does not change; only who is free does. A fee on a booking they brought is the strongest reason not to register it. Unverified shops still pay. |
+| 8 | **How much do bookings lift a card, and before or after trust?** | Trust lifts by steps at a strength set in Admin. Bookings are not read. | **Bookings first, then trust; start at the same strength as trust.** Blank until the owner sets it. |
+| 9 | **Which bookings count: all time, or recent?** | Not decided. | **Recent and coming bookings, over a window the owner sets.** A shop that stops registering drifts back down. |
 
 ## 6 · Look and word calls I made (the controller's to change)
 
@@ -232,6 +306,13 @@ I recommend. The owner decides. **No price change is recommended in any of them.
 5. **The fee lock is on in production with no admin control that writes it** (`admin/switches` shows it read-only).
 6. **Two pairs of rulings disagree** in the DECISION_LOG: the trigger (question 4) and the cancelled paid fee
    (question 6). The 23 Nov row on free paths still lists "the launch offer", which the 16 Nov row removed.
+
+7. **Gap: pages are locked by the fee; some saves behind them are not.** No fee check in `cocktail/actions.ts`,
+   `editorial-media/actions.ts` and `production-sheet/actions.ts` (I confirmed these three). The controller's map adds
+   the schedule file route, the Song Desk actions and `floorSeatByQr`; I did not re-read those. To fix after 12 Dec.
+8. **Gap: being named in the couple's story does not wait for the fee**, though point 6 of the 20 Sep ruling says so.
+9. **Gap: a free booking opens the event's album and can add nothing** (credits; the 24 Nov ruling is not built).
+10. **Gap: bookings do not rank a shop** in Find or category search, and an outside booking counts for nothing (§ 4b).
 
 ## 8 · Build notes for Opus (after the owner answers 4 and 5)
 
@@ -269,6 +350,7 @@ the couple's "said yes" no longer held behind the fee. **If the owner says yes t
 - `maya_checkout_enabled` true · `fee_unlocks_event_enforced` true · `trust_search_step` set · `proof_real_guests_min` set
 - `booking_fee_charges`: 2 rows, both `waived_import`. No paid, pending or expired charge.
 - 3 booked marketplace bookings · 10 shops (8 Free, 1 Verified, 1 Ultra).
+- Read by the controller the same day: `booking_fee_minting_live` true · `bookings_open` true · the launch offer off.
 - Second pass: `data_privacy_controls.vendor_papic_capture` is `active` (since 23 Oct). No supplier capture, album photo, album share or credit grant exists yet. `vendor_papic_portfolio_pack` is not active in `vendor_billing_catalog`.
 
 ## 10 · Not verified

@@ -11,6 +11,7 @@ Owner's ask (via the controller, 9 Dec): is the booking fee the simplest it can 
 - **Six owner decisions with a recommendation each** (`PLAN.md` § 5): the rate, the minimum, who pays, when it is due, how it is paid and where the yes lands, and a paid fee on a booking that never happens. No price change is recommended.
 - **Second pass, same day** (the owner said the panel missed things): re-mapped from every caller of the fee gate. Added crew passes, the Papic camera (live, not off as first mapped), the event's album in the portfolio, photos on the shop page, the album in the couple's story, and the story credit; each marked fee, booked or plan.
 - **Third pass:** the panel follows the owner's seven points in his order and words. Checked: a paid fee still writes portfolio credits in code, though the 24 Nov ruling retired that pool.
+- **New owner direction, 9 Dec ("bookings, not booking fees, lift the card"):** a plan section (`PLAN.md` § 4b) and three frames for how registered bookings become a ranking key in Find, category search and Explore; how a booking from outside becomes a registered one; the supplier-facing line; seven anti-gaming rules. Three more owner questions (7 to 9).
 - **Found, not fixed** (`PLAN.md` § 7): supplier words still describe the backup route while Maya is on; two pairs of rulings disagree.
 
 SPEC IMPACT: None from this drawing PR. The build PR writes DECISION_LOG rows first for whatever the owner rules on questions 2, 4, 5 and 6.

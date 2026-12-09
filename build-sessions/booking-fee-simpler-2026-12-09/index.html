@@ -414,13 +414,13 @@ table.t .mut{color:var(--ink2)}
       <p class="lede">His ruling, 20 Sep, word for word at the top of <code>lib/event-access-stage.ts</code>: "when they pay the booking fee, that is when we unlock the rest of the controls for that event." Each point below was traced from the callers of the fee gate (<code>resolveEventFeeGate</code>, <code>eventFeeBlocksAction</code>, the SQL twin <code>vendor_event_fee_gate_stage</code>). The lock is on in production. A free fee opens everything a paid one does, with one exception said under point 5.</p>
       <div class="tblwrap"><table class="t">
         <tr><th>His point</th><th>What opens today</th><th>In production</th><th>Where it lives</th></tr>
-        <tr><td class="n">1 · "the access to full details and actual updates of the event"</td><td>Exact venue and address, the day's timeline, dietary notes, the seat plan, the monogram. The trade's pages: floor plan, production sheet and crew meals, mood board, cocktail area. Guest numbers as they change. The event's files.</td><td><span class="st ship">Live</span></td><td><code>STAGE_THREE_ONLY_BRIEF_FIELDS</code>, sealed in SQL in <code>get_vendor_event_brief</code>; <code>clients/[eventId]/seat-plan</code>, <code>production-sheet</code>, <code>mood-board</code>, <code>cocktail</code> (each returns <code>EventLockedPage</code>); <code>readVendorHeadcountRule</code></td></tr>
+        <tr><td class="n">1 · "the access to full details and actual updates of the event"</td><td>Exact venue and address, the day's timeline, dietary notes, the seat plan, the monogram. The trade's pages: floor plan, production sheet and crew meals, mood board, cocktail area. Guest numbers as they change. On the customer's page: files, schedule and its calendar file, script, song list, role names, the report.</td><td><span class="st ship">Live</span></td><td><code>STAGE_THREE_ONLY_BRIEF_FIELDS</code>, sealed in SQL in <code>get_vendor_event_brief</code>; <code>clients/[eventId]/seat-plan</code>, <code>production-sheet</code>, <code>mood-board</code>, <code>cocktail</code> (each returns <code>EventLockedPage</code>); <code>readVendorHeadcountRule</code></td></tr>
         <tr><td class="n">2 · "the request to access features"</td><td>Ask the host to open parts of their event (guest list, seat plan, the day, suppliers, invitations, mood board, budget, payments, photos). Suggest changes to the event. Needs a verified shop.</td><td><span class="st ship">Live</span></td><td><code>askHostForAccess</code> in <code>floor-command/access-actions.ts</code> (<code>eventFeeBlocksAction</code>, <code>shopPlusGate</code>); <code>app/_actions/change-request-actions.ts</code>; areas: <code>DELEGATE_AREAS</code></td></tr>
         <tr><td class="n">3 · "their papic service for that event"</td><td>The supplier's own Papic camera on the day, and the look-back at what they shot. The plan sets how many photos and whether video.</td><td><span class="st ship">Live</span>. Privacy control <code>vendor_papic_capture</code> active since 23 Oct; PR 8930 keeps it open to the end of the day</td><td><code>on-the-day/live/[eventId]/papic/page.tsx</code> ("Gated WHOLE"); <code>eventCaptureRule</code> in <code>TIER_CAPS</code></td></tr>
         <tr><td class="n">4 · "the event hub access"</td><td>The day-of screen for this event: run of show, headcount, and the tools for the trade (song desk, stage script, floor command, shot list and more). Every button on it. The crew's QR passes.</td><td><span class="st ship">Live</span>. Opens on the event's clock. A crew phone signs in first</td><td><code>on-the-day/live/[eventId]/page.tsx</code>; <code>lib/vendor-dayof-modules.ts</code>; <code>specialization-registry.tsx</code>; <code>on-the-day/actions.ts</code>, <code>shot-list-actions.ts</code>; <code>app/join/crew/[token]/page.tsx</code></td></tr>
         <tr><td class="n">5 · "the portfolio for that event"</td><td>The event's photos are listed in the portfolio (until then: "Unlisted until your booking fee is settled"). The event's private album: add finished photos and videos. Put an album photo on the public shop page after a notice to the guests.</td><td><span class="st ship">Live</span>. Adding to the album works only after a <b>paid</b> fee; see below</td><td><code>event-files-board.tsx</code> (<code>data-hub-fee-hold</code>); <code>PortfolioAlbumSection</code>; <code>api/vendor/papic-portfolio-import</code>; <code>lib/portfolio-groups.ts</code>; <code>putAlbumPhotoOnMyPage</code></td></tr>
         <tr><td class="n">6 · "the being part of the story for that event"</td><td>Share the album into the couple's story (Plus, Pro, Ultra). Add the shop's media to the couple's editorial (their first pick, once the job is confirmed).</td><td><span class="st ship">Live</span>. One gap; see below</td><td><code>AlbumShareSwitch</code>, <code>readUltraAlbums</code>; <code>clients/[eventId]/editorial-media</code>, <code>getEditorialEligibility</code></td></tr>
-        <tr><td class="n">7 · "whatever functions should only work after the booking fee"</td><td>The couple is told the booking is confirmed. The date is held on the calendar. The couple's answers to the shop's forms open.</td><td><span class="st ship">Live</span></td><td><code>tellCoupleTheBookingIsConfirmed</code>; <code>vendor_hold_date_on_fee_settled</code>; <code>answersOpen={ctx.feeUnlocked}</code> in <code>_pages/forms.tsx</code></td></tr>
+        <tr><td class="n">7 · "whatever functions should only work after the booking fee"</td><td>The couple is told the booking is confirmed. The date is held on the calendar. The couple's answers to the shop's forms open. The completion card.</td><td><span class="st ship">Live</span></td><td><code>tellCoupleTheBookingIsConfirmed</code>; <code>vendor_hold_date_on_fee_settled</code>; <code>answersOpen={ctx.feeUnlocked}</code> in <code>_pages/forms.tsx</code></td></tr>
         <tr><th colspan="4">With the booking itself (not the fee)</th></tr>
         <tr><td class="n">A review that counts; the event joins the record</td><td>The couple's review moves the stars. Events done, medals, "Trusted by".</td><td><span class="st ship">Live</span></td><td><code>fetchTrustedReviewStats</code>, <code>service_card_records</code>, <code>vendor_served_together_rows</code></td></tr>
       </table></div>
@@ -446,6 +446,92 @@ table.t .mut{color:var(--ink2)}
         <li><span class="tag keep">Keeps</span><b>The rate, the minimum, who pays, every free reason, the top-up, the dispute, the lock, the admin desk.</b> No price moves. No table changes.</li>
         <li><span class="tag keep">Keeps</span><b>The host never sees the fee.</b> Nothing here touches a host or guest screen.</li>
         <li><span class="tag keep">Keeps</span><b>The backup route</b> (BDO QR, a screenshot, a hand check) when Maya is off: three steps, as ruled 20 Sep. It only loses the two pages in front of it.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>6 · Every booking you register lifts your card</h2>
+      <p class="lede">New owner direction, 9 Dec: "the more bookings they get, the more visible their service cards — bookings, NOT booking fees — so they keep registering ALL their bookings with us." Today that is mostly not true (the Now view, section 6). This section draws how it becomes true. It needs one migration and is its own build, after the fee flow above.</p>
+
+      <h3 style="margin:16px 0 8px;font-size:17px">a · A registered booking becomes a real key in every list</h3>
+      <div class="tblwrap"><table class="t">
+        <tr><th>List</th><th>Order today</th><th>Order proposed</th><th>Where it lives</th></tr>
+        <tr><td class="n">Find (a couple's category grid)</td><td>The pool is cut by review count; inside it, trust.</td><td>The pool is cut by <b>counted bookings</b>, then reviews; inside it: bookings, then trust.</td><td><code>readFindGrid</code> in <code>lib/find-grid.server.ts</code> (<code>.order('review_count')</code>, <code>compareTrust</code>)</td></tr>
+        <tr><td class="n">Category search</td><td>Relationship, fit, trust, ads, reviews, rating.</td><td>Relationship, fit, <b>counted bookings</b>, trust, ads, reviews, rating.</td><td><code>app/dashboard/[eventId]/vendors/_actions/category-search.ts</code></td></tr>
+        <tr><td class="n">Explore</td><td>A picked sort, else a score in which bookings are a small part with a low top; trust breaks ties.</td><td>The default order gains <b>counted bookings</b> as a key beside trust. A sort the person picked stays theirs.</td><td><code>MarketplaceView</code> in <code>app/(shell)/explore/_lib/marketplace-view.tsx</code>; <code>computePlatformHealthScore</code> in <code>lib/vendor-activity.ts</code></td></tr>
+        <tr><td class="n">The cards of one shop</td><td>The shop's own order.</td><td>A card's own counted bookings can order the cards in a category grid.</td><td><code>fetchMarketCategoryCards</code>; <code>service_card_records</code></td></tr>
+      </table></div>
+      <p class="lede" style="margin-top:12px"><b>One reader, one rule.</b> "Counted bookings" is one fact with one home, built the way trust was (<code>lib/trust-rank.ts</code>, <code>fetchTrustSearchSteps</code>): the database counts, turns the count into a step, and each list uses that step as one more key in its chain. No weight lives in code. How strong the lift is, is one admin number, blank until the owner sets it (as <code>trust_search_step</code> is).</p>
+
+      <ul class="rules">
+        <li><span class="tag rem">Anti-gaming 1</span><b>The couple confirms it.</b> A booking counts only when the event's host said yes to it on their own account: their lock, their claim of a Locked QR, or their approve of a supplier they added. A supplier cannot type a booking into the count.</li>
+        <li><span class="tag rem">Anti-gaming 2</span><b>Arm's length, by the shipped rule.</b> It must pass <code>vendor_event_proof_route</code>: not the shop's own event, team or test account (<code>vendor_booking_is_arms_length</code>), and either found on Setnayan, or an event with real guests (distinct people who answered the invite or used Papic, at or above the owner's number <code>proof_real_guests_min</code>). An empty event made to pad the count never counts.</li>
+        <li><span class="tag rem">Anti-gaming 3</span><b>One event counts once per shop.</b> Five service cards on one event are one booking for the shop; each card counts its own.</li>
+        <li><span class="tag rem">Anti-gaming 4</span><b>More counts more, with less and less effect.</b> Steps, not a straight count, so a shop cannot buy the top with volume.</li>
+        <li><span class="tag rem">Anti-gaming 5</span><b>Never bought.</b> The count reads no plan, no fee and no payment to Setnayan. A free booking counts the same as a paid one. Ads keep their own place in the chain.</li>
+        <li><span class="tag rem">Anti-gaming 6</span><b>It never beats fit.</b> It only reorders shops that already fit the kind of work, the area and the date.</li>
+        <li><span class="tag rem">Anti-gaming 7</span><b>A booking that is cancelled, disputed or refunded stops counting.</b></li>
+        <li><span class="tag keep">Honest state</span>A count that could not be read lifts nobody and sinks nobody. The order stays as it was.</li>
+      </ul>
+
+      <h3 style="margin:24px 0 8px;font-size:17px">b · A booking from outside becomes a registered one</h3>
+      <p class="lede">Today "Add a booking from outside" in the calendar makes a private block: it opens nothing and counts for nothing. Proposed: the same sheet offers one more step. No new page and no new piece: it reuses the shipped Locked QR and the shipped free path for a client the supplier brings.</p>
+      <div class="boards">
+        <figure>
+          <div class="ph lt">
+            <div class="top"><div class="eyebrow">Calendar</div><h3>Sat 14 Feb 2027</h3><p class="sub">Add a booking from outside</p></div>
+            <div class="dim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <h4>Booking from outside</h4>
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="s">Client</div><div class="t">Ana &amp; Marco</div></div></div>
+                <div class="row"><div class="grow"><div class="s">Date and time</div><div class="t">Sat 14 Feb 2027 · afternoon</div></div></div>
+              </div>
+              <div class="note ok"><b>Every booking you register lifts your card.</b> Invite your couple and this one counts.</div>
+              <div class="btn main"><svg class="ic"><use href="#i-check"/></svg>Save and invite your couple</div>
+              <div class="btn neutral">Save as a private block</div>
+            </div>
+          </div>
+          <figcaption><b>G · The same sheet, one more step</b>The fields are today's. One line says why to register. The main button saves the block and makes the invite; the neutral one is today's behaviour.<span class="cnt"><b>1 press</b> · main: ActionButton, tone brand · neutral: ActionButton, tone neutral · the shared Sheet</span></figcaption>
+        </figure>
+        <figure>
+          <div class="ph lt">
+            <div class="top"><div class="eyebrow">Calendar</div><h3>Ana &amp; Marco</h3><p class="sub">Sat 14 Feb 2027 · from outside</p></div>
+            <div class="body">
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">Invite sent</div><div class="s">It counts once your couple says yes.</div></div><span class="pill warn"><i></i>Not registered yet</span></div>
+                <div class="qr" style="margin:12px auto"></div>
+                <p class="p" style="text-align:center;padding:0 16px 12px">Your couple scans this, opens their event for free, and confirms they booked you.</p>
+              </div>
+              <div class="btn main">Share the invite</div>
+              <p class="p">Your date stays blocked either way.</p>
+            </div>
+          </div>
+          <figcaption><b>H · Waiting for the couple</b>The Locked QR the shop already has (<code>locked-qr-generator.tsx</code>), filled from the block. Until the couple says yes it is a private block with an honest label, never a counted booking.<span class="cnt">pill: a dot and a word · one main button</span></figcaption>
+        </figure>
+        <figure>
+          <div class="ph lt">
+            <div class="top"><div class="eyebrow">Customers</div><h3>Ana &amp; Marco</h3><p class="sub">Wedding · Sat 14 Feb 2027</p></div>
+            <div class="body">
+              <div class="note ok"><b>Registered.</b> Your couple confirmed this booking.</div>
+              <div class="frame">
+                <div class="row"><div class="grow"><div class="t">Booking fee</div><div class="s">You brought this client. Nothing to pay.</div></div><span class="pill ok"><i></i>Free</span></div>
+                <div class="row"><div class="grow"><div class="t">The full event is open</div><div class="s">Everything on "What booking here gets you".</div></div></div>
+                <div class="row"><div class="grow"><div class="t">Counts on your card</div><div class="s">Once their guests start answering.</div></div></div>
+              </div>
+              <div class="btn main">Open the event</div>
+            </div>
+          </div>
+          <figcaption><b>I · Registered</b>The couple's yes makes a real booking with the source "the supplier brought it". The shipped rule decides the fee (<code>booking_fee_attribution_for</code>): a verified shop that brings a new client books it free today. The calendar block joins the event, so the date is held once. It counts once the event passes the real-guests rule.<span class="cnt">one main button · owner question 7 decides who is free</span></figcaption>
+        </figure>
+      </div>
+
+      <h3 style="margin:24px 0 8px;font-size:17px">c · The words the supplier reads</h3>
+      <ul class="rules">
+        <li><b>"Every booking you register lifts your card."</b> On the outside-booking sheet (G), on the panel's last group, and beside a service card's own count in Shop.</li>
+        <li><b>"Found here or brought by you. It counts once your couple confirms."</b> The line under it, wherever there is room for two.</li>
+        <li><span class="tag chg">Not before the build</span>These lines are true only once the lists read the count. Until then they must not ship: a line about ranking that the code does not keep is a promise we do not make.</li>
+        <li><span class="tag keep">Never</span>No number of places gained, no "top", no "first". The line says the direction, never a rank.</li>
       </ul>
     </section>
   </div>
@@ -610,13 +696,25 @@ table.t .mut{color:var(--ink2)}
       </table></div>
       <p class="lede" style="margin-top:12px"><b>What it costs beside the fee:</b> every booking also needs at least one gift for the couple, bought by the supplier (ruled 20 Nov). A supplier with no gift in stock is refused at the yes and sent to buy one first.</p>
     </section>
+    <section>
+      <h2>6 · How bookings rank a shop today</h2>
+      <p class="lede">From the controller's map of 9 Dec and my own read of the three lists. Short answer: they barely do.</p>
+      <div class="tblwrap"><table class="t">
+        <tr><th>Where</th><th>What decides the order</th><th>Bookings</th></tr>
+        <tr><td class="n">Find</td><td>The pool is the shops with the most reviews; inside it, trust.</td><td><span class="st dark">Not read</span></td></tr>
+        <tr><td class="n">Category search</td><td>Relationship, fit, trust, ads, reviews, rating.</td><td><span class="st dark">Not read</span></td></tr>
+        <tr><td class="n">Explore</td><td>A picked sort, else a score.</td><td><span class="st plan">A small part of the score, with a low top</span></td></tr>
+        <tr><td class="n">Badges</td><td>Shown on the card.</td><td><span class="st plan">Shown, never a sort key</span></td></tr>
+        <tr><td class="n">"Add a booking from outside"</td><td>A private calendar block.</td><td><span class="st dark">Counts for nothing, opens nothing</span></td></tr>
+      </table></div>
+    </section>
   </div>
 
   <!-- ====================================================== NOTES -->
   <div class="view notes">
     <section>
       <h2>Owner decisions: function and money</h2>
-      <p class="lede">These are yours. Each has my pick and why. I recommend no price change in any of them.</p>
+      <p class="lede">These are yours. Each has my pick and why. I recommend no rate or price change. Question 7 changes who is free, not the rate.</p>
 
       <div class="q"><h3>1 · The rate</h3>
         <p>Ruled 20 Nov, 19 days ago: two bands, a minimum, a most-it-can-be; an unverified shop pays the head rate on everything. Production has no paid fee yet (two charges, both free), so there is nothing to judge the rate by.</p>
@@ -642,6 +740,18 @@ table.t .mut{color:var(--ink2)}
       <div class="q"><h3>6 · A paid fee on a booking that never happens</h3>
         <p>12 Oct: a paid fee stays paid and "becomes Papic credits if the event never happens". 24 Nov: the credit pool retired by ruling (the code still writes credits; that ruling is not built). So today a paid fee on a cancelled booking becomes nothing. No refunds (22 Oct).</p>
         <p class="rec"><b>My pick: carry it to that shop's next booking fee.</b> Not a refund; the money stays with Setnayan. If you pick B in question 4, this case becomes rare.</p></div>
+      <div class="q"><h3>7 · Is a booking the supplier brings always free?</h3>
+        <p>Today it is free only for a verified shop, and only when it brings a new client inside the owner's window or is the first imported supplier on that event. Otherwise a booking Setnayan did not find is billed. A fee on a booking they brought is the strongest reason not to register it.</p>
+        <p class="rec"><b>My pick: free for every verified shop, every time.</b> The rate does not change; only who is free does. Unverified shops still pay, which keeps "get verified" worth doing. This is your money call.</p></div>
+
+      <div class="q"><h3>8 · How much do bookings lift a card, and before or after trust?</h3>
+        <p>Trust already lifts a shop by steps, at a strength you set in Admin. Bookings would work the same way, with their own number.</p>
+        <p class="rec"><b>My pick: bookings first, then trust; start with the same strength as trust.</b> Blank until you set it, so nothing moves on the day it ships.</p></div>
+
+      <div class="q"><h3>9 · Which bookings count: all time, or recent?</h3>
+        <p>All time rewards the oldest shops for ever. Recent only keeps the list moving.</p>
+        <p class="rec"><b>My pick: recent and coming bookings count, over a window you set.</b> A shop that stops registering bookings drifts back down, which is the habit you asked for.</p></div>
+
     </section>
 
     <section>
@@ -666,6 +776,10 @@ table.t .mut{color:var(--ink2)}
         <li><span class="tag chg">Corrected</span><b>The supplier's Papic camera is live.</b> My first map called it "built, off". Its privacy control is active in production since 23 Oct.</li>
         <li><span class="tag ask">Check</span><b>The gift and the bill.</b> A gift at the yes comes from the shop's own stock and never rides the fee bill (<code>lib/agree-gifts.server.ts</code>). <code>withGiftOnTheBill</code> still writes "booking fee + gift" as one sum for a gift on a quote. I did not trace whether that sentence can still show.</li>
         <li><span class="tag ask">Check</span><b>The fee lock is on in production with no admin control that writes it</b> (Admin › Switches shows it read-only).</li>
+        <li><span class="tag chg">Gap</span><b>Pages are locked by the fee; some saves behind them are not.</b> No fee check in the save actions of the cocktail area, the editorial media and the production sheet (<code>cocktail/actions.ts</code>, <code>editorial-media/actions.ts</code>, <code>production-sheet/actions.ts</code>: I confirmed these three). The controller's map adds the schedule file route, the Song Desk actions and <code>floorSeatByQr</code>; I did not re-read those. Logged to fix after 12 Dec.</li>
+        <li><span class="tag chg">Gap</span><b>Being named in the couple's story does not wait for the fee</b>, though point 6 of the 20 Sep ruling says it should.</li>
+        <li><span class="tag chg">Gap</span><b>A free booking opens the event's album and can add nothing</b> (credits; the 24 Nov ruling is not built).</li>
+        <li><span class="tag chg">Gap</span><b>Bookings do not rank a shop</b> in Find or category search, and an outside booking counts for nothing (Proposed, section 6).</li>
         <li><span class="tag ask">Rulings</span><b>The trigger</b> (question 4) and <b>the cancelled paid fee</b> (question 6) each have two rulings that disagree in the DECISION_LOG.</li>
       </ul>
     </section>

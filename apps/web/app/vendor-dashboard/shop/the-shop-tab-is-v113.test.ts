@@ -84,7 +84,9 @@ test('3 · Your tools (its own list, opening each tool), then Templates; no Tool
   assert.doesNotMatch(read('_components/shop-sections.ts'), /one\('maker'\)/, 'a ?maker= link is forwarded away instead of opening its maker');
   assert.match(PAGE, /shopMakerAsked\(sp\) \? \(\s*<Suspense fallback=\{null\}>\s*<ShopMakerOver sp=\{sp\} \/>/, 'a ?maker= link opens no maker over Shop');
   const over = read('_components/shop-maker-over.tsx');
-  assert.match(over, /<ShopMakers overOnly scanners=\{null\} formsBody=\{shopFormsBody\(sp\)\} templatesBody=\{shopTemplatesBody\(sp\)\} offers=\{offers\} \/>/);
+  // 🎟 RE-AIMED (B4, 9 Dec 2026): `scanners={null}` was the bug — no shop could turn its scanner on. `?maker=scanner`
+  // reads the real lines (`the-scanner-door-opens-the-scanner.test.ts`).
+  assert.match(over, /<ShopMakers overOnly scanners=\{scanners\} formsBody=\{shopFormsBody\(sp\)\} templatesBody=\{shopTemplatesBody\(sp\)\} offers=\{offers\} \/>/);
   assert.match(MAKERS, /\{overOnly \? null : \(/, 'over Shop, the tile rows are drawn again');
   assert.match(read('_components/shop-forms-body.tsx'), /return sp\.maker === 'forms' \? <ShopFormsBody \/> : null;/, 'the Forms body is read when the panel is shut');
   // The tools' lines are already on the page — opening them must not touch the address (a server re-draw of the Shop).

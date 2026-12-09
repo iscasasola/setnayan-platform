@@ -26,6 +26,7 @@ import {
   type GraphStatus,
   type StoreToolRow,
   type ToolTag,
+  widgetOwnHref,
 } from '@/lib/supplier-store';
 import type { ShelfTile } from '@/lib/shop-badge-shelf';
 import type { CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
@@ -43,9 +44,9 @@ export { GraphArt };
 
 const shop = routes.vendorDashboard.shop;
 
-/** Where "Open" takes a tool: the Shop, its panel opened (`?tool=`). */
+/** Where "Open" takes a tool: its own home (`widgetOwnHref` — the Scanner's lines open over Shop, `?maker=scanner`). */
 export function toolOpenHref(key: string): string {
-  return `${shop.index()}?tool=${encodeURIComponent(key)}#tools`;
+  return widgetOwnHref(key);
 }
 
 export const php = (n: number) => formatPhpRounded(n);

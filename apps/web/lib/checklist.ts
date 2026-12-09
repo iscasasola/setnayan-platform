@@ -436,6 +436,8 @@ export function phaseForOffset(
 }
 
 export type ChecklistItemRow = {
+  /** Articles "Save to my event" (Stage 5b): the post this task was saved from — an /articles/ address, or none. */
+  source_href?: string | null;
   item_id: string;
   public_id: string;
   event_id: string;
@@ -830,7 +832,7 @@ export function rankUrgentChecklistItems(
 }
 
 const FIELDS =
-  'item_id,public_id,event_id,template_key,title,category,due_offset_days,status,sort_order,completed_at,created_at,due_date_set';
+  'item_id,public_id,event_id,template_key,title,category,due_offset_days,status,sort_order,completed_at,created_at,due_date_set,source_href';
 
 /**
  * THE ONE READ OF THE PLAN'S TASKS, HONEST ABOUT FAILING: `null` when the rows

@@ -185,6 +185,19 @@ export function articleHref(slug: string): string {
   return "/articles/" + slug;
 }
 
+/** A posting name's own page on Articles (Stage 4): only what was posted under that name. */
+export function postingNameHref(name: string): string {
+  return "/articles/by/" + encodeURIComponent(name);
+}
+
+/** The signed-in person's own page on Articles — with their private Anonymous list and "Email me too". */
+export const MY_ARTICLES_HREF = "/articles/by/me";
+
+/** A shop's own page on Articles (Stage 4): its posts and replies, and "See the shop". */
+export function shopArticlesHref(slug: string): string {
+  return "/articles/shop/" + encodeURIComponent(slug);
+}
+
 // ─── Body ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The block shapes the Journal uses — structurally the same as `BlogBlock`, restated so this stays pure. */

@@ -200,6 +200,11 @@ export async function saveBusinessIdentity(formData: FormData) {
     // 🔎 Owner 2026-11-22 (DECISION_LOG "DEEP SEARCH ALLOWANCE = 1 RUN A MONTH", *"Deep Search 1 a month"*): searches each
     // paid month on Plus, Pro and Ultra. Blank = not set — no search is included. Seeded to the owner's 1 by migration.
     ['deep_search_runs_per_month', 'Deep Search searches', 31],
+    // 🕶 Articles' post limit (20271379713767; carried over from PR #8816): posts one account may publish inside the
+    // window. Blank = not set — every post on Articles is refused in plain words until both are set. The owner's numbers;
+    // nothing is seeded. The window's top matches the column's CHECK (7 days).
+    ['articles_posts_per_window', 'Articles posts', 10000],
+    ['articles_limit_window_minutes', 'Articles window', 10080],
   ] as const) {
     if (!formData.has(field)) continue;
     const raw = formData.get(field);

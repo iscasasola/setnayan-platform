@@ -49,6 +49,10 @@ export const OWNER_NUMBERS = [
   { key: 'proof_real_guests_min', name: 'Reviews that count — real guests at an event the couple did not find here', min: 1, max: 100000 },
   { key: 'trust_search_step', name: 'Trust in search — how much more trust each step needs', min: 2, max: 10 },
   { key: 'deep_search_runs_per_month', name: 'Deep Search — searches each paid month on Plus, Pro and Ultra', min: 1, max: 31 },
+  // 🕶 Articles' post limit (owner 5 Dec 2026; carried over from PR #8816). Blank = not set = posting on Articles is
+  // paused, and people are told so in plain words. Both must be set to open it. The window's top is the column's CHECK.
+  { key: 'articles_posts_per_window', name: 'Articles — posts one account may publish in the window', min: 1, max: 10000 },
+  { key: 'articles_limit_window_minutes', name: 'Articles — the window for those posts, in minutes', min: 1, max: 10080 },
 ] as const;
 export type OwnerNumberKey = (typeof OWNER_NUMBERS)[number]['key'];
 

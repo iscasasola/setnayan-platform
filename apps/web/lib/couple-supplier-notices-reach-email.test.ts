@@ -542,14 +542,22 @@ test('4b · the rows are honest about what is not known', () => {
 /* ═══ 5 · AN UNSENT EMAIL IS WRITTEN DOWN, AND THE MAIL IS BUILT FROM THESE ══ */
 
 test('5 · the emitter builds the mail from the notice\'s own link and event, and records every exit without a send', () => {
-  const fn = EMIT.slice(EMIT.indexOf('export async function emitNotification('));
+  const emitAt = EMIT.indexOf('export async function emitNotification(');
+  const mailAt = EMIT.indexOf('export async function sendNoticeEmail(');
+  assert.ok(emitAt > -1, 'emitNotification not found');
+  assert.ok(mailAt > -1, 'sendNoticeEmail (the one way a notice becomes an email) not found');
+  const fn = EMIT.slice(emitAt, EMIT.indexOf('\nexport ', emitAt + 1));
+  // 📧 The email itself is built in ONE function (`sendNoticeEmail`), shared with /api/notify for a bell row the database
+  // wrote (Articles "Email me too"). Everything below is asserted on that one body.
+  const mail = EMIT.slice(mailAt, EMIT.indexOf('\nasync function ', mailAt + 1));
   assert.ok(fn.length > 2000, 'emitNotification not found');
+  assert.ok(mail.length > 2000, 'sendNoticeEmail not found');
 
   // The button is the in-app notice's own link — one field, both channels.
-  assert.match(fn, /const link = relatedUrl \? `\$\{appUrl\}\$\{relatedUrl\}` : appUrl;/, 'the email link is no longer built from relatedUrl');
-  assert.match(fn, /ctaHref: link,/, 'the button no longer opens the notice\'s own link');
+  assert.match(mail, /const link = relatedUrl \? `\$\{appUrl\}\$\{relatedUrl\}` : appUrl;/, 'the email link is no longer built from relatedUrl');
+  assert.match(mail, /ctaHref: link,/, 'the button no longer opens the notice\'s own link');
   // The event rows come from the declaration, unless the caller built its own.
-  assert.match(fn, /args\.email \?\? \(await coupleSupplierEventParts\(admin, type, eventId\)\)/, 'the event rows are not added to the mail');
+  assert.match(mail, /args\.email \?\? \(await coupleSupplierEventParts\(admin, type, eventId\)\)/, 'the event rows are not added to the mail');
   assert.match(EMIT, /sections: coupleSupplierEventSections\(type, data\)/, 'the rows are not built by the declared rule');
 
   // The gate is the TYPE (and, since 2026-11-15, the AUDIENCE: a notice for the admins stays in the app — never a
@@ -557,17 +565,19 @@ test('5 · the emitter builds the mail from the notice\'s own link and event, an
   // and wrote nothing anywhere.
   const GATE = 'if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args)) {';
   assert.ok(fn.includes(`\n  ${GATE}`), 'the email block is not gated on the allowlist (and the admin audience) alone');
-  assert.doesNotMatch(fn, /isEmailConfigured\(\)/, 'the emitter checks configuration before sendEmail — an unconfigured send is skipped unrecorded again');
+  const gated = fn.slice(fn.indexOf(GATE), fn.indexOf('isAnyPushConfigured()'));
+  assert.equal(gated.split('await sendNoticeEmail(').length - 1, 1, 'the gate must hand the notice to the one email sender, once');
+  assert.equal(fn.split('sendNoticeEmail(').length - 1, 1, 'emitNotification reaches the email sender outside its gate');
+  assert.doesNotMatch(fn + mail, /isEmailConfigured\(\)/, 'the emitter checks configuration before sendEmail — an unconfigured send is skipped unrecorded again');
 
   // Three exits without a send, three rows: recipient unreadable, no address, threw.
-  const block = fn.slice(fn.indexOf(GATE), fn.indexOf('isAnyPushConfigured()'));
-  const records = block.split('await recordDelivery(').length - 1;
+  const records = mail.split('await recordDelivery(').length - 1;
   console.log(`# recordDelivery calls in the email block: ${records}`);
   assert.equal(records, 3, 'an exit from the email block stopped recording why no email went');
-  const caught = block.slice(block.lastIndexOf('} catch (e) {'));
+  const caught = mail.slice(mail.lastIndexOf('} catch (e) {'));
   assert.match(caught, /await recordDelivery\(/, 'the catch around the send is silent again');
   // And the one path that DOES send still goes through the logged sender.
-  assert.equal(block.split('await sendEmail(').length - 1, 1, 'the email block must send through sendEmail exactly once');
+  assert.equal(mail.split('await sendEmail(').length - 1, 1, 'the email block must send through sendEmail exactly once');
 
   // sendEmail is what writes `not_configured` — the reason removing the gate is enough.
   const email = code('lib/email.ts');

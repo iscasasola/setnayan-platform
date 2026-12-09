@@ -47,7 +47,9 @@ test('1 · the helper applies all four clauses, the date included', () => {
 test('1 · every creator_chapters read in articles.server.ts goes through the helper', () => {
   const src = code('lib/articles.server.ts');
   const reads = src.match(/from\('creator_chapters'\)/g) ?? [];
-  const wrapped = src.match(/onlyPublicArticles\(supabase\.from\('creator_chapters'\)/g) ?? [];
+  // The service-role reads (Articles Stage 1: anonymous posts are never handed to a reader's session, so the server
+  // reads them itself) go through the same helper; the client's name is not the rule, the helper is.
+  const wrapped = src.match(/onlyPublicArticles\((?:supabase|admin|createAdminClient\(\))\.from\('creator_chapters'\)/g) ?? [];
   console.log(`articles.server.ts: ${reads.length} creator_chapters reads, ${wrapped.length} through onlyPublicArticles`);
   assert.ok(reads.length >= 5, `expected the five article reads, found ${reads.length}`);
   assert.equal(wrapped.length, reads.length, 'a creator_chapters read in articles.server.ts skips onlyPublicArticles');

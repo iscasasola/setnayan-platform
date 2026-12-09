@@ -1,6 +1,7 @@
 'use server';
 
 import { normalizePostingName, normalizeTags } from '@/lib/article-links';
+import { articleRefusalLine } from '@/lib/article-refusals';
 import { articleHref } from '@/lib/journal-move';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -242,9 +243,22 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
   const body = normalizeChapterBody(formData.get('body'));
   if (!body) fail('Write your post first.', WRITE_SHEET);
   const tags = normalizeTags(formData.getAll('tags').flatMap((t) => (typeof t === 'string' ? t.split(',') : [])));
+  // Stage 3: every post sits in one of Setnayan's spaces (the foreign key refuses a made-up one).
+  const rawSpace = formData.get('space_key');
+  const spaceKey = typeof rawSpace === 'string' && /^[a-z][a-z-]{1,30}$/.test(rawSpace) ? rawSpace : null;
+  if (!spaceKey) fail('Choose a space first.', WRITE_SHEET);
+  // Stage 5: an optional poll — 2 to 4 choices, an optional question (the database holds the same limits).
+  const poll = readArticlePoll(formData);
+  // Stage 5b: "Add my event" posts only WHICH parts stay. The database stamps their values from the writer's own event
+  // (`creator_chapters_event_line_stamp`): a non-null marker here is a "keep it", never a value a reader will see.
+  const eventLine = formData.get('event_line') === '1';
+  const keep = (part: string) => (eventLine && formData.get(`event_line_${part}`) === '1' ? 1 : null);
 
+  // Stage 1 (5 Dec 2026): Anonymous or the posting name. The database refuses an anonymous post from a shop and
+  // holds one that names a supplier — this only passes the writer's choice on.
+  const anonymous = formData.get('posted_anonymously') === '1';
   const wantsName = formData.get('posting_name');
-  if (typeof wantsName === 'string' && wantsName.trim()) {
+  if (!anonymous && typeof wantsName === 'string' && wantsName.trim()) {
     const name = normalizePostingName(wantsName);
     if (!name) fail('Pick a name of 3–30 letters, numbers, dots or underscores.', WRITE_SHEET);
     const { error: nameError } = await supabase.from('users').update({ posting_name: name }).eq('user_id', userId);
@@ -263,13 +277,50 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
       tags,
       status: 'published',
       published_at: new Date().toISOString(),
+      posted_anonymously: anonymous,
+      space_key: spaceKey,
+      event_line_type: eventLine ? 'mine' : null,
+      event_line_pax: keep('pax'),
+      event_line_region: keep('region') === 1 ? 'mine' : null,
+      event_line_month: keep('month'),
     })
-    .select('slug')
+    .select('slug, chapter_id')
     .single();
-  if (error || !data?.slug) fail('That didn’t post. Please try again.', WRITE_SHEET);
+  // A refusal the writer can act on (slow down · posting paused · a shop speaks as the shop) is named; the words stay.
+  if (error || !data?.slug) fail(articleRefusalLine(error?.message) ?? 'That didn’t post. Please try again.', WRITE_SHEET);
+  if (poll) {
+    // Through the writer's own session (RLS: the post's writer, while it is open). A poll that will not save takes
+    // its post back with it, so the writer never finds a post without the poll they asked for; the words stay.
+    const { error: pollError } = await supabase
+      .from('article_polls')
+      .insert({ chapter_id: data.chapter_id as string, question: poll.question, choices: poll.choices });
+    if (pollError) {
+      const { error: undoError } = await supabase.from('creator_chapters').delete().eq('chapter_id', data.chapter_id as string).eq('user_id', userId);
+      if (undoError) {
+        // The post could not be taken back: it is up without its poll, and the writer is told so, not that nothing posted.
+        console.error('[supabase-error] creator/actions.ts · from:creator_chapters.delete (poll undo)', undoError);
+        fail('Your post is up, but its poll didn’t save.', WRITE_SHEET);
+      }
+      fail('Your poll didn’t save, so nothing was posted. Please try again.', WRITE_SHEET);
+    }
+  }
   clearHomeShelf('stories');
   revalidatePath('/articles');
   redirect(articleHref(data.slug as string));
+}
+
+/** The Write sheet's poll, or null when "Add a poll" is off. Blank choices are dropped; 2 to 4 must remain. */
+function readArticlePoll(formData: FormData): { question: string | null; choices: string[] } | null {
+  if (formData.get('poll') !== '1') return null;
+  const choices = formData
+    .getAll('poll_choice')
+    .map((c) => (typeof c === 'string' ? c.trim().slice(0, 80) : ''))
+    .filter(Boolean);
+  if (choices.length < 2 || choices.length > 4) fail('A poll needs 2 to 4 choices.', WRITE_SHEET);
+  if (new Set(choices.map((c) => c.toLowerCase())).size !== choices.length) fail('Each poll choice needs its own words.', WRITE_SHEET);
+  const rawQuestion = formData.get('poll_question');
+  const question = typeof rawQuestion === 'string' && rawQuestion.trim() ? rawQuestion.trim().slice(0, 140) : null;
+  return { question, choices };
 }
 
 export async function createChapter(formData: FormData) {

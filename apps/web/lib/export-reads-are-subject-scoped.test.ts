@@ -130,6 +130,12 @@ const ANCHORS: Record<string, RegExp> = {
   creator_chapters: eqUid('user_id'),
   // 📰 Build 2 (2026-11-17): the replies a person wrote under articles — their own words.
   creator_chapter_replies: eqUid('user_id'),
+  // ⬆ Articles Stages 2–3 (2026-12-06): a person's own Helpful votes and the spaces they follow.
+  article_helpful_votes: eqUid('user_id'),
+  article_space_follows: eqUid('user_id'),
+  article_reply_email_optins: eqUid('user_id'),
+  article_poll_votes: eqUid('user_id'),
+
   discount_code_eligible_users: eqUid('user_id'),
   event_moderators: eqUid('user_id'), // the role holder — never the inviter
   founder_seats: eqUid('user_id'),

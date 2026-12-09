@@ -322,6 +322,9 @@ export type PlanningRowResult =
  *   · `op=tick-task` — tick / untick a task (`event_checklist_items.status`; the trigger stamps `completed_at`).
  *   · `op=tick-step` — tick / untick a hand-added row (`event_preparation_items.completed_at`) — *"manual rows gain done"*.
  *   · `op=move-task` — move a task (`due_date_set`); an empty `date` puts it back on the plan's own date.
+ *   · `op=save-task` — a new task saved from Articles ("Save to my event", Articles Stage 5b): its words and
+ *     `source_href`, the way back to the post or reply. It needs no `item_id`; the database accepts only an
+ *     /articles/ address (migration 20271383194147).
  *
  * Every write asks its row back: RLS answers a refused UPDATE with no error and no row, and a zero is said, never
  * shown as a save that did not happen.
@@ -332,6 +335,7 @@ export async function planningRowAction(formData: FormData): Promise<PlanningRow
   if (helperRefusal) return { ok: false, error: helperRefusal };
   const op = formData.get('op');
   const eventId = formData.get('event_id');
+  if (op === 'save-task' && typeof eventId === 'string' && eventId.length > 0) return saveTaskFromArticles(eventId, formData);
   const itemId = formData.get('item_id');
   if (typeof eventId !== 'string' || eventId.length === 0 || typeof itemId !== 'string' || itemId.length === 0) {
     return { ok: false, error: 'Something was missing — try again.' };
@@ -368,6 +372,35 @@ export async function planningRowAction(formData: FormData): Promise<PlanningRow
   // The one list is drawn under Schedule, Suppliers › Booked and Home — the whole event's tree.
   if (result.ok) revalidatePath(`/dashboard/${eventId}`, 'layout');
   return result;
+}
+
+/**
+ * 🔖 A TASK SAVED FROM ARTICLES (`op=save-task`). The host's own session writes it (RLS: the event's couple seat);
+ * `source_href` carries the way back and the database refuses anything but an /articles/ address. Asked back, so a
+ * refused write is said, never shown as saved.
+ */
+async function saveTaskFromArticles(eventId: string, formData: FormData): Promise<PlanningRowResult> {
+  const rawTitle = formData.get('title');
+  const rawHref = formData.get('source_href');
+  const title = typeof rawTitle === 'string' ? rawTitle.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  if (!title || typeof rawHref !== 'string' || !rawHref.startsWith('/articles/')) {
+    return { ok: false, error: 'Something was missing — try again.' };
+  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'Your session ended. Sign in again to save.' };
+  const { data: saved, error } = await supabase
+    .from('event_checklist_items')
+    .insert({ event_id: eventId, title, source_href: rawHref })
+    .select('item_id');
+  if (error || !saved || saved.length === 0) {
+    if (error) console.error('[supabase-error] app/dashboard/[eventId]/checklist-actions.ts · from:event_checklist_items.insert (save-task)', error);
+    return { ok: false, error: 'That didn’t save. Try again.' };
+  }
+  revalidatePath(`/dashboard/${eventId}`, 'layout');
+  return { ok: true };
 }
 
 /**

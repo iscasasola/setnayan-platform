@@ -3,22 +3,25 @@
  *
  * Text and links only: the body's paragraphs, a setnayan.com link as a card read from our own row (a shop: its
  * logo, city, Verified), any other link as plain text. ⋯ Report is the shipped Report sheet (admin/user-reports),
- * and so is each reply's. Replies are one level deep, under the name each person chose — a shop always as the
- * shop, with the Supplier mark. "Public posts can appear on Google and in AI answers."
+ * and so is each reply's. Replies nest under replies, three levels on screen (Stage 2 of Articles like Reddit), under
+ * the name each person chose — a shop always as the shop, with the Supplier mark. "Public posts can appear on Google and in AI answers."
  *
  * A failed read says so; an article that is not public (draft, taken down, no such address) is a 404.
  */
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { articleBySlug, writerState } from '@/lib/articles.server';
+import { after } from 'next/server';
+import { makeShortVersion } from '@/lib/article-short-version.server';
+import { articleBySlug, writerState, type ArticleReply } from '@/lib/articles.server';
 import { articleHref, JOURNAL_SLUG_RENAMES_AFTER_IMPORT } from '@/lib/journal-move';
 import { articleMetaDescription, articleStructuredData, jsonLdText } from '@/lib/articles-index';
 import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
+import { threadSortOf } from '@/lib/article-thread';
 import { ArticleView } from './article-view';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ sort?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -52,18 +55,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ArticlePage({ params }: Props) {
-  const { slug } = await params;
+/** One reply as a structured-data Comment, or null for what readers never see as words. */
+function asComment(r: ArticleReply) {
+  return r.takenDown || r.held ? null : { byline: r.byline, text: r.body, postedAt: r.createdAt };
+}
+
+export default async function ArticlePage({ params, searchParams }: Props) {
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
   // A Journal post renamed after the import (owner 6 Dec 2026: no "zero commission" in an address): the old
   // address, saved or indexed, lands on the new one.
   const moved = JOURNAL_SLUG_RENAMES_AFTER_IMPORT[slug];
   if (moved) permanentRedirect(articleHref(moved.to));
-  const [res, writer] = await Promise.all([articleBySlug(slug), writerState()]);
+  // Sort · Best (default) · New, the thread's own address word (drawing screen 04).
+  const [res, writer] = await Promise.all([articleBySlug(slug, { replySort: threadSortOf(sp.sort) }), writerState()]);
   if (res.ok && !res.data) notFound();
   const a = res.ok ? res.data! : null;
+  // ✨ The short version is made after the page has answered (never while a reader waits), only when it is due.
+  if (a?.shortVersionDue) {
+    const chapterId = a.chapterId;
+    after(() => makeShortVersion(chapterId));
+  }
   return (
     <>
-      {a ? (
+      {/* A held post is served to its own writer only, so no crawler ever reads it; it carries no structured data. */}
+      {a && !a.held ? (
         /* 🔎 Found on Google and by AI answers (owner 17 Nov, Build 3): a member's or a shop's post is a
            DiscussionForumPosting with its replies as Comments; a Journal post is an Article (lib/articles-index.ts). */
         <script
@@ -73,7 +88,10 @@ export default async function ArticlePage({ params }: Props) {
               articleStructuredData(
                 { slug: a.slug, title: a.title, byline: a.byline, publishedAt: a.publishedAt, updatedAt: a.updatedAt, summary: a.excerpt },
                 SITE_URL,
-                a.replies.ok ? a.replies.data.map((r) => ({ byline: r.byline, text: r.body, postedAt: r.createdAt })) : [],
+                // A held reply is served to its own writer only (lib/articles.server.ts), so no crawler ever reads one here.
+                // A "Taken down" marker has no words and no writer, and a held reply is its writer's alone: neither is
+                // ever a Comment (`asComment`).
+                a.replies.ok ? a.replies.data.map(asComment).filter((c) => c !== null) : [],
               ),
             ),
           }}

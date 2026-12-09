@@ -36,6 +36,7 @@ import { stripComments } from './strip-comments';
 import { PEOPLE_GROUPS_HREF, resolvePeopleView } from './people-views';
 import { pageBackLink } from './page-home';
 import { cameFromAList } from '../app/_components/chat/chat-back';
+import { legacyRedirectTarget } from './legacy-redirects';
 
 const WEB = join(__dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -79,11 +80,9 @@ test('1 · nothing in the app sends anyone to the old /dashboard/samahan index',
 });
 
 test('2 · the old index forwards to People › Groups, with the note', () => {
-  const page = read('app/dashboard/(account)/samahan/page.tsx');
-  const fwd = /redirect\(`([^`$]+)\$\{note\}`\)/.exec(page);
-  assert.ok(fwd, 'the old Groups index no longer forwards to People');
-  assert.equal(fwd[1], PEOPLE_GROUPS_HREF, 'the old Groups index forwards somewhere other than People › Groups');
-  assert.match(page, /sp\.left === '1' \? '&left=1'/);
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/dashboard/samahan'), PEOPLE_GROUPS_HREF, 'the old Groups index forwards somewhere other than People › Groups');
+  assert.equal(legacyRedirectTarget('/dashboard/samahan', '?left=1'), `${PEOPLE_GROUPS_HREF}&left=1`, 'the old Groups index drops the note');
   assert.equal(PEOPLE_GROUPS_HREF, '/dashboard?seg=people&view=samahan'); // People is Home's section since 11 Nov 2026
   // The address really opens Groups whenever Groups is a view the person has.
   const view = new URL(PEOPLE_GROUPS_HREF, 'https://x').searchParams.get('view');

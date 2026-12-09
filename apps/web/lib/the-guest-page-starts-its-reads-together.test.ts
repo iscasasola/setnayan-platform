@@ -104,7 +104,10 @@ test('only these reads are started ahead — each one every path below awaits, n
     //   on as a promise, and an invited guest's own reads leave beside it — under three conditions, held below.
     // + `readYourSchedule` (2026-11-02, Event Hub › Me › Your schedule): four reads, started once the guest's row is
     //   known to be theirs, awaited once where Me is drawn — no return lies between (held below).
-    ['getCurrentUser', 'isCoordinatorPrepReleaseEnabled', 'loadDoorwayFacts', 'loadEntourage', 'loadGuestContext', 'loadLiveLayer', 'loadWidgets', 'readGuestPassStanding', 'readGuestSupplierPageNotices', 'readWhoMadeTheDay', 'readYourSchedule', 'resolveVendorCapability'].sort(),
+    // + the guest's TAIL (2026-12-08, walk F7: production's timing line put a median 284 ms in `unnamed`, the stretch
+    //   after `guest-context`): `readSeatHolder`, `readTicks` (the checklist's own read), `yourGuestsFor` and
+    //   `readGuestNotInvited` — held below like Your schedule.
+    ['getCurrentUser', 'isCoordinatorPrepReleaseEnabled', 'loadDoorwayFacts', 'loadEntourage', 'loadGuestContext', 'loadLiveLayer', 'loadWidgets', 'readGuestNotInvited', 'readGuestPassStanding', 'readGuestSupplierPageNotices', 'readSeatHolder', 'readTicks', 'readWhoMadeTheDay', 'readYourSchedule', 'resolveVendorCapability', 'yourGuestsFor'].sort(),
   );
   {
     const started = PAGE.indexOf('const yourScheduleAhead =');
@@ -115,9 +118,16 @@ test('only these reads are started ahead — each one every path below awaits, n
   }
   // + `readGuestSupplierPageNotices` and `readWhoMadeTheDay` (speed pass 2026-11-18): started beside Your schedule, each
   //   under the condition its await had, each awaited once — no return lies between.
+  // + the guest's tail (2026-12-08): each under the condition its await had, after the row is the guest's, asked once.
+  //   (The seat holder is a guest's seat — read past the session checks, as the line below the loop demands: the
+  //   tail starts only after `} = guestContext;`, which is the guest's own verified row.)
   for (const [name, startedAt, awaitedAt] of [
     ['readGuestSupplierPageNotices(', 'const supplierPageNoticesAhead =', 'const supplierPageNotices = supplierPageNoticesAhead ? await supplierPageNoticesAhead : [];'],
     ['readWhoMadeTheDay(', 'const whoMadeTheDayAhead =', 'const whoMadeTheDay = whoMadeTheDayAhead ? await whoMadeTheDayAhead : null;'],
+    ['readSeatHolder(', 'const seatHolderAhead:', 'const seatHolderUserId = await seatHolderAhead;'],
+    ['readTicks(', 'checklistAhead = startAhead(readTicks());', 'const { data: tickRow, error: tickErr } = await checklistAhead;'],
+    ['yourGuestsFor(', 'const myGuestsAhead =', 'const myGuests = myGuestsAhead ? await myGuestsAhead : { guests: [], passes: {} };'],
+    ['readGuestNotInvited(', 'const notInvitedAhead =', 'const notInvitedHere = notInvitedAhead ? await notInvitedAhead : new Set<string>();'],
   ] as const) {
     const started = PAGE.indexOf(startedAt);
     const awaited = PAGE.indexOf(awaitedAt);
@@ -155,7 +165,8 @@ test('only these reads are started ahead — each one every path below awaits, n
     'a read about a guest is started before their row is known to exist',
   );
   // A guest's seat, their ticks, the supplier's desk are read only past the session checks — never ahead.
-  assert.doesNotMatch(PAGE, /startAhead\(\s*(findGuestSeatForUser(?:Measured)?|readSeatHolder|loadSupplierDesk|loadChaptersOnThisDay)\(/);
+  // (`readSeatHolder` is the tail's, held in the loop above: started only after the guest's row.)
+  assert.doesNotMatch(PAGE, /startAhead\(\s*(findGuestSeatForUser(?:Measured)?|loadSupplierDesk|loadChaptersOnThisDay)\(/);
   // Their own CONTEXT is the one exception (2026-10-12), and only under the three conditions that make every path
   // below await it: a session was read and verified, it names THIS event, and the address carries no sample-guest `?as=` at all.
   assert.match(

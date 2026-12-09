@@ -50,7 +50,7 @@ import { HOLD_MS as LONG_PRESS_MS, QUICK_MS, MOVE_MS, RISE_MS_STANDARD } from '@
 import type { GuestMissionRow } from '@/lib/papic-missions';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { papicUploader, saveShot } from '@/lib/papic-upload/browser';
-import type { QueuedShot } from '@/lib/papic-upload/schedule';
+import { ORIGINAL_EXPIRED, type QueuedShot } from '@/lib/papic-upload/schedule';
 import { tagSeatCapture } from '@/app/papic/actions';
 import { watchLocation } from '@/lib/location-ask';
 import { triggerSyncNow } from '@/lib/offline/sync-daemon';
@@ -1321,7 +1321,7 @@ export function PapicGuestCapture({
         if (e.code === 'blocked') setBlocked(true);
         // The event said no: say so. A shot lost from this phone (or too old to send) was never refused by the event —
         // the line under the thumbnail reads the uploader's own "Couldn't save N", and My shots says why.
-        else if (e.code !== 'lost_on_phone' && e.code !== 'expired') setSaveError("Couldn't save a shot — the event didn't accept it.");
+        else if (e.code !== 'lost_on_phone' && e.code !== 'expired' && e.code !== ORIGINAL_EXPIRED) setSaveError("Couldn't save a shot — the event didn't accept it.");
       }
     });
   }, [lane, seat, eventId, onSavedCapture]);

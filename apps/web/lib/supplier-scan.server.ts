@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveCoverageLabels } from '@/lib/vendor-coverages';
 import { guestShownName } from '@/lib/guest-reviews';
-import { openReviewAsks, type ReviewAskProof, type ScanMode } from '@/lib/supplier-scan';
+import { openReviewAsks, stubLineOf, type ReviewAskProof, type ScanMode } from '@/lib/supplier-scan';
 
 /**
  * 🎟 THE SUPPLIER CLAIM SCANNER — the reads (the pure half is `lib/supplier-scan.ts`; every permission check is in the
@@ -20,7 +20,12 @@ import { openReviewAsks, type ReviewAskProof, type ScanMode } from '@/lib/suppli
  *   · the couple's view, with names — their souvenir desk (their own RLS: couple/coordinator members).
  */
 
-export type ScanSetting = { enabled: boolean; mode: ScanMode };
+export type ScanSetting = {
+  enabled: boolean;
+  mode: ScanMode;
+  /** ✍ The supplier's one line on the guest's stub (owner 2026-12-08); null = none. */
+  stubLine?: string | null;
+};
 
 /** The shop's scanner setting per service (coverage id). null = the read failed. */
 export async function readShopScanSettings(
@@ -29,15 +34,15 @@ export async function readShopScanSettings(
 ): Promise<Map<number, ScanSetting> | null> {
   const { data, error } = await supabase
     .from('supplier_scan_settings')
-    .select('coverage_id, enabled, mode')
+    .select('coverage_id, enabled, mode, stub_line')
     .eq('vendor_profile_id', vendorProfileId);
   if (error) {
     logQueryError('readShopScanSettings', error, { vendorProfileId });
     return null;
   }
   const out = new Map<number, ScanSetting>();
-  for (const r of (data ?? []) as { coverage_id: number | string; enabled: boolean; mode: ScanMode }[]) {
-    out.set(Number(r.coverage_id), { enabled: r.enabled, mode: r.mode });
+  for (const r of (data ?? []) as { coverage_id: number | string; enabled: boolean; mode: ScanMode; stub_line: string | null }[]) {
+    out.set(Number(r.coverage_id), { enabled: r.enabled, mode: r.mode, stubLine: stubLineOf(r.stub_line) });
   }
   return out;
 }
@@ -128,6 +133,12 @@ export type GuestScanNumber = {
   at: string;
   /** Ordered → Received: 'ordered' (being prepared) · 'ready' (claim it now) · 'received'. Souvenirs are received. */
   state: 'ordered' | 'ready' | 'received';
+  /** The service scanned (`vendor_coverages.id`) — the claim stub this number belongs to. Null on an old desk row. */
+  coverageId: string | null;
+  /** The scanner's mode when it was scanned (a souvenir desk row reads 'once'). */
+  mode: string;
+  /** When an Ordered → Received item was handed over; null otherwise. */
+  receivedAt: string | null;
 };
 
 /**
@@ -141,7 +152,7 @@ export async function readGuestScanNumbers(eventId: string, guestId: string): Pr
     const [claims, souvenirs] = await Promise.all([
       admin
         .from('supplier_scan_claims')
-        .select('scan_number, claimed_at, coverage_id, vendor_profile_id, state')
+        .select('scan_number, claimed_at, coverage_id, vendor_profile_id, state, mode, received_at')
         .eq('event_id', eventId)
         .eq('guest_id', guestId),
       admin
@@ -161,6 +172,8 @@ export async function readGuestScanNumbers(eventId: string, guestId: string): Pr
       coverage_id: number | string | null;
       vendor_profile_id: string | null;
       state?: 'ordered' | 'ready' | 'received';
+      mode?: string;
+      received_at?: string | null;
     };
     const rows = [...((claims.data ?? []) as Row[]), ...((souvenirs.data ?? []) as Row[])];
     if (rows.length === 0) return [];
@@ -186,6 +199,9 @@ export async function readGuestScanNumbers(eventId: string, guestId: string): Pr
         shop: r.vendor_profile_id ? (shopName.get(r.vendor_profile_id) ?? null) : null,
         at: r.claimed_at,
         state: r.state ?? ('received' as const),
+        coverageId: r.coverage_id != null ? String(r.coverage_id) : null,
+        mode: r.mode ?? 'once',
+        receivedAt: r.received_at ?? null,
       }))
       .sort((a, b) => b.at.localeCompare(a.at));
   } catch (err) {

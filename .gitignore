@@ -61,6 +61,11 @@
 # Without this line the audit is swallowed by `/*` and DESIGN.md points at a file nobody else can read.
 !/audits/
 
+# Added 2026-12-08 with the consolidation Phase 3 core files: `design/design-tokens.json` is the design master's values
+# (DESIGN.md points at it) and `CODEOWNERS` is read by GitHub from the root. Both would be swallowed by `/*` above.
+!/design/
+!/CODEOWNERS
+
 # --- build + tooling config at the root ---
 !/package.json
 !/pnpm-lock.yaml

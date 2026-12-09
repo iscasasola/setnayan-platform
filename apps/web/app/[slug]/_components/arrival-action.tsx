@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Maximize2 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import type { ArrivalAction } from '@/lib/arrival-action';
+import type { stubStrip } from '@/lib/claim-stubs';
+import { StubStrip } from './claim-stub-ticket';
 
 /**
  * The one accented control, directly under the mark.
@@ -62,6 +63,9 @@ export function ticketStripLine(strip: TicketStrip): string | null {
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+/** 🎫 The stubs' tear-off strip for the guest's ticket (`stubStrip`) and where a press lands (Your stubs). */
+export type TicketStubStrip = { strip: NonNullable<ReturnType<typeof stubStrip>>; href: string };
+
 export function ArrivalActionRow({
   action,
   landed = false,
@@ -74,8 +78,12 @@ export function ArrivalActionRow({
   landed?: boolean;
   /** 🎫 The day's ticket strip — given only on the day, to a guest with a pass. */
   strip?: TicketStrip | null;
-  /** 🎟 What sits under the ticket's tear line: the guest's stubs (today the shipped "Your number" card). */
-  stubs?: ReactNode;
+  /**
+   * 🎟 THE STUBS ON THE TICKET (owner 2026-12-08, tickets drawing frame E; the day template's tear line, PR #8885):
+   * with stubs, their strip hangs under the ticket's tear line — still one main button, still no second QR. No stubs
+   * (null): the ticket ends at "Show my QR".
+   */
+  stubs?: TicketStubStrip | null;
 }) {
   if (!action) return null;
 
@@ -115,11 +123,11 @@ export function ArrivalActionRow({
             <span>{action.label}</span>
           </Link>
         </div>
-        {/* 🎟 THE STUB STRIP, under the tear line (approved drawing PR #8885). The stub book itself is #8874's; until
-            it lands, the shipped "Your number" card stands here — and draws nothing when the guest has no number. */}
+        {/* 🎟 THE STUB STRIP, under the tear line (the day template, PR #8885; tickets drawing frame E): the guest's
+            claim stubs at a glance, pressing through to Your stubs. No stubs: no tear line. */}
         {stubs ? (
-          <div data-ticket-stubs="" className="border-t border-dashed border-ink/25 px-4 py-3 empty:hidden">
-            {stubs}
+          <div data-ticket-stubs="" className="st-in-ticket border-t border-dashed border-ink/25 px-4 py-2">
+            <StubStrip strip={stubs.strip} href={stubs.href} inTicket />
           </div>
         ) : null}
       </div>

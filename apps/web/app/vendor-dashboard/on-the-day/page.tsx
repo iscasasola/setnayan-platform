@@ -93,7 +93,7 @@ import {
   ShotList,
   VendorStatusUpdates,
 } from './_components/on-demand';
-import { crewJoinPath, crewRoleOf } from '@/lib/crew-pass';
+import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
 import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
@@ -973,8 +973,8 @@ async function readCrew({
   if (code) {
     const url = `${SITE_URL}${crewJoinPath(code.token)}`;
     const svg = await QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, width: 240, color: QR_COLOURS });
-    const ends = new Date(code.ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    qr = { url, svg, endsWords: `ends ${ends}` };
+    // 🕰 B5: the code's real end, from the database — "ended …" once it has passed, never a dead code read as live.
+    qr = { url, svg, endsWords: crewQrEndsWords(code.ends_at) ?? 'its end couldn’t be read' };
   }
   const passes: CrewPanelPass[] = ((passRes.data ?? []) as { pass_id: string; display_name: string; crew_role: string; status: string }[]).map((p) => ({
     passId: p.pass_id,

@@ -1,21 +1,24 @@
 /**
- * each-widget-opens-its-own-maker.test.ts — 🔒 THE CAKE MAKER, ATTIRE MAKER AND SONG BANK "OPEN" LAND ON THEIR OWN MAKER.
+ * each-widget-opens-its-own-maker.test.ts — 🔒 EVERY WIDGET'S "OPEN" LANDS ON ITS OWN HOME, NEVER BACK ON THE TOOLKIT.
  *
- * The same loop as B4 (`the-scanner-door-opens-the-scanner.test.ts`), for the paid widgets: Toolkit › <widget> › Open
- * and the item page's Where it works › On its own went to `/vendor-dashboard/shop?tool=<key>#tools`. Shop's old `#tools`
+ * The same loop as B4 (`the-scanner-door-opens-the-scanner.test.ts`), for every widget: Toolkit › <widget> › Open and
+ * the item page's Where it works › On its own went to `/vendor-dashboard/shop?tool=<key>#tools`. Shop's old `#tools`
  * anchor (`OLD_SHOP_ANCHORS.tools`) lands on the Toolkit, and the Shop face no longer draws Your widgets, so the panel
  * the `?tool=` asked for was never mounted: Open went round in a circle (controller, 9 Dec 2026).
  *
- * Now, per widget:
- *   · Cake Maker   → `/vendor-dashboard/shop?maker=cake_tool`   — Shop mounts the maker over its face, the Cake Maker's
- *                                                                  set-up (`CakeMakerPanel`) open on arrival;
- *   · Attire Maker → `/vendor-dashboard/shop?maker=attire_tool` — the same, `GownMakerPanel`;
- *   · Song bank    → `/vendor-dashboard/repertoire`             — the Song bank IS that page (its `page` door).
+ * Now each widget's home comes from its own door (`widgetOwnHref`):
+ *   · Scanner · Cake Maker · Attire Maker, and every widget that runs on booked events (`per_event`: Song Desk, Run of
+ *     show, Headcount…; `client_page`: Production sheet, Hand over, Seat plan) → `/vendor-dashboard/shop?maker=<key>`:
+ *     Shop mounts that widget's panel over its face, open on arrival. The booked-events panels get the shop's booked
+ *     days, read in `shop-maker-over.tsx` (before this, nothing passed `booked`, so they could only say "Couldn't load");
+ *   · a `page` widget (Song bank, Spaces, Papic challenge, 3D plan) → its own page;
+ *   · a `day_console` widget (Shot list, Issues log) → On the day, where it sits with each booked event.
  *
  * Each href is checked against a route that exists on disk, is not forwarded by Shop's old-address doors, and opens
- * that widget. SABOTAGE (seen red, 9 Dec): `widgetOwnHref` put back to `?tool=<key>#tools` → the Cake Maker, Attire
- * Maker and Song bank tests fail; `opensOverShop(inUrl)` put back to `inUrl === 'scanner'` in `shop-makers.tsx` → the
- * "opens on arrival" test fails.
+ * that widget. SABOTAGE (seen red, 9 Dec): `widgetOwnHref` put back to `?tool=<key>#tools` → every widget's test fails;
+ * `per_event`/`client_page` dropped from the over-Shop doors → their tests fail; the booked read taken out of
+ * `shop-maker-over.tsx` → "the booked-events panels get the booked days" fails; `opensOverShop(inUrl)` put back to
+ * `inUrl === 'scanner'` in `shop-makers.tsx` → "opens on arrival" fails.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { routes } from '@/lib/routes';
 import { SPECIALIZED_TOOLS } from '@/lib/specialized-tools';
-import { WIDGETS_OPEN_OVER_SHOP, storeToolOf, widgetOwnHref, widgetPlaces } from '@/lib/supplier-store';
+import { WIDGETS_OPEN_OVER_SHOP, needsBookedDays, storeToolOf, widgetOwnHref, widgetPlaces } from '@/lib/supplier-store';
 import { OLD_SHOP_ANCHORS, oldShopDoor } from './_components/shop-sections';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -45,16 +48,61 @@ test('Shop’s maker keys are the forms, offers, templates and every widget that
   assert.match(page, /shopMakerAsked\(sp\) \? \(\s*<Suspense fallback=\{null\}>\s*<ShopMakerOver sp=\{sp\} \/>/, 'Shop no longer mounts the maker');
 });
 
-/** The page file a `/vendor-dashboard/...` path is served from (no dynamic segments in these three). */
+/** The page file a `/vendor-dashboard/...` path is served from (no widget's home has a dynamic segment). */
 const pageOf = (href: string) => join(APP, new URL(href, 'https://x').pathname.replace(/^\//, ''), 'page.tsx');
 const queryOf = (href: string) => Object.fromEntries(new URL(href, 'https://x').searchParams);
 
-/** Every widget's Open, both doors: the Toolkit's row and the item page's Where it works › On its own. */
+/** Every widget's Open, both doors: the Toolkit's row, and the item page's Where it works › On its own (a widget that
+ *  lives on On the day has no separate "own" row — its one row IS its home). */
 function doorsOf(key: string) {
-  const own = widgetPlaces(storeToolOf(key as never)!).find((p) => p.key === 'own');
-  assert.ok(own, `${key} has no "On its own" place`);
+  const places = widgetPlaces(storeToolOf(key as never)!);
+  const own = places.find((p) => p.key === 'own') ?? places.find((p) => p.key === 'hub');
+  assert.ok(own, `${key} has no place of its own on its item page`);
   return [widgetOwnHref(key), own.href];
 }
+
+const toolBody = makers.slice(makers.indexOf('function ToolBody('));
+const OVER_SHOP_KINDS = ['scanner', 'cake_tool', 'attire_tool', 'per_event', 'client_page'];
+
+for (const tool of SPECIALIZED_TOOLS) {
+  test(`${tool.title} (${tool.door.kind}) › Open lands on its own home, never back on the Toolkit`, () => {
+    const door = tool.door;
+    const want = OVER_SHOP_KINDS.includes(door.kind)
+      ? routes.vendorDashboard.shop.maker(tool.key)
+      : door.kind === 'page'
+        ? door.href
+        : routes.vendorDashboard.onTheDay();
+    for (const href of doorsOf(tool.key)) {
+      assert.equal(href, want, `${tool.title}'s Open is not its own home`);
+      assert.doesNotMatch(href, /#tools|[?&]tool=/, `${tool.title}'s Open is the old address that loops to the Toolkit`);
+      assert.ok(existsSync(pageOf(href)), `${href} has no page`);
+      const sp = queryOf(href);
+      assert.equal(oldShopDoor(sp), null, `Shop forwards ${href} away`);
+      if (OVER_SHOP_KINDS.includes(door.kind)) assert.ok(shopMakerAsked(sp), `Shop mounts nothing over its face for ${href}`);
+    }
+    // Over Shop, the panel that opens draws this widget's door (ToolBody has a branch for its kind, or the booked list).
+    if (OVER_SHOP_KINDS.includes(door.kind)) {
+      const handled = door.kind === 'per_event' || door.kind === 'client_page' ? /door\.kind === 'client_page' \? routes\.vendorDashboard\.clients\[door\.page\]\(eventId\) : onTheDayHref\(eventId\)/ : new RegExp(`tool\\.door\\.kind === '${door.kind}'`);
+      assert.match(toolBody, handled, `the panel over Shop draws nothing for ${door.kind}`);
+    }
+  });
+}
+
+test('the booked-events panels get the shop’s booked days (read on the server, the On the day rule)', () => {
+  for (const t of SPECIALIZED_TOOLS) {
+    assert.equal(needsBookedDays(t.key), t.door.kind === 'per_event' || t.door.kind === 'client_page', t.key);
+  }
+  assert.ok(SPECIALIZED_TOOLS.some((t) => needsBookedDays(t.key)), 'no widget runs on booked events — this guard is blind');
+  assert.match(over, /needsBookedDays\(typeof sp\.maker === 'string' \? sp\.maker : null\)/, 'Shop does not ask which widget needs the days');
+  assert.match(over, /fetchVendorRoomEventsDetailed\(supabase, vendorId\)/, 'the booked days are not the shop’s room events');
+  assert.match(over, /collapseToPickerDays\(events, phTodayIso\(\)\)\s*\.filter\(\(b\) => b\.when !== 'past'\)/, 'not the On the day rule');
+  assert.match(over, /if \(!complete && events\.length === 0\) return null;/, 'an unfinished empty read would say "no events"');
+  assert.match(over, /const \[own, app, scanners, booked\] = await Promise\.all\(/, 'the booked read is not in the one wait');
+  assert.match(over, /<ShopMakers overOnly scanners=\{scanners\} booked=\{booked\}/, 'the booked days never reach the panel');
+  // The panel's three honest states: unread · none yet · one door per booked event.
+  assert.match(toolBody, /booked === null \?[\s\S]*?Couldn&rsquo;t load your booked events/);
+  assert.match(toolBody, /<Link href=\{eventHref\(b\.eventId\)\}/);
+});
 
 for (const [key, title, panel] of [
   ['cake_tool', 'Cake Maker', 'CakeMakerPanel'],
@@ -95,7 +143,11 @@ test('Song bank › Open lands on its own page (Your songs), never a Shop panel'
 test('why the old address looped, and that both doors read one place', () => {
   assert.equal(OLD_SHOP_ANCHORS.tools, routes.vendorDashboard.shop.store.index(), 'Shop’s #tools lands on the Toolkit');
   assert.match(views, /export function toolOpenHref\(key: string\): string \{\s*return widgetOwnHref\(key\);/);
-  assert.deepEqual([...WIDGETS_OPEN_OVER_SHOP], ['scanner', 'cake_tool', 'attire_tool']);
+  assert.deepEqual(
+    [...WIDGETS_OPEN_OVER_SHOP],
+    SPECIALIZED_TOOLS.filter((t) => OVER_SHOP_KINDS.includes(t.door.kind)).map((t) => t.key),
+    'the over-Shop widgets are read from their doors, not a list kept by hand',
+  );
 });
 
 test('over Shop, the asked widget’s panel opens on arrival, and closing clears the address', () => {

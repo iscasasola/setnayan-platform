@@ -86,6 +86,8 @@ import { PasswordField } from '@/app/_components/password-field';
 import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { StayForm } from '@/app/_components/stay-form';
 import { TwoStepRow, type TwoStepFactorRow } from './_components/two-step-row';
+import { QuickSignInRow } from './_components/quick-sign-in-row';
+import { passkeysOn } from '@/lib/auth/passkey-flag';
 import { isStrongSession, readAssurance } from '@/lib/auth/assurance';
 import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
 import { whoMayRemoveTwoStep } from '@/lib/auth/two-step-remove';
@@ -1240,6 +1242,10 @@ export default async function ProfilePage({ searchParams }: Props) {
                 removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false })}
               />
             ) : null}
+
+            {/* 🫆 Quick sign-in (Face ID / fingerprint passkeys; P1 / P1b): every account that signs in (Q5), behind the
+                passkey switch. The authenticator is handed down for the code Supabase asks before a change. */}
+            {passkeysOn() && !isAnon ? <QuickSignInRow factorId={twoStepFactors[0]?.id ?? null} /> : null}
 
             <div className="sn-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">

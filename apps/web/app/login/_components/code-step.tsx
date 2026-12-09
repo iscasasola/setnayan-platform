@@ -27,9 +27,15 @@ import { useToast } from '@/app/_components/toast/toast-provider';
 import { supabaseTwoStep, type TwoStepApi } from '@/lib/auth/two-step-client';
 import { codeWords, isSixDigits, TWO_STEP_WORDS as W, type CodeOutcome } from '@/lib/auth/two-step-words';
 import { routes } from '@/lib/routes';
+import dynamic from 'next/dynamic';
+import { passkeysOn } from '@/lib/auth/passkey-flag';
 
 /** Talk to Setnayan with the topic and the subject filled in (plan § 4.3: nothing new to build for the asking). */
 export const LOST_PHONE_HELP_HREF = `${routes.help.index()}?topic=other&subject=${encodeURIComponent('Lost my phone: two-step sign-in')}#contact`;
+
+/** 🫆 "Use Face ID instead" (P4): behind the passkey switch, fetched only when it is on (plan #8879 § 5.3). */
+const PASSKEYS_ON = passkeysOn();
+const UseFaceIdInstead = dynamic(() => import('./use-face-id-instead').then((m) => m.UseFaceIdInstead), { ssr: false });
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; factorId: string };
 type Backups = 'unknown' | 'some' | 'none';
@@ -163,6 +169,9 @@ export function CodeStep({
           </button>
         </form>
       )}
+
+      {/* A Face ID sign-in counts as the second step (owner Q4): its success is this step's success. */}
+      {PASSKEYS_ON ? <UseFaceIdInstead onDone={() => done.current()} /> : null}
 
       <div className="hr-si-foot flex flex-wrap justify-center gap-x-sn-4 gap-y-sn-2">
         {backups === 'some' ? (

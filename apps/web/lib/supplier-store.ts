@@ -691,9 +691,18 @@ export type WidgetPlace = { key: 'chat' | 'hub' | 'clients' | 'songs' | 'own'; p
 /** Where a widget's shelves say it is used — the cards' small place words (Chat · Present · Event Hub · Shop page). */
 export const WIDGET_SHELF_WORD: Readonly<Record<WidgetShelf, string>> = { chat: 'Chat', present: 'Present', hub: 'Event Hub', shop_page: 'Shop page' };
 
+/**
+ * A widget's own home — where its "Open" lands. 🎟 The Scanner's lines open over Shop (`?maker=scanner`, read on the
+ * server); the old `?tool=…#tools` address lands on the Toolkit, so the Scanner's Open looped back (B4, 9 Dec 2026).
+ */
+export function widgetOwnHref(key: string): string {
+  const shop = routes.vendorDashboard.shop;
+  return key === 'scanner' ? shop.maker('scanner') : `${shop.index()}?tool=${encodeURIComponent(key)}#tools`;
+}
+
 export function widgetPlaces(tool: SpecializedTool): WidgetPlace[] {
   const vd = routes.vendorDashboard;
-  const own: WidgetPlace = { key: 'own', place: 'On its own', line: `Shop › Your widgets › ${tool.title}`, href: `${vd.shop.index()}?tool=${encodeURIComponent(tool.key)}#tools` };
+  const own: WidgetPlace = { key: 'own', place: 'On its own', line: `Shop › Your widgets › ${tool.title}`, href: widgetOwnHref(tool.key) };
   const hub: WidgetPlace = { key: 'hub', place: 'Event Hub', line: 'On each booked event’s day', href: vd.onTheDay() };
   if (tool.door.kind === 'cake_tool') {
     return [{ key: 'chat', place: 'Chat', line: 'Your client builds a cake from a card in your chat', href: vd.messages.index() }, { ...own, line: `${own.line}, where you set what you offer` }];

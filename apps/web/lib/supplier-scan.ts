@@ -66,6 +66,24 @@ export function scannerChoiceOf(setting: { enabled: boolean; mode: string } | nu
   return (SCAN_MODES_BUILT.find((m) => m === setting.mode) ?? SCANNER_OFF) as ScannerChoice;
 }
 
+/**
+ * 🎟 One line of the Scanner widget: a service the shop offers, its scanner choice and its stub line. Drawn by
+ * `ServiceScannerPick`, one per service (Shop › Toolkit › Scanner › Open lands on them: `?maker=scanner`).
+ * `stubLine` — the supplier's one line on the guest's stub ('' / null = none); absent = not read (no field drawn).
+ */
+export type ScannerLine = { coverageId: number; label: string; choice: ScannerChoice; stubLine?: string | null };
+
+/** The shop's services (in their own order), each with its saved scanner setting — Off and no line when none is saved. */
+export function scannerLinesOf(
+  services: readonly { id: number; label: string }[],
+  settings: ReadonlyMap<number, { enabled: boolean; mode: string; stubLine?: string | null }>,
+): ScannerLine[] {
+  return services.map((s) => {
+    const set = settings.get(s.id);
+    return { coverageId: s.id, label: s.label, choice: scannerChoiceOf(set), stubLine: set?.stubLine ?? null };
+  });
+}
+
 /** "#0042" — zero-padded to four; past #9999 it simply grows. The SAME string on the supplier's and the guest's screen. */
 export function scanNumberLabel(n: number): string {
   return `#${String(Math.max(0, Math.trunc(n))).padStart(4, '0')}`;

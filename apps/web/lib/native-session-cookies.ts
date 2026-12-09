@@ -21,13 +21,52 @@
  * Best-effort: a failure here returns false and the landing goes on exactly as before (never a 500 on sign-in).
  */
 
-type SessionTokens = { access_token: string; refresh_token: string };
+import type { User } from '@supabase/supabase-js';
+
+export type SessionTokens = { access_token: string; refresh_token: string };
 
 /** The two calls this needs from a Supabase auth client (`supabase.auth`). */
 export type SessionRewriter = {
   getSession(): Promise<{ data: { session: SessionTokens | null } }>;
-  setSession(tokens: SessionTokens): Promise<{ error: unknown }>;
+  setSession(tokens: SessionTokens): Promise<{ data?: { user?: User | null } | null; error: unknown }>;
 };
+
+/** A JWT or a refresh token is never longer than this; anything else is not one. */
+const MAX_TOKEN_LENGTH = 8192;
+
+/** The tokens the page passed, if they are shaped like a session; otherwise null. */
+export function sessionTokensFrom(input: unknown): SessionTokens | null {
+  if (!input || typeof input !== 'object') return null;
+  const { access_token, refresh_token } = input as Record<string, unknown>;
+  const ok = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_TOKEN_LENGTH;
+  return ok(access_token) && ok(refresh_token) ? { access_token, refresh_token } : null;
+}
+
+/**
+ * 🍎 THE SERVER TAKES THE SESSION FROM THE PAGE (second measurement, 9 Dec, the owner's own attempt).
+ *
+ * After a sign-out, an Apple sign-in in the app made its id_token grant and then NO server request saw the session
+ * at all — not the marker action, not the callback. So the script-written cookies cannot be relied on to reach the
+ * server even once. The page hands the session's two tokens to the marker action (a same-origin POST, never a URL),
+ * and the action adopts them with `setSession`: Supabase checks the access token, then @supabase/ssr writes the
+ * `sb-…-auth-token` cookies as `Set-Cookie` on the action's response — the same kind of cookie Google's session
+ * arrives as, and the same response that already delivers the landing marker cookie the callback reads.
+ *
+ * Returns the signed-in user, or null (bad shape, refused token, any throw). Never throws.
+ */
+export async function adoptSessionAsServerCookies(
+  auth: Pick<SessionRewriter, 'setSession'>,
+  input: unknown,
+): Promise<User | null> {
+  const tokens = sessionTokensFrom(input);
+  if (!tokens) return null;
+  try {
+    const { data, error } = await auth.setSession(tokens);
+    return error ? null : (data?.user ?? null);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Re-write the request's session as server-set cookies (via the server client's `setAll`).

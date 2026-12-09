@@ -223,7 +223,8 @@ test('(7) the wiring: swap before the body, persisted only on a plain read; read
   const mw = code('middleware.ts');
   const main = mw.slice(mw.indexOf('export async function middleware('));
   const act = main.indexOf('await activatePassForEvent(request)');
-  assert.ok(act > -1 && act < main.indexOf('await middlewareCore(request)'), 'the pass is swapped after the body has rendered');
+  // The body runs through the session check first (`sessionFirst`, the two-step gate, review 2 of #8896).
+  assert.ok(act > -1 && act < main.indexOf('await sessionFirst(request, middlewareCore)'), 'the pass is swapped after the body has rendered');
   const persist = main.slice(main.indexOf('if (activated'), main.indexOf('response.cookies.set('));
   assert.match(persist, /mayRefreshGuestPass\(request\.method, request\.nextUrl\.pathname, request\.nextUrl\.search\)/, 'the swap is written on a pass hop (two writers)');
   const fn = mw.slice(mw.indexOf('async function activatePassForEvent('), mw.indexOf('async function refreshGuestSessionCookie('));

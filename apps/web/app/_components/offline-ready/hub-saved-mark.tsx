@@ -8,6 +8,7 @@ import {
   COPY_VIEWER_ATTR,
   GUEST_HUB_TABS_KEPT,
   PHOTOS_NEED_A_SIGNAL,
+  guestHubFirstPaths,
   guestHubSavePaths,
   offlineEventDay,
   savedMark,
@@ -73,6 +74,8 @@ export function HubSavedMark({
     eventDate,
     eventEndDate,
     paths: guestHubSavePaths(base, barTabs ?? []),
+    // 📶 M7: "Saved" as soon as the Hub and Me are kept; the other tabs, the rooms and the announcement follow quietly.
+    first: guestHubFirstPaths(base),
     auto: barTabs !== null,
   });
   const mark =

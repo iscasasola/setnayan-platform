@@ -245,6 +245,16 @@ export function guestHubSavePaths(base: string, barTabs: readonly string[] = [])
 }
 
 /**
+ * 📶 M7 (live walk, 9 Dec 2026) — the pages a guest is ON when the hub is saved: the arrival page and Me. The worker
+ * keeps these before the rest (`OFFLINE_SAVE`'s `first`) and says so as soon as the cache holds them, so the mark reads
+ * "Saved" in seconds while the other tabs, the rooms and the announcement finish after it, quietly. Always a subset of
+ * `guestHubSavePaths(base, …)`.
+ */
+export function guestHubFirstPaths(base: string): string[] {
+  return [base, `${base}?tab=me`];
+}
+
+/**
  * `isOfflineCopyPath` / `offlineCopyEventId` / `guestMePath` live in `./offline-copy-addresses.ts`: the guest's shape
  * asks the reserved-word list (`lib/reserved-slugs.ts`), which only the server and the tests need — kept out of this
  * module so no page's client code carries it (the shared bundle has bytes, not kilobytes, of room).

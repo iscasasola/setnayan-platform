@@ -22,7 +22,8 @@ export const PAX_TOPIC = 'Who each service counts';
 
 const PAX_LINE = 'Counted · not counted';
 /** 🔒 Greyed, never hidden (owner 2026-11-13: "do not hide it. just grey it out until there is an available pax related
- *  booked supplier"). A refused read says so — it never reads as "none". */
+ *  booked supplier"). The simpler pop-ups (8 Dec) do not reach this row: a verbatim owner ruling outranks the look rule
+ *  "a row that can't be used isn't shown" (controller review on #8883). A refused read says so — it never reads as "none". */
 const PAX_NONE_NAME = 'Per-guest suppliers';
 const PAX_NONE_LINE = 'Shows once a supplier is priced per guest';
 const PAX_REFUSED_LINE = 'Couldn’t load your suppliers';
@@ -45,6 +46,8 @@ const INVITED_ABOUT = 'Beside each part: the people who said they are going to i
 const INVITED_ALL = 'invited:all';
 const PLUS_ALL = 'plus:all';
 
+/* 🪟 Inside this pop-up a row with its ⓘ draws its name + ⓘ only (the frame's `FormRowsInSheet`): each `line` below is
+   kept for a row read anywhere else, and is the one explanation of a row with no ⓘ. */
 export function GuestsFilterPanel({
   filter,
   onFilter,

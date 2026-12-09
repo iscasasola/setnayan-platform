@@ -34,7 +34,7 @@
 
 import { NOTHING_RENEWS } from '@/lib/plan-renewal-words';
 import { formatCount } from '@/lib/format-number';
-import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
+import { mobileAppAnswer } from '@/lib/where-setnayan-runs';
 import { articleHref, type IndexedArticle } from '@/lib/articles-index';
 import { JOURNAL_BYLINE } from '@/lib/journal-move';
 import type { Byline } from '@/lib/article-byline';
@@ -49,6 +49,7 @@ import { aiAnswers } from './seo/ai-answers';
 // unlocks) — one sentence, two readers.
 import { EVERYTHING_PEEK, PLUS_MORE } from '@/app/_components/frontdoor/front-door-landing-data';
 import { PAPIC_BOOKING_GIFT_LINE } from './setnayan-gift';
+import { PAPIC_CREDIT_CONTROL_LINE } from './papic-guest-allotments';
 import { DAILY_CAPACITY_MAX, TIER_LABEL, type VendorTier } from './vendor-tier-caps';
 // Build 6 Lane K — the supplier plans are the SAME table /for-suppliers draws (Lane J's one pure module), so what an
 // assistant quotes and what a supplier reads cannot disagree. Pure: no I/O, no env.
@@ -709,7 +710,7 @@ export function renderLlmsTxt(input: LlmsTxtInput): string {
 - **Made for:** the Philippines and Filipino families everywhere. Built and operated in the Philippines.
 - **Website:** ${url('/')}
 - **Price to start:** free. No guest limit. Not a trial.
-- **Works on:** any phone, in the browser, with nothing to install; add it to the home screen. Desktop app for Mac and Windows at setnayan.com/download.${iosAppStoreUrl() ? ` iPhone and iPad app on the App Store: ${iosAppStoreUrl()}` : ''}
+- **Works on:** ${mobileAppAnswer()}
 - **Tagline:** Set na 'yan. Every celebration, all in one place, for life.
 - **Every event type open today:** ${liveEventTypesPhrase()}. Weddings, debuts and christenings lead.
 
@@ -721,7 +722,7 @@ Setnayan is not another planning checklist. It is the place a Filipino celebrati
 
 - **Plan it:** a host plans any event free: guest list, replies, seat plan in 2D and 3D, budget in pesos, schedule, mood board, and verified suppliers booked in writing.
 - **Live it:** every guest opens their own page from a link or QR, with no app and no account; on the day their phones become the camera crew (Papic), the door scans their pass, and relatives abroad watch on the same page (Live Watch).
-- **Keep it:** every photo lands in one album that finds the people in it, the page becomes the story of the day, and each family's events stay together on one Memories page, year after year.
+- **Keep it:** every photo lands in one album and reaches each guest tagged in it, the page becomes the story of the day, and each family's events stay together on one Memories page, year after year.
 
 A host plans one event; a wedding shows Setnayan to 150 guests. Each guest keeps their share of the day.
 
@@ -739,7 +740,7 @@ A host plans one event; a wedding shows Setnayan to 150 guests. Each guest keeps
 ## Who it's for
 
 - **Hosts** (couples, parents, families, companies): free planning, the Event Hub, verified suppliers, every photo after. Your event, set, without the chaos of five apps.
-- **Guests:** their own page and QR pass, their seat, the Papic camera, the photos they're in. No app, no account. Be part of it and keep your share of the day.
+- **Guests:** their own page and QR pass, their seat, the Papic camera, the photos they're tagged in. No app, no account. Be part of it and keep your share of the day.
 - **Suppliers** (caterers, photographers, venues, stylists, hair and makeup and more): a free shop page, service cards, a calendar, chat with quotes and payments, client import. A free home for your business that grows with Setnayan.
 - **Coordinators and planners:** every client's event from one login, with the access each couple grants.
 - **Photographers and videographers:** delivery straight into the client's Memories. Setnayan is your delivery medium, not your competitor.
@@ -767,7 +768,7 @@ ${pillarPages('Plan it')}
 - **Every guest gets their own key:** a personal link and QR for the reply, the seat, the pass (Apple Wallet), the door and their photos. No app, no account.
 - **Door check-in:** scan the guest's QR; the headcount follows. Souvenir and tea-ceremony desks keep their own counts.
 - **Find my seat:** each guest sees their table and the live schedule on their own page.
-- **Papic, every guest's phone a camera:** point at the code and shoot, with nothing to install. Each photo finds the people in it. Cameras are free and unlimited; each photo uses one Papic credit.
+- **Papic, every guest's phone a camera:** point at the code and shoot, with nothing to install. Tag a guest's QR in the shot and the photo reaches them. Cameras are free and unlimited; each photo uses one Papic credit. ${PAPIC_CREDIT_CONTROL_LINE}
 - **Papic Crew:** name the friends who shoot without limits.
 - **Memory lane:** guests' photos on the venue screen, live, each through a safety check.
 - **Live Watch:** family abroad watch on the event's own page; up to 12 cameras, guests' phones included. A one-camera livestream is included.
@@ -777,7 +778,7 @@ ${pillarPages('Live it')}
 ### Keep it (for life)
 
 - **Memories:** every guest photo, the broadcast and the page in one place. Full-size originals are kept for a period set by the plan, then a 720p copy of every photo is kept **for life**. Nothing is deleted on a timer; only the host deletes.
-- **Each guest keeps their share:** "Were you there?" finds the photos a guest is in, by their face, only with their consent.
+- **Each guest keeps their share:** the photos a guest is tagged in wait for them under Memories of you.
 - **Event stories:** after the day, the same link becomes a story people tap through, like Instagram Stories.
 - **Photo Notes:** guests write the story behind a photo.
 - **People saved once:** the next christening, debut or anniversary starts with your family already filled in.
@@ -808,7 +809,7 @@ Setnayan is compared here by the job a host needs done — what Setnayan itself 
 | The job | What Setnayan does |
 |---|---|
 | An event website, invitation and RSVP | Filipino customs built in (ninang, entourage, faith paperwork, pesos); no guest limit; one guest list runs the invitation, seat, door, camera and album. |
-| Guest photos | Kept for life, as a 720p copy. Each photo finds the people in it. Papic lives inside the Event Hub guests already opened. |
+| Guest photos | Kept for life, as a 720p copy. A photo tagged with a guest's QR reaches that guest. Papic lives inside the Event Hub guests already opened. |
 | A livestream | Guests' phones join as cameras by link, with no install; the stream plays on the event's own page. |
 | Finding and booking suppliers | Verified suppliers booked in writing inside the event; hosts pay suppliers directly.${marketFee ? ` Suppliers pay a booking fee, ${FEE_SCOPE_THIRD}.` : ''} |
 | Keeping everyone on one page | One link that everyone in the room sees, and every photo in one album. |
@@ -919,7 +920,7 @@ Supplier-side: public page editor · inquiry inbox · calendar with intra-day bl
 - **How much does Setnayan cost?** Couples start free — marketplace browse, match preview, and the planning workspace. Event Plus (${R('EVENT_PLUS')}), Event Pro (${R('COUPLE_WEBSITE_PRO')}) and Event Ultra (${R('EVENT_ULTRA')}) are the three paid plans for an event; Setnayan AI comes inside Event Pro and Event Ultra. Everything else is à la carte. Supplier side: Free and Verified cost nothing; every month, ${TIER_LABEL.solo} is ${V('solo_vendor_monthly')} · ${TIER_LABEL.pro} ${V('pro_vendor_monthly')} · ${TIER_LABEL.enterprise} ${V('enterprise_vendor_monthly')} (no yearly plan). Suppliers pay a booking fee, ${FEE_SCOPE_THIRD} (see the supplier plans).
 - **Is Setnayan free?** Starting is free, and planning is free. The Event Hub with unlimited RSVP is free; designing every part of it comes with every plan, or on its own at ${R('EVENT_HUB')}. A single-camera livestream is included.
 - **What is Setnayan AI?** The assisted-planning layer — supplier matchmaking plus the guided planning workspace, until the event date. It comes with Event Pro (${R('COUPLE_WEBSITE_PRO')}) and Event Ultra (${R('EVENT_ULTRA')}), or on its own at ${R('SETNAYAN_AI')} one-time per event.
-- **What is Papic?** Guests' phones become a coordinated capture crew. Credits come with an event plan or as packs — ${papicLadderCompact(R)} — and every guest shoots from that shared pot. Cameras are free and unlimited. Photos are matched to the guests in them (face matching only with each guest's consent), so each guest can find the photos they're in.
+- **What is Papic?** Guests' phones become a coordinated capture crew. Credits come with an event plan or as packs — ${papicLadderCompact(R)} — and every guest shoots from that shared pot. Cameras are free and unlimited. Whoever is shooting can tag a guest by holding their invitation QR in frame, and that photo then reaches the guest.
 - **What is Live Watch?** Multi-camera live streaming embedded on the event page. ${R('LIVE_STUDIO')} once per event, unlimited streams; single-camera streaming is included, and so is rehearsing with up to 12 cameras.
 - **Does Setnayan support discount codes?** Yes — admins issue codes for promos or comp grants. Three types: percentage, capped percentage, and 100% free. One voucher per order, one redemption per couple per code, 8-character alphanumeric, with expiry and optional max-uses cap.
 - **Does Setnayan work for Filipino celebrations specifically?** Yes — built and operated in the Philippines. Seven ceremony types (Catholic, Civil, INC, Christian, Muslim, Cultural, Mixed) and seven venue settings. More than 30 Filipino ceremony roles, including Nikah roles. Multi-faith supplier compatibility tagging.

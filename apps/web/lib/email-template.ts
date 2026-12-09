@@ -11,6 +11,8 @@
 // only combination that renders consistently across Gmail / Apple Mail /
 // Outlook. Keep it dependency-free (no React, no MJML): a pure string builder.
 
+import { BRAND_TAGLINE } from './brand-constants';
+
 // Palette — inline hex mirror of the canonical --m-* tokens (globals.css).
 const C = {
   bg: '#F4F2EC', // --m-paper-2  (outer canvas)
@@ -80,13 +82,13 @@ export type BrandedEmailSection = {
  * (SHARED_CHROME_LINE). 2026-10-22: "celebration" → "event", the house word —
  * owner 2026-10-22 (relayed by the controller, choosing "Change to 'every event'"; DECISION_LOG "TAGLINE SAYS EVENT").
  */
-export const EMAIL_TAGLINE = 'Setnayan · Plan, share and relive every event';
+export const EMAIL_TAGLINE = `Setnayan · ${BRAND_TAGLINE}`;
 /**
  * 🔒 THE ADMIN BRAND LINE — the customer line, from HQ. Owner, 2026-09-30: no
  * "wedding" (the desk sees every event type), never "vendor".
  * `admin-payment-alert-says-who.test.ts` holds both words out of it.
  */
-export const ADMIN_EMAIL_TAGLINE = 'Setnayan HQ · Plan, share and relive every event';
+export const ADMIN_EMAIL_TAGLINE = `Setnayan HQ · ${BRAND_TAGLINE}`;
 /** Why an admin got the mail — the owner's own sentence. */
 export const ADMIN_EMAIL_FOOTER = "You're receiving this because you're a Setnayan admin.";
 

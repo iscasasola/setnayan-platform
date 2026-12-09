@@ -17,10 +17,11 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives } from '@/lib/page-arrival';
 
 import { ActionButton } from '@/components/action-button';
 import { TOPIC_ICON, type ChatTopic } from '@/lib/topic-icons';
-import { actionHeld, blockerHoldSeconds, holdLeft, holdLine } from '@/lib/blocker-hold';
+import { NEVER_HELD_BLOCKERS, actionHeld, blockerHoldSeconds, holdLeft, holdLine } from '@/lib/blocker-hold';
 import { recordBlockerShow, type BlockerKind } from './blocker-show';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 
@@ -65,7 +66,9 @@ export function ChatBlocker({
   labLeft,
 }: ChatBlockerProps) {
   const [mounted, setMounted] = useState(false);
-  const [hold, setHold] = useState<number | null>(labShownCount != null ? blockerHoldSeconds(labShownCount) : null);
+  const [hold, setHold] = useState<number | null>(
+    labShownCount != null || NEVER_HELD_BLOCKERS.includes(kind) ? blockerHoldSeconds(labShownCount, kind) : null,
+  );
   const [started, setStarted] = useState<number | null>(null);
   const [left, setLeft] = useState<number | null>(labLeft ?? null);
   const [risen, setRisen] = useState(false);
@@ -73,16 +76,14 @@ export function ChatBlocker({
   const Icon = TOPIC_ICON[topic];
 
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => setRisen(true));
-    return () => window.cancelAnimationFrame(id);
-  }, []);
+  // Rises once the thread has arrived (lib/page-arrival.ts), never over a page still entering.
+  useEffect(() => afterPageArrives(() => setRisen(true)), []);
 
   // One show = one count, once per mount (a re-render is not a show).
   useEffect(() => {
     if (labShownCount != null || counted.current) return;
     counted.current = true;
-    void recordBlockerShow(threadId, kind, subjectKey).then((n) => setHold(blockerHoldSeconds(n)));
+    void recordBlockerShow(threadId, kind, subjectKey).then((n) => setHold(blockerHoldSeconds(n, kind)));
   }, [threadId, kind, subjectKey, labShownCount]);
 
   useEffect(() => {

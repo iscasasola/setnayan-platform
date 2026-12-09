@@ -7,10 +7,10 @@ import { ArrowUpRight, BookOpen, CalendarDays, ClipboardList, FileText, Layers, 
 import { ActionButton } from '@/components/action-button';
 import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
-import type { ScannerChoice } from '@/lib/supplier-scan';
+import type { ScannerLine } from '@/lib/supplier-scan';
 import { onTheDayHref, specializedToolsFor, type SpecializedTool, type SpecializedToolKey } from '@/lib/specialized-tools';
 import { toolIcon } from './specialized-tool-icon';
-import { isBuiltInWidget, isPaidStoreTool } from '@/lib/supplier-store';
+import { isBuiltInWidget, isPaidStoreTool, opensOverShop } from '@/lib/supplier-store';
 import { ArrangeEdit } from '@/app/vendor-dashboard/shop/store/_components/store-client';
 import { BodyPanel } from '../../_components/body-panel';
 import { ServiceScannerPick } from './service-scanner-pick';
@@ -54,7 +54,8 @@ const OfferMaker = lazy(() => import('../../offers/_components/offer-maker').the
  *                 pay plans). Server-drawn while `?maker=templates`.
  * 🔒 shop/the-shop-tab-is-v113.test.ts · _components/the-body-panel-keeps-the-navs.test.ts · offers/the-offer-maker-is-the-prototype.test.ts
  */
-export type ScannerLine = { coverageId: number; label: string; choice: ScannerChoice };
+/** One Scanner line per service — the type lives with the scanner's other words (`lib/supplier-scan.ts`). */
+export type { ScannerLine } from '@/lib/supplier-scan';
 
 type MakerKey = 'forms' | 'offers' | 'templates';
 
@@ -162,7 +163,11 @@ export function ShopMakers({
   const addedTool = /^tool:(.+)$/.exec(params.get('added') ?? '')?.[1] ?? null;
   const askedTool = params.get('tool');
   // 🧰 Which tool's panel is open — none until a row is tapped, or the address's own tool (the Store's Open).
-  const [tool, setTool] = useState<SpecializedToolKey | null>(() => (askedTool && myTools.some((m) => m.key === askedTool) ? (askedTool as SpecializedToolKey) : null));
+  // 🎟 `?maker=<widget>` (Toolkit › <widget> › Open, 9 Dec 2026): over Shop, that widget's own panel opens on arrival
+  // (`WIDGETS_OPEN_OVER_SHOP`: the Scanner, the Cake and Attire Makers, and every widget that runs on booked events).
+  const [tool, setTool] = useState<SpecializedToolKey | null>(() =>
+    opensOverShop(inUrl) ? inUrl : askedTool && myTools.some((m) => m.key === askedTool) ? (askedTool as SpecializedToolKey) : null,
+  );
 
   // Only the Forms Maker writes the address — its body is the server's (`?maker=forms`), so a reload lands on it too. The
   // Scanner's lines are already on the page: it opens with NO request (an address change would re-draw the whole Shop
@@ -386,7 +391,11 @@ export function ShopMakers({
               <PickedIcon className="h-5 w-5" strokeWidth={1.75} />
             </span>
           }
-          onClose={() => setTool(null)}
+          onClose={() => {
+            setTool(null);
+            // Over Shop, closing clears `?maker=<widget>` too, so a reload stays on Shop.
+            if (opensOverShop(inUrl)) go(null);
+          }}
           data={`tool-${picked.key}`}
         >
           {pickedOff ? (
@@ -456,7 +465,7 @@ function ToolBody({ tool, scanners, booked }: { tool: SpecializedTool; scanners:
               <li key={s.coverageId} className="py-1" data-scanner-line={s.coverageId}>
                 {/* The service this scanner belongs to — the shipped pick sat under its service row; here it says so. */}
                 <p className="pt-2 text-[15px] font-medium text-ink">{s.label}</p>
-                <ServiceScannerPick coverageId={s.coverageId} serviceLabel={s.label} initial={s.choice} />
+                <ServiceScannerPick coverageId={s.coverageId} serviceLabel={s.label} initial={s.choice} initialLine={s.stubLine} />
               </li>
             ))}
           </ul>

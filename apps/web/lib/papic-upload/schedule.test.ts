@@ -223,3 +223,15 @@ test('a photo with no thumbnail records with its original (the server makes the 
   const bare = photo(1, { tiers: { original: { contentType: 'image/jpeg', size: 9, uploaded: false } } });
   assert.deepEqual(run([bare]).map(jobKey), [`put:${CCID(1)}:original`]);
 });
+
+test('M4 · a shot whose photo is on Setnayan is saved — the chip stops saying "Sending" while only its original waits', () => {
+  // The server answered record and display: the photo is in the event's photos; the full-size original is still queued.
+  const landed = photo(1, { settled: { record: true, display: true }, wantFull: true });
+  assert.equal(chipLabel(chipState({ shots: [landed], online: true, doneThisVisit: 0, refused: null })), 'All saved');
+  // …on mobile data too (the original waits for Wi-Fi by design) — and it is never judged stuck for that wait.
+  assert.equal(chipLabel(chipState({ shots: [landed], online: true, doneThisVisit: 0, refused: null, nowMs: 10_000_000 })), 'All saved');
+  // Recorded but its display copy not landed yet: still sending — a failure never reads like success.
+  const half = photo(2, { settled: { record: true } });
+  assert.equal(chipLabel(chipState({ shots: [landed, half], online: true, doneThisVisit: 0, refused: null })), 'Sending 2 of 2');
+  assert.equal(chipLabel(chipState({ shots: [half], online: false, doneThisVisit: 0, refused: null })), 'Offline · 1 waiting');
+});

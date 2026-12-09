@@ -4,7 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { DAY_OF_ENDS_PLAIN, DAY_OF_STARTS_PLAIN, getDayOfPhase } from '@/lib/day-of-mode';
-import { HUB_OPEN_WINDOW_PLAIN, hasDayToday, phTodayIso } from '@/lib/vendor-day-picker';
+import { HUB_OPEN_WINDOW_PLAIN, hasDayToday } from '@/lib/vendor-day-picker';
+import { eventClock } from '@/lib/event-clock';
 import { publicHelpSourceText } from '@/lib/help-sources.test-helper';
 
 /**
@@ -149,7 +150,9 @@ const NOUN_ALLOWED_BRAND_LINES: Record<string, string[]> = {
     'baseMetadata.openGraph.images.alt', // the share card
   ],
   'lib/seo/ai-answers.ts': ['WHAT_IS_SETNAYAN_ANSWER'], // "What is Setnayan?" — the one answer that is a brand line
-  'lib/email-template.ts': ['EMAIL_TAGLINE'], // the tagline under every branded email
+  // The tagline under every branded email, the loading screen and the app-start splash. It moved here from
+  // lib/email-template.ts (EMAIL_TAGLINE is now built from it) when the loader took the same line — owner 2026-12-08.
+  'lib/brand-constants.ts': ['BRAND_TAGLINE'],
 };
 
 const T_OFFSET_ALLOWED_PATHS: Record<string, string> = {
@@ -322,8 +325,9 @@ test('no UI string uses "T-1h" / "T+8h" offset notation', () => {
 test('the Hub says when it opens — and the words match the gate (6am to 6am, Philippine time — the one clock)', () => {
   // ⏱ Owner ruling 2, 10 Nov 2026: the supplier's "today" desk closes at 06:00 the morning after, with The Day.
   assert.equal(HUB_OPEN_WINDOW_PLAIN, '6am to 6am the next morning, Philippine time');
-  const day = [{ bookedDate: '2026-12-12' }];
-  const at = (iso: string) => hasDayToday(day, phTodayIso(Date.parse(iso)));
+  // The gate asks the event's own clock (9 Dec 2026), never a booked date against "today".
+  const at = (iso: string) =>
+    hasDayToday([eventClock({ event: { event_date: '2026-12-12' }, tz: 'Asia/Manila', nowMs: Date.parse(iso) })]);
   assert.equal(at('2026-12-11T21:59:59Z'), false, '05:59:59 on the day (PH) — not open yet');
   assert.equal(at('2026-12-11T22:00:00Z'), true, '06:00 on the day (PH) — open');
   assert.equal(at('2026-12-12T16:30:00Z'), true, '00:30 the morning after (PH) — still open (the after-party)');

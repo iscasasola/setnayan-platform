@@ -1038,13 +1038,26 @@ export async function eventIdForSlug(slug: string): Promise<string | null> {
   return typeof data?.event_id === 'string' ? data.event_id : null;
 }
 
-export async function setGuestSession(payload: GuestSessionPayload): Promise<void> {
+export async function setGuestSession(
+  payload: GuestSessionPayload,
+  /** The event's slug when the caller has JUST read it from the event's own row (the redeem route) — the pass book
+   *  takes it as the fresh answer instead of asking `events` again. Any other event in the book is still asked. */
+  known?: { slug?: string | null },
+): Promise<void> {
   const cookieStore = await cookies();
   const jar: PassJar = {
     active: cookieStore.get(COOKIE_NAME)?.value,
     book: cookieStore.get(GUEST_PASS_BOOK_COOKIE_NAME)?.value,
   };
-  const next = await nextPassCookies(jar, payload, eventSlugs);
+  const knownSlug = known?.slug ?? null;
+  // ⚡ One round trip fewer on the personal link (2026-12-08, walk F7): the redeem already holds this event's slug.
+  const lookup: SlugLookup = knownSlug
+    ? async (ids) => {
+        const rest = ids.filter((id) => id !== payload.event_id);
+        return { ...(rest.length > 0 ? await eventSlugs(rest) : {}), [payload.event_id]: knownSlug };
+      }
+    : eventSlugs;
+  const next = await nextPassCookies(jar, payload, lookup);
   cookieStore.set({ name: COOKIE_NAME, value: next.active.value, ...PASS_COOKIE, maxAge: next.active.maxAge });
   if (next.book) {
     cookieStore.set({ name: GUEST_PASS_BOOK_COOKIE_NAME, value: next.book.value, ...PASS_COOKIE, maxAge: next.book.maxAge });

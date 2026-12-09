@@ -28,6 +28,7 @@ import { saveInviteMessage } from '../send/actions';
 import { hearAction } from './hear-action';
 import { SentOrNotYet } from './sent-or-not-yet';
 import { useAskOnReturn } from '@/lib/ask-on-return';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * SEND INVITE · COPY MESSAGE — one guest, their own link, from the couple's
@@ -572,7 +573,7 @@ export function InviteMessageEditor({
         . Their link is always included.
       </p>
       <div className="rounded-xl bg-ink/[0.04] p-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+        <p className={SHEET_LABEL}>
           {sample ? `What ${sample.firstName?.trim() || sample.fullName} gets` : 'What a guest gets'}
         </p>
         <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink/85">{preview}</p>

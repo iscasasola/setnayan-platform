@@ -8,6 +8,7 @@ import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
 import { stampLastLogin } from '@/lib/login-activity';
+import { writeSessionAsServerCookies } from '@/lib/native-session-cookies';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
 import { shouldPromoteToVendor } from '@/lib/oauth-signup';
@@ -120,6 +121,10 @@ export async function GET(request: NextRequest) {
         new URL(`/login?error=${encodeURIComponent(error.message)}`, url.origin),
       );
     }
+    // 🍎 The Apple sheet's session lives only in cookies the page wrote; the page this redirect lands on was rendered
+    // signed out in the phone app (9 Dec). Write it again as server cookies on this redirect, as the code exchange
+    // does for Google (lib/native-session-cookies.ts). Best-effort: a refusal leaves the landing as it was.
+    if (nativeSession) await writeSessionAsServerCookies(supabase.auth);
     // Magic-link / OAuth login completed — stamp last_login_at.
     await stampLastLogin(supabase);
 

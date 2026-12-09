@@ -472,7 +472,7 @@ const PBA_CSS = `
 .pbacc .cmptable td+td{border-left:1px solid var(--line-soft)}
 .pbacc .cmprow-name td{font-weight:700;font-size:13.5px}
 .pbacc .cmprow-price td{font-family:var(--sans);font-style:normal;font-size:16px;color:var(--mulberry)}
-.pbacc .cmpwin{color:var(--gold-deep);font-family:var(--sans);font-size:12px;letter-spacing:.1em;text-transform:uppercase;display:block;margin-top:3px}
+.pbacc .cmpwin{color:var(--gold-deep);font-family:var(--sans);font-size:12px;font-weight:600;display:block;margin-top:3px}
 .pbacc .cmpfoot{padding:12px 20px calc(16px + env(safe-area-inset-bottom)) 20px;font-size:12px;line-height:1.45;color:var(--ink-soft);border-top:1px solid var(--line);background:rgb(var(--color-terracotta)/.06)}
 
 /* ---- Press feedback (owner 2026-05-31: taps must feel responsive). The

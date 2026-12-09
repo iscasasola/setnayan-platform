@@ -20,6 +20,7 @@ import { agendaLine, type Agenda, type AgendaKind, type AgendaRow } from '@/lib/
 import { OUTSIDE_WORDS, backstageVerdict, venueWindowOf, venueWindowWords, windowSetByWords } from '@/lib/venue-window';
 import type { SupplierChapter, SupplierDay, SupplierMoment } from '@/lib/supplier-schedule';
 import { MyMomentSheet, momentSend } from './supplier-schedule';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /** The drawing's `.k-*` ramps, from the chat's kind tokens (light + dark). */
 const KIND: Record<AgendaKind, { tile: string; pill: string; set: string }> = {
@@ -73,14 +74,14 @@ export function AgendaRise({ eventId, agenda, eventDate, eventDayWords, unreadLi
 
         {agenda.groups.map((g) => (
           <section key={g.key} aria-label={g.heading} data-agenda-group="">
-            <h4 className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-ink/60">{g.heading}</h4>
+            <h4 className={`mb-1 ${SHEET_LABEL}`}>{g.heading}</h4>
             {g.rows.map((r) => <Row key={r.key} r={r} />)}
           </section>
         ))}
         {agenda.nothingAhead && !unreadLine ? <p className="text-sm text-ink/70">Nothing dated before the day.</p> : null}
 
         <section aria-label="Event day" data-agenda-day="">
-          <h4 className="mb-2 text-xs font-bold uppercase tracking-[0.08em] text-ink/60">
+          <h4 className={`mb-2 ${SHEET_LABEL}`}>
             {['Event day', eventDayWords, head?.where && head.where !== 'Venue TBA' ? head.where : null].filter(Boolean).join(' · ')}
           </h4>
           {day === null ? (
@@ -101,7 +102,7 @@ export function AgendaRise({ eventId, agenda, eventDate, eventDayWords, unreadLi
 
         {day ? (
           <section aria-label="Your part of the day" data-agenda-mine="">
-            <h4 className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-ink/60">Your part of the day</h4>
+            <h4 className={`mb-1 ${SHEET_LABEL}`}>Your part of the day</h4>
             {mine.length === 0 ? (
               <p className="text-sm text-ink/70">No moments of yours on the day yet.</p>
             ) : (

@@ -233,7 +233,7 @@ export function ChatThreadMenu({
                   <span className="lbl">Send report</span>
                 </button>
                 <p className="px-1 text-[13px] text-[color:var(--m-slate-2)]">
-                  Our team reviews every report within 24 hours.
+                  Our team reviews every report.
                 </p>
               </StayForm>
             )}

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/server';
 import { cleanStageNote } from '@/lib/stage-notes';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 
 /**
  * Send a note to one supplier — the coordinator → emcee channel — and mark one
@@ -39,6 +40,10 @@ export async function sendStageNote(formData: FormData): Promise<void> {
   if (!user) {
     redirect(`/login?next=${encodeURIComponent(`/vendor-dashboard/on-the-day/live/${eventId}`)}`);
   }
+
+  // The booking fee unlocks the event (owner, 2026-09-20). Back to the live page, which draws the lock in its words.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) back(eventId);
 
   const { error } = await supabase.from('event_stage_notes').insert({
     event_id: eventId,

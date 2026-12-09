@@ -327,8 +327,8 @@ export default async function SupplierChatLabPage({
             ? {
                 // Lab-only stand-in packs — the page reads the catalogue.
                 packs: shopGiftPacksFrom([
-                  { code: 'PAPIC_GUEST_150', title: 'Papic 150', credits: 150, pricePhp: 99 },
-                  { code: 'PAPIC_GUEST_1K', title: 'Papic 1000', credits: 1000, pricePhp: 499 },
+                  { code: 'PAPIC_GUEST_150', title: 'Papic Small', credits: 150, pricePhp: 99 },
+                  { code: 'PAPIC_GUEST_1K', title: 'Papic Medium', credits: 1000, pricePhp: 499 },
                   // 💎 Slice 2 — the price sheet's figures (20271308555594), copied for the lab only.
                   { code: 'EVENT_PLUS', title: 'Event Plus', credits: 1, pricePhp: 2990 },
                   { code: 'COUPLE_WEBSITE_PRO', title: 'Event Pro', credits: 1, pricePhp: 5690 },

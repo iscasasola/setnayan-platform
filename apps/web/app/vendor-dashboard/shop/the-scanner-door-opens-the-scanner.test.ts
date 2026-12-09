@@ -45,12 +45,12 @@ test('both Scanner doors land on ?maker=scanner — never the #tools anchor that
 });
 
 test('Shop mounts the maker for ?maker=scanner and reads the real lines on the server — never null by hand', () => {
-  // 9 Dec 2026: the keys spread `WIDGETS_OPEN_OVER_SHOP` (Scanner · Cake Maker · Attire Maker, `each-widget-opens-its-own-maker`).
+  // 9 Dec 2026: the keys spread `WIDGETS_OPEN_OVER_SHOP` (every widget whose panel opens over Shop, `each-widget-opens-its-own-maker`).
   assert.match(over, /SHOP_MAKER_KEYS = \[[^\]]*\.\.\.WIDGETS_OPEN_OVER_SHOP\] as const/, '?maker=scanner opens nothing over Shop');
   assert.ok((WIDGETS_OPEN_OVER_SHOP as readonly string[]).includes('scanner'));
   assert.match(page, /shopMakerAsked\(sp\) \? \(\s*<Suspense fallback=\{null\}>\s*<ShopMakerOver sp=\{sp\} \/>/);
   assert.match(over, /sp\.maker === 'scanner' \? readShopScannerLines\(supabase, vendorId\)/, 'the Scanner lines are not read');
-  assert.match(over, /const \[own, app, scanners\] = await Promise\.all\(\[ownRead, appRead, scannersRead\]\)/, 'one wait for every read');
+  assert.match(over, /const \[own, app, scanners, booked\] = await Promise\.all\(\[ownRead, appRead, scannersRead, bookedRead\]\)/, 'one wait for every read');
   assert.match(over, /<ShopMakers overOnly scanners=\{scanners\}/, 'the lines never reach the panel');
   assert.doesNotMatch(over, /scanners=\{null\}/, 'the Scanner is handed null again: no shop can turn it on');
 });

@@ -163,8 +163,8 @@ export function ShopMakers({
   const addedTool = /^tool:(.+)$/.exec(params.get('added') ?? '')?.[1] ?? null;
   const askedTool = params.get('tool');
   // 🧰 Which tool's panel is open — none until a row is tapped, or the address's own tool (the Store's Open).
-  // 🎟 `?maker=scanner|cake_tool|attire_tool` (Toolkit › <widget> › Open, 9 Dec 2026): over Shop, that widget's own
-  // panel opens on arrival (`WIDGETS_OPEN_OVER_SHOP`).
+  // 🎟 `?maker=<widget>` (Toolkit › <widget> › Open, 9 Dec 2026): over Shop, that widget's own panel opens on arrival
+  // (`WIDGETS_OPEN_OVER_SHOP`: the Scanner, the Cake and Attire Makers, and every widget that runs on booked events).
   const [tool, setTool] = useState<SpecializedToolKey | null>(() =>
     opensOverShop(inUrl) ? inUrl : askedTool && myTools.some((m) => m.key === askedTool) ? (askedTool as SpecializedToolKey) : null,
   );

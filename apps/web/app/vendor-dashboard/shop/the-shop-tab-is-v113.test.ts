@@ -86,7 +86,9 @@ test('3 · Your tools (its own list, opening each tool), then Templates; no Tool
   const over = read('_components/shop-maker-over.tsx');
   // 🎟 RE-AIMED (B4, 9 Dec 2026): `scanners={null}` was the bug — no shop could turn its scanner on. `?maker=scanner`
   // reads the real lines (`the-scanner-door-opens-the-scanner.test.ts`).
-  assert.match(over, /<ShopMakers overOnly scanners=\{scanners\} formsBody=\{shopFormsBody\(sp\)\} templatesBody=\{shopTemplatesBody\(sp\)\} offers=\{offers\} \/>/);
+  // 📅 RE-AIMED (9 Dec 2026): the booked-events widgets open here too, so Shop hands them the booked days
+  // (`each-widget-opens-its-own-maker.test.ts`).
+  assert.match(over, /<ShopMakers overOnly scanners=\{scanners\} booked=\{booked\} formsBody=\{shopFormsBody\(sp\)\} templatesBody=\{shopTemplatesBody\(sp\)\} offers=\{offers\} \/>/);
   assert.match(MAKERS, /\{overOnly \? null : \(/, 'over Shop, the tile rows are drawn again');
   assert.match(read('_components/shop-forms-body.tsx'), /return sp\.maker === 'forms' \? <ShopFormsBody \/> : null;/, 'the Forms body is read when the panel is shut');
   // The tools' lines are already on the page — opening them must not touch the address (a server re-draw of the Shop).

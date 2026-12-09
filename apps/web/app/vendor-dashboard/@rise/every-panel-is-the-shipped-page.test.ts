@@ -36,6 +36,8 @@ const byAddress = (k: SupplierPanelKey) => (SUPPLIER_PANELS[k] as SupplierPanel)
 const hasAddressBelow = (k: string) => keys.some((o) => o !== k && o.startsWith(`${k}/`) && byAddress(o));
 const folderOf = (k: string) => join(SLOT, `(.)${k}`, hasAddressBelow(k) ? '(panel)' : '');
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A loading file that is only `export { default } from '../(../)loading'`: the outer boundary, borrowed (pure). */
+const borrowsOuterLoader = (code: string) => /^export \{ default \} from '(?:\.\.\/)+loading';$/.test(code.trim());
 
 test('1 · the layout carries the slot and the doors; the slot draws the panel its query names', () => {
   const layout = src(join(VD, 'layout.tsx'));
@@ -78,7 +80,10 @@ test('2 · every row is the shipped page: query rows through the map, address ro
     assert.ok(row, `${key}: no module in SUPPLIER_PANEL_PAGES — the panel would draw nothing`);
     const parts = row?.[1] ?? '';
     assert.ok(parts.includes(`page: () => import('@/app/vendor-dashboard/${key}/page')`), `${key}: the map imports another page`);
-    assert.equal(parts.includes(`loading: () => import('@/app/vendor-dashboard/${key}/loading')`), existsSync(join(dir, 'loading.tsx')), `${key}: its skeleton is skipped or invented`);
+    // The page's own skeleton rides with it; a loader that only borrows an outer boundary (Today's Ghost, re-exported so
+    // its own address keeps the loader it had) is not the page's skeleton, so it must not draw inside the panel.
+    const own = existsSync(join(dir, 'loading.tsx')) && !borrowsOuterLoader(src(join(dir, 'loading.tsx')));
+    assert.equal(parts.includes(`loading: () => import('@/app/vendor-dashboard/${key}/loading')`), own, `${key}: its skeleton is skipped, invented or borrowed`);
     assert.ok(!parts.includes('layout:'), `${key}: a layout rides that the page does not have`);
   }
   // No intercept folder without an address row (or an older risen page): each one is a route Vercel counts.

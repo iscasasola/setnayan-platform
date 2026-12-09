@@ -21,14 +21,15 @@
 import type { ScanAnswer } from '@/lib/supplier-scan';
 import type { OfflineItem, SyncResult } from '../types';
 
-export type SupplierScanVia = 'qr' | 'nfc';
+/** 'manual' = a guest picked from Find by name: `token` then holds that guest's id, sent through the same claim op. */
+export type SupplierScanVia = 'qr' | 'nfc' | 'manual';
 
 export type SupplierScanPayload = {
   viewer: string;
   coverageId: number;
   /** The service as the scanner showed it ("Photo booth") — for the note, if one is needed. */
   service: string;
-  /** The guest's 32-hex invitation code, as `parseGuestQrPayload` read it. */
+  /** The guest's 32-hex invitation code, as `parseGuestQrPayload` read it — or, via 'manual', the picked guest's id. */
   token: string;
   via: SupplierScanVia;
   /** When it was scanned (ISO). */

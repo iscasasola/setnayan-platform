@@ -105,7 +105,7 @@ export function verifiedSpec(): string {
 /**
  * A paid plan's spec line, from its caps. 💾 Owner 2026-11-22 ("SAME FEATURES IN EVERY SIZE" + "STARTER BUSINESS"): the
  * plans are storage sizes, so the size leads; Plus says its starter limits, Pro and Ultra say "no limit". E.g. Plus:
- * "50 GB · every category · 15 service cards live · you and 2 more"; Pro: "256 GB · every category · no limit on
+ * "50 GB · every category · 15 service cards live · you and 2 more"; Pro: "250 GB · every category · no limit on
  * cards, people or branches". A part a plan does not have (Plus's branches) is left out. Every number is TIER_CAPS;
  * a no-limit cap is said in words, never as "—" or "Infinity".
  */
@@ -392,7 +392,7 @@ export type PlanStair = {
   clients: string | null;
   /** The line under the headline: the size, and for a counted plan how to make room (`planStorageLine`). */
   sizeLine: string | null;
-  /** The size's share of the biggest plan's, on a log scale (50 MB and 1 TB both stay visible). 0–1. */
+  /** The size's share of the biggest plan's, on a log scale (50 MB and 750 GB both stay visible). 0–1. */
   share: number;
   services: StairFact;
   people: StairFact & { team: boolean };

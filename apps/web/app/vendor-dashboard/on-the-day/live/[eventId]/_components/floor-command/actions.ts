@@ -26,9 +26,29 @@ import type { CrewAskAnswer, ScheduleChange } from '@/lib/change-the-schedule';
 import { decideSuggestion } from '@/lib/schedule-suggestion-decide.server';
 import { liveDayTag } from '@/lib/live-day-cache';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 
 export type FloorActionResult = { ok: boolean; error?: string; message?: string };
+
+/**
+ * A crew phone acts for the SHOP that lent it the pass, so the fee gate is the shop's: the same question the crew's
+ * Event Hub page asks (`app/join/crew/[token]/page.tsx`, `current_vendor_crew_pass` → `resolveEventFeeGate`). A crew
+ * member has no fee of their own. No pass: null, and the RPC refuses the phone in its own words. An unread pass: null
+ * (fail open, like every fee read).
+ */
+async function crewFeeBlocksAction(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  eventId: string,
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc('current_vendor_crew_pass', { p_event_id: eventId });
+  if (error) {
+    logQueryError('floor.crewFeeBlocksAction.pass', error, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  const pass = (Array.isArray(data) ? data[0] : null) as { vendor_profile_id?: string | null } | null;
+  return pass?.vendor_profile_id ? eventFeeBlocksAction(pass.vendor_profile_id, eventId) : null;
+}
 
 /** Resolve the caller to the booked COORDINATOR on this event, or explain. */
 async function requireCoordinator(eventId: string) {
@@ -122,6 +142,8 @@ export async function floorChangeSchedule(
     } = await supabase.auth.getUser();
     if (!user) return { ok: false, error: 'Scan the crew QR again to sign this phone in.' };
     userId = user.id;
+    const feeBlocked = await crewFeeBlocksAction(supabase, eventId);
+    if (feeBlocked) return { ok: false, error: feeBlocked };
   } else {
     supabase = await createClient();
     const {
@@ -203,6 +225,10 @@ export async function floorSeatByQr(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: via === 'crew' ? 'Scan the crew QR again to sign this phone in.' : 'Not signed in.' };
+  // The booking fee unlocks the event (owner, 2026-09-20) — the coordinator's own shop, or the shop behind the crew pass.
+  const feeBlocked =
+    via === 'crew' ? await crewFeeBlocksAction(supabase, eventId) : await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
   if (via === 'crew') {
     const { data, error } = await supabase.rpc('crew_seat_by_guest_qr', { p_event_id: eventId, p_token: token });
     if (error) {

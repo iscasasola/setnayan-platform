@@ -186,14 +186,9 @@ test('5 · the stage bar has a Camera only on The Day and after — and the card
   assert.ok(!STAGE_BAR.save_the_date.slots.includes('camera'));
   assert.ok(!STAGE_BAR.rsvp.slots.includes('camera'), 'the Invitation stage grew a Camera slot');
   assert.ok(STAGE_BAR.event.slots.includes('camera'), 'The Day lost its Camera');
-  const at = BODY.indexOf('<PapicGuestCapture');
-  assert.ok(at > -1, 'precondition: the card is mounted');
-  const gate = BODY.slice(BODY.lastIndexOf("group('live'", at), at);
-  assert.match(
-    gate,
-    /papicGuest && STAGE_BAR\[pageStage\]\.slots\.includes\('camera'\)/,
-    'the camera consent card is mounted before the day again',
-  );
+  // ✂ The consent card is the Camera page's alone since the day template (owner-approved 8 Dec 2026, PLAN §6), so
+  // no stage of the hub draws it — before the day included.
+  assert.equal(BODY.indexOf('<PapicGuestCapture'), -1, 'the camera consent card is mounted on the hub again');
 });
 
 // ── 6 · THE MONOGRAM FITS, THE LABEL IS CLEAR OF IT, THE SUB-LABEL BREATHES ──

@@ -1,0 +1,62 @@
+/**
+ * guest-hub-speed.test.ts — THE GUEST'S OWN PAGES, HOW DEEP THEIR READS RUN.
+ *
+ * Walk F7 (2026-12-08, build-sessions/walk-event-hub-2026-12-08/REPORT.md): opening a personal link took 2.0–4.5 s,
+ * a guest's hub or Me 2–4 s, against the house budget of 0.7 s. A guest waits for round trips that run ONE AFTER
+ * ANOTHER; `lib/guest-hub-speed.harness.ts` runs the real redeem route, find-seat page, Event Hub body and
+ * `loadGuestContext` against a database that counts how deep they ran. This file pins it.
+ *
+ *   SAME WORLD, BEFORE (6414dfb59) → AFTER the speed pass:
+ *     redeem (personal link → landing)   8 deep → 4
+ *     find-seat (seated, holding a pass) 14 deep → 8
+ *     find-seat (a stranger, name search) 9 deep → 6
+ *     the Event Hub body, and Me         13 deep → 8
+ *     loadGuestContext, on the day       7 deep → 5
+ *   …with the SAME answer from each (the harness's fingerprints matched, tree for tree).
+ *
+ * A change that makes a view deeper fails here: start the new read beside the others (`lib/start-ahead.ts`) or
+ * chain it to the one read it needs. A change that makes one SHALLOWER should lower its number here.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+
+type View = { depth: number; calls: number; ms: number; outcome: string };
+type Report = Record<'redeem' | 'findSeat' | 'findSeatStranger' | 'hub' | 'me' | 'guestContext', View>;
+
+const WEB = join(__dirname, '..');
+
+function measure(): Report {
+  const out = execFileSync(join(WEB, '..', '..', 'node_modules', '.bin', 'tsx'), ['lib/guest-hub-speed.harness.ts'], {
+    cwd: WEB,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, NODE_OPTIONS: '' },
+    timeout: 180_000,
+  });
+  const line = out.split('\n').find((l) => l.startsWith('GUEST_HUB_SPEED '));
+  assert.ok(line, `the harness printed no report:\n${out.slice(-2000)}`);
+  return JSON.parse(line.slice('GUEST_HUB_SPEED '.length)) as Report;
+}
+
+const REPORT = measure();
+
+/** The most round trips, one after another, each view may wait for. */
+const DEPTH = { redeem: 4, findSeat: 8, findSeatStranger: 6, hub: 8, me: 8, guestContext: 5 } as const;
+
+for (const [name, most] of Object.entries(DEPTH) as Array<[keyof Report, number]>) {
+  test(`${name}: its reads run at most ${most} deep`, () => {
+    const v = REPORT[name];
+    assert.ok(!v.outcome.startsWith('threw'), `${name} did not finish: ${v.outcome}`);
+    assert.ok(v.depth <= most, `${name} now waits for ${v.depth} round trips in single file (was ${most}) — ${v.calls} requests`);
+  });
+}
+
+test('the personal link still lands on the invitation, carrying its landing code', () => {
+  assert.equal(REPORT.redeem.outcome, '307 https://setnayan.test/maria-and-jose?k=<code>');
+});
+
+test('the personal link asks the database no more than it did', () => {
+  assert.ok(REPORT.redeem.calls <= 7, `redeem sent ${REPORT.redeem.calls} requests (was 8; 7 once the pass book takes the slug the route just read)`);
+});

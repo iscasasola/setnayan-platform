@@ -73,6 +73,11 @@ const DesktopOAuthButtons = dynamic(() =>
 const NativeOAuthButtons = dynamic(() =>
   import('@/app/_components/native-oauth-buttons').then((m) => m.NativeOAuthButtons),
 );
+/*
+  🔐 THE CODE STEP (two-step sign-in, plan #8879 § 3.5; drawing P4): only an account with an authenticator ever sees it,
+  so it is fetched only then — never on the first load of the pages this card rides on.
+*/
+const CodeStep = dynamic(() => import('./code-step').then((m) => m.CodeStep), { ssr: false });
 
 export type SignInCardProps = {
   /** Post-sign-in destination. '/' lets the action route by account_type. */
@@ -187,11 +192,13 @@ export function SignInCard({
 
   // Success is reported by the ACTION, not by the click — a submit that never
   // reached the server must never look like a sign-in.
+  // 🔐 An account with an authenticator is not signed in yet: the card turns into "Enter your code" first.
+  const owesCode = inPlace && state.attempt > 0 && state.ok && Boolean(state.secondStep);
   useEffect(() => {
-    if (state.attempt > 0 && state.ok && onSignedIn) {
+    if (state.attempt > 0 && state.ok && !state.secondStep && onSignedIn) {
       onSignedIn(state.landing ?? null);
     }
-  }, [state.attempt, state.ok, state.landing, onSignedIn]);
+  }, [state.attempt, state.ok, state.secondStep, state.landing, onSignedIn]);
 
   // One banner slot, two sources: the /login route's `?error=` and the in-place
   // action's returned message. They can never both apply — the route surface
@@ -211,6 +218,9 @@ export function SignInCard({
   const shownError = humanAuthError(inPlace ? state.error : errorMessage);
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
   const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
+
+  // The code step replaces the whole card, in place (P4). Its success is the sign-in's success.
+  if (owesCode && onSignedIn) return <CodeStep onDone={() => onSignedIn(state.landing ?? null)} />;
 
   return (
     <>

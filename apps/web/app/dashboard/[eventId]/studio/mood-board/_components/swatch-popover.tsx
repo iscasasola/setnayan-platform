@@ -31,6 +31,7 @@ import type { PaletteKey } from '@/lib/mood-board';
 import { usePaletteBoard } from './palette-board-context';
 import { ColourPickerSheet } from './colour-picker-sheet';
 import { useOneOpen } from '@/lib/one-open';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 type Props = {
   paletteKey: PaletteKey;
@@ -132,7 +133,7 @@ export function SwatchPopover({ paletteKey, index, hex, onChange, onRemove, remo
           extra={
             <div className="flex flex-col gap-3" data-swatch-extra="">
               <div className="space-y-1.5">
-                <label className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/70">
+                <label className={`block ${SHEET_LABEL}`}>
                   Search by color name
                   <input
                     type="text"

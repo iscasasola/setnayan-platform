@@ -11,8 +11,45 @@
  * written by `/api/papic/guest-tag` — both unchanged in `papic-guest-capture.tsx`.
  */
 
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
+
+/**
+ * 🔲 THE SCAN WINDOW — the shade with its window, its four corners and the sweeping line, over a live viewfinder. ONE
+ * piece for both cameras: the guest's "Tag who's in it" (below) and the supplier's claim scanner
+ * (`vendor-dashboard/…/supplier-scan/supplier-scan-camera.tsx`, owner-approved drawing
+ * `supplier_scan_camera_2026-12-07_fable.html`). A new `pulse` with `hit` plays the one pulse; `tone="warn"` turns the
+ * corners the soft warn colour and stops the line (a refused scan). What sits over it (the chip, the caption, the
+ * count) is the caller's.
+ */
+export function ScanWindow({
+  pulse,
+  hit,
+  tone,
+  children,
+  ...data
+}: {
+  /** Changes on every scan — the window re-keys and plays its pulse once. */
+  pulse: string | number;
+  hit: boolean;
+  tone?: 'warn';
+  children?: ReactNode;
+} & Record<`data-${string}`, string | undefined>) {
+  return (
+    <div className="pc-scan" {...data}>
+      {/* The shade with a 220 × 220 window, 20 px above the middle; a new scan pulses it. */}
+      <div aria-hidden className="pc-swin" key={pulse} data-hit={hit ? '' : undefined} data-tone={tone}>
+        <i />
+        <i />
+        <i />
+        <i />
+        <b data-tag-sweep="" />
+      </div>
+      {children}
+    </div>
+  );
+}
 
 /**
  * The layout is the prototype's `.scan` (v13), on `.pc-scan*` in papic-challenges.css: the window scales in when
@@ -33,15 +70,7 @@ export function TagScannerOverlay({
   notice?: string | null;
 }) {
   return (
-    <div data-tag-scanner="" className="pc-scan">
-      {/* The shade with a 220 × 220 window, 20 px above the middle; a new tag pulses it. */}
-      <div aria-hidden className="pc-swin" key={tagCount} data-hit={tagCount > 0 ? '' : undefined}>
-        <i />
-        <i />
-        <i />
-        <i />
-        <b data-tag-sweep="" />
-      </div>
+    <ScanWindow data-tag-scanner="" pulse={tagCount} hit={tagCount > 0}>
 
       {confirmation ? (
         <p role="status" data-tag-confirmation="" className="pc-sconf" key={confirmation}>
@@ -64,6 +93,6 @@ export function TagScannerOverlay({
       </div>
 
       <span className="pc-scnt">{formatCount(tagCount)} tagged</span>
-    </div>
+    </ScanWindow>
   );
 }

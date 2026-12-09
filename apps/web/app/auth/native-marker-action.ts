@@ -18,6 +18,7 @@ import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { holdNativeAppleAuthorization } from '@/lib/apple-sign-in-store';
+import { adoptSessionAsServerCookies } from '@/lib/native-session-cookies';
 import {
   NATIVE_LANDING_COOKIE,
   NATIVE_MARKER_TTL_S,
@@ -40,13 +41,23 @@ const MAX_APPLE_CODE_LENGTH = 2048;
  * marker is returned whatever happens to the code.
  */
 export async function issueNativeLandingMarker(
-  input?: { appleAuthorizationCode?: unknown },
+  input?: { appleAuthorizationCode?: unknown; session?: unknown },
 ): Promise<{ marker: string }> {
+  // 🍎 The sheet's session, written by THE SERVER as cookies on this response (lib/native-session-cookies.ts): in the
+  // app the page's own cookies did not reliably reach the server (9 Dec). Best-effort — the marker is returned anyway.
+  let adopted: Awaited<ReturnType<typeof adoptSessionAsServerCookies>> = null;
+  if (input?.session) {
+    try {
+      adopted = await adoptSessionAsServerCookies((await createClient()).auth, input.session);
+    } catch {
+      adopted = null;
+    }
+  }
   const code = input?.appleAuthorizationCode;
   if (typeof code === 'string' && code.length > 0 && code.length <= MAX_APPLE_CODE_LENGTH) {
     try {
       const supabase = await createClient();
-      const { data } = await supabase.auth.getUser();
+      const { data } = adopted ? { data: { user: adopted } } : await supabase.auth.getUser();
       const user = data?.user ?? null;
       if (user) after(() => holdNativeAppleAuthorization(user.id, user, code).then(() => undefined));
     } catch {

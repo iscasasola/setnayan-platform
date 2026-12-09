@@ -28,7 +28,7 @@ import { resolveAddOnState } from '@/lib/add-on-state';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { formatV2Sku, readV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { PLAN_UNREAD } from '@/lib/plan-unread';
-import { TryAgain } from '@/app/vendor-dashboard/_components/set-two/try-again';
+import { TryAgain } from '@/app/_components/states/try-again';
 import { getCustomerSkuPriceLabel } from '@/lib/v2-catalog';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { liveStudioControlPath, LIVE_STUDIO_HOSTED_CHANNEL_SKU } from '@/lib/live-studio-control';
@@ -355,7 +355,7 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
               onChange: setYoutubeLiveReadyAck,
             },
         footnote:
-          'Apply-then-pay flow · we confirm price before payment · no refunds: if you cannot use it, its value becomes Papic credits for this event. Cameras join as phones via the event QR — no per-camera fee. The single-camera livestream stays included.',
+          'Apply-then-pay flow · we confirm price before payment. Cameras join as phones via the event QR — no per-camera fee. The single-camera livestream stays included.',
         }}
       />
       )}
@@ -425,7 +425,8 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
           title: 'Stream it live — your way.',
           tagline:
             'Give the people you love a front-row seat from anywhere. Direct a Main Stage between your cameras with a tap, or let each guest choose the angle they want to watch — every corner of your day, live.',
-          statusPill: statusPillForState(stateCtx.state) ?? { label: 'Web V1', tone: 'accent' },
+          // No pill before purchase: a build-version pill told a buyer the product was unfinished (owner, Phase 8 Q36, 8 Dec 2026).
+          statusPill: statusPillForState(stateCtx.state) ?? undefined,
           cta,
         }}
         stats={stats4}
@@ -453,7 +454,6 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
             'The single-camera livestream is a separate service, always included — Live Watch is the paid multi-camera upgrade.',
             'No compositing in this version — picture-in-picture, split-screen, and graphics overlays are a later Pro layer. Live Watch cuts cleanly between whole cameras.',
             'A Setnayan-provided camera kit is an optional add-on, not included in this price.',
-            'Build state: the switching controller and picker are in place; live multi-camera streaming rolls out as the streaming infrastructure comes online.',
           ],
         }}
       />

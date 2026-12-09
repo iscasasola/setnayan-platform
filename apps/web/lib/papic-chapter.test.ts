@@ -18,7 +18,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { readFileSync } from 'node:fs';
+
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { stripComments } from '@/lib/strip-comments';
@@ -33,6 +33,7 @@ import {
   readChapterId,
   type PapicChapter,
 } from './papic-chapter';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -59,7 +60,7 @@ const STUB = join(process.cwd(), '__server_only_stub_papic_chapter__.js');
 }
 
 const WEB = join(__dirname, '..');
-const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
+const read = (rel: string) => stripComments(readCaptureSource(WEB, rel));
 
 // Tue 10 Nov 2026, 3 PM Manila.
 const NOW = Date.parse('2026-11-10T07:00:00Z');

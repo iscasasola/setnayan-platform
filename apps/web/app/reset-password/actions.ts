@@ -27,6 +27,8 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { isPasswordLeaked } from '@/lib/leaked-password';
 import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { RESET_NOT_SAVED } from '@/lib/reset-password-errors';
+import { refusedUntilTheCode } from '@/lib/auth/assurance-token';
+import { routes } from '@/lib/routes';
 
 export async function completePasswordReset(formData: FormData) {
   const newPassword = formData.get('new_password');
@@ -63,6 +65,10 @@ export async function completePasswordReset(formData: FormData) {
   }
 
   const { error } = await supabase.auth.updateUser({ password: newPassword });
+  // 🔐 Two-step sign-in is on for this account and this sign-in has not entered its code: the auth server refuses a
+  // new password until it is (`insufficient_aal`). Ask for the code, then come back here (the middleware's gate
+  // normally does this before the page opens; this is the backstop).
+  if (error && refusedUntilTheCode(error)) return redirect(routes.loginCode('/reset-password'));
   if (error) {
     await insertFaultLog({
       event_type: 'SUPABASE_SAVE_ERROR',

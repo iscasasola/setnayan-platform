@@ -1,0 +1,35 @@
+# CODEOWNERS: whose word a change to these files needs.
+#
+# Setnayan has one GitHub account that owns the product (the owner). Builders, the controller and Ship are sessions,
+# not GitHub accounts, so the "one owner per file" rule for builders is held by the controller's scopes
+# (docs/CONTROLLER_BRAIN.md), not by this file. This file names the paths where a change touches money, the
+# database, the deploy, the design master or the session rules, so GitHub shows who answers for them.
+#
+# It requests a review only. Whether branch protection should REQUIRE a code-owner review is the controller's call
+# (not switched on here). Later lines win over earlier ones (GitHub's rule).
+
+# The database and money
+/supabase/migrations/                         @iscasasola
+/apps/web/lib/budget-truth.ts                 @iscasasola
+/apps/web/lib/event-vendor-money.ts           @iscasasola
+/apps/web/lib/maya-checkout.ts                @iscasasola
+/apps/web/lib/php.ts                          @iscasasola
+/apps/web/lib/vendor-tier-caps.ts             @iscasasola
+/apps/web/lib/event-plans.ts                  @iscasasola
+/apps/web/app/pay/                            @iscasasola
+
+# The deploy and the addresses
+/.github/workflows/                           @iscasasola
+/apps/web/next.config.ts                      @iscasasola
+/apps/web/middleware.ts                       @iscasasola
+/apps/web/lib/legacy-redirects.ts             @iscasasola
+
+# The design master and the session rules
+/DESIGN.md                                    @iscasasola
+/design/                                      @iscasasola
+/CLAUDE.md                                    @iscasasola
+/AGENTS.md                                    @iscasasola
+/PRODUCT.md                                   @iscasasola
+/.claude/rules/                               @iscasasola
+/docs/brand.md                                @iscasasola
+/docs/adr/                                    @iscasasola

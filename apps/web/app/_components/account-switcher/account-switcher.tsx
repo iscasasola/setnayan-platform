@@ -102,7 +102,8 @@ export type SwitcherShopRow = ShopRow;
  * Motion:
  *   – Mobile: bottom sheet slides up (translateY 100% → 0) + backdrop fades in
  *   – Desktop: drawer slides in from left (translateX -100% → 0) + backdrop fades in
- *   Both: CSS transitions 0.3s ease
+ *   Both: Move on Settle — the timing table's `--sn-m-move` / `--sn-m-settle` (Phase 5, 8 Dec 2026), transform and
+ *   opacity only. 🔒 app/_components/the-top-bar-moves-by-the-standard.test.ts
  */
 /** Where the person is standing when they open the sheet — that row wears the ✓. null = none of the three
  *  (the front door, Discover): every row is a › . */
@@ -786,7 +787,7 @@ export function AccountSwitcher({ data, currentEventName, referHref, shopRows, a
           'lg:inset-x-auto lg:bottom-auto lg:right-[max(0.75rem,var(--sn-safe-r))] lg:pl-0 lg:pr-0 lg:pt-0 lg:top-[calc(var(--fd-bar,56px)_+_8px)] lg:w-[360px] lg:max-h-[calc(100dvh_-_var(--fd-bar,56px)_-_16px)] lg:rounded-2xl lg:border lg:border-ink/10 lg:pb-0',
         ].join(' ')}
         style={{
-          animation: 'sn-switcher-in 0.3s ease',
+          animation: 'sn-switcher-in var(--sn-m-move) var(--sn-m-settle)',
         }}
       >
         <style>{`
@@ -1105,7 +1106,7 @@ export function SwitcherPlaqueTrigger({
                 aria-modal="true"
                 aria-label="Account menu"
                 className="focus:outline-none fixed inset-y-0 left-0 z-[52] flex w-[calc(20rem+var(--sn-safe-l))] flex-col pl-[var(--sn-safe-l)] pt-3 overflow-hidden rounded-r-2xl border-r border-ink/10 sn-sheet shadow-2xl"
-                style={{ animation: 'sn-switcher-drawer-in 0.3s ease' }}
+                style={{ animation: 'sn-switcher-drawer-in var(--sn-m-move) var(--sn-m-settle)' }}
               >
                 <SwitcherPanelBody data={data} close={close} />
               </div>

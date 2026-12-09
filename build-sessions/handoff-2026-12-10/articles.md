@@ -84,8 +84,20 @@ But that ruling (specs PR #76) and the drawing approval (specs PR #74) are both 
 - JSON-LD and page data carry no account ids.
 - Admin "Show it" is behind `requireAdmin`.
 
+## Fix list for the new account (controller, 10 Dec)
+
+Findings 2 and 4–9 above, in this order. Each fix that touches SQL lands **inside #8815's own migration files, before the owner's migration GO**, so the blobs settle once. Every GO then pins to the final blobs.
+
+1. **Finding 2: draft → published skips the post limit.** In `article_rate_guard`, also fire on an UPDATE that changes `status` to `published`. Count posts by the time they were published, not by `created_at`. Add a DB test that inserts a draft as `authenticated`, publishes it over the limit, and expects `articles_slow_down`; also with the limit unset, expecting `articles_limit_not_set`.
+2. **Finding 4: proof marks and the event line on anonymous rows.** Never stamp or show either on a row with `posted_anonymously = true`, in the SQL stamp and in `articles.server.ts`. Add a guard test.
+3. **Finding 5: polls aren't held.** Run the supplier-name hold on the poll question and its choices, and file it on the desk like a held comment.
+4. **Finding 6: short-version model calls repeat.** Record a failed try, and wait before trying again. Guard against several page views starting calls at once.
+5. **Finding 7: substring shop match.** Match shop names on word edges (#8816's `article_named_shop` did it) and order the match deterministically.
+6. **Finding 8: replies are unlimited (owner's ruling).** Don't add a limit without the owner. Put the spam risk to him, and suggest capping bells per post per day.
+7. **Finding 9: hidden-shop probe.** Make `article_names_a_supplier` return only live shops, or no id at all to callers who aren't privileged.
+
 ## Next
 
 1. Ship reviews #8815 at `473aa25b04` once CI is green.
-2. A builder fixes findings 2 and 4–7 before the owner's migration GO, so the blobs settle once. Every GO pins to the blobs above, and file 8 is the new `9b0f2308…`.
-3. Close #8816.
+2. The new account works through the fix list above, then Ship reviews again.
+3. #8816 is closed by the controller as superseded.

@@ -6,7 +6,8 @@
  *
  *   1 · the sheet is Today's alone: scoped to `[data-home-first-screen]`, loaded by the event layout (and the lab), made
  *       of existing tokens only — no hex, no rgb() literal, no raw timing;
- *   2 · a white page and no peach band: the card's colour ground sits on the page;
+ *   2 · a white page and no peach band: the card's colour ground sits on the page; with no Hub photo or colour, a soft
+ *       peach card that falls to the white page (owner 10 Dec 2026);
  *   3 · the rows carry no tint and no coloured edge; the level is an OUTLINED word in the line, still said in words;
  *   4 · ONE terracotta: every button in the sections and rows is a quiet pill; the strip's is the main one;
  *   5 · the sections' heads say "See all" and the widgets are the board's one copy at every width.
@@ -58,7 +59,10 @@ test('1 · the sheet is Today’s alone, loaded where Today draws, and made of t
 test('2 · a white page and no peach band', () => {
   const css = sheet();
   assert.match(css, /html:not\(\.dark\):has\(\[data-home-first-screen\]\)\s*\{\s*--sn-page-bg: var\(--color-raised\);/, 'Today’s page is not white');
-  assert.match(css, /\[data-home-first-screen\] \.hc-ecard-plain \{\s*background: rgb\(var\(--sn-page-bg\)\);/, 'the peach band is back under the card');
+  assert.match(css, /\[data-home-first-screen\] \.hc-ecard-plain \{\s*background: rgb\(var\(--sn-page-bg\)\);/, 'the plain card lost its page-coloured base (dark)');
+  // 🌅 Owner 10 Dec 2026 ("Yes, add it"): with no Hub photo or colour, the card wears a soft peach that falls to the
+  // white page — light only, the card only; the page stays white.
+  assert.match(css, /html:not\(\.dark\) \[data-home-first-screen\] \.hc-ecard-plain \{\s*background: linear-gradient\(180deg, rgb\(var\(--color-band-from\)\), rgb\(var\(--sn-page-bg\)\)\);/, 'a couple with no Hub photo or colour gets a blank white card again');
   const html = drawHome();
   assert.match(slice(html, 'data-home-cover', ['data-home-column']), /class="hc-ecard-kick /, 'the card’s kicker lost its hook');
 });

@@ -63,6 +63,13 @@ html.dark [data-home-first-screen] [data-home-cover='image'] [data-home-cover-sc
   color: var(--web-ink);
   border-radius: 0;
 }
+/* 🌅 A SOFT DEFAULT GROUND (owner 10 Dec 2026, "Yes, add it"): a couple who has set no Event Hub photo or colour got a
+   white card on a white page, and Today read as blank. Light only, and only for the plain card: the pale peach falls
+   to the page, so the page itself stays white (23 Nov) and a photo or the couple's colour still wins. Dark keeps its
+   own page (the rule above). */
+html:not(.dark) [data-home-first-screen] .hc-ecard-plain {
+  background: linear-gradient(180deg, rgb(var(--color-band-from)), rgb(var(--sn-page-bg)));
+}
 [data-home-first-screen] .hc-ecard-kick {
   font-family: var(--web-mono);
   font-size: 11px;

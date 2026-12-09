@@ -107,7 +107,9 @@ test('only these reads are started ahead — each one every path below awaits, n
     // + the guest's TAIL (2026-12-08, walk F7: production's timing line put a median 284 ms in `unnamed`, the stretch
     //   after `guest-context`): `readSeatHolder`, `readTicks` (the checklist's own read), `yourGuestsFor` and
     //   `readGuestNotInvited` — held below like Your schedule.
-    ['getCurrentUser', 'isCoordinatorPrepReleaseEnabled', 'loadDoorwayFacts', 'loadEntourage', 'loadGuestContext', 'loadLiveLayer', 'loadWidgets', 'readGuestNotInvited', 'readGuestPassStanding', 'readGuestSupplierPageNotices', 'readSeatHolder', 'readTicks', 'readWhoMadeTheDay', 'readYourSchedule', 'resolveVendorCapability', 'yourGuestsFor'].sort(),
+    // + `readGuestClaimStubs` (9 Dec 2026): the claim stubs (#8874) were asked AFTER the tail's awaits — hub and Me ran
+    //   9 deep (`lib/guest-hub-speed.test.ts`). Started with the tail, awaited on every path; held below like the tail.
+    ['getCurrentUser', 'isCoordinatorPrepReleaseEnabled', 'loadDoorwayFacts', 'loadEntourage', 'loadGuestContext', 'loadLiveLayer', 'loadWidgets', 'readGuestNotInvited', 'readGuestPassStanding', 'readGuestClaimStubs', 'readGuestSupplierPageNotices', 'readSeatHolder', 'readTicks', 'readWhoMadeTheDay', 'readYourSchedule', 'resolveVendorCapability', 'yourGuestsFor'].sort(),
   );
   {
     const started = PAGE.indexOf('const yourScheduleAhead =');
@@ -128,6 +130,7 @@ test('only these reads are started ahead — each one every path below awaits, n
     ['readTicks(', 'checklistAhead = startAhead(readTicks());', 'const { data: tickRow, error: tickErr } = await checklistAhead;'],
     ['yourGuestsFor(', 'const myGuestsAhead =', 'const myGuests = myGuestsAhead ? await myGuestsAhead : { guests: [], passes: {} };'],
     ['readGuestNotInvited(', 'const notInvitedAhead =', 'const notInvitedHere = notInvitedAhead ? await notInvitedAhead : new Set<string>();'],
+    ['readGuestClaimStubs(event.event_id, guest.guest_id, venueTz)', 'const meStubsAhead =', 'const stubsRead = meStubsAhead ? await meStubsAhead : null;'],
   ] as const) {
     const started = PAGE.indexOf(startedAt);
     const awaited = PAGE.indexOf(awaitedAt);

@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maker Done and Back</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Extends the Event Hub Maker as it ships on origin/main (ba16f5025d): the full-screen shell (maker-shell.tsx), its one
+   toolbar (‹ · Stage ▾ · 👁 · ✓ Apply · ⚙), the draft bar (hub-draft-bar.tsx) and the Apply sheet (apply-pro-sheet.tsx).
+   It takes the seat plan's approved concept (drawing PR 8958 @ d08a78c16d + the owner's Back amendment): Done, no Undo,
+   Discard changes, and Back asks Save · Discard · Keep editing. Tokens are the app's own, by job (globals.css, the same
+   set the seat plan drawing used). Script-free: the switch below is CSS only. */
+:root,.lt{
+  --page:#F7F5F4;--card:#FFFFFF;--ink:44 42 41;--ink2:#5E5955;--ink3:#77716B;--accent:#C24E25;--accentInk:#FFFFFF;--accentWord:#9D3F1E;
+  --ok:#2B744A;--warn:#965A00;--bad:#B3261E;--line:rgba(44,42,41,.12);--wash:rgba(44,42,41,.06);--glass:rgba(255,255,255,.94);
+  --scrim:rgba(44,42,41,.42);--shadow:0 12px 32px rgba(44,42,41,.18);--floor:#EFEBE7;--bandglow:none;--bar:rgba(255,255,255,.86);
+  --font:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --tap:100ms;--release:280ms;--settle:cubic-bezier(.2,.8,.2,1);
+  --r-xs:4px;--r-sm:8px;--r-md:12px;--r-lg:22px;--r-full:999px;
+  --gl:max(16px,env(safe-area-inset-left,0px));--gr:max(16px,env(safe-area-inset-right,0px));
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --page:#121110;--card:#1C1A16;--ink:247 244 238;--ink2:#D2CCC1;--ink3:#A49E93;--accent:#EE8456;--accentInk:#1A120C;--accentWord:#F2A07D;
+  --ok:#6FCF97;--warn:#F2B45A;--bad:#FF8A80;--line:rgba(247,244,238,.10);--wash:#302C26;--glass:rgba(38,35,30,.96);
+  --scrim:rgba(0,0,0,.55);--shadow:none;--floor:#1A1815;--bar:#1C1A16;
+  --bandglow:radial-gradient(120% 95% at 88% -8%,rgb(238 132 86 / .4) 0%,rgb(238 132 86 / 0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(203 167 102 / .16) 0%,rgb(203 167 102 / 0) 60%);
+  color-scheme:dark}}
+.dk{
+  --page:#121110;--card:#1C1A16;--ink:247 244 238;--ink2:#D2CCC1;--ink3:#A49E93;--accent:#EE8456;--accentInk:#1A120C;--accentWord:#F2A07D;
+  --ok:#6FCF97;--warn:#F2B45A;--bad:#FF8A80;--line:rgba(247,244,238,.10);--wash:#302C26;--glass:rgba(38,35,30,.96);
+  --scrim:rgba(0,0,0,.55);--shadow:none;--floor:#1A1815;--bar:#1C1A16;
+  --bandglow:radial-gradient(120% 95% at 88% -8%,rgb(238 132 86 / .4) 0%,rgb(238 132 86 / 0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(203 167 102 / .16) 0%,rgb(203 167 102 / 0) 60%);
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:rgb(var(--ink));font-family:var(--font);font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+svg.ic{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.s{width:16px;height:16px}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+code{font-size:12px;background:var(--wash);padding:1px 4px;border-radius:var(--r-xs)}
+
+/* ---------- the drawing's own page ---------- */
+.wrap{max-width:1212px;margin:0 auto;padding:0 var(--gr) 0 var(--gl)}
+.pagehead{padding:16px 0 12px}
+.kicker{font-size:12px;font-weight:600;color:var(--ink2)}
+.pagehead h1{margin:2px 0 4px;font-size:22px;line-height:1.15;letter-spacing:-.01em;font-weight:700;text-wrap:balance}
+.pagehead p{margin:0;color:var(--ink2);font-size:14px;max-width:72ch}
+.quote{margin:12px 0 0;padding:0 0 0 12px;border-left:2px solid var(--accent);font-size:14px;max-width:72ch}
+.quote span{display:block;color:var(--ink2);font-size:12px;margin-top:4px}
+/* the one switch, CSS only (the owner's viewer runs no script) */
+.vr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.switch{position:sticky;top:0;z-index:40;background:var(--page);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--wash);border-radius:var(--r-full);padding:3px}
+.seg label{height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:var(--r-full);font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer}
+#v-p:checked~.wrap label[for=v-p],#v-n:checked~.wrap label[for=v-n],#v-x:checked~.wrap label[for=v-x]{background:var(--card);color:rgb(var(--ink));box-shadow:0 1px 2px rgba(0,0,0,.08)}
+#v-p:focus-visible~.wrap label[for=v-p],#v-n:focus-visible~.wrap label[for=v-n],#v-x:focus-visible~.wrap label[for=v-x]{outline:2px solid var(--accent);outline-offset:2px}
+.view{display:none}
+#v-p:checked~.wrap .view.p,#v-n:checked~.wrap .view.n,#v-x:checked~.wrap .view.x{display:block}
+section{padding:24px 0 8px}
+section>h2{margin:0 0 4px;font-size:19px;font-weight:700;letter-spacing:-.01em}
+section>.lede{margin:0 0 16px;color:var(--ink2);font-size:14px;max-width:72ch}
+.boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(343px,1fr));gap:24px 16px;align-items:start}
+figure{margin:0;min-width:0}
+figcaption{padding:8px 0 0;font-size:13px;color:var(--ink2);max-width:60ch}
+figcaption b{color:rgb(var(--ink));font-weight:700;display:block;font-size:14px}
+.rules{margin:0;padding:0;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.rules li{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.rules li:last-child{border-bottom:0}
+.rules li b{color:rgb(var(--ink));font-weight:600}
+.tag{font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-right:8px}
+.tag.chg{color:var(--warn)}.tag.rem{color:var(--bad)}.tag.new{color:var(--accentWord)}.tag.keep{color:var(--ok)}
+.q{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;margin-bottom:12px}
+.q h3{margin:0 0 4px;font-size:15px;font-weight:700}
+.q p{margin:0 0 8px;font-size:14px;color:var(--ink2);max-width:80ch}
+.q .rec{font-size:14px;margin:0;color:rgb(var(--ink))}.q .rec b{color:var(--accentWord)}
+.q .who{float:right;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin-left:8px}
+.q .who.owner{color:var(--accentWord)}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card)}
+table.t{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+table.t th,table.t td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap}
+table.t tr:last-child td{border-bottom:0}
+.foot{padding:24px 0 48px;color:var(--ink2);font-size:13px}
+
+/* ---------- the Maker frame (the shipped full-screen shell) ---------- */
+.ph{position:relative;width:100%;max-width:375px;height:720px;margin:0 auto;background:var(--page);overflow:hidden;border-radius:var(--r-lg);border:1px solid var(--line);display:flex;flex-direction:column;color:rgb(var(--ink))}
+.ph.desk{max-width:none;height:600px}
+/* the one toolbar: the top block, so it carries the dark glow */
+.mbar{position:relative;z-index:3;flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:4px 8px;background:var(--bandglow),var(--bar);border-bottom:1px solid var(--line)}
+.desk .mbar{gap:8px;padding:4px 12px}
+.rb{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;color:rgb(var(--ink) / .8);flex:none}
+.rb.ring{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.pill{flex:1;min-width:0;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;padding:0 12px;font-size:14px;font-weight:600;background:var(--wash);color:rgb(var(--ink))}
+.pill span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:999px;background:currentColor;flex:none}
+.pill.acc{background:var(--accent);color:var(--accentInk)}
+.desk .pill{flex:none}
+/* phone: Done keeps ✓ + its word, so the quiet stage pill drops its dot and Done its 2 px of padding (pick 10) */
+.ph:not(.desk) .pill:not(.acc){padding:0 10px}
+.ph:not(.desk) .pill:not(.acc) i{display:none}
+.ph:not(.desk) .mbar .ab.main>span,.ph:not(.desk) .mbar .ab.off>span{padding:0 12px}
+.gap{flex:1}
+.words{height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:14px;font-weight:600;color:rgb(var(--ink) / .8)}
+/* ActionButton: icon + word, 40 px paint in a 44 px press */
+.ab{position:relative;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ab>span{height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
+.ab.main>span{background:var(--accent);color:var(--accentInk)}
+.ab.neutral>span{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:rgb(var(--ink))}
+.ab.quiet>span{background:transparent;color:rgb(var(--ink) / .8)}
+.ab.danger>span{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1px var(--line)}
+.ab.off>span{background:var(--wash);color:rgb(var(--ink) / .45)}
+.ab.wide{width:100%}.ab.wide>span{width:100%;justify-content:center}
+.ab .badge{position:absolute;right:-2px;top:0;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:rgb(var(--ink));color:var(--page);font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px var(--page)}
+/* the shipped Apply: a 44 px ✓ circle with its count (Now only) */
+.circ{position:relative;width:44px;height:44px;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:var(--accentInk);flex:none}
+.circ .badge{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--accentWord);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+/* the canvas: the couple's own Event Hub, in THEIR theme (product data; it never wears the app's dark) */
+.canvas{position:relative;flex:1;min-height:0;overflow:hidden;background:#EDE6DC;padding:12px}
+.hub{background:#F8F3EC;color:#3B2F29;border-radius:var(--r-md);overflow:hidden;font-family:Georgia,"Times New Roman",serif}
+.hub .cover{padding:28px 16px 24px;text-align:center;background:#EFE4D6}
+.hub .cover small{display:block;font-family:var(--font);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7A5B49}
+.hub .cover h4{margin:8px 0 4px;font-size:34px;line-height:1.05;font-weight:400}
+.hub .cover p{margin:0;font-family:var(--font);font-size:13px;color:#7A5B49}
+.hub .scene{padding:14px 16px;border-top:1px solid rgba(59,47,41,.12)}
+.hub .scene b{display:block;font-size:17px;font-weight:400}
+.hub .scene span{font-family:var(--font);font-size:12px;color:#7A5B49}
+.hub .scene.sel{box-shadow:inset 0 0 0 2px #9D3F1E}
+/* the lower third (the resting row of the stage's pages) */
+.lt3{flex:none;display:flex;gap:8px;padding:8px 12px 16px;background:var(--card);border-top:1px solid var(--line);overflow:hidden}
+.tile{flex:none;height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;color:rgb(var(--ink) / .8);box-shadow:inset 0 0 0 1px var(--line)}
+.tile.on{background:var(--wash);color:rgb(var(--ink));box-shadow:none}
+/* sheets: the house Sheet (opens at half on a phone, dims and locks what is behind) */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:8}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow);z-index:9;padding:8px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.dk .sheet,.dk .box,.dk .pane{box-shadow:inset 0 1px 0 var(--line)}
+.sheet .grab{width:36px;height:4px;border-radius:999px;background:rgb(var(--ink) / .2);margin:0 auto 4px}
+.sheet h4,.box h4,.pane h4{margin:0;font-size:17px;font-weight:700}
+.sheet p,.box p,.pane p{margin:0;font-size:14px;color:var(--ink2)}
+.hd{display:flex;align-items:center;gap:8px}.hd h4{flex:1}
+.foot2{display:flex;gap:8px;padding-top:4px}
+.foot2 .ab{flex:1}.foot2 .ab>span{width:100%;justify-content:center}
+.list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-md)}
+.list li{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.list li:last-child{border-bottom:0}
+.list li .w{flex:1;min-width:0}
+.list li .m{color:var(--ink2);font-size:13px}
+.list .more{color:var(--ink2);font-size:13px}
+.dia{color:var(--accentWord);font-weight:700}
+.price{display:inline-block;width:44px;height:10px;border-radius:var(--r-xs);background:currentColor;opacity:.35;vertical-align:middle}
+.info{font-size:13px;color:var(--ink2)}
+/* toast (PeekToast: from the top, one line, leaves by itself) */
+.toast{position:absolute;left:12px;right:12px;top:60px;z-index:12;background:var(--glass);border-radius:var(--r-md);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);padding:10px 12px;display:flex;align-items:flex-start;gap:8px;font-size:14px}
+.toast .ok{color:var(--ok)}.toast .bad{color:var(--warn)}
+.toast .w{flex:1}
+/* the scene's own line (scene-drag.tsx), over the foot of the canvas */
+.sline{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:var(--glass);border-radius:999px;box-shadow:var(--shadow),inset 0 0 0 1px var(--line);min-height:44px;padding:2px 4px 2px 16px;display:flex;align-items:center;gap:8px;font-size:14px;color:rgb(var(--ink))}
+.sline .w{flex:1}
+/* desktop: three columns, a right pane, a small centred box */
+.dbody{flex:1;display:flex;min-height:0}
+.nav{width:220px;flex:none;background:var(--card);border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.nav .h{font-size:12px;font-weight:700;color:var(--ink2);padding:4px 8px}
+.nav .r{min-height:40px;display:flex;align-items:center;padding:0 8px;border-radius:var(--r-sm);color:rgb(var(--ink) / .8)}
+.nav .r.on{background:var(--wash);color:rgb(var(--ink));font-weight:600}
+.dcanvas{flex:1;min-width:0;background:#EDE6DC;padding:16px;display:flex;justify-content:center;overflow:hidden}
+.dcanvas .hub{width:360px}
+.insp{width:300px;flex:none;background:var(--card);border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;background:var(--wash);border-radius:999px;padding:3px}
+.tabs span{flex:1;height:36px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--ink2)}
+.tabs span.on{background:var(--card);color:rgb(var(--ink))}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
+.field i{display:block;height:40px;border-radius:var(--r-xs);border:1px solid var(--line);background:var(--card);font-style:normal;color:rgb(var(--ink));font-size:14px;padding:10px 12px}
+.pane{position:absolute;top:0;right:0;bottom:0;width:400px;z-index:9;background:var(--card);box-shadow:var(--shadow);border-radius:var(--r-lg) 0 0 var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:8px}
+.box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:380px;z-index:9;background:var(--card);box-shadow:var(--shadow);border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:8px}
+.mark{position:absolute;z-index:13;font-size:12px;font-weight:700;color:var(--accentWord);background:var(--card);border-radius:var(--r-sm);padding:4px 8px;box-shadow:inset 0 0 0 1px var(--accent)}
+.note{font-size:12px;color:var(--ink2);margin-top:4px}
+.pair{display:grid;grid-template-columns:repeat(auto-fill,minmax(343px,1fr));gap:16px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</svg>
+
+<input class="vr" type="radio" name="v" id="v-p" checked>
+<input class="vr" type="radio" name="v" id="v-n">
+<input class="vr" type="radio" name="v" id="v-x">
+
+<div class="wrap">
+  <header class="pagehead">
+    <div class="kicker">Drawing · plan only · 10 Dec 2026 · Event Hub Maker (Hub › the Maker, /dashboard/[event]/launch)</div>
+    <h1>Event Hub Maker takes the seat plan's Done + Back</h1>
+    <p>The same rule as the approved seat plan. Apply becomes Done. Undo goes. Restore becomes Discard changes. The shipped ‹ beside Done asks Save · Discard · Keep editing when changes are waiting. Only the delta is drawn: the shell, the stages, the scenes and the editors stay as they ship.</p>
+    <blockquote class="quote">"on seats and event hub maker. they should have the same concept" · "done and the back has the question"<span>Owner, 10 Dec 2026, verbatim. The seat plan's concept: drawing PR 8958 @ d08a78c16d, approved with the Back amendment ("Save, Discard or Keep editing").</span></blockquote>
+  </header>
+
+  <div class="switch" role="group" aria-label="View">
+    <span class="kicker">Show</span>
+    <div class="seg">
+      <label for="v-p">Proposed</label>
+      <label for="v-n">Now</label>
+      <label for="v-x">Notes</label>
+    </div>
+  </div>
+
+  <!-- ================= PROPOSED ================= -->
+  <div class="view p">
+  <section>
+    <h2>1 · What changes, in one list</h2>
+    <p class="lede">Today every Maker edit already saves into a draft as you type, and Apply puts the draft live for guests. That stays. What changes is the words and the doors around it, so the Maker and the seat plan work the same way.</p>
+    <ul class="rules">
+      <li><span class="tag chg">Change</span><b>Apply is renamed Done.</b> Same place (the bar's right end, before ⚙), same count, same sheet first. It becomes a button with its word, like the seat plan's Done, instead of a bare ✓ circle.</li>
+      <li><span class="tag chg">Change</span><b>The shipped ‹ asks when changes are waiting.</b> Save · Discard · Keep editing, the seat plan's exact words. With nothing waiting it leaves at once, as today. Android back and a browser's back ask the same.</li>
+      <li><span class="tag rem">Remove</span><b>Every Undo in the Maker.</b> ⚙ › "Undo last change" and "All changes" (the History list that steps back to an older edit), the scene line's Undo after a move or remove, and the Wedding March toast's Undo.</li>
+      <li><span class="tag new">New</span><b>Discard changes, at the foot of the Done sheet.</b> It is the shipped Restore under the seat plan's words. It asks once, because it cannot be taken back.</li>
+      <li><span class="tag chg">Change</span><b>Settings › "Restore what guests see" reads "Discard changes".</b> Same act, same question.</li>
+      <li><span class="tag chg">Change</span><b>The stage pill goes quiet.</b> Done is the bar's one accent button (house rule K1: one main button per screen). Today the pill and the ✓ are both accent.</li>
+      <li><span class="tag keep">Keep</span><b>The draft, Pro asked for at Done, the go-live moment, Reset this stage, the risen editor's own ✓ Done.</b> Closing the app loses nothing: the draft lives on the server, as it does today.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>2 · On a phone (375 px), light</h2>
+    <p class="lede">Mara &amp; Jun, Invitation stage, three changes waiting. The page under the bar is their own Event Hub in their theme, so it looks the same in light and dark.</p>
+    <div class="boards">
+
+      <!-- P1 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb" title="Back"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+            <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+            <div class="scene"><b>Schedule</b><span>Ceremony 3:00 pm · Reception 6:00 pm</span></div>
+            <div class="scene"><b>Dress code</b><span>Garden formal</span></div>
+          </div></div>
+          <nav class="lt3"><span class="tile on">Cover</span><span class="tile">Our story</span><span class="tile">Schedule</span><span class="tile">RSVP</span></nav>
+        </div>
+        <figcaption><b>1 · The bar: ‹ · Invitation ▾ · 👁 · ✓ Done ³ · ⚙</b>The shipped bar, improved in place. ‹ is the shipped way out (owner 20 Nov), now the seat plan's Back. ✓ Apply becomes ✓ Done with its word, and the count stays on its corner. The stage pill goes quiet so Done is the one accent button.</figcaption>
+      </figure>
+
+      <!-- P2 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="hd"><h4>Ready for guests</h4><span class="rb"><svg class="ic s"><use href="#i-x"/></svg></span></div>
+            <p>3 changes guests don't see yet.</p>
+            <ul class="list">
+              <li><span class="w">Invitation · Cover</span><span class="m">Title size</span></li>
+              <li><span class="w">Invitation · Schedule</span><span class="m">Moved up</span></li>
+              <li><span class="w">Look</span><span class="m">Buttons</span></li>
+            </ul>
+            <div class="foot2">
+              <span class="ab danger"><span><svg class="ic"><use href="#i-trash"/></svg>Discard changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>2 · Tap Done: the shipped sheet, renamed</b>The Apply sheet as it ships ("Ready to apply", each change named, up to eight lines then "+ N more"), with Done for Apply. Its Done is the one press that puts the changes live. New at its foot: Discard changes, the seat plan's word for the shipped Restore. This sheet is the seat plan's changes sheet too, so there is one list, not two.</figcaption>
+      </figure>
+
+      <!-- P3 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">4</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="hd"><h4>Done needs the full Event Hub</h4><span class="rb"><svg class="ic s"><use href="#i-x"/></svg></span></div>
+            <ul class="list">
+              <li><span class="dia">◆</span><span class="w">Font · Names on the cover</span><span class="m">Go to</span><svg class="ic s"><use href="#i-x"/></svg></li>
+              <li><span class="dia">◆</span><span class="w">Animation · Schedule</span><span class="m">Go to</span><svg class="ic s"><use href="#i-x"/></svg></li>
+              <li><span class="w">Invitation · Cover</span><span class="m">Title size</span></li>
+              <li><span class="w">Look</span><span class="m">Buttons</span></li>
+            </ul>
+            <p class="info">Comes with Event Plus, Pro and Ultra.</p>
+            <span class="ab main wide"><span>◆ Get the full Event Hub and finish · ₱ <i class="price" aria-label="price from the catalogue"></i></span></span>
+            <div class="foot2">
+              <span class="ab danger"><span>Discard changes</span></span>
+              <span class="ab neutral"><span>Done without the ◆</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>3 · Pro is still asked for at Done (the web)</b><code>ApplyProSheet</code> as it ships, its words moved from Apply to Done: "Unlock Pro and Apply" → "Get the full Event Hub and finish", "Apply without the ◆ changes" → "Done without the ◆". The ₱ figure is read from <code>platform_retail_catalog_v2</code> (drawn as a bar; never typed). The ◆ rows keep Go to and ✕. Coming back from the purchase page with <code>?apply=1</code> still finishes Done by itself.</figcaption>
+      </figure>
+
+      <!-- P4 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">4</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="hd"><h4>Ready for guests</h4><span class="rb"><svg class="ic s"><use href="#i-x"/></svg></span></div>
+            <p>2 changes guests don't see yet.</p>
+            <ul class="list">
+              <li><span class="w">Invitation · Cover</span><span class="m">Title size</span></li>
+              <li><span class="w">Look</span><span class="m">Buttons</span></li>
+              <li><span class="dia">◆</span><span class="w">2 waiting for Plus</span><span class="m">Remove Plus changes</span></li>
+            </ul>
+            <div class="foot2">
+              <span class="ab danger"><span>Discard changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>4 · The same sheet in the iPhone app</b>Where the app cannot sell (the store shell), it ships with no price and no link: "◆ 2 waiting for Plus" and Remove Plus changes. Done puts the two free changes live; the ◆ ones stay in the draft, marked. Where Apple sells Event Pro, the sheet in frame 3 opens Apple's page, as it ships.</figcaption>
+      </figure>
+
+      <!-- P5 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Discard 3 changes?</h4>
+            <p>Your Event Hub goes back to what guests see now. Every change waiting goes, whoever made it. This can't be taken back.</p>
+            <div class="foot2">
+              <span class="ab neutral"><span>Keep editing</span></span>
+              <span class="ab danger"><span><svg class="ic"><use href="#i-trash"/></svg>Discard</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>5 · Discard changes asks once</b>The seat plan's question, word for word, with the Maker's line. It is the one confirm in the flow, because it cannot be taken back (house rule: confirm only the irreversible). After it: the canvas shows what guests see, the count goes, and a toast says "Changes discarded".</figcaption>
+      </figure>
+
+      <!-- P6 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Save your 3 changes?</h4>
+            <p>Save keeps them in your draft. Guests see them when you tap Done.</p>
+            <div class="foot2">
+              <span class="ab danger"><span>Discard</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Save</span></span>
+            </div>
+            <span class="ab quiet wide"><span>Keep editing</span></span>
+          </div>
+        </div>
+        <figcaption><b>6 · ‹ with changes waiting: Save · Discard · Keep editing</b>The seat plan's leave sheet, laid out the same, built from the one shared piece the seat plan's builder is making. Save keeps the draft and leaves to the event's Today (pick 2: the owner's). Discard drops the draft and leaves; the sheet is the question, so it does not ask twice. Keep editing closes the sheet. Android back and a browser's back raise the same sheet.</figcaption>
+      </figure>
+
+      <!-- P7 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab off"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+            <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+          </div></div>
+          <span class="mark" style="left:8px;top:58px">‹ goes straight to Today</span>
+          <nav class="lt3"><span class="tile on">Cover</span><span class="tile">Our story</span><span class="tile">Schedule</span><span class="tile">RSVP</span></nav>
+        </div>
+        <figcaption><b>7 · ‹ with nothing waiting leaves at once</b>No sheet, no question: the shipped ‹ to the event's Today. Done rests switched off and says why on a press ("No changes to put live"), as Apply does today.</figcaption>
+      </figure>
+
+      <!-- P8 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab off"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+            <div class="scene"><b>Schedule</b><span>Ceremony 3:00 pm · Reception 6:00 pm</span></div>
+          </div></div>
+          <div class="toast"><svg class="ic s ok"><use href="#i-check"/></svg><span class="w">Live now. Guests see your 3 changes.</span></div>
+        </div>
+        <figcaption><b>8 · Done went through</b>The shipped answer: "Live now" and the go-live moment over the canvas (<code>MakerGoLive</code>), leaving by itself. The count goes; the Maker stays open. Unlike the seat plan's Done, nothing is handed back, because the Maker has no edit lock.</figcaption>
+      </figure>
+
+      <!-- P9 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">1</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="toast"><svg class="ic s bad"><use href="#i-alert"/></svg><span class="w">2 are live. 1 stays in your draft: Address is no longer free to take. Pick another in Details › Address.</span></div>
+        </div>
+        <figcaption><b>9 · When part of Done is held back</b>The shipped held answer (<code>HELD_REASON</code>), with Done for Apply: what went live is said, what stayed is named with the plain reason, and Done keeps its count. Never a ✓ for a part. A failed write keeps everything waiting and says "That did not go live. Try again."</figcaption>
+      </figure>
+
+      <!-- P10 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">4</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+            <div class="scene sel"><b>Schedule</b><span>Ceremony 3:00 pm · Reception 6:00 pm</span></div>
+            <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+          </div>
+          <div class="sline"><span class="w">Schedule moved up. Guests see it after Done.</span></div></div>
+          <nav class="lt3"><span class="tile">Cover</span><span class="tile">Our story</span><span class="tile on">Schedule</span><span class="tile">RSVP</span></nav>
+        </div>
+        <figcaption><b>10 · No Undo on the scene line</b>After a move, add or remove, the scene's line says what happened and that it waits for Done. Its Undo button goes. A wrong move is fixed by moving it again, or by Discard changes. The Wedding March toast loses its Undo the same way.</figcaption>
+      </figure>
+
+      <!-- P11 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+            <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+          </div></div>
+          <div class="toast"><span class="w">3 changes waiting for Done, from Tue, 9:40 pm.</span></div>
+          <nav class="lt3"><span class="tile on">Cover</span><span class="tile">Our story</span><span class="tile">Schedule</span><span class="tile">RSVP</span></nav>
+        </div>
+        <figcaption><b>11 · Back after closing the app</b>Closing the app or the tab cannot ask, and does not need to: every edit is already in the server draft, as today. On the next visit (any phone or computer) the canvas is the draft, Done wears its count, and a peek toast says it once, then leaves. Unlike the seat plan, nothing is kept on the device.</figcaption>
+      </figure>
+
+      <!-- P12 -->
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill" style="justify-content:flex-start;background:transparent;font-size:17px"><span>Dress code</span></span>
+            <span class="rb ring"><svg class="ic"><use href="#i-min"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+          </header>
+          <div class="canvas" style="background:var(--card)"><div class="hub"><div class="scene sel"><b>Dress code</b><span>Garden formal · sage, cream, gold</span></div></div>
+            <div class="field" style="margin-top:12px">Colours<i>Sage · Cream · Gold</i></div>
+            <div class="field" style="margin-top:8px">A line for guests<i>Light layers; the lawn is soft.</i></div>
+          </div>
+        </div>
+        <figcaption><b>12 · A risen editor keeps its own ✓ Done</b>Shipped (owner 20 Nov): a full-screen editor's head is its name, ⤡ and ✓ Done, and the bar's Done steps aside while it is up. Its Done (and ‹, Esc, Android back) only returns to the scene; it puts nothing live. Back on the stage, the bar's Done is there with the count. The word stays: one word for "I'm finished here" at both levels (pick 9).</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · On a phone, dark</h2>
+    <p class="lede">The bar is the top block, so in dark it carries the tone glow (house K2). Sheets are one step lighter, with no shadow. The couple's page keeps its own theme.</p>
+    <div class="boards">
+      <figure>
+        <div class="ph dk">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+            <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+            <div class="scene"><b>Schedule</b><span>Ceremony 3:00 pm · Reception 6:00 pm</span></div>
+          </div></div>
+          <nav class="lt3"><span class="tile on">Cover</span><span class="tile">Our story</span><span class="tile">Schedule</span><span class="tile">RSVP</span></nav>
+        </div>
+        <figcaption><b>1 · The bar, dark</b>Frame 1 in dark. The glow is lit from the bar's top right.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph dk">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="hd"><h4>Ready for guests</h4><span class="rb"><svg class="ic s"><use href="#i-x"/></svg></span></div>
+            <p>3 changes guests don't see yet.</p>
+            <ul class="list">
+              <li><span class="w">Invitation · Cover</span><span class="m">Title size</span></li>
+              <li><span class="w">Invitation · Schedule</span><span class="m">Moved up</span></li>
+              <li><span class="w">Look</span><span class="m">Buttons</span></li>
+            </ul>
+            <div class="foot2">
+              <span class="ab danger"><span><svg class="ic"><use href="#i-trash"/></svg>Discard changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>2 · The Done sheet, dark</b>Frame 2 in dark.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph dk">
+          <header class="mbar">
+            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Save your 3 changes?</h4>
+            <p>Save keeps them in your draft. Guests see them when you tap Done.</p>
+            <div class="foot2">
+              <span class="ab danger"><span>Discard</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Save</span></span>
+            </div>
+            <span class="ab quiet wide"><span>Keep editing</span></span>
+          </div>
+        </div>
+        <figcaption><b>6 · The leave question, dark</b>Frame 6 in dark.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>4 · On a computer</h2>
+    <p class="lede">The shipped three columns (navigator, canvas, inspector) under the same bar, which adds Share and Tools with their words. The Done sheet becomes a right pane; the leave question is a small centred box (a confirm).</p>
+    <div class="boards" style="grid-template-columns:1fr">
+      <figure>
+        <div class="ph desk lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="gap"></span>
+            <span class="words"><svg class="ic"><use href="#i-share"/></svg>Share</span>
+            <span class="words"><svg class="ic"><use href="#i-tools"/></svg>Tools</span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="dbody">
+            <div class="nav"><span class="h">Invitation</span><span class="r on">Cover</span><span class="r">Our story</span><span class="r">Schedule</span><span class="r">Dress code</span><span class="r">RSVP</span></div>
+            <div class="dcanvas"><div class="hub">
+              <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+              <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+              <div class="scene"><b>Schedule</b><span>Ceremony 3:00 pm · Reception 6:00 pm</span></div>
+            </div></div>
+            <div class="insp"><div class="tabs"><span class="on">Edit</span><span>Style</span><span>Animate ◆</span></div><div class="field">Title<i>Mara &amp; Jun</i></div><div class="field">Title size<i>110 %</i></div></div>
+          </div>
+          <div class="scrim"></div>
+          <div class="pane">
+            <div class="hd"><h4>Ready for guests</h4><span class="rb"><svg class="ic s"><use href="#i-x"/></svg></span></div>
+            <p>3 changes guests don't see yet.</p>
+            <ul class="list">
+              <li><span class="w">Invitation · Cover</span><span class="m">Title size</span></li>
+              <li><span class="w">Invitation · Schedule</span><span class="m">Moved up</span></li>
+              <li><span class="w">Look</span><span class="m">Buttons</span></li>
+            </ul>
+            <div class="gap"></div>
+            <div class="foot2">
+              <span class="ab danger"><span><svg class="ic"><use href="#i-trash"/></svg>Discard changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>D1 · Done on a computer, light</b>The same sheet as a right pane, as the house Sheet opens wide. ⌘S or Ctrl+S is not added: the draft already saves as you type, so there is nothing to save by hand.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph desk dk">
+          <header class="mbar">
+            <span class="rb ring"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="gap"></span>
+            <span class="words"><svg class="ic"><use href="#i-share"/></svg>Share</span>
+            <span class="words"><svg class="ic"><use href="#i-tools"/></svg>Tools</span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="dbody">
+            <div class="nav"><span class="h">Invitation</span><span class="r on">Cover</span><span class="r">Our story</span><span class="r">Schedule</span><span class="r">Dress code</span><span class="r">RSVP</span></div>
+            <div class="dcanvas"><div class="hub">
+              <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+              <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+            </div></div>
+            <div class="insp"><div class="tabs"><span class="on">Edit</span><span>Style</span><span>Animate ◆</span></div><div class="field">Title<i>Mara &amp; Jun</i></div></div>
+          </div>
+          <div class="scrim"></div>
+          <div class="box">
+            <h4>Save your 3 changes?</h4>
+            <p>Save keeps them in your draft. Guests see them when you tap Done.</p>
+            <div class="foot2">
+              <span class="ab quiet"><span>Keep editing</span></span>
+              <span class="ab danger"><span>Discard</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Save</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>D2 · ‹ on a computer, dark</b>The leave question as a small centred box, its three buttons in one row (Esc is Keep editing). A browser's back raises it too. Closing the tab cannot ask and loses nothing (the server draft).</figcaption>
+      </figure>
+    </div>
+  </section>
+  </div>
+
+  <!-- ================= NOW ================= -->
+  <div class="view n">
+  <section>
+    <h2>Now · how the Maker ships on origin/main (ba16f5025d)</h2>
+    <p class="lede">Read from the code, not a live walk: <code>maker-shell.tsx</code>, <code>hub-draft-bar.tsx</code>, <code>hub-settings.tsx</code>, <code>scene-drag.tsx</code>, <code>apply-pro-sheet.tsx</code>.</p>
+    <div class="boards">
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill acc"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="circ"><svg class="ic"><use href="#i-check"/></svg><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4><p>Saturday, 14 February · Tagaytay</p></div>
+            <div class="scene"><b>Our story</b><span>Since 2019</span></div>
+          </div></div>
+          <nav class="lt3"><span class="tile on">Cover</span><span class="tile">Our story</span><span class="tile">Schedule</span><span class="tile">RSVP</span></nav>
+        </div>
+        <figcaption><b>N1 · The bar today</b>‹ · ● Invitation ▾ (accent) · 👁 · ✓³ (an accent circle, no word) · ⚙. ‹ leaves to Today with no question; the draft stays.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill acc"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="circ"><svg class="ic"><use href="#i-check"/></svg><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Event Hub settings</h4>
+            <p class="info">History · waiting for ✓ Apply</p>
+            <ul class="list">
+              <li><span class="w">Title size 110 %</span><span class="m">Waiting for ✓ Apply</span></li>
+              <li><span class="w">Schedule moved</span><span class="m">Waiting for ✓ Apply</span></li>
+              <li><span class="w">Buttons</span><span class="m">Waiting for ✓ Apply</span></li>
+            </ul>
+            <div class="foot2">
+              <span class="ab neutral"><span><svg class="ic"><use href="#i-undo"/></svg>Undo last change</span></span>
+              <span class="ab neutral"><span><svg class="ic"><use href="#i-history"/></svg>All changes</span></span>
+            </div>
+            <p class="info">Your Event Hub · What guests see · E-Gifts · …</p>
+          </div>
+        </div>
+        <figcaption><b>N2 · ⚙: History with Undo</b>The first group of ⚙ (owner 20 Nov): the newest waiting edits, Undo last change, and All changes, the History list where any row steps the draft back to that point (owner 9 Nov). Goes in Proposed.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill acc"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="circ"><svg class="ic"><use href="#i-check"/></svg><b class="badge">4</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub">
+            <div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4></div>
+            <div class="scene sel"><b>Schedule</b><span>Ceremony 3:00 pm</span></div>
+          </div>
+          <div class="sline"><span class="w">Schedule moved</span><span class="ab neutral"><span><svg class="ic"><use href="#i-undo"/></svg>Undo</span></span></div></div>
+          <nav class="lt3"><span class="tile">Cover</span><span class="tile on">Schedule</span><span class="tile">Settings</span></nav>
+        </div>
+        <figcaption><b>N3 · The scene line's Undo</b>After a move, add or remove, the line beside the scene offers Undo (it presses the draft's step back). The Wedding March toast has its own Undo. Lower third › Settings holds "Restore what guests see". All go or are renamed in Proposed.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph lt">
+          <header class="mbar">
+            <span class="rb"><svg class="ic"><use href="#i-back"/></svg></span>
+            <span class="pill acc"><i></i><span>Invitation</span><svg class="ic s"><use href="#i-chev"/></svg></span>
+            <span class="rb"><svg class="ic"><use href="#i-eye"/></svg></span>
+            <span class="circ"><svg class="ic"><use href="#i-check"/></svg><b class="badge">3</b></span>
+            <span class="rb"><svg class="ic"><use href="#i-gear"/></svg></span>
+          </header>
+          <div class="canvas"><div class="hub"><div class="cover"><small>Together with their families</small><h4>Mara &amp; Jun</h4></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="hd"><h4>Ready to apply</h4><span class="rb"><svg class="ic s"><use href="#i-x"/></svg></span></div>
+            <p>3 changes guests don't see yet.</p>
+            <ul class="list">
+              <li><span class="w">Invitation · Cover</span><span class="m">Title size</span></li>
+              <li><span class="w">Invitation · Schedule</span><span class="m">Moved up</span></li>
+              <li><span class="w">Look</span><span class="m">Buttons</span></li>
+            </ul>
+            <span class="ab main wide"><span>Apply</span></span>
+          </div>
+        </div>
+        <figcaption><b>N4 · The Apply sheet</b>✓ opens it first (owner 4 Oct: a mis-tap on the circle never puts anything live); its labelled Apply is the one press that does. No way to drop the draft here today.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>What Proposed removes</h2>
+    <ul class="rules">
+      <li><span class="tag rem">Remove</span><b>⚙ › History group:</b> "Undo last change", "All changes" and the History list it opens (<code>hub-history-sheet.tsx</code>, the step back to any older edit, owner 9 Nov).</li>
+      <li><span class="tag rem">Remove</span><b>The hidden step-back button</b> (<code>data-maker-step-back</code>) and the drawn undo behind it (<code>lib/maker-drawn-undo.ts</code>, <code>lib/maker-undo-run.ts</code>).</li>
+      <li><span class="tag rem">Remove</span><b>The scene line's Undo</b> (<code>scene-drag.tsx</code>) and <b>the Wedding March toast's Undo</b> (<code>details-march.tsx</code>, <code>marchUndo</code>).</li>
+      <li><span class="tag rem">Remove</span><b>The words "Undo", "Restore" and "Apply"</b> wherever the Maker says them to a couple (theme picker, Reset's line, the logo layer cards, the guide).</li>
+      <li><span class="tag rem">Remove</span><b>The server's <code>undo</code> and <code>history</code> intents</b> of <code>hubDraftAction</code> once nothing calls them. No new server action.</li>
+    </ul>
+  </section>
+  </div>
+
+  <!-- ================= NOTES ================= -->
+  <div class="view x">
+  <section>
+    <h2>The questions, each with a pick</h2>
+    <p class="lede">"Owner" marks a call that changes what a couple can do. "Controller" marks a look or build call.</p>
+    <div class="q"><span class="who">Controller</span><h3>1 · Where Done sits, and what it is</h3><p>Done is the shipped Apply, renamed in place: same spot, same count, same sheet first, same <code>hubDraftAction</code> intent <code>apply</code>. It grows a word (✓ Done) like the seat plan's.</p><p class="rec">Pick: <b>map Done onto Apply.</b> The Maker's draft already waits; Done is the press that makes it what guests see, as the seat plan's Done makes its changes the plan.</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>2 · What "Save" means in the leave question, when the draft is not live</h3><p>(a) Save keeps the draft and leaves: guests see nothing new until someone taps Done. (b) Save is Done: the changes go live for guests on the way out (any ◆ ones stay in the draft, marked; leaving never opens a payment).</p><p class="rec">Pick: <b>(a) keep the draft.</b> Leaving should never put a half-finished invitation in front of guests, and should never turn into a purchase question. It also matches the seat plan: there, Save keeps the plan for the couple and guests see it only through its own publish step; here, Done is that step. (b) is the closer copy of the seat plan's words; choose it if "Save" must always mean "finish".</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>3 · Undo goes from the whole Maker, History list included</h3><p>The seat plan dropped Undo for Discard. In the Maker that removes ⚙'s "Undo last change", the History list (which steps back to an older edit; owner 9 Nov "instead of undo, show all history"), the scene line's Undo and the Wedding March toast's Undo.</p><p class="rec">Pick: <b>remove them all; Discard changes is the way back.</b> Keeping History would be Undo by another name (seat plan pick 6). This reverses the 9 Nov History ruling, so it is yours. A wrong edit is fixed by editing again.</p></div>
+    <div class="q"><span class="who">Controller</span><h3>4 · Restore becomes Discard changes</h3><p>Same act (<code>restore</code>: the draft goes back to what guests see), the seat plan's words and question.</p><p class="rec">Pick: <b>at the foot of the Done sheet, and Settings › "Restore what guests see" renamed in place to "Discard changes"</b> (the way in stays). One question: "Discard N changes? … This can't be taken back."</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>5 · Done opens its sheet first, or goes live at once</h3><p>The seat plan's Done saves at once. The Maker's Apply opens a sheet first (owner 4 Oct, mis-tap rule) that names each change and asks for Pro.</p><p class="rec">Pick: <b>keep the sheet first.</b> The Maker's Done puts things in front of guests, the sheet is where ◆ Pro is asked for, and it is now also where Discard lives. One extra tap, on purpose.</p></div>
+    <div class="q"><span class="who">Controller</span><h3>6 · When ‹ asks</h3><p>Whenever any change is waiting (Done has a count), or only when this visit changed something.</p><p class="rec">Pick: <b>whenever Done has a count.</b> One rule, the count is already on screen, and it reminds a couple that guests do not see it yet. With (a) above, Save costs one tap.</p></div>
+    <div class="q"><span class="who">Controller</span><h3>7 · Closing the app or the tab</h3><p>It cannot ask. The seat plan keeps a draft on the device.</p><p class="rec">Pick: <b>nothing new is kept on the device; the server draft already holds every edit</b> (shipped). The next visit shows the count on Done and one peek toast. Saves still in flight when ‹ is pressed finish before the sheet's Save or Discard runs.</p></div>
+    <div class="q"><span class="who">Controller</span><h3>8 · Pro-paid parts</h3><p><code>ApplyProSheet</code>, the store-shell "waiting for Plus", Apple's page where Apple sells, and the return with <code>?apply=1</code> all stay; only their words move from Apply to Done.</p><p class="rec">Pick: <b>keep every Pro path; rename the words.</b> "Unlock Pro and Apply" → "Get the full Event Hub and finish"; "Apply without the ◆ changes" → "Done without the ◆". If ◆ changes are waiting, the leave question adds one line: "2 ◆ changes need the full Event Hub; they wait in your draft too."</p></div>
+    <div class="q"><span class="who">Controller</span><h3>9 · The risen editor's own ✓ Done</h3><p>A full-screen editor (Logo, Love Story, Dress code…) already has ✓ Done that returns to its scene (owner 20 Nov); the bar's Done steps aside while it is up.</p><p class="rec">Pick: <b>keep its word.</b> Its Done finishes that part; the bar's Done finishes the edit. They never show together.</p></div>
+    <div class="q"><span class="who">Controller</span><h3>10 · The stage pill and the one main button</h3><p>Today the stage pill and ✓ are both accent-filled.</p><p class="rec">Pick: <b>the stage pill goes to the quiet wash; Done is the one accent</b> (house K1).</p></div>
+    <div class="q"><span class="who">Controller</span><h3>11 · Reset this stage, the guided flow's Ready, a coordinator</h3><p>Reset puts the designed page into the draft; the guided flow's Ready screen presses Apply (<code>maker-press-apply.ts</code>).</p><p class="rec">Pick: <b>both stay; their words follow.</b> Reset's line: "It goes into your draft. Guests see nothing until you tap Done, and Discard changes takes it back." Ready presses Done, with the same three answers.</p></div>
+  </section>
+
+  <section>
+    <h2>Every way out</h2>
+    <div class="tblwrap"><table class="t">
+      <thead><tr><th>Way out</th><th>Nothing waiting</th><th>Changes waiting</th></tr></thead>
+      <tbody>
+        <tr><td>‹ on the bar</td><td>Leaves to Today (shipped).</td><td>Save · Discard · Keep editing.</td></tr>
+        <tr><td>Android back, browser back, iPhone app swipe back</td><td>Leaves, as today.</td><td>Same sheet. A risen editor or open sheet closes first (shipped <code>useBackCloses</code>).</td></tr>
+        <tr><td>✓ Done in a risen editor</td><td colspan="2">Returns to the scene. Never asks, never puts anything live.</td></tr>
+        <tr><td>Closing the app or tab, losing signal</td><td colspan="2">Cannot ask. Nothing is lost: the server draft holds every edit. Next visit: the count on Done and one peek toast.</td></tr>
+        <tr><td>Purchase page and back (<code>?apply=1</code>)</td><td colspan="2">Shipped: paid → Done runs by itself; not paid → the sheet again, draft untouched.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>For the builder (Opus, after the owner's OK)</h2>
+    <div class="tblwrap"><table class="t">
+      <thead><tr><th>Piece</th><th>Today on main</th><th>After</th></tr></thead>
+      <tbody>
+        <tr><td>Done</td><td><code>DraftButton label="Apply"</code>, icon-only ✓ in <code>IconPill tone="apply"</code>, count badge.</td><td>✓ Done with its word, count on the corner; name "Done, N changes". Stage pill to the wash.</td></tr>
+        <tr><td>Done sheet</td><td><code>ApplyProSheet</code> "Ready to apply" / "Apply needs …".</td><td>Words to Done; Discard changes at the foot (runs <code>restore</code> after one confirm).</td></tr>
+        <tr><td>Back</td><td><code>MakerLeave</code> = <code>BackButton route</code>, no question.</td><td>The seat plan's shared Back + leave question, fed <code>applyCount</code>; Save = leave (draft kept), Discard = <code>restore</code> then leave. Same guard on popstate.</td></tr>
+        <tr><td>Undo</td><td>⚙ History group, <code>hub-history-sheet.tsx</code>, hidden step-back, drawn undo, scene line Undo, march toast Undo.</td><td>Removed. <code>MakerDraftDoor.history</code> goes. Server intents <code>undo</code> and <code>history</code> retire.</td></tr>
+        <tr><td>Restore row</td><td>Settings › "Restore what guests see".</td><td>"Discard changes", same act, with the question.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  </div>
+
+  <p class="foot">Drawing only: no product file changes in this PR. Not drawn again (shipped): the stages, scenes and their Edit · Style · Animate tabs, Look, ⚙'s other groups, Reset's confirm, the go-live moment. Not verified: the live Maker was not opened; prod untouched. Built from reading origin/main ba16f5025d.</p>
+</div>
+</body>
+</html>

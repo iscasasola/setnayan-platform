@@ -26,6 +26,7 @@ import {
   type SupplierPanel,
   type SupplierPanelKey,
 } from '@/lib/supplier-panels';
+import { repeatsThePanelsName } from '../_components/panel-name';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const VD = join(web, 'app/vendor-dashboard');
@@ -136,4 +137,27 @@ test('4 · the frame is the shared one, and every page left as it is is named wi
     assert.ok(!(k in SUPPLIER_PANELS), `${k}: both a panel and left as it is`);
     assert.ok(why.length > 40, `${k}: no reason given`);
   }
+});
+
+test('5 · one header: a pinned row that only repeats the panel’s name is not drawn twice inside the panel', () => {
+  // The rule (pure): the same name, whatever its case, spacing or apostrophe; anything else, or no panel, stays.
+  assert.equal(repeatsThePanelsName('Deep Search', 'deep  search'), true);
+  assert.equal(repeatsThePanelsName('Your shop’s QR', "Your shop's QR"), true);
+  assert.equal(repeatsThePanelsName('Toolkit', 'Marketing'), false, 'a Toolkit shelf’s own name is hidden');
+  assert.equal(repeatsThePanelsName('Bundles', 'Packages'), false);
+  assert.equal(repeatsThePanelsName(null, 'Business'), false, 'the page on its own address loses its title');
+  // The panel hands its name down; ToolPin's row asks it, whole (back + title only) or keeping its count or line.
+  const panel = src(join(VD, '_components/supplier-panel.tsx'));
+  assert.match(panel, /<PanelNameProvider name=\{panel\.title\}>\{children\}<\/PanelNameProvider>/);
+  assert.match(panel, /import '\.\/supplier-panel\.css';/);
+  const pin = src(join(VD, '_components/tool-page.tsx'));
+  const fn = pin.slice(pin.indexOf('export function ToolPin('), pin.indexOf('export function ToolSection('));
+  assert.match(fn, /<ToolPinRow\s+title=\{title\}\s+whole=\{!right && !sub\}/);
+  const row = src(join(VD, '_components/panel-name.tsx'));
+  assert.match(row, /data-page-name=\{same && whole \? '' : undefined\}/);
+  assert.match(row, /data-names-the-panel=\{same && !whole \? '' : undefined\}/);
+  // A row that keeps a count loses only its title, kept for a screen reader.
+  const css = src(join(VD, '_components/supplier-panel.css'));
+  assert.match(css, /\[data-panel-body\] \[data-names-the-panel\] h1 \{[^}]*position: absolute;[^}]*clip: rect\(0, 0, 0, 0\);/);
+  assert.doesNotMatch(css, /display: none/, 'the title is gone for a screen reader too');
 });

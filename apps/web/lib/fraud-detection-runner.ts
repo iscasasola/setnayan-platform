@@ -343,7 +343,14 @@ export async function scoreVendorFraud(
     }
 
     if (opts.refreshAggregate !== false) {
-      await admin.rpc('refresh_vendor_fraud_scores');
+      // .rpc() RETURNS a database error rather than throwing it — read { error } or a failed refresh is silent.
+      const { error: refreshErr } = await admin.rpc('refresh_vendor_fraud_scores');
+      if (refreshErr) {
+        Sentry.captureException(new Error(`refresh_vendor_fraud_scores failed: ${refreshErr.message}`), {
+          tags: { feature: 'fraud-detection-runner' },
+          extra: { vendorProfileId, code: refreshErr.code },
+        });
+      }
       // Phase 4 (§ 5): the ONE allowed automated action. After the aggregate is
       // fresh, evaluate THIS vendor for the reversible auto-suspend. Idempotent
       // + fail-soft inside maybeAutoSuspendVendor — never re-suspends, never
@@ -396,7 +403,14 @@ export async function runAllFraudScoring(
 
   // One aggregate refresh for the whole pass. Fail-soft.
   try {
-    await admin.rpc('refresh_vendor_fraud_scores');
+    // .rpc() RETURNS a database error rather than throwing it — read { error }; the catch is for a network throw.
+    const { error: refreshErr } = await admin.rpc('refresh_vendor_fraud_scores');
+    if (refreshErr) {
+      Sentry.captureException(new Error(`refresh_vendor_fraud_scores failed: ${refreshErr.message}`), {
+        tags: { feature: 'fraud-detection-runner' },
+        extra: { code: refreshErr.code },
+      });
+    }
   } catch (err) {
     Sentry.captureException(err, { tags: { feature: 'fraud-detection-runner' } });
   }

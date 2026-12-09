@@ -799,7 +799,7 @@ ${pillarPages('For suppliers')}
 
 - A new event is **private** until the host opens it: Private (only the hosts and guests), Unlisted (anyone with the link) or Public.
 - **FaceBlock:** a guest who opts out is blurred in every photo, wall and reel. Never sold.
-- Face tagging is free on every event.
+- Tagging guests in photos is free on every event, with no limit.
 - Personal data is handled under RA 10173; see setnayan.com/privacy. Hosts own their event content.
 
 ## Against the market

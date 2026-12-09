@@ -95,4 +95,15 @@ The page was drawn against a stand-in database with a held reply, a held Anonymo
 - The feed's "Write a post" door is written as an address again, so the Ugat map sees the way into `/articles/write`.
 - The front-door rail guard (`the-rail-lists-no-tools.test.ts`) loads the signed-in tabs before it reads the rail. They are a lazy piece; in a busy test shard the first three signed-in renders streamed them after the rail and the read came up short (24 links, floor 25). It now reads every row a person sees, 32 of them.
 
+### Review fixes (10 Dec)
+
+Six findings from the controller's review, each fixed inside this PR's own migrations (none is applied anywhere yet):
+
+- **Anonymous stays anonymous to suppliers.** An Anonymous post never carries the event line, and no Anonymous post or reply wears a proof mark. "Booked this supplier · completed" plus the event type let that supplier narrow down who wrote an anonymous complaint. The database stamps neither, and the article page drops both on an Anonymous row as a second lock.
+- **A draft turned public counts toward the post limit.** The limit ran only on a post inserted as published, so writing a draft and then choosing "Everyone" posted without limit, even while the limit was unset. It now runs when a post goes out either way, counts by the time it went out, and still refuses while the limit is unset. The database stamps that time itself, so a typed past date cannot hide a post from the count.
+- **A shop is named on word edges, and only a live shop.** A shop called by a common word was "named" by every comment holding that word inside another word. Hidden and unapproved shops are never matched. The browser may ask only yes or no about a name, never for a shop id, and two matching shops always give the same answer (the older one).
+- **Polls are held like the post's words.** An Anonymous post whose poll question or choices name a supplier is held and files the one report on the desk, the same as a title or body that names one.
+- **The short version asks the model once per try.** Each try is recorded before the model is asked, with one conditional write, so a failed answer is not asked again on every page view. Readers arriving together start one call, not one each.
+- Replies stay unlimited (the owner's 6 Dec ruling). The bell-spam risk is put to the owner in the PR, not decided here.
+
 SPEC IMPACT: The owner's comment rule replaces the reply half of decision 4 of the approved drawing; recorded as a DECISION_LOG row (Setnayan-specs PR #76). Everything else builds Stages 1 to 5 of the owner-approved drawing (Setnayan-specs PR #74, `prototypes/articles_reddit_2026-12-05/`) as drawn. The post-limit numbers and the reviewer of held comments are asked in the PR, not decided here.

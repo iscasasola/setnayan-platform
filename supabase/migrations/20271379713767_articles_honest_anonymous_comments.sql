@@ -55,8 +55,9 @@ CREATE INDEX IF NOT EXISTS creator_chapters_held_idx
 CREATE INDEX IF NOT EXISTS creator_chapter_replies_held_idx
   ON public.creator_chapter_replies (held_at) WHERE held_at IS NOT NULL;
 -- The rate limit counts one account's recent rows.
-CREATE INDEX IF NOT EXISTS creator_chapters_user_created_idx
-  ON public.creator_chapters (user_id, created_at DESC);
+-- Posts are counted by the time they went out (published_at, the database's clock: 20271384112618).
+CREATE INDEX IF NOT EXISTS creator_chapters_user_published_idx
+  ON public.creator_chapters (user_id, published_at DESC);
 CREATE INDEX IF NOT EXISTS creator_chapter_replies_user_created_idx
   ON public.creator_chapter_replies (user_id, created_at DESC);
 
@@ -77,9 +78,48 @@ COMMENT ON COLUMN public.platform_settings.articles_limit_window_minutes IS
   'Articles: the window, in minutes, both limits count over. The OWNER''s number; NULL = not set.';
 
 -- ---------------------------------------------------------------------------
--- 3. Does this text name a supplier? A shop's name (4+ letters) or its setnayan.com/{shop} link.
---    SECURITY DEFINER: the answer must not depend on which shops the writer's own RLS can see.
+-- 3. Does this text name a supplier? A LIVE shop's name (4+ letters) or its setnayan.com/{shop} link.
+--    (Review of #8815, 10 Dec 2026.)
+--      · On word edges, never as a plain substring: a shop named with a common word would otherwise be "named" by
+--        every comment that holds the word (a bell and a pinned "Reply from …" slot each time, and the hold desk
+--        flooded).
+--      · Live shops only (the one definition of live: verified listing AND verified state, as
+--        `vendor_profiles_public_read` / isShopLive). A hidden or unapproved shop is never matched, so no answer here
+--        tells anyone that a hidden shop exists.
+--      · The id is internal. The browser's guards ask only yes or no (`article_text_names_a_supplier`), and only about
+--        live shops, whose names are public already; no signed-in account can fish shop ids by name.
+--      · When two live shops match, the older one answers, every time.
 -- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.article_text_names_shop(p_text TEXT, p_name TEXT, p_slug TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  WITH t AS (
+    SELECT lower(coalesce(p_text, '')) AS s,
+           lower(btrim(coalesce(p_name, ''))) AS n,
+           lower(btrim(coalesce(p_slug, ''))) AS g
+  )
+  SELECT (
+           length(t.n) >= 4
+           AND position(t.n IN t.s) > 0
+           AND t.s ~ ('(^|[^[:alnum:]])'
+                      || regexp_replace(t.n, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g')
+                      || '($|[^[:alnum:]])')
+         )
+      OR (
+           t.g <> ''
+           AND position(('setnayan.com/' || t.g) IN t.s) > 0
+           AND t.s ~ ('setnayan\.com/'
+                      || regexp_replace(t.g, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g')
+                      || '($|[^a-z0-9-])')
+         )
+    FROM t
+$$;
+REVOKE ALL ON FUNCTION public.article_text_names_shop(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+
+-- Which live shop does this text name? Internal: the triggers and the bell ask it as Setnayan; no browser role may.
 CREATE OR REPLACE FUNCTION public.article_names_a_supplier(p_text TEXT)
 RETURNS UUID
 LANGUAGE sql
@@ -90,17 +130,30 @@ AS $$
   SELECT vp.vendor_profile_id
     FROM public.vendor_profiles vp
    WHERE p_text IS NOT NULL
-     AND (
-           (vp.business_slug IS NOT NULL AND vp.business_slug <> ''
-             AND position(('setnayan.com/' || lower(vp.business_slug)) IN lower(p_text)) > 0
-             AND lower(p_text) ~ ('setnayan\.com/' || lower(vp.business_slug) || '([^a-z0-9-]|$)'))
-        OR (vp.business_name IS NOT NULL AND length(btrim(vp.business_name)) >= 4
-             AND position(lower(btrim(vp.business_name)) IN lower(p_text)) > 0)
-         )
+     AND vp.public_visibility = 'verified'::public.vendor_public_visibility
+     AND vp.verification_state = 'verified'::public.vendor_verification_state
+     -- A cheap first look before the word-edge test.
+     AND (position(lower(btrim(coalesce(vp.business_name, ''))) IN lower(p_text)) > 0
+          OR position(('setnayan.com/' || lower(coalesce(vp.business_slug, ''))) IN lower(p_text)) > 0)
+     AND public.article_text_names_shop(p_text, vp.business_name, vp.business_slug)
+   ORDER BY vp.created_at, vp.vendor_profile_id
    LIMIT 1
 $$;
-REVOKE ALL ON FUNCTION public.article_names_a_supplier(TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.article_names_a_supplier(TEXT) TO authenticated;
+REVOKE ALL ON FUNCTION public.article_names_a_supplier(TEXT) FROM PUBLIC, anon, authenticated;
+
+-- The browser's guards (SECURITY INVOKER, so they run as the writer) ask only this: does the text name a live shop?
+-- One boolean, about public names only; never an id.
+CREATE OR REPLACE FUNCTION public.article_text_names_a_supplier(p_text TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.article_names_a_supplier(p_text) IS NOT NULL
+$$;
+REVOKE ALL ON FUNCTION public.article_text_names_a_supplier(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.article_text_names_a_supplier(TEXT) TO authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 4. Is this article open to replies and readers? One answer for every policy below, seen past the reader's own
@@ -230,7 +283,7 @@ BEGIN
       END IF;
       NEW.held_at := CASE
         WHEN NEW.posted_anonymously
-         AND public.article_names_a_supplier(coalesce(NEW.title, '') || ' ' || coalesce(NEW.body, '')) IS NOT NULL
+         AND public.article_text_names_a_supplier(coalesce(NEW.title, '') || ' ' || coalesce(NEW.body, ''))
         THEN now() END;
     END IF;
     IF NEW.slug IS NULL THEN
@@ -250,7 +303,7 @@ BEGIN
       ELSIF NEW.posted_anonymously AND v_text_changed THEN
         -- An edit that adds a supplier's name is held like a new post; a hold already on stays until a moderator.
         NEW.held_at := coalesce(OLD.held_at, CASE
-          WHEN public.article_names_a_supplier(coalesce(NEW.title, '') || ' ' || coalesce(NEW.body, '')) IS NOT NULL
+          WHEN public.article_text_names_a_supplier(coalesce(NEW.title, '') || ' ' || coalesce(NEW.body, ''))
           THEN now() END);
       ELSE
         NEW.held_at := OLD.held_at;
@@ -286,7 +339,7 @@ BEGIN
       RAISE EXCEPTION 'article_shop_speaks_as_shop' USING ERRCODE = 'P0001';
     END IF;
     NEW.held_at := CASE
-      WHEN NEW.posted_anonymously AND public.article_names_a_supplier(NEW.body) IS NOT NULL THEN now() END;
+      WHEN NEW.posted_anonymously AND public.article_text_names_a_supplier(NEW.body) THEN now() END;
   ELSE
     NEW.chapter_id := OLD.chapter_id;
     NEW.user_id := OLD.user_id;
@@ -297,7 +350,7 @@ BEGIN
       NEW.held_at := NULL;
     ELSIF NEW.posted_anonymously AND NEW.body IS DISTINCT FROM OLD.body THEN
       NEW.held_at := coalesce(OLD.held_at, CASE
-        WHEN public.article_names_a_supplier(NEW.body) IS NOT NULL THEN now() END);
+        WHEN public.article_text_names_a_supplier(NEW.body) THEN now() END);
     ELSE
       NEW.held_at := OLD.held_at;
     END IF;

@@ -47,7 +47,7 @@ before(async () => {
   jose = await s.signUp('jose@test.local', 'customer');
   shop = await s.signUp('shop@test.local', 'vendor');
   await s.asOwner();
-  await db.query(`UPDATE public.vendor_profiles SET business_name = 'Tala Studio', business_slug = 'tala-studio' WHERE user_id = $1`, [shop]);
+  await db.query(`UPDATE public.vendor_profiles SET business_name = 'Tala Studio', business_slug = 'tala-studio', public_visibility = 'verified', verification_state = 'verified', last_verified_at = now() WHERE user_id = $1`, [shop]);
   await db.query(`UPDATE public.users SET posting_name = 'maria.plans' WHERE user_id = $1`, [maria]);
   await db.query(`UPDATE public.users SET posting_name = 'ninang.bea' WHERE user_id = $1`, [bea]);
   await db.query(`INSERT INTO vault.secrets (name, secret) VALUES ('notify_webhook_secret', 'test-secret')`);

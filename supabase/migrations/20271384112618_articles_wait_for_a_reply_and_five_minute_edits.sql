@@ -97,8 +97,10 @@ BEGIN
   IF v_posts IS NULL OR v_minutes IS NULL THEN
     RETURN 'not_set';
   END IF;
+  -- Counted by the time each post went out (`published_at`, which the guard below stamps from the database's clock),
+  -- not by `created_at`: a draft written last month and published now is a post made now.
   SELECT count(*) INTO v_count FROM public.creator_chapters
-   WHERE user_id = p_user_id AND status = 'published' AND created_at > now() - make_interval(mins => v_minutes);
+   WHERE user_id = p_user_id AND status = 'published' AND published_at > now() - make_interval(mins => v_minutes);
   RETURN CASE WHEN v_count >= v_posts THEN 'slow_down' ELSE 'ok' END;
 END;
 $$;
@@ -106,6 +108,11 @@ REVOKE ALL ON FUNCTION public.article_rate_limit_check(UUID, TEXT) FROM PUBLIC, 
 GRANT EXECUTE ON FUNCTION public.article_rate_limit_check(UUID, TEXT) TO authenticated;
 
 -- SECURITY INVOKER, so `current_user` is the caller (the 2026-08-24 trap).
+-- A post is counted when it GOES OUT (review of #8815, 10 Dec 2026): inserted as published, or updated from any other
+-- audience to published (a draft, then "Everyone": `setChapterAudience`). Before this, only an insert that was already
+-- published was counted, so draft-then-publish posted without limit, even while the limit was unset. On that moment the
+-- database stamps `published_at` itself, so a typed past date cannot hide a post from the count; while a post stays
+-- published its `published_at` does not move.
 CREATE OR REPLACE FUNCTION public.article_rate_guard()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -129,6 +136,11 @@ BEGIN
   IF (to_jsonb(NEW) ->> 'status') IS DISTINCT FROM 'published' THEN
     RETURN NEW;
   END IF;
+  IF TG_OP = 'UPDATE' AND (to_jsonb(OLD) ->> 'status') = 'published' THEN
+    -- Already out: counted when it went out, and the time it was counted by stays.
+    NEW.published_at := OLD.published_at;
+    RETURN NEW;
+  END IF;
   v_answer := public.article_rate_limit_check(NEW.user_id, 'post');
   IF v_answer = 'not_set' THEN
     RAISE EXCEPTION 'articles_limit_not_set' USING ERRCODE = 'P0001',
@@ -136,9 +148,17 @@ BEGIN
   ELSIF v_answer = 'slow_down' THEN
     RAISE EXCEPTION 'articles_slow_down' USING ERRCODE = 'P0001';
   END IF;
+  NEW.published_at := now();
   RETURN NEW;
 END;
 $$;
+
+-- On an update too (file 20271379713767 fired it on insert only). Replies stay insert-only: the comment rule is about a
+-- new comment, and an edit is timed by its own trigger below.
+DROP TRIGGER IF EXISTS creator_chapters_article_rate_guard ON public.creator_chapters;
+CREATE TRIGGER creator_chapters_article_rate_guard
+  BEFORE INSERT OR UPDATE ON public.creator_chapters
+  FOR EACH ROW EXECUTE FUNCTION public.article_rate_guard();
 
 ALTER TABLE public.platform_settings DROP COLUMN IF EXISTS articles_replies_per_window;
 

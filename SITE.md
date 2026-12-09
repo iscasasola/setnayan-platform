@@ -12,7 +12,7 @@
 > `/vendor-invite/*`, `/vendors/*`, `/services`, `/add-ons`, `/explore/compare`, the doors and subdomains); they are not
 > listed here yet.
 
-**389 pages · 185 forwards.**
+**391 pages · 185 forwards.**
 
 ## Pages
 
@@ -312,7 +312,7 @@
 | `/v/[slug]/guest-review` | `apps/web/app/v/[slug]/guest-review/page.tsx` |
 | `/v/[slug]/story/[eventSlug]` | `apps/web/app/v/[slug]/story/[eventSlug]/page.tsx` |
 
-### Public and everything else (113)
+### Public and everything else (115)
 
 | Address | Page file |
 |---|---|
@@ -323,6 +323,8 @@
 | `/alaala` | `apps/web/app/(shell)/alaala/page.tsx` |
 | `/articles` | `apps/web/app/(shell)/articles/(list)/page.tsx` |
 | `/articles/[slug]` | `apps/web/app/(shell)/articles/[slug]/page.tsx` |
+| `/articles/by/[name]` | `apps/web/app/(shell)/articles/by/[name]/page.tsx` |
+| `/articles/shop/[slug]` | `apps/web/app/(shell)/articles/shop/[slug]/page.tsx` |
 | `/articles/write` | `apps/web/app/(shell)/articles/write/page.tsx` |
 | `/budget` | `apps/web/app/(shell)/budget/page.tsx` |
 | `/claim/[token]` | `apps/web/app/claim/[token]/page.tsx` |

@@ -164,6 +164,38 @@ CREATE TRIGGER article_polls_guard
   BEFORE UPDATE ON public.article_polls
   FOR EACH ROW EXECUTE FUNCTION public.article_polls_guard();
 
+-- A poll speaks with its post (review of #8815, 10 Dec 2026). An Anonymous post whose poll question or choices name a
+-- supplier is held exactly as its title and body would be: the post's `held_at` is set, which files the one report on
+-- the desk (`article_hold_files_a_report`) and keeps the post from readers until a moderator shows it or the writer
+-- posts it under their posting name. Only a change to the words asks again; a hold a moderator cleared stays cleared
+-- while the poll's words stand. SECURITY DEFINER: Setnayan holds it, the writer cannot (`held_at` is not theirs).
+CREATE OR REPLACE FUNCTION public.article_poll_hold()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.question IS NOT DISTINCT FROM OLD.question AND NEW.choices IS NOT DISTINCT FROM OLD.choices THEN
+    RETURN NULL;
+  END IF;
+  IF public.article_names_a_supplier(coalesce(NEW.question, '') || ' ' || array_to_string(NEW.choices, ' ')) IS NOT NULL THEN
+    UPDATE public.creator_chapters c
+       SET held_at = now()
+     WHERE c.chapter_id = NEW.chapter_id
+       AND c.posted_anonymously
+       AND c.held_at IS NULL;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.article_poll_hold() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS article_poll_hold ON public.article_polls;
+CREATE TRIGGER article_poll_hold
+  AFTER INSERT OR UPDATE ON public.article_polls
+  FOR EACH ROW EXECUTE FUNCTION public.article_poll_hold();
+
 -- One vote, for a choice the poll has, while it is open, on a post readers can see. Asked past the voter's own RLS
 -- (a voter cannot read the poll row itself; the server serves it).
 CREATE OR REPLACE FUNCTION public.article_poll_takes(p_chapter_id UUID, p_choice SMALLINT)
@@ -207,8 +239,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS creator_chapter_replies_one_right_of_reply
   ON public.creator_chapter_replies (parent_reply_id, posted_as_vendor_id)
   WHERE right_of_reply;
 
--- Does this text name THIS shop (its name, 4+ letters, or its setnayan.com link)? The same rule as
--- `article_names_a_supplier`, asked of one shop.
+-- Does this text name THIS shop (its name, 4+ letters, on word edges, or its setnayan.com link)? The same matcher as
+-- `article_names_a_supplier` (`article_text_names_shop`), asked of one shop.
 CREATE OR REPLACE FUNCTION public.article_names_shop(p_text TEXT, p_vendor_profile_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -220,12 +252,8 @@ AS $$
     SELECT 1 FROM public.vendor_profiles vp
      WHERE vp.vendor_profile_id = p_vendor_profile_id
        AND p_text IS NOT NULL
-       AND (
-             (vp.business_slug IS NOT NULL AND vp.business_slug <> ''
-               AND lower(p_text) ~ ('setnayan\.com/' || lower(vp.business_slug) || '([^a-z0-9-]|$)'))
-          OR (vp.business_name IS NOT NULL AND length(btrim(vp.business_name)) >= 4
-               AND position(lower(btrim(vp.business_name)) IN lower(p_text)) > 0)
-           )
+       -- On word edges, the one matcher (20271379713767 § 3): never a plain substring.
+       AND public.article_text_names_shop(p_text, vp.business_name, vp.business_slug)
   )
 $$;
 REVOKE ALL ON FUNCTION public.article_names_shop(TEXT, UUID) FROM PUBLIC, anon, authenticated;

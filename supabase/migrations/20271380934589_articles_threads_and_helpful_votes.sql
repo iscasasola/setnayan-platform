@@ -49,7 +49,7 @@ BEGIN
       RAISE EXCEPTION 'article_reply_parent_closed' USING ERRCODE = 'P0001';
     END IF;
     NEW.held_at := CASE
-      WHEN NEW.posted_anonymously AND public.article_names_a_supplier(NEW.body) IS NOT NULL THEN now() END;
+      WHEN NEW.posted_anonymously AND public.article_text_names_a_supplier(NEW.body) THEN now() END;
   ELSE
     NEW.chapter_id := OLD.chapter_id;
     NEW.user_id := OLD.user_id;
@@ -61,7 +61,7 @@ BEGIN
       NEW.held_at := NULL;
     ELSIF NEW.posted_anonymously AND NEW.body IS DISTINCT FROM OLD.body THEN
       NEW.held_at := coalesce(OLD.held_at, CASE
-        WHEN public.article_names_a_supplier(NEW.body) IS NOT NULL THEN now() END);
+        WHEN public.article_text_names_a_supplier(NEW.body) THEN now() END);
     ELSE
       NEW.held_at := OLD.held_at;
     END IF;

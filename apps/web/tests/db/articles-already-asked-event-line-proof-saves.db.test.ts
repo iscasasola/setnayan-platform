@@ -5,10 +5,11 @@
  *
  *   1. "Already asked?" finds open posts by their title's words, up to three, and never a held or a removed one.
  *   2. The event line is stamped from the writer's OWN event — a typed part takes the event's true value, a left-out
- *      part stays empty, a shop gets none — and it never changes after posting.
+ *      part stays empty, a shop gets none, an Anonymous post gets none — and it never changes after posting.
  *   3. Proof marks: none until the person switches them on; "hosted" from an event that has passed; "booked" only on a
- *      comment that names a supplier booked for it. The browser cannot ask for anyone's marks.
- *   4. The short version is the server's alone: no browser reads or writes it.
+ *      comment that names a supplier booked for it; never on an Anonymous post or reply (it could unmask the writer to
+ *      that supplier). The browser cannot ask for anyone's marks.
+ *   4. The short version is the server's alone: no browser reads or writes it. A failed try is a row with no lines.
  *   5. A saved task carries only an /articles/ way back.
  *
  * Run: pnpm --filter @setnayan/web test:db
@@ -37,7 +38,13 @@ before(async () => {
   shopUser = await s.signUp('shop@test.local', 'vendor');
   await s.asOwner();
   shop = await one<string>(`SELECT vendor_profile_id AS v FROM public.vendor_profiles WHERE user_id = $1`, [shopUser]);
-  await db.query(`UPDATE public.vendor_profiles SET business_name = 'Lutong Bahay Catering', business_slug = 'lutong-bahay' WHERE vendor_profile_id = $1`, [shop]);
+  // A live shop (only a live shop is ever "named", 20271379713767 § 3).
+  await db.query(
+    `UPDATE public.vendor_profiles SET business_name = 'Lutong Bahay Catering', business_slug = 'lutong-bahay',
+            public_visibility = 'verified', verification_state = 'verified', last_verified_at = now()
+      WHERE vendor_profile_id = $1`,
+    [shop],
+  );
   // Maria hosts a wedding next March (about 150 guests, CALABARZON) and hosted a debut last year, catered by the shop.
   const next = await one<string>(
     `INSERT INTO public.events (display_name, event_type, ceremony_type, event_date, estimated_pax, region)
@@ -85,14 +92,18 @@ test('1 · "Already asked?" finds open posts by their words, up to three', async
 });
 
 test('2 · the event line is the writer’s own event, never typed, and fixed at posting', async () => {
-  const line = async (uid: string, parts: { type: string; pax: number | null; region: string | null; month: number | null }) => {
+  const line = async (
+    uid: string,
+    parts: { type: string; pax: number | null; region: string | null; month: number | null },
+    anonymous = false,
+  ) => {
     await s.asUser(uid);
     const r = await db.query<{ t: string | null; p: number | null; r: string | null; m: number | null; id: string }>(
       `INSERT INTO public.creator_chapters (user_id, title, kind, body, status, published_at, posted_anonymously,
          event_line_type, event_line_pax, event_line_region, event_line_month)
-       VALUES ($1, 'Line', 'wedding', 'x', 'published', now(), TRUE, $2, $3, $4, $5)
+       VALUES ($1, 'Line', 'wedding', 'x', 'published', now(), $6, $2, $3, $4, $5)
        RETURNING event_line_type AS t, event_line_pax AS p, event_line_region AS r, event_line_month AS m, chapter_id AS id`,
-      [uid, parts.type, parts.pax, parts.region, parts.month],
+      [uid, parts.type, parts.pax, parts.region, parts.month, anonymous],
     );
     await s.asOwner();
     return r.rows[0]!;
@@ -100,6 +111,9 @@ test('2 · the event line is the writer’s own event, never typed, and fixed at
   // Typed lies are replaced by the event's truth; a left-out part stays out.
   const mine = await line(maria, { type: 'corporate', pax: 9999, region: 'NCR', month: null });
   assert.deepEqual([mine.t, mine.p, mine.r, mine.m], ['wedding', 150, 'IV-A', null]);
+  // 🕶 An Anonymous post never carries one: "Wedding · about 150 guests · IV-A" could tell a supplier who wrote it.
+  const hidden = await line(maria, { type: 'wedding', pax: 150, region: 'IV-A', month: 3 }, true);
+  assert.deepEqual([hidden.t, hidden.p, hidden.r, hidden.m], [null, null, null, null], 'no event line on an Anonymous post');
   // Someone with no event of their own gets no line at all.
   const theirs = await line(jose, { type: 'wedding', pax: 150, region: 'IV-A', month: 3 });
   assert.deepEqual([theirs.t, theirs.p, theirs.r, theirs.m], [null, null, null, null]);
@@ -132,10 +146,13 @@ test('2 · the event line is the writer’s own event, never typed, and fixed at
 
 test('3 · proof marks: off by default, hosted from a past event, booked only where the supplier is named', async () => {
   const thread = await s.post(jose, 'Caterer for a debut?', 'Sino ang maganda?', true);
-  const plain = await s.reply(maria, thread.chapter_id, 'Book early.', true);
+  const plain = await s.reply(maria, thread.chapter_id, 'Book early.', false);
   // The owner's comment rule (6 Dec 2026): maria comments again once someone else has answered her first comment.
-  await s.reply(jose, thread.chapter_id, 'Gaano kaaga?', false, plain.reply_id);
-  const named = await s.reply(maria, thread.chapter_id, 'Lutong Bahay Catering. Sakto ang serving.', true);
+  const answer = await s.reply(jose, thread.chapter_id, 'Gaano kaaga?', false, plain.reply_id);
+  const named = await s.reply(maria, thread.chapter_id, 'Lutong Bahay Catering. Sakto ang serving.', false);
+  // The same words, Anonymous: a "Booked this supplier" mark here would tell the caterer who wrote it.
+  const masked = await s.reply(maria, thread.chapter_id, 'Lutong Bahay Catering, sakto talaga.', true, answer.reply_id);
+  const hiddenPost = await s.post(maria, 'Anonymous: caterer regrets', 'Hindi ko na uulitin.', true);
   const marks = async () =>
     (await db.query<{ reply_id: string | null; mark: string; event_type: string }>(
       `SELECT reply_id, mark, event_type FROM public.article_proof_marks($1)`,
@@ -152,6 +169,9 @@ test('3 · proof marks: off by default, hosted from a past event, booked only wh
   assert.equal(by.get(plain.reply_id)?.mark, 'hosted');
   assert.equal(by.get(plain.reply_id)?.event_type, 'debut', 'the event that has passed, not the one ahead');
   assert.equal(got.length, 2, 'jose hosted nothing: no mark on his post');
+  assert.equal(by.has(masked.reply_id), false, 'no mark at all on her Anonymous reply, though the switch is on');
+  const onHidden = (await db.query(`SELECT * FROM public.article_proof_marks($1)`, [hiddenPost.chapter_id])).rows;
+  assert.deepEqual(onHidden, [], 'nor on her Anonymous post');
 
   for (const who of [maria, jose]) {
     assert.ok(await s.refusal(async () => {
@@ -176,6 +196,15 @@ test('4 · the short version is the server’s alone', async () => {
     await s.asUser(maria);
     await db.query(`INSERT INTO public.article_short_versions (chapter_id, lines, reply_count) VALUES ($1, '[{"text":"x","replies":[]}]', 9)`, [thread.chapter_id]);
   }), 'no browser writes it');
+  // A try is recorded before the model is asked; a failed one is a row with no lines (it waits for the thread to grow).
+  const tried = await s.post(jose, 'Short version tried', 'x', true);
+  await db.query(
+    `INSERT INTO public.article_short_versions (chapter_id, lines, reply_count, made_at, tried_reply_count) VALUES ($1, NULL, NULL, NULL, 5)`,
+    [tried.chapter_id],
+  );
+  assert.ok(await s.refusal(() => db.query(
+    `UPDATE public.article_short_versions SET lines = '[{"text":"x","replies":[]}]' WHERE chapter_id = $1`, [tried.chapter_id],
+  )), 'lines never stand without the reply count they were made over');
 });
 
 test('5 · a saved task carries only an /articles/ way back', async () => {

@@ -39,7 +39,7 @@ import { isShopLive, SHOP_LIVE_COLUMNS } from '@/lib/vendor-visibility';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { onlyPublicArticles } from '@/lib/public-articles';
 import { proofMarkText, type EventLine } from '@/lib/article-event-line';
-import { shortVersionDue, SHORT_VERSION_MIN_REPLIES, type ShortVersionLine } from '@/lib/article-short-version';
+import { shortVersionDue, SHORT_VERSION_MIN_REPLIES, type ShortVersionLine, type ShortVersionTry } from '@/lib/article-short-version';
 import { pollPercents, replyEditableUntil, sortFeed, takenDownToKeep, threadOrder, type FeedSort, type ThreadSort } from '@/lib/article-thread';
 
 export type ArticleRead<T> = { ok: true; data: T } | { ok: false };
@@ -295,9 +295,12 @@ function toCard(row: ArticleRow, names: Parameters<typeof bylineFor>[1], replies
     votedByMe: false,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
-    eventLine: row.event_line_type
-      ? { type: row.event_line_type, pax: row.event_line_pax, region: row.event_line_region, month: row.event_line_month }
-      : null,
+    // 🕶 Never on an Anonymous post: the event line can tell a supplier who wrote it. The database stamps none on one
+    // (creator_chapters_event_line_stamp); this is the second lock, so no row read here can carry one out.
+    eventLine:
+      row.event_line_type && !row.posted_anonymously
+        ? { type: row.event_line_type, pax: row.event_line_pax, region: row.event_line_region, month: row.event_line_month }
+        : null,
   };
 }
 
@@ -581,7 +584,7 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
       ? supabase.rpc('article_replies_naming_my_shop', { p_chapter_id: article.chapter_id })
       : Promise.resolve({ data: [] as string[], error: null }),
     admin.rpc('article_proof_marks', { p_chapter_id: article.chapter_id }),
-    admin.from('article_short_versions').select('lines, reply_count, made_at').eq('chapter_id', article.chapter_id).maybeSingle(),
+    admin.from('article_short_versions').select('lines, tried_at, tried_reply_count').eq('chapter_id', article.chapter_id).maybeSingle(),
     // The owner's comment rule, asked of the database for the viewer's own account (the same rule the insert obeys).
     viewer
       ? supabase.rpc('article_may_comment', { p_chapter_id: article.chapter_id })
@@ -657,7 +660,9 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
               answer: r.reply_id === answerReplyId,
               rightOfReply: !takenDown && r.right_of_reply,
               namesYourShop: !takenDown && namesYourShop.has(r.reply_id),
-              proof: takenDown ? null : marks.get(r.reply_id) ?? null,
+              // 🕶 Never on an Anonymous reply ("Booked this supplier · completed" can unmask it); the database leaves them out
+              // too (article_proof_marks).
+              proof: takenDown || r.posted_anonymously ? null : marks.get(r.reply_id) ?? null,
               editableUntil: !takenDown && viewer === r.user_id ? replyEditableUntil(r.created_at, now) : null,
             };
           }),
@@ -665,7 +670,8 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
   const shownReplies = replies.ok ? replies.data.filter((r) => !r.held && !r.takenDown).length : 0;
   // The short version shows only while the thread still holds five shown replies, and only lines whose replies are
   // still shown here (a line from a reply taken down since is not repeated).
-  const storedShort = (shortRes.data as { lines: ShortVersionLine[]; reply_count: number; made_at: string } | null) ?? null;
+  // `lines` is null until a try passed its check; `tried_*` is the last try, made or failed (it decides when another is due).
+  const storedShort = (shortRes.data as ({ lines: ShortVersionLine[] | null } & ShortVersionTry) | null) ?? null;
   const shownIds = new Set(replies.ok ? replies.data.filter((r) => !r.held && !r.takenDown).map((r) => r.replyId) : []);
   const shortLines = (storedShort?.lines ?? []).filter((l) => l.replies.length > 0 && l.replies.every((id) => shownIds.has(id)));
   const short = shownReplies >= SHORT_VERSION_MIN_REPLIES && shortLines.length > 0 ? { lines: shortLines } : null;
@@ -689,7 +695,7 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
       space: (spaces.ok && spaces.data.find((sp) => sp.key === article.space_key)) || null,
       answerReplyId: answerRes.error ? null : answerReplyId,
       poll,
-      proof: marks.get('post') ?? null,
+      proof: article.posted_anonymously ? null : marks.get('post') ?? null,
       shortVersion: short,
       shortVersionDue: !article.is_journal && !shortRes.error && shortVersionDue(storedShort, shownReplies, now),
       viewerMayComment,

@@ -8316,7 +8316,6 @@ func	public.article_author_is_public(p_user_id uuid, p_is_journal boolean, p_pos
 func	public.article_is_open(p_chapter_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.article_may_comment(p_chapter_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.article_my_event_line()	secdef=yes exec=authenticated search_path=public
-func	public.article_names_a_supplier(p_text text)	secdef=yes exec=authenticated search_path=public
 func	public.article_poll_choices_ok(p_choices text[])	secdef=no exec=anon,authenticated search_path=public
 func	public.article_poll_takes(p_chapter_id uuid, p_choice smallint)	secdef=yes exec=authenticated search_path=public
 func	public.article_rate_limit_check(p_user_id uuid, p_kind text)	secdef=yes exec=authenticated search_path=public
@@ -8325,6 +8324,7 @@ func	public.article_reply_takes_answers(p_reply_id uuid, p_chapter_id uuid)	secd
 func	public.article_shop_of(p_user_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.article_similar_posts(p_title text)	secdef=yes exec=authenticated search_path=public
 func	public.article_slug_base(p_title text)	secdef=no exec=anon,authenticated search_path=public
+func	public.article_text_names_a_supplier(p_text text)	secdef=yes exec=authenticated search_path=public
 func	public.article_unique_slug(p_title text, p_chapter_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.ask_event_date_change(p_event_id uuid, p_date date, p_precision text, p_event_vendor_ids uuid[])	secdef=yes exec=authenticated search_path=public
 func	public.ask_for_a_change(p_thread_id uuid, p_subject text, p_note text, p_proposal_id uuid, p_form_id uuid, p_amount_centavos bigint, p_scope_label text, p_proposed_plan jsonb, p_good_until date, p_counters uuid)	secdef=yes exec=authenticated search_path=public

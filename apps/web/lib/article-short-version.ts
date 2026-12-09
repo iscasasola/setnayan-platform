@@ -17,16 +17,30 @@ const LINE_MAX = 160;
 
 export type ShortVersionLine = { text: string; replies: string[] };
 
-/** Is a (re)make due? None yet on a thread of five or more, or the thread has grown and the last one has rested. */
-export function shortVersionDue(
-  stored: { reply_count: number; made_at: string } | null,
-  shown: number,
-  now: Date,
-): boolean {
+/** The last TRY at a thread, made or failed (`article_short_versions.tried_at` · `tried_reply_count`). */
+export type ShortVersionTry = { tried_at: string; tried_reply_count: number };
+
+/**
+ * Is a try due? None yet on a thread of five or more, or the thread has grown since the last TRY and that try has
+ * rested. Counted from the last try, not the last success (review of #8815, 10 Dec 2026): a model answer that failed its
+ * check is not asked again on every page view — the thread must grow and rest first, exactly as after a success.
+ */
+export function shortVersionDue(stored: ShortVersionTry | null, shown: number, now: Date): boolean {
   if (shown < SHORT_VERSION_MIN_REPLIES) return false;
   if (!stored) return true;
-  const rested = now.getTime() - new Date(stored.made_at).getTime() >= SHORT_VERSION_REST_MS;
-  return rested && shown >= stored.reply_count + SHORT_VERSION_REMAKE_AFTER;
+  const rested = now.getTime() - new Date(stored.tried_at).getTime() >= SHORT_VERSION_REST_MS;
+  return rested && shown >= stored.tried_reply_count + SHORT_VERSION_REMAKE_AFTER;
+}
+
+/**
+ * The newest `tried_at` and the highest `tried_reply_count` a NEW try may replace: the same rule as `shortVersionDue`,
+ * written as the two bounds of the one conditional write that claims a try (`lib/article-short-version.server.ts`).
+ */
+export function shortVersionClaimBounds(shown: number, now: Date): { triedBefore: string; triedCountAtMost: number } {
+  return {
+    triedBefore: new Date(now.getTime() - SHORT_VERSION_REST_MS).toISOString(),
+    triedCountAtMost: shown - SHORT_VERSION_REMAKE_AFTER,
+  };
 }
 
 /**

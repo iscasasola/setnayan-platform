@@ -46,7 +46,7 @@ test('3 · the short version is stored and shown only after its lines are checke
   assert.match(maker, /^import 'server-only';/);
   assert.match(maker, /const lines = checkShortVersion\(raw, rows\.map\(\(r\) => r\.reply_id\)\);/);
   assert.match(maker, /if \(!lines\) return 'skipped';\s*const \{ error \} = await admin/, 'an unchecked answer could be stored');
-  assert.match(maker, /\.from\('article_short_versions'\)\s*\.upsert\(/);
+  assert.match(maker, /\.from\('article_short_versions'\)\s*\.update\(\{ lines, reply_count: rows\.length,/);
   const src = read('lib/articles.server.ts');
   assert.match(src, /admin\.from\('article_short_versions'\)\.select\(/);
   assert.match(src, /l\.replies\.length > 0 && l\.replies\.every\(\(id\) => shownIds\.has\(id\)\)/, 'a line from a taken-down reply could still show');
@@ -78,4 +78,23 @@ test('5 · "Already asked?" asks the database and never blocks Post', () => {
   assert.match(asked, /createClient\(\)\.rpc\('article_similar_posts', \{ p_title: words \}\)/);
   assert.match(asked, /target="_blank"/, 'opening a suggestion must keep the draft');
   assert.doesNotMatch(asked, /disabled|preventDefault|setError/, 'a suggestion must never stop Post');
+});
+
+test('6 · an Anonymous row never shows an event line or a proof mark (review of #8815, 10 Dec 2026)', () => {
+  // The database stamps none (creator_chapters_event_line_stamp, article_proof_marks); the page is the second lock.
+  const src = read('lib/articles.server.ts');
+  assert.match(src, /eventLine:\s*row\.event_line_type && !row\.posted_anonymously\s*\?/, 'a card could carry an Anonymous post’s event line');
+  assert.match(src, /proof: takenDown \|\| r\.posted_anonymously \? null : marks\.get\(r\.reply_id\)/, 'an Anonymous reply could wear a proof mark');
+  assert.match(src, /proof: article\.posted_anonymously \? null : marks\.get\('post'\)/, 'an Anonymous post could wear a proof mark');
+});
+
+test('7 · the short version claims its try BEFORE the model is asked, and a failed answer stores no lines', () => {
+  const maker = read('lib/article-short-version.server.ts');
+  const claim = maker.indexOf('if (!(await claimTry(chapterId, lastTry === null, rows.length, now))) return \'skipped\';');
+  const ask = maker.indexOf('new Anthropic()');
+  assert.ok(claim > 0 && ask > claim, 'the model could be asked without a recorded try (every page view would ask again)');
+  // The claim is one conditional write: an insert that does nothing on a second reader, or an update bounded by the due rule.
+  assert.match(maker, /ignoreDuplicates: true \}\)\s*\.select\('chapter_id'\)/);
+  assert.match(maker, /\.lte\('tried_at', triedBefore\)\s*\.lte\('tried_reply_count', triedCountAtMost\)\s*\.select\('chapter_id'\)/);
+  assert.match(read('lib/articles.server.ts'), /select\('lines, tried_at, tried_reply_count'\)/, 'the page must ask the due rule of the last TRY');
 });

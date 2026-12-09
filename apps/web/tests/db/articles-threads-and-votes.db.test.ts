@@ -33,7 +33,7 @@ before(async () => {
   third = await s.signUp('third@test.local', 'customer');
   const shop = await s.signUp('shop@test.local', 'vendor');
   await s.asOwner();
-  await db.query(`UPDATE public.vendor_profiles SET business_name = 'Tala Studio', business_slug = 'tala-studio' WHERE user_id = $1`, [shop]);
+  await db.query(`UPDATE public.vendor_profiles SET business_name = 'Tala Studio', business_slug = 'tala-studio', public_visibility = 'verified', verification_state = 'verified', last_verified_at = now() WHERE user_id = $1`, [shop]);
   await db.query(`UPDATE public.users SET posting_name = 'reader.one' WHERE user_id = $1`, [reader]);
   thread = await s.post(writer, 'Garden or church in Tagaytay?', 'Half our guests are seniors.', true);
   other = await s.post(writer, 'Saan kayo nag-cut?', 'Lampas na sa budget.', true);

@@ -106,7 +106,10 @@ GRANT EXECUTE ON FUNCTION public.article_my_event_line() TO authenticated;
 
 -- The line is stamped from the writer's own event: a part the writer kept (non-NULL) takes the event's TRUE value; a
 -- part they left out stays NULL; a shop or a Journal post gets none. After posting it never changes.
--- Named to fire AFTER creator_chapters_article_fields_guard (BEFORE triggers run by name), so the shop is known.
+-- 🕶 An Anonymous post never carries one (review of #8815, 10 Dec 2026): "Wedding · about 150 guests · Tagaytay ·
+-- March" is enough for a supplier who served that event to know who wrote it. Whatever is sent, the four parts are NULL.
+-- Named to fire AFTER creator_chapters_article_fields_guard (BEFORE triggers run by name), so the shop and the
+-- anonymous choice are known.
 CREATE OR REPLACE FUNCTION public.creator_chapters_event_line_stamp()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -116,6 +119,13 @@ AS $$
 DECLARE
   v RECORD;
 BEGIN
+  IF coalesce(NEW.posted_anonymously, FALSE) THEN
+    NEW.event_line_type := NULL;
+    NEW.event_line_pax := NULL;
+    NEW.event_line_region := NULL;
+    NEW.event_line_month := NULL;
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'UPDATE' THEN
     NEW.event_line_type := OLD.event_line_type;
     NEW.event_line_pax := OLD.event_line_pax;
@@ -156,6 +166,8 @@ COMMENT ON COLUMN public.users.article_proof_marks IS
 -- The marks on one post's writers who switched them on. A person (never a shop) who hosted an event that has passed:
 -- "hosted" with its type; and "booked" when this very post or reply names a supplier booked for one of those events.
 -- Server only (the service role reads it for the page); the browser never asks.
+-- 🕶 Never on an Anonymous post or reply (review of #8815, 10 Dec 2026): the switch is account-wide, and "Booked this
+-- supplier · completed" with the event type lets that supplier narrow down who wrote an anonymous complaint.
 CREATE OR REPLACE FUNCTION public.article_proof_marks(p_chapter_id UUID)
 RETURNS TABLE (reply_id UUID, mark TEXT, event_type TEXT)
 LANGUAGE sql
@@ -166,11 +178,11 @@ AS $$
   WITH rows AS (
     SELECT NULL::uuid AS reply_id, c.user_id, c.body, c.posted_as_vendor_id
       FROM public.creator_chapters c
-     WHERE c.chapter_id = p_chapter_id AND NOT c.is_journal
+     WHERE c.chapter_id = p_chapter_id AND NOT c.is_journal AND NOT c.posted_anonymously
     UNION ALL
     SELECT r.reply_id, r.user_id, r.body, r.posted_as_vendor_id
       FROM public.creator_chapter_replies r
-     WHERE r.chapter_id = p_chapter_id AND r.removed_at IS NULL
+     WHERE r.chapter_id = p_chapter_id AND r.removed_at IS NULL AND NOT r.posted_anonymously
   ), opted AS (
     SELECT x.* FROM rows x JOIN public.users u ON u.user_id = x.user_id
      WHERE u.article_proof_marks AND x.posted_as_vendor_id IS NULL
@@ -205,11 +217,18 @@ GRANT EXECUTE ON FUNCTION public.article_proof_marks(UUID) TO service_role;
 -- ── 4 · The short version ─────────────────────────────────────────────────────────────────────────────────────────
 -- Up to three lines, each with the replies it came from: [{"text": "...", "replies": ["<reply_id>", ...]}, ...].
 -- Written and read by the server alone (RLS on, no policy: the browser has no door), remade when the thread grows.
+-- Every TRY is recorded before the model is asked (`tried_at`, `tried_reply_count`; review of #8815, 10 Dec 2026), and
+-- the server claims a try with one conditional write, so a failed answer is not asked again on every page view and two
+-- readers arriving together start one call, not two. `lines` stays NULL until a try passes its check; a later failed
+-- try keeps the lines a good one stored.
 CREATE TABLE IF NOT EXISTS public.article_short_versions (
-  chapter_id  UUID        PRIMARY KEY REFERENCES public.creator_chapters(chapter_id) ON DELETE CASCADE,
-  lines       JSONB       NOT NULL CHECK (jsonb_typeof(lines) = 'array' AND jsonb_array_length(lines) BETWEEN 1 AND 3),
-  reply_count INTEGER     NOT NULL CHECK (reply_count >= 0),
-  made_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+  chapter_id        UUID        PRIMARY KEY REFERENCES public.creator_chapters(chapter_id) ON DELETE CASCADE,
+  lines             JSONB       NULL CHECK (lines IS NULL OR (jsonb_typeof(lines) = 'array' AND jsonb_array_length(lines) BETWEEN 1 AND 3)),
+  reply_count       INTEGER     NULL CHECK (reply_count IS NULL OR reply_count >= 0),
+  made_at           TIMESTAMPTZ NULL DEFAULT now(),
+  tried_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  tried_reply_count INTEGER     NOT NULL DEFAULT 0 CHECK (tried_reply_count >= 0),
+  CHECK ((lines IS NULL) = (reply_count IS NULL))
 );
 ALTER TABLE public.article_short_versions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.article_short_versions FROM anon, authenticated;

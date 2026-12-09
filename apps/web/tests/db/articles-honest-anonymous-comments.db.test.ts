@@ -17,6 +17,10 @@
  *      under it is unlimited; tests/db/articles-wait-for-a-reply.db.test.ts).
  *   7. The moderator's "Show it" (Admin › User reports): the service role lifts the hold and stamps the report; the
  *      comment stays Anonymous.
+ *   8. (Review of #8815, 10 Dec 2026.) A draft turned public is a post: the limit counts it when it goes out, by the
+ *      database's clock, and refuses it while the limit is unset.
+ *   9. A shop is "named" on word edges only, and only a live shop; the browser may ask yes or no, never for an id.
+ *  10. A poll speaks with its post: an Anonymous post whose poll names a supplier is held and files the one report.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
@@ -66,7 +70,12 @@ before(async () => {
   other = await signUp('other@test.local', 'customer');
   supplier = await signUp('shop@test.local', 'vendor');
   await asOwner();
-  await db.query(`UPDATE public.vendor_profiles SET business_name = 'Tala Studio', business_slug = 'tala-studio' WHERE user_id = $1`, [supplier]);
+  // A LIVE shop (verified listing AND verified state, the one definition of live): only a live shop is ever "named".
+  await db.query(
+    `UPDATE public.vendor_profiles SET business_name = 'Tala Studio', business_slug = 'tala-studio',
+            public_visibility = 'verified', verification_state = 'verified', last_verified_at = now() WHERE user_id = $1`,
+    [supplier],
+  );
   await db.query(`UPDATE public.users SET posting_name = 'maria.plans', public_profile_enabled = TRUE WHERE user_id = $1`, [writer]);
   await db.query(`UPDATE public.users SET posting_name = 'other.one' WHERE user_id = $1`, [other]);
   thread = await post(other, 'Garden or church in Tagaytay for 150 guests?', 'Half our guests are seniors.', false);
@@ -271,4 +280,130 @@ test('7 · the moderator’s Show it, as the service role: the hold lifts, it st
   const open = (await db.query<{ o: boolean }>(`SELECT public.article_is_open($1) AS o`, [heldPost.chapter_id])).rows[0]!.o;
   assert.equal(open, true, 'a shown post is open to replies');
   assert.equal((await refusal(() => reply(other, heldPost.chapter_id, 'Maayos sila sa amin.', false))), null, 'and takes one');
+});
+
+test('8 · a draft turned public is a post: counted when it goes out, refused while the limit is unset', async () => {
+  const person = await signUp('drafter@test.local', 'customer');
+  await asOwner();
+  await db.query(`UPDATE public.users SET posting_name = 'drafter.one' WHERE user_id = $1`, [person]);
+  // `setChapterAudience` (app/dashboard/(account)/creator/actions.ts): the browser's own UPDATE of a draft's status.
+  const goPublic = (chapterId: string, publishedAt = 'now()') => async () => {
+    await asUser(person);
+    await db.query(
+      `UPDATE public.creator_chapters SET status = 'published', published_at = ${publishedAt} WHERE chapter_id = $1`,
+      [chapterId],
+    );
+  };
+
+  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = NULL, articles_limit_window_minutes = NULL WHERE id = 1`);
+  const quiet = await post(person, 'Quiet draft', 'Not yet.', false, 'draft');
+  assert.match((await refusal(goPublic(quiet.chapter_id))) ?? '', /articles_limit_not_set/,
+    'unset → the draft cannot go public either (fails closed, never unlimited)');
+
+  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 2, articles_limit_window_minutes = 60 WHERE id = 1`);
+  const drafts = [];
+  for (const t of ['D1', 'D2', 'D3']) drafts.push(await post(person, t, 'x', false, 'draft'));
+  assert.equal(await refusal(goPublic(drafts[0]!.chapter_id)), null);
+  // A typed past date does not hide a post from the count: the database stamps the time it went out.
+  assert.equal(await refusal(goPublic(drafts[1]!.chapter_id, `now() - interval '3 days'`)), null);
+  const stamped = (await db.query<{ recent: boolean }>(
+    `SELECT published_at > now() - interval '1 minute' AS recent FROM public.creator_chapters WHERE chapter_id = $1`,
+    [drafts[1]!.chapter_id],
+  )).rows[0]!;
+  assert.equal(stamped.recent, true, 'published_at is the database’s clock, not the typed one');
+  assert.match((await refusal(goPublic(drafts[2]!.chapter_id))) ?? '', /articles_slow_down/, 'the third goes over the owner’s number');
+  assert.match((await refusal(() => post(person, 'Straight out', 'y', false))) ?? '', /articles_slow_down/, 'and a direct post counts the same two');
+
+  // Once out, the time it was counted by never moves: an edit of a published post is not a new post.
+  await asUser(person);
+  await db.query(`UPDATE public.creator_chapters SET body = 'edited', published_at = now() - interval '9 days' WHERE chapter_id = $1`, [drafts[0]!.chapter_id]);
+  await asOwner();
+  const kept = (await db.query<{ recent: boolean }>(
+    `SELECT published_at > now() - interval '1 minute' AS recent FROM public.creator_chapters WHERE chapter_id = $1`,
+    [drafts[0]!.chapter_id],
+  )).rows[0]!;
+  assert.equal(kept.recent, true, 'a published post cannot be back-dated out of the window');
+  await db.query(`UPDATE public.platform_settings SET articles_posts_per_window = 1000, articles_limit_window_minutes = 60 WHERE id = 1`);
+});
+
+test('9 · a shop is named on word edges, only while it is live, and the browser never gets a shop id', async () => {
+  const names = async (text: string): Promise<string | null> =>
+    (await db.query<{ id: string | null }>(`SELECT public.article_names_a_supplier($1) AS id`, [text])).rows[0]!.id;
+  const shop = (await db.query<{ id: string }>(`SELECT vendor_profile_id AS id FROM public.vendor_profiles WHERE user_id = $1`, [supplier])).rows[0]!.id;
+
+  await asOwner();
+  assert.equal(await names('Okay naman ang Tala Studio.'), shop);
+  assert.equal(await names('tala studio!'), shop, 'any case, punctuation is an edge');
+  assert.equal(await names('We went to Talastudio Manila.'), null, 'inside another word is not the shop');
+  assert.equal(await names('Our photographer was from Tala Studios.'), null, 'a longer word is not the shop');
+
+  // A common word as a shop name: a substring match would "name" it in every comment holding that word.
+  const common = await signUp('common@test.local', 'vendor');
+  await asOwner();
+  await db.query(
+    `UPDATE public.vendor_profiles SET business_name = 'Sound', business_slug = 'sound-ph',
+            public_visibility = 'verified', verification_state = 'verified', last_verified_at = now() WHERE user_id = $1`,
+    [common],
+  );
+  const soundId = (await db.query<{ id: string }>(`SELECT vendor_profile_id AS id FROM public.vendor_profiles WHERE user_id = $1`, [common])).rows[0]!.id;
+  assert.equal(await names('The soundtrack was soundless and the soundcheck ran late.'), null, 'no edge, no name');
+  assert.equal(await names('Who did your sound?'), soundId, 'the word itself, on its edges, is the shop');
+  const quiet = await reply(writer, thread.chapter_id, 'The soundtrack made me cry.', true, base.reply_id);
+  assert.equal(quiet.held, false, 'an anonymous comment with the word inside another is not held');
+
+  // A shop that is not live is never matched, so nothing here tells anyone a hidden shop exists.
+  const hiddenShop = await signUp('hidden@test.local', 'vendor');
+  await asOwner();
+  await db.query(
+    `UPDATE public.vendor_profiles SET business_name = 'Lihim Events', business_slug = 'lihim-events',
+            public_visibility = 'hidden', verification_state = 'verified', last_verified_at = now() WHERE user_id = $1`,
+    [hiddenShop],
+  );
+  assert.equal(await names('Lihim Events, anyone?'), null, 'a hidden shop’s name is not matched');
+  assert.equal(await names('setnayan.com/lihim-events'), null, 'nor its address');
+
+  // Two live shops in one text: the older one answers, every time.
+  assert.equal(await names('Sound and Tala Studio both came.'), shop, 'the older shop, deterministically');
+
+  // The browser: yes or no about live shops only, never an id.
+  await asUser(other);
+  assert.ok(await refusal(() => db.query(`SELECT public.article_names_a_supplier('Tala Studio')`)), 'no shop id for a browser');
+  await asUser(other);
+  const yes = (await db.query<{ y: boolean }>(`SELECT public.article_text_names_a_supplier('Tala Studio') AS y`)).rows[0]!.y;
+  await asUser(other);
+  const no = (await db.query<{ y: boolean }>(`SELECT public.article_text_names_a_supplier('Lihim Events') AS y`)).rows[0]!.y;
+  await asOwner();
+  assert.deepEqual([yes, no], [true, false], 'a public name answers yes; a hidden shop answers like no shop at all');
+  await asAnon();
+  assert.ok(await refusal(() => db.query(`SELECT public.article_text_names_a_supplier('Tala Studio')`)), 'signed out: not at all');
+});
+
+test('10 · an Anonymous post whose poll names a supplier is held and files the one report', async () => {
+  const addPoll = (uid: string, chapterId: string, question: string | null, choices: string[]) => async () => {
+    await asUser(uid);
+    await db.query(`INSERT INTO public.article_polls (chapter_id, question, choices) VALUES ($1, $2, $3)`, [chapterId, question, choices]);
+  };
+  const isHeld = async (chapterId: string) =>
+    (await db.query<{ h: boolean }>(`SELECT held_at IS NOT NULL AS h FROM public.creator_chapters WHERE chapter_id = $1`, [chapterId])).rows[0]!.h;
+
+  const asked = await post(writer, 'Quick poll for photographers', 'Help us pick.', true);
+  assert.equal(asked.held, false, 'its words name nobody');
+  assert.equal(await refusal(addPoll(writer, asked.chapter_id, 'Is Tala Studio a scam?', ['Yes', 'No'])), null);
+  assert.equal(await isHeld(asked.chapter_id), true, 'the poll question names a supplier: held, like its title would be');
+  assert.deepEqual((await reportsFor(asked.public_id)).map((r) => [r.reason, r.status]), [['names_a_supplier', 'open']], 'one report on the desk');
+  await asAnon();
+  assert.equal((await db.query<{ o: boolean }>(`SELECT public.article_is_open($1) AS o`, [asked.chapter_id])).rows[0]!.o, false, 'no reader sees it');
+  await asOwner();
+
+  const byChoice = await post(writer, 'Which one for the debut?', 'Two good ones.', true);
+  assert.equal(await refusal(addPoll(writer, byChoice.chapter_id, null, ['Tala Studio', 'Someone else'])), null);
+  assert.equal(await isHeld(byChoice.chapter_id), true, 'a choice that names a supplier holds it too');
+
+  const plain = await post(writer, 'Garden or hall?', 'Rainy season.', true);
+  assert.equal(await refusal(addPoll(writer, plain.chapter_id, 'Garden or hall?', ['Garden', 'Hall'])), null);
+  assert.equal(await isHeld(plain.chapter_id), false, 'a poll that names nobody holds nothing');
+
+  const named = await post(writer, 'Named poll', 'Under my name.', false);
+  assert.equal(await refusal(addPoll(writer, named.chapter_id, 'Was Tala Studio on time?', ['Yes', 'No'])), null);
+  assert.equal(await isHeld(named.chapter_id), false, 'a named post is never held: the name stands behind it');
 });

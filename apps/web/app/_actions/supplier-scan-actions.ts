@@ -6,7 +6,10 @@
  * SET ONCE PER SERVICE"):
  *
  *   { op: 'set_scanner' }   Shop › Services — a service's scanner Off · <mode>, set once for every event booked for it
- *   { op: 'claim' }         the Event Hub's Scanner view — one QR or tag → "✓ #0042 · Claimed 142 of 176"
+ *   { op: 'claim' }         the Event Hub's Scanner view — one QR or tag → "✓ #0042 · Claimed 142 of 176"; or, via
+ *                           'manual', the guest picked from Find by name (the SAME claim, method supplier_manual)
+ *   { op: 'find' }          Find by name — this event's guests by first name: id + "Ana R." (a host-approved
+ *                           coordinator: the full name they already read)
  *   { op: 'ready' }         Ordered → Received — the supplier taps Ready on #0042; its guests are told on their Event Hub
  *   { op: 'numbers' }       "Your numbers" — number · guests · state, counts only
  *   { op: 'session_open' }  Group session — New shot: one number for everyone scanned into it
@@ -46,7 +49,11 @@ import { readGuestSession } from '@/lib/guest-session';
 import { realNameParts, withoutPlaceholderWord } from '@/lib/seat-placeholder-words';
 import { GUEST_REVIEW_LINE_MAX, GUEST_REVIEW_REFUSAL_LINE, parseShownAs, submitGuestReview } from '@/lib/guest-reviews';
 import {
+  FIND_MIN_CHARS,
+  findRefusalWords,
+  firstNameAndInitial,
   scanRefusalWords,
+  type FindGuestsResult,
   scannerChoiceToSetting,
   type ScanAnswer,
   type ScanMode,
@@ -77,6 +84,8 @@ export async function supplierScan(
       return { op: 'set_scanner', result: await setServiceScanner(req.coverageId, req.choice) };
     case 'claim':
       return { op: 'claim', result: await claim(req.eventId, req.coverageId, req.raw, req.via) };
+    case 'find':
+      return { op: 'find', result: await findGuests(req.eventId, req.coverageId, req.query) };
     case 'ready':
       return { op: 'ready', result: await markReady(req.eventId, req.coverageId, req.number) };
     case 'numbers':
@@ -125,9 +134,12 @@ async function setServiceScanner(coverageId: number, choice: string): Promise<Sc
   return { ok: true, choice: next.enabled ? next.mode : 'off' };
 }
 
-async function claim(eventId: string, coverageId: number, raw: string, via: 'qr' | 'nfc'): Promise<ScanAnswer> {
-  const token = parseGuestQrPayload(raw);
-  if (!token) return { outcome: 'unreadable' };
+async function claim(eventId: string, coverageId: number, raw: string, via: 'qr' | 'nfc' | 'manual'): Promise<ScanAnswer> {
+  // 🔎 'manual' (Find by name): `raw` is the picked guest's id, never a QR token — the database checks it is a guest of
+  // THIS event exactly as it checks a scanned code. Everything below is the scan's own path.
+  const manual = via === 'manual';
+  const token = manual ? (UUID_RE.test(raw.trim()) ? raw.trim().toLowerCase() : null) : parseGuestQrPayload(raw);
+  if (!token) return manual ? { outcome: 'not_guest' } : { outcome: 'unreadable' };
   if (!Number.isSafeInteger(coverageId) || coverageId <= 0) return { outcome: 'refused', message: scanRefusalWords('') };
 
   const supabase = await createClient();
@@ -140,7 +152,7 @@ async function claim(eventId: string, coverageId: number, raw: string, via: 'qr'
     p_event_id: eventId,
     p_coverage_id: coverageId,
     p_token: token,
-    p_method: via === 'nfc' ? 'supplier_nfc' : 'supplier_qr',
+    p_method: manual ? 'supplier_manual' : via === 'nfc' ? 'supplier_nfc' : 'supplier_qr',
   });
   if (error) {
     logQueryError('supplierScan.claim', error, { eventId, coverageId });
@@ -163,10 +175,13 @@ async function claim(eventId: string, coverageId: number, raw: string, via: 'qr'
 
   // Host read parity — the guest list's own RLS decides, never this code. The two name columns only: this line on the
   // scanner is a confirmation ("Ana Reyes" / "Ana"), not a guest card.
-  const { data: g } = await supabase.from('guests').select('first_name, last_name').eq('event_id', eventId).eq('qr_token', token).maybeSingle();
+  const guestRow = supabase.from('guests').select('first_name, last_name').eq('event_id', eventId);
+  const { data: g } = await (manual ? guestRow.eq('guest_id', token) : guestRow.eq('qr_token', token)).maybeSingle();
   const row = g as { first_name: string | null; last_name: string | null } | null;
   let name = row ? realGuestName(row.first_name, row.last_name) : null;
-  if (!name) {
+  // A pick by name already showed "Ana R." on the supplier's own screen (the scanner keeps it); the first-name lookup
+  // is keyed by the QR token, which a pick never has.
+  if (!name && !manual) {
     // Every other booked supplier: the first name only, asked for after the claim is recorded.
     const { data: first, error: firstError } = await supabase.rpc('supplier_scan_first_name', {
       p_event_id: eventId,
@@ -188,6 +203,60 @@ async function claim(eventId: string, coverageId: number, raw: string, via: 'qr'
     return { outcome: 'received', number: Number(a.number), claimed: Number(a.claimed ?? 0), total: Number(a.total ?? 0), name };
   }
   return { outcome: 'claimed', number: Number(a.number), claimed: Number(a.claimed ?? 0), total: Number(a.total ?? 0), name };
+}
+
+/**
+ * 🔎 FIND BY NAME — this event's guests the scanner may claim, by first name (fault B2, owner 9 Dec 2026). The database
+ * (`supplier_scan_find`, SECURITY DEFINER) runs the claim's own checks and returns guest id + first name + last INITIAL
+ * only, at most 10. A coordinator the hosts approved then reads the full name of those rows under their OWN access
+ * (the guest list's RLS decides, never this code) — host read parity, exactly as the scan's name line. A failed search
+ * is `ok: false` with a reason: the sheet never draws it as "no guests".
+ */
+async function findGuests(eventId: string, coverageId: number, query: string): Promise<FindGuestsResult> {
+  const q = String(query ?? '').replace(/\s+/g, ' ').trim();
+  if (q.length < FIND_MIN_CHARS) return { ok: false, error: findRefusalWords('short_query') };
+  if (!UUID_RE.test(eventId) || !Number.isSafeInteger(coverageId) || coverageId <= 0) {
+    return { ok: false, error: findRefusalWords('not_your_booking') };
+  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'Please sign in again.' };
+
+  const { data, error } = await supabase.rpc('supplier_scan_find', { p_event_id: eventId, p_coverage_id: coverageId, p_query: q });
+  if (error) {
+    logQueryError('supplierScan.find', error, { eventId, coverageId });
+    return { ok: false, error: findRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };
+  }
+  type Row = { found_guest_id: string; found_first_name: string | null; found_last_initial: string | null };
+  // An unnamed +1 seat ("TBA") is nobody to find by name.
+  const rows = ((data ?? []) as Row[]).filter((r) => withoutPlaceholderWord('first', r.found_first_name));
+  if (rows.length === 0) return { ok: true, guests: [] };
+
+  // Host read parity: whatever full names this person can already read on the guest list. A refused read only means
+  // the plain supplier's rule applies — the search itself succeeded.
+  const { data: full } = await supabase
+    .from('guests')
+    .select('guest_id, first_name, last_name')
+    .eq('event_id', eventId)
+    .in(
+      'guest_id',
+      rows.map((r) => r.found_guest_id),
+    );
+  const fullName = new Map(
+    ((full ?? []) as { guest_id: string; first_name: string | null; last_name: string | null }[]).map((g) => [
+      g.guest_id,
+      realGuestName(g.first_name, g.last_name),
+    ]),
+  );
+  return {
+    ok: true,
+    guests: rows.map((r) => ({
+      guestId: r.found_guest_id,
+      name: fullName.get(r.found_guest_id) ?? firstNameAndInitial(withoutPlaceholderWord('first', r.found_first_name), r.found_last_initial),
+    })),
+  };
 }
 
 /** Ready on one number: its ordered guests go ready and each is told on their Event Hub — the database writes both. */

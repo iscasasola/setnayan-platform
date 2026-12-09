@@ -27,11 +27,16 @@
  * tag half is the shared `useNfcTagReader`; a tag and a QR are judged by the ONE parser (`guestTokenFromTag` →
  * `parseGuestQrPayload`). The phone's own camera app is never used — it would open the guest's link and sign the
  * supplier in AS the guest (DECISION_LOG 2026-09-25, the `/[slug]/redeem` trap).
+ *
+ * 🔎 FIND BY NAME (fault B2, owner 9 Dec 2026 "Yes, add it"): a guest whose QR will not read is found by first name
+ * (`FindByName`, one quiet button beside Start scanning) and claimed through the SAME `send` — the same claim op
+ * (via 'manual', the picked guest's id), the same answer line, offline queue and refusals. A plain supplier sees
+ * "Ana R."; a coordinator the hosts approved, the full name they already read.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Nfc, RotateCw, ScanLine } from 'lucide-react';
+import { Camera, Nfc, RotateCw, ScanLine, Search } from 'lucide-react';
 import type { QueuedSupplierScan, SupplierScanNote } from '@/lib/offline/supplier-scan-queue';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { Explain } from '@/app/_components/explain';
@@ -49,9 +54,12 @@ import {
   scanNumberLabel,
   tallyWords,
   isSessionMode,
+  withPickedName,
+  type FoundGuest,
   type ScanAnswer,
   type ScanNumberRow,
 } from '@/lib/supplier-scan';
+import { FindByName } from './find-by-name';
 import { ShotPanel } from './shot-panel';
 import { NumbersList, YourNumbers, useScanNumbers } from './your-numbers';
 import { TALLY_UNREAD_ONE, TALLY_UNREAD_SESSION, SupplierScanCamera } from './supplier-scan-camera';
@@ -128,6 +136,8 @@ export function SupplierClaimScanner({
   const [busy, setBusy] = useState(lab?.checking ?? false);
   // 📷 The camera is up (Start scanning) until Done or Back — it stays up with no camera access, to say so and Try again.
   const [camOpen, setCamOpen] = useState(lab?.open ?? false);
+  // 🔎 Find by name is open (the sheet over the page).
+  const [findOpen, setFindOpen] = useState(false);
   const busyRef = useRef(false);
 
   // 📶 The offline queue: this account's scans still waiting on this phone, what came back when they were sent, and
@@ -201,7 +211,7 @@ export function SupplierClaimScanner({
 
   /** No signal: keep the scan on this phone — never a silent loss. */
   const keep = useCallback(
-    async (token: string, via: 'qr' | 'nfc') => {
+    async (token: string, via: 'qr' | 'nfc' | 'manual') => {
       setOnline(false);
       if (!viewer) {
         setAnswer({ outcome: 'no_signal' });
@@ -229,9 +239,10 @@ export function SupplierClaimScanner({
   );
 
   const send = useCallback(
-    async (raw: string, via: 'qr' | 'nfc') => {
+    async (raw: string, via: 'qr' | 'nfc' | 'manual', picked: string | null = null) => {
       if (busyRef.current) return;
-      const token = parseGuestQrPayload(raw);
+      // A pick by name carries the guest's id (the database checks it is a guest of THIS event); a scan, its code.
+      const token = via === 'manual' ? raw : parseGuestQrPayload(raw);
       if (!token) {
         setAnswer({ outcome: 'unreadable' });
         return;
@@ -252,7 +263,10 @@ export function SupplierClaimScanner({
           return;
         }
         setOnline(true);
-        const a: ScanAnswer = reply.op === 'claim' ? reply.result : { outcome: 'refused', message: 'Something stopped the scan. Try again.' };
+        const a: ScanAnswer = withPickedName(
+          reply.op === 'claim' ? reply.result : { outcome: 'refused', message: 'Something stopped the scan. Try again.' },
+          picked,
+        );
         setAnswer(a.outcome === 'already' || a.outcome === 'added' ? { ...a, mode: service.mode } : a);
         // The count moves with the answer — a save never resets the screen.
         setTallies((all) => {
@@ -314,6 +328,13 @@ export function SupplierClaimScanner({
     nfc.stop();
     setAnswer(null);
     setCoverageId(id);
+  };
+
+  // A guest picked by name: the sheet closes and the claim goes through the scan's own `send`.
+  const pickFound = (g: FoundGuest) => {
+    setFindOpen(false);
+    setAnswer(null);
+    void send(g.guestId, 'manual', g.name);
   };
 
   const words = useScanWords(answer);
@@ -457,6 +478,16 @@ export function SupplierClaimScanner({
             void start();
           }}
         />
+        <ActionButton
+          tone="neutral"
+          icon={Search}
+          label="Find by name"
+          data-supplier-scan-find=""
+          onClick={() => {
+            setAnswer(null);
+            setFindOpen(true);
+          }}
+        />
         {place === 'reads' ? (
           nfc.listening ? (
             <ActionButton tone="neutral" icon={Nfc} label="Stop tags" onClick={nfc.stop} />
@@ -487,6 +518,16 @@ export function SupplierClaimScanner({
           </Explain>
         </div>
       )}
+
+      {/* 🔎 FIND BY NAME — the house sheet over the page; a pick claims through `send`, exactly as a scan. */}
+      <FindByName
+        open={findOpen}
+        onClose={() => setFindOpen(false)}
+        eventId={eventId}
+        coverageId={service.coverageId}
+        service={service.label}
+        onPick={pickFound}
+      />
 
       {/* 📷 THE CAMERA, FULL SCREEN — over the page until Done or Back. */}
       {camOpen ? (

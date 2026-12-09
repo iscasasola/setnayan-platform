@@ -4,12 +4,14 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { papersProgress } from '@/lib/locks';
 import { blankOffer, offerStatus, type OfferWho } from '@/lib/offers';
-import { phTodayIso } from '@/lib/vendor-day-picker';
+import { collapseToPickerDays, phTodayIso } from '@/lib/vendor-day-picker';
+import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 import { countCompleteRequiredSlots, fetchLatestApplication, REQUIRED_DOC_SLOT_KEYS, type DocUploadMap } from '@/lib/vendor-verification';
-import { ShopMakers, type OfferTileFacts } from './shop-makers';
+import { ShopMakers, type BookedDay, type OfferTileFacts } from './shop-makers';
 import { shopFormsBody } from './shop-forms-body';
 import { shopTemplatesBody } from './shop-templates-body';
 import { readShopScannerLines } from '@/lib/supplier-scan.server';
+import { WIDGETS_OPEN_OVER_SHOP, needsBookedDays } from '@/lib/supplier-store';
 
 /**
  * 🧩 THE MAKERS, OVER SHOP (five tabs, 1 Dec 2026). The Templates row left the Shop face, but `?maker=offers`,
@@ -20,8 +22,12 @@ import { readShopScannerLines } from '@/lib/supplier-scan.server';
  * the Scanner's lines, one per service (`ServiceScannerPick`), READ HERE on the server (`readShopScannerLines`; a
  * refused read is null and the panel says "Couldn't load"). Before this the only mount passed `scanners={null}`, so
  * no shop could switch its scanner on.
+ * 📅 The widgets that run on booked events (`per_event`, `client_page`: Song Desk, Run of show, Production sheet, Seat
+ * plan…) open here too (9 Dec 2026): their panel lists the shop's booked days still ahead, READ HERE with the same read
+ * and the same one-row-per-day rule as On the day (`fetchVendorRoomEventsDetailed` → `collapseToPickerDays`). A read
+ * that did not reach the end with nothing in it is null — the panel says "Couldn't load", never "no events".
  */
-export const SHOP_MAKER_KEYS = ['forms', 'offers', 'templates', 'scanner'] as const;
+export const SHOP_MAKER_KEYS = ['forms', 'offers', 'templates', ...WIDGETS_OPEN_OVER_SHOP] as const;
 
 export function shopMakerAsked(sp: Record<string, string | string[] | undefined>): boolean {
   return typeof sp.maker === 'string' && (SHOP_MAKER_KEYS as readonly string[]).includes(sp.maker);
@@ -61,8 +67,24 @@ export async function ShopMakerOver({ sp }: { sp: Record<string, string | string
     return 'unread' as const;
   });
 
+  // 📅 The booked days still ahead — read only when a widget that runs on them is the one asked for.
+  const bookedRead: Promise<BookedDay[] | null> = needsBookedDays(typeof sp.maker === 'string' ? sp.maker : null)
+    ? (async () => {
+        try {
+          const { events, complete } = await fetchVendorRoomEventsDetailed(supabase, vendorId);
+          if (!complete && events.length === 0) return null;
+          return collapseToPickerDays(events, phTodayIso())
+            .filter((b) => b.when !== 'past')
+            .map((b) => ({ eventId: b.eventId, eventName: b.eventName, bookedDate: b.bookedDate }));
+        } catch (err) {
+          logQueryError('VendorShopMakerOver.bookedDays', err, { vendorId });
+          return null;
+        }
+      })()
+    : Promise.resolve(null);
+
   // ─── THE ONE WAIT ────────────────────────────────────────────────────────
-  const [own, app, scanners] = await Promise.all([ownRead, appRead, scannersRead]);
+  const [own, app, scanners, booked] = await Promise.all([ownRead, appRead, scannersRead, bookedRead]);
 
   const offers: OfferTileFacts | null =
     own === null
@@ -84,7 +106,7 @@ export async function ShopMakerOver({ sp }: { sp: Record<string, string | string
           ),
         };
 
-  return <ShopMakers overOnly scanners={scanners} formsBody={shopFormsBody(sp)} templatesBody={shopTemplatesBody(sp)} offers={offers} />;
+  return <ShopMakers overOnly scanners={scanners} booked={booked} formsBody={shopFormsBody(sp)} templatesBody={shopTemplatesBody(sp)} offers={offers} />;
 }
 
 type OwnRow = {

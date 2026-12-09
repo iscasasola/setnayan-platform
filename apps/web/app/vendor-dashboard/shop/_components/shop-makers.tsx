@@ -10,7 +10,7 @@ import { formatCount } from '@/lib/format-number';
 import type { ScannerLine } from '@/lib/supplier-scan';
 import { onTheDayHref, specializedToolsFor, type SpecializedTool, type SpecializedToolKey } from '@/lib/specialized-tools';
 import { toolIcon } from './specialized-tool-icon';
-import { isBuiltInWidget, isPaidStoreTool } from '@/lib/supplier-store';
+import { isBuiltInWidget, isPaidStoreTool, opensOverShop } from '@/lib/supplier-store';
 import { ArrangeEdit } from '@/app/vendor-dashboard/shop/store/_components/store-client';
 import { BodyPanel } from '../../_components/body-panel';
 import { ServiceScannerPick } from './service-scanner-pick';
@@ -163,9 +163,10 @@ export function ShopMakers({
   const addedTool = /^tool:(.+)$/.exec(params.get('added') ?? '')?.[1] ?? null;
   const askedTool = params.get('tool');
   // 🧰 Which tool's panel is open — none until a row is tapped, or the address's own tool (the Store's Open).
-  // 🎟 `?maker=scanner` (Toolkit › Scanner › Open, B4 9 Dec 2026): over Shop, the Scanner's lines open on arrival.
+  // 🎟 `?maker=<widget>` (Toolkit › <widget> › Open, 9 Dec 2026): over Shop, that widget's own panel opens on arrival
+  // (`WIDGETS_OPEN_OVER_SHOP`: the Scanner, the Cake and Attire Makers, and every widget that runs on booked events).
   const [tool, setTool] = useState<SpecializedToolKey | null>(() =>
-    inUrl === 'scanner' ? 'scanner' : askedTool && myTools.some((m) => m.key === askedTool) ? (askedTool as SpecializedToolKey) : null,
+    opensOverShop(inUrl) ? inUrl : askedTool && myTools.some((m) => m.key === askedTool) ? (askedTool as SpecializedToolKey) : null,
   );
 
   // Only the Forms Maker writes the address — its body is the server's (`?maker=forms`), so a reload lands on it too. The
@@ -392,8 +393,8 @@ export function ShopMakers({
           }
           onClose={() => {
             setTool(null);
-            // Over Shop, closing clears `?maker=scanner` too, so a reload stays on Shop.
-            if (inUrl === 'scanner') go(null);
+            // Over Shop, closing clears `?maker=<widget>` too, so a reload stays on Shop.
+            if (opensOverShop(inUrl)) go(null);
           }}
           data={`tool-${picked.key}`}
         >

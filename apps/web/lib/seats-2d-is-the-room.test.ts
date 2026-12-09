@@ -42,7 +42,7 @@ test('1 · a picked table: no dock, no sheet — one slim bar of Style ▾ · Tu
   for (const k of ["key: 'name'", "key: 'swap'", "key: 'link'", "key: 'unlink'", "key: 'delete'"]) assert.ok(bar.includes(k), `⋯ lacks ${k}`);
   /* 2026-11-16: with nothing picked the people still to seat (the tray) take the same place. */
   /* 2026-11-20: the Add box and the empty floor's first step take that place too (`overThumb`). */
-  assert.match(ED, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? partBar \?\? startCard \?\? seatTray\);/, 'the bar does not ride in the thumb row');
+  assert.match(ED, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? \(partBarBeside \? null : partBar\) \?\? startCard \?\? seatTray\);/, 'the bar does not ride in the thumb row');
   assert.match(ED, /\{overThumb\}/, 'the bar does not ride in the thumb row');
 });
 

@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { routes } from '@/lib/routes';
-import { storeToolOf, widgetOwnHref, widgetPlaces } from '@/lib/supplier-store';
+import { WIDGETS_OPEN_OVER_SHOP, storeToolOf, widgetOwnHref, widgetPlaces } from '@/lib/supplier-store';
 import { scannerLinesOf } from '@/lib/supplier-scan';
 import { OLD_SHOP_ANCHORS, oldShopDoor } from './_components/shop-sections';
 
@@ -45,17 +45,19 @@ test('both Scanner doors land on ?maker=scanner — never the #tools anchor that
 });
 
 test('Shop mounts the maker for ?maker=scanner and reads the real lines on the server — never null by hand', () => {
-  assert.match(over, /SHOP_MAKER_KEYS = \[[^\]]*'scanner'[^\]]*\] as const/, '?maker=scanner opens nothing over Shop');
+  // 9 Dec 2026: the keys spread `WIDGETS_OPEN_OVER_SHOP` (every widget whose panel opens over Shop, `each-widget-opens-its-own-maker`).
+  assert.match(over, /SHOP_MAKER_KEYS = \[[^\]]*\.\.\.WIDGETS_OPEN_OVER_SHOP\] as const/, '?maker=scanner opens nothing over Shop');
+  assert.ok((WIDGETS_OPEN_OVER_SHOP as readonly string[]).includes('scanner'));
   assert.match(page, /shopMakerAsked\(sp\) \? \(\s*<Suspense fallback=\{null\}>\s*<ShopMakerOver sp=\{sp\} \/>/);
   assert.match(over, /sp\.maker === 'scanner' \? readShopScannerLines\(supabase, vendorId\)/, 'the Scanner lines are not read');
-  assert.match(over, /const \[own, app, scanners\] = await Promise\.all\(\[ownRead, appRead, scannersRead\]\)/, 'one wait for every read');
+  assert.match(over, /const \[own, app, scanners, booked\] = await Promise\.all\(\[ownRead, appRead, scannersRead, bookedRead\]\)/, 'one wait for every read');
   assert.match(over, /<ShopMakers overOnly scanners=\{scanners\}/, 'the lines never reach the panel');
   assert.doesNotMatch(over, /scanners=\{null\}/, 'the Scanner is handed null again: no shop can turn it on');
 });
 
 test('the panel opens on arrival with one ServiceScannerPick per service; closing clears the address', () => {
-  assert.match(makers, /inUrl === 'scanner' \? 'scanner'/, '?maker=scanner does not open the Scanner panel');
-  assert.match(makers, /if \(inUrl === 'scanner'\) go\(null\)/, 'closing leaves ?maker=scanner in the address');
+  assert.match(makers, /opensOverShop\(inUrl\) \? inUrl :/, '?maker=scanner does not open the Scanner panel');
+  assert.match(makers, /if \(opensOverShop\(inUrl\)\) go\(null\)/, 'closing leaves ?maker=scanner in the address');
   const body = makers.slice(makers.indexOf('function ToolBody('));
   assert.match(body, /tool\.door\.kind === 'scanner'/);
   assert.match(body, /scanners === null \?[\s\S]*Couldn&rsquo;t load your scanners/, 'a refused read must say so');

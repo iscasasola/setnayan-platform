@@ -24,6 +24,7 @@ import {
   doorsClash,
   floorPieceOf,
   floorPieceTurns,
+  freeTunnelMaxLengthM,
   halfM,
   moveDivider,
   moveDoorAlong,
@@ -251,15 +252,16 @@ export function VenuePartsDock({
   if (sel.kind === 'tunnel') {
     const t = parts.tunnels.find((x) => x.id === sel.id);
     if (!t) return null;
-    const door = parts.doors.find((x) => x.id === t.doorId);
+    const door = t.doorId === null ? undefined : parts.doors.find((x) => x.id === t.doorId);
     const put = (next: typeof t) => {
-      const why = tunnelSizeProblem(rooms, parts.doors.find((x) => x.id === next.doorId), next);
+      const why = tunnelSizeProblem(rooms, next.doorId === null ? undefined : parts.doors.find((x) => x.id === next.doorId), next);
       if (why) return onRefuse(why);
       onChange({ ...parts, tunnels: parts.tunnels.map((x) => (x.id === t.id ? next : x)) });
     };
     const free = parts.doors.filter((x) => x.kind === 'main' && (x.id === t.doorId || !parts.tunnels.some((o) => o.doorId === x.id)));
     const shared = door ? doorIsShared(rooms, door) : false;
-    const max = door ? tunnelMaxLengthM(rooms, door, t) : 0;
+    // 🚇 A free tunnel (dragged off every door, owner 8 Dec 2026) may run to the nearer wall of its room, both ways.
+    const max = door ? tunnelMaxLengthM(rooms, door, t) : t.doorId === null ? freeTunnelMaxLengthM(rooms, t) : 0;
     return (
       <>
         {counter({
@@ -284,7 +286,8 @@ export function VenuePartsDock({
         })}
         <PickMenu
           label="Leads to"
-          value={t.doorId}
+          value={t.doorId ?? ''}
+          buttonText={t.doorId === null ? 'Leads to: no door · stands free' : undefined}
           options={free.map((x) => ({
             key: x.id,
             label: `Leads to: ${x.room === 'hall' ? 'Hall' : secondName} ${wallWord(x.wall).toLowerCase()} wall, ${fmtM((x.at / 100) * wallLengthM(rooms, x))} m`,
@@ -292,7 +295,8 @@ export function VenuePartsDock({
           onPick={(k) => {
             const nd = parts.doors.find((x) => x.id === k);
             if (!nd) return;
-            put({ ...t, doorId: k, lengthM: Math.max(TUNNEL_M.minLength, Math.min(t.lengthM, tunnelMaxLengthM(rooms, nd, t))) });
+            // Picked onto a door, a free tunnel joins it as tunnels stand (its own side): it is free no more.
+            put({ id: t.id, doorId: k, side: t.side, widthM: t.widthM, lengthM: Math.max(TUNNEL_M.minLength, Math.min(t.lengthM, tunnelMaxLengthM(rooms, nd, t))) });
           }}
           dataAttr="venue-tunnel-door"
           compact={!big}

@@ -21,7 +21,7 @@ import {
   type DayRequestRow,
   type DayRequestStatus,
 } from '@/lib/day-requests';
-import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction, eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
 
 /** The eleven canonical moments — a set's anchor must be one of them. */
@@ -102,6 +102,10 @@ async function requireSongDeskAct(eventId: string): Promise<SongDeskGate> {
     bookings.map((b) => b.eventId),
   );
   if (!access.ok) return { ok: false, error: access.error };
+  // The booking fee unlocks the event (owner, 2026-09-20): booked and holding `song_desk` is not enough while the
+  // shop's fee for THIS event is unsettled. A refused or missing fee read returns null (fail open).
+  const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
 
   return { ok: true, supabase, profile, eventTiles: access.eventTiles };
 }
@@ -761,6 +765,9 @@ export async function createVendorEventSet(
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
 
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
+
   const { data: existing } = await supabase
     .from('vendor_event_sets')
     .select('position')
@@ -802,6 +809,9 @@ export async function updateVendorEventSet(
     moveSong?: { setSongId: string; dir: 'up' | 'down' };
   },
 ): Promise<SetActionResult> {
+  // One gate for every set edit, the song edits (`editSetSongs`) included.
+  const feeBlocked = await callerEventFeeBlocksAction(await createClient(), eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
   if (patch.removeSong !== undefined || patch.moveSong !== undefined) {
     return editSetSongs(eventId, setId, patch.removeSong, patch.moveSong);
   }
@@ -834,6 +844,8 @@ export async function deleteVendorEventSet(
   setId: string,
 ): Promise<SetActionResult> {
   const supabase = await createClient();
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase
     .from('vendor_event_sets')
     .delete()
@@ -869,6 +881,9 @@ export async function addSongToVendorEventSet(
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
+
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
 
   const { data: owned } = await supabase
     .from('vendor_songs')

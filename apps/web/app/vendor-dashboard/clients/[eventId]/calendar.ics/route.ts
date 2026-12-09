@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { blockRelevance } from '@/lib/vendor-timeline';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { icsDocument } from '@/lib/ics-text';
@@ -50,6 +51,15 @@ export async function GET(req: Request, { params }: Params) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new NextResponse('Unauthorized', { status: 401 });
+  // The booking fee unlocks the event (owner, 2026-09-20). Hiding the link is not a gate: the timeline is an operating
+  // detail, so a booked shop with its fee unsettled gets the fee's words, never the file.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) {
+    return new NextResponse(feeBlocked, {
+      status: 403,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
 
   const { data, error } = await supabase
     .from('event_schedule_blocks')

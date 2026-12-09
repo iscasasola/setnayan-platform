@@ -13,6 +13,7 @@ import { vendorPortfolioAlbumScope } from '@/lib/cleanup-delete-scope';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { classifyImageBytes, decideNsfw } from '@/lib/nsfw-screen';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { fetchVendorPapicPortfolioCredits } from '@/lib/vendor-papic-grants';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
@@ -110,6 +111,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'no_vendor' }, { status: 403 });
   }
   const vendorProfileId = profile.vendor_profile_id;
+  // The booking fee unlocks the event (owner, 2026-09-20 · item 5: the portfolio for that event). Booked is not
+  // enough: both steps (sign and import) refuse while this shop's fee for the event is unsettled.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return NextResponse.json({ error: 'fee_due', message: feeBlocked }, { status: 403 });
 
   // 3b. 🎬 A VIDEO (owner 2026-11-13: the Ultra album holds photos AND videos). Too large for this request, so it goes
   // in two steps, both through THIS route — the album's own lane:

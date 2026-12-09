@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { parseClientRef } from '@/lib/r2-client-ref';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { sendChatMessageCore } from '@/lib/chat-send';
 import { formatCount } from '@/lib/format-number';
 import { createHash } from 'node:crypto';
@@ -138,6 +139,20 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { status: 'error', message: 'Only a shop files for an event.' };
   const shop = profile.vendor_profile_id;
+  // The booking fee unlocks the event (owner, 2026-09-20 · items 5 + 6: the portfolio and the story). What ADDS this
+  // shop's work to the event — filing, mapping, a chat file, a tag, the wrap-up, sharing the album ON — waits for the
+  // fee. Taking something back (remove · untag · sharing OFF) and the `known` lookup never do.
+  const addsToTheEvent =
+    op === 'file' ||
+    op === 'map' ||
+    op === 'filechat' ||
+    op === 'tag' ||
+    op === 'wrapup' ||
+    (op === 'albumshare' && String(fd.get('shared') ?? '') === 'on');
+  if (addsToTheEvent) {
+    const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+    if (feeBlocked) return { status: 'error', message: feeBlocked };
+  }
 
   if (op === 'known') {
     const sha = String(fd.get('sha256') ?? '');

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import * as Sentry from '@sentry/nextjs';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveOwnBookingId } from './actions';
 import { labelKey, toTemplate } from '@/lib/emcee-lines';
@@ -110,6 +111,9 @@ export async function saveBlockScript(
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return err('No supplier profile found for this account.');
+  // The booking fee unlocks the event (owner, 2026-09-20): the Script tab is gated, and so is its save.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return err(feeBlocked);
 
   /*
     🔴 THIS GATE WAS DEAD, AND SO WAS EVERY SAVE BEHIND IT.

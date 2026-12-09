@@ -31,7 +31,7 @@ import {
 } from '@/lib/papic-cameras';
 import { papicManualUploadsClosed } from '@/lib/papic-uploads-open';
 import { combinePointsGates } from '@/lib/papic-event-pool';
-import { countdownUploadsOpen } from '@/lib/countdown-video-upload.server';
+import { countdownPricedUploadAllowed } from '@/lib/countdown-video-upload.server';
 import {
   PAPIC_POOL_NOT_BINDING,
   exhaustionDetail,
@@ -496,12 +496,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
               { status: 400 },
             );
           }
-          const open = await countdownUploadsOpen(seat.event_id as string);
+          // Open AND room left at the countdown price (≤ COUNTDOWN_PHOTOS_ASKED per event, counted from what was charged).
+          const open = await countdownPricedUploadAllowed(seat.event_id as string);
           if (open !== 'open') {
             return NextResponse.json(
               open === 'unread'
                 ? { error: 'We couldn’t check your countdown video just now. Nothing was used. Try again.', code: 'countdown_unread' }
-                : { error: 'The countdown video isn’t open for this event right now.', code: 'countdown_closed' },
+                : open === 'full'
+                  ? { error: 'Your countdown already has all its photos at the countdown price. Nothing was used.', code: 'countdown_full' }
+                  : { error: 'The countdown video isn’t open for this event right now.', code: 'countdown_closed' },
               { status: open === 'unread' ? 503 : 403 },
             );
           }

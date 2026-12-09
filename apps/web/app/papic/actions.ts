@@ -36,9 +36,11 @@ import {
   papicCameraOrderPaid,
   papicCaptureCost,
   papicCountdownPrice,
+  isPapicCountdownKey,
   papicSeatCaptureSource,
 } from '@/lib/papic-cameras';
 import { papicManualUploadsClosed } from '@/lib/papic-uploads-open';
+import { countdownPricedUploadAllowed } from '@/lib/countdown-video-upload.server';
 import { readEventPoolStatus } from '@/lib/papic-event-pool';
 import { captchaOptions, captchaTokenFromForm, isCaptchaRefusal } from '@/lib/turnstile';
 import { venueDoorThrottleEnabled } from '@/lib/venue-door-flag';
@@ -570,6 +572,15 @@ export async function recordSeatCapture(
         papicSeatCaptureSource(typeof seat.seat_index === 'number' ? seat.seat_index : null, addedByHand === true),
       );
       meterCost = papicCountdownPrice(meterCost, kind === 'clip' ? 'clip' : 'photo', addedByHand === true, cleanKey);
+      // 💰 The countdown price is asked of the server AGAIN here, where it is spent (controller review of #8846): the
+      // window still open and room left (≤ COUNTDOWN_PHOTOS_ASKED per event). A URL granted earlier cannot be spent at
+      // 1 credit once the room is gone. Fails closed — nothing is recorded or charged on a refusal or a failed read.
+      if (addedByHand === true && kind !== 'clip' && isPapicCountdownKey(cleanKey)) {
+        const room = await countdownPricedUploadAllowed(seat.event_id as string);
+        if (room !== 'open') {
+          return { ok: false, error: room === 'unread' ? 'countdown_unread' : room === 'full' ? 'countdown_full' : 'countdown_closed' };
+        }
+      }
     }
   }
 

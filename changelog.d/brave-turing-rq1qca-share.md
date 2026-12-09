@@ -19,4 +19,9 @@ The owner approved the Event Ultra countdown video on 7 Dec 2026 (planning sessi
   - `lib/countdown-video-file.test.ts`: the key door, the delete day, the reminder day, the lights-and-sounds match. Sabotaged red twice and restored.
   - The cron-free job lists (admin, home, registry) and the pinned-delete scope tests are extended.
 
+- **Review fixes (controller review, 9 Dec 2026):**
+  - The sweep lists R2 and judges each event's whole `countdown-video/` folder: a deleted event's files, a closed event's files, and strays (never finalized, a failed replace, over a day old) all go. It reads only the events that hold files.
+  - The 1-credit countdown price is checked on the server at the presign AND at the record step: the window must be open and the event under 60 countdown-priced photos. A failed read refuses.
+  - Upload, finalize, replace, send and download are the couple's (or an admin's), the same line as the table's RLS. Coordinators and delegates are refused with a plain sentence.
+  - An event that no longer has a set day closes the file: the supplier door refuses and the sweep deletes it.
 SPEC IMPACT: new product rule set by the owner 7 Dec 2026 (Event Ultra countdown video). PR 1 carries the drafted DECISION_LOG row. This PR adds no rule beyond it, only the builder's calls listed in its STATUS comment (250 MB cap, reminder from the day before, supplier team roles owner/admin).

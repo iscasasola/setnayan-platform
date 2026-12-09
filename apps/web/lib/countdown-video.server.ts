@@ -36,7 +36,7 @@ import { planPricesFrom } from '@/lib/event-plans';
 import { countdownGround, isCountdownShape, namesAtZero, type CountdownShape } from '@/lib/countdown-video';
 import { countdownVideoWindow, type CountdownWindow } from '@/lib/countdown-video-window';
 import { type CountdownFile, type CountdownSupplier } from '@/lib/countdown-video-file';
-import { PAGE_TTL_SECONDS, readCountdownSuppliers, signCountdownVideo } from '@/lib/countdown-video-file.server';
+import { PAGE_TTL_SECONDS, readCountdownSuppliers, signCountdownVideo, viewerCoupleOrAdmin } from '@/lib/countdown-video-file.server';
 import {
   cleanCountdownPhotos,
   prefillCountdownPhotos,
@@ -210,10 +210,13 @@ export const readCountdownVideoPage = cache(async (eventId: string): Promise<Cou
         : { kind: 'none' };
   const sentTo = row ? strs(row.sent_to) : [];
   const heldKey = file.kind === 'held' ? (row?.video_r2_key as string) : null;
+  // 🔒 The file's own Download link is signed only for the couple (or an admin) — the same line every file door holds.
   const [photoUrls, suppliers, downloadUrl] = await Promise.all([
     signAll(setup.photos.map((p) => p.ref)),
     readCountdownSuppliers(supabase, eventId, sentTo),
-    heldKey ? signCountdownVideo(eventId, heldKey, PAGE_TTL_SECONDS) : Promise.resolve(null),
+    heldKey
+      ? viewerCoupleOrAdmin(eventId).then((who) => (who ? signCountdownVideo(eventId, heldKey, PAGE_TTL_SECONDS) : null))
+      : Promise.resolve(null),
   ]);
   if (file.kind === 'held') file.downloadUrl = downloadUrl;
 

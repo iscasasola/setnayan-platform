@@ -542,6 +542,8 @@ export function readable(code: string | undefined | null): string {
       return 'The countdown video isn’t open for this event right now. Nothing was used.';
     case 'countdown_unread':
       return 'We couldn’t check your countdown video just now. Nothing was used. Try again.';
+    case 'countdown_full':
+      return 'Your countdown already has all its photos at the countdown price. Nothing was used.';
     case 'countdown_photos_only':
       return 'Only photos can go in the countdown video.';
     case 'unauthenticated':

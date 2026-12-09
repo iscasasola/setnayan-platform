@@ -79,8 +79,10 @@ export function countdownVideoWindow(input: {
 
 /**
  * Is the finished file past its keep? True once the event's last day has ended in Manila — the line the deletion
- * sweep and every download door share, so a link can never outlive the file it points at. A date that is not a day
- * (unsettled, cleared) does NOT expire a file: nothing is deleted on a guess.
+ * sweep and every download door share, so a link can never outlive the file it points at. ALSO true when the date is
+ * no longer a set day (a month or a year only, or cleared): there is no day to keep it until, so it is CLOSED — the
+ * supplier door refuses and the sweep deletes it (controller review of #8846, 9 Dec 2026; was "kept", which kept a
+ * file and an open supplier link forever). The couple sets a day again and makes it again.
  */
 export function countdownVideoFileExpired(input: {
   eventDate: string | null | undefined;
@@ -88,5 +90,6 @@ export function countdownVideoFileExpired(input: {
   precision: string | null | undefined;
   today: string;
 }): boolean {
-  return countdownVideoWindow(input).state === 'ended';
+  const state = countdownVideoWindow(input).state;
+  return state === 'ended' || state === 'no-date';
 }

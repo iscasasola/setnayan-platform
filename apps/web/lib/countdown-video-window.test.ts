@@ -65,7 +65,7 @@ test('2 · only a real day counts — a month or a year is "no date"', () => {
   assert.equal(countdownVideoWindow({ eventDate: null, precision: 'day', today: '2027-05-20' }).state, 'no-date');
 });
 
-test('3 · the file is kept until the LAST day ends, and never expired on a guess', () => {
+test('3 · the file is kept until the LAST day ends; a date that is no longer a set day closes it', () => {
   assert.equal(countdownVideoLastDay('2027-06-20', '2027-06-21'), '2027-06-21');
   assert.equal(countdownVideoLastDay('2027-06-20', '2027-06-19'), '2027-06-20', 'an end before the start is not the last day');
   assert.equal(countdownVideoLastDay('2027-06-20', null), '2027-06-20');
@@ -73,7 +73,8 @@ test('3 · the file is kept until the LAST day ends, and never expired on a gues
     countdownVideoFileExpired({ eventDate: '2027-06-20', eventEndDate: '2027-06-21', precision, today });
   assert.equal(exp('2027-06-21'), false, 'a two-day event loses its file after day one');
   assert.equal(exp('2027-06-22'), true);
-  assert.equal(exp('2027-06-22', 'month'), false, 'a file is deleted on an unsettled date');
+  // Controller review of #8846 (9 Dec 2026): a date that is no longer a set day CLOSES the file — no day to keep it to.
+  assert.equal(exp('2027-06-01', 'month'), true, 'a month-only date keeps a file (and its supplier link) forever');
 });
 
 const P = (ref: string, takenAt: string | null = null): CountdownPhoto => ({ ref: media(ref), takenAt });

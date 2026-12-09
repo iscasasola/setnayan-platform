@@ -10,6 +10,8 @@ import { hostCameraSeat, readHostCamera } from '@/lib/papic-cameras';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveStillRef } from '@/lib/papic-display-ref';
 import { countdownRefAllowed } from '@/lib/countdown-video-photos';
+import { COUNTDOWN_PHOTOS_ASKED } from '@/lib/countdown-video';
+import { PAPIC_COUNTDOWN_FOLDER, isPapicCountdownKey } from '@/lib/papic-cameras-pure';
 import { COUNTDOWN_LIBRARY_CHECKED, type CountdownLibraryPhoto, type CountdownLibraryRead } from '@/lib/countdown-video-dupes';
 
 /**
@@ -49,6 +51,45 @@ export async function countdownUploadsOpen(eventId: string): Promise<'open' | 'c
   } catch {
     return 'unread';
   }
+}
+
+/**
+ * ⏳ HOW MANY MORE PHOTOS MAY STILL BE PRICED AT THE COUNTDOWN RATE (controller review of #8846, 9 Dec 2026). The 1-credit
+ * price buys photos FOR THE COUNTDOWN — at most `COUNTDOWN_PHOTOS_ASKED` per event, ever — not a whole library at a
+ * third of the ×3 upload price. Counted from what was already CHARGED at that rate: every recorded photo whose key sits in
+ * a seat's `countdown/` folder (`isPapicCountdownKey`), hidden or not. null = it could not be counted (callers refuse).
+ */
+export async function countdownPricedPhotosLeft(eventId: string): Promise<number | null> {
+  try {
+    const { data, error } = await createAdminClient()
+      .from('papic_photos')
+      .select('r2_object_key')
+      .eq('event_id', eventId)
+      .like('r2_object_key', `%/${PAPIC_COUNTDOWN_FOLDER}/%`)
+      .limit(COUNTDOWN_PHOTOS_ASKED * 4);
+    if (error) {
+      logQueryError('countdownPricedPhotosLeft', error, { event_id: eventId }, 'will_throw');
+      return null;
+    }
+    const charged = ((data ?? []) as { r2_object_key: string | null }[]).filter(
+      (r) => typeof r.r2_object_key === 'string' && isPapicCountdownKey(r.r2_object_key),
+    ).length;
+    return Math.max(0, COUNTDOWN_PHOTOS_ASKED - charged);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The whole server answer to "may this photo be priced at the countdown rate?" — asked by `/api/upload` before it
+ * grants the `countdown/` folder AND again by the record step before it applies the price (a URL handed out while
+ * there was room cannot be spent after the room is gone). Fails closed: a failed read is 'unread', never 'open'.
+ */
+export async function countdownPricedUploadAllowed(eventId: string): Promise<'open' | 'closed' | 'full' | 'unread'> {
+  const [open, left] = await Promise.all([countdownUploadsOpen(eventId), countdownPricedPhotosLeft(eventId)]);
+  if (open !== 'open') return open;
+  if (left === null) return 'unread';
+  return left > 0 ? 'open' : 'full';
 }
 
 /** The host's own camera for adding countdown photos, and what it can still spend. */

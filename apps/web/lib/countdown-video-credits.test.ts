@@ -97,7 +97,15 @@ test('3 · the record prices through the one countdown step; the presign checks 
   const branch = presign.slice(presign.indexOf("body.papicFor === 'countdown'"));
   assert.ok(presign.includes("body.papicFor === 'countdown'"), 'the presign no longer reads the countdown word');
   assert.match(branch, /captureSource !== 'upload' \|\| cameraKind !== 'photo'/, 'a camera shot or a clip can ask for the countdown price');
-  assert.match(branch, /await countdownUploadsOpen\(seat\.event_id as string\)/, 'the presign stopped checking the countdown is open');
+  // Controller review of #8846 (9 Dec 2026): open AND room left (≤ COUNTDOWN_PHOTOS_ASKED per event, counted from what was
+  // charged) — asked at the presign AND again where the price is spent, failing closed.
+  assert.match(branch, /await countdownPricedUploadAllowed\(seat\.event_id as string\)/, 'the presign stopped checking the countdown is open and has room');
+  assert.match(branch, /code: 'countdown_full'/, 'a full countdown is not refused at the presign');
+  assert.match(
+    record,
+    /meterCost = papicCountdownPrice\([^)]*\);[\s\S]{0,600}if \(addedByHand === true && kind !== 'clip' && isPapicCountdownKey\(cleanKey\)\) \{\s*const room = await countdownPricedUploadAllowed\(seat\.event_id as string\);\s*if \(room !== 'open'\)/,
+    'the record step spends the countdown price without asking again whether there is room',
+  );
   assert.match(branch, /open !== 'open'/);
   assert.match(branch, /countdownUpload = true;\s*cost = papicCaptureCost\(cameraKind, null, 'countdown'\);/, 'the presign gate stopped pricing a countdown photo by its own source');
   assert.match(presign, /seat-\$\{seat\.seat_id\}\$\{countdownUpload \? `\/\$\{PAPIC_COUNTDOWN_FOLDER\}` : ''\}/, 'the countdown file is not put in the folder the record prices by');

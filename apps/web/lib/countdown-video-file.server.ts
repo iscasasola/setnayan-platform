@@ -7,7 +7,7 @@
  *     the service role, and deletes the file it replaces through the pinned executor (`cleanupDelete`);
  *   · `sendCountdownVideo` — posts the guarded link into the couple's chat with their BOOKED lights-and-sounds supplier
  *     (the shipped couple→supplier message, `sendChatMessageCore`, which notifies the shop) and remembers who has it;
- *   · `countdownDownloadUrl` — the one door to the file: a host of the event, or a member of a shop the couple sent it to
+ *   · `countdownDownloadUrl` — the one door to the file: the couple (or an admin), or a member of a shop the couple sent it to
  *     that is still booked; never once the event day has ended. A short-lived signed GET, saved as a download.
  *
  * Every refusal is a sentence the person can act on — never a blank, never a silent success.
@@ -19,7 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { eventUltraActive } from '@/lib/event-ultra-gates';
 import { manilaTodayISO } from '@/lib/event-board';
 import { R2_BUCKETS, r2HeadOutcome } from '@/lib/r2';
@@ -63,15 +63,36 @@ function windowOf(ev: Record<string, unknown>): CountdownWindow {
   });
 }
 
-/** Host · Event Ultra · the countdown open today. The service client is handed back only once all three hold. */
+/**
+ * 🔒 WHO MAY TOUCH THE FILE — the couple of this event, or an admin: the SAME two facts the table's RLS asks
+ * (`current_couple_event_ids()`, `is_admin()`), so the page that saves the list and the doors that upload, replace, send
+ * and download it can never disagree (controller review of #8846, 9 Dec 2026: coordinators and delegates are hosts, but
+ * the save path was couple-only). Asked on the viewer's own session; a refused read is a "no".
+ */
+export async function viewerCoupleOrAdmin(eventId: string): Promise<'couple' | 'admin' | null> {
+  const supabase = await createClient();
+  const [couple, admin] = await Promise.all([supabase.rpc('current_couple_event_ids'), supabase.rpc('is_admin')]);
+  if (couple.error) logQueryError('CountdownVideo.couple', couple.error, { event_id: eventId }, 'graceful_degrade');
+  const ids = ((couple.data ?? []) as unknown[]).map((v) =>
+    typeof v === 'string' ? v : (v as { current_couple_event_ids?: string } | null)?.current_couple_event_ids,
+  );
+  if (!couple.error && ids.includes(eventId)) return 'couple';
+  if (admin.error) logQueryError('CountdownVideo.admin', admin.error, { event_id: eventId }, 'graceful_degrade');
+  return !admin.error && admin.data === true ? 'admin' : null;
+}
+
+/** Couple (or admin) · Event Ultra · the countdown open today. The service client is handed back only once all three hold. */
 async function openGate(eventId: string): Promise<
   | { ok: true; userId: string; service: Awaited<ReturnType<typeof eventEntitlementClient>> }
   | Refused
 > {
   const user = await getCurrentUser();
   if (!user) return { ok: false, reason: 'Sign in again, then try.' };
-  if (!(await viewerHostsThisEvent(eventId))) return { ok: false, reason: 'Only a host of this event can do this.' };
-  const service = await eventEntitlementClient(eventId);
+  const who = await viewerCoupleOrAdmin(eventId);
+  if (!who) return { ok: false, reason: 'Only the couple can do this.' };
+  // An admin who is not on the event has no host entitlement client (it refuses them) — the service role, as the
+  // download door below already reads with.
+  const service = who === 'couple' ? await eventEntitlementClient(eventId) : createAdminClient();
   const [ultra, ev] = await Promise.all([
     eventUltraActive(service, eventId),
     service.from('events').select(EVENT_DATE_COLUMNS).eq('event_id', eventId).maybeSingle(),
@@ -262,7 +283,7 @@ export async function signCountdownVideo(eventId: string, key: string, ttlSecond
 }
 
 /**
- * The one door to the file. A host of the event, or a member of a shop the couple sent it to that is still booked —
+ * The one door to the file. The couple of the event (or an admin), or a member of a shop the couple sent it to that is still booked —
  * and only until the event day ends. A short-lived signed GET that saves the file.
  */
 export async function countdownDownloadUrl(eventId: string): Promise<{ ok: true; url: string } | { ok: false; status: number; reason: string }> {
@@ -281,11 +302,16 @@ export async function countdownDownloadUrl(eventId: string): Promise<{ ok: true;
   const row = rowRes.data as { video_r2_key: string | null; video_shape: string | null; sent_to: string[] | null } | null;
   const ev = evRes.data as Record<string, unknown> | null;
   if (!ev) return { ok: false, status: 404, reason: 'This countdown video is not here.' };
-  if (windowOf(ev).state === 'ended' || !row?.video_r2_key) {
+  const state = windowOf(ev).state;
+  if (state === 'no-date') {
+    // No set day: the file is closed (`countdownVideoFileExpired`) — and the sweep deletes it.
+    return { ok: false, status: 410, reason: 'This countdown video is closed: the event no longer has a set day.' };
+  }
+  if (state === 'ended' || !row?.video_r2_key) {
     return { ok: false, status: 410, reason: 'This countdown video was deleted after the event day, as planned.' };
   }
 
-  let allowed = await viewerHostsThisEvent(eventId);
+  let allowed = (await viewerCoupleOrAdmin(eventId)) !== null;
   if (!allowed) {
     const sentTo = row.sent_to ?? [];
     const supabase = await createClient();

@@ -92,6 +92,55 @@ export function countdownSendMessage(link: string): string {
   return `Our countdown video for the venue screen, to play before our entrance: ${link}\nThe link works until our event day ends.`;
 }
 
+/** Which event a stored countdown file belongs to — only a key that event's door could have minted; else null. */
+export function countdownKeyEventId(key: string): string | null {
+  const hit = /^events\/([^/]+)\/countdown-video\//.exec(key);
+  const eventId = hit?.[1] ?? null;
+  return eventId && isCountdownVideoKey(key, eventId) ? eventId : null;
+}
+
+/**
+ * How old a file that is not the event's recorded one must be before the sweep treats it as a stray: an upload that
+ * was presigned but never finalized, or the file a replace failed to delete. A day — far past any upload in flight.
+ */
+export const COUNTDOWN_STRAY_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** What the sweep knows about one event whose countdown folder holds files. */
+export type CountdownFolderFacts =
+  /** The event row is gone (deleted; the countdown row cascaded with it): nothing may keep its files. */
+  | { kind: 'gone' }
+  /** The event is here. `closed` = its last day has ended or it has no set day (`countdownVideoFileExpired`). */
+  | { kind: 'here'; closed: boolean; currentKey: string | null };
+
+/**
+ * ⏳ THE WHOLE FOLDER, NOT ONLY THE KEY ON THE ROW (controller review of #8846, 9 Dec 2026). Every object R2 holds
+ * under an event's `countdown-video/` folder is judged — pure, so the test runs the decision itself:
+ *   · the event is gone, or its file is closed → every object in the folder goes;
+ *   · otherwise → only a stray goes: not the recorded file, and older than `COUNTDOWN_STRAY_AFTER_MS`.
+ * An event the sweep could not read (absent from `facts`) is left alone this pass, never guessed. A key no event's door
+ * could have minted is never handed to the delete.
+ */
+export function planCountdownFolderSweep(
+  objects: readonly { key: string; lastModified: Date | null }[],
+  facts: ReadonlyMap<string, CountdownFolderFacts>,
+  nowMs: number,
+): { eventId: string; key: string }[] {
+  const out: { eventId: string; key: string }[] = [];
+  for (const o of objects) {
+    const eventId = countdownKeyEventId(o.key);
+    if (!eventId) continue;
+    const f = facts.get(eventId);
+    if (!f) continue;
+    if (f.kind === 'gone' || f.closed) {
+      out.push({ eventId, key: o.key });
+      continue;
+    }
+    const age = o.lastModified ? nowMs - o.lastModified.getTime() : null;
+    if (o.key !== f.currentKey && age !== null && age > COUNTDOWN_STRAY_AFTER_MS) out.push({ eventId, key: o.key });
+  }
+  return out;
+}
+
 /** One held file, as the sweep reads it (the row joined to its event's dates). */
 export type CountdownHeldFile = {
   event_id: string;
@@ -106,7 +155,8 @@ export type CountdownHeldFile = {
  * What the sweep does today, for each held file — pure, so the test runs the decision itself:
  *   · `delete` — the event's last day has ended (Manila): the file goes, and every link with it;
  *   · `remind` — from the day before the last day, once: "download your copy";
- *   · otherwise nothing. A date that is not a real day deletes nothing (never on a guess).
+ *   · otherwise nothing. A date that is no longer a set day (a month or year only, or cleared) CLOSES the file and it
+ *     is deleted too (`countdownVideoFileExpired`, controller review of #8846) — no day to keep it until.
  */
 export function planCountdownSweep(
   rows: readonly CountdownHeldFile[],
@@ -122,7 +172,7 @@ export function planCountdownSweep(
       precision: r.event_date_precision,
       today,
     });
-    if (w.state === 'ended') remove.push(r);
+    if (w.state === 'ended' || w.state === 'no-date') remove.push(r);
     else if (w.state === 'open' && countdownReminderDue({ lastDay: w.lastDay, today, alreadySent: r.reminder_sent_at !== null })) {
       remind.push(r);
     }

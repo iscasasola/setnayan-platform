@@ -6,7 +6,9 @@
  *   2 · the file is kept only until the event's last day ends (Manila) and follows the date: the sweep deletes the day
  *       after, never before, and never on a date that is not a real day;
  *   3 · the "download your copy" reminder goes once, from the day before the last day through that day;
- *   4 · only the lights-and-sounds booking is offered the send, by either spelling the data carries.
+ *   4 · only the lights-and-sounds booking is offered the send, by either spelling the data carries;
+ *   5 · the sweep judges the WHOLE folder: a deleted event's files, a closed event's files, and strays (never
+ *       finalized, or a failed replace) all go — the recorded file of an open event and an upload in flight stay.
  *
  * Each property was sabotaged once and seen red before this shipped.
  */
@@ -19,6 +21,10 @@ import {
   isCountdownVideoKey,
   isLightsAndSoundBooking,
   planCountdownSweep,
+  planCountdownFolderSweep,
+  countdownKeyEventId,
+  COUNTDOWN_STRAY_AFTER_MS,
+  type CountdownFolderFacts,
   type CountdownHeldFile,
 } from './countdown-video-file';
 
@@ -65,9 +71,9 @@ test('2 · the sweep deletes the day after the last day — never on it, never o
   // The date moved later: the file follows it.
   assert.equal(planCountdownSweep([held({ event_date: '2027-01-10' })], '2026-12-21').remove.length, 0);
 
-  // Not a real day (a month only): nothing is deleted on a guess.
-  assert.equal(planCountdownSweep([held({ event_date_precision: 'month' })], '2027-06-01').remove.length, 0);
-  assert.equal(planCountdownSweep([held({ event_date: null })], '2027-06-01').remove.length, 0);
+  // No longer a set day (a month only, or cleared): CLOSED — the file goes (controller review of #8846, 9 Dec 2026).
+  assert.equal(planCountdownSweep([held({ event_date_precision: 'month' })], '2027-06-01').remove.length, 1);
+  assert.equal(planCountdownSweep([held({ event_date: null })], '2027-06-01').remove.length, 1);
 
   // A key this event could not have minted is never handed to the delete.
   assert.equal(planCountdownSweep([held({ video_r2_key: `events/${OTHER}/countdown-video/${UPLOAD}.mp4` })], '2026-12-21').remove.length, 0);
@@ -93,4 +99,33 @@ test('4 · only the lights-and-sounds booking is offered the send, by either spe
   assert.equal(isLightsAndSoundBooking({ category_key: 'lights_sound' }), true);
   assert.equal(isLightsAndSoundBooking({ category: 'photographer', category_key: 'photo' }), false);
   assert.equal(isLightsAndSoundBooking({ category: null, category_key: null }), false);
+});
+
+test('5 · the sweep judges the whole folder — deleted events, closed files and strays go; the live file stays', () => {
+  const NOW = Date.parse('2026-12-10T00:00:00Z');
+  const OLD = new Date(NOW - COUNTDOWN_STRAY_AFTER_MS - 1);
+  const FRESH = new Date(NOW - 60_000);
+  const UP2 = 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  const live = countdownVideoKey(EVENT, UPLOAD);
+  const stray = countdownVideoKey(EVENT, UP2);
+  const gone = countdownVideoKey(OTHER, UPLOAD);
+  const keys = (facts: Map<string, CountdownFolderFacts>, objs: { key: string; lastModified: Date | null }[]) =>
+    planCountdownFolderSweep(objs, facts, NOW).map((d) => d.key).sort();
+
+  assert.equal(countdownKeyEventId(live), EVENT);
+  assert.equal(countdownKeyEventId(`events/${EVENT}/disputes/${UPLOAD}.mp4`), null, 'another folder under the event');
+  assert.equal(countdownKeyEventId(`events/${EVENT}/countdown-video/../x.mp4`), null);
+
+  const open = new Map<string, CountdownFolderFacts>([[EVENT, { kind: 'here', closed: false, currentKey: live }]]);
+  assert.deepEqual(keys(open, [{ key: live, lastModified: OLD }, { key: stray, lastModified: OLD }]), [stray], 'an old stray goes; the live file stays');
+  assert.deepEqual(keys(open, [{ key: stray, lastModified: FRESH }]), [], 'an upload in flight stays');
+  assert.deepEqual(keys(open, [{ key: stray, lastModified: null }]), [], 'an unknown age is never guessed old');
+
+  const closed = new Map<string, CountdownFolderFacts>([[EVENT, { kind: 'here', closed: true, currentKey: live }]]);
+  assert.deepEqual(keys(closed, [{ key: live, lastModified: FRESH }, { key: stray, lastModified: FRESH }]), [live, stray].sort(), 'closed: everything goes');
+
+  const deleted = new Map<string, CountdownFolderFacts>([[OTHER, { kind: 'gone' }]]);
+  assert.deepEqual(keys(deleted, [{ key: gone, lastModified: FRESH }]), [gone], "a deleted event's file goes");
+
+  assert.deepEqual(keys(new Map(), [{ key: live, lastModified: OLD }]), [], 'an event that could not be read is left alone');
 });

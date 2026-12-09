@@ -40,6 +40,7 @@ import { RowIcon, TodayRow, nextHref } from './supplier-today-first-screen';
 import { SupplierOpenRow } from './supplier-open-row';
 import { EventLinesBody, InquiryAnswers } from './event-lines';
 import type { EventLines } from '@/lib/supplier-event-lines';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /*
   🔘 THE ANSWERS WEAR THE BUTTON RULE (2026-10-12, owner "APPROVE ALL" look calls 1–3): every press here is an
@@ -976,13 +977,13 @@ export function LockBody({
         <dl className="mt-2 grid grid-cols-2 gap-x-4" data-lock-logged="">
           {card.amountPhp ? (
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/70">Amount</dt>
+              <dt className={SHEET_LABEL}>Amount</dt>
               <dd className="text-[15px] tabular-nums text-ink">{formatPhp(card.amountPhp)}</dd>
             </div>
           ) : null}
           {card.method ? (
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/70">How</dt>
+              <dt className={SHEET_LABEL}>How</dt>
               <dd className="text-[15px] text-ink">{card.method}</dd>
             </div>
           ) : null}

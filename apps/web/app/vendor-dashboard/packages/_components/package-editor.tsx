@@ -74,6 +74,7 @@ import { savePackage } from '../actions';
 import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /** One of the shop's service cards, as "Add a card" lists it — its price, discounts and inclusions are the card's own. */
 export type BundleCard = BundleCardFacts & { category: string };
@@ -860,7 +861,7 @@ export function PackageEditor({
         {/* ---- What the couple gets, as they will see it — beside the form from 701 ---- */}
         <aside className="hidden pt-4 tab:block" aria-label="As couples see it">
           <div className="sticky top-4 space-y-3 pr-4">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink/45">As couples see it · live</p>
+            <p className={SHEET_LABEL}>As couples see it · live</p>
             {preview}
           </div>
         </aside>
@@ -904,7 +905,7 @@ function OptionList({
 }) {
   return (
     <div className="rounded-lg border border-ink/10 bg-cream/50 p-3">
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink/45">They pick one — the standard one is in the price, the rest add to it</p>
+      <p className={`mb-2 ${SHEET_LABEL}`}>They pick one — the standard one is in the price, the rest add to it</p>
       <ul className="space-y-2">
         {item.options.map((o) => (
           <li key={o.ref} className="flex items-center gap-2">

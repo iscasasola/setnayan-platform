@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Award, Gift, ShoppingBag, Ticket } from 'lucide-react';
+import { Award, ShoppingBag, Ticket } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { Counter } from '@/app/_components/counter';
 import { Fold } from '@/app/_components/fold';
@@ -116,7 +116,6 @@ const IDLE: BuyVendorPapicPortfolioPackState = { status: 'idle' };
 const APPLE_GIFT_IDS = IAP_SUPPLIER_GIFT_PRODUCTS.map((p) => p.productId);
 const icFee = <Ticket aria-hidden className="h-[18px] w-[18px] flex-none text-ink/55" strokeWidth={1.75} />;
 const icReward = <Award aria-hidden className="h-[18px] w-[18px] flex-none text-ink/55" strokeWidth={1.75} />;
-const ic = <Gift aria-hidden className="h-[18px] w-[18px] flex-none text-ink/55" strokeWidth={1.75} />;
 
 /** A plan's name when its catalogue row could not be read — the catalogue's own titles. */
 const UNLOCK_FALLBACK_TITLE: Readonly<Record<(typeof SHOP_GIFT_UNLOCK_KINDS)[number], string>> = {
@@ -412,13 +411,12 @@ export function ShopGiftsSection({ data }: { data: ShopGiftsSectionData }) {
           </div>
         ) : null}
 
-        {/* 🎁 NEXT EVENT WITH US (prototype 6 Nov § 6, "one new row") — NOTHING CAN BE SET YET (coordinator, 6 Nov: show
-            the state honestly, invent no gift): there is no offer store and no claim on a later booking. */}
-        <div className="mt-3" data-shop-gifts-next-event="">
-          <DatesRow data="shop-gifts-next-event" lead={ic} title="Next event with us" line="Not set · can’t be set here yet" />
-        </div>
+        {/* 🎁 NEXT EVENT WITH US (prototype 6 Nov § 6, "one new row") is not drawn while nothing can be set (no offer
+            store, no claim on a later booking): a row that can't be used isn't shown until it can be (simpler pop-ups,
+            8 Dec 2026). */}
 
-        {rewards ? (
+        {/* No reward earned yet: the fold isn't drawn until there is one (simpler pop-ups, 8 Dec 2026). A failed read still says so. */}
+        {rewards && granted?.length !== 0 ? (
           <div className="mt-3 border-t border-ink/10" data-plan-fold="gifts-badge-rewards">
             <Fold
               title="Badge rewards"

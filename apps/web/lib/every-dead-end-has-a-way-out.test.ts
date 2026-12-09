@@ -31,6 +31,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { teamPicksForMessages, type TeamProfile } from './messages-team-picker';
+import { legacyRedirectTarget } from './legacy-redirects';
+import { MORE_SERVICES_PARAM, MORE_SERVICES_VALUE } from './studio-hub';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const code = (p: string) => stripComments(readFileSync(resolve(WEB, p), 'utf8'));
@@ -133,13 +135,16 @@ test('Paprint is retired to a redirect, never a 404; the placeholder shows no de
     !existsSync(resolve(WEB, `${EV}/studio/supplies-marketplace/page.tsx`)),
     'the Paprint cart over mock products is back',
   );
-  const addon = code(`${EV}/studio/[addon]/page.tsx`);
+  // The add-on forwards are rows of the one redirect list since consolidation Phase 3 (8 Dec 2026): no page, so no
+  // placeholder can draw developer notes on a couple's screen.
+  assert.ok(!existsSync(resolve(WEB, `${EV}/studio/[addon]/page.tsx`)), 'the add-on placeholder page is back');
   // 6 Dec 2026: straight to where `studio` lands (the More menu), one hop.
-  assert.match(addon, /'supplies-marketplace':\s*MORE_MENU_SUFFIX/, 'an old Paprint link would 404');
-  assert.match(addon, /orders:\s*'orders'/, '/studio/orders shows a placeholder instead of the orders');
-  for (const dev of [/Cloudflare/, /RTMP/, /\bSFU\b/, /FFmpeg/, /Iteration \d{4}/, /IterationPlaceholder/]) {
-    assert.ok(!dev.test(addon), `developer text is back on a couple's page: ${dev}`);
-  }
+  assert.equal(
+    legacyRedirectTarget('/dashboard/E1/studio/supplies-marketplace'),
+    `/dashboard/E1?${MORE_SERVICES_PARAM}=${MORE_SERVICES_VALUE}`,
+    'an old Paprint link would 404',
+  );
+  assert.equal(legacyRedirectTarget('/dashboard/E1/studio/orders'), '/dashboard/E1/orders', '/studio/orders shows a placeholder instead of the orders');
 });
 
 /* ══ 4 · PAPIC GUEST PAGES ══════════════════════════════════════════════ */

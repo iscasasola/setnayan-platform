@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { buildGrowthRecs } from '@/lib/vendor-growth-recs';
 import { PAYMENT_OPTIONS_HREF } from './_components/payout-method-nudge';
 import { SHOP_GEAR_SECTIONS } from './shop/_components/shop-gear-sections';
@@ -91,15 +92,16 @@ test('"Add recent photos" goes to the gallery, open', () => {
   landsOnAFold(rec.ctaHref);
 });
 
-/** A forwarding stub's target: `/vendor-dashboard/profile${query ? `?${query}` : ''}#<anchor>`. */
-const REDIRECT_INTO_DETAILS = /\/vendor-dashboard\/profile\$\{query \? `\?\$\{query\}` : ''\}#(\w+)/;
-
 test('every link the code writes into Your details lands on its fold', () => {
   landsOnAFold(PAYMENT_OPTIONS_HREF);
+  // The old supplier addresses that forward into Your details are rows of the one redirect list since consolidation
+  // Phase 3 (8 Dec 2026), not stub pages: ask the list where each lands.
+  for (const old of ['/vendor-dashboard/verify', '/vendor-dashboard/payment-options', '/vendor-dashboard/branches']) {
+    const to = legacyRedirectTarget(old);
+    assert.ok(to?.startsWith('/vendor-dashboard/profile#'), `${old} no longer forwards into Your details`);
+    landsOnAFold(to ?? '');
+  }
   for (const [file, re] of [
-    ['app/vendor-dashboard/verify/page.tsx', REDIRECT_INTO_DETAILS],
-    ['app/vendor-dashboard/payment-options/page.tsx', REDIRECT_INTO_DETAILS],
-    ['app/vendor-dashboard/branches/page.tsx', REDIRECT_INTO_DETAILS],
     ['lib/vendor-first-steps.ts', /'\/vendor-dashboard\/profile#(\w+)'/],
     ['lib/verified-badge-sweep.ts', /'\/vendor-dashboard\/profile#(\w+)'/],
   ] as const) {

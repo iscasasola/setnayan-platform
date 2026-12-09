@@ -512,12 +512,17 @@ test('5920bbf4 · Toolkit v19: one word for the act — Install · Buy ₱… ·
     assert.doesNotMatch(code, /label="Get(?: · Free)?"|<Pill>Get<\/Pill>|>Included</, `${f2} still says Get or Included`);
   }
   // Where it works: every widget has places, each with a real address, and "On its own" opens its tile on the Shop.
-  // 🎟 The Scanner's opens its lines over Shop (`?maker=scanner`, B4 9 Dec 2026) — the old `?tool=…#tools` looped back.
+  // 🎟 The Scanner, Cake Maker and Attire Maker open over Shop (`?maker=<key>`, 9 Dec 2026) and the Song bank on its own
+  // page — the old `?tool=…#tools` looped back to the Toolkit.
   for (const t of SPECIALIZED_TOOLS) {
     const places = widgetPlaces(t);
     assert.ok(places.length >= 2, t.key);
     for (const p of places) assert.match(p.href, /^\/vendor-dashboard\//, `${t.key} · ${p.place}`);
-    const own = t.key === 'scanner' ? '?maker=scanner' : `tool=${encodeURIComponent(t.key)}`;
+    const own = ['scanner', 'cake_tool', 'attire_tool'].includes(t.key)
+      ? `?maker=${t.key}`
+      : t.key === 'song_bank'
+        ? '/vendor-dashboard/repertoire'
+        : `tool=${encodeURIComponent(t.key)}`;
     assert.ok(places.some((p) => p.key === 'own' && p.href.includes(own)), t.key);
   }
   assert.deepEqual(widgetPlaces(storeToolOf('cake_tool')!).map((p) => p.place), ['Chat', 'On its own']);

@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
-import { FIND_MIN_CHARS, findRefusalWords, firstNameAndInitial, withPickedName } from '@/lib/supplier-scan';
+import { FIND_MIN_CHARS, SCAN_NAME_COLUMNS, findRefusalWords, firstNameAndInitial, withPickedName } from '@/lib/supplier-scan';
 
 const root = path.join(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
 const read = (p: string) => stripComments(readFileSync(path.join(root, p), 'utf8'));
@@ -46,7 +46,7 @@ test('2 · the action’s manual claim is the scan’s own path; the search is t
   const find = ACTION.slice(ACTION.indexOf('async function findGuests'), ACTION.indexOf('async function markReady'));
   assert.match(find, /rpc\('supplier_scan_find', \{ p_event_id: eventId, p_coverage_id: coverageId, p_query: q \}\)/);
   // The guest list is read ONLY for the rows the scoped search returned (the coordinator's full name), never to search.
-  assert.match(find, /\.from\('guests'\)[\s\S]{0,120}\.eq\('event_id', eventId\)[\s\S]{0,40}\.in\(\s*'guest_id',\s*rows\.map/);
+  assert.match(find, /\.from\('guests'\)\s*\.select\(SCAN_NAME_COLUMNS\)\s*\.eq\('event_id', eventId\)\s*\.in\(\s*'guest_id',\s*rows\.map/);
   assert.doesNotMatch(find, /ilike|\.like\(|textSearch|\.or\(/, 'the action searches the guest list itself');
   assert.doesNotMatch(find, /qr_token|email|phone|mobile/, 'a token or a contact detail rides the search');
 });
@@ -71,6 +71,7 @@ test('3 · a failed search is never "no guests" — the action fails closed, the
 
 test('4 · the name rule’s words, and the picked name on the answer line', () => {
   assert.equal(FIND_MIN_CHARS, 2);
+  assert.equal(SCAN_NAME_COLUMNS, 'guest_id, first_name, last_name', 'the scanner’s guest read widened past the name');
   assert.equal(firstNameAndInitial('Ana', 'R'), 'Ana R.');
   assert.equal(firstNameAndInitial(' Ana ', null), 'Ana');
   assert.match(findRefusalWords('short_query 22023'), /at least 2 letters/);

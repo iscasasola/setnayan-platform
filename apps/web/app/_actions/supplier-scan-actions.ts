@@ -50,6 +50,7 @@ import { realNameParts, withoutPlaceholderWord } from '@/lib/seat-placeholder-wo
 import { GUEST_REVIEW_LINE_MAX, GUEST_REVIEW_REFUSAL_LINE, parseShownAs, submitGuestReview } from '@/lib/guest-reviews';
 import {
   FIND_MIN_CHARS,
+  SCAN_NAME_COLUMNS,
   findRefusalWords,
   firstNameAndInitial,
   scanRefusalWords,
@@ -175,7 +176,7 @@ async function claim(eventId: string, coverageId: number, raw: string, via: 'qr'
 
   // Host read parity — the guest list's own RLS decides, never this code. The two name columns only: this line on the
   // scanner is a confirmation ("Ana Reyes" / "Ana"), not a guest card.
-  const guestRow = supabase.from('guests').select('first_name, last_name').eq('event_id', eventId);
+  const guestRow = supabase.from('guests').select(SCAN_NAME_COLUMNS).eq('event_id', eventId);
   const { data: g } = await (manual ? guestRow.eq('guest_id', token) : guestRow.eq('qr_token', token)).maybeSingle();
   const row = g as { first_name: string | null; last_name: string | null } | null;
   let name = row ? realGuestName(row.first_name, row.last_name) : null;
@@ -238,7 +239,7 @@ async function findGuests(eventId: string, coverageId: number, query: string): P
   // the plain supplier's rule applies — the search itself succeeded.
   const { data: full } = await supabase
     .from('guests')
-    .select('guest_id, first_name, last_name')
+    .select(SCAN_NAME_COLUMNS)
     .eq('event_id', eventId)
     .in(
       'guest_id',

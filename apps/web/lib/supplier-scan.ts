@@ -208,6 +208,13 @@ export function scanRefusalWords(code: string): string {
 // first name + last INITIAL. A coordinator the hosts approved reads the full name, because the action re-reads the
 // rows under that person's own access — exactly as the scan's name line does.
 
+/**
+ * The ONE read of a guest row the scanner makes, under the scanner's OWN access (host read parity — a coordinator the
+ * hosts approved reads these; a plain supplier reads nothing): the name for the answer line and Find by name, and the
+ * id to match a found row. Deliberately narrow — a confirmation, never a guest card (no contact, no role, no table).
+ */
+export const SCAN_NAME_COLUMNS = 'guest_id, first_name, last_name';
+
 /** At least this many characters before a search is sent (the database refuses fewer). */
 export const FIND_MIN_CHARS = 2;
 

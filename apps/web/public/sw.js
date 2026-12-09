@@ -1320,7 +1320,15 @@ function recordAbsentPage(ev, path, at) {
 }
 
 // `OFFLINE_SAVE` — keep (or refresh) this viewer's copies of one event's pages. Returns what the page's mark says.
-async function saveOfflineCopies(data) {
+// 📶 M7 (live walk, 9 Dec 2026): the save renders every page one after the other (each is a full server render), and
+// it used to answer only once the LAST page and the guest's ticket were kept — ~21 s for a guest's ten pages, while the
+// mark on the page they were reading said "Saving for offline…" the whole time (and the registry the mark reads was
+// written only at the very end, so the pages could all be in Cache Storage while the mark still waited). Now the page
+// may name the pages it is ON (`first`, the Hub + Me): they are rendered before the rest, and once each is kept the
+// registry is written and `onFirst` is told (`{ ok, first: true, savedAt }`, on the same port, before the final
+// answer). The rest finish after it, quietly; the final answer still speaks for every page. Nothing is said early that
+// the cache does not already hold: the note is sent only after the pages AND the registry naming them are written.
+async function saveOfflineCopies(data, onFirst = null) {
   const now = Date.now();
   const viewer = typeof data.viewer === 'string' ? data.viewer : '';
   const eventId = typeof data.eventId === 'string' ? data.eventId : '';
@@ -1352,7 +1360,16 @@ async function saveOfflineCopies(data) {
     seen.add(key);
     asked.push({ path, key, guest: guestHubAddress(path) });
   }
-  asked.sort((x, y) => Number(isGuestHubPage(y.guest)) - Number(isGuestHubPage(x.guest)));
+  // 📶 The pages the asking page is ON go first of all (M7) — then the rest of the guest's own hub pages, then the rooms.
+  const firstKeys = new Set(
+    (Array.isArray(data.first) ? data.first : [])
+      .filter((p) => typeof p === 'string')
+      .map((p) => offlineCopyKey(p))
+      .filter((k) => k !== null && seen.has(k)),
+  );
+  const rank = (x) => (firstKeys.has(x.key) ? 0 : isGuestHubPage(x.guest) ? 1 : 2);
+  asked.sort((x, y) => rank(x) - rank(y));
+  const nFirst = asked.filter((x) => firstKeys.has(x.key)).length;
   const reg = await loadOfflineRegistry();
   if (reg.viewer !== viewer) {
     // 🔑 ONE VIEWER: somebody else's copies are erased before anything of this viewer's is kept.
@@ -1374,7 +1391,27 @@ async function saveOfflineCopies(data) {
   const passesSeen = new Set();
   let sealedNow = false;
   const passDue = Object.values(ev.passes || {}).some((at) => typeof at !== 'number' || now - at >= OFFLINE_AUTO_REFRESH_MS);
-  for (const { path, key, guest } of asked) {
+  // 📶 Once the first pages are behind us: are they ALL kept (of this version)? Then the registry naming them is written
+  // and the page is told — before a single other page is rendered. One of them not kept: nothing is said early.
+  const tellFirst = async () => {
+    let firstAt = Infinity;
+    for (const { key } of asked.slice(0, nFirst)) {
+      const at = ev.pages[key];
+      const sameVersion = version === null || (ev.versions && ev.versions[key] === version);
+      if (typeof at !== 'number' || !sameVersion) return;
+      firstAt = Math.min(firstAt, at);
+    }
+    reg2.events[eventId] = ev;
+    try {
+      await writeOfflineRegistry();
+    } catch {
+      return;
+    }
+    onFirst({ ok: true, first: true, savedAt: firstAt, failed: [] });
+  };
+  for (let i = 0; i < asked.length; i++) {
+    if (i === nFirst && nFirst > 0 && typeof onFirst === 'function') await tellFirst();
+    const { path, key, guest } = asked[i];
     const had = typeof ev.pages[key] === 'number' ? ev.pages[key] : ev.absent && ev.absent[key];
     const sameVersion = version === null || (ev.versions && ev.versions[key] === version);
     const fresh = sameVersion && typeof had === 'number' && now - had < OFFLINE_AUTO_REFRESH_MS;
@@ -1853,7 +1890,7 @@ self.addEventListener('message', (event) => {
     }
     const work =
       data.type === 'OFFLINE_SAVE'
-        ? withOfflineLock(() => saveOfflineCopies(data))
+        ? withOfflineLock(() => saveOfflineCopies(data, (first) => reply(first)))
         : data.type === 'OFFLINE_FORGET'
           ? withOfflineLock(() =>
               // 🔒 F-W1-82: a signed-out page's wipe erases the day-of guest pages too, never only the saved copies.

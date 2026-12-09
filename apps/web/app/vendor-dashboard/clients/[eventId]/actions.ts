@@ -8,7 +8,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
-import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
+import { mintBookingFeeForBooking, type BookingFeeMintOutcome } from '@/lib/booking-fee-mint.server';
+import { referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
+import { yesLandsOnPayHref } from '@/lib/yes-lands-on-pay';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
 import { manilaToday as manilaTodayYmd } from '@/lib/std-views';
@@ -1699,6 +1701,8 @@ export async function vendorAgreeToLock(formData: FormData) {
   // finished. A failed or unknown mint tells them now, as before — a fee
   // hiccup must not silence a real yes.
   let feeBilledUnpaid = false;
+  // 💳 The bill the yes just left, kept so the yes can land on ITS pay page (step 4 below).
+  let feeOutcome: BookingFeeMintOutcome['fee'] = null;
   if (!error && env.status === 'ok' && eventId) {
     try {
       const mint = await mintBookingFeeForBooking(createAdminClient(), {
@@ -1706,6 +1710,7 @@ export async function vendorAgreeToLock(formData: FormData) {
         door: 'supplier_yes',
       });
       feeBilledUnpaid = mintLeftAnUnpaidBill(mint.fee?.status);
+      feeOutcome = mint.fee;
     } catch (e) {
       console.error(`[vendorAgreeToLock] booking fee mint failed for vendor_id=${eventVendorId}:`, e);
     }
@@ -1862,6 +1867,15 @@ export async function vendorAgreeToLock(formData: FormData) {
   // that paying the fee is what lets the couple know (`lockAgreeNotice` · `ok` with `feeHeld`). Batch-5 audit F9.
   const feeHeld = flag === 'ok' && feeBilledUnpaid ? `&fee=${LOCK_AGREE_FEE_HELD}` : '';
   const gift = giftStatus && giftStatus !== 'none' ? `&gift=${encodeURIComponent(giftStatus)}` : '';
+  // ── 4 · 💳 THE YES LANDS ON THE PAY PAGE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; plan #8939 § 8 item 2,
+  // drawing C). A fresh yes that left a BILLED, UNPAID fee goes straight to that fee's pay page — no stop at the card's
+  // note, the fee list or the bill. The page says "You took the booking …" and offers "Pay later", which comes back here
+  // with the same answer (`lock_agree=ok&fee=held`). A free yes, a refusal, a gift that still needs the card
+  // (`gift` other than ok/none), or a bill whose reference cannot be read keep today's landing below.
+  if (flag === 'ok' && feeBilledUnpaid && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
+    const reference = await referenceOfTheYesBill(createAdminClient(), feeOutcome);
+    if (reference) redirect(yesLandsOnPayHref(reference, back));
+  }
   redirect(`${back}?lock_agree=${flag}${competing}${feeHeld}${gift}`);
 }
 

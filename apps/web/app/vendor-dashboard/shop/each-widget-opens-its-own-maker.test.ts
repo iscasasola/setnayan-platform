@@ -154,3 +154,30 @@ test('over Shop, the asked widget’s panel opens on arrival, and closing clears
   assert.match(makers, /opensOverShop\(inUrl\) \? inUrl :/, '?maker=<widget> does not open its panel on arrival');
   assert.match(makers, /if \(opensOverShop\(inUrl\)\) go\(null\)/, 'closing leaves ?maker=<widget> in the address');
 });
+
+/**
+ * 🔒 THE FEE GATE STAYS WHERE IT WAS (controller, 9 Dec 2026). The over-Shop panels list the shop's booked days for the
+ * booked-events widgets, including events whose booking fee is not settled. The panel may say WHICH event (its name and
+ * date, the same facts On the day lists); it may not show the event's locked detail (the stage-3 brief, the seat plan,
+ * the catering numbers). Opening a row lands on the widget's own page, which still runs the fee gate before it draws.
+ */
+test('🔒 a booked-events panel shows only the event’s name and date; each door still runs the fee gate', () => {
+  // What the panel holds per booked day: three fields, no brief, no plan, no counts.
+  assert.match(makers, /export type BookedDay = \{ eventId: string; eventName: string; bookedDate: string \};/, 'a booked day carries more than its name and date');
+  assert.match(over, /\.map\(\(b\) => \(\{ eventId: b\.eventId, eventName: b\.eventName, bookedDate: b\.bookedDate \}\)\)/, 'the server hands the panel more than the name and date');
+  // What the panel draws per row: the name and the date, as a door — nothing else read from the row.
+  const list = toolBody.slice(toolBody.indexOf('booked.map((b) =>'));
+  const row = list.slice(list.indexOf('=>') + 2, list.indexOf('</li>'));
+  assert.deepEqual([...new Set(row.match(/\bb\.\w+/g))].sort(), ['b.bookedDate', 'b.eventId', 'b.eventName'], 'a panel row draws a field beyond the name and date');
+  assert.doesNotMatch(row, /\bb\b(?!\.(?:eventId|eventName|bookedDate)\b)/, 'a panel row reads the booked day some other way (a cast, a spread)');
+  // Every door a row opens runs the fee gate first: the workrooms return the locked page; the client page redacts the
+  // brief by the same stage (its chat and payments are always open — owner, 2026-09-20).
+  const LOCKED = /const feeGate = await resolveEventFeeGate\(profile\.vendor_profile_id, eventId\);\s*if \(feeGate\.stage !== 'unlocked'\) \{\s*return \(?\s*<EventLockedPage/;
+  for (const p of ['../clients/[eventId]/production-sheet/page.tsx', '../clients/[eventId]/seat-plan/page.tsx', '../on-the-day/live/[eventId]/page.tsx']) {
+    assert.match(read(p), LOCKED, `${p} no longer shows the locked page to an unsettled fee`);
+  }
+  assert.match(read('../clients/[eventId]/page.tsx'), /const \{ brief, withheld: feeWithheld \} = redactBriefForStage\(rawBrief, feeGate\.stage\);/, 'the client page no longer redacts the brief by the fee stage');
+  // And the rows' doors are exactly those pages.
+  assert.match(toolBody, /door\.kind === 'client_page' \? routes\.vendorDashboard\.clients\[door\.page\]\(eventId\) : onTheDayHref\(eventId\)/);
+  for (const t of SPECIALIZED_TOOLS) if (t.door.kind === 'client_page') assert.ok(['detail', 'productionSheet', 'seatPlan'].includes(t.door.page), `${t.key} opens a client page this guard does not check`);
+});

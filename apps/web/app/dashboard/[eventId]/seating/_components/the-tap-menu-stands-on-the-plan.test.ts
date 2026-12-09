@@ -86,3 +86,9 @@ test("5 · the wrong step's piece wears one quiet button; a supplier spot can be
   assert.match(SPOTS, /data-pick=\{pick\}/, 'the supplier spot drops its pick key: the menu has nothing to stand on');
   assert.match(MENU, /querySelectorAll\('\[data-seat-turn-handle\], \[data-seat-turn-line\]'\)/, 'the card lies on the table\'s turn dot again');
 });
+
+test('a joined set or a serpentine: the menu counts the whole table, as the plan does', () => {
+  const ed = readFileSync(join(__dirname, 'seating-editor.tsx'), 'utf8');
+  assert.match(ed, /const whole = countsAsUnit\(u\) \? u\.members : \[st\];/, 'the menu counts only the piece tapped');
+  assert.match(ed, /const cap = unitSeats\(whole\);/, 'the menu counts seats apart from the plan');
+});

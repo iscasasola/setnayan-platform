@@ -224,6 +224,7 @@ import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/
 import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
 import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
 import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick, type PickBox } from '@/lib/seat-plan-engine/pick-under';
+import { unitSeats } from '@/lib/seat-plan-engine/sets';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -11557,8 +11558,10 @@ export function SeatingEditor({
           people: { onClick: () => setPeopleSheetFor(st.table_id) },
           'take-over': { onClick: lock.acquire, label: lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit' },
         }, { viewOnly: !canEdit && tapStep !== 'people' });
-        const seated = seatedAt(st.table_id);
-        const cap = effectiveCapacity(st.capacity, st.removed_seats);
+        // A joined set or a serpentine is ONE table on the plan ("2 · 7 of 7"): its menu counts the whole of it, never the one piece tapped.
+        const whole = countsAsUnit(u) ? u.members : [st];
+        const seated = whole.reduce((n, m) => n + seatedAt(m.table_id), 0);
+        const cap = unitSeats(whole);
         return (
           <SeatTapMenu
             pickKey={`table:${st.table_id}`}

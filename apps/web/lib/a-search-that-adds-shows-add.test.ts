@@ -6,7 +6,9 @@
  * search but they want to add. they tap that search icon to become add icon"* · *"perfect search and add bar is good.
  * tap the magnifying glass to convert it to add."* · *"not all search bar converts to add. just only those that needs
  * conversion"* · colour: *"if we are adding the text goes red as well / search is black / Private is blue"* ·
- * the morph: *"search to add OK"*.
+ * the morph: *"search to add OK"* · 10 Dec 2026, the resting look: *"On the guests when we are searching or adding a
+ * guest. It should not just show search icon, but a combination of search and add. This was already planned before and
+ * there is an icon already for that"*.
  *
  *   1 · no match → ＋ (`data-mode=add`); a match → 🔍; an empty box → 🔍 (rendered through the real ThumbRow);
  *   2 · a tap on 🔍 while there are matches → ＋; as ＋ the tap adds; on an empty box it is still tap-and-type;
@@ -15,9 +17,11 @@
  *   5 · no list that adopted Search-or-add still seats a separate ＋ Add beside it, unless it is listed as KEPT;
  *   6 · every way the removed buttons opened is still reachable — each `ADD_WAYS` entry, Clients' sheet, "Add your own";
  *   7 · add = red (`--color-mulberry`) icon AND typed words; search = ink; no other red, and never the private blue;
- *   8 · the morph is the drawing's: one svg, ring · bar1 · bar2, ① Quick ② Quick ③ Move on Settle, back the exact
- *       reverse, by transitions on `data-mode` (no keyframes), reduced motion = at once;
- *   9 · as ＋, Enter adds what was typed.
+ *   8 · the morph: one svg, ring · bar1 · bar2 · bar3, ① Quick ② Move on Settle, back the exact reverse, by
+ *       transitions on `data-mode` (no keyframes), reduced motion = at once;
+ *   9 · as ＋, Enter adds what was typed;
+ *  10 · AT REST a search that adds shows search AND add — the glass, its handle and a small ＋ inside the glass, drawn
+ *       from the same strokes the morph grows into the ＋ (owner 10 Dec); a search without `onAdd` keeps the plain glass.
  *
  * Sabotage — RUN 2026-11-19, eleven ways, each red then restored: `if (!matches) return 'add'` → `'search'` (1) ·
  * `return words ? held : false` → `return held` (2 — clearing no longer lets go) · → `return words` (2 — a no-match
@@ -27,6 +31,9 @@
  * changed to `--color-danger` (7) · the typed words' red `color` removed (7 — this one stayed GREEN on the first run:
  * `/color: …/` was matching inside `caret-color:`; every colour assert now refuses a leading `-`) · bar1's `rotate`
  * delay dropped (8) · `adds?.onAdd(` removed from the Enter handler (9).
+ * Sabotage — RUN 2026-12-10, the resting 🔍＋ (10), each red then restored: the `mg-bar3` line removed from the svg ·
+ * `.bar2, .bar3` given `opacity: 0` at rest · the small ＋ centred on 12 (off the glass) · its dash grown to 10 (out of
+ * the glass) · the handle kept in ＋ (`opacity: 1` in add) · bar2 turned upright like bar3.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -234,31 +241,64 @@ test('7 · add = red icon AND red words (the CTA red); search = ink; no other re
   assert.ok(BOX.indexOf('<SearchAddIcon') < BOX.indexOf('ref={field}'), 'search-box: the icon is not before the input');
 });
 
-test('8 · the morph is the drawing’s — ① ring Quick ② bars Quick ③ turn Move, back the exact reverse, by transitions', () => {
-  assert.match(PART, /<circle className=\{`mg-ring \$\{styles\.ring\}`\} cx="12" cy="12" r="6\.5" \/>\s*<line className=\{`mg-bar1 \$\{styles\.bar1\}`\} x1="0" y1="-5" x2="0" y2="5" \/>\s*<line className=\{`mg-bar2 \$\{styles\.bar2\}`\} x1="0" y1="-5" x2="0" y2="5" \/>/);
+test('8 · the morph — ① ring Quick (the handle draws back, the small ＋ moves with the glass) ② the ＋ grows Move, back the exact reverse, by transitions', () => {
+  assert.match(PART, /<circle className=\{`mg-ring \$\{styles\.ring\}`\} cx="12" cy="12" r="6\.5" \/>\s*<line className=\{`mg-bar1 \$\{styles\.bar1\}`\} x1="0" y1="-5" x2="0" y2="5" \/>\s*<line className=\{`mg-bar2 \$\{styles\.bar2\}`\} x1="0" y1="-5" x2="0" y2="5" \/>\s*<line className=\{`mg-bar3 \$\{styles\.bar3\}`\} x1="0" y1="-5" x2="0" y2="5" \/>/);
   assert.equal((PART.match(/<svg\b/g) ?? []).length, 1);
   assert.match(rule('.ring'), /transform-origin: 12px 12px; translate: -1\.5px -1\.5px; scale: 1;/);
   assert.match(rule(".icon[data-mode='add'] .ring"), /translate: 0px 0px; scale: 1\.615; stroke-width: 1\.24;/);
-  assert.match(rule('.bar1'), /translate: 17\.55px 17\.55px; rotate: -45deg; stroke-dasharray: 6\.9 20; stroke-dashoffset: -1\.55;/);
-  assert.match(rule(".icon[data-mode='add'] .bar1"), /translate: 12px 12px; rotate: 0deg; stroke-dasharray: 10 20; stroke-dashoffset: 0;/);
-  assert.match(rule('.bar2'), /opacity: 0; translate: 12px 12px; rotate: 45deg; stroke-dasharray: 0 20; stroke-dashoffset: -5;/);
-  assert.match(rule(".icon[data-mode='add'] .bar2"), /opacity: 1; rotate: 90deg; stroke-dasharray: 10 20; stroke-dashoffset: 0;/);
+  assert.match(rule('.bar1'), /translate: 17\.55px 17\.55px; rotate: -45deg; opacity: 1; stroke-dasharray: 6\.9 20; stroke-dashoffset: -1\.55;/);
+  assert.match(rule(".icon[data-mode='add'] .bar1"), /opacity: 0; stroke-dasharray: 0 20;/, 'the handle is still drawn on the ＋');
+  // The ＋ is bar2 (cross bar) and bar3 (upright), 10 long, centred on the outline — as before the rest look changed.
+  assert.match(rule(".icon[data-mode='add'] .bar2, .icon[data-mode='add'] .bar3"), /translate: 12px 12px; stroke-dasharray: 10 20; stroke-dashoffset: 0;/);
+  assert.match(CSS, /^\.bar2 \{ rotate: 90deg; \}$/m, 'bar2 is not the cross bar');
+  assert.match(CSS, /^\.bar3 \{ rotate: 0deg; \}$/m, 'bar3 is not the upright');
   const Q = 'var\\(--sn-m-quick\\)', M = 'var\\(--sn-m-move\\)', S = 'var\\(--sn-m-settle\\)';
+  // Forward: ① at once in Quick (ring · handle · the ＋ moving with the glass); ② the ＋ grows, Move, after Quick; the red with ②.
   assert.match(rule(".icon[data-mode='add'] .ring"), new RegExp(`transition: translate ${Q} ${S}, scale ${Q} ${S}, stroke-width ${Q} ${S};`), '① is not the ring, at once, in Quick');
-  assert.match(rule(".icon[data-mode='add'] .bar1"), new RegExp(`rotate ${M} ${S} calc\\(${Q} \\* 2\\),\\s*translate ${Q} ${S} ${Q},\\s*stroke-dasharray ${Q} ${S} ${Q},\\s*stroke-dashoffset ${Q} ${S} ${Q};`), '② / ③ are out of step on bar1');
-  assert.match(rule(".icon[data-mode='add'] .bar2"), new RegExp(`rotate ${M} ${S} calc\\(${Q} \\* 2\\),\\s*opacity ${Q} ${S} ${Q},\\s*stroke-dasharray ${Q} ${S} ${Q},\\s*stroke-dashoffset ${Q} ${S} ${Q};`), '② / ③ are out of step on bar2');
-  assert.match(rule(".icon[data-mode='add']"), new RegExp(`transition: color ${M} ${S} calc\\(${Q} \\* 2\\);`), 'the red does not arrive with the turn');
-  assert.match(rule('.bar1'), new RegExp(`rotate ${M} ${S},\\s*translate ${Q} ${S} ${M},\\s*stroke-dasharray ${Q} ${S} ${M},\\s*stroke-dashoffset ${Q} ${S} ${M};`), 'back is not the reverse on bar1');
-  assert.match(rule('.bar2'), new RegExp(`rotate ${M} ${S},\\s*opacity ${Q} ${S} ${M},\\s*stroke-dasharray ${Q} ${S} ${M},\\s*stroke-dashoffset ${Q} ${S} ${M};`), 'back is not the reverse on bar2');
-  assert.match(rule('.ring'), new RegExp(`translate ${Q} ${S} calc\\(${M} \\+ ${Q}\\),\\s*scale ${Q} ${S} calc\\(${M} \\+ ${Q}\\),\\s*stroke-width ${Q} ${S} calc\\(${M} \\+ ${Q}\\);`), 'back, the ring is not last');
+  assert.match(rule(".icon[data-mode='add'] .bar1"), new RegExp(`transition: opacity ${Q} ${S}, stroke-dasharray ${Q} ${S};`), '① the handle does not draw back with the ring');
+  assert.match(rule(".icon[data-mode='add'] .bar2, .icon[data-mode='add'] .bar3"), new RegExp(`translate ${Q} ${S},\\s*stroke-dasharray ${M} ${S} ${Q},\\s*stroke-dashoffset ${M} ${S} ${Q};`), '① / ② are out of step on the ＋');
+  assert.match(rule(".icon[data-mode='add']"), new RegExp(`transition: color ${M} ${S} ${Q};`), 'the red does not arrive with ②');
+  // Back: ② first (the ＋ shrinks, Move), then ① (Quick, after Move) — the ring, the handle and the ＋'s move last.
+  assert.match(rule('.bar2, .bar3'), new RegExp(`stroke-dasharray ${M} ${S},\\s*stroke-dashoffset ${M} ${S},\\s*translate ${Q} ${S} ${M};`), 'back is not the reverse on the ＋');
+  assert.match(rule('.bar1'), new RegExp(`opacity ${Q} ${S} ${M},\\s*stroke-dasharray ${Q} ${S} ${M};`), 'back, the handle is not last');
+  assert.match(rule('.ring'), new RegExp(`translate ${Q} ${S} ${M},\\s*scale ${Q} ${S} ${M},\\s*stroke-width ${Q} ${S} ${M};`), 'back, the ring is not last');
   assert.match(rule('.icon'), new RegExp(`transition: color ${M} ${S};`));
   assert.doesNotMatch(CSS, /@keyframes|animation|infinite/, 'the morph loops or plays on the first drawing');
   assert.doesNotMatch(CSS, /cubic-bezier|\d(ms|s)\b/, 'a raw timing is in the morph');
   assert.match(PART, /data-mode=\{mode\}/);
   const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
-  for (const sel of ['.icon', '.icon .ring', '.icon .bar1', '.icon .bar2', ".icon[data-mode='add'] .ring", ".icon[data-mode='add'] .bar1", ".icon[data-mode='add'] .bar2", ".icon[data-mode='add'] ~ input"]) assert.ok(reduced.includes(sel), `reduced motion still moves “${sel}”`);
+  for (const sel of ['.icon', '.icon .ring', '.icon .bar1', '.icon .bar2', '.icon .bar3', ".icon[data-mode='add'] .ring", ".icon[data-mode='add'] .bar1", ".icon[data-mode='add'] .bar2", ".icon[data-mode='add'] .bar3", ".icon[data-mode='add'] ~ input"]) assert.ok(reduced.includes(sel), `reduced motion still moves “${sel}”`);
   assert.match(reduced, /\{ transition: none; \}/);
   assert.match(rule('.icon'), /width: 44px; height: 44px; min-width: 44px; min-height: 44px;/);
+});
+
+test('10 · at rest a search that adds shows search AND add — the glass, its handle and a small ＋ inside it (owner 10 Dec)', () => {
+  const add = () => {};
+  // The real ThumbRow, an empty box: the 🔍＋ icon in its search mode, all four strokes drawn.
+  const html = row({ onAdd: add, query: '', matches: true });
+  assert.equal(modeOf(html), 'search');
+  for (const c of ['mg-ring', 'mg-bar1', 'mg-bar2', 'mg-bar3']) assert.ok(html.includes(c), `the resting icon lost “${c}”`);
+  // The rest rules draw the small ＋: both bars VISIBLE (nothing hides them at rest), centred on the glass, short enough
+  // to sit inside it. The glass: centre 12 − 1.5 = 10.5, radius 6.5, a 2-wide stroke → 5.5 clear inside.
+  const rest = rule('.bar2, .bar3');
+  assert.doesNotMatch(rest + rule('.bar2') + rule('.bar3'), /opacity: 0/, 'the small ＋ is hidden at rest — the icon is search only');
+  const at = /translate: ([\d.]+)px ([\d.]+)px;/.exec(rest);
+  assert.ok(at, 'the small ＋ has no place');
+  assert.equal(Number(at[1]), 12 - 1.5, 'the small ＋ is not centred on the glass (x)');
+  assert.equal(Number(at[2]), 12 - 1.5, 'the small ＋ is not centred on the glass (y)');
+  const dash = /stroke-dasharray: ([\d.]+) 20; stroke-dashoffset: -([\d.]+);/.exec(rest);
+  assert.ok(dash, 'the small ＋ has no length');
+  const len = Number(dash[1]);
+  assert.ok(len >= 3, 'the small ＋ is too small to read as ＋');
+  assert.ok(len / 2 + 1 <= 6.5 - 1 - 1.5, 'the small ＋ (with its round caps) touches the glass');
+  assert.equal(Number(dash[2]), (10 - len) / 2, 'the small ＋ is not centred on its own line');
+  // …and the handle is still the glass's handle at rest.
+  assert.doesNotMatch(rule('.bar1'), /opacity: 0/, 'the handle is hidden at rest');
+  // ＋ alone when nothing matches; the plain magnifier (no 🔍＋) where nothing can be added — test 4 holds the rest.
+  assert.equal(modeOf(row({ onAdd: add, query: 'Zzyzx', matches: false })), 'add');
+  assert.ok(!row({ query: '', matches: true }).includes('mg-bar3'), 'a search with nothing to add wears the 🔍＋');
+  // The name a screen reader hears is unchanged.
+  assert.match(PART, /aria-label=\{mode === 'add' \? 'Add what you typed' : `Search\$\{place \? ` \$\{place\}` : ''\}, or tap to add`\}/);
 });
 
 test('9 · as ＋, Enter adds what was typed', () => {

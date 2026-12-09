@@ -29,5 +29,6 @@ The owner, 8 Dec 2026, about the seat-plan editor's Room step: *"the tunnel does
   - `lib/seat-plan-engine/every-part-can-be-picked.test.ts`
 
   Each sabotage was seen red.
+- **Review fix (9 Dec):** while a guest or a group is being seated, or a link or a swap waits for its second table, a tap means the table pressed. Before, a second tap on the same spot could pick the part under the table instead, and the guest was silently not seated (the standalone seat plan and Spaces, where there are no steps).
 
 SPEC IMPACT: None. It builds the owner's 8 Dec 2026 rulings as relayed by the controller (outside only, no Halfway or Inside). A free tunnel is a new optional place on the existing `event_floor_plan.tunnels` row, with no schema change.

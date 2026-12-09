@@ -4493,6 +4493,9 @@ export function SeatingEditor({
   const pickAgain = (x: number, y: number, key: string): { kind: string; id: string } => {
     const last = pickTapRef.current;
     pickTapRef.current = { x, y };
+    /* 🪑 Seating someone (a guest or a group picked), or a link or a swap waiting for its second table: the tap means
+       THIS table, never the part under it — or the guest is silently not seated (review of #8924, 9 Dec 2026). */
+    if (pickedId || pickedGroupId || linkFrom || swapFrom) return splitPick(key);
     if (!last || Math.hypot(x - last.x, y - last.y) > PICK_AGAIN_PX) return splitPick(key);
     const picked = highlightId ? `table:${highlightId}` : selMarker ? `${selMarker.kind}:${selMarker.id ?? selMarker.kind}` : null;
     const lets = (k: string) => {

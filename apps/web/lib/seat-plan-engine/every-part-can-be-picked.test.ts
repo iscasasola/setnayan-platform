@@ -70,6 +70,12 @@ test('3 · every press carries its pick key; a table is a 44 px press; both taps
   assert.match(ed, /const runTap = \(pressed: [^)]+\) => \{\s*\/\/[^\n]*\n\s*const under = pickAgain\(pressed\.sx, pressed\.sy, `\$\{pressed\.kind\}:\$\{pressed\.id\}`\);/);
   assert.match(ed, /const under = pickAgain\(e \? e\.clientX : d\.sx, e \? e\.clientY : d\.sy, `\$\{d\.kind\}:\$\{d\.id\}`\);/);
   assert.match(ed, /nextPickUnder\(pickStackAt\(document, x, y\)\.filter\(lets\), picked\)/, 'only what the step lets a tap pick is counted');
+  // While someone is being seated (or a link / swap waits for its table) the tap means the table pressed, never the part
+  // under it: otherwise the guest is silently not seated (review of #8924). Checked BEFORE the same-spot test.
+  const body = ed.slice(ed.indexOf('const pickAgain = '), ed.indexOf('const runTap = '));
+  const guard = body.indexOf('if (pickedId || pickedGroupId || linkFrom || swapFrom) return splitPick(key);');
+  assert.ok(guard > 0, 'pickAgain keeps the pressed table while seating');
+  assert.ok(guard < body.indexOf('PICK_AGAIN_PX'), 'the seating guard comes before the same-spot cycle');
 });
 
 test('4 · the part bar never blocks the plan', () => {

@@ -33,13 +33,13 @@ const LAB_PRICES = {
 
 /** LAB FIXTURE — the three gift rows as the catalogue held them on 23 Nov 2026 (shape of `ShopGiftPack`). */
 const LAB_PACKS: ShopGiftPack[] = [
-  { code: 'PAPIC_GUEST_150', title: 'Papic 150', kind: 'papic', credits: 150, srpCentavos: 9_900 },
+  { code: 'PAPIC_GUEST_150', title: 'Papic Small · 150 credits', kind: 'papic', credits: 150, srpCentavos: 9_900 },
   { code: 'EVENT_PLUS', title: 'Event Plus', kind: 'event_plus', credits: 1, srpCentavos: 299_000 },
   { code: 'COUPLE_WEBSITE_PRO', title: 'Event Pro', kind: 'event_pro', credits: 1, srpCentavos: 549_000 },
 ];
 const LAB_GIFTS: SupplierFrontGifts = {
   packs: LAB_PACKS,
-  bundles: [{ code: 'GIFT_BUNDLE_PAPIC_GUEST_150', title: 'Papic 150 · 10 + 1', pack: LAB_PACKS[0]!, quantity: 11, priceCentavos: 99_000 }],
+  bundles: [{ code: 'GIFT_BUNDLE_PAPIC_GUEST_150', title: 'Papic Small · 10 + 1', pack: LAB_PACKS[0]!, quantity: 11, priceCentavos: 99_000 }],
   credits: { plusCredits: 1_000, proCredits: 3_000 },
 };
 const UNREAD_GIFTS: SupplierFrontGifts = { packs: null, bundles: null, credits: { plusCredits: null, proCredits: null } };

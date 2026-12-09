@@ -43,9 +43,9 @@ import { GiftNeededRow } from '@/app/vendor-dashboard/clients/[eventId]/_compone
 
 /** SAMPLE packs for the drawing only (#7823) — the real ones are read from the catalogue. */
 const LAB_PACKS: ShopGiftPack[] = [
-  { code: 'PAPIC_GUEST_150', title: 'Papic 150', kind: 'papic', credits: 150, srpCentavos: 9_900 },
-  { code: 'PAPIC_GUEST_1K', title: 'Papic 1000', kind: 'papic', credits: 1_000, srpCentavos: 49_900 },
-  { code: 'PAPIC_GUEST', title: 'Papic 3000', kind: 'papic', credits: 3_000, srpCentavos: 99_900 },
+  { code: 'PAPIC_GUEST_150', title: 'Papic Small · 150 credits', kind: 'papic', credits: 150, srpCentavos: 9_900 },
+  { code: 'PAPIC_GUEST_1K', title: 'Papic Medium · 1,000 credits', kind: 'papic', credits: 1_000, srpCentavos: 49_900 },
+  { code: 'PAPIC_GUEST', title: 'Papic Large · 3,000 credits', kind: 'papic', credits: 3_000, srpCentavos: 99_900 },
   { code: 'EVENT_PLUS', title: 'Event Plus', kind: 'event_plus', credits: 1, srpCentavos: 299_000 },
 ];
 function labGift(key: string | undefined): AgreeGiftBasis | null {

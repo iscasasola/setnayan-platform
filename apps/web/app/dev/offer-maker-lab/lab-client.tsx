@@ -31,9 +31,9 @@ function data(empty: boolean): OfferMakerData {
     cards: CARDS,
     gifts: {
       packs: shopGiftPacksFrom([
-        { code: 'PAPIC_GUEST_150', title: 'Papic 150', credits: 150, pricePhp: 99 },
-        { code: 'PAPIC_GUEST_1K', title: 'Papic 1000', credits: 1000, pricePhp: 499 },
-        { code: 'PAPIC_GUEST', title: 'Papic 3000', credits: 3000, pricePhp: 999 },
+        { code: 'PAPIC_GUEST_150', title: 'Papic Small', credits: 150, pricePhp: 99 },
+        { code: 'PAPIC_GUEST_1K', title: 'Papic Medium', credits: 1000, pricePhp: 499 },
+        { code: 'PAPIC_GUEST', title: 'Papic Large', credits: 3000, pricePhp: 999 },
       ]),
       schedule: { rate: 0.05, tailRate: 0.01, tier1LimitPhp: 100000, minPhp: 50 },
       limitPct: 40,

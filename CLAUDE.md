@@ -57,7 +57,7 @@ Source: corpus `North_Star_Home_of_Every_Filipino_Celebration_2026-11-19.md`.
 - **Plans:**
   - Suppliers: **Free · Plus · Pro · Ultra**. Verified is part of Free. Code tiers: `free · verified · solo(=Plus) · pro · enterprise(=Ultra)`, in `apps/web/lib/vendor-tier-caps.ts`. Special tools are on Pro and Ultra only (`lib/specialized-tools-access.ts`).
   - Couples: **Free · Event Plus · Event Pro · Event Ultra** (`apps/web/lib/event-plans.ts`).
-  - No "Max", no "Enterprise" and no "Supplier Plus" in any word a person reads.
+  - No "Max" and no "Enterprise" in any word a person reads. In the app, supplier plans read Plus · Pro · Ultra; only App Store product names say "Supplier Plus / Pro / Ultra" (owner, 9 Dec 2026).
 - **Words:** see [`docs/brand.md`](docs/brand.md) § Word rules. Email only, no SMS.
 
 ## 2 · Who does what (owner rulings, 20–22 Nov 2026)

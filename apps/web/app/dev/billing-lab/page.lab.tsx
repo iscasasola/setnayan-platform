@@ -34,10 +34,10 @@ const SUPPLIER: SupplierBillingRead = {
   gifts: {
     measured: true,
     rows: [
-      { lineId: 'g1', eventId: 'e1', client: 'Reyes & Santos wedding', eventDate: '2026-11-08', gift: 'Papic 150', amountPhp: 999, state: 'given', fromBadgeReward: false, createdAt: '2026-11-01T00:00:00Z' },
+      { lineId: 'g1', eventId: 'e1', client: 'Reyes & Santos wedding', eventDate: '2026-11-08', gift: 'Papic Small · 150 credits', amountPhp: 999, state: 'given', fromBadgeReward: false, createdAt: '2026-11-01T00:00:00Z' },
       { lineId: 'g2', eventId: 'e2', client: 'Lim christening', eventDate: '2026-11-14', gift: 'Event Plus', amountPhp: 2990, state: 'given', fromBadgeReward: true, createdAt: '2026-11-02T00:00:00Z' },
-      { lineId: 'g3', eventId: 'e3', client: 'Uy anniversary', eventDate: '2026-11-27', gift: 'Papic 150', amountPhp: 999, state: 'held', fromBadgeReward: false, createdAt: '2026-10-30T00:00:00Z' },
-      { lineId: 'g4', eventId: 'e4', client: 'Ramos debut', eventDate: '2026-11-29', gift: 'Papic 150', amountPhp: 999, state: 'refunded', fromBadgeReward: false, createdAt: '2026-11-02T00:00:00Z' },
+      { lineId: 'g3', eventId: 'e3', client: 'Uy anniversary', eventDate: '2026-11-27', gift: 'Papic Small · 150 credits', amountPhp: 999, state: 'held', fromBadgeReward: false, createdAt: '2026-10-30T00:00:00Z' },
+      { lineId: 'g4', eventId: 'e4', client: 'Ramos debut', eventDate: '2026-11-29', gift: 'Papic Small · 150 credits', amountPhp: 999, state: 'refunded', fromBadgeReward: false, createdAt: '2026-11-02T00:00:00Z' },
     ],
   },
   payments: {

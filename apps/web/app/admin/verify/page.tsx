@@ -2414,7 +2414,7 @@ function VouchControls({
           shop — miss the deadline and the badge comes off by itself; the shop stays listed and
           bookable. Their reward: {ULTRA_SETS.founders} &times; 4 weeks of Ultra&rsquo;s tools (once per shop; not Ultra&rsquo;s
           monthly gifts), plus
-          the Verified badge&rsquo;s own Papic 150 and 4 weeks of Papic Challenges.
+          the Verified badge&rsquo;s own Papic gift and 4 weeks of Papic Challenges.
         </p>
         <label className="block text-xs text-ink/65">
           Why are you vouching for them?

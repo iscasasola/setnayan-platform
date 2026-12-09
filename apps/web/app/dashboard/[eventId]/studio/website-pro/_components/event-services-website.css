@@ -432,6 +432,15 @@ html:not(.dark):has([data-event-services]) {
 [data-thumb-dock]:has([data-event-services-cart]) {
   padding: 0;
 }
+/* 🧭 Opened as a sheet over the event (the pop-ups stack): the bar stands at the foot of the sheet's own scroll
+   (`ThumbDock` in a sheet), the sheet's home-indicator room under its own words. */
+[data-thumb-dock-in-sheet]:has([data-event-services-cart]) {
+  margin-top: 16px;
+  padding: 0;
+}
+[data-thumb-dock-in-sheet] [data-event-services-cart].es-paybar {
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+}
 [data-event-services-cart].es-paybar {
   display: flex;
   align-items: center;

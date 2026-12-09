@@ -35,6 +35,7 @@
 import { papicCardHref } from '@/lib/papic-home-href';
 import { recordFieldHref } from '@/lib/event-details-record';
 import { formatCount } from '@/lib/format-number';
+import { NIKAH_NAME } from '@/lib/nikah-essentials';
 import { formatPhp } from '@/lib/php';
 import { SERVICE_NAMES, type ServiceNameKey } from '@/lib/service-names';
 import { liveStudioControlPath } from '@/lib/live-studio-control';
@@ -541,8 +542,6 @@ export function aiStatus(active: boolean | null, comebackHoursLeft: number | nul
  * count (wali · two witnesses · mahr · imam); consent is not trackable.
  */
 export const NIKAH_TRACKED_TOTAL = 4;
-/** The name of that row and of its page (`/dashboard/[eventId]/nikah`) — written once, here. Not a Setnayan service, so not in `SERVICE_NAMES`. */
-export const NIKAH_NAME = 'Nikah essentials';
 export function nikahStatus(done: number | null): string {
   if (done === null) return '—';
   return `${formatCount(done)} of ${formatCount(NIKAH_TRACKED_TOTAL)} in place`;

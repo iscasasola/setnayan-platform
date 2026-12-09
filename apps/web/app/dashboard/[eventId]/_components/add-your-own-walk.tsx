@@ -96,6 +96,7 @@ import {
 import { contactShortlistVendor } from '../vendors/_actions/contact-shortlist-vendor';
 import { AddressPinField } from './address-pin-field';
 import { SupplierConnectPanel } from './supplier-connect-panel';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * One category on the event — what step 2's dropdown lists. `tile` is the
@@ -454,7 +455,7 @@ export function AddYourOwnWalk({
             ) : null}
             {hasMatches ? (
               <div className="mt-2 border-t border-ink/10 pt-3" data-add-own-matches="">
-                <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <p className={SHEET_LABEL}>
                   {ADD_OWN_MATCH_HEAD}{' '}
                   <span className="font-sans normal-case tracking-normal">· {ADD_OWN_MATCH_TAIL}</span>
                 </p>

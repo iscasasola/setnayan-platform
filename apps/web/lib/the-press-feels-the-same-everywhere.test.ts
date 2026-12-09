@@ -228,9 +228,10 @@ test('(6) Phase 5 — ONE press: Tap 100 on Settle in, Release 280 on Spring bac
   // No Tailwind `active:scale-*` beside the listener: it is a transform, so it composes with the listener’s `scale` and
   // the control dips twice. The guest's Event Hub (`app/[slug]`, its renderer `site-stage`, the directions card and the
   // map card's bigger-map button it shows: the listener stands aside inside `.sn-editorial`, so there this class IS the
-  // press) and admin keep theirs until their own pass.
+  // press) and admin keep theirs until their own pass. The Hub's day-row tile (`lib/day-row-tile.ts`) is drawn only
+  // inside `.sn-editorial` too; it moved out of the directions file into a plain module (#8907 review 2).
   const { readdirSync, statSync } = await import('node:fs');
-  const KEEP = /^(app\/\[slug\]\/|app\/admin\/|app\/_components\/site-stage\/|app\/_components\/get-directions\.tsx$|app\/_components\/map-card-chrome\.tsx$)/;
+  const KEEP = /^(app\/\[slug\]\/|app\/admin\/|app\/_components\/site-stage\/|app\/_components\/get-directions\.tsx$|app\/_components\/map-card-chrome\.tsx$|lib\/day-row-tile\.ts$)/;
   const found: string[] = [];
   const walk = (dir: string) => {
     for (const n of readdirSync(join(WEB, dir))) {

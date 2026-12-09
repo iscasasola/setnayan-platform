@@ -5,6 +5,7 @@ import { ShieldCheck, UserCheck, X } from 'lucide-react';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { inviteHost } from '@/app/dashboard/[eventId]/hosts/actions';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 const PLANNER_ROLE = 'wedding_planner_external';
 
@@ -119,7 +120,6 @@ function ConsentModal({
   const titleId = useId();
 
   const who = coordinatorLabel?.trim() || 'your coordinator';
-  const CAP = 'text-xs font-semibold uppercase tracking-[0.06em] text-ink/70';
   const CHECK = 'mt-0.5 h-4 w-4 shrink-0 rounded border-ink/30 text-terracotta focus:ring-terracotta';
 
   return (
@@ -159,7 +159,7 @@ function ConsentModal({
         </div>
 
         <div className="space-y-2 text-sm text-ink">
-          <p className={`mt-[18px] ${CAP}`}>They&rsquo;ll be able to see and help edit</p>
+          <p className={`mt-[18px] ${SHEET_LABEL}`}>They&rsquo;ll be able to see and help edit</p>
           <ul className="space-y-1.5">
             <li className="flex items-start gap-1.5">
               <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-ink/40" />

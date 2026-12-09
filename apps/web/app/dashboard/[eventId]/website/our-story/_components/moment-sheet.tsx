@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, X } from 'lucide-react';
-import { FileUpload } from '@/app/_components/file-upload';
+/* ⚡ Drawn only inside the open sheet — the lazy door keeps the uploader out of the Maker's first load. */
+import { FileUpload } from '@/app/_components/file-upload-lazy';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
@@ -212,7 +213,7 @@ export function MomentSheet({
 
   const field =
     'mt-1.5 w-full rounded-md border border-[color:var(--ls-rule)] bg-[color:var(--ls-surface)] px-3 py-2 text-[15px] text-[color:var(--ls-ink)] focus:border-[color:var(--ls-accent)] focus:outline-none';
-  const eye = 'font-mono text-[0.66rem] uppercase tracking-[0.24em] text-[color:var(--ls-muted)]';
+  const eye = 'text-sn-sm font-semibold text-[color:var(--ls-muted)]';
 
   const body = (
     <>

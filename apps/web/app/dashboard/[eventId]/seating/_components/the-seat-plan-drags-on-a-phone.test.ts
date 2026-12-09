@@ -120,7 +120,7 @@ test('2b · nothing typed: the faces that fit are measured, the "+N" is the rest
 test('4b · a failed save takes the drop’s line back — it never reads as done', () => {
   const ed = code('seating-editor.tsx');
   const gated = ed.slice(ed.indexOf('const runGated = '), ed.indexOf('const tradeSeats = '));
-  assert.match(gated, /catch \(err\) \{\s*if \(!handleLockLost\(err\)\) setNotice\(failed\);\s*setMoveNote\(null\);\s*return null;/);
+  assert.match(gated, /catch \(err\) \{\s*if \(!handleLockLost\(err\)\) sayRefused\(failed\);\s*setMoveNote\(null\);\s*return null;/);
 });
 
 test('5 · the gesture: the List hold, the house slop, the one edge rule — and the floor carries its data', async () => {

@@ -17,6 +17,8 @@ import { dosSample } from './maker-scene-samples';
  */
 
 export type DressCodeGeneral = {
+  /** ⚓ The guide's anchor (`DRESS_CODE_ANCHOR`) on the scene's own root, so the day's "What to wear" door lands (walk L1). */
+  anchorId?: string;
   title: string;
   description: string;
   palette: ReadonlyArray<{ name: string; hex: string }>;
@@ -72,7 +74,7 @@ function DosAndDonts({
 }
 
 /** B · The palette — the colours first, large, each with who wears it; the words after. */
-export function DressCodePalette({ title, description, palette, rows, dos, donts, genderNote, dosLook, makerSample }: DressCodeGeneral) {
+export function DressCodePalette({ anchorId, title, description, palette, rows, dos, donts, genderNote, dosLook, makerSample }: DressCodeGeneral) {
   // One band per wearer — the couple's colours first, then each dressed role —
   // so every colour is named with who wears it, once.
   const bands = [
@@ -85,7 +87,7 @@ export function DressCodePalette({ title, description, palette, rows, dos, donts
     ),
   ];
   return (
-    <section className="space-y-5" data-scene-style="palette">
+    <section id={anchorId} className="scroll-mt-24 space-y-5" data-scene-style="palette">
       <p className="pahina-eyebrow">
         <span>Dress code</span>
       </p>
@@ -135,7 +137,7 @@ export function DressCodePalette({ title, description, palette, rows, dos, donts
 }
 
 /** C · The line — words first in the display face, the palette as one ribbon, roles as a quiet table. */
-export function DressCodeLine({ title, description, palette, rows, dos, donts, genderNote, dosLook, makerSample }: DressCodeGeneral) {
+export function DressCodeLine({ anchorId, title, description, palette, rows, dos, donts, genderNote, dosLook, makerSample }: DressCodeGeneral) {
   const seen = new Set<string>();
   const ribbon = [...palette.map((p) => p.hex), ...rows.flatMap((r) => r.hexes)].filter((hex) => {
     const k = hex.toUpperCase();
@@ -144,7 +146,7 @@ export function DressCodeLine({ title, description, palette, rows, dos, donts, g
     return true;
   });
   return (
-    <section className="space-y-5 text-center" data-scene-style="line">
+    <section id={anchorId} className="scroll-mt-24 space-y-5 text-center" data-scene-style="line">
       <p className="pahina-eyebrow justify-center">
         <span>Dress code</span>
       </p>

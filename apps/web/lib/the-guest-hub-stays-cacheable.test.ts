@@ -420,6 +420,11 @@ const TIMERS: Record<string, { count: number; network: boolean; why: string }> =
     network: true,
     why: 'the seat finder re-asks on a pulse change (fallback 45 s, visible only)',
   },
+  'app/[slug]/_components/claim-stub-list.tsx': {
+    count: 1,
+    network: true,
+    why: 'ONE timer (owner 2026-12-08, answer 2: the stub tears while the guest looks): on the event day only it asks the guest’s own no-store /api/guest/stubs every 8–10 s, and only while the page is visible (a 401 stops it); any other day it is the 60 s clock that turns a timed stub Open → Ends soon → Closed, and only when a stub has a time — never a timer that ticks when nothing is timed',
+  },
   'app/[slug]/_components/countdown.tsx': { count: 1, network: false, why: 'a 1 s countdown clock' },
   'app/[slug]/_components/hub-scrub-engine.ts': { count: 1, network: false, why: 'the scrub animation’s pulse' },
   'app/[slug]/_components/reply-panel.tsx': { count: 1, network: false, why: 'watches the side panel’s frame (150 ms, no network)' },

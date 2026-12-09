@@ -13,6 +13,8 @@ import { CoordinatorBroadcastCard } from './coordinator-broadcast-card';
 import type { BroadcastCardData } from '@/lib/coordinator-broadcasts';
 import { GetHelpCard } from './get-help-card';
 import { SupplierUpdatesCard, type SupplierUpdateCardLine } from './supplier-updates-card';
+import { GuestMessagesCard } from './guest-messages-card';
+import type { DayRequestRow } from '@/lib/day-requests';
 import type { SameDayVendor } from '@/lib/same-day-vendors';
 
 type Block = {
@@ -54,6 +56,11 @@ type Props = {
    * day-of requests control is dark (no card); `null` = the read was refused (the card says so); `[]` = none yet.
    */
   supplierUpdates?: SupplierUpdateCardLine[] | null;
+  /**
+   * 💬 "Messages from guests" (owner, 9 Dec 2026: "Hosts get the list") — the guest lane, with Seen · Done.
+   * `undefined` = the day-of requests control is dark (no card); `null` = the read was refused (the card says so).
+   */
+  guestMessages?: DayRequestRow[] | null;
 };
 
 export function DayOfModeGrid({
@@ -68,6 +75,7 @@ export function DayOfModeGrid({
   broadcast,
   papic = null,
   supplierUpdates,
+  guestMessages,
 }: Props) {
   return (
     // 📐 DESIGN TEMPLATE (14 Nov 2026, rules 2 · 3 · 12): no frame around the day and no card per part — one column
@@ -101,6 +109,7 @@ export function DayOfModeGrid({
 
       <div className="flex flex-col divide-y divide-ink/10 [&>*]:py-4 [&>*:first-child]:pt-0">
         <WhatsHappeningCard blocks={blocks} failed={blocksFailed} />
+        {guestMessages !== undefined ? <GuestMessagesCard eventId={eventId} rows={guestMessages} /> : null}
         {supplierUpdates !== undefined ? <SupplierUpdatesCard lines={supplierUpdates} /> : null}
         <YourTableCard
           eventId={eventId}

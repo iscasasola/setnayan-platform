@@ -6,6 +6,7 @@ import { Copy, LayoutGrid, Link2, Navigation, Share, X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
 import { directionApps, mapDeviceFrom, type DirectionLinks, type MapDevice } from '@/lib/map-directions';
+import { SheetGroup, SheetGroups } from '@/app/_components/sheet-groups';
 
 /**
  * 🧭 "GET DIRECTIONS" — ONE BUTTON, ONE SHEET NAMED AFTER THE PLACE (map card + Get directions, owner-approved
@@ -179,8 +180,9 @@ export function GetDirections({ title, address, copyText, links, look }: Props) 
           </div>
         }
       >
-        <div data-directions-sheet="" data-device={device}>
-          <p className="px-4 pb-1.5 pt-3 text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink/70">Open in</p>
+        {/* 🪟 Two groups, told apart by space (owner 8 Dec 2026, simpler pop-ups — `sheet-groups.tsx`). */}
+        <SheetGroups attrs={{ 'data-directions-sheet': '', 'data-device': device }}>
+          <SheetGroup name="Open in" first />
           {apps.map((a) => {
             const isBusy = busy?.key === a.key;
             return (
@@ -227,7 +229,7 @@ export function GetDirections({ title, address, copyText, links, look }: Props) 
               </a>
             );
           })}
-          <p className="border-t border-ink/10 px-4 pb-1.5 pt-3 text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink/70">Or send it</p>
+          <SheetGroup name="Or send it" />
           {copyText ? (
             <SendRow
               icon={<Copy className="h-5 w-5" strokeWidth={1.9} />}
@@ -255,7 +257,7 @@ export function GetDirections({ title, address, copyText, links, look }: Props) 
               onPress={share}
             />
           ) : null}
-        </div>
+        </SheetGroups>
       </Sheet>
     </>
   );

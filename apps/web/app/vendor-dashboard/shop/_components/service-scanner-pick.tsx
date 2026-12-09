@@ -3,7 +3,8 @@
 import { useState, useTransition } from 'react';
 import { ScanLine } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
-import { SCAN_MODES, scannerChoiceOptions, type ScannerChoice } from '@/lib/supplier-scan';
+import { SCAN_MODES, STUB_LINE_MAX, scannerChoiceOptions, type ScannerChoice } from '@/lib/supplier-scan';
+import { TypedRow } from '@/app/_components/form-row';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { seedFor } from '@/lib/hub-tools';
 import { ActionButton } from '@/components/action-button';
@@ -20,17 +21,34 @@ import { ActionButton } from '@/components/action-button';
  * has a ready-made mode (`HUB_TOOLS_SEED` scan) that differs from the choice, one line says it — "Ready-made for
  * Catering: Ordered → Received" — with Use it, which is the same save as the dropdown. A category with no row of its own
  * says nothing (the catch-all row is never offered as if it were the service's).
+ *
+ * ✍ THE SUPPLIER'S ONE LINE ON THE GUEST'S STUB (owner 2026-12-08: "add the supplier's one line under the service
+ * name"): while the scanner is on, the same row carries the house typed field (`TypedRow`, boxed, with its live n/max
+ * counter at `STUB_LINE_MAX` — the most that fits on one line of the stub at 320 px). Keeping it saves through the same
+ * action (`set_stub_line`); keeping it empty clears it to nothing. `initialLine` undefined = the line was not read: no
+ * field is drawn, so an empty box can never be saved over a line the shop already wrote.
  */
 export function ServiceScannerPick({
   coverageId,
   serviceLabel,
   initial,
+  initialLine,
 }: {
   coverageId: number;
   serviceLabel: string;
   initial: ScannerChoice;
+  /** The service's saved stub line ('' or null = none); undefined = not read, and no field is drawn. */
+  initialLine?: string | null;
 }) {
   const [choice, setChoice] = useState<ScannerChoice>(initial);
+  const [line, setLine] = useState(initialLine ?? '');
+  const keepLine = async (text: string) => {
+    const reply = await supplierScan({ op: 'set_stub_line', coverageId, line: text });
+    const res = reply.op === 'set_stub_line' ? reply.result : { ok: false as const, error: 'Couldn’t save just now.' };
+    if (!res.ok) return { ok: false as const, error: res.error };
+    setLine(res.line ?? '');
+    return { ok: true as const };
+  };
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
   const seed = seedFor(serviceLabel);
@@ -73,6 +91,20 @@ export function ServiceScannerPick({
           </span>
           <ActionButton tone="info" quiet icon={ScanLine} label="Use it" onClick={() => pick(ready.key)} data-service-scanner-use="" />
         </span>
+      ) : null}
+      {initialLine !== undefined && choice !== 'off' ? (
+        <div className="basis-full" data-service-stub-line={coverageId}>
+          <TypedRow
+            name="One line on the guest’s stub"
+            value={line}
+            maxLength={STUB_LINE_MAX}
+            boxed
+            counts
+            countsAt="name"
+            autoCapitalize="sentences"
+            onKeep={keepLine}
+          />
+        </div>
       ) : null}
       {error ? (
         <p role="alert" className="basis-full text-[12.5px] text-[rgb(var(--color-warn))]">

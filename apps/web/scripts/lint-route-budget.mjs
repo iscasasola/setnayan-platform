@@ -46,6 +46,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isEntry } from './lib/file-ratchet.mjs';
 import { countServerActions } from './lint-server-action-budget.mjs';
 import { stripComments } from './port-controls.mjs';
 
@@ -143,8 +144,7 @@ export function estimate() {
   return { total, parts, actions, tree, config };
 }
 
-const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (isMain) {
+if (isEntry(import.meta.url)) {
   const budget = Number(process.env.ROUTE_BUDGET || BUDGET);
   const r = estimate();
   if (r.actions.total === 0 || r.tree.routeFiles < 300 || !existsSync(join(WEB, 'next.config.ts'))) {

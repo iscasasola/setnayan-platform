@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { briefHeadcount, headcountBasisWords } from '@/lib/brief-headcount';
 
 const read = (rel: string) => stripComments(readFileSync(join(__dirname, '../..', rel), 'utf8'));
@@ -36,5 +37,6 @@ test('A6-B21 · the share section lands its own #share in view', () => {
   assert.match(lands, /window\.location\.hash !== `#\$\{id\}`/);
   assert.match(lands, /document\.getElementById\(id\)\?\.scrollIntoView\(\{ block: 'start' \}\)/);
   assert.match(lands, /addEventListener\('hashchange', apply\)/);
-  assert.match(read('app/vendor-dashboard/recaps/page.tsx'), /redirect\('\/vendor-dashboard\/shop\/promote#share'\)/);
+  // The Recaps forward is a row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/recaps'), '/vendor-dashboard/shop/promote#share');
 });

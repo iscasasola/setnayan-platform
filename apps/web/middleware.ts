@@ -25,7 +25,7 @@ import { isUserNestingCutoverEnabled } from '@/lib/public-event-url';
 import { legacyShopInviteRedirect, legacyShopRedirect, shopSubPageRewrite } from '@/lib/shop-address';
 import { RESERVED_SLUGS } from '@/lib/reserved-slugs';
 import { mayRefreshGuestPass } from '@/lib/guest-pass-hop';
-import { legacyRedirectTarget } from '@/lib/legacy-redirects';
+import { legacyRedirect, legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { adminMergedForward } from '@/lib/admin/admin-pages';
 import { SUPPLIER_PAGE_NOT_FOUND_REWRITE, isUnknownSupplierPage } from '@/lib/supplier-console-routes';
 import { recordSiteVisit } from '@/lib/visits/record-visit';
@@ -590,9 +590,11 @@ async function middlewareCore(request: NextRequest, session: UpdateSessionResult
     if (merged) return NextResponse.redirect(new URL(merged, request.url), 307);
   }
 
-  const retiredTarget = legacyRedirectTarget(pathname, search);
-  if (retiredTarget) {
-    return NextResponse.redirect(new URL(retiredTarget, request.url), 308);
+  // 📋 Each row carries its status: 308 for the older rows, 307 for the Phase 3 stub rows (consolidation, 8 Dec 2026) —
+  // a stub page's `redirect()` was a 307, and the moved address answers exactly as it did.
+  const retired = legacyRedirect(pathname, search);
+  if (retired) {
+    return NextResponse.redirect(new URL(retired.to, request.url), retired.status);
   }
 
   // 🚪 W1-B28: an unknown supplier-console page is a real, fast 404 — never the console's layout and loader answering 200

@@ -29,7 +29,7 @@ import type { ChapterOnThisDay } from '@/lib/chapters-on-this-day';
 import { PAGE_COLUMN, PLATE } from '../_lib/measures';
 import { greetingDateLine, greetingAskOf, guestGreetingOf } from '@/lib/guest-greeting';
 import { MeGreeting, MeReply } from './guest-greeting';
-import { DRESS_CODE_ANCHOR } from './dress-code-widget';
+import { DRESS_CODE_ANCHOR, dressCodeGuideDraws } from './dress-code-widget';
 import { guestFullName, plusOneSeats, type RsvpStatus } from '@/lib/guests';
 import { guestAttireOf, guestNamePartsOf } from '@/lib/attire-rows';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -38,7 +38,8 @@ import { loadEventNameStyle, loadEventRoleNames } from '../_lib/loaders';
 import type { MenuMoment } from '@/lib/print-pieces';
 import { DayNowNext } from './day-now-next';
 import { DayQuickRow } from './day-quick-row';
-import { MenuDoor, SongDoor } from './day-doors';
+import { DayMessageDoor, MenuDoor, SongDoor } from './day-doors';
+import type { DayMessageTo } from '@/lib/guest-day-message-rule';
 import { DayMenu } from './day-menu';
 import { DAY_SCENES_OFF_LIVE, dayMomentOf, dayNowNext, liveOrder, menuCourseNow, type LiveSection } from '@/lib/day-moment';
 import { withoutBackstage } from '@/lib/chapter-section';
@@ -200,7 +201,11 @@ import type {
 } from '../_lib/types';
 import { DayOfBanner } from './day-of-banner';
 import { FaceDataNotice } from './face-data-notice';
-import { YourNumberCard } from './your-number-card';
+import { readGuestClaimStubs } from '@/lib/guest-claim-stubs.server';
+import { STUB_YOUR_STUBS_ID, sortedStubViews, stubStrip } from '@/lib/claim-stubs';
+import { guestMePath } from '@/lib/offline-copy-addresses';
+import { SIMULATED_GUEST_ID } from '@/lib/simulated-guest-preview';
+import type { TicketStubStrip } from './arrival-action';
 import { ScanTrailNotice } from './scan-trail-notice';
 import { HeroBackgroundMedia } from './hero-background-media';
 import { hubCanvasMediaRefs, hubSlotClipStillRefs, sanitizeHubCanvas } from '@/lib/hub-canvas';
@@ -528,6 +533,9 @@ type SiteBodyProps = {
   /** 🍽 The day's menu reader (`loadGuestMenu`), handed in by the page like `giftPageReader`. Called only for a guest
    *  on The Day whose couple has not hidden the menu there. Absent → no menu section (the test fixtures hand their own). */
   menuReader?: ((eventId: string) => Promise<MenuMoment[] | 'failed'>) | null;
+  /** 💬 Who a guest's "Message the coordinator" reaches (`guest_day_message_goes_to`), handed in by the page like
+   *  `menuReader`. Called only for a guest on The Day. Absent or null → no message door. */
+  dayMessageReader?: ((eventId: string) => Promise<DayMessageTo | null>) | null;
   /** Paid COUPLE_WEBSITE_PRO perk — drop the "Powered by Setnayan" footer
    *  watermark when the event owns the active upgrade. Resolved once at the
    *  top-level page (eventCoupleWebsiteProActive). */
@@ -706,6 +714,7 @@ export async function SiteBody({
   doorwayFacts = null,
   giftPageReader = null,
   menuReader = null,
+  dayMessageReader = null,
   proWatermarkHidden,
   setnayanMark = null,
   hubParts,
@@ -1291,10 +1300,16 @@ export async function SiteBody({
      the couple wrote for print, through the page's reader (`menuReader` → `loadGuestMenu`, off the event row the render
      already holds).
      Hidden by the couple for The Day (`partsOff`, the Maker's Menu part) → not read at all. */
-  const guestMenu =
-    menuReader && identity.kind === 'guest' && pageStage === 'event' && !isMakerCanvas && !partsHiddenOn(widgets, 'event', phasesEnabled).has('menu')
-      ? await menuReader(event.event_id)
-      : null;
+  /* 💬 WHO A GUEST'S MESSAGE REACHES (PLAN §5.3, 8 Dec 2026): the database's one answer (`dayMessageReader` →
+     `guest_day_message_goes_to`) — 'coordinator', or 'hosts' when there is none. A failed read → null → no door (a door
+     whose words might be wrong is worse than none; the route re-routes by the same rule anyway). Read beside the menu,
+     and only when the day template draws (review 1, item 5): no other page has a door to put it on. */
+  const dayTemplateOn = pageStage === 'event' && !isMakerCanvas;
+  const guestOnTheDay = dayTemplateOn && identity.kind === 'guest';
+  const [guestMenu, dayMessageTo] = await Promise.all([
+    menuReader && guestOnTheDay && !partsHiddenOn(widgets, 'event', phasesEnabled).has('menu') ? menuReader(event.event_id) : null,
+    dayMessageReader && dayTemplateOn && guestOnTheDay ? dayMessageReader(event.event_id).catch(() => null) : null,
+  ]);
   /* 👁 DOES THIS STAGE SHOW THE ENTOURAGE? — our pick (`STAGE_FIXED`: the Invitation, The Day, Post Event), unless the
      couple chose for this stage ("What guests see": added to the Save the Date, or hidden — a hidden one has no
      names left to draw, above). Every mount below asks this one question. Its name says how it differs from the
@@ -1577,6 +1592,10 @@ export async function SiteBody({
   };
   /** 👗 The couple's Dress code scene on The Day — the full guide on Details and Live's "What to wear" door read it. */
   const dayDressRow = dayWelcomeFacts.dressCodeOn ? widgetByType(widgets, 'dress_code') : null;
+  /** 👗 Live's "What to wear" door only where Details' guide draws something to land on (walk L1, 9 Dec 2026). */
+  const dayDressDoor =
+    dayDressRow !== null &&
+    dressCodeGuideDraws({ config: event.dress_code_config ?? null, rolePalette: event.role_palette, ceremonyType: dressRiteOf(event), roleNames });
   const dayRemindersRow = dayOn('what_to_bring', widgetShouldRender(widgetByType(widgets, 'what_to_bring')))
     ? widgetByType(widgets, 'what_to_bring')
     : null;
@@ -2919,7 +2938,7 @@ export async function SiteBody({
        table as its one big value, My seat · Directions · E-Gifts, and Now · Next; the rest follows in the order the
        moment of the day asks for (`liveOrder`, lib/day-moment.ts). The moment is read by the ONE reader the program
        itself uses (`dayNowNext`), at this render's instant; the Now · Next block keeps reading it while open. */
-    const dayTemplate = pageStage === 'event' && !isMakerCanvas;
+    const dayTemplate = dayTemplateOn;
     const dayRenderedAt = Date.now();
     const dayEventTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
     const dayNn = dayTemplate
@@ -2931,6 +2950,10 @@ export async function SiteBody({
     /** 🍽 The course being served — only while its program moment is on (PLAN §5.2). */
     const dayCourse =
       dayNn && dayMoment === 'during' && Array.isArray(guestMenu) ? menuCourseNow(guestMenu, dayNn.ordered[dayNn.currentIndex]?.label) : null;
+    /** 💬 The message door — ONE rule for Live and Me (review 1, item 4): only where Live's order carries it, so never
+     *  after the last moment. Each place has its own anchor (`#day-message` on Live, `#me-day-message` on Me). */
+    const dayMessageDoorTo =
+      dayTemplate && dayMessageTo && liveOrder({ moment: dayMoment, ticketHolder: dayTicketHolder }).includes('message') ? dayMessageTo : null;
 
     /*
       ── ON THE DAY, THE INVITATION LEADS WITH THE ROOM (arrival board
@@ -3759,13 +3782,9 @@ export async function SiteBody({
                   }
                 : null
             }
-            /* 🎟 Under the tear line: the guest's stubs. The stub book is #8874's (held); until it lands the shipped
-               "Your number" card stands where the stubs go, and draws nothing for a guest with no number. */
-            stubs={
-              pageStage === 'event' && g.passCard === 'pass' ? (
-                <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} preview={isEditorCanvas} />
-              ) : null
-            }
+            /* 🎟 …and the stubs' strip under its tear line (tickets drawing frame E; the day template's tear line).
+               No stubs: the ticket ends at "Show my QR". */
+            stubs={ticketStubs}
           />
           )}
           </HubCoverHold>
@@ -3951,8 +3970,8 @@ export async function SiteBody({
                     /* 📋 Live lists what is left (the day template, PLAN §6). */
                     leftOnly={dayTemplate}
                   />
-                  {/* 🎟 "Your number" now stands under the ticket's tear line on the day (the day template), where the
-                      stubs go — and on Me. It is no longer drawn a second time here. */}
+                  {/* 🎟 The guest's claim stubs stand under the ticket's tear line on the day (the day template), and in
+                      full on Me. They are not drawn a second time here. */}
                 </section>
               ) : null, { chapters: true, className: 'space-y-12' })}
 
@@ -4016,7 +4035,7 @@ export async function SiteBody({
 
               </>,
                   /* 👗 Before the start: one door to the full dress code, on Details (PLAN §5.1). */
-                  wear: dayTemplate && dayDressRow ? group('live', (
+                  wear: dayTemplate && dayDressDoor ? group('live', (
                     <DayLinkDoor
                       door="wear"
                       href={`${hubTabHref('home')}#${DRESS_CODE_ANCHOR}`}
@@ -4026,6 +4045,10 @@ export async function SiteBody({
                   ), { chapters: true, className: 'space-y-12' }) : null,
                   /* 🍽 While a course is on: one door to it (PLAN §5.2). */
                   menu: dayCourse ? group('live', <MenuDoor course={dayCourse} detailsHref={hubTabHref('home')} />, { chapters: true, className: 'space-y-12' }) : null,
+                  /* 💬 Message the coordinator — or, with none, the hosts (PLAN §5.3). Only for a guest the page knows. */
+                  message: dayMessageDoorTo
+                    ? group('live', <DayMessageDoor to={dayMessageDoorTo} eventId={event.event_id} id="day-message" />, { chapters: true, className: 'space-y-12' })
+                    : null,
                 };
                 const order: LiveSection[] = dayTemplate
                   ? liveOrder({ moment: dayMoment, ticketHolder: dayTicketHolder })
@@ -4599,6 +4622,12 @@ export async function SiteBody({
                 </div>
               );
             })()}
+            {/* 💬 Message the coordinator on Me too (PLAN §4, the Me table: "same sheet as on Live") — by Live's own rule. */}
+            {dayMessageDoorTo ? (
+              <div data-me-day-message="">
+                <DayMessageDoor to={dayMessageDoorTo} eventId={event.event_id} id="me-day-message" />
+              </div>
+            ) : null}
             {guest.photo_source === 'selfie' ? (
               <FaceDataNotice eventId={event.event_id} guestId={guest.guest_id} />
             ) : null}
@@ -4748,7 +4777,24 @@ export async function SiteBody({
     shell needs the name only to leave its paper off a themed ground. The Pro
     gate inside is `cache()`d, so this costs no second order lookup.
   */
-  const hubLook = await resolveHubTheme(event);
+  /* 🎟 THE STUBS ON THE GUEST'S TICKET (owner 2026-12-08, tickets drawing frame E): on the day, a guest with a pass
+     sees the stubs' strip under "Show my QR". The page's ONE stubs read (`cache()`d),
+     run beside the theme's read. A press lands on Your stubs, on Me (the day template draws the list only there). */
+  const stubsMe = guestMePath(event.slug ?? '');
+  const stubsHref = stubsMe ? `${stubsMe}#${STUB_YOUR_STUBS_ID}` : null;
+  const [hubLook, dayTicketStubs] = await Promise.all([
+    resolveHubTheme(event),
+    identity.kind === 'guest' &&
+    pageStage === 'event' &&
+    identity.passCard === 'pass' &&
+    !isEditorCanvas &&
+    stubsHref &&
+    identity.guest.guest_id !== SIMULATED_GUEST_ID
+      ? readGuestClaimStubs(event.event_id, identity.guest.guest_id, eventTzForDay)
+      : null,
+  ]);
+  const dayTicketStrip = dayTicketStubs && stubsHref ? stubStrip(sortedStubViews(dayTicketStubs, Date.now())) : null;
+  const ticketStubs: TicketStubStrip | null = dayTicketStrip && stubsHref ? { strip: dayTicketStrip, href: stubsHref } : null;
 
   return (
     <InvitationShell

@@ -157,9 +157,9 @@ const THEATRE = { style_preferences: { scene_styles: { live_hub: 'theatre' } } }
 const WALL = { tiles: [], count: 0, caption: null, challenge: null, challengeMeasured: true };
 
 test('1 · Live’s order by moment, and the stream first for a viewer with no ticket', () => {
-  assert.deepEqual(liveOrder({ moment: 'before', ticketHolder: true }), ['watch', 'directions', 'wear', 'program', 'wall', 'rite']);
-  assert.deepEqual(liveOrder({ moment: 'during', ticketHolder: true }), ['watch', 'menu', 'song', 'wall', 'program', 'rite']);
-  assert.deepEqual(liveOrder({ moment: 'between', ticketHolder: true }), ['wall', 'program', 'watch', 'rite']);
+  assert.deepEqual(liveOrder({ moment: 'before', ticketHolder: true }), ['watch', 'directions', 'wear', 'program', 'wall', 'rite', 'message']);
+  assert.deepEqual(liveOrder({ moment: 'during', ticketHolder: true }), ['watch', 'menu', 'song', 'wall', 'program', 'rite', 'message']);
+  assert.deepEqual(liveOrder({ moment: 'between', ticketHolder: true }), ['wall', 'program', 'watch', 'rite', 'message']);
   assert.deepEqual(liveOrder({ moment: 'after', ticketHolder: true }), ['wall'], 'after the last moment: no stream');
   assert.deepEqual(liveOrder({ moment: 'after', ticketHolder: false }), ['wall'], 'after the last moment: no stream, ticket or none');
   assert.equal(liveOrder({ moment: 'between', ticketHolder: false })[0], 'watch', 'no ticket: the stream leads');

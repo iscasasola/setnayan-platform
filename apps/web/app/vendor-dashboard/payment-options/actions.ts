@@ -14,6 +14,9 @@ import {
 } from '@/lib/vendor-payment-methods';
 import { decodeQrFromR2 } from '@/lib/vendor-payment-methods.server';
 import { parseClientRef, vendorPaymentQrPolicy } from '@/lib/r2-client-ref';
+import { NeedsSecondStep, requireStrongSessionAction } from '@/lib/auth/assurance';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
+import { routes } from '@/lib/routes';
 
 /**
  * Where an answer lands: Your details › How clients pay you (step 5, 2026-10-14) — straight there, not through the
@@ -43,6 +46,50 @@ function answers(formData: FormData): { flash: (msg: string) => never; fail: (ms
   };
 }
 
+/** Where the code step sends the supplier back to: the screen they pressed in, without an old answer on it. */
+function backOf(formData: FormData): string {
+  if (formData.get('return_to') === 'customers') {
+    const seg = String(formData.get('return_seg') ?? '');
+    return `/vendor-dashboard/customers?${seg === 'dates' || seg === 'money' ? `seg=${seg}&` : ''}gear=1`;
+  }
+  return LANDING;
+}
+
+/**
+ * 🔐 MONEY SETTINGS NEED THE SECOND STEP (PR 3 of #8879; owner 9 Dec, "B, payment settings only").
+ *
+ * Where couples pay this shop is the prize for a stolen password, so changing it needs a session that entered its
+ * code (`aal2`) or signed in with a passkey: `requireStrongSessionAction`, the one reader (`lib/auth/assurance.ts`).
+ * The database holds the same rule (M1, #8900: restrictive `aal` policies on `vendor_payment_methods`).
+ *   · Not strong, authenticator set up → the code step (`/login/code`), then back to the screen they pressed in.
+ *   · No authenticator yet → the same page's "Turn on two-step sign-in" (Q1: set it up first), then Profile.
+ *   · The level could not be read → the code step, which reads again and says "Couldn't check" if that fails too.
+ * It runs before anything is read or written, so nothing half-happens. Held by `money-needs-two-steps.test.ts`.
+ *
+ * Only while two-step sign-in is ON (`twoStepSignInOn`): off, nobody can set it up, so asking would lock every shop
+ * out of its own payment options. The flag goes ON before M1, or with it.
+ */
+async function requireSecondStep(formData: FormData): Promise<void> {
+  if (!twoStepSignInOn()) return;
+  let setup: boolean | null = null;
+  try {
+    await requireStrongSessionAction();
+  } catch (e) {
+    if (!(e instanceof NeedsSecondStep)) throw e;
+    setup = e.setup;
+  }
+  // `redirect` throws, so it stays outside the catch.
+  if (setup !== null) redirect(routes.loginCode(backOf(formData), setup));
+}
+
+/** The database said no to a payment-options write (M1's rule, or the row isn't this shop's). Never its raw text. */
+const NOT_CHANGED = 'That payment option was not changed. Refresh the page and try again.';
+const NEEDS_TWO_STEP = 'Changing where clients pay you needs two-step sign-in. Turn it on in Profile › Sign-in & security.';
+/** `42501` is Postgres "insufficient privilege": RLS refused the row. Anything else keeps the plain message. */
+function writeRefused(error: { code?: string; message: string }): string {
+  return error.code === '42501' ? NEEDS_TWO_STEP : error.message;
+}
+
 function str(raw: FormDataEntryValue | null, max = 200): string | null {
   if (typeof raw !== 'string') return null;
   const t = raw.trim();
@@ -66,6 +113,7 @@ export async function addPaymentMethod(formData: FormData) {
   const flash: (msg: string) => never = answer.flash;
   const fail: (msg: string) => never = answer.fail;
   const { supabase, vendorProfileId } = await requireVendor();
+  await requireSecondStep(formData);
 
   const methodType = str(formData.get('method_type')) as PaymentMethodType | null;
   if (methodType !== 'bank' && methodType !== 'qr' && methodType !== 'link') {
@@ -146,7 +194,8 @@ export async function addPaymentMethod(formData: FormData) {
     .insert(row)
     .select('payment_method_id')
     .maybeSingle();
-  if (error) fail(error.message);
+  if (error) fail(writeRefused(error));
+  if (!inserted) fail(NOT_CHANGED);
 
   // The auto-approve lanes, performed by the server rather than asserted by the
   // client. Best-effort on purpose: if it fails the row stays 'pending_review',
@@ -182,14 +231,18 @@ export async function deletePaymentMethod(formData: FormData) {
   const flash: (msg: string) => never = answer.flash;
   const fail: (msg: string) => never = answer.fail;
   const { supabase, vendorProfileId } = await requireVendor();
+  await requireSecondStep(formData);
   const id = str(formData.get('payment_method_id'), 64);
   if (!id) fail('Missing payment option.');
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_payment_methods')
     .delete()
     .eq('payment_method_id', id)
-    .eq('vendor_profile_id', vendorProfileId);
-  if (error) fail(error.message);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('payment_method_id');
+  if (error) fail(writeRefused(error));
+  // A refused delete matches no row and says nothing; never call that "removed".
+  if (!data?.length) fail(NOT_CHANGED);
   revalidatePath(LANDING);
   revalidatePath('/vendor-dashboard/customers');
   flash('Payment option removed.');
@@ -201,6 +254,7 @@ export async function setPrimaryPaymentMethod(formData: FormData) {
   const flash: (msg: string) => never = answer.flash;
   const fail: (msg: string) => never = answer.fail;
   const { supabase, vendorProfileId } = await requireVendor();
+  await requireSecondStep(formData);
   const id = str(formData.get('payment_method_id'), 64);
   if (!id) fail('Missing payment option.');
   const nowIso = new Date().toISOString();
@@ -210,12 +264,14 @@ export async function setPrimaryPaymentMethod(formData: FormData) {
     .update({ is_primary: false, updated_at: nowIso })
     .eq('vendor_profile_id', vendorProfileId)
     .eq('is_primary', true);
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_payment_methods')
     .update({ is_primary: true, updated_at: nowIso })
     .eq('payment_method_id', id)
-    .eq('vendor_profile_id', vendorProfileId);
-  if (error) fail(error.message);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('payment_method_id');
+  if (error) fail(writeRefused(error));
+  if (!data?.length) fail(NOT_CHANGED);
   revalidatePath(LANDING);
   revalidatePath('/vendor-dashboard/customers');
   flash('Primary payment option updated.');
@@ -227,15 +283,18 @@ export async function togglePaymentMethodShown(formData: FormData) {
   const flash: (msg: string) => never = answer.flash;
   const fail: (msg: string) => never = answer.fail;
   const { supabase, vendorProfileId } = await requireVendor();
+  await requireSecondStep(formData);
   const id = str(formData.get('payment_method_id'), 64);
   const currentlyShown = str(formData.get('is_shown')) === 'true';
   if (!id) fail('Missing payment option.');
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_payment_methods')
     .update({ is_shown: !currentlyShown, updated_at: new Date().toISOString() })
     .eq('payment_method_id', id)
-    .eq('vendor_profile_id', vendorProfileId);
-  if (error) fail(error.message);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('payment_method_id');
+  if (error) fail(writeRefused(error));
+  if (!data?.length) fail(NOT_CHANGED);
   revalidatePath(LANDING);
   revalidatePath('/vendor-dashboard/customers');
   flash(!currentlyShown ? 'Now showing to clients.' : 'Hidden from clients.');

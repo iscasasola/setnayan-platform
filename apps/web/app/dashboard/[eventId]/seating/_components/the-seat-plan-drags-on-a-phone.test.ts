@@ -148,9 +148,10 @@ test('5 · the gesture: the List hold, the house slop, the one edge rule — and
 
 test('6 · reachable: Guests › Seats › 2D on a phone, over the thumb row, under the Undo line', () => {
   const ed = code('seating-editor.tsx');
-  assert.match(ed, /const trayHere = !stepsOn \|\| seatStep === 'people';\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(\s*<SeatFaceTray/);
-  assert.match(ed, /\{seatToast \? <SeatToast toast=\{seatToast\} \/> : null\}\s*\{seatLegend\}\s*\{overThumb\}/);
-  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? \(partBarBeside \? null : partBar\) \?\? startCard \?\? seatTray\);/);
+  // Drawing #8920: with the steps on, the tray lies on no step's floor (People keeps its people under Add); without them, as before.
+  assert.match(ed, /const trayHere = !stepsOn;\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(\s*<SeatFaceTray/);
+  assert.match(ed, /\{seatToast \? <SeatToast toast=\{seatToast\} \/> : null\}\s*\{toolsOnTop \? null : seatLegend\}\s*\{overThumb\}/);
+  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/);
   assert.match(ed, /const roomOnly = inGuests && !in3d && view === 'plan';/);
   assert.match(ed, /onTapFace=\{openMove\}/, 'a tap is no longer the shipped "Move … to…"');
 });

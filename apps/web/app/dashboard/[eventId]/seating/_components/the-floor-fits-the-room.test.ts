@@ -81,10 +81,8 @@ test('4 · names come on a tap until they can be read', async () => {
   const ring = ed.slice(ed.indexOf('function TableFillRing('), ed.indexOf('function dominantColor('));
   assert.match(ring, /const tone = full \? 'text-success-600' : 'text-gold';/, 'green is not full / gold is not "has room"');
   assert.match(ring, /strokeDasharray=\{`\$\{c \* share\} \$\{c\}`\}/, 'the ring does not fill with the chairs');
-  const bubble = ed.slice(ed.indexOf('data-plan-table-names={st.table_id}') - 4000, ed.indexOf('data-plan-table-names={st.table_id}') + 900);
-  assert.match(bubble, /roomOnly && !detail && !dragId && highlightId/);
-  assert.match(bubble, /onPointerDown=\{\(e\) => e\.stopPropagation\(\)\}/, 'the bubble’s tap is swallowed by the floor’s pan');
-  assert.match(bubble, /onSelectView\('list'\);/, 'the bubble has no way into the table');
+  // The dark names card on a tapped table is retired (drawing PR #8920): the tap menu names the table, People lists who.
+  assert.doesNotMatch(ed, /data-plan-table-names=/, 'the dark names card is back over the tap menu');
 });
 
 test('5 · the Spaces look: an ink outline, square corners, the hall’s name and size', () => {

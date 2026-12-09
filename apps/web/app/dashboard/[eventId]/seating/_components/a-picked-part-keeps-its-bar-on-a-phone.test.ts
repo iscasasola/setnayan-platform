@@ -36,12 +36,14 @@ test('1 · no pick raises the people sheet in 2D — a table, a part, the foyer,
   assert.match(ed, /<Sheet\s*open=\{peopleOpen\}\s*onClose=\{\(\) => \{\s*setPeopleOpen\(false\);\s*clearSelection\(\);/);
 });
 
-test('2 · in 2D a picked part wears the part bar, editable or not', () => {
+test('2 · in 2D a picked part wears its small menu, editable or not (drawing #8920)', () => {
   const dock = ed.slice(ed.indexOf('const dockNode: React.ReactNode = (() => {'), ed.indexOf('const dockInline = '));
-  assert.match(dock, /if \(roomOnly\) \{\s*partBarParts = \{ glyph, name, panel, body: mBody \};\s*return null;\s*\}/, 'the editable part’s steps left the bar');
+  assert.match(dock, /if \(roomOnly\) return null;/, 'the editable part is drawn as a dock in 2D');
+  // Every kind of part fills the menu: a booth, a venue part, the entrance, the foyer, the dance floor, a mark, the stage.
+  for (const k of ["kind: 'booth'", "kind: 'door'", "kind: 'divider'", "kind: 'tunnel'", "kind: 'standing'", "kind: 'truss'", "kind: 'foyer'", "kind: 'dance'", "kind: 'mark'", "kind: 'stage'"]) assert.ok(dock.includes(k), `a picked ${k} has no small menu`);
   const viewOnly = dock.slice(dock.indexOf("if (!canEdit && (dockPrimary === 'table' || dockPrimary === 'marker'))"), dock.indexOf("if (dockPrimary === 'picked-guest'"));
-  assert.match(viewOnly, /if \(roomOnly\) \{\s*partBarParts = \{[\s\S]*?\{takeOver\}[\s\S]*?label="Done" onClick=\{clearSelection\}[\s\S]*?return null;\s*\}/, 'a part a peer holds is drawn only in the sheet');
-  assert.match(ed, /tableBar \?\? \(partBarBeside \? null : partBar\) \?\? startCard/, 'the part bar is not in the thumb row');
+  assert.match(viewOnly, /if \(roomOnly\) \{[\s\S]*?viewOnly: true,[\s\S]*?'take-over': \{ onClick: lock\.acquire[\s\S]*?return null;\s*\}/, 'a part a peer holds offers no Take over');
+  assert.match(ed, /\{tableMenu\}\s*\{partMenu\}/, 'the small menu is not on the floor');
 });
 
 test('3 · outside 2D a phone still raises the sheet, where the dock is drawn', () => {

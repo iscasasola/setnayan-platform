@@ -32,6 +32,7 @@ import { OfflineDaemonMount } from './_components/offline-daemon-mount';
 import { NavProgress } from './_components/nav-progress';
 import { PhotoArrives } from './_components/photo-arrives';
 import { NavSlideController } from './_components/nav/nav-slide-controller';
+import { PressCutsThroughSlides } from './_components/press-cuts-through-slides';
 import { AppInitSplash } from './_components/app-init-splash';
 import { SdFace } from '@/components/sd-loader/sd-face';
 import { LOADER_STEPS } from '@/components/sd-loader/loader-steps';
@@ -766,6 +767,9 @@ export default async function RootLayout({
             tab taps. No-op on desktop / reduced-motion / unsupported browsers,
             and never touches the locked BottomNav. See nav-slide-controller.tsx. */}
         <NavSlideController />
+        {/* 👆 A press while any page slide runs ends the slide and reaches the button under it (owner 9 Dec 2026: "it is
+            on the second click before I see them respond"). See lib/press-cuts-through-a-slide.ts. */}
+        <PressCutsThroughSlides />
         {/*
           DemoModeBanner is admin-only and now a CLIENT component: it reads a
           non-httpOnly presence-hint cookie and, only when present, fetches the

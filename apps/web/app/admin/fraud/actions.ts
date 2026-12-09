@@ -383,14 +383,15 @@ export async function executeFraudWipeBan(
   //    TRIGGER functions — PostgREST cannot call them, so naming them here refreshed nothing.
   //      · refresh_vendor_completed_events_stats_now() — identity_clusters, vendor_proof_events and both
   //        completed-events views (migration 20271377385347).
-  //      · booking_fee_top_up_refresh_stars() — vendor_trusted_review_stats, the stars every public surface reads
-  //        (migration 20271341273990). The raw vendor_review_stats has no callable refresh yet; it catches up on
-  //        the next vendor_reviews write.
+  //      · refresh_vendor_review_stats_now() — identity_clusters, vendor_proof_events, the raw vendor_review_stats
+  //        (the star breakdown) and vendor_trusted_review_stats, the stars every public surface reads
+  //        (migration 20271378739449). Together with the call above it covers every view
+  //        booking_fee_top_up_refresh_stars() refreshes, so that one is no longer called here.
   //      · refresh_vendor_fraud_scores() — the fraud aggregate.
   //    .rpc() RETURNS a database error rather than throwing it, so { error } is read; the catch is for a network throw.
   for (const rpc of [
     'refresh_vendor_completed_events_stats_now',
-    'booking_fee_top_up_refresh_stars',
+    'refresh_vendor_review_stats_now',
     'refresh_vendor_fraud_scores',
   ] as const) {
     try {

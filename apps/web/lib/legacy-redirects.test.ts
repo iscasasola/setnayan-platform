@@ -341,9 +341,11 @@ test('the middleware forwards them with each row\'s status (308; 307 for the Pha
   assert.ok(call > 0, 'middleware no longer reads the legacy map');
   const after = src.slice(call, call + 400);
   assert.match(after, /NextResponse\.redirect\(new URL\(retired\.to, request\.url\), retired\.status\)/);
+  // The session check (and the two-step gate) runs before ANY routing (`sessionFirst`, #8896). What this protects:
+  // a retired URL forwards inside the routing BEFORE the main path's page work (no dashboard reads for a dead URL).
   assert.ok(
-    call < src.indexOf('await updateSession(request)'),
-    'the forward must run before updateSession — a retired URL needs no session work',
+    call < src.indexOf('const { response, user } = session;'),
+    'a retired URL must forward before the main path does any page work for it',
   );
   // Every row before Phase 3 is still a 308.
   for (const [from] of FORWARDS) assert.equal(legacyRedirect(from)?.status, 308, `${from} must stay a 308`);

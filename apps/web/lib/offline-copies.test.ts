@@ -143,8 +143,8 @@ test('every person’s "Your schedule" has a saved address — the guest’s Me,
     `/vendor-dashboard/clients/${E}`,
     `/vendor-dashboard/clients/${E}?tab=schedule&x=1`,
     `/dashboard/${E}/schedule?maker=1`,
-    '/ana-ben?tab=gallery',
-    '/ana-ben/venue',
+    '/ana-ben?tab=gallery&x=1',
+    '/ana-ben/venue?t=tok123456',
     '/dashboard?tab=me',
     '/login?tab=me',
     '/schedule?tab=me',
@@ -154,8 +154,8 @@ test('every person’s "Your schedule" has a saved address — the guest’s Me,
   }
   assert.equal(guestMePath('dashboard'), null, 'a reserved word made a guest address');
   // 📶 R18: the guest's whole Event Hub is kept now — its arrival page, its own pages and its rooms, in either address
-  // form, all under the event word (the photos' Gallery and the 3D walk stay out, above).
-  for (const p of ['/ana-ben', '/ana-ben?tab=home', '/ana-ben?tab=live', '/ana-ben/find-seat', '/ana-ben/announcement', '/ana/ana-ben', '/ana/ana-ben?tab=me', '/ana/ana-ben/seat']) {
+  // form, all under the event word — since 8 Dec 2026 the Gallery's shell and the 3D walk too (never with a query, above).
+  for (const p of ['/ana-ben', '/ana-ben?tab=home', '/ana-ben?tab=live', '/ana-ben?tab=gallery', '/ana-ben/find-seat', '/ana-ben/venue', '/ana-ben/announcement', '/ana/ana-ben', '/ana/ana-ben?tab=me', '/ana/ana-ben/seat', '/ana/ana-ben/venue']) {
     assert.ok(isOfflineCopyPath(p), `${p} is not a saved address`);
     assert.equal(offlineCopyEventId(p), 'ana-ben', `${p} is kept under ${offlineCopyEventId(p)}`);
   }
@@ -234,14 +234,17 @@ test('R18 · a guest’s hub save asks for every page they can open — and is n
     '/ana-ben?tab=me',
     '/ana-ben?tab=live',
     '/ana-ben?tab=home',
+    '/ana-ben?tab=gallery',
     '/ana-ben?tab=details',
     '/ana-ben/find-seat',
     '/ana-ben/seat',
     '/ana-ben/pabuya',
     '/ana-ben/everyone',
+    '/ana-ben/venue',
     '/ana-ben/announcement',
   ]);
-  assert.ok(!paths.includes('/ana-ben?tab=gallery'), 'the Gallery (photos) was asked for');
+  // 📸 The Gallery's shell is asked for when the guest's bar offers it (its photos are never kept — `PHOTOS_NEED_A_SIGNAL`).
+  assert.ok(paths.includes('/ana-ben?tab=gallery'), 'the Gallery’s shell was not asked for');
   assert.ok(guestHubSavePaths('/ana-ben', [...GUEST_HUB_TABS_KEPT]).length <= OFFLINE_MAX_PAGES);
   assert.equal(guestHubSavePaths('/ana-ben', [...GUEST_HUB_TABS_KEPT]).length, OFFLINE_MAX_PAGES, 'the cap is not the hub’s real page count');
   for (const p of paths) assert.ok(isOfflineCopyPath(p), `${p} is asked for but is no saved address`);

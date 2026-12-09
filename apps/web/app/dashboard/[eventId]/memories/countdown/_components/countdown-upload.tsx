@@ -328,6 +328,7 @@ export function CountdownUpload({
           picks={pending}
           pot={pot}
           libraryRead={library.ok}
+          storeShell={storeShell}
           buy={buy}
           onChoose={choose}
           onGo={() => void go()}
@@ -398,6 +399,7 @@ function Review({
   picks,
   pot,
   libraryRead,
+  storeShell,
   buy,
   onChoose,
   onGo,
@@ -406,6 +408,7 @@ function Review({
   picks: Pick[];
   pot: number | null;
   libraryRead: boolean;
+  storeShell: boolean;
   buy: ReactNode;
   onChoose: (i: number, c: Choice) => void;
   onGo: () => void;

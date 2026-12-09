@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { SHEET_LABEL } from './sheet-label';
 
 /**
  * 🪟 THE GROUPS OF A POP-UP — told apart by SPACE, not by letter-spaced capitals (owner 8 Dec 2026, on the guests' Show &
@@ -20,8 +21,8 @@ import { createContext, useContext, useLayoutEffect, useRef, useState, type Reac
 /** From this many groups in one pop-up, a group's name is SHOWN (a small normal-case heading); below it, a gap. */
 export const SHEET_HEADS_FROM = 4;
 
-/** A small normal-case label inside a pop-up: a group's heading (4+ groups), or a label that names a value. */
-export const SHEET_LABEL = 'text-sn-sm font-semibold text-ink/60';
+/** A small normal-case label inside a pop-up — its one home is `sheet-label.ts` (a server component can read it there). */
+export { SHEET_LABEL };
 
 const Heads = createContext(false);
 

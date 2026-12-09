@@ -31,6 +31,7 @@ import { stripComments } from '@/lib/strip-comments';
 const read = (p: string) => stripComments(readFileSync(join(__dirname, p), 'utf8'));
 const FRAME = read('show-sort-sheet.tsx');
 const GROUPS = read('sheet-groups.tsx');
+const LABEL = read('sheet-label.ts');
 const PANEL = read('../dashboard/[eventId]/guests/_components/guests-filter-panel.tsx');
 
 async function row(inSheet: boolean, props: { line?: string; about?: { words: string } }): Promise<string> {
@@ -68,7 +69,9 @@ test('2 · a group in a sheet of ≤ 3 groups is a 24 px gap, never letter-space
   assert.doesNotMatch(first, /h-6/, 'the first group opens with a gap under the title');
   // No tracked capitals anywhere in the frame or the shared groups — the heading form (4+ groups) included.
   assert.doesNotMatch(FRAME + GROUPS, /\buppercase\b|tracking-\[|font-mono/, 'letter-spaced capitals are back in the pop-up groups');
-  assert.match(GROUPS, /export const SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60';/, 'the pop-up label is not small and normal case');
+  assert.match(LABEL, /export const SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60';/, 'the pop-up label is not small and normal case');
+  assert.doesNotMatch(LABEL, /'use client'/, 'the pop-up label moved into a client module — a server component would read a reference, not the string');
+  assert.match(GROUPS, /import \{ SHEET_LABEL \} from '\.\/sheet-label';[\s\S]*export \{ SHEET_LABEL \};/, 'sheet-groups keeps a second copy of the label');
   assert.match(GROUPS, /if \(heads\) \{\s*return \(\s*<p \{\.\.\.attrs\} data-sheet-group=\{name\} className=\{`[^`]*\$\{SHEET_LABEL\}/, 'the 4+ heading is not the small normal-case label');
   assert.match(GROUPS, /querySelectorAll\('\[data-sheet-group\]'\)\.length \?\? 0\) >= SHEET_HEADS_FROM/, 'the pop-up does not count its groups');
 });
@@ -182,7 +185,7 @@ test('3b · the event dashboard’s pop-ups label in normal case and tell their 
   // label writes SHEET_LABEL's classes out — held to the same look here.
   const apply = read(EV + 'website/_components/apply-pro-sheet.tsx');
   assert.match(apply, /className="mt-1 text-sn-sm font-semibold text-ink\/60"/, 'the Apply sheet’s label left the pop-up label look');
-  assert.match(GROUPS, /SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60'/, 'the Apply sheet’s written-out label no longer matches SHEET_LABEL');
+  assert.match(LABEL, /SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60'/, 'the Apply sheet’s written-out label no longer matches SHEET_LABEL');
   assert.doesNotMatch(apply, /uppercase/, 'the Apply sheet labels in tracked capitals again');
   assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet.tsx'), /const eye = '[^']*uppercase/, 'Our Story’s moment sheet labels in tracked capitals again');
   assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet-studio.tsx'), /const eye = [\s\S]{0,200}uppercase/, 'the studio moment sheet labels in tracked capitals again');
@@ -204,4 +207,61 @@ test('3c · rule 1 in the event dashboard: Papic for many guests explains its ca
   const announce = read(EV + 'schedule/_components/announce-button.tsx');
   assert.doesNotMatch(announce, /Nothing announced yet/, 'an empty "Latest" group is drawn');
   assert.match(announce, /We couldn’t load your recent announcements/, 'a refused read of the announcements is no longer said');
+});
+
+/* ── PR 4 · the supplier dashboard's pop-ups ──────────────────────────────────────────────────────────────────────── */
+
+const SUP = '../vendor-dashboard/';
+const SUP_LABELS: Record<string, number> = {
+  '_components/event-lines.tsx': 1,
+  'services/_components/canvas-maker.tsx': 1,
+  '_components/overview-sections.tsx': 2,
+  'clients/[eventId]/_components/agenda-rise.tsx': 3,
+  'collections/_components/portfolio-settings.tsx': 3,
+  'forms/_components/form-maker.tsx': 1,
+  'messages/[threadId]/_components/chat-info-rail.tsx': 2,
+  'messages/[threadId]/_components/thread-tools-sheet.tsx': 1,
+  'packages/_components/package-editor.tsx': 2,
+  'shop/promote/_components/gift-store.tsx': 2,
+  'shop/promote/_components/shop-prints-section.tsx': 3,
+};
+const SUP_GAPS: Record<string, number> = {
+  'shop/_components/gown-stock-panel.tsx': 2,
+  'shop/_components/gown-swatch-scan.tsx': 2,
+  'spaces/_components/plan-review.tsx': 3,
+};
+
+test('4 · the supplier dashboard’s pop-ups label in normal case and tell their groups by space', () => {
+  for (const [file, n] of Object.entries(SUP_LABELS)) {
+    const src = read(SUP + file);
+    const uses = (src.match(/SHEET_LABEL\b/g) ?? []).length - (src.match(/import \{[^}]*SHEET_LABEL[^}]*\} from/g) ?? []).length;
+    assert.equal(uses, n, `${file}: a label left the shared small normal-case look`);
+  }
+  for (const [file, n] of Object.entries(SUP_GAPS)) {
+    const src = read(SUP + file);
+    assert.equal((src.match(/<SheetGroup name=/g) ?? []).length, n, `${file}: a group is a heading again, not a gap`);
+    assert.doesNotMatch(src, /<(p|h3)[^>]*uppercase[^>]*>(Photo|How it looks on the mannequin|Swatches|Styles|Fixed things|Doors ·|\{heading\}|\{PLAN_WORDS\.oneLength\})/, `${file}: a tracked-caps heading is back`);
+  }
+  assert.doesNotMatch(read(SUP + 'collections/_components/portfolio-settings.tsx'), /sn-eye/, 'the portfolio ⚙ headings are the tracked-caps eyebrow again');
+});
+
+test('4b · rule 3 in the supplier dashboard: a row that cannot be used is not drawn; a failed read still is', () => {
+  const prints = read(SUP + 'shop/promote/_components/shop-prints-section.tsx');
+  assert.doesNotMatch(prints, />None yet</, 'the prints facts draw "Line · None yet"');
+  assert.match(prints, /\{badgeRead\.k === 'ok' && !badgeRead\.verified \? null : \(/, 'an unverified shop sees a seal switch that cannot move');
+  assert.match(prints, /\{badgeRead\.k === 'ok' && !badgeRead\.rated \? null : \(/, 'a shop with no rating sees a rating switch that cannot move');
+  assert.match(prints, /\{badgeRead\.k === 'ok' && badgeRead\.badges\.length === 0 \? null : \(/, 'a shop with no badge sees a badges switch that cannot move');
+  assert.match(prints, /if \(read\.k === 'ok' && read\.badges\.length === 0\) return null;/, 'the badges piece is drawn with nothing to print');
+  assert.match(prints, /<FactPending k=\{badgeRead\.k\} \/>/, 'a failed read of the shop’s facts is no longer said');
+  const gifts = read(SUP + 'shop/promote/_components/shop-gifts-section.tsx');
+  assert.doesNotMatch(gifts, /can’t be set here yet/, '"Next event with us" is drawn while nothing can be set');
+  assert.match(gifts, /\{rewards && granted\?\.length !== 0 \? \(/, 'Badge rewards is drawn with none earned');
+  assert.match(gifts, /Couldn’t load — nothing is lost/, 'a failed read of the badge rewards is no longer said');
+  assert.doesNotMatch(read(SUP + 'collections/_components/portfolio-settings.tsx'), /Not on sale yet/, 'Storage plans is drawn while none is on sale');
+  const photos = read(SUP + 'shop/_components/photo-menus.tsx');
+  assert.match(photos, /if \(!url\) return null;/, '"See cover photo" is drawn with no cover');
+  assert.doesNotMatch(photos, /No cover yet/);
+  const wallet = read(SUP + 'customers/_components/shop-wallet-sheet.tsx');
+  assert.doesNotMatch(wallet, /label="Pack unavailable"/, 'a dead "Pack unavailable" button is drawn');
+  assert.match(wallet, /data-shop-wallet-pack-unavailable=""/, 'the wallet no longer says why the pack is unavailable');
 });

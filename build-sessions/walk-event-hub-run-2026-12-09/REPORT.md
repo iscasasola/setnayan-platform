@@ -15,7 +15,7 @@
 - **Widths and theme:**
   - Guest pages at 375 px and 1440 px. Host pages at 375 px.
   - The guest hub wears the couple's event theme, so OS dark changes nothing there. No dark shots are kept.
-- **Supplier:** see the "Supplier side" section. It needs the testnayan4 sign-in.
+- **Supplier:** see "Supplier side, 9 Dec" (testnayan4, signed in by the owner on 9 Dec).
 - **Speed:** time to DOMContentLoaded from a fresh `goto`. Three repeats were run for the warm numbers.
 - **Screenshots:** in `shots/`, named `host-*` (pane) and `guest-*` (Playwright).
 - **Real events:** `cale-ice` and `maria-and-jose` were not opened as a guest and were not written to. Only a read-only check was made of whether they have a floor-plan row (see L2).
@@ -62,6 +62,13 @@ Everything went through the app's own screens. No SQL was written.
 | Guest page loads timed | **68** walk loads + **44** speed repeats |
 
 There were no console errors and no page errors on the guest pages walked.
+
+**Changes after 9 Dec** (detail in "Supplier side, 9 Dec"):
+- **B3 is fixed and live** (`f1ede8f`, S-14).
+- **B1's fix is live:** the supplier Live route redirects after 06:00.
+- **New faults:** **10** (B4, B5 blocks the guest · W2 wrong data · L3 looks broken · S2 slow · M7–M11 minor).
+- **All faults found:** **22** distinct.
+- **Open after 9 Dec:** **20**, i.e. 22 minus B1 and B3, which are fixed live: 3 blocks the guest (B2, B4, B5) · 2 wrong data (W1, W2) · 3 looks broken (L1–L3) · 2 slow (S1, S2) · 10 minor. M3 is withdrawn and not counted. B2 is still code-confirmed only.
 
 ## Faults, most severe first
 
@@ -179,19 +186,77 @@ At 1440 px the same pages took 0.2–2.0 s. Guest Two: open link 2 879, Live 1 1
 
 Server time to first byte was about 40 ms on every page. The time goes in the guest's own reads (Me, day tabs), not the network. With 324 guests opening their links at the door, a 3 s open is what most of them will see.
 
-## Supplier side
+## Supplier side, 9 Dec
 
-Not walked by the time of writing: it needs the owner signed in as testnayan4, and the browser pane was still testnayan3. The plan, if the sign-in comes before 06:00 Manila on 9 Dec:
+Walked on 9 Dec, 09:25–10:45 Manila, on production `f1ede8f` and then `9814061` (with #8874 claim stubs, #8930 and #8886).
+The 06:00 Day window of `test-w1-date-rule-off` had closed, so the controller ordered a new test event for today and one owner sign-in as testnayan4.
 
-1. `/vendor-dashboard/on-the-day` → the test event → Launch. After midnight Manila this should redirect to `?live=not-yet` (proves B1 live).
-2. The announce view, the requests inbox and the crew panel (make the crew QR → `/join/crew/[token]`).
-3. The scanner: confirm there is no manual entry (B2).
+### How
+
+1. **A new test event, as testnayan3, app screens only:** `test-supplier-day-9-dec` (event_id `103e3bf1-e3b5-4d43-b0b4-5f7465e7b316`), Birthday, 9 Dec 2026.
+   - Guests "TEST Day Ana / Ben / Cara / Dan" (Coming) and "TEST Day Eli" (no reply).
+   - "Seat everyone for me" seated all 5 at Sweetheart + Table 1.
+   - A date request to Liwanag Lights & Sound for Reception Lights & Sound + On-the-day coordinator.
+2. **The owner signed in as testnayan4** (Liwanag). I accepted the request, then found it can't become a booking today (L3). The controller chose to walk the supplier console on the booked 8 Dec event (`test-w1-date-rule-off`) instead. No host lock and no payment step were used.
+3. **Offline (B3) re-proved** on `f1ede8f` with TEST Day Ana's link in a signed-out Chrome.
+
+### Faults found on 9 Dec, most severe first
+
+| ID | Severity | Page | Saw | Should be | Most likely file |
+|---|---|---|---|---|---|
+| **B4** | blocks the guest | Supplier → Shop → Toolkit → Scanner | "On its own · Open" and Your widgets › Scanner › **Open** both go back to `/vendor-dashboard/shop/store`. There is no per-service Off · Once · Ordered → Received list anywhere. Hub settings has no scanner either. `supplier_scan_settings` has **0 rows in production**, so no service of any shop has ever had a scanner, and no claim stub can be scanned (12 and 18 Dec included). | Open lands on the per-service scanner list that saves to `supplier_scan_settings`. | `app/vendor-dashboard/shop/_components/shop-makers.tsx` (`ToolBody` is the only reachable mount of `ServiceScannerPick`) ← `shop-maker-over.tsx` (`ShopMakerOver` passes `scanners={null}`; `SHOP_MAKER_KEYS = ['forms','offers','templates']` has no tools key). `shop-service-rows.tsx`, the other mount, is used only by `app/dev/supplier-lab`. |
+| **B5** | blocks the guest (crew) | Supplier → On the day → Crew → Make the crew QR | Made at 10:35 on 9 Dec, the QR says "ends **Dec 9, 12:00 AM**" (`vendor_crew_codes.ends_at` = 2026-12-08T16:00Z). Crew phones lose the Hub at **midnight**, not 06:00: B1's twin. The QR can be made after it has already ended, with no warning. A signed-out phone on it still sees "Sign in to join the crew". | Ends with the Day window (06:00 venue time the next morning). An ended QR says so. | `supabase/migrations/20271297483236_crew_join_the_suppliers_event_hub_by_qr.sql` (trigger: `NEW.ends_at := ((v_last + 1)::timestamp AT TIME ZONE 'Asia/Manila')`); `app/vendor-dashboard/on-the-day/page.tsx` (`endsWords`) |
+| **W2** | wrong data | Onboarding → host Today → guest link | The onboarding date pick (Specific dates, 1 day = today) was saved only as `date_candidates` (`event_date` null, `date_status` undecided). Host Today said "Today is the day" and "Event day mode is active", but the guest's personal link landed on `/invite/enter` ("Open the save the date · On the day it will also show your seat"). After "I have a date" → 9 Dec in the host's date sheet, the same link opened the Day hub. `cale-ice` and `maria-and-jose` have `event_date` set and locked, so they are not affected. | One picked date is the date (owner 2026-10-08), for the guest too. | `app/onboarding/_shared/commit-event.ts` (the one pick is not written as `event_date`), and every reader that skips `withPickedDate` (`lib/event-anchor.ts`): the redeem/enter routing, SQL `guests_may_see_seats` / `public_venue_scene` |
+| **L3** | looks broken | Supplier chat → Make a quote → Good until | Every day of the "Good until" picker is disabled for an event dated today, so a same-day (walk-in) booking can't be quoted. | Today is allowed when the event is today. | `app/_components/chat/cards/make-quote-card.tsx` (`min={addDaysIso(today, 1)}`, `max={eventDate}`) |
+| **S2** | looks broken (slow) | Guest Me after the day, with the stub (`test-w1-date-rule-off?tab=me`, Guest One) | **25.2 s and 22.2 s** on two fresh loads, on `9814061`. Ana's Me (on her day, no stub): 0.4–4.8 s. | Under 0.7 s. | `app/[slug]` after-day Me (memento + stub readers, new in #8874); not traced further |
+| **M7** | minor | Supplier → Live after the day | The redirect banner says "The live page opens on Tue, Dec 8, the booked day. Set it up here until then." beside "This day is over." | "This day is over" only. | `app/vendor-dashboard/on-the-day/page.tsx` (`live=not-yet` banner) |
+| **M8** | minor | Supplier chat, the day after | "Needs you first · Set your call time… Their event is a week away or less" **locks the chat for 60 s** ("Return to chat in 55"). "EVENT DAY SOON · Prepare for event day" stays on the day after. | No call-time nudge or "soon" banner once the day is over. | the supplier chat's "Needs you first" interstitial and day-soon banner (`app/vendor-dashboard/clients/[eventId]`) |
+| **M9** | minor | Supplier chat quote card | "Waiting for the **the** payment first payment" | "Waiting for the first payment" | the quote card's payment line (`app/_components/chat/cards/offer-card.tsx`) |
+| **M10** | minor | Supplier → On the day → The event's pages | The picker promises "Guests · seats · schedule — the hosts' own", but the view shows only "Their event card". | The promised pages, or picker words that match. | `app/vendor-dashboard/on-the-day/page.tsx` (`seg=pages`) |
+| **M11** | minor | Guest hub "Save for offline" | The copy is saved (10 pages in Cache Storage), but the mark took about 21 s to say "Saved for offline"; once it still said "Saving for offline…" after 30 s. | "Saved" as soon as the pages are kept. | `app/_components/offline-ready/use-offline-copy.ts` |
+
+### Feature × state, supplier side
+
+| # | Feature | Saw | Status |
+|---|---|---|---|
+| S-1 | Accept a booking request | "Accept" opened the chat with "Reply with an offer". Accepting does not book. | works |
+| S-2 | Quote a same-day event | Good until: every day disabled | broken · L3 |
+| S-3 | On-the-day console lists the new event | Lists booked events only; the new event can't be booked today | not verified (blocked by L3) |
+| S-4 | Console after the day (`test-w1-date-rule-off`) | "This day is over." on Set up, Crew and Pages. `/live/[eventId]` redirects to `?live=not-yet` after 06:00 (B1 fix holds) | works · M7 |
+| S-5 | Turn the scanner on for a service | No way in: Open loops to the Toolkit | broken · B4 |
+| S-6 | Scan, claim, "already claimed", offline queue | Can't start without B4 and a live day | not verified |
+| S-7 | Claim stub on the guest's ticket (`9814061`) | Guest One's Me: "STUB · Liwanag Lights & Sound · On-the-day coordinator by Liwanag Lights & Sound". Ana: no stub (Liwanag not booked on her event, correct) | works · S2 |
+| S-8 | Stub tears when scanned | needs the scanner | not verified (B4) |
+| S-9 | Crew QR and `/join/crew/[token]` | Made; ends at midnight; a signed-out phone sees "Sign in to join the crew" | broken · B5 |
+| S-10 | Supplier update ("Post an update") | "Packed up" + note posted, listed under Your updates at 10:37 | works (host side not seen) |
+| S-11 | Coordinator inbox, announce to guests | Live console only; closed after 06:00 | not verified |
+| S-12 | Messages host → supplier | The host's 3:59 AM message is in the supplier chat | works |
+| S-13 | Messages supplier → host | Reply sent, "Delivered" | works (host side not seen) |
+| S-14 | B3 offline copy on `f1ede8f` | Seal in the server HTML (`data-sn-copy-seal`, 2 × `BAILOUT_TO_CLIENT_SIDE_RENDERING` still present). 10 pages in `setnayan-offline-pages-v1`. Offline: Hub "No signal · showing the copy from 9:51 AM" with Table 1 and Show my QR; Me with the ticket and the seat map | **works (B3 fixed)** · M11 |
+
+Shots: `supplier-*`, `crew-join-signed-out_375`, `guest-b3-*`, `guest-stub-one-me_375`, `guest-s9-ana-open*_375`.
+
+### Writes on 9 Dec (all through the app's screens)
+
+- **testnayan3:**
+  - event `test-supplier-day-9-dec` created;
+  - 5 guests added; 4 set to Coming;
+  - "Seat everyone" → 2 tables, 5 seats;
+  - date set to 9 Dec ("I have a date", now locked);
+  - a date request to Liwanag Lights & Sound.
+- **testnayan4:**
+  - the request accepted (no quote sent);
+  - a crew QR made on `test-w1-date-rule-off`;
+  - 1 supplier update ("Packed up · TEST walk: supplier update after the day.");
+  - 1 chat reply ("TEST walk: coordinator to host, yes, at the venue.").
+- **Guest links opened:** TEST Day Ana (several times, including the offline test) and TEST Run Guest One. These write scan and re-entry rows.
+- No money was touched, no host lock was used, and no SQL was written. Everything stays on the two test events.
 
 ## Not verified, said plainly
 
-- **The supplier side** (rows 28–30), as above.
-- **Airplane mode itself:** because saving fails (B3), there was nothing to open offline. The save was walked; the offline open was not.
+- **The supplier side:** see "Supplier side, 9 Dec" (S-3, S-6, S-8, S-11 not verified).
+- **Airplane mode on a real phone:** offline was proved on 9 Dec in headless Chrome (S-14), not on a phone.
 - **The 3D room with a floor plan, on the day:** the test event has no floor-plan row. The real events have one, so they will most likely open, but no real event was opened as a guest.
 - **A 324-guest load:** speed was measured one guest at a time.
 - **Dark mode:** the guest hub wears the couple's theme. Host pages were walked in light only.
-- **Claim stubs** (#8874) and **guest → coordinator messages** (#8909): not live yet.
+- **Claim stubs** (#8874) are live from `9814061` (S-7); tearing on scan is not verified (B4). **Guest → coordinator messages** (#8909): a "Message the hosts" button appeared on the Day hub on 9 Dec; it was not pressed.

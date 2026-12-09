@@ -6,6 +6,7 @@
 
 ## 0 · The first 15 minutes
 
+0. **Is the countdown video live?** `curl -s https://www.setnayan.com/api/health` — expect `685df1c` or later. If not, see § 2 and release it (main must be green).
 1. Rename the session **"Setnayan controller setup"**. Peers address the controller by that name.
 2. Re-measure:
 

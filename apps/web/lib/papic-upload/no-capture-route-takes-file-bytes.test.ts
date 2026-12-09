@@ -23,7 +23,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
@@ -34,9 +34,10 @@ import {
   validateTierRequest,
   TIER_RULES,
 } from './tiers';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 const WEB = process.cwd().endsWith('/apps/web') ? process.cwd() : join(process.cwd(), 'apps', 'web');
-const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
+const read = (rel: string) => stripComments(readCaptureSource(WEB, rel));
 
 function walk(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {
@@ -107,7 +108,9 @@ test('🔒 (b) one key per shot + tier, Content-Type and Content-Length signed, 
   assert.match(body, /validateTierRequest\(input\)/, 'type + size checked before signing');
   assert.match(body, /captureTierKey\(\{/, 'the key is derived, never taken from the request');
   assert.match(body, /stagingKeyFor\(key\)/, 'the phone writes only a staging key');
-  assert.match(body, /presignUploadUrl\(\{[\s\S]*?key: stagingKey,[\s\S]*?contentType,[\s\S]*?sizeBytes: input\.sizeBytes,[\s\S]*?ttlSeconds: CAPTURE_PUT_TTL_SECONDS,/);
+  assert.match(body, /presignUploadUrl\(\{[\s\S]*?key: stagingKey,[\s\S]*?contentType,[\s\S]*?sizeBytes: input\.sizeBytes,[\s\S]*?ttlSeconds,/);
+  // The web's sign passes no TTL, so it keeps the 5-minute life; only a background stage passes a longer one.
+  assert.match(body, /const ttlSeconds = input\.ttlSeconds \?\? CAPTURE_PUT_TTL_SECONDS;/);
   const uploads = read('lib/uploads.ts');
   const presign = uploads.slice(uploads.indexOf('export async function presignUploadUrl'));
   assert.match(presign.slice(0, 900), /ContentLength: args\.sizeBytes/);

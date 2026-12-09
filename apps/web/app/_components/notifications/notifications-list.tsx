@@ -408,7 +408,7 @@ function NotificationItem({
               aria-expanded={menu}
               onClick={() => setMenu((v) => !v)}
               className={`-my-1 ml-0.5 mr-1.5 hidden h-9 w-9 flex-none items-center justify-center rounded-full text-[var(--m-slate-3)] hover:text-ink ${
-                menu ? 'lg:inline-flex' : 'lg:group-focus-within:inline-flex lg:group-hover:inline-flex'
+                menu ? 'lg:inline-flex' : 'lg:group-focus-within:inline-flex lg:[@media(hover:hover)]:group-hover:inline-flex'
               }`}
               data-notice-more=""
             >
@@ -463,7 +463,7 @@ function NotificationItem({
           <span
             aria-hidden
             className={`-my-1 ml-0.5 mr-1.5 hidden h-9 w-9 flex-none ${
-              menu ? 'lg:inline-flex' : 'lg:group-focus-within:inline-flex lg:group-hover:inline-flex'
+              menu ? 'lg:inline-flex' : 'lg:group-focus-within:inline-flex lg:[@media(hover:hover)]:group-hover:inline-flex'
             }`}
           />
         ) : null}

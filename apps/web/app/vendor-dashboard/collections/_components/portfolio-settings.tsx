@@ -11,6 +11,7 @@ import { portfolioCountLabel } from '@/lib/portfolio-count-label';
 import { COLLECTION_SECTION_NAME as SECTION_NAME, WHO_BADGE, collectionRows, type CollectionsInput } from '@/lib/supplier-collections';
 import { draftLine, pruneDraft, withDraft, type PageSaved } from '@/lib/supplier-page-draft';
 import { usePageDraft } from '../../website/_components/use-page-draft';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /** One album Show can play: a collection's key or a group album's "<group>:<key>". */
 export type ShowChoice = { key: string; title: string };
@@ -112,7 +113,7 @@ export function PortfolioSettings({
           </Link>
         ) : null}
 
-        <p className="sn-eye pt-2">Who sees each collection</p>
+        <p className={`pt-2 ${SHEET_LABEL}`}>Who sees each collection</p>
         <ul className="divide-y divide-ink/10" data-portfolio-who="">
           {rows.map((r) => (
             <li key={r.key} className="flex min-h-[56px] items-center gap-3 py-2" data-portfolio-who-row={r.key}>
@@ -144,7 +145,7 @@ export function PortfolioSettings({
           ))}
         </ul>
 
-        <p className="sn-eye pt-5">Show plays</p>
+        <p className={`pt-5 ${SHEET_LABEL}`}>Show plays</p>
         <div className="space-y-1.5 pt-1.5" data-portfolio-show-plays="">
           <PickMenu
             label="Show plays"
@@ -169,14 +170,13 @@ export function PortfolioSettings({
           <p className="text-[13px] text-[color:var(--m-slate-2)]">{onPlay ? 'Plays this album full screen.' : 'Pick an album first.'}</p>
         </div>
 
-        <p className="sn-eye pt-5">Your photos</p>
+        <p className={`pt-5 ${SHEET_LABEL}`}>Your photos</p>
         <div className="divide-y divide-ink/10">
           <DatesRow
             data="portfolio-free"
             title={portfolioCountLabel(photos)}
             line="No limit on portfolio photos — your plan’s storage is the only one. Taking one off frees its space."
           />
-          <DatesRow data="portfolio-storage" title="Storage plans" line="Not on sale yet" />
         </div>
       </div>
     </MenuSettingsButton>

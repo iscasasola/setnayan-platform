@@ -36,6 +36,7 @@ import { draftName, guestAdds, NEEDS_BOTH_NAMES, useGuestAdds } from './guest-ad
 import { JustAdded } from './just-added';
 import { findDuplicates, norm, TAG } from '@/lib/guest-dedupe';
 import { SIDE_CONTROL_BORDER } from '@/lib/side-colors';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /* ------------------------------------------------------------------ */
 /* Cross-component opener — one sheet, two triggers (desktop header    */
@@ -439,7 +440,7 @@ export function QuickAddSheet({
                     keep their widths instead of stretching over the gap. */}
                 {hasSides ? (
                 <div className="col-span-1 block space-y-1">
-                  <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                  <span className={`block ${SHEET_LABEL}`}>
                     Side
                   </span>
                   <PickMenu
@@ -454,7 +455,7 @@ export function QuickAddSheet({
 
                 {/* role (2 cols — the long labels need the room) */}
                 <div className="col-span-2 block space-y-1">
-                  <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                  <span className={`block ${SHEET_LABEL}`}>
                     Role
                   </span>
                   <PickMenu
@@ -468,7 +469,7 @@ export function QuickAddSheet({
 
                 {/* group (1 col — always present; "No group" by default) */}
                 <div className="col-span-1 block space-y-1">
-                  <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                  <span className={`block ${SHEET_LABEL}`}>
                     Group
                   </span>
                   <PickMenu

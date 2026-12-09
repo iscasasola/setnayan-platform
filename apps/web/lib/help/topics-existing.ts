@@ -18,6 +18,8 @@ import { papicPointCurrencyTerms } from '@/lib/papic-tier-copy';
 import { slugForwardingLabel } from '@/lib/slug-forwarding-window';
 import { mobileAppAnswer, mobileAppAnswerInApp } from '@/lib/where-setnayan-runs';
 import { PAPIC_BOOKING_GIFT_LINE } from '@/lib/setnayan-gift';
+import { PAPIC_CREDIT_CONTROL_LINE } from '@/lib/papic-guest-allotments';
+import { VENUE_NO_SIGNAL_ANSWER } from '@/lib/offline-copies';
 import { DAY_OF_ENDS_PLAIN, DAY_OF_STARTS_PLAIN } from '@/lib/day-of-window-words';
 import { REFUND_REPORT_WINDOW_DAYS } from '@/lib/rule-constants';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
@@ -216,7 +218,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'share-wedding-photos-with-guests-automatically',
         title: 'How do I share wedding photos with guests automatically?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: `With Papic, every guest’s phone becomes part of one photo-and-video crew — no app and no account, just a code and a browser. Photos gather into your Memories as they are taken, and whoever is shooting can tap Tag who’s in it and hold a guest’s invitation QR in frame — that photo then waits for the guest under Memories of you. If the venue has no signal, photos wait on the phone and send when it returns. Cameras are free and unlimited; every photo uses credits. ${PAPIC_BOOKING_GIFT_LINE} You always receive every photo, kept for life.`,
+        body: `With Papic, every guest’s phone becomes part of one photo-and-video crew — no app and no account, just a code and a browser. Photos gather into your Memories as they are taken, and whoever is shooting can tap Tag who’s in it and hold a guest’s invitation QR in frame — that photo then waits for the guest under Memories of you. If the venue has no signal, photos wait on the phone and send when it returns. Cameras are free and unlimited; every photo uses credits. ${PAPIC_CREDIT_CONTROL_LINE} ${PAPIC_BOOKING_GIFT_LINE} You always receive every photo, kept for life.`,
       },
       {
         slug: 'free-alternative-to-wedding-website-builders',
@@ -244,14 +246,16 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       // (lib/papic-upload/prepare.ts · compressVideoForWeb); the door desk has a
       // name search (CheckinMethod 'manual_search'); a couple sets any guest's
       // RSVP from the guest card; guest import takes CSV.
-      // ⚠ DELIBERATELY NOT CLAIMED: that door check-in works offline — marking
-      // a guest arrived is a server action with no queue today. Do not add it
-      // here until that ships. Nor that Live Studio survives a dropout.
+      // ✅ Door check-in DOES now work offline (EV3: lib/offline/checkin-queue.ts,
+      // wired into checkin-desk.tsx) — it used to be "deliberately not claimed"
+      // here, which /help/check-in-without-signal had already outgrown; the
+      // answer is now the one shared VENUE_NO_SIGNAL_ANSWER. Still NOT claimed:
+      // that Live Studio survives a dropout.
       {
         slug: 'what-if-the-venue-has-no-signal',
         title: 'What happens if the venue has no signal?',
         appBody: 'Your guest list, RSVPs and seat plan are all settled before the day, so a weak signal at the venue changes none of them.',
-        body: 'Your photos are safe. Papic saves every shot on the phone that took it and sends it by itself once the signal comes back, so a dropped connection never loses a photo. Your guest list, RSVPs and seat plan are all settled before the day. Live Watch is the one part that needs a working connection, because a livestream travels over the internet as it happens — check the venue’s signal or Wi-Fi before the day.',
+        body: VENUE_NO_SIGNAL_ANSWER,
       },
       {
         slug: 'guests-without-smartphones',
@@ -766,7 +770,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         // Restructured 2026-12-05. "each guest can find the photos they're in" dropped: face matching is not running in
         // production (user-4.ts header, NEXT_PUBLIC_FACE_MODEL_URL). Signal: the what-if-the-venue-has-no-signal
         // answer's own proof (lib/papic-upload/). The day: STAGE_BAR camera slot (the-guest-path-rough-edges.test.ts 5).
-        body: `Papic turns your guests’ phones into one candid camera crew: a guest scans your event QR and shoots, and every shot lands in your private Memories. There is nothing to install and no account — it runs in the browser.\nWhat does it cost? Cameras are free and unlimited; every photo uses credits from one pot for the whole event, with no limit on how many phones join. ${PAPIC_BOOKING_GIFT_LINE} Prices are on setnayan.com/pricing.\nWhen do guests see the camera? On the day of your event, on each guest’s invitation page.\nWhat if the venue has no signal? Each photo waits on the phone that took it and sends by itself once the signal returns, so a dropped connection loses nothing.`,
+        body: `Papic turns your guests’ phones into one candid camera crew: a guest scans your event QR and shoots, and every shot lands in your private Memories. There is nothing to install and no account — it runs in the browser.\nWhat does it cost? Cameras are free and unlimited; every photo uses credits from one pot for the whole event, with no limit on how many phones join. ${PAPIC_CREDIT_CONTROL_LINE} ${PAPIC_BOOKING_GIFT_LINE} Prices are on setnayan.com/pricing.\nWhen do guests see the camera? On the day of your event, on each guest’s invitation page.\nWhat if the venue has no signal? Each photo waits on the phone that took it and sends by itself once the signal returns, so a dropped connection loses nothing.`,
       },
       {
         slug: 'turn-on-papic',

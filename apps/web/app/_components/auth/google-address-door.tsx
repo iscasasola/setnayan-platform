@@ -35,6 +35,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Loader2 } from 'lucide-react';
 import { GoogleGIcon } from '@/app/_components/oauth-icons';
 import { signInWithGoogle } from '@/app/auth/oauth-actions';
+import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { signInWithProviderDesktop } from '@/lib/desktop-oauth';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { OAUTH_VERB } from '@/lib/oauth-words';
@@ -171,8 +172,16 @@ export function GoogleAddressDoor({
     fd.set('next', next);
     if (accountType) fd.set('account_type', accountType);
     if (hint) fd.set('login_hint', hint);
+    /* 📵 A press whose request never answered (no signal, a 5xx) is said in place — the button comes back — and never
+       rethrown into the transition, which would replace the whole page (the Maker too: it warms this panel) with the
+       error screen (`lib/a-failed-press-never-replaces-the-maker.test.ts`). A redirect still travels. */
     startTransition(async () => {
-      await signInWithGoogle(fd);
+      try {
+        await signInWithGoogle(fd);
+      } catch (e) {
+        if (isRedirectError(e)) throw e;
+        setLeaving(false);
+      }
     });
   }, [address, accountType, leaving, next, shell, termsBoxId]);
 

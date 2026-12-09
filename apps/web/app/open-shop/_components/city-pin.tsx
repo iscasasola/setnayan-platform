@@ -11,6 +11,9 @@ import { pinConfirmCopy } from '@/lib/pin-confirm-copy';
 
 import { detectShopCity, locateShopAddress } from '../city-actions';
 import { askLocationOnce } from '@/lib/location-ask';
+import { ActionButton } from '@/components/action-button';
+import { LOOKUP_FAILED_LINE, locatedCity } from '@/lib/open-shop-place';
+import { regionForCity } from '@/lib/regions';
 import { mapControlsLeaveTabOrder } from '@/lib/map-controls-leave-tab-order';
 
 type LeafletModule = typeof import('leaflet');
@@ -88,8 +91,29 @@ export function CityPin({
   onConfirmedChange,
   onPendingChange,
   onAddressChange,
+  located = false,
+  onLocationChange,
 }: {
   defaultCity: string;
+  /**
+   * 📍 "WHERE ARE YOU LOCATED?" — step 1 of `/open-shop` (owner 8 Dec 2026: *"this must identify cities around the world.
+   * states, region. or exact pin of their address"* · *"we already have this designed before. on how Where are you
+   * located"*). The same flow, opted in, so Today's address editor (`paper-upload-place.tsx`) is unchanged:
+   *   · the lookup is WORLDWIDE (`locateShopAddress(q, { anywhere: true })`): a city, a province or state, a region,
+   *     a country or an exact address — Philippine places first; after a 700 ms pause or on Enter (Enter never moves
+   *     the step on from this box);
+   *   · the field is ONE LINE until there is a place (or "Use my location", a miss, a failed lookup) — then the map
+   *     opens under it with the pin;
+   *   · for an AREA the card asks "Are you located in {place}?"; for an address or a dropped pin, "Is this your
+   *     address?", as it ships;
+   *   · it posts the confirmed city (`locatedCity`), its region (`hq_region`), country and point — and `hq_address`
+   *     only for an address or a pin, never the words of an area;
+   *   · a FAILED or refused lookup says so (`LOOKUP_FAILED_LINE`) and the typed words are kept, so an outage never
+   *     blocks a shop from opening.
+   */
+  located?: boolean;
+  /** What the step gate needs, every time it changes: is a pin down, did they say yes, and the city that will post. */
+  onLocationChange?: (s: { hasPin: boolean; confirmed: boolean; city: string }) => void;
   defaultAddress?: string;
   /** The step's refusal (pin · "Yes" · city), drawn in the step's own line under the map — never a top banner. */
   error?: string | null;
@@ -137,7 +161,14 @@ export function CityPin({
    * the geocoder found; `confirmed` is the vendor saying yes. Any new lookup or
    * pin drag clears the confirmation, because it is a different place.
    */
-  const [proposed, setProposed] = useState<{ city: string; address: string } | null>(null);
+  const [proposed, setProposed] = useState<{ city: string; address: string; area?: string | null } | null>(null);
+  /** `located`: the lookup itself failed or was refused (≠ nothing matched) — the typed words may then be kept. */
+  const [failed, setFailed] = useState(false);
+  /** `located`: the PSGC region of the place (`hq_region`) — from the match, or the city → region resolver for a pin. */
+  const [region, setRegion] = useState<string | null>(null);
+  /** `located`: Enter asks at once instead of after the pause. */
+  const [lookNow, setLookNow] = useState(0);
+  const immediate = useRef(false);
   const [confirmed, setConfirmed] = useState(false);
   const raf2 = useRef<number | null>(null);
   /**
@@ -189,12 +220,12 @@ export function CityPin({
 
   const setCityValue = (next: string) => setCity(next);
 
-  /** Move the map to a resolved point without re-asking the geocoder. */
-  const showOnMap = (lat: number, lng: number) => {
+  /** Move the map to a resolved point without re-asking the geocoder (a country is seen whole, a street close up). */
+  const showOnMap = (lat: number, lng: number, zoom = 16) => {
     const L = leafletRef.current;
     const map = mapRef.current;
     if (!L || !map) return;
-    map.setView([lat, lng], 16);
+    map.setView([lat, lng], zoom);
     if (!markerRef.current) {
       const marker = L.marker([lat, lng], { draggable: true, icon: pinIcon(L) });
       marker.on('dragend', () => {
@@ -283,6 +314,8 @@ export function CityPin({
       // await — clearing them again here is what created the race.)
       setProposed(r.city || r.address ? { city: r.city, address: r.address } : null);
       if (r.country) setCountry(r.country);
+      // A pin's region: the canonical city → region resolver, Philippine pins only — null when it does not know.
+      setRegion((r.country || country) === 'PH' && r.city ? regionForCity(r.city) : null);
     } catch {
       if (seq === resolveSeq.current) setMissed(true);
     } finally {
@@ -304,45 +337,71 @@ export function CityPin({
       return;
     }
     const q = address.trim();
-    if (q.length < 3) {
+    const wait = immediate.current ? 0 : 700;
+    immediate.current = false;
+    if (q.length < (located ? 2 : 3)) {
       setNoMatch(false);
+      setFailed(false);
       return;
     }
     let live = true;
     setLocating(true);
     setNoMatch(false);
+    setFailed(false);
     const t = setTimeout(() => {
-      locateShopAddress(q)
+      locateShopAddress(q, located ? { anywhere: true } : undefined)
         .then((r) => {
           if (!live) return;
           if (r.lat != null && r.lng != null) {
-            showOnMap(r.lat, r.lng);
+            showOnMap(r.lat, r.lng, r.zoom);
             // An empty city is a MISS, not an answer — blanking one the vendor
             // already typed because a rural address resolved without a
             // municipality would take away their work.
             if (r.city) setCityValue(r.city);
             // A new place means the old agreement no longer applies.
             setConfirmed(false);
-            setProposed({ city: r.city, address: r.address });
+            setProposed({ city: r.city, address: r.address, area: r.area ?? null });
             if (r.country) setCountry(r.country);
+            setRegion(r.region ?? null);
+            // An AREA's words ("quezon") are a query, not an address: a pin dragged from here may name its street.
+            if (located && r.area) addressIsOurs.current = true;
+          } else if (located && r.failed) {
+            setFailed(true);
           } else {
             setNoMatch(true);
           }
         })
         .catch(() => {
-          if (live) setNoMatch(true);
+          // A thrown action is a failed lookup, not a miss — on the door the typed words are kept (`located`).
+          if (live) (located ? setFailed : setNoMatch)(true);
         })
         .finally(() => {
           if (live) setLocating(false);
         });
-    }, 700);
+    }, wait);
     return () => {
       live = false;
       clearTimeout(t);
     };
     // `showOnMap` and `setCityValue` are stable for this component's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address]);
+  }, [address, lookNow]);
+
+  // 📍 `located`: one line until there is something to show on the map — a place found, a pin, "Use my location", or a
+  // miss / failed lookup (both offer the pin). The map is mounted all along (Leaflet needs its node); when it is shown
+  // it re-measures and puts the pin back in view.
+  const showMap = !located || Boolean(pin) || asking || noMatch || failed;
+  useEffect(() => {
+    if (!located || !showMap) return;
+    const a = requestAnimationFrame(() => {
+      const map = mapRef.current;
+      if (!map) return;
+      map.invalidateSize();
+      const at = markerRef.current?.getLatLng();
+      if (at) map.setView(at, map.getZoom());
+    });
+    return () => cancelAnimationFrame(a);
+  }, [located, showMap]);
 
   // Re-measure on becoming visible. Two frames, deliberately: the first runs
   // before the browser has finished laying the panel out, so a single
@@ -443,6 +502,10 @@ export function CityPin({
   // Derived here rather than inline so the rule is one tested decision instead
   // of a ternary that has to be read twice.
   const copy = pinConfirmCopy(proposed, address);
+  /** `located` + an AREA match: the owner's own question, *"ask if they are located in x city and to accept"*. */
+  const areaAsk = located && proposed?.area ? proposed.area : null;
+  /** `located`: the city that posts — confirmed, or kept as typed only when the lookup failed (`locatedCity`). */
+  const postedCity = locatedCity({ confirmed, city, failed, hasPin: Boolean(pin), typed: address });
 
   // The wizard reads the agreement too (its "at a glance" column and whether Continue is the primary action), so it
   // is told every time the agreement changes — never polled off the hidden input.
@@ -455,6 +518,10 @@ export function CityPin({
     onPendingChange?.(pending);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the callback is the parent's setter
   }, [pending]);
+  useEffect(() => {
+    onLocationChange?.({ hasPin: Boolean(pin), confirmed, city: located ? postedCity : city.trim() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the callback is the parent's setter
+  }, [pin, confirmed, postedCity, city]);
   useEffect(() => {
     onAddressChange?.(address);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the callback is the parent's setter
@@ -487,14 +554,22 @@ export function CityPin({
       data-open-shop-confirm=""
     >
       <h3 className="text-lg font-semibold leading-tight" style={{ color: 'var(--m-ink)' }}>
-        Is this your address?
+        {areaAsk ? (
+          <>
+            Are you located in <span data-open-shop-area="">{areaAsk}</span>?
+          </>
+        ) : (
+          'Is this your address?'
+        )}
       </h3>
       {/* 🔑 THE CARD MUST SHOW SOMETHING TO CHECK THE PIN AGAINST — `pinConfirmCopy` falls back to what the vendor
-          typed, then to "We couldn't name that spot…", never to an empty card. */}
-      <p className="text-sm leading-snug" style={{ color: 'var(--m-ink)' }}>
-        {copy.detail ?? copy.question}
-      </p>
-      {copy.city ? (
+          typed, then to "We couldn't name that spot…", never to an empty card. An area's card IS the place in full. */}
+      {areaAsk ? null : (
+        <p className="text-sm leading-snug" style={{ color: 'var(--m-ink)' }}>
+          {copy.detail ?? copy.question}
+        </p>
+      )}
+      {copy.city && !areaAsk ? (
         <p className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: 'var(--m-ink)' }}>
           <MapPin aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>
@@ -512,7 +587,7 @@ export function CityPin({
         Yes, that&rsquo;s right
       </button>
       <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
-        Not quite? Edit the address above or drag the pin.
+        {areaAsk ? 'Not quite? Type it again, or drag the pin to your spot.' : 'Not quite? Edit the address above or drag the pin.'}
       </p>
     </div>
   );
@@ -523,27 +598,58 @@ export function CityPin({
           a vendor knows their address by heart and panning a map at 375px to
           find their own shop is fiddly. The map below is confirmation, not the
           way in. Its label ("Address") is the wizard's, tied by this id. */}
+      <div className={located ? 'relative' : undefined}>
       <input
         id="open-shop-hq_address"
-        name="hq_address"
+        // `located`: an area's words are a query, not an address — `hq_address` is posted below, only for an address
+        // or a pin, once confirmed.
+        name={located ? undefined : 'hq_address'}
         value={address}
         onChange={(e) => {
           // They are typing, so the text is theirs again and no pin may
           // overwrite it.
           addressIsOurs.current = false;
+          // `located`: new words void the old yes — the city that posts must be the place on screen, not the last one.
+          if (located) setConfirmed(false);
           setAddress(e.target.value);
         }}
+        onKeyDown={
+          located
+            ? (e) => {
+                // ⏎ Enter looks it up NOW (Nominatim's policy: on a pause or on Enter) — it never moves the step on.
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                e.stopPropagation();
+                immediate.current = true;
+                setLookNow((n) => n + 1);
+              }
+            : undefined
+        }
         maxLength={200}
-        placeholder="Type your address"
-        className="input-field"
+        placeholder={located ? 'City, province, country or address' : 'Type your address'}
+        className={located ? 'input-field pr-12' : 'input-field'}
         autoComplete="street-address"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'open-shop-err-location' : undefined}
       />
+      {located ? (
+        /* 📍 Inside the box (buttons live inside the box). data-asks-location: hidden inside the iPhone/Android app
+           (DECISION_LOG 2026-10-19 (1)) — typing still finds the place. */
+        <span className="absolute right-0.5 top-1/2 -translate-y-1/2">
+          <ActionButton tone="neutral" quiet iconOnly icon={Crosshair} label="Use my location" onClick={useMyLocation} data-asks-location="" />
+        </span>
+      ) : null}
+      </div>
 
       {locating ? (
         <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--m-slate-3)' }} aria-live="polite">
           Finding it on the map…
+        </span>
+      ) : located && failed ? (
+        <span className="flex items-start gap-1.5 text-xs" style={{ color: 'var(--m-slate)' }} aria-live="polite" data-open-shop-lookup-failed="">
+          <Info aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+          {/* Never "no such place": the LOOKUP failed (an outage, the per-IP budget). The typed words post as the city. */}
+          {LOOKUP_FAILED_LINE}
         </span>
       ) : noMatch ? (
         <span className="flex items-start gap-1.5 text-xs" style={{ color: 'var(--m-slate)' }} aria-live="polite">
@@ -554,11 +660,13 @@ export function CityPin({
         </span>
       ) : null}
 
-      <div className="relative overflow-hidden rounded-xl border" style={{ borderColor: 'var(--m-line)' }}>
+      <div className={showMap ? 'relative overflow-hidden rounded-xl border' : 'hidden'} style={{ borderColor: 'var(--m-line)' }} data-open-shop-map="">
         <div ref={mapDivRef} className="h-[240px] w-full md:h-[320px]" />
         {/* 📍 data-asks-location: hidden inside the iPhone/Android app before
             first paint — it declares no location (DECISION_LOG 2026-10-19 (1));
             typing the address and tapping the map still place the pin. */}
+        {/* `located` puts this inside the address box instead (above). */}
+        {located ? null : (
         <button
           type="button"
           onClick={useMyLocation}
@@ -569,6 +677,7 @@ export function CityPin({
           <Crosshair className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
           Use my location
         </button>
+        )}
         {busy ? (
           /* ⏳ THE LOOKUP-RUNNING STATE (owner 2026-11-06): the map dims and says what it is doing, so "still working"
              never looks like "nothing happened". */
@@ -611,7 +720,8 @@ export function CityPin({
       <input
         autoComplete="address-level2"
         type={askCity ? 'text' : 'hidden'}
-        name="location_city"
+        // `located`: the box is for typing a pin's city; what POSTS is `postedCity`, below.
+        name={located ? undefined : 'location_city'}
         value={city}
         onChange={(e) => setCityValue(e.target.value)}
         maxLength={64}
@@ -634,9 +744,9 @@ export function CityPin({
             <Check aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
             Location confirmed{city.trim() ? ` · ${city.trim()}` : ''}
           </span>
-          {copy.detail ? (
+          {areaAsk ?? copy.detail ? (
             <span className="block text-xs" style={{ color: 'var(--m-slate-3)' }}>
-              {copy.detail}
+              {areaAsk ?? copy.detail}
             </span>
           ) : null}
         </span>
@@ -654,8 +764,14 @@ export function CityPin({
           {/* Posted only alongside a real pin: a country with no coordinates
               would be a claim about a place nobody marked. */}
           {country ? <input type="hidden" name="hq_country" value={country} /> : null}
+          {located && region ? <input type="hidden" name="hq_region" value={region} /> : null}
         </>
       ) : null}
+
+      {/* 📍 `located`: what the door posts. The city only once confirmed (or kept as typed when the lookup FAILED); the
+          address only for an address or a pin — never the words of an area ("quezon" is not an address). */}
+      {located && postedCity ? <input type="hidden" id="open-shop-location_city" name="location_city" autoComplete="address-level2" value={postedCity} /> : null}
+      {located && confirmed && !areaAsk && address.trim() ? <input type="hidden" name="hq_address" value={address.trim()} /> : null}
 
       {/* Asked only while the City box is EMPTY — "type your city above" beside a city already there reads as wrong. */}
       {!detecting && missed && !city.trim() ? (

@@ -52,6 +52,7 @@ import { useIsDesktop } from '@/lib/use-responsive';
 import { pickedPageLabel } from '@/app/vendor-dashboard/clients/[eventId]/_components/picked-client-menu';
 import { CAKE_TILE_LINES, CAKE_TILE_WORDS, CakeDesignerFromPlus, askForCakeDesign, useCakeTile } from '@/app/_components/cake-maker/cake-plus';
 import { GOWN_TILE_LINES, GOWN_TILE_WORDS, GownMakerFromChat, askForGownDesign, useGownTile } from '@/app/_components/gown-maker/gown-plus';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * THE ＋ BESIDE THE MESSAGE FIELD — and the ONE sheet of every tool the conversation has (simpler supplier dashboard,
@@ -306,7 +307,7 @@ export function ToolsSheetButton({
     if (row.group && row.group !== lastGroup) {
       const g = THREAD_TOOL_GROUPS.find((x) => x.key === row.group);
       items.push(
-        <li key={`group-${row.group}`} aria-hidden className="col-span-2 pt-1 text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]" data-thread-tool-group={row.group}>
+        <li key={`group-${row.group}`} aria-hidden className={`col-span-2 pt-1 ${SHEET_LABEL}`} data-thread-tool-group={row.group}>
           {g?.label}
         </li>,
       );

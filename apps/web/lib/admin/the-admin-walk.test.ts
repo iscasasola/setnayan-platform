@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '../legacy-redirects';
 
 const WEB = join(import.meta.dirname, '..', '..');
 const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 test('F-A-18 · /admin/insights opens Insights’ Overview, not Intelligence', () => {
-  assert.match(code('app/admin/insights/page.tsx'), /redirect\('\/admin\/app-performance'\);/);
-  assert.match(code('lib/admin-tabs.ts'), /\{ route: '\/admin\/insights', tab: 'insights', stubTo: '\/admin\/app-performance' \}/);
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/admin/insights'), '/admin/app-performance');
 });
 
 test('F-A-19 · /admin/vendors/verification goes to /admin/verify', () => {

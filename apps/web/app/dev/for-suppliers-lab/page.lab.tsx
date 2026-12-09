@@ -11,7 +11,8 @@
  *     `platform_retail_catalog_v2` on 23 Nov 2026 so the shot matches what production draws. Labs may carry sample data
  *     (`no-typed-price-on-a-customer-screen.test.ts` leaves `app/dev` out); the live page never reads this file.
  *
- * States: `?gifts=unread` (the gift read failed) · `?fee=unread` (the fee schedule could not be read). (No `?tools=`
+ * States: `?gifts=unread` (the gift read failed) · `?fee=unread` (the fee schedule could not be read) · `?viewer=owner` (a
+ * signed-in owner of a named shop: every button says "Go to your shop" — owner, 8 Dec 2026). (No `?tools=`
  * state any more: the special tools' start date opens nothing since owner a02673ac, so there is nothing to vary.)
  */
 import { notFound } from 'next/navigation';
@@ -32,13 +33,13 @@ const LAB_PRICES = {
 
 /** LAB FIXTURE — the three gift rows as the catalogue held them on 23 Nov 2026 (shape of `ShopGiftPack`). */
 const LAB_PACKS: ShopGiftPack[] = [
-  { code: 'PAPIC_GUEST_150', title: 'Papic 150', kind: 'papic', credits: 150, srpCentavos: 9_900 },
+  { code: 'PAPIC_GUEST_150', title: 'Papic Small · 150 credits', kind: 'papic', credits: 150, srpCentavos: 9_900 },
   { code: 'EVENT_PLUS', title: 'Event Plus', kind: 'event_plus', credits: 1, srpCentavos: 299_000 },
   { code: 'COUPLE_WEBSITE_PRO', title: 'Event Pro', kind: 'event_pro', credits: 1, srpCentavos: 549_000 },
 ];
 const LAB_GIFTS: SupplierFrontGifts = {
   packs: LAB_PACKS,
-  bundles: [{ code: 'GIFT_BUNDLE_PAPIC_GUEST_150', title: 'Papic 150 · 10 + 1', pack: LAB_PACKS[0]!, quantity: 11, priceCentavos: 99_000 }],
+  bundles: [{ code: 'GIFT_BUNDLE_PAPIC_GUEST_150', title: 'Papic Small · 10 + 1', pack: LAB_PACKS[0]!, quantity: 11, priceCentavos: 99_000 }],
   credits: { plusCredits: 1_000, proCredits: 3_000 },
 };
 const UNREAD_GIFTS: SupplierFrontGifts = { packs: null, bundles: null, credits: { plusCredits: null, proCredits: null } };
@@ -46,7 +47,7 @@ const UNREAD_GIFTS: SupplierFrontGifts = { packs: null, bundles: null, credits: 
 /** A sample count of the admin's starting card templates — the lab's stand-in for `readCardTemplateCount`. */
 const LAB_CARD_TEMPLATES = 320;
 
-export default async function ForSuppliersLabPage({ searchParams }: { searchParams: Promise<{ gifts?: string; fee?: string; toolkit?: string }> }) {
+export default async function ForSuppliersLabPage({ searchParams }: { searchParams: Promise<{ gifts?: string; fee?: string; toolkit?: string; viewer?: string }> }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
   return (
@@ -59,6 +60,7 @@ export default async function ForSuppliersLabPage({ searchParams }: { searchPara
         paywallOn={false}
         // a lab's sample template count (the route reads the live one); `?toolkit=unread` draws the no-number line
         cardTemplates={q.toolkit === 'unread' ? null : LAB_CARD_TEMPLATES}
+        hasShop={q.viewer === 'owner'}
       />
     </main>
   );

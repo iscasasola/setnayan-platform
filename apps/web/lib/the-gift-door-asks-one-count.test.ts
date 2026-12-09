@@ -183,7 +183,10 @@ test('5 · the loader: one count, and none at all when no way to give is on', ()
   assert.match(fn, /openWishCount: openWishes \?\? 0,/);
   assert.equal([...fn.matchAll(/readOpenWishCount\(/g)].length, 1);
   /* …and that fact is zero when the gift route is dark, the host said No, or no way is switched on. */
-  assert.match(fn, /pabuyaRouteEnabled \? fetchEgiftMethods\(admin, eventId, \{ enabledOnly: true \}\)\.then\(\(m\) => m\.length\) : Promise\.resolve\(0\),/);
+  /* (#8907 review 1: the same read, saying whether it was READ — a refused read is "E-Gifts didn't load", never 0.) */
+  assert.match(fn, /pabuyaRouteEnabled \? fetchEgiftMethodsRead\(admin, eventId, \{ enabledOnly: true \}\) : Promise\.resolve\(\{ methods: \[\], read: true \}\),/);
+  assert.match(fn, /const enabledEgiftCount = egifts\.methods\.length;/);
+  assert.match(fn, /egiftsUnreadable: !egifts\.read,/);
   assert.match(flat('lib/egift.ts'), /if \(giftsSwitch && !giftsSwitch\.error && giftsSwitch\.data && !giftsAreOn\(\(giftsSwitch\.data as \{ gifts_on\?: unknown \}\)\.gifts_on\)\) \{ return \{ methods: \[\], read: true \}; \}/);
   /* The door no longer stands on the gift page's whole read, and takes no reader. */
   assert.doesNotMatch(loaders, /readGuestWishList|GIFT_SUM_FIELDS|event_gift_records/, 'a guest page view reads the gift records for the door');

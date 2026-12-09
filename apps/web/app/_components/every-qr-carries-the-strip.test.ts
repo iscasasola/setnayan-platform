@@ -23,6 +23,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { legacyRedirectTarget } from '../../lib/legacy-redirects';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..', '..');
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
@@ -107,9 +109,14 @@ test('the supplier’s codes are drawn by the QR card (kind 24), so each carries
   assert.equal(count(list, 'dangerouslySetInnerHTML'), 1, 'the list draws a code other than the row thumb');
   assert.match(list, /data-qr-thumb/);
   assert.equal(count(list, '<QrActions'), 0, 'the row thumb carries its own strip — the sheet’s QR card already does');
-  for (const gone of ['app/vendor-dashboard/invite/page.tsx', 'app/vendor-dashboard/locked-qr/page.tsx']) {
-    assert.equal(count(read(gone), 'dangerouslySetInnerHTML'), 0, `${gone} draws a code outside the QR card`);
-  }
+  assert.equal(count(read('app/vendor-dashboard/invite/page.tsx'), 'dangerouslySetInnerHTML'), 0, '/invite draws a code outside the QR card');
+  // `/locked-qr` is no page at all since consolidation Phase 3 (8 Dec 2026): the one redirect list forwards it, so it
+  // can draw no code.
+  assert.equal(
+    legacyRedirectTarget('/vendor-dashboard/locked-qr'),
+    '/vendor-dashboard/invite?mode=locked&ledger=1#issued',
+    '/locked-qr no longer forwards to the issued ledger',
+  );
 });
 
 test('a QR that is not a link carries none of the strip', () => {

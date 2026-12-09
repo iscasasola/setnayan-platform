@@ -64,6 +64,11 @@ export function SceneClip({
    * (a stored poster is a separately grabbed JPEG — cale-ice's is all black), asking for its first frame
    * (`#t=0.001`, which is also what makes Safari paint it before a play) — so behind the veil the guest sees frame 0
    * and the unveil starts the film from exactly that frame, with no jump.
+   * 🌅 NOTHING UNTIL IT HAS A FRAME (cale-ice, owner's iPhone, 9 Dec 2026: *"lost its photo"*): WebKit paints a
+   * <video> with no frame yet as an opaque dark box, so the cover was black for seconds on Wi-Fi and far longer on
+   * mobile data. The video stays transparent (`data-clip-waiting`, opacity only — no layout moves) until it HAS a frame
+   * (`loadeddata`, `playing`, or one already in hand), then fades in at the house speed. Meanwhile the ground under the
+   * cover shows — the Main background's photo (`CoverSceneGround` draws no stored poster over it while the clip loads).
    * ▶ AND A REFUSED PLAY IS NEVER A DEAD STILL: when the browser refuses `play()` (`NotAllowedError` — iOS Low Power
    * Mode, a "never auto-play" site setting), a ▶ shows on the frame and the guest's next tap anywhere plays it.
    * Reduced motion and Save-Data keep the frame and show no ▶ (the guest asked for stillness).
@@ -82,6 +87,12 @@ export function SceneClip({
    *  ground under it — the still, else the event's own look — shows instead of an empty grey box. */
   const [framed, setFramed] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  /* 🖼 A cover clip the browser already holds (a back press, the cache) may have loaded before this page was live, so
+     its `loadeddata` was missed: a frame in hand counts as framed. */
+  useEffect(() => {
+    if (firstFrame && (ref.current?.readyState ?? 0) >= 2) setFramed(true);
+  }, [firstFrame]);
 
   // LOOP: play only while on screen and while the tab is in front; never under
   // reduced motion, never when the guest asked their phone to save data.
@@ -140,6 +151,7 @@ export function SceneClip({
   }, [refused]);
 
   if (play === 'loop' && firstFrame) {
+    const shown = framed && !failed;
     return (
       <>
         <video
@@ -148,10 +160,15 @@ export function SceneClip({
           src={`${src}#t=0.001`}
           data-first-frame=""
           {...(failed || (refused && !framed) ? { 'data-clip-failed': '' } : {})}
+          {...(!framed && !failed ? { 'data-clip-waiting': '' } : {})}
           onLoadedData={() => setFramed(true)}
           onError={() => setFailed(true)}
           onPlaying={() => (setRefused(false), setFramed(true))}
-          {...(position && position !== 'center' ? { style: { objectPosition: position } } : {})}
+          style={{
+            opacity: shown ? 1 : 0,
+            transition: 'opacity var(--sn-dur-elem) var(--sn-ease)',
+            ...(position && position !== 'center' ? { objectPosition: position } : {}),
+          }}
           muted
           loop
           playsInline

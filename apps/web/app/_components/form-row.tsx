@@ -144,6 +144,20 @@ export function FormRows({
   );
 }
 
+/**
+ * 🪟 ROWS INSIDE A POP-UP (owner 8 Dec 2026, on the guests' Show & sort: *"this pop up is not simplified?"*; the controller's
+ * look rule 1: ONE explanation per row inside a pop-up). Set once by the sheet that holds the rows (`ShowSortSheet`); a row
+ * with an ⓘ then draws its name + ⓘ only — the grey line under the name said the same thing twice. A row with no ⓘ keeps
+ * its line (it is the only explanation). Default false: every full page as shipped.
+ * 🔒 app/_components/a-row-in-a-pop-up-explains-once.test.ts
+ */
+export const FormRowsInSheet = createContext(false);
+
+/** The grey line a row draws under its name: none inside a pop-up when the row has its ⓘ (`FormRowsInSheet`). */
+export function useRowLine(line: ReactNode, about: FormRowAbout | null | undefined): ReactNode {
+  return useContext(FormRowsInSheet) && about ? null : line;
+}
+
 /** The list's one-open-at-a-time, for a row drawn in its own file (`form-row-line.tsx`) — null outside a list. */
 export function useRowsOpen(): { open: string | null; setOpen: (id: string | null) => void } | null {
   return useContext(RowsContext);
@@ -256,10 +270,11 @@ export function FormRow({
   data?: string;
   attrs?: Readonly<Record<`data-${string}`, string>>;
 }) {
+  const shownLine = useRowLine(line, about);
   return (
     <div {...attrs} data-form-row={data ?? ''} className={FORM_ROW_BAND}>
-      <div className={`${FORM_ROW_LINE}${line ? ' py-2' : ''}`}>
-        <RowName name={name} about={about} mark={mark} line={line} />
+      <div className={`${FORM_ROW_LINE}${shownLine ? ' py-2' : ''}`}>
+        <RowName name={name} about={about} mark={mark} line={shownLine} />
         {children}
       </div>
       {note ? (

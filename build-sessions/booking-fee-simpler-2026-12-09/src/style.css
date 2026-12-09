@@ -157,3 +157,11 @@ table.t .mut{color:var(--ink2)}
 .flow li.gone b{text-decoration:line-through;color:var(--ink2)}
 .flow li.wait::before{background:none;border:1px dashed rgb(var(--ink) / .4)}
 @media (prefers-reduced-motion:no-preference){.btn{transition:transform var(--release) var(--settle)}.btn:active{transform:scale(.97);transition-duration:var(--tap)}}
+/* the panel in four groups (9 Dec, second pass) */
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;font-weight:700;color:rgb(var(--ink));margin:4px 0 -4px}
+.gh span{font-weight:500;font-size:12px;color:var(--ink2);white-space:nowrap;flex:none}
+.gets.c li{padding:10px 16px;align-items:flex-start}
+.gets .pl{margin-left:auto;flex:none;font-size:12px;font-weight:600;color:var(--ink2);white-space:nowrap;padding-top:2px}
+.getsg{display:flex;flex-direction:column;gap:12px}
+.getsg.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
+.getsg.two>div{display:flex;flex-direction:column;gap:12px}

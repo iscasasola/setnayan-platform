@@ -14,7 +14,7 @@ inside Setnayan instead of outside? What does a supplier unlock by paying it?
 | Question | Answer |
 |---|---|
 | Is it the simplest it can be? | **No.** Five presses on four of our screens before a payment page opens (Maya on). The bill page still explains the backup route. The rule has two schedules and eight ways to be free. |
-| Is it worth it to a supplier? | **The real parts are never shown where they decide.** Paying opens the full event, the day-of screen, a review that moves the stars and a held date. All shipped. At the yes the fee reads only as a cost; on a locked event it reads as a toll. |
+| Is it worth it to a supplier? | **The real parts are never shown where they decide.** Paying opens the full event, the day-of screen, the crew's passes, the Papic camera and the event's album; the booking brings a review that moves the stars. All live. At the yes the fee reads only as a cost; on a locked event it reads as a toll. |
 | The weak point | **Timing, not the rate.** The fee is due at the supplier's yes, before the couple has paid them anything, and the couple is told nothing until it is paid. Two owner rulings disagree on this (owner question 4). |
 | Evidence so far | Production holds **no paid fee**: two charges, both free. Nothing yet says the rate is wrong or right. |
 
@@ -74,9 +74,18 @@ alone opens it. The fee lock is on in production, so "fee" rows are enforced tod
 | "Trusted by" with the event's other suppliers | both booked here, completed | Shipped | `vendor_served_together_rows` |
 | A lift in Find | same | Shipped; `trust_search_step` is set in production | `compareTrust` in `lib/trust-rank.ts` |
 | The coordinator's seat on the host's side | booked, coordinators | Shipped | `openTheCoordinatorsSeatForBooking` |
-| The supplier's own Papic camera on the day | fee, by plan | Built, off | `isVendorPapicCaptureEnabled` |
-| Booth Studio; supplier photo challenges | booked | Built, off | `NEXT_PUBLIC_BOOTH_STUDIO_ENABLED`, `NEXT_PUBLIC_PAPIC_GAMES_V1` |
-| Papic credits back from the fee | fee paid | Retired by ruling (24 Nov) | `grantVendorPapicCreditsForBookingFee` is still called; see § 7 |
+| The supplier's own Papic camera on the day | fee, then the plan | **Live.** Privacy control `vendor_papic_capture` active in production since 23 Oct; PR 8930 keeps it open to the end of the day | `isVendorPapicCaptureEnabled`, `on-the-day/live/[eventId]/papic/page.tsx`, `eventCaptureRule` in `TIER_CAPS` |
+| Crew passes: the team joins by QR and sees this event only | fee (the shop's) | Live; a crew phone signs in first (`crewPassAnonEnabled` is a switch still off) | `app/join/crew/[token]/page.tsx`, `CREW_STATUS_WORDS.locked` |
+| The couple's answers to the shop's forms; the event's files | fee | Live | `answersOpen={ctx.feeUnlocked}` in `_pages/forms.tsx`; `event-files-board.tsx` |
+| The event's private album in the portfolio ("All your events") | fee; adding needs credits from a **paid** fee | Live for a paid fee. Ruled free 24 Nov; not built | `PortfolioAlbumSection`, `api/vendor/papic-portfolio-import`, `lib/portfolio-groups.ts`, `lib/vendor-papic-portfolio-album.ts` |
+| An album photo on the public shop page | the album, then the guests' notice | Live | `putAlbumPhotoOnMyPage`, `supplier_page_photo_notices`, `SUPPLIER_PAGE_NOTICE_DAYS` |
+| The album shared into the couple's story | the album, then the plan (Plus, Pro, Ultra) | Live | `AlbumShareSwitch`, `vendor_event_album_shares`, `readUltraAlbums` (`isPaidSize`, checked at read time) |
+| Named and linked in the couple's story; a fuller card | the couple's supplier list; the card by plan. **Not the fee** | Live | `readStorySupplierCards`, `storySupplierTap` in `lib/story-suppliers.ts`, `story-suppliers.tsx` |
+| The shop's media in the couple's editorial | fee, first pick, job confirmed | Live | `clients/[eventId]/editorial-media`, `getEditorialEligibility` |
+| Photo challenges | fee, a sponsorship | Not confirmed on | `NEXT_PUBLIC_PAPIC_GAMES_V1`: the repo says kept off; the Vercel setting was not read |
+| Booth Studio | booked | Not confirmed on | `NEXT_PUBLIC_BOOTH_STUDIO_ENABLED`: not set on 18 Sep by the changelog; not read again |
+| Credits from a paid fee | fee paid | Still written in code; they meter the album. Retired by the 24 Nov ruling; not built. Production holds no grant | `grantVendorPapicCreditsForBookingFee`, `fetchVendorPapicPortfolioCredits` |
+| While a price rise is unpaid past the event day | | Live: that event's album is greyed, and its photos and review stay off the public shop page | `unlisted` in `lib/portfolio-groups.ts`; `readOverdueTopUpEventIds` in `app/v/[slug]/page.tsx` |
 
 **Read honestly:**
 
@@ -129,24 +138,47 @@ screenshot, I've sent the payment: 5 presses (the three steps ruled 20 Sep stay)
 | Changes | The fee line at the yes is one sentence: the amount, when, who never pays. The rule moves behind ⓘ. |
 | Changes | Words follow the route that is on. With Maya on, nothing says transfer note, screenshot or 24 hours. |
 | Changes | The locked event says what is left and lists what opens (drawing E), not "Pay to unlock". |
-| Adds | One panel, "What booking here gets you" (drawing B): a row on the card that opens the shared `Sheet`; open beside the card on a computer. |
+| Adds | One panel, "What booking here gets you" (drawing B), in four groups: a row on the card that opens the shared `Sheet`; open beside the card on a computer. |
 | Removes | The stop at the list and the bill page on the way to paying. Both stay as the record, reached from Money and the receipt. |
 | Removes | "Payment instructions" on the bill page while Maya is on. |
 | Keeps | The rate, the minimum, who pays, all eight free reasons, the top-up, the dispute, the lock, the admin desk, the backup route. The host still never sees the fee. |
 
-### The panel: six lines, each shipped
+### The panel: four groups, only what is live
 
-| Line | Opens on | Source |
-|---|---|---|
-| Your couple sees you as booked | fee | `tellCoupleTheBookingIsConfirmed` |
-| The full event opens | fee | `STAGE_THREE_ONLY_BRIEF_FIELDS` |
-| Numbers that stay current | fee | `readVendorHeadcountRule`; food shops: `get_vendor_catering_metrics` |
-| Your day-of screen | fee | `on-the-day/live/[eventId]` |
-| A review that counts | booked, found on Setnayan | `fetchTrustedReviewStats`, `service_card_records` |
-| Your date is held | fee | `vendor_hold_date_on_fee_settled` |
+Re-mapped on 9 Dec (second pass, after the owner said the first panel missed things) from every caller of
+`resolveEventFeeGate`, `eventFeeBlocksAction` and the SQL twin `vendor_event_fee_gate_stage`. "Fee" = opens when the
+fee is paid or free. "Booked" = the booking alone. "Plan" = the shop's plan decides how much.
 
-Left out on purpose: the lift in Find (it would read as a promise about rank), the Papic camera and Booth Studio
-(off), Papic credits (retired). The closing line is the shipped free rule, `FEE_FREE_RULE`, word for word.
+| Group | Line | Opens on | Source |
+|---|---|---|---|
+| **Your event** | Your couple sees you as booked | fee | `tellCoupleTheBookingIsConfirmed` |
+| | The full brief (exact venue, timeline, dietary notes, seat plan) | fee | `STAGE_THREE_ONLY_BRIEF_FIELDS`, sealed in `get_vendor_event_brief` |
+| | The pages for your trade (floor plan, production sheet, mood board, cocktail area) | fee, then the trade | `clients/[eventId]/seat-plan`, `production-sheet`, `mood-board`, `cocktail`: each returns `EventLockedPage` until unlocked |
+| | Numbers that stay current | fee | `readVendorHeadcountRule`, `get_vendor_catering_metrics`, `get_vendor_crew_meals` |
+| | Your date is held | fee | `vendor_hold_date_on_fee_settled` |
+| **Your day** | Your day-of screen | fee, then the event's clock | `on-the-day/live/[eventId]/page.tsx`; `clockPartOpen(…, 'supplier_today')`; tools past the free set by plan (`lib/specialized-tools-access.ts`) |
+| | Your crew joins by QR | fee (the shop's) | `app/join/crew/[token]/page.tsx` |
+| | Ask for access, suggest changes | fee | `eventFeeBlocksAction` in `floor-command/access-actions.ts`, `app/_actions/change-request-actions.ts` |
+| **Your photos and portfolio** | Your Papic camera on the day | fee, then the plan | `on-the-day/live/[eventId]/papic/page.tsx`, `eventCaptureRule` |
+| | This event's album in your portfolio | fee; today a **paid** fee (see below) | `PortfolioAlbumSection`, `api/vendor/papic-portfolio-import`, `lib/portfolio-groups.ts` |
+| | Photos on your shop page | the album, then the guests' notice | `putAlbumPhotoOnMyPage` |
+| | Your album in their story | the album, then the plan (Plus, Pro, Ultra) | `AlbumShareSwitch`, `readUltraAlbums` |
+| **Your reputation** | A review that counts | booked, found on Setnayan | `fetchTrustedReviewStats`, `vendor_event_proof_route` |
+| | The event joins your record (events done, medals, "Trusted by") | booked | `service_card_records`, `vendor_served_together_rows` |
+| | Named in their story; a fuller card on Plus, Pro and Ultra | the couple's list; not the fee | `readStorySupplierCards`, `storySupplierTap` |
+
+Each group says when it opens: "Opens when the fee is paid" for the first three, "Comes with the booking" for the
+last. A line that depends on the plan carries a quiet word on the right.
+
+**Build first.** The album line is true today only for a paid fee. Adding a photo still spends credits
+(`fetchVendorPapicPortfolioCredits` in the import route), and credits come only from a paid fee
+(`grantVendorPapicCreditsForBookingFee`). The pack that sold more (`vendor_papic_portfolio_pack`) is off in
+production. So a free booking opens the album and can add nothing. The owner ruled the album free on 24 Nov ("Yes,
+make it free"); that is not built. Build it before this panel, or hide the three album lines on a free booking.
+
+Left out on purpose: the lift in Find (it would read as a promise about rank); photo challenges and Booth Studio (not
+confirmed on in production); the shop's media in the couple's editorial (live, but only for the couple's first pick
+once the job is confirmed). The closing line is the shipped free rule, `FEE_FREE_RULE`, word for word.
 
 ## 5 · Owner decisions: function and money
 
@@ -159,11 +191,12 @@ I recommend. The owner decides. **No price change is recommended in any of them.
 | 3 | **Who pays** | Ruled 24 Jul: "vendors will pay it not the customers". Hosts never see it. | **Keep: the supplier pays.** A host-paid fee breaks "planning is free". |
 | 4 | **When it is due** | 12 Oct: created at the supplier's yes. 17 Nov (Q10): "Booked" only after the first payment, and "booking fee stays on that payment". Code follows 12 Oct: due at the yes, and the couple is told nothing until it is paid. | **B: made at the yes, due when the couple's first payment is confirmed.** The supplier pays out of money in hand and the couple hears the yes at once. The event stays locked until the fee is paid. The couple's own record of that payment starts the same clock, so a supplier cannot sit on the confirmation. |
 | 5 | **How it is paid, and where the yes lands** | Ruled 21 Nov: Maya first, BDO QR only as the safety. Live. | **Keep Maya first. Approve the yes landing on the pay page**, with "Pay later" as the quiet way out. |
-| 6 | **A paid fee on a booking that never happens** | 12 Oct: it "becomes Papic credits". 24 Nov: the credit pool retired. So today it becomes nothing. No refunds (22 Oct). | **Carry it to that shop's next booking fee.** Not a refund. Rare if question 4 is B. |
+| 6 | **A paid fee on a booking that never happens** | 12 Oct: it "becomes Papic credits". 24 Nov: the credit pool retired by ruling (not built; the code still writes credits). So by ruling it becomes nothing. No refunds (22 Oct). | **Carry it to that shop's next booking fee.** Not a refund. Rare if question 4 is B. |
 
 ## 6 · Look and word calls I made (the controller's to change)
 
-- The panel has no icons and no count: six plain lines in one frame.
+- The panel has no icons and no counts: four groups, each a plain heading over one frame of lines.
+- Each group says when it opens; a line that depends on the plan carries a quiet word on the right.
 - The lift in Find is left out of the panel.
 - "Pay later" is a text link; the pay page keeps one main button.
 - The locked card's label is "One step left".
@@ -177,8 +210,9 @@ I recommend. The owner decides. **No price change is recommended in any of them.
    `lib/booking-fee-lock.server.ts`); "Payment instructions" and "transfer note" (`BookingFeeBody`).
 2. **`BOOKING_FEE_CHARGED_WHEN`** says the fee is charged "once a couple we brought you agrees to book". It is made
    at the supplier's yes.
-3. **Papic credits from a paid fee.** Retired by the 24 Nov ruling; `grantVendorPapicCreditsForBookingFee` is still
-   called on approval. Not read: whether it still writes anything.
+3. **The private album is still metered by credits.** The owner ruled it free on 24 Nov.
+   `grantVendorPapicCreditsForBookingFee` still writes credits on a paid fee and the import route still asks for them.
+   The pack is off, so a free booking cannot add a photo. Production holds no grant and no album photo.
 4. **`withGiftOnTheBill`** still writes "booking fee + gift" as one sum for a gift on a quote, while a gift at the
    yes never rides the fee bill (`lib/agree-gifts.server.ts`). Not traced: whether that sentence can still show.
 5. **The fee lock is on in production with no admin control that writes it** (`admin/switches` shows it read-only).
@@ -203,7 +237,7 @@ No migration for the drawn flow. One PR, supplier side only.
    `feeOrderDescriptionNow` trims the 24-hour clause the same way.
 5. **The lock's words.** `feeLockCopy` returns the "One step left" headline, the amount, and the withheld list as
    rows (`WITHHELD_FIELD_LABEL`), not a paragraph. Keep `feeEnforcementSentence` as the one source of what stays open.
-6. **The panel.** One component beside `BookingAskPanel`, its lines in `lib/` as data keyed by gate and trade, opened
+6. **The panel.** One component beside `BookingAskPanel`, its four groups and lines in `lib/` as data keyed by gate, trade and plan, opened
    in the shared `Sheet` on a phone and drawn open in the right column when wide. It reads nothing new.
 7. **Read first, these guards hold today's words and wiring:** `lib/booking-fee-copy.test.ts`,
    `lib/the-fee-finds-the-supplier.test.ts`, `app/vendor-dashboard/the-fee-unlocks-the-event.test.ts`,
@@ -216,16 +250,19 @@ No migration for the drawn flow. One PR, supplier side only.
 the couple's "said yes" no longer held behind the fee. **If the owner says yes to 2**, the minimum moves to
 `platform_settings` with its SQL twin in the same migration. Neither is drawn here.
 
-## 9 · Measured in production, 9 Dec (two SELECTs, nothing written)
+## 9 · Measured in production, 9 Dec (SELECTs only, nothing written)
 
 - `maya_checkout_enabled` true · `fee_unlocks_event_enforced` true · `trust_search_step` set · `proof_real_guests_min` set
 - `booking_fee_charges`: 2 rows, both `waived_import`. No paid, pending or expired charge.
-- 3 booked marketplace bookings · 10 shops.
+- 3 booked marketplace bookings · 10 shops (8 Free, 1 Verified, 1 Ultra).
+- Second pass: `data_privacy_controls.vendor_papic_capture` is `active` (since 23 Oct). No supplier capture, album photo, album share or credit grant exists yet. `vendor_papic_portfolio_pack` is not active in `vendor_billing_catalog`.
 
 ## 10 · Not verified
 
 - "Now" is read from code. Nothing was walked in a browser and there are no screenshots of today's screens.
 - Maya's own page was not opened; its presses are not counted.
 - The day-of screen and the trade pages were located by code search, not opened.
+- Three Vercel settings were not read (photo challenges, Booth Studio, crew joining with no account): reading them lists every setting of the site, secrets included. They are stated from the repo and left out of the panel.
+- **Corrected in the second pass:** the first map called the supplier's Papic camera "built, off". It is live.
 - The source audit of the 12 Oct "approve all" answers was not found in the corpus; the DECISION_LOG row was read.
 - The drawing itself was opened at 390 wide (Proposed, Now, Notes): no sideways scroll; dark frames glow on the top block.

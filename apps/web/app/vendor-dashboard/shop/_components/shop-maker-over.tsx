@@ -10,6 +10,7 @@ import { ShopMakers, type OfferTileFacts } from './shop-makers';
 import { shopFormsBody } from './shop-forms-body';
 import { shopTemplatesBody } from './shop-templates-body';
 import { readShopScannerLines } from '@/lib/supplier-scan.server';
+import { WIDGETS_OPEN_OVER_SHOP } from '@/lib/supplier-store';
 
 /**
  * 🧩 THE MAKERS, OVER SHOP (five tabs, 1 Dec 2026). The Templates row left the Shop face, but `?maker=offers`,
@@ -21,7 +22,7 @@ import { readShopScannerLines } from '@/lib/supplier-scan.server';
  * refused read is null and the panel says "Couldn't load"). Before this the only mount passed `scanners={null}`, so
  * no shop could switch its scanner on.
  */
-export const SHOP_MAKER_KEYS = ['forms', 'offers', 'templates', 'scanner'] as const;
+export const SHOP_MAKER_KEYS = ['forms', 'offers', 'templates', ...WIDGETS_OPEN_OVER_SHOP] as const;
 
 export function shopMakerAsked(sp: Record<string, string | string[] | undefined>): boolean {
   return typeof sp.maker === 'string' && (SHOP_MAKER_KEYS as readonly string[]).includes(sp.maker);

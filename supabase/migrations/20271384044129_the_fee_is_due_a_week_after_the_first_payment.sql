@@ -196,8 +196,12 @@ AS $$
               AND c.amount_charged_centavos > 0
               AND (
                     -- A booking fee past its due day (7 days after the couple's first payment), unpaid.
+                    -- Only a charge anchored to a booking: its date is booking_fee_due_at's. A legacy send-path charge
+                    -- (proposal anchor, event_vendor_id NULL) never took that date and still carries the old
+                    -- "7 days from the yes", so it must not read as overdue (fails open, like every fee read).
                     (c.kind = 'primary'
                        AND c.status = 'pending'
+                       AND c.event_vendor_id IS NOT NULL
                        AND c.expires_at IS NOT NULL
                        AND (c.expires_at AT TIME ZONE 'Asia/Manila')::date < (NOW() AT TIME ZONE 'Asia/Manila')::date)
                     OR

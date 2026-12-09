@@ -16,6 +16,7 @@ Owner, 9 Dec (specs DECISION_LOG cb0e43d2 decision 4, and d6c0c64f "Yes, both"; 
   - `vendorAgreeToLock` asks it before the RPC and answers `lock_agree=fee_overdue` with plain words and a "Pay the booking fee" door.
   - The trigger `event_vendors_refuse_yes_while_fee_overdue` refuses the same yes in the database. It checks only the write that stamps `lock_agreed_at`.
   - Bookings already agreed are never checked again.
+  - Only a fee anchored to a booking can be overdue. A legacy send-path fee (no booking, still dated 7 days from the yes) never stops a yes.
 - **Words:**
   - The bill's "when" sentence now says "made when you say yes … due 7 days after your couple's first payment". It used to name the wrong moment (plan § 7.2).
   - A bill with no due date yet drops "due" from its headline.

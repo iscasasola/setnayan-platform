@@ -69,6 +69,7 @@ test('4 · one overdue answer, and the trigger refuses only the yes', () => {
   const s = sql();
   const pred = s.slice(s.indexOf('FUNCTION public.booking_fee_shop_overdue'), s.indexOf('COMMENT ON FUNCTION public.booking_fee_shop_overdue'));
   assert.match(pred, /c\.kind = 'primary'[\s\S]*c\.status = 'pending'[\s\S]*c\.expires_at IS NOT NULL[\s\S]*< \(NOW\(\) AT TIME ZONE 'Asia\/Manila'\)::date/);
+  assert.match(pred, /c\.kind = 'primary'[\s\S]*c\.event_vendor_id IS NOT NULL/, 'a primary charge with no booking anchor never took booking_fee_due_at and must not read as overdue');
   assert.match(pred, /c\.kind = 'amendment_delta'[\s\S]*NOT public\.booking_fee_top_up_is_held/, 'an overdue top-up must stop the yes too');
   assert.match(pred, /d\.status = 'under_review'/, 'a contested fee is decided by the admin, not by the stop');
   assert.match(s, /GRANT EXECUTE ON FUNCTION public\.booking_fee_shop_overdue\(UUID\) TO service_role/);

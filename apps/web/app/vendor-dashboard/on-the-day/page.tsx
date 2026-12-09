@@ -382,7 +382,9 @@ export default async function VendorOnTheDayPage({
 
   // F-W1-76: sent back from the live page before its day — say when it opens, for the event that was asked for.
   const liveNotYet =
-    sp.live === 'not-yet' && configureId === selected.eventId && !dayOpen
+    // 🕰 Live walk M7 (9 Dec 2026): only while the day is still AHEAD on the event clock — once it is over the card says
+    // "This day is over." alone, never "opens on <a day already gone>".
+    sp.live === 'not-yet' && configureId === selected.eventId && !dayOpen && selected.when !== 'past'
       ? booking?.bookedDate
         ? `The live page opens on ${hubDayWords(booking.bookedDate) ?? booking.bookedDate}, the booked day. Set it up here until then.`
         : 'The live page opens on the booked day — this event has no booked day for your shop yet.'

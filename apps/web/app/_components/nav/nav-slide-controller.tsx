@@ -67,7 +67,7 @@ import { holdArrival, notePush } from '@/lib/page-arrival';
  */
 
 type VTDocument = Document & {
-  startViewTransition?: (cb: () => unknown) => { finished: Promise<unknown>; skipTransition: () => void };
+  startViewTransition?: (cb: () => unknown) => { finished: Promise<unknown>; ready: Promise<unknown>; skipTransition: () => void };
 };
 
 const NAV_SEL = 'nav[aria-label="Primary navigation"]';
@@ -197,6 +197,8 @@ export function NavSlideController() {
           if (tooSlow) vt.skipTransition();
         });
       });
+      // A skipped slide rejects `ready` ("Transition was skipped") — expected, never an error on the page.
+      vt.ready.catch(() => undefined);
       holdArrival(vt.finished);
       vt.finished.finally(() => {
         // Clear only if no newer slide superseded us (fast double-taps).

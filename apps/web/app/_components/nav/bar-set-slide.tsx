@@ -45,7 +45,7 @@ import { holdArrival } from '@/lib/page-arrival';
  */
 
 type VTDocument = Document & {
-  startViewTransition?: (cb: () => unknown) => { finished: Promise<unknown>; skipTransition: () => void };
+  startViewTransition?: (cb: () => unknown) => { finished: Promise<unknown>; ready: Promise<unknown>; skipTransition: () => void };
 };
 
 /* Module-level, not component state: the dock that started the slide belongs to
@@ -120,7 +120,9 @@ export function BarSetSlide() {
           wait();
         });
       });
-      // The slide is the arriving page's entrance: its <body> layers wait for it (lib/page-arrival.ts).
+      // The slide is the arriving page's entrance: its <body> layers wait for it (lib/page-arrival.ts). A skipped slide
+      // (too slow, above) rejects `ready` — expected, never an error on the page.
+      vt.ready.catch(() => undefined);
       holdArrival(vt.finished);
       vt.finished.finally(() => {
         if (token !== mine) return;

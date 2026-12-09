@@ -206,6 +206,8 @@ export function EventServicesView({
   const infoHead = useId();
   // The singles grow in place and the page brings them into view on a press (the house reveal, never a hand-rolled one).
   const singlesRef = useRef<HTMLElement>(null);
+  /* The dialog this page is open in, if any — where the Apple step is drawn (see the step below). */
+  const sectionRef = useRef<HTMLElement>(null);
   const revealSingles = useRevealOnOpen(open, () => ({ head: singlesRef.current }));
 
   const { title: packsTitle, packs } = useMemo(() => shownPacks(facts), [facts]);
@@ -319,7 +321,7 @@ export function EventServicesView({
 
   return (
     <AppleCtx.Provider value={appleLabel}>
-    <section className="es" data-event-services="" data-event-services-apple={apple ? '' : undefined} data-event-services-plan={facts.plan ?? 'unread'}>
+    <section ref={sectionRef} className="es" data-event-services="" data-event-services-apple={apple ? '' : undefined} data-event-services-plan={facts.plan ?? 'unread'}>
       {/* ── the head: the event's line (mono kicker) and the one title, on the white page — no band. In a panel the
           frame's row already names the page once, so the head is not drawn there (`data-page-name`, panel-body.css). ── */}
       <div className="es-head" data-event-services-head="" data-page-name="">
@@ -535,7 +537,9 @@ export function EventServicesView({
           Drawn into <body>, like the cart bar's ThumbDock: the event layout's `<main class="sn-vt-page">` carries a
           view-transition-name, which traps a fixed layer under the bottom nav (the iPhone walk, 25 Nov: the nav and the
           Pay bar covered "1 of 1"). On <body> it lies over the top bar and the nav, as frame 08b draws. `step` is only
-          ever set by Pay, in the browser, so `document` is there. */}
+          ever set by Pay, in the browser, so `document` is there.
+          🧭 Opened as a sheet (or a risen screen) the layer goes into THAT dialog instead: on <body> the pop layer (40) is
+          under the sheet (50), and the sheet's lock makes what is behind it inert (owner's iPhone, 9 Dec 2026). */}
       {step
         ? createPortal(
             <div className="es-step" role="status" aria-live="polite" data-event-services-apple-step={`${step.at}/${step.of}`}>
@@ -547,7 +551,7 @@ export function EventServicesView({
                 <p className="es-fine">Apple’s own payment sheet opens now.</p>
               </div>
             </div>,
-            document.body,
+            sectionRef.current?.closest<HTMLElement>('[aria-modal="true"]') ?? document.body,
           )
         : null}
 

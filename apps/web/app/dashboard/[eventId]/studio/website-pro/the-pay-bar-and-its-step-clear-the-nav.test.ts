@@ -14,7 +14,8 @@
  *       which makes it a stacking context, so a fixed layer drawn inside it sits under the nav and the thumb dock. The
  *       step that names each Apple payment was drawn there, and the nav and the Pay bar covered it.
  *
- *   1 · the step is drawn into <body> (createPortal), never inside the page's <main>;
+ *   1 · the step is drawn into <body> (createPortal), never inside the page's <main> — or, opened as a sheet, into that
+ *       dialog (`the-pay-bar-shows-in-the-sheet.test.ts`);
  *   2 · on <body> it sits at the pop layer, above the nav, and its rules hang on its own hook (it has left the page's tree);
  *   3 · its sheet stands clear of the home indicator (the safe-area inset under its own room), as frame 08b draws;
  *   4 · the pop layer really is above the nav and the thumb dock in the one z scale;
@@ -45,7 +46,7 @@ test('1 · the step is drawn into <body>, never inside the page’s <main>', () 
   assert.match(v, /import \{ createPortal \} from 'react-dom';/, 'the view no longer imports createPortal');
   assert.match(
     v,
-    /createPortal\(\s*<div className="es-step"[^>]*data-event-services-apple-step=[\s\S]*?<\/div>,\s*document\.body,?\s*\)/,
+    /createPortal\(\s*<div className="es-step"[^>]*data-event-services-apple-step=[\s\S]*?<\/div>,\s*sectionRef\.current\?\.closest<HTMLElement>\('\[aria-modal="true"\]'\) \?\? document\.body,?\s*\)/,
     'the Apple step is drawn inside the page again: the nav covers it in the app',
   );
 });

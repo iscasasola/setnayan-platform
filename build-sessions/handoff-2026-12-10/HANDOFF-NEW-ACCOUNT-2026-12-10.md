@@ -125,4 +125,15 @@ Plans, audits and walk reports (#8925, #8920, #8902, #8894, #8892, #8891, #8885,
 - **Never type passwords on the live site.** Live sign-in tests are the owner's.
 - **Disk:** prune each worktree as its PR merges; delete `apps/web/.next` in any kept worktree.
 
-<!-- BUILDERS -->
+## 8 · Builders at the switch (all stopped; nothing unpushed)
+
+| Work | Branch / PR @ head | Notes |
+|---|---|---|
+| Booking fee chain #8951 · #8955 · #8956 · #8957 | heads pushed ~01:00 10 Dec; see its report <!-- BF --> | Builder `booking-fee-chain-green`. Nothing merged. Migrations need a fresh prod check + GO pinned to the blob at the final head. |
+| Guided first login #8863 | `claude/guided-first-login-022134` @ `89ee5117` | Walk notes: `docs/pr-8863-walk-2026-12-10`. Walk a–d not done (prod-only database; needs the owner's test logins). |
+| Articles #8815 | `claude/happy-brown-h129rn` @ `473aa25b` | Notes: `docs/handoff-2026-12-10-articles` › `articles.md` (fix list). #8816 closed. |
+| Seat plan Done drawing #8958 | `claude/seat-plan-done-drawing` @ `d08a78c1` (draft) | Plan only; owner approves before a build. |
+| Countdown video | merged (#8841, #8846) | Worktree pruned. |
+
+Disk: the Mac hit 120 MB free at ~00:55 and stopped a builder; the controller removed six merged-PR worktrees (`git worktree remove`). Prune as you go.
+

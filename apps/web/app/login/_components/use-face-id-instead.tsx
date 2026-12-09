@@ -56,7 +56,7 @@ export function UseFaceIdInstead({ onDone, api = supabasePasskeys }: { onDone: (
         type="button"
         tone="neutral"
         icon={check === 'Face ID' || check === 'Face ID or fingerprint' ? ScanFace : Fingerprint}
-        label={W.useInstead(check)}
+        label={W.insteadLabel(check)}
         busy={busy ? W.checking : null}
         onClick={() => void go()}
         className="w-full"

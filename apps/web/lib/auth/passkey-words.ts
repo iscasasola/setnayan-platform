@@ -33,7 +33,7 @@ export function thisDevice(check: DeviceCheck): string {
 
 export const PASSKEY_WORDS = {
   signInWith: (c: DeviceCheck) => `Sign in with ${c}`,
-  useInstead: (c: DeviceCheck) => `Use ${c} instead`,
+  insteadLabel: (c: DeviceCheck) => `Use ${c} instead`,
   turnOn: (c: DeviceCheck) => `Turn on ${c}`,
   checking: 'Checking…',
   // Sign-in outcomes (never success-shaped).

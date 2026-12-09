@@ -37,7 +37,7 @@ test('each outcome has its own words, and none reads like success', () => {
     assert.equal(new Set(lines).size, lines.length, `two outcomes share words for ${c}`);
     for (const l of lines) assert.doesNotMatch(l, /\b(signed in|is on|done|success)\b/i, `"${l}" reads like success`);
     assert.match(W.signInWith(c), new RegExp(c));
-    assert.match(W.useInstead(c), new RegExp(c));
+    assert.match(W.insteadLabel(c), new RegExp(c));
   }
   assert.notEqual(W.confirmAddLead, W.confirmRemoveLead);
 });

@@ -60,6 +60,7 @@ import { qrWords, payloadCarriesOwnAmount, AGREED_AMOUNT } from '@/lib/qr-amount
 import { mintOrderQr } from '@/lib/emv-qr';
 import { payAmount } from '@/lib/pay-amount';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 export type VendorDirectPayProps = {
   vendorName: string;
@@ -289,7 +290,7 @@ function MethodCard({
         <MethodIcon type={method.method_type} />
         <span className="text-sm font-medium text-ink">{method.label}</span>
         {method.provider ? (
-          <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink/55">
+          <span className="text-sn-sm text-ink/60">
             {method.provider}
           </span>
         ) : null}
@@ -367,7 +368,7 @@ function CopyRow({
   return (
     <div className="flex items-center justify-between gap-2 rounded-md bg-ink/[0.03] px-2.5 py-1.5">
       <div className="min-w-0">
-        <dt className="font-mono text-[9px] uppercase tracking-[0.15em] text-ink/50">
+        <dt className={SHEET_LABEL}>
           {label}
         </dt>
         <dd className={`truncate text-sm text-ink ${mono ? 'font-mono' : ''}`}>{value}</dd>
@@ -530,7 +531,7 @@ function QrBody({
 
             {method.decoded_destination ? (
               <div className="rounded-md bg-ink/[0.03] px-3 py-2">
-                <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-ink/50">
+                <p className={SHEET_LABEL}>
                   Destination
                 </p>
                 <p className="mt-0.5 break-words font-mono text-xs text-ink">
@@ -611,7 +612,7 @@ function LinkBody({
         >
           <div className="space-y-3">
             <div className="rounded-md bg-ink/[0.03] px-3 py-2">
-              <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-ink/50">
+              <p className={SHEET_LABEL}>
                 Destination
               </p>
               <p className="mt-0.5 break-all font-mono text-xs text-ink">{url}</p>

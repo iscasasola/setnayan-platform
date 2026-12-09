@@ -185,14 +185,6 @@
   height: 64px;
   object-fit: cover;
 }
-.eyebrow {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--sn-gold-700, #8c6932);
-}
 .kv {
   display: flex;
   align-items: center;

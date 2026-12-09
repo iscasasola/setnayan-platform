@@ -106,6 +106,12 @@ async function eventRecognisesViewer(eventId: string): Promise<boolean> {
   return isHostMemberType((data as { member_type?: string | null } | null)?.member_type);
 }
 
+/** 👤 The guest reading the page, by their pass for this event — they leave their own "Also coming" (walk M6). */
+async function viewerGuestIdFor(eventId: string): Promise<string | null> {
+  const session = await readGuestSession();
+  return session?.event_id === eventId ? session.guest_id : null;
+}
+
 /** 🔌 A4-30: the columns `countsTowardEvent` reads (asked for by the guest-list read below). */
 type CountsTowardEventFields = {
   entry_source?: string | null;
@@ -184,6 +190,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
   */
   let guests: string[] = [];
   if (recognised) {
+    const viewerGuestId = await viewerGuestIdFor(event.event_id);
     // 🔌 The same for "No one else has said yes yet." — said of a list that
     // was read, never of one that could not be. (Kept a plain statement under
     // `if (recognised)`: the gate above must stay visible to a source guard.)
@@ -202,6 +209,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
     guests = plainGuestNames(
       guestsWhoSaidYes(
         (guestRows ?? []) as Array<EntourageGuestRow & { rsvp_status?: string | null } & CountsTowardEventFields>,
+        viewerGuestId,
       ),
       nameStyle,
     );

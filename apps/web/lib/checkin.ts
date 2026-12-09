@@ -34,3 +34,36 @@ export function guestInitials(name: string): string {
   const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '';
   return (first + last).toUpperCase() || '?';
 }
+
+/**
+ * 🚪 THE DOOR'S HEADCOUNT — arrivals AMONG the guests coming, everyone else apart (walk fault W1, 9 Dec 2026).
+ *
+ * The desk drew "Arrived X / N attending" with X = every check-in (any reply) and N = the attending headcount
+ * (`headcountForBasis(…, 'attending')`, the ONE reader). Two different groups: with 1 attending and 2 no-reply, a
+ * no-reply guest checking in read "1 / 1 attending" and a FULL bar while the one guest coming had not arrived — and
+ * walk-ins could push it past 100%. Now:
+ *   · `arrived`  — check-ins of guests whose reply is attending (the same people `expected` counts);
+ *   · `apart`    — every other check-in (no reply, maybe, can't come, or not on this desk's list), said on its own line;
+ *   · `expected` — the one reader's number, raised only by attending guests this desk learned of after it loaded
+ *                  (a late acceptance), so `arrived` can never pass it;
+ *   · `progress` — the bar, 0–100.
+ * Undo is the same call on the smaller set: both numbers move back together.
+ * 🔒 lib/checkin.test.ts
+ */
+export function arrivalsAmongComing(
+  guests: readonly { guestId: string; rsvpStatus: string }[],
+  arrivedIds: Iterable<string>,
+  expected: number,
+): { arrived: number; apart: number; expected: number; progress: number } {
+  const coming = new Set<string>();
+  for (const g of guests) if (g.rsvpStatus === 'attending') coming.add(g.guestId);
+  let arrived = 0;
+  let apart = 0;
+  for (const id of new Set(arrivedIds)) {
+    if (coming.has(id)) arrived += 1;
+    else apart += 1;
+  }
+  const of = Math.max(expected, coming.size);
+  const progress = of > 0 ? Math.min(100, Math.round((arrived / of) * 100)) : 0;
+  return { arrived, apart, expected: of, progress };
+}

@@ -88,6 +88,7 @@ export function CountdownUpload({
   token: tokenAtOpen,
   pot: potAtOpen,
   buy,
+  storeShell,
   room,
   list,
   library,
@@ -101,6 +102,8 @@ export function CountdownUpload({
   pot: number | null;
   /** The shipped Get more credits door (Apple's sheet in the app, Event services on the web), or null. */
   buy: ReactNode;
+  /** In the store app build: the library is "your photo library", never named (`the-app-names-no-paid-service.test.ts`). */
+  storeShell: boolean;
   /** How many more photos fit in the countdown. */
   room: number;
   /** The countdown's photos in order, each with the URL it is drawn from (null = could not be signed). */
@@ -249,7 +252,7 @@ export function CountdownUpload({
     const files = uploads.map((p) => p.file);
     const printOf = new Map(uploads.map((p) => [p.file, p.print]));
     if (files.length === 0) {
-      setSaid(uses.length === 1 ? '1 photo you already had was added to your countdown, free.' : `${formatCount(uses.length)} photos you already had were added to your countdown, free.`);
+      setSaid(`${countNoun(uses.length, 'photo', 'photos')} you already had ${uses.length === 1 ? 'was' : 'were'} added to your countdown, free.`);
       if (inputRef.current) inputRef.current.value = '';
       return;
     }
@@ -299,8 +302,8 @@ export function CountdownUpload({
     }
     setRun(null);
     setRefused((prev) => [...prev, ...no]);
-    const free = uses.length > 0 ? ` ${uses.length === 1 ? '1 photo you already had was' : `${formatCount(uses.length)} photos you already had were`} added for free.` : '';
-    if (added > 0) setSaid(`${added === 1 ? '1 photo' : `${formatCount(added)} photos`} added to your countdown and your Papic library.${free}`);
+    const free = uses.length > 0 ? ` ${countNoun(uses.length, 'photo', 'photos')} you already had ${uses.length === 1 ? 'was' : 'were'} added for free.` : '';
+    if (added > 0) setSaid(`${countNoun(added, 'photo', 'photos')} added to your countdown and ${storeShell ? 'your photo library' : 'your Papic library'}.${free}`);
     else if (free) setSaid(free.trim());
     if (inputRef.current) inputRef.current.value = '';
   };
@@ -311,7 +314,7 @@ export function CountdownUpload({
     <div className="flex flex-col gap-2" data-countdown-upload="">
       {run ? (
         <div className="flex items-center gap-3" data-countdown-upload-progress={run.at}>
-          <UploadRing pct={run.pct} showPct label={`Adding photo ${run.at} of ${run.total}`} />
+          <UploadRing pct={run.pct} showPct label={`Adding photo ${formatCount(run.at)} of ${formatCount(run.total)}`} />
           <p role="status" aria-live="polite" className="text-sn-md text-ink">
             Adding photo {formatCount(run.at)} of {formatCount(run.total)}…
           </p>
@@ -412,7 +415,7 @@ function Review({
   const uses = picks.filter((p) => p.choice === 'use').length;
   const adding = uploads + uses;
   const spend = countdownSpend(uploads, pot);
-  const free = uses === 1 ? '1 photo you already have is free.' : `${formatCount(uses)} photos you already have are free.`;
+  const free = `${countNoun(uses, 'photo', 'photos')} you already have ${uses === 1 ? 'is' : 'are'} free.`;
   const line =
     uploads > 0 ? (uses > 0 ? `${spend.line} ${free}` : spend.line) : uses > 0 ? `${countNoun(uses, 'photo', 'photos')} you already have — free.` : 'Nothing new to add.';
   const cost = countdownPhotoCost();
@@ -459,7 +462,8 @@ function Review({
       ) : null}
       {!libraryRead ? (
         <p className="text-sn-sm text-ink/70" data-countdown-library-unread="">
-          We couldn’t check your Papic library just now, so a photo already there would be uploaded again.
+          We couldn’t check {storeShell ? 'your photo library' : 'your Papic library'} just now, so a photo already there would be
+          uploaded again.
         </p>
       ) : null}
       <p className="text-sn-md text-ink" data-countdown-spend-line="">

@@ -36,9 +36,9 @@ export type CountdownSpend =
 export function countdownSpend(n: number, pot: number | null): CountdownSpend {
   const count = Math.max(0, Math.floor(n));
   const cost = count * countdownPhotoCost();
-  const photos = countNoun(count, 'photo', 'photos');
+  const photosLine = countNoun(count, 'photo', 'photos');
   if (pot === null || !Number.isFinite(pot)) {
-    return { ok: true, cost, line: `Adding ${photos} uses ${papicCredits(cost)}. We couldn’t check how many you have.` };
+    return { ok: true, cost, line: `Adding ${photosLine} uses ${papicCredits(cost)}. We couldn’t check how many you have.` };
   }
   const left = Math.max(0, Math.floor(pot));
   if (cost > left) {
@@ -49,7 +49,7 @@ export function countdownSpend(n: number, pot: number | null): CountdownSpend {
       line: `${count === 1 ? 'This photo needs' : `These ${formatCount(count)} photos need`} ${papicCredits(cost)}. You have ${formatCount(left)}. Nothing was uploaded.`,
     };
   }
-  return { ok: true, cost, line: `Adding ${photos} uses ${formatCount(cost)} of your ${papicCredits(left)}.` };
+  return { ok: true, cost, line: `Adding ${photosLine} uses ${formatCount(cost)} of your ${papicCredits(left)}.` };
 }
 
 /** The standing line under the upload button: the price of one photo, or why the balance is not a number. */

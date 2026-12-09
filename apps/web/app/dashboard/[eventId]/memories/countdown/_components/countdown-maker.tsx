@@ -77,6 +77,8 @@ export type CountdownMakerProps = {
   library: CountdownLibraryRead;
   /** The shipped Get more credits door, or null where none is offered. */
   buy: ReactNode;
+  /** In the store app build, where Papic is not named (`the-app-names-no-paid-service.test.ts`). */
+  storeShell: boolean;
 };
 
 export function CountdownMaker({
@@ -92,6 +94,7 @@ export function CountdownMaker({
   upload,
   library,
   buy,
+  storeShell,
 }: CountdownMakerProps) {
   const toast = useToast();
   const [photos, setPhotos] = useState<CountdownPhoto[]>(initial.photos);
@@ -308,6 +311,7 @@ export function CountdownMaker({
             token={upload.token}
             pot={upload.pot}
             buy={buy}
+            storeShell={storeShell}
             room={room}
             list={photos.map((p) => ({ ref: p.ref, url: urls[p.ref] ?? null }))}
             library={library}

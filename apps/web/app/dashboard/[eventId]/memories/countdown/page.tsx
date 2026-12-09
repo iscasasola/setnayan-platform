@@ -148,6 +148,7 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
           upload={upload}
           library={library}
           buy={buy}
+          storeShell={iap.storeShell}
         />
       )}
     </div>

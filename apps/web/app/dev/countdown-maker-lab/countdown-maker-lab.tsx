@@ -98,6 +98,7 @@ export function CountdownMakerLab({
             }
       }
       lastDay="2026-12-20"
+      storeShell={false}
       upload={{ token: 'lab-token', pot: pot === 'unread' ? null : Number(pot) || 0 }}
       library={
         library === 'unread'

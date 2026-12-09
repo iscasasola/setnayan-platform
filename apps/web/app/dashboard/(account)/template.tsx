@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PageEnter } from '@/app/_components/nav/page-enter';
+import { PageEnter } from '@/components/page-enter';
 
 /**
  * Account-spoke route transition (Glass PR-5, 2026-07-15 · rollout plan § 2a).

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PageEnter } from '@/app/_components/nav/page-enter';
+import { PageEnter } from '@/components/page-enter';
 
 /**
  * Event-shell route transition (Glass PR-2, 2026-07-15 · rollout plan § 2a).

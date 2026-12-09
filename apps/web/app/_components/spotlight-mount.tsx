@@ -82,13 +82,13 @@ export function SpotlightMount({
   }, [pathname]);
 
   useEffect(() => {
+    // ⏱ A first run starts once the page has ARRIVED (lib/page-arrival.ts), never over the page's own entrance.
     let stopWait = () => {};
     const justFinished = after != null && finishedHere?.key === after && finishedHere.path === here();
     if (justFinished) {
       // The tour this one waits for closed on this page a moment ago — this one waits for the next visit.
     } else if (!seen && !(script.finale.tick && spotlightLaterThisVisit(tourKey))) {
       // ☑ A shows-until-ticked tour closed unticked in this visit waits for the next one (`lib/spotlight-later.ts`).
-      // ⏱ It starts once the page has ARRIVED (lib/page-arrival.ts), never over the page's own entrance.
       stopWait = afterPageArrives(() => setRun({ record: true, restart: false, n: 0 }));
     }
     if (!replay) return stopWait;

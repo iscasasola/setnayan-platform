@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PageEnter } from '@/app/_components/nav/page-enter';
+import { PageEnter } from '@/components/page-enter';
 import './_components/supplier-look.css';
 
 /**

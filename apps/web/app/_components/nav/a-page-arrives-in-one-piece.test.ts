@@ -73,10 +73,10 @@ test('2 · every shell template wears PageEnter, and it decides the entrance onc
     assert.match(code(t), /<PageEnter\b/, `${t} wraps its page in a hand-made entrance`);
   }
   for (const rel of SOURCES) {
-    if (rel === 'app/_components/nav/page-enter.tsx') continue;
+    if (rel === 'components/page-enter.tsx') continue;
     assert.doesNotMatch(code(rel), /className="sn-page-enter"/, `${rel} draws its own .sn-page-enter — only PageEnter does`);
   }
-  const enter = code('app/_components/nav/page-enter.tsx');
+  const enter = code('components/page-enter.tsx');
   assert.match(enter, /useState<Entrance>\(takeEntrance\)/, 'the entrance is no longer taken once, on the first render');
   assert.match(enter, /data-enter=\{entrance\}/);
   assert.match(enter, /useEffect\(\(\) => \{\s*clearPush\(\);/, 'the push note outlives the page it was for');
@@ -94,6 +94,11 @@ test('3 · every slide is the arrival, and a slow route is never faked with the 
   const ctl = code('app/_components/nav/nav-slide-controller.tsx');
   assert.match(ctl, /if \(tooSlow\) vt\.skipTransition\(\);/, 'the tab slide slides the old page into itself again when the route is slow');
   assert.doesNotMatch(ctl, /dataset\.snPush/, 'the push is marked on <html> again');
+  assert.match(
+    ctl,
+    /tooSlow = true;[\s\S]{0,400}?delete document\.documentElement\.dataset\.snNavDir;[\s\S]{0,40}?resolve\(\);/,
+    'a skipped slide keeps its slide mark, so the late page lands with no entrance at all',
+  );
 });
 
 /** Draws into <body> only after a press (a sheet, a menu, a picker, a confirm, a toast after an action, a drag
@@ -265,6 +270,13 @@ test('4 · every layer drawn into <body> waits for the page, or opens only on a 
 
 /* ── 5 · the timing, against stand-in documents ───────────────────────────────────────────────────────────────── */
 
+const tick = () => new Promise((r) => setTimeout(r, 5));
+// A "shows" check polls (a loaded runner may be slow); a "does not show" check needs only one short tick.
+async function soon(ok: () => boolean) {
+  for (let i = 0; i < 400 && !ok(); i++) await tick();
+  return ok();
+}
+
 type Stub = { dataset: Record<string, string>; anims: { playState: string; finished: Promise<unknown> }[] };
 function stage(stub: Stub) {
   const g = globalThis as Record<string, unknown>;
@@ -300,8 +312,7 @@ test('5 · the entrance taken, the push note, and the waits', async () => {
   // Nothing running → at once.
   let shown = false;
   arrival.afterPageArrives(() => (shown = true));
-  await new Promise((r) => setTimeout(r, 5));
-  assert.ok(shown, 'a layer on a page with no entrance never shows');
+  assert.ok(await soon(() => shown), 'a layer on a page with no entrance never shows');
 
   // A running entrance and a running slide → only after BOTH have finished.
   let endRise!: () => void;
@@ -310,25 +321,24 @@ test('5 · the entrance taken, the push note, and the waits', async () => {
   arrival.holdArrival(new Promise((r) => (endSlide = () => r(undefined))));
   shown = false;
   const stop = arrival.afterPageArrives(() => (shown = true));
-  await new Promise((r) => setTimeout(r, 5));
+  await tick();
   assert.equal(shown, false, 'the layer showed while the page was still entering');
   endRise();
-  await new Promise((r) => setTimeout(r, 5));
+  await tick();
   assert.equal(shown, false, 'the layer showed while the slide was still running');
   endSlide();
-  await new Promise((r) => setTimeout(r, 5));
-  assert.ok(shown, 'the layer never showed after the page arrived');
+  assert.ok(await soon(() => shown), 'the layer never showed after the page arrived');
   stop();
 
   // A cancelled entrance (a second tap) counts as finished, and a cancelled wait never shows.
   stub.anims = [{ playState: 'running', finished: Promise.reject(new Error('AbortError')) }];
   shown = false;
   arrival.afterPageArrives(() => (shown = true));
-  await new Promise((r) => setTimeout(r, 5));
-  assert.ok(shown, 'a cancelled entrance holds its layers back for ever');
+  assert.ok(await soon(() => shown), 'a cancelled entrance holds its layers back for ever');
   stub.anims = [];
   shown = false;
   arrival.afterPageArrives(() => (shown = true))();
-  await new Promise((r) => setTimeout(r, 5));
+  await tick();
+  await tick();
   assert.equal(shown, false, 'a layer whose page has gone still showed');
 });

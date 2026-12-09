@@ -186,6 +186,9 @@ export function NavSlideController() {
           if (pending.current && pending.current.resolve === resolve) {
             pending.current = null;
             tooSlow = true;
+            // The page has not landed yet: drop the slide mark now, so when it does land it takes the ordinary rise
+            // (`takeEntrance`), not the no-motion slide entrance (seen on iPhone Safari: a skipped slide swapped in one frame).
+            if (token.current === myToken) delete document.documentElement.dataset.snNavDir;
             resolve();
           }
         }, SLIDE_HOLD_MS);

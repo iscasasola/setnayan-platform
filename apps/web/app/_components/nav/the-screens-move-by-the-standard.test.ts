@@ -61,7 +61,7 @@ test('2 · Enter: Move on Settle, fill backwards — never both — on all four 
   for (const t of ['app/admin/template.tsx', 'app/dashboard/[eventId]/template.tsx', 'app/dashboard/(account)/template.tsx', 'app/vendor-dashboard/template.tsx']) {
     assert.match(code(t), /<PageEnter\b/, `${t} no longer wears the one page entrance`);
   }
-  assert.match(code('app/_components/nav/page-enter.tsx'), /className="sn-page-enter" data-enter=\{entrance\}/);
+  assert.match(code('components/page-enter.tsx'), /className="sn-page-enter" data-enter=\{entrance\}/);
 });
 
 test('3 · Push: deeper from the right, Back from the left; the tab slide and an open chat thread still win', () => {

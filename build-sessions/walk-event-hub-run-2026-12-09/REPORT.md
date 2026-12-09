@@ -67,8 +67,8 @@ There were no console errors and no page errors on the guest pages walked.
 - **B3 is fixed and live** (`f1ede8f`, S-14).
 - **B1's fix is live:** the supplier Live route redirects after 06:00.
 - **New faults:** **10** (B4, B5 blocks the guest · W2 wrong data · L3 looks broken · S2 slow · M7–M11 minor).
-- **All faults found:** **25** distinct (M12–M14 added in the booking path).
-- **Open after 9 Dec:** **23**, i.e. 25 minus B1 and B3, which are fixed live: 3 blocks the guest (B2, B4, B5) · 2 wrong data (W1, W2) · 3 looks broken (L1–L3) · 2 slow (S1, S2) · 13 minor. M3 is withdrawn and not counted. B2 is still code-confirmed only.
+- **All faults found:** **28** distinct (W3 and M12–M16 added in the booking path).
+- **Open after 9 Dec:** **26**, i.e. 28 minus B1 and B3, which are fixed live: 3 blocks the guest (B2, B4, B5) · 3 wrong data (W1–W3) · 3 looks broken (L1–L3) · 2 slow (S1, S2) · 15 minor. M3 is withdrawn and not counted. B2 is still code-confirmed only.
 
 ## Faults, most severe first
 
@@ -247,7 +247,13 @@ The booking was walked on `test-supplier-day-10-dec` (event_id `b24a4f2f-46d5-4e
 | Accept the request, send the quote | supplier | Quote v1 sent. "Good until" defaulted to 10 Dec. Afterwards the header still said "QUOTE · Not sent yet" and the request card still said "Your turn · Reply with an offer". | works · **M12** |
 | Accept the quote | host | Saved (`accepted`), but the open quote sheet kept showing "Accept quote" until a reload | works · **M14** |
 | Lock ("Ask Liwanag Lights & Sound to confirm your booking") | host | Returned **requested**: "Booking requested — waiting for Liwanag Lights & Sound to agree. Undo". The host saw no booking fee and no payment screen. | works |
-| Agree | supplier | "Booking fee ₱2,250.00 (5.0%) — payable if they book… You are billed when the booking is agreed". No gift picker. The ₱0 test-run fee was **not** applied to testnayan4. | **stopped: not pressed** (money, owner decides) |
+| Agree, as first seen | supplier | "Booking fee ₱2,250.00 (5.0%) — payable if they book… You are billed when the booking is agreed". No gift picker. | stopped for the owner |
+| Test flags (SELECT) | — | testnayan3 and testnayan4 both have `is_test_account = true`. `booking_fee_is_test_run(event, shop)` = true. No admin screen writes the flag (migrations only). | as designed |
+| Agree, pressed (owner chose to book on test accounts) | supplier | Booked: `event_vendors.status = contracted`. `booking_fee_charges` S89F-T8TTDTY7MS has status `waived_import` and **₱0** charged. No booking-fee order and no payment. The Agree sheet stayed open after the save (**M15**). | works · **W3** · M15 |
+| Supplier's view after booking | supplier | "Booked · The booking is confirmed." THEIR EVENT opened: Schedule, Numbers, Seats "2 tables", Mood Board. The payment plan shows "₱22,500 · Due Dec 9", the day before the booking (**M16**). | works · M16 |
+| On-the-day page | supplier | "BOOKED · YOUR SERVICE ONLY · TEST Supplier Day 10 Dec … The Hub opens here on Thu, Dec 10, 2026 — 6am to 6am the next morning". | works |
+
+**W3 · wrong data (money words):** on a test run, the supplier's Agree screen says a ₱2,250 fee is "payable" and "billed when the booking is agreed", yet the bill is ₱0 `waived_import`. The fee text in `lib/booking-fee-disclosure.ts` never asks the test-run rule (`isTestRunBooking` / `booking_fee_is_test_run`); only `lib/booking-fee-lock.ts` does, through `testRun`.
 
 New minor faults:
 - **M12:** the supplier's quote status is stale after sending.
@@ -276,7 +282,7 @@ New minor faults:
   - a request to Liwanag;
   - quote accepted;
   - lock asked (requested).
-- **testnayan4, booking path:** the request accepted; quote v1 sent. Agree NOT pressed.
+- **testnayan4, booking path:** the request accepted; quote v1 sent; **Agree pressed** (booked, ₱0 `waived_import` fee charge).
 - **Guest links opened:** TEST Day Ana (several times, including the offline test) and TEST Run Guest One. These write scan and re-entry rows.
 - No money was touched, no host lock was used, and no SQL was written. Everything stays on the two test events.
 

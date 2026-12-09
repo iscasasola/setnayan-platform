@@ -691,9 +691,31 @@ export type WidgetPlace = { key: 'chat' | 'hub' | 'clients' | 'songs' | 'own'; p
 /** Where a widget's shelves say it is used — the cards' small place words (Chat · Present · Event Hub · Shop page). */
 export const WIDGET_SHELF_WORD: Readonly<Record<WidgetShelf, string>> = { chat: 'Chat', present: 'Present', hub: 'Event Hub', shop_page: 'Shop page' };
 
+/**
+ * A widget's own home — where its "Open" lands. 🎟 The Scanner's lines open over Shop (`?maker=scanner`, read on the
+ * server); the old `?tool=…#tools` address lands on the Toolkit, so the Scanner's Open looped back (B4, 9 Dec 2026).
+ */
+/**
+ * 🧰 The widgets whose own place is a panel that opens OVER Shop on arrival (`?maker=<key>`, `shop-maker-over.tsx`):
+ * the Scanner's lines (B4, 9 Dec 2026) and the Cake Maker's and Attire Maker's set-up (9 Dec 2026). The old
+ * `?tool=<key>#tools` looped: Shop's `#tools` anchor (`OLD_SHOP_ANCHORS.tools`) lands back on the Toolkit.
+ */
+export const WIDGETS_OPEN_OVER_SHOP = ['scanner', 'cake_tool', 'attire_tool'] as const satisfies readonly SpecializedToolKey[];
+export type WidgetOverShop = (typeof WIDGETS_OPEN_OVER_SHOP)[number];
+export const opensOverShop = (key: string | null | undefined): key is WidgetOverShop =>
+  !!key && (WIDGETS_OPEN_OVER_SHOP as readonly string[]).includes(key);
+
+export function widgetOwnHref(key: string): string {
+  const vd = routes.vendorDashboard;
+  if (opensOverShop(key)) return vd.shop.maker(key);
+  // 🎵 The Song bank IS its page (Your songs): Open lands on it, never on a Shop panel that only links there.
+  if (key === 'song_bank') return vd.repertoire();
+  return `${vd.shop.index()}?tool=${encodeURIComponent(key)}#tools`;
+}
+
 export function widgetPlaces(tool: SpecializedTool): WidgetPlace[] {
   const vd = routes.vendorDashboard;
-  const own: WidgetPlace = { key: 'own', place: 'On its own', line: `Shop › Your widgets › ${tool.title}`, href: `${vd.shop.index()}?tool=${encodeURIComponent(tool.key)}#tools` };
+  const own: WidgetPlace = { key: 'own', place: 'On its own', line: `Shop › Your widgets › ${tool.title}`, href: widgetOwnHref(tool.key) };
   const hub: WidgetPlace = { key: 'hub', place: 'Event Hub', line: 'On each booked event’s day', href: vd.onTheDay() };
   if (tool.door.kind === 'cake_tool') {
     return [{ key: 'chat', place: 'Chat', line: 'Your client builds a cake from a card in your chat', href: vd.messages.index() }, { ...own, line: `${own.line}, where you set what you offer` }];
@@ -709,7 +731,7 @@ export function widgetPlaces(tool: SpecializedTool): WidgetPlace[] {
   if (tool.door.kind === 'day_console') return [{ ...hub, line: 'With each booked event, on On the day' }, own];
   // Production sheet · Hand over · Seat plan: on each booked client's page.
   if (tool.door.kind === 'client_page') return [{ key: 'clients', place: 'Your clients', line: 'On each booked client’s page', href: vd.customersList() }, own];
-  if (tool.key === 'song_bank') return [{ key: 'songs', place: 'Your songs', line: 'The songs you play, kept for your shop page', href: vd.repertoire() }, own];
+  if (tool.key === 'song_bank') return [{ key: 'songs', place: 'Your songs', line: 'The songs you play, kept for your shop page', href: vd.repertoire() }, { ...own, line: 'Your songs page, where you keep the list' }];
   // Papic challenge and the 3D plan work on a booked client's page.
   return [{ key: 'clients', place: 'Your clients', line: 'On a booked client’s page', href: vd.customersList() }, own];
 }

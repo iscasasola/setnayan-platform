@@ -613,8 +613,9 @@ export const routes = {
       index: () => `/vendor-dashboard/shop`,
       // 🏅 Every badge, its seven steps and what is left (owner 23 Nov 2026).
       badges: () => `/vendor-dashboard/shop/badges`,
-      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates. */
-      maker: (maker: 'forms' | 'offers' | 'templates') => `/vendor-dashboard/shop?maker=${maker}`,
+      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates ·
+       *  the Scanner's lines · the Cake Maker's and the Attire Maker's set-up (Toolkit › <widget> › Open). */
+      maker: (maker: 'forms' | 'offers' | 'templates' | 'scanner' | 'cake_tool' | 'attire_tool') => `/vendor-dashboard/shop?maker=${maker}`,
       // 📊 Analytics + Track record, the Shop's Business tile (five tabs, owner 1 Dec 2026).
       business: () => `/vendor-dashboard/shop/business`,
       // 📣 My QRs · prints · gifts, the Shop's Promote tile.

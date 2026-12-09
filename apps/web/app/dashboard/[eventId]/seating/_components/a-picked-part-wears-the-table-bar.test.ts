@@ -28,7 +28,7 @@ test('2 · the part bar is the table bar’s card, picker inside, in the same pl
   assert.match(bar, /rounded-2xl bg-cream px-1 py-1\.5 shadow-lg/, 'not the table bar’s card');
   assert.match(ed, /data-seat-table-bar=\{st\.table_id\}\s*className="pointer-events-auto flex min-w-0 flex-col gap-1\.5 rounded-2xl bg-cream px-1 py-1\.5 shadow-lg"/);
   assert.match(bar, /pb\.panel \? <div className="max-h-\[40vh\] overflow-y-auto/, 'the picker is not inside the card');
-  assert.match(ed, /tableBar \?\? partBar \?\? startCard/);
+  assert.match(ed, /tableBar \?\? \(partBarBeside \? null : partBar\) \?\? startCard/);
 });
 
 test('3 · on a computer a part ends with the table’s quiet icon Remove and Done', () => {

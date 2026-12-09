@@ -66,6 +66,24 @@ export function scannerChoiceOf(setting: { enabled: boolean; mode: string } | nu
   return (SCAN_MODES_BUILT.find((m) => m === setting.mode) ?? SCANNER_OFF) as ScannerChoice;
 }
 
+/**
+ * 🎟 One line of the Scanner widget: a service the shop offers, its scanner choice and its stub line. Drawn by
+ * `ServiceScannerPick`, one per service (Shop › Toolkit › Scanner › Open lands on them: `?maker=scanner`).
+ * `stubLine` — the supplier's one line on the guest's stub ('' / null = none); absent = not read (no field drawn).
+ */
+export type ScannerLine = { coverageId: number; label: string; choice: ScannerChoice; stubLine?: string | null };
+
+/** The shop's services (in their own order), each with its saved scanner setting — Off and no line when none is saved. */
+export function scannerLinesOf(
+  services: readonly { id: number; label: string }[],
+  settings: ReadonlyMap<number, { enabled: boolean; mode: string; stubLine?: string | null }>,
+): ScannerLine[] {
+  return services.map((s) => {
+    const set = settings.get(s.id);
+    return { coverageId: s.id, label: s.label, choice: scannerChoiceOf(set), stubLine: set?.stubLine ?? null };
+  });
+}
+
 /** "#0042" — zero-padded to four; past #9999 it simply grows. The SAME string on the supplier's and the guest's screen. */
 export function scanNumberLabel(n: number): string {
   return `#${String(Math.max(0, Math.trunc(n))).padStart(4, '0')}`;
@@ -200,6 +218,55 @@ export function scanRefusalWords(code: string): string {
   if (/scanner_off/.test(code)) return 'This service’s scanner is off. Switch it on under Shop › Services.';
   if (/not_your_booking/.test(code)) return 'You aren’t booked for this service at this event.';
   return 'Something stopped the scan. Try again.';
+}
+
+// ── 🔎 FIND BY NAME (fault B2; owner 9 Dec 2026 "Yes, add it", "First name + last initial", "No, name search only") ──
+// A guest whose QR will not read is found by name and claimed through the SAME claim op (via 'manual'). The database
+// half is `supplier_scan_find` (migration 20271383235140): the claim's own checks, this event's guests only, guest id +
+// first name + last INITIAL. A coordinator the hosts approved reads the full name, because the action re-reads the
+// rows under that person's own access — exactly as the scan's name line does.
+
+/**
+ * The ONE read of a guest row the scanner makes, under the scanner's OWN access (host read parity — a coordinator the
+ * hosts approved reads these; a plain supplier reads nothing): the name for the answer line and Find by name, and the
+ * id to match a found row. Deliberately narrow — a confirmation, never a guest card (no contact, no role, no table).
+ */
+export const SCAN_NAME_COLUMNS = 'guest_id, first_name, last_name';
+
+/** At least this many characters before a search is sent (the database refuses fewer). */
+export const FIND_MIN_CHARS = 2;
+
+/** One guest the search found: the id to claim with, and the name this person may see. */
+export type FoundGuest = { guestId: string; name: string };
+
+/** A search's answer. `ok: false` is a FAILED search — never drawn as "no guests". */
+export type FindGuestsResult = { ok: true; guests: FoundGuest[] } | { ok: false; error: string };
+
+/** The plain supplier's name rule: "Ana R." (owner 9 Dec 2026) — the first name alone when there is no initial. */
+export function firstNameAndInitial(first: string, initial: string | null): string {
+  const f = first.trim();
+  const i = (initial ?? '').trim();
+  return i ? `${f} ${i}.` : f;
+}
+
+/** Outcomes whose answer line can carry a name. */
+const NAMED_OUTCOMES = new Set(['claimed', 'ordered', 'not_ready', 'received', 'served', 'added', 'in_session', 'picked_up', 'already']);
+
+/**
+ * A pick by name already showed the guest's name on this person's own screen ("Ana R."): the answer line keeps it
+ * when the claim itself returned none (the first-name lookup is keyed by the QR token, which a pick never has).
+ */
+export function withPickedName(a: ScanAnswer, picked: string | null): ScanAnswer {
+  if (!picked || !NAMED_OUTCOMES.has(a.outcome)) return a;
+  if ('name' in a && a.name) return a;
+  return { ...a, name: picked } as ScanAnswer;
+}
+
+/** Why a search could not run, in the scanner's words. */
+export function findRefusalWords(code: string): string {
+  if (/short_query/.test(code)) return `Type at least ${FIND_MIN_CHARS} letters of their first name.`;
+  if (/scanner_off|not_your_booking/.test(code)) return scanRefusalWords(code);
+  return 'Couldn’t search just now. Try again.';
 }
 
 /** The count under the scanner: "Claimed 142 of 176", or "Ordered 12 · Ready 3 · Received 20 of 176" (slice 2). */
@@ -380,7 +447,9 @@ export type SupplierScanRequest =
   // request). It writes through the ONE guest-review writer (`submitGuestReview`, owner 2026-11-06); stars null = "Not now".
   | { op: 'guest_review'; eventId: string; vendorProfileId: string; stars: number | null; line: string | null; shownAs: 'name' | 'initials' }
   | { op: 'session_done'; eventId: string; coverageId: number; prints: number | null }
-  | { op: 'claim'; eventId: string; coverageId: number; raw: string; via: 'qr' | 'nfc' }
+  // 'manual' = Find by name (B2, 9 Dec 2026): `raw` is the picked guest's id from op 'find', never a QR token.
+  | { op: 'claim'; eventId: string; coverageId: number; raw: string; via: 'qr' | 'nfc' | 'manual' }
+  | { op: 'find'; eventId: string; coverageId: number; query: string }
   | { op: 'admin_remove'; eventId: string; kind: 'scan' | 'souvenir'; claimId: string };
 
 export type SupplierScanReply =
@@ -399,6 +468,7 @@ export type SupplierScanReply =
         | { ok: false; error: string };
     }
   | { op: 'claim'; result: ScanAnswer }
+  | { op: 'find'; result: FindGuestsResult }
   | { op: 'admin_remove'; result: { ok: boolean; error?: string } };
 
 /** A shot's prints: one per guest by default, the operator's –/+ kept within 1–99. */

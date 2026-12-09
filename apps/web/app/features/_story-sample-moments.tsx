@@ -223,7 +223,7 @@ export function Moment({ kind }: { kind: MomentKind }) {
               ))}
             </div>
           </div>
-          <p className={s.moCap}>The Hub switches to the day on its own. Every guest phone shoots into one album, sorted by face.</p>
+          <p className={s.moCap}>The Hub switches to the day on its own. Every guest phone shoots into one album, and a tagged photo reaches its guest.</p>
         </div>
       );
     case 'memories':

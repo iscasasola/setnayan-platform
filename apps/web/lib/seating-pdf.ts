@@ -86,7 +86,7 @@ export type SeatingPdfInput = {
   assignments: SeatAssignmentRow[];
   guests: SeatingPdfGuest[];
   floorPlan: FloorPlanRow;
-  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m' | 'shape'>>;
+  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m' | 'shape'> & { booth_type?: FloorBoothRow['booth_type'] }>;
   signs: ReadonlyArray<Pick<FloorSignRow, 'sign_id' | 'label' | 'x_pos' | 'y_pos' | 'width_m' | 'length_m'>>;
   /** The event type's couple roles — they are never listed as unseated. */
   coupleRoles: ReadonlySet<string>;

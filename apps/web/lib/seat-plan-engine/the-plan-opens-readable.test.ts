@@ -223,7 +223,9 @@ test('7 · on 375 the opening view shows every table of the drawing’s room, an
   const w1 = at(joins, { x: joins.fit.room.width, y: 0 }).x;
   assert.ok(w0 >= VIEW.left - 16 - 1e-6 && w1 <= VIEW.right + 16 + 1e-6, '24 × 18: the room’s width is cut off');
   const ed = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'seating', '_components', 'seating-editor.tsx'), 'utf8'));
-  assert.match(ed, /const trayHere = !stepsOn \|\| seatStep === 'people';\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(/, 'the To-seat dock shows on the Room or Tables step');
+  // Drawing #8920: with the steps on, the To-seat dock lies on no step's floor (its people are under Add in People).
+  assert.match(ed, /const trayHere = !stepsOn;\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(/, 'the To-seat dock shows on a step\'s floor');
+  assert.match(ed, /\{ key: 'toseat', label: `People to seat · \$\{formatCount\(comingUnseated\.length\)\}`/, 'People lost its way to the people still to seat');
   // the steps strip stands under the pinned row, so the floor reads no pinned row over its top
   assert.match(ed, /style=\{stepsOn \? \(\{ \['--gs-stick-h' as string\]: '0px' \} as React\.CSSProperties\) : undefined\}/, 'the floor reads the pinned row twice again');
   // one line under the plan: the rings' key only while the tables are rings

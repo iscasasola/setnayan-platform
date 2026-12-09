@@ -78,11 +78,14 @@ test('3 · every press carries its pick key; a table is a 44 px press; both taps
   assert.ok(guard < body.indexOf('PICK_AGAIN_PX'), 'the seating guard comes before the same-spot cycle');
 });
 
-test('4 · the part bar never blocks the plan', () => {
-  assert.match(ed, /const partBarBeside = roomOnly && !isNarrow;/);
-  assert.match(ed, /<SeatPlanPortal name="place" on=\{partBarBeside && partBar !== null\}>\s*<div data-seat-part-bar-beside="" className="sticky top-0 z-10 order-first[^"]*">\{partBar\}<\/div>/, 'on a wide screen it stands at the head of the place list, beside the plan');
-  assert.match(ed, /tableBar \?\? \(partBarBeside \? null : partBar\) \?\?/, 'and never over the plan as well');
-  assert.match(ed, /const peek = !partBarBeside && !partBarOpen;/, 'elsewhere it opens as a peek');
-  assert.match(ed, /\$\{partBarArmed \? 'pointer-events-auto' : 'pointer-events-none'\}/, 'the picking tap never presses what rose under it');
-  assert.match(ed, /const t = setTimeout\(\(\) => setPartBarArmed\(true\), PART_BAR_ARM_MS\);/);
+test('4 · the picked part\'s controls never block the plan', () => {
+  // Drawing #8920 (approved 9 Dec 2026): no bar over the thumb row, no card at the head of the place list — the part
+  // wears ONE small menu anchored beside it on the floor, and nothing else.
+  assert.doesNotMatch(ed, /partBarBeside|partBarOpen|SeatPlanPortal name="place" on=\{partBarBeside/, 'the old part bar is back');
+  assert.match(ed, /const partMenu =\s*roomOnly && tapPart && selM/, 'a picked part has no small menu');
+  assert.match(ed, /\{tableMenu\}\s*\{partMenu\}/, 'the small menu is not drawn on the floor');
+  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick is drawn over the thumb row again');
+  // The picking tap never presses what rose under it.
+  assert.match(ed, /const t = setTimeout\(\(\) => setTapArmed\(true\), PART_BAR_ARM_MS\);/);
+  assert.match(ed, /unarmed=\{!tapArmed\}/);
 });

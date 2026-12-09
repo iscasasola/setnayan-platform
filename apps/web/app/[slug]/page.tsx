@@ -2307,6 +2307,103 @@ async function invitationBody({
     !isEditorCanvas && isAfterTheDay(event.event_date, manilaToday())
       ? startAhead(readWhoMadeTheDay(admin, event.event_id, guest.guest_id))
       : null;
+  /* ⚡ THE TAIL LEAVES TOGETHER (2026-12-08, walk F7: a guest's hub and Me 2–4 s; production's timing line put a median
+     284 ms in `unnamed`, the stretch from here to the end). From here the page asked about THIS guest one read after
+     another — whose account holds the seat, the checklist, their plus-ones, the pass card, their chapters — and none
+     needs another's answer (the chapter reads and the celebrants need only the read they follow, so each is CHAINED to
+     it, never asked early). Each now leaves here, under the SAME condition it was asked on, and is
+     awaited at the line that always awaited it: the same value, the same thrown error, the same fallback, no read
+     added. Nothing here writes; nothing is cached across guests. `lib/start-ahead.ts`; 🛡 lib/guest-hub-speed.test.ts */
+  const profileDetailsAhead = viewerAccount?.id
+    ? startAhead(
+        Promise.resolve(
+          admin
+            .from('users')
+            .select('meal_preference, dietary_restrictions, email, phone, display_name')
+            .eq('user_id', viewerAccount.id)
+            .maybeSingle(),
+        ),
+      )
+    : null;
+  const seatHolderAhead: Promise<string | null> =
+    viewerSeat && viewerAccount && viewerSeat.guestId === guest.guest_id
+      ? Promise.resolve(viewerAccount.id)
+      : startAhead(readSeatHolder(event.event_id, guest.guest_id));
+  const accountAhead = startAhead(
+    seatHolderAhead.then((seatHolderUserId) =>
+      guestAccountState({
+        viewerUserId: viewerAccount?.id ?? null,
+        viewerEmail: viewerAccount?.email ?? null,
+        seatHolderUserId,
+        seatName: seatDisplayName(guest),
+        seatIsCouple: isCoupleSeat(guest.role as string | null),
+        // 🔒 THE HOST HOLDS A GUEST'S LINK TO LOOK, NEVER TO KEEP (owner 2026-10-21, Pam's link on his own wedding):
+        // `ownerCapability` is the page's one host check (couple · coordinator · accepted delegate), so a host who
+        // pressed "Open as <name>" meets "You're viewing <name>'s invitation as the host", never "Save it to <you>?".
+        viewerManagesEvent: ownerCapability !== null,
+      }),
+    ),
+  );
+  const hubFavoritesAhead =
+    viewerAccount && !viewerAccount.is_anonymous && eventVendorCredits.length > 0 &&
+    Boolean(event.event_date) && String(event.event_date).slice(0, 10) <= manilaToday()
+      ? startAhead(
+          Promise.all([
+            readCheckedInEvents(admin, viewerAccount.id, [event.event_id]),
+            readOwnFavoriteKeys(admin, viewerAccount.id, eventVendorCredits.map((c) => c.vendorProfileId)),
+          ]),
+        )
+      : null;
+  // The checklist's ticks — THIS guest's only, and only inside the window (read where the checklist is built, below).
+  const readTicks = () =>
+    Promise.resolve(
+      admin
+        .from('guest_checklist_ticks')
+        .select('ticks')
+        .eq('guest_id', guest.guest_id)
+        .maybeSingle(),
+    );
+  let checklistAhead: ReturnType<typeof readTicks> | null = null;
+  if (checklistShows({ eventDate: event.event_date, today: manilaToday() })) {
+    checklistAhead = startAhead(readTicks());
+  }
+  const myGuestsAhead =
+    event.slug && !isEditorCanvas
+      ? startAhead(
+          yourGuestsFor(admin, { event_id: event.event_id, slug: event.slug }, guest.guest_id, {
+            // 🎫 No inline pass: each named plus-one's ticket IS their QR (`TicketRow`, guest_page_fixes_2_4 fix 4) —
+            // the route's own PNG, opened big in the sheet. The second drawing ("Show …'s ticket") was retired.
+            withPasses: false,
+          }),
+        )
+      : null;
+  const passCardAhead = isEditorCanvas
+    ? null
+    : startAhead(
+        Promise.all([
+          passCardEligibilityFor(admin, guest.guest_id),
+          plusOnePassCardIds(admin, event.event_id, guest.guest_id),
+        ]),
+      );
+  const celebrantsAhead =
+    !isEditorCanvas && viewerAccount?.id
+      ? startAhead(
+          accountAhead.then((acct) =>
+            acct.kind === 'linked' ? celebrantsForViewer(admin, event.event_id, viewerAccount.id) : [],
+          ),
+        )
+      : null;
+  const notInvitedAhead =
+    invitationChapters && invitationChapters.length > 0 ? startAhead(readGuestNotInvited(admin, guest.guest_id)) : null;
+  const chapterRepliesAhead = notInvitedAhead
+    ? startAhead(
+        notInvitedAhead.then((notInvited) =>
+          invitationChapters && notInvited && chaptersForGuest(invitationChapters, notInvited).length > 0
+            ? readGuestChapterReplies(admin, guest.guest_id)
+            : null,
+        ),
+      )
+    : null;
 
   // Invite/Join v2: offer an accountless guest a "claim your account by email"
   // prompt on the lifecycle site (RSVP/Event/Editorial). A signed-in account-
@@ -2357,12 +2454,8 @@ async function invitationBody({
     phone: string | null;
     displayName: string | null;
   } | null = null;
-  if (viewerAccount?.id) {
-    const { data: me } = await admin
-      .from('users')
-      .select('meal_preference, dietary_restrictions, email, phone, display_name')
-      .eq('user_id', viewerAccount.id)
-      .maybeSingle();
+  if (profileDetailsAhead) {
+    const { data: me } = await profileDetailsAhead;
     if (
       me &&
       (me.meal_preference || me.dietary_restrictions || me.email || me.phone || me.display_name)
@@ -2380,21 +2473,9 @@ async function invitationBody({
   // ── THE ONE ACCOUNT PROMPT (owner 2026-09-25) — lib/guest-one-path.ts.
   // Whose account holds THIS guest's seat: the viewer's own seat answers it
   // without a read; otherwise one lookup.
-  const seatHolderUserId =
-    viewerSeat && viewerAccount && viewerSeat.guestId === guest.guest_id
-      ? viewerAccount.id
-      : await readSeatHolder(event.event_id, guest.guest_id);
-  const account = guestAccountState({
-    viewerUserId: viewerAccount?.id ?? null,
-    viewerEmail: viewerAccount?.email ?? null,
-    seatHolderUserId,
-    seatName: seatDisplayName(guest),
-    seatIsCouple: isCoupleSeat(guest.role as string | null),
-    // 🔒 THE HOST HOLDS A GUEST'S LINK TO LOOK, NEVER TO KEEP (owner 2026-10-21, Pam's link on his own wedding):
-    // `ownerCapability` is the page's one host check (couple · coordinator · accepted delegate), so a host who
-    // pressed "Open as <name>" meets "You're viewing <name>'s invitation as the host", never "Save it to <you>?".
-    viewerManagesEvent: ownerCapability !== null,
-  });
+  const seatHolderUserId = await seatHolderAhead;
+  // (`guestAccountState`, asked on the seat holder's answer — started with the tail, above.)
+  const account = await accountAhead;
 
   const rsvpFlash =
     search.rsvp === 'ok'
@@ -2448,13 +2529,8 @@ async function invitationBody({
   /* ♡ FAVORITES AFTER AN EVENT (owner 2026-11-06, prototype §F): only a guest the app can place at the event — a
      door check-in on THEIR OWN guest row — may keep the services that made the day. Read only for a signed-in viewer,
      once the day has come, and only when there is a supplier to keep. The press re-checks all of it on the server. */
-  const hubFavorites =
-    viewerAccount && !viewerAccount.is_anonymous && eventVendorCredits.length > 0 &&
-    Boolean(event.event_date) && String(event.event_date).slice(0, 10) <= manilaToday()
-      ? await Promise.all([
-          readCheckedInEvents(admin, viewerAccount.id, [event.event_id]),
-          readOwnFavoriteKeys(admin, viewerAccount.id, eventVendorCredits.map((c) => c.vendorProfileId)),
-        ]).then(([checked, kept]) => ({
+  const hubFavorites = hubFavoritesAhead
+      ? await hubFavoritesAhead.then(([checked, kept]) => ({
           door: checked === null ? ('unread' as const) : checked.has(event.event_id) ? ('open' as const) : ('closed' as const),
           kept: kept ? [...kept] : [],
         }))
@@ -2483,12 +2559,8 @@ async function invitationBody({
   // browser grants — the ticks are private to the guest). A failed read is SAID
   // on the page, never drawn as "nothing ticked".
   let checklist: { ticks: ChecklistKey[]; readFailed: boolean } | null = null;
-  if (checklistShows({ eventDate: event.event_date, today: manilaToday() })) {
-    const { data: tickRow, error: tickErr } = await admin
-      .from('guest_checklist_ticks')
-      .select('ticks')
-      .eq('guest_id', guest.guest_id)
-      .maybeSingle();
+  if (checklistAhead) {
+    const { data: tickRow, error: tickErr } = await checklistAhead;
     if (tickErr) console.error('[supabase-error] app/[slug]/page.tsx · from:guest_checklist_ticks.select', tickErr);
     checklist = { ticks: sanitizeTicks(tickRow?.ticks), readFailed: Boolean(tickErr) };
   }
@@ -2496,23 +2568,13 @@ async function invitationBody({
   // ── ME (guest pathway item 4, owner 2026-09-26/27) — their name + "Not you?
   // Switch", their plus-ones (their own links and passes), and "Save to my
   // account" any time. Mounted into the one `#site-me` section GuestHubBar owns.
-  const myGuests =
-    event.slug && !isEditorCanvas
-      ? await yourGuestsFor(admin, { event_id: event.event_id, slug: event.slug }, guest.guest_id, {
-          // 🎫 No inline pass: each named plus-one's ticket IS their QR (`TicketRow`, guest_page_fixes_2_4 fix 4) —
-          // the route's own PNG, opened big in the sheet. The second drawing ("Show …'s ticket") was retired.
-          withPasses: false,
-        })
-      : { guests: [], passes: {} };
+  const myGuests = myGuestsAhead ? await myGuestsAhead : { guests: [], passes: {} };
   // 🎫 THE PASS CARD (owner 2026-09-29: "only accepted accounts get their
   // images" · "no pass for those who cannot come"). Asked once for this guest
   // and for the plus-ones they brought; the card route asks again on its own.
-  const [passCard, plusOnePassIds]: [PassCardEligibility | null, Set<string>] = isEditorCanvas
-    ? [null, new Set<string>()]
-    : await Promise.all([
-        passCardEligibilityFor(admin, guest.guest_id),
-        plusOnePassCardIds(admin, event.event_id, guest.guest_id),
-      ]);
+  const [passCard, plusOnePassIds]: [PassCardEligibility | null, Set<string>] = passCardAhead
+    ? await passCardAhead
+    : [null, new Set<string>()];
   const passCardHrefs =
     passCard === 'pass'
       ? {
@@ -2523,19 +2585,17 @@ async function invitationBody({
           ),
         }
       : null;
-  // "The celebrants" (owner 2026-09-28) — Follow or Add the people this event
-  // is for. Only for a viewer whose OWN account holds this seat; nothing is read
-  // for anybody else. Add re-checks all of it server-side.
-  const celebrants =
-    !isEditorCanvas && viewerAccount?.id && account.kind === 'linked'
-      ? await celebrantsForViewer(admin, event.event_id, viewerAccount.id)
-      : [];
-  // 🪪 "Use this on your profile" (B9) — the same door: only a viewer whose OWN
-  // account holds this seat. Read-only here; only the person's confirm writes.
+  // 🪪 "Use this on your profile" (B9) — only a viewer whose OWN account holds this
+  // seat. Read-only here; only the person's confirm writes. (Asked before the
+  // celebrants are awaited: theirs left with the tail above, so the two overlap.)
   const seatNameOffer =
     !isEditorCanvas && viewerAccount?.id && account.kind === 'linked'
       ? await seatNameOfferFor(admin, viewerAccount.id, event.event_id, guest.guest_id)
       : null;
+  // "The celebrants" (owner 2026-09-28) — Follow or Add the people this event
+  // is for. The same door: only for a viewer whose OWN account holds this seat;
+  // nothing is read for anybody else. Add re-checks all of it server-side.
+  const celebrants = celebrantsAhead ? await celebrantsAhead : [];
   // Read before the slot is built: the slot is a function now (Me's answer to
   // "lead with the reply?" comes from the body), and a function cannot await.
   // 🗄 On the cached hub the request is never read (lib/hub-request.ts): the device facts come from its address, there
@@ -2794,15 +2854,17 @@ async function invitationBody({
      of the day on their card ("after party only"). The reply card, the notices and Details › Schedule all draw from this
      one narrowed list. A refused read of what they were taken off is `null` — the page then draws as it does with no
      chapters, never the whole invitation to a guest who was taken off part of it. */
-  const notInvitedHere = invitationChapters && invitationChapters.length > 0 ? await readGuestNotInvited(admin, guest.guest_id) : new Set<string>();
+  const notInvitedHere = notInvitedAhead ? await notInvitedAhead : new Set<string>();
   const guestChapters = invitationChapters && notInvitedHere ? chaptersForGuest(invitationChapters, notInvitedHere) : null;
-  const chapterReplies = guestChapters && guestChapters.length > 0 ? await readGuestChapterReplies(admin, guest.guest_id) : null;
+  const chapterReplies = chapterRepliesAhead ? await chapterRepliesAhead : null;
   const removedChapterLabels = await readRemovedChapterLabels(admin, event.event_id, chapterReplies, guestChapters);
   /* 🚪 "WHO MADE THE DAY?" (prototype 6 Nov § 8, door 2) — after the day only, and only for a guest the door checked in
      with at least one delivered supplier on this event (`readWhoMadeTheDay`); otherwise absent. Read only after the
      day, so every page before it pays nothing. Never in the Maker's canvas. */
   const whoMadeTheDay = whoMadeTheDayAhead ? await whoMadeTheDayAhead : null;
   const afterDayNode = whoMadeTheDay ? <WhoMadeTheDay eventId={event.event_id} suppliers={whoMadeTheDay} /> : null;
+  // ⏱ The guest's own tail (everything after `guest-context`) gets its name on the timing line — it was `unnamed`.
+  timer.mark('guest-tail');
   timer.flush();
   return wearDraft(
     <>

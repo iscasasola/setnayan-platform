@@ -1635,6 +1635,135 @@ export const loadGuestContext = cache(
       readGuestStandIn(admin, event.event_id, guest as { guest_id: string; represented_by_guest_id?: string | null; proxy_named_by_guest?: string | null }),
     );
 
+    /* 🪑 The seat leaves FIRST of the five (2026-12-08): it is the deepest — its row, then the table's shown name and the
+       map — and it needs only the doorway answer the page already started (`loadDoorwayFacts`, the same `cache()`d
+       promise the line below awaits). Its own reads, conditions and fallbacks are unchanged. */
+    const seatAhead = startAhead((async () => {
+      const doorway = await loadDoorwayFacts(admin, event.event_id, event.event_type ?? null);
+      const seatPassActive = doorway.seatingSurfaceEnabled && doorway.seatingPublished;
+      const canonicalSlug = event.slug ?? slug;
+      // Guest Hub Card — seat assignment for THIS guest only (one targeted query;
+      // the hub card needs the table label without loading the full floor plan).
+      // A read that ANSWERED with no assignment leaves tableLabel null — "not
+      // seated yet" — safe for every event whether or not the seating editor has
+      // been used.
+      //
+      // 🔌 A REFUSED read is NOT "not seated yet" (the honest-read rule —
+      // lib/guests.ts): both errors are bound and raise `guestSeatUnreadable`, and
+      // the seat surfaces (SeatDoorLine on Details and on Me) say "Couldn't load
+      // your seat" with a Reload instead of drawing what a guest with no table
+      // sees. This is the honest state the /hub seat tile carried (2026-11-02,
+      // audit #34) before /hub folded into the event page's tabs.
+      //
+      // 🪑 Read ONLY when guests may see their seats (`doorway.seatingPublished`
+      // is `guestsMaySeeSeatsFor` — on the event's day, or early by the couple's
+      // switch). Every reader of `tableLabel` downstream (the hub card's seat
+      // tile, YourSeatBlock, the door line, the keepsake) then withholds the
+      // table before the day without each having to ask — and an unread seat is
+      // only ever reported where a seat may be shown.
+      let guestTableLabel: string | null = null;
+      let guestTableId: string | null = null;
+      let guestSeatUnreadable = false;
+      let seatMapReadsAhead: Promise<
+        [
+          Awaited<ReturnType<typeof fetchTables>>,
+          Awaited<ReturnType<typeof fetchFloorPlan>>,
+          Awaited<ReturnType<typeof fetchAssignments>>,
+          Awaited<ReturnType<typeof loadYourSeatPicture>> | null,
+        ]
+      > | null = null;
+      if (doorway.seatingPublished) try {
+        const { data: assignmentRow, error: seatAssignmentErr } = await admin
+          .from('event_seat_assignments')
+          .select('table_id')
+          .eq('event_id', event.event_id)
+          .eq('guest_id', guest.guest_id)
+          .maybeSingle();
+        if (seatAssignmentErr) {
+          guestSeatUnreadable = true;
+          logQueryError('loadGuestContext.seatAssignment', seatAssignmentErr, { event_id: event.event_id }, 'graceful_degrade');
+        }
+        if (assignmentRow?.table_id) {
+          guestTableId = assignmentRow.table_id as string;
+          // The map's four reads need only a table — they leave beside the table's shown name (awaited below, under
+          // the same `guestTableLabel` condition and inside the same `try`, so a refused read is still "no map").
+          seatMapReadsAhead = startAhead(
+            Promise.all([
+              fetchTables(admin, event.event_id),
+              fetchFloorPlan(admin, event.event_id),
+              fetchAssignments(admin, event.event_id),
+              // 🧭 The guest's own map + 3D room (`loadYourSeatPicture`, the one "Your seat" reads). A failed read keeps the plan.
+              loadYourSeatPicture(admin, event.event_id).catch((err: unknown) => {
+                console.error('[supabase-error] loaders: loadYourSeatPicture (the hub keeps the printed plan)', err);
+                return null;
+              }),
+            ]),
+          );
+          // 🪑 The name the table SHOWS — a linked unit's shared name included (the ONE reader, `tableDisplayNames`,
+          // lib/table-auto-name.ts). A refused read is "unreadable", never a guessed name.
+          const { data: shownRows, error: seatTableErr } = await shownTableRows(admin, event.event_id);
+          if (seatTableErr) {
+            guestSeatUnreadable = true;
+            logQueryError('loadGuestContext.seatTable', seatTableErr, { event_id: event.event_id }, 'graceful_degrade');
+          }
+          guestTableLabel = (shownRows ?? []).find((t) => t.table_id === assignmentRow.table_id)?.table_label ?? null;
+        }
+      } catch {
+        // Graceful degrade — seating tables may not exist yet on all installs.
+        // (Never a throw: the invitation still draws. But a throw is a failed
+        // read too, so it says "couldn't load" — never "not seated yet".)
+        guestTableLabel = null;
+        guestTableId = null;
+        guestSeatUnreadable = true;
+      }
+
+      // "Your table" on the day's Welcome — the venue floor plan, read-only, with
+      // the guest's own table marked YOU (owner 2026-10-01, DECISION_LOG "THE DAY
+      // GUEST PAGES — APPROVED, WITH ANSWERS"; prototype the_day_guest_phone frame
+      // 2a). Drawn by THE seat plan's own renderer (`lib/seat-plan-preview-svg.ts`,
+      // the plan Prints & Tickets and the A3 print draw — P1b), from the same three
+      // reads: tables, the floor plan's elements, and who sits where (filled chairs
+      // = seated; counts only, never a name). It REPLACES the entrance→table
+      // wayfinding map this block used to draw. Free — no paid gate. The
+      // empty-chart case still shows nothing (tables.length > 0 guard).
+      let seatMap: GuestSeatMap | null = null;
+      // (A table id is what started the map's reads, so `seatMapReadsAhead` is set whenever this holds.)
+      if (guestTableId && guestTableLabel && seatMapReadsAhead) {
+        try {
+          const [seatTables, seatFloor, seatAssignments, seatPicture] = await seatMapReadsAhead;
+          if (seatTables.length > 0) {
+            const seatedByTable = new Map<string, number>();
+            for (const a of seatAssignments) {
+              if (a.table_id) seatedByTable.set(a.table_id, (seatedByTable.get(a.table_id) ?? 0) + 1);
+            }
+            seatMap = {
+              picture: seatPicture
+                ? {
+                    ...seatPicture,
+                    // The room's address only behind its own door's rule (`room-links.ts`: seating on + seats shown).
+                    sceneUrl: seatPassActive ? venueSceneUrl(canonicalSlug, guest.qr_token) : null,
+                    avatarHref: guestAvatarsEnabled() ? `/${canonicalSlug}/avatar` : null,
+                  }
+                : null,
+              targetTableId: guestTableId,
+              plan: seatPlanPreviewSvg({
+                tables: seatTables,
+                floorPlan: seatFloor,
+                seatedByTable,
+                mode: 'moodboard',
+                palette: [],
+                youTableId: guestTableId,
+                fluid: true,
+              }),
+            };
+          }
+        } catch {
+          seatMap = null;
+        }
+      }
+      return { guestTableLabel, guestSeatUnreadable, seatMap };
+    })());
+
     const ownerSlug = await resolveEventOwnerSlug(admin, event.event_id);
     // Encode the DB-canonical slug (event.slug), not the raw URL param (matched
     // case-insensitively), so the QR + link match the canonical everywhere else.
@@ -1720,237 +1849,252 @@ export const loadGuestContext = cache(
        everyone's, no public chapters until the day. The SAME early flag and the
        SAME gate the camera uses (`guestCaptureGate`), read from the event's one
        row (`eventRowOnce` — the gate columns ride the shell's read, no request). */
-    let earlyOwnShots = false;
-    if (!galleryWindow && guest.rsvp_status !== 'declined') {
-      const { data: earlyRow, error: earlyErr } = await eventRowOnce(admin, event.event_id, GUEST_CAPTURE_GATE_COLUMNS, () =>
-        admin
-          .from('events')
-          .select(GUEST_CAPTURE_GATE_COLUMNS)
-          .eq('event_id', event.event_id)
-          .maybeSingle(),
-      );
-      if (earlyErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(early own shots)', earlyErr);
-      const e = earlyRow as { event_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
-      earlyOwnShots =
-        !earlyErr &&
-        e?.papic_guest_capture_early === true &&
-        guestCaptureGate({
-          earlyAllowed: e.papic_guest_capture_early,
-          eventDate: e.event_date,
-          windowStart: e.papic_window_start,
-          windowEnd: e.papic_window_end,
-        }).state === 'open';
-    }
-    const [guestOwnShots, poolGalleryOpen] = earlyOwnShots
-      ? [await getGuestOwnShots(event.event_id, guest.guest_id, OWN_SHOTS_SHOWN), false]
-      : galleryWindow
-      ? await Promise.all([
-          ownShotsAhead ?? getGuestOwnShots(event.event_id, guest.guest_id),
-          (async () => {
-            if (!(await papicPoolGalleryActive())) return false;
-            const { data: poolRow, error: poolErr } = await eventRowOnce(admin, event.event_id, 'pool_gallery_open', () =>
-              admin
-                .from('events')
-                .select('pool_gallery_open')
-                .eq('event_id', event.event_id)
-                .maybeSingle(),
-            );
-            if (poolErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(pool_gallery_open)', poolErr);
-            return !poolErr && poolRow?.pool_gallery_open === true;
-          })(),
-        ])
-      : [null, false];
+    /* ⚡ THE GUEST'S OWN SECTIONS LEAVE TOGETHER (2026-12-08, walk F7: a guest's hub 2–4 s; production's timing line
+       put a median 203 ms in `guest-context`). The five blocks below — their own shots, the face step, the inline camera,
+       the seat (with its map) and their plus-one seats — each asked its reads only after the block above had finished,
+       and none needs another's answer. Each is now its own `async` block, started here in the order it always ran and
+       awaited together below, in that same order: every read, condition, fallback and thrown error is the block's own,
+       unchanged — only the waiting in single file is gone. Nothing here writes. 🛡 lib/guest-hub-speed.test.ts */
+    const shotsAhead = startAhead((async () => {
+      let earlyOwnShots = false;
+      if (!galleryWindow && guest.rsvp_status !== 'declined') {
+        const { data: earlyRow, error: earlyErr } = await eventRowOnce(admin, event.event_id, GUEST_CAPTURE_GATE_COLUMNS, () =>
+          admin
+            .from('events')
+            .select(GUEST_CAPTURE_GATE_COLUMNS)
+            .eq('event_id', event.event_id)
+            .maybeSingle(),
+        );
+        if (earlyErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(early own shots)', earlyErr);
+        const e = earlyRow as { event_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
+        earlyOwnShots =
+          !earlyErr &&
+          e?.papic_guest_capture_early === true &&
+          guestCaptureGate({
+            earlyAllowed: e.papic_guest_capture_early,
+            eventDate: e.event_date,
+            windowStart: e.papic_window_start,
+            windowEnd: e.papic_window_end,
+          }).state === 'open';
+      }
+      const [guestOwnShots, poolGalleryOpen] = earlyOwnShots
+        ? [await getGuestOwnShots(event.event_id, guest.guest_id, OWN_SHOTS_SHOWN), false]
+        : galleryWindow
+        ? await Promise.all([
+            ownShotsAhead ?? getGuestOwnShots(event.event_id, guest.guest_id),
+            (async () => {
+              if (!(await papicPoolGalleryActive())) return false;
+              const { data: poolRow, error: poolErr } = await eventRowOnce(admin, event.event_id, 'pool_gallery_open', () =>
+                admin
+                  .from('events')
+                  .select('pool_gallery_open')
+                  .eq('event_id', event.event_id)
+                  .maybeSingle(),
+              );
+              if (poolErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(pool_gallery_open)', poolErr);
+              return !poolErr && poolRow?.pool_gallery_open === true;
+            })(),
+          ])
+        : [null, false];
+      return { earlyOwnShots, guestOwnShots, poolGalleryOpen };
+    })());
 
-    // "Register your face if you haven't yet" — day-of catch for a guest who
-    // skipped the optional RSVP selfie. Shown across the WHOLE pre-event window
-    // (not just the day) so guests enroll early — but only when this event has
-    // candid capture ON as a purchase, the guest hasn't declined, and they have NO
-    // active enrollment. Self-hides the moment they add a selfie.
-    //
-    // ⚠ THE `eventOwnsPapicSeats()` HALF WAS DEAD AND IS REMOVED (2026-07-30) —
-    // `PAPIC_SEATS` is `is_active = false` in prod, zero orders ever, retired by the
-    // 2026-07-29 two-type lock. It could never be true, so it was buying every
-    // guest page-load an extra orders read for a guaranteed `false`.
-    //
-    // ── WIDENED 2026-07-30 (owner: "widen it") — and gated on the control that
-    //    actually governs the capability, not on a purchase. ───────────────────
-    //
-    // It used to require an ACTIVE `PAPIC_GUEST` pack, so a guest at an event on
-    // the free pool — every event, since the grant is armed at creation — was
-    // never offered enrollment even though their photos were being taken.
-    //
-    // ⚠ TWO CORRECTIONS TO THE PRIOR NOTE HERE, both verified in code rather than
-    // taken from the register:
-    //   • Auto face-matching is NOT dormant. `lib/face-match.ts` is a working
-    //     matcher, and it needs no hosted model because the DESCRIPTORS ARE
-    //     EXTRACTED CLIENT-SIDE and posted with the capture
-    //     (api/papic/guest-capture/route.ts:244,540). So an enrollment does buy
-    //     the guest something today.
-    //   • The `face_enrollment` data-privacy control is ACTIVE in prod (approved
-    //     2026-07-16), i.e. the DPO already signed the capability off.
-    //
-    // So the honest gate is the capability's OWN control — the very one
-    // `face-match.ts:52` checks before it will match or persist a descriptor. Ask
-    // for a selfie only where a selfie can actually be used, and if the DPO ever
-    // revokes the control the prompt disappears on its own. That is
-    // disclose-then-enable mechanised instead of hand-held.
-    //
-    // `faceMode` still decides the ASK's shape downstream (christening/debut are
-    // forced mode_b), and RA 10173 consent is captured by the enroll UI itself.
-    //
-    // ⚖ AND IT DEPENDS ON THE GUEST'S OWN WISH (owner 2026-09-29: *"it should
-    // only depend if they want to be tagged"*). `guests.face_tagging_wanted`:
-    // a stored "No thanks" is never asked again; a guest who never answered is
-    // asked the one question first (DayOfFaceEnroll), never shown the selfie
-    // unasked. The couple's decline (`resolveFaceTagging().askable`) puts the
-    // question to nobody. Read on its own, not in the guest select above: that
-    // select THROWS on failure, and a failed wish read must degrade to silence,
-    // not to an error page.
-    const [faceTagging, { data: wishRow, error: wishError }] = await Promise.all([
-      faceTaggingAhead,
-      faceWishAhead,
-    ]);
-    if (wishError) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:guests.select(face_tagging_wanted)', wishError);
-    const faceTaggingWish: FaceTaggingWish = wishError
-      ? null
-      : ((wishRow as { face_tagging_wanted?: boolean | null } | null)?.face_tagging_wanted ?? null);
-    let needsFaceEnroll = false;
-    // 📸 IS THE FACE SCREEN OPEN RIGHT NOW (owner 2026-09-30 — the selfie is
-    // taken ON THE DAY): askable, and the guest capture window open — the same
-    // resolver the guest camera and the upload route close on. Me's "Face
-    // tagging" row offers the selfie only then. A failed read keeps it shut.
-    let faceStepOpen = false;
-    if (faceTagging.askable) {
-      const { data: gateRow, error: gateErr } = await eventRowOnce(admin, event.event_id, GUEST_CAPTURE_GATE_COLUMNS, () =>
-        admin
-          .from('events')
-          .select(GUEST_CAPTURE_GATE_COLUMNS)
-          .eq('event_id', event.event_id)
-          .maybeSingle(),
-      );
-      if (gateErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(capture gate)', gateErr);
-      const g = gateRow as { event_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
-      faceStepOpen =
-        !gateErr &&
-        Boolean(g) &&
-        guestCaptureGate({
-          earlyAllowed: g?.papic_guest_capture_early,
-          eventDate: g?.event_date,
-          windowStart: g?.papic_window_start,
-          windowEnd: g?.papic_window_end,
-        }).state === 'open';
-    }
-    if (await faceEnrollmentOnAhead) {
-      if (guest.rsvp_status !== 'declined') {
-        const { data: liveEnrollment, error: enrollError } = await admin
-          .from('guest_face_enrollments')
+    const faceAhead = startAhead((async () => {
+      // "Register your face if you haven't yet" — day-of catch for a guest who
+      // skipped the optional RSVP selfie. Shown across the WHOLE pre-event window
+      // (not just the day) so guests enroll early — but only when this event has
+      // candid capture ON as a purchase, the guest hasn't declined, and they have NO
+      // active enrollment. Self-hides the moment they add a selfie.
+      //
+      // ⚠ THE `eventOwnsPapicSeats()` HALF WAS DEAD AND IS REMOVED (2026-07-30) —
+      // `PAPIC_SEATS` is `is_active = false` in prod, zero orders ever, retired by the
+      // 2026-07-29 two-type lock. It could never be true, so it was buying every
+      // guest page-load an extra orders read for a guaranteed `false`.
+      //
+      // ── WIDENED 2026-07-30 (owner: "widen it") — and gated on the control that
+      //    actually governs the capability, not on a purchase. ───────────────────
+      //
+      // It used to require an ACTIVE `PAPIC_GUEST` pack, so a guest at an event on
+      // the free pool — every event, since the grant is armed at creation — was
+      // never offered enrollment even though their photos were being taken.
+      //
+      // ⚠ TWO CORRECTIONS TO THE PRIOR NOTE HERE, both verified in code rather than
+      // taken from the register:
+      //   • Auto face-matching is NOT dormant. `lib/face-match.ts` is a working
+      //     matcher, and it needs no hosted model because the DESCRIPTORS ARE
+      //     EXTRACTED CLIENT-SIDE and posted with the capture
+      //     (api/papic/guest-capture/route.ts:244,540). So an enrollment does buy
+      //     the guest something today.
+      //   • The `face_enrollment` data-privacy control is ACTIVE in prod (approved
+      //     2026-07-16), i.e. the DPO already signed the capability off.
+      //
+      // So the honest gate is the capability's OWN control — the very one
+      // `face-match.ts:52` checks before it will match or persist a descriptor. Ask
+      // for a selfie only where a selfie can actually be used, and if the DPO ever
+      // revokes the control the prompt disappears on its own. That is
+      // disclose-then-enable mechanised instead of hand-held.
+      //
+      // `faceMode` still decides the ASK's shape downstream (christening/debut are
+      // forced mode_b), and RA 10173 consent is captured by the enroll UI itself.
+      //
+      // ⚖ AND IT DEPENDS ON THE GUEST'S OWN WISH (owner 2026-09-29: *"it should
+      // only depend if they want to be tagged"*). `guests.face_tagging_wanted`:
+      // a stored "No thanks" is never asked again; a guest who never answered is
+      // asked the one question first (DayOfFaceEnroll), never shown the selfie
+      // unasked. The couple's decline (`resolveFaceTagging().askable`) puts the
+      // question to nobody. Read on its own, not in the guest select above: that
+      // select THROWS on failure, and a failed wish read must degrade to silence,
+      // not to an error page.
+      const [faceTagging, { data: wishRow, error: wishError }] = await Promise.all([
+        faceTaggingAhead,
+        faceWishAhead,
+      ]);
+      if (wishError) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:guests.select(face_tagging_wanted)', wishError);
+      const faceTaggingWish: FaceTaggingWish = wishError
+        ? null
+        : ((wishRow as { face_tagging_wanted?: boolean | null } | null)?.face_tagging_wanted ?? null);
+      let needsFaceEnroll = false;
+      // 📸 IS THE FACE SCREEN OPEN RIGHT NOW (owner 2026-09-30 — the selfie is
+      // taken ON THE DAY): askable, and the guest capture window open — the same
+      // resolver the guest camera and the upload route close on. Me's "Face
+      // tagging" row offers the selfie only then. A failed read keeps it shut.
+      let faceStepOpen = false;
+      if (faceTagging.askable) {
+        const { data: gateRow, error: gateErr } = await eventRowOnce(admin, event.event_id, GUEST_CAPTURE_GATE_COLUMNS, () =>
+          admin
+            .from('events')
+            .select(GUEST_CAPTURE_GATE_COLUMNS)
+            .eq('event_id', event.event_id)
+            .maybeSingle(),
+        );
+        if (gateErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(capture gate)', gateErr);
+        const g = gateRow as { event_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
+        faceStepOpen =
+          !gateErr &&
+          Boolean(g) &&
+          guestCaptureGate({
+            earlyAllowed: g?.papic_guest_capture_early,
+            eventDate: g?.event_date,
+            windowStart: g?.papic_window_start,
+            windowEnd: g?.papic_window_end,
+          }).state === 'open';
+      }
+      if (await faceEnrollmentOnAhead) {
+        if (guest.rsvp_status !== 'declined') {
+          const { data: liveEnrollment, error: enrollError } = await admin
+            .from('guest_face_enrollments')
+            .select('id')
+            .eq('event_id', event.event_id)
+            .eq('guest_id', guest.guest_id)
+            .is('revoked_at', null)
+            .maybeSingle();
+          if (enrollError) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:guest_face_enrollments.select', enrollError);
+          // A FAILED READ MUST NOT ASK FOR A FACE SCAN AGAIN.
+          //
+          // The error was discarded, so a failed read produced `null` — the same
+          // value as "never enrolled" — and the page asked a guest who had
+          // already given their face scan to give it a second time. Of the two
+          // ways to be wrong about biometric consent, re-asking is the worse
+          // one: it is a fresh collection prompt aimed at someone who already
+          // decided, and it reads as though their answer was lost.
+          //
+          // So this fails toward SILENCE rather than toward asking. A guest who
+          // genuinely has not enrolled and misses the prompt on one render sees
+          // it on the next; nobody is asked twice for something they gave once.
+          needsFaceEnroll = enrollError
+            ? false
+            : dayOfFaceCatchShows({
+                // A failed wish read is silence too — never a re-ask of a "No".
+                askable: faceTagging.askable && !wishError,
+                // A seat that reuses its account's face here (owner 2026-09-30,
+                // "No selfie needed on the day") has nothing to be asked for.
+                enrolled: Boolean(liveEnrollment) || (await guestReusesAccountFace(admin, event.event_id, guest.guest_id)),
+                wish: faceTaggingWish,
+              });
+        }
+      }
+      return { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen };
+    })());
+
+    const papicAhead = startAhead((async () => {
+      // Inline Papic guest camera (PAPIC_GUEST) — mount the SAME capture surface the
+      // standalone /papic/guest route uses, but in-context on this guest's own
+      // landing page so the camera auto-shows when the couple owns the paid pack (no
+      // tap-out required). Gated on the active (admin-approved) entitlement +
+      // guest-session identity. Resolve the same data the route does: the per-guest
+      // 150-credit quota, the one-time UGC-terms flag, and the block short-circuit.
+      // If the guest is blocked, mirror the route and DON'T mount the camera (the
+      // floating CTA / route remains as the QR-scan fallback). Admin reads, all
+      // gated so the anonymous public path never touches this.
+      // ONE declaration of this shape, in ./types — see GuestPapicCamera.
+      let papicGuest: GuestPapicCamera | null = null;
+      if (papicGuestActive) {
+        /* ✂ THE GATE, NOT THE CAMERA (#8907 review 1): since the day template the hub draws no camera — the Camera page
+           (`/papic/guest`) is its one home and reads its quota, terms, mark, dress, share choice and face mode itself.
+           Here only "is the camera open to THIS guest": Papic on, and the guest not blocked. */
+        const { data: blockRow } = await admin
+          .from('event_blocked_users')
           .select('id')
           .eq('event_id', event.event_id)
-          .eq('guest_id', guest.guest_id)
-          .is('revoked_at', null)
+          .eq('blocked_guest_id', guest.guest_id)
           .maybeSingle();
-        if (enrollError) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:guest_face_enrollments.select', enrollError);
-        // A FAILED READ MUST NOT ASK FOR A FACE SCAN AGAIN.
-        //
-        // The error was discarded, so a failed read produced `null` — the same
-        // value as "never enrolled" — and the page asked a guest who had
-        // already given their face scan to give it a second time. Of the two
-        // ways to be wrong about biometric consent, re-asking is the worse
-        // one: it is a fresh collection prompt aimed at someone who already
-        // decided, and it reads as though their answer was lost.
-        //
-        // So this fails toward SILENCE rather than toward asking. A guest who
-        // genuinely has not enrolled and misses the prompt on one render sees
-        // it on the next; nobody is asked twice for something they gave once.
-        needsFaceEnroll = enrollError
-          ? false
-          : dayOfFaceCatchShows({
-              // A failed wish read is silence too — never a re-ask of a "No".
-              askable: faceTagging.askable && !wishError,
-              // A seat that reuses its account's face here (owner 2026-09-30,
-              // "No selfie needed on the day") has nothing to be asked for.
-              enrolled: Boolean(liveEnrollment) || (await guestReusesAccountFace(admin, event.event_id, guest.guest_id)),
-              wish: faceTaggingWish,
+        if (!blockRow) papicGuest = { open: true };
+      }
+      return papicGuest;
+    })());
+
+    const plusOneSeatsAhead = startAhead((async () => {
+      /*
+        ⚖ Owner 2026-09-21 ("2. yes"): one name box per extra seat on the reply.
+        Each box needs its seat and the name already on it, so a guest who named
+        three people sees three names, not one. Oldest seat first — the order they
+        were given. A failed read degrades to the single-box reply (no seats
+        listed), never to "your seats are empty".
+      */
+      let plusOneSeatRows: GuestRow['plus_one_seats'];
+      if (plusOneSeats(guest) > 0) {
+        const { data: seatRows, error: seatErr } = await admin
+          .from('guests')
+          // The shared guest-name columns, not a hand-picked few (lint:dup-rule).
+          .select(`${ENTOURAGE_COLUMNS}, plus_one_name_confirmed_at, created_at, meal_preference, dietary_restrictions, rsvp_status`)
+          .eq('event_id', event.event_id)
+          .eq('plus_one_of_guest_id', guest.guest_id)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: true });
+        if (seatErr) {
+          logQueryError('loadGuestContext.seats', seatErr, { event_id: event.event_id }, 'graceful_degrade');
+        } else {
+          const linked = await linkedSeatIds(admin, event.event_id, (seatRows ?? []).map((r) => r.guest_id as string));
+          plusOneSeatRows = wearProfileNames(seatRows ?? [], await linkedAhead).map((r) => {
+            const placeholder = isPlaceholderSeat({
+              guest_id: r.guest_id as string,
+              first_name: (r.first_name as string | null) ?? null,
+              confirmed_at: (r.plus_one_name_confirmed_at as string | null) ?? null,
             });
-      }
-    }
-
-    // Inline Papic guest camera (PAPIC_GUEST) — mount the SAME capture surface the
-    // standalone /papic/guest route uses, but in-context on this guest's own
-    // landing page so the camera auto-shows when the couple owns the paid pack (no
-    // tap-out required). Gated on the active (admin-approved) entitlement +
-    // guest-session identity. Resolve the same data the route does: the per-guest
-    // 150-credit quota, the one-time UGC-terms flag, and the block short-circuit.
-    // If the guest is blocked, mirror the route and DON'T mount the camera (the
-    // floating CTA / route remains as the QR-scan fallback). Admin reads, all
-    // gated so the anonymous public path never touches this.
-    // ONE declaration of this shape, in ./types — see GuestPapicCamera.
-    let papicGuest: GuestPapicCamera | null = null;
-    if (papicGuestActive) {
-      /* ✂ THE GATE, NOT THE CAMERA (#8907 review 1): since the day template the hub draws no camera — the Camera page
-         (`/papic/guest`) is its one home and reads its quota, terms, mark, dress, share choice and face mode itself.
-         Here only "is the camera open to THIS guest": Papic on, and the guest not blocked. */
-      const { data: blockRow } = await admin
-        .from('event_blocked_users')
-        .select('id')
-        .eq('event_id', event.event_id)
-        .eq('blocked_guest_id', guest.guest_id)
-        .maybeSingle();
-      if (!blockRow) papicGuest = { open: true };
-    }
-
-    // Guest Hub Card — seat assignment for THIS guest only (one targeted query;
-    // the hub card needs the table label without loading the full floor plan).
-    // A read that ANSWERED with no assignment leaves tableLabel null — "not
-    // seated yet" — safe for every event whether or not the seating editor has
-    // been used.
-    //
-    // 🔌 A REFUSED read is NOT "not seated yet" (the honest-read rule —
-    // lib/guests.ts): both errors are bound and raise `guestSeatUnreadable`, and
-    // the seat surfaces (SeatDoorLine on Details and on Me) say "Couldn't load
-    // your seat" with a Reload instead of drawing what a guest with no table
-    // sees. This is the honest state the /hub seat tile carried (2026-11-02,
-    // audit #34) before /hub folded into the event page's tabs.
-    //
-    // 🪑 Read ONLY when guests may see their seats (`doorway.seatingPublished`
-    // is `guestsMaySeeSeatsFor` — on the event's day, or early by the couple's
-    // switch). Every reader of `tableLabel` downstream (the hub card's seat
-    // tile, YourSeatBlock, the door line, the keepsake) then withholds the
-    // table before the day without each having to ask — and an unread seat is
-    // only ever reported where a seat may be shown.
-    let guestTableLabel: string | null = null;
-    let guestTableId: string | null = null;
-    let guestSeatUnreadable = false;
-    if (doorway.seatingPublished) try {
-      const { data: assignmentRow, error: seatAssignmentErr } = await admin
-        .from('event_seat_assignments')
-        .select('table_id')
-        .eq('event_id', event.event_id)
-        .eq('guest_id', guest.guest_id)
-        .maybeSingle();
-      if (seatAssignmentErr) {
-        guestSeatUnreadable = true;
-        logQueryError('loadGuestContext.seatAssignment', seatAssignmentErr, { event_id: event.event_id }, 'graceful_degrade');
-      }
-      if (assignmentRow?.table_id) {
-        guestTableId = assignmentRow.table_id as string;
-        // 🪑 The name the table SHOWS — a linked unit's shared name included (the ONE reader, `tableDisplayNames`,
-        // lib/table-auto-name.ts). A refused read is "unreadable", never a guessed name.
-        const { data: shownRows, error: seatTableErr } = await shownTableRows(admin, event.event_id);
-        if (seatTableErr) {
-          guestSeatUnreadable = true;
-          logQueryError('loadGuestContext.seatTable', seatTableErr, { event_id: event.event_id }, 'graceful_degrade');
+            return {
+              guest_id: r.guest_id as string,
+              name: placeholder ? null : `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() || null,
+              first: placeholder ? null : ((r.first_name as string | null) ?? null),
+              last: placeholder ? null : ((r.last_name as string | null) ?? null),
+              prefix: placeholder ? null : ((r.name_prefix as string | null) ?? null),
+              middle: placeholder ? null : ((r.middle_name as string | null) ?? null),
+              suffix: placeholder ? null : ((r.name_suffix as string | null) ?? null),
+              meal: (r.meal_preference as string | null) ?? null,
+              dietary: (r.dietary_restrictions as string | null) ?? null,
+              linked: linked.has(r.guest_id as string),
+              // The seat's own reply — the +1 step's "They're coming" reopens ticked only on `attending` (2026-10-25).
+              rsvp_status: (r.rsvp_status as string | null) ?? null,
+            };
+          });
         }
-        guestTableLabel = (shownRows ?? []).find((t) => t.table_id === assignmentRow.table_id)?.table_label ?? null;
       }
-    } catch {
-      // Graceful degrade — seating tables may not exist yet on all installs.
-      // (Never a throw: the invitation still draws. But a throw is a failed
-      // read too, so it says "couldn't load" — never "not seated yet".)
-      guestTableLabel = null;
-      guestTableId = null;
-      guestSeatUnreadable = true;
-    }
+      return plusOneSeatRows;
+    })());
+
+    const { earlyOwnShots, guestOwnShots, poolGalleryOpen } = await shotsAhead;
+    const { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen } = await faceAhead;
+    const papicGuest = await papicAhead;
+    const { guestTableLabel, guestSeatUnreadable, seatMap } = await seatAhead;
 
     // Day-of arrival — has THIS guest scanned in at the door yet? A row in
     // guest_checkins (written by the coordinator/kiosk check-in desk) is the
@@ -2051,58 +2195,6 @@ export const loadGuestContext = cache(
       firstVisit: guestFirstVisit,
     };
 
-    // "Your table" on the day's Welcome — the venue floor plan, read-only, with
-    // the guest's own table marked YOU (owner 2026-10-01, DECISION_LOG "THE DAY
-    // GUEST PAGES — APPROVED, WITH ANSWERS"; prototype the_day_guest_phone frame
-    // 2a). Drawn by THE seat plan's own renderer (`lib/seat-plan-preview-svg.ts`,
-    // the plan Prints & Tickets and the A3 print draw — P1b), from the same three
-    // reads: tables, the floor plan's elements, and who sits where (filled chairs
-    // = seated; counts only, never a name). It REPLACES the entrance→table
-    // wayfinding map this block used to draw. Free — no paid gate. The
-    // empty-chart case still shows nothing (tables.length > 0 guard).
-    let seatMap: GuestSeatMap | null = null;
-    if (guestTableId && guestTableLabel) {
-      try {
-        const [seatTables, seatFloor, seatAssignments, seatPicture] = await Promise.all([
-          fetchTables(admin, event.event_id),
-          fetchFloorPlan(admin, event.event_id),
-          fetchAssignments(admin, event.event_id),
-          // 🧭 The guest's own map + 3D room (`loadYourSeatPicture`, the one "Your seat" reads). A failed read keeps the plan.
-          loadYourSeatPicture(admin, event.event_id).catch((err: unknown) => {
-            console.error('[supabase-error] loaders: loadYourSeatPicture (the hub keeps the printed plan)', err);
-            return null;
-          }),
-        ]);
-        if (seatTables.length > 0) {
-          const seatedByTable = new Map<string, number>();
-          for (const a of seatAssignments) {
-            if (a.table_id) seatedByTable.set(a.table_id, (seatedByTable.get(a.table_id) ?? 0) + 1);
-          }
-          seatMap = {
-            picture: seatPicture
-              ? {
-                  ...seatPicture,
-                  // The room's address only behind its own door's rule (`room-links.ts`: seating on + seats shown).
-                  sceneUrl: seatPassActive ? venueSceneUrl(canonicalSlug, guest.qr_token) : null,
-                  avatarHref: guestAvatarsEnabled() ? `/${canonicalSlug}/avatar` : null,
-                }
-              : null,
-            targetTableId: guestTableId,
-            plan: seatPlanPreviewSvg({
-              tables: seatTables,
-              floorPlan: seatFloor,
-              seatedByTable,
-              mode: 'moodboard',
-              palette: [],
-              youTableId: guestTableId,
-              fluid: true,
-            }),
-          };
-        }
-      } catch {
-        seatMap = null;
-      }
-    }
 
     // Invite/Join v2 — "vendors who made this day": the couple's booked marketplace
     // vendors, savable to a guest's own account for their future planning. Read
@@ -2118,50 +2210,7 @@ export const loadGuestContext = cache(
     // card and the catch can never disagree about the couple's decline.
     const rsvpFaceMode = faceTagging.mode;
 
-    /*
-      ⚖ Owner 2026-09-21 ("2. yes"): one name box per extra seat on the reply.
-      Each box needs its seat and the name already on it, so a guest who named
-      three people sees three names, not one. Oldest seat first — the order they
-      were given. A failed read degrades to the single-box reply (no seats
-      listed), never to "your seats are empty".
-    */
-    let plusOneSeatRows: GuestRow['plus_one_seats'];
-    if (plusOneSeats(guest) > 0) {
-      const { data: seatRows, error: seatErr } = await admin
-        .from('guests')
-        // The shared guest-name columns, not a hand-picked few (lint:dup-rule).
-        .select(`${ENTOURAGE_COLUMNS}, plus_one_name_confirmed_at, created_at, meal_preference, dietary_restrictions, rsvp_status`)
-        .eq('event_id', event.event_id)
-        .eq('plus_one_of_guest_id', guest.guest_id)
-        .is('deleted_at', null)
-        .order('created_at', { ascending: true });
-      if (seatErr) {
-        logQueryError('loadGuestContext.seats', seatErr, { event_id: event.event_id }, 'graceful_degrade');
-      } else {
-        const linked = await linkedSeatIds(admin, event.event_id, (seatRows ?? []).map((r) => r.guest_id as string));
-        plusOneSeatRows = wearProfileNames(seatRows ?? [], await linkedAhead).map((r) => {
-          const placeholder = isPlaceholderSeat({
-            guest_id: r.guest_id as string,
-            first_name: (r.first_name as string | null) ?? null,
-            confirmed_at: (r.plus_one_name_confirmed_at as string | null) ?? null,
-          });
-          return {
-            guest_id: r.guest_id as string,
-            name: placeholder ? null : `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() || null,
-            first: placeholder ? null : ((r.first_name as string | null) ?? null),
-            last: placeholder ? null : ((r.last_name as string | null) ?? null),
-            prefix: placeholder ? null : ((r.name_prefix as string | null) ?? null),
-            middle: placeholder ? null : ((r.middle_name as string | null) ?? null),
-            suffix: placeholder ? null : ((r.name_suffix as string | null) ?? null),
-            meal: (r.meal_preference as string | null) ?? null,
-            dietary: (r.dietary_restrictions as string | null) ?? null,
-            linked: linked.has(r.guest_id as string),
-            // The seat's own reply — the +1 step's "They're coming" reopens ticked only on `attending` (2026-10-25).
-            rsvp_status: (r.rsvp_status as string | null) ?? null,
-          };
-        });
-      }
-    }
+    const plusOneSeatRows = await plusOneSeatsAhead;
 
     return {
       kind: 'ready',

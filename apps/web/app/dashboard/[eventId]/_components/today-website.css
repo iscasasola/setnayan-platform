@@ -7,7 +7,7 @@
  * template (HOUSE_DESIGN_STANDARD Part H, built from the shipped website: `front-door.css` `.fd-sechead` · `.fd-chip`
  * · `.fd-btn-terra`, `globals.css --m-*`):
  *
- *   a white page · the event card on the page (no peach band) · "Title  See all →" section heads (19/700) · rows split
+ *   the house page (white until 10 Dec) · the event card on the page (no peach band) · "Title  See all →" section heads (19/700) · rows split
  *   by hairlines (no floating cards, no tints, no coloured edges) · outlined OVERDUE / SOON tags · round outlined pills
  *   · 32 px chips · ONE terracotta button (the card's strip).
  *
@@ -37,10 +37,8 @@ html.dark [data-home-first-screen] {
   --web-note: rgb(var(--color-raised));
 }
 
-/* ── The page is white (Part H `--page`): Today only; dark keeps the dark page. ── */
-html:not(.dark):has([data-home-first-screen]) {
-  --sn-page-bg: var(--color-raised);
-}
+/* ── The page is the house page, like every other tab (owner 10 Dec 2026, "yes match them"): the 23 Nov white page
+   is retired, so Today, Guests, Suppliers, Memories and Hub all sit on the one neutral `--color-page` (#F7F5F4). ── */
 
 /* ── The event card, on the page ───────────────────────────────────────────── */
 /* 🌙 THE NAME STRIP IN DARK (owner's phone, 2 Dec 2026: "a bright light band in dark mode"): over the Event Hub's own
@@ -65,7 +63,7 @@ html.dark [data-home-first-screen] [data-home-cover='image'] [data-home-cover-sc
 }
 /* 🌅 A SOFT DEFAULT GROUND (owner 10 Dec 2026, "Yes, add it"): a couple who has set no Event Hub photo or colour got a
    white card on a white page, and Today read as blank. Light only, and only for the plain card: the pale peach falls
-   to the page, so the page itself stays white (23 Nov) and a photo or the couple's colour still wins. Dark keeps its
+   to the page (the house off-white, like every tab), and a photo or the couple's colour still wins. Dark keeps its
    own page (the rule above). */
 html:not(.dark) [data-home-first-screen] .hc-ecard-plain {
   background: linear-gradient(180deg, rgb(var(--color-band-from)), rgb(var(--sn-page-bg)));

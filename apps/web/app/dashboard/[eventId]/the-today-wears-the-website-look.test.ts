@@ -56,9 +56,10 @@ test('1 · the sheet is Today’s alone, loaded where Today draws, and made of t
   assert.doesNotMatch(read('app', 'globals.css'), /today-website/, 'the sheet was folded into the global stylesheet');
 });
 
-test('2 · a white page and no peach band', () => {
+test('2 · the house page, and a soft card when no photo or colour is set', () => {
   const css = sheet();
-  assert.match(css, /html:not\(\.dark\):has\(\[data-home-first-screen\]\)\s*\{\s*--sn-page-bg: var\(--color-raised\);/, 'Today’s page is not white');
+  // 📄 Owner 10 Dec 2026 ("yes match them"): Today's page is the house page like every other tab — no white override.
+  assert.doesNotMatch(css, /--sn-page-bg\s*:/, 'Today paints its own page colour again instead of the house page');
   assert.match(css, /\[data-home-first-screen\] \.hc-ecard-plain \{\s*background: rgb\(var\(--sn-page-bg\)\);/, 'the plain card lost its page-coloured base (dark)');
   // 🌅 Owner 10 Dec 2026 ("Yes, add it"): with no Hub photo or colour, the card wears a soft peach that falls to the
   // white page — light only, the card only; the page stays white.

@@ -1,4 +1,6 @@
 import { readGuestSupplierPageNotices } from '@/lib/supplier-page-notice.server';
+import { asDayMessageTo } from '@/lib/guest-day-message-rule';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { DemoOnlyMarker } from '@/app/_components/sample-marker';
 import { readGuestChapterReplies, readGuestNotInvited, readRemovedChapterLabels } from '@/lib/invitation-chapters.server';
 import { chaptersForGuest } from '@/lib/invitation-chapters';
@@ -8,6 +10,7 @@ import { ScheduleSavedMark } from '@/app/_components/offline-ready/schedule-save
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
 import { QuietScheduleRefresh } from '@/app/_components/offline-ready/quiet-schedule-refresh';
 import { HubSavedMark } from '@/app/_components/offline-ready/hub-saved-mark';
+import { CopySeal } from '@/app/_components/offline-ready/copy-seal';
 import { OFFLINE_COPY_UNREAD, copyVersionOf, guestCopyViewer } from '@/lib/offline-copies';
 import { guestHubBase, guestMePath } from '@/lib/offline-copy-addresses';
 import { guestsArriveTime } from '@/lib/guests-arrive';
@@ -1878,6 +1881,16 @@ async function invitationBody({
     /* 🍽 The day's menu reader (`loadGuestMenu`, the print menu off the event row). SiteBody calls it only for a guest
        on The Day whose couple has not hidden the menu there. */
     menuReader: (eventId: string) => loadGuestMenu(admin, eventId),
+    /* 💬 Who a guest's "Message the coordinator" reaches — the database's one rule (`guest_day_message_goes_to`,
+       migration 20271382547823). SiteBody calls it only for a guest on The Day. A failed read → no door. */
+    dayMessageReader: async (eventId: string) => {
+      const { data, error } = await admin.rpc('guest_day_message_goes_to', { p_event_id: eventId });
+      if (error) {
+        logQueryError('[slug]/page.dayMessageReader', error, { event_id: eventId }, 'graceful_degrade');
+        return null;
+      }
+      return asDayMessageTo(data);
+    },
     proWatermarkHidden,
     setnayanMark,
     hubParts,
@@ -2590,6 +2603,8 @@ async function invitationBody({
       <>
       {/* 🔑 ONE VIEWER: on a shared phone, this guest's page erases the copies somebody else saved here. */}
       <OfflineViewerScript viewer={ownDayViewer} />
+      {/* 🔒 B3: the seal from the server itself, so the saved copy is sealed whatever the client parts do. */}
+      <CopySeal viewer={ownDayViewer} />
       <HubSavedMark
         viewer={ownDayViewer}
         base={hubCopyBase}

@@ -764,9 +764,10 @@ test('R18 · the worker and lib agree on every guest address, in BOTH address fo
   assert.equal(offlineCopyKey(`/${NEST}${BASE}?tab=me`), `${BASE}?tab=me`);
   assert.equal(offlineCopyKey(`/${NEST}${BASE}/find-seat`), `${BASE}/find-seat`);
   assert.equal(offlineCopyEventId(`/${NEST}${BASE}`), SLUG);
-  assert.equal(isOfflineCopyPath(`${BASE}?tab=gallery`), false, 'the Gallery (photos) is kept');
-  assert.equal(isOfflineCopyPath(`${BASE}/venue`), false, 'the 3D walk is kept');
-  assert.equal(table.filter((p) => isOfflineCopyPath(p)).length, 16, 'the table no longer exercises the 16 kept guest addresses it lists');
+  // 📸 Since 8 Dec 2026 (walk of the Event Hub, row 21): the Gallery's shell and the 3D walk are kept pages too.
+  assert.equal(isOfflineCopyPath(`${BASE}?tab=gallery`), true, 'the Gallery’s shell is not kept');
+  assert.equal(isOfflineCopyPath(`${BASE}/venue`), true, 'the 3D walk is not kept');
+  assert.equal(table.filter((p) => isOfflineCopyPath(p)).length, 20, 'the table no longer exercises the 20 kept guest addresses it lists');
   // The worker's copies of the lists are the lib's — read out of the worker's own source (it cannot import lib).
   const src = readFileSync(SW_FILE, 'utf8');
   const list = (name: string): string[] => {
@@ -798,7 +799,7 @@ test('R18 · the worker and lib agree on every guest address, in BOTH address fo
     assert.ok(RESERVED_SLUGS.has(w), `"${w}" is reserved only in the worker`);
     assert.equal(guestHubAddress(`/${w}`), null);
   }
-  assert.equal(OFFLINE_MAX_PAGES, 11, 'the cap is the hub’s real page count: arrival + 5 pages + 4 rooms + the announcement (find-my-table left 6 Dec 2026)');
+  assert.equal(OFFLINE_MAX_PAGES, 13, 'the cap is the hub’s real page count: arrival + 6 pages + 5 rooms + the announcement (the Gallery and the 3D walk joined 8 Dec 2026)');
 });
 
 test('R18 · every page a guest can open is saved in the window — a room they cannot open is theirs-not, never failed', async () => {
@@ -977,7 +978,8 @@ test('A4-70 · the camera’s ✕ comes back to the saved Hub with no signal —
   for (const [p, opens] of [
     [back, `>${BASE}?tab=live<`],
     [`/${NEST}${back}`, `>${BASE}?tab=live<`],
-    [`${BASE}?tab=gallery&added=2`, `>${BASE}<`],
+    // A tab that is not kept (none of the bar's are, since the Gallery joined) opens the arrival page.
+    [`${BASE}?tab=papic&added=2`, `>${BASE}<`],
   ] as const) {
     const off = await w.nav(p);
     assert.equal(off.responded, true, `${p}: not answered with no signal`);

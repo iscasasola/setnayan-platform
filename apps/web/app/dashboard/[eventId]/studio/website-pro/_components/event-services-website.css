@@ -52,6 +52,12 @@ html:not(.dark):has([data-event-services]) {
   padding: 6px 16px 32px;
 }
 
+/* ── In a panel the frame owns the one 16 px side and the 12 px gap (app/_components/panels/panel-body.css); this
+      column's own gutter, drawn for the page on its own address, is not added again. ── */
+[data-panel-body] > [data-event-services].es {
+  padding: 0 0 32px;
+}
+
 /* ── The head: the event's line as a mono kicker, the one title ── */
 :is([data-event-services], [data-event-services-apple-step]) .es-kick {
   font-family: var(--web-mono);

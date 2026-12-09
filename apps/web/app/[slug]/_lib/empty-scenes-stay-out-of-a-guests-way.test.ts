@@ -52,3 +52,22 @@ test('both doors pass the guest view, and only the Maker canvas keeps the placeh
     assert.equal((src.match(/hideWhenEmpty=\{guestView\}/g) ?? []).length, 2, `${door}: dress code + photo moments`);
   }
 });
+
+// L1 (walk #8925, 9 Dec): the day's "What to wear" door pointed at #site-dress-code
+// while the guide drew nothing, so the door landed nowhere. The door now asks the
+// same question the guide does, and every branch that draws carries the anchor.
+const { dressCodeGuideDraws, DRESS_CODE_ANCHOR } = require('../_components/dress-code-widget') as typeof import('../_components/dress-code-widget');
+
+test('L1: the "What to wear" door shows only when the guide draws, and lands on its anchor', () => {
+  const none = { config: null, rolePalette: null, ceremonyType: null, roleNames: undefined } as never;
+  assert.equal(dressCodeGuideDraws(none), false);
+  assert.equal(dressCodeGuideDraws({ ...(none as object), ceremonyType: 'inc' } as never), true);
+  assert.equal(dressCodeGuideDraws({ ...(none as object), config: { title: 'Filipiniana' } } as never), true);
+
+  const anchor = new RegExp(`id="${DRESS_CODE_ANCHOR}"`);
+  assert.match(render(createElement(DressCodeWidget, { config: { title: 'Filipiniana' } as never, words, hideWhenEmpty: true })), anchor);
+  assert.match(render(createElement(DressCodeWidget, { config: null, words, ceremonyType: 'inc', hideWhenEmpty: true })), anchor);
+
+  const body = readFileSync(join(__dirname, '../_components/site-body.tsx'), 'utf8');
+  assert.match(body, /wear: dayTemplate && dayDressDoor \?/);
+});

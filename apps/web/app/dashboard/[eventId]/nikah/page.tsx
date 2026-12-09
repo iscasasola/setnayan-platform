@@ -10,7 +10,7 @@ import { isMuslimWedding } from '@/lib/chinese-wedding';
 import { NikahEssentialsCard } from '../_components/nikah-essentials-card';
 import { readNikahImam } from '../_components/nikah-imam';
 import { NotSharedWithYou } from '../_components/not-shared-with-you';
-import { NIKAH_NAME } from '@/lib/home-first-screen';
+import { NIKAH_NAME } from '@/lib/nikah-essentials';
 
 import { InfoTip } from '@/app/_components/info-tip';
 export const dynamic = 'force-dynamic';

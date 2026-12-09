@@ -1,0 +1,45 @@
+/*
+ * panel-body.css — a page in a panel wears ONE header (owner 8 Dec 2026, "simple but still ergonomically correct";
+ * look rule `look-rule-panel-header-2026-12-08.md`). Its own file, not globals.css, which every page parses within a
+ * size ceiling (lib/the-stylesheet-stays-in-budget.test.ts). Imported once by app/layout.tsx.
+ */
+/* The frame's head names the page once and holds the one ✕ (`panel-frame.tsx`),
+   so inside it the page's own way back is not drawn: a link that opens on ‹ or ←, and the box it stood in alone. Its
+   drawn title — the masthead's, or an h1 (or its head block) marked `data-page-name` that only says the name again — stays for a screen
+   reader only. What came next loses the gap above it: the body's own 12 px is
+   the gap. A link that steps back INSIDE the page (`data-step-back`) stays. On its own address the page draws all of it.
+   🔒 app/_components/panels/a-panel-wears-one-header.test.ts */
+[data-panel-body] a:not([data-step-back]):has(> .lucide-arrow-left:first-child),
+[data-panel-body] a:not([data-step-back]):has(> .lucide-chevron-left:first-child),
+[data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-arrow-left:first-child),
+[data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-chevron-left:first-child) {
+  display: none;
+}
+[data-panel-body] :is([data-masthead-shown], [data-page-name]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+/* One 16 px side margin and the 12 px gap are the frame's (its body, or the risen page's column): the page's own root
+   column, drawn for the page on its own address, does not add its side and top padding again inside a panel. */
+[data-panel-body] > :not([hidden]) {
+  padding-left: 0;
+  padding-right: 0;
+}
+[data-panel-body] > :not([hidden]):first-child {
+  padding-top: 0;
+  margin-top: 0;
+}
+[data-panel-body] a:not([data-step-back]):has(> .lucide-arrow-left:first-child) + *,
+[data-panel-body] a:not([data-step-back]):has(> .lucide-chevron-left:first-child) + *,
+[data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-arrow-left:first-child) + *,
+[data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-chevron-left:first-child) + *,
+[data-panel-body] :is([data-masthead-shown], [data-page-name]):not([hidden]) + :not([hidden]) {
+  margin-top: 0;
+}

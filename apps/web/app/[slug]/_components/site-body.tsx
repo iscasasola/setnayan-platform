@@ -201,7 +201,11 @@ import type {
 } from '../_lib/types';
 import { DayOfBanner } from './day-of-banner';
 import { FaceDataNotice } from './face-data-notice';
-import { YourNumberCard } from './your-number-card';
+import { readGuestClaimStubs } from '@/lib/guest-claim-stubs.server';
+import { STUB_YOUR_STUBS_ID, sortedStubViews, stubStrip } from '@/lib/claim-stubs';
+import { guestMePath } from '@/lib/offline-copy-addresses';
+import { SIMULATED_GUEST_ID } from '@/lib/simulated-guest-preview';
+import type { TicketStubStrip } from './arrival-action';
 import { ScanTrailNotice } from './scan-trail-notice';
 import { HeroBackgroundMedia } from './hero-background-media';
 import { hubCanvasMediaRefs, hubSlotClipStillRefs, sanitizeHubCanvas } from '@/lib/hub-canvas';
@@ -3778,13 +3782,9 @@ export async function SiteBody({
                   }
                 : null
             }
-            /* 🎟 Under the tear line: the guest's stubs. The stub book is #8874's (held); until it lands the shipped
-               "Your number" card stands where the stubs go, and draws nothing for a guest with no number. */
-            stubs={
-              pageStage === 'event' && g.passCard === 'pass' ? (
-                <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} preview={isEditorCanvas} />
-              ) : null
-            }
+            /* 🎟 …and the stubs' strip under its tear line (tickets drawing frame E; the day template's tear line).
+               No stubs: the ticket ends at "Show my QR". */
+            stubs={ticketStubs}
           />
           )}
           </HubCoverHold>
@@ -3970,8 +3970,8 @@ export async function SiteBody({
                     /* 📋 Live lists what is left (the day template, PLAN §6). */
                     leftOnly={dayTemplate}
                   />
-                  {/* 🎟 "Your number" now stands under the ticket's tear line on the day (the day template), where the
-                      stubs go — and on Me. It is no longer drawn a second time here. */}
+                  {/* 🎟 The guest's claim stubs stand under the ticket's tear line on the day (the day template), and in
+                      full on Me. They are not drawn a second time here. */}
                 </section>
               ) : null, { chapters: true, className: 'space-y-12' })}
 
@@ -4777,7 +4777,24 @@ export async function SiteBody({
     shell needs the name only to leave its paper off a themed ground. The Pro
     gate inside is `cache()`d, so this costs no second order lookup.
   */
-  const hubLook = await resolveHubTheme(event);
+  /* 🎟 THE STUBS ON THE GUEST'S TICKET (owner 2026-12-08, tickets drawing frame E): on the day, a guest with a pass
+     sees the stubs' strip under "Show my QR". The page's ONE stubs read (`cache()`d),
+     run beside the theme's read. A press lands on Your stubs, on Me (the day template draws the list only there). */
+  const stubsMe = guestMePath(event.slug ?? '');
+  const stubsHref = stubsMe ? `${stubsMe}#${STUB_YOUR_STUBS_ID}` : null;
+  const [hubLook, dayTicketStubs] = await Promise.all([
+    resolveHubTheme(event),
+    identity.kind === 'guest' &&
+    pageStage === 'event' &&
+    identity.passCard === 'pass' &&
+    !isEditorCanvas &&
+    stubsHref &&
+    identity.guest.guest_id !== SIMULATED_GUEST_ID
+      ? readGuestClaimStubs(event.event_id, identity.guest.guest_id, eventTzForDay)
+      : null,
+  ]);
+  const dayTicketStrip = dayTicketStubs && stubsHref ? stubStrip(sortedStubViews(dayTicketStubs, Date.now())) : null;
+  const ticketStubs: TicketStubStrip | null = dayTicketStrip && stubsHref ? { strip: dayTicketStrip, href: stubsHref } : null;
 
   return (
     <InvitationShell

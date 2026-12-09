@@ -67,6 +67,8 @@ import { findGuestSeatForUserMeasured } from '@/lib/guest-membership-session';
 import { guestAccountState, guestAnswersRead, moreAnswersOf, resolveGuestViewer, rsvpGate } from '@/lib/guest-one-path';
 import { isCoupleSeat, seatDisplayName } from '@/lib/seat-binding';
 import { YourNumberCard } from './_components/your-number-card';
+import { readGuestClaimStubs } from '@/lib/guest-claim-stubs.server';
+import { STUB_YOUR_STUBS_ID, sortedStubViews, stubStrip } from '@/lib/claim-stubs';
 import { SeatDoorLine } from './_components/seat-door-line';
 import { readGuestsReply, resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { plusOneGate } from '@/lib/plus-one-welcome';
@@ -186,6 +188,7 @@ import {
   resolveSampleViewer,
   sampleTicketSrc,
   sampleTicketState,
+  SIMULATED_GUEST_ID,
   SIMULATED_GUEST_INVITATION_TEXT,
 } from '@/lib/simulated-guest-preview';
 import { SampleViewerInert } from './_components/sample-viewer-inert';
@@ -2581,7 +2584,15 @@ async function invitationBody({
       ticketNames={event.display_name}
     />
   );
+  /* 🎟 THE STUBS' STRIP UNDER ME'S TICKET (owner 2026-12-08, tickets drawing frame E): the page's ONE stubs read
+     (`cache()`d — Your stubs below shares it), beside the schedule's. A real ticket only; the picture is untouched. */
+  const meStubsAhead =
+    passCard === 'pass' && !isEditorCanvas && guest.guest_id !== SIMULATED_GUEST_ID ? readGuestClaimStubs(event.event_id, guest.guest_id, venueTz) : null;
   const yourScheduleRead = yourScheduleAhead ? await yourScheduleAhead : null;
+  const meStubs = meStubsAhead ? await meStubsAhead : null;
+  const meStubStrip = meStubs ? stubStrip(sortedStubViews(meStubs, Date.now())) : null;
+  /** 🎞 The event day: Your stubs asks again, so a stub tears while the guest looks (owner answer 2). */
+  const meDayOf = pageStageFor({ phasesEnabled, lifecyclePhase, dayOfPhase }) === 'event';
   /* 📅 YOUR SCHEDULE, SAVED FOR NO SIGNAL (`lib/offline-copies.ts`) — kept on this phone only when the day on screen is
      the VIEWER'S OWN: the pass holder's (no account: `g-<guest>`), or the signed-in account whose seat this is. Never a
      host's look at a guest (hosts keep their own day on the Schedule), a sample, or the Maker's canvas. 📶 R18: the
@@ -2657,6 +2668,7 @@ async function invitationBody({
           appleWallet={meAppleWallet}
           replyChangeable={repliesNow.state === 'open'}
           keep={keepOnTicket ? keepNode : null}
+          stubs={meStubStrip ? { strip: meStubStrip, href: `#${STUB_YOUR_STUBS_ID}` } : null}
           mark={passBlockMark}
         />
       </div>
@@ -2669,8 +2681,16 @@ async function invitationBody({
     {seatPassActive ? (
       <SeatDoorLine slug={event.slug ?? slug} tableLabel={guestHubData.tableLabel} unreadable={guestHubData.seatUnreadable} className="mb-3" />
     ) : null}
-    {/* 🎟 The same "Your number" card Live carries, on Me (supplier scan prototype frame E). */}
-    <YourNumberCard eventId={event.event_id} guestId={guest.guest_id} className="mb-6" />
+    {/* 🎟 The same claim stubs Live carries, on Me (claim stubs drawing 2026-12-07, frame B). */}
+    <YourNumberCard
+      eventId={event.event_id}
+      guestId={guest.guest_id}
+      venueTz={venueTz}
+      dayOf={meDayOf}
+      showHref={passCard === 'pass' ? `#${PASS_ANCHOR}` : null}
+      eventLine={event.display_name ?? null}
+      className="mb-6"
+    />
     <GuestMe
       plain={me.inMe}
       name={

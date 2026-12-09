@@ -6,6 +6,7 @@
  * SET ONCE PER SERVICE"):
  *
  *   { op: 'set_scanner' }   Shop › Services — a service's scanner Off · <mode>, set once for every event booked for it
+ *   { op: 'set_stub_line' } the same row — the supplier's one line under the service name on each guest's stub
  *   { op: 'claim' }         the Event Hub's Scanner view — one QR or tag → "✓ #0042 · Claimed 142 of 176"
  *   { op: 'ready' }         Ordered → Received — the supplier taps Ready on #0042; its guests are told on their Event Hub
  *   { op: 'numbers' }       "Your numbers" — number · guests · state, counts only
@@ -46,8 +47,11 @@ import { readGuestSession } from '@/lib/guest-session';
 import { realNameParts, withoutPlaceholderWord } from '@/lib/seat-placeholder-words';
 import { GUEST_REVIEW_LINE_MAX, GUEST_REVIEW_REFUSAL_LINE, parseShownAs, submitGuestReview } from '@/lib/guest-reviews';
 import {
+  saveStubLine,
   scanRefusalWords,
   scannerChoiceToSetting,
+  type StubLineSaveResult,
+  type StubLineWriter,
   type ScanAnswer,
   type ScanMode,
   type ScanNumberRow,
@@ -75,6 +79,8 @@ export async function supplierScan(
       return { op: 'gown_tool', result: await runGownAction(req.input) };
     case 'set_scanner':
       return { op: 'set_scanner', result: await setServiceScanner(req.coverageId, req.choice) };
+    case 'set_stub_line':
+      return { op: 'set_stub_line', result: await setServiceStubLine(req.coverageId, req.line) };
     case 'claim':
       return { op: 'claim', result: await claim(req.eventId, req.coverageId, req.raw, req.via) };
     case 'ready':
@@ -123,6 +129,21 @@ async function setServiceScanner(coverageId: number, choice: string): Promise<Sc
   }
   revalidatePath('/vendor-dashboard/shop');
   return { ok: true, choice: next.enabled ? next.mode : 'off' };
+}
+
+/** ✍ A service's one line on the guest's stub: signed in, then `saveStubLine` under the caller's own session (its RLS
+ *  is the owner / team check — the scanner's own save works the same way). */
+async function setServiceStubLine(coverageId: number, line: string): Promise<StubLineSaveResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'Please sign in again.' };
+  const res = await saveStubLine(supabase as unknown as StubLineWriter, user.id, coverageId, line, (e) =>
+    logQueryError('supplierScan.set_stub_line', e, { coverageId }),
+  );
+  if (res.ok) revalidatePath('/vendor-dashboard/shop');
+  return res;
 }
 
 async function claim(eventId: string, coverageId: number, raw: string, via: 'qr' | 'nfc'): Promise<ScanAnswer> {

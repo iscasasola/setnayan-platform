@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8604
+# facts: 8605
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     683
-#   col       6236
+#   col       6237
 #   policy    1237
 #   view      10
 #   func      434
@@ -5015,6 +5015,7 @@ col	public.supplier_scan_settings.coverage_id	anon=- authenticated=SIU
 col	public.supplier_scan_settings.created_at	anon=- authenticated=SIU
 col	public.supplier_scan_settings.enabled	anon=- authenticated=SIU
 col	public.supplier_scan_settings.mode	anon=- authenticated=SIU
+col	public.supplier_scan_settings.stub_line	anon=- authenticated=SIU
 col	public.supplier_scan_settings.updated_at	anon=- authenticated=SIU
 col	public.supplier_scan_settings.updated_by_user_id	anon=- authenticated=SIU
 col	public.supplier_scan_settings.vendor_profile_id	anon=- authenticated=SIU

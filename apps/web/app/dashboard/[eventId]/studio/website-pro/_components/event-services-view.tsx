@@ -551,7 +551,7 @@ export function EventServicesView({
                 <p className="es-fine">Apple’s own payment sheet opens now.</p>
               </div>
             </div>,
-            sectionRef.current?.closest<HTMLElement>('[aria-modal="true"]') ?? document.body,
+            sectionRef.current?.closest<HTMLElement>('[data-sheet]') ?? document.body,
           )
         : null}
 

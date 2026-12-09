@@ -56,8 +56,10 @@ const facts: EventServicesFacts = {
 async function cartDock() {
   const { ThumbDock } = await import('@/components/thumb-dock');
   const { ThumbRow } = await import('@/components/thumb-row');
-  return ({ children }: { children: React.ReactNode }) =>
-    React.createElement(ThumbDock, null, React.createElement(ThumbRow, { name: 'event-services-cart' }, children));
+  function CartDock({ children }: { children: React.ReactNode }) {
+    return React.createElement(ThumbDock, null, React.createElement(ThumbRow, { name: 'event-services-cart' }, children));
+  }
+  return CartDock;
 }
 
 async function inSheet(apple: unknown = null) {
@@ -74,7 +76,7 @@ async function inSheet(apple: unknown = null) {
     apple,
   } as never);
   return renderToStaticMarkup(
-    React.createElement(Sheet, { open: true, onClose: () => undefined, labelledById: 'es-head', title: 'Event services', children: view }),
+    React.createElement(Sheet, { open: true, onClose: () => undefined, labelledById: 'es-head', title: 'Event services' } as never, view),
   );
 }
 
@@ -92,9 +94,10 @@ test('1 · in a sheet, the web’s Pay is inside the sheet’s own panel', async
 });
 
 test('2 · in a sheet in the iPhone app, Apple’s Pay is inside the sheet too', async () => {
+  const appleId = 'papic.3k';
   const apple = {
-    products: { PAPIC_GUEST_3K: 'com.setnayan.papic.guest3k' },
-    prices: { state: 'ready', display: new Map([['com.setnayan.papic.guest3k', 'Apple’s price']]) },
+    products: { PAPIC_GUEST_3K: appleId },
+    prices: { state: 'ready', display: new Map([[appleId, 'Apple’s price']]) },
     buy: async () => ({ ok: true }),
     refresh: () => undefined,
   };
@@ -123,7 +126,7 @@ test('4 · the page’s cart dock is that ThumbDock, and the Apple step goes int
   assert.match(body, /const ThumbCartDock: CartDock = \(\{ children \}\) => \(\s*<ThumbDock>/, 'the cart dock is no longer the shared ThumbDock');
   assert.match(body, /Dock=\{ThumbCartDock\}/);
   const view = src('app/dashboard/[eventId]/studio/website-pro/_components/event-services-view.tsx');
-  assert.match(view, /sectionRef\.current\?\.closest<HTMLElement>\('\[aria-modal="true"\]'\) \?\? document\.body/, 'the Apple step is drawn on <body> under the sheet');
+  assert.match(view, /sectionRef\.current\?\.closest<HTMLElement>\('\[data-sheet\]'\) \?\? document\.body/, 'the Apple step is drawn on <body> under the sheet');
   assert.match(view, /<section ref=\{sectionRef\} className="es"/);
 });
 

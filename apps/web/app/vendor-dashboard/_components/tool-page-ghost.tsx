@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Ghost, Screen, Sk, SkCircle } from '@/components/skeletons';
+import { BackWhenNotRisen } from './back-when-not-risen';
+import { ToolPinRow } from './panel-name';
 
 /**
  * 👻 A SUPPLIER TOOL PAGE WHILE IT READS — the shape `ToolPage` + `ToolPin` + rows draw (`./tool-page.tsx`), built only
@@ -24,24 +26,29 @@ export function ToolPageGhost({ name, label, children }: { name: string; label: 
 }
 
 export function ToolPinGhost({ title, sub }: { title?: string | null; sub?: string | boolean | null }) {
-  return (
-    <div className="mb-1 pb-2.5 pt-0.5" data-tool-pin-ghost="">
+  // As `ToolPin` does: the back and the title only when not risen, and inside a supplier panel a row that only repeats
+  // the panel's name steps aside (`panel-name.tsx`), so the Ghost never draws what the page will not.
+  const row = (
+    <ToolPinRow ghost title={title ?? ''} whole={!sub} className="mb-1 pb-2.5 pt-0.5">
       <div className="flex min-h-12 items-center gap-2.5">
-        <SkCircle size="h-10 w-10 tab:hidden" />
-        <Sk className="hidden h-4 w-12 rounded tab:block" />
-        <Ghost
-          known={title}
-          className="h-7 w-44 max-w-full rounded-md"
-          textClassName="min-w-0 flex-1 text-sn-3xl font-bold leading-tight text-ink"
-        />
+        <BackWhenNotRisen>
+          <SkCircle size="h-10 w-10 tab:hidden" />
+          <Sk className="hidden h-4 w-12 rounded tab:block" />
+          <Ghost
+            known={title}
+            className="h-7 w-44 max-w-full rounded-md"
+            textClassName="min-w-0 flex-1 text-sn-3xl font-bold leading-tight text-ink"
+          />
+        </BackWhenNotRisen>
       </div>
       {sub ? (
         <div className="mt-0.5">
           <Ghost known={typeof sub === 'string' ? sub : null} className="h-3.5 w-56 max-w-full rounded" textClassName="text-sn-base text-[color:var(--m-slate-2)]" />
         </div>
       ) : null}
-    </div>
+    </ToolPinRow>
   );
+  return sub ? row : <BackWhenNotRisen>{row}</BackWhenNotRisen>;
 }
 
 export type ToolRowGhost = { title?: string | null; line?: string | null };

@@ -98,6 +98,12 @@ test('2 · Shop › Business and My QRs › a code each wait on their own Ghost,
   }
   assert.match(read('app/vendor-dashboard/_components/tool-page-ghost.tsx'), /mx-auto w-full tab:max-w-3xl px-4 pb-16 sm:px-6/);
   assert.match(read('app/vendor-dashboard/_components/tool-page.tsx'), /mx-auto w-full tab:max-w-3xl px-4 pb-16 sm:px-6/, 'ToolPage changed its column: move the Ghost with it');
+  // The pinned row's Ghost steps aside where the row does: risen (BackWhenNotRisen), and in a supplier panel when it only
+  // repeats the panel's name (#8843's `ToolPinRow`) — else a sheet shows "Business" twice while it reads.
+  const pinGhost = read('app/vendor-dashboard/_components/tool-page-ghost.tsx');
+  assert.match(pinGhost, /<ToolPinRow ghost title=\{title \?\? ''\} whole=\{!sub\}/, 'the row’s Ghost does not step aside in a panel');
+  assert.match(pinGhost, /<BackWhenNotRisen>\s*<SkCircle/, 'the back’s Ghost is drawn where the back is not');
+  assert.match(pinGhost, /return sub \? row : <BackWhenNotRisen>\{row\}<\/BackWhenNotRisen>;/);
 });
 
 test('3 · no other page under Shop inherits the face', () => {

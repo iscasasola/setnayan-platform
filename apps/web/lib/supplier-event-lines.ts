@@ -23,6 +23,7 @@ import { guestRoleLabel, ROLE_LABELS, type GuestRole } from '@/lib/guests';
 import { isHonoreeRole } from '@/lib/role-groups';
 import { realNameOrNull } from '@/lib/no-name';
 import type { RoleNames } from '@/lib/role-names';
+import { formatCount } from '@/lib/format-number';
 
 /** Where the event stands with THIS shop (the roster's lanes, folded to the four words a row says). */
 export type EventStage = 'asking' | 'talking' | 'booked' | 'done';
@@ -406,5 +407,6 @@ export function nthEventWithShop(threads: readonly { event_id: string; created_b
 export function nthEventWords(nth: number): string {
   const v = nth % 100;
   const suffix = (['th', 'st', 'nd', 'rd'] as const)[(v - 20) % 10] ?? (['th', 'st', 'nd', 'rd'] as const)[v] ?? 'th';
-  return `Their ${nth}${suffix} event with you`;
+  const place = `${formatCount(nth)}${suffix}`;
+  return `Their ${place} event with you`;
 }

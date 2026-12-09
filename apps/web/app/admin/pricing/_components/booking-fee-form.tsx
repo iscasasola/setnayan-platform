@@ -10,10 +10,11 @@ import { TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
 import { Save } from 'lucide-react';
 
 /**
- * THE VENDOR BOOKING FEE — the owner's three numbers.
+ * THE VENDOR BOOKING FEE — the owner's four numbers.
  *
- * ⚖ Owner-locked 2026-08-28: the 5%, the ₱100,000 threshold and the 1% are his
- * to change. Until now they were code constants in two places.
+ * ⚖ Owner-locked 2026-08-28: the head rate, the threshold and the tail rate are
+ * his to change. Owner 2026-12-09: the minimum too, "a setting beside the other
+ * four" (`platform_settings.booking_fee_min_php`).
  *
  * ⚠ THIS BLOCK IS HEADED SEPARATELY FROM "Platform fee" ON PURPOSE. There are
  * TWO different 5%s on this screen and they are opposite products:
@@ -69,17 +70,20 @@ export function BookingFeeForm({
   const [rate, setRate] = useState(String(ratePct));
   const [tail, setTail] = useState(String(tailRatePct));
   const [band, setBand] = useState(String(tier1LimitPhp));
+  const [min, setMin] = useState(String(minPhp));
 
   const rateN = Number(rate);
   const tailN = Number(tail);
   const bandN = Number(band);
+  const minN = min.trim() === '' ? NaN : Number(min);
   const usable =
     Number.isFinite(rateN) && rateN >= 0 && rateN <= 100 &&
     Number.isFinite(tailN) && tailN >= 0 && tailN <= 100 &&
-    Number.isFinite(bandN) && bandN > 0;
+    Number.isFinite(bandN) && bandN > 0 &&
+    Number.isFinite(minN) && minN > 0;
 
   const schedule = usable
-    ? { rate: rateN / 100, tailRate: tailN / 100, tier1LimitPhp: bandN, minPhp, ...(capPhp != null ? { capPhp } : {}) }
+    ? { rate: rateN / 100, tailRate: tailN / 100, tier1LimitPhp: bandN, minPhp: minN, ...(capPhp != null ? { capPhp } : {}) }
     : null;
 
   // ⚠ The one that protects the model: a tail ABOVE the head turns the taper
@@ -145,11 +149,27 @@ export function BookingFeeForm({
         </span>
       </label>
 
+      <label className={row}>
+        <span className={name}>Minimum fee</span>
+        <span className="relative w-36 flex-none">
+          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sn-13 text-ink/50">₱</span>
+          <input
+            name="booking_fee_min_php"
+            type="number"
+            step="1"
+            min="1"
+            value={min}
+            onChange={(e) => setMin(e.target.value)}
+            className="input-field w-full pl-6 text-right tabular-nums"
+          />
+        </span>
+      </label>
+
       {/* What his own numbers produce, in the supplier's own words. */}
       <div className="border-b border-[color:var(--sn-divider)] py-2.5">
         <span className={TEMPLATE_SUBLINE}>A supplier is billed</span>
         <p className="mt-0.5 text-[14px] font-semibold text-ink">
-          {schedule ? bookingFeeScheduleSummary(schedule) : 'Fill in all three numbers.'}
+          {schedule ? bookingFeeScheduleSummary(schedule) : 'Fill in all four numbers.'}
         </p>
         {schedule && (
           <ul className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink/60">
@@ -203,7 +223,6 @@ export function BookingFeeForm({
         <li>Unverified shops pay the first rate on the whole booking.</li>
       </ul>
       <p className={TEMPLATE_SUBLINE}>
-        The <strong>{formatPhp(minPhp)}</strong> minimum is fixed.{' '}
         {isFromDb ? 'Set in platform settings.' : 'Falling back to the built-in schedule — save once to store it.'}{' '}
         {enabled
           ? 'The booking fee is switched ON — changes bill real suppliers.'

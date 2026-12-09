@@ -28,6 +28,15 @@
 
 import { AUTH_COOKIE } from '@/lib/last-seen/wipe';
 
+/**
+ * 📶 "What if the venue has no signal?" — one answer, printed by /help and the AI answers (so llms.txt) alike.
+ * Each clause is shipped and held: Papic saves first (lib/papic-upload/), the door desk queues scans on the phone
+ * (lib/offline/checkin-queue.ts · checkin-desk.tsx, EV3) — the same fact as /help/check-in-without-signal — and Live
+ * Watch is the one part that needs a live connection. Never claim more here than those three.
+ */
+export const VENUE_NO_SIGNAL_ANSWER =
+  'Your photos are safe. Papic saves every shot on the phone that took it and sends it by itself once the signal comes back, so a dropped connection never loses a photo. Your guest list, RSVPs and seat plan are settled before the day, and the check-in desk keeps your list on the phone: a scan with no signal is saved there and sent when the signal returns. Live Watch is the one part that needs a working connection, because a livestream travels over the internet as it happens — check the venue’s signal or Wi-Fi before the day.';
+
 /** The Cache Storage name. NOT tied to the deploy VERSION in sw.js: a deploy must not erase a venue's copy. */
 export const OFFLINE_COPIES_CACHE = 'setnayan-offline-pages-v1';
 

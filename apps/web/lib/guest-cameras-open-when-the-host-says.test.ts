@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { guestCaptureGate } from './papic-guest-window';
 import { manilaCaptureCloseIso } from './papic-window';
 import { stripComments } from './strip-comments';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 
 /**
  * GUESTS SHOOT ON THE EVENT DAY — UNLESS THE HOST OPENS THE CAMERAS EARLY.
@@ -30,7 +31,7 @@ import { stripComments } from './strip-comments';
  */
 
 const WEB = process.cwd();
-const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
+const read = (p: string) => readCaptureSource(WEB, p);
 /** Comment-stripped: assertions must hold on CODE, not on notes about it.
  *  ⚠ One shared lexer. The three-`replace` version here was blind to anything
  *  after a `video/*` in a line comment — including the upload route this file
@@ -160,7 +161,7 @@ test('🔑 the UPLOAD ROUTE enforces it — the page is only a courtesy', () => 
   // follow-up's rule, 2026-10-23 save-first): attach, and a sign after record,
   // complete a shot we already accepted — refusing them once the day rolls over
   // strands the row with no display copy. The gate runs for a NEW shot only.
-  const attach = route.slice(route.indexOf('async function handleAttach('), route.indexOf('export async function POST('));
+  const attach = route.slice(route.indexOf('async function handleAttach('), route.indexOf('export interface GuestLaneOptions'));
   assert.ok(attach.length > 100, 'handleAttach moved — re-point this guard');
   assert.doesNotMatch(attach, /windowRefusal\(|guestCaptureGate\(/, 'attach must not be refused by the window');
   const sign = route.slice(route.indexOf('async function handleSign('), route.indexOf('async function handleRecord('));

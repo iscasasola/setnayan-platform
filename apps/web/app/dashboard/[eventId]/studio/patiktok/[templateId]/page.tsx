@@ -139,7 +139,8 @@ export default async function PatiktokTemplateDetail({ params }: Props) {
               What ships in the Station Pack
             </h2>
             <ul className="ml-4 list-disc space-y-1 text-sm text-ink/70">
-              <li>Physical X-mark floor sticker (50×50 cm vinyl, shipped 3–5 days)</li>
+              {/* "Physical X-mark floor sticker (… vinyl, shipped …)" was listed here on a retired
+                  product with nothing behind it (owner, Phase 8 Q44, 8 Dec 2026). */}
               <li>Companion signage card explaining the mimic flow</li>
               {/* "Printable booth-operator QR" was listed here — no such print is
                   built (TODO(0017-phase4.2) on the booth page). Audit 2026-09-29. */}

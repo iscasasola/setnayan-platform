@@ -10,6 +10,7 @@ import { ScheduleSavedMark } from '@/app/_components/offline-ready/schedule-save
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
 import { QuietScheduleRefresh } from '@/app/_components/offline-ready/quiet-schedule-refresh';
 import { HubSavedMark } from '@/app/_components/offline-ready/hub-saved-mark';
+import { CopySeal } from '@/app/_components/offline-ready/copy-seal';
 import { OFFLINE_COPY_UNREAD, copyVersionOf, guestCopyViewer } from '@/lib/offline-copies';
 import { guestHubBase, guestMePath } from '@/lib/offline-copy-addresses';
 import { guestsArriveTime } from '@/lib/guests-arrive';
@@ -2613,6 +2614,8 @@ async function invitationBody({
       <>
       {/* 🔑 ONE VIEWER: on a shared phone, this guest's page erases the copies somebody else saved here. */}
       <OfflineViewerScript viewer={ownDayViewer} />
+      {/* 🔒 B3: the seal from the server itself, so the saved copy is sealed whatever the client parts do. */}
+      <CopySeal viewer={ownDayViewer} />
       <HubSavedMark
         viewer={ownDayViewer}
         base={hubCopyBase}

@@ -11,6 +11,7 @@ import { PEOPLE_PATH, PERSON_PARAM } from '@/lib/people-person-link';
 import { addPersonByPublicId, setFollowByPublicId } from '../actions';
 import { PersonAvatar } from './person-avatar';
 import ps from './people-screen.module.css';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * found-person-card.tsx — the card `/dashboard/people?person=S89U-…` opens for somebody who is NOT on your
@@ -70,7 +71,7 @@ export function FoundPersonCard({ hit }: { hit: PersonHit }) {
             <PersonAvatar name={hit.name} photoUrl={hit.photoUrl} size="row" />
           </span>
           <div className="min-w-0">
-            <p className={ps.eyebrow}>On Setnayan</p>
+            <p className={SHEET_LABEL}>On Setnayan</p>
             <h2 id="found-person-name" className="mt-0.5 text-2xl font-semibold leading-tight text-ink">
               {hit.name}
             </h2>

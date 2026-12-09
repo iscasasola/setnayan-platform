@@ -26,6 +26,7 @@ import {
   type FormItemDraft,
 } from '@/lib/vendor-forms';
 import { formsAction, type FormsActionState } from '../actions';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 📋 THE FORM MAKER (THE ONE BUILD · C3 Forms; v113 "New form"; v111 item 18 — owner verbatim: Title / Add Media files /
@@ -309,7 +310,7 @@ export function FormMaker({
         <TypedRow name="Title" value={title} empty="Name this form" placeholder="Name this form" maxLength={120} onKeep={(t) => setTitle(t)} data="form-maker-title" />
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/70">
+          <p className={SHEET_LABEL}>
             Items · {rows.length} · tap to open · swipe left to remove · ⠿ drag to reorder
           </p>
           {rows.length === 0 ? (

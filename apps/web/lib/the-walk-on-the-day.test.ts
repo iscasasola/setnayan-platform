@@ -33,7 +33,10 @@ test('F-W1-77 · the live console is asked for only on the booked day (before it
 
 test('F-W1-76 · the live page before its day goes back to the Hub ON this event, and the Hub says when it opens', () => {
   const live = read('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx');
-  assert.match(live, /redirect\(`\/vendor-dashboard\/on-the-day\?event=\$\{encodeURIComponent\(eventId\)\}&live=not-yet`\)/);
+  // B1 (9 Dec 2026): the address is held once (`notYet`) and every closed path redirects to it.
+  assert.match(live, /const notYet = `\/vendor-dashboard\/on-the-day\?event=\$\{encodeURIComponent\(eventId\)\}&live=not-yet`;/);
+  assert.match(live, /if \(!booking\) redirect\(notYet\);/);
+  assert.match(live, /'supplier_today'\)\) redirect\(notYet\);/);
   assert.doesNotMatch(live, /redirect\('\/vendor-dashboard\/on-the-day'\)/, 'a bare redirect drops the event');
   const hub = read('app/vendor-dashboard/on-the-day/page.tsx');
   assert.match(hub, /sp\.live === 'not-yet'/);

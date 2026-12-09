@@ -63,7 +63,8 @@
  *                     · &state=moved|skipped (the run of show after a Change the schedule, 2026-11-04) · asks (the crew's
  *                     skip asks waiting on the floor, 2026-11-05)
  *                     🎟 &scan=on|two|fresh|unread the supplier claim scanner · &answer=claimed|already|souvenir-desk|not|
- *                     nosignal|name its result line (2026-11-04)
+ *                     nosignal|name its result line (2026-11-04) · 📷 &cam=1|checking|offline|sent|listening|iphone|nocam the
+ *                     scanner's full-screen camera (drawing `supplier_scan_camera_2026-12-07_fable.html`, 8 Dec)
  *   ?s=scan-guest     🎟 the guest's claim stubs, as tickets (&stubs=all|arrival|unread|book|me|used|tear) · ?s=scan-couple the couple's Suppliers' scans
  *                     (&state=empty|unread) — `scan-lab.tsx`
  *   ?s=schedule       🤝 the supplier's part of the schedule (Step 4b, `schedule-lab.tsx`): + My moment · My times · Suggest ·
@@ -78,6 +79,9 @@
  * of them refuses; nothing is written from here.
  */
 import type { ReactNode } from 'react';
+// 📷 The scanner's camera wears the Papic camera's sheet and the supplier's blue look (`&cam=` on the Scanner view).
+import '@/app/papic/guest/_components/papic-challenges.css';
+import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { notFound } from 'next/navigation';
 import { SupplierLabShell, type SupplierLabMeasure } from '../_components/supplier-lab-shell';
 import { ScheduleLab } from './schedule-lab';
@@ -332,7 +336,7 @@ function TodayLab({ state, toast, earned }: { state: TodayState; toast: string |
 export default async function SupplierLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ hero?: string; shop?: string; win?: string; thumb?: string; s?: string; toast?: string; q?: string; lane?: string; add?: string; open?: string; next?: string; mpage?: string; easy?: string; sup?: string; who?: string; draft?: string; library?: string; view?: string; sent?: string; rail?: string; logo?: string; gift?: string; invited?: string; shell?: string; wallet?: string; port?: string; spot?: string; none?: string; unread?: string; cohost?: string; asked?: string; coarse?: string; at?: string; docs?: string; gbb?: string; earned?: string; door?: string; block?: string; gear?: string; fail?: string; seg?: string; ev?: string; state?: string; skip?: string; card?: string; domains?: string; scan?: string; answer?: string; two?: string; stubs?: string; review?: string; numbers?: string; place?: string; code?: string; verified?: string; locked?: string; v2?: string; cards?: string; tomorrow?: string; wrap?: string; old?: string }>;
+  searchParams: Promise<{ hero?: string; shop?: string; win?: string; thumb?: string; s?: string; toast?: string; q?: string; lane?: string; add?: string; open?: string; next?: string; mpage?: string; easy?: string; sup?: string; who?: string; draft?: string; library?: string; view?: string; sent?: string; rail?: string; logo?: string; gift?: string; invited?: string; shell?: string; wallet?: string; port?: string; spot?: string; none?: string; unread?: string; cohost?: string; asked?: string; coarse?: string; at?: string; docs?: string; gbb?: string; earned?: string; door?: string; block?: string; gear?: string; fail?: string; seg?: string; ev?: string; state?: string; skip?: string; card?: string; domains?: string; scan?: string; answer?: string; two?: string; stubs?: string; review?: string; numbers?: string; cam?: string; place?: string; code?: string; verified?: string; locked?: string; v2?: string; cards?: string; tomorrow?: string; wrap?: string; old?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -380,7 +384,7 @@ export default async function SupplierLabPage({
   }
   if (q.s === 'event-hub') {
     /* 🧭 The supplier's Event Hub (the live page) in its v13 frame — `event-hub-lab.tsx`; &view=day|scanner|announce. */
-    return wrap(<EventHubLab view={q.view} scan={q.scan} answer={q.answer} numbers={q.numbers} state={q.state} />, 'own');
+    return wrap(<EventHubLab view={q.view} scan={q.scan} answer={q.answer} numbers={q.numbers} state={q.state} cam={q.cam} />, 'own');
   }
   if (q.s === 'photo-mark') {
     /* 🔏 The Seal and plate + the Frame step on the REAL uploader (#7246 · #7247) — `photo-mark-lab.tsx`; &verified=1. */

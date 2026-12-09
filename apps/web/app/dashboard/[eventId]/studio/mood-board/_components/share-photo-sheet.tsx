@@ -33,6 +33,7 @@ import {
   coupleShareStateLine,
   type CoupleCreditStyle,
 } from '@/lib/couple-photo-share';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 export type SharePhoto = { pos: number; url: string };
 
@@ -199,7 +200,7 @@ export function SharePhotoSheet({
         ) : (
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/70">Their service card</span>
+              <span className={SHEET_LABEL}>Their service card</span>
               <PickMenu
                 label="Their service card"
                 value={card}
@@ -210,7 +211,7 @@ export function SharePhotoSheet({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/70">Credit on the photo</span>
+              <span className={SHEET_LABEL}>Credit on the photo</span>
               <PickMenu
                 label="Credit on the photo"
                 value={credit}
@@ -221,7 +222,7 @@ export function SharePhotoSheet({
               />
             </label>
             <label className="flex flex-col gap-1" data-share-photo-audience="">
-              <span className="flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/70">
+              <span className={`flex items-center gap-1 ${SHEET_LABEL}`}>
                 Who sees it on their card
                 <Explain title="Who sees it">
                   {COUPLE_PHOTO_AUDIENCES.map((a) => `${COUPLE_PHOTO_AUDIENCE_LABEL[a]}: ${COUPLE_PHOTO_AUDIENCE_HINT[a]}`).join(' ')} Your supplier

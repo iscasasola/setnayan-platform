@@ -29,7 +29,7 @@ import type { ChapterOnThisDay } from '@/lib/chapters-on-this-day';
 import { PAGE_COLUMN, PLATE } from '../_lib/measures';
 import { greetingDateLine, greetingAskOf, guestGreetingOf } from '@/lib/guest-greeting';
 import { MeGreeting, MeReply } from './guest-greeting';
-import { DRESS_CODE_ANCHOR } from './dress-code-widget';
+import { DRESS_CODE_ANCHOR, dressCodeGuideDraws } from './dress-code-widget';
 import { guestFullName, plusOneSeats, type RsvpStatus } from '@/lib/guests';
 import { guestAttireOf, guestNamePartsOf } from '@/lib/attire-rows';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -1592,6 +1592,10 @@ export async function SiteBody({
   };
   /** 👗 The couple's Dress code scene on The Day — the full guide on Details and Live's "What to wear" door read it. */
   const dayDressRow = dayWelcomeFacts.dressCodeOn ? widgetByType(widgets, 'dress_code') : null;
+  /** 👗 Live's "What to wear" door only where Details' guide draws something to land on (walk L1, 9 Dec 2026). */
+  const dayDressDoor =
+    dayDressRow !== null &&
+    dressCodeGuideDraws({ config: event.dress_code_config ?? null, rolePalette: event.role_palette, ceremonyType: dressRiteOf(event), roleNames });
   const dayRemindersRow = dayOn('what_to_bring', widgetShouldRender(widgetByType(widgets, 'what_to_bring')))
     ? widgetByType(widgets, 'what_to_bring')
     : null;
@@ -4031,7 +4035,7 @@ export async function SiteBody({
 
               </>,
                   /* 👗 Before the start: one door to the full dress code, on Details (PLAN §5.1). */
-                  wear: dayTemplate && dayDressRow ? group('live', (
+                  wear: dayTemplate && dayDressDoor ? group('live', (
                     <DayLinkDoor
                       door="wear"
                       href={`${hubTabHref('home')}#${DRESS_CODE_ANCHOR}`}

@@ -2385,6 +2385,14 @@ async function invitationBody({
           plusOnePassCardIds(admin, event.event_id, guest.guest_id),
         ]),
       );
+  /* 🎟 THE STUBS leave HERE, beside the pass card — never after the tail's awaits, where they ran one round trip deeper
+     than every other read (#8874 + #8914: `lib/guest-hub-speed.test.ts`, hub and Me 9 deep > 8). Not chained to the
+     pass card either: Me's Your stubs (`YourNumberCard`, below) asks this same `cache()`d read for every real guest,
+     ticket or not, so asking it now adds no read. The strip under the ticket still uses it only for a real ticket. */
+  const meStubsAhead =
+    !isEditorCanvas && guest.guest_id !== SIMULATED_GUEST_ID
+      ? startAhead(readGuestClaimStubs(event.event_id, guest.guest_id, venueTz))
+      : null;
   const celebrantsAhead =
     !isEditorCanvas && viewerAccount?.id
       ? startAhead(
@@ -2646,10 +2654,9 @@ async function invitationBody({
   );
   /* 🎟 THE STUBS' STRIP UNDER ME'S TICKET (owner 2026-12-08, tickets drawing frame E): the page's ONE stubs read
      (`cache()`d — Your stubs below shares it), beside the schedule's. A real ticket only; the picture is untouched. */
-  const meStubsAhead =
-    passCard === 'pass' && !isEditorCanvas && guest.guest_id !== SIMULATED_GUEST_ID ? readGuestClaimStubs(event.event_id, guest.guest_id, venueTz) : null;
   const yourScheduleRead = yourScheduleAhead ? await yourScheduleAhead : null;
-  const meStubs = meStubsAhead ? await meStubsAhead : null;
+  const stubsRead = meStubsAhead ? await meStubsAhead : null;
+  const meStubs = passCard === 'pass' ? stubsRead : null;
   const meStubStrip = meStubs ? stubStrip(sortedStubViews(meStubs, Date.now())) : null;
   /** 🎞 The event day: Your stubs asks again, so a stub tears while the guest looks (owner answer 2). */
   const meDayOf = pageStageFor({ phasesEnabled, lifecyclePhase, dayOfPhase }) === 'event';

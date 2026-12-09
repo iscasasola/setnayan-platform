@@ -12,7 +12,7 @@
 > `/vendor-invite/*`, `/vendors/*`, `/services`, `/add-ons`, `/explore/compare`, the doors and subdomains); they are not
 > listed here yet.
 
-**388 pages · 185 forwards.**
+**389 pages · 185 forwards.**
 
 ## Pages
 
@@ -170,7 +170,7 @@
 | `/vendor-dashboard/track-record` | `apps/web/app/vendor-dashboard/track-record/page.tsx` |
 | `/vendor-dashboard/website` | `apps/web/app/vendor-dashboard/website/page.tsx` |
 
-### Host (signed in) (107)
+### Host (signed in) (108)
 
 | Address | Page file |
 |---|---|
@@ -211,6 +211,7 @@
 | `/dashboard/[eventId]/live` | `apps/web/app/dashboard/[eventId]/live/page.tsx` |
 | `/dashboard/[eventId]/manpower` | `apps/web/app/dashboard/[eventId]/manpower/page.tsx` |
 | `/dashboard/[eventId]/memories` | `apps/web/app/dashboard/[eventId]/memories/page.tsx` |
+| `/dashboard/[eventId]/memories/countdown` | `apps/web/app/dashboard/[eventId]/memories/countdown/page.tsx` |
 | `/dashboard/[eventId]/memories/download-all` | `apps/web/app/dashboard/[eventId]/memories/download-all/page.tsx` |
 | `/dashboard/[eventId]/memories/thank-you` | `apps/web/app/dashboard/[eventId]/memories/thank-you/page.tsx` |
 | `/dashboard/[eventId]/messages` | `apps/web/app/dashboard/[eventId]/messages/page.tsx` |

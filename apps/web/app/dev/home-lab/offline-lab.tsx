@@ -9,6 +9,7 @@
  *                                                             supplier's Schedule tab, each with its saved mark
  *   &browser=1                                                a plain browser tab (shows "use the Setnayan app…")
  *   &desk=notes|sent                                          the Check-in desk's "Needs a look" / "Back online · N sent"
+ * 📸 The guest's Event Hub › Gallery mark is drawn too: with `state=nosignal` it adds "Photos need a signal." (8 Dec 2026).
  * The desk is the REAL `CheckinDesk` with a stand-in queue (it keeps scans in memory; "send" empties it) — so a walk can
  * go offline (Playwright `setOffline`) and press Mark arrived, and come back online, without any database.
  */
@@ -18,7 +19,8 @@ import { CheckinDesk, type DeskGuest } from '@/app/dashboard/[eventId]/guests/ch
 import { ReadyForNoSignalView, type ReadyRow } from '@/app/_components/offline-ready/ready-for-no-signal';
 import { SupplierSavedStripView } from '@/app/_components/offline-ready/supplier-saved-strip';
 import { ScheduleSavedMarkView } from '@/app/_components/offline-ready/schedule-saved-mark';
-import { savedMark, type SavedPhase } from '@/lib/offline-copies';
+import { HubSavedMarkView } from '@/app/_components/offline-ready/hub-saved-mark';
+import { PHOTOS_NEED_A_SIGNAL, savedMark, type SavedPhase } from '@/lib/offline-copies';
 import type { CheckinNote } from '@/lib/offline/checkin-queue';
 
 const E = '0e0e0e0e-0000-4000-8000-000000000001';
@@ -142,6 +144,10 @@ export function OfflineLab({ state, browser, desk }: { state?: string; browser?:
           <p className="truncate text-lg font-semibold">Cale &amp; Ice</p>
           <p className="mt-0.5 truncate text-sm" style={{ color: 'rgba(251,251,250,0.62)' }}>Saturday, November 14, 2026 · Souvenirs</p>
         </div>
+      </section>
+      <section aria-label="Guest · Event Hub › Memories">
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Guest · Event Hub › Memories</p>
+        <HubSavedMarkView viewer={VIEWER} mark={mark} busy={state === 'saving'} note={state === 'nosignal' ? PHOTOS_NEED_A_SIGNAL : null} />
       </section>
       <section aria-label="Check-in desk">
         <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Check-in desk (Hub › Scan for a coordinator)</p>

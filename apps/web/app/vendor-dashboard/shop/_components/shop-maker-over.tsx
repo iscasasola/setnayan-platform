@@ -9,14 +9,19 @@ import { countCompleteRequiredSlots, fetchLatestApplication, REQUIRED_DOC_SLOT_K
 import { ShopMakers, type OfferTileFacts } from './shop-makers';
 import { shopFormsBody } from './shop-forms-body';
 import { shopTemplatesBody } from './shop-templates-body';
+import { readShopScannerLines } from '@/lib/supplier-scan.server';
 
 /**
  * 🧩 THE MAKERS, OVER SHOP (five tabs, 1 Dec 2026). The Templates row left the Shop face, but `?maker=offers`,
  * `?maker=forms` and `?maker=templates` are still the shipped makers' addresses (Service cards ⚙ → Offers · Card forms).
  * While the address names one, Shop mounts ONLY that maker over the face (`ShopMakers overOnly`); nothing else is read.
  * Closing clears the address and leaves the supplier on Shop. Its reads run only while a maker is asked for.
+ * 🎟 `?maker=scanner` (B4, live walk 9 Dec 2026): Toolkit › Scanner › Open and Where it works › On its own land here —
+ * the Scanner's lines, one per service (`ServiceScannerPick`), READ HERE on the server (`readShopScannerLines`; a
+ * refused read is null and the panel says "Couldn't load"). Before this the only mount passed `scanners={null}`, so
+ * no shop could switch its scanner on.
  */
-export const SHOP_MAKER_KEYS = ['forms', 'offers', 'templates'] as const;
+export const SHOP_MAKER_KEYS = ['forms', 'offers', 'templates', 'scanner'] as const;
 
 export function shopMakerAsked(sp: Record<string, string | string[] | undefined>): boolean {
   return typeof sp.maker === 'string' && (SHOP_MAKER_KEYS as readonly string[]).includes(sp.maker);
@@ -49,13 +54,15 @@ export async function ShopMakerOver({ sp }: { sp: Record<string, string | string
       return null;
     }
   })();
+  // 🎟 The Scanner's lines — read only when the Scanner is the maker asked for.
+  const scannersRead = sp.maker === 'scanner' ? readShopScannerLines(supabase, vendorId) : Promise.resolve(null);
   const appRead = fetchLatestApplication(supabase, vendorId).catch((err: unknown) => {
     logQueryError('VendorShopMakerOver.latestApplication', err, { vendorId });
     return 'unread' as const;
   });
 
   // ─── THE ONE WAIT ────────────────────────────────────────────────────────
-  const [own, app] = await Promise.all([ownRead, appRead]);
+  const [own, app, scanners] = await Promise.all([ownRead, appRead, scannersRead]);
 
   const offers: OfferTileFacts | null =
     own === null
@@ -77,7 +84,7 @@ export async function ShopMakerOver({ sp }: { sp: Record<string, string | string
           ),
         };
 
-  return <ShopMakers overOnly scanners={null} formsBody={shopFormsBody(sp)} templatesBody={shopTemplatesBody(sp)} offers={offers} />;
+  return <ShopMakers overOnly scanners={scanners} formsBody={shopFormsBody(sp)} templatesBody={shopTemplatesBody(sp)} offers={offers} />;
 }
 
 type OwnRow = {

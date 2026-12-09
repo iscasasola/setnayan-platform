@@ -47,8 +47,12 @@ test('1 · the layout carries the slot and the doors; the slot draws the panel i
   const q = src(join(VD, '_components/supplier-panel-from-query.tsx'));
   assert.match(q, /const open = readSupplierPanel\(search\[SUPPLIER_PANEL_PARAM\]\);/);
   assert.match(q, /<SupplierPanel at=\{open\.key\} byQuery>\s*<PanelPage modules=\{modules\} params=\{open\.params\} search=\{open\.search\} \/>/);
+  // The doors load their listener by import() once the page has drawn (main's lazy doors, `event-panel-doors.tsx`).
   const doors = src(join(VD, '_components/supplier-panel-doors.tsx'));
-  assert.match(doors, /usePanelDoors\(toPanel\);/);
+  assert.match(doors, /import\('\.\/supplier-panel-listen'\)/);
+  assert.doesNotMatch(doors, /from '@\/lib\/supplier-panels'|from '@\/app\/_components\/panels\/use-panel-doors'/, 'the table or the listener is in the first load');
+  const listen = src(join(VD, '_components/supplier-panel-listen.ts'));
+  assert.match(listen, /return listenForPanelDoors\(router, \(url\) => \{\s*const hit = supplierPanelForPath\(url\.pathname, url\.search\);/);
 });
 
 test('2 · every row is the shipped page: query rows through the map, address rows through their intercept', () => {

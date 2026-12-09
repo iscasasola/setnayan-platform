@@ -7,6 +7,13 @@
  * services" row (`nikahStatus`, lib/home-first-screen.ts). Two copies of this
  * count is how the row says "3 of 4" over a card that ticks two.
  */
+/**
+ * The name of the Home row and of its page (`/dashboard/[eventId]/nikah`), written once, here. It is not a Setnayan
+ * service, so it is not in `SERVICE_NAMES`. It lives in this import-free module so the client panel table
+ * (`lib/event-panels.ts`) can name the panel without shipping Home's helpers to every event page (#8833).
+ */
+export const NIKAH_NAME = 'Nikah essentials';
+
 export type NikahGuestLike = { role: string; extra_roles?: readonly string[] | null };
 
 export function guestsWithRole(guests: ReadonlyArray<NikahGuestLike>, role: string): number {

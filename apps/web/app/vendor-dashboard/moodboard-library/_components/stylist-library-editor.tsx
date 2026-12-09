@@ -445,13 +445,13 @@ export function StylistLibraryEditor({
                       className="h-24 w-24 rounded-md object-cover"
                     />
                     <span className="max-w-full truncate text-sm font-medium text-[color:var(--m-slate-2)]">{pickedFile.name}</span>
-                    <span className="tabular-nums text-[12px] uppercase tracking-[0.18em] text-[color:var(--m-slate-2)]">Tap to change</span>
+                    <span className="tabular-nums text-[12px] text-[color:var(--m-slate-2)]">Tap to change</span>
                   </>
                 ) : (
                   <>
                     <UploadCloud aria-hidden className="h-8 w-8 text-[color:var(--m-slate-2)]" strokeWidth={1.5} />
                     <span className="text-sm font-medium text-[color:var(--m-slate-2)]">Drop a photo or tap to choose</span>
-                    <span className="tabular-nums text-[12px] uppercase tracking-[0.18em] text-[color:var(--m-slate-2)]">
+                    <span className="tabular-nums text-[12px] text-[color:var(--m-slate-2)]">
                       PNG · JPEG · WEBP · AVIF
                     </span>
                   </>
@@ -649,7 +649,7 @@ export function StylistLibraryEditor({
                   <div key={slotId} className="space-y-1">
                     <label
                       htmlFor={`preview-slot-${slotId}`}
-                      className="block text-center tabular-nums text-[12px] uppercase tracking-[0.15em] text-[color:var(--m-slate-2)]"
+                      className="block text-center tabular-nums text-[12px] text-[color:var(--m-slate-2)]"
                     >
                       Slot {slotId}
                     </label>

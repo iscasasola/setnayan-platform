@@ -213,7 +213,7 @@ const GUEST_DISPLAY_NAME_READS: Record<string, string> = {
   'app/[slug]/_lib/loaders.ts · guest': 'the reader’s own greeting (`guestHubData.displayName`)',
   'app/[slug]/welcome/page.tsx · primary': 'the welcome greeting to the reader',
   'app/[slug]/invite/enter/page.tsx · guest': 'the reader’s own greeting and the landing message to them',
-  'app/[slug]/invite/reply/page.tsx · guest': '"for <name>" on the reader’s own reply',
+  'app/[slug]/invite/reply/page.tsx · named': '"for <name>" on the reader’s own reply — the row wearing its linked profile’s name (F5, #8907)',
   'app/[slug]/invite/reply/page.tsx · me': 'the reader’s own saved contact details',
   'app/[slug]/rotate-qr-actions.ts · guest': 'a notice to the couple, not a guest surface',
   'app/[slug]/actions.ts · guest': 'the reader’s own reply notice to the couple',

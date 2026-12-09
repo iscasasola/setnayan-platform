@@ -51,6 +51,23 @@ export const TRUSS_STANDARD_M = { w: 6, l: 6 } as const;
 /** How many of each a plan may hold (the migration's CHECKs). */
 export const VENUE_PART_MAX = { doors: 40, tunnels: 40, standing: 200, trusses: 20, dividers: 12 } as const;
 
+/**
+ * 🏪 How many booths and signs one plan holds: ONE number each, read by the editor's ＋ (`addBooth`, `addSign`), the
+ * save (`saveBooths`, `saveSigns`, via `parseBoothsPayload`) and the venue's bars (`landHallBars`), so the screen can
+ * never make more than the save takes (8 Dec 2026: Cale-Ice's 21 booths met a hidden 12, and every save was lost).
+ * 40 booths = the doors' cap: a 43 m hall's walls (~115 m) take 40 booths of a few metres each. Signs stay 24.
+ * No table CHECK holds these; the supplier's cocktail RPCs cap the foyer alone at 16, inside this.
+ */
+export const FLOOR_BOOTHS_MAX = 40;
+export const FLOOR_SIGNS_MAX = 24;
+/** The plan's own words when the ＋ is pressed at the cap, and when a save carries too many (a co-host added too). */
+export const BOOTHS_AT_CAP_WORDS = `A plan holds up to ${FLOOR_BOOTHS_MAX} booths. Remove one to add another.`;
+export const BOOTHS_OVER_CAP_WORDS = `This plan has more than ${FLOOR_BOOTHS_MAX} booths. Remove one, then save again.`;
+export const SIGNS_AT_CAP_WORDS = `A plan holds up to ${FLOOR_SIGNS_MAX} signs. Remove one to add another.`;
+export const SIGNS_OVER_CAP_WORDS = `This plan has more than ${FLOOR_SIGNS_MAX} signs. Remove one, then save again.`;
+/** A save the server refused for a reason the host can act on; `message` is the plan's own words, said as a failure. */
+export class FloorSaveRefused extends Error {}
+
 // ── Types ───────────────────────────────────────────────────────────────────
 
 /** The hall, or the second room (the shipped "Cocktail area", named by the couple — the Foyer at Cale-Ice). */

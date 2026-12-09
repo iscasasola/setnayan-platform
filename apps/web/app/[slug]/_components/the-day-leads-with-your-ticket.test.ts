@@ -55,8 +55,10 @@ test('2 · the strip: name, table · party, ONE link to the ticket, no QR pictur
   assert.ok(dayOf);
   const out = html(React.createElement(ArrivalActionRow, { action: dayOf, strip: STRIP }));
   assert.match(out, /data-ticket-strip=""/);
+  // 🎟 The day template (owner 8 Dec 2026): the table is the big value, the name and party the line under it.
+  assert.match(out, /data-ticket-big="[^"]*"[^>]*>Table 7</);
   assert.match(out, />Maria Santos</);
-  assert.match(out, />Table 7 · 1 \+ 1</);
+  assert.match(out, /1 \+ 1/);
   const a = links(out);
   assert.equal(a.length, 1, `exactly one control on the strip (found ${a.length})`);
   assert.match(a[0] ?? '', new RegExp(`href="/ana-miguel#${PASS_ANCHOR}"`));
@@ -109,7 +111,8 @@ test('5 · the day’s second tab is "Details", and its page opens on that title
       const at = page.indexOf('data-day-details=""');
       const tab = page.lastIndexOf('data-hub-tab="', at);
       assert.equal(page.slice(tab + 14, page.indexOf('"', tab + 14)), 'home', `${caseName(c)}: the title is not on the Details page`);
-      assert.match(page, new RegExp(`>${DAY_DETAILS_WORDS.line}<`));
+      // ✂ No line under the title (day template PLAN §6).
+      assert.doesNotMatch(page, /Everything from your invitation, in one page\./);
       sawIt += 1;
     } else {
       assert.ok(!has, `${caseName(c)}: the day’s Details title drew off the day`);

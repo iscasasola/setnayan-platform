@@ -71,14 +71,16 @@ function pathTo(via: Map<string, string>, file: string): string {
 test('(1) walking the Maker page’s imports reaches the small states file — and never timeline-row.tsx', () => {
   const via = reached(MAKER);
   assert.ok(via.size > 400, `anti-vacuity: the walk reached only ${via.size} files — it is not following the app’s imports`);
-  // The walk really follows what the Maker draws first: the Love Story page, and the uploader that page's sheet holds.
-  for (const known of ['app/dashboard/[eventId]/website/our-story/page.tsx', 'app/_components/file-upload.tsx', 'app/_components/timeline-read-problem.tsx']) {
+  // The walk really follows what the Maker draws first: the Love Story page, its moment sheet, and the uploader's lazy
+  // door that sheet holds (the uploader itself is a later load since 2026-12-08 — `file-upload-lazy.tsx`).
+  for (const known of ['app/dashboard/[eventId]/website/our-story/page.tsx', 'app/dashboard/[eventId]/website/our-story/_components/moment-sheet.tsx', 'app/_components/file-upload-lazy.tsx', 'app/_components/timeline-read-problem.tsx']) {
     assert.ok(via.has(known), `anti-vacuity: the walk does not reach ${known}`);
   }
   assert.ok(via.has(STATES), 'the Maker no longer shows the loading shimmer from the states file');
   assert.ok(!via.has(ROW), `the Maker’s first load carries the whole Timeline row again: ${via.has(ROW) ? pathTo(via, ROW) : ''}`);
   // …and it does not follow a later load: the rows themselves are behind `next/dynamic`.
   assert.ok(!via.has('app/dashboard/[eventId]/website/our-story/_components/moment-order-cards.tsx'), 'the walk followed an import() — it is not measuring the first load');
+  assert.ok(!via.has('app/_components/file-upload.tsx'), `the Maker’s first load carries the whole uploader again: ${via.has('app/_components/file-upload.tsx') ? pathTo(via, 'app/_components/file-upload.tsx') : ''}`);
   // The two first-load files that used to pull the row in name the states file.
   assert.match(read(MAKER), /import \{ TimelineRowsLoading \} from '@\/app\/_components\/timeline-states';/);
   assert.match(read('app/_components/timeline-read-problem.tsx'), /import \{ TimelineProblem \} from '\.\/timeline-states';/);

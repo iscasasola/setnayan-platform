@@ -61,12 +61,13 @@ const DISK = pagesOnDisk();
 const DISK_BY_ROUTE = new Map(DISK.map((p) => [p.route, p]));
 
 test('the walk found the admin — a floor, so an empty sweep cannot pass', () => {
-  // 107 page.tsx files on 2026-10-28. A floor, not the number: pages come and go.
-  assert.ok(DISK.length >= 90, `only ${DISK.length} admin pages found — the walk narrowed`);
-  assert.ok(
-    DISK.filter((p) => p.stubTo).length >= 25,
-    'fewer than 25 redirect stubs found — stub detection narrowed',
-  );
+  // 107 page.tsx files on 2026-10-28. A floor, not the number: pages come and go. Consolidation Phase 3 (8 Dec 2026)
+  // moved all 36 admin redirect stubs into the one redirect list (`lib/legacy-redirects.ts`), so the floor fell and no
+  // stub is left on disk to count — stub detection is held on a sample instead.
+  assert.ok(DISK.length >= 75, `only ${DISK.length} admin pages found — the walk narrowed`);
+  const sample = "import { redirect } from 'next/navigation';\nexport default function Old() {\n  redirect('/admin/work');\n}\n";
+  assert.equal(redirectTargetIn(sample), '/admin/work', 'stub detection narrowed — it no longer reads a forward');
+  assert.equal(rendersJsx(sample), false, 'stub detection narrowed — a forward reads as a page');
   assert.ok(DISK.some((p) => p.route.includes('[')), 'no dynamic admin pages found');
 });
 

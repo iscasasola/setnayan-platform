@@ -122,7 +122,7 @@ export default async function TeaCeremonyPage({ params }: Props) {
         <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-terracotta-700">
           Tea ceremony · 敬茶
         </p>
-        <h1 className="font-display text-3xl italic tracking-tight text-ink sm:text-4xl">
+        <h1 data-page-name="" className="font-display text-3xl italic tracking-tight text-ink sm:text-4xl">
           Your serving order
         </h1>
         <p className="max-w-prose text-sm leading-relaxed text-ink/70 sm:text-base">

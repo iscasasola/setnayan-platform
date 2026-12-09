@@ -187,7 +187,9 @@ test('open-browse: empty content drops the section (menu never points at nothing
 test('spotlight: identity-aware per phase (anonymous rsvp → find-mode, never RSVP)', () => {
   assert.deepEqual(ob('guest', 'rsvp').spotlight, { kind: 'rsvp' });
   assert.deepEqual(ob('anonymous', 'rsvp').spotlight, { kind: 'find_invite' });
-  assert.deepEqual(ob('guest', 'event').spotlight, { kind: 'watch_live' });
+  // F1 (walk 8 Dec 2026): "Watch the event live" only with a stream set — never a dead door on the day.
+  assert.deepEqual(ob('guest', 'event', { streamOn: true }).spotlight, { kind: 'watch_live' });
+  assert.equal(ob('guest', 'event').spotlight, null, 'a watch-live card with no stream');
   assert.deepEqual(ob('guest', 'editorial').spotlight, { kind: 'editorial_cover' });
   assert.deepEqual(ob('guest', 'save_the_date').spotlight, { kind: 'std_film' });
 });

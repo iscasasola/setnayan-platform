@@ -29,8 +29,9 @@ const committed: UgatScreensMap = JSON.parse(readFileSync(join(HERE, 'screens.ge
 
 const entries = Object.entries(DECLARED_SCREEN_NODES);
 
-test('there is at least one declaration, and each names a real screen', () => {
-  assert.ok(entries.length > 0);
+// Zero declarations is allowed: the last one ('/vendor-dashboard/calendar/[date]') went when its stub page became a
+// row in lib/legacy-redirects.ts (8 Dec 2026). The fixture tests below still hold the mechanism both ways.
+test('each declaration names a real screen', () => {
   for (const [route] of entries) {
     assert.ok(
       committed.screens.some((s) => s.route === route),

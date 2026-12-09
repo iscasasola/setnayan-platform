@@ -1,0 +1,504 @@
+/*
+ * 🎟 THE CLAIM STUB AS A TICKET (owner 2026-12-08: "we want to be able to create visual stubs with the supplier's logo
+ * … claim stubs will animate being used/torn"; approved drawing `claim_stub_tickets_2026-12-08_fable.html`, the ticket
+ * book; owner "Yes, all six" on its questions, 8 Dec).
+ *
+ * Ported from the drawing's own stylesheet onto the house tokens. The guest Event Hub is the one self-styled surface,
+ * so it keeps its own sheet (as `papic-challenges.css` does): every colour is the Hub's own `--color-*` (a couple's
+ * theme re-points them), every corner an `--m-r-*`, every speed and easing an `--sn-m-*`. Only `transform` and
+ * `opacity` move, plus one colour fade. Nothing changes size.
+ *
+ * THE SHAPE: two bordered boxes — the supplier's part and the guest's end — joined by a dashed tear line, with a
+ * quarter-round bite at each tear corner, so a torn piece keeps its own half of the notch. The bite paints the
+ * surface BEHIND the ticket (`--st-behind`), so a ticket sits on a flat surface: the Hub's page, or its sheet. No mask
+ * and no clip-path (a mask cuts the hairline and costs paint on every frame).
+ */
+
+.st-book,
+.st-in-sheet,
+.st-in-ticket,
+.st-vt {
+  --st-behind: rgb(var(--color-cream));
+  --st-paper: rgb(var(--color-ink) / 0.035);
+  --st-edge: rgb(var(--color-ink) / 0.2);
+  --st-perf: rgb(var(--color-ink) / 0.45);
+  --st-ink-2: rgb(var(--color-ink) / 0.65);
+  --st-gold: rgb(var(--color-terracotta-700));
+  --st-ready-paper: rgb(var(--color-terracotta-700) / 0.12);
+  --st-ready-edge: rgb(var(--color-terracotta-700) / 0.55);
+}
+/* The sheet a pressed stub opens, and the day ticket (a frame), paint the frame's surface, so the bites do too. */
+.st-in-sheet,
+.st-in-ticket {
+  --st-behind: rgb(var(--sn-frame-bg));
+}
+
+/* ── the stub, slim, in the ticket book ─────────────────────────────────────────────────────────────────────── */
+.st-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-tk {
+  position: relative;
+}
+.st-tk-press {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 72px;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.st-tk-press:focus-visible {
+  outline: 2px solid rgb(var(--color-ink));
+  outline-offset: 2px;
+  border-radius: var(--m-r-md);
+}
+.st-tk-body,
+.st-tk-end {
+  position: relative;
+  background: var(--st-paper);
+  border: 1px solid var(--st-edge);
+  transition: background-color var(--sn-m-quick) var(--sn-m-settle);
+}
+.st-tk-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 10px 11px 12px;
+  border-right: 1px dashed var(--st-perf);
+  border-radius: var(--m-r-md) 0 0 var(--m-r-md);
+  transform-origin: 100% 50%;
+}
+.st-tk-end {
+  flex: none;
+  width: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 12px 8px 6px;
+  border-left: 0;
+  border-radius: 0 var(--m-r-md) var(--m-r-md) 0;
+  transform-origin: 0 100%;
+  transition:
+    transform var(--sn-m-move) var(--sn-m-spring),
+    background-color var(--sn-m-quick) var(--sn-m-settle);
+}
+/* the notches: a quarter bite on each piece */
+.st-tk-body::before,
+.st-tk-body::after,
+.st-tk-end::before,
+.st-tk-end::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: var(--st-behind);
+  border: 0 solid var(--st-edge);
+}
+.st-tk-body::before {
+  top: -1px;
+  right: -1px;
+  border-radius: 0 0 0 100%;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+}
+.st-tk-body::after {
+  bottom: -1px;
+  right: -1px;
+  border-radius: 100% 0 0 0;
+  border-left-width: 1px;
+  border-top-width: 1px;
+}
+.st-tk-end::before {
+  top: -1px;
+  left: 0;
+  border-radius: 0 0 100% 0;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+.st-tk-end::after {
+  bottom: -1px;
+  left: 0;
+  border-radius: 0 100% 0 0;
+  border-right-width: 1px;
+  border-top-width: 1px;
+}
+/* ✂ one scan tears it: the guest's end comes free, turns 3° from its lower corner and drops (Move 320 on Spring) */
+.st-torn .st-tk-end {
+  transform: translate(6px, 2px) rotate(3deg);
+}
+/* a pass is never torn: a plain line, not a perforation */
+.st-pass .st-tk-body {
+  border-right-style: solid;
+  border-right-color: var(--st-edge);
+}
+/* Ready: the accent paper (Quick 200 colour fade) */
+.st-ready {
+  --st-paper: var(--st-ready-paper);
+  --st-edge: var(--st-ready-edge);
+}
+
+/* the logo: round, the shop's own picture with its saved crop, or the service's icon in the same slot */
+.st-lg {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--m-r-full);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--st-behind);
+  transition: opacity var(--sn-m-quick) var(--sn-m-settle);
+}
+.st-lg > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.st-lg-none {
+  border: 1px solid var(--st-edge);
+  color: var(--st-ink-2);
+}
+.st-lg-none > svg {
+  width: 50%;
+  height: 50%;
+}
+.st-done .st-lg {
+  opacity: 0.55;
+}
+
+/* a pass's count stamp: lands from 1.5 to 1 on each scan */
+.st-stamp {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--m-r-full);
+  border: 1.5px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  transform: rotate(-8deg);
+  flex: none;
+}
+
+/* the failed read: a dashed ghost ticket with the same words and Try again */
+.st-ghost {
+  display: flex;
+  align-items: stretch;
+  min-height: 72px;
+}
+.st-ghost .st-tk-body,
+.st-ghost .st-tk-end {
+  background: none;
+  border-style: dashed;
+  border-color: var(--st-perf);
+}
+.st-ghost .st-tk-body {
+  flex-direction: column;
+  gap: 8px;
+}
+.st-ghost .st-tk-body::before,
+.st-ghost .st-tk-body::after,
+.st-ghost .st-tk-end::before,
+.st-ghost .st-tk-end::after {
+  border-style: dashed;
+  border-color: var(--st-perf);
+}
+
+/* ── used stubs, tucked into one pile (owner answer 3: only past six stubs) ─────────────────────────────────── */
+.st-pile {
+  margin-top: 8px;
+}
+.st-pile > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px;
+  background: var(--st-paper);
+  border: 1px solid var(--st-edge);
+  border-radius: var(--m-r-md);
+  position: relative;
+  box-shadow:
+    0 4px 0 -1px var(--st-behind),
+    0 4px 0 0 var(--st-edge),
+    0 8px 0 -2px var(--st-behind),
+    0 8px 0 -1px var(--st-edge);
+}
+.st-pile > summary::-webkit-details-marker {
+  display: none;
+}
+.st-pile > summary > .st-pile-ic {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  transition: transform var(--sn-m-quick) var(--sn-m-settle);
+}
+.st-pile[open] > summary > .st-pile-ic {
+  transform: rotate(180deg);
+}
+.st-pile[open] > summary {
+  box-shadow: none;
+}
+.st-pile:not([open]) {
+  margin-bottom: 8px;
+}
+.st-pile .st-list {
+  margin-top: 8px;
+}
+.st-logos {
+  display: flex;
+  align-items: center;
+}
+.st-logos > .st-lg {
+  width: 26px;
+  height: 26px;
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--st-behind);
+}
+.st-logos > .st-lg:first-child {
+  margin-left: 0;
+}
+.st-pile .st-logos > .st-lg {
+  opacity: 0.6;
+}
+
+/* ── the stub, opened: the tall ticket, in the Hub's sheet (owner answer 1) ─────────────────────────────────── */
+.st-bt {
+  width: 100%;
+  max-width: 280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.st-bt-body,
+.st-bt-stub {
+  position: relative;
+  background: var(--st-paper);
+  border: 1px solid var(--st-edge);
+}
+.st-bt-body {
+  border-bottom: 1px dashed var(--st-perf);
+  border-radius: var(--m-r-md) var(--m-r-md) 0 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+.st-bt-stub {
+  border-top: 0;
+  border-radius: 0 0 var(--m-r-md) var(--m-r-md);
+  padding: 14px 20px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transform-origin: 0 0;
+  transition: transform var(--sn-m-move) var(--sn-m-spring);
+}
+.st-bt-body::before,
+.st-bt-body::after,
+.st-bt-stub::before,
+.st-bt-stub::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: var(--st-behind);
+  border: 0 solid var(--st-edge);
+}
+.st-bt-body::before {
+  bottom: -1px;
+  left: -1px;
+  border-radius: 0 100% 0 0;
+  border-right-width: 1px;
+  border-top-width: 1px;
+}
+.st-bt-body::after {
+  bottom: -1px;
+  right: -1px;
+  border-radius: 100% 0 0 0;
+  border-left-width: 1px;
+  border-top-width: 1px;
+}
+.st-bt-stub::before {
+  top: 0;
+  left: -1px;
+  border-radius: 0 0 100% 0;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+.st-bt-stub::after {
+  top: 0;
+  right: -1px;
+  border-radius: 0 0 0 100%;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+}
+.st-bt .st-lg {
+  width: 64px;
+  height: 64px;
+  margin: 12px 0 8px;
+}
+.st-bt.st-pass .st-bt-body {
+  border-bottom-style: solid;
+  border-bottom-color: var(--st-edge);
+}
+.st-bt.st-torn .st-bt-stub {
+  transform: translate(0, 9px) rotate(2.5deg);
+}
+.st-bt-num {
+  font-size: var(--sn-fs-title);
+  line-height: 1;
+}
+.st-bt .st-stamp {
+  width: 30px;
+  height: 30px;
+}
+.st-bt.st-done .st-lg {
+  opacity: 1;
+}
+
+/* ── the guest's own ticket, with its tear-off strip (frame E) ──────────────────────────────────────────────── */
+.st-vt {
+  display: flex;
+  flex-direction: column;
+}
+.st-vt-body,
+.st-vt-strip {
+  position: relative;
+  background: var(--st-paper);
+  border: 1px solid var(--st-edge);
+}
+.st-vt-body {
+  border-radius: var(--m-r-md) var(--m-r-md) 0 0;
+  border-bottom: 1px dashed var(--st-perf);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.st-vt-strip {
+  border-top: 0;
+  border-radius: 0 0 var(--m-r-md) var(--m-r-md);
+  min-height: 56px;
+  padding: 8px 12px 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+.st-vt-body::before,
+.st-vt-body::after,
+.st-vt-strip::before,
+.st-vt-strip::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--st-behind);
+  border: 0 solid var(--st-edge);
+}
+.st-vt-body::before {
+  bottom: -1px;
+  left: -1px;
+  border-radius: 0 100% 0 0;
+  border-right-width: 1px;
+  border-top-width: 1px;
+}
+.st-vt-body::after {
+  bottom: -1px;
+  right: -1px;
+  border-radius: 100% 0 0 0;
+  border-left-width: 1px;
+  border-top-width: 1px;
+}
+.st-vt-strip::before {
+  top: 0;
+  left: -1px;
+  border-radius: 0 0 100% 0;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+.st-vt-strip::after {
+  top: 0;
+  right: -1px;
+  border-radius: 0 0 0 100%;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+}
+/* Under the day ticket's tear line (the day template): the ticket's frame and dashed line already hold the strip,
+   so it draws no box and no bites of its own. */
+.st-vt-strip.st-strip-bare {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 0;
+}
+.st-vt-strip.st-strip-bare::before,
+.st-vt-strip.st-strip-bare::after {
+  display: none;
+}
+/* On Me the strip hangs alone under the ticket picture, as wide as it. */
+.st-vt-strip.st-alone {
+  border-top: 1px dashed var(--st-perf);
+  width: min(300px, 100%);
+  margin: 0 auto;
+}
+.st-vt-strip.st-alone::before,
+.st-vt-strip.st-alone::after {
+  top: -1px;
+}
+.st-vt-strip .st-logos > .st-lg {
+  width: 28px;
+  height: 28px;
+  margin-left: -7px;
+}
+.st-vt-strip .st-logos > .st-lg:first-child {
+  margin-left: 0;
+}
+.st-vt-strip .st-logos > .st-lg-ready {
+  box-shadow:
+    0 0 0 2px var(--st-behind),
+    0 0 0 4px var(--st-gold);
+  z-index: 1;
+  margin-right: 4px;
+}
+/* a used stub's logo hangs torn and dim */
+.st-vt-strip .st-logos > .st-lg-used {
+  opacity: 0.4;
+  transform: translateY(3px) rotate(10deg);
+}
+
+/* ── reduced motion: no travel. A stub is simply shown torn; the page plays one 120 ms fade (claim-stub-list.tsx). */
+@media (prefers-reduced-motion: reduce) {
+  .st-tk-end,
+  .st-bt-stub,
+  .st-tk-body,
+  .st-lg,
+  .st-pile > summary > .st-pile-ic {
+    transition: none;
+  }
+}

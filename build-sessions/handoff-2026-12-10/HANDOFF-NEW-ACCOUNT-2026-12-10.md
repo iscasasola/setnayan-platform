@@ -44,9 +44,19 @@ Merged in the evening, released together as main `ee20205388` (see § 2 for whet
 | #8906 | llms.txt stops saying "face tagging is free"; the face-claim guard widened | Was all-green but BLOCKED (stranded suite); fixed with `gh pr update-branch`. Merged 23:13, after release `ee20205`. |
 | #8795 | A fraud ban-and-wipe refreshes the raw review stats at once | Migration `20271378739449_a_fraud_wipe_refreshes_the_review_stats.sql`, controller GO pinned to blob `85024ff5` (prod check: same four views, same order, new function service_role only). Merged 23:18, after release `ee20205`. |
 
+| #8910 | Marketing wording: /features, /papic, add-ons, studio card stop overclaiming face sorting | No shared files with #8906. Merged 23:36. Had a stale auto-merge armed from 8 Dec (see § 7). |
+| #8841 | Countdown video renderer (`lib/reel-render.ts` backward compatible; dev lab `/dev/countdown-video-lab` 404s in prod) | Merged 23:39. |
+| #8846 | Countdown video: the couple's page (Event Ultra gate), make, keep until the day ends, download, send to booked suppliers | Carries #8845 (closed as superseded). Independent review → 5 fixes (`72916815`, `e9d7efee`). Migrations `20271381126554_event_countdown_videos.sql` (blob `7ad5d847`) + `20271381387520_countdown_video_expiring_notice_type.sql` (blob `d11fdbac`), controller GO pinned on the PR. Merged 01:09 10 Dec as main `685df1c7`. Known limits → § 3. |
+
 ## 2 · Live state at the switch
 
-<!-- LIVE-STATE -->
+Releases on 9–10 Dec, each verified with `/api/health`, Vercel runtime errors (none) and the migration ledger:
+- `ee20205` — 23:14 9 Dec (#8950 #8949 #8952 #8953 #8954).
+- `3a1543a` — 00:36–00:55 10 Dec (#8906 #8795 #8910 #8841). Ledger has `20271378739449`; `refresh_vendor_review_stats_now()` exists.
+- `685df1c` (countdown video #8846) — release dispatched automatically when main's checks passed. <!-- FINAL --> 
+
+**Re-measure before trusting this:** `curl -s https://www.setnayan.com/api/health` (version) vs `git log origin/main -1`; ledger: `select version from supabase_migrations.schema_migrations where version in ('20271381126554','20271381387520')`.
+
 
 ## 3 · Held on purpose, with the reason
 

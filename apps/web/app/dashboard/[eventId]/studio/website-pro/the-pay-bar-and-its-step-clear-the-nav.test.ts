@@ -46,7 +46,7 @@ test('1 · the step is drawn into <body>, never inside the page’s <main>', () 
   assert.match(v, /import \{ createPortal \} from 'react-dom';/, 'the view no longer imports createPortal');
   assert.match(
     v,
-    /createPortal\(\s*<div className="es-step"[^>]*data-event-services-apple-step=[\s\S]*?<\/div>,\s*sectionRef\.current\?\.closest<HTMLElement>\('\[aria-modal="true"\]'\) \?\? document\.body,?\s*\)/,
+    /createPortal\(\s*<div className="es-step"[^>]*data-event-services-apple-step=[\s\S]*?<\/div>,\s*sectionRef\.current\?\.closest<HTMLElement>\('\[data-sheet\]'\) \?\? document\.body,?\s*\)/,
     'the Apple step is drawn inside the page again: the nav covers it in the app',
   );
 });

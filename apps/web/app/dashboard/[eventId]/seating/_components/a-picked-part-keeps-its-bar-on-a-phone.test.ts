@@ -41,7 +41,7 @@ test('2 · in 2D a picked part wears the part bar, editable or not', () => {
   assert.match(dock, /if \(roomOnly\) \{\s*partBarParts = \{ glyph, name, panel, body: mBody \};\s*return null;\s*\}/, 'the editable part’s steps left the bar');
   const viewOnly = dock.slice(dock.indexOf("if (!canEdit && (dockPrimary === 'table' || dockPrimary === 'marker'))"), dock.indexOf("if (dockPrimary === 'picked-guest'"));
   assert.match(viewOnly, /if \(roomOnly\) \{\s*partBarParts = \{[\s\S]*?\{takeOver\}[\s\S]*?label="Done" onClick=\{clearSelection\}[\s\S]*?return null;\s*\}/, 'a part a peer holds is drawn only in the sheet');
-  assert.match(ed, /tableBar \?\? partBar \?\? startCard/, 'the part bar is not in the thumb row');
+  assert.match(ed, /tableBar \?\? \(partBarBeside \? null : partBar\) \?\? startCard/, 'the part bar is not in the thumb row');
 });
 
 test('3 · outside 2D a phone still raises the sheet, where the dock is drawn', () => {

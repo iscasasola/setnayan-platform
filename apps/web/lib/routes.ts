@@ -1,6 +1,7 @@
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { shopPath } from '@/lib/shop-address';
 import { papicCardHref } from '@/lib/papic-home-href';
+import type { SpecializedToolKey } from '@/lib/specialized-tools';
 
 /**
  * routes.ts — THE single source of truth for every URL in the Setnayan web app.
@@ -615,8 +616,9 @@ export const routes = {
       index: () => `/vendor-dashboard/shop`,
       // 🏅 Every badge, its seven steps and what is left (owner 23 Nov 2026).
       badges: () => `/vendor-dashboard/shop/badges`,
-      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates. */
-      maker: (maker: 'forms' | 'offers' | 'templates') => `/vendor-dashboard/shop?maker=${maker}`,
+      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates ·
+       *  any widget whose own panel opens over Shop (`WIDGETS_OPEN_OVER_SHOP`: Toolkit › <widget> › Open). */
+      maker: (maker: 'forms' | 'offers' | 'templates' | SpecializedToolKey) => `/vendor-dashboard/shop?maker=${maker}`,
       // 📊 Analytics + Track record, the Shop's Business tile (five tabs, owner 1 Dec 2026).
       business: () => `/vendor-dashboard/shop/business`,
       // 📣 My QRs · prints · gifts, the Shop's Promote tile.

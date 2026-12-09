@@ -20,7 +20,7 @@ import { createPortal } from 'react-dom';
 
 import { ActionButton } from '@/components/action-button';
 import { TOPIC_ICON, type ChatTopic } from '@/lib/topic-icons';
-import { actionHeld, blockerHoldSeconds, holdLeft, holdLine } from '@/lib/blocker-hold';
+import { NEVER_HELD_BLOCKERS, actionHeld, blockerHoldSeconds, holdLeft, holdLine } from '@/lib/blocker-hold';
 import { recordBlockerShow, type BlockerKind } from './blocker-show';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 
@@ -65,7 +65,9 @@ export function ChatBlocker({
   labLeft,
 }: ChatBlockerProps) {
   const [mounted, setMounted] = useState(false);
-  const [hold, setHold] = useState<number | null>(labShownCount != null ? blockerHoldSeconds(labShownCount) : null);
+  const [hold, setHold] = useState<number | null>(
+    labShownCount != null || NEVER_HELD_BLOCKERS.includes(kind) ? blockerHoldSeconds(labShownCount, kind) : null,
+  );
   const [started, setStarted] = useState<number | null>(null);
   const [left, setLeft] = useState<number | null>(labLeft ?? null);
   const [risen, setRisen] = useState(false);
@@ -82,7 +84,7 @@ export function ChatBlocker({
   useEffect(() => {
     if (labShownCount != null || counted.current) return;
     counted.current = true;
-    void recordBlockerShow(threadId, kind, subjectKey).then((n) => setHold(blockerHoldSeconds(n)));
+    void recordBlockerShow(threadId, kind, subjectKey).then((n) => setHold(blockerHoldSeconds(n, kind)));
   }, [threadId, kind, subjectKey, labShownCount]);
 
   useEffect(() => {

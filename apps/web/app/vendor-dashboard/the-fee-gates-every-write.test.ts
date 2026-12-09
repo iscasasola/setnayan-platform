@@ -45,7 +45,7 @@ const GATE_CALL = /\b(?:eventFeeBlocksAction|callerEventFeeBlocksAction|crewFeeB
 /** The gate's answer is taken AND acted on — a call whose result is dropped is the sabotage that beat guards here. */
 function actsOnTheGate(body: string): boolean {
   const assign = /const feeBlocked =([^;]*);/.exec(body);
-  if (!assign || !GATE_CALL.test(assign[1])) return false;
+  if (!assign || !GATE_CALL.test(assign[1] ?? '')) return false;
   return /if \(feeBlocked\)/.test(body.slice(assign.index));
 }
 
@@ -221,7 +221,7 @@ test('every listed supplier write refuses a locked event, and every export is de
   let checked = 0;
   for (const { rel, gated, open } of MODULES) {
     const src = read(rel);
-    const exported = [...src.matchAll(/(?:^|\n)export async function (\w+)/g)].map((m) => m[1]);
+    const exported = [...src.matchAll(/(?:^|\n)export async function (\w+)/g)].map((m) => m[1] ?? '');
     const decided = new Set([...gated.map((g) => g.fn), ...Object.keys(open)]);
     const undecided = exported.filter((fn) => !decided.has(fn));
     assert.deepEqual(
@@ -263,9 +263,9 @@ test('the route handlers and the files dispatcher ask the fee before they act', 
   const cond = /const addsToTheEvent =([^;]*);/.exec(files);
   assert.ok(cond, 'event-files-actions.ts lost the addsToTheEvent condition');
   for (const op of ['file', 'map', 'filechat', 'tag', 'wrapup']) {
-    assert.ok(cond[1].includes(`op === '${op}'`), `the '${op}' op no longer waits for the fee`);
+    assert.ok((cond[1] ?? '').includes(`op === '${op}'`), `the '${op}' op no longer waits for the fee`);
   }
-  assert.match(cond[1], /op === 'albumshare' && [^|]*=== 'on'/, 'sharing the album ON no longer waits for the fee');
+  assert.match(cond[1] ?? '', /op === 'albumshare' && [^|]*=== 'on'/, 'sharing the album ON no longer waits for the fee');
   assert.match(files, /if \(addsToTheEvent\) \{\s*const feeBlocked/, 'addsToTheEvent is computed and never used');
 });
 

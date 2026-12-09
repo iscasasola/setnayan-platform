@@ -13,9 +13,10 @@ The owner, 9 Dec: "when we transfer to a different page … some elements load o
   - `components/page-enter.tsx` (`PageEnter`): the four shell templates and the motion lab use it. It sets `data-enter` once on first render and fades in content that streams in after mount.
   - `components/page-layer.tsx` (`PageLayer`): a body portal that waits for arrival. The budget row uses it.
   - `globals.css`: the html-keyed push and slide rules are replaced by `.sn-page-enter[data-enter=…]`. The stylesheet stays under its ceiling.
-  - Tab and bar-set slides register `holdArrival(vt.finished)`. A slide that waits past the valve is skipped (`vt.skipTransition()`) instead of sliding the old page into itself, and `vt.ready` is caught so a skip is not a page error.
+  - Tab and bar-set slides register `holdArrival(vt.finished)`. A slide that waits past the valve is skipped (`vt.skipTransition()`) instead of sliding the old page into itself. The slide mark is dropped at that moment, so the late page takes the ordinary rise. `vt.ready` is caught so a skip is not a page error.
 - **Guard:** `app/_components/nav/a-page-arrives-in-one-piece.test.ts`. It fails when a CSS rule keys `.sn-page-enter` on `html`, `:root` or an active view transition. It also fails when a template draws its own `sn-page-enter`, when a `startViewTransition` does not register its `finished`, or when a body-portalled layer renders without waiting for arrival (each layer that opens only on a press is listed by name, with no blanket pass). It also times the arrival helpers against a stub document. Five sabotages were seen red.
-- **Existing guard updated:** `the-screens-move-by-the-standard.test.ts` reads the new rules.
+- **Existing guards updated:** `the-screens-move-by-the-standard.test.ts`, `the-event-bar-never-remounts.test.ts` (the template is `<PageEnter>`), and the spotlight first-run check in `first-run-screens-carry-the-brand.test.ts`.
+- **Proof:** `build-sessions/proof/motion-arrival-2026-12-09/`. It has before and after frames for three page changes (back push, tab forward, tab back) on the iPhone 17 simulator in Safari, plus Chromium at 390 px and 1280 px with animations slowed to 0.1x.
 - **Not verified:** signed-in couple and supplier dashboards were not walked, because no credentials may be typed. They share the same four templates and layers. The guest Event Hub `/[slug]` has no shell template, so it has no entrance to fix.
 - No migration. No new server action. No email.
 

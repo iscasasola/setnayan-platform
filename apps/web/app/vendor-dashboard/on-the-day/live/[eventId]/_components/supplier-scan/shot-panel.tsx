@@ -20,6 +20,8 @@ import { supplierScan } from '@/app/_actions/supplier-scan-actions';
  */
 export function ShotPanel({
   roaming = false,
+  look = 'page',
+  tally = null,
   eventId,
   coverageId,
   open,
@@ -28,6 +30,15 @@ export function ShotPanel({
 }: {
   /** 📷 Roaming (slice 4): the same shot, no station — "scan the guests in frame, then shoot". */
   roaming?: boolean;
+  /**
+   * Where it is drawn (drawing `supplier_scan_camera_2026-12-07_fable.html`, frames `group` · `roaming`, keeping the
+   * 7 Dec shape): `page` the page's band, as shipped · `group` under the scanner camera's picture, the shot in a frame and
+   * the button at the thumb · `roaming` over the bottom of the camera's picture — the number, the count, the one button,
+   * no Prints (one print per guest, the database's default when none is sent).
+   */
+  look?: 'page' | 'group' | 'roaming';
+  /** The count line, drawn under the number on the Roaming camera (`tallyWords`). */
+  tally?: string | null;
   eventId: string;
   coverageId: number;
   /** The open shot (from the count, and moved by each scan), or null. */
@@ -81,56 +92,101 @@ export function ShotPanel({
     });
   };
 
+  const number = open ? (
+    <p className={look === 'roaming' ? 'flex items-baseline gap-3' : 'flex items-baseline justify-between gap-3'}>
+      <span className={`font-pahina font-light tabular-nums ${look === 'page' ? 'text-3xl text-ink' : look === 'group' ? 'text-4xl text-ink' : 'text-4xl'}`}>{scanNumberLabel(open.number)}</span>
+      <span className={look === 'page' ? 'text-sm font-medium text-ink' : 'text-sn-xl font-semibold'} data-shot-guests={guests}>
+        {formatCount(guests)} {guests === 1 ? 'guest' : 'guests'}
+        {look === 'roaming' ? '' : ' in this shot'}
+      </span>
+    </p>
+  ) : null;
+  const printsRow =
+    open && guests > 0 && look !== 'roaming' ? (
+      <div className={`flex items-center gap-3 ${look === 'group' ? 'mt-4 border-t border-[color:var(--m-line)] pt-3' : ''}`} data-shot-prints={shown}>
+        <span className="min-w-0 flex-1 text-sm font-medium text-ink">Prints</span>
+        <button
+          type="button"
+          aria-label="One print fewer"
+          disabled={pending || shown <= 1}
+          onClick={() => setPrints(clampPrints(shown - 1))}
+          className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[color:var(--m-line)] text-ink disabled:opacity-40"
+        >
+          <Minus aria-hidden className="h-4 w-4" strokeWidth={2} />
+        </button>
+        <span className="w-8 text-center text-lg font-bold tabular-nums text-ink" aria-live="polite">
+          {formatCount(shown)}
+        </span>
+        <button
+          type="button"
+          aria-label="One print more"
+          disabled={pending || shown >= 99}
+          onClick={() => setPrints(clampPrints(shown + 1))}
+          className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[color:var(--m-line)] text-ink disabled:opacity-40"
+        >
+          <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
+        </button>
+      </div>
+    ) : null;
+  const empty =
+    open && guests === 0 ? (
+      <p className={look === 'roaming' ? 'text-sn-md font-medium' : 'text-sm text-[color:var(--m-slate-2)]'}>
+        {roaming ? 'Scan the guests in frame, then take the photo' : 'Scan everyone in the photo'} — they share this number.
+      </p>
+    ) : null;
+  const button = open ? (
+    <ActionButton tone="brand" main icon={Check} label={guests > 0 ? 'Done' : 'Cancel this shot'} disabled={pending} onClick={done} data-needs-internet="" />
+  ) : (
+    <ActionButton tone="brand" main icon={Camera} label="New shot" disabled={pending} onClick={newShot} data-needs-internet="" />
+  );
+  const said = line ? (
+    <p role="status" className={look === 'roaming' ? 'text-sn-md' : 'text-sm text-ink'}>
+      {line}
+    </p>
+  ) : null;
+
+  if (look === 'roaming') {
+    // 📷 Over the picture: the number on the camera, the count, the one button (the 7 Dec camera).
+    return (
+      <div className="pc-over" data-shot-panel={open ? 'open' : 'closed'} data-shot-look="roaming">
+        {number}
+        {tally ? <p className="-mt-1.5 text-sn-md font-medium">{tally}</p> : null}
+        {empty}
+        {button}
+        {said}
+      </div>
+    );
+  }
+  if (look === 'group') {
+    // 📸 Under the picture: the shot in a frame, the button at the thumb (the 7 Dec station).
+    return (
+      <div className="pc-panel bg-page text-ink" data-shot-panel={open ? 'open' : 'closed'} data-shot-look="group">
+        {open ? (
+          <div className="sn-frame p-4">
+            {number}
+            {printsRow}
+            {empty}
+          </div>
+        ) : null}
+        <div className="space-y-2 pt-3">
+          {button}
+          {said}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3 border-y border-[color:var(--m-line)] py-3" data-shot-panel={open ? 'open' : 'closed'}>
       {open ? (
         <>
-          <p className="flex items-baseline justify-between gap-3">
-            <span className="font-pahina text-3xl font-light tabular-nums text-ink">{scanNumberLabel(open.number)}</span>
-            <span className="text-sm font-medium text-ink" data-shot-guests={guests}>
-              {formatCount(guests)} {guests === 1 ? 'guest' : 'guests'} in this shot
-            </span>
-          </p>
-          {guests > 0 ? (
-            <div className="flex items-center gap-3" data-shot-prints={shown}>
-              <span className="min-w-0 flex-1 text-sm font-medium text-ink">Prints</span>
-              <button
-                type="button"
-                aria-label="One print fewer"
-                disabled={pending || shown <= 1}
-                onClick={() => setPrints(clampPrints(shown - 1))}
-                className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[color:var(--m-line)] text-ink disabled:opacity-40"
-              >
-                <Minus aria-hidden className="h-4 w-4" strokeWidth={2} />
-              </button>
-              <span className="w-8 text-center text-lg font-bold tabular-nums text-ink" aria-live="polite">
-                {formatCount(shown)}
-              </span>
-              <button
-                type="button"
-                aria-label="One print more"
-                disabled={pending || shown >= 99}
-                onClick={() => setPrints(clampPrints(shown + 1))}
-                className="sn-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[color:var(--m-line)] text-ink disabled:opacity-40"
-              >
-                <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
-              </button>
-            </div>
-          ) : (
-            <p className="text-sm text-[color:var(--m-slate-2)]">
-              {roaming ? 'Scan the guests in frame, then take the photo' : 'Scan everyone in the photo'} — they share this number.
-            </p>
-          )}
-          <ActionButton tone="brand" main icon={Check} label={guests > 0 ? 'Done' : 'Cancel this shot'} disabled={pending} onClick={done} />
+          {number}
+          {printsRow ?? empty}
+          {button}
         </>
       ) : (
-        <ActionButton tone="brand" main icon={Camera} label="New shot" disabled={pending} onClick={newShot} />
+        button
       )}
-      {line ? (
-        <p role="status" className="text-sm text-ink">
-          {line}
-        </p>
-      ) : null}
+      {said}
     </div>
   );
 }

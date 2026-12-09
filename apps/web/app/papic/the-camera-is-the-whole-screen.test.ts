@@ -34,7 +34,7 @@ import { stripComments } from '@/lib/strip-comments';
   const Mod = require('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
-    if (request === 'server-only' || request === 'client-only') return {};
+    if (request === 'server-only' || request === 'client-only' || request.endsWith('.css')) return {};
     return load.call(this, request, ...rest);
   };
 }
@@ -99,31 +99,39 @@ test('2 · the document behind each camera is held still while it is open, and l
   assert.match(overlay, /document\.documentElement\.style\.overscrollBehavior = 'none';/);
 });
 
-test('3 · the picture is the 9:16 box; the top row and the controls lie over it, inside the safe areas', () => {
+test('3 · the picture is the 9:16 box between the top bar and the two rows under it, inside the safe areas', () => {
   for (const [name, src] of [['camera', GUEST]] as const) {
     assert.match(src, /\[container-type:size\]/, `${name}: the 9:16 box is not sized to the stage`);
     assert.match(src, /width: frameSideways \? 'min\(100cqw, 100cqh \* 16 \/ 9\)' : 'min\(100cqw, 100cqh \* 9 \/ 16\)'/, `${name}: the box is not as large as the screen allows`);
     assert.match(src, /ref=\{topBarRef\}\s*data-camera-top=""/, `${name}: no top row over the picture`);
     assert.match(src, /ref=\{controlsRef\}\s*data-camera-controls=""/, `${name}: no controls over the picture`);
-    assert.match(src, /style=\{(?:fullScreen \? )?\{ top: overlayInsets\.top, bottom: overlayInsets\.bottom \}/, `${name}: the tools on the picture run under the top row or the controls`);
     assert.match(src, /env\(safe-area-inset-bottom,0px\)/, `${name}: a control can sit under the home indicator`);
     assert.match(src, /env\(safe-area-inset-top,0px\)/, `${name}: the top row runs under the clock / Dynamic Island`);
   }
-  assert.match(GUEST, /'absolute inset-x-0 bottom-0 z-20 flex flex-col gap-3 bg-gradient-to-t/, 'the guest controls are a band under the picture again');
+  // 📷 Approved 2026-12-05 (iPhone camera shape): top bar · picture · two rows — stacked, so the picture's frame
+  // never changes size under a line that comes and goes.
+  assert.match(GUEST, /'pc-cam fixed inset-0 z-30 flex h-\[100dvh\] flex-col/, 'the camera is not a column: top bar · picture · rows');
+  const top = GUEST.indexOf('data-camera-top=""');
+  const vf = GUEST.indexOf("className={fullScreen ? 'pc-vf'");
+  const low = GUEST.indexOf('className="pc-low');
+  assert.ok(top > 0 && vf > top && low > vf, 'the top bar, the picture and the rows are out of order');
+  assert.match(read('app/papic/guest/_components/papic-challenges.css'), /\.pc-vf \{ position: relative; flex: 1 1 auto;/);
 });
 
-test('4 · the guest camera: the hint is in an ⓘ, the consent is a compact toggle — still off — clear of Add credits', async () => {
+test('4 · the guest camera: a first-open line says how the shutter works; the consent lives in settings — still off — and the rows keep clear of Add credits', async () => {
   const html = await guestCamera();
-  assert.doesNotMatch(html, /data-camera-hint=""/, 'the hint is a line under the shutter again');
-  assert.match(html, /aria-label="How the shutter works"/, 'the hint has no ⓘ');
-  const share = /<label\b[^>]*data-camera-share=""[^>]*>/.exec(html)?.[0] ?? '';
-  assert.ok(share.includes('max-w-[calc(100%-10rem)]'), 'the consent toggle runs under Add credits');
-  assert.ok(share.includes('min-h-11'), 'the consent toggle is under 44 px');
-  const box = /<input\b[^>]*type="checkbox"[^>]*>/.exec(html.slice(html.indexOf('data-camera-share')))?.[0] ?? '';
-  assert.ok(box && !/\bchecked\b/.test(box), 'the consent is ticked for the guest');
-  assert.match(GUEST, /const \[sharePublicly, setSharePublicly\] = useState\(false\);/, 'the consent default changed');
+  assert.doesNotMatch(html, /data-camera-hint=""/, 'the old hint line under the shutter is back');
+  assert.match(html, /Tap for a photo · hold for a clip · double-tap the view to flip/, 'no first-open line');
+  assert.match(GUEST, /localStorage\.getItem\(PAPIC_HINT_STORAGE_KEY\) === '1'/, 'the first-open line shows on every open');
+  // Featuring your shots: the guest's SAVED answer (asked once, owner 5 Dec 2026), changed in the camera's settings —
+  // on only when the guest said yes; an unread answer is private.
+  assert.match(GUEST, /shareChoice === true \? true : shareChoice === null && !seat \? null : false/, 'the consent default changed');
+  assert.match(GUEST, /feature=\{seat \? null : \{ hosts: eventName, share: sharePublicly,/);
+  const sheet = read('app/papic/guest/_components/share-ask.tsx');
+  assert.match(sheet, /role="switch"\s*aria-checked=\{share\}/);
+  assert.match(html, /aria-label="Camera settings"/, 'no door to the settings');
   const shell = read('app/papic/_components/papic-buy-shell.tsx');
-  assert.match(shell, /data-papic-add-credits=""[\s\S]{0,120}fixed bottom-\[max\(1rem,env\(safe-area-inset-bottom\)\)\] right-\[max\(1rem,var\(--sn-safe-r\)\)\][^"]*min-h-11/, 'Add credits is not the 44 px button at the bottom-right corner the camera keeps clear');
+  assert.match(shell, /data-papic-add-credits=""[\s\S]{0,120}fixed bottom-\[max\(1rem,env\(safe-area-inset-bottom\)\)\] right-\[max\(1rem,var\(--sn-safe-r\)\)\][^"]*min-h-11/, 'Add credits is not the 44 px button at the bottom-right corner');
 });
 
 test('5 · 📷 a seat on the one camera: no guest-only rows — no consent line, no face step (challenges come from its page)', async () => {
@@ -133,7 +141,7 @@ test('5 · 📷 a seat on the one camera: no guest-only rows — no consent line
   // fetched from the guest session. With no board handed in, no pill draws (held by seat-camera-shows-challenges.test.ts).
   assert.doesNotMatch(html, /data-camera-challenge/, 'a seat with no board handed in drew a challenge pill');
   assert.doesNotMatch(html, /Add your face so your photos find you/, 'the guest face step draws on a seat camera');
-  assert.match(html, /aria-label="How the shutter works"/, 'the seat camera lost the shutter ⓘ');
+  assert.match(html, /Tap for a photo · hold for a clip/, 'the seat camera lost the first-open line');
   assert.match(html, /data-camera-exit=""/, 'the seat camera has no ✕');
   // A seat claimed without an account keeps its one slim "save your account" line; a signed-in claimer has none.
   assert.doesNotMatch(html, /data-camera-save-account=""/, 'a signed-in seat is asked to save an account');

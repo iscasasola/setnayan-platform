@@ -55,7 +55,8 @@ export type UgatEntityType =
   | 'march'
   | 'inspirationpart'
   | 'supplierscan'
-  | 'makersub';
+  | 'makersub'
+  | 'papicpending';
 
 /** Which live count key drives each type node (see lib/ugat/data.ts). */
 export type UgatCountKey = UgatEntityType;
@@ -1053,7 +1054,7 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { key: 'fk', name: '(event_id, guest_id)', note: 'composite → guests, ON DELETE CASCADE — always a guest OF THIS EVENT' },
       { key: 'fk', name: 'coverage_id', note: '→ vendor_coverages: the SERVICE scanned for (its scanner is supplier_scan_settings, set once per service)' },
       { key: '', name: 'scan_number', note: 'the shared #0001 sequence per service per event (supplier_scan_counters), moved only under the claim’s own lock' },
-      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc — a tag carries the same link as the QR' },
+      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc · supplier_manual — a tag carries the same link as the QR; manual = a guest picked from Find by name (supplier_scan_find)' },
     ],
     edges: [
       { verb: 'claim for', to: 'TYPE-GUESTS' },
@@ -1089,6 +1090,38 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
     edges: [
       { verb: 'renew a maker for', to: 'TYPE-VENDORS' },
       { verb: 'are paid as', to: 'TYPE-ORDERS' },
+    ],
+  },
+  {
+    /**
+     * 📲 PAPIC SHOTS WAITING TO LAND — record step (b), app 1.1 PR 2 (migration 20271382259175; plan
+     * build-sessions/next-app-version-plan-2026-12-08/PLAN.md § 2.2 · § 9.1b: "a UGAT_TYPES node in the same PR").
+     * One row per STAGED phase of one Papic shot: the lane's `stage` op wrote it with the person's cookie and the hash
+     * of a one-time token (lib/papic-upload/stage.server.ts); the cookie-less POST /api/papic/landed or the upload
+     * sweep's job 0 records it through the lane's ONE record function once its file is in R2
+     * (lib/papic-upload/landed.server.ts). Service-role only. A queue, not a record of its own: the shot itself is
+     * still a TYPE-PAPIC capture row the moment it lands.
+     */
+    id: 'TYPE-PAPIC-PENDING',
+    type: 'papicpending',
+    name: 'Papic shots landing',
+    blurb: 'a shot sent from the app in the background — recorded when its file lands',
+    countKey: 'papicpending',
+    icon: 'camera',
+    color: 'var(--ug-e-papicpending)',
+    colorBg: 'var(--ug-e-papicpending-bg)',
+    table: 'papic_pending_records',
+    x: 1420,
+    y: 980,
+    fields: [
+      { key: 'fk', name: 'event_id', note: '→ events, ON DELETE CASCADE' },
+      { key: '', name: '(lane, owner_id, client_capture_id, phase)', note: 'UNIQUE — one staged phase per shot; owner is the guest, the shop or the seat' },
+      { key: '', name: 'land_token_hash', note: 'sha-256 of the one-time token; token_used_at makes it work once' },
+      { key: '', name: 'recorded_at', note: 'set when the lane’s record function answered; forgotten a day later' },
+    ],
+    edges: [
+      { verb: 'become captures of', to: 'TYPE-PAPIC' },
+      { verb: 'happen at', to: 'TYPE-EVENTS' },
     ],
   },
 ];
@@ -1152,6 +1185,12 @@ export const UGAT_TYPE_VOCAB: Record<
     icon: 'tag',
     color: 'var(--ug-e-makersub)',
     colorBg: 'var(--ug-e-makersub-bg)',
+  },
+  papicpending: {
+    label: 'Papic shot landing',
+    icon: 'camera',
+    color: 'var(--ug-e-papicpending)',
+    colorBg: 'var(--ug-e-papicpending-bg)',
   },
   community: {
     label: 'Group',
@@ -2176,6 +2215,10 @@ export const UGAT_JOINTS: UgatJoint[] = [
     claims: [
       { kind: 'table', table: 'papic_guest_captures' },
       { kind: 'fk', table: 'papic_guest_captures', column: 'guest_id', references: 'guests' },
+      // 🔒 The guest's saved answer to "Can the hosts feature your shots?" (owner 5 Dec 2026) — the consent record the
+      // capture's consent_to_public is capped by.
+      { kind: 'table', table: 'papic_guest_share_choices' },
+      { kind: 'fk', table: 'papic_guest_share_choices', column: 'guest_id', references: 'guests' },
       { kind: 'fk', table: 'paparazzi_seats', column: 'guest_id', references: 'guests' },
       // `no_column`, NOT `no_fk`: the column does not exist at all, so a
       // "has no FK" claim would be vacuous — and the guard says so, which is how
@@ -2189,8 +2232,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
     joint: 'papic_guest_captures',
     cardinality: 'Many captures per guest · a guest may also hold a seat',
     implementedBy:
-      'Two distinct bonds. papic_guest_captures.guest_id (CASCADE) is the guest-own-camera side — a guest’s own captures. paparazzi_seats.guest_id (NO ACTION) is a guest HOLDING a shooting seat. NOTE there is ONE product, Papic (owner-locked 2026-08-11, restated 2026-08-26); the `papic_guest_*` and `papic_one_*` table names predate that lock and are not product names.',
-    writtenBy: 'Guest capture upload · seat assignment to a guest',
+      'Two distinct bonds. papic_guest_captures.guest_id (CASCADE) is the guest-own-camera side — a guest’s own captures. paparazzi_seats.guest_id (NO ACTION) is a guest HOLDING a shooting seat. papic_guest_share_choices.guest_id (CASCADE) is the guest’s answer to \u201cCan the hosts feature your shots?\u201d — append-only, newest row wins, written only by papic_set_guest_share_choice (a turn-off clears consent_to_public on the guest’s captures) and read by lib/papic-share-choice.ts; the capture route features a shot only when that answer is yes. NOTE there is ONE product, Papic (owner-locked 2026-08-11, restated 2026-08-26); the `papic_guest_*` and `papic_one_*` table names predate that lock and are not product names.',
+    writtenBy: 'Guest capture upload · seat assignment to a guest · POST /api/papic/guest-share-choice (the share answer)',
     guardedBy: 'current_event_ids() plus guest-scoped policies — guest scope is NOT couple scope',
     traps:
       'papic_photos has NO guest_id: tagging a photo to a guest is a SEPARATE relation, not a column on the photo. Reading papic_photos expecting a guest bond finds nothing. Also the two guest bonds disagree on delete behaviour — captures CASCADE, seats do not.',
@@ -4083,6 +4126,10 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'fk', table: 'supplier_scan_settings', column: 'coverage_id', references: 'vendor_coverages' },
       { kind: 'fk', table: 'supplier_scan_settings', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'check', table: 'supplier_scan_settings', name: 'supplier_scan_settings_mode_check', mentions: 'mode' },
+      // ✍ The supplier's one line on each guest's stub, per service (20271381536499, owner 2026-12-08): written by the
+      // shop through this table's own RLS (set_stub_line), read by event_claim_stub_services; one stub line at most.
+      { kind: 'column', table: 'supplier_scan_settings', column: 'stub_line' },
+      { kind: 'check', table: 'supplier_scan_settings', name: 'supplier_scan_settings_stub_line_check', mentions: 'stub_line' },
       { kind: 'table', table: 'supplier_scan_counters' },
       { kind: 'fk', table: 'supplier_scan_counters', column: 'event_id', references: 'events' },
       { kind: 'fk', table: 'supplier_scan_counters', column: 'coverage_id', references: 'vendor_coverages' },
@@ -4126,9 +4173,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
     writtenBy:
       'ONLY supplier_scan_claim(event, coverage, token, method) — SECURITY DEFINER, called by app/_actions/supplier-scan-actions.ts (op claim) from the Event Hub’s Scanner view. Settings: the shop, under its own RLS (op set_scanner, Shop › Services). Ready: supplier_scan_ready(event, service, number) — moves the number’s ordered claims to ready AND writes one coordinator_broadcasts row per guest (target_guest_id, sender_role supplier; the words built in SQL). Removal: Setnayan admin only (op admin_remove, audited)',
     guardedBy:
-      'supplier_scan_shop_for: the shop’s owner/team or its live day-of grantee, booked (contracted · deposit_paid · delivered · complete), the service among the booking’s requested services when it names any, scanner ON; the token a listed guest of THIS event · no browser write policy on claims or counters · suppliers have no SELECT on claims (counts via supplier_scan_tally) · tests/db/a-supplier-scan-claims-once.db.test.ts · lib/supplier-scan.test.ts',
+      'supplier_scan_shop_for: the shop’s owner/team or its live day-of grantee, then supplier_scan_service_booked (the booked rule, written once, 20271381536499): booked (booked_event_vendor_statuses()), the service among the booking’s requested services when it names any, scanner ON; the token a listed guest of THIS event · no browser write policy on claims or counters · suppliers have no SELECT on claims (counts via supplier_scan_tally) · tests/db/a-supplier-scan-claims-once.db.test.ts · lib/supplier-scan.test.ts',
     traps:
-      'A guest’s review after “received” is NOT a scanner table: the pop-up writes through the one guest-review writer (submitGuestReview → vendor_guest_review_submit, which admits a received supplier_scan_claims row for that shop) into vendor_guest_reviews — one store, one “From guests” section, public at once, admin Hide/Show (owner 2026-11-06). The scanner keeps only supplier_scan_review_skips (“Not now”, service role). A souvenir is ONE pile per event (guest_souvenir_claims.guest_id is UNIQUE): the couple’s desk and a souvenir supplier count the same giveaway, so two different souvenir suppliers at one event would share it. A removal leaves its number unused — the gap is the visible mark of a correction. The supplier reads only the guest’s FIRST name (owner 2026-11-05), from supplier_scan_first_name — the booked shop, only after its claim is recorded; a host-approved coordinator sees the full name only because the action re-reads the guest row under their own RLS.',
+      'A guest’s review after “received” is NOT a scanner table: the pop-up writes through the one guest-review writer (submitGuestReview → vendor_guest_review_submit, which admits a received supplier_scan_claims row for that shop) into vendor_guest_reviews — one store, one “From guests” section, public at once, admin Hide/Show (owner 2026-11-06). The scanner keeps only supplier_scan_review_skips (“Not now”, service role). A souvenir is ONE pile per event (guest_souvenir_claims.guest_id is UNIQUE): the couple’s desk and a souvenir supplier count the same giveaway, so two different souvenir suppliers at one event would share it. A removal leaves its number unused — the gap is the visible mark of a correction. 🎟 The guest’s claim stubs (owner 2026-12-07) are NOT a table: event_claim_stub_services(event) — service role only, asking the same supplier_scan_service_booked — lists the booked services with the scanner on (“To claim”), each with its shop’s own logo and saved crop (vendor_profiles.logo_url, for the stub’s face; owner 2026-12-08), and lib/guest-claim-stubs.server.ts joins it to the guest’s own claims (readGuestScanNumbers) and the supplier’s moment through the guests’ schedule fence; on the event day the guest’s phone asks the same reader again through /api/guest/stubs (the guest’s own session, no-store) so a stub tears while they look. The supplier reads only the guest’s FIRST name (owner 2026-11-05), from supplier_scan_first_name — the booked shop, only after its claim is recorded; a host-approved coordinator sees the full name only because the action re-reads the guest row under their own RLS.',
   },
   {
     /**

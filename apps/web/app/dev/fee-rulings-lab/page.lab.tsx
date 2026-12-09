@@ -77,7 +77,7 @@ export default async function FeeRulingsLabPage({
           <FeeSteps
             figureLabel="Your fee"
             intro={{ say: 'Two couples book you.', mean: 'One you brought. One found you on Setnayan.' }}
-            steps={feeSteps(BOOKING_FEE, 'Papic 150')}
+            steps={feeSteps(BOOKING_FEE, 'Papic Small · 150 credits')}
           />
           <p className={s.fine}>{rows.cap}</p>
         </div>

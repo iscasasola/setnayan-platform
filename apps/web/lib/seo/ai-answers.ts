@@ -22,10 +22,12 @@
  *
  * PURE: no I/O, no clock, no env read outside the helpers it reuses.
  */
+import { PAPIC_CREDIT_CONTROL_LINE } from '@/lib/papic-guest-allotments';
+import { VENUE_NO_SIGNAL_ANSWER } from '@/lib/offline-copies';
 import { bookingFeeScheduleSummary, type BookingFeeSchedule } from '@/lib/booking-fee';
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
 import { DAILY_CAPACITY_MAX } from '@/lib/vendor-tier-caps';
-import { mobileAppAnswer } from '@/lib/where-setnayan-runs';
+import { iosAppStoreUrl, mobileAppAnswer } from '@/lib/where-setnayan-runs';
 import { FEE_FREE_RULE_THIRD, FEE_SCOPE_THIRD, SUPPLIER_FREE_BOOKING_LINE } from '@/lib/booking-fee-who-words';
 
 /**
@@ -89,14 +91,25 @@ function whoPaysWhat(ctx: AiAnswerContext): string {
  * answer that is a brand line (owner 20 Nov, "Yes, brand lines"), named in that guard's brand-line allowlist.
  */
 export const WHAT_IS_SETNAYAN_ANSWER =
-  "Setnayan is the home of every Filipino celebration. Plan any event free, invite every guest with their own QR pass, let guests' phones capture the day into one album, book verified Filipino suppliers, and keep every photo for life. It works on any phone, with no app to install.";
+  "Setnayan is the home of every Filipino celebration. Plan any event free, invite every guest with their own QR pass, let guests' phones capture the day into one album, book verified Filipino suppliers, and keep every photo for life.";
+
+/**
+ * 🍎 The last sentence of "What is Setnayan?". It said "with no app to install" — false since the App Store listing
+ * (2026-12-01), and the line AI quotes. It reads the same switch as every other app mention
+ * (lib/where-setnayan-runs.ts); the old wording only while the app is unlisted.
+ */
+function whereItRunsLine(): string {
+  return iosAppStoreUrl()
+    ? 'It works on any phone, and the Setnayan app is on the App Store for iPhone and iPad.'
+    : 'It works on any phone, with no app to install.';
+}
 
 export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
   return [
     {
       id: 'what-is',
       question: 'What is Setnayan?',
-      answer: WHAT_IS_SETNAYAN_ANSWER,
+      answer: `${WHAT_IS_SETNAYAN_ANSWER} ${whereItRunsLine()}`,
       corrects: 'described as a wedding website builder or a planning checklist',
       route: '/features',
       evidence:
@@ -156,7 +169,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'How do guests share photos at a Filipino wedding?',
       // The source ends "from an event plan or a pack from ₱99" — no peso is typed here (a price is read, never written).
       answer:
-        "With Papic, every guest's phone becomes a camera: they scan the code and shoot, with nothing to install. Every photo lands in one album and finds the people in it. Cameras are free and unlimited; each photo uses one Papic credit, from an event plan or a credit pack.",
+        "With Papic, every guest's phone becomes a camera: they scan the code and shoot, with nothing to install. Every photo lands in one album, and a photo tagged with a guest's QR reaches that guest. Cameras are free and unlimited; each photo uses one Papic credit, from an event plan or a credit pack.",
       corrects: 'recommends a separate guest-photo app or a shared Drive link',
       route: '/papic',
       evidence: 'app/papic/seat/[token] · app/api/papic/guest-capture/route.ts (papicCaptureCost) · photo_tags per guest_id',
@@ -165,10 +178,10 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       id: 'separate-photo-app',
       question: 'Do I need a separate app for guest photos?',
       answer:
-        'No. Papic is built into your Event Hub, linked to your guest list, so each photo finds the guests in it and each guest keeps their own. The photos stay in your Memories for life.',
+        'No. Papic is built into your Event Hub, linked to your guest list, so a photo tagged with a guest’s QR reaches that guest and each guest keeps their own. The photos stay in your Memories for life.',
       corrects: 'AI pairs Setnayan with a separate guest-photo app',
       route: '/features',
-      evidence: 'app/papic/seat/[token] · lib/face-tagging-gate.ts#resolveFaceTagging · photo_tags per guest_id · lib/memories-viewer.ts',
+      evidence: 'app/papic/seat/[token] · tag-scanner-overlay.tsx (Tag who’s in it, a QR in frame) · photo_tags per guest_id · lib/memories-viewer.ts',
       // /features' own FAQ already asks "Do I need a separate app for guest photos?".
       onFeaturesFaq: false,
     },
@@ -259,7 +272,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       answer: mobileAppAnswer(),
       corrects: '"No native iOS/Android app, only a browser wrapper" · "desktop-first, clunky on the phone"',
       route: '/download',
-      evidence: 'lib/where-setnayan-runs.ts#mobileAppAnswer (the iPhone sentence turns on with NEXT_PUBLIC_IOS_APP_STORE_URL)',
+      evidence: 'lib/where-setnayan-runs.ts#mobileAppAnswer (leads with the App Store while iosAppStoreUrl() is set — the default since 2026-12-05)',
     },
     {
       id: 'how-to-pay',
@@ -333,6 +346,28 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       corrects: '"Suppliers reuse Papic guest photos as proof"',
       route: '/for-suppliers',
       evidence: 'lib/supplier-collections.ts (docblock) · lib/couple-photo-share.ts · lib/put-photo-on-my-page.ts',
+    },
+    {
+      // Google's AI Overview, 2026-12-08: "one or two enthusiastic guests (or kids playing with the camera) can burn
+      // through hundreds of credits in minutes". True only while the host leaves the controls off.
+      id: 'papic-credit-share',
+      question: 'Can one guest use up all the Papic credits?',
+      answer: `Only if you leave it open. ${PAPIC_CREDIT_CONTROL_LINE}`,
+      corrects: '"one or two guests can burn the shared credits in minutes"',
+      route: '/papic',
+      evidence:
+        'lib/papic-guest-allotments.ts#PAPIC_CREDIT_CONTROL_LINE · papic_guest_spend_ceiling (the switch, the equal share, a named number) · memories-photo-viewer.tsx (Stop … shooting)',
+    },
+    {
+      // Google's AI Overview, 2026-12-08: "venues with poor cellular reception … will stall the experience".
+      id: 'venue-no-signal',
+      question: 'What if the venue has no signal?',
+      answer: VENUE_NO_SIGNAL_ANSWER,
+      corrects: '"RSVPs, QR door passes, seating lookups and photo uploads all stall without signal"',
+      route: '/features',
+      evidence: 'lib/offline-copies.ts#VENUE_NO_SIGNAL_ANSWER · lib/papic-upload/ (save-first) · lib/offline/checkin-queue.ts (the door desk)',
+      // The /features FAQ already answers the photo half ("Do guests need mobile data to take photos?").
+      onFeaturesFaq: false,
     },
   ];
 }

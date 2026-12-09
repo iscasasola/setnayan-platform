@@ -111,7 +111,11 @@ test('A4-70 · offline, the camera ✕ finds the saved Hub whatever its query', 
   const cases: Array<[string, string]> = [
     [cameraExitHref('ana-ben', 'live', 3), '/ana-ben?tab=live'],
     [`/ana${cameraExitHref('ana-ben', 'live', 3)}`, '/ana-ben?tab=live'],
-    ['/ana-ben?tab=gallery&added=2', '/ana-ben'],
+    // The Gallery tab is a kept page since 8 Dec 2026 (lib/offline-copies.ts GUEST_HUB_TABS_KEPT): the way back from
+    // an upload opens the saved Gallery itself, not the bare Hub.
+    ['/ana-ben?tab=gallery&added=2', '/ana-ben?tab=gallery'],
+    // A tab that is not kept still falls back to the saved Hub.
+    ['/ana-ben?tab=nope&added=2', '/ana-ben'],
   ];
   for (const [address, saved] of cases) {
     const sw = boot();

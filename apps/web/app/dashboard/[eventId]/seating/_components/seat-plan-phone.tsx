@@ -14,6 +14,7 @@ import { StatusLine } from '@/app/_components/status-line';
 import { Sheet } from '@/app/_components/sheet';
 import { Badge } from '@/app/_components/badge';
 import { useCloseOutside } from './close-outside';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 📱 THE SEAT PLAN ON A PHONE — its chrome (owner 2026-10-01, DECISION_LOG
@@ -322,7 +323,7 @@ export function MoveGuestSheet({
             <span className="block truncate text-[13px] text-ink/70">{sub}</span>
           </span>
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Table</p>
+        <p className={SHEET_LABEL}>Table</p>
         <PickMenu label="Table" value={value} options={options} onPick={onPick} dataAttr="data-seat-plan-move-table" className="w-full" />
         <p className="text-[13px] text-ink/70">
           {partyNote ? `${partyNote} ` : ''}Only tables with room are listed.

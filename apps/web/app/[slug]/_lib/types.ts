@@ -20,10 +20,8 @@ import type { EventVenue } from '@/lib/event-venues';
 import type { RsvpBackdropConfig } from '@/lib/spatial-backdrop';
 import type { GuestLiveGallery, GuestOwnShots } from '@/lib/guest-live-gallery';
 import type { EventVendorCredit } from '@/lib/event-vendor-credits';
-import type { PapicStyle } from '@/lib/papic-photo-styles';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
 import type { GuestHubData } from '../_components/guest-hub-card';
-import type { PapicMark } from '@/lib/papic-photo-mark';
 
 /** Panood Watch-Live data for the day-of page (shown whenever a watch URL is
  *  staged — single-cam Panood live is free for every host).
@@ -336,11 +334,15 @@ export type LiveLayerData = {
    */
   liveWallUnreadable?: boolean;
   scheduleBlocks: ScheduleBlockRow[];
+  /** 📋 TRUE when the program's read FAILED (then `scheduleBlocks` is empty) — #8907 review 1. */
+  scheduleUnreadable: boolean;
   /** ✉ The invitation's chapters (Step 5, `readInvitationChapters`); null = the read failed (the page draws as before). */
   invitationChapters: InvitationChapter[] | null;
   backdropConfig: RsvpBackdropConfig | null;
   liveWall: LiveWallData | null;
   watchLive: WatchLiveData | null;
+  /** 📺 TRUE when the stream's read FAILED — distinct from `watchLive == null` ("no broadcast"), #8907 review 1. */
+  watchLiveUnreadable: boolean;
   /** Has the couple staged a broadcast the page can ANNOUNCE before the day?
    *  `watchLive` is the player and exists only inside the live window; this is
    *  the single fact the "we'll be streaming" notice needs, and it is read in
@@ -355,50 +357,12 @@ export type LiveLayerData = {
   publicAlbumHref: string | null;
 };
 
-/** Inline Papic guest camera mount data (mirrors the /papic/guest route). */
-/**
- * The inline guest camera's props, resolved by `loadGuestContext`.
- *
- * 🔑 THE ONLY DECLARATION OF THIS SHAPE. `loaders.ts` used to re-declare it
- * inline — two copies of one shape, which is the same disease as the bug that
- * brought this file's `capApplies` field into existence: one rule written twice
- * drifts, and the copy that drifts is the one nobody re-read.
- */
-export type GuestPapicCamera = {
-  /** 🏷 The small mark on this event's photo copies — the Setnayan mark, or the
-   *  couple's monogram on a Pro event (lib/papic-photo-mark-of-event.ts). */
-  photoMark: PapicMark;
-  /** 📷 Pro dress for the inline camera — the SAME entitlement as /papic/guest (Logo & QR part or Full Pro). */
-  dressPro: boolean;
-  /** The server-stamped owner tag of THIS guest at THIS event — every queued
-   *  shot carries it, so a shot can never record as another pass
-   *  (lib/papic-upload/owner-tag.server.ts). Null when the seal is missing. */
-  uploadOwner: string | null;
-  initialRemaining: number;
-  /** 🔌 A4-66: the spent count could not be read — the counter says so instead of the full allowance. */
-  remainingUnread?: boolean;
-  total: number;
-  termsAccepted: boolean;
-  /** Does the per-guest ceiling actually bind here? Mirrors BOTH disjuncts of
-   *  `v_unlimited` in papic_record_guest_capture. */
-  capApplies: boolean;
-  /** True once the shared pot crosses its soft-stop line — "running low".
-   *
-   *  🔒 THE POT'S BALANCE IS NOT IN THIS SHAPE, DELIBERATELY (owner-locked,
-   *  PRIV-1). `poolRemaining: number | null` used to sit here and reached the
-   *  browser inside the RSC payload of a PUBLIC page. This camera's reader is a
-   *  guest holding an invite link, never an event member, and the couple's
-   *  remaining credits are the couple's money. `poolLow` is the warning — what
-   *  the guest needs so they can wind down — and carries no figure.
-   */
-  poolLow: boolean;
-  /** The pot is already empty at open — the camera says so before a shot is lost (owner 2026-10-13). */
-  poolEmpty: boolean;
-  /** Her number is a sponsor's bigger share — see `GuestQuota.sponsorShare`. */
-  sponsorShare: boolean;
-  eventStyle: PapicStyle;
-  faceMode: PapicFaceMode;
-};
+/** 🔑 THE ONLY DECLARATION OF THIS SHAPE — `loaders.ts` imports it, never re-declares it inline. */
+/** 📷 THE CAMERA IS OPEN TO THIS GUEST — Papic is on for the event and the guest is not blocked. A GATE, not a camera:
+ *  since the day template the hub draws no camera (PLAN §6 — the Camera page `/papic/guest` is its one home and reads
+ *  its own quota, terms, mark, dress, share choice and face mode). The hub uses it for its Camera door and the bar's
+ *  camera slot only, so nothing else rides into a public page's payload (#8907 review 1). */
+export type GuestPapicCamera = { open: true };
 
 /** "Your seat" inline wayfinding map (free 2D seat plan). */
 export type GuestSeatMap = {

@@ -28,6 +28,15 @@
 
 import { AUTH_COOKIE } from '@/lib/last-seen/wipe';
 
+/**
+ * 📶 "What if the venue has no signal?" — one answer, printed by /help and the AI answers (so llms.txt) alike.
+ * Each clause is shipped and held: Papic saves first (lib/papic-upload/), the door desk queues scans on the phone
+ * (lib/offline/checkin-queue.ts · checkin-desk.tsx, EV3) — the same fact as /help/check-in-without-signal — and Live
+ * Watch is the one part that needs a live connection. Never claim more here than those three.
+ */
+export const VENUE_NO_SIGNAL_ANSWER =
+  'Your photos are safe. Papic saves every shot on the phone that took it and sends it by itself once the signal comes back, so a dropped connection never loses a photo. Your guest list, RSVPs and seat plan are settled before the day, and the check-in desk keeps your list on the phone: a scan with no signal is saved there and sent when the signal returns. Live Watch is the one part that needs a working connection, because a livestream travels over the internet as it happens — check the venue’s signal or Wi-Fi before the day.';
+
 /** The Cache Storage name. NOT tied to the deploy VERSION in sw.js: a deploy must not erase a venue's copy. */
 export const OFFLINE_COPIES_CACHE = 'setnayan-offline-pages-v1';
 
@@ -67,8 +76,8 @@ const EVENT_ID = /^[A-Za-z0-9-]{8,64}$/;
 /**
  * The page shapes a copy may be kept for — and no others. Exact addresses (a query only where it is part of the shape):
  *   coordinator · `/dashboard/<event>` (Home › Today) and `/dashboard/<event>/guests/checkin` (the Check-in desk)
- *   supplier    · `/vendor-dashboard/on-the-day` (Hub) and `/vendor-dashboard/on-the-day/live/<event>` (the event's
- *                 console, where the scanner lives — and the crew's day: crew see only the Hub)
+ *   supplier    · `/vendor-dashboard/on-the-day` (Hub), `/vendor-dashboard/on-the-day/live/<event>` (the event's
+ *                 console — and the crew's day: crew see only the Hub) and its Scanner view (`…?view=scanner`)
  * A supplier who runs the hosts' check-in also keeps that event's Check-in desk (the same coordinator address).
  *
  * 📅 YOUR SCHEDULE (owner-approved 5 Nov, the schedule plan's "each person's day: Your schedule, saved for no signal"):
@@ -82,6 +91,9 @@ export const OFFLINE_COPY_SHAPES = [
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/guests\/checkin$/,
   /^\/vendor-dashboard\/on-the-day$/,
   /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})$/,
+  // 🎟 The console's Scanner view — a supplier handing out an item to each guest scans here, and a no-signal venue is
+  // exactly where it must still open (owner 23 Nov: "Scanner … must work offline: the app does not function without it").
+  /^\/vendor-dashboard\/on-the-day\/live\/([A-Za-z0-9-]{8,64})\?view=scanner$/,
   /^\/dashboard\/([A-Za-z0-9-]{8,64})\/schedule$/,
   /^\/vendor-dashboard\/clients\/([A-Za-z0-9-]{8,64})\?tab=schedule$/,
 ] as const;
@@ -95,30 +107,82 @@ export const OFFLINE_COPY_SHAPES = [
  *     The Day's first tab;
  *   · its own pages (`?tab=`, `GUEST_HUB_TABS_KEPT`) — The Day's Live (the program: Now · Next), Home, Details, Story
  *     and Me (the pass, the table, "Your schedule");
- *   · its rooms (`GUEST_HUB_ROOMS_KEPT`) — seat and table (`/find-my-table`, `/find-seat`, `/seat`), E-Gifts with the
- *     couple's own numbers (`/pabuya`), and the guest list (`/everyone`);
- *   · the latest announcement's answer (`GUEST_HUB_ANSWER`, what the announcement card asks on every open).
- * Left out on purpose — small data, no albums: The Day's photos tab (`?tab=gallery`), the 3D walk (`/venue`,
- * whose scene and models load on demand), the reply and its meal choices (`/invite/…`, which need internet — R15) and
- * the door screens. The venue's address, its saved directions and "Open in Maps" are on the hub page itself.
+ *   · its rooms (`GUEST_HUB_ROOMS_KEPT`) — seat and table (`/find-seat`, `/seat`), E-Gifts with the
+ *     couple's own numbers (`/pabuya`), the guest list (`/everyone`) and the 3D walk (`/venue`);
+ *   · the latest announcement's answer (`GUEST_HUB_ANSWER`, what the announcement card asks on every open);
+ *   · 🎟 the guest's OWN ticket picture and code (`guestPassAddress`, below) — kept for that viewer alone.
+ * 📸 THE DAY'S PHOTOS TAB AND THE 3D WALK (walk of the Event Hub, 8 Dec 2026, row 21): `?tab=gallery` and `/venue` are
+ * kept as PAGES — the gallery's shell (its words, its buttons, the way back) and the walk's page with its scene, which
+ * the server draws into the page. The photos themselves are not: no photo or album file is ever put in this copy, so
+ * a no-signal gallery says `PHOTOS_NEED_A_SIGNAL` instead of drawing an empty album. `/venue` is kept in its bare form
+ * (no `?t=`): the room as every guest sees it, never a sign-in token in a saved address; the guest's own seat is kept
+ * by `/find-seat` and `/seat`, whose 2D map is drawn into the page. Opened with `?t=…` and no signal, the bare copy
+ * answers (`public/sw.js` `offlineReducedKey`).
+ * Left out on purpose: the reply and its meal choices (`/invite/…`, which need internet — R15) and the door screens.
+ * The venue's address, its saved directions and "Open in Maps" are on the hub page itself.
  *
  * 🔗 ONE COPY PER PAGE, WHICHEVER ADDRESS (the address move, PR #7868, behind `NEXT_PUBLIC_U_NESTING_CUTOVER`): a guest
  * page is `/<event>…` today and `/{username}/<event>…` once the switch is on, and the hub's own links may still name the
  * bare form (one forward hop). Both are the SAME copy, kept under the bare form (`offlineCopyKey`), so turning the
  * switch on never strands a saved hub. The event word is one pool with people and shops, so it alone names the event.
  */
-export const GUEST_HUB_TABS_KEPT = ['live', 'home', 'details', 'story', 'me'] as const;
-export const GUEST_HUB_ROOMS_KEPT = ['find-my-table', 'find-seat', 'seat', 'pabuya', 'everyone'] as const;
+export const GUEST_HUB_TABS_KEPT = ['live', 'home', 'details', 'story', 'gallery', 'me'] as const;
+export const GUEST_HUB_ROOMS_KEPT = ['find-seat', 'seat', 'pabuya', 'everyone', 'venue'] as const;
 export const GUEST_HUB_ANSWER = 'announcement';
 
+/** 📸 What a saved Gallery says with no signal (the walk of 8 Dec 2026): its photos are never in the saved copy. */
+export const PHOTOS_NEED_A_SIGNAL = 'Photos need a signal.';
+
 /**
- * 📏 THE MOST PAGES ONE SAVE MAY HOLD — the guest's whole Event Hub: the arrival page, its five pages, its five rooms
- * and the announcement's answer = 12. Raised from four (the coordinator's Home + desk, the supplier's Hub + console +
- * desk) on 24 Nov 2026 for R18. Measured on setnayan.com that day: a hub page is ~370 KB (57 KB on the wire), a room
- * 70–130 KB, the announcement 13 bytes — about 2 MB for a whole hub, no photos. `public/sw.js` holds the number as a
- * literal; `app/sw-offline-copies.test.ts` holds the two equal.
+ * 📏 THE MOST PAGES ONE SAVE MAY HOLD — the guest's whole Event Hub: the arrival page, its six pages, its five rooms
+ * and the announcement's answer = 13. Raised from four (the coordinator's Home + desk, the supplier's Hub + console +
+ * desk) on 24 Nov 2026 for R18, and by two on 8 Dec 2026 (the Gallery's shell and the 3D walk). Measured on
+ * setnayan.com on 24 Nov: a hub page is ~370 KB (57 KB on the wire), a room 70–130 KB, the announcement 13 bytes —
+ * about 2.5 MB for a whole hub, no photos. `public/sw.js` holds the number as a literal; `app/sw-offline-copies.test.ts`
+ * holds the two equal.
  */
 export const OFFLINE_MAX_PAGES = 1 + GUEST_HUB_TABS_KEPT.length + GUEST_HUB_ROOMS_KEPT.length + 1;
+
+/**
+ * 🎟 THE GUEST'S OWN TICKET, KEPT FOR THAT GUEST ONLY (walk of the Event Hub, 8 Dec 2026, row 21). The ticket on Me is
+ * a picture the server draws (`PASS_CARD_ROUTE`, `/api/guest/pass-card`) and its code a second one (`GUEST_QR_ROUTE`,
+ * `/api/guest/qr`); both answer the CALLER's own pass (the httpOnly guest cookie, or the signed-in seat holder with
+ * `?event=`), so their address names nobody. The worker therefore keeps them only:
+ *   · at the exact addresses the guest's OWN sealed hub page drew (`guestPassAddressesIn`) — never `?guest=` (a
+ *     plus-one's or a host's look), never any other query;
+ *   · fetched with that guest's own cookies, beside that sealed page, inside the same window, for the same viewer;
+ *   · under a key that names the viewer (`/__setnayan-sw/offline/pass/<viewer>/…`), so no other viewer's ask can find it;
+ *   · as an image no bigger than `OFFLINE_PASS_MAX_BYTES`;
+ * and opens them with no signal only to a page the worker knows is that viewer's (it opened that viewer's saved copy,
+ * or the page told it who it is). The network answering the route with a refusal (401, 403, 404 — signed out, a
+ * removed guest, "can't come") erases the kept picture; so do a broken seal (a rotated QR), sign-out, another viewer
+ * and the end of the window. `public/sw.js` holds a COPY of `guestPassAddress`; `app/sw-the-ticket-is-kept-for-its-
+ * guest.test.ts` runs both over one table.
+ */
+export const GUEST_PASS_ROUTES = ['/api/guest/pass-card', '/api/guest/qr'] as const;
+/** A ticket picture is 1080 × 1440 (`lib/pass-card.ts`); anything larger than this is not a ticket, and is not kept. */
+export const OFFLINE_PASS_MAX_BYTES = 4 * 1024 * 1024;
+
+/** The guest's own ticket address — one of `GUEST_PASS_ROUTES`, bare or with `?event=<id>` and nothing else — or null. */
+export function guestPassAddress(address: string): string | null {
+  const q = address.indexOf('?');
+  const pathname = q === -1 ? address : address.slice(0, q);
+  if (!(GUEST_PASS_ROUTES as readonly string[]).includes(pathname)) return null;
+  if (q === -1) return address;
+  return /^\?event=[A-Za-z0-9-]{8,64}$/.test(address.slice(q)) ? address : null;
+}
+
+/** The guest's own ticket addresses a page's HTML draws (an `<img src>`, a save link's `href`), each once, at most two. */
+export function guestPassAddressesIn(html: string): string[] {
+  const out = new Set<string>();
+  const re = /\/api\/guest\/(?:pass-card|qr)(?:\?[^"'\s<>\\]*)?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.size < GUEST_PASS_ROUTES.length) {
+    const a = guestPassAddress(m[0].replace(/&amp;/g, '&'));
+    if (a) out.add(a);
+  }
+  return [...out];
+}
 
 /**
  * 🔒 THE COPY'S OWNER, IN THE PAGE ITSELF — the seal of the cached hub (`lib/hub-view-key.ts`) carried into the copy.
@@ -178,6 +242,16 @@ export function guestHubSavePaths(base: string, barTabs: readonly string[] = [])
   for (const room of GUEST_HUB_ROOMS_KEPT) out.push(`${base}/${room}`);
   out.push(`${base}/${GUEST_HUB_ANSWER}`);
   return out.slice(0, OFFLINE_MAX_PAGES);
+}
+
+/**
+ * 📶 M7 (live walk, 9 Dec 2026) — the pages a guest is ON when the hub is saved: the arrival page and Me. The worker
+ * keeps these before the rest (`OFFLINE_SAVE`'s `first`) and says so as soon as the cache holds them, so the mark reads
+ * "Saved" in seconds while the other tabs, the rooms and the announcement finish after it, quietly. Always a subset of
+ * `guestHubSavePaths(base, …)`.
+ */
+export function guestHubFirstPaths(base: string): string[] {
+  return [base, `${base}?tab=me`];
 }
 
 /**
@@ -256,7 +330,7 @@ export function coordinatorOfflinePaths(eventId: string, opts: { checkin: boolea
 export function supplierOfflinePaths(eventId: string, opts: { checkin: boolean; liveToday?: boolean }): string[] {
   if (!EVENT_ID.test(eventId)) return [];
   const out = ['/vendor-dashboard/on-the-day'];
-  if (opts.liveToday !== false) out.push(`/vendor-dashboard/on-the-day/live/${eventId}`);
+  if (opts.liveToday !== false) out.push(`/vendor-dashboard/on-the-day/live/${eventId}`, `/vendor-dashboard/on-the-day/live/${eventId}?view=scanner`);
   if (opts.checkin) out.push(`/dashboard/${eventId}/guests/checkin`);
   return out;
 }

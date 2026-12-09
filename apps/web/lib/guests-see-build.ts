@@ -21,6 +21,7 @@ const SCENE_DASH: Partial<Record<string, string>> = {
   'countdown:event': 'The countdown ends on the day.',
   'countdown:editorial': 'The countdown ends on the day.',
   'what_to_bring:editorial': 'The day has passed.',
+  'our_love_story:event': 'On the day, guests see what is happening now.',
 };
 
 /**
@@ -78,6 +79,13 @@ const FIXED: Record<FixedKey, { label: string; cols: string; note?: string; alwa
     cols: 'XXXBB',
     why: { 0: 'Memories of you come from the day.', 1: 'Memories of you come from the day.', 2: 'Memories of you come from the day.' },
   },
+  /* 🍽 The menu is The Day's only (day template, owner 8 Dec 2026): Details shows it whole, Live a door while a course
+     is on. Our pick: shown wherever the couple wrote dishes (`loadGuestMenu`). */
+  menu: {
+    label: FIXED_PART_LABEL.menu,
+    cols: 'XXXBX',
+    why: { 0: 'The menu is the day’s.', 1: 'The menu is the day’s.', 2: 'The menu is the day’s.', 4: 'The menu is the day’s.' },
+  },
   reveal: { label: 'Reveal', cols: 'LLLLX', why: { 4: 'The opening plays before the day.' } },
 };
 /** The prototype's recorded letter where a cell is only shown as it is (`L`) — its tick or its quiet dash. */
@@ -109,7 +117,7 @@ const GROUPS: ReadonlyArray<{ title: string; rows: readonly RowSpec[] }> = [
   { title: 'People', rows: [{ fixed: 'entourage' }, { fixed: 'reply' }] },
   /* The prototype's head here is "On the day"; the owner's standing rule (d25, `the-day-is-the-day.test.ts`) is that a
      label naming that stage reads "The Day" — so it does. */
-  { title: 'The Day', rows: [{ fixed: 'seat' }, { fixed: 'pass' }, { fixed: 'announce' }, { fixed: 'live' }, { fixed: 'camera' }, { fixed: 'photosofyou' }] },
+  { title: 'The Day', rows: [{ fixed: 'seat' }, { fixed: 'pass' }, { fixed: 'announce' }, { fixed: 'live' }, { fixed: 'camera' }, { fixed: 'photosofyou' }, { fixed: 'menu' }] },
   { title: 'The opening', rows: [{ fixed: 'reveal' }] },
 ];
 

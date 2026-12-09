@@ -129,8 +129,9 @@ test('1d · the "to come in" number lands on payday, in view', async () => {
 test('1e · the redirect stubs name their fold too (old links, emails, notifications)', async () => {
   for (const key of STUBS) {
     let url = '';
-    if (key === 'payday') {
+    if (key !== 'contracts') {
       // 🔁 S10 (27 Nov walk): /payday is no longer a page — the middleware forwards it (`lib/legacy-redirects.ts`).
+      // /proposals followed it into the list in consolidation Phase 3 (8 Dec 2026).
       url = legacyRedirectTarget(`/vendor-dashboard/${key}`) ?? '';
     } else {
       const mod = await import(`./${key}/page`);
@@ -150,13 +151,12 @@ test('1e · the redirect stubs name their fold too (old links, emails, notificat
 });
 
 test('1f · every redirect stub is still linked or reachable, so none is dead code', () => {
-  // A stub may be deleted only when nothing links it AND no email/QR/old link can
-  // hit it. These four are written into notifications, emails (`build-requote-nudge`)
-  // and the route registry, so they stay — this pins the reason. 🔁 S10: `/payday` is answered by the middleware
-  // forward now (`lib/legacy-redirects.ts`), so the nav registry names where it lands and the forward keeps the old address.
-  const reg = read('lib/routes.ts') + read('lib/nav-registry-defaults.ts') + read('lib/legacy-redirects.ts');
+  // A stub stays while an old email, notification or bookmark can still hit it (`build-requote-nudge` writes
+  // `/proposals` into an email). 🔗 6 Dec 2026: no LIVE door names a stub any more (routes, the nav registry and
+  // notifications land on the fold in one hop), so the stub's own page or the middleware forward is what keeps it.
   for (const key of STUBS) {
-    assert.ok(reg.includes(`/vendor-dashboard/${key}`), `${key} is no longer in the route/nav registry — re-check before keeping its stub`);
+    const kept = key !== 'contracts' ? legacyRedirectTarget(`/vendor-dashboard/${key}`) !== null : read(`app/vendor-dashboard/${key}/page.tsx`).includes('redirect(');
+    assert.ok(kept, `${key} lost its forward — an old link would land nowhere`);
   }
 });
 

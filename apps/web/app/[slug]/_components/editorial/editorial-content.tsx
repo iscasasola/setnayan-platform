@@ -1027,9 +1027,10 @@ export async function EditorialContent({
         </div>
 
         {/* 📊 STATISTICS — its own scene, in its style (it was a slim sidebar).
-            Drawn when there is a count to show; the couple alone sees it wait. */}
-        {isOn('byTheNumbers') && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) ? marker('numbers') : null}
-        {isOn('byTheNumbers') && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) && styleOf('numbers') ? (
+            Drawn when there is a count to show; the couple alone sees it wait.
+            Refused guest counts keep the whole scene off: its figures would print as zeros. */}
+        {isOn('byTheNumbers') && !data.metrics.guestsUnread && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) ? marker('numbers') : null}
+        {isOn('byTheNumbers') && !data.metrics.guestsUnread && (data.metrics.guests > 0 || (data.metrics.photos ?? 0) > 0 || placeholderOf('numbers')) && styleOf('numbers') ? (
           <PostEventSceneFrame scene="numbers" style={styleOf('numbers')!} css={cssOf('numbers')} fx={fxOf('numbers')}>
             <StatisticsScene
               style={styleOf('numbers')!}
@@ -1456,7 +1457,9 @@ function GracefulFallback({ words: w }: { words: EventWords }): ReactElement {
           {`This ${w.eventWord}’s story isn’t available yet.`}
         </h2>
         <p className="text-sm text-ink/65">
-          The recap is composed a few days after the celebration. Please check back soon.
+          {/* ⏳ No time promise (walk fault F8, 8 Dec 2026): weeks after the day "a few days after … check back soon"
+              was false. The story is here once the hosts share it. */}
+          It will be here once it’s shared.
         </p>
       </div>
     </div>

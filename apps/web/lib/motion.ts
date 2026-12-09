@@ -19,13 +19,19 @@
  *    `.sn-live-dot`.
  */
 
+import { EASE_SETTLE, MOVE_MS, RISE_MS_STANDARD } from './motion-table';
+
+/*
+ * 🎞 Phase 5 (8 Dec 2026): the three names are ALIASES of the motion standard in globals.css (`--sn-dur-elem` → Move,
+ * `--sn-dur-enter` → Rise, `--sn-ease-out` → Settle; MOTION_STANDARD § 2), so this mirror reads the ONE table too.
+ */
 export const MOTION = {
-  /** Sheets, labels, the camera cards — `--sn-dur-elem`. */
-  elem: '320ms',
-  /** The arrival and the pass lifting — `--sn-dur-enter`. */
-  enter: '640ms',
-  /** `--sn-ease-out`. */
-  easeOut: 'cubic-bezier(.16,1,.3,1)',
+  /** Sheets, labels, the camera cards — `--sn-dur-elem` = Move. */
+  elem: `${MOVE_MS}ms`,
+  /** The arrival and the pass lifting — `--sn-dur-enter` = Rise (640 folded into Rise). */
+  enter: `${RISE_MS_STANDARD}ms`,
+  /** `--sn-ease-out` = Settle. */
+  easeOut: EASE_SETTLE,
 } as const;
 
 /**

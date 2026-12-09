@@ -267,7 +267,7 @@ export async function fetchPublishedChapterForShare(
  * gate (CP-4 · GAP-3): TRUE only when a real creator↔vendor relationship backs
  * the mention — an accepted vendor_creator_offers collab with this chapter's
  * creator, OR a genuine booking tying the vendor to the chapter's event. Only a
- * `linked` vendor is rendered as a shoppable/bookable card (a 0%-commission lead
+ * `linked` vendor is rendered as a shoppable/bookable card (an off-platform lead
  * into /v/[slug]); an UNLINKED vendor (the creator merely typed the id, no
  * relationship) renders as PLAIN TEXT — no link, no Book CTA — so the page never
  * manufactures a commercial affordance a vendor never agreed to. `slug` is null

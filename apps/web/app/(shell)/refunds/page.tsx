@@ -108,8 +108,7 @@ export default function RefundsPage() {
       <LegalSection title="Supplier bookings are different">
         <p>
           When you book a supplier through Setnayan, you pay the supplier
-          directly — Setnayan does not hold that money and charges no
-          commission. A supplier&rsquo;s deposits, refunds and cancellation
+          directly — Setnayan does not hold that money. A supplier&rsquo;s deposits, refunds and cancellation
           terms are their own, shown before you book, and settled between you
           and them. If something goes wrong, use <strong>Report a problem</strong>{' '}
           on the booking or the{' '}

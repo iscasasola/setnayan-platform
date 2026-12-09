@@ -2,9 +2,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordSignupSource } from '@/lib/signup-source.server';
+import { reportToMeta } from '@/lib/meta-conversions.server';
+import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { stampLastLogin } from '@/lib/login-activity';
+import { writeSessionAsServerCookies } from '@/lib/native-session-cookies';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
 import { shouldPromoteToVendor } from '@/lib/oauth-signup';
@@ -117,6 +120,10 @@ export async function GET(request: NextRequest) {
         new URL(`/login?error=${encodeURIComponent(error.message)}`, url.origin),
       );
     }
+    // 🍎 The Apple sheet's session lives only in cookies the page wrote; the page this redirect lands on was rendered
+    // signed out in the phone app (9 Dec). Write it again as server cookies on this redirect, as the code exchange
+    // does for Google (lib/native-session-cookies.ts). Best-effort: a refusal leaves the landing as it was.
+    if (nativeSession) await writeSessionAsServerCookies(supabase.auth);
     // Magic-link / OAuth login completed — stamp last_login_at.
     await stampLastLogin(supabase);
 
@@ -148,6 +155,9 @@ export async function GET(request: NextRequest) {
       // by an established one must never be stamped with this browser's cookie.
       if (isBrandNewAccount({ createdAt: data.user?.created_at, now: Date.now() })) {
         await recordSignupSource(userId);
+        await reportToMeta('account_made', { userId, email: data.user?.email });
+        // 👣 First-run step record (lib/first-run-steps.ts) — after the response, never in the way of the landing.
+        recordFirstRunStepAfter(data.user, { step: 'signed_up' });
       }
 
       // OAuth vendor signup: signInWithOAuth can't seed the account_type metadata

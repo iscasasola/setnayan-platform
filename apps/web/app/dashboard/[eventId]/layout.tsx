@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { EventPanelDoors } from './_components/event-panel-doors';
 import { NoticeSlot } from '@/app/_components/notices/notices';
 import { EventNoticeTop } from './_components/event-notice-top';
 import { COORDINATOR_SEAT_ROLE } from '@/lib/events-you-run';
@@ -69,6 +70,7 @@ import { appPreloadPlan } from '@/lib/app-preload-sets';
 import { EventTeamPresence } from './_components/event-team-presence';
 import { firstName, teamPresenceEnabled, teamRoleWord, type TeamRole } from '@/lib/whos-here';
 import { seatIsFullCohost } from '@/lib/guest-access';
+import { PapicSender } from '@/app/papic/_components/papic-sender';
 
 /** The layout's own columns of the event row — every one is carried by `DASHBOARD_ROW_CARRIES`. */
 const LAYOUT_EVENT_COLUMNS =
@@ -76,6 +78,9 @@ const LAYOUT_EVENT_COLUMNS =
 
 type Props = {
   children: React.ReactNode;
+  /** 🗂 A page behind a tab, opened ON TOP of the tab it was tapped from — `@panel/(.)…` (`lib/event-panels.ts`).
+   *  Null when nothing is open; a hard load of the address draws the whole page in `children`. */
+  panel: React.ReactNode;
   params: Promise<{ eventId: string }>;
 };
 
@@ -117,7 +122,7 @@ type Props = {
  * in-flow comments at the membership check + the 5th-hotfix Promise. Every
  * shell slice has been chrome only; no server-side semantics changed.
  */
-export default async function EventLayout({ children, params }: Props) {
+export default async function EventLayout({ children, panel, params }: Props) {
   const { eventId } = await params;
   const user = await getCurrentUser();
   if (!user) redirect(loginRedirectPath(`/dashboard/${eventId}`));
@@ -897,6 +902,10 @@ export default async function EventLayout({ children, params }: Props) {
                     ),
                   )}
                 >
+                  {/* 🗂 Inside the same providers as the page, so a page opened on top reads the same context. It portals
+                      over the tab, so standing before the page draws nothing in its place. */}
+                  {panel}
+                  <EventPanelDoors eventId={eventId} />
                   {children}
                 </HomeCoverWordsProvider>
                 </EventTeamPresence>
@@ -925,6 +934,9 @@ export default async function EventLayout({ children, params }: Props) {
       <BottomDock boundary="tab">
         <CustomerBottomNav eventId={eventId} phase={phase} navSlots={navSlots} guestCount={guestCount} seatingEnabled={seatingEnabled} websiteEnabled={websiteEnabled} studioRows={studioRows} storeShell={storeShell} />
       </BottomDock>
+      {/* 📤 A host who shot from a seat camera: the phone's Papic shots keep sending here after the camera's ✕ (owner,
+          6 Dec 2026). It peeks at this phone's queue, and asks whose shots they are only when some wait. */}
+      <PapicSender eventId={eventId} />
       {/*
         📲 THE HOST'S WHOLE APP, PRELOADED (owner 2026-10-02, DECISION_LOG "A
         HOST'S WHOLE APP LOADS ONCE…" / "THE PRELOAD FOLLOWS WHAT THE ACCOUNT

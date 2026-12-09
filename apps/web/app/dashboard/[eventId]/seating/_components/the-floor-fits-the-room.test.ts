@@ -44,7 +44,9 @@ test('2 · the draft says one line with Undo, in the thumb row’s toast — not
   assert.doesNotMatch(ed, /Built a starting floor/, 'the three-line notice is back');
   assert.match(draft, /seated at \$\{formatCount\(res\.tables\)\}/);
   assert.match(draft, /setFloorNote\(\{ text, undo: null \}\);/);
-  assert.match(ed, /: floorNote\s*\? \{[\s\S]{0,400}: floorNote\.text;[\s\S]{0,40}onUndo: floorNote\.undo,\s*onDismiss: \(\) => setFloorNote\(null\),?\s*\}/, 'the floor’s line is not the toast');
+  assert.match(ed, /: floorNote\s*\? \{[\s\S]{0,400}: floorNote\.text;[\s\S]{0,40}onUndo: floorNote\.undo,\s*lasting: floorNote\.lasting,\s*onDismiss: \(\) => setFloorNote\(null\),?\s*\}/, 'the floor’s line is not the toast');
+  // ↩ A line may ask for the bulk Undo's life ("Put the venue's layout back": lib/seat-plan-engine/the-venue-layout-comes-back.test.ts).
+  assert.match(ed, /const \[floorNote, setFloorNote\] = useState<\{ text: string; undo: \(\(\) => void\) \| null; named\?: \{ tableId: string; beside: string \| null \}; lasting\?: boolean \} \| null>\(null\);/);
   assert.match(ed, /if \(floorNote\) setMoveNote\(null\);/, 'an older seat-move line hides the floor’s newer one');
   assert.match(ed, /: !inGuests && \(notice \|\| \(autoRun && !isPhone\)\) \? 'notice'/, 'a notice strip can cover the zoom in Guests again');
   assert.match(ed, /: inGuests && notice\s*\? \{ text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: \(\) => setNotice\(null\) \}/, 'a plain notice is lost in Guests, or a refusal is drawn as a ✓');
@@ -79,10 +81,8 @@ test('4 · names come on a tap until they can be read', async () => {
   const ring = ed.slice(ed.indexOf('function TableFillRing('), ed.indexOf('function dominantColor('));
   assert.match(ring, /const tone = full \? 'text-success-600' : 'text-gold';/, 'green is not full / gold is not "has room"');
   assert.match(ring, /strokeDasharray=\{`\$\{c \* share\} \$\{c\}`\}/, 'the ring does not fill with the chairs');
-  const bubble = ed.slice(ed.indexOf('data-plan-table-names={st.table_id}') - 1200, ed.indexOf('data-plan-table-names={st.table_id}') + 900);
-  assert.match(bubble, /roomOnly && !detail && !dragId && highlightId/);
-  assert.match(bubble, /onPointerDown=\{\(e\) => e\.stopPropagation\(\)\}/, 'the bubble’s tap is swallowed by the floor’s pan');
-  assert.match(bubble, /onSelectView\('list'\);/, 'the bubble has no way into the table');
+  // The dark names card on a tapped table is retired (drawing PR #8920): the tap menu names the table, People lists who.
+  assert.doesNotMatch(ed, /data-plan-table-names=/, 'the dark names card is back over the tap menu');
 });
 
 test('5 · the Spaces look: an ink outline, square corners, the hall’s name and size', () => {

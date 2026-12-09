@@ -279,7 +279,8 @@ test('🔴 Enter cannot submit the form', () => {
 // (`openShopLocationError`, lib/open-shop-location-gate.test.ts) in BOTH halves — and that rule still refuses an
 // unconfirmed pin whenever one IS posted. CityPin (still the dashboard's address editor) keeps its own guards below.
 test('the door delegates "where" to the tested rule, in the browser and on the server', () => {
-  assert.match(WIZARD, /openShopLocationError\(\{ hasPin: false, confirmed: false, city \}\)/, 'the wizard no longer delegates the city to the tested rule');
+  // 🔁 8 Dec 2026 (DECISION_LOG 2026-12-08, “WHERE ARE YOU LOCATED?”): the located CityPin reports the pin and the yes; the same rule refuses an unconfirmed one.
+  assert.match(WIZARD, /openShopLocationError\(\{ hasPin: located\.hasPin, confirmed: located\.confirmed, city \}\)/, 'the wizard no longer delegates the place to the tested rule');
   assert.match(ACTIONS, /const locationError = openShopLocationError\(\{[\s\S]{0,200}confirmed: formData\.get\('location_confirmed'\) === 'yes'/, 'the server no longer runs the door rule');
   assert.ok(/location_confirmed/.test(CITY_PIN), 'CityPin no longer emits the confirmation a posted pin is checked against');
 });

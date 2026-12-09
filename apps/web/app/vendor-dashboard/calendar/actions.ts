@@ -23,6 +23,7 @@ import { fetchVendorPools } from '@/lib/vendor-schedule';
 import { outsideClientPoolOf } from '@/lib/outside-client-pool';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { daySheetHref } from '@/lib/vendor-dates';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -120,10 +121,11 @@ function backToCalendar(formData: FormData, notice: string, block: string | null
   if (returnTo === 'day') {
     const date = str(formData, 'return_date');
     if (DATE_RE.test(date)) {
+      // Straight to the day's sheet on Customers › Dates (where `/calendar/[date]` forwards), never via the stub.
       const params = new URLSearchParams();
       if (pool) params.set('pool', pool);
       params.set('notice', notice);
-      redirect(`/vendor-dashboard/calendar/${date}?${params.toString()}`);
+      redirect(`${daySheetHref(date)}&${params.toString()}`);
     }
   }
 
@@ -239,7 +241,8 @@ export async function addManualBlock(formData: FormData): Promise<void> {
   }
 
   const { error } = await insertManualBlock(supabase, profile.vendor_profile_id, { poolId, startDate, endDate, label, repeat, dayPart });
-  if (error) fail('save_failed');
+  // 📅 A teammate's expo-mode hold (the `vendor_calendar_blocks_respect_holds` trigger) is said as itself, not "try again".
+  if (error) fail(/date_held/.test(error.message ?? '') ? 'date_held' : 'save_failed');
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidateScheduleSurfaces();
@@ -325,8 +328,8 @@ export async function importExternalClient(formData: FormData): Promise<void> {
   });
   if (error) {
     // Import is free now — the RPC no longer burns tokens, so there's no
-    // insufficient-balance path left; any error is a genuine save failure.
-    backToCalendar(formData, 'save_failed');
+    // insufficient-balance path left; a teammate's expo hold is said as itself, any other error is a save failure.
+    backToCalendar(formData, /date_held/.test(error.message ?? '') ? 'date_held' : 'save_failed');
   }
   const status = (data as { status?: string; reason?: string } | null)?.status;
   if (status !== 'ok') {

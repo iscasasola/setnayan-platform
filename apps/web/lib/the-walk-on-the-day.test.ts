@@ -23,13 +23,22 @@ test('F-W1-77 · before saving opens, the strip says when it starts — never a 
 
 test('F-W1-77 · the live console is asked for only on the booked day (before it, the page redirects and every save failed)', () => {
   assert.deepEqual(supplierOfflinePaths(E, { checkin: false, liveToday: false }), ['/vendor-dashboard/on-the-day']);
-  assert.deepEqual(supplierOfflinePaths(E, { checkin: false }), ['/vendor-dashboard/on-the-day', `/vendor-dashboard/on-the-day/live/${E}`]);
-  assert.match(read('app/vendor-dashboard/on-the-day/page.tsx'), /liveToday=\{booking\?\.bookedDate === today\}/);
+  assert.deepEqual(supplierOfflinePaths(E, { checkin: false }), [
+    '/vendor-dashboard/on-the-day',
+    `/vendor-dashboard/on-the-day/live/${E}`,
+    `/vendor-dashboard/on-the-day/live/${E}?view=scanner`,
+  ]);
+  // 9 Dec 2026 (after B1): "its day" is the event's The Day on the one clock (`dayOpen`, from `hasDayToday`), the same
+  // window the console opens on — no longer the booked date against a midnight "today".
+  assert.match(read('app/vendor-dashboard/on-the-day/page.tsx'), /liveToday=\{dayOpen\}/);
 });
 
 test('F-W1-76 · the live page before its day goes back to the Hub ON this event, and the Hub says when it opens', () => {
   const live = read('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx');
-  assert.match(live, /redirect\(`\/vendor-dashboard\/on-the-day\?event=\$\{encodeURIComponent\(eventId\)\}&live=not-yet`\)/);
+  // B1 (9 Dec 2026): the address is held once (`notYet`) and every closed path redirects to it.
+  assert.match(live, /const notYet = `\/vendor-dashboard\/on-the-day\?event=\$\{encodeURIComponent\(eventId\)\}&live=not-yet`;/);
+  assert.match(live, /if \(!booking\) redirect\(notYet\);/);
+  assert.match(live, /'supplier_today'\)\) redirect\(notYet\);/);
   assert.doesNotMatch(live, /redirect\('\/vendor-dashboard\/on-the-day'\)/, 'a bare redirect drops the event');
   const hub = read('app/vendor-dashboard/on-the-day/page.tsx');
   assert.match(hub, /sp\.live === 'not-yet'/);

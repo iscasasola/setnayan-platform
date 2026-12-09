@@ -4,6 +4,7 @@ import { guestReusesAccountFace } from '@/lib/account-face-profile';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { Camera, Images, MailOpen } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -21,6 +22,7 @@ import { resolveFaceMode } from '@/lib/papic-face-mode';
 import { dayOfFaceCatchShows } from '@/lib/face-tagging-wish';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { PapicGuestCapture } from './_components/papic-guest-capture';
+import { readGuestShareChoice } from '@/lib/papic-share-choice';
 import { getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 import { PapicGuestBuyPanel } from '@/app/papic/_components/papic-guest-buy-panel';
@@ -39,6 +41,7 @@ import { photoMarkOfEvent } from '@/lib/papic-photo-mark-of-event';
 import { EventMonogram } from '@/app/_components/event-monogram';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-data';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
+import '@/app/papic/guest/_components/papic-challenges.css';
 
 // Papic · guest camera (PAPIC_GUEST — "Every guest's phone, a candid camera").
 // This is the shared "Papic Pool" pass: unlimited guest phones draw from one
@@ -180,9 +183,7 @@ export default async function PapicGuestPage({
             on. A bare visit that names no event draws no back (lib/page-home.ts, owner 2026-10-28:
             a guest page never sends anyone to the marketing front page). */}
         {backSlug ? (
-          <Link href={`/${backSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={backSlug} />
         ) : null}
       </DoorShell>
     );
@@ -265,9 +266,7 @@ export default async function PapicGuestPage({
         }
       >
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -323,9 +322,7 @@ export default async function PapicGuestPage({
           </Link>
         ) : null}
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -337,6 +334,7 @@ export default async function PapicGuestPage({
     { data: liveEnrollment },
     canKwento,
     { data: styleRow },
+    shareChoice,
   ] = await Promise.all([
       admin
         .from('guests')
@@ -370,6 +368,8 @@ export default async function PapicGuestPage({
         .select('papic_style')
         .eq('event_id', session.event_id)
         .maybeSingle(),
+      // 🔒 "Can the hosts feature your shots?" — asked once, before the camera opens (owner 5 Dec 2026).
+      readGuestShareChoice(admin, session.guest_id),
     ]);
 
   const guestName =
@@ -429,9 +429,7 @@ export default async function PapicGuestPage({
         }
       >
         {exitSlug ? (
-          <Link href={`/${exitSlug}`} className="button-secondary">
-            Back to the invitation
-          </Link>
+          <OpenMyInvitation slug={exitSlug} />
         ) : null}
       </DoorShell>
     );
@@ -507,6 +505,7 @@ export default async function PapicGuestPage({
       myShotsUnread={ownShots === null}
       softStopPct={softStopPct}
       chapter={chapter}
+      shareChoice={shareChoice}
     />
     {/* ✍ "WRITE A COLUMN" ON THE DAY LIVES IN THE CAMERA (owner 2026-10-04,
         DECISION_LOG "STORY-TAB PLACEMENT CORRECTED AND APPROVED"), under the

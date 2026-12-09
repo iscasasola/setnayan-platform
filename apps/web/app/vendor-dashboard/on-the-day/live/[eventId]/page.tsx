@@ -1,4 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
+// 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
+// its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
+import '@/app/papic/guest/_components/papic-challenges.css';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { eventTilesForBooking } from '@/lib/vendor-event-roles';
 import { redirect } from 'next/navigation';
@@ -33,6 +36,7 @@ import { entourageSheet } from '@/lib/supplier-march';
 import { EventDayBody } from './_components/event-day-body';
 import { HubToolPanels, hubToolModules } from './_components/hub-tools/hub-tool-panels';
 import { EventHubAnnounce, EventHubScanner } from './_components/event-hub-views';
+import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
 import { eventHubViewOf } from '@/lib/event-hub-views';
 import { readEventScanServices } from '@/lib/supplier-scan.server';
 import { hubDayWords, hubHref } from '@/lib/hub-events';
@@ -43,6 +47,8 @@ import { isCoordinatorP3Enabled, fetchLatestBroadcasts } from '@/lib/coordinator
 import { deriveRunOfShow } from '@/lib/run-of-show';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
+import { EVENT_CLOCK_COLUMNS, clockPartOpen } from '@/lib/event-clock';
+import { eventClockOf } from '@/lib/event-clock.server';
 
 export const metadata = { title: 'Live · Hub' };
 
@@ -81,11 +87,6 @@ export const metadata = { title: 'Live · Hub' };
  * it draws light-on-dark), the phone's jump bar, and the tools as one list of
  * rows. On a computer the clock and the desk sit left, the tools right.
  */
-
-/** PH wall-clock today (UTC+8) as 'YYYY-MM-DD'. */
-function phToday(): string {
-  return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
 
 export default async function VendorOnTheDayLivePage({
   params,
@@ -138,7 +139,7 @@ export default async function VendorOnTheDayLivePage({
       // Resolve the granting vendor + booking via the admin client (the grant is
       // the authorization). One grantee → one vendor per event in practice.
       const admin = createAdminClient();
-      const { data: grantRow } = await admin
+      const { data: grantRow, error: grantRowError } = await admin
         .from('vendor_event_access_grants')
         .select('vendor_profile_id')
         .eq('event_id', eventId)
@@ -146,13 +147,22 @@ export default async function VendorOnTheDayLivePage({
         .is('revoked_at', null)
         .limit(1)
         .maybeSingle();
+      // A refused read of the grant (or of the granting shop) is not "you have no shop": said, with Try again.
+      if (grantRowError) {
+        logQueryError('vendorDayConsole.grantRow', grantRowError, { eventId }, 'graceful_degrade');
+        return <DayReadFailed eventId={eventId} />;
+      }
       const vpid = (grantRow as { vendor_profile_id: string } | null)?.vendor_profile_id ?? null;
       if (vpid) {
-        const { data: vp } = await admin
+        const { data: vp, error: vpError } = await admin
           .from('vendor_profiles')
           .select('vendor_profile_id, business_name, business_slug, services')
           .eq('vendor_profile_id', vpid)
           .maybeSingle();
+        if (vpError) {
+          logQueryError('vendorDayConsole.grantingShop', vpError, { eventId }, 'graceful_degrade');
+          return <DayReadFailed eventId={eventId} />;
+        }
         if (vp) {
           profile = vp as { vendor_profile_id: string; services: string[] };
           profileClient = admin;
@@ -167,13 +177,25 @@ export default async function VendorOnTheDayLivePage({
 
   if (!booking && ownRoomUnread) return <DayReadFailed eventId={eventId} />;
 
-  // Booked-today gate: the launched console only opens for a booking dated today.
-  const today = phToday();
-  if (!booking || booking.bookedDate !== today) {
-    // F-W1-76 (walk 13 Nov 2026): back to the Hub ON THIS EVENT, and the Hub says when the live page opens — the bare
-    // redirect dropped the event and said nothing.
-    redirect(`/vendor-dashboard/on-the-day?event=${encodeURIComponent(eventId)}&live=not-yet`);
+  // 🕰 THE DAY ON THE ONE CLOCK (B1, 9 Dec 2026). The console — the Scanner with it — is open exactly while the event's
+  // The Day is (`clockPartOpen(…, 'supplier_today')`, lib/event-clock.ts): 06:00 on the day to 06:00 the morning after
+  // the LAST day, venue time. It used to compare the booked date with a midnight-Manila "today", so a reception past
+  // 00:00 lost its scanner mid-party while the guests' Hub kept The Day, and day 2 of a two-day event never opened.
+  // F-W1-76 (walk 13 Nov 2026): closed, it goes back to the Hub ON THIS EVENT, which says when the live page opens.
+  const notYet = `/vendor-dashboard/on-the-day?event=${encodeURIComponent(eventId)}&live=not-yet`;
+  if (!booking) redirect(notYet);
+  // The booking above is the proof (own room or grant), so the clock's columns are read with the service role, for
+  // this one event. A refused read is said (`DayReadFailed`, Try again) — never "not yet".
+  const { data: clockRow, error: clockError } = await createAdminClient()
+    .from('events')
+    .select(EVENT_CLOCK_COLUMNS)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (clockError) {
+    logQueryError('vendorDayConsole.eventClock', clockError, { eventId }, 'graceful_degrade');
+    return <DayReadFailed eventId={eventId} />;
   }
+  if (!clockRow || !clockPartOpen(eventClockOf(clockRow), 'supplier_today')) redirect(notYet);
 
   // Q7 (owner 2026-09-11) — the day-of tools' dated end. Unset by default (the
   // public-launch date is not decided yet), so this never fires today. Once
@@ -207,9 +229,15 @@ export default async function VendorOnTheDayLivePage({
   }
 
   // Brief (couple / pax / booked tiles), run-of-show, override, reviews.
-  const { data: briefData } = await supabase.rpc('get_vendor_event_brief', {
+  const { data: briefData, error: briefError } = await supabase.rpc('get_vendor_event_brief', {
     p_event_id: eventId,
   });
+  // The brief carries the couple, the headcount and the booked tiles: refused, the day's console would draw a
+  // headcount and a tile set it never read. Said, with Try again — never a quiet zero.
+  if (briefError) {
+    logQueryError('vendorDayConsole.brief', briefError, { eventId }, 'graceful_degrade');
+    return <DayReadFailed eventId={eventId} />;
+  }
   const brief = briefData as
     | {
         event: { display_name: string | null; venue_name: string | null };
@@ -243,10 +271,12 @@ export default async function VendorOnTheDayLivePage({
   // Best-effort and UNION-only: if this returns nothing (no booking, no
   // services authored, a failure), the answer is exactly the summary category —
   // the behaviour that shipped before any of this.
-  const { data: bookedSvcCats } = await supabase.rpc(
+  const { data: bookedSvcCats, error: bookedSvcCatsError } = await supabase.rpc(
     'get_vendor_booked_service_categories',
     { p_event_id: eventId },
   );
+  // Best-effort by design (above): refused, the tiles fall back to the summary category, which states no absence.
+  if (bookedSvcCatsError) logQueryError('vendorDayConsole.bookedServiceCategories', bookedSvcCatsError, { eventId }, 'graceful_degrade');
   const bookedServiceCategories = Array.isArray(bookedSvcCats)
     ? (bookedSvcCats as unknown[]).filter((c): c is string => typeof c === 'string')
     : [];
@@ -392,7 +422,11 @@ export default async function VendorOnTheDayLivePage({
       }
       otherView={
         view === 'scanner' ? (
-          <EventHubScanner eventId={eventId} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+          <>
+            {/* 📶 R15 — Ready, New shot and Done grey to "Needs internet" with no signal; scans themselves are kept. */}
+            <NeedsInternetGuard />
+            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+          </>
         ) : view === 'announce' ? (
           <EventHubAnnounce eventId={eventId} run={run} enabled={announceOn} recent={recent} />
         ) : null

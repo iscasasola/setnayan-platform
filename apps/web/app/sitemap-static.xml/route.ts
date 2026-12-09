@@ -154,8 +154,6 @@ const STATIC_ROUTES: ReadonlyArray<{
   { path: '/schedule', lastmod: '2026-09-06', changefreq: 'monthly', priority: '0.7' },
 
 
-  // /waitlist — pre-launch surface. Updated when pilot/launch dates shift.
-  { path: '/waitlist', lastmod: '2026-05-28', changefreq: 'weekly', priority: '0.7' },
 
   // /download — Mac app distribution page (Tauri v0.0.1 per CLAUDE.md
   // 2026-05-14 row). No new platform tiles until Apple/Google approvals.

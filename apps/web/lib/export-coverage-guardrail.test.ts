@@ -245,6 +245,13 @@ const DELIBERATE_EXCLUSIONS: Record<string, string> = {
     'about the event’s shared list, not about that person: every host sees ' +
     'it in full in Studio › E-Gifts and guests see it on the gift page. ' +
     'Erasure nulls the stamp (AUTHOR_UUID_NULLS).',
+  // ── added 2026-12-05 with the table itself (Papic: featuring your shots, asked once) ──
+  papic_guest_share_choices:
+    'A GUEST\u2019s answer to \u201cCan the hosts feature your shots on their ' +
+    'event page?\u201d, keyed to the guest. Its only user column is ' +
+    '`answered_by_user_id` \u2014 which signed-in account pressed it, an actor ' +
+    'stamp. The answer itself is shown to the guest, and changed by them, in ' +
+    'the camera\u2019s settings. Erasure nulls the stamp (AUTHOR_UUID_NULLS).',
   // ── added 2026-10-02 with the tables themselves (the clashing-date flow) ──
   event_date_change_requests:
     'An EVENT\u2019s ask to its booked suppliers to move the date. Its only ' +

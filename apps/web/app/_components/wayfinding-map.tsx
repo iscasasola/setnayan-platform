@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { fitFloorTransform, type EventTableRow } from '@/lib/seating';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import {
   type EntrancePos,
   wayfindingPath,
@@ -10,6 +11,7 @@ import {
   wayfindingNamedIds,
   wayfindingShapeFor,
 } from '@/lib/indoor-blueprint';
+import { WAY_MAP_DEFAULT_PX, wayRoutedPath, wayScale, waySetRuns, type WayMarkerBox } from '@/lib/wayfinding-room';
 
 /**
  * apps/web/app/_components/wayfinding-map.tsx
@@ -65,7 +67,7 @@ type Props = {
    * proportions and the stage sits where it really is, so the guest's 3D room — which uses the same 0–100 grid over the
    * same metres — grows out of this exact picture. Absent = the 4:3 box with the stage pinned at the top, as before.
    */
-  room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
+  room?: YourSeatRoomShape;
   /**
    * 🚶 The guest walks to their seat (owner, 5 Dec 2026: *"they should both animate going to the seat"*): a dot leaves
    * the entrance and follows the dotted path to their table. Any number but 0 walks it once; a new number walks it again.
@@ -92,28 +94,80 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
   const target = positioned.find((p) => p.table.table_id === targetTableId) ?? null;
   // 🪑 A joined set's pieces all show its name: it is drawn once (on the guest's own piece when it is one of them).
   const named = useMemo(() => wayfindingNamedIds(tables, targetTableId), [tables, targetTableId]);
+  // …and its pieces are drawn as one run, so a piece without the name reads as part of the named one (`waySetRuns`).
+  const runs = useMemo(() => waySetRuns(tables), [tables]);
+
+  // 📏 In the room's real shape the tables are drawn TO SCALE (lib/wayfinding-room.ts): their real tops, grown by one
+  // factor to a readable size as far as the gaps allow — so they never pile up — at the map's measured width.
+  const box = useRef<HTMLDivElement>(null);
+  const [mapPx, setMapPx] = useState(WAY_MAP_DEFAULT_PX);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !room || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setMapPx(w);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [room]);
+  const scale = useMemo(
+    () =>
+      room
+        ? wayScale(
+            positioned.map((p) => ({ id: p.table.table_id, x: p.pos.x, y: p.pos.y, type: p.table.table_type, capacity: p.table.capacity })),
+            room,
+            mapPx,
+            targetTableId,
+            (id) => tables.find((t) => t.table_id === id)?.table_label.trim() ?? '',
+          )
+        : null,
+    [positioned, tables, room, mapPx, targetTableId],
+  );
 
   // Path points (0–100 grid) → an SVG polyline string. Only drawn when there's
-  // a target to walk to.
+  // a target to walk to. In the room's real shape it walks AROUND the tables as drawn (the 3D walk's own steering,
+  // `wayRoutedPath`); the 4:3 picture keeps its one turn at the aisle.
   // Memoised on the numbers, so the walker's points stay the same object across a re-render (a new array would restart it).
   const pathPoints = useMemo(
-    () => (target ? wayfindingPath(entrance, target.pos) : null),
+    () =>
+      target
+        ? room && scale
+          ? wayRoutedPath(
+              entrance,
+              { id: target.table.table_id, x: target.pos.x, y: target.pos.y },
+              positioned.map((p) => ({ id: p.table.table_id, x: p.pos.x, y: p.pos.y })),
+              scale.boxes,
+              room,
+            )
+          : wayfindingPath(entrance, target.pos)
+        : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the path depends on these numbers only
-    [target, entrance.x, entrance.y],
+    [target, entrance.x, entrance.y, room, scale],
   );
 
   // The free auto-grow board can save table positions beyond 0–100; fit such a
   // spread layout back into the 0–100 map box (no-op for in-bounds layouts).
+  // 🧊 In the room's real shape the box IS the hall, so a booth in the foyer below it (y 120) is never fitted in — it
+  // shrank every table while the stage stayed put, and the map no longer matched the 3D room it grows into. There the
+  // fit reads the tables and the walk only (the identity whenever they stand in the hall), and the stage and the
+  // hall's parts are drawn through the same transform; what still lies outside the hall is left off (`inHall`).
   const tf = useMemo(
     () =>
-      fitFloorTransform([
-        ...positioned.map((p) => p.pos),
-        ...booths.map((b) => ({ x: b.x, y: b.y })),
-        entrance,
-        ...(pathPoints ?? []),
-      ]),
-    [positioned, booths, entrance, pathPoints],
+      fitFloorTransform(
+        mapFitPoints(
+          room ? null : booths,
+          positioned.map((p) => p.pos),
+          entrance,
+          pathPoints,
+        ),
+      ),
+    [positioned, booths, entrance, pathPoints, room],
   );
+  const shownBooths = useMemo(() => (room ? booths.filter((b) => inHall(tf(b.x, b.y))) : booths), [booths, room, tf]);
+  const stageBox = room ? hallRect(tf, room.stage.xPct, room.stage.yPct, room.stage.wPct, room.stage.hPct) : null;
   const tEntrance = tf(entrance.x, entrance.y);
   // 📍 Where the YOU pin goes: above the guest's table unless another table sits there (it covered "Sweetheart").
   const pinSide = useMemo<YouPinSide>(() => {
@@ -127,7 +181,9 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
 
   return (
     <div
+      ref={box}
       data-your-seat-room={room ? '' : undefined}
+      data-way-names={scale ? (scale.labels ? 'every-table' : 'your-table') : undefined}
       className={
         (themed
           ? 'relative w-full overflow-hidden rounded-[var(--hub-radius,1rem)] border border-ink/25 bg-cream/60'
@@ -144,16 +200,16 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
       }}
     >
       {/* Stage / head — pinned at the top, matching the editor's StageBanner; or, in the room's real shape, where it is. */}
-      {room ? (
+      {room && stageBox ? (
         <div
           aria-hidden
           data-your-seat-stage=""
           className="absolute flex items-center justify-center rounded-[var(--hub-radius,0.375rem)] border border-dashed border-ink/40 bg-ink/[0.06] text-xs uppercase tracking-[0.22em] text-ink/75"
           style={{
-            left: `${room.stage.xPct - room.stage.wPct / 2}%`,
-            top: `${room.stage.yPct - room.stage.hPct / 2}%`,
-            width: `${room.stage.wPct}%`,
-            height: `${room.stage.hPct}%`,
+            left: `${stageBox.left}%`,
+            top: `${stageBox.top}%`,
+            width: `${stageBox.width}%`,
+            height: `${stageBox.height}%`,
           }}
         >
           Stage
@@ -170,6 +226,66 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
         {themed ? 'Stage' : 'Stage / Head'}
       </div>
       )}
+
+      {/* 🏛 The hall's sections (a line at each divider: dashed open, solid closed; each name over its section) and the
+          truss overhead as a frame — drawing `seat_plan_venue_parts_2026-12-05`. Only in the room's real shape. */}
+      {room?.parts ? (
+        <>
+          <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-your-seat-parts="">
+            {room.parts.dividers.map((dv) => {
+              const a = tf(dv.at, 0);
+              const b = tf(dv.at, 100);
+              return (
+                <line key={`dv-${dv.at}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" className="text-ink/40" strokeWidth={0.5} strokeDasharray={dv.open ? '2 1.5' : undefined} vectorEffect="non-scaling-stroke" />
+              );
+            })}
+            {room.parts.trusses.map((t) => {
+              const a = tf(t.xPct - t.wPct / 2, t.yPct - t.hPct / 2);
+              const b = tf(t.xPct + t.wPct / 2, t.yPct + t.hPct / 2);
+              return (
+                <rect key={`tr-${t.xPct}-${t.yPct}`} x={a.x} y={a.y} width={b.x - a.x} height={b.y - a.y} fill="none" stroke="currentColor" className="text-ink/40" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              );
+            })}
+          </svg>
+          {room.parts.sections.map((sc) => {
+            const c = tf((sc.x0 + sc.x1) / 2, 0);
+            return (
+              <span key={`sc-${sc.x0}`} aria-hidden className="pointer-events-none absolute top-1 -translate-x-1/2 whitespace-nowrap text-sn-2xs font-semibold uppercase tracking-wide text-ink/55" style={{ left: `${c.x}%` }}>
+                {sc.name}
+              </span>
+            );
+          })}
+        </>
+      ) : null}
+
+      {/* 🪑 Each joined set (a serpentine run, a joined table) as one band under its pieces: the set's name is written
+          once, so the pieces without it read as part of it — never as blank tables. */}
+      {runs.length > 0 ? (
+        <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-way-runs="">
+          {runs.map((run) => {
+            const pts = run.map((t, i) => {
+              const at = positioned.find((p) => p.table === t)?.pos ?? wayfindingPosition(t, i, tables.length);
+              return tf(at.x, at.y);
+            });
+            const thick = scale ? Math.max(4, Math.min(...run.map((t) => scale.boxes.get(t.table_id)?.px ?? 0)) * 0.5) : 14;
+            return (
+              <polyline
+                key={`run-${run[0]!.table_id}`}
+                data-way-run={run[0]!.table_label.trim()}
+                points={pts.map((q) => `${q.x},${q.y}`).join(' ')}
+                fill="none"
+                stroke="currentColor"
+                className="text-ink/15"
+                strokeWidth={thick}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray={faint ? '4 4' : undefined}
+                vectorEffect="non-scaling-stroke"
+              />
+            );
+          })}
+        </svg>
+      ) : null}
 
       {/* Path overlay — a full-canvas SVG in the 0–100 coordinate space so the
           polyline lines up exactly with the percentage-positioned table
@@ -234,19 +350,22 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
       {positioned.map(({ table, pos, shape }) => {
         const isTarget = table.table_id === targetTableId;
         const q = tf(pos.x, pos.y);
+        // 📏 To scale in the room's real shape: the box IS the table's drawn size (percent of the map).
+        const sized = scale?.boxes.get(table.table_id);
         return (
           <div
             key={table.table_id}
+            data-way-table={table.table_id}
             className={`absolute -translate-x-1/2 -translate-y-1/2 ${isTarget ? 'z-20' : 'z-0'}`}
-            style={{ left: `${q.x}%`, top: `${q.y}%` }}
+            style={{ left: `${q.x}%`, top: `${q.y}%`, ...(sized ? { width: `${sized.w}%`, height: `${sized.h}%` } : {}) }}
           >
-            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} pin={pinSide} />
+            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} pin={pinSide} sized={sized} nameFits={!scale || scale.labels || isTarget} />
           </div>
         );
       })}
 
       {/* 🏪 The booked suppliers' booths — a small labelled stall, a 44 px tap target when it opens a card. */}
-      {booths.map((b) => {
+      {shownBooths.map((b) => {
         const q = tf(b.x, b.y);
         /* Near a side the stall hangs inward, so its words are never cut by the map's edge. */
         const hang = q.x < 18 ? 'translate-x-0' : q.x > 82 ? '-translate-x-full' : '-translate-x-1/2';
@@ -299,6 +418,8 @@ function TableMarker({
   themed = false,
   faint = false,
   pin = 'top',
+  sized,
+  nameFits = true,
 }: {
   label: string;
   shape: ReturnType<typeof wayfindingShapeFor>;
@@ -307,11 +428,17 @@ function TableMarker({
   faint?: boolean;
   /** Which side of the guest's table the YOU pin sits on (`youPinSide`). */
   pin?: YouPinSide;
+  /** 📏 Drawn to scale (the room's real shape): the marker fills its box, sized by the map (`wayScale`). */
+  sized?: WayMarkerBox;
+  /** Its name is written inside (`wayScale`'s labels: every table, or only the guest's when the tables are small). */
+  nameFits?: boolean;
 }) {
+  const shown = nameFits ? label : '';
   // Same dimension hints as the editor's TableShape so the read-only map
   // matches the couple's arrangement visually.
-  const dimensions =
-    shape === 'circle'
+  const dimensions = sized
+    ? `h-full w-full ${SHAPE_ROUND[shape]}`
+    : shape === 'circle'
       ? 'h-16 w-16 rounded-full'
       : shape === 'square'
         ? 'h-14 w-14 rounded-md'
@@ -333,7 +460,7 @@ function TableMarker({
         ? 'border-dashed border-ink/35 bg-transparent text-ink/55'
         : 'border-ink/45 bg-cream/75 text-ink/70';
     return (
-      <div className="relative flex flex-col items-center">
+      <div className={`relative flex flex-col items-center ${sized ? 'h-full w-full' : ''}`}>
         {isTarget ? (
           <span
             aria-hidden
@@ -351,7 +478,7 @@ function TableMarker({
           className={`flex items-center justify-center border px-1.5 text-center ${dimensions} ${themedTone}`}
         >
           <span lang="en" className={`line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere] [hyphens:auto] ${shape === 'sweetheart' ? 'text-[0.625rem]' : 'text-xs'} ${isTarget ? 'font-bold' : ''}`}>
-            {label}
+            {shown}
           </span>
           {isTarget ? <span className="sr-only">, your table</span> : null}
         </div>
@@ -363,25 +490,48 @@ function TableMarker({
     ? 'border-success-500 bg-success-50 ring-2 ring-success-400/60'
     : 'border-ink/20 bg-cream/70';
 
+  // 📏 A table drawn to scale is too small to hold "You're here" as well: it stands beside the table, where the YOU pin
+  // would (`youPinSide`), so it never covers another table.
+  const hereOutside = Boolean(sized) && (sized?.px ?? 0) < 96;
   return (
-    <div
-      className={`flex flex-col items-center justify-center gap-0.5 border-2 px-1.5 text-center shadow-sm ${dimensions} ${tone}`}
-    >
-      <span
-        className={`line-clamp-2 max-w-full font-semibold leading-tight ${
-          isTarget ? 'text-xs text-success-900' : 'text-xs text-ink/60'
-        }`}
-      >
-        {label}
-      </span>
-      {isTarget ? (
-        <span className="text-xs font-bold leading-tight text-success-700">
+    <div className={`relative ${sized ? 'h-full w-full' : ''}`}>
+      {isTarget && hereOutside ? (
+        <span
+          data-you-pin={pin}
+          className={`absolute z-10 whitespace-nowrap rounded bg-success-50 px-1.5 py-0.5 text-xs font-bold leading-tight text-success-700 shadow-sm ${YOU_PIN_PLACE[pin]}`}
+        >
           You&rsquo;re here
         </span>
       ) : null}
+      <div
+        className={`flex flex-col items-center justify-center gap-0.5 border-2 px-1.5 text-center shadow-sm ${dimensions} ${tone}`}
+      >
+        <span
+          className={`line-clamp-2 max-w-full font-semibold leading-tight [overflow-wrap:anywhere] ${
+            isTarget ? 'text-xs text-success-900' : 'text-xs text-ink/60'
+          }`}
+        >
+          {shown}
+        </span>
+        {isTarget && !hereOutside ? (
+          <span className="text-xs font-bold leading-tight text-success-700">
+            You&rsquo;re here
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
+
+/** 📏 Each shape's corners when it is drawn to scale (its size comes from the map, not a fixed class). */
+const SHAPE_ROUND: Record<ReturnType<typeof wayfindingShapeFor>, string> = {
+  circle: 'rounded-full',
+  sweetheart: 'rounded-full',
+  square: 'rounded-md',
+  long_banquet: 'rounded-md',
+  family_head: 'rounded-md',
+  serpentine: 'rounded-full',
+};
 
 function DoorIcon() {
   return (
@@ -468,6 +618,32 @@ function PathWalker({ points }: { points: { x: number; y: number }[] }) {
   );
 }
 
+/**
+ * 🧊 WHAT THE MAP FITS INTO ITS BOX. The 4:3 picture fits everything it draws (`booths` given); the room's real shape
+ * (`booths` null) fits only the tables and the guest's walk, because its box is the hall and a booth in the foyer
+ * below it is not in the hall. Pure, so the guard can hold the rule without a browser.
+ */
+export function mapFitPoints(
+  booths: readonly WayBooth[] | null,
+  tables: readonly { x: number; y: number }[],
+  entrance: { x: number; y: number },
+  path: readonly { x: number; y: number }[] | null,
+): { x: number; y: number }[] {
+  return [...tables, ...(booths ?? []).map((b) => ({ x: b.x, y: b.y })), entrance, ...(path ?? [])];
+}
+
+/** Inside the hall's box (the fit's own 2 % give at each wall) — a booth outside it is left off the room's map. */
+export function inHall(q: { x: number; y: number }): boolean {
+  return q.x >= -2 && q.x <= 102 && q.y >= -2 && q.y <= 102;
+}
+
+/** A part given by its centre and size (percent of the hall), placed through the map's transform. */
+function hallRect(tf: (x: number, y: number) => { x: number; y: number }, x: number, y: number, w: number, h: number) {
+  const a = tf(x - w / 2, y - h / 2);
+  const b = tf(x + w / 2, y + h / 2);
+  return { left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y };
+}
+
 export type YouPinSide = 'top' | 'right' | 'left' | 'bottom';
 
 /** Each side's place, as the pin's own box beside the table (the pin points AT the table). */
@@ -501,5 +677,12 @@ export function youPinSide(at: { x: number; y: number }, others: { x: number; y:
       const b = boxes[side];
       return dx + TABLE < b.x0 || dx - TABLE > b.x1 || dy + TABLE < b.y0 || dy - TABLE > b.y1;
     });
-  return (['top', 'right', 'left', 'bottom'] as const).find(clear) ?? 'top';
+  // 📍 …and never past the map's edge (owner's walk, 8 Dec 2026: their table near the front wall had its pin cut off).
+  const inside = (side: YouPinSide) => {
+    const b = boxes[side];
+    const y = at.y / aspect;
+    return at.x + b.x0 >= 0 && at.x + b.x1 <= 100 && y + b.y0 >= 0 && y + b.y1 <= 100 / aspect;
+  };
+  const sides = ['top', 'right', 'left', 'bottom'] as const;
+  return sides.find((sd) => clear(sd) && inside(sd)) ?? sides.find(inside) ?? 'top';
 }

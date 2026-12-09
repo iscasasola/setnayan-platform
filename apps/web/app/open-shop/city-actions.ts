@@ -4,6 +4,8 @@ import { headers } from 'next/headers';
 import { geocodeAddressWithCity, reverseGeocodeNominatim } from '@/lib/geo';
 import { clientIp } from '@/lib/client-ip';
 import { enforceRateLimit } from '@/lib/with-rate-limit';
+import { searchWorldNominatim } from '@/lib/geo-world';
+import { LOCATED_FAILED, locatedFrom } from '@/lib/open-shop-place';
 
 /**
  * 🔒 THE GATE IS A PER-IP BUDGET, NOT A SESSION (2026-11-05).
@@ -100,13 +102,35 @@ export type LocatedAddress = {
   address: string;
   /** ISO-3166 alpha-2 of the match — recorded rather than assumed. */
   country: string;
+  /** `anywhere` only — an AREA's full name ("Quezon City, Metro Manila, Philippines"): the card asks "Are you located in …?". */
+  area?: string;
+  /** `anywhere` only — the PSGC region of a Philippine match (`hq_region`), else null. */
+  region?: string | null;
+  /** `anywhere` only — how close the map comes (a country whole, a street close up). */
+  zoom?: number;
+  /** `anywhere` only — the lookup itself failed or was refused (≠ nothing matched). */
+  failed?: boolean;
 };
 
-export async function locateShopAddress(query: string): Promise<LocatedAddress> {
+export async function locateShopAddress(query: string, opts?: { anywhere?: boolean }): Promise<LocatedAddress> {
   const empty: LocatedAddress = { lat: null, lng: null, city: '', address: '', country: '' };
-  if (!(await geocodeAllowed())) return empty;
+  // 🌏 `anywhere` — the `/open-shop` "Where are you located?" field (owner 8 Dec 2026, "cities around the world.
+  // states, region. or exact pin of their address"): the same lookup without the Philippines-only limit, through
+  // `lib/geo-world.ts`; `locatedFrom` picks the one match the card asks about (Philippine places first, an area before
+  // an address). Folded in here rather than exported as a second action (the server-action budget). Today's address
+  // editor calls it without the option and keeps the PH lookup. Unlike that path, a refused or failed lookup SAYS so
+  // (`failed`), so the field can let the supplier go on instead of calling their real city unknown.
+  if (opts?.anywhere) {
+    const q = typeof query === 'string' ? query.trim().slice(0, 200) : '';
+    if (q.length < 2) return empty;
+    if (!(await geocodeAllowed())) return LOCATED_FAILED;
+    const w = await searchWorldNominatim(q, { limit: 10 });
+    return locatedFrom(w.ok ? w.places : null);
+  }
 
+  if (!(await geocodeAllowed())) return empty;
   const r = await geocodeAddressWithCity(query);
   if (!r) return empty;
   return { lat: r.latitude, lng: r.longitude, city: r.city, address: r.displayName, country: r.country };
 }
+

@@ -10,7 +10,7 @@ import { isCoordinatorTrade } from '@/lib/coordinator-trade';
 import { CREW_STATUS_WORDS, crewRequestStatusOf, crewRoleOf, crewRoleReadsRunOfShow, isCrewToken } from '@/lib/crew-pass';
 import { crewPassAnonEnabled } from '@/lib/crew-pass-flag';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
-import { CrewEventHub, CrewNameForm, CrewSignIn, CrewStatus, CrewTryAgain } from './_components/crew-screens';
+import { CrewDeadLink, CrewEventHub, CrewNameForm, CrewSignIn, CrewStatus, CrewTryAgain } from './_components/crew-screens';
 import { CrewWaitingRefresh } from './_components/crew-waiting-refresh';
 import { SeatScanner } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-command/seat-scanner';
 import { ChangeTheSchedule } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-command/change-the-schedule';
@@ -48,7 +48,7 @@ export const dynamic = 'force-dynamic';
  */
 export default async function CrewJoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  if (!isCrewToken(token)) return <CrewStatus {...CREW_STATUS_WORDS.invalid} />;
+  if (!isCrewToken(token)) return <CrewDeadLink />;
   const anonymous = crewPassAnonEnabled();
 
   const supabase = await createClient();
@@ -75,6 +75,7 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
       </CrewStatus>
     );
   }
+  if (status === 'invalid' || (status === 'allowed' && !answer.event_id)) return <CrewDeadLink />;
   if (status !== 'allowed' || !answer.event_id) return <CrewStatus {...CREW_STATUS_WORDS[status === 'allowed' ? 'invalid' : status]} />;
 
   const eventId = answer.event_id;

@@ -65,6 +65,7 @@ import {
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { AccountHoldSection } from './_components/account-hold-section';
 import { formatCount } from '@/lib/format-number';
+import { readLastFirstRunStep } from '@/lib/admin/first-run';
 
 export const metadata = { title: 'Account · Admin' };
 
@@ -207,6 +208,10 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
     );
   }
   if (!user) notFound();
+
+  // 👣 Where this account got to on its first run (lib/first-run-steps.ts). Started now, read beside the rest of the
+  // card's reads, awaited where the lifecycle is drawn — never one more hop in line.
+  const lastFirstRunStepP = readLastFirstRunStep(admin, userId);
 
   // Log the read (RA 10173 who-viewed-whom), post-response + non-fatal — the
   // exact pattern the /admin/users list already uses.
@@ -440,6 +445,12 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
   const supportCount = (helpTickets ?? []).length + (disputes ?? []).length + (userReports ?? []).length;
   const unpaidOrders = (orders ?? []).filter((o) => o.status === 'awaiting_payment').length;
   const lastReached = [...lifecycle].reverse().find((s) => s.reached);
+  const lastFirstRunStep = await lastFirstRunStepP;
+  const reachedLine = !lastFirstRunStep.ok
+    ? 'Couldn’t read'
+    : lastFirstRunStep.last
+      ? `${lastFirstRunStep.last.label} · ${fmtDate(lastFirstRunStep.last.reachedAt)}`
+      : 'Nothing recorded';
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6">
@@ -525,6 +536,7 @@ export default async function AdminAccountCardPage({ params, searchParams }: Pro
                 ))}
               </span>,
             ],
+            ['Reached', <span key="r" data-testid="first-run-reached">{reachedLine}</span>],
           ]}
         />
       </div>

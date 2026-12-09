@@ -340,7 +340,7 @@ test('C · positive control — ordinary conversation still sends, both ways', a
   for (const [uid, body] of [
     [F.couple, 'See you at the tasting on the 12th — 150 pax, budget 80000.'],
     [F.vendorUser, 'Salamat po! Our 4-hour set is Php 9,000 per hour, minimum 4 hours, 20 staff.'],
-    [F.couple, 'Can we do 2026-12-12 14:30 instead?'],
+    [F.couple, 'Can we do 2026-12-12 14:30 instead?'], // 📅 message text only — a date written in a chat line
   ] as const) {
     const err = await sendAs(uid, row({ body }));
     assert.equal(err, null, `an honest message was refused: ${JSON.stringify(body)} → ${err}`);

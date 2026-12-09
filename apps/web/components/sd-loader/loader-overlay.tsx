@@ -11,7 +11,7 @@
  *   const { show, complete, hide } = useLoader();
  *   show({ steps: LOADER_STEPS.signin, hint: 'Signing in' });
  *   // ...when the work resolves:
- *   complete();           // ring draws → holds ~850ms → fades out
+ *   complete();           // bar fills, "Ready" → holds ~850ms → cross-fades out
  *   // ...or to dismiss without the success beat:
  *   hide();
  *
@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { MOVE_MS } from '@/lib/motion-table';
 import { SDLoader } from './sd-loader';
 
 /** How long the "Ready ✓" state breathes before the overlay fades out. */
@@ -40,7 +41,8 @@ type ShowOptions = {
   theme?: 'light' | 'dark';
 };
 
-type LoaderState = ShowOptions & { active: boolean; done: boolean };
+/** `leaving`: the cover is cross-fading out over the page (Move 320, owner 2026-12-08) — no slide, no hard cut. */
+type LoaderState = ShowOptions & { active: boolean; done: boolean; leaving?: boolean };
 
 type LoaderContextValue = {
   /** Show the overlay (resets any prior completion state). */
@@ -91,24 +93,30 @@ export function LoaderOverlayProvider({
   const show = useCallback(
     (opts?: ShowOptions) => {
       clearHideTimer();
-      setState({ active: true, done: false, ...opts });
+      setState({ active: true, done: false, leaving: false, ...opts });
     },
     [clearHideTimer],
   );
 
+  /** Cross-fade the cover out, then take it away. */
+  const leave = useCallback(() => {
+    setState((s) => (s.active ? { ...s, leaving: true } : s));
+    hideTimer.current = setTimeout(() => {
+      setState((s) => ({ ...s, active: false, done: false, leaving: false }));
+      hideTimer.current = null;
+    }, MOVE_MS);
+  }, []);
+
   const hide = useCallback(() => {
     clearHideTimer();
-    setState((s) => ({ ...s, active: false, done: false }));
-  }, [clearHideTimer]);
+    leave();
+  }, [clearHideTimer, leave]);
 
   const complete = useCallback(() => {
     clearHideTimer();
     setState((s) => (s.active ? { ...s, done: true } : s));
-    hideTimer.current = setTimeout(() => {
-      setState((s) => ({ ...s, active: false, done: false }));
-      hideTimer.current = null;
-    }, COMPLETE_HOLD_MS);
-  }, [clearHideTimer]);
+    hideTimer.current = setTimeout(leave, COMPLETE_HOLD_MS);
+  }, [clearHideTimer, leave]);
 
   const value = useMemo(
     () => ({ show, complete, hide }),
@@ -119,12 +127,12 @@ export function LoaderOverlayProvider({
     <LoaderContext.Provider value={value}>
       {children}
       {state.active ? (
-        <div className="sd-overlay" data-done={state.done || undefined}>
+        <div className="sd-overlay" data-done={state.done || undefined} data-leaving={state.leaving || undefined}>
           <SDLoader
             steps={state.steps}
             hint={state.hint}
             doneLabel={state.doneLabel}
-            theme={state.theme ?? 'light'}
+            theme={state.theme}
             done={state.done}
           />
         </div>

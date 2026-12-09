@@ -44,6 +44,8 @@ import {
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { isPasswordLeaked } from '@/lib/leaked-password';
 import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
+import { refusedUntilTheCode } from '@/lib/auth/assurance-token';
+import { routes } from '@/lib/routes';
 
 export async function changePassword(formData: FormData) {
   const returnTo = safeSecurityReturnPath(formData.get('return_to'));
@@ -125,6 +127,9 @@ export async function changePassword(formData: FormData) {
   // supabase.auth.updateUser works for the signed-in user to set their own
   // password — no admin client needed, the session token authorizes the call.
   const { error } = await supabase.auth.updateUser({ password: newPassword });
+  // 🔐 Two-step sign-in is on and this sign-in has not entered its code: the auth server refuses (`insufficient_aal`).
+  // Ask for the code, then back to this page (the middleware's gate normally does this first; this is the backstop).
+  if (error && refusedUntilTheCode(error)) return redirect(routes.loginCode(returnTo));
   if (error) {
     await insertFaultLog({
       event_type: 'SUPABASE_SAVE_ERROR',

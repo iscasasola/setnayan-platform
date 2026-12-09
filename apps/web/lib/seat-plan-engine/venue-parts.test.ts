@@ -30,6 +30,7 @@ import {
   sectionAt,
   shapeAtPct,
   shapeGapM,
+  floorPieceOf,
   standingTablesOf,
   trussesOf,
   tunnelMaxLengthM,
@@ -256,6 +257,28 @@ test('standing tables are never seats: they are not tables of the plan, only flo
   assert.deepEqual(obstacles.map((o) => o.kind), ['standing', 'standing']);
   assert.equal(obstacles[0]!.shape.kind, 'circle');
   assert.equal((obstacles[0]!.shape as { r: number }).r, 0.4, 'round, 0.8 m across');
+});
+
+test('a coffee table and a loose chair are the same part, another kind: never seats, floor at their own size', () => {
+  // Owner 6 Dec 2026: "allow to add … chairs, stand tables, coffee table (for hotels)" — the couple's seat plan.
+  const pieces = standingTablesOf([
+    { id: 's1', x: 25, y: 120 },
+    { id: 'c1', x: 40, y: 120, kind: 'coffee' },
+    { id: 'h1', x: 50, y: 120, kind: 'chair' },
+    { id: 'x1', x: 60, y: 120, kind: 'sofa' },
+  ]);
+  // A standing table is stored exactly as before (no kind written); an unknown kind reads as a standing table.
+  assert.deepEqual(pieces[0], { id: 's1', x: 25, y: 120 });
+  assert.equal(pieces[1]!.kind, 'coffee');
+  assert.equal(pieces[2]!.kind, 'chair');
+  assert.equal(pieces[3]!.kind, undefined);
+  assert.deepEqual(pieces.map((p) => floorPieceOf(p).kind), ['standing', 'coffee', 'chair', 'standing']);
+  const obstacles = venuePartObstaclesM(rooms, { doors: [], tunnels: [], standing: pieces });
+  assert.deepEqual(obstacles.map((o) => o.shape.kind), ['circle', 'rect', 'rect', 'circle']);
+  const coffee = obstacles[1]!.shape as { w: number; h: number };
+  assert.deepEqual([coffee.w, coffee.h], [1.2, 0.6], 'a coffee table is 1.2 × 0.6 m');
+  const chair = obstacles[2]!.shape as { w: number; h: number };
+  assert.deepEqual([chair.w, chair.h], [0.5, 0.5], 'a chair is 0.5 m');
 });
 
 test('the truss never blocks: tables stand under it', () => {

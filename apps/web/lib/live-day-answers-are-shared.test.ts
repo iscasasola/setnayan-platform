@@ -444,7 +444,7 @@ test('2b · the guests’ day-of pages use the pulse; the 45 s re-render runs on
   assert.doesNotMatch(hub, /useDayOfLiveTick|LiveRefresher|pulseBaseline/, 'the hub draws a live page of its own again');
   const refresher = read('app/_components/live-refresher.tsx');
   assert.match(refresher, /useDayOfLiveTick\(pulsed \? null : eventDate,/);
-  for (const page of ['app/[slug]/seat/page.tsx', 'app/[slug]/find-my-table/page.tsx']) {
+  for (const page of ['app/[slug]/seat/page.tsx']) {
     const src = read(page);
     assert.match(src, /<PulsedLiveRefresher/, `${page} re-renders every 45 s again`);
     assert.doesNotMatch(src, /<LiveRefresher eventDate=/, `${page} still mounts the bare 45 s refresher`);

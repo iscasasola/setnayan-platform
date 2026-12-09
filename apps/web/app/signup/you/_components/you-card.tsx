@@ -23,6 +23,7 @@ import {
 } from '@/lib/formal-name';
 import { PrefixSelect } from '@/app/_components/formal-name-inputs';
 import { FirstRunBrand } from '@/app/_components/first-run-brand';
+import { FirstRunOnPress, FirstRunStepSeen } from '@/app/_components/first-run-beacon';
 import { AccountNameField } from './account-name-field';
 import { DisplayNameField } from './display-name-field';
 import { FormRows } from '@/app/_components/form-row';
@@ -61,6 +62,7 @@ export function YouCard({
   email,
   me,
   photoDisplayMap,
+  recordSteps = false,
 }: {
   /** `saveYou` on the page; the lab's plain address (a GET back to itself) so a lab press saves nothing. */
   action: string | ((formData: FormData) => void | Promise<void>);
@@ -71,6 +73,8 @@ export function YouCard({
   me: YouCardMe;
   /** r2Ref → display URL, so a returning account's photo paints on load. */
   photoDisplayMap: Record<string, string>;
+  /** 👣 The page records the first-run steps (`lib/first-run-steps.ts`); the lab never does. */
+  recordSteps?: boolean;
 }) {
   const currentSlug = me.slug ?? null;
   const storedPhoto = me.profile_photo_url ?? null;
@@ -85,6 +89,7 @@ export function YouCard({
       <div className="home-reskin-ov">
         <div className="hr-ov-card sn-signin-terra" style={{ maxWidth: 460 }}>
           <FirstRunBrand className="hr-si-brand" />
+          <FirstRunStepSeen step="you_card_seen" when={recordSteps} />
           <div className="hr-ov-eyebrow">You</div>
           <h1 className="hr-ov-title">How should we call you?</h1>
 
@@ -226,9 +231,11 @@ export function YouCard({
           </form>
 
           <div className="hr-si-foot">
-            <Link href={next} className="hr-si-link sn-hit">
-              Later
-            </Link>{' '}
+            <FirstRunOnPress step={recordSteps ? 'you_card_later' : null}>
+              <Link href={next} className="hr-si-link sn-hit">
+                Later
+              </Link>
+            </FirstRunOnPress>{' '}
             · everything here lives under Profile &amp; settings
           </div>
         </div>

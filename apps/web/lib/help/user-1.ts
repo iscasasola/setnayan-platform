@@ -150,9 +150,12 @@ export const USER_1_TOPICS: HelpTopic[] = [
       },
       {
         // guests/send/page.tsx; send/_components/send-run.tsx ("Copy message", "Send again"); invitation/actions.ts markGuestInvitationSent
+        // Restructured 2026-12-05. The old line said each Send "marks them sent" — it does not: on the way back the run
+        // asks "Did you send <name>'s invitation?" and only Sent stamps it (send-run.tsx SentOrNotYet; Invite later skips).
+        // Copy message sits with the WhatsApp · Viber · Messenger rows where there is no share sheet (send-run.tsx inviteAppPlan).
         slug: 'send-invitations-one-by-one',
         title: 'How do I send my invitations?',
-        body: 'Send the invitations takes you through every guest not yet sent to, one at a time. Each Send opens your phone’s share sheet with your message and their QR — or tap Copy message — and marks them sent. Setnayan does not send them for you: they go from your own apps. A guest with no number is shared by link.',
+        body: 'Open Send the invitations: it takes you through every guest not yet sent to, one at a time. Tap Send to open your phone’s share sheet with your message and their QR, or Invite later to skip them for now. A guest with no number is shared by link.\nDoes Setnayan send them for me? No — they go from your own apps. On a computer, Send offers WhatsApp, Viber, Messenger or Copy message instead.\nHow does a guest get marked sent? When you come back, you are asked whether you sent their invitation. Tap Sent and they are marked; Not yet leaves them to invite.',
       },
       {
         // guests/tea-ceremony/page.tsx title 'Tea ceremony serving order'
@@ -188,14 +191,14 @@ export const USER_1_TOPICS: HelpTopic[] = [
       {
         // guest-setup/guest-setup-rows.tsx REQUESTS_TITLE; guests/claims/page.tsx ("Add to my list", "Link", "Decline", "Nothing is emailed."); lib/request-key.ts REQUEST_WORDS
         slug: 'answer-join-requests',
-        title: 'People asked to join through my link — where do I answer?',
+        title: 'Where do I answer people who asked to join through my link?',
         body: 'In Guests settings › Requests to join. For each person: Add to my list, Link them to a guest already on your list, or Decline. They see that they are waiting for you to confirm them, and their QR works once you do. Nothing is emailed.',
       },
       {
         // access-requests/page.tsx title="Access requests"; _components/request-card.tsx; lib/delegate-areas.ts DELEGATE_AREA_LABEL
         slug: 'answer-access-requests',
         title: 'A supplier asked to see part of my event — how do I answer?',
-        body: 'Access requests lists each part they asked for — the guest list, seat plan, the day, suppliers, the Event Hub, the mood board, budget and payments (to view only), or photos — and you Share or Decline each one. You can take any of it back later, and they lose it straight away.',
+        body: 'Open Access requests and Share or Decline each part they asked for. A part can be the guest list, seat plan, the day, suppliers, the Event Hub, the mood board, budget and payments (to view only), or photos.\nCan I take it back later? Yes — you can take any of it back, and they lose it straight away.',
       },
     ],
   },
@@ -276,7 +279,7 @@ export const USER_1_TOPICS: HelpTopic[] = [
         // contracts/page.tsx title="Supplier contracts"; contracts/[contractId]/page.tsx (hosting disclosure)
         slug: 'supplier-contracts-for-hosts',
         title: 'Where are my supplier contracts, and do I sign them here?',
-        body: 'In Supplier contracts, from Documents or a booked supplier. A supplier uploads the PDF once you agree on terms in chat, and you open it with View / download. Setnayan keeps the file so both of you have a copy — signing happens between you and the supplier, so keep a signed copy.',
+        body: 'In Supplier contracts, from Documents or a booked supplier. A supplier uploads the PDF once you agree on terms in chat, and you open it with View / download.\nDo I sign it on Setnayan? No — signing happens between you and the supplier. Setnayan keeps the file so both of you have a copy, so keep a signed copy too.',
       },
     ],
   },
@@ -289,7 +292,7 @@ export const USER_1_TOPICS: HelpTopic[] = [
         // messages/[threadId]/page.tsx canFollowUpWhilePending ("Withdraw inquiry", "See similar suppliers")
         slug: 'waiting-for-supplier-to-accept',
         title: 'Why can’t I keep writing to a supplier?',
-        body: 'Your chat opens once the supplier accepts your inquiry. Until then you can send one follow-up, and you are told the moment they reply. You can also Withdraw inquiry. If they decline, See similar suppliers shows others.',
+        body: 'Your chat opens once the supplier accepts your inquiry. Until then you can send one follow-up, and you are told the moment they reply. You can also Withdraw inquiry.\nWhat if they decline? See similar suppliers shows others to ask instead.',
       },
       {
         // messages/_components/chat-inbox.tsx "Search chats"; start-thread-picker.tsx "Message one of your suppliers"

@@ -77,6 +77,8 @@ function writes(src: string): string[] {
  * the notice memory's. (Measured 14 Nov 2026 on the one-notice-system branch.)
  */
 const STORES_THAT_ARE_NOT_NOTICES: Record<string, string> = {
+  'app/papic/guest/_components/papic-guest-capture.tsx':
+    'the camera\'s first-open coach line under the shutter (approved prototype 2026-12-05) — shown once per device for 6 s and gone on its own; nothing closes it, so it is not a notice',
   'app/vendor-dashboard/_components/badge-earned-line.tsx':
     'the badge line\'s "which rungs were announced" list, written on Got it beside the notice memory (foundation PR) — it decides WHICH rung is news, not whether the line is closed',
   'app/vendor-dashboard/messages/[threadId]/_components/vendor-payment-live.tsx':
@@ -93,6 +95,7 @@ const STORES_THAT_ARE_NOT_NOTICES: Record<string, string> = {
   'app/dashboard/[eventId]/_components/set-date-nudge.tsx': 'Home #12, kept as shipped (controller 14 Nov: Home shows no notices on its first screen, owner\'s choice) — its own close stays until Home is ruled on',
   'app/dashboard/[eventId]/_components/papic-ready-nudge.tsx': 'Home #13, kept as shipped (same ruling as #12)',
   'lib/last-seen/store.ts': 'the "last-seen data" cache (DECISION_LOG 2026-10-02) — page data kept for an instant first paint, not a close',
+  'lib/native-review.ts': 'Apple\'s rating sheet asked at most once per app open (app 1.1, DECISION_LOG 8 Dec) — Apple draws the sheet and nobody closes anything of ours, so it is not a notice',
 };
 
 test('1 · no new dismiss store — a notice\'s close is kept by the one notice memory', () => {

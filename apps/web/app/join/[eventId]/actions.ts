@@ -27,6 +27,7 @@ import {
 } from '@/lib/guest-requests';
 import { isCoupleSeat } from '@/lib/seat-binding';
 import { forgetFindState } from '@/lib/find-me.server';
+import { routes } from '@/lib/routes';
 
 // Sanity ceiling on requests per event. Nobody is admitted by a request any
 // more, but every request is still a row the couple has to read — this bounds
@@ -190,7 +191,7 @@ async function notifyCoupleUnlisted(
         type: 'guest_claim_pending',
         title: 'Someone asked to join your guest list',
         body: `${name} asked to join. They are not inside yet — Keep, Link or Remove them in Requests.`,
-        relatedUrl: `/dashboard/${eventId}/guests/claims`,
+        relatedUrl: routes.dashboard.guests.claims(eventId),
       }),
     ),
   );

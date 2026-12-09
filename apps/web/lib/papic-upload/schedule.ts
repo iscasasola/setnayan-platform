@@ -463,6 +463,17 @@ export function stuckWords(reason: string): string {
   }
 }
 
+/**
+ * A shot whose photo reached the event (record and web copy landed) but whose full-quality original could not be
+ * sent within SHOT_TTL_MS. Not a lost photo: the chip says only the original was not sent (owner ruling 9 Dec 2026).
+ */
+export const ORIGINAL_EXPIRED = 'original_expired';
+
+/** When shots end for different reasons, the chip names the one that matters most: a lost photo beats a lost original. */
+export function worseRefusal(had: string | null, next: string): string {
+  return had && had !== ORIGINAL_EXPIRED ? had : next;
+}
+
 export function chipLabel(state: ChipState): string | null {
   switch (state.kind) {
     case 'idle':
@@ -480,6 +491,8 @@ export function chipLabel(state: ChipState): string | null {
     case 'memory':
       return 'Keep this page open · not saved on the phone';
     case 'refused':
+      // The photos are saved; only their originals were not sent. Never imply the photo is gone.
+      if (state.reason === ORIGINAL_EXPIRED) return `Full quality not sent · ${formatCount(state.count)}`;
       // A failure says so in words ("couldn't"), never in a shape that reads as done.
       return `Couldn’t save ${formatCount(state.count)}`;
     case 'stuck':

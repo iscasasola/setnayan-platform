@@ -279,3 +279,8 @@ c4b24c5c876643ea29a5936516634808bc395fe7:.gitleaksignore:generic-api-key:269
 # built from a variable at HEAD; the introducing commit is pinned, as the PR range is
 # scanned per commit.
 1f935693093f19e44f8622ace8939c31951e5e66:apps/web/lib/apns-request.test.ts:private-key:113
+
+# PR #8943 (Event services Pay in the sheet), the-pay-bar-shows-in-the-sheet.test.ts in the introducing commit: a
+# made-up Apple product id for the test ('com.setnayan.papic.guest3k' beside PAPIC_GUEST_3K), not a key or a secret.
+# The value is a short const at HEAD (d5829eb550); the introducing commit is pinned, as the PR range is scanned per commit.
+845735452c2e4b7a5697b38f06362da05a77b667:apps/web/app/dashboard/[eventId]/studio/website-pro/the-pay-bar-shows-in-the-sheet.test.ts:generic-api-key:96

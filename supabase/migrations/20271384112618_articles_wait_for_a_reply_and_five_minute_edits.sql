@@ -167,3 +167,40 @@ DROP TRIGGER IF EXISTS creator_chapter_replies_edit_window ON public.creator_cha
 CREATE TRIGGER creator_chapter_replies_edit_window
   BEFORE UPDATE ON public.creator_chapter_replies
   FOR EACH ROW EXECUTE FUNCTION public.creator_chapter_replies_edit_window();
+
+-- ---------------------------------------------------------------------------
+-- 4. The clock is the database's (review of #8815, 10 Dec 2026).
+--    The comment rule takes a person's LATEST comment by `created_at`, the post limit counts posts by `created_at`,
+--    and the 5-minute edit window is timed from `created_at`. A browser session could set that column itself: a
+--    comment dated in the past is never the latest (comments without limit), a post dated in the past is never
+--    counted (posts without limit), a reply dated in the future can be edited for ever. So for the browser's roles
+--    the time a row was written is now() on insert and never moves on update. Privileged writers (seeds, the
+--    service role, tests that age a row) are left as they are.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.article_rows_written_now()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF current_user NOT IN ('authenticated', 'anon') THEN RETURN NEW; END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.created_at := now();
+  ELSE
+    NEW.created_at := OLD.created_at;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+-- A trigger function: it fires on the table's writes and is never called by name, so no role may call it.
+REVOKE ALL ON FUNCTION public.article_rows_written_now() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS creator_chapters_written_now ON public.creator_chapters;
+CREATE TRIGGER creator_chapters_written_now
+  BEFORE INSERT OR UPDATE ON public.creator_chapters
+  FOR EACH ROW EXECUTE FUNCTION public.article_rows_written_now();
+
+DROP TRIGGER IF EXISTS creator_chapter_replies_written_now ON public.creator_chapter_replies;
+CREATE TRIGGER creator_chapter_replies_written_now
+  BEFORE INSERT OR UPDATE ON public.creator_chapter_replies
+  FOR EACH ROW EXECUTE FUNCTION public.article_rows_written_now();

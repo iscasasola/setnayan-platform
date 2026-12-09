@@ -14,12 +14,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => stripComments(readFileSync(join(here, rel), 'utf8'));
 
 test('the door forwards to People › Groups', () => {
-  assert.match(src('../samahan/page.tsx'), /redirect\(`\/dashboard\?seg=people&view=samahan\$\{note\}`\)/);
+  // The forward is a row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/dashboard/samahan'), '/dashboard?seg=people&view=samahan');
+  assert.equal(legacyRedirectTarget('/dashboard/samahan', '?left=1'), '/dashboard?seg=people&view=samahan&left=1');
+  assert.equal(legacyRedirectTarget('/dashboard/samahan', '?archived=1'), '/dashboard?seg=people&view=samahan&archived=1');
 });
 
 test('zero groups: the Groups view says "No group yet" and offers ＋ New; a refused list never says "none"', () => {

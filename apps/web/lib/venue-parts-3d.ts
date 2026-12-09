@@ -13,7 +13,7 @@ import {
   doorWidthM,
   floorPieceOf,
   sectionBounds,
-  tunnelRect,
+  tunnelPlaceOf,
   venuePartsStateOf,
   venueRoomsOf,
   type FloorPieceKind,
@@ -94,20 +94,20 @@ export function venueParts3D(input: VenueParts3DInput | null | undefined, room: 
     doors.push({ id: d.id, kind: d.kind, room: d.room, at: mToWorld(rooms, room, c.x, c.y), rotY, widthM: doorWidthM(d) * (rotY ? sz : sx) });
   }
 
-  const byId = new Map(parts.doors.map((d) => [d.id, d]));
   const tunnels: Tunnel3D[] = [];
   for (const t of parts.tunnels) {
-    const door = byId.get(t.doorId);
-    const r = door ? tunnelRect(rooms, door, t) : null;
-    if (!r) continue;
+    // 🚇 On its door or free (`tunnelPlaceOf`, the one reader): the 3D stands it where the 2D drew it.
+    const place = tunnelPlaceOf(rooms, parts.doors, t);
+    if (!place) continue;
+    const r = place.rect;
     tunnels.push({
       id: t.id,
       centre: mToWorld(rooms, room, r.x + r.w / 2, r.y + r.h / 2),
       w: r.w * sx,
       d: r.h * sz,
-      // The walk runs straight away from its door (`tunnelRect`): across a top / bottom wall's room, along z; from a
+      // The walk runs straight away from its door (`tunnelPlaceOf`): across a top / bottom wall's room, along z; from a
       // side wall, along x. Never from which side is longer — a short, wide tunnel (6 × 2 m) is still walked lengthways.
-      along: door && (door.wall === 'left' || door.wall === 'right') ? 'x' : 'z',
+      along: place.along === 'x' ? 'x' : 'z',
     });
   }
 
@@ -301,9 +301,11 @@ export function savedVenueParts(fp: {
   entrance_y?: number;
   entrance_kind?: string;
   entrance_depth_m?: number;
+  entrance_width_m?: number | null;
   service_entrance_enabled?: boolean;
   service_entrance_x?: number;
   service_entrance_y?: number;
+  service_entrance_width_m?: number | null;
   cocktail_enabled?: boolean;
   cocktail_x?: number;
   cocktail_y?: number;

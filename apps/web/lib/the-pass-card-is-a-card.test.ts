@@ -412,7 +412,8 @@ test('the Event Hub shows the ticket on Me — pending shows the pending ticket,
   // and rendered, by app/[slug]/_components/the-hub-shows-the-ticket.test.ts.
   const t = src('app/[slug]/_components/guest-ticket.tsx');
   assert.match(t, /if \(state === 'none'\) return null;/);
-  assert.match(t, /state === 'cannotCome'[\s\S]{0,300}passCardLine\(state\)/, 'can’t come says the one line, no ticket');
+  // (F6, walk 8 Dec 2026: the line knows whether the reply can still change — `replyChangeable`.)
+  assert.match(t, /state === 'cannotCome'[\s\S]{0,300}passCardLine\(state, replyChangeable\)/, 'can’t come says the one line, no ticket');
   assert.match(t, /\bsrc = PASS_CARD_ROUTE,[\s\S]*<TicketPicture\s+src=\{src\}/, 'the picture is the ticket route');
   const items = buildChecklist({ wear: null, wearNote: null, arriveBy: null, venueName: null, mapsHref: null, tableLabel: null, passHref: null });
   assert.equal(items.find((i) => i.key === 'pass'), undefined, 'no "Save to Photos" in the checklist without a card');

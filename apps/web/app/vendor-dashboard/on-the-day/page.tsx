@@ -59,7 +59,7 @@ import {
 } from '@/lib/vendor-team';
 import { fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { forYourServicePages } from '@/lib/supplier-event-lines';
-import { hubAddChoices, hubDayWords, hubEvents, hubScheduleLine, hubSegmentOf, pickHubEvent, type HubEvent, type HubLock } from '@/lib/hub-events';
+import { hubAddChoices, hubDayWords, hubEvents, hubScheduleLine, hubSegmentOf, hubWhenOnTheClock, pickHubEvent, type HubEvent, type HubLock } from '@/lib/hub-events';
 import type { ConfiguratorModule } from './_components/module-configurator';
 import {
   HubDoorRow,
@@ -73,7 +73,9 @@ import {
   HubScreen,
 } from './_components/hub-screen';
 import { SupplierSavedStrip } from '@/app/_components/offline-ready/supplier-saved-strip';
-import { collapseToPickerDays, HUB_OPEN_WINDOW_PLAIN, phTodayIso, pickConfigureDay } from '@/lib/vendor-day-picker';
+import { collapseToPickerDays, hasDayToday, HUB_OPEN_WINDOW_PLAIN, phTodayIso, pickConfigureDay } from '@/lib/vendor-day-picker';
+import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
+import { eventClockOf } from '@/lib/event-clock.server';
 import type { GrantableMember } from './_components/access-grants';
 import type { CrewPanelPass, CrewPanelQr } from './_components/crew-panel';
 // ⚡ The Hub's client parts load on demand (`./_components/on-demand.tsx`): the same components under the same names,
@@ -91,7 +93,7 @@ import {
   ShotList,
   VendorStatusUpdates,
 } from './_components/on-demand';
-import { crewJoinPath, crewRoleOf } from '@/lib/crew-pass';
+import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
 import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
@@ -275,7 +277,7 @@ export default async function VendorOnTheDayPage({
     locks: dayLocks,
     today,
   });
-  const selected = pickHubEvent(hub, configureId);
+  let selected = pickHubEvent(hub, configureId);
 
   // The client's Hub page asks for ONE event. `pickHubEvent` falls back to another event when this one is not in the
   // Hub (not booked, not run) — inside the client that would draw a different couple's Hub, so it says so instead.
@@ -318,6 +320,33 @@ export default async function VendorOnTheDayPage({
 
   // Which of the event's days this shop works (the shipped rule) — null for an event only run, not booked.
   const booking = selected.booked ? pickConfigureDay(bookings, selected.eventId, today) : null;
+
+  // 🕰 IS IT THE DAY — ON THE ONE CLOCK (9 Dec 2026, after B1 #8929). For a booked event the Hub asks the event's own
+  // clock (`hasDayToday`, part `supplier_today`), the same question the live console and its Papic camera ask: 06:00 on
+  // the day to 06:00 the morning after the LAST day, venue time. A booked date compared with "today" never saw day 2 of
+  // a two-day event, so the Hub called it past while the console it sends you to was open. The booking is the proof, so
+  // the clock's columns are read with the service role, for this one event. A refused read is said, never "not today".
+  let dayOpen = false;
+  if (booking) {
+    const { data: clockRow, error: clockError } = await createAdminClient()
+      .from('events')
+      .select(EVENT_CLOCK_COLUMNS)
+      .eq('event_id', selected.eventId)
+      .maybeSingle();
+    if (clockError) {
+      logQueryError('VendorOnTheDay.eventClock', clockError, { eventId: selected.eventId }, 'graceful_degrade');
+      return (
+        <section className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6" data-hub-screen="unread">
+          <ReadFailedBody mark="hub-day">We couldn&rsquo;t load this event&rsquo;s day right now.</ReadFailedBody>
+        </section>
+      );
+    }
+    const clock = clockRow ? eventClockOf(clockRow) : null;
+    dayOpen = clock !== null && hasDayToday([clock]);
+    if (clock) selected = { ...selected, when: hubWhenOnTheClock(selected.when, clock) };
+  }
+  const shownEvent = selected;
+  const hubShown = hub.map((e) => (e.eventId === shownEvent.eventId ? shownEvent : e));
   const isToday = selected.when === 'today';
   const open = booking != null && selected.lock == null;
   const run = runEvents.find((e) => e.eventId === selected.eventId) ?? null;
@@ -353,7 +382,9 @@ export default async function VendorOnTheDayPage({
 
   // F-W1-76: sent back from the live page before its day — say when it opens, for the event that was asked for.
   const liveNotYet =
-    sp.live === 'not-yet' && configureId === selected.eventId && booking?.bookedDate !== today
+    // 🕰 Live walk M7 (9 Dec 2026): only while the day is still AHEAD on the event clock — once it is over the card says
+    // "This day is over." alone, never "opens on <a day already gone>".
+    sp.live === 'not-yet' && configureId === selected.eventId && !dayOpen && selected.when !== 'past'
       ? booking?.bookedDate
         ? `The live page opens on ${hubDayWords(booking.bookedDate) ?? booking.bookedDate}, the booked day. Set it up here until then.`
         : 'The live page opens on the booked day — this event has no booked day for your shop yet.'
@@ -361,7 +392,7 @@ export default async function VendorOnTheDayPage({
 
   const menu = (
     <HubEventMenu
-      events={hub}
+      events={hubShown}
       selectedId={selected.eventId}
       seg={seg}
       today={today}
@@ -385,7 +416,7 @@ export default async function VendorOnTheDayPage({
         {open && selected.when !== 'past' ? (
           // 📶 The saved mark + Update now, top of the event card (EV3, owner 2026-10-28) — this supplier's own copy
           // of the Hub, the event's console and, when they run the hosts' door, its Check-in desk.
-          <SupplierSavedStrip viewer={user.id} eventId={selected.eventId} eventDate={booking?.bookedDate ?? null} checkin={run != null} liveToday={booking?.bookedDate === today} />
+          <SupplierSavedStrip viewer={user.id} eventId={selected.eventId} eventDate={booking?.bookedDate ?? null} checkin={run != null} liveToday={dayOpen} />
         ) : null}
         </>
       }
@@ -944,8 +975,8 @@ async function readCrew({
   if (code) {
     const url = `${SITE_URL}${crewJoinPath(code.token)}`;
     const svg = await QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, width: 240, color: QR_COLOURS });
-    const ends = new Date(code.ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    qr = { url, svg, endsWords: `ends ${ends}` };
+    // 🕰 B5: the code's real end, from the database — "ended …" once it has passed, never a dead code read as live.
+    qr = { url, svg, endsWords: crewQrEndsWords(code.ends_at) ?? 'its end couldn’t be read' };
   }
   const passes: CrewPanelPass[] = ((passRes.data ?? []) as { pass_id: string; display_name: string; crew_role: string; status: string }[]).map((p) => ({
     passId: p.pass_id,

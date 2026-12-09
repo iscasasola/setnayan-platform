@@ -646,7 +646,13 @@ export async function articleBySlug(slug: string, opts: { replySort?: ThreadSort
               anonymous: r.posted_anonymously,
               helpful,
               votedByMe: mine.ok && mine.data.has(r.reply_id),
-              writer: !takenDown && !article.is_journal && r.user_id === article.user_id,
+              // "Writer" only when the reply speaks the way the post does: a named reply on an anonymous post (or the reverse)
+              // would otherwise tell every reader who wrote the anonymous one.
+              writer:
+                !takenDown &&
+                !article.is_journal &&
+                r.user_id === article.user_id &&
+                r.posted_anonymously === article.posted_anonymously,
               takenDown,
               answer: r.reply_id === answerReplyId,
               rightOfReply: !takenDown && r.right_of_reply,

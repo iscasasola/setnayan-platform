@@ -271,7 +271,7 @@ export function ApplyProSheet({
                         {formatCount(buttons.otherParts)} parts, and no &ldquo;Powered by Setnayan&rdquo; footer.
                       </p>
                       {buttons.ownedNames.length > 0 ? (
-                        <p className="mt-1 text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                        <p className="mt-1 text-sn-sm font-semibold text-ink/60">
                           {buttons.ownedNames.map((n, i) => (
                             <span key={n}>
                               {i > 0 ? ' · ' : ''}

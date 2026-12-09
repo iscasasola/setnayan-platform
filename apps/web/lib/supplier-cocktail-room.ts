@@ -24,6 +24,8 @@ import {
   venueRoomsOf,
   type FloorPieceKind,
   type PartShape,
+  type VenueDoor,
+  type VenueRooms,
 } from '@/lib/seat-plan-engine/venue-parts';
 import { roomBoxM } from '@/lib/seat-plan-engine/geometry';
 import { PLACE_PCT, clampPlacePct } from '@/lib/floor-plan-row';
@@ -122,8 +124,14 @@ export type CocktailDoor = { id: string; kind: 'main' | 'service'; room: 'hall' 
  * marker), so none is added here.
  */
 export function cocktailDoorsOf(raw: unknown, venue: Venue, cocktail: RoomBox): CocktailDoor[] {
-  const doors = parseDoors(raw) ?? [];
-  const rooms = roomsFor(venue, cocktail);
+  return doorsDrawnOf(parseDoors(raw) ?? [], roomsFor(venue, cocktail));
+}
+
+/**
+ * Doors the engine has already read, on their rooms, as the supplier's canvas draws them. The one drawing of a door
+ * for both supplier maps: this foyer editor and the read-only seat plan (`lib/supplier-seat-plan.ts`, 8 Dec 2026).
+ */
+export function doorsDrawnOf(doors: readonly VenueDoor[], rooms: VenueRooms): CocktailDoor[] {
   const { w: W, d: D } = rooms.box;
   return doors.flatMap((d) => {
     const c = doorCentreM(rooms, d);

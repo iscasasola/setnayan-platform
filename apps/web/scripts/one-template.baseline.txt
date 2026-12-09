@@ -1,0 +1,45 @@
+# lint:one-template baseline — per file, a page outside the five templates, or a Host / Admin page without PageMasthead
+# Phase 4 of the consolidation plan (owner, 8 Dec 2026): a ratchet at the day it was switched on.
+# GENERATED — never hand-edit:
+#   node apps/web/scripts/lint-one-template.mjs --update-baseline
+# A RATCHET: a count may fall, never rise; a file not listed may hold none.
+# 39 files · 39 uses
+1 apps/web/app/(hub)/dashboard/page.tsx
+1 apps/web/app/admin/compliance/data-sheet/page.tsx
+1 apps/web/app/dashboard/(account)/create-event/page.tsx
+1 apps/web/app/dashboard/(account)/samahan/[communityId]/page.tsx
+1 apps/web/app/dashboard/[eventId]/apple-pro/page.tsx
+1 apps/web/app/dashboard/[eventId]/guests/[guestId]/page.tsx
+1 apps/web/app/dashboard/[eventId]/guests/import/page.tsx
+1 apps/web/app/dashboard/[eventId]/guests/invite/page.tsx
+1 apps/web/app/dashboard/[eventId]/guests/new/page.tsx
+1 apps/web/app/dashboard/[eventId]/guests/tea-ceremony/page.tsx
+1 apps/web/app/dashboard/[eventId]/invitation/print/page.tsx
+1 apps/web/app/dashboard/[eventId]/messages/[threadId]/page.tsx
+1 apps/web/app/dashboard/[eventId]/orders/[orderId]/page.tsx
+1 apps/web/app/dashboard/[eventId]/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/about/[addon]/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/guest-columns/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/live-studio-control/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/panood/broadcast/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/panood/cameras/print/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/papic/crew/poster/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/patiktok/page.tsx
+1 apps/web/app/dashboard/[eventId]/studio/save-the-date/page.tsx
+1 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx
+1 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx
+1 apps/web/app/dashboard/[eventId]/vendors/packages/[bookingId]/page.tsx
+1 apps/web/app/dashboard/[eventId]/website/editor/page.tsx
+1 apps/web/app/dashboard/[eventId]/website/our-story/page.tsx
+1 apps/web/app/host/accept/[token]/page.tsx
+1 apps/web/app/onboarding/[type]/page.tsx
+1 apps/web/app/onboarding/simple/page.tsx
+1 apps/web/app/onboarding/wedding/page.tsx
+1 apps/web/app/panood/control/[eventId]/page.tsx
+1 apps/web/app/pay/[reference]/page.tsx
+1 apps/web/app/proposals/[publicId]/page.tsx
+1 apps/web/app/receipts/[receiptId]/page.tsx
+1 apps/web/app/receipts/order/[orderId]/page.tsx
+1 apps/web/app/receipts/payment/[paymentId]/page.tsx
+1 apps/web/app/samahan/chat/[threadId]/page.tsx
+1 apps/web/app/samahan/chat/new/page.tsx

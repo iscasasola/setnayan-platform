@@ -32,6 +32,13 @@ import { FEATURE_PAGES } from '@/lib/feature-pages';
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
     if (request === 'server-only' || request === 'client-only' || /\.css$/.test(request)) return {};
+    // ⏳ `next/dynamic` AS THE APP ROUTER LOADS IT (8 Dec 2026). Outside a Next build the bare specifier is the PAGES
+    // router's react-loadable: it never suspends, paints its (empty) loading slot until the import resolves, and only
+    // starts that import on its first render — so `allReady` waited for nothing, the first signed-in render never had
+    // its account rows, and the next one had them only if the import beat it (under load it did not: "only 24 rail
+    // links"). Next aliases it for app/ (`createAppRouterApiAliases`: dynamic → app-dynamic, a `React.lazy`), which
+    // suspends, so the stream's `allReady` really waits for every lazy row — the same as the live server render.
+    if (request === 'next/dynamic') return load.call(this, 'next/dist/shared/lib/app-dynamic', ...rest);
     return load.call(this, request, ...rest);
   };
 }
@@ -67,7 +74,8 @@ async function railMenu(variant: 'front-door' | 'app' | 'doorway', who: Who, pat
   );
   // 2026-12-02: the signed-in account tabs load with next/dynamic (kept out of the Maker's first load), so a
   // synchronous render paints their Suspense fallback only. Wait for everything lazy, as the real SSR does, so this
-  // guard still reads every row a person sees — the floor below stays where it was.
+  // guard still reads every row a person sees — the floor below stays where it was. (`allReady` only waits because
+  // `next/dynamic` is the app router's lazy one — the module hook above.)
   const stream = await renderToReadableStream(
     React.createElement(
       AppRouterContext.Provider,

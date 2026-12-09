@@ -7,6 +7,7 @@ import { Ghost, SkLine } from '@/components/skeletons';
 import { formatCount } from '@/lib/format-number';
 import type { ArrangeView } from '@/lib/seat-plan-api';
 import type { SeatRepair } from '@/lib/seat-plan-preview';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🪑 AUTO ARRANGE SHOWS A PREVIEW FIRST (seat plan § 4.6 · D; owner "Seat plan ok to all 4", 28 Nov 2026; drawing corpus
@@ -101,7 +102,6 @@ export function SeatArrangePreview({
   );
 }
 
-const sectionHead = 'text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60';
 
 function PreviewGhost() {
   return (
@@ -111,7 +111,7 @@ function PreviewGhost() {
         <SkLine w="w-56" />
       </div>
       <div>
-        <p className={sectionHead}>Tables that change</p>
+        <p className={SHEET_LABEL}>Tables that change</p>
         <ul className="flex flex-col" aria-hidden>
           {[0, 1, 2, 3].map((i) => (
             <li key={i} className="flex min-w-0 items-center gap-3 border-t border-ink/10 py-3">
@@ -158,7 +158,7 @@ function PreviewPlan({
       </div>
       {view.notMet.length ? (
         <div data-seat-preview-not-met="">
-          <p className={sectionHead}>Not met</p>
+          <p className={SHEET_LABEL}>Not met</p>
           <ul className="mt-1 flex flex-col gap-1">
             {view.notMet.map((line, i) => (
               <li key={i} className="flex min-w-0 items-start gap-2 text-sn-md text-warn-800">
@@ -170,7 +170,7 @@ function PreviewPlan({
         </div>
       ) : null}
       <div data-seat-preview-changes="">
-        <p className={sectionHead}>Tables that change · {formatCount(view.changes.length)}</p>
+        <p className={SHEET_LABEL}>Tables that change · {formatCount(view.changes.length)}</p>
         {view.changes.length === 0 ? (
           <p className="border-t border-ink/10 py-3 text-sn-md text-ink/70">No table changes.</p>
         ) : (
@@ -208,7 +208,7 @@ function PreviewPlan({
       </div>
       {lockedKept.length ? (
         <div data-seat-preview-kept="">
-          <p className={sectionHead}>Kept as they are · {formatCount(lockedKept.length)}</p>
+          <p className={SHEET_LABEL}>Kept as they are · {formatCount(lockedKept.length)}</p>
           <ul className="flex flex-col">
             {lockedKept.map((id) => (
               <li key={id} className="flex min-w-0 items-center gap-3 border-t border-ink/10 py-2" data-seat-preview-kept-table={id}>
@@ -227,7 +227,7 @@ function PreviewPlan({
 function PreviewCannot({ view, onRepair }: { view: Extract<ArrangeView, { cannotFit: unknown }>; onRepair: (r: SeatRepair) => void }) {
   return (
     <div data-seat-preview-cannot="">
-      <p className={sectionHead}>Not met</p>
+      <p className={SHEET_LABEL}>Not met</p>
       <ul className="flex flex-col">
         {view.cannotFit.repairs.map((r, i) => (
           <li key={i} className="flex min-w-0 items-center gap-3 border-t border-ink/10 py-3">

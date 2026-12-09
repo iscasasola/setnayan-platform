@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { barSlideFor } from '@/lib/bar-set';
+import { holdArrival } from '@/lib/page-arrival';
 
 /**
  * BarSetSlide — the bottom bar's build-out / build-in when a press changes
@@ -119,6 +120,8 @@ export function BarSetSlide() {
           wait();
         });
       });
+      // The slide is the arriving page's entrance: its <body> layers wait for it (lib/page-arrival.ts).
+      holdArrival(vt.finished);
       vt.finished.finally(() => {
         if (token !== mine) return;
         delete root.dataset.snNavDir;

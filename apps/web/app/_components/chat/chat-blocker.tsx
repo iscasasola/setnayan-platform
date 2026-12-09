@@ -17,6 +17,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives } from '@/lib/page-arrival';
 
 import { ActionButton } from '@/components/action-button';
 import { TOPIC_ICON, type ChatTopic } from '@/lib/topic-icons';
@@ -75,10 +76,8 @@ export function ChatBlocker({
   const Icon = TOPIC_ICON[topic];
 
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => setRisen(true));
-    return () => window.cancelAnimationFrame(id);
-  }, []);
+  // Rises once the thread has arrived (lib/page-arrival.ts), never over a page still entering.
+  useEffect(() => afterPageArrives(() => setRisen(true)), []);
 
   // One show = one count, once per mount (a re-render is not a show).
   useEffect(() => {

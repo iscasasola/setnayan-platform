@@ -724,89 +724,99 @@ export function SpotlightTour({
     );
   }
 
-  if (failed && step) {
-    /* ⚠ THE STEP DID NOT LOAD (drawing § Failed): what broke, said on the card; the page's own Try again is the one
-       main button, so this card carries no Next — Skip only. The step line stays, so they still know where they are. */
-    return toBody(
-      <div data-sn-spot="">
-        {style}
-        <div className="sn-spot-tip pop" role="dialog" aria-labelledby="sn-spot-failed-title" data-spot-failed-card="" style={{ bottom: 16, top: 'auto' }}>
-          <div className="sn-spot-step">{step.welcome ? 'Welcome' : `Step ${formatCount(shownN)} of ${formatCount(counted)}`}</div>
-          <h4 id="sn-spot-failed-title">This step didn’t load</h4>
-          <div className="sn-spot-row">
-            <button type="button" className="sn-spot-skip" onClick={skip}>
-              Skip
-            </button>
-          </div>
-        </div>
-      </div>,
-    );
-  }
+  /* ⚠ THE STEP DID NOT LOAD (drawing § Failed): what broke, said on the card; the page's own Try again is the one
+     main button, so this card carries no Next — Skip only. The step line stays, so they still know where they are.
+     It is the SAME tip below (one hand-built pop-up per state, `lint:one-pop-up`), drawn with no ring and no blockers. */
+  const failedCard = failed && Boolean(step);
+  if (!step || (!box && !failedCard)) return null;
 
-  if (!box || !step) return null;
-
-  const blocks: CSSProperties[] = [
-    { left: 0, top: 0, right: 0, height: box.y },
-    { left: 0, top: box.y + box.h, right: 0, bottom: 0 },
-    { left: 0, top: box.y, width: box.x, height: box.h },
-    { left: box.x + box.w, top: box.y, right: 0, height: box.h },
-  ];
+  const blocks: CSSProperties[] =
+    box && !failedCard && !step.until
+      ? [
+          { left: 0, top: 0, right: 0, height: box.y },
+          { left: 0, top: box.y + box.h, right: 0, bottom: 0 },
+          { left: 0, top: box.y, width: box.x, height: box.h },
+          { left: box.x + box.w, top: box.y, right: 0, height: box.h },
+        ]
+      : [];
+  const stepLine = step.welcome ? 'Welcome' : `Step ${formatCount(shownN)} of ${formatCount(counted)}`;
 
   return toBody(
     <div data-sn-spot="">
       {style}
-      {(step.until ? [] : blocks).map((b, n) => (
+      {blocks.map((b, n) => (
         <div key={n} className="sn-spot-block" style={b} aria-hidden onClick={(e) => e.stopPropagation()} />
       ))}
+      {box && !failedCard ? (
+        <>
+          <div
+            className="sn-spot-ring"
+            aria-hidden
+            data-coach-ring=""
+            style={{ translate: `${box.x}px ${box.y}px`, width: box.w, height: box.h, borderRadius: box.r }}
+          />
+          <svg
+            className={`sn-spot-finger${finger.tap ? ' tap' : ''}`}
+            viewBox="0 0 24 24"
+            aria-hidden
+            style={{ translate: `${finger.x}px ${finger.y}px`, opacity: finger.on && !busy && litFor === i ? 1 : 0 }}
+          >
+            <path fill="#fff" stroke="#1e2229" strokeWidth="1.2" d={HAND} />
+          </svg>
+        </>
+      ) : null}
       <div
-        className="sn-spot-ring"
-        aria-hidden
-        data-coach-ring=""
-        style={{ translate: `${box.x}px ${box.y}px`, width: box.w, height: box.h, borderRadius: box.r }}
-      />
-      <svg
-        className={`sn-spot-finger${finger.tap ? ' tap' : ''}`}
-        viewBox="0 0 24 24"
-        aria-hidden
-        style={{ translate: `${finger.x}px ${finger.y}px`, opacity: finger.on && !busy && litFor === i ? 1 : 0 }}
-      >
-        <path fill="#fff" stroke="#1e2229" strokeWidth="1.2" d={HAND} />
-      </svg>
-      <div
-        ref={tipRef}
-        className="sn-spot-tip"
+        ref={failedCard ? undefined : tipRef}
+        className={failedCard ? 'sn-spot-tip pop' : 'sn-spot-tip'}
         role="dialog"
-        aria-live="polite"
-        aria-labelledby="sn-spot-title"
-        data-off={busy || litFor !== i ? '' : undefined}
-        style={{ top: tipAt.top, left: tipAt.left, width: tipAt.width || undefined, opacity: busy || litFor !== i ? 0 : 1 }}
+        aria-live={failedCard ? undefined : 'polite'}
+        aria-labelledby={failedCard ? 'sn-spot-failed-title' : 'sn-spot-title'}
+        data-spot-failed-card={failedCard ? '' : undefined}
+        data-off={!failedCard && (busy || litFor !== i) ? '' : undefined}
+        style={
+          failedCard
+            ? { bottom: 16, top: 'auto' }
+            : { top: tipAt.top, left: tipAt.left, width: tipAt.width || undefined, opacity: busy || litFor !== i ? 0 : 1 }
+        }
       >
-        {step.welcome ? (
-          /* The mark, larger — this once (prototype P4). */
-          <div className="sn-spot-brand" data-spot-welcome="">
-            <Wordmark size={18} color="var(--m-ink)" />
-          </div>
-        ) : null}
-        <div className="sn-spot-step">
-          {step.welcome ? 'Welcome' : `Step ${formatCount(shownN)} of ${formatCount(counted)}`}
-        </div>
-        <h4 id="sn-spot-title">{title}</h4>
-        {step.body ? <p>{step.body}</p> : null}
-        {step.welcome || step.until || step.hint === '' ? null : <div className="sn-spot-hint">{step.hint ?? 'Tap it yourself — or press Next'}</div>}
-        <div className="sn-spot-row">
-          <button type="button" className="sn-spot-skip" onClick={skip}>
-            Skip
-          </button>
-          <div className="sn-spot-prog" aria-hidden>
-            <i style={{ transform: `scaleX(${Math.max(1, shownN) / Math.max(1, counted)})` }} />
-          </div>
-          {/* ⏳ An `until` stop has no Next: the page's own button is the one way on. */}
-          {step.until ? null : (
-            <button ref={goRef} type="button" className="sn-spot-go" onClick={onNext} disabled={busy}>
-              {last ? 'Finish' : 'Next'}
-            </button>
-          )}
-        </div>
+        {failedCard ? (
+          <>
+            <div className="sn-spot-step">{stepLine}</div>
+            <h4 id="sn-spot-failed-title">This step didn’t load</h4>
+            <div className="sn-spot-row">
+              <button type="button" className="sn-spot-skip" onClick={skip}>
+                Skip
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {step.welcome ? (
+              /* The mark, larger — this once (prototype P4). */
+              <div className="sn-spot-brand" data-spot-welcome="">
+                <Wordmark size={18} color="var(--m-ink)" />
+              </div>
+            ) : null}
+            <div className="sn-spot-step">{stepLine}</div>
+            <h4 id="sn-spot-title">{title}</h4>
+            {step.body ? <p>{step.body}</p> : null}
+            {step.welcome || step.until || step.hint === '' ? null : <div className="sn-spot-hint">{step.hint ?? 'Tap it yourself — or press Next'}</div>}
+            <div className="sn-spot-row">
+              <button type="button" className="sn-spot-skip" onClick={skip}>
+                Skip
+              </button>
+              <div className="sn-spot-prog" aria-hidden>
+                <i style={{ transform: `scaleX(${Math.max(1, shownN) / Math.max(1, counted)})` }} />
+              </div>
+              {/* ⏳ An `until` stop has no Next: the page's own button is the one way on. */}
+              {step.until ? null : (
+                <button ref={goRef} type="button" className="sn-spot-go" onClick={onNext} disabled={busy}>
+                  {last ? 'Finish' : 'Next'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>,
   );

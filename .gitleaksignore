@@ -279,3 +279,12 @@ c4b24c5c876643ea29a5936516634808bc395fe7:.gitleaksignore:generic-api-key:269
 # built from a variable at HEAD; the introducing commit is pinned, as the PR range is
 # scanned per commit.
 1f935693093f19e44f8622ace8939c31951e5e66:apps/web/lib/apns-request.test.ts:private-key:113
+#
+# #8942 (Papic pack names): the generic rule read four public catalogue product codes
+# (the Papic pack codes and their gift-bundle codes, all rows of the retail catalogue)
+# as credentials, in the two new name tests. No secret is in either file. The PR range
+# is scanned per commit, so the introducing commit is pinned.
+82fb471663629921c1619ea25fd6af6bdedf931c:apps/web/lib/a-product-name-carries-no-number.test.ts:generic-api-key:62
+82fb471663629921c1619ea25fd6af6bdedf931c:apps/web/tests/db/papic-packs-carry-no-number-in-their-name.db.test.ts:generic-api-key:74
+82fb471663629921c1619ea25fd6af6bdedf931c:apps/web/tests/db/papic-packs-carry-no-number-in-their-name.db.test.ts:generic-api-key:82
+82fb471663629921c1619ea25fd6af6bdedf931c:apps/web/tests/db/papic-packs-carry-no-number-in-their-name.db.test.ts:generic-api-key:83

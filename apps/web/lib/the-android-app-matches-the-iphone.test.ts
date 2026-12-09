@@ -9,8 +9,8 @@
  *   4 · no location: the owner ruled the app declares none (DECISION_LOG 2026-10-19); the iOS Info.plist has no
  *       NSLocation* key, so the manifest has no location permission either — the Data safety form says "not collected".
  *   3 · Android never announces a capability it lacks: no store token (no Play Billing — the store shell then hides
- *       every paid digital feature, lib/store-shell.ts) and no push token (no FCM). It DOES announce native sign-in,
- *       which SetnayanAuthPlugin.java carries.
+ *       every paid digital feature, lib/store-shell.ts), no push token (no FCM) and no rating token (no
+ *       `requestReview`, lib/native-review.ts). It DOES announce native sign-in, which SetnayanAuthPlugin.java carries.
  *
  * Sabotage: delete RECORD_AUDIO (1 red) · drop the android backgroundColor (2 red) · give Android an appendUserAgent
  * carrying the store token (3 red) ·
@@ -41,13 +41,14 @@ test('2 · Android launches on the same Warm Alabaster as iOS', () => {
   assert.match(raw('android/app/src/main/res/values/colors.xml'), new RegExp(`splash_background">${ios}<`, 'i'));
 });
 
-test('3 · Android announces sign-in, never the store or push tokens', () => {
+test('3 · Android announces sign-in, never the store, push or rating tokens', () => {
   const cfg = raw('capacitor.config.ts');
   const androidBlock = /\n  android:\s*\{[\s\S]*?\n  \},/.exec(stripComments(cfg))?.[0] ?? '';
   assert.ok(!/appendUserAgent/.test(androidBlock), 'Android has its own user-agent — check it carries no store/push token');
   const global = /\n  appendUserAgent:\s*'([^']+)'/.exec(cfg)?.[1] ?? '';
   assert.match(global, /\bSetnayanSignIn\/1\b/);
   assert.ok(!/SetnayanIAP|SetnayanPush/.test(global), 'the shared user-agent claims a store or push the Android app lacks');
+  assert.ok(!/SetnayanReview/.test(global), 'the shared user-agent claims Apple\'s rating sheet, which the Android app lacks');
   assert.match(raw('android/app/src/main/java/com/setnayan/app/MainActivity.java'), /registerPlugin\(SetnayanAuthPlugin\.class\)/);
 });
 

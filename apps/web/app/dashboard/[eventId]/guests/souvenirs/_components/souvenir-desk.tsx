@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, Check, Gift, Search, Undo2 } from 'lucide-react';
-import { parseGuestQrPayload, guestInitials } from '@/lib/checkin';
+import { arrivalsAmongComing, parseGuestQrPayload, guestInitials } from '@/lib/checkin';
 import { markSouvenirReceived, undoSouvenirReceived } from '../actions';
 import { formatCount } from '@/lib/format-number';
 import { ActionButton } from '@/components/action-button';
@@ -18,6 +18,8 @@ import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 export type DeskGuest = {
   guestId: string;
   name: string;
+  /** Their reply — the progress counts souvenirs given among the guests coming (`arrivalsAmongComing`). */
+  rsvpStatus: 'pending' | 'attending' | 'declined' | 'maybe';
   photoUrl: string | null;
   /** Who they bring, by name — every named seat (`companionNames`); `[]` when none is named. */
   plusOneNames: readonly string[];
@@ -232,9 +234,11 @@ export function SouvenirDesk({
     [eventId],
   );
 
-  const received = claims.size;
   // A2-E1: the expected-at-the-door count from the page's one headcount reader, never every row on the list.
   const total = expected;
+  // 🚪 W1 (9 Dec 2026): and the given count is AMONG those same guests — a souvenir handed to anyone else is said apart,
+  // so the two numbers always describe one group (`lib/checkin.ts` `arrivalsAmongComing`).
+  const given = useMemo(() => arrivalsAmongComing(guests, claims.keys(), total), [guests, claims, total]);
   const selected = selectedId ? guestById.get(selectedId) ?? null : null;
   const selectedClaimedAt = selectedId ? claims.get(selectedId) ?? null : null;
 
@@ -247,7 +251,12 @@ export function SouvenirDesk({
           Souvenirs given
         </p>
         <p className="text-sm tabular-nums text-ink/70">
-          <span className="text-xl font-bold text-ink">{received}</span> <span className="text-ink/70">/ {formatCount(total)}</span>
+          <span className="text-xl font-bold text-ink">{formatCount(given.arrived)}</span> <span className="text-ink/70">/ {formatCount(given.expected)}</span>
+          {given.apart > 0 ? (
+            <span className="block text-xs text-ink/70" data-souvenir-apart="">
+              +{formatCount(given.apart)} to guests not on the list as coming
+            </span>
+          ) : null}
         </p>
       </div>
 

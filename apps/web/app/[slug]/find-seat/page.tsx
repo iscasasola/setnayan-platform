@@ -171,6 +171,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
             eventDate={theDayFor(event)}
             tables={tables}
             entrance={entrance}
+            room={roomShape}
             pulse={await pulseBaseline(slug, null, renderedAt)}
           />
         ) : (
@@ -235,7 +236,10 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   // ⏱ Seats open when The Day opens (the one clock, owner ruling 1 — 06:00 on the day, venue time, by default, through
   // the last day); the couple's early-seats switch (`published`, above) still opens the plan sooner.
   const venueTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
-  const dayOf = event.event_date ? clockPartOpen(eventClockNow(event), 'seats') : false;
+  const seatClock = event.event_date ? eventClockNow(event) : null;
+  const dayOf = seatClock ? clockPartOpen(seatClock, 'seats') : false;
+  /* 🕰 The Day has closed — a guest never seated is told so, with no "updates by itself" promise (F8). */
+  const dayIsOver = seatClock !== null && Number.isFinite(seatClock.closesMs) && seatClock.nowMs >= seatClock.closesMs;
 
   // Own table only — first name + last initial, the viewer first.
   let mates: Tablemate[] = [];
@@ -351,6 +355,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           names={names}
           occasionLine={occasionLine}
           dayOf={dayOf}
+          dayIsOver={dayIsOver}
           doorsOpenLabel={doorsOpenLabel}
           published={published}
           tables={tables}

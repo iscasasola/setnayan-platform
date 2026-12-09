@@ -10,8 +10,10 @@
  *      kept for a screen reader). With 4 or more groups, a small normal-case heading. → `sheet-groups.tsx`
  *      (`SheetGroups` / `SheetGroup` / `SHEET_LABEL`), which Show & sort's `ShowSortTopic` draws. A label that names a
  *      value in a pop-up is `SHEET_LABEL` — small, normal case.
- *   3. A row that can't be used isn't shown until it can be (the guests' "Per-guest suppliers · None yet"). A REFUSED
- *      read is still drawn and says so — a failure never renders as nothing.
+ *   3. A row that can't be used isn't shown until it can be. A REFUSED read is still drawn and says so — a failure
+ *      never renders as nothing. EXCEPTION: the guests' "Per-guest suppliers · None yet" row stays drawn, greyed — the
+ *      owner's verbatim 13 Nov ruling ("do not hide it. just grey it out…") outranks a look rule (controller, #8883;
+ *      held in full by `lib/the-pax-row-greys-never-hides.test.ts`).
  *
  * Held against the REAL rendered row and topic (react-dom/server), plus the sources that decide.
  * Run: cd apps/web && npx tsx --test app/_components/a-row-in-a-pop-up-explains-once.test.ts
@@ -71,10 +73,10 @@ test('2 · a group in a sheet of ≤ 3 groups is a 24 px gap, never letter-space
   assert.match(GROUPS, /querySelectorAll\('\[data-sheet-group\]'\)\.length \?\? 0\) >= SHEET_HEADS_FROM/, 'the pop-up does not count its groups');
 });
 
-test('3 · a row that cannot be used is not drawn in the pop-up; a refused read still is, and says so', () => {
-  assert.match(PANEL, /\{pax && \(pax\.services\.length > 0 \|\| pax\.refused\) \? \(/, 'the per-guest topic is drawn with nothing to pick (or hidden on a refusal)');
-  assert.doesNotMatch(PANEL, /None yet|PAX_NONE/, 'the unusable "Per-guest suppliers · None yet" row is back');
-  assert.match(PANEL, /line=\{PAX_REFUSED_LINE\}/, 'a refused read is not said');
+test('3 · the per-guest row is the exception to rule 3: greyed, never hidden; a refused read says so', () => {
+  assert.match(PANEL, /\{pax \? \(\s*<>\s*<ShowSortTopic name=\{PAX_TOPIC\} \/>/, 'the per-guest topic is hidden when nothing is per head (owner 13 Nov: grey it, never hide it)');
+  assert.match(PANEL, /pax\.services\.length === 0 \?[\s\S]{0,200}aria-disabled="true"[\s\S]{0,120}opacity-50/, 'the per-guest row with nothing to pick is not greyed');
+  assert.match(PANEL, /label: pax\.refused \? 'Couldn’t load' : 'None yet'/, 'the greyed per-guest row lost "None yet" or the refusal');
   assert.match(PANEL, /const PAX_REFUSED_LINE = 'Couldn’t load your suppliers';/);
 });
 

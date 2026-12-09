@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, X } from 'lucide-react';
-import { FileUpload } from '@/app/_components/file-upload';
+/* ⚡ Drawn only inside the open sheet — the lazy door keeps the uploader out of the Maker's first load. */
+import { FileUpload } from '@/app/_components/file-upload-lazy';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';

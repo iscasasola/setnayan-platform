@@ -258,7 +258,12 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
     floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : joinsRoom ? joinsRoom.room.w : 24, venue_length_m: floor === 'empty' ? null : joinsRoom ? joinsRoom.room.d : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside', ...(kinds ? { speakers_enabled: true, speakers_x: 80, speakers_y: 9 } : {}), ...(parts ? labVenuePartsFloor(parts) : {}) },
     booths: LAB_BOOTHS,
     signs: [],
-    bookedVendors: [],
+    /* 🏪 Pick a supplier lists the BOOKED suppliers only (owner 9 Dec 2026, decision 4): the lechon house the booth shows,
+       and a booked florist on no booth yet. Lab data only. */
+    bookedVendors: [
+      { vendor_id: 'lab-vendor-0', vendor_name: 'Lab Lechon House', category: 'catering' },
+      { vendor_id: 'lab-vendor-1', vendor_name: 'Lab Flower Studio', category: 'florist' },
+    ],
     constraints: [],
     eventDate: "2026-12-12",
     seatDayHasCome: false,

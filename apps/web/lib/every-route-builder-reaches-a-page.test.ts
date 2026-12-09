@@ -34,6 +34,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { routes } from '@/lib/routes';
+import { adminMergedForward } from '@/lib/admin/admin-pages';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 const WEB = dirname(dirname(fileURLToPath(import.meta.url)));
 const APP = join(WEB, 'app');
@@ -153,8 +155,16 @@ test('every routes.ts builder resolves to a page or route handler under app/', (
     'every builder must return an absolute app path',
   );
 
+  // 📋 Consolidation Phase 3 (8 Dec 2026): the forwarding stub pages moved into the one redirect list. A builder whose
+  // address the middleware forwards (the list, or a merged admin page's forward) still lands — exactly where its stub
+  // landed — so it is alive when the address it is forwarded to resolves.
+  const forwardsToAPage = (href: string) => {
+    const path = href.split('#')[0]!.split('?')[0]!;
+    const to = adminMergedForward(path) ?? legacyRedirectTarget(path);
+    return to !== null && resolves(APP, segmentsOf(to));
+  };
   const dead = builders
-    .filter(([, href]) => !resolves(APP, segmentsOf(href)))
+    .filter(([, href]) => !resolves(APP, segmentsOf(href)) && !forwardsToAPage(href))
     .map(([ref, href]) => `${ref} → ${href.split(ARG).join(':arg')}`);
 
   assert.deepEqual(

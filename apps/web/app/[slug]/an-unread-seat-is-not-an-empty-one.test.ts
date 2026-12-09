@@ -58,10 +58,14 @@ const HERE = __dirname;
 const src = (file: string) => stripComments(readFileSync(join(HERE, file), 'utf8'));
 
 const loaders = src('_lib/loaders.ts');
-/** The seat block of `loadGuestContext`: from the flag's declaration to the object that carries it out. */
+/** The seat block of `loadGuestContext`: from the flag's declaration to where the seat's own reads hand it out.
+ *  (2026-12-08, walk F7: the seat is read in its own block started beside the guest's other reads — `seatAhead` —
+ *  which RETURNS the flag; the page's object then carries it out. The block ends at that return, so the guest's
+ *  other reads started beside it are not counted as seat reads.) */
 const seatStart = loaders.indexOf('let guestSeatUnreadable = false;');
-const seatEnd = loaders.indexOf('const guestHubData: GuestHubData', seatStart);
+const seatEnd = loaders.indexOf('return { guestTableLabel, guestSeatUnreadable, seatMap };', seatStart);
 const seatBlock = seatStart > -1 && seatEnd > seatStart ? loaders.slice(seatStart, seatEnd) : '';
+const hubStart = loaders.indexOf('const guestHubData: GuestHubData', seatEnd);
 
 test('1 · the loader’s seat reads bind their error, and every failure raises `seatUnreadable`', () => {
   assert.ok(seatBlock.length > 0, 'precondition: the seat block (`let guestSeatUnreadable = false;` … `const guestHubData`) moved');
@@ -95,7 +99,12 @@ test('1 · the loader’s seat reads bind their error, and every failure raises 
   assert.match(seatBlock, /if \(doorway\.seatingPublished\) try \{/, 'the seat read is no longer gated on guestsMaySeeSeatsFor');
 
   // …and the flag reaches the page.
-  const hub = loaders.slice(seatEnd, loaders.indexOf('};', seatEnd));
+  assert.match(
+    loaders.slice(seatEnd, hubStart),
+    /const \{ guestTableLabel, guestSeatUnreadable, seatMap \} = await seatAhead;/,
+    'the seat block\'s flag is not the one the page carries out',
+  );
+  const hub = loaders.slice(hubStart, loaders.indexOf('};', hubStart));
   assert.match(hub, /seatUnreadable: guestSeatUnreadable,/, 'guestHubData does not carry the flag — a log line never changed a pixel');
 });
 

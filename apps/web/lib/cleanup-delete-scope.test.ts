@@ -20,6 +20,7 @@ import {
   bindCleanupExecutor,
   type PlannedDelete,
   chatAttachmentScope,
+  countdownVideoScope,
   chatOwnFileScope,
   venueCheckProbeScope,
   eventSiteMediaScope,
@@ -186,6 +187,9 @@ test('the remaining scopes each admit their own writer’s shape and nothing nex
     [stdSealedScope(EVT), `r2://setnayan-media/events/${EVT}/std-screened/v.mp4`, `r2://setnayan-media/events/${EVT}/std-video/v.mp4`],
     [paperworkScope(EVT), `r2://setnayan-vendor-contracts/paperwork/${EVT}/psa/scan.pdf`, `r2://setnayan-vendor-contracts/paperwork/${EVT_OTHER}/psa/scan.pdf`],
     [chatAttachmentScope(THREAD), `r2://setnayan-thread-files/chat/${THREAD}/a.pdf`, `r2://setnayan-thread-files/payments/${THREAD}/a.pdf`],
+    // ⏳ The countdown video's MP4 (7 Dec 2026): its own event's folder in thread-files, never the event's other files.
+    [countdownVideoScope(EVT), `r2://setnayan-thread-files/events/${EVT}/countdown-video/v.mp4`, `r2://setnayan-thread-files/events/${EVT_OTHER}/countdown-video/v.mp4`],
+    [countdownVideoScope(EVT), `r2://setnayan-thread-files/events/${EVT}/countdown-video/v.mp4`, `r2://setnayan-media/events/${EVT}/countdown-video/v.mp4`],
     // Ruling 6076: your own file only — the other side's file in the SAME chat is foreign.
     [chatOwnFileScope(THREAD, USER), `r2://setnayan-thread-files/chat/${THREAD}/${USER}/a.pdf`, `r2://setnayan-thread-files/chat/${THREAD}/other/a.pdf`],
     [venueCheckProbeScope(EVT), `r2://setnayan-thread-files/venue-check/${EVT}/c.bin`, `r2://setnayan-thread-files/venue-check/${EVT_OTHER}/c.bin`],

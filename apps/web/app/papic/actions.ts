@@ -35,9 +35,12 @@ import {
   isPaidCameraTier,
   papicCameraOrderPaid,
   papicCaptureCost,
+  papicCountdownPrice,
+  isPapicCountdownKey,
   papicSeatCaptureSource,
 } from '@/lib/papic-cameras';
 import { papicManualUploadsClosed } from '@/lib/papic-uploads-open';
+import { countdownPricedUploadAllowed } from '@/lib/countdown-video-upload.server';
 import { readEventPoolStatus } from '@/lib/papic-event-pool';
 import { captchaOptions, captchaTokenFromForm, isCaptchaRefusal } from '@/lib/turnstile';
 import { venueDoorThrottleEnabled } from '@/lib/venue-door-flag';
@@ -48,6 +51,7 @@ import { captureWindowState } from '@/lib/papic-window';
 import { eventAcceptsNewCaptures } from '@/lib/event-accepts-captures';
 import { papicChapterCaptureDecision, readChapterId } from '@/lib/papic-chapter';
 import { linkCaptureToChapter, papicChapterRefusal } from '@/lib/papic-chapter.server';
+import { seatClaimer } from '@/lib/papic-landed-claimer.server';
 
 // Server-side 10-second clip cap (owner 2026-07-22 · §0 · not configurable). The
 // client enforces 10s with a recorder timer; this tolerance (10.5s) absorbs
@@ -332,21 +336,24 @@ export async function recordSeatCapture(
     return { ok: false, error: 'clip_too_long' };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: 'unauthenticated' };
+  // 📲 WHO IS SHOOTING. The claimer's sign-in — or, for a shot that LANDED in the background (app 1.1), the claimer
+  // the staged row names, set only by server code (lib/papic-landed-claimer.server.ts; never an argument a browser
+  // could choose). The landed read is the service role held to the same claimer (the filter below), so it finds
+  // exactly the row the claimer's own RLS read would.
+  const claimer = await seatClaimer();
+  if (!claimer) return { ok: false, error: 'unauthenticated' };
+  const { reader, claimerId, landed } = claimer;
 
   // RLS (paparazzi_seats_claimer_read) only returns the row when this user is
   // the claimer — so resolving the seat by token doubles as the auth check.
-  const { data: seat, error: seatError } = await supabase
+  let seatQuery = reader
     .from('paparazzi_seats')
     .select(
       'seat_id, event_id, revoked_at, claimer_user_id, tier, sku_code, paid_order_id, valid_from, valid_until, seat_index',
     )
-    .eq('claim_qr_token', cleanToken)
-    .maybeSingle();
+    .eq('claim_qr_token', cleanToken);
+  if (landed) seatQuery = seatQuery.eq('claimer_user_id', claimerId);
+  const { data: seat, error: seatError } = await seatQuery.maybeSingle();
 
   if (seatError) {
     if (seatError.code === '42P01' || seatError.code === '42703') {
@@ -354,7 +361,7 @@ export async function recordSeatCapture(
     }
     return { ok: false, error: 'lookup_failed' };
   }
-  if (!seat || seat.claimer_user_id !== user.id) {
+  if (!seat || seat.claimer_user_id !== claimerId) {
     return { ok: false, error: 'not_your_seat' };
   }
   if (seat.revoked_at) return { ok: false, error: 'revoked' };
@@ -556,11 +563,24 @@ export async function recordSeatCapture(
       // 📤 Added by hand (a host camera's seat AND the Add-photos door said so) → the camera price ×
       // PAPIC_UPLOAD_MULTIPLIER (owner 2026-10-26). 📷 A host's LIVE shot on that same seat → the camera price
       // (owner 2026-11-22, "Make it 1."). The split is `papicSeatCaptureSource`.
+      // ⏳ A hand-added PHOTO whose key the upload route put in the seat's countdown folder (it checked the countdown
+      // is open first) → `PAPIC_COUNTDOWN_PHOTO_COST` (owner 8 Dec 2026, "1 credit"). `papicCountdownPrice` only ever
+      // lowers a hand-added photo's price; a camera shot, a clip or a library upload keeps its price.
       meterCost = papicCaptureCost(
         kind === 'clip' ? 'clip' : 'photo',
         durationMs,
         papicSeatCaptureSource(typeof seat.seat_index === 'number' ? seat.seat_index : null, addedByHand === true),
       );
+      meterCost = papicCountdownPrice(meterCost, kind === 'clip' ? 'clip' : 'photo', addedByHand === true, cleanKey);
+      // 💰 The countdown price is asked of the server AGAIN here, where it is spent (controller review of #8846): the
+      // window still open and room left (≤ COUNTDOWN_PHOTOS_ASKED per event). A URL granted earlier cannot be spent at
+      // 1 credit once the room is gone. Fails closed — nothing is recorded or charged on a refusal or a failed read.
+      if (addedByHand === true && kind !== 'clip' && isPapicCountdownKey(cleanKey)) {
+        const room = await countdownPricedUploadAllowed(seat.event_id as string);
+        if (room !== 'open') {
+          return { ok: false, error: room === 'unread' ? 'countdown_unread' : room === 'full' ? 'countdown_full' : 'countdown_closed' };
+        }
+      }
     }
   }
 
@@ -650,7 +670,7 @@ export async function recordSeatCapture(
         blockId: cleanChapter,
         eventId: seat.event_id as string,
         guestId: ((seatGuest as { guest_id?: string | null } | null)?.guest_id as string | null) ?? null,
-        userId: user.id,
+        userId: claimerId,
         atMs: typeof capturedAtMs === 'number' && Number.isFinite(capturedAtMs) ? Math.min(capturedAtMs, Date.now()) : Date.now(),
       });
       const decision = papicChapterCaptureDecision({ chapterId: cleanChapter, verdict, laneOpen: true });
@@ -695,7 +715,7 @@ export async function recordSeatCapture(
         // service role), so neither can answer "who is shooting". This is the
         // id RLS already scoped the seat lookup by, and the function compares it
         // to the seat's claimer again on its own side.
-        p_claimer_user_id: user.id,
+        p_claimer_user_id: claimerId,
         p_r2_object_key: cleanKey,
         p_photo_type: kind === 'clip' ? 'clip' : 'photo',
         // clip_web_r2_key / clip_web_bytes are left NULL — the web copy is
@@ -846,7 +866,7 @@ export async function recordSeatCapture(
   // turned it into "0 photos taken" on a camera that had just taken one. An
   // unread count is not zero. Supabase resolves with { error } rather than
   // throwing, so this explicit check is the only one there is.
-  const { count, error: countError } = await supabase
+  const { count, error: countError } = await reader
     .from('papic_photos')
     .select('photo_id', { count: 'exact', head: true })
     .eq('paparazzi_seat_id', seat.seat_id)
@@ -1156,25 +1176,26 @@ export async function autoTagSeatCapture(
       return { autoTagged: 0 };
     }
 
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return { autoTagged: 0 };
+    // 📲 The claimer's sign-in — or a LANDED shot's claimer (lib/papic-landed-claimer.server.ts), read on the
+    // service role held to that claimer: the same row their own RLS read would find.
+    const claimer = await seatClaimer();
+    if (!claimer) return { autoTagged: 0 };
+    const { reader, claimerId, landed } = claimer;
 
     // RLS (paparazzi_seats_claimer_read) returns the row only for the claimer —
     // resolving the seat by token doubles as the auth check.
-    const { data: seat } = await supabase
+    let seatQuery = reader
       .from('paparazzi_seats')
       .select('seat_id, event_id, revoked_at, claimer_user_id')
-      .eq('claim_qr_token', cleanToken)
-      .maybeSingle();
-    if (!seat || seat.claimer_user_id !== user.id || seat.revoked_at) {
+      .eq('claim_qr_token', cleanToken);
+    if (landed) seatQuery = seatQuery.eq('claimer_user_id', claimerId);
+    const { data: seat } = await seatQuery.maybeSingle();
+    if (!seat || seat.claimer_user_id !== claimerId || seat.revoked_at) {
       return { autoTagged: 0 };
     }
 
     // The photo must belong to THIS seat — no cross-photo vector injection.
-    const { data: photo } = await supabase
+    const { data: photo } = await reader
       .from('papic_photos')
       .select('photo_id')
       .eq('photo_id', cleanPhotoId)

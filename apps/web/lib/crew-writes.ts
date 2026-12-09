@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { crewRoleOf, type CrewRole } from '@/lib/crew-pass';
+import { CREW_QR_DAY_OVER_WORDS, crewRoleOf, type CrewRole } from '@/lib/crew-pass';
 
 /**
  * 📱 THE CREW QR — the shop's writes (owner 2026-10-29, DECISION_LOG "CREW JOIN THE SUPPLIER'S EVENT HUB BY QR — AND SEE
@@ -33,6 +33,8 @@ export async function changeCrew(supabase: SupabaseClient, shopId: string, event
     const { error } = await supabase.from('vendor_crew_codes').insert({ vendor_profile_id: shopId, event_id: eventId });
     if (!error || error.code === '23505') return { ok: true }; // already made — the page shows it
     if (/no date yet/i.test(error.message)) return { ok: false, error: 'This event has no date yet — a crew pass needs a day to end on.' };
+    // 🕰 B5: The Day has closed — the database never issues a dead code, and the shop is told why.
+    if (/day is over/i.test(error.message)) return { ok: false, error: CREW_QR_DAY_OVER_WORDS };
     return { ok: false, error: 'Only the shop’s owner or an admin can make the crew QR.' };
   }
   if (change.kind === 'replace' || change.kind === 'off') {
@@ -41,6 +43,7 @@ export async function changeCrew(supabase: SupabaseClient, shopId: string, event
       .eq('vendor_profile_id', shopId)
       .eq('event_id', eventId)
       .select('event_id');
+    if (change.kind === 'replace' && error && /day is over/i.test(error.message)) return { ok: false, error: CREW_QR_DAY_OVER_WORDS };
     if (error || !data?.length) {
       return { ok: false, error: `Couldn’t ${change.kind === 'replace' ? 'replace' : 'turn off'} the crew QR — only the owner or an admin can.` };
     }

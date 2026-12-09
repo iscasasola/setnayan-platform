@@ -15,6 +15,7 @@ import {
   type SeatProblem,
   type SeatSuggestion,
 } from '@/lib/seat-check';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * ✦ SEAT PLAN S · THE SMART LAYER (owner 28 Nov 2026; `SEAT-PLAN-COMPLETE-2026-11-27.md` § 4.4; drawing
@@ -129,7 +130,7 @@ export function SeatCheckSheet({
         </ul>
         {good.length ? (
           <div data-seat-check-good="">
-            <p className="text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60">All good</p>
+            <p className={SHEET_LABEL}>All good</p>
             <ul className="flex flex-col">
               {good.map((k) => (
                 <li key={k} className="flex min-h-11 items-center gap-2 border-t border-ink/10 text-sn-md text-ink/80">

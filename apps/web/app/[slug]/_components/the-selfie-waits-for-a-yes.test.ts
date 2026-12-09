@@ -208,15 +208,15 @@ test('4 · the catch: No is never asked again; never-answered is asked; the coup
   assert.equal(dayOfFaceCatchShows({ askable: false, enrolled: false, wish: true }), false, 'the couple declined and the guest is still asked');
 });
 
-test('4 · both parents gate the camera’s face step on the wish', () => {
+test('4 · the camera page and the hub loader gate the camera’s face step on the wish', () => {
   const loaders = read('app/[slug]/_lib/loaders.ts');
   assert.match(loaders, /needsFaceEnroll = enrollError\s*\?\s*false\s*:\s*dayOfFaceCatchShows\(\{/, 'the hub loader ignores the guest’s answer');
   assert.match(loaders, /wish: faceTaggingWish/);
   const page = read('app/papic/guest/page.tsx');
   assert.match(page, /needsFaceEnroll=\{dayOfFaceCatchShows\(\{/, 'the camera page ignores the guest’s answer');
   assert.match(page, /faceTaggingWish=\{faceTaggingWish\}/, 'the camera page does not hand the answer to the face step');
-  const body = read('app/[slug]/_components/site-body.tsx');
-  assert.match(body, /faceTaggingWish=\{guest\.face_tagging_wanted \?\? null\}/, 'the hub’s inline camera does not hand the answer to the face step');
+  // ✂ No second parent: the day template (owner-approved 8 Dec 2026, PLAN §6) took the hub's inline camera out — the Camera page is its one home.
+  assert.equal(read('app/[slug]/_components/site-body.tsx').indexOf('<PapicGuestCapture'), -1, 'the hub mounts a camera again — it must hand faceTaggingWish too');
 });
 
 test('4 · the face screen (design 2026-09-30): nothing for a stored No or off mode_a; the tick + shot IS the Yes', async () => {

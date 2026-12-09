@@ -16,7 +16,7 @@ import {
   doorWidthM,
   sectionBounds,
   floorPieceOf,
-  tunnelRect,
+  tunnelPlaceOf,
   type VenuePartsState,
   type VenueRooms,
 } from '@/lib/seat-plan-engine';
@@ -66,6 +66,7 @@ export function VenuePartsLayer({
               <button
                 type="button"
                 onPointerDown={onPress({ kind: 'truss', id: t.id })}
+                data-pick={`vpart:truss:${t.id}`}
                 aria-label="Truss · ceiling design — tap to edit, drag to move"
                 className="pointer-events-auto absolute bottom-0 left-0 flex min-h-11 min-w-11 items-end justify-start p-1"
                 style={{ minWidth: PRESS, minHeight: PRESS }}
@@ -86,7 +87,6 @@ export function VenuePartsLayer({
   }
 
   const bounds = sectionBounds(parts.sections);
-  const doorById = new Map(parts.doors.map((d) => [d.id, d]));
 
   return (
     <>
@@ -111,6 +111,7 @@ export function VenuePartsLayer({
             type="button"
             data-venue-part="divider"
             onPointerDown={onPress({ kind: 'divider', id: dv.id })}
+            data-pick={`vpart:divider:${dv.id}`}
             aria-label={`Section divider, ${dv.open ? 'open' : 'closed'} — tap to edit, drag to move`}
             className="absolute top-0 z-0 h-full -translate-x-1/2 cursor-ew-resize"
             style={{ left: `${dv.at}%`, width: PRESS }}
@@ -123,23 +124,28 @@ export function VenuePartsLayer({
         );
       })}
 
-      {/* (5) Tunnels: two side walls and a roof line, clearly not a door. */}
+      {/* (5) Tunnels: two side walls and a roof line, clearly not a door. On its door or free (`tunnelPlaceOf`, the one
+          reader); dragged, it snaps onto a door or stands free (owner 8 Dec 2026). */}
       {parts.tunnels.map((t) => {
-        const door = doorById.get(t.doorId);
-        const r = door ? tunnelRect(rooms, door, t) : null;
-        if (!r) return null;
+        const place = tunnelPlaceOf(rooms, parts.doors, t);
+        if (!place) return null;
+        const r = place.rect;
         const on = isSel('tunnel', t.id);
-        const along = r.w < r.h; // the walk runs top–bottom
+        const along = place.along === 'y'; // the walk runs top–bottom (from its door's wall, never from its shape)
         return (
           <button
             key={t.id}
             type="button"
             data-venue-part="tunnel"
+            data-tunnel-free={t.doorId === null ? '' : undefined}
             onPointerDown={onPress({ kind: 'tunnel', id: t.id })}
-            aria-label={`Tunnel, ${t.widthM} by ${t.lengthM} metres — tap to edit`}
+            data-pick={`vpart:tunnel:${t.id}`}
+            aria-label={`Tunnel, ${t.widthM} by ${t.lengthM} metres${t.doorId === null ? ', standing free' : ''} — tap to edit, drag to move`}
             className={`absolute z-0 bg-terracotta/[0.1] [container-type:size] ${ring(on)}`}
             style={{ left: `${px(r.x)}%`, top: `${py(r.y)}%`, width: `${px(r.w)}%`, height: `${py(r.h)}%` }}
           >
+            {/* A 44 px press at the least, centred on it, however narrow it is drawn at this zoom. */}
+            <span aria-hidden data-press-floor="" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: `max(100%, ${PRESS})`, height: `max(100%, ${PRESS})` }} />
             {/* A long covered walk seen from above (drawing v4): two side walls, a rib every metre, the roof's dashed
                 ridge down its length. Drawn in metres, so its length reads at a glance. */}
             <svg aria-hidden className="absolute inset-0 h-full w-full" viewBox={`0 0 ${r.w} ${r.h}`} preserveAspectRatio="none">
@@ -197,6 +203,7 @@ export function VenuePartsLayer({
               type="button"
               data-venue-part="standing"
               onPointerDown={onPress({ kind: 'standing', id: s.id })}
+              data-pick={`vpart:standing:${s.id}`}
               aria-label={`${p.label} — tap to edit, drag to move`}
               className="absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-full"
               style={{ left: `${s.x}%`, top: `${s.y}%`, width: PRESS, height: PRESS }}
@@ -227,6 +234,7 @@ export function VenuePartsLayer({
               data-venue-part="door"
               data-door-kind={d.kind}
               onPointerDown={onPress({ kind: 'door', id: d.id })}
+              data-pick={`vpart:door:${d.id}`}
               aria-label={`${main ? 'Main door' : 'Service door'} — tap to edit, drag along the wall`}
               className="absolute z-10 inline-flex min-h-11 min-w-11 -translate-x-1/2 -translate-y-1/2 select-none items-center justify-center"
               style={{ left: `${px(c.x)}%`, top: `${py(c.y)}%`, minWidth: PRESS, minHeight: PRESS }}

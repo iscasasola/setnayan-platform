@@ -8,6 +8,7 @@ import { Counter } from '@/app/_components/counter';
 import { ActionButton } from '@/components/action-button';
 import { ROOM_PRESETS } from '@/lib/seat-plan-details';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 📐 THE ROOM SIZE SHEET (seat plan in three steps, PR B2 — drawing `prototypes/seat_plan_simple_2026-12-02/index.html`
@@ -112,7 +113,7 @@ export function RoomSizeSheet({
   const bad = wM === null || lM === null;
   const fromVenue = suggested !== null && wM === suggested.widthM && lM === suggested.lengthM;
 
-  const caption = 'pt-3 pb-1 text-sn-sm font-semibold uppercase tracking-[0.06em] text-ink/70';
+  const caption = `pt-3 pb-1 ${SHEET_LABEL}`;
   const field = (id: string, name: string, value: string, set: (v: string) => void) => (
     <label htmlFor={id} className="flex min-w-0 flex-1 flex-col gap-1.5 text-sn-md font-semibold text-ink/70">
       {name}

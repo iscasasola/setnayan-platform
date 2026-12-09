@@ -1,0 +1,289 @@
+/**
+ * guest-hub-speed.harness.ts — RUNS THE GUEST'S OWN PAGES, THE REAL ONES, AGAINST A DATABASE THAT COUNTS.
+ * Not a test: `lib/guest-hub-speed.test.ts` runs this file in its own process and reads the JSON it prints.
+ *
+ * WHY (walk F7, 2026-12-08): opening a personal link took 2.0–4.5 s, a guest's hub or Me 2–4 s; the house budget is
+ * 0.7 s. A guest waits for round trips IN SINGLE FILE, so what this measures is DEPTH — how many round trips had to
+ * come back, one after another, before the answer could leave. Wall time is depth × the database's round trip.
+ *
+ * Unlike `guest-page-reads.harness.ts` (which mirrors the page's order by hand), this calls the real code:
+ *   · `GET` of `app/[slug]/redeem/route.ts`            — the personal link, up to its redirect;
+ *   · the default export of `app/[slug]/find-seat/page.tsx` — a seated guest holding their pass, and a stranger;
+ *   · the Event Hub's body (`InvitationBody`, found in what `app/[slug]/page.tsx` returns) — the hub and Me;
+ *   · `loadGuestContext` — the guest's own reads, on the day.
+ * …with `server-only`, `next/headers` and `next/font` stood in (`guest-hub-speed.*.cjs`), React's `cache()` one memo
+ * per view, and `fetch` answering like PostgREST from the small world below after `GUEST_HUB_SPEED_LAT_MS` (default
+ * 2 ms; the depth does not depend on it). Each view runs twice and reports the second (warm) run.
+ *
+ * Run it yourself with a real round trip for timings: `GUEST_HUB_SPEED_LAT_MS=30 tsx lib/guest-hub-speed.harness.ts`.
+ */
+import Module from 'node:module';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+
+const LAT = Number(process.env.GUEST_HUB_SPEED_LAT_MS ?? 2);
+
+type Resolve = (request: string, ...rest: unknown[]) => string;
+const moduleInternals = Module as unknown as {
+  _resolveFilename: Resolve;
+  _extensions: Record<string, (m: { exports: unknown }) => void>;
+};
+const resolveFilename = moduleInternals._resolveFilename;
+moduleInternals._resolveFilename = function (this: unknown, request: string, ...rest: unknown[]) {
+  if (request === 'server-only') return join(__dirname, 'guest-page-reads.empty.cjs');
+  if (request === 'next/headers') return join(__dirname, 'guest-hub-speed.headers.cjs');
+  if (request === 'next/font/local' || request === 'next/font/google') return join(__dirname, 'guest-hub-speed.font.cjs');
+  return resolveFilename.call(this, request, ...rest);
+} as Resolve;
+// Style sheets and pictures are bundler inputs; here a class name is its own key.
+const classNames = new Proxy({}, { get: (_t, k) => (k === '__esModule' ? false : String(k)) });
+for (const ext of ['.css', '.svg', '.png', '.jpg', '.webp', '.woff2']) {
+  moduleInternals._extensions[ext] = (m) => {
+    m.exports = ext === '.css' ? classNames : 'asset';
+  };
+}
+
+// ── One memo per view, standing in for React's per-request cache() ─────────
+let viewMemo = new Map<unknown, Array<{ args: unknown[]; value: unknown }>>();
+const react = require('react') as { cache: unknown };
+(globalThis as { React?: unknown }).React = react;
+react.cache = <A extends unknown[], T>(fn: (...args: A) => T) =>
+  (...args: A): T => {
+    let slots = viewMemo.get(fn);
+    if (!slots) viewMemo.set(fn, (slots = []));
+    const hit = slots.find((s) => s.args.length === args.length && s.args.every((a, i) => Object.is(a, args[i])));
+    if (hit) return hit.value as T;
+    const value = fn(...args);
+    slots.push({ args, value });
+    return value;
+  };
+(globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage = (require('node:async_hooks') as { AsyncLocalStorage: unknown }).AsyncLocalStorage;
+const dataCache = new Map<string, unknown>();
+(globalThis as { __incrementalCache?: unknown }).__incrementalCache = {
+  isOnDemandRevalidate: false,
+  async generateSimpleCacheKey(key: string) {
+    return key;
+  },
+  async get(key: string) {
+    const value = dataCache.get(key);
+    return value ? { value, isStale: false } : null;
+  },
+  async set(key: string, value: unknown) {
+    dataCache.set(key, value);
+  },
+};
+process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://db.test';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key-long-enough-to-sign-0123456789';
+process.env.GUEST_SESSION_SECRET = 'test-guest-session-secret-0123456789-abcdefghijklmnop';
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
+const jar = new Map<string, string>();
+(globalThis as { __guestHubSpeedJar?: Map<string, string> }).__guestHubSpeedJar = jar;
+
+// ── The small world: one public wedding, today, one seated guest ───────────
+const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
+const GUEST_ID = '00000000-0000-4000-8000-0000000000a1';
+const SLUG = 'maria-and-jose';
+const TOKEN = 'qr0harness0token00000000000000aa';
+const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
+/** The stand-in event's landing is open to everyone (a row the fake database serves; nothing writes it). */
+const OPEN_TO_ALL = 'public';
+type Row = Record<string, unknown>;
+const STORE: Record<string, Row[]> = {
+  events: [
+    {
+      event_id: EVENT_ID,
+      public_id: 'S89E-0000000001',
+      slug: SLUG,
+      display_name: 'Maria & Jose',
+      event_type: 'wedding',
+      event_date: today,
+      event_end_date: null,
+      event_date_precision: 'day',
+      landing_page_visibility: OPEN_TO_ALL,
+      archived: false,
+      venue_name: 'San Agustin Church',
+    },
+  ],
+  guests: [
+    {
+      guest_id: GUEST_ID,
+      event_id: EVENT_ID,
+      qr_token: TOKEN,
+      first_name: 'Ana',
+      last_name: 'Reyes',
+      display_name: 'Ana Reyes',
+      rsvp_status: 'attending',
+      plus_one_of_guest_id: null,
+      plus_one_name_confirmed_at: null,
+      deleted_at: null,
+      custom_tags: [],
+      scan_tracking_opt_out: false,
+      meal_preference: 'beef',
+      mobile: '09170000000',
+      plus_one_allowed: false,
+      role: 'guest',
+    },
+  ],
+  event_seat_assignments: [{ event_id: EVENT_ID, guest_id: GUEST_ID, table_id: 't1', seat_number: 1 }],
+  event_tables: [{ table_id: 't1', event_id: EVENT_ID, table_label: 'Table 1', capacity: 8, shape: 'round', pos_x: 0, pos_y: 0 }],
+};
+
+let sent: number[] = [];
+let returned = 0;
+
+function project(row: Row, select: string): Row {
+  if (!select || select === '*') return { ...row };
+  const cols = select.split(',').map((c) => c.trim()).filter((c) => c && !c.includes('('));
+  return Object.fromEntries(cols.map((c) => [c.split(':').pop()!.trim(), row[c.split(':').pop()!.trim()] ?? null]));
+}
+function matches(row: Row, params: URLSearchParams): boolean {
+  for (const [key, raw] of params) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(key) || key.includes('.')) continue;
+    const [op, ...rest] = raw.split('.');
+    const value = rest.join('.');
+    const cell = row[key];
+    if (op === 'eq' && String(cell) !== value) return false;
+    if (op === 'ilike' && String(cell ?? '').toLowerCase() !== value.toLowerCase()) return false;
+    if (op === 'is' && !((value === 'null' && cell == null) || String(cell) === value)) return false;
+    if (op === 'in' && !value.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, '')).includes(String(cell))) return false;
+  }
+  return true;
+}
+
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
+  const step = returned + 1;
+  sent.push(step);
+  await new Promise((r) => setTimeout(r, LAT));
+  returned = Math.max(returned, step);
+  const path = url.pathname.replace(/^\/rest\/v1\//, '');
+  const method = (init?.method ?? 'GET').toUpperCase();
+  if (url.pathname.startsWith('/auth/')) return new Response(JSON.stringify({ message: 'no session' }), { status: 401 });
+  const single = new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object') ?? false;
+  if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-range': '*/0' } });
+  let body: unknown = single ? null : [];
+  if (path === 'rpc/event_public_stamp') body = [{ event_id: EVENT_ID, rev: 1 }];
+  else if (path === 'rpc/event_entitlement_facts') body = { orders: [], comp_skus: [], host_internal: false, founder_seat: false, basket: [] };
+  else if (path.startsWith('rpc/')) body = /skus|granting/.test(path) ? [] : false;
+  else if (method === 'GET' && STORE[path]) {
+    const hits = STORE[path]!.filter((r) => matches(r, url.searchParams)).map((r) => project(r, url.searchParams.get('select') ?? '*'));
+    body = single ? (hits[0] ?? null) : hits;
+  }
+  return new Response(JSON.stringify(body), { status: method === 'POST' ? 201 : 200, headers: { 'content-type': 'application/json' } });
+}) as typeof fetch;
+
+/** A stable fingerprint of what a view returned — so a run can be compared with another tree's. */
+function plain(v: unknown, seen = new WeakSet<object>()): unknown {
+  if (typeof v === 'function') return `fn:${(v as { name?: string }).name ?? ''}`;
+  if (typeof v === 'symbol') return String(v);
+  if (!v || typeof v !== 'object') return v;
+  if (seen.has(v)) return '[cycle]';
+  seen.add(v);
+  if (Array.isArray(v)) return v.map((x) => plain(x, seen));
+  const o = v as Record<string, unknown>;
+  return Object.fromEntries(Object.keys(o).filter((k) => k !== '_owner' && k !== '_store').sort().map((k) => [k, plain(o[k], seen)]));
+}
+function outcomeOf(r: unknown): string {
+  if (r instanceof Response) return `${r.status} ${(r.headers.get('location') ?? '').replace(/k=[^&]+/, 'k=<code>')}`;
+  const json = JSON.stringify(plain(r)).replace(/"renderedAt":"[^"]+"/g, '"renderedAt":"<t>"');
+  return `sha:${createHash('sha256').update(json).digest('hex').slice(0, 12)}`;
+}
+
+type ViewReport = { depth: number; calls: number; ms: number; outcome: string };
+async function view(run: () => Promise<unknown>): Promise<ViewReport> {
+  let report: ViewReport = { depth: 0, calls: 0, ms: 0, outcome: '' };
+  for (let round = 0; round < 2; round++) {
+    viewMemo = new Map();
+    sent = [];
+    returned = 0;
+    const t0 = performance.now();
+    let outcome: string;
+    try {
+      outcome = outcomeOf(await run());
+    } catch (error) {
+      const e = error as { digest?: string; message?: string };
+      outcome = `threw ${e.digest ?? e.message}`;
+    }
+    report = { depth: Math.max(0, ...sent), calls: sent.length, ms: Math.round(performance.now() - t0), outcome };
+  }
+  return report;
+}
+
+async function main() {
+  const { setGuestSession } = await import('@/lib/guest-session');
+  const { GET } = await import('@/app/[slug]/redeem/route');
+  const { NextRequest } = await import('next/server');
+  const findSeat = (await import('@/app/[slug]/find-seat/page')).default as (p: unknown) => Promise<unknown>;
+  const hubPage = (await import('@/app/[slug]/page')).default as (p: unknown) => Promise<unknown>;
+  const L = await import('@/app/[slug]/_lib/loaders');
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const { startAhead } = await import('@/lib/start-ahead');
+
+  /* The pass is made the way the redeem makes it (`setGuestSession`), once, before any view is measured — the
+     harness never names the pass cookies itself (the-account-outranks-the-pass.test.ts). */
+  jar.clear();
+  await setGuestSession({ guest_id: GUEST_ID, event_id: EVENT_ID, qr_token: TOKEN }, { slug: SLUG });
+  const pass = new Map(jar);
+  const holdingThePass = () => {
+    jar.clear();
+    for (const [name, value] of pass) jar.set(name, value);
+  };
+  /** The hub's body is the async child the page hands to Suspense (`InvitationBody`); React would call it next. */
+  const bodyOf = (node: unknown): { type: (p: unknown) => Promise<unknown>; props: unknown } | null => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) {
+      for (const n of node) {
+        const hit = bodyOf(n);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    const el = node as { type?: { name?: string }; props?: { children?: unknown } };
+    if (typeof el.type === 'function' && el.type.name === 'InvitationBody') return el as never;
+    return bodyOf(el.props?.children);
+  };
+  const hub = (search: Record<string, string>) => async () => {
+    holdingThePass();
+    const shell = await hubPage({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve(search) });
+    const body = bodyOf(shell);
+    if (!body) throw new Error('the page handed no InvitationBody');
+    return body.type(body.props);
+  };
+
+  const out = {
+    redeem: await view(async () => {
+      jar.clear();
+      return GET(
+        new NextRequest(`https://setnayan.test/${SLUG}/redeem?slug=${SLUG}&token=${TOKEN}`, {
+          headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Safari/604.1' },
+        }),
+      );
+    }),
+    findSeat: await view(async () => {
+      holdingThePass();
+      return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });
+    }),
+    findSeatStranger: await view(async () => {
+      jar.clear();
+      return findSeat({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve({}) });
+    }),
+    hub: await view(hub({})),
+    me: await view(hub({ tab: 'me' })),
+    guestContext: await view(async () => {
+      const admin = createAdminClient() as never;
+      const event = (await L.loadEventShell(SLUG)) as never;
+      startAhead(L.loadDoorwayFacts(admin, EVENT_ID, 'wedding'));
+      const schedule = startAhead(startAhead(L.loadLiveLayer(admin, event, 'live')).then((layer) => layer.scheduleBlocks));
+      return L.loadGuestContext(admin, event, { event_id: EVENT_ID, guest_id: GUEST_ID, qr_token: TOKEN } as never, 'live', SLUG, schedule);
+    }),
+  };
+  process.stdout.write(`GUEST_HUB_SPEED ${JSON.stringify(out)}\n`);
+}
+
+main().then(
+  () => process.exit(0),
+  (error) => {
+    process.stderr.write(`GUEST_HUB_SPEED_FAILED ${error instanceof Error ? error.stack : String(error)}\n`);
+    process.exit(1);
+  },
+);

@@ -53,6 +53,7 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { useGuestActions } from './guest-actions-context';
 import { hearAction } from './hear-action';
 import { formatCount } from '@/lib/format-number';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 const OPEN_EVENT = 'setnayan:add-from-people-open';
 
@@ -292,7 +293,7 @@ export function AddFromPeopleSheet({
 
       {samahanGroups.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+          <span className={SHEET_LABEL}>
             Groups
           </span>
           {samahanGroups.map((g) => {
@@ -316,7 +317,7 @@ export function AddFromPeopleSheet({
         /* ⚖ A set of choices is ONE dropdown, never a pill row (owner). Hidden
            entirely on an event with no sides: a birthday is never asked. */
         <div className="mt-3 flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+          <span className={SHEET_LABEL}>
             Side
           </span>
           <PickMenu

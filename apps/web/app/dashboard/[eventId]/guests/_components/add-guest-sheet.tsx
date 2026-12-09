@@ -31,6 +31,7 @@ import { GuestPopup } from './guest-popup';
 import { CaptureBar } from './capture-bar';
 import { JustAdded } from './just-added';
 import { openAddFromPeople } from './add-from-people-sheet';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 const OPEN_EVENT = 'setnayan:add-guest-open';
 
@@ -193,7 +194,7 @@ export function AddGuestSheet({
             lived as rows here and again behind the retired ⋯; now one list,
             "Add another way". Picking one closes this sheet and opens theirs. */}
         <div className="space-y-1.5 border-t border-ink/10 pt-3" data-add-guest-doors="">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/55">Add another way</p>
+          <p className={SHEET_LABEL}>Add another way</p>
           <PickMenu
             label="Add another way"
             value={null}

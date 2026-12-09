@@ -1,4 +1,5 @@
 import { AI_TIER_SKU, type AiPriceTier } from '@/lib/setnayan-ai-type-pricing';
+import { papicPackName } from '@/lib/shop-gifts';
 
 /**
  * 🍎 THE APP STORE PRODUCTS — the ONE file that names them.
@@ -40,7 +41,7 @@ import { AI_TIER_SKU, type AiPriceTier } from '@/lib/setnayan-ai-type-pricing';
  *
  * 💰 FINAL PRICE SHEET (owner 2026-11-04, DECISION_LOG "FINAL PRICE SHEET — ONE PRICE, APPLE AND WEBSITE"; *"same price
  * for both"*). The app sells: Event Plus (`event_plus`, new — EVENT_PLUS, Papic credits (catalogue row; 1,000 since owner 2026-11-13) + Setnayan AI) · Event Pro
- * (`event_pro`, new — COUPLE_WEBSITE_PRO, Papic credits (catalogue row; 2,000 since owner 2026-11-13) + everything Plus has) · Papic 150 / 1000 / 3000 · Live
+ * (`event_pro`, new — COUPLE_WEBSITE_PRO, Papic credits (catalogue row; 2,000 since owner 2026-11-13) + everything Plus has) · Papic Small / Medium / Large · Live
  * Watch · Music Maker · Patiktok. RETIRED from sale (ids forever; an already-charged transaction still delivers through
  * `iapProductForDelivery` in lib/iap/products-delivery.ts): `event_hub_pro` (replaced by `event_pro`, owner 2026-11-02)
  * and the four Setnayan AI products (owner 2026-11-04, *"Setnayan ai no separate purchase will be part of event plus and
@@ -108,13 +109,16 @@ export type IapProduct = {
 const PREFIX = 'com.setnayan.app.';
 
 /**
- * 📸 THE THREE PAPIC PACKS (owner 2026-11-03): `[credits, catalogue code]`. Prices are NOT here — App Store Connect
- * holds Apple's and `platform_retail_catalog_v2` the web's, and they are the same figure (owner 2026-11-04 sheet).
+ * 📸 THE THREE PAPIC PACKS (owner 2026-11-03): `[credits, catalogue code, App Store name]`. Prices are NOT here — App
+ * Store Connect holds Apple's and `platform_retail_catalog_v2` the web's, and they are the same figure (owner 2026-11-04
+ * sheet). 🏷 The names carry NO number (owner 9 Dec 2026: a name stays true when a size changes): Papic Small · Medium ·
+ * Large, the catalogue's own titles. The product ids keep their credits — an id is never renamed. The size shows beside
+ * the name wherever a person reads it (`iapProductLabel`).
  */
 const PAPIC_PACKS = [
-  [150, 'PAPIC_GUEST_150'],
-  [1_000, 'PAPIC_GUEST_1K'],
-  [3_000, 'PAPIC_GUEST'],
+  [150, 'PAPIC_GUEST_150', 'Papic Small'],
+  [1_000, 'PAPIC_GUEST_1K', 'Papic Medium'],
+  [3_000, 'PAPIC_GUEST', 'Papic Large'],
 ] as const;
 
 export const IAP_PRODUCTS: readonly IapProduct[] = Object.freeze([
@@ -156,13 +160,12 @@ export const IAP_PRODUCTS: readonly IapProduct[] = Object.freeze([
     credits: null,
   },
   ...PAPIC_PACKS.map(
-    ([credits, serviceKey]): IapProduct => ({
+    ([credits, serviceKey, name]): IapProduct => ({
       productId: `${PREFIX}papic_pack_${credits}`,
       serviceKey,
       kind: 'papic-credits',
       appleType: 'consumable',
-      // "Papic 150" · "Papic 1000" · "Papic 3000" — the owner's names (2026-11-04), no thousands comma.
-      appStoreName: `Papic ${credits}`,
+      appStoreName: name,
       credits,
     }),
   ),
@@ -203,12 +206,12 @@ export function isIapSupplierGiftProduct(p: IapProduct): p is IapSupplierGiftPro
 
 export const IAP_SUPPLIER_GIFT_PRODUCTS: readonly IapSupplierGiftProduct[] = Object.freeze([
   ...PAPIC_PACKS.map(
-    ([credits, serviceKey]): IapSupplierGiftProduct => ({
+    ([credits, serviceKey, name]): IapSupplierGiftProduct => ({
       productId: `${PREFIX}gift_papic_pack_${credits}`,
       serviceKey,
       kind: 'supplier-gift',
       appleType: 'consumable',
-      appStoreName: `Gift · Papic ${credits}`,
+      appStoreName: `Gift · ${name}`,
       credits,
     }),
   ),
@@ -340,11 +343,19 @@ export function appStorePriceMatchesWeb(
 }
 
 /**
+ * 🏷 A product as a person reads it in the app: its App Store name and, for a Papic pack, its size beside it —
+ * "Papic Small · 150 credits", "Gift · Papic Small · 150 credits" (`papicPackName`). Every other product is its name.
+ */
+export function iapProductLabel(product: Pick<IapProduct, 'appStoreName' | 'credits'>): string {
+  return product.credits !== null ? papicPackName(product.appStoreName, product.credits) : product.appStoreName;
+}
+
+/**
  * Does the Papic tier still grant exactly what the App Store name promises?
  * `tierPoints` null = the tier is missing or retired → not on sale.
  */
 export function papicCreditsMatch(product: IapProduct, tierPoints: number | null): boolean {
-  // 💝 A Papic GIFT promises its credits too ("Gift · Papic 150").
+  // 💝 A Papic GIFT promises its credits too ("Gift · Papic Small" holds 150).
   if (product.kind !== 'papic-credits' && !(product.kind === 'supplier-gift' && product.credits !== null)) return true;
   return tierPoints !== null && product.credits === tierPoints;
 }

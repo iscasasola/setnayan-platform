@@ -118,7 +118,9 @@ test('the pages are gone, and the list names every moved address', () => {
 test('the moved rows answer before the session work, as a 307 (admin stays temporary, D-R2)', () => {
   const src = readFileSync(path.join(WEB, 'middleware.ts'), 'utf8');
   const call = src.indexOf('legacyRedirect(pathname, search)');
-  assert.ok(call > 0 && call < src.indexOf('await updateSession(request)'));
+  // The session check (and the two-step gate) runs before ANY routing (`sessionFirst`, #8896). What this protects: a
+  // moved row forwards inside the routing BEFORE the main path's page work (no dashboard reads for a moved address).
+  assert.ok(call > 0 && call < src.indexOf('const { response, user } = session;'));
   for (const p of MOVED_STUB_OLD_PATHS) {
     const concrete = p.replace('<eventId>', 'S89E-ABCDEFGHIJ').replace('<YYYY-MM-DD>', '2026-03-04');
     assert.equal(legacyRedirect(concrete)?.status, 307, concrete);

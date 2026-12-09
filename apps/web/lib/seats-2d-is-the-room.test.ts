@@ -30,25 +30,25 @@ test('0 · 2D in Guests is the room', () => {
   assert.match(ED, /const roomOnly = inGuests && !in3d && view === 'plan';/);
 });
 
-test('1 · a picked table: no dock, no sheet — one slim bar of Style ▾ · Turn · Seats · ⋯ in the thumb row', () => {
+test('1 · a picked table: no dock, no sheet — ONE small menu on the plan (drawing #8920)', () => {
   assert.match(ED, /if \(roomOnly && dockPrimary === 'table'\) return null;/, 'the table dock is drawn over the 2D map again');
-  const bar = ED.slice(ED.indexOf('const tableBar = barTable'), ED.indexOf('const boothCardRow'));
-  assert.ok(bar.length > 100, 'the slim table bar is gone');
-  /* 🖼 SUPERSEDED IN PART, 2 Dec 2026 (the approved drawing `prototypes/seat_plan_simple_2026-12-02`): the bar reads
-     "Style · N ▾" (the style as pictures, in a sheet) · Turn (45°; the dot above the table turns in 15° steps) — in place
-     of Rotate · Shape ▾. One slim bar, its Seats and ⋯ are unchanged. */
-  for (const piece of [/data-seat-table-style=""/, /onClick=\{\(\) => setStyleSheetFor\(st\.table_id\)\}/, /label="Turn"[^\n]*rotateTable\(st, 45\)/, /dockSeatsStepper\(st\)/, /label="More for this table"/]) assert.match(bar, piece);
+  const bar = ED.slice(ED.indexOf('const tableMenu = barTable'), ED.indexOf('const partMenu ='));
+  assert.ok(bar.length > 100, 'the table\'s small menu is gone');
+  /* 🖼 2 Dec 2026 drawing: Style (the style as pictures, in a sheet) · Turn (45°) · Seats. 9 Dec 2026 (drawing #8920,
+     approved): the same three, in a small card anchored to the table (`SeatTapMenu`); the ⋯ is the house Sheet. */
+  for (const piece of [/onClick: \(\) => setStyleSheetFor\(st\.table_id\)/, /turn: \{ onClick: \(\) => rotateTable\(st, 45\) \}/, /seats: \{ strip: dockSeatsStepper\(st\) \}/, /<SeatTapMenu/, /'data-seat-table-bar': st\.table_id/]) assert.match(bar, piece);
   assert.match(ED, /<Sheet open onClose=\{\(\) => setStyleSheetFor\(null\)\}[\s\S]{0,600}<ShapePicker/, 'Style does not open the pictures');
-  for (const k of ["key: 'name'", "key: 'swap'", "key: 'link'", "key: 'unlink'", "key: 'delete'"]) assert.ok(bar.includes(k), `⋯ lacks ${k}`);
-  /* 2026-11-16: with nothing picked the people still to seat (the tray) take the same place. */
-  /* 2026-11-20: the Add box and the empty floor's first step take that place too (`overThumb`). */
-  assert.match(ED, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? partBar \?\? startCard \?\? seatTray\);/, 'the bar does not ride in the thumb row');
-  assert.match(ED, /\{overThumb\}/, 'the bar does not ride in the thumb row');
+  // Every control the old ⋯ had still has a home under More: name, kind, swap, link or unlink, remove.
+  for (const k of ['data-seat-table-name', 'data-seat-table-kind', 'armSwap(st)', 'doUnlink(st.table_id)', 'setLinkFrom(', 'requestRemoveTable(st)']) assert.ok(bar.includes(k), `More lacks ${k}`);
+  /* 2026-11-16 / 11-20: the tray, the Add box and the empty floor's first step stay over the thumb row; a pick is not. */
+  assert.match(ED, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick rides in the thumb row again');
+  assert.match(ED, /\{overThumb\}/);
 });
 
 test('2 · no guest list in 2D', () => {
   assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>/, 'the guest list is drawn beside the 2D plan');
-  assert.match(ED, /if \(peopleInSheet && seatPieceKey && !\(roomOnly && highlightId\)\) setPeopleOpen\(true\);/, 'a table pick raises the people sheet');
+  // 7 Dec 2026 (review of #8827/#8831): no pick raises it in 2D — a table's verbs are the table bar, a part's the part bar.
+  assert.match(ED, /if \(peopleInSheet && seatPieceKey && !roomOnly\) setPeopleOpen\(true\);/, 'a pick in 2D raises the people sheet');
   assert.match(ED, /extras: peopleInSheet && !roomOnly/, 'the "People" door is offered in 2D');
   const slot = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/seating/_components/seat-plan-in-guests.tsx'), 'utf8'));
   assert.match(slot, /<SeatPlanSlot name="guests" className=\{`[^`]*md:\[&:not\(:empty\)\]:flex/, 'an empty guests column still takes room');

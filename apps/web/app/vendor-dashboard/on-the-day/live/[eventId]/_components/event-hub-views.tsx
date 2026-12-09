@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { ScanLine } from 'lucide-react';
 import { AnnounceButton } from '@/app/dashboard/[eventId]/schedule/_components/announce-button';
 import { CheckinDeskRows, checkinDeskHref } from '../../../../_components/events-you-run-rows';
@@ -28,8 +29,14 @@ export function EventHubScanner({
   scan = [],
   scanAnswer = null,
   scanNumbers = null,
+  scanLab = null,
   deskDoorParts = [],
+  viewer = null,
 }: {
+  /** The dev lab's camera frames (its frames only). */
+  scanLab?: ComponentProps<typeof SupplierClaimScanner>['lab'];
+  /** The signed-in account — the claim scanner keeps this account's no-signal scans on the phone (the dev lab: none). */
+  viewer?: string | null;
   /** 🛂 The parts the hosts gave this person as the supplier at the Check-in desk's door (owner 16 Nov) — or none. */
   deskDoorParts?: readonly DeskPart[];
   /** The dev lab's "Your numbers" (its frames only). */
@@ -51,7 +58,7 @@ export function EventHubScanner({
       <HubEyebrow about="A guest's invitation QR, scanned at the door or on the floor. Each scan asks Setnayan for one answer — never the guest list.">
         Scanner
       </HubEyebrow>
-      {claims ? <SupplierClaimScanner eventId={eventId} services={scan} initialAnswer={scanAnswer} labNumbers={scanNumbers} /> : null}
+      {claims ? <SupplierClaimScanner eventId={eventId} services={scan} viewer={viewer} initialAnswer={scanAnswer} labNumbers={scanNumbers} lab={scanLab} /> : null}
       {scan === 'unreadable' ? (
         <p role="alert" className="py-3 text-sm text-[color:var(--m-slate-2)]" data-event-hub-scan-unread="">
           <strong className="text-ink">We couldn&rsquo;t load your scanner just now.</strong> Reload to try again.

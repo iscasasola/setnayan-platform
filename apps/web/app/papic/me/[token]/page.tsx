@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Camera, CircleAlert, Clock, Share, Images, Sparkles } from 'lucide-react';
+import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveGuestCamera } from '@/lib/papic-limited';
@@ -63,11 +64,13 @@ type Props = {
 async function PoolDoorway({ eventId, token }: { eventId: string; token: string }) {
   if (!(await papicPoolGalleryActive())) return null;
   const admin = createAdminClient();
-  const { data: ev } = await admin
+  const { data: ev, error } = await admin
     .from('events')
     .select('pool_gallery_open')
     .eq('event_id', eventId)
     .maybeSingle();
+  // A refused read draws no door, like a closed pool: an absent door claims nothing (owner rule: no dead door).
+  if (error) console.error('[supabase-error] app/papic/me/[token]/page.tsx · from:events.select', error);
   if (!ev?.pool_gallery_open) return null;
   return (
     /* ⤴ A4-81 (drawing § 06): rises over My photos (`RiseDoor`); the bridge stays the link without script. */
@@ -259,18 +262,12 @@ export default async function PapicMyCameraPage({ params }: Props) {
   // Bad / reissued / deleted token → friendly dead-end (never leak why).
   if (!guest) {
     return (
-      <DoorShell
-        tone="dead_end"
-        eyebrow={
-          <>
-            <CircleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Your camera
-          </>
-        }
+      <LinkNotActive
         title="This link isn't active."
-        sub="This personal QR doesn't open a camera right now — it may have been replaced with a new one. Ask your host for your current QR or link and try again."
-      >
-      </DoorShell>
+        broke="This personal QR may have been replaced with a new one."
+        survived="Your invitation and your photos are unchanged."
+        todo="Ask your host for your current QR or link, then open it."
+      />
     );
   }
 

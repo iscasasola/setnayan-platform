@@ -141,11 +141,13 @@ test('the words — approved, and what a refusal says', () => {
   const notYet = replyWindow(ev({ repliesOpen: 'on_date', repliesOpenOn: '2027-04-10' }), INV, MNL, WEDDING);
   assert.deepEqual(replyWindowWords(notYet), { line: 'Replies open on Saturday, 10\u00a0April', sub: null });
   const closed = replyWindow(ev({ repliesOpen: 'closed' }), INV, MNL, WEDDING);
-  assert.deepEqual(replyWindowWords(closed), { line: 'Replies are closed.', sub: 'Need to change? Message the couple.' });
+  // 💬 Walk M2 (9 Dec 2026): no "Message the couple" line where there is no way to message them.
+  assert.deepEqual(replyWindowWords(closed), { line: 'Replies are closed.', sub: null });
   assert.equal(replyWindowWords(replyWindow(ev(), INV, MNL, WEDDING)), null);
-  assert.equal(replyRefusedWords(closed), 'Your reply was not sent. Replies are closed. Need to change? Message the couple.');
+  assert.equal(replyRefusedWords(closed), 'Your reply was not sent. Replies are closed.');
   assert.equal(replyRefusedWords(notYet), 'Your reply was not sent. Replies open on Saturday, 10\u00a0April.');
-  assert.equal(replyWindowWords(closed, 'the family')?.sub, 'Need to change? Message the family.');
+  // …and the line comes back, in the event's own word, once a caller draws a real way to message the hosts.
+  assert.equal(replyWindowWords(closed, 'the family', { canMessage: true })?.sub, 'Need to change? Message the family.');
 });
 
 test('the four keys survive the sanitizer only in their own shape', () => {

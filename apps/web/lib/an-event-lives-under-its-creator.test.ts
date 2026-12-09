@@ -59,8 +59,8 @@ function withCutover<T>(on: boolean, fn: () => T): T {
 
 test('1 · the redirect and rewrite pairs', () => {
   assert.deepEqual(bareNestingRewrite('/ana/our-wedding', reserved), { eventPath: '/our-wedding', owner: 'ana' });
-  assert.deepEqual(bareNestingRewrite('/ana/our-wedding/find-my-table', reserved), {
-    eventPath: '/our-wedding/find-my-table',
+  assert.deepEqual(bareNestingRewrite('/ana/our-wedding/find-seat', reserved), {
+    eventPath: '/our-wedding/find-seat',
     owner: 'ana',
   });
   assert.equal(bareChapterRewrite('/ana/c/S89C-CK46HS1VSS', reserved), '/u/ana/c/S89C-CK46HS1VSS');

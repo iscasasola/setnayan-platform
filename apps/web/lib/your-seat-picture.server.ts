@@ -26,7 +26,18 @@ export type YourSeatPicture = {
   booths: Lab3DBooth[];
 };
 
-const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h';
+export const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h, hall_sections, trusses';
+
+/**
+ * 🧊 THE ROOM'S REAL SHAPE ALONE — for the seat pass (`/[slug]/seat`), whose maps draw the same room as "Your seat"
+ * (owner, 8 Dec 2026: on the 4:3 box a long hall's tables piled up). The same row and columns as the seat picture; an
+ * unread row is the plain 4:3 map, as for an event with no stage placed — never a wrong room.
+ */
+export async function readRoomShape(client: SupabaseClient, eventId: string): Promise<YourSeatRoomShape | null> {
+  const { data, error } = await client.from('event_floor_plan').select(SEAT_VIEW_AND_ROOM).eq('event_id', eventId).maybeSingle();
+  if (error) console.error('[supabase-error] your-seat-picture: event_floor_plan room (showing the plain map)', error);
+  return roomShapeOf((data as Record<string, unknown> | null) ?? null);
+}
 
 export async function loadYourSeatPicture(admin: SupabaseClient, eventId: string): Promise<YourSeatPicture> {
   const [entrance, tables, viewRow, booths] = await Promise.all([

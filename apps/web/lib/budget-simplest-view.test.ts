@@ -108,6 +108,6 @@ test('a payment’s standing, and who may remove it', () => {
   assert.equal(paymentStanding({ onSetnayan: false, vendorConfirmedAt: null, paymentRefusedAt: null }), 'own');
   assert.equal(paymentRemovable('confirmed'), false, 'a confirmed payment stays');
   assert.equal(paymentRemovable('waiting'), true);
-  assert.equal(standingWords('waiting', 'Alpha Hall'), 'Waiting for Alpha Hall to confirm');
+  assert.equal(standingWords('waiting', 'Alpha Hall'), 'Logged · waiting for Alpha Hall to confirm');
   assert.equal(standingWords('refused', 'Alpha Hall'), 'Alpha Hall says it hasn’t arrived');
 });

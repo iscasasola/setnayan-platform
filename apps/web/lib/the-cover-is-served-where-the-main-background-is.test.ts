@@ -19,7 +19,11 @@
  *   3 · the guest page's one cover call hands the layer its signed refs;
  *   4 · the clip is drawn from frame 0 with NO separate poster (`#t=0.001`, `preload="auto"`), muted · loop · inline;
  *   5 · a play the browser REFUSES shows a ▶ and the next tap plays it — never a dead still; the veil's hold (an
- *       AbortError) does not count as a refusal, and the unveil asks again inside the tap.
+ *       AbortError) does not count as a refusal, and the unveil asks again inside the tap;
+ *   6 · NOTHING UNTIL IT HAS A FRAME (cale-ice on the owner's iPhone, 9 Dec 2026: a black cover until the film loaded):
+ *       the video is transparent until `loadeddata` / `playing` / a frame already in hand, then fades in; and the
+ *       stored still (cale-ice's is an all-black grab) is only the clip's FALLBACK, hidden while the clip loads or
+ *       plays — so the Main background's photo under the cover is what shows first.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -117,7 +121,9 @@ test('4 · the clip is drawn from its own first frame — no separate poster', a
   assert.doesNotMatch(video, /\bposter=/, 'the cover video shows a separate poster instead of its own first frame');
   assert.match(video, /src="https:\/\/x\.test\/c\.mp4\?X-Amz-Signature=s#t=0\.001"/, 'the cover video does not ask for its first frame');
   assert.match(video, /preload="auto"/, 'the first frame is not loaded before the unveil');
-  assert.doesNotMatch(video, /opacity:\s*0/, 'the cover video is hidden until it moves — frame 0 never shows behind the veil');
+  /* 🌅 RE-AIMED (owner's iPhone, 9 Dec 2026): the video waits for a FRAME, not for a play — frame 0 still shows behind
+     the veil as soon as it has loaded (test 6); before that, WebKit's empty <video> was a black box over the cover. */
+  assert.match(video, /data-clip-waiting=""/, 'the cover video is drawn before it has a frame');
   assert.match(video, /\bmuted=""/);
   assert.match(video, /\bloop=""/);
   assert.match(video, /\bplaysInline=""|\bplaysinline=""/i);
@@ -140,4 +146,41 @@ test('5 · a refused play shows ▶ and the next tap plays; the veil’s hold is
   /* Reduced motion and Save-Data stay still — and show no ▶ (they never call play()). */
   assert.match(clip, /if \(reduce\?\.matches \|\| saveData \|\| typeof IntersectionObserver === 'undefined'\) \{\s*v\.pause\(\);\s*return;/);
   assert.match(read('app/[slug]/_components/cover-scene-ground.tsx'), /<SceneClip src=\{layer\.clip\} play="loop"[^>]*\bfirstFrame\b/, 'the cover does not draw its clip from frame 0');
+});
+
+test('6 · the cover video stays transparent until it has a frame, and the stored still is only its fallback', async () => {
+  const { CoverSceneGround } = await import('@/app/[slug]/_components/cover-scene-ground');
+  const html = renderToStaticMarkup(
+    React.createElement(CoverSceneGround, {
+      layer: { shape: 'full', css: null, still: 'https://x.test/black-grab.jpg', clip: 'https://x.test/c.mp4', parallax: false, veil: null, scrim: { color: '#000', opacity: 0 }, tone: 'ink' },
+    }),
+  );
+  /* Before any frame (the server's markup — what an iPhone paints while the film downloads): transparent, waiting. */
+  const video = html.match(/<video[^>]*>/)?.[0] ?? '';
+  assert.match(video, /style="[^"]*opacity:0[;"]/, 'the cover video is visible before it has a frame (WebKit paints it as a black box)');
+  assert.match(video, /transition:opacity var\(--sn-dur-elem\) var\(--sn-ease\)/, 'the frame does not fade in at the house speed');
+  assert.doesNotMatch(video, /data-clip-failed/, 'a loading clip is treated as failed');
+  /* The stored still is marked, and the layer hides it while a clip is there and has not failed. */
+  assert.match(html, /<div data-cover-scene-still="" class="absolute inset-0 bg-cover bg-center"/, 'the stored still is not marked as the fallback');
+  assert.match(html, /\[&amp;:has\(&gt;\[data-first-frame\]:not\(\[data-clip-failed\]\)\)&gt;\[data-cover-scene-still\]\]:hidden/, 'the stored still (an all-black grab on cale-ice) paints over the Main background while the clip loads');
+
+  /* The client: shown only once framed (loadeddata · playing · a frame already in hand), never while failed. */
+  const clip = stripComments(read('app/[slug]/_components/scene-clip.tsx'));
+  const branch = clip.slice(clip.indexOf("if (play === 'loop' && firstFrame)"), clip.indexOf("if (play === 'loop') {"));
+  assert.match(branch, /const shown = framed && !failed;/);
+  assert.match(branch, /opacity: shown \? 1 : 0/, 'the video shows before it has a frame');
+  assert.match(branch, /\{\.\.\.\(!framed && !failed \? \{ 'data-clip-waiting': '' \} : \{\}\)\}/);
+  assert.match(branch, /onLoadedData=\{\(\) => setFramed\(true\)\}/);
+  assert.match(branch, /onPlaying=\{\(\) => \(setRefused\(false\), setFramed\(true\)\)\}/);
+  assert.match(clip, /if \(firstFrame && \(ref\.current\?\.readyState \?\? 0\) >= 2\) setFramed\(true\);/, 'a clip already loaded before the page went live never shows');
+
+  /* No stored still and no clip: unchanged. A still with NO clip is drawn as before (nothing hides it). */
+  const photoOnly = renderToStaticMarkup(
+    React.createElement(CoverSceneGround, {
+      layer: { shape: 'full', css: null, still: 'https://x.test/p.jpg', clip: null, parallax: false, veil: null, scrim: { color: '#000', opacity: 0 }, tone: 'ink' },
+    }),
+  );
+  assert.doesNotMatch(photoOnly, /<video/);
+  assert.match(photoOnly, /data-cover-scene-still=""/);
+  assert.doesNotMatch(photoOnly, /\[data-cover-scene-still\]\]:hidden/, 'a photo-only cover hides its own photo');
 });

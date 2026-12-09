@@ -156,8 +156,23 @@ export type ShopGiftPack = {
 };
 
 /**
+ * 🏷 A Papic pack as people read it: its NAME and, beside it, its SIZE from its own field — "Papic Small · 150 credits"
+ * (owner 9 Dec 2026: no number in a product name, so a name stays true when a size changes; the size always shows next
+ * to it). A credit, not a photo: a snippet costs more than one (`papicPointCurrencyTerms`). A title that already says
+ * its size (a catalogue row still named by its count) is left as it is, never "Papic 150 · 150 credits".
+ */
+export function papicPackName(title: string, credits: number): string {
+  const name = title.trim();
+  if (!Number.isInteger(credits) || credits <= 0) return name;
+  if (name.replace(/[,\s]/g, '').includes(String(credits))) return name;
+  return `${name} · ${giftCount(credits)} ${credits === 1 ? 'credit' : 'credits'}`;
+}
+
+/**
  * Packs from the catalogue rows (`fetchShopPapicPacks` + `fetchShopGiftUnlockRows`): the Papic packs smallest first,
  * then Event Plus, then Event Pro, then Event Ultra. Bad rows — and any code that cannot be gifted — are dropped.
+ * 🏷 A Papic pack's `title` is its name WITH its size (`papicPackName`), so every surface that names a pack — the store,
+ * the cart, the offer maker, the booking ask, the reward ticket, receipts, admin — shows the size beside it.
  */
 export function shopGiftPacksFrom(
   rows: ReadonlyArray<{ code: string; title: string; credits: number; pricePhp: number }>,
@@ -169,7 +184,8 @@ export function shopGiftPacksFrom(
     if (!kind || (kind !== 'papic' && r.credits !== 1)) continue;
     const srp = Math.round(Number(r.pricePhp) * 100);
     if (!Number.isFinite(srp) || srp <= 0) continue;
-    out.push({ code: r.code, title: r.title || r.code, kind, credits: r.credits, srpCentavos: srp });
+    const title = r.title || r.code;
+    out.push({ code: r.code, title: kind === 'papic' ? papicPackName(title, r.credits) : title, kind, credits: r.credits, srpCentavos: srp });
   }
   const order = (p: ShopGiftPack) => SHOP_GIFT_KINDS.indexOf(p.kind);
   return out.sort((a, b) => order(a) - order(b) || a.credits - b.credits);

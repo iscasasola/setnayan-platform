@@ -1,7 +1,7 @@
 import { customDomainShopPath, setnayanAddressFor } from '@/lib/custom-domain-shop-path';
 import { NextResponse, after, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { updateSession } from '@/lib/supabase/middleware';
+import { sessionFirst, type UpdateSessionResult } from '@/lib/supabase/middleware';
 import {
   DEMO_MODE_COOKIE_NAME,
   DEMO_MODE_COOKIE_MAX_AGE_S,
@@ -25,7 +25,7 @@ import { isUserNestingCutoverEnabled } from '@/lib/public-event-url';
 import { legacyShopInviteRedirect, legacyShopRedirect, shopSubPageRewrite } from '@/lib/shop-address';
 import { RESERVED_SLUGS } from '@/lib/reserved-slugs';
 import { mayRefreshGuestPass } from '@/lib/guest-pass-hop';
-import { legacyRedirectTarget } from '@/lib/legacy-redirects';
+import { legacyRedirect, legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { adminMergedForward } from '@/lib/admin/admin-pages';
 import { SUPPLIER_PAGE_NOT_FOUND_REWRITE, isUnknownSupplierPage } from '@/lib/supplier-console-routes';
 import { recordSiteVisit } from '@/lib/visits/record-visit';
@@ -244,7 +244,21 @@ async function refreshGuestSessionCookie(
 
 export async function middleware(request: NextRequest) {
   const activated = await activatePassForEvent(request);
-  const response = await middlewareCore(request);
+  // The path the person asked for, for layouts that must send them to sign in
+  // and back (Next does not hand a layout its URL). ALWAYS overwritten, so a
+  // client cannot supply its own; `updateSession` forwards request headers.
+  request.headers.set(REQUEST_PATH_HEADER, requestPathOf(request.nextUrl));
+  // 🚪 OFF a door host the door flag comes only from an app shell (`appShellDoor`: the `SetnayanBusiness` user agent
+  // or the `setnayan-door` cookie, lib/doors.ts) — ALWAYS overwritten, so a browser cannot hand in its own. (A door
+  // host's own branch in `middlewareCore` sets the door it serves on top.)
+  const appDoor = appShellDoor(request.headers.get('user-agent'), request.cookies.get(DOOR_COOKIE)?.value);
+  if (appDoor) request.headers.set(DOOR_HEADER, appDoor);
+  else request.headers.delete(DOOR_HEADER);
+  // 🚧 THE SESSION CHECK AND THE TWO-STEP GATE RUN BEFORE EVERY REWRITE AND REDIRECT (lib/supabase/middleware.ts ›
+  // sessionFirst; review 2 of #8896). A signed-in session that owes its code (the account has an authenticator, the
+  // token is aal1) opens nothing but the code step, `/auth/*` (sign-out included), help and files, whatever address
+  // it asks for (`/u/x/dashboard` included): every other path goes to `/login/code?next=…`, an API path gets a 401.
+  const response = await sessionFirst(request, middlewareCore);
   if (activated && mayRefreshGuestPass(request.method, request.nextUrl.pathname, request.nextUrl.search)) {
     response.cookies.set({
       name: GUEST_SESSION_COOKIE_NAME,
@@ -303,7 +317,7 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-async function middlewareCore(request: NextRequest) {
+async function middlewareCore(request: NextRequest, session: UpdateSessionResult): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const hostname = (request.headers.get('host') ?? '').toLowerCase();
 
@@ -576,9 +590,11 @@ async function middlewareCore(request: NextRequest) {
     if (merged) return NextResponse.redirect(new URL(merged, request.url), 307);
   }
 
-  const retiredTarget = legacyRedirectTarget(pathname, search);
-  if (retiredTarget) {
-    return NextResponse.redirect(new URL(retiredTarget, request.url), 308);
+  // 📋 Each row carries its status: 308 for the older rows, 307 for the Phase 3 stub rows (consolidation, 8 Dec 2026) —
+  // a stub page's `redirect()` was a 307, and the moved address answers exactly as it did.
+  const retired = legacyRedirect(pathname, search);
+  if (retired) {
+    return NextResponse.redirect(new URL(retired.to, request.url), retired.status);
   }
 
   // 🚪 W1-B28: an unknown supplier-console page is a real, fast 404 — never the console's layout and loader answering 200
@@ -611,8 +627,8 @@ async function middlewareCore(request: NextRequest) {
   // always renders. See scripts/load-test-event-day.mjs.)
   if (isHubViewPath(pathname) && process.env.HUB_VIEW_LAB_DIRECT !== '1') return new NextResponse('Not found', { status: 404 });
   // A guest's or a stranger's `/{slug}` — no session, no host preview, no one-shot flash — is answered from the copy
-  // cached for THEIR key (lib/hub-view-route.ts); everyone else falls through to the live render below. Before
-  // `updateSession` on purpose: such a request carries no Supabase session, so there is nothing for it to refresh.
+  // cached for THEIR key (lib/hub-view-route.ts); everyone else falls through to the live render below. Such a request
+  // carries no Supabase session, so the session check that ran first (`sessionFirst`) cost it nothing and set nothing.
   const hubView = await hubViewRewritePath(request);
   if (hubView) {
     const rewrite = request.nextUrl.clone();
@@ -672,16 +688,10 @@ async function middlewareCore(request: NextRequest) {
     }
   }
 
-  // The path the person asked for, for layouts that must send them to sign in
-  // and back (Next does not hand a layout its URL). ALWAYS overwritten, so a
-  // client cannot supply its own; `updateSession` forwards request headers.
-  request.headers.set(REQUEST_PATH_HEADER, requestPathOf(request.nextUrl));
-  // 🚪 OFF a door host the door flag comes only from an app shell (`appShellDoor`: the `SetnayanBusiness` user agent
-  // or the `setnayan-door` cookie, lib/doors.ts) — ALWAYS overwritten, so a browser cannot hand in its own.
-  const appDoor = appShellDoor(request.headers.get('user-agent'), request.cookies.get(DOOR_COOKIE)?.value);
-  if (appDoor) request.headers.set(DOOR_HEADER, appDoor);
-  else request.headers.delete(DOOR_HEADER);
-  const { response, user } = await updateSession(request);
+  // The session was checked BEFORE any routing (`sessionFirst` in `middleware` above), and a request that owes its
+  // two-step code never got here. `response` is that check's own response: the main path answers with it.
+  const { response, user } = session;
+  const appDoor = request.headers.get(DOOR_HEADER);
 
   // Demo-mode URL flag bootstrap (PR brief 2026-05-22 · CLAUDE.md row
   // 458 follow-on). `?demo=1` from any admin page sets the cookie and

@@ -1,0 +1,922 @@
+{
+  "$description": "Setnayan design tokens: the master copy (owner 6 Dec 2026, DECISION_LOG controller row (3): \"This repo becomes the MASTER copy of the design rules (DESIGN.md + tokens)\"). W3C Design Tokens (DTCG) format. Light is $value; dark is $extensions.com.setnayan.dark. Rules and the settled disagreements: DESIGN.md.",
+  "$extensions": {
+    "com.setnayan": {
+      "runtime": "apps/web/app/globals.css (light at :root, dark under html.dark), mapped by apps/web/tailwind.config.ts",
+      "extractedFrom": "apps/web/app/globals.css @ 6a7f96b94",
+      "direction": "Today this file mirrors globals.css value for value, except where a ruling is ahead of the code (marked \"shipped\"). Generating globals.css from this file is the next step (consolidation Phase 5), not done here."
+    }
+  },
+  "color": {
+    "page": {
+      "$type": "color",
+      "$value": "#F7F5F4",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-page",
+          "dark": "#121110"
+        }
+      }
+    },
+    "raised": {
+      "$type": "color",
+      "$value": "#FFFFFF",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-raised",
+          "dark": "#1C1A16"
+        }
+      }
+    },
+    "raised-2": {
+      "$type": "color",
+      "$value": "#F4F2EC",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-raised-2",
+          "dark": "#26231E"
+        }
+      }
+    },
+    "wash": {
+      "$type": "color",
+      "$value": "#EDEAE0",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-wash",
+          "dark": "#302C26"
+        }
+      }
+    },
+    "ink": {
+      "$type": "color",
+      "$value": "#2C2A29",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-ink",
+          "dark": "#F7F4EE"
+        }
+      }
+    },
+    "ink-2": {
+      "$type": "color",
+      "$value": "#3A382F",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-ink-2",
+          "dark": "#D2CCC1"
+        }
+      }
+    },
+    "ink-3": {
+      "$type": "color",
+      "$value": "#6E6A62",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-ink-3",
+          "dark": "#A49E93"
+        }
+      }
+    },
+    "mulberry": {
+      "$type": "color",
+      "$value": "#C24E25",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-mulberry",
+          "dark": "#EE8456"
+        }
+      }
+    },
+    "mulberry-600": {
+      "$type": "color",
+      "$value": "#B04722",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-mulberry-600",
+          "dark": "#F2956B"
+        }
+      }
+    },
+    "mulberry-700": {
+      "$type": "color",
+      "$value": "#9D3F1E",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-mulberry-700",
+          "dark": "#F2A07D"
+        }
+      }
+    },
+    "on-accent": {
+      "$type": "color",
+      "$value": "#FFFFFF",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-on-accent",
+          "dark": "#1A120C"
+        }
+      }
+    },
+    "toggle": {
+      "$type": "color",
+      "$value": "#C24E25",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-toggle",
+          "pointsAt": "--color-mulberry",
+          "dark": "#EE8456"
+        }
+      }
+    },
+    "ok": {
+      "$type": "color",
+      "$value": "#2B744A",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-ok",
+          "dark": "#6FCF97"
+        }
+      }
+    },
+    "private": {
+      "$type": "color",
+      "$value": "#0284C7",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-private",
+          "dark": "#38BDF8"
+        }
+      }
+    },
+    "private-text": {
+      "$type": "color",
+      "$value": "#0369A1",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-private-text",
+          "dark": "#38BDF8"
+        }
+      }
+    },
+    "private-tint": {
+      "$type": "color",
+      "$value": "#E0F2FE",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-private-tint",
+          "dark": "#203136"
+        }
+      }
+    },
+    "terracotta": {
+      "$type": "color",
+      "$value": "#A9834B",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-terracotta",
+          "dark": "#CBA766"
+        }
+      }
+    },
+    "terracotta-600": {
+      "$type": "color",
+      "$value": "#A88340",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-terracotta-600",
+          "dark": "#C5A059"
+        }
+      }
+    },
+    "terracotta-700": {
+      "$type": "color",
+      "$value": "#8C6932",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-terracotta-700",
+          "dark": "#A88340"
+        }
+      }
+    },
+    "band-from": {
+      "$type": "color",
+      "$value": "#FAE0D1",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-band-from",
+          "dark": "#241F1A"
+        }
+      }
+    },
+    "band-to": {
+      "$type": "color",
+      "$value": "#FFFFFF",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-band-to",
+          "dark": "#1C1A16"
+        }
+      }
+    },
+    "band-glow": {
+      "$value": "none",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-band-glow",
+          "dark": "radial-gradient(120% 95% at 88% -8%, rgb(var(--color-glow) / 0.4) 0%, rgb(var(--color-glow) / 0) 58%), radial-gradient(90% 70% at -10% 110%, rgb(var(--color-glow-2) / 0.16) 0%, rgb(var(--color-glow-2) / 0) 60%)"
+        }
+      }
+    },
+    "cat-booked": {
+      "$type": "color",
+      "$value": "#166B4A",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-cat-booked",
+          "dark": "#4FBF8A"
+        }
+      }
+    },
+    "cat-schedule": {
+      "$type": "color",
+      "$value": "#2F6DB5",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-cat-schedule",
+          "dark": "#7FAFE8"
+        }
+      }
+    },
+    "cat-asked": {
+      "$type": "color",
+      "$value": "#C9471A",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-cat-asked",
+          "dark": "#F0825A"
+        }
+      }
+    },
+    "cat-collect": {
+      "$type": "color",
+      "$value": "#A2457E",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-cat-collect",
+          "dark": "#D98AC0"
+        }
+      }
+    },
+    "chart-opened": {
+      "$type": "color",
+      "$value": "#0B6FA4",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-opened",
+          "dark": "#5CB8F0"
+        }
+      }
+    },
+    "chart-asked": {
+      "$type": "color",
+      "$value": "#B26B00",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-asked",
+          "dark": "#F2B44C"
+        }
+      }
+    },
+    "chart-booked": {
+      "$type": "color",
+      "$value": "#23824F",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-booked",
+          "dark": "#5DD39A"
+        }
+      }
+    },
+    "chart-last": {
+      "$type": "color",
+      "$value": "#6B7686",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-last",
+          "dark": "#A3AEC0"
+        }
+      }
+    },
+    "chart-quiet": {
+      "$type": "color",
+      "$value": "#848E9C",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-quiet",
+          "dark": "#6E7A8C"
+        }
+      }
+    },
+    "chart-src-1": {
+      "$type": "color",
+      "$value": "#5B4FC4",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-src-1",
+          "dark": "#A79DF5"
+        }
+      }
+    },
+    "chart-src-2": {
+      "$type": "color",
+      "$value": "#0E7C86",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-src-2",
+          "dark": "#4CC9D2"
+        }
+      }
+    },
+    "chart-src-3": {
+      "$type": "color",
+      "$value": "#B03A86",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-src-3",
+          "dark": "#EE8BCB"
+        }
+      }
+    },
+    "chart-src-4": {
+      "$type": "color",
+      "$value": "#B4531F",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-src-4",
+          "dark": "#F39A68"
+        }
+      }
+    },
+    "chart-src-5": {
+      "$type": "color",
+      "$value": "#8B5E3C",
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--color-chart-src-5",
+          "dark": "#D6A27A"
+        }
+      }
+    }
+  },
+  "fontSize": {
+    "3xs": {
+      "$type": "dimension",
+      "$value": {
+        "value": 9,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-3xs",
+          "tailwind": "text-sn-3xs"
+        }
+      }
+    },
+    "2xs": {
+      "$type": "dimension",
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-2xs",
+          "tailwind": "text-sn-2xs"
+        }
+      }
+    },
+    "xs": {
+      "$type": "dimension",
+      "$value": {
+        "value": 11,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-xs",
+          "tailwind": "text-sn-xs"
+        }
+      }
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-sm",
+          "tailwind": "text-sn-sm"
+        }
+      }
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 13,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-md",
+          "tailwind": "text-sn-md"
+        }
+      }
+    },
+    "base": {
+      "$type": "dimension",
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-base",
+          "tailwind": "text-sn-base"
+        }
+      }
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": {
+        "value": 15,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-lg",
+          "tailwind": "text-sn-lg"
+        }
+      }
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": {
+        "value": 17,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-xl",
+          "tailwind": "text-sn-xl"
+        }
+      }
+    },
+    "2xl": {
+      "$type": "dimension",
+      "$value": {
+        "value": 19,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-2xl",
+          "tailwind": "text-sn-2xl"
+        }
+      }
+    },
+    "3xl": {
+      "$type": "dimension",
+      "$value": {
+        "value": 22,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-3xl",
+          "tailwind": "text-sn-3xl"
+        }
+      }
+    },
+    "title": {
+      "$type": "dimension",
+      "$value": {
+        "value": 30,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-fs-title",
+          "tailwind": "text-sn-title",
+          "lineHeight": 1.08,
+          "letterSpacing": "-0.02em",
+          "fontWeight": 700
+        }
+      }
+    }
+  },
+  "space": {
+    "1": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-space-1",
+          "tailwind": "p-sn-1 · gap-sn-1"
+        }
+      }
+    },
+    "2": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-space-2",
+          "tailwind": "p-sn-2 · gap-sn-2"
+        }
+      }
+    },
+    "3": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-space-3",
+          "tailwind": "p-sn-3 · gap-sn-3"
+        }
+      }
+    },
+    "4": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-space-4",
+          "tailwind": "p-sn-4 · gap-sn-4"
+        }
+      }
+    },
+    "5": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-space-5",
+          "tailwind": "p-sn-5 · gap-sn-5"
+        }
+      }
+    }
+  },
+  "radius": {
+    "xs": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--m-r-xs"
+        }
+      }
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--m-r-sm"
+        }
+      }
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--m-r-md",
+          "shipped": "14px",
+          "ruling": "HOUSE_DESIGN_STANDARD Part I (owner, 23 Nov 2026): cards 12. The shipped token is still 14 — code debt, moved in the fix-once pieces (Phase 5). See DESIGN.md § Settled, row 5."
+        }
+      }
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": {
+        "value": 22,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--m-r-lg"
+        }
+      }
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": {
+        "value": 36,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--m-r-xl"
+        }
+      }
+    },
+    "full": {
+      "$type": "dimension",
+      "$value": {
+        "value": 999,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--m-r-full"
+        }
+      }
+    }
+  },
+  "duration": {
+    "tap": {
+      "$type": "duration",
+      "$value": {
+        "value": 100,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-tap"
+        }
+      }
+    },
+    "quick": {
+      "$type": "duration",
+      "$value": {
+        "value": 200,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-quick"
+        }
+      }
+    },
+    "release": {
+      "$type": "duration",
+      "$value": {
+        "value": 280,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-release"
+        }
+      }
+    },
+    "move": {
+      "$type": "duration",
+      "$value": {
+        "value": 320,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-move"
+        }
+      }
+    },
+    "rise": {
+      "$type": "duration",
+      "$value": {
+        "value": 700,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-rise"
+        }
+      }
+    },
+    "sheen": {
+      "$type": "duration",
+      "$value": {
+        "value": 1400,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-sheen"
+        }
+      }
+    },
+    "load-wait": {
+      "$type": "duration",
+      "$value": {
+        "value": 150,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-load-wait"
+        }
+      }
+    },
+    "load-stay": {
+      "$type": "duration",
+      "$value": {
+        "value": 400,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-load-stay"
+        }
+      }
+    },
+    "hold": {
+      "$type": "duration",
+      "$value": {
+        "value": 350,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-hold",
+          "open": "DESIGN.md § Controller to decide, row 10 (350 ms token vs the 3 Dec drawing's about 0.5 s)."
+        }
+      }
+    },
+    "celebrate": {
+      "$type": "duration",
+      "$value": {
+        "value": 900,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-celebrate"
+        }
+      }
+    }
+  },
+  "easing": {
+    "settle": {
+      "$type": "cubicBezier",
+      "$value": [
+        0.2,
+        0.8,
+        0.2,
+        1
+      ],
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-settle"
+        }
+      }
+    },
+    "spring": {
+      "$type": "cubicBezier",
+      "$value": [
+        0.34,
+        1.56,
+        0.64,
+        1
+      ],
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-m-spring",
+          "css_value": "linear(0, 0.062, 0.204, 0.379, 0.551, 0.704, 0.827, 0.919, 0.983, 1.022, 1.042, 1.05, 1.048, 1.042, 1.034, 1.025, 1.017, 1.01, 1.005, 1.002, 0.999, 0.998, 0.998, 0.998, 0.998, 0.998, 1)",
+          "note": "The shipped value is a 27-stop linear(); the cubic-bezier is its fallback (MOTION_STANDARD)."
+        }
+      }
+    }
+  },
+  "zIndex": {
+    "base": {
+      "$type": "number",
+      "$value": 0,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-base"
+        }
+      }
+    },
+    "raised": {
+      "$type": "number",
+      "$value": 10,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-raised"
+        }
+      }
+    },
+    "sticky": {
+      "$type": "number",
+      "$value": 20,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-sticky"
+        }
+      }
+    },
+    "thumb": {
+      "$type": "number",
+      "$value": 25,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-thumb"
+        }
+      }
+    },
+    "nav": {
+      "$type": "number",
+      "$value": 30,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-nav"
+        }
+      }
+    },
+    "pop": {
+      "$type": "number",
+      "$value": 40,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-pop"
+        }
+      }
+    },
+    "modal": {
+      "$type": "number",
+      "$value": 50,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-modal"
+        }
+      }
+    },
+    "toast": {
+      "$type": "number",
+      "$value": 60,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-toast"
+        }
+      }
+    },
+    "scrim": {
+      "$type": "number",
+      "$value": 74,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-scrim"
+        }
+      }
+    },
+    "panel": {
+      "$type": "number",
+      "$value": 75,
+      "$extensions": {
+        "com.setnayan": {
+          "css": "--sn-z-panel"
+        }
+      }
+    }
+  },
+  "scrim": {
+    "$type": "color",
+    "$value": "rgb(var(--color-ink) / 0.42)",
+    "$extensions": {
+      "com.setnayan": {
+        "css": "--sn-scrim",
+        "dark": "rgb(0 0 0 / 0.55)",
+        "blur": "6px",
+        "fade": "quick"
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { runClaimedJob, DAILY_GAP_MS } from '@/lib/periodic-jobs';
 import { emitNotification } from '@/lib/notification-emit';
 import { tellCoupleLockRequestExpired } from '@/lib/lock-request-notices.server';
+import { routes } from '@/lib/routes';
 
 /**
  * THE 24-HOUR REMINDER AND THE 48-HOUR FUSE — one pass, cron-free.
@@ -120,7 +121,7 @@ export async function runLockRequestExpirySweep(): Promise<{ nudged: number; exp
             type: 'lock_request_nudge',
             title: `${who} is still waiting`,
             body: `${who} asked you to take their booking and has not heard back. You have about a day left to agree or decline before the request closes.`,
-            relatedUrl: '/vendor-dashboard',
+            relatedUrl: routes.vendorDashboard.index(),
             eventId: r.event_id,
           });
         } catch (e) {

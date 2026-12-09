@@ -36,6 +36,7 @@ import { CardSuggestion, SeatCheckLine } from './seat-check';
 import type { SeatCheckState, SeatSuggestion } from '@/lib/seat-check';
 import { RiseScreen, WithRiseClose } from '@/app/_components/rise/rise-screen';
 import { dropGhost, ghostAt, liftGhost } from '@/lib/lift';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 /**
  * 🪑 GUESTS › SEATS › LIST — EVERY TABLE AS A CARD (owner 20 Nov 2026, Guests redesign pick 5, drawing
@@ -731,7 +732,7 @@ export function SeatList({
               />
             ) : null}
             {/* 🛠 THIS TABLE — Shape ▾ · Seats − N + · VIP ▾ (the editor's own tools), then Rename and Done (thumb zone). */}
-            <p className="mt-6 text-[11.5px] font-bold uppercase tracking-[0.1em] text-ink/60">This table</p>
+            <SheetGroup name="This table" />
             <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-ink/10 py-3" data-seat-table-tools={unit.key}>
               {tableTools(unit.key)}
             </div>
@@ -862,7 +863,7 @@ function AddPeople({
     : [];
   return (
     <div className="min-w-0 pb-2" data-seat-add-people="">
-      <p className="pt-4 text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60">Add people</p>
+      <SheetGroup name="Add people" />
       <label htmlFor={searchId} className="input-field mt-2 flex min-w-0 items-center gap-2" data-seat-add-search="">
         <Search aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={2} />
         <input // field-ok: the sheet's own search — it filters who is listed to seat, it is never an answer that is kept

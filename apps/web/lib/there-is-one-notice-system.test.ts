@@ -95,6 +95,7 @@ const STORES_THAT_ARE_NOT_NOTICES: Record<string, string> = {
   'app/dashboard/[eventId]/_components/set-date-nudge.tsx': 'Home #12, kept as shipped (controller 14 Nov: Home shows no notices on its first screen, owner\'s choice) — its own close stays until Home is ruled on',
   'app/dashboard/[eventId]/_components/papic-ready-nudge.tsx': 'Home #13, kept as shipped (same ruling as #12)',
   'lib/last-seen/store.ts': 'the "last-seen data" cache (DECISION_LOG 2026-10-02) — page data kept for an instant first paint, not a close',
+  'lib/native-review.ts': 'Apple\'s rating sheet asked at most once per app open (app 1.1, DECISION_LOG 8 Dec) — Apple draws the sheet and nobody closes anything of ours, so it is not a notice',
 };
 
 test('1 · no new dismiss store — a notice\'s close is kept by the one notice memory', () => {

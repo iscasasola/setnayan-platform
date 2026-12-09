@@ -7,7 +7,14 @@
  * second device cannot reset it. 🔑 The ACTION buttons (Agree and book · Turn down · Pay · Set call time) are NEVER
  * held — only the way back waits.
  */
-export function blockerHoldSeconds(shownCount: number | null | undefined): number {
+/**
+ * 🕕 Live walk M8 (9 Dec 2026): the unset CALL TIME is a nudge, not a gate — it never holds the chat (no "Return to
+ * chat in N"), and the chat shows it once per event (`CALL_TIME_SHOWN_ONCE`); after that only its red pin asks.
+ */
+export const NEVER_HELD_BLOCKERS: readonly string[] = ['call_time_unset'];
+
+export function blockerHoldSeconds(shownCount: number | null | undefined, kind?: string): number {
+  if (kind && NEVER_HELD_BLOCKERS.includes(kind)) return 0;
   // Unknown (the count could not be read) holds the longest: an unreadable counter must not become a free skip.
   if (shownCount == null || !Number.isFinite(shownCount)) return 60;
   if (shownCount <= 1) return 5;

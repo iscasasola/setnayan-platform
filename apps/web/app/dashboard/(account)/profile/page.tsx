@@ -85,6 +85,12 @@ import { getIapGate } from '@/lib/request-platform';
 import { PasswordField } from '@/app/_components/password-field';
 import { LEAKED_PASSWORD_MESSAGE } from '@/lib/password-strength';
 import { StayForm } from '@/app/_components/stay-form';
+import { TwoStepRow, type TwoStepFactorRow } from './_components/two-step-row';
+import { isStrongSession, readAssurance } from '@/lib/auth/assurance';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
+import { whoMayRemoveTwoStep } from '@/lib/auth/two-step-remove';
+import { dayMonth } from '@/lib/format-date';
+import { manilaDayOf } from '@/lib/not-available';
 import type { AccProfileStayDoor } from '@/lib/stay-doors/accProfile';
 
 export const metadata = { title: 'Profile' };
@@ -254,6 +260,21 @@ export default async function ProfilePage({ searchParams }: Props) {
     profile?.is_internal ||
     profile?.is_team_member ||
     profile?.account_type === 'admin';
+
+  /* 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.4): the account's verified authenticators come with the signed-in user
+     (`getCurrentUser` → Supabase `getUser`, already read above); the level comes from the one reader. When the level
+     could not be read, the row says "Couldn't read" (`factors={null}`) rather than draw on or off beside a level it
+     does not know. */
+  const twoStepFactors: TwoStepFactorRow[] = (user.factors ?? [])
+    .filter((f) => f.factor_type === 'totp' && f.status === 'verified')
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((f) => ({ id: f.id, added: dayMonth(manilaDayOf(f.created_at)) ?? '' }));
+  // The row shows only when two-step sign-in is on, or this account already has an authenticator; otherwise the level
+  // is not read at all (flag off = no extra auth-server read, review 4 › B3).
+  const showTwoStep = twoStepSignInOn() || twoStepFactors.length > 0;
+  const twoStepAssurance = isAnon || !showTwoStep ? null : await readAssurance();
+  const twoStepStrong = twoStepAssurance ? isStrongSession(twoStepAssurance) : false;
+  const twoStepRead = twoStepAssurance?.factors !== 'failed';
 
   // Social Sharing & Featuring Program (migration 20261203000000) — the
   // user's LIVE share consents across their events, for the "Featured on
@@ -1206,6 +1227,19 @@ export default async function ProfilePage({ searchParams }: Props) {
                 Change password
               </SubmitButton>
             </form>
+
+            {/* 🔐 Two-step sign-in (P1 / P1b): the same row on every account's page; it belongs to the account. Offered
+                only once enrolment is open (`twoStepSignInOn`, default off; ON before or with M1, #8900);
+                an account that already has an authenticator always sees its row, so it can remove it. */}
+            {showTwoStep ? (
+              <TwoStepRow
+                email={user.email ?? null}
+                factors={twoStepRead ? twoStepFactors : null}
+                since={twoStepFactors[0]?.added || null}
+                strong={twoStepStrong}
+                removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false })}
+              />
+            ) : null}
 
             <div className="sn-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">

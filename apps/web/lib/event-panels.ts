@@ -16,7 +16,7 @@
  * masthead), in the house words (`docs/brand.md`).
  * 🔒 app/dashboard/[eventId]/@panel/every-panel-is-the-shipped-page.test.ts
  */
-import { NIKAH_NAME } from '@/lib/home-first-screen';
+import { NIKAH_NAME } from '@/lib/nikah-essentials';
 
 export type EventPanelKind = 'sheet' | 'rise';
 /**

@@ -34,6 +34,7 @@ import { sceneStyleOfRow, paletteLookOfRow, dosLookOfRow, venueMapOfRow, sceneHa
 import { loveStoryPartners } from '@/lib/love-story-moments';
 import type { ArtKitView } from '@/lib/art-kits';
 import { KitSlot } from './kit-piece';
+import { ProgramUnreadableLine } from './program-unreadable-line';
 
 /**
  * Per-widget renderer for the anonymous public landing path. Mirrors the
@@ -62,6 +63,8 @@ type PublicHideableWidgetProps = {
    *  rather than re-resolved per widget. */
   words: EventWords;
   scheduleBlocks: ScheduleBlockRow[];
+  /** The program read FAILED (`readPublicSchedule`): the schedule says so instead of drawing nothing. */
+  scheduleUnreadable?: boolean;
   isLive: boolean;
   /** RSVP-season "Estimated program" label on the schedule widget (owner
    *  directive 2026-07-23, NEXT_PUBLIC_GUEST_NOW_TRIGGER-gated upstream). */
@@ -126,6 +129,7 @@ function PublicHideableWidgetBody({
   event,
   roleNames = {},
   scheduleBlocks,
+  scheduleUnreadable = false,
   scheduleEstimated = false,
   isLive,
   ourPhotoUrls,
@@ -170,6 +174,8 @@ function PublicHideableWidgetBody({
       // key*). The `!isLive` skip that stood here assumed a pinned schedule at
       // the top of the anonymous page — there is none for a visitor without a
       // key, so on the one day the programme matters most it vanished for them.
+      // 📋 A failed program read says so, here too (#8907 review 2) — never the silence of "nothing planned".
+      if (scheduleUnreadable) return <ProgramUnreadableLine />;
       return scheduleBlocks.length > 0 ? (
         <>
           <ScheduleWidget

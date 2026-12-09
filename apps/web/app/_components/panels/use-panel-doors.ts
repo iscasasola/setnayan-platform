@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { notePointerDown, notePress } from '@/lib/panel-place';
 
 /**
  * 🚪 A PRESSED LINK TO A PAGE THAT OPENS ON TOP OPENS IT ON TOP (no route of its own — Vercel caps a deployment at 2048
@@ -16,23 +15,14 @@ import { useRouter } from 'next/navigation';
  * A modified press (new tab, download, another window) is never touched. 🔒 lib/a-pressed-door-opens-on-top.test.ts
  */
 let lastOpened: string | null = null;
-/** Where the screen under the panel stood at the press that opened it (see `scrollAtPress`). */
-let pressedScroll: { href: string; y: number } | null = null;
 
 /** Whether this address was opened on top by a press here (so ✕ steps back), not loaded on its own (so ✕ replaces). */
 export function panelOpenedHere(href: string): boolean {
   return lastOpened === href;
 }
 
-/**
- * ↕ THE SCREEN UNDER A PANEL KEEPS ITS PLACE. The scroll the tab stood at when this address was opened by a press, or
- * null. Next 15.5's server patch after the push re-arms the layout router's scroll-into-view in the commit that mounts
- * the panel, which moves the tab (Today 273 → 195, measured; builder D saw Shop 300 → 0) before the modal lock saves
- * where it stood — so ✕ lands it in the wrong place. The frame puts it back first (`panel-frame.tsx`).
- */
-export function scrollAtPress(href: string): number | null {
-  return pressedScroll && pressedScroll.href === href ? pressedScroll.y : null;
-}
+/** A pop-up holds the page (`lib/overlay-lock.ts`): its scroll reads 0 and the lock already keeps the true place. */
+const locked = () => document.documentElement.dataset.overlayLocked !== undefined;
 
 /** The link a plain press lands on, or null (pure — the test). */
 export function pressedDoor(
@@ -47,44 +37,54 @@ export function pressedDoor(
   return a.href ?? a.getAttribute('href');
 }
 
-export function usePanelDoors(toPanel: (url: URL) => string | null) {
-  const router = useRouter();
-  useEffect(() => {
-    let pending: { href: string; claimed: boolean } | null = null;
-    const capture = (e: MouseEvent) => {
-      pending = null;
-      const raw = pressedDoor(e.target as Element | null, e);
-      if (!raw || e.defaultPrevented) return;
-      let url: URL;
-      try {
-        url = new URL(raw, window.location.href);
-      } catch {
-        return;
-      }
-      if (url.origin !== window.location.origin) return;
-      const href = toPanel(url);
-      if (!href) return;
-      const mine = { href, claimed: false };
-      pending = mine;
-      e.preventDefault();
-      // A handler after this one that stops the press too has a step of its own: note it, let it run.
-      e.preventDefault = () => {
-        mine.claimed = true;
-      };
+/**
+ * Starts listening; returns the stop. Not a hook: an area's doors load this module by `import()` once the page has
+ * drawn (`event-panel-doors.tsx`), so it is never in the first load of the pages under them (the Maker's ceiling,
+ * `scripts/check-maker-js-budget.mjs`, #8833).
+ */
+export function listenForPanelDoors(
+  router: { push: (href: string, options: { scroll: boolean }) => void },
+  toPanel: (url: URL) => string | null,
+): () => void {
+  let pending: { href: string; claimed: boolean } | null = null;
+  const capture = (e: MouseEvent) => {
+    pending = null;
+    const raw = pressedDoor(e.target as Element | null, e);
+    if (!raw || e.defaultPrevented) return;
+    let url: URL;
+    try {
+      url = new URL(raw, window.location.href);
+    } catch {
+      return;
+    }
+    if (url.origin !== window.location.origin) return;
+    const href = toPanel(url);
+    if (!href) return;
+    const mine = { href, claimed: false };
+    pending = mine;
+    e.preventDefault();
+    // A handler after this one that stops the press too has a step of its own: note it, let it run.
+    e.preventDefault = () => {
+      mine.claimed = true;
     };
-    const bubble = () => {
-      const p = pending;
-      pending = null;
-      if (!p || p.claimed) return;
-      lastOpened = p.href;
-      pressedScroll = { href: p.href, y: window.scrollY };
-      router.push(p.href, { scroll: false });
-    };
-    document.addEventListener('click', capture, true);
-    document.addEventListener('click', bubble);
-    return () => {
-      document.removeEventListener('click', capture, true);
-      document.removeEventListener('click', bubble);
-    };
-  }, [router, toPanel]);
+  };
+  const bubble = () => {
+    const p = pending;
+    pending = null;
+    if (!p || p.claimed) return;
+    lastOpened = p.href;
+    // ↕ Where the tab stood: at this press's pointer-down, before anything in the press could move it
+    // (`lib/panel-place.ts`); the frame it opens takes it, whether or not the address is written yet.
+    notePress(window.scrollY, performance.now(), locked());
+    router.push(p.href, { scroll: false });
+  };
+  const down = () => notePointerDown(window.scrollY, performance.now(), locked());
+  document.addEventListener('pointerdown', down, true);
+  document.addEventListener('click', capture, true);
+  document.addEventListener('click', bubble);
+  return () => {
+    document.removeEventListener('pointerdown', down, true);
+    document.removeEventListener('click', capture, true);
+    document.removeEventListener('click', bubble);
+  };
 }

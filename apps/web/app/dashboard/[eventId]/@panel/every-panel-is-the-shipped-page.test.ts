@@ -8,7 +8,7 @@
  *      panel a `?panel=` names, or nothing.
  *   2. Every `query` row resolves to its real page module through the static map — its page, its skeleton, and its
  *      layout exactly when that layout gates or adds to the page — and every `address` row has its intercept folder,
- *      which re-exports the shipped page. No other intercept exists.
+ *      which runs the shipped page inside the panel (`staysInPanel`). No other intercept exists.
  *   3. The pure helpers round-trip every row: a pressed address → `?panel=` → the same row and params.
  *   4. The frame is the shared one (Sheet / RiseRoute, ✕ back to the tab, the tab's look kept).
  *   5. A page the map places on top that does not open there is named, with its reason, never silently dropped.
@@ -71,7 +71,10 @@ test('2 · every row is the real page: query rows through the map, address rows 
       assert.equal(row, null, `${key}: an address panel is in the query map too`);
       const folder = join(SLOT, outside(key) ? key : `(.)${key}`);
       const rel = (f: string) => relative(folder, join(dir, f)).replace(/\.tsx$/, '');
-      assert.match(src(join(folder, 'page.tsx')).trim(), new RegExp(`^export \\{ default(, dynamic)? \\} from '${rel('page.tsx').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}';$`), `${key}: not the shipped page`);
+      // The shipped page's own module, run inside the panel (`staysInPanel`: a `notFound()` stays in the panel).
+      const intercept = src(join(folder, 'page.tsx'));
+      assert.ok(intercept.includes(`import Page from '${rel('page.tsx')}';`), `${key}: not the shipped page`);
+      assert.match(intercept, /export default staysInPanel\(Page\);/, `${key}: the shipped page is not run inside its panel`);
       assert.ok(src(join(folder, 'layout.tsx')).includes(`<EventPanel at="${key}">`), `${key}: not framed as its own panel`);
       if (layoutRides(dir)) assert.ok(src(join(folder, 'layout.tsx')).includes(`import PageLayout from '${rel('layout.tsx')}'`), `${key}: its own layout is skipped`);
       assert.ok(existsSync(join(folder, 'loading.tsx')), `${key}: no loading file`);
@@ -126,14 +129,15 @@ test('3 · the pure helpers round-trip every query row', () => {
 
 test('4 · the frame is the shared one: Sheet or RiseRoute, ✕ back to the tab, the tab’s look kept', () => {
   const frame = src(join(web, 'app/_components/panels/panel-frame.tsx'));
-  assert.match(frame, /<RiseRoute key=\{round\} title=\{title\} data=\{data\} onLeave=\{query \? home : undefined\}>\s*<div className=\{column\}>\{children\}<\/div>/);
+  assert.match(frame, /<RiseRoute key=\{round\} title=\{title\} data=\{data\} onLeave=\{query \? home : undefined\}>\s*<div className=\{column\} data-panel-body="">\s*\{children\}\s*<\/div>/);
   assert.match(frame, /<SheetRoute key=\{round\} title=\{title\} data=\{data\} home=\{home\}>/);
-  // A frame that has LEFT opens again for the next address it is drawn for (Back from Contracts to Documents).
-  assert.match(frame, /useEffect\(\(\) => \{\s*if \(!left\.current\) return;\s*left\.current = false;\s*setRound\(\(n\) => n \+ 1\);\s*\}, \[address\]\);/);
+  // A frame that has LEFT opens again for the next address that names a panel (Back from Contracts to Documents), and
+  // never for the tab's own address on the way out (`opensAgain`, lib/a-panel-keeps-the-tabs-place.test.ts).
+  assert.match(frame, /if \(!left\.current\) return;[\s\S]{0,600}if \(!opensAgain\([^\n]*\)\) return;\s*left\.current = false;\s*setRound\(\(n\) => n \+ 1\);/);
   assert.match(frame, /const home = \(\): boolean => \{\s*left\.current = true;/);
   // ✕ on a panel loaded on its own goes to the tab — decided at close, from the address as it then is.
   assert.match(frame, /if \(!here\.searchParams\.has\(query\) \|\| panelOpenedHere\(here\.pathname \+ here\.search\)\) return false;\s*here\.searchParams\.delete\(query\);\s*router\.replace\(here\.pathname \+ here\.search \+ here\.hash, \{ scroll: false \}\);/);
-  assert.match(frame, /<Sheet open=\{open\} onClose=\{close\} labelledById=\{id\} title=\{title\} wide backCloses=\{false\}>/);
+  assert.match(frame, /<Sheet\s+open=\{open\}\s+onClose=\{close\}\s+labelledById=\{id\}\s+named\s+head=\{[\s\S]*?\s+wide\s+backCloses=\{false\}\s*>/);
   assert.match(frame, /setOpen\(false\);\s*window\.setTimeout\(\(\) => home\(\) \|\| router\.back\(\), RISE_CLOSE_MS\);/);
   assert.match(frame, /document\.documentElement\.setAttribute\(PANEL_OVER_ATTR, byQuery \? window\.location\.pathname : ''\);/);
   const panel = src(join(EVENT, '_components/event-panel.tsx'));

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EVENT_HUB_PLAN_NAME, EVENT_HUB_PLAN_WORD } from '@/lib/event-plans';
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
 import {
@@ -375,7 +376,7 @@ export function LoveStoryBook(p: LoveStoryBookProps) {
               {p.tryingPro && (!p.storeShell || p.appleIap) ? (
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                   {`Up to ${FREE_MOMENT_CAP} stories, in your words, are free. More, and photos:`}
-                  <PaidMark state="try" word="PLUS" label={paidMarkLabel('try', 'Event Plus')} size="xs" />
+                  <PaidMark state="try" word={EVENT_HUB_PLAN_WORD} label={paidMarkLabel('try', EVENT_HUB_PLAN_NAME)} size="xs" />
                 </span>
               ) : p.ownsPro
                 ? 'Add as many moments as you like, with your photos.'

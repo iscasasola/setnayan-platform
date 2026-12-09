@@ -22,6 +22,8 @@ import { envFlagEnabled } from '@/lib/env-flag';
  */
 const SUITE_NAV_ON = envFlagEnabled(process.env.NEXT_PUBLIC_SUITE);
 
+// 🔗 2026-12-06: the slots of the retired supplier stubs (/bookings, /clients, /contracts, /proposals, /recaps,
+// /earnings, /payment-options, /branches, /demand, /performance) left: each address only forwards, and no menu names it.
 export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
   {
     key: "public.marketing.home",
@@ -71,12 +73,14 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     customRef: null,
     sortOrder: 1,
   },
+  // 🏷 2026-12-06 (owner, "Keep about remove our story" → "Rename the menu item to About"): this slot names /about now.
+  // The key keeps its old name on purpose: admin overrides key off it (see the header), so renaming it would orphan one.
   {
     key: "public.site-nav.our-story",
     scope: "public",
     area: "marketing-site-nav",
-    route: "/our-story",
-    label: "Our story",
+    route: "/about",
+    label: "About",
     labelKind: "literal",
     iconKind: "none",
     lucideName: null,
@@ -171,18 +175,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     lucideName: "Download",
     customRef: null,
     sortOrder: 2,
-  },
-  {
-    key: "public.guest.find-my-table",
-    scope: "public",
-    area: "guest-experience",
-    route: "/guests/find-my-table",
-    label: "Find my table",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "MapPin",
-    customRef: null,
-    sortOrder: 0,
   },
   {
     key: "public.guest.find-seat",
@@ -1251,18 +1243,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     sortOrder: 2,
   },
   {
-    key: "vendor.sidebar.bookings",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/bookings",
-    label: "Bookings",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Briefcase",
-    customRef: null,
-    sortOrder: 3,
-  },
-  {
     key: "vendor.sidebar.calendar",
     scope: "vendor",
     area: "vendor-sidebar",
@@ -1273,18 +1253,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     lucideName: "CalendarDays",
     customRef: null,
     sortOrder: 4,
-  },
-  {
-    key: "vendor.sidebar.clients",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/clients",
-    label: "Clients",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Users",
-    customRef: null,
-    sortOrder: 5,
   },
   {
     key: "vendor.sidebar.messages",
@@ -1311,30 +1279,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     lucideName: "Tag",
     customRef: null,
     sortOrder: 2,
-  },
-  {
-    key: "vendor.sidebar.contracts",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/contracts",
-    label: "Contracts",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "FileSignature",
-    customRef: null,
-    sortOrder: 8,
-  },
-  {
-    key: "vendor.sidebar.proposals",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/proposals",
-    label: "Quotes",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "FileText",
-    customRef: null,
-    sortOrder: 9,
   },
   {
     key: "vendor.sidebar.repertoire",
@@ -1430,18 +1374,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     sortOrder: 17,
   },
   {
-    key: "vendor.sidebar.recaps",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/recaps",
-    label: "Recaps",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Images",
-    customRef: null,
-    sortOrder: 19,
-  },
-  {
     key: "vendor.sidebar.moodboard-library",
     scope: "vendor",
     area: "vendor-sidebar",
@@ -1454,30 +1386,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     sortOrder: 20,
   },
   {
-    key: "vendor.sidebar.earnings",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/earnings",
-    label: "Earnings",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Wallet",
-    customRef: null,
-    sortOrder: 21,
-  },
-  {
-    key: "vendor.sidebar.payment-options",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/payment-options",
-    label: "How clients pay you",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Wallet",
-    customRef: null,
-    sortOrder: 22,
-  },
-  {
     key: "vendor.sidebar.manpower",
     scope: "vendor",
     area: "vendor-sidebar",
@@ -1488,18 +1396,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     lucideName: "HardHat",
     customRef: null,
     sortOrder: 23,
-  },
-  {
-    key: "vendor.sidebar.branches",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/branches",
-    label: "Branches",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Building2",
-    customRef: null,
-    sortOrder: 24,
   },
   {
     key: "vendor.sidebar.team",
@@ -1527,34 +1423,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     lucideName: "Images",
     customRef: null,
     sortOrder: 4,
-  },
-  {
-    // My Performance — the flat 6-menu destination. Keys match the sidebar item
-    // keys 1:1 so /admin/menus can rename/hide them (previously hardcoded-only,
-    // no slot). Default seeded from the group-tree sub-item label ("Overview")
-    // by mistake; the flat destination reads "My Performance".
-    key: "vendor.sidebar.performance",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/performance",
-    label: "My Performance",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Gauge",
-    customRef: null,
-    sortOrder: 27,
-  },
-  {
-    key: "vendor.sidebar.demand",
-    scope: "vendor",
-    area: "vendor-sidebar",
-    route: "/vendor-dashboard/demand",
-    label: "Demand Radar",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "Radar",
-    customRef: null,
-    sortOrder: 28,
   },
   // vendor.sidebar.funnel RETIRED 2026-07-02 — the Quote-to-Booking Funnel was
   // folded into /vendor-dashboard/performance (owner "just integrate this to My
@@ -1601,24 +1469,6 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     lucideName: "Users",
     customRef: null,
     sortOrder: 1,
-  },
-  {
-    key: "vendor.bottom-nav.performance",
-    scope: "vendor",
-    area: "vendor-bottom-nav",
-    route: "/vendor-dashboard/performance",
-    // 'Performance' (11 chars) truncated in the bottom bar's 10px label row —
-    // shortened to "Insights" then. It LEFT the bar on 2026-10-01 and named a
-    // row in More; the plain words were adopted 2026-10-14. ⚠ SINCE 2026-10-21
-    // IT NAMES NOTHING: the row left More for Shop › How it is going, whose
-    // word lives in `shop-segments.tsx` (owner "Yes to all", item 2). Kept so
-    // an override row in the database still has a slot to belong to.
-    label: "How is my business doing",
-    labelKind: "literal",
-    iconKind: "lucide",
-    lucideName: "BarChart2",
-    customRef: null,
-    sortOrder: 3,
   },
   {
     // 🏷 The bar's third tab (five tabs, owner 1 Dec 2026): Today · Clients · Service cards · Shop · Portfolio.

@@ -202,10 +202,18 @@ test('1 · /1 (build 5) + switch ON → no door · /2 + switch ON → the doors 
   assert.deepEqual(doorsFor(app(' SetnayanIAP/0'), true), NONE);
   // The current build announces exactly the token that sells; Android never claims one.
   // Other capability tokens may follow it (`SetnayanPush/1`, lib/native-push.ts).
-  // The IAP token itself is exactly /3 since build 9: the plugin passes a quantity, so the gift store opens
-  // (`hasStoreQuantity`, owner 2026-11-22 "line by line"). /2 builds still sell the couple products.
+  // The IAP token itself is exactly /4 since 1.1 (build 12, owner 8 Dec 2026): that version carries the "Supplier
+  // plans" group (`hasStoreSubscriptions`). /3 (builds 9–11) passes a quantity for the gift store; /2 builds still sell
+  // the couple products.
   const cfg = readFileSync(join(WEB, '..', 'mobile', 'capacitor.config.ts'), 'utf8');
-  assert.match(cfg, /ios:\s*\{[\s\S]*?appendUserAgent:\s*'SetnayanApp SetnayanSignIn\/1 SetnayanIAP\/3(?: [^'\s]+)*'/);
+  assert.match(cfg, /ios:\s*\{[\s\S]*?appendUserAgent:\s*'SetnayanApp SetnayanSignIn\/1 SetnayanIAP\/4(?: [^'\s]+)*'/);
+  // 📤 1.1 (build 12) also carries the Papic background sender: its token closes the iOS user-agent, after
+  // `SetnayanReview/1`, and the plugin it promises is in the build (lib/papic-upload/native-send.ts).
+  assert.match(cfg, /ios:\s*\{[\s\S]*?appendUserAgent:\s*'[^']* SetnayanReview\/1 SetnayanBackgroundSend\/1'/);
+  const pbx = readFileSync(join(WEB, '..', 'mobile', 'ios', 'App', 'App.xcodeproj', 'project.pbxproj'), 'utf8');
+  assert.match(pbx, /SetnayanBackgroundSendPlugin\.swift in Sources \*\/,/, 'the token is announced but the plugin is not built');
+  const bridge = readFileSync(join(WEB, '..', 'mobile', 'ios', 'App', 'App', 'SetnayanBridgeViewController.swift'), 'utf8');
+  assert.match(bridge, /registerPluginInstance\(SetnayanBackgroundSendPlugin\(\)\)/, 'the plugin is built but never registered');
 });
 
 /* ═══ 2 · HOME — the doors exist only where Apple sells ═══════════════════ */

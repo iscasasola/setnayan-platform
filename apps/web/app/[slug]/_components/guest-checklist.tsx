@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { checklistProgress, savingTicks, type ChecklistItem, type ChecklistKey } from '@/lib/guest-checklist';
 import { formatCount } from '@/lib/format-number';
 import { SaveFileLink } from '@/app/_components/save-file-link';
+import { PASS_ANCHOR } from '@/lib/arrival-action';
 
 /**
  * "YOUR CHECKLIST" — the last 30 days (owner 2026-09-26: *"something
@@ -27,6 +28,8 @@ export function GuestChecklist({
   daysLeft,
   dateLabel,
   readFailed = false,
+  eve = false,
+  hasTicket = false,
 }: {
   items: ChecklistItem[];
   initialTicks: ChecklistKey[];
@@ -34,6 +37,10 @@ export function GuestChecklist({
   daysLeft: number | null;
   dateLabel: string | null;
   readFailed?: boolean;
+  /** 🌙 The day before (`daysToGo` → `tomorrow`): one quiet line about tomorrow under the list (owner 2026-12-07, C1). */
+  eve?: boolean;
+  /** The guest has a ticket (`passCard === 'pass'`): "Open my ticket" goes to it (`#site-pass`, on Me). */
+  hasTicket?: boolean;
 }) {
   const [ticks, setTicks] = useState<ChecklistKey[]>(initialTicks);
   const [failed, setFailed] = useState(false);
@@ -148,6 +155,29 @@ export function GuestChecklist({
           );
         })}
       </ul>
+      {/* 🌙 TOMORROW, HERE (owner 2026-12-07, C1 — "one quiet line"): on the eve the guest learns the page turns into
+          their guide for the day. Words only, plus one quiet link to the ticket; never a second main button. */}
+      {eve ? (
+        <div data-checklist-eve="" className="space-y-1 border-t border-ink/10 pt-4">
+          <p className="font-serif text-lg leading-snug text-ink">{EVE_WORDS.title}</p>
+          <p className="text-sm text-ink/70">{EVE_WORDS.line}</p>
+          {hasTicket ? (
+            <a
+              href={`#${PASS_ANCHOR}`}
+              className="inline-flex min-h-[44px] items-center text-sm font-medium text-ink underline underline-offset-4"
+            >
+              {EVE_WORDS.link}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
+
+/** 🌙 The eve's words (owner 2026-12-07, drawing C1). "Your stubs" joins the list once the claim stubs are live. */
+export const EVE_WORDS = {
+  title: 'Tomorrow, here',
+  line: 'Bukas, this page becomes your guide for the day: your ticket, your seat and what is on now.',
+  link: 'Open my ticket',
+} as const;

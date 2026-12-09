@@ -36,6 +36,8 @@
     "money-formatter:baseline": "tsx scripts/gen-money-formatter-baseline.ts",
     "bundle-size-check": "node scripts/check-bundle-size.mjs",
     "route-count-check": "node scripts/check-vercel-route-count.mjs",
+    "site:gen": "tsx scripts/gen-site-md.ts",
+    "site:check": "tsx scripts/gen-site-md.ts --check",
     "check:no-demo-cross-booking": "node scripts/check-no-demo-cross-booking.mjs",
     "brand:icons": "node scripts/regen-brand-rasters.mjs",
     "brand:favicon": "node scripts/gen-default-favicon.mjs",

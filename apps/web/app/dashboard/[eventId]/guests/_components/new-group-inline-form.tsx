@@ -8,6 +8,7 @@ import { GuestListHasSidesContext } from './guest-list-has-sides-context';
 import { Plus, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PostedPick } from '../../_components/posted-pick';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 export function NewGroupInlineForm({
   eventId,
@@ -36,7 +37,7 @@ export function NewGroupInlineForm({
         <input key={id} type="hidden" name="guest_ids[]" value={id} />
       ))}
       <div className="flex-1 min-w-[200px]">
-        <label className="block text-xs font-medium uppercase tracking-[0.12em] text-ink/70">
+        <label className={`block ${SHEET_LABEL}`}>
           Group name
         </label>
         <input
@@ -56,7 +57,7 @@ export function NewGroupInlineForm({
       {hasSides ? (
       <div>
         {/* 📐 DESIGN TEMPLATE (14 Nov 2026, rule 4): the ▾ picker, posting the same `team_side` field. */}
-        <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Team side</span>
+        <span className={`block ${SHEET_LABEL}`}>Team side</span>
         <PostedPick
           name="team_side"
           label="Team side"

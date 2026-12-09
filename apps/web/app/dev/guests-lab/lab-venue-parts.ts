@@ -10,7 +10,7 @@ import { rowGeometry } from '@/lib/seat-plan-engine/plan';
  * the same room with its doors, the Quezon sections, a tunnel, standing tables in the Foyer, a round raised dance floor
  * and the truss. The shipped editor reads both through the engine (`venuePartsStateOf`), as it reads a real plan.
  */
-export type LabVenueParts = 'now' | 'proposed';
+export type LabVenueParts = 'now' | 'proposed' | 'cale';
 
 const FOYER_D = 8;
 const HALL_D = 18;
@@ -37,7 +37,74 @@ const ROOM: Partial<FloorPlanRow> = {
   dance_h: (8 / HALL_D) * 100,
 };
 
+/**
+ * 🚇 `&parts=cale` — THE OWNER'S HALL as the 8 Dec 2026 report gives it (lab sample data): Quezon Ballroom 42.93 × 14.70 m,
+ * the Foyer 43 × 7 m docked under its front wall, 12 doors, the stage, a raised round dance floor, the truss, standing
+ * pieces in the Foyer, and the tunnel 3.5 × 4.5 m standing in the Foyer in front of the Quezon 2 doors — where the
+ * tunnel's drag, the picking and the dock are walked (a-tunnel-moves.test.ts holds the same hall's rules).
+ */
+const CALE_W = 42.93;
+const CALE_D = 14.7;
+const CALE_FOYER_D = 7;
+function caleHall(): Partial<FloorPlanRow> {
+  return {
+    venue_width_m: CALE_W,
+    venue_length_m: CALE_D,
+    cocktail_enabled: true,
+    cocktail_label: 'Foyer',
+    cocktail_linked: false,
+    cocktail_x: 50,
+    cocktail_y: 100 + (CALE_FOYER_D / 2 / CALE_D) * 100,
+    cocktail_w: (43 / CALE_W) * 100,
+    cocktail_h: (CALE_FOYER_D / CALE_D) * 100,
+    stage_x: 50,
+    stage_y: 9,
+    stage_w: (9 / CALE_W) * 100,
+    stage_h: (2.5 / CALE_D) * 100,
+    dance_enabled: true,
+    dance_x: 50,
+    dance_y: 45,
+    dance_w: (7 / CALE_W) * 100,
+    dance_h: (7 / CALE_D) * 100,
+    doors: [
+      { id: 'q3', kind: 'main', room: 'hall', wall: 'bottom', at: 16.7, widthM: 2 },
+      { id: 'q2', kind: 'main', room: 'hall', wall: 'bottom', at: 50, widthM: 2 },
+      { id: 'q1', kind: 'main', room: 'hall', wall: 'bottom', at: 83.3, widthM: 2 },
+      { id: 'side-l', kind: 'main', room: 'hall', wall: 'left', at: 50, widthM: 2 },
+      { id: 'side-r', kind: 'main', room: 'hall', wall: 'right', at: 50, widthM: 2 },
+      { id: 'back-1', kind: 'service', room: 'hall', wall: 'top', at: 10, widthM: 1.5 },
+      { id: 'back-2', kind: 'service', room: 'hall', wall: 'top', at: 90, widthM: 1.5 },
+      { id: 'f-l', kind: 'main', room: 'second', wall: 'left', at: 50, widthM: 2 },
+      { id: 'f-r', kind: 'main', room: 'second', wall: 'right', at: 50, widthM: 2 },
+      { id: 'f-1', kind: 'main', room: 'second', wall: 'bottom', at: 20, widthM: 3 },
+      { id: 'f-2', kind: 'main', room: 'second', wall: 'bottom', at: 50, widthM: 3 },
+      { id: 'f-3', kind: 'main', room: 'second', wall: 'bottom', at: 80, widthM: 3 },
+    ],
+    tunnels: [{ id: 'cale-tunnel', door_id: 'q2', side: 'out', width_m: 3.5, length_m: 4.5 }],
+    hall_sections: {
+      dividers: [
+        { id: 'cale-dv1', at: 100 / 3, open: true },
+        { id: 'cale-dv2', at: 200 / 3, open: true },
+      ],
+      names: ['Quezon 3', 'Quezon 2', 'Quezon 1'],
+    },
+    standing_tables: [
+      { id: 'cale-s1', x: 12, y: 112 },
+      { id: 'cale-s2', x: 22, y: 128 },
+      { id: 'cale-s3', x: 78, y: 112 },
+      { id: 'cale-s4', x: 88, y: 128 },
+      { id: 'cale-c1', x: 34, y: 140, kind: 'coffee' },
+      { id: 'cale-c2', x: 66, y: 140, kind: 'coffee' },
+    ],
+    trusses: [{ id: 'cale-tr1', x: 50, y: 45, widthM: 9, lengthM: 9, from: 'standard' }],
+    dance_shape: 'round',
+    dance_raised: true,
+    dance_height_m: 0.3,
+  };
+}
+
 export function labVenuePartsFloor(mode: LabVenueParts): Partial<FloorPlanRow> {
+  if (mode === 'cale') return caleHall();
   if (mode === 'now') {
     return {
       ...ROOM,

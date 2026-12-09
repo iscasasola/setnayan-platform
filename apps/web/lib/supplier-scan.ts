@@ -66,6 +66,24 @@ export function scannerChoiceOf(setting: { enabled: boolean; mode: string } | nu
   return (SCAN_MODES_BUILT.find((m) => m === setting.mode) ?? SCANNER_OFF) as ScannerChoice;
 }
 
+/**
+ * 🎟 One line of the Scanner widget: a service the shop offers, its scanner choice and its stub line. Drawn by
+ * `ServiceScannerPick`, one per service (Shop › Toolkit › Scanner › Open lands on them: `?maker=scanner`).
+ * `stubLine` — the supplier's one line on the guest's stub ('' / null = none); absent = not read (no field drawn).
+ */
+export type ScannerLine = { coverageId: number; label: string; choice: ScannerChoice; stubLine?: string | null };
+
+/** The shop's services (in their own order), each with its saved scanner setting — Off and no line when none is saved. */
+export function scannerLinesOf(
+  services: readonly { id: number; label: string }[],
+  settings: ReadonlyMap<number, { enabled: boolean; mode: string; stubLine?: string | null }>,
+): ScannerLine[] {
+  return services.map((s) => {
+    const set = settings.get(s.id);
+    return { coverageId: s.id, label: s.label, choice: scannerChoiceOf(set), stubLine: set?.stubLine ?? null };
+  });
+}
+
 /** "#0042" — zero-padded to four; past #9999 it simply grows. The SAME string on the supplier's and the guest's screen. */
 export function scanNumberLabel(n: number): string {
   return `#${String(Math.max(0, Math.trunc(n))).padStart(4, '0')}`;
@@ -202,6 +220,55 @@ export function scanRefusalWords(code: string): string {
   return 'Something stopped the scan. Try again.';
 }
 
+// ── 🔎 FIND BY NAME (fault B2; owner 9 Dec 2026 "Yes, add it", "First name + last initial", "No, name search only") ──
+// A guest whose QR will not read is found by name and claimed through the SAME claim op (via 'manual'). The database
+// half is `supplier_scan_find` (migration 20271383235140): the claim's own checks, this event's guests only, guest id +
+// first name + last INITIAL. A coordinator the hosts approved reads the full name, because the action re-reads the
+// rows under that person's own access — exactly as the scan's name line does.
+
+/**
+ * The ONE read of a guest row the scanner makes, under the scanner's OWN access (host read parity — a coordinator the
+ * hosts approved reads these; a plain supplier reads nothing): the name for the answer line and Find by name, and the
+ * id to match a found row. Deliberately narrow — a confirmation, never a guest card (no contact, no role, no table).
+ */
+export const SCAN_NAME_COLUMNS = 'guest_id, first_name, last_name';
+
+/** At least this many characters before a search is sent (the database refuses fewer). */
+export const FIND_MIN_CHARS = 2;
+
+/** One guest the search found: the id to claim with, and the name this person may see. */
+export type FoundGuest = { guestId: string; name: string };
+
+/** A search's answer. `ok: false` is a FAILED search — never drawn as "no guests". */
+export type FindGuestsResult = { ok: true; guests: FoundGuest[] } | { ok: false; error: string };
+
+/** The plain supplier's name rule: "Ana R." (owner 9 Dec 2026) — the first name alone when there is no initial. */
+export function firstNameAndInitial(first: string, initial: string | null): string {
+  const f = first.trim();
+  const i = (initial ?? '').trim();
+  return i ? `${f} ${i}.` : f;
+}
+
+/** Outcomes whose answer line can carry a name. */
+const NAMED_OUTCOMES = new Set(['claimed', 'ordered', 'not_ready', 'received', 'served', 'added', 'in_session', 'picked_up', 'already']);
+
+/**
+ * A pick by name already showed the guest's name on this person's own screen ("Ana R."): the answer line keeps it
+ * when the claim itself returned none (the first-name lookup is keyed by the QR token, which a pick never has).
+ */
+export function withPickedName(a: ScanAnswer, picked: string | null): ScanAnswer {
+  if (!picked || !NAMED_OUTCOMES.has(a.outcome)) return a;
+  if ('name' in a && a.name) return a;
+  return { ...a, name: picked } as ScanAnswer;
+}
+
+/** Why a search could not run, in the scanner's words. */
+export function findRefusalWords(code: string): string {
+  if (/short_query/.test(code)) return `Type at least ${FIND_MIN_CHARS} letters of their first name.`;
+  if (/scanner_off|not_your_booking/.test(code)) return scanRefusalWords(code);
+  return 'Couldn’t search just now. Try again.';
+}
+
 /** The count under the scanner: "Claimed 142 of 176", or "Ordered 12 · Ready 3 · Received 20 of 176" (slice 2). */
 export function tallyWords(
   mode: ScanMode,
@@ -292,12 +359,87 @@ export const NFC_DEVICE_TABLE =
   'Reads tags: the Setnayan app on iPhone and Android, and Chrome on Android. ' +
   'Cannot: Safari or Chrome on an iPhone, and computers. On those, use the QR camera.';
 
+// ── ✍ The supplier's one line on the guest's stub (owner 2026-12-08: "add the supplier's one line under the service name") ──
+
+/**
+ * The most characters the supplier's one line may hold: what fits on ONE line of the slim stub at 320 px wide.
+ * MEASURED (lab `/dev/supplier-lab?s=scan-guest&stubs=book`, 320 px, Chromium, the web font loaded): the stub's text
+ * column is 128 px; at the line's 12 px Hanken (`text-sn-sm`) ordinary sentence text — English and Taglish samples —
+ * fits 23 characters (all capitals fit 19; past what fits, the line ends in "…", never a second line). The SAME cap is the database CHECK on `supplier_scan_settings.stub_line`
+ * (migration 20271381536499) and the supplier's field counter. Counted in characters (code points), as Postgres's
+ * `char_length` counts them. 🔒 lib/supplier-scan-stub-line.test.ts
+ */
+export const STUB_LINE_MAX = 23;
+
+/** The supplier's line as the stub shows it and the database keeps it: one line (inner whitespace folded), trimmed;
+ *  empty → null (no line). */
+export function stubLineOf(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const line = raw.replace(/\s+/g, ' ').trim();
+  return line ? line : null;
+}
+
+/** How long a line is, as the database CHECK counts it (`char_length`: code points, not UTF-16 units). */
+export function stubLineLength(line: string): number {
+  return [...line].length;
+}
+
+export type StubLineSaveResult = { ok: true; line: string | null } | { ok: false; error: string };
+
+export const STUB_LINE_TOO_LONG = `Keep it to ${STUB_LINE_MAX} characters — it shows on one line of the guest’s stub.`;
+export const STUB_LINE_NOT_YOURS = 'Couldn’t save — only the shop’s owner or an admin can change a service’s stub.';
+
+/** The table write the save needs — the caller's OWN session client (its RLS is the owner/team check). */
+export type StubLineWriter = {
+  from: (table: 'supplier_scan_settings') => {
+    update: (values: { stub_line: string | null; updated_by_user_id: string }) => {
+      eq: (column: 'coverage_id', value: number) => {
+        select: (columns: 'coverage_id') => PromiseLike<{ data: unknown[] | null; error: { message?: string; code?: string } | null }>;
+      };
+    };
+  };
+};
+
+/**
+ * ✍ Save a service's one line — under the CALLER'S OWN session, exactly as the scanner's own save: the shop's RLS on
+ * `supplier_scan_settings` (owner + admin team members, `current_vendor_profile_ids()`) admits only the shop that owns
+ * the service. An UPDATE, never an insert: the line belongs to a scanner the shop has set; a row the caller may not
+ * touch (another shop's) updates nothing, and nothing is said to have saved. Empty saves NULL (the line is cleared).
+ * The length is checked here AND by the database CHECK — the same cap.
+ */
+export async function saveStubLine(
+  db: StubLineWriter,
+  userId: string,
+  coverageId: number,
+  raw: unknown,
+  /** Told the database's own error, when there is one (the action logs it). */
+  log?: (error: unknown) => void,
+): Promise<StubLineSaveResult> {
+  if (!Number.isSafeInteger(coverageId) || coverageId <= 0) return { ok: false, error: 'That service could not be found.' };
+  if (raw !== null && typeof raw !== 'string') return { ok: false, error: 'That line could not be read.' };
+  const line = stubLineOf(raw);
+  if (line && stubLineLength(line) > STUB_LINE_MAX) return { ok: false, error: STUB_LINE_TOO_LONG };
+  const { data, error } = await db
+    .from('supplier_scan_settings')
+    .update({ stub_line: line, updated_by_user_id: userId })
+    .eq('coverage_id', coverageId)
+    .select('coverage_id');
+  if (error) {
+    log?.(error);
+    return { ok: false, error: error.code === '23514' ? STUB_LINE_TOO_LONG : STUB_LINE_NOT_YOURS };
+  }
+  if (!data || data.length === 0) return { ok: false, error: STUB_LINE_NOT_YOURS };
+  return { ok: true, line };
+}
+
 // ── The one server action's shape (`app/_actions/supplier-scan-actions.ts` — one export, many ops) ─────────────────
 
 export type ScannerSaveResult = { ok: true; choice: ScannerChoice } | { ok: false; error: string };
 
 export type SupplierScanRequest =
   | { op: 'set_scanner'; coverageId: number; choice: string }
+  // ✍ The supplier's one line on the guest's stub, per service (owner 2026-12-08). '' clears it.
+  | { op: 'set_stub_line'; coverageId: number; line: string }
   | { op: 'ready'; eventId: string; coverageId: number; number: number }
   | { op: 'numbers'; eventId: string; coverageId: number }
   | { op: 'session_open'; eventId: string; coverageId: number }
@@ -305,11 +447,14 @@ export type SupplierScanRequest =
   // request). It writes through the ONE guest-review writer (`submitGuestReview`, owner 2026-11-06); stars null = "Not now".
   | { op: 'guest_review'; eventId: string; vendorProfileId: string; stars: number | null; line: string | null; shownAs: 'name' | 'initials' }
   | { op: 'session_done'; eventId: string; coverageId: number; prints: number | null }
-  | { op: 'claim'; eventId: string; coverageId: number; raw: string; via: 'qr' | 'nfc' }
+  // 'manual' = Find by name (B2, 9 Dec 2026): `raw` is the picked guest's id from op 'find', never a QR token.
+  | { op: 'claim'; eventId: string; coverageId: number; raw: string; via: 'qr' | 'nfc' | 'manual' }
+  | { op: 'find'; eventId: string; coverageId: number; query: string }
   | { op: 'admin_remove'; eventId: string; kind: 'scan' | 'souvenir'; claimId: string };
 
 export type SupplierScanReply =
   | { op: 'set_scanner'; result: ScannerSaveResult }
+  | { op: 'set_stub_line'; result: StubLineSaveResult }
   | { op: 'ready'; result: { ok: true; told: number } | { ok: false; error: string } }
   | { op: 'numbers'; result: ScanNumberRow[] | null }
   | { op: 'session_open'; result: { ok: true; number: number; guests: number } | { ok: false; error: string } }
@@ -323,6 +468,7 @@ export type SupplierScanReply =
         | { ok: false; error: string };
     }
   | { op: 'claim'; result: ScanAnswer }
+  | { op: 'find'; result: FindGuestsResult }
   | { op: 'admin_remove'; result: { ok: boolean; error?: string } };
 
 /** A shot's prints: one per guest by default, the operator's –/+ kept within 1–99. */

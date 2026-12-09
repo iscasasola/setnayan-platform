@@ -87,11 +87,17 @@ function blockEnd(src: string, open: number): number {
 
 // ── 1 · NO TOKEN, NO STAGE (not a security gate) ────────────────────────────────────────────────────────────────────────────────
 
-test('1 · no shipped build announces background send', () => {
+test('1 · only the iOS build announces background send (app 1.1, PR 3); the shared and Android suffix never does', () => {
   const cap = readFileSync(join(WEB, '..', 'mobile', 'capacitor.config.ts'), 'utf8');
   const uas = [...cap.matchAll(/appendUserAgent:\s*'([^']+)'/g)].map((m) => m[1]);
   assert.ok(uas.length >= 2, 'expected the iOS and Android user-agent suffixes in capacitor.config.ts');
-  for (const ua of uas) assert.equal(hasBackgroundSend(ua), false, `a shipped build announces background send: ${ua}`);
+  const ios = /\n  ios:\s*\{[\s\S]*?appendUserAgent:\s*'([^']+)'/.exec(cap)?.[1];
+  const shared = /\n  appendUserAgent:\s*'([^']+)'/.exec(cap)?.[1];
+  assert.ok(ios && shared, 'expected the shared (Android) and the iOS user-agent suffixes');
+  assert.equal(hasBackgroundSend(ios), true, `the iOS build (1.1) carries the plugin, so it announces it: ${ios}`);
+  for (const ua of uas.filter((u) => u !== ios)) {
+    assert.equal(hasBackgroundSend(ua), false, `only iOS has the plugin; this suffix must not announce it: ${ua}`);
+  }
   assert.equal(hasBackgroundSend(null), false);
   assert.equal(hasBackgroundSend('Mozilla/5.0 (iPhone) Safari'), false);
   assert.equal(hasBackgroundSend('SetnayanApp SetnayanBackgroundSend/0'), false);
@@ -228,14 +234,17 @@ test('3 · the web PUT still lives 5 minutes; only a stage asks for longer', () 
   }
 });
 
-test('3 · the web client never stages and never pings landed', () => {
-  for (const f of ['lib/papic-upload/lanes.ts', 'lib/papic-upload/replayer.ts', 'lib/papic-upload/transport.ts']) {
-    const src = read(f);
-    assert.doesNotMatch(src, /op:\s*'stage'/, `${f} must not send 'stage'`);
-    assert.doesNotMatch(src, /\/api\/papic\/landed/, `${f} must not call /api/papic/landed`);
+test('3 · only the phase hand-off stages, and only the app is told where to ping landed', () => {
+  // PR 3: the replayer stages a phase only when the native sender is there (papic-sends-in-the-background.test.ts
+  // holds that); the web page itself never pings landed: it hands the URL to the app, which pings after the PUT.
+  const stagers = filesMatching(/op:\s*'stage'/);
+  assert.deepEqual(stagers, ['lib/papic-upload/replayer.ts'], 'only the replayer sends a stage');
+  for (const f of ['lib/papic-upload/lanes.ts', 'lib/papic-upload/transport.ts', 'lib/papic-upload/replayer.ts']) {
+    assert.doesNotMatch(read(f), /\/api\/papic\/landed/, `${f} must not call /api/papic/landed`);
   }
   const callers = filesMatching(/['"`]\/api\/papic\/landed/);
-  assert.deepEqual(callers, [], 'nothing in the web app calls /api/papic/landed');
+  assert.deepEqual(callers, ['lib/papic-upload/native-send.ts'], 'only the native hand-off names /api/papic/landed (for the app)');
+  assert.doesNotMatch(read('lib/papic-upload/native-send.ts'), /fetch\(/, 'the web page never pings landed itself');
 });
 
 test('3 · a route answers every non-stage op through its lane, exactly as before', () => {

@@ -84,6 +84,11 @@ export function PlanningStepPane({
         {step.tick ? (
           <SwitchRow name="Done" on={done} onChange={tick} disabled={!canEdit} problem={problem} data="step-done" />
         ) : null}
+        {step.note ? (
+          <FormRow name="What to do" data="step-note">
+            <span className="text-sn-base text-ink">{step.note}</span>
+          </FormRow>
+        ) : null}
         <FormRow name="From" data="step-from">
           {step.href ? (
             <Link href={step.href} className="sn-press inline-flex min-h-11 items-center gap-1 text-sn-base font-medium text-ink" data-step-from-open="">

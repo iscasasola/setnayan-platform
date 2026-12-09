@@ -39,8 +39,9 @@ test('3 · a picked foyer opens: every part standing in it drags at once, in any
   const holds = ed.slice(ed.indexOf('const standsInFoyer = '), ed.indexOf('const [foyerOpen, setFoyerOpen]'));
   for (const k of ["kind === 'booth'", "kind === 'sign'", "kind === 'speakers'", "v.kind === 'door'", "v.kind === 'standing'"]) assert.ok(holds.includes(k), `the foyer holds: ${k}`);
   for (const gate of [
-    "if (stepsOn && seatStep !== 'room' && !foyerHolds('booth', boothId)) return;",
-    "if (stepsOn && seatStep !== 'room' && !foyerHolds('sign', signId)) return;",
-    "if (stepsOn && seatStep !== 'room' && !foyerHolds('vpart', key)) return;",
+    "if (stepsOn && seatStep !== 'room' && !foyerHolds('booth', boothId)) return onTapDown('booth', boothId)(e);",
+    "if (stepsOn && seatStep !== 'room' && !foyerHolds('sign', signId)) return onTapDown('sign', signId)(e);",
+    "if (stepsOn && seatStep !== 'room' && !foyerHolds('vpart', key)) return onTapDown('vpart', key)(e);",
+    // ...and outside it the press is still a tap: the wrong step's part is picked and its menu says "Edit in Room".
   ]) assert.ok(ed.includes(gate), `the step gate lets an open foyer through: ${gate}`);
 });

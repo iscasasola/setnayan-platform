@@ -118,7 +118,7 @@ const lines = (
   alsoOffer: (o.offer ?? []).map(([name, from], i) => ({ serviceId: `${id}-o${i}`, name, from })),
   alsoBooked: (o.booked ?? []).map(([name, service]) => ({ name, service })),
   forYou: forYourServicePages({ eventId: id, stage: 'asking', shopServices: o.services, eventTiles: null }),
-  firstEvent: o.first ? { title: o.first, href: `/vendor-dashboard/messages/t-${id}-first` } : null,
+  firstEvent: o.first ? { title: o.first, href: `/vendor-dashboard/messages/t-${id}-first`, nth: 2 } : null,
 });
 export const LAB_EVENT_LINES: Readonly<Record<string, EventLines>> = {
   am: lines('am', {

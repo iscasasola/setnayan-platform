@@ -270,7 +270,9 @@ test('5 · ONE shell: hub-shell.tsx carries the one frame over one address; noth
   assert.equal(SHELL.match(/export function HubShell\(/g)?.length, 1);
   // 🧭 One bar per stage, 20 Nov 2026 — /hub draws nothing, it redirects to the event page's tab (`dayHubLanding`),
   // so the stage frame (the second bar) is gone and the shell is the page frame alone.
-  assert.match(SHELL, /export function HubShell\(props: HubPageProps\) \{\s*return <HubPageFrame \{\.\.\.props\} \/>;/);
+  // ⚡ B3 (9 Dec 2026): the frame reads the address inside its OWN Suspense, never the page body's
+  // (app/[slug]/the-hub-body-never-bails-out.test.ts).
+  assert.match(SHELL, /export function HubShell\(props: HubPageProps\) \{\s*return \(\s*<Suspense fallback=\{null\}>\s*<HubPageFrame \{\.\.\.props\} \/>\s*<\/Suspense>\s*\);/);
   assert.doesNotMatch(SHELL, /HubStageFrame/, 'the second frame (and its bar) is back');
   assert.equal(SHELL.match(/useTabAddress\(/g)?.length, 2, 'the one mechanism: its definition and the page frame (recounted 20 Nov 2026)');
   assert.match(SHELL, /activeHubTab\(params\?\.get\(HUB_TAB_PARAM\) \?\? null, keys\)/, 'the tab IS the address');
@@ -293,7 +295,9 @@ test('5 · ONE shell: hub-shell.tsx carries the one frame over one address; noth
 
 test('5 · ONE bar: the page’s own SiteMenuBar, marking the tab from the same address', () => {
   const BAR = stripComments(read('_components', 'site-menu-bar.tsx'));
-  assert.match(BAR, /const page = tabKeys\.length > 0 \? activeHubTab\(params\?\.get\(HUB_TAB_PARAM\) \?\? null, tabKeys\) : null;/);
+  // ⚡ B3 (9 Dec 2026): the address is read in its own Suspense (`SiteMenuBarFromAddress`) and handed down as `tabParam`.
+  assert.match(BAR, /function SiteMenuBarFromAddress\(props: SiteMenuBarProps\) \{\s*const params = useSearchParams\(\);\s*return <SiteMenuBarAt \{\.\.\.props\} tabParam=\{params\?\.get\(HUB_TAB_PARAM\) \?\? null\} \/>;/);
+  assert.match(BAR, /const page = tabKeys\.length > 0 \? activeHubTab\(tabParam, tabKeys\) : null;/);
   /* The Day's lit tab is the page (`page`); `currentOf` says `true` only for a one-page stage's jump mark. */
   assert.match(BAR, /aria-current=\{currentOf\(slot\.key\)\}/);
   assert.match(BAR, /const activeKey = onePage \? \(page === SCROLL_PAGE \? spied : page\) : \(page \?\? homeOfThisPage\);/, 'off the one page, the address alone lights the tab');

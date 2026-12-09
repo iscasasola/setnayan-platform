@@ -3,6 +3,9 @@
  * Owner, verbatim: "do not hide it. just grey it out until there is an available pax related booked supplier" ·
  * "same on guest card". Both places draw a greyed, unpressable row while no supplier is priced per head, and a
  * refused read says "Couldn't load" — never "none yet" (a failure must not render as emptiness).
+ *
+ * The 8 Dec simpler pop-ups ("a row that can't be used isn't shown") do NOT reach this row: hiding it in Show & sort
+ * was held by the controller as a reversal of the verbatim ruling (#8883 review). Only the owner can lift it.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +23,11 @@ test('Show & sort always draws the pax topic; with no service it is greyed, and 
   const panel = read('_components/guests-filter-panel.tsx');
   assert.match(panel, /pax\.services\.length === 0 \?[\s\S]{0,200}aria-disabled="true"[\s\S]{0,120}opacity-50/);
   assert.match(panel, /pax\.refused \? PAX_REFUSED_LINE : PAX_NONE_LINE/);
+  // The topic is gated on `pax` alone — never on having a service or on a refusal (the 8 Dec attempt hid it).
+  assert.match(panel, /\{pax \? \(\s*<>\s*<ShowSortTopic name=\{PAX_TOPIC\} \/>/, 'the pax topic is no longer drawn whenever pax is handed in');
+  assert.doesNotMatch(panel, /pax(?:\?)?\.services\.length\s*(?:>|>=|!==)\s*0\s*(?:\|\||&&|\?)/, 'the pax topic is gated on having a per-head service — it is hidden, not greyed');
+  assert.match(panel, /label: pax\.refused \? 'Couldn’t load' : 'None yet'/, 'the greyed row no longer says "None yet"');
+  assert.match(panel, /const PAX_NONE_LINE = 'Shows once a supplier is priced per guest';/, 'the greyed row no longer says when it opens');
   assert.match(read('page.tsx'), /paxRefused=\{!notCountedList\}/);
 });
 

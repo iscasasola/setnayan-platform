@@ -318,8 +318,10 @@ test('§3 · the route’s own address is refused from outside, and the rewrite 
   const mw = code('middleware.ts');
   const refuse = mw.indexOf("if (isHubViewPath(pathname) && process.env.HUB_VIEW_LAB_DIRECT !== '1') return new NextResponse(");
   const rewrite = mw.indexOf('const hubView = await hubViewRewritePath(request);');
-  const session = mw.indexOf('const { response, user } = await updateSession(request);');
-  assert.ok(refuse > 0 && rewrite > refuse && session > rewrite, 'refuse the cached path, then rewrite, then refresh the session');
+  // The session check runs before ANY routing now (`sessionFirst`, the two-step gate of #8896), so where it sits in
+  // this file proves nothing. What keeps a cached open cacheable is BEHAVIOUR: a request with no session cookie costs
+  // no network call and gets no Set-Cookie. lib/auth/signed-out-elsewhere-never-loops.test.ts › F3 runs that.
+  assert.ok(refuse > 0 && rewrite > refuse, 'refuse the cached path from outside, then rewrite to it');
   assert.match(mw, /name: HUB_BUST_COOKIE/, "a guest's own write must give them a fresh copy");
   const visits = code('lib/visits/record-visit.ts');
   assert.match(visits, /if \(isHubViewPath\(target\)\) return request\.nextUrl\.pathname;/, 'a guest key (id + seal) must never reach the visits table');
@@ -417,6 +419,11 @@ const TIMERS: Record<string, { count: number; network: boolean; why: string }> =
     count: 2,
     network: true,
     why: 'the seat finder re-asks on a pulse change (fallback 45 s, visible only)',
+  },
+  'app/[slug]/_components/claim-stub-list.tsx': {
+    count: 1,
+    network: true,
+    why: 'ONE timer (owner 2026-12-08, answer 2: the stub tears while the guest looks): on the event day only it asks the guest’s own no-store /api/guest/stubs every 8–10 s, and only while the page is visible (a 401 stops it); any other day it is the 60 s clock that turns a timed stub Open → Ends soon → Closed, and only when a stub has a time — never a timer that ticks when nothing is timed',
   },
   'app/[slug]/_components/countdown.tsx': { count: 1, network: false, why: 'a 1 s countdown clock' },
   'app/[slug]/_components/hub-scrub-engine.ts': { count: 1, network: false, why: 'the scrub animation’s pulse' },

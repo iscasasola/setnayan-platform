@@ -11,6 +11,7 @@ import {
   APP_STORE_CHANNEL_KEY,
   appStorePriceMatchesWeb,
   iapPriceRowFor,
+  iapProductLabel,
   isIapSupplierGiftProduct,
   type IapProduct,
 } from './products';
@@ -299,8 +300,8 @@ export async function fulfilAppleTransaction(
             service_key: orderKey,
             description:
               gift && giftDelivery
-                ? `Gifts for your couples — ${giftDelivery.bundleCode ? `${tx.quantity} + ${giftDelivery.packsEach - tx.quantity} free` : tx.quantity} × ${gift.appStoreName.replace(/^Gift · /, '')} · App Store`
-                : `${tx.product.appStoreName} · App Store`,
+                ? `Gifts for your couples — ${giftDelivery.bundleCode ? `${tx.quantity} + ${giftDelivery.packsEach - tx.quantity} free` : tx.quantity} × ${iapProductLabel(gift).replace(/^Gift · /, '')} · App Store`
+                : `${iapProductLabel(tx.product)} · App Store`,
             requested_total_php: amount.amount,
             reference_code: referenceCode,
             platform: 'ios',

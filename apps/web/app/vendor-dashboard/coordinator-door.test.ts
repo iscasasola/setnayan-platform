@@ -25,10 +25,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { NAV_SLOT_DEFAULTS } from '@/lib/nav-registry-defaults';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { VendorTeamRole } from '@/lib/vendor-team';
@@ -78,7 +79,8 @@ test('1 · no tab is added for running an event — the five for an owner, Today
   assert.ok([clients?.activeMatch].flat().includes(EVENTS_YOU_RUN_HREF), '"Events you run" (the Hub room) does not light Clients');
   assert.ok([clients?.activeMatch].flat().includes('/vendor-dashboard/events'), 'the old Events address does not light Clients');
   assert.equal(isStoreShellWebOnlyPath(EVENTS_YOU_RUN_HREF), false, 'the Hub is refused in the iPhone app');
-  assert.match(src('app/vendor-dashboard/events/page.tsx'), /redirect\('\/vendor-dashboard\/on-the-day'\)/, 'an old Events link does not forward to the Hub');
+  // A row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/events'), '/vendor-dashboard/on-the-day', 'an old Events link does not forward to the Hub');
 });
 
 test('1 · the rail says the same: no Events row and no Hub row, for any role', () => {
@@ -187,7 +189,6 @@ test('5 · no new permission path — the shipped window, the hosts’ switch, t
     'lib/events-you-run.ts',
     'lib/events-you-run-words.ts',
     'lib/events-you-run.server.ts',
-    'app/vendor-dashboard/events/page.tsx',
     'app/vendor-dashboard/_components/events-you-run-rows.tsx',
     'app/vendor-dashboard/_components/events-you-run-screen.tsx',
     'app/vendor-dashboard/clients/[eventId]/_components/open-their-event.tsx',
@@ -197,15 +198,9 @@ test('5 · no new permission path — the shipped window, the hosts’ switch, t
 });
 
 test('5 · words — supplier never vendor, event never celebration, in every visible string of the door', () => {
+  // The `events/` folder held only a forwarding stub; it left for the one redirect list in consolidation Phase 3 (8 Dec
+  // 2026), so there is no folder to walk.
   const files: string[] = [];
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else if (/\.tsx$/.test(n)) files.push(p);
-    }
-  };
-  walk(join(VD, 'events'));
   for (const f of [
     'app/vendor-dashboard/_components/events-you-run-rows.tsx',
     'app/vendor-dashboard/_components/events-you-run-screen.tsx',

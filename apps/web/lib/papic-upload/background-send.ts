@@ -19,7 +19,7 @@
 //   4. the phone's own `record` on the next open stays the last fallback — every record is idempotent on the shot.
 //
 // ⚠ NOT A SECURITY GATE. A route stages only for a request whose user-agent carries `SetnayanBackgroundSend/1`
-// (BACKGROUND_SEND_UA_MARKER). No shipped build announces it (apps/mobile/capacitor.config.ts), so today's apps keep the
+// (BACKGROUND_SEND_UA_MARKER). Only the iOS build that carries the plugin (1.1) announces it, so older apps keep the
 // old path. But a user-agent is whatever the client says, so ANYONE can stage. That is why a stage runs the lane's own
 // sign checks with the caller's own cookie, and why every way a staged phase is recorded is held to the same rules as
 // the phone's own record:
@@ -34,15 +34,8 @@ import { createHash } from 'node:crypto';
 import { guestSessionSurvivesTokenCheck } from '@/lib/guest-session-token-rule';
 import { PHASE_ORDER, isCaptureTier, type CaptureLane, type CapturePhase, type CaptureTier } from './tiers';
 
-/** The token a build with the background-send plugin appends to its user-agent (app 1.1, PR 3). */
-export const BACKGROUND_SEND_UA_MARKER = 'SetnayanBackgroundSend/1';
-
-/** Does this user-agent belong to a build whose plugin can finish a send in the background? Version 1 and up. */
-export function hasBackgroundSend(ua: string | null | undefined): boolean {
-  if (typeof ua !== 'string') return false;
-  const m = /(?:^|\s)SetnayanBackgroundSend\/(\d{1,4})(?=\s|$)/.exec(ua);
-  return !!m && Number(m[1]) >= 1;
-}
+// The user-agent reader lives in a client-safe module (the page's bridge reads it too); re-exported for the routes.
+export { BACKGROUND_SEND_UA_MARKER, hasBackgroundSend } from './background-send-ua';
 
 /**
  * How long a PUT signed by `stage` stays usable. The web's own sign keeps `CAPTURE_PUT_TTL_SECONDS` (5 minutes,

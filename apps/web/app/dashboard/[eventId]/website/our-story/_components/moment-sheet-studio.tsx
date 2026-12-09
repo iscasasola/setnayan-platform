@@ -31,6 +31,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '../../editor/_components/pick-menu';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 import { actionButtonClass } from '@/components/action-button-class';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
  * 🧭 STUDIO › LOVE STORY'S ADD / EDIT SHEET (owner 2026-10-08, studio round 3) — the shipped
@@ -251,8 +252,8 @@ export function MomentSheetStudio({
     ? 'mt-1.5 min-h-11 w-full scroll-mb-24 rounded-md border border-ink/15 bg-raised px-3 py-2 text-[15px] text-ink placeholder:text-ink/45 focus:border-ink/40 focus:outline-none'
     : 'mt-1.5 w-full rounded-md border border-[color:var(--ls-rule)] bg-[color:var(--ls-surface)] px-3 py-2 text-[15px] text-[color:var(--ls-ink)] focus:border-[color:var(--ls-accent)] focus:outline-none';
   const eye = studio
-    ? 'text-[10px] font-bold uppercase tracking-[0.16em] text-ink/55'
-    : 'font-mono text-[0.66rem] uppercase tracking-[0.24em] text-[color:var(--ls-muted)]';
+    ? SHEET_LABEL
+    : 'text-sn-sm font-semibold text-[color:var(--ls-muted)]';
   const quiet = studio ? 'text-ink/60' : 'text-[color:var(--ls-muted)]';
   const serif = studio ? '' : 'font-pahina';
 

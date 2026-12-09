@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8600
+# facts: 8606
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     683
-#   col       6234
-#   policy    1235
+#   col       6237
+#   policy    1237
 #   view      10
-#   func      434
+#   func      435
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -148,7 +148,7 @@ tpriv	public.event_colour_grants|authenticated	S
 tpriv	public.event_costs|authenticated	SIUD
 tpriv	public.event_date_change_answers|authenticated	S
 tpriv	public.event_date_change_requests|authenticated	S
-tpriv	public.event_day_requests|authenticated	SIU
+tpriv	public.event_day_requests|authenticated	S
 tpriv	public.event_editorial|authenticated	SIUD
 tpriv	public.event_egift_methods|anon	SIUD
 tpriv	public.event_egift_methods|authenticated	SIUD
@@ -1726,6 +1726,8 @@ col	public.event_date_change_requests.proposed_precision	anon=- authenticated=S
 col	public.event_date_change_requests.request_id	anon=- authenticated=S
 col	public.event_date_change_requests.state	anon=- authenticated=S
 col	public.event_date_change_requests.updated_at	anon=- authenticated=S
+col	public.event_day_requests.author_guest_id	anon=- authenticated=S
+col	public.event_day_requests.author_guest_name	anon=- authenticated=S
 col	public.event_day_requests.author_user_id	anon=- authenticated=SIU
 col	public.event_day_requests.author_vendor_profile_id	anon=- authenticated=SIU
 col	public.event_day_requests.body	anon=- authenticated=SIU
@@ -5013,6 +5015,7 @@ col	public.supplier_scan_settings.coverage_id	anon=- authenticated=SIU
 col	public.supplier_scan_settings.created_at	anon=- authenticated=SIU
 col	public.supplier_scan_settings.enabled	anon=- authenticated=SIU
 col	public.supplier_scan_settings.mode	anon=- authenticated=SIU
+col	public.supplier_scan_settings.stub_line	anon=- authenticated=SIU
 col	public.supplier_scan_settings.updated_at	anon=- authenticated=SIU
 col	public.supplier_scan_settings.updated_by_user_id	anon=- authenticated=SIU
 col	public.supplier_scan_settings.vendor_profile_id	anon=- authenticated=SIU
@@ -7183,6 +7186,8 @@ policy	public.event_day_requests|event_day_requests_coordinator_insert	mode=PERM
 policy	public.event_day_requests|event_day_requests_event_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((author_user_id = ( SELECT auth.uid() AS uid)) AND (origin = ANY (ARRAY['couple'::day_request_origin, 'host'::day_request_origin, 'coordinator'::day_request_origin])) AND ((event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))))
 policy	public.event_day_requests|event_day_requests_event_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level IS NOT NULL))) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_day_requests|event_day_requests_event_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=((event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level = 'edit'::text))))
+policy	public.event_day_requests|event_day_requests_guest_lane_read	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((origin <> 'guest'::day_request_origin) OR (event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level IS NOT NULL))) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.event_day_requests|event_day_requests_guest_lane_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=((origin <> 'guest'::day_request_origin) OR (event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=NULL
 policy	public.event_day_requests|event_day_requests_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((author_user_id = ( SELECT auth.uid() AS uid)) AND (origin = 'vendor'::day_request_origin) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)))
 policy	public.event_day_requests|event_day_requests_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((author_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids))) check=NULL
 policy	public.event_deletion_requests|edr_admin_select_all	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
@@ -8525,6 +8530,7 @@ func	public.supplier_lock_refusal(p_kind text, p_id uuid, p_event_id uuid)	secde
 func	public.supplier_mark_schedule(p_event_id uuid, p_mark text)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.supplier_proposes_only(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.supplier_scan_claim(p_event_id uuid, p_coverage_id bigint, p_token text, p_method text)	secdef=yes exec=authenticated search_path=public
+func	public.supplier_scan_find(p_event_id uuid, p_coverage_id bigint, p_query text)	secdef=yes exec=authenticated search_path=public
 func	public.supplier_scan_first_name(p_event_id uuid, p_coverage_id bigint, p_token text)	secdef=yes exec=authenticated search_path=public
 func	public.supplier_scan_is_souvenir(p_canonical_service text)	secdef=no exec=authenticated search_path=public
 func	public.supplier_scan_numbers(p_event_id uuid, p_coverage_id bigint)	secdef=yes exec=authenticated search_path=public

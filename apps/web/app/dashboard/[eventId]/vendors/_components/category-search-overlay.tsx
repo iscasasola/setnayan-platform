@@ -110,7 +110,7 @@ const CSS = `
 .csov .tally-warn{font-family:var(--sans);font-size:12px;line-height:1.4;color:var(--ink-soft);border-bottom:1px solid var(--line);padding:12px 0}
 .csov .r .sub .faraway{color:rgb(var(--warn))}
 .csov .farther-btn{display:flex;justify-content:center;margin:14px 0}
-.csov .farther-divider{display:flex;align-items:center;gap:10px;margin:6px 2px 4px;color:var(--ink-soft);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.csov .farther-divider{display:flex;align-items:center;gap:10px;margin:6px 2px 4px;color:var(--ink-soft);font-size:12px;font-weight:600}
 .csov .farther-divider::before,.csov .farther-divider::after{content:"";flex:1;height:1px;background:var(--line)}
 .csov .empty.sm{font-size:13px;padding:18px 16px}
 .csov .r .add{flex:0 0 auto;align-self:center}
@@ -127,7 +127,7 @@ const CSS = `
 .csov .budget-nudge .lead{font-weight:600;font-size:16px;line-height:1.15;color:var(--ink)}
 .csov .budget-nudge .sub{font-family:var(--sans);font-size:12.5px;line-height:1.4;color:var(--ink-soft)}
 .csov .budget-nudge .ab{align-self:flex-start}
-.csov .loading{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);text-align:center;padding:30px 20px}
+.csov .loading{font-size:12px;color:var(--ink-soft);text-align:center;padding:30px 20px}
 .csov .foot{flex:0 0 auto;display:flex;gap:10px;align-items:center;padding:12px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--paper)}
 .csov .searchwrap{flex:1 1 auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius: var(--m-r-full);background:var(--card);padding:0 14px;min-height:44px}
 .csov .searchwrap input{flex:1;border:0;outline:0;background:transparent;font-family:var(--sans);font-size:14px;color:var(--ink);min-width:0}
@@ -140,7 +140,7 @@ const CSS = `
 .csov .fsheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:88dvh;overflow-y:auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -16px 40px -20px rgba(0,0,0,.4);animation:csov-up var(--sn-dur-rise) var(--sn-ease-rise)}
 .csov .fsheet h4{font-weight:600;font-size:20px;color:var(--ink);margin-bottom:6px}
 .csov .frow{padding:12px 0;border-bottom:1px solid var(--line)}
-.csov .flab{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}
+.csov .flab{font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:8px}
 .csov .ftoggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .csov .ftoggle .tn{font-weight:600;font-size:16px;color:var(--ink)}
 .csov .fapply{margin-top:16px}

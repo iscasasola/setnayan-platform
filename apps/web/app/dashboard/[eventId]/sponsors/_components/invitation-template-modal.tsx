@@ -7,6 +7,7 @@ import { StayForm } from '@/app/_components/stay-form';
 import { Sheet } from '@/app/_components/sheet';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 type Props = {
   /** Identifies this sponsor in the global "open modal for X" dance. */
@@ -105,7 +106,7 @@ export function InvitationTemplateModal({
 
             <div className="space-y-3 px-5 py-4">
               <label className="block">
-                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+                <span className={SHEET_LABEL}>
                   Message
                 </span>
                 <textarea

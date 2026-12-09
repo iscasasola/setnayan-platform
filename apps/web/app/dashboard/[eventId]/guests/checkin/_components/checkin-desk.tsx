@@ -18,7 +18,7 @@ import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { guestRoleLabel, RSVP_LIST_WORDS, type GuestRole, type GuestSide } from '@/lib/guests';
 import { useRoleNames } from '../../_components/role-names-context';
-import { parseGuestQrPayload, guestInitials } from '@/lib/checkin';
+import { arrivalsAmongComing, parseGuestQrPayload, guestInitials } from '@/lib/checkin';
 import { guestTokenFromTag, nfcReadFailureCopy } from '@/lib/nfc-tag';
 import { useNfcEnabled } from '@/app/_components/use-nfc-enabled';
 import { useNfcTagReader } from '@/app/_components/use-nfc-tag-reader';
@@ -507,8 +507,10 @@ export function CheckinDesk({
   );
 
   // ---- derived -----------------------------------------------------------
-  const checkedCount = checkins.size;
-  const progress = expected > 0 ? Math.min(100, Math.round((checkedCount / expected) * 100)) : 0;
+  // 🚪 W1 (9 Dec 2026): "Arrived X / N attending" counts arrivals AMONG the guests coming — the same people N counts —
+  // and every other check-in (no reply, maybe, can't come) on its own line, so walk-ins never fill the bar while a
+  // guest who said yes is still missing. `guestById` holds the late acceptances too (`lib/checkin.ts`).
+  const door = useMemo(() => arrivalsAmongComing([...guestById.values()], checkins.keys(), expected), [guestById, checkins, expected]);
   const selected = selectedId ? (guestById.get(selectedId) ?? null) : null;
   const selectedCheckin = selected ? checkins.get(selected.guestId) : undefined;
 
@@ -586,17 +588,22 @@ export function CheckinDesk({
         <div className="flex items-baseline justify-between">
           <p className="text-sm font-medium text-ink/70">Arrived</p>
           <p className="text-sm tabular-nums text-ink/70">
-            <span className="text-xl font-semibold text-ink">{formatCount(checkedCount)}</span>
+            <span className="text-xl font-semibold text-ink" data-desk-arrived="">{formatCount(door.arrived)}</span>
             {' / '}
-            {expected} attending
+            {formatCount(door.expected)} attending
           </p>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink/10" role="presentation">
           <div
             className="h-full rounded-full bg-terracotta transition-[width] duration-[var(--sn-dur-elem)]"
-            style={{ width: `${progress}%` }}
+            style={{ width: `${door.progress}%` }}
           />
         </div>
+        {door.apart > 0 ? (
+          <p className="mt-2 text-xs tabular-nums text-ink/70" data-desk-apart="">
+            +{formatCount(door.apart)} not on the list as coming
+          </p>
+        ) : null}
       </section>
 
       {/* scanner */}
@@ -762,7 +769,7 @@ export function CheckinDesk({
             )}
           </div>
           <p className="mt-3 text-xs text-ink/70" data-checked-live="">
-            {DOOR_WORDS.checkedLive(timeLabel(live.checkedAt), checkedCount, expected)}
+            {DOOR_WORDS.checkedLive(timeLabel(live.checkedAt), door.arrived, door.expected)}
           </p>
         </section>
       ) : null}
@@ -827,7 +834,7 @@ export function CheckinDesk({
           </div>
           {live?.verdict === 'valid' && live.guestId === selected.guestId ? (
             <p className="mt-3 text-xs text-ink/70" data-checked-live="">
-              {DOOR_WORDS.checkedLive(timeLabel(live.checkedAt), checkedCount, expected)}
+              {DOOR_WORDS.checkedLive(timeLabel(live.checkedAt), door.arrived, door.expected)}
             </p>
           ) : null}
         </section>

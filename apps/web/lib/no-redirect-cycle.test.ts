@@ -57,7 +57,8 @@ test('the vendor tree still bounces people who own nothing — to shop set-up, a
   );
   assert.ok(back.length > 0, '/open-shop no longer sends a shop owner on to their dashboard');
   for (const b of back) {
-    assert.match(b, /business_name/, `/open-shop bounces to the vendor tree on something other than the shop row: ${b}`);
+    // `hasNamedShop(row)` (lib/viewer-has-shop.ts) is the shop row's name, the one shared rule.
+    assert.match(b, /business_name|hasNamedShop\(row\)/, `/open-shop bounces to the vendor tree on something other than the shop row: ${b}`);
   }
 });
 

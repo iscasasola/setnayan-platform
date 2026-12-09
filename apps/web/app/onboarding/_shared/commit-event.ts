@@ -32,6 +32,7 @@ import {
 } from '@/lib/honoree-dependent-link';
 import type { GenericOnboardingPayload, GenericCommitResult } from '@/lib/onboarding/types';
 import { accountMayNotCreateEvents } from '@/lib/vendor-event-creation';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 
 export async function commitOnboardingEvent(
@@ -244,6 +245,8 @@ export async function commitOnboardingEvent(
     console.error('[commitOnboardingEvent] event_members INSERT failed:', memberError.message);
     return { ok: false, error: memberError.message };
   }
+  // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
+  await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
   // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
   recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: payload.eventType });
 

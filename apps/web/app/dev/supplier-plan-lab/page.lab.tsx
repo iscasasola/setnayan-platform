@@ -660,7 +660,7 @@ export default async function SupplierPlanLabPage({
           given={sp.given === '1' ? 1150 : 0}
           unlocks={sp.unlock === '1' ? ['Event Plus'] : []}
           unlocksGiven={sp.given === '1' && sp.unlock === '1' ? 1 : 0}
-          items={['1 × Papic 1000', '1 × Papic 150', ...(sp.unlock === '1' ? ['Event Plus'] : [])]}
+          items={['1 × Papic Medium · 1,000 credits', '1 × Papic Small · 150 credits', ...(sp.unlock === '1' ? ['Event Plus'] : [])]}
           shopName="Saysay Catering"
           side="couple"
         />
@@ -711,12 +711,12 @@ function labUpgrades(tier: string): BadgeUpgradeRow[] {
 }
 
 /** Lab-only: the biggest Papic pack. Held apart from the Event rows below so its credit count is never read as a price. */
-const LAB_BIGGEST_PAPIC = { code: 'PAPIC_GUEST', title: 'Papic 3000', credits: 3000, pricePhp: 999 };
+const LAB_BIGGEST_PAPIC = { code: 'PAPIC_GUEST', title: 'Papic Large', credits: 3000, pricePhp: 999 };
 
 /** Lab-only stand-in packs — the page reads `platform_retail_catalog_v2`; these never reach a supplier. */
 const LAB_GIFT_PACKS = shopGiftPacksFrom([
-  { code: 'PAPIC_GUEST_150', title: 'Papic 150', credits: 150, pricePhp: 99 },
-  { code: 'PAPIC_GUEST_1K', title: 'Papic 1000', credits: 1000, pricePhp: 499 },
+  { code: 'PAPIC_GUEST_150', title: 'Papic Small', credits: 150, pricePhp: 99 },
+  { code: 'PAPIC_GUEST_1K', title: 'Papic Medium', credits: 1000, pricePhp: 499 },
   LAB_BIGGEST_PAPIC,
   // 💎 Slice 2 — the price sheet's figures (20271308555594), copied for the lab only.
   { code: 'EVENT_PLUS', title: 'Event Plus', credits: 1, pricePhp: 2990 },
@@ -766,14 +766,14 @@ function giftsFixture(fail: boolean, inApp = false, sent = false) {
           ? null
           : [
               ...(sent
-                ? [{ kind: 'bought' as const, key: 'b-o9', orderId: 'o9', referenceCode: 'SNLAB0009', createdAt: '2026-11-17T09:00:00Z', title: 'You bought · 2 items', items: 'Papic 150 ×2 · Papic 1000 10 + 1', paidPhp: 5188, tickets: 13, state: 'sent' as const }]
+                ? [{ kind: 'bought' as const, key: 'b-o9', orderId: 'o9', referenceCode: 'SNLAB0009', createdAt: '2026-11-17T09:00:00Z', title: 'You bought · 2 items', items: 'Papic Small · 150 credits ×2 · Papic Medium · 1,000 credits 10 + 1', paidPhp: 5188, tickets: 13, state: 'sent' as const }]
                 : []),
               { kind: 'bought' as const, key: 'b-o8', orderId: 'o8', referenceCode: 'SNLAB0008', createdAt: '2026-11-16T12:10:00Z', title: 'You bought · Event Pro', items: 'Event Pro', paidPhp: 5690, tickets: 1, state: 'unpaid' as const },
-              { kind: 'given' as const, key: 'g-1', createdAt: '2026-11-14T07:42:00Z', giftTitle: 'Papic 1000', count: 1, eventName: 'Wedding · Ana & Miguel' },
+              { kind: 'given' as const, key: 'g-1', createdAt: '2026-11-14T07:42:00Z', giftTitle: 'Papic Medium · 1,000 credits', count: 1, eventName: 'Wedding · Ana & Miguel' },
               { kind: 'given' as const, key: 'g-2', createdAt: '2026-11-10T01:05:00Z', giftTitle: 'Event Plus', count: 1, eventName: 'Debut · Bea' },
               { kind: 'bought' as const, key: 'b-o4', orderId: 'o4', referenceCode: 'SNLAB0004', createdAt: '2026-11-02T02:30:00Z', title: 'You bought · Event Plus', items: 'Event Plus', paidPhp: 2990, tickets: 1, state: 'in_stock' as const },
-              { kind: 'bought' as const, key: 'b-o1', orderId: 'o1', referenceCode: 'SNLAB0001', createdAt: '2026-10-15T08:05:00Z', title: 'You bought · Papic 150', items: 'Papic 150 ×5', paidPhp: 495, tickets: 5, state: 'in_stock' as const },
-              { kind: 'given' as const, key: 'g-3', createdAt: '2026-10-19T03:20:00Z', giftTitle: 'Papic 150', count: 1, eventName: 'Birthday · Tess' },
+              { kind: 'bought' as const, key: 'b-o1', orderId: 'o1', referenceCode: 'SNLAB0001', createdAt: '2026-10-15T08:05:00Z', title: 'You bought · Papic Small · 150 credits', items: 'Papic Small · 150 credits ×5', paidPhp: 495, tickets: 5, state: 'in_stock' as const },
+              { kind: 'given' as const, key: 'g-3', createdAt: '2026-10-19T03:20:00Z', giftTitle: 'Papic Small · 150 credits', count: 1, eventName: 'Birthday · Tess' },
             ].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
         onTheWay: sent ? { PAPIC_GUEST_150: 2, PAPIC_GUEST_1K: 11 } : {},
         givenTotal: fail ? null : 12,
@@ -798,7 +798,7 @@ function giftsFixture(fail: boolean, inApp = false, sent = false) {
                 labReward('events:50', 'event_plus', 1, '2026-10-02T02:00:00Z'),
                 labReward('events:10', 'event_plus', 1, '2026-09-14T02:00:00Z'),
               ],
-          names: { papic: 'Papic 150', event_plus: 'Event Plus', event_pro: 'Event Pro', event_ultra: 'Event Ultra' },
+          names: { papic: 'Papic Small · 150 credits', event_plus: 'Event Plus', event_pro: 'Event Pro', event_ultra: 'Event Ultra' },
         },
       }}
     />

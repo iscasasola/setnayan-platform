@@ -7,34 +7,25 @@
  * is `server-only`, so the literal can't live there without poisoning the
  * client bundle — hence this split (mirrors lib/brand-constants.ts vs
  * lib/brand-settings.ts).
+ *
+ * 🖼 ONE LOOK (owner 2026-12-08, DECISION_LOG "LOADER NEW LOOK"): the new loading screen REPLACES the Gather, Aurora
+ * and Pulse looks and tap-to-pop, so there is nothing to pick. What the admin still tunes is the cover strength and
+ * the word speed. The two retired columns (`platform_settings.loader_variant`, `loader_pop_enabled`) are left in the
+ * database untouched (no migration) and are no longer read or written by anything.
  */
 
-export type LoaderVariant = 'gather' | 'aurora' | 'pulse';
-
 export type LoaderConfig = {
-  /** Which visual treatment of the shared mark to render. */
-  variant: LoaderVariant;
-  /** Blocking-overlay veil solidity, 70–100 (percent). */
+  /** Blocking-cover strength, 70–100 (percent). */
   veilOpacity: number;
-  /** Narration cadence in ms, 800–3000. */
+  /** Word speed: ms per "what is being done" line, 800–3000. */
   stepIntervalMs: number;
-  /** Tap-to-pop micro-interaction on the loader mark. */
-  popEnabled: boolean;
 };
 
 /** The shipped baseline — matches the migration column defaults exactly. */
 export const DEFAULT_LOADER_CONFIG: LoaderConfig = {
-  variant: 'gather',
   veilOpacity: 90,
   stepIntervalMs: 1500,
-  popEnabled: true,
 };
-
-export const LOADER_VARIANTS: readonly LoaderVariant[] = [
-  'gather',
-  'aurora',
-  'pulse',
-] as const;
 
 /** Clamp an arbitrary number into [min,max], falling back on non-finite input. */
 export function clampInt(
@@ -46,11 +37,4 @@ export function clampInt(
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.round(n)));
-}
-
-/** Coerce arbitrary input to a valid variant, else the default. */
-export function coerceVariant(value: unknown): LoaderVariant {
-  return value === 'gather' || value === 'aurora' || value === 'pulse'
-    ? value
-    : DEFAULT_LOADER_CONFIG.variant;
 }

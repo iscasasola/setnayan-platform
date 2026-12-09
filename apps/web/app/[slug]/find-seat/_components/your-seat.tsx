@@ -35,6 +35,9 @@ export type YourSeatProps = {
   occasionLine: string | null;
   /** True inside the event's live window (A2). */
   dayOf: boolean;
+  /** 🕰 The Day has closed (the one clock). A guest never seated is told so — never "once you're seated … updates by
+   *  itself" weeks after the event (walk fault F8, 8 Dec 2026). Absent = before or on the day. */
+  dayIsOver?: boolean;
   /** "Today · doors open 5:00 pm" on the day, when the schedule has a first block. */
   doorsOpenLabel: string | null;
   published: boolean;
@@ -125,7 +128,7 @@ function SeatPicture(p: Seated) {
       />
     );
   }
-  return <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={p.table.table_id} booths={p.booths ?? []} walk={1} />;
+  return <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={p.table.table_id} booths={p.booths ?? []} room={p.roomShape ?? undefined} walk={1} />;
 }
 function walkLinkOf(p: YourSeatProps): string | null {
   if (growsInPlace(p)) return null; // the switch over the map is the way into 3D now
@@ -238,19 +241,25 @@ function NotSeatedYet(p: YourSeatProps) {
     <div className="lg:mx-auto lg:max-w-md">
       <section className="px-6 pt-3 text-center">
         <Eyebrow>✦ &nbsp;Your seat</Eyebrow>
-        <ScriptWord>not set yet</ScriptWord>
+        <ScriptWord>{p.dayIsOver ? 'not set' : 'not set yet'}</ScriptWord>
         <h1 className="m-0 mt-0.5 font-serif text-[2rem] font-medium leading-[1.12] text-ink">
           You&rsquo;re on the list, {p.firstName}.
         </h1>
         <p className="mt-2.5 text-[0.84rem] leading-relaxed text-ink/75">
-          {p.plural ? `Your table will show here once ${p.names} seat you.` : 'Your table will show here once you’re seated.'}{' '}
-          No need to check back — this updates by itself.
+          {p.dayIsOver ? (
+            'No table was set for you at this event.'
+          ) : (
+            <>
+              {p.plural ? `Your table will show here once ${p.names} seat you.` : 'Your table will show here once you’re seated.'}{' '}
+              No need to check back — this updates by itself.
+            </>
+          )}
         </p>
       </section>
       <Lace className="my-4" />
       {p.published && p.tables.length > 0 ? (
         <div className="relative mx-6">
-          <GuestSeatMap look="theme" faint tables={p.tables} entrance={p.entrance} targetTableId={null} booths={p.booths ?? []} />
+          <GuestSeatMap look="theme" faint tables={p.tables} entrance={p.entrance} targetTableId={null} booths={p.booths ?? []} room={p.roomShape ?? undefined} />
           <span className="absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-[var(--hub-radius,0.375rem)] border border-ink/25 bg-cream/95 px-4 py-2.5 text-[0.8125rem] italic text-ink/75">
             Your table will appear here
           </span>

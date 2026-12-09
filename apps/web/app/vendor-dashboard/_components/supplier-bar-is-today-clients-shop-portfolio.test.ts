@@ -40,6 +40,7 @@ import { SUPPLIER_CHATS_HREF } from '../customers/anchors';
 import { NAV_SLOT_DEFAULTS } from '@/lib/nav-registry-defaults';
 import { isStoreShellWebOnlyPath } from '@/lib/store-shell';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { VendorTeamRole } from '@/lib/vendor-team';
 
@@ -244,8 +245,13 @@ function twoTaps(one: ReadonlySet<string>): Set<string> {
   return out;
 }
 
-/** Where a redirect stub sends you, read from its page — or null when the page is a real screen. */
+/**
+ * Where a retired address sends you — from the one redirect list (where the stub pages moved in consolidation Phase 3,
+ * 8 Dec 2026), else read from a stub page that still stands — or null when the page is a real screen.
+ */
 function stubTarget(path: string): string | null {
+  const listed = legacyRedirectTarget(path);
+  if (listed) return listed;
   const file = join(VD, path.replace(/^\/vendor-dashboard\/?/, ''), 'page.tsx');
   if (!existsSync(file)) return null;
   const src = stripComments(readFileSync(file, 'utf8'));

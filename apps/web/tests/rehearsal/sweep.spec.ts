@@ -35,6 +35,7 @@ import path from 'node:path';
 import { FIXTURE, REPLY_STATE_GUESTS } from './fixture';
 import { assertLocalUrl, isLocalUrl } from './local-only';
 import {
+  ERROR_SCREEN_HEADINGS,
   ERROR_SCREEN_TEXT,
   SKIP_CONTROLS,
   SKIP_OPTIONS,
@@ -411,9 +412,9 @@ class Sweep {
   async errorScreen(): Promise<string | null> {
     const source = ERROR_SCREEN_TEXT.source;
     return this.page
-      .evaluate((src) => {
+      .evaluate(({ src, sel }) => {
         const re = new RegExp(src, 'i');
-        for (const h of Array.from(document.querySelectorAll('h1, h2'))) {
+        for (const h of Array.from(document.querySelectorAll(sel))) {
           const t = (h.textContent ?? '').replace(/\s+/g, ' ').trim();
           if (re.test(t)) {
             const ref = /Reference:?\s*[\w-]+/i.exec(document.body.innerText ?? '')?.[0];
@@ -421,7 +422,7 @@ class Sweep {
           }
         }
         return null;
-      }, source)
+      }, { src: source, sel: ERROR_SCREEN_HEADINGS })
       .catch(() => null);
   }
 

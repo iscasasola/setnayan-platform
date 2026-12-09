@@ -35,6 +35,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
 import { requestDoor } from '@/lib/door-request';
 import { readCardTemplateCount } from '@/lib/supplier-toolkit-count';
+import { getCurrentUser } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import { readViewerHasShop } from '@/lib/viewer-has-shop';
 
 /** The service-role client, or null where it cannot be made (a build with no key): every read then says "couldn't read". */
 function createAdminClientOrNull() {
@@ -204,7 +207,7 @@ export default async function ForSuppliersPage() {
   const admin = createAdminClientOrNull();
   // 🚪 On the supplier door (supplier.setnayan.com — lib/doors.ts) the page draws no way to the couple side.
   const door = await requestDoor();
-  const [p, fee, giftRead, catalog, papicCapture, cardTemplates] = await Promise.all([
+  const [p, fee, giftRead, catalog, papicCapture, cardTemplates, hasShop] = await Promise.all([
     getVendorPrices(),
     getLiveBookingFeeSchedule(),
     admin
@@ -218,6 +221,12 @@ export default async function ForSuppliersPage() {
     // 🧰 The starting card templates the admin keeps — the one live part of the Toolkit's count (`toolkitTotal`); a
     // refused read is null and the page draws no number, never 0+.
     admin ? readCardTemplateCount(admin).catch(() => null) : Promise.resolve(null),
+    // 🏪 A signed-in owner of a named shop is pointed at it, not pitched a new one (owner, 8 Dec 2026). The viewer is the
+    // shell's own cached `getCurrentUser`; the one extra read is the shop's own row (`vendor_profiles_self`, the read
+    // `/open-shop` decides on). Anything but a named shop seen — signed out, none, refused — is false: the page as drawn.
+    getCurrentUser()
+      .then(async (u) => (u ? readViewerHasShop(await createClient(), u.id) : false))
+      .catch(() => false),
   ]);
   const credits = planCreditsFrom(catalog);
   return (
@@ -240,6 +249,7 @@ export default async function ForSuppliersPage() {
           paywallOn={isVendorFeatureGateEnabled()}
           papicCapture={papicCapture}
           cardTemplates={cardTemplates}
+          hasShop={hasShop}
           fee={{ schedule: fee, enabled: isBookingFeeEnabled() }}
           afterPlans={
             door ? undefined : (

@@ -158,9 +158,9 @@ test('3 · the Invitation bar: Welcome · Details · Our Love Story · Me — al
 test('4 · the On the Day bar: Live · Welcome · Camera · Memories · Me', () => {
   // Owner 2026-09-30, verbatim: *"Live - Welcome - Camera - Gallery - Me"*
   // (DECISION_LOG "THE DAY'S MENU HAS FIVE") — it supersedes Now · Schedule.
-  assert.deepEqual(bar('event'), ['Live', 'Home', 'Camera', 'Memories', 'Me']);
+  assert.deepEqual(bar('event'), ['Live', 'Details', 'Camera', 'Memories', 'Me']);
   // The stream is part of Live — a broadcast no longer takes a tab of its own.
-  assert.deepEqual(bar('event', { liveBroadcast: true }), ['Live', 'Home', 'Camera', 'Memories', 'Me']);
+  assert.deepEqual(bar('event', { liveBroadcast: true }), ['Live', 'Details', 'Camera', 'Memories', 'Me']);
   // A reader with no Welcome on the day (no table, look, reminders or gifts) → no dead tab.
   assert.deepEqual(bar('event', { hasWelcome: false }), ['Live', 'Camera', 'Memories', 'Me']);
 });

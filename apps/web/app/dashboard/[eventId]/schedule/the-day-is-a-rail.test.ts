@@ -333,7 +333,8 @@ test('9 · the guest-facing schedule scene reads the rows the rail writes', () =
   // the event page's tab, `dayHubLanding`; The Day's programme is the event page's Live tab, so the pin moved there.)
   const loaders = readWeb('app/[slug]/_lib/loaders.ts');
   const readPublic = loaders.slice(loaders.indexOf('async function readPublicSchedule('));
-  assert.match(readPublic.slice(0, readPublic.indexOf('\n}\n')), /return fetchPublicScheduleBlocks\(admin, eventId,/);
+  // (#8907 review 1: a failed read no longer throws the page — it comes back as `scheduleUnreadable`.)
+  assert.match(readPublic.slice(0, readPublic.indexOf('\n}\n')), /return \{ scheduleBlocks: await fetchPublicScheduleBlocks\(admin, eventId,/);
   assert.match(readWeb('app/[slug]/_components/site-body.tsx'), /<ScheduleWidget[\s\S]*?blocks=\{scheduleBlocks\}/);
   assert.doesNotMatch(readWeb('app/[slug]/hub/page.tsx'), /ScheduleWidget|fetchPublicScheduleBlocks/, 'the hub draws a programme of its own again');
   // …and the rail's eye is the write that flips exactly that column.

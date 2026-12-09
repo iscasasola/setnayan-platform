@@ -292,8 +292,10 @@ test('§3 · the route’s own address is refused from outside, and the rewrite 
   const mw = code('middleware.ts');
   const refuse = mw.indexOf("if (isShopViewPath(pathname) && process.env.HUB_VIEW_LAB_DIRECT !== '1') return new NextResponse(");
   const rewrite = mw.indexOf('const shopView = envFlagEnabled(process.env.SHOP_CACHE_DISABLED)');
-  const session = mw.indexOf('const { response, user } = await updateSession(request);');
-  assert.ok(refuse > 0 && rewrite > refuse && session > rewrite, 'refuse the cached path, then rewrite, then refresh the session');
+  // The session check runs before ANY routing now (`sessionFirst`, the two-step gate of #8896), so where it sits in
+  // this file proves nothing. What keeps a cached open cacheable is BEHAVIOUR: a request with no session cookie costs
+  // no network call and gets no Set-Cookie. lib/auth/signed-out-elsewhere-never-loops.test.ts › F3 runs that.
+  assert.ok(refuse > 0 && rewrite > refuse, 'refuse the cached path from outside, then rewrite to it');
   assert.match(mw, /rewrite\.pathname = `\/v\/\$\{shopView\.slug\}\/\$\{SHOP_VIEW_SEGMENT\}`;/);
   const visits = code('lib/visits/record-visit.ts');
   assert.match(visits, /if \(isShopViewPath\(target\)\) return request\.nextUrl\.pathname;/, 'a cached open is still counted as /v/{slug}');
@@ -339,7 +341,8 @@ const NOT_A_SHOP_SAVE: Record<string, string> = {
     "a draft quote is drawn nowhere on a shop page; a sent one only in the signed-in couple's own list box on the live render (S6 `readCardInList`), never in a stranger's cached copy",
   'app/vendor-dashboard/shop/store/store-actions.ts :: storeAction':
     "writes `vendor_profiles.store_layout` (the order of the supplier's OWN Shop tab rows — no public page reads it) and submits a Toolkit order; a bought widget (the Song bank's set list) reaches the shop page only once the order is PAID, which the admin's approval decides, never this save",
-  'app/api/vendor/papic-capture/route.ts :: POST':
+  // The supplier camera route's body lives in its lane module (app 1.1 PR 2), which the scan reads by name above.
+  'lib/papic-upload/vendor-lane.server.ts :: runVendorCaptureOp':
     "the event-day camera's raw captures, one write per photo during an event — a shop page shows the portfolio photos a supplier IMPORTS (`papic-portfolio-import`, which revalidates); the copy's 60 s window covers the rest",
 };
 
@@ -393,7 +396,7 @@ test('§5 · every save that writes what a shop page draws calls revalidateShopP
   const tables = shopTables();
   assert.ok(tables.has('vendor_profiles') && tables.has('vendor_services') && tables.has('vendor_packages'), 'the table walk is broken');
   const files = execSync(
-    `grep -rlE "^['\\"]use server['\\"]" app lib --include='*.ts' --include='*.tsx'; find app/api/vendor -name 'route.ts'`,
+    `grep -rlE "^['\\"]use server['\\"]" app lib --include='*.ts' --include='*.tsx'; find app/api/vendor -name 'route.ts'; echo lib/papic-upload/vendor-lane.server.ts`,
     { cwd: WEB_ROOT, encoding: 'utf8' },
   )
     .trim()

@@ -305,12 +305,15 @@ export async function respondToProposal(formData: FormData) {
   // underscores swapped for spaces at create time (createProposal:171), so we
   // reverse that to recover the key. Decline passes NULL.
   let coarseCategory: string | null = null;
+  // The quote's event too: the host answers it in a sheet over their event page (`?panel=/proposals/…`), which is
+  // refreshed below so the sheet stops offering "Accept quote" (live walk M14, 9 Dec 2026).
+  const { data: proposal } = await supabase
+    .from('vendor_proposals')
+    .select('line_items, event_id')
+    .eq('proposal_id', proposalId)
+    .maybeSingle();
+  const proposalEventId = typeof proposal?.event_id === 'string' ? proposal.event_id : null;
   if (response === 'accepted') {
-    const { data: proposal } = await supabase
-      .from('vendor_proposals')
-      .select('line_items')
-      .eq('proposal_id', proposalId)
-      .maybeSingle();
     const items = (proposal?.line_items ?? []) as ProposalLineItem[];
     const firstDetail = items[0]?.detail;
     if (firstDetail) {
@@ -343,6 +346,7 @@ export async function respondToProposal(formData: FormData) {
   }
 
   revalidatePath(`/proposals/${publicId}`);
+  if (proposalEventId) revalidatePath(`/dashboard/${proposalEventId}`, 'layout');
   // ⏳ The database refuses accepting a quotation past its Valid until (`QUOTE_EXPIRED`, migration 20271332497337):
   // say THAT, not "try again" — trying again can never work; the supplier sends a new one.
   const failNotice = error ? (/QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed') : null;

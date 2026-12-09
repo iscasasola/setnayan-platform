@@ -9,12 +9,14 @@ const GUESTS: DeskGuest[] = [
   ['g2', 'Lito Santos', 'Table 6', 'c0ffee00000000000000000000000002'],
   ['g3', 'Carmela Tan', 'Table 2', 'c0ffee00000000000000000000000003'],
   ['g4', 'Gabriela Silang', null, 'c0ffee00000000000000000000000004'],
-].map(([id, name, table, token]) => ({
+  // 🚪 W1: a guest who never replied and walked in — counted apart, never in "Arrived X / N attending".
+  ['g5', 'Nilo Bautista', null, 'c0ffee00000000000000000000000005', 'pending'],
+].map(([id, name, table, token, rsvp]) => ({
   guestId: id as string,
   name: name as string,
   side: 'bride',
   role: 'guest',
-  rsvpStatus: 'attending',
+  rsvpStatus: (rsvp as DeskGuest['rsvpStatus'] | undefined) ?? 'attending',
   photoUrl: null,
   plusOneNames: [],
   qrToken: token as string,
@@ -48,6 +50,7 @@ export function LabGuestsDesk({ eventId, viewer }: { eventId: string; viewer: st
       initialCheckins={[
         { guestId: 'g2', checkedInAt: at(4) },
         { guestId: 'g3', checkedInAt: at(6) },
+        { guestId: 'g5', checkedInAt: at(2) },
       ]}
       expected={4}
       queue={queue}

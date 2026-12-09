@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { shopToolShelves, TOOLS_WITH_OTHERS } from '../shop/shop-tool-shelves';
 import { SUPPLIER_HELP_ROWS, SETTINGS_HELP_HREF, settingsMoreTools } from './settings-rows';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { scopedMemberAvatarRows, supplierAvatarRows } from '../_components/supplier-avatar-rows';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // app/vendor-dashboard/settings
@@ -92,7 +93,14 @@ test('every row goes to a real page', () => {
     SETTINGS_HELP_HREF,
     ...[...SETTINGS.matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? ''),
   ];
-  const dead = hrefs.filter((h) => !isPage(h));
+  // A retired address the one redirect list forwards (consolidation Phase 3, 8 Dec 2026: `/vendor-dashboard/help` →
+  // Settings with Help open) goes to a real page when its forward does.
+  const lands = (h: string) => {
+    const [path = '', search = ''] = h.split('#')[0]!.split(/(?=\?)/);
+    const to = legacyRedirectTarget(path, search);
+    return isPage(h) || (to !== null && isPage(to));
+  };
+  const dead = hrefs.filter((h) => !lands(h));
   assert.deepEqual(dead, [], `rows that go nowhere: ${dead.join(', ')}`);
 });
 

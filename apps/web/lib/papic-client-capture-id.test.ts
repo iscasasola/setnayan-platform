@@ -18,6 +18,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readCaptureSource } from '@/lib/papic-upload/capture-route-source.test-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -72,7 +73,7 @@ test('every call a queued shot makes carries the SAME id', () => {
 });
 
 test('the route answers a repeat early, and hands the id to the one booking call', () => {
-  const src = read('app', 'api', 'papic', 'guest-capture', 'route.ts');
+  const src = readCaptureSource(join(__dirname, '..'), 'app/api/papic/guest-capture/route.ts');
   const early = src.indexOf(".eq('client_capture_id', clientCaptureId)");
   const repeat = src.indexOf('if (prior?.capture_id) {');
   const book = src.indexOf("admin.rpc('papic_record_guest_capture_and_spend'");

@@ -23,6 +23,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+import { stripComments } from '@/lib/strip-comments';
+
 import {
   GUEST_HUB_ANSWER,
   GUEST_HUB_ROOMS_KEPT,
@@ -33,6 +35,7 @@ import {
   OFFLINE_MAX_PAGES,
   OFFLINE_REGISTRY_PATH,
   coordinatorSchedulePath,
+  guestHubFirstPaths,
   guestHubSavePaths,
   offlineCopiesUntil,
   parseOfflineRegistry,
@@ -764,9 +767,10 @@ test('R18 · the worker and lib agree on every guest address, in BOTH address fo
   assert.equal(offlineCopyKey(`/${NEST}${BASE}?tab=me`), `${BASE}?tab=me`);
   assert.equal(offlineCopyKey(`/${NEST}${BASE}/find-seat`), `${BASE}/find-seat`);
   assert.equal(offlineCopyEventId(`/${NEST}${BASE}`), SLUG);
-  assert.equal(isOfflineCopyPath(`${BASE}?tab=gallery`), false, 'the Gallery (photos) is kept');
-  assert.equal(isOfflineCopyPath(`${BASE}/venue`), false, 'the 3D walk is kept');
-  assert.equal(table.filter((p) => isOfflineCopyPath(p)).length, 16, 'the table no longer exercises the 16 kept guest addresses it lists');
+  // 📸 Since 8 Dec 2026 (walk of the Event Hub, row 21): the Gallery's shell and the 3D walk are kept pages too.
+  assert.equal(isOfflineCopyPath(`${BASE}?tab=gallery`), true, 'the Gallery’s shell is not kept');
+  assert.equal(isOfflineCopyPath(`${BASE}/venue`), true, 'the 3D walk is not kept');
+  assert.equal(table.filter((p) => isOfflineCopyPath(p)).length, 20, 'the table no longer exercises the 20 kept guest addresses it lists');
   // The worker's copies of the lists are the lib's — read out of the worker's own source (it cannot import lib).
   const src = readFileSync(SW_FILE, 'utf8');
   const list = (name: string): string[] => {
@@ -798,7 +802,7 @@ test('R18 · the worker and lib agree on every guest address, in BOTH address fo
     assert.ok(RESERVED_SLUGS.has(w), `"${w}" is reserved only in the worker`);
     assert.equal(guestHubAddress(`/${w}`), null);
   }
-  assert.equal(OFFLINE_MAX_PAGES, 11, 'the cap is the hub’s real page count: arrival + 5 pages + 4 rooms + the announcement (find-my-table left 6 Dec 2026)');
+  assert.equal(OFFLINE_MAX_PAGES, 13, 'the cap is the hub’s real page count: arrival + 6 pages + 5 rooms + the announcement (the Gallery and the 3D walk joined 8 Dec 2026)');
 });
 
 test('R18 · every page a guest can open is saved in the window — a room they cannot open is theirs-not, never failed', async () => {
@@ -977,7 +981,8 @@ test('A4-70 · the camera’s ✕ comes back to the saved Hub with no signal —
   for (const [p, opens] of [
     [back, `>${BASE}?tab=live<`],
     [`/${NEST}${back}`, `>${BASE}?tab=live<`],
-    [`${BASE}?tab=gallery&added=2`, `>${BASE}<`],
+    // A tab that is not kept (none of the bar's are, since the Gallery joined) opens the arrival page.
+    [`${BASE}?tab=papic&added=2`, `>${BASE}<`],
   ] as const) {
     const off = await w.nav(p);
     assert.equal(off.responded, true, `${p}: not answered with no signal`);
@@ -1074,4 +1079,85 @@ test('R18 · a room or the announcement is kept only beside the guest’s own se
   const ok = await hubSave(w, [BASE, `${BASE}/find-seat`, `${BASE}/announcement`]);
   assert.equal(ok?.ok, true);
   assert.ok(w.kept().includes(`${BASE}/find-seat`) && w.kept().includes(`${BASE}/announcement`));
+});
+
+// ── 📶 M7 (live walk, 9 Dec 2026): the mark answers as soon as the page the guest is on is kept ─────────────────────
+
+/** Posts a save and records EVERY message on the port, in order — with what the fetches and the cache held at each. */
+const hubSaveWatched = async (w: ReturnType<typeof boot>, extra: Record<string, unknown> = {}) => {
+  const notes: Array<{ m: { ok: boolean; first?: boolean; savedAt: number | null }; sent: string[]; kept: string[]; reg: Promise<string | null> }> = [];
+  const origin = new URL(ORIGIN).origin;
+  await w.dispatch('message', {
+    data: { type: 'OFFLINE_SAVE', viewer: GUEST, eventId: SLUG, until: w.clock.now + 30 * HOUR, paths: HUB_PAGES, ...extra },
+    ports: [{
+      postMessage: (m: { ok: boolean; first?: boolean; savedAt: number | null }) => {
+        const r = w.stores.get(OFFLINE_COPIES_CACHE)?.get(`${origin}${OFFLINE_REGISTRY_PATH}`)?.clone();
+        notes.push({ m: plain(m), sent: [...w.server.sent], kept: w.kept(), reg: r ? r.text() : Promise.resolve(null) });
+      },
+    }],
+    source: { url: `${origin}${BASE}` },
+  });
+  return notes;
+};
+
+test('M7 · the Hub and Me are kept first and said at once; the rest finish after, and the final answer still speaks for all', async () => {
+  const w = guestWorker();
+  const FIRST = guestHubFirstPaths(BASE);
+  assert.deepEqual(FIRST, [BASE, `${BASE}?tab=me`]);
+  for (const p of FIRST) assert.ok(HUB_PAGES.includes(p), `${p} is not among the pages the hub saves`);
+  const notes = await hubSaveWatched(w, { first: FIRST });
+  assert.equal(notes.length, 2, `expected the early note and the final answer: ${JSON.stringify(notes.map((n) => n.m))}`);
+  const early = notes[0]!;
+  const final = notes[1]!;
+  assert.equal(early.m.first, true, 'the first message is not the early note');
+  assert.equal(early.m.ok, true);
+  // Before a single other page was rendered (the code a kept page needs is kept with it — not another page)…
+  const pagesSent = early.sent.filter((u) => !u.startsWith('/_next/static/'));
+  assert.deepEqual(pagesSent, FIRST, `the early note waited for other pages: ${early.sent}`);
+  // …and only once the cache held both pages AND the registry named them (never "Saved" on the worker's word alone).
+  for (const p of FIRST) assert.ok(early.kept.includes(p), `${p} was not in Cache Storage when the note was sent`);
+  const reg = parseOfflineRegistry(JSON.parse((await early.reg) ?? 'null'));
+  const at = savedAtFor(reg, GUEST, SLUG, FIRST, w.clock.now);
+  assert.equal(typeof at, 'number', 'the registry did not name the first pages when the note was sent');
+  assert.equal(early.m.savedAt, at);
+  // The rest finished after it, and the final answer speaks for every page, as before.
+  assert.equal(final.m.first, undefined);
+  assert.equal(final.m.ok, true, `the full save did not land: ${JSON.stringify(final.m)}`);
+  for (const p of HUB_PAGES) assert.ok(w.kept().includes(p), `${p} was not saved`);
+});
+
+test('M7 · no early note when a first page is not kept, or when the page names none (every other mark is unchanged)', async () => {
+  // Me could not be read (a 404 for this guest): nothing is said early — the final answer decides.
+  const w = guestWorker();
+  w.server.missing.add(`${BASE}?tab=me`);
+  const notes = await hubSaveWatched(w, { first: guestHubFirstPaths(BASE) });
+  assert.equal(notes.filter((n) => n.m.first).length, 0, 'the early note said "kept" for a page that was not');
+  // No `first`: one answer, after every page — the coordinator's desk and the supplier's strip are as they were.
+  const v = guestWorker();
+  const plainNotes = await hubSaveWatched(v);
+  assert.equal(plainNotes.length, 1);
+  assert.equal(plainNotes[0]!.m.first, undefined);
+  assert.equal(plainNotes[0]!.m.ok, true);
+  // The seal still holds: a stranger's Hub is never said early, and ends the copy.
+  const s = guestWorker();
+  s.server.unsealed = true;
+  const sealed = await hubSaveWatched(s, { first: guestHubFirstPaths(BASE) });
+  assert.equal(sealed.filter((n) => n.m.first).length, 0, 'a page drawn for somebody else was said to be kept');
+});
+
+test('M7 · the page says "Saved" on the early note only after Cache Storage holds the pages — never on the worker’s word', () => {
+  const hook = stripComments(readFileSync(HOOK, 'utf8'));
+  // The early note is not the answer: the save keeps waiting for the final message.
+  assert.match(hook, /if \(answer\?\.first === true\) \{\s*onFirst\?\.\(answer as FirstAnswer\);\s*return;\s*\}/);
+  // On the note, the registry (this version) AND each page's own entry are read before the mark moves.
+  assert.match(
+    hook,
+    /const kept = await readKept\(viewer, eventId, firstPaths, version\);\s*if \(kept\.savedAt === null \|\| kept\.stale \|\| !\(await pagesHeld\(firstPaths\)\) \|\| settled\) return;\s*setSavedAt\(kept\.savedAt\);\s*setStale\(false\);\s*setNow\(Date\.now\(\)\);\s*setPhase\('saved'\);/,
+  );
+  assert.match(hook, /await cache\.match\(new URL\(p, window\.location\.origin\)\.href\)/, 'pagesHeld no longer reads each page’s entry');
+  // A note landing after the final answer never overrides it.
+  assert.match(hook, /settled = true;\s*const kept = await readKept\(viewer, eventId, key\.split\('\|'\), version\);/);
+  assert.match(hook, /\.\.\.\(firstPaths\.length \? \{ first: firstPaths \} : \{\}\)/);
+  const mark = readFileSync(path.join(import.meta.dirname, '_components', 'offline-ready', 'hub-saved-mark.tsx'), 'utf8');
+  assert.match(mark, /first: guestHubFirstPaths\(base\),/, 'the guest’s hub mark no longer names the pages it is on');
 });

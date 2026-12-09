@@ -712,6 +712,9 @@ a.row {
 }
 .mini .k {
   min-height: 0;
+  /* In the sheet (simpler pop-ups, 8 Dec 2026): a small normal-case label, not tracked capitals. */
+  letter-spacing: normal;
+  text-transform: none;
 }
 .mini .v {
   font-size: var(--sn-fs-xl);
@@ -719,8 +722,7 @@ a.row {
 }
 .sect {
   font-size: var(--sn-fs-sm);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--bp-mute);
   margin: var(--sn-space-4) 0 0;
   min-height: 28px;

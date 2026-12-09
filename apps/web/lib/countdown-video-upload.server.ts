@@ -11,6 +11,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveStillRef } from '@/lib/papic-display-ref';
 import { countdownRefAllowed } from '@/lib/countdown-video-photos';
 import { COUNTDOWN_PHOTOS_ASKED } from '@/lib/countdown-video';
+import { countdownOverflowCharge } from '@/lib/countdown-video-credits';
 import { PAPIC_COUNTDOWN_FOLDER } from '@/lib/papic-cameras-pure';
 import { COUNTDOWN_LIBRARY_CHECKED, type CountdownLibraryPhoto, type CountdownLibraryRead } from '@/lib/countdown-video-dupes';
 
@@ -53,6 +54,11 @@ export async function countdownUploadsOpen(eventId: string): Promise<'open' | 'c
   }
 }
 
+/** Every key a seat's `countdown/` folder under this event can hold — the folder `isPapicCountdownKey` prices by. */
+function countdownPricedKeyPattern(eventId: string): string {
+  return `%papic/event-${eventId}/seat-%/${PAPIC_COUNTDOWN_FOLDER}/%`;
+}
+
 /**
  * ⏳ HOW MANY MORE PHOTOS MAY STILL BE PRICED AT THE COUNTDOWN RATE (controller review of #8846, 9 Dec 2026). The 1-credit
  * price buys photos FOR THE COUNTDOWN — at most `COUNTDOWN_PHOTOS_ASKED` per event, ever — not a whole library at a
@@ -67,7 +73,7 @@ export async function countdownPricedPhotosLeft(eventId: string): Promise<number
       .from('papic_photos')
       .select('photo_id', { count: 'exact', head: true })
       .eq('event_id', eventId)
-      .like('r2_object_key', `%papic/event-${eventId}/seat-%/${PAPIC_COUNTDOWN_FOLDER}/%`);
+      .like('r2_object_key', countdownPricedKeyPattern(eventId));
     if (error || typeof count !== 'number') {
       if (error) logQueryError('countdownPricedPhotosLeft', error, { event_id: eventId }, 'will_throw');
       return null;
@@ -174,5 +180,93 @@ export async function readCountdownLibrary(eventId: string): Promise<CountdownLi
     return { ok: true, photos: photos.filter((p): p is CountdownLibraryPhoto => p !== null) };
   } catch {
     return { ok: false, photos: [] };
+  }
+}
+
+/**
+ * 💰 THIS PHOTO'S PLACE AMONG THE EVENT'S COUNTDOWN-PRICED PHOTOS, read AFTER its row is written (1 = the first). Oldest
+ * first by when the row was written (`created_at`), ties broken by photo id, so two uploads judging themselves always
+ * agree on who is 60th and who is 61st. COUNTS only — no media key leaves the database. null = it could not be read.
+ */
+export async function countdownPricedRank(eventId: string, photoId: string): Promise<number | null> {
+  try {
+    const admin = createAdminClient();
+    const { data: me, error: meErr } = await admin
+      .from('papic_photos')
+      .select('created_at')
+      .eq('photo_id', photoId)
+      .eq('event_id', eventId)
+      .maybeSingle();
+    const at = (me as { created_at?: unknown } | null)?.created_at;
+    if (meErr || typeof at !== 'string') {
+      if (meErr) logQueryError('countdownPricedRank.row', meErr, { event_id: eventId }, 'graceful_degrade');
+      return null;
+    }
+    const priced = () =>
+      admin
+        .from('papic_photos')
+        .select('photo_id', { count: 'exact', head: true })
+        .eq('event_id', eventId)
+        .like('r2_object_key', countdownPricedKeyPattern(eventId));
+    const [before, tied] = await Promise.all([
+      priced().lt('created_at', at),
+      priced().eq('created_at', at).lte('photo_id', photoId),
+    ]);
+    if (before.error || tied.error || typeof before.count !== 'number' || typeof tied.count !== 'number') {
+      const err = before.error ?? tied.error;
+      if (err) logQueryError('countdownPricedRank.count', err, { event_id: eventId }, 'graceful_degrade');
+      return null;
+    }
+    return before.count + tied.count;
+  } catch {
+    return null;
+  }
+}
+
+/** What the after-the-write check did: within the cap · charged the difference · could not charge it · could not tell. */
+export type CountdownOverflowOutcome = 'within' | 'charged' | 'unpaid' | 'unread';
+
+/**
+ * 💰 THE PRICE CAP, HELD AFTER THE WRITE (controller follow-up to #8846, 10 Dec 2026). Called by `recordSeatCapture`
+ * once a countdown-priced photo's row exists: a photo ranked past `COUNTDOWN_PHOTOS_ASKED` pays the difference between
+ * the price it would have paid without the countdown and the countdown price (`countdownOverflowCharge`), booked by the
+ * same reserve the record function spends with (`papic_reserve_capture_split`, service role: the camera's own credits
+ * first, then the event pot).
+ *
+ * ⚠ AFTER, never before, the row: the row already exists, so a process that dies before this runs leaves a photo that
+ * paid the countdown price, never credits spent on a photo that does not exist. A pot that cannot cover the difference
+ * keeps the photo (it was paid for at the price the couple was shown) and is logged — there is no refund helper to
+ * undo the record (`papic_release_capture_split` is dropped), and taking a paid photo away would be worse. Never throws.
+ */
+export async function settleCountdownOverflow(args: {
+  seatId: string;
+  eventId: string;
+  photoId: string;
+  fullCost: number;
+  chargedCost: number;
+}): Promise<CountdownOverflowOutcome> {
+  try {
+    const rank = await countdownPricedRank(args.eventId, args.photoId);
+    if (rank === null) return 'unread';
+    const extra = countdownOverflowCharge({ rank, fullCost: args.fullCost, chargedCost: args.chargedCost });
+    if (extra <= 0) return 'within';
+    const { data, error } = await createAdminClient().rpc('papic_reserve_capture_split', {
+      p_seat_id: args.seatId,
+      p_event_id: args.eventId,
+      p_cost: extra,
+    });
+    const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean } | null | undefined;
+    if (error || row?.ok !== true) {
+      logQueryError(
+        'settleCountdownOverflow',
+        error ?? { message: `photo ${rank} is past the countdown price cap and the difference could not be booked` },
+        { event_id: args.eventId },
+        'graceful_degrade',
+      );
+      return 'unpaid';
+    }
+    return 'charged';
+  } catch {
+    return 'unread';
   }
 }

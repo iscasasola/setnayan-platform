@@ -40,7 +40,7 @@ import {
   papicSeatCaptureSource,
 } from '@/lib/papic-cameras';
 import { papicManualUploadsClosed } from '@/lib/papic-uploads-open';
-import { countdownPricedUploadAllowed } from '@/lib/countdown-video-upload.server';
+import { countdownPricedUploadAllowed, settleCountdownOverflow } from '@/lib/countdown-video-upload.server';
 import { readEventPoolStatus } from '@/lib/papic-event-pool';
 import { captchaOptions, captchaTokenFromForm, isCaptchaRefusal } from '@/lib/turnstile';
 import { venueDoorThrottleEnabled } from '@/lib/venue-door-flag';
@@ -508,6 +508,9 @@ export async function recordSeatCapture(
   // never 0 for a real capture any more: the two things that used to zero it
   // (the Unlock pass and the PAPIC_SEATS pack) are retired, owner 2026-11-05.
   let meterCost = 0;
+  // 💰 Set only when this photo is priced at the countdown rate: what it would have cost without it. The record step's
+  // after-the-write check (`settleCountdownOverflow`) charges the difference if the photo landed past the cap.
+  let countdownFullCost: number | null = null;
   {
     if (cameraTier) {
       // ── Capture WINDOW gate (owner 2026-06-26) ──────────────────────────
@@ -571,6 +574,7 @@ export async function recordSeatCapture(
         durationMs,
         papicSeatCaptureSource(typeof seat.seat_index === 'number' ? seat.seat_index : null, addedByHand === true),
       );
+      const priceWithoutCountdown = meterCost;
       meterCost = papicCountdownPrice(meterCost, kind === 'clip' ? 'clip' : 'photo', addedByHand === true, cleanKey);
       // 💰 The countdown price is asked of the server AGAIN here, where it is spent (controller review of #8846): the
       // window still open and room left (≤ COUNTDOWN_PHOTOS_ASKED per event). A URL granted earlier cannot be spent at
@@ -580,6 +584,7 @@ export async function recordSeatCapture(
         if (room !== 'open') {
           return { ok: false, error: room === 'unread' ? 'countdown_unread' : room === 'full' ? 'countdown_full' : 'countdown_closed' };
         }
+        if (priceWithoutCountdown > meterCost) countdownFullCost = priceWithoutCountdown;
       }
     }
   }
@@ -767,6 +772,19 @@ export async function recordSeatCapture(
         return { ok: false, error: 'record_failed' };
     }
     insertedPhotoId = result.photo_id ?? null;
+  }
+  // 💰 THE CAP, ASKED AGAIN NOW THE ROW EXISTS. The room was counted before the spend, but two records landing together
+  // at photo 59 could both pass that count. Ranked after the write, the photo past the cap pays the difference to the
+  // price it would have paid without the countdown (lib/countdown-video-upload.server.ts). Never refuses the shot: the
+  // row and its countdown-price spend already committed together; this only books what is still owed.
+  if (countdownFullCost !== null && insertedPhotoId) {
+    await settleCountdownOverflow({
+      seatId: seat.seat_id as string,
+      eventId: seat.event_id as string,
+      photoId: insertedPhotoId,
+      fullCost: countdownFullCost,
+      chargedCost: meterCost,
+    });
   }
   if (intoChapter && insertedPhotoId) {
     // Non-fatal: a link that fails leaves the shot event-wide (Unsorted), never unrecorded.

@@ -39,7 +39,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
 import { createVendorChallenge } from '@/lib/papic-games';
@@ -1024,7 +1024,7 @@ export async function createVendorChallengeAction(formData: FormData) {
   if (!profile) redirect('/vendor-dashboard');
   // The booking fee unlocks the event (owner, 2026-09-20 · item 3: Papic for that event). The client page draws the lock.
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
-  if (feeBlocked) redirect(`/vendor-dashboard/clients/${eventId}`);
+  if (feeBlocked) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
 
   // The RPC is the authoritative gate (booked + Pro-and-up + copy bounds). On a
   // gate failure it no-ops and the challenge simply doesn't appear in the list;

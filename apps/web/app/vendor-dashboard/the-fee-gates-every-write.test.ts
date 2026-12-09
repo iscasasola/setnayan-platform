@@ -270,8 +270,8 @@ test('the route handlers and the files dispatcher ask the fee before they act', 
 });
 
 test('the two gate wrappers end in the one gate, and fail open the way it does', () => {
-  const lib = read('lib/vendor-event-fee-access.server.ts');
-  const caller = bodyOf(lib, 'lib/vendor-event-fee-access.server.ts', 'callerEventFeeBlocksAction');
+  const lib = read('lib/caller-event-fee-gate.server.ts');
+  const caller = bodyOf(lib, 'lib/caller-event-fee-gate.server.ts', 'callerEventFeeBlocksAction');
   assert.match(caller, /return eventFeeBlocksAction\(profile\.vendor_profile_id, eventId\);/);
   // Booked first, then the fee — the order every per-event action uses. Not booked is not this gate's answer.
   assert.match(caller, /if \(!bookings\.some\(\(b\) => b\.eventId === eventId\)\) return null;/);

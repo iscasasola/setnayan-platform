@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { parseClientRef } from '@/lib/r2-client-ref';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { sendChatMessageCore } from '@/lib/chat-send';
 import { formatCount } from '@/lib/format-number';
 import { createHash } from 'node:crypto';

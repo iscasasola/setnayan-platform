@@ -20,7 +20,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { screenEditorialVendorMedia } from '@/lib/nsfw-screen';
 import { editorialVendorMediaPolicy, parseClientRef } from '@/lib/r2-client-ref';
 import {

@@ -13,7 +13,7 @@ import { vendorPortfolioAlbumScope } from '@/lib/cleanup-delete-scope';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { classifyImageBytes, decideNsfw } from '@/lib/nsfw-screen';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { fetchVendorPapicPortfolioCredits } from '@/lib/vendor-papic-grants';
 import { revalidateShopPage } from '@/lib/shop-page-cache';

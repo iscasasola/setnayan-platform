@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import * as Sentry from '@sentry/nextjs';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { callerEventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveOwnBookingId } from './actions';
 import { labelKey, toTemplate } from '@/lib/emcee-lines';

@@ -26,7 +26,8 @@ import type { CrewAskAnswer, ScheduleChange } from '@/lib/change-the-schedule';
 import { decideSuggestion } from '@/lib/schedule-suggestion-decide.server';
 import { liveDayTag } from '@/lib/live-day-cache';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { callerEventFeeBlocksAction, eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
+import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 
 export type FloorActionResult = { ok: boolean; error?: string; message?: string };
 

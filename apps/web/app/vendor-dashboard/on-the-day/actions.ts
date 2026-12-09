@@ -21,7 +21,8 @@ import {
   type DayRequestRow,
   type DayRequestStatus,
 } from '@/lib/day-requests';
-import { callerEventFeeBlocksAction, eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
+import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
 
 /** The eleven canonical moments — a set's anchor must be one of them. */

@@ -9005,12 +9005,15 @@ export function SeatingEditor({
             show={(g) => only.includes(g)}
           />
         );
-        const vpMore = (...only: VenueDockGroup[]) => (close: () => void) => (
-          <>
-            {only.length ? <div className="flex min-w-0 flex-wrap items-center gap-1.5">{dock(...only)}</div> : null}
-            {tapRemove(close)}
-          </>
-        );
+        const vpMore = (...only: VenueDockGroup[]) =>
+          function vpMoreSheet(close: () => void) {
+            return (
+              <>
+                {only.length ? <div className="flex min-w-0 flex-wrap items-center gap-1.5">{dock(...only)}</div> : null}
+                {tapRemove(close)}
+              </>
+            );
+          };
         if (vs.kind === 'door') {
           const hasTunnel = vparts.tunnels.some((t) => t.doorId === vs.id);
           tapPart = {

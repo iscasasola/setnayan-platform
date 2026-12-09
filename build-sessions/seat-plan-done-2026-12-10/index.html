@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Seat Plan Done</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Extends the seat plan as it ships on origin/main (3a1543ab10) and the tap-menu drawing (PR 8920, final @ c16405b367):
+   the same shell, steps, tool row, tap menu and words. Tokens copied from that drawing (the app's own, by job).
+   The delta is the save model: every seat change waits for Done; Undo is gone; one new action, Clear this table. */
+:root,.lt{
+  --page:#F7F5F4;--card:#FFFFFF;--ink:44 42 41;--ink2:#5E5955;--ink3:#77716B;--accent:#C24E25;--accentInk:#FFFFFF;--accentWord:#9D3F1E;
+  --ok:#2B744A;--warn:#965A00;--bad:#B3261E;--line:rgba(44,42,41,.12);--wash:rgba(44,42,41,.06);--glass:rgba(255,255,255,.94);
+  --band:#FAE0D1;--scrim:rgba(44,42,41,.42);--shadow:0 12px 32px rgba(44,42,41,.18);--floor:#EFEBE7;
+  --tbl:#FFFFFF;--seatOn:#E8B79E;--chairFill:#F3EFEA;--chairLine:rgba(44,42,41,.5);--lockc:#2B744A;
+  --font:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --tap:100ms;--quick:200ms;--release:280ms;--settle:cubic-bezier(.2,.8,.2,1);
+  --r-xs:4px;--r-sm:8px;--r-md:12px;--r-lg:22px;--r-full:999px;
+  --gl:max(16px,env(safe-area-inset-left,0px));--gr:max(16px,env(safe-area-inset-right,0px));
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --page:#121110;--card:#1C1A16;--ink:247 244 238;--ink2:#D2CCC1;--ink3:#A49E93;--accent:#EE8456;--accentInk:#1A120C;--accentWord:#F2A07D;
+  --ok:#6FCF97;--warn:#F2B45A;--bad:#FF8A80;--line:rgba(247,244,238,.10);--wash:#302C26;--glass:rgba(38,35,30,.96);
+  --band:#1C1A16;--scrim:rgba(0,0,0,.55);--shadow:none;--floor:#1A1815;
+  --tbl:#2A2620;--seatOn:#9C4F2E;--chairFill:#24211C;--chairLine:rgba(247,244,238,.5);--lockc:#6FCF97;color-scheme:dark}}
+:root[data-theme="dark"],.dk{
+  --page:#121110;--card:#1C1A16;--ink:247 244 238;--ink2:#D2CCC1;--ink3:#A49E93;--accent:#EE8456;--accentInk:#1A120C;--accentWord:#F2A07D;
+  --ok:#6FCF97;--warn:#F2B45A;--bad:#FF8A80;--line:rgba(247,244,238,.10);--wash:#302C26;--glass:rgba(38,35,30,.96);
+  --band:#1C1A16;--scrim:rgba(0,0,0,.55);--shadow:none;--floor:#1A1815;
+  --tbl:#2A2620;--seatOn:#9C4F2E;--chairFill:#24211C;--chairLine:rgba(247,244,238,.5);--lockc:#6FCF97;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:rgb(var(--ink));font-family:var(--font);font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{transition:transform var(--release) var(--settle)}
+button:not(:disabled):active{transform:scale(.97);transition-duration:var(--tap)}
+svg.ic{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.s{width:16px;height:16px}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+
+/* ---------- the drawing's own page ---------- */
+.wrap{max-width:1212px;margin:0 auto;padding:0 var(--gr) 0 var(--gl)}
+.pagehead{padding:16px 0 12px}
+.kicker{font-size:12px;font-weight:600;color:var(--ink2)}
+.pagehead h1{margin:2px 0 4px;font-size:22px;line-height:1.15;letter-spacing:-.01em;font-weight:700;text-wrap:balance}
+.pagehead p{margin:0;color:var(--ink2);font-size:14px;max-width:72ch}
+.quote{margin:12px 0 0;padding:0 0 0 12px;border-left:2px solid var(--accent);font-size:14px;max-width:72ch}
+.quote span{display:block;color:var(--ink2);font-size:12px;margin-top:4px}
+.switch{position:sticky;top:0;z-index:40;background:var(--page);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--wash);border-radius:var(--r-full);padding:3px}
+.seg button{height:44px;padding:0 16px;border-radius:var(--r-full);font-size:14px;font-weight:600;color:var(--ink2)}
+.seg button.on{background:var(--card);color:rgb(var(--ink));box-shadow:0 1px 2px rgba(0,0,0,.08)}
+section{padding:24px 0 8px}
+section>h2{margin:0 0 4px;font-size:19px;font-weight:700;letter-spacing:-.01em}
+section>.lede{margin:0 0 16px;color:var(--ink2);font-size:14px;max-width:72ch}
+.boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(343px,1fr));gap:24px 16px;align-items:start}
+figure{margin:0;min-width:0}
+figcaption{padding:8px 0 0;font-size:13px;color:var(--ink2);max-width:60ch}
+figcaption b{color:rgb(var(--ink));font-weight:700;display:block;font-size:14px}
+.rules{margin:0;padding:0;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.rules li{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.rules li:last-child{border-bottom:0}
+.rules li b{color:rgb(var(--ink));font-weight:600}
+.tag{font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-right:8px}
+.tag.chg{color:var(--warn)}.tag.rem{color:var(--bad)}.tag.new{color:var(--accentWord)}.tag.keep{color:var(--ok)}
+.q{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;margin-bottom:12px}
+.q h3{margin:0 0 4px;font-size:15px;font-weight:700}
+.q p{margin:0 0 8px;font-size:14px;color:var(--ink2);max-width:80ch}
+.q .rec{font-size:14px;margin:0}.q .rec b{color:var(--accentWord)}
+.q .who{float:right;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2)}
+.q .who.owner{color:var(--accentWord)}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card)}
+table.t{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+table.t th,table.t td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap}
+table.t tr:last-child td{border-bottom:0}
+.foot{padding:24px 0 48px;color:var(--ink2);font-size:13px}
+
+/* ---------- the app frame (the shipped shell) ---------- */
+.ph{position:relative;width:100%;max-width:375px;height:720px;margin:0 auto;background:var(--page);overflow:hidden;border-radius:var(--r-lg);border:1px solid var(--line);display:flex;flex-direction:column;color:rgb(var(--ink))}
+.ph.desk{max-width:none;height:640px}
+.top{background:var(--band);padding:12px 16px;display:flex;flex-direction:column;gap:8px;flex:none}
+.eyebrow{font-size:12px;color:var(--ink2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eyebrow b{color:rgb(var(--ink))}
+.titlerow{display:flex;align-items:center;gap:8px;min-height:44px}
+.titlerow h3{margin:0;font-size:30px;line-height:1.08;letter-spacing:-.02em;font-weight:700;flex:1;white-space:nowrap}
+.round{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:rgb(var(--ink) / .8);flex:none}
+.steps{display:flex;background:var(--wash);border-radius:999px;padding:3px;gap:2px}
+.desk .steps{max-width:420px}
+.step{flex:1;height:40px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink2);display:flex;align-items:center;justify-content:center;gap:6px}
+.step .n{width:20px;height:20px;border-radius:999px;font-size:12px;display:grid;place-items:center;box-shadow:inset 0 0 0 1.25px currentColor}
+.step.on{background:var(--card);color:rgb(var(--ink));box-shadow:0 1px 2px rgba(0,0,0,.08)}
+/* ActionButton: icon + word, 40 px paint in a 44 px press */
+.ab{height:44px;display:inline-flex;align-items:center;justify-content:center}
+.ab>span{height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
+.ab.main>span{background:var(--accent);color:var(--accentInk)}
+.ab.neutral>span{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.ab.quiet>span{background:transparent;color:rgb(var(--ink) / .8)}
+.ab.danger>span{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1px var(--line)}
+.ab.wide{width:100%}.ab.wide>span{width:100%;justify-content:center}
+.ab.wait>span{opacity:.85}
+.ab .cnt{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgb(255 255 255 / .22);font-size:12px;display:grid;place-items:center}
+.dk .ab .cnt{background:rgb(0 0 0 / .18)}
+/* the changes chip (the shipped SaveStatusChip, now counting seat changes too) */
+.chip{height:44px;display:inline-flex;align-items:center}
+.chip>span{height:36px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px rgb(var(--ink) / .2);font-size:13px;color:rgb(var(--ink) / .75);white-space:nowrap}
+.chip .dot{width:6px;height:6px;border-radius:999px;background:rgb(var(--ink) / .6)}
+/* the floor */
+.floorwrap{position:relative;flex:1;min-height:0;background:var(--floor);overflow:hidden}
+.room{position:absolute;inset:16px;background:var(--card);border:1.5px solid rgb(var(--ink) / .55);border-radius:2px}
+.stage{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:44%;height:30px;background:var(--wash);border-radius:var(--r-xs);font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ink2);display:grid;place-items:center}
+.tb{position:absolute;width:64px;height:64px;border-radius:999px;background:var(--tbl);box-shadow:inset 0 0 0 1.5px rgb(var(--ink) / .55);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1.1}
+.tb small{font-size:11px;font-weight:500;color:var(--ink2)}
+.tb .ch{position:absolute;width:12px;height:12px;border-radius:999px;background:var(--chairFill);box-shadow:inset 0 0 0 1px var(--chairLine)}
+.tb .ch.on{background:var(--seatOn)}
+.tb .ch.lk{background:var(--seatOn);box-shadow:inset 0 0 0 2px var(--lockc)}
+.tb.picked{box-shadow:inset 0 0 0 2.5px var(--accent)}
+/* changed, not saved: a dashed ring outside the table */
+.tb.changed::after{content:"";position:absolute;inset:-9px;border-radius:999px;border:1.5px dashed var(--accent)}
+.legend{position:absolute;left:24px;bottom:24px;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink2);background:var(--glass);padding:4px 8px;border-radius:var(--r-sm);box-shadow:inset 0 0 0 1px var(--line)}
+.legend i{width:14px;height:14px;border-radius:999px;border:1.5px dashed var(--accent);display:inline-block}
+/* the tap menu (PR 8920) */
+.tap{position:absolute;background:var(--glass);border-radius:var(--r-md);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);padding:8px;display:flex;flex-direction:column;gap:4px;z-index:5;min-width:208px}
+.tap .nm{font-size:13px;font-weight:700;padding:0 4px}
+.tap .nm small{font-weight:500;color:var(--ink2)}
+.tap .row{display:flex;gap:4px;align-items:center}
+/* sheets (the house Sheet: opens at half, dims and locks behind) */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:8}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow);z-index:9;padding:8px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.sheet .grab{width:36px;height:4px;border-radius:999px;background:rgb(var(--ink) / .2);margin:0 auto 4px}
+.sheet h4{margin:0;font-size:17px;font-weight:700}
+.sheet p{margin:0;font-size:14px;color:var(--ink2)}
+.sheet .foot2{display:flex;gap:8px;padding-top:4px}
+.sheet .foot2 .ab{flex:1}.sheet .foot2 .ab>span{width:100%;justify-content:center}
+.list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-md)}
+.list li{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.list li:last-child{border-bottom:0}
+.list li .w{flex:1;min-width:0}
+.list li .m{color:var(--ink2);font-size:13px}
+.list li .lk{color:var(--lockc)}
+.av{width:28px;height:28px;border-radius:999px;background:var(--wash);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--ink2);flex:none}
+/* toast (PeekToast: from the top, one line, leaves by itself) and the status line */
+.toast{position:absolute;left:16px;right:16px;top:12px;z-index:12;background:var(--glass);border-radius:var(--r-md);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);padding:10px 12px;display:flex;align-items:center;gap:8px;font-size:14px}
+.toast .ok{color:var(--ok)}.toast .bad{color:var(--bad)}
+.toast .w{flex:1}
+.status{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--card);border-top:1px solid var(--line);font-size:13px;color:var(--ink2);min-height:44px}
+.status .w{flex:1}
+.status b{color:rgb(var(--ink))}
+/* desktop */
+.deskbody{flex:1;display:flex;min-height:0}
+.deskbody .floorwrap{flex:1}
+.side{width:340px;flex:none;background:var(--card);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:8px}
+.side h4{margin:0;font-size:17px;font-weight:700}
+.side p{margin:0;font-size:13px;color:var(--ink2)}
+.toolrow{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.desk .titlerow{gap:12px}
+/* phone: the title keeps its line; the chip and Done sit on the row under it, at the right (the shipped tool row) */
+.ph:not(.desk) .titlerow{flex-wrap:wrap;row-gap:0}
+.ph:not(.desk) .titlerow:has(.chip,.ab) h3{flex:1 0 100%}
+.ph:not(.desk) .titlerow h3+.chip,.ph:not(.desk) .titlerow h3+.ab{margin-left:auto}
+.note{font-size:12px;color:var(--ink2);margin-top:4px}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7M5 11l9 9"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="pagehead">
+    <div class="kicker">Drawing · plan only · 10 Dec 2026 · couple's seat plan (Guests › Seats)</div>
+    <h1>Seat plan: Done, no Undo, and Clear this table</h1>
+    <p>Every seat change waits until the couple taps Done. Undo is removed. One new action, Clear this table. Only the delta is drawn: the shell, steps, tap menu, sheets and the auto-arrange preview stay as they ship.</p>
+    <blockquote class="quote">Seat changes wait for Done; no Undo. Add "Clear this table".<span>Owner pick, 10 Dec 2026 (Setnayan-specs DECISION_LOG 2026-12-10). It replaces the earlier "save at once, with Undo" wording.</span></blockquote>
+  </header>
+
+  <div class="switch" role="group" aria-label="Theme">
+    <span class="kicker">Look at it in</span>
+    <div class="seg">
+      <button type="button" data-th="light" class="on">Light</button>
+      <button type="button" data-th="dark">Dark</button>
+    </div>
+  </div>
+
+  <!-- 1 · THE DELTA -->
+  <section>
+    <h2>1 · What changes, in one list</h2>
+    <p class="lede">Today a dragged table waits for Done but a seat change saves at once, with a 6 s Undo (and a lasting Undo after Auto arrange, Seat everyone again and Clear all seats). After this, both wait for Done. One rule for the whole plan.</p>
+    <ul class="rules">
+      <li><span class="tag chg">Change</span><b>Every seat change waits for Done.</b> Seat, move, swap, remove, seat a group, lock and unlock, Auto arrange, Fill the rest, Seat everyone again, Clear all seats, and the new Clear this table. Table moves already wait; now everything does.</li>
+      <li><span class="tag chg">Change</span><b>The shipped chip counts seat changes too.</b> "3 changes" beside Done. The count is net: a guest moved away and back again is 0.</li>
+      <li><span class="tag rem">Remove</span><b>Every Undo in the seat plan.</b> The 6 s Undo toast after a remove, and the lasting Undo after a bulk run. Nothing is saved yet, so there is nothing to undo.</li>
+      <li><span class="tag new">New</span><b>Discard changes.</b> In the changes sheet (tap the chip). It puts the plan back to the last save. It asks once, because that cannot be taken back.</li>
+      <li><span class="tag new">New</span><b>Clear this table.</b> In the People step: the table's tap menu (under More) and the foot of the table's People sheet. Locked seats stay.</li>
+      <li><span class="tag chg">Change</span><b>Leaving with changes asks once.</b> Save, or Discard. Closing the app keeps the changes on that phone for the next visit.</li>
+      <li><span class="tag keep">Keep</span><b>Done's place, the lock, the steps, the tap menu, the auto-arrange preview and the Clear all seats question.</b> Done still gives the plan back to the others ("Saved. Others can edit the plan now.").</li>
+      <li><span class="tag keep">Keep</span><b>Guests and the Event Hub see the saved plan only.</b> Publishing seats to guests stays its own step.</li>
+    </ul>
+  </section>
+
+  <!-- 2 · PHONE -->
+  <section>
+    <h2>2 · On a phone (375 px)</h2>
+    <p class="lede">People step. Same event in every board: 8 tables of 10, Table 4 picked.</p>
+    <div class="boards">
+
+      <!-- P1 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3><span class="round"><svg class="ic"><use href="#i-gear"/></svg></span></div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb" style="left:24px;top:64px">T1<small>10/10</small></div>
+            <div class="tb" style="left:118px;top:64px">T2<small>10/10</small></div>
+            <div class="tb" style="left:212px;top:64px">T3<small>9/10</small></div>
+            <div class="tb" style="left:24px;top:170px">T4<small>8/10</small></div>
+            <div class="tb" style="left:118px;top:170px">T5<small>10/10</small></div>
+            <div class="tb" style="left:212px;top:170px">T6<small>7/10</small></div>
+            <div class="tb" style="left:70px;top:276px">T7<small>6/10</small></div>
+            <div class="tb" style="left:166px;top:276px">T8<small>4/10</small></div>
+          </div></div>
+          <div class="status"><span class="w"><b>64</b> seated · <b>8</b> to seat</span></div>
+        </div>
+        <figcaption><b>1 · Nothing changed yet</b>As today: no chip, no Done. The first touch claims the edit (the shipped lock).</figcaption>
+      </figure>
+
+      <!-- P2 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>3 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb" style="left:24px;top:64px">T1<small>10/10</small></div>
+            <div class="tb changed" style="left:118px;top:64px">T2<small>9/10</small></div>
+            <div class="tb" style="left:212px;top:64px">T3<small>9/10</small></div>
+            <div class="tb changed" style="left:24px;top:170px">T4<small>10/10</small></div>
+            <div class="tb" style="left:118px;top:170px">T5<small>10/10</small></div>
+            <div class="tb" style="left:212px;top:170px">T6<small>7/10</small></div>
+            <div class="tb" style="left:70px;top:276px">T7<small>6/10</small></div>
+            <div class="tb" style="left:166px;top:276px">T8<small>4/10</small></div>
+            <div class="legend"><i></i>Changed, not saved</div>
+          </div></div>
+          <div class="status"><span class="w"><b>65</b> seated · <b>7</b> to seat · <b>not saved yet</b></span></div>
+        </div>
+        <figcaption><b>2 · Three changes made</b>The chip says how many (net). Done sits where it ships, at the top right, and the gear steps aside while editing (shipped rule, 3 Dec). Each changed table wears a dashed ring until Done. The counts below are the plan as it will be; "not saved yet" says so.</figcaption>
+      </figure>
+
+      <!-- P3 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>3 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room"><div class="stage">STAGE</div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>3 changes, not saved yet</h4>
+            <p>Done saves them. Guests see them only after that.</p>
+            <ul class="list">
+              <li><span class="av">AR</span><span class="w">Ana Reyes<div class="m">Table 2 → Table 4, seat 9</div></span></li>
+              <li><span class="av">BR</span><span class="w">Ben Reyes<div class="m">To seat → Table 4, seat 10</div></span></li>
+              <li><span class="av">CL</span><span class="w">Carla Lim<div class="m">Seat locked at Table 4</div></span></li>
+            </ul>
+            <div class="foot2">
+              <span class="ab danger"><span><svg class="ic"><use href="#i-trash"/></svg>Discard changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>3 · Tap the chip: what is waiting</b>This is what replaces Undo. The list reads the changes, newest first; it is not edited here (a seat is changed on the plan). Discard changes puts everything back to the last save. A long run reads in one row ("Auto arrange · 38 guests seated").</figcaption>
+      </figure>
+
+      <!-- P4 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>3 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room"><div class="stage">STAGE</div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Discard 3 changes?</h4>
+            <p>The plan goes back to how it was last saved. This can't be taken back.</p>
+            <div class="foot2">
+              <span class="ab neutral"><span>Keep editing</span></span>
+              <span class="ab danger"><span><svg class="ic"><use href="#i-trash"/></svg>Discard</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>4 · Discard asks once</b>The one question in this flow, because it is the one step that cannot be taken back (house rule: confirm only the irreversible). After it: toast "Changes discarded", the dashed rings go, the chip goes. The edit stays with this person until Done or leaving.</figcaption>
+      </figure>
+
+      <!-- P5 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>3 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb" style="left:24px;top:64px">T1<small>10/10</small></div>
+            <div class="tb changed" style="left:118px;top:64px">T2<small>9/10</small></div>
+            <div class="tb" style="left:212px;top:64px">T3<small>9/10</small></div>
+            <div class="tb changed picked" style="left:24px;top:170px">T4<small>10/10</small>
+              <span class="ch lk" style="left:26px;top:-16px"></span><span class="ch on" style="left:50px;top:-8px"></span><span class="ch on" style="left:62px;top:14px"></span><span class="ch lk" style="left:62px;top:38px"></span><span class="ch on" style="left:50px;top:60px"></span>
+            </div>
+            <div class="tb" style="left:118px;top:170px">T5<small>10/10</small></div>
+            <div class="tb" style="left:212px;top:170px">T6<small>7/10</small></div>
+            <div class="tb" style="left:70px;top:276px">T7<small>6/10</small></div>
+            <div class="tb" style="left:166px;top:276px">T8<small>4/10</small></div>
+            <div class="tap" style="left:96px;top:130px">
+              <div class="nm">Table 4 <small>· 10 of 10 · 2 locked</small></div>
+              <div class="row">
+                <span class="ab main"><span><svg class="ic"><use href="#i-users"/></svg>People</span></span>
+                <span class="ab quiet"><span><svg class="ic"><use href="#i-more"/></svg>More</span></span>
+              </div>
+            </div>
+          </div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Table 4</h4>
+            <ul class="list">
+              <li><span class="ab danger wide"><span><svg class="ic"><use href="#i-eraser"/></svg>Clear this table</span></span></li>
+            </ul>
+            <p class="note">8 guests leave their seats. 2 locked seats stay.</p>
+          </div>
+        </div>
+        <figcaption><b>5 · Clear this table, from the tap menu</b>People step only (ruling 2 of 8 Dec: only People touches guests). The table's tap menu gains More (⋯); More opens the house Sheet with one row, Clear this table, and the line under it says what will happen. No question: it waits for Done like everything else, and Discard puts it back.</figcaption>
+      </figure>
+
+      <!-- P6 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>11 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room"><div class="stage">STAGE</div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Table 4 <span style="font-weight:500;color:var(--ink2);font-size:14px">· 2 of 10</span></h4>
+            <ul class="list">
+              <li><span class="av">CL</span><span class="w">Carla Lim<div class="m">Seat 1</div></span><svg class="ic s lk"><use href="#i-lock"/></svg></li>
+              <li><span class="av">DM</span><span class="w">Dino Manalo<div class="m">Seat 4</div></span><svg class="ic s lk"><use href="#i-lock"/></svg></li>
+              <li><span class="w m">8 seats free</span></li>
+            </ul>
+            <div class="foot2">
+              <span class="ab danger"><span><svg class="ic"><use href="#i-eraser"/></svg>Clear this table</span></span>
+            </div>
+          </div>
+          <div class="toast"><svg class="ic s ok"><use href="#i-check"/></svg><span class="w">Table 4 cleared · 8 to seat · 2 locked stay</span></div>
+        </div>
+        <figcaption><b>6 · The table's People sheet, after clearing</b>The same action sits at the foot of the People sheet (it shows when the table has someone not locked). The toast says what happened, with no Undo. The 8 go back to "To seat". The chip now counts 11. If every seat at the table is locked, the button hides and the line reads "Every seat here is locked."</figcaption>
+      </figure>
+
+      <!-- P7 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="ab main wait"><span><svg class="ic"><use href="#i-check"/></svg>Saving…</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb" style="left:24px;top:64px">T1<small>10/10</small></div>
+            <div class="tb" style="left:118px;top:64px">T2<small>9/10</small></div>
+            <div class="tb" style="left:212px;top:64px">T3<small>9/10</small></div>
+            <div class="tb" style="left:24px;top:170px">T4<small>2/10</small></div>
+            <div class="tb" style="left:118px;top:170px">T5<small>10/10</small></div>
+            <div class="tb" style="left:212px;top:170px">T6<small>7/10</small></div>
+            <div class="tb" style="left:70px;top:276px">T7<small>6/10</small></div>
+            <div class="tb" style="left:166px;top:276px">T8<small>4/10</small></div>
+          </div></div>
+          <div class="toast"><svg class="ic s ok"><use href="#i-check"/></svg><span class="w">Saved. Others can edit the plan now.</span></div>
+          <div class="status"><span class="w"><b>57</b> seated · <b>15</b> to seat</span></div>
+        </div>
+        <figcaption><b>7 · Done</b>Done waits (the shipped waiting button, no spinner), writes every change in order, then gives the plan back, with the shipped words. The rings and the chip go. Done is the one main verb on the screen while anything is unsaved.</figcaption>
+      </figure>
+
+      <!-- P8 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot" style="background:var(--warn)"></i>2 not saved</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room"><div class="stage">STAGE</div>
+            <div class="tb changed" style="left:24px;top:170px">T4<small>10/10</small></div>
+          </div></div>
+          <div class="toast"><svg class="ic s bad"><use href="#i-alert"/></svg><span class="w">Saved 9 of 11. 2 couldn't be saved: Table 4 is full.</span><span class="ab quiet"><span>Try again</span></span></div>
+        </div>
+        <figcaption><b>8 · When part of Done fails</b>What saved stays saved; what failed stays waiting, with the plain reason and Try again. The edit is kept (the plan is not given back) until everything is saved or discarded. Never a ✓ for a partial save.</figcaption>
+      </figure>
+
+      <!-- P9 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>5 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room"><div class="stage">STAGE</div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Save your 5 changes?</h4>
+            <p>You're leaving the seat plan. Changes you don't save are lost.</p>
+            <div class="foot2">
+              <span class="ab danger"><span>Discard</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Save</span></span>
+            </div>
+            <span class="ab quiet wide"><span>Keep editing</span></span>
+          </div>
+        </div>
+        <figcaption><b>9 · Leaving inside the app with changes</b>Back, Home, a menu row, another step of Guests: one sheet, Save (the main verb) or Discard, or stay. Today the layout writes itself on leaving; that changes to this same question so the plan has one rule.</figcaption>
+      </figure>
+
+      <!-- P10 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>5 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb changed" style="left:24px;top:170px">T4<small>10/10</small></div>
+            <div class="tb changed" style="left:118px;top:64px">T2<small>9/10</small></div>
+          </div></div>
+          <div class="status"><span class="w"><b>5 changes</b> from yesterday, 9:40 pm, not saved yet.</span><span class="ab quiet"><span>Discard</span></span></div>
+        </div>
+        <figcaption><b>10 · Back after closing the app</b>Closing the app or the tab cannot ask (the browser gives no room for our sheet). The changes are kept on this phone, and on return the plan opens with them, the chip, and one line saying from when. If someone else saved the plan in between, they are not put back: the line reads "Your 5 changes from yesterday weren't kept: the plan was saved by Jun since." The lock goes after 90 s as today, so the partner is never blocked.</figcaption>
+      </figure>
+
+      <!-- P11 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3><span class="round"><svg class="ic"><use href="#i-eye"/></svg></span></div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb" style="left:24px;top:64px">T1<small>10/10</small></div>
+            <div class="tb" style="left:118px;top:64px">T2<small>10/10</small></div>
+            <div class="tb" style="left:212px;top:64px">T3<small>9/10</small></div>
+            <div class="tb" style="left:24px;top:170px">T4<small>8/10</small></div>
+            <div class="tb" style="left:118px;top:170px">T5<small>10/10</small></div>
+            <div class="tb" style="left:212px;top:170px">T6<small>7/10</small></div>
+            <div class="tb" style="left:70px;top:276px">T7<small>6/10</small></div>
+            <div class="tb" style="left:166px;top:276px">T8<small>4/10</small></div>
+          </div></div>
+          <div class="status"><span class="w"><b>Mara is editing.</b> Her changes show here when she taps Done.</span></div>
+        </div>
+        <figcaption><b>11 · Jun, on another phone, while Mara edits</b>The shipped view-only plan, showing the last save. No rings, no count of Mara's changes (they are hers until Done). When she taps Done it refreshes once (shipped live refresh). Mara's own second device follows the shipped one-window rule; its unsaved changes are the ones kept, never merged.</figcaption>
+      </figure>
+
+      <!-- P12 -->
+      <figure>
+        <div class="ph">
+          <div class="top">
+            <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+            <div class="titlerow"><h3>Seat plan</h3>
+              <span class="chip"><span><i class="dot"></i>41 changes</span></span>
+              <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+            </div>
+            <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+          </div>
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb changed" style="left:24px;top:64px">T1<small>10/10</small></div>
+            <div class="tb changed" style="left:118px;top:64px">T2<small>10/10</small></div>
+            <div class="tb changed" style="left:212px;top:64px">T3<small>10/10</small></div>
+            <div class="tb changed" style="left:24px;top:170px">T4<small>10/10</small></div>
+            <div class="tb" style="left:118px;top:170px">T5<small>10/10</small></div>
+            <div class="tb changed" style="left:212px;top:170px">T6<small>10/10</small></div>
+            <div class="tb changed" style="left:70px;top:276px">T7<small>10/10</small></div>
+            <div class="tb changed" style="left:166px;top:276px">T8<small>9/10</small></div>
+          </div></div>
+          <div class="toast"><svg class="ic s ok"><use href="#i-spark"/></svg><span class="w">Auto arrange seated 38 · not saved yet</span></div>
+        </div>
+        <figcaption><b>12 · Auto arrange, accepted</b>The shipped preview and its Accept stay as they are. Accepting no longer writes at once: the plan takes the result, the chip counts it, Done saves it. The lasting Undo is gone; Discard covers it. Fill the rest, Seat everyone again and Clear all seats (which keeps its shipped question) work the same way.</figcaption>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- 3 · DESKTOP -->
+  <section>
+    <h2>3 · On a computer</h2>
+    <p class="lede">Same pieces. The chip shows its words; the changes list opens as the shipped side panel, not a bottom sheet.</p>
+    <figure>
+      <div class="ph desk">
+        <div class="top">
+          <div class="eyebrow">Mara &amp; Jun · Guests › <b>Seats</b></div>
+          <div class="titlerow"><h3>Seat plan</h3>
+            <span class="chip"><span><i class="dot"></i>3 changes</span></span>
+            <span class="ab main"><span><svg class="ic"><use href="#i-check"/></svg>Done</span></span>
+          </div>
+          <div class="steps"><span class="step"><span class="n">1</span>Room</span><span class="step"><span class="n">2</span>Tables</span><span class="step on"><span class="n">3</span>People</span></div>
+        </div>
+        <div class="deskbody">
+          <div class="floorwrap"><div class="room">
+            <div class="stage">STAGE</div>
+            <div class="tb" style="left:60px;top:70px">T1<small>10/10</small></div>
+            <div class="tb changed" style="left:180px;top:70px">T2<small>9/10</small></div>
+            <div class="tb" style="left:300px;top:70px">T3<small>9/10</small></div>
+            <div class="tb" style="left:420px;top:70px">T5<small>10/10</small></div>
+            <div class="tb changed picked" style="left:60px;top:200px">T4<small>10/10</small></div>
+            <div class="tb" style="left:180px;top:200px">T6<small>7/10</small></div>
+            <div class="tb" style="left:300px;top:200px">T7<small>6/10</small></div>
+            <div class="tb" style="left:420px;top:200px">T8<small>4/10</small></div>
+            <div class="tap" style="left:136px;top:168px">
+              <div class="nm">Table 4 <small>· 10 of 10 · 2 locked</small></div>
+              <div class="row">
+                <span class="ab main"><span><svg class="ic"><use href="#i-users"/></svg>People</span></span>
+                <span class="ab quiet"><span><svg class="ic"><use href="#i-more"/></svg>More</span></span>
+              </div>
+            </div>
+            <div class="legend"><i></i>Changed, not saved</div>
+          </div></div>
+          <aside class="side">
+            <h4>3 changes, not saved yet</h4>
+            <p>Done saves them. Guests see them only after that.</p>
+            <ul class="list">
+              <li><span class="av">AR</span><span class="w">Ana Reyes<div class="m">Table 2 → Table 4, seat 9</div></span></li>
+              <li><span class="av">BR</span><span class="w">Ben Reyes<div class="m">To seat → Table 4, seat 10</div></span></li>
+              <li><span class="av">CL</span><span class="w">Carla Lim<div class="m">Seat locked at Table 4</div></span></li>
+            </ul>
+            <span class="ab danger"><span><svg class="ic"><use href="#i-trash"/></svg>Discard changes</span></span>
+          </aside>
+        </div>
+      </div>
+      <figcaption><b>13 · Computer, changes panel open</b>Done stays top right (shipped). ⌘S keeps saving the layout as today and now saves seat changes too; it does not give the plan back (only Done does). Leaving asks with the same sheet, drawn as the small centred box for a confirm.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 4 · DECISIONS -->
+  <section>
+    <h2>4 · The questions, each with a pick</h2>
+    <p class="lede">"Owner" marks a function call that changes what a couple can do. "Controller" marks a look or build call.</p>
+
+    <div class="q"><span class="who">Controller</span><h3>1 · Where Done sits</h3><p>Top right, in the tool row, where it ships today (phone and computer). The gear steps aside while editing (shipped).</p><p class="rec">Pick: <b>keep it where it ships.</b> No new bar at the thumb (owner ruling 8 Dec: tools at the top).</p></div>
+    <div class="q"><span class="who">Controller</span><h3>2 · What shows while changes are unsaved</h3><p>A count, a mark on the plan, and a line, or less.</p><p class="rec">Pick: <b>the shipped chip with a net count ("3 changes"), a dashed ring on each changed table, and "not saved yet" in the count line.</b> On a phone the chip keeps its words (today it shrinks to a dot; a dot does not say how many).</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>3 · Leaving the page or closing the app without Done</h3><p>(a) Leaving in the app saves silently, as the layout does today. (b) It asks: Save or Discard. (c) It drops them. Closing the app cannot ask in any case.</p><p class="rec">Pick: <b>(b) leaving in the app asks once; closing the app keeps the changes on that phone and offers them back on return, unless the plan was saved by someone else in between.</b> This changes the 5 Dec rule "every exit writes what is unsaved".</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>4 · Auto arrange, Fill the rest, Seat everyone again, Clear all seats</h3><p>Keep writing at once (they already have a preview or a question), or join Done.</p><p class="rec">Pick: <b>join Done, and keep their shipped preview and question.</b> One rule: nothing in the plan saves before Done. Their lasting Undo goes; Discard covers it.</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>5 · What a partner, a coordinator or another device sees mid-edit</h3><p>The last save only, or the live unsaved changes too.</p><p class="rec">Pick: <b>the last save only, with "Mara is editing. Her changes show here when she taps Done."</b> Guests and the Event Hub see the saved plan only; publishing to guests stays its own step.</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>6 · What replaces Undo for a mistake before Done</h3><p>(a) Discard changes, all at once. (b) Also a "Put back" on each row of the changes list (one change at a time).</p><p class="rec">Pick: <b>(a) Discard changes only</b>, with one question because it cannot be taken back. A single wrong seat is fixed by moving the guest again. (b) would be Undo by another name.</p></div>
+    <div class="q"><span class="who owner">Owner</span><h3>7 · Clear this table: where, and do locked seats stay</h3><p>Tap menu, the table's People sheet, or both. Locked seats stay or go.</p><p class="rec">Pick: <b>both, in the People step only: More (⋯) on the table's tap menu, and the foot of its People sheet. Locked seats stay.</b> No question first (it waits for Done; Discard puts it back).</p></div>
+    <div class="q"><span class="who">Controller</span><h3>8 · Spaces (a venue's own plan, same editor)</h3><p>A venue's plan has no guests, so only layout changes exist there. It already waits for Save/Done.</p><p class="rec">Pick: <b>no change for Spaces.</b> The new pending seat changes and Clear this table are event-only.</p></div>
+  </section>
+
+  <!-- 5 · FOR THE BUILDER -->
+  <section>
+    <h2>5 · For the builder (Opus, after the owner's OK)</h2>
+    <div class="tblwrap"><table class="t">
+      <thead><tr><th>Piece</th><th>Today on main</th><th>After</th></tr></thead>
+      <tbody>
+        <tr><td>Seat writes</td><td>Each one runs its server action at once (<code>assignGuest</code>, <code>unassignGuest</code>, <code>swapSeats</code>, <code>assignGroup</code>, <code>toggleSeatLock</code>…), drawn first by <code>applyGuestOpt</code>.</td><td>Each one is added to one pending list held by the editor (same overlay draws it). Done sends the list, in order, through <code>useSeatingWrites()</code>. No new server action (the cap holds); a batched write, if needed, extends an existing action by an <code>intent</code>, as <code>autoArrange</code> does for clear.</td></tr>
+        <tr><td>Undo</td><td><code>pushUndo</code> in <code>unseat</code>; <code>undoAutoRun</code> and the lasting toast in <code>seat-plan-phone.tsx</code>; the seat-step <code>StatusLine</code> Undo.</td><td>Removed from the seat plan. <code>undo-store.ts</code> stays (the guest list uses it).</td></tr>
+        <tr><td>Unsaved chip</td><td><code>SaveStatusChip</code> counts layout only (<code>unsavedCount</code>); phone shows a dot.</td><td>Counts layout + net seat changes; opens the changes sheet; phone keeps words.</td></tr>
+        <tr><td>Done</td><td><code>doneEditing</code> saves the layout, then <code>lock.release()</code>.</td><td>Saves layout and seat changes, then releases. A partial failure keeps the lock and the failed ones.</td></tr>
+        <tr><td>Leaving</td><td>The lock's <code>beforeRelease</code> writes the layout (and held table deletes).</td><td>In-app leave asks (Save · Discard · Keep editing). Tab close keeps a draft on the device (keyed by event and the plan's last-saved time), offered back only if nothing was saved since.</td></tr>
+        <tr><td>Bulk runs</td><td>Accept writes through <code>acceptArrange</code>; Clear all seats and Seat everyone again through <code>autoArrange</code>.</td><td>Accept and the bulk runs put their result into the pending list; Done writes it. Preview and question unchanged.</td></tr>
+        <tr><td>Clear this table</td><td>Missing.</td><td>New tap action <code>clear-table</code> in <code>lib/seat-plan-tap-menu.ts</code> (People step, under More) and a foot button in the table sheet in <code>seat-list.tsx</code>; it adds an unseat of every not-locked guest at that table to the pending list.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <p class="foot">Drawing only: no product file changes in this PR. Not drawn again (shipped): Clear all seats, seat a group, Auto arrange and Fill the rest, search in the table sheet, the tap menu, the lock. Not verified: the live plan was not opened; prod untouched.</p>
+</div>
+
+<script>
+document.querySelectorAll('[data-th]').forEach(function(b){b.addEventListener('click',function(){
+  document.documentElement.setAttribute('data-theme',b.dataset.th);
+  document.querySelectorAll('[data-th]').forEach(function(x){x.classList.toggle('on',x===b)});
+})});
+</script>
+</body>
+</html>

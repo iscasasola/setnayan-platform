@@ -112,3 +112,96 @@ test('2b · the host’s and guests’ pop-ups tell their groups by space and la
   assert.doesNotMatch(read('../v/[slug]/_components/photos-by-service.tsx'), />No photos yet</, 'the photos sheet says "No photos yet" over the same words again');
   assert.doesNotMatch(readFileSync(join(__dirname, '../dashboard/(account)/people/_components/people-screen.module.css'), 'utf8'), /\.eyebrow\s*\{/, 'the People mono eyebrow style is back');
 });
+
+/* ── PR 3 · the event dashboard's pop-ups ─────────────────────────────────────────────────────────────────────────── */
+
+const EV = '../dashboard/[eventId]/';
+/** How many times a pop-up names a value with the shared small normal-case label (the import is not counted). */
+const LABELS: Record<string, number> = {
+  '_components/add-your-own-walk.tsx': 1,
+  '_components/inline-checkout-drawer.tsx': 1,
+  '_components/supplier-connect-panel.tsx': 1,
+  '_components/vendor-direct-pay.tsx': 3,
+  'guests/_components/add-from-people-sheet.tsx': 2,
+  'guests/_components/add-guest-sheet.tsx': 1,
+  'guests/_components/new-group-inline-form.tsx': 2,
+  'guests/_components/quick-add-sheet.tsx': 3,
+  'guests/_components/send-invite.tsx': 1,
+  'launch/_components/add-part-sheet.tsx': 2,
+  'launch/_components/day-poster-builder.tsx': 1,
+  'schedule/_components/ask-supplier-section.tsx': 1,
+  'seating/_components/room-size-sheet.tsx': 1,
+  'seating/_components/seat-arrange-preview.tsx': 5,
+  'seating/_components/seat-check.tsx': 1,
+  'seating/_components/seat-plan-phone.tsx': 1,
+  'sponsors/_components/add-sponsor-modal.tsx': 4,
+  'sponsors/_components/edit-sponsor-modal.tsx': 4,
+  'sponsors/_components/invitation-template-modal.tsx': 1,
+  'studio/mood-board/_components/colour-picker-sheet.tsx': 4,
+  'studio/mood-board/_components/mood-board-studio.tsx': 2,
+  'studio/mood-board/_components/share-photo-sheet.tsx': 3,
+  'studio/mood-board/_components/swatch-popover.tsx': 1,
+  'studio/patiktok/_components/tag-sheet.tsx': 1,
+  'vendors/[vendorId]/workspace/_components/consent-gated-invite-form.tsx': 1,
+  'vendors/_components/fact-sheets.tsx': 5,
+  'vendors/_components/pay-sheet.tsx': 1,
+  'website/_components/hub-history-sheet.tsx': 1,
+  'website/our-story/_components/moment-sheet-studio.tsx': 1,
+};
+/** A pop-up's groups of 3 or fewer, told apart by a 24 px gap. */
+const GAPS: Record<string, string[]> = {
+  'schedule/_components/announce-button.tsx': ['Latest'],
+  'schedule/_components/moment-sheets.tsx': ['Tasks at this moment', 'Tasks at this moment'],
+  'seating/_components/seat-list.tsx': ['This table', 'Add people'],
+  'seating/_components/seating-editor.tsx': ['Also'],
+  'seating/lab/_components/accents-sheet.tsx': ['In the 3D room', 'For your concept and suppliers'],
+  'vendors/_components/own-pay-ways.tsx': ['How to pay them'],
+};
+
+test('3b · the event dashboard’s pop-ups label in normal case and tell their groups by space', () => {
+  for (const [file, n] of Object.entries(LABELS)) {
+    const src = read(EV + file);
+    const uses = (src.match(/SHEET_LABEL\b/g) ?? []).length - (src.match(/import \{[^}]*SHEET_LABEL[^}]*\} from/g) ?? []).length;
+    assert.equal(uses, n, `${file}: a label left the shared small normal-case look`);
+  }
+  for (const [file, names] of Object.entries(GAPS)) {
+    const got = [...read(EV + file).matchAll(/<SheetGroup name="([^"]+)"(?: first)? \/>/g)].map((m) => m[1]);
+    assert.deepEqual(got, names, `${file}: a group is a heading again, not a gap`);
+  }
+  // The tracked-capitals consts these sheets used are gone (one edit would bring every use back).
+  const consts: Array<[string, RegExp]> = [
+    ['vendors/_components/fact-sheets.tsx', /const SECTION_HEAD =/],
+    ['vendors/_components/pay-sheet.tsx', /const K2 =/],
+    ['vendors/_components/own-pay-ways.tsx', /const K2 =/],
+    ['seating/_components/seat-arrange-preview.tsx', /const sectionHead =/],
+    ['studio/mood-board/_components/colour-picker-sheet.tsx', /const SHELF =/],
+    ['vendors/[vendorId]/workspace/_components/consent-gated-invite-form.tsx', /const CAP =/],
+  ];
+  for (const [file, re] of consts) assert.doesNotMatch(read(EV + file), re, `${file}: the caps const is back`);
+  // The Apply sheet rides the Maker's first load and may gain no import (`every-stages-popup-follows-the-rule`), so its
+  // label writes SHEET_LABEL's classes out — held to the same look here.
+  const apply = read(EV + 'website/_components/apply-pro-sheet.tsx');
+  assert.match(apply, /className="mt-1 text-sn-sm font-semibold text-ink\/60"/, 'the Apply sheet’s label left the pop-up label look');
+  assert.match(GROUPS, /SHEET_LABEL = 'text-sn-sm font-semibold text-ink\/60'/, 'the Apply sheet’s written-out label no longer matches SHEET_LABEL');
+  assert.doesNotMatch(apply, /uppercase/, 'the Apply sheet labels in tracked capitals again');
+  assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet.tsx'), /const eye = '[^']*uppercase/, 'Our Story’s moment sheet labels in tracked capitals again');
+  assert.doesNotMatch(read(EV + 'website/our-story/_components/moment-sheet-studio.tsx'), /const eye = [\s\S]{0,200}uppercase/, 'the studio moment sheet labels in tracked capitals again');
+  // The sheets drawn by inline CSS: the budget sheet's figures and sections, the supplier search, the compare marks.
+  const css = readFileSync(join(__dirname, EV, 'budget/_components/budget-page.module.css'), 'utf8');
+  assert.match(css, /\.mini \.k \{[^}]*text-transform: none;/, 'the budget sheet’s figures are tracked capitals again');
+  assert.doesNotMatch(css.slice(css.indexOf('.sect {'), css.indexOf('}', css.indexOf('.sect {'))), /uppercase/, 'the budget sheet’s sections are tracked capitals again');
+  const search = read(EV + 'vendors/_components/category-search-overlay.tsx');
+  for (const cls of ['farther-divider', 'loading', 'flab']) {
+    const rule = search.match(new RegExp(`\\.csov \\.${cls}\\{[^}]*\\}`))?.[0] ?? '';
+    assert.ok(rule, `the supplier search lost its .${cls} rule`);
+    assert.doesNotMatch(rule, /uppercase/, `the supplier search’s .${cls} is tracked capitals again`);
+  }
+  assert.doesNotMatch(read(EV + 'vendors/_components/plan-budget-accordion.tsx').match(/\.pbacc \.cmpwin\{[^}]*\}/)?.[0] ?? '', /uppercase/, 'the compare marks are tracked capitals again');
+});
+
+test('3c · rule 1 in the event dashboard: Papic for many guests explains its camera once; rule 3: no "Nothing announced yet"', () => {
+  assert.match(read(EV + 'guests/_components/guest-papic-bulk.tsx'), /<FormRowsInSheet\.Provider value>\s*<FormRows data="papic-bulk">/, 'the camera row says it twice (line + ⓘ)');
+  const announce = read(EV + 'schedule/_components/announce-button.tsx');
+  assert.doesNotMatch(announce, /Nothing announced yet/, 'an empty "Latest" group is drawn');
+  assert.match(announce, /We couldn’t load your recent announcements/, 'a refused read of the announcements is no longer said');
+});

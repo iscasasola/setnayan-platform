@@ -213,7 +213,7 @@ export function MomentSheet({
 
   const field =
     'mt-1.5 w-full rounded-md border border-[color:var(--ls-rule)] bg-[color:var(--ls-surface)] px-3 py-2 text-[15px] text-[color:var(--ls-ink)] focus:border-[color:var(--ls-accent)] focus:outline-none';
-  const eye = 'font-mono text-[0.66rem] uppercase tracking-[0.24em] text-[color:var(--ls-muted)]';
+  const eye = 'text-sn-sm font-semibold text-[color:var(--ls-muted)]';
 
   const body = (
     <>

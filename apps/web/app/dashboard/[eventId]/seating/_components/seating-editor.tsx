@@ -373,6 +373,7 @@ import {
 import { SeatPlanPortal } from './seat-plan-slots';
 import { useOneOpen } from '@/lib/one-open';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
+import { SheetGroup } from '@/app/_components/sheet-groups';
 
 // True when a thrown error is the server lock-guard's "you no longer hold the
 // editor lock" signal (SeatingLockError · code 'seating_lock_not_held'). Server
@@ -11292,7 +11293,7 @@ export function SeatingEditor({
           ))}
           {askMove.a.sideEffects.length ? (
             <div className="flex flex-col gap-1.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Also</p>
+              <SheetGroup name="Also" />
               {askMove.a.sideEffects.map((x) => (
                 <button
                   key={x.key}

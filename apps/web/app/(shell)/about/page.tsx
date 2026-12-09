@@ -37,7 +37,7 @@ const PAGE_TITLE = 'About Setnayan — plan it, live it, keep it';
 // (Description carries no free-claims — clean under the 2026-06-13 reprice
 // scrub of Pricing.md § 00.D, which retired "free RSVP / free website" copy.)
 const PAGE_DESCRIPTION =
-  "Setnayan is one place for the whole Filipino event: plan it, hire verified local suppliers, and capture the day so every guest can find the photos they're in.";
+  "Setnayan is one place for the whole Filipino event: plan it, hire verified local suppliers, and capture the day so every guest gets the photos they're tagged in.";
 
 /*
   ⚠ `dynamic` IS DECLARED ONCE, ON `app/(shell)/layout.tsx`, NOT HERE.

@@ -8,12 +8,19 @@
  *   3 · the "download your copy" reminder goes once, from the day before the last day through that day;
  *   4 · only the lights-and-sounds booking is offered the send, by either spelling the data carries;
  *   5 · the sweep judges the WHOLE folder: a deleted event's files, a closed event's files, and strays (never
- *       finalized, or a failed replace) all go — the recorded file of an open event and an upload in flight stay.
+ *       finalized, or a failed replace) all go — the recorded file of an open event and an upload in flight stay;
+ *   6 · the sweep PAGES (controller follow-up, 10 Dec 2026): one run lists a bounded piece and the next resumes after
+ *       it, so a folder past the first 5,000 keys is reached;
+ *   7 · a due row whose file is ALREADY missing from R2 is cleared (every file field, plus `video_deleted_at`), found
+ *       from the database rather than only from what the listing reached.
  *
  * Each property was sabotaged once and seen red before this shipped.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { stripComments } from './strip-comments';
 import {
   countdownDownloadPath,
   countdownReminderDue,
@@ -24,6 +31,9 @@ import {
   planCountdownFolderSweep,
   countdownKeyEventId,
   COUNTDOWN_STRAY_AFTER_MS,
+  COUNTDOWN_SWEEP_LIST_PER_RUN,
+  countdownSweepResumeAfter,
+  countdownVideoClearedFields,
   type CountdownFolderFacts,
   type CountdownHeldFile,
 } from './countdown-video-file';
@@ -128,4 +138,56 @@ test('5 · the sweep judges the whole folder — deleted events, closed files an
   assert.deepEqual(keys(deleted, [{ key: gone, lastModified: FRESH }]), [gone], "a deleted event's file goes");
 
   assert.deepEqual(keys(new Map(), [{ key: live, lastModified: OLD }]), [], 'an event that could not be read is left alone');
+});
+
+const SWEEP = () => stripComments(readFileSync(join(__dirname, 'countdown-video-sweep.ts'), 'utf8'));
+
+test('6 · the sweep lists a bounded piece per run and resumes after it', () => {
+  assert.ok(COUNTDOWN_SWEEP_LIST_PER_RUN > 0 && COUNTDOWN_SWEEP_LIST_PER_RUN <= 5000, 'one run is no longer bounded');
+  // Stopped at the cap → the next run starts after the last key kept; reached the end → start over.
+  assert.equal(countdownSweepResumeAfter({ truncated: true, lastKey: 'events/b/countdown-video/x.mp4' }), 'events/b/countdown-video/x.mp4');
+  assert.equal(countdownSweepResumeAfter({ truncated: false, lastKey: 'events/z/countdown-video/x.mp4' }), null);
+  assert.equal(countdownSweepResumeAfter({ truncated: true, lastKey: null }), null);
+  const src = SWEEP();
+  assert.match(
+    src,
+    /r2List\(\{\s*bucket: R2_BUCKETS\.threadFiles,\s*prefix: 'events\/',\s*maxKeys: COUNTDOWN_SWEEP_LIST_PER_RUN,\s*startAfter: resumeFrom,\s*\}\)/,
+    'the sweep lists events/ once from the top again — later folders are never reached',
+  );
+  assert.match(src, /const resumeFrom = await readResume\(\);/);
+  assert.match(src, /const resumeNext = countdownSweepResumeAfter\(listing\);/);
+  assert.match(src, /await writeResume\(resumeNext\);/, 'where the run stopped is never kept');
+  // Kept AFTER the work, so a run that threw lists the same piece again.
+  assert.ok(src.indexOf('await writeResume(resumeNext);') > src.lastIndexOf('for (const r of plan.remind)'), 'the resume point is kept before the work is done');
+  // The resume object lives outside events/: the listing never meets it, and no event's delete scope reaches it.
+  assert.match(src, /const RESUME_KEY = 'jobs\/countdown-video-sweep\/[^']+';/);
+});
+
+test('7 · a due row whose file is already missing from R2 is cleared — every file field — and found from the database', () => {
+  const at = '2026-12-10T00:00:00.000Z';
+  assert.deepEqual(countdownVideoClearedFields(at), {
+    video_r2_key: null,
+    video_shape: null,
+    video_bytes: null,
+    video_deleted_at: at,
+    sent_to: [],
+  });
+  const src = SWEEP();
+  // Held rows come from the database (the partial index), not only from the events the listing reached.
+  assert.match(
+    src,
+    /\.from\('event_countdown_videos'\)\s*\.select\('event_id, video_r2_key, reminder_sent_at'\)\s*\.not\('video_r2_key', 'is', null\)/,
+    'the sweep only knows the rows whose folder this run listed — a row whose file is gone is never seen',
+  );
+  assert.match(src, /for \(const r of await readHeldRows\(admin\)\) rowsById\.set\(r\.event_id, r\);/);
+  // HEAD first: an absent file clears the row without a delete; the clear writes every field, on the service role.
+  const loop = src.slice(src.indexOf('for (const r of plan.remove)'));
+  assert.match(loop, /const before = await r2HeadOutcome\(\{ bucket: R2_BUCKETS\.threadFiles, key: r\.video_r2_key \}\);\s*if \(before\.kind === 'absent'\) \{\s*if \(await clearRow\(r\)\) s\.cleared \+= 1;\s*continue;/);
+  assert.ok(loop.indexOf("before.kind === 'absent'") < loop.indexOf('cleanupDelete('), 'a missing file is sent to the delete instead of clearing its row');
+  assert.match(src, /\.update\(countdownVideoClearedFields\(new Date\(\)\.toISOString\(\)\)\)\s*\.eq\('event_id', r\.event_id\)\s*\.eq\('video_r2_key', r\.video_r2_key\)/);
+  assert.match(src, /const admin = createAdminClient\(\);/, 'the clear is no longer on the service role');
+  // Only due rows (window closed) reach the clear: it is inside the plan's remove list.
+  assert.ok(src.indexOf('clearRow(r)') > src.indexOf('for (const r of plan.remove)'));
+  // The clear is counted, and a run that only cleared rows is not recorded as "nothing done".
+  assert.match(src, /return s\.deleted \+ s\.swept \+ s\.cleared;/);
 });

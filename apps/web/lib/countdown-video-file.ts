@@ -179,3 +179,33 @@ export function planCountdownSweep(
   }
   return { remove, remind };
 }
+
+/**
+ * ⏳ ONE SWEEP RUN LISTS AT MOST THIS MANY OBJECTS under `events/` in thread-files, then stops and says where
+ * (`countdownSweepResumeAfter`). The next run starts after that key, so every folder is reached however many events
+ * there are, and no single run grows with the bucket.
+ */
+export const COUNTDOWN_SWEEP_LIST_PER_RUN = 5000;
+
+/**
+ * Where the next run starts. A listing that stopped at the cap resumes after the last key it kept; one that reached the
+ * end starts again from the beginning (null). Pure — lib/countdown-video-file.test.ts drives it.
+ */
+export function countdownSweepResumeAfter(listing: { truncated: boolean; lastKey: string | null }): string | null {
+  return listing.truncated && listing.lastKey ? listing.lastKey : null;
+}
+
+/**
+ * The row once its file is gone — deleted by the sweep (HEAD-confirmed), or found already missing from R2. Every
+ * field that described the file is cleared together, so nothing still names a size or a shape for a file that is not
+ * there; `video_deleted_at` says when, and `sent_to` empties because every supplier link died with the file.
+ */
+export function countdownVideoClearedFields(nowIso: string): {
+  video_r2_key: null;
+  video_shape: null;
+  video_bytes: null;
+  video_deleted_at: string;
+  sent_to: string[];
+} {
+  return { video_r2_key: null, video_shape: null, video_bytes: null, video_deleted_at: nowIso, sent_to: [] };
+}

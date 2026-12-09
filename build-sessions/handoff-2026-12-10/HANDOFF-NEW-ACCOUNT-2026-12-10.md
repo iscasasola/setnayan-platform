@@ -6,7 +6,7 @@
 
 ## 0 · The first 15 minutes
 
-0. **Is the countdown video live?** `curl -s https://www.setnayan.com/api/health` — expect `685df1c` or later. If not, see § 2 and release it (main must be green).
+0. ✅ Countdown video verified live at 02:04 (`685df1c`); still re-check `/api/health`. **Was:** Is the countdown video live? `curl -s https://www.setnayan.com/api/health` — expect `685df1c` or later. If not, see § 2 and release it (main must be green).
 1. Rename the session **"Setnayan controller setup"**. Peers address the controller by that name.
 2. Re-measure:
 
@@ -54,7 +54,7 @@ Merged in the evening, released together as main `ee20205388` (see § 2 for whet
 Releases on 9–10 Dec, each verified with `/api/health`, Vercel runtime errors (none) and the migration ledger:
 - `ee20205` — 23:14 9 Dec (#8950 #8949 #8952 #8953 #8954).
 - `3a1543a` — 00:36–00:55 10 Dec (#8906 #8795 #8910 #8841). Ledger has `20271378739449`; `refresh_vendor_review_stats_now()` exists.
-- `685df1c` (countdown video #8846) — merged 01:09 10 Dec; at 01:30 main's checks were still QUEUED behind the builders' CI runs (14 queued), so its release had NOT gone out at the switch. The controller left `release-when-green.sh` running on the Mac; it dispatches `deploy-prod` only if main has not moved. **FIRST THING:** compare `/api/health` version with `685df1c`. If it is `685df1c`, verify the ledger has `20271381126554` + `20271381387520`, `to_regclass('public.event_countdown_videos')` is not null, and Vercel runtime errors are empty. If it is still `3a1543a`, run `gh workflow run deploy-prod.yml --ref main` once main is green, then verify the same. **01:58 update: `deploy-prod` for `685df1c` was IN PROGRESS at the switch** (dispatched by the script). Verify it finished green and the checks above. <!-- FINAL --> 
+- `685df1c` (countdown video #8846) — merged 01:09 10 Dec; at 01:30 main's checks were still QUEUED behind the builders' CI runs (14 queued), so its release had NOT gone out at the switch. The controller left `release-when-green.sh` running on the Mac; it dispatches `deploy-prod` only if main has not moved. **FIRST THING:** compare `/api/health` version with `685df1c`. If it is `685df1c`, verify the ledger has `20271381126554` + `20271381387520`, `to_regclass('public.event_countdown_videos')` is not null, and Vercel runtime errors are empty. If it is still `3a1543a`, run `gh workflow run deploy-prod.yml --ref main` once main is green, then verify the same. **01:58 update: `deploy-prod` for `685df1c` was IN PROGRESS at the switch** (dispatched by the script). Verify it finished green and the checks above. ✅ **02:04 VERIFIED LIVE: `/api/health` = `685df1c`; ledger has `20271381126554` + `20271381387520`; `event_countdown_videos` exists with RLS on and 3 policies; enum value present; no Vercel runtime errors (30 min).** A duplicate `deploy-prod` for the same sha was queued at 02:04 (harmless no-op). Not tried in a browser by an Ultra couple yet. <!-- FINAL --> 
 
 **Re-measure before trusting this:** `curl -s https://www.setnayan.com/api/health` (version) vs `git log origin/main -1`; ledger: `select version from supabase_migrations.schema_migrations where version in ('20271381126554','20271381387520')`.
 

@@ -33,11 +33,15 @@ export function CoverSceneGround({ layer }: { layer: CoverSceneLayer }) {
           page's own ink, the veil goes with it — the cover falls back to the event's own look. A cream (paper-ink) cover
           keeps its veil: its words need the dark under them. */}
       <div
-        className={`absolute inset-0 ${COVER_SCENE_FULL}${layer.tone === 'cream' ? '' : ' [&:has([data-clip-failed])>:is([data-cover-scene-shade],[data-cover-scene-scrim])]:hidden'}`}
+        className={`absolute inset-0 ${COVER_SCENE_FULL}${layer.tone === 'cream' ? '' : ' [&:has([data-clip-failed])>:is([data-cover-scene-shade],[data-cover-scene-scrim])]:hidden'}${layer.clip ? ' [&:has(>[data-first-frame]:not([data-clip-failed]))>[data-cover-scene-still]]:hidden' : ''}`}
         style={layer.css ? { background: layer.css } : undefined}
       >
+        {/* 🌅 With a clip, the stored still is ONLY its fallback: hidden while the clip loads or plays, shown once the clip
+            has stepped aside (`data-clip-failed`). A grabbed poster can be all black (cale-ice's is: the owner's iPhone,
+            9 Dec 2026, showed a black cover until the film loaded); the Main background's photo under the cover shows. */}
         {layer.still ? (
           <div
+            data-cover-scene-still=""
             className="absolute inset-0 bg-cover bg-center"
             style={{ backgroundImage: `url(${JSON.stringify(layer.still)})` }}
             {...(layer.parallax ? { 'data-pahina-parallax': 'page' } : {})}

@@ -11,7 +11,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveStillRef } from '@/lib/papic-display-ref';
 import { countdownRefAllowed } from '@/lib/countdown-video-photos';
 import { COUNTDOWN_PHOTOS_ASKED } from '@/lib/countdown-video';
-import { PAPIC_COUNTDOWN_FOLDER, isPapicCountdownKey } from '@/lib/papic-cameras-pure';
+import { PAPIC_COUNTDOWN_FOLDER } from '@/lib/papic-cameras-pure';
 import { COUNTDOWN_LIBRARY_CHECKED, type CountdownLibraryPhoto, type CountdownLibraryRead } from '@/lib/countdown-video-dupes';
 
 /**
@@ -57,24 +57,22 @@ export async function countdownUploadsOpen(eventId: string): Promise<'open' | 'c
  * ⏳ HOW MANY MORE PHOTOS MAY STILL BE PRICED AT THE COUNTDOWN RATE (controller review of #8846, 9 Dec 2026). The 1-credit
  * price buys photos FOR THE COUNTDOWN — at most `COUNTDOWN_PHOTOS_ASKED` per event, ever — not a whole library at a
  * third of the ×3 upload price. Counted from what was already CHARGED at that rate: every recorded photo whose key sits in
- * a seat's `countdown/` folder (`isPapicCountdownKey`), hidden or not. null = it could not be counted (callers refuse).
+ * a seat's `countdown/` folder (the folder `isPapicCountdownKey` prices by), hidden or not. null = it could not be counted (callers refuse).
  */
 export async function countdownPricedPhotosLeft(eventId: string): Promise<number | null> {
   try {
-    const { data, error } = await createAdminClient()
+    // A COUNT only — no media key leaves the database (the screening guard's line: nothing here is shown to anyone).
+    // The pattern is a seat's `countdown/` folder under this event; anything it over-counts errs toward the full price.
+    const { count, error } = await createAdminClient()
       .from('papic_photos')
-      .select('r2_object_key')
+      .select('photo_id', { count: 'exact', head: true })
       .eq('event_id', eventId)
-      .like('r2_object_key', `%/${PAPIC_COUNTDOWN_FOLDER}/%`)
-      .limit(COUNTDOWN_PHOTOS_ASKED * 4);
-    if (error) {
-      logQueryError('countdownPricedPhotosLeft', error, { event_id: eventId }, 'will_throw');
+      .like('r2_object_key', `%papic/event-${eventId}/seat-%/${PAPIC_COUNTDOWN_FOLDER}/%`);
+    if (error || typeof count !== 'number') {
+      if (error) logQueryError('countdownPricedPhotosLeft', error, { event_id: eventId }, 'will_throw');
       return null;
     }
-    const charged = ((data ?? []) as { r2_object_key: string | null }[]).filter(
-      (r) => typeof r.r2_object_key === 'string' && isPapicCountdownKey(r.r2_object_key),
-    ).length;
-    return Math.max(0, COUNTDOWN_PHOTOS_ASKED - charged);
+    return Math.max(0, COUNTDOWN_PHOTOS_ASKED - count);
   } catch {
     return null;
   }

@@ -1,0 +1,107 @@
+# HANDOFF for the new account: Setnayan, 10 Dec 2026 (written by "Setnayan controller setup", 9 Dec, finished before 02:00 PH)
+
+> **Read this first.** It supersedes `HANDOFF-NEW-ACCOUNT-2026-12-08.md` (branch `docs/handoff-2026-12-08`), which this branch also carries, unchanged, in `build-sessions/handoff-2026-12-08/`. `MASTER-PLAN-2026-12-06.md` (in that folder) is still the order of work.
+>
+> ⚠ **A handoff is not evidence.** Re-measure each line with the command given before acting on it.
+
+## 0 · The first 15 minutes
+
+1. Rename the session **"Setnayan controller setup"**. Peers address the controller by that name.
+2. Re-measure:
+
+   ```bash
+   curl -s https://www.setnayan.com/api/health
+   ```
+   ```bash
+   gh pr list --state open --limit 60
+   ```
+   ```bash
+   git log origin/main --oneline -25
+   ```
+   ```bash
+   gh run list --workflow deploy-prod.yml -L 5
+   ```
+3. Copy the two helper scripts in `build-sessions/handoff-2026-12-10/scripts/` into your scratchpad (§ 7). The scratchpad is wiped whenever the app restarts.
+4. Read § 4 (waiting on the owner) and § 5 (his decisions). Ask him nothing § 5 already answers.
+
+## 1 · Shipped tonight (9 Dec)
+
+Live before the evening (verified then): release `d2bbb23` (seat plan, the freeze fix, Pay-in-sheet, supplier tools, checklist jumps, Papic names), then **two-step sign-in, live as `ffa4693` at about 20:50**:
+- #8896 (screens) + #8900 (migration `20271382929087_mfa_strong_session_guards_supplier_money.sql`, owner scope B = payment settings only; GO comment on #8900 pinned to blob `6e70b34b`).
+- Vercel production env `TWO_STEP_SIGN_IN_ENABLED=true` added by the controller.
+- Verified: prod `pg_policies` shows the 3 RESTRICTIVE policies on `vendor_payment_methods`; ledger has `20271382929087`; `/login` 200; no runtime errors.
+- **Not verified:** a real sign-in with two-step. The controller may not type passwords on the live site; the owner said "I'll test it". Ask him how it went.
+
+Merged in the evening, released together as main `ee20205388` (see § 2 for whether it went live):
+
+| PR | What | Notes |
+|---|---|---|
+| #8950 | Apple sign-in in the iPhone app lands signed in | The server writes the Apple session as cookies, the way Google's already is. **Not tried in the iOS app.** Should be live before the build 12 Archive. |
+| #8949 | The booking fee gates every supplier write on the pages | The SQL half is #8951, held (§ 3). |
+| #8952 | A page arrives in one piece; no layer moves before its page lands | `lib/page-arrival.ts` (`holdArrival`, `afterPageArrives`). Owner approved the one-line edit removing `"HTMLElement"` from the budget route in `apps/web/scripts/port-control-baseline.json` ("yes, edit the baseline"); the controller made it, commit `6716861b39`. |
+| #8953 | Dead taps: a press during a page slide reaches its button | Cause: View Transitions sent every press to `<html>` for up to ~1.5 s. Fix `lib/press-cuts-through-a-slide.ts`, mounted in the root layout. Also 3 iOS hover-first taps and the sheet handle. **Not tried on an iPhone.** Notes: `dead-taps-2026-12-09.md` in the shared notes. Measured, not fixed: Event Hub hydration gap 1.0–1.7 s at 4× CPU. |
+| #8954 | Seat plan: one small menu on what you tap (drawing #8920) | Follow-ups in its PR body: chair tap in People, keyboard keys, "1 of 2" for stacked pieces, a pick hard to drop beside a door on a phone. Serpentine count fix held by a test only. |
+| #8906 | llms.txt stops saying "face tagging is free"; the face-claim guard widened | Merged after the release started, so it ships with the NEXT release. |
+
+## 2 · Live state at the switch
+
+<!-- LIVE-STATE -->
+
+## 3 · Held on purpose, with the reason
+
+| PR | Why held | Next step |
+|---|---|---|
+| #8951 fee gate in SQL (migration `20271383915451_the_booking_fee_gates_every_supplier_write_in_sql.sql`) | Restrictive policies on many supplier tables at once; a mistake locks paying suppliers out. Its only red check is the exposure-surface freeze on the new `caller_shop_fee_open` grant (it must be callable by `authenticated`, like every RLS helper). | Daytime: read the migration, list every table it touches, confirm in prod (read-only SQL) that every live supplier with a paid or free fee passes `caller_shop_fee_open`, then accept the exposure entry, pin the GO, merge, release, verify. |
+| #8765 supplier offline C/3 (the phone) | **`NEXT_PUBLIC_SUPPLIER_OFFLINE_ENABLED` is already `"true"` in Vercel production** (read 9 Dec 22:45 via `vercel env pull`, file deleted). Merging turns offline live at once. It also retires `sw-offline.js` and moves the queue into the main `sw.js` for EVERY user. Parts A (#8284) and B (#8764) are merged and live. | Daytime, with a live walk: decide with the owner whether to set the switch to `false` first; check the service worker swap on an iPhone and Android before and after. |
+| #8941 Face ID / fingerprint sign-in (draft, stacked) | App 1.1, on the 11th. | With the App Store steps. |
+| #8939 booking fee plan (drawing only) | Owner's nine decisions, asked 9 Dec ~22:30 (§ 4). | When he answers, a builder for each approved piece. |
+| #8815 / #8816 Articles | 7 migrations, 100 files; each needs a GO pinned to its blob. #8816 is red. The Articles desk builder starts only after #8815 merges (memory `articles-desk-build-queued-after-8815`). | Review and GO, one migration at a time. |
+| #8905, #8843 supplier Phase 8 (drafts) | Red (guards, typecheck); #8843 is held by design. | Per `MASTER-PLAN-2026-12-06.md` Phase 8. |
+| #8808 21 supplier Facebook posts | Held until the Meta app is Live. | No action until Meta. |
+| #8913 CI: required checks as commit statuses | Red, 10 failures. | Low priority. |
+| #8289 Supnayan iPhone shell | Parked until Setnayan is approved by Apple. | No action. |
+
+Plans, audits and walk reports (#8925, #8920, #8902, #8894, #8892, #8891, #8885, #8879, #8868, #8867, #8866, #8813, #8809, #8798–#8806, #8804, #8803) are read-only and are never merged.
+
+## 4 · Waiting on the owner
+
+1. **Booking fee plan, nine decisions** (PR #8939, `build-sessions/booking-fee-simpler-2026-12-09/PLAN.md` § 5). No price change is recommended. Recommendations: keep the rate · keep the minimum but make it an admin setting · the supplier pays · **created at the yes, due when the couple's first payment is confirmed** · Maya first, the yes lands on the pay page with "Pay later" · a paid fee on a booking that falls through carries to the shop's next fee (no refund) · a booking a verified shop brings is always free · registered bookings lift the card in Find, bookings first then trust · only recent and coming bookings count, over a window he sets. **If his answer is not in this conversation, ask him once.**
+2. **Two-step:** his own test result.
+3. **Facebook cover photos:** made in the old cloud "ads + facebook" session; nothing was pushed to GitHub except the Wave 1 videos (specs branch `ads/video-2026-12`). He was asked to tell that session to push them to Setnayan-specs. Older covers on this Mac: `~/Desktop/Setnayan/Marketing & Content/setnayan-cover-*`, `~/Downloads/setnayan_page_cover_1640x720.png`.
+4. **Offered, not answered:** Reels from the 9:16 ad videos; a "Follow Setnayan" link on the Event Hub.
+5. **App 1.1 on the 11th:** App Store Connect steps and the build 12 Archive (session `apple-build-next`, PR #8868 holds the plan). Supplier subscriptions stay in 1.1.
+6. **06:00 10 Dec live walk** on the test supplier `test-supplier-day-10-dec` (session `walk-event-hub-run`, PR #8925).
+
+## 5 · Owner decisions — do not ask again
+
+- **9 Dec:** "if you have recommended that suits what we are building. you do not need to ask me anymore." The controller decides and reports, migration GOs included (pinned to the blob after a prod check). Still ask for real money, App Store submission, publishing, locked decisions and prices.
+- **8 Dec:** the controller controls what goes live: merges green reviewed PRs and runs `deploy-prod` itself. Fixes before features.
+- **9 Dec:** two-step scope **B, payment settings only** (supersedes A). Shipped.
+- **9 Dec:** product names carry no number: Supplier / Event Plus · Pro · Ultra; Papic **Small · Medium · Large**.
+- **8–9 Dec:** Supplier Pro 250 GB, Ultra 750 GB, prices unchanged (R2 price rise). Live (#8923).
+- **9 Dec:** supplier subscriptions stay in app 1.1.
+- **9 Dec:** Papic originals send on mobile data, right away (#8922 reworked).
+- **9 Dec:** dress code twirl CANCELLED: "let us not do this dress code change". Do not build or re-propose.
+- **9 Dec:** Meta Verified for our own Facebook page: "not now".
+- **8 Dec:** simplification: hosts, events and suppliers first; public and admin later.
+- **8 Dec:** supplier scanner camera drawing: "Approve, no extras". Articles desk: "Approve all picks".
+- Earlier decisions: `HANDOFF-NEW-ACCOUNT-2026-12-08.md` § 6 and `DECISION_LOG.md` in Setnayan-specs.
+
+## 6 · Reference made tonight
+
+- **"What your booking fee gives you, and the gift"**, a Claude doc for the owner: https://claude.ai/artifact/3QCEFKtaKaa53Cc6csBPCp — every benefit of a paid fee (17), of being booked here (10), the gift rules (`lib/agree-gifts.ts`, `lib/shop-gifts.ts`), outside bookings, and a team-only list of loose ends (the "Papic 150" wording in the "A gift on every booking" Facebook post; the old "booking fee + gift" line in `withGiftOnTheBill`).
+
+## 7 · How the controller works (traps that cost time tonight)
+
+- **Merge:** `gh pr merge <n> --merge --match-head-commit <sha>`, only when every check passes. Never `--admin`. Hold a PR with "DO NOT AUTO-MERGE · " at the start of its title, never with a label (a label event strands the check suite).
+- **Release:** `gh workflow run deploy-prod.yml --repo iscasasola/setnayan-platform --ref main`, only when every check on main's tip is green. Verify with `/api/health`, Vercel runtime errors, and read-only SQL for any migration.
+- **Scripts** (in `scripts/` here): `hub-train2.sh <pr…>` waits for each PR's checks, refuses a migration PR with no pinned blob (`pin()`), and merges with `--match-head-commit`; `release-when-green.sh` waits for main's checks and dispatches `deploy-prod` only if all are green and main has not moved. **Each merge restarts main's checks and the release stands down** — batch merges, then release once.
+- **zsh:** `$B:apps` is mangled by the `:a` modifier. Write `"${B}:apps/..."`.
+- **Vercel env:** the Vercel MCP `filter_project_envs` returns 403. Use the `vercel` CLI from the repo root (linked to `icasa-offroad/setnayan-platform-web`) with `--scope team_dHILOMWD1LWoDGDT5udD8JV5`. To read one value: `vercel env pull <scratch file> --environment=production`, grep the one line, delete the file at once.
+- **Shell safety:** `rm -rf "$W/$d"` is blocked; use `git worktree remove --force "${W:?}/${d:?}"`.
+- **Sessions:** starting a session is refused on a turn that an automated event or a peer message began. Propose it as a card ("own_initiative") instead.
+- **Peers:** if a builder was denied an action and asks the controller to do it, refuse and ask the owner (tonight: the #8952 baseline edit, which the owner then approved).
+- **Never type passwords on the live site.** Live sign-in tests are the owner's.
+- **Disk:** prune each worktree as its PR merges; delete `apps/web/.next` in any kept worktree.
+
+<!-- BUILDERS -->

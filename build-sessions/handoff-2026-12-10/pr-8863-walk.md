@@ -36,7 +36,7 @@ The change is the same in both doors: `app/login/actions.ts:198` (password) and 
 
 **Prod today (SELECT, 00:50):** 45 customer accounts. 24 have an event, so their sign-in is unchanged. 21 have no
 event: 19 of them have no step rows (unchanged), and **2 would now land in the run** (on `/signup/you`, the picker
-or `/onboarding/wedding` with `?resume=1`) instead of Home.
+or `/onboarding/wedding` with `?pickup=1`) instead of Home.
 
 ⚠ **This is the one behaviour change for existing accounts.** An account with no event that ever got a
 `signed_up` row (main writes it today) is sent back into the run **on every sign-in** until it makes an event

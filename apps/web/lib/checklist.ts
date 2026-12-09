@@ -34,7 +34,7 @@ import { DEFAULT_EVENT_TZ } from './schedule';
 import { routes } from './routes';
 import { budgetPageHref, schedulePageHref } from './pillar-parts';
 import { guestsViewHref } from './guests-views';
-import { recordFieldHref } from './event-details-record';
+import { eventSettingsHref } from './people-with-access-href';
 import { paperworkDocAnchor, type PaperworkDocumentType } from './paperwork';
 
 export type ChecklistCategory =
@@ -1127,12 +1127,12 @@ const sponsorsTier = (tier: string): TaskDoor => (e) => `${routes.dashboard.spon
 
 export const CHECKLIST_TASK_DOORS: Readonly<Record<string, TaskDoor>> = {
   // ── Wedding (`CHECKLIST_TEMPLATE`) ──
-  decide_type: (e) => recordFieldHref(e, 'kind'),
+  decide_type: (e) => eventSettingsHref(e, 'event'),
   who_pays: budget,
   shortlist_dates: (e) => routes.dashboard.dateSelection(e),
   draft_guest_list: guests,
   pick_party: (e) => guestsViewHref(e, 'march'),
-  guest_estimate: (e) => recordFieldHref(e, 'estimate'),
+  guest_estimate: (e) => eventSettingsHref(e, 'event'),
   set_budget: budget,
   shortlist_reception_venue: find('reception'),
   shortlist_venues: find('ceremony_venue'),
@@ -1290,7 +1290,7 @@ export const CHECKLIST_TASK_DOORS: Readonly<Record<string, TaskDoor>> = {
   debut_brief_stylist_peg: myList,
   birthday_milestone_program: eventDay,
   reveal_book_supplier: (e) => routes.dashboard.vendors.index(e),
-  reunion_lock_date: (e) => recordFieldHref(e, 'date'),
+  reunion_lock_date: (e) => eventSettingsHref(e, 'date'),
 };
 
 /**

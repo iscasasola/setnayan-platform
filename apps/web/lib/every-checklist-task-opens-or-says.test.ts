@@ -32,7 +32,7 @@ import { ADMIN_ONLY_TILES, MERGED_TILES, WEDDING_TILE_ORDER } from './taxonomy';
 import { DOCUMENT_META } from './paperwork';
 import { SECONDARY_TIERS } from './event-sponsors';
 import { GUESTS_VIEWS } from './guests-views';
-import { RECORD_ROW_EDITOR } from './event-details-record';
+import { isEventSettingsRow } from './people-with-access-href';
 import { taskItemsFrom } from './preparation';
 import { planningStepsOf } from './planning-step';
 import type { ChecklistItemRow } from './checklist';
@@ -138,9 +138,10 @@ test('every door opens a page that exists, at a section that exists', () => {
       if (q.get('gview')) assert.ok((GUESTS_VIEWS as readonly string[]).includes(q.get('gview')!), `${key}: gview`);
       if (q.get('gshow')) assert.ok(['attending', 'declined', 'none', 'toinvite', 'maybe'].includes(q.get('gshow')!), `${key}: gshow`);
     }
-    if (url.pathname.includes('/details/field/')) {
-      const row = url.pathname.split('/').pop()!;
-      assert.ok(row in RECORD_ROW_EDITOR, `${key}: Event details has no field "${row}"`);
+    // The record sends a couple on to Home's Event Settings, landed on no row: a task opens the sheet's row itself.
+    assert.ok(!url.pathname.includes('/details/field/'), `${key}: ${href} bounces a couple to Event Settings`);
+    if (url.pathname === `/dashboard/${E}` && q.get('settings')) {
+      assert.ok(isEventSettingsRow(q.get('row')), `${key}: Event Settings has no row "${q.get('row')}"`);
     }
   }
 });

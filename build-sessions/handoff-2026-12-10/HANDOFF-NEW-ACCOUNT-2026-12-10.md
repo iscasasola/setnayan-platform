@@ -95,6 +95,8 @@ Plans, audits and walk reports (#8925, #8920, #8902, #8894, #8892, #8891, #8885,
 
 ## 5 · Owner decisions — do not ask again
 
+- **#8843 may ship on the controller's review, without the owner's walk** (owner 10 Dec ~02:10, asked "ship on my review and screenshots, without your walk?": *"Yes. We want to finish what we can"*). Applies to #8843 only; Phase 8 (#8905, 100 files) still gets a full review before merge.
+
 - **9 Dec:** "if you have recommended that suits what we are building. you do not need to ask me anymore." The controller decides and reports, migration GOs included (pinned to the blob after a prod check). Still ask for real money, App Store submission, publishing, locked decisions and prices.
 - **8 Dec:** the controller controls what goes live: merges green reviewed PRs and runs `deploy-prod` itself. Fixes before features.
 - **9 Dec:** two-step scope **B, payment settings only** (supersedes A). Shipped.

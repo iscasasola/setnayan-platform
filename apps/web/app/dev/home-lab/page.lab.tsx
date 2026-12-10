@@ -56,6 +56,10 @@
  *                                    `as`, the hosts' sheet with the helper's row saying what they asked for;
  *                                    `&row=access&person=00000000-0000-4000-8000-0000000b0002` lands on that row
  *   ?coord=1                         🗂 the coordinator's line on top (owner 2026-10-28) — the REAL `CoordinatingLine`
+ *   ?dayban=none|tba|ended|on        🔔 the REAL "Event day mode is active" live notice (`DayOfModeBanner`) on Today:
+ *                                    no schedule (title only), Time-TBA only (title only), every block ended ("wrapped"),
+ *                                    a block now. It draws in Today's own top slot UNDER the band (owner's screenshot,
+ *                                    10 Dec 2026). Use with `&shell=1&isday=1`.
  *   ?view=offline[&state=ok|amber|nosignal|failed|saving|none|unsupported][&browser=1][&desk=notes|sent]
  *                                    📶 EV3 (owner 2026-10-28): the REAL "Ready for no signal" card, the supplier's saved
  *                                    mark on the event card and the REAL Check-in desk with a stand-in queue (offline-lab.tsx)
@@ -134,6 +138,8 @@ import { cookies } from 'next/headers';
 import type { HomeHubPickRead } from '@/app/dashboard/[eventId]/_components/home-cards/hub-pick-types';
 import { NEED_PRESETS, needsColumns, needsForPreset, readEventNeeds, switchOnRows, type NeedPreset } from '@/lib/event-needs';
 import { DayPapicRow, HomeFirstScreen, PapicCard, YourServices } from '@/app/dashboard/[eventId]/_components/home-first-screen';
+import { DayOfModeBanner } from '@/app/dashboard/[eventId]/_components/day-of-mode/banner';
+import { venueNowMs } from '@/lib/schedule';
 import { LabLogoSheetReadProvider } from '@/app/dashboard/[eventId]/_components/logo-sheet';
 import { logoTileFace } from '@/lib/logo-tile';
 import type { LogoSheetRead } from '@/lib/logo-share-types';
@@ -396,7 +402,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string }>;
+  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string; dayban?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -770,6 +776,8 @@ export default async function HomeLab({
     {/* 📅 The Countdown's Date Finder answers from the Suppliers lab's date fixtures (no database) — the SAME sheet. */}
     <LabFactSheets options={{ help: 'ok', notSet: false, change: false, venues: 'none' }} open={null} landDateCookie="lab_home_date">
     <div className="mx-auto min-h-screen w-full bg-page px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8">
+      {/* `&dayban=` — 🔔 the REAL event-day live notice; it registers, and Today's own top slot draws it under the band. */}
+      {q.dayban ? <DayOfModeBanner eventId={E} blocks={labDayBlocks(q.dayban)} /> : null}
       <HomeFirstScreen
         eventId={E}
         logo={labLogo ? logoTileFace({ display_name: F.name, monogram_custom_svg: labLogo === '1' ? LAB_EVENT_MARK : null, logo_wanted: true }) : null}
@@ -899,6 +907,21 @@ export default async function HomeLab({
   ) : (
     lit
   );
+}
+
+/** `&dayban=` — the day's schedule blocks, on the venue's clock (as `start_at` holds it). */
+function labDayBlocks(kind: string) {
+  const now = venueNowMs();
+  const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+  if (kind === 'tba') return [{ block_id: 'tba', label: 'Ceremony', start_at: at(0), end_at: null, time_tba: true }];
+  if (kind === 'ended') return [{ block_id: 'lunch', label: 'Lunch', start_at: at(-180), end_at: at(-120) }];
+  if (kind === 'on') {
+    return [
+      { block_id: 'cer', label: 'Ceremony', start_at: at(-20), end_at: at(40) },
+      { block_id: 'rec', label: 'Reception', start_at: at(90), end_at: at(240) },
+    ];
+  }
+  return [];
 }
 
 /* 🪪 The couple's logo on the lab event — a ring and a diamond, drawn as plain shapes so it can be made into a file. */

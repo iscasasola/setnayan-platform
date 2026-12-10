@@ -15,6 +15,7 @@ import { aiStatus, dayPapicView, type DayPapicFace, type HomeNext, type HomeServ
 import type { HomeCover } from '@/lib/home-cover';
 import type { HomeCoverWords } from '@/lib/home-cover-words';
 import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
+import { TodayNoticeTop } from './event-notice-top';
 import type { LogoTileFace } from '@/lib/logo-tile';
 import { HomeDateFinder } from './home-date-finder';
 import type { HomeControlInput } from './home-control-faces';
@@ -218,6 +219,12 @@ export function HomeFirstScreen({
         numbers={eventTodayNumbers(control)}
         logo={logo ? { eventId, face: logo } : null}
       />
+
+      {/* 🔔 TODAY'S TOP NOTICES, UNDER THE BAND (owner's screenshot, 10 Dec 2026): the layout's slot stands down on
+          Today and they draw here, in the page column — never above the full-bleed band, which cut them. */}
+      <div data-home-notice-top="" className="contents">
+        <TodayNoticeTop />
+      </div>
 
       <div data-home-column className="flex w-full flex-col gap-3">
         {/* ☀ NEEDS YOU TODAY — the one list: urgency order, tap opens in place, drag right its page, drag left "Do it

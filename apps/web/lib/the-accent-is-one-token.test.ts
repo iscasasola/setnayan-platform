@@ -235,8 +235,9 @@ test('(3) one line makes it blue — every template’s "on" colour resolves to 
   const looks: Array<[string, string[], 'accent' | 'on-accent']> = [
     ['pill selector — picked fill', P.PILL_ON_CLASS.split(' '), 'accent'],
     ['pill selector — picked words', P.PILL_ON_CLASS.split(' '), 'on-accent'],
-    ['pill selector — a picked choice', P.pillSegClass(true).split(' '), 'accent'],
-    ['pill selector — the thumb', T.PILL_THUMB_CLASS.split(' '), 'accent'],
+    /* 🔁 RE-AIMED 2026-12-10 (owner, DECISION_LOG "ONE ORANGE PER SCREEN"): a pill selector's picked choice and its
+       thumb are the WHITE thumb now, never the accent — `a-picked-pill-is-not-the-accent.test.ts` holds that. Only the
+       Maker's own faces below (until they move) still paint the accent, and their thumb follows it (the CSS rule below). */
     ['Stages tools — the picked tool', R.STAGE_TOOL_BUTTON.split(' '), 'accent'],
     ['Stages tools — the picked word', R.STAGE_TOOL_BUTTON.split(' '), 'on-accent'],
     ['Phases — the picked choice', R.SP_PHASE.split(' '), 'accent'],
@@ -265,6 +266,11 @@ test('(3) one line makes it blue — every template’s "on" colour resolves to 
   assert.equal(resolve(ring, blueVars), `rgb(${BLUE} / .45)`, 'the press ring does not follow the accent');
   // The thumb's pulse ring copies the thumb (no colour of its own).
   assert.match(CSS, /\.sn-pill-thumb::after \{[^}]*background: inherit;/);
+  // A track whose faces still paint their own accent (the Maker's, above) keeps an accent thumb — from the token.
+  const makerThumb = /:has\(> \[class~='aria-pressed:bg-sn-accent'\]\) > \.sn-pill-thumb \{\s*background-color: ([^;]+);/.exec(CSS)?.[1] ?? '';
+  assert.equal(resolve(makerThumb, blueVars), `rgb(${BLUE})`, 'the thumb under an accent face does not follow the accent');
+  // The white thumb does not move with the swap: it is not the accent.
+  for (const cls of [...P.pillSegClass(true).split(' '), ...T.PILL_THUMB_CLASS.split(' ')]) assert.equal(paints(cls, blueVars), null, `a pill selector still paints the accent (${cls})`);
 });
 
 /* ── (4) the guest's Event Hub is not reached ─────────────────────────── */

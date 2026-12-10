@@ -17,7 +17,11 @@
  *      so it cannot ride the entrance. It WAITS for it (`whenPageArrived` / `afterPageArrives` / `usePageArrived`)
  *      and then makes its own entrance — never on the first frame while the page is still at opacity 0.
  *   3. Content that streams in after the page mounted (a `loading.tsx` skeleton giving way to the page) fades in at
- *      Quick on Settle (`PageEnter`) — the house "a skeleton finishes Quick 200" — instead of popping.
+ *      Quick on Settle (`PageEnter`) — the house "a skeleton finishes Quick 200" — instead of popping. But ONLY then
+ *      (`streamedSwap`, 10 Dec 2026): a swap while the page is still arriving rides that one entrance, and a swap
+ *      from the page's own kept copy (`data-page-copy`) is the same page, updated in place. Fading those in from 0
+ *      was a second and third arrival — and an opacity-0 frame held across the long task that draws a big page
+ *      (the Guest list) painted a blank page for a second before the late fade.
  *
  * Reduced motion: no entrance runs, so every wait resolves at once and nothing fades.
  * 🔒 app/_components/nav/a-page-arrives-in-one-piece.test.ts
@@ -113,6 +117,70 @@ export function afterPageArrives(show: () => void): () => void {
 export function fadeIn(el: Element): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: QUICK_MS, easing: EASE_SETTLE, fill: 'backwards' });
+}
+
+/* ── 3 · A SWAP INSIDE A PAGE THAT IS STILL ARRIVING, OR FROM ITS OWN COPY, IS NOT A SECOND ARRIVAL ──────────────── */
+
+/**
+ * 📋 The mark on a loading screen that already draws THE PAGE ITSELF — the host's kept copy (the Guest list's
+ * `GuestsLastCopy`, the last-seen page `LastSeenView`). What replaces it is the same page, brought up to date: it is
+ * swapped IN PLACE, never faded in again (owner 10 Dec 2026: *"the transition of today to guest has the same issue.
+ * where there seems to show a text that does not follow the transition flow"* — measured on prod: the copy, then a
+ * blank page, then the fresh page fading in a second time).
+ */
+export const PAGE_COPY_ATTR = 'data-page-copy';
+
+/** True while the page's one entrance is still playing: a slide in flight, or the wrapper's own rise or push. */
+export function isArriving(wrapper: Element): boolean {
+  if (slides.size > 0) return true;
+  return wrapper.getAnimations().some((a) => a.playState !== 'finished');
+}
+
+/**
+ * What a swap that streams into an arrived (or arriving) page does — the ONE rule `PageEnter` follows:
+ *   · `ride`     — the page is still arriving: the new content is inside the element that moves, so it rides that
+ *                  one entrance. A fade of its own would be a second arrival inside the first;
+ *   · `in-place` — it replaces the page's own copy: the same page, updated where it stands;
+ *   · `fade`     — it replaces a skeleton on a page that has already arrived: a skeleton "finishes Quick 200".
+ */
+export type StreamedSwap = 'ride' | 'in-place' | 'fade';
+export function streamedSwap({ arriving, fromCopy }: { arriving: boolean; fromCopy: boolean }): StreamedSwap {
+  if (fromCopy) return 'in-place';
+  if (arriving) return 'ride';
+  return 'fade';
+}
+
+/** Whether a node a swap took out was (or held) the page's own copy. */
+export function isPageCopy(n: Node): boolean {
+  if (!(n instanceof Element)) return false;
+  return n.hasAttribute(PAGE_COPY_ATTR) || n.querySelector(`[${PAGE_COPY_ATTR}]`) !== null;
+}
+
+type SwapRecord = { addedNodes: ArrayLike<Node>; removedNodes: ArrayLike<Node> };
+
+/**
+ * `PageEnter`'s one answer to a commit that swapped its children (a `loading.tsx` screen giving way to the next one,
+ * or to the page). One commit is one batch: what it TOOK OUT decides how what it PUT IN arrives. Only a `fade` fades,
+ * and only a new element is ever faded (`seen` keeps the ones already on screen). Returns the answer, for the guard.
+ */
+export function settleStreamedSwap(
+  wrapper: Element,
+  records: readonly SwapRecord[],
+  seen: Set<Node>,
+  fade: (el: Element) => void = fadeIn,
+): StreamedSwap {
+  const swap = streamedSwap({
+    arriving: isArriving(wrapper),
+    fromCopy: records.some((r) => Array.from(r.removedNodes).some(isPageCopy)),
+  });
+  for (const r of records) {
+    for (const n of Array.from(r.addedNodes)) {
+      if (!(n instanceof Element) || seen.has(n)) continue;
+      seen.add(n);
+      if (swap === 'fade') fade(n);
+    }
+  }
+  return swap;
 }
 
 /**

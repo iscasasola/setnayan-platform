@@ -9277,7 +9277,6 @@
       "blocks": [
         "A",
         "ActionButton",
-        "AddCardPicks",
         "AddDoors",
         "AddFromPeopleResult",
         "AddFromPeopleSheet",

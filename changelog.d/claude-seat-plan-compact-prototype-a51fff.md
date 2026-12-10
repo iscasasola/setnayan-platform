@@ -5,7 +5,9 @@ Drawing only (`build-sessions/seat-plan-compact-prototype-2026-12-10/`): one HTM
 - Each table is one line (name · chairs in group colour · "7/10"). All 12 fit with no scrolling: the room for tables grows from about 480 px to 684 px.
 - Guests to seat sit in a tray that peeks and rises to half. Tap a name, then a table; or open a table and press "Seat here"; or drag.
 - The open table shows the guests' map with the way in, the guest's "Find your seat" result on the Event Hub, and "See it in 3D".
-- `README.md` lists every place it leaves the #8975 drawing, and three questions for the owner.
+- One list, two views: People draws the shipped Guests row, search and Show filter, with a new "No seat yet" option on. A third frame shows the Guests page with a quiet table tag on each seated guest; a tap opens People at that table.
+- A second phone layout to compare (switch "Phone layout: A · B"). B is the Guests list with a small table bar at the thumb: tap a guest to seat them at the bar's table, tap a face in the bar to take them off.
+- `README.md` lists every place it leaves the #8975 drawing, how the Guests row and the seat plan row differ today, A and B measured the same way, and six questions for the owner.
 
 No app code.
 

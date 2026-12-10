@@ -17,7 +17,8 @@
  *      state at the end (a quiet green tick for Coming, a pill for the exceptions). Tap opens the card; swipe left
  *      removes, with Undo. No Share on a row;
  *   3. Map: the canvas IS the screen (`guest-map-canvas.tsx`, G38/G39);
- *   4. the thumb row: List `🔍 Search guests (drag it right to add; tap 🔍 → ＋ still adds) · ⫶ Show and sort` (Fold
+ *   4. the thumb row: List `🔍 Search guests (＋ when nothing matches, or tap 🔍 → ＋; while it adds, the word bar rides
+ *      on it — preview · Add · the word chips, `AddWordChips`) · ⫶ Show and sort` (Fold
  *      all is the sheet's last line) · Select mode `✉ Invite N · 🏷 Set… ▾ · ✕ Remove N · ☑ Done` · Map `Search ·
  *      By side ▾ · ＋`.
  *
@@ -141,7 +142,7 @@ import { groupLabelWithSide, sidesForNamesakes } from '@/lib/groups-for-side';
 import { GuestListHasSidesContext } from './guest-list-has-sides-context';
 import { ADD_WAYS, openAddGuest, openAddWay, type AddWayKey } from './add-guest-sheet';
 import { AddDoors } from './capture-bar';
-import { AddPreviewLine, SearchAddRow, searchAddLabel } from '@/components/search-add-row';
+import { SearchAddRow } from '@/components/search-add-row';
 import { guestAdds, NEEDS_BOTH_NAMES, queueTypedGuest, typedGuestPreview, useGuestAdds, type AddPicks } from './guest-add-queue';
 import { SectionHeadToolbar, SectionRenameInPlace } from './section-head-toolbar';
 import { renameSection } from '../role-name-actions';
@@ -153,7 +154,7 @@ import { resolveRoleSet } from '@/lib/role-sets';
 import { JustAdded } from './just-added';
 import { PinCountDoor } from './view-summary-cards';
 import { hearAction } from './hear-action';
-import { AddCardPicks, PeopleHits, picksForAdd, useAddPicks, type PersonHit } from './search-add-card';
+import { AddWordChips, PeopleHits, picksForAdd, useAddPicks, type PersonHit } from './search-add-card';
 import { useRowState } from './use-row-state';
 import { followColumn } from './dock-follows-column';
 import { useShellBarOffset } from './use-shell-bar-offset';
@@ -1741,7 +1742,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
   };
   /* The field has the cursor — an EMPTY one then shows the other ways to add right above it (`emptyWays`). */
   const [fieldOn, setFieldOn] = useState(false);
-  /* 👉 The box searches or adds (Guests redesign pick 1, 20 Nov: drag it right to add) — told by the row (`onMode`). */
+  /* ➕ The box searches or adds (＋ by itself when nothing matches, or a tap on 🔍) — told by the row (`onMode`). */
   const [addMode, setAddMode] = useState<'search' | 'add'>('search');
   const [needsFor, setNeedsFor] = useState<{ q: string; text: string } | null>(null);
   const setNeeds = (text: string | null, line = '') => setNeedsFor(text ? { q: line.trim(), text } : null);
@@ -1793,14 +1794,36 @@ export function GuestsScreen(props: GuestsScreenProps) {
     onAdd: writesOff || gview !== 'list' ? undefined : addTypedOrSheet,
     query: q,
     matches: !noMatch,
-    /* 👉 DRAG THE BOX RIGHT TO ADD (pick 1) · "Guest ▾" at its right end while adding (pick 2): the other ways to add
-       (From your people · Import a file — `ADD_WAYS`) live inside it. */
-    dragAdd:
-      writesOff || gview !== 'list'
-        ? undefined
-        : {
-            kind: <AddKindPick word="Guest" options={addWays} onPick={(k) => void pickedAddWay(k)} dataAttr="data-guests-add-kind" />,
-          },
+    /* ▾ "Guest ▾" at its right end while adding (pick 2): the other ways to add (From your people · Import a file —
+       `ADD_WAYS`) live inside it. The box is never dragged (owner 10 Dec 2026, ruling R1). */
+    addKind:
+      writesOff || gview !== 'list' ? undefined : (
+        <AddKindPick word="Guest" options={addWays} onPick={(k) => void pickedAddWay(k)} dataAttr="data-guests-add-kind" />
+      ),
+    /* 🔤 THE WORD BAR (owner 10 Dec 2026, drawing `guests-add-box-2026-12-10`): while the box adds, the preview · Add and
+       the word chips ride on it. Not for a viewer who may not write (no Add, no words to add with). */
+    above:
+      writesOff || gview !== 'list' || selectMode ? undefined : (
+        <AddWordChips
+          eventId={eventId}
+          hasSides={hasSides}
+          offeredRoles={offeredRoles}
+          roleNames={roleNames}
+          groups={allGroups}
+          picks={picks}
+          setPicks={setPicks}
+          line={q}
+          setLine={(next) => {
+            if (fieldRef.current) fieldRef.current.value = next;
+            if (timer.current) clearTimeout(timer.current);
+            setQ(next);
+          }}
+          needs={needs}
+          onAdd={addTypedOrSheet}
+          onMadeGroup={(g) => setMadeGroups((prev) => (prev.some((m) => m.group_id === g.group_id) ? prev : [...prev, g]))}
+          onDoneMaking={() => fieldRef.current?.focus({ preventScroll: true })}
+        />
+      ),
     onMode: setAddMode,
     input: {
       defaultValue: q,
@@ -1978,7 +2001,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
       {thumb}
     </div>
   );
-  /** What rises from the List's field — the other ways in, what Enter adds, the drag hint — beside the field, wherever it sits. */
+  /** What rises from the List's EMPTY field — the other ways in — beside the field, wherever it sits. While the box adds,
+      what rides on it is the word bar (`field.above`). */
   const listOverlays = (
     <>
       {/* ➕ THE EMPTY FIELD STILL OFFERS EVERY WAY IN (owner 18–19 Nov: no ＋ Add beside the field): while the List's
@@ -1987,23 +2011,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
           here never takes the cursor (`holdFocus`), so the box does not vanish under the finger. */}
       {fieldOn && !q && gview === 'list' && !selectMode && !writesOff ? (
         <div className={styles.emptyWays} data-empty-ways="" onPointerDown={holdFocus} onMouseDown={holdFocus}>
-          <TypedWays eventId={eventId} label={addMode === 'add' ? 'Add a guest' : 'Type a name to add, or'} />
+          <TypedWays eventId={eventId} label="Type a name to add, or" />
         </div>
-      ) : null}
-      {/* 👉 DRAGGED RIGHT, WITH WORDS (Guests redesign §2, "dragged right, adding"): the other ways stay as two rows
-          above the box, then what Enter will add ("› Roman Atkinson · +1 · Groom’s side"). */}
-      {q && !noMatch && addMode === 'add' && gview === 'list' && !selectMode && !writesOff ? (
-        <div className={styles.emptyWays} data-adding-ways="" onPointerDown={holdFocus} onMouseDown={holdFocus}>
-          <TypedWays eventId={eventId} label="Add a guest" />
-          {typedPreview ? <AddPreviewLine text={typedPreview} className={styles.addNext} /> : null}
-        </div>
-      ) : null}
-      {/* 💬 "› Drag the box right to add a guest" — one line above the box while it searches with words (pick 1). */}
-      {gview === 'list' && !selectMode && !writesOff && q && addMode === 'search' ? (
-        <p className={styles.dragHint} data-search-add-hint="">
-          <ChevronRight aria-hidden strokeWidth={2} />
-          Drag the box right to add a guest
-        </p>
       ) : null}
     </>
   );
@@ -2065,7 +2074,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
           what was typed — the same `addTyped` as Enter, for anyone who does not know Enter — and under it the other ways
           in. Marked as the first result, so the search pin (lib/search-pin.ts) shows it with the hits under it. With no
           hit, the block below is the add and carries the same ways. 🔒 search-or-add.test.ts */}
-      {q && !noMatch && !writesOff ? (
+      {q && !noMatch && !writesOff && addMode === 'search' ? (
         <div className={styles.typedAdd} data-typed-add="" data-search-result="">
           <SearchAddRow query={q} as="a guest" onAdd={addTypedOrSheet} preview={typedPreview} />
           <TypedWays eventId={eventId} />
@@ -2216,60 +2225,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
           </section>
         );
       })}
-      {noMatch ? (
-        <div className={styles.nomatch} data-no-match="">
-          {writesOff ? null : <PeopleHits hits={peopleHits} onAdd={addPerson} />}
-          <div className={styles.title}>
-            {peopleHits.length > 0 && !writesOff ? `Not them? Add “${q}” as new` : writesOff ? `Nobody matches “${q}”` : `Nobody matches “${q}”. Add them below.`}
-          </div>
-          <p className={styles.body}>
-            If that’s a name, add them — one tap, the rest later. Words like “attending”, “no reply”, “VIP” or a group name also work here.
-          </p>
-          {writesOff ? null : (
-            <AddCardPicks
-              eventId={eventId}
-              hasSides={hasSides}
-              roleSetKey={roleSetKey}
-              roleNames={roleNames}
-              groups={allGroups}
-              picks={picks}
-              setPicks={setPicks}
-              onMadeGroup={(g) => setMadeGroups((prev) => (prev.some((m) => m.group_id === g.group_id) ? prev : [...prev, g]))}
-            />
-          )}
-          {needs ? (
-            <p className={styles.body} role="alert" data-search-needs="">
-              {needs}
-            </p>
-          ) : null}
-          {/* 📌 With no result this box is what a search shows: pinned just above the band (lib/search-pin.ts) — the Add,
-              then the other ways in (owner 2026-10-25), so both stay in sight over the keyboard. */}
-          <div data-search-none="">
-          <span className={styles.acts} data-fit-acts="">
-            {writesOff ? null : (
-              <ActionButton
-                tone="brand"
-                main
-                icon={Plus}
-                label={searchAddLabel(q, 'a guest')}
-                name={`Add “${q}” as a guest`}
-                onClick={() => addTypedOrSheet(q)}
-              />
-            )}
-            <ActionButton
-              tone="neutral"
-              icon={X}
-              label="Clear"
-              onClick={() => {
-                if (fieldRef.current) fieldRef.current.value = '';
-                setQ('');
-              }}
-            />
-          </span>
-          {/* 👁 What the Add will make of the words (owner 2026-11-01) — right under it, before Enter. */}
-          {writesOff ? null : <AddPreviewLine text={typedPreview} className="mt-1.5" />}
-          {writesOff ? null : <TypedWays eventId={eventId} />}
-          </div>
+      {/* 🔤 NOBODY MATCHES (owner 10 Dec 2026: *"too many words"*): no box of words — the honest "0 of 5 shown" line says
+          it, and the add rides on the box as the word bar (`field.above`). Only "From your People" stays here, its rows
+          one tap each. Marked as what a search with no result shows (`lib/search-pin.ts`), its foot above the word bar. */}
+      {noMatch && !writesOff ? (
+        <div className={styles.nomatch} data-no-match="" data-search-none="">
+          <PeopleHits hits={peopleHits} onAdd={addPerson} />
         </div>
       ) : null}
       {/* Half a screen after the list, so the last guest reaches the middle (owner 2026-09-21). */}

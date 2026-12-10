@@ -7,8 +7,9 @@
  *   1. the thumb row draws NO round ＋ (list and map) — the field is the add;
  *   2. a search with hits STARTS with "Add “…” as a guest" and the other ways in (From your people · Add with details ·
  *      Import a file · Paste many names), before the first hit — and that box is the first result the pin shows;
- *   3. a search with no hit says "Nobody matches “…”. Add them below.", its one add reads the same words, and the same
- *      ways sit under it;
+ *   3. a search with no hit draws NO box of words (owner 10 Dec 2026: *"too many words"*, drawing
+ *      `guests-add-box-2026-12-10`): the word bar rides on the box — one preview line, ONE Add that reads the same words,
+ *      the word chips — and the other ways are the box's "Guest ▾"; the honest "0 of N shown" says nobody matched;
  *   4. the ≡ menu holds the same ways (one list, `ADD_WAYS`, opened by the imported openers), so an empty field has them;
  *   5. Enter with no match still adds (`addTyped`), and the typed Add row runs the SAME `addTyped`;
  *   6. nothing the search draws leaves the page; the phone's last copy (read-only) offers no add and no ways.
@@ -71,16 +72,29 @@ test('a search with hits STARTS with the Add and the other ways, then the hits',
   assert.doesNotMatch(html, LEAVES);
 });
 
-test('a search with no hit points at the Add, in the same words', async () => {
-  const html = await renderGuestsScreen({ guests: [guestRow({ first_name: 'Ben', last_name: 'Cruz' })], initialQuery: 'Zzyzx' });
-  assert.ok(html.includes('data-no-match'), 'the empty block is drawn');
-  assert.ok(html.includes('Nobody matches “Zzyzx”. Add them below.'), 'the empty line points at the Add');
-  assert.equal(count(html, 'aria-label="Add “Zzyzx” as a guest"'), 1, 'one add, the same words as the row');
-  assert.equal(count(html, 'data-search-add=""'), 0, 'no second add beside the empty block');
-  // The same ways sit under the Add, inside the box the pin holds above the band.
-  const none = html.indexOf('data-search-none=""');
-  assert.ok(none > -1 && html.indexOf('aria-label="Add “Zzyzx” as a guest"') > none, 'the Add left the pinned box');
-  for (const w of WAYS) assert.ok(html.indexOf(`>${w}<`, none) > none, `"${w}" is not under the no-match Add`);
+test('a search with no hit: no box of words — the word bar on the box, one Add in the same words (owner 10 Dec 2026)', async () => {
+  const html = await renderGuestsScreen({ guests: [guestRow({ first_name: 'Ben', last_name: 'Cruz' })], initialQuery: 'Zzyzx Ruiz' });
+  // The word bar rides on the box, with the one Add, named as the row's Add is.
+  assert.equal(count(html, 'data-add-word-bar=""'), 1, 'the word bar is not drawn on the box');
+  assert.equal(count(html, 'aria-label="Add “Zzyzx Ruiz” as a guest"'), 1, 'one add, the same words as the row');
+  assert.equal(count(html, 'data-search-add=""'), 0, 'a second add beside the word bar');
+  assert.ok(html.includes('data-word-chips=""'), 'the word chips are not drawn');
+  // The other ways are the box's "Guest ▾", not rows under an empty block.
+  assert.ok(html.includes('data-guests-add-kind'), 'the box adds with no “Guest ▾”');
+  assert.equal(count(html, 'data-typed-ways=""'), 0, 'the ways are drawn again as rows under the no-match block');
+  // ❌ No box of words: none of the removed lines, and the no-match block holds nothing but People rows (none here).
+  for (const gone of ['Nobody matches', 'Add them below', 'If that’s a name', 'All four stay as picked', 'Add another way', 'Drag the box']) {
+    assert.ok(!html.includes(gone), `“${gone}” is back on the no-match screen`);
+  }
+  const block = /data-no-match=""[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
+  assert.equal(block.replace(/<[^>]+>/g, '').trim(), '', 'the no-match block says something again — the word bar is the add');
+  // The word count of the add state (one line, owner's "too many words"): the bar's words without its chips.
+  const start = html.indexOf('data-add-word-bar=""');
+  const bar = html.slice(html.indexOf('>', start) + 1, html.lastIndexOf('<', html.indexOf('data-word-chips=""')));
+  const words = bar.replace(/<[^>]+>/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  assert.ok(words.length > 0 && words.length <= 12, `the add state says ${words.length} words — no more than one short line: ${words.join(' ')}`);
+  // The pin's target with no result is the People rows' block in the list (empty here: nothing to pin).
+  assert.match(SCREEN, /<div className=\{styles\.nomatch\} data-no-match="" data-search-none="">\s*<PeopleHits hits=\{peopleHits\} onAdd=\{addPerson\} \/>/);
   assert.doesNotMatch(html, LEAVES);
 });
 
@@ -142,7 +156,7 @@ test('Enter with no match still adds, and the typed Add row runs the same addTyp
   assert.match(SCREEN, /if \(typedLineIsAFilter\(v, facts, filterLabels\)\) return;\s*addTyped\(v\);/, 'Enter no longer adds');
   assert.match(SCREEN, /const addTypedOrSheet = \(v: string\) => \{\s*if \(addTyped\(v\) === NEEDS_BOTH_NAMES\) openAddGuest\(v\);/);
   assert.match(SCREEN, /<SearchAddRow query=\{q\} as="a guest" onAdd=\{addTypedOrSheet\}[^>]*\/>/, 'the typed Add row does not add the way Enter does');
-  assert.match(SCREEN, /onClick=\{\(\) => addTypedOrSheet\(q\)\}/, 'the no-match Add does not add the way Enter does');
+  assert.match(SCREEN, /<AddWordChips[\s\S]{0,900}onAdd=\{addTypedOrSheet\}/, 'the word bar’s Add does not add the way Enter does');
 });
 
 test('the Add label fits a phone — a long name is clipped inside its quotes, the "as …" end stays', () => {

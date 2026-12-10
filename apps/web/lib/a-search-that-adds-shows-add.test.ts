@@ -21,7 +21,13 @@
  *       transitions on `data-mode` (no keyframes), reduced motion = at once;
  *   9 · as ＋, Enter adds what was typed;
  *  10 · AT REST a search that adds shows search AND add — the glass, its handle and a small ＋ inside the glass, drawn
- *       from the same strokes the morph grows into the ＋ (owner 10 Dec); a search without `onAdd` keeps the plain glass.
+ *       from the same strokes the morph grows into the ＋ (owner 10 Dec); a search without `onAdd` keeps the plain glass;
+ *  11 · THE BOX HAS NO DRAG (owner 10 Dec 2026, ruling R1: "remove both" — drag right → Add and drag left → Search, the
+ *       20 Nov Guests redesign pick 1, March's "drag right adds a walk" with it, controller C5) and no line teaches one;
+ *  12 · THE MORPH IS HELD AS SHIPPED (owner 10 Dec 2026, ruling R2: keep the 🔍＋ → ＋ animation exactly) — the
+ *       file `search-add.module.css` is pinned by its hash;
+ *  13 · MARCH STILL ADDS A WALK BY ENTER AND BY ＋ (controller, 10 Dec 2026): its field hands `addTypedWalk` as `onAdd`,
+ *       the row's Enter and the icon's press reach any field's `onAdd`, and the walk is the tray's own move.
  *
  * Sabotage — RUN 2026-11-19, eleven ways, each red then restored: `if (!matches) return 'add'` → `'search'` (1) ·
  * `return words ? held : false` → `return held` (2 — clearing no longer lets go) · → `return words` (2 — a no-match
@@ -31,6 +37,10 @@
  * changed to `--color-danger` (7) · the typed words' red `color` removed (7 — this one stayed GREEN on the first run:
  * `/color: …/` was matching inside `caret-color:`; every colour assert now refuses a leading `-`) · bar1's `rotate`
  * delay dropped (8) · `adds?.onAdd(` removed from the Enter handler (9).
+ * Sabotage — RUN 2026-12-10, the word bar build (11–13), each red then restored: `onPointerDown` put back on the box in
+ * thumb-row.tsx (11) · "Drag the box right to add a walk" put back in details-march.tsx (11) · one space added to
+ * search-add.module.css (12) · `onAdd: addTypedWalk` → `onAdd: undefined` in March (13) · `adds?.onAdd(` removed from the
+ * Enter handler (13) · `else add.onAdd(typed)` removed from the press (13) · `planMove(` dropped from `addWalkOf` (13).
  * Sabotage — RUN 2026-12-10, the resting 🔍＋ (10), each red then restored: the `mg-bar3` line removed from the svg ·
  * `.bar2, .bar3` given `opacity: 0` at rest · the small ＋ centred on 12 (off the glass) · its dash grown to 10 (out of
  * the glass) · the handle kept in ＋ (`opacity: 1` in add) · bar2 turned upright like bar3.
@@ -38,6 +48,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import * as React from 'react';
 import { createElement } from 'react';
@@ -54,7 +65,7 @@ import { stripComments } from './strip-comments';
   };
 }
 const { ThumbRow } = require('@/components/thumb-row') as typeof RowMod;
-const { searchAddMode, searchAddPress, searchAddHeld, pressOnTouchEnd, searchAddDrag, SEARCH_ADD_DRAG_PX } = require('@/components/search-add') as typeof AddMod;
+const { searchAddMode, searchAddPress, searchAddHeld, pressOnTouchEnd } = require('@/components/search-add') as typeof AddMod;
 const { holdFocus } = require('@/components/clear-field') as { holdFocus: (e: { preventDefault: () => void }) => void };
 
 const WEB = join(__dirname, '..');
@@ -128,8 +139,8 @@ test('2 · a tap on 🔍 while there are matches → ＋; as ＋ the tap adds; e
   assert.equal(searchAddMode({ words: true, matches: true, asked: searchAddHeld(true, { words: true }) }), 'add', 'a tapped ＋ went back to 🔍 while the words match');
   assert.match(PART, /useEffect\(\(\) => \{\s*setHeld\(\(h\) => searchAddHeld\(h, \{ words \}\)\);\s*\}, \[words\]\);/, 'the hook does not let go of ＋ when the box is cleared');
   assert.doesNotMatch(PART, /setHeld\((?!\(h\) => searchAddHeld|true\))/, 'something other than the tap holds ＋');
-  // 👉 Dragged right (Guests redesign pick 1, 20 Nov) is asking for the add too — Enter is then the add outright.
-  assert.match(PART, /return \{ mode, asked: mode === 'add' && \(matches \|\| dragged === 'add'\), press, drag, forget \};/, 'as ＋ over matches, Enter is not the add outright');
+  // A tapped ＋ over matches is asking for the add — Enter is then the add outright.
+  assert.match(PART, /return \{ mode, asked: mode === 'add' && matches, press \};/, 'as ＋ over matches, Enter is not the add outright');
   assert.match(ROW, /<SearchAddIcon mode=\{searchAdd\.mode\} onPress=\{\(\) => searchAdd\.press\(ownInput\.current\)\}/);
 });
 
@@ -169,9 +180,8 @@ test('4 · a search WITHOUT onAdd never shows ＋ — the plain magnifier, no mo
   assert.ok(!row({ kind: 'date', onAdd: () => {}, query: 'x', matches: false }).includes('data-search-add-icon'));
   assert.match(BOX, /\{add \? \(\s*<SearchAddIcon\b[\s\S]{0,260}\) : \(\s*<Search aria-hidden/);
   assert.match(BOX, /useSearchAdd\(add \? \{[^}]*\} : null\)/);
-  assert.match(PART, /const ruled: SearchAddMode = add \? searchAddMode\(\{ words, matches, asked: held \}\) : 'search';/);
-  // A drag only ever applies to a search handed `onAdd` — without it the mode is the ruled 'search'.
-  assert.match(PART, /const mode: SearchAddMode = add && dragged \? dragged : ruled;/);
+  // Without `onAdd` the mode is 'search', always (the drag that could override it is gone, owner 10 Dec 2026).
+  assert.match(PART, /const mode: SearchAddMode = add \? searchAddMode\(\{ words, matches, asked: held \}\) : 'search';/);
   // Only the three lists hand it over. (⚠ this scan's pattern is untested — tune it on the first run.)
   const hosts = walk(join(WEB, 'app')).concat(walk(join(WEB, 'components')))
     .filter((f) => {
@@ -213,7 +223,9 @@ test('6 · every add way the buttons opened is still reachable', () => {
   assert.match(GUESTS, /function TypedWays\([\s\S]{0,400}<AddDoors eventId=\{eventId\} rows \/>/);
   assert.match(GUESTS, /\{fieldOn && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways=""[^>]*>\s*<TypedWays eventId=\{eventId\}/, 'the EMPTY Guests field offers no other way to add');
   assert.match(GUESTS, /onFocus: \(\) => \{\s*loadPeople\(\);\s*setFieldOn\(true\);\s*\},\s*onBlur: \(\) => setFieldOn\(false\),/, 'the empty-field ways never show (or never leave)');
-  assert.ok((GUESTS.match(/<TypedWays eventId=\{eventId\}/g) ?? []).length >= 3, 'the typed results or the no-match add lost the other ways');
+  // The empty field and the typed results keep the rows; with no match, "Guest ▾" on the box holds them (word bar).
+  assert.ok((GUESTS.match(/<TypedWays eventId=\{eventId\}/g) ?? []).length >= 2, 'the empty field or the typed results lost the other ways');
+  assert.match(GUESTS, /addKind:\s*writesOff \|\| gview !== 'list' \? undefined : \(\s*<AddKindPick word="Guest" options=\{addWays\}/, 'the box adds with no “Guest ▾” — the other ways are gone');
   assert.match(GUESTS, /const addTypedOrSheet = \(v: string\) => \{\s*if \(addTyped\(v\) === NEEDS_BOTH_NAMES\) openAddGuest\(v\);/);
   assert.match(CLIENTS_SEARCH, /add=\{\{ matches, onAdd: openOutsideClientAdd \}\}/);
   assert.match(CLIENTS_SEARCH, /onClick=\{\(\) => openOutsideClientAdd\(''\)\}>[\s\S]{0,120}Add a booking from outside/);
@@ -312,17 +324,54 @@ test('9 · as ＋, Enter adds what was typed', () => {
   assert.match(BOX, /if \(add && searchAdd\.mode === 'add' && value\.trim\(\)\) \{\s*add\.onAdd\(value\.trim\(\)\);\s*return;\s*\}/);
 });
 
-test('9 · drag the box right to add, back left to search (Guests redesign pick 1, owner 20 Nov 2026)', () => {
-  assert.equal(searchAddDrag(SEARCH_ADD_DRAG_PX, 0), 'add', 'a drag right far enough does not switch to add');
-  assert.equal(searchAddDrag(-SEARCH_ADD_DRAG_PX, 0), 'search', 'a drag back left does not switch to search');
-  assert.equal(searchAddDrag(SEARCH_ADD_DRAG_PX - 1, 0), null, 'a short nudge switches');
-  assert.equal(searchAddDrag(SEARCH_ADD_DRAG_PX * 2, SEARCH_ADD_DRAG_PX * 3), null, 'a scroll is taken for a drag');
-  // Only a field that opts in is draggable; the ✕ and the icon keep their own presses.
-  assert.match(ROW, /const dragAdd = adds && ownField\?\.dragAdd \? ownField\.dragAdd : null;/);
-  assert.match(ROW, /if \(\(e\.target as HTMLElement\)\.closest\('button'\)\) return;/, 'a press on the box’s own buttons starts a drag');
-  assert.match(ROW, /searchAdd\.forget\(\);/, '✕ does not end an add the box was dragged into');
-  assert.match(GUESTS, /dragAdd:\s*writesOff \|\| gview !== 'list'\s*\? undefined/, 'Guests › List does not offer the drag (or a viewer who may not write is offered it)');
-  // Never stranded in Add (ship review, 20 Nov): the ✕ stays in every add state, and a box left EMPTY lets go of the drag.
+test('11 · the box has no drag, and no line teaches one (owner 10 Dec 2026, R1; March too, C5)', () => {
+  // The part: no drag reading, no drag state.
+  assert.doesNotMatch(PART, /searchAddDrag|SEARCH_ADD_DRAG|dragged|\bforget\b|\bdrag:/, 'the search-or-add part still reads a drag');
+  // The row: no pointer handlers on the box (✕, the icon and the pick keep their own presses), no drag prop.
+  const box = /<label htmlFor=\{inputId\}[^>]*>/.exec(ROW)?.[0] ?? '';
+  assert.ok(box, 'the row’s box moved — re-aim this guard');
+  assert.doesNotMatch(box, /onPointer|dragProps/, 'the box takes a drag again');
+  assert.doesNotMatch(ROW, /setPointerCapture|dragAt|dragProps|searchAdd\.forget|dragAdd/, 'the row still drags the box');
+  assert.doesNotMatch(read('components/thumb-row.module.css'), /data-drag-add/, 'the box’s drag style is back');
+  // No screen opts in; the pick at the box's end is `addKind`, on Guests and on March.
+  const MARCH = read('app/dashboard/[eventId]/launch/_components/details-march.tsx');
+  for (const file of walk(join(WEB, 'app')).concat(walk(join(WEB, 'components')))) {
+    assert.doesNotMatch(stripComments(readFileSync(file, 'utf8')), /\bdragAdd\b/, `${file} still passes dragAdd`);
+  }
+  assert.match(MARCH, /addKind: \(\s*<AddKindPick\s+word="Walk"/, 'March lost “Walk ▾”');
+  // No hint line teaches a drag of the box — anywhere under Guests or the launch (March) pages, comments included.
+  for (const dir of ['app/dashboard/[eventId]/guests', 'app/dashboard/[eventId]/launch']) {
+    for (const file of walk(join(WEB, dir))) {
+      const raw = readFileSync(file, 'utf8');
+      assert.doesNotMatch(raw, /Drag the box right to add/i, `${file} teaches the removed drag`);
+      assert.doesNotMatch(raw, /data-search-add-hint/, `${file} draws the drag hint’s line again`);
+    }
+  }
+  // The ✕ stays in every add state — an add with words always has a way out.
   assert.match(ROW, /\{field\.kind === 'date' \? null : \(\s*<ClearButton/, 'the ✕ is hidden in some state again — an add with words has no way out');
-  assert.match(ROW, /ownInput\.current\.value\.trim\(\) === ''[^\n]*searchAdd\.forget\(\);/, 'an emptied box stays in Add with no way back');
+});
+
+test('12 · the 🔍＋ → ＋ morph is held exactly as shipped (owner 10 Dec 2026, R2)', () => {
+  // Pinned by hash: ANY change to the morph's file is red. Change it only on the owner's word, then re-pin here.
+  const raw = readFileSync(join(WEB, 'components/search-add.module.css'), 'utf8');
+  assert.equal(createHash('sha256').update(raw).digest('hex'), '971ca80479ed89cf8c8794c5304db96406356a4426b919ef4e11b656ef324e0a', 'search-add.module.css changed — the morph is the owner’s, kept as shipped');
+  // And the icon still switches by `data-mode` alone (the morph's one switch).
+  assert.match(PART, /data-mode=\{mode\}/);
+});
+
+test('13 · March still adds a walk by Enter and by ＋ (controller, 10 Dec 2026)', () => {
+  const MARCH = read('app/dashboard/[eventId]/launch/_components/details-march.tsx');
+  // March's field hands its add to the shared row.
+  assert.match(MARCH, /onAdd: addTypedWalk,/, 'March’s box no longer adds a walk');
+  // The row: Enter as ＋ calls the field's onAdd; the icon's press as ＋ calls it too.
+  const fn = /const onAddKeyDown = \(e: KeyboardEvent<HTMLInputElement>\) => \{([\s\S]*?)\n  \};/.exec(ROW)?.[1] ?? '';
+  assert.match(fn, /adds\?\.onAdd\(e\.currentTarget\.value\.trim\(\)\)/, 'Enter as ＋ does not add');
+  assert.match(ROW, /const adds = ownField\?\.onAdd && ownField\.kind !== 'date' \? \{ onAdd: ownField\.onAdd,/, 'the row does not take the field’s onAdd');
+  assert.match(ROW, /<SearchAddIcon mode=\{searchAdd\.mode\} onPress=\{\(\) => searchAdd\.press\(ownInput\.current\)\}/, 'the icon does not press');
+  assert.match(PART, /else add\.onAdd\(typed\);/, 'a press on ＋ does not add');
+  // The walk is the tray's own move: the first "Not walking" name, from 'out', to the end of its own section — Undo and all.
+  assert.match(MARCH, /const addTypedWalk = \(typed: string\) => \{[\s\S]{0,300}const hit = outFor\(v\)\[0\];[\s\S]{0,400}addWalkOf\(hit\.id\);/, 'Enter / ＋ no longer adds the first name found');
+  assert.match(MARCH, /const addWalkOf = \(id: string\) => \{[\s\S]{0,300}run\(planMove\(shown, shownPrinted, \{ kind: 'out', id \}, \{ kind: 'gap', section: o\.section, index: sec \? sec\.rows\.length : 0 \}, shownOut\)\);/, 'the walk is not the tray’s own move');
+  // The add line March shows while it adds stays ("→ … · end of Groomsmen" / nobody out by those words).
+  assert.match(MARCH, /\{walkPreview \?\? `Nobody called “\$\{marchQ\}” is out of the march`\}/);
 });

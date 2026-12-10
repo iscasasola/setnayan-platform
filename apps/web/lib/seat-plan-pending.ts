@@ -154,6 +154,39 @@ export function pendingSeatCount(saved: readonly SeatFacts[], now: readonly Seat
   return changedGuestIds(saved, now).length + chairKeys.length;
 }
 
+/**
+ * 🔢 THE ONE COUNT (controller review of #8967, 10 Dec 2026: the chip said "1 change" while Done said "Saved 1 of 2").
+ * How many seat changes a list makes over the saved seats, counted the chip's way: each guest whose seat differs, each
+ * chair taken away or given back — NET (a guest moved away and back again is 0). The chip, the changes sheet, the leave
+ * question and Done's line all read this. 🔒 lib/seat-plan-pending.test.ts
+ */
+export function seatChangeCount<T extends { table_id: string; removed_seats?: number[] | null }>(
+  savedGuests: readonly SeatFacts[],
+  savedTables: readonly T[],
+  list: readonly PendingSeatChange[],
+): number {
+  if (list.length === 0) return 0;
+  return pendingSeatCount(savedGuests, overlaySeatChanges(savedGuests, list), changedChairKeys(savedTables, overlayChairs(savedTables, list)));
+}
+
+/**
+ * Done's tally in the chip's unit: everything the chip counted when Done was pressed (`total`), and what is still not
+ * saved after the first `sent` changes of the list landed (`left` — the chip's next number). `layout` is the layout's
+ * unsaved count, which stays unsaved when a seat change is refused (the layout is written after the seats).
+ */
+export function doneTally<T extends { table_id: string; removed_seats?: number[] | null }>(
+  savedGuests: readonly SeatFacts[],
+  savedTables: readonly T[],
+  list: readonly PendingSeatChange[],
+  sent: number,
+  layout = 0,
+): { total: number; left: number } {
+  const landed = list.slice(0, sent);
+  const left = seatChangeCount(overlaySeatChanges(savedGuests, landed), overlayChairs(savedTables, landed), list.slice(sent)) + layout;
+  const total = Math.max(seatChangeCount(savedGuests, savedTables, list) + layout, left);
+  return { total, left };
+}
+
 /** The chip's words: "1 change" · "3 changes" (the shipped chip said "N unsaved" for the layout alone). */
 export function changesWords(n: number, fmt: (n: number) => string = String): string {
   return `${fmt(n)} ${n === 1 ? 'change' : 'changes'}`;
@@ -177,12 +210,12 @@ export function fieldsOf(fd: FormData): Array<[string, string]> {
 
 // ── Done, partway ───────────────────────────────────────────────────────────────────────────────────────────────
 
-/** What Done says after sending the list: everything saved, or "Saved 9 of 11. 2 couldn't be saved: <reason>." — never a ✓
- *  for a part (drawing board 8). */
+/** What Done says after sending the list: everything saved, or "Saved 9 of 11 changes. 2 couldn't be saved: <reason>." —
+ *  never a ✓ for a part (drawing board 8). The numbers are `doneTally`'s, in the chip's unit. */
 export function doneWords(sent: number, failed: number, reason: string | null): string {
   if (failed === 0) return 'Saved. Others can edit the plan now.';
   const why = reason ? `: ${reason.replace(/[.\s]+$/, '')}.` : '.';
-  return `Saved ${sent - failed} of ${sent}. ${failed} couldn’t be saved${why}`;
+  return `Saved ${sent - failed} of ${changesWords(sent)}. ${failed} couldn’t be saved${why}`;
 }
 
 // ── Kept on the device when the tab closes (drawing pick 3, board 10) ─────────────────────────────────────────────

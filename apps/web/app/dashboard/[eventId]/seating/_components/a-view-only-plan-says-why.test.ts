@@ -32,7 +32,7 @@ test('1 · the status line says why the plan is not editable', () => {
   assert.match(SEAT_PLAN_VIEW_ONLY_DENIED, /edit access/);
   assert.match(
     ED,
-    /status=\{`\$\{stepStatus\}\$\{canEdit \? \(changeCount > 0 \? ' · not saved yet' : ' · editing'\) : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\)\}`\}/,
+    /status=\{`\$\{stepStatus\}\$\{canEdit \? ' · editing' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\)\}`\}/,
     'the steps status line no longer says why the plan is read-only',
   );
 });

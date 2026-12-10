@@ -16,6 +16,7 @@ import {
   changedChairKeys,
   changedTableIds,
   changesWords,
+  doneTally,
   doneWords,
   draftLine,
   draftOutcome,
@@ -29,6 +30,7 @@ import {
   planOps,
   readPlanId,
   savedSeatsStamp,
+  seatChangeCount,
   seatDraftKey,
   seatsFromOverlay,
   writePlanId,
@@ -92,7 +94,7 @@ test('5 · the chip and Done say the exact words', () => {
   assert.equal(changesWords(1), '1 change');
   assert.equal(changesWords(3), '3 changes');
   assert.equal(doneWords(4, 0, null), 'Saved. Others can edit the plan now.');
-  assert.equal(doneWords(11, 2, 'A table is full.'), 'Saved 9 of 11. 2 couldn’t be saved: A table is full.');
+  assert.equal(doneWords(11, 2, 'A table is full.'), 'Saved 9 of 11 changes. 2 couldn’t be saved: A table is full.');
   assert.doesNotMatch(doneWords(3, 1, null), /^Saved\./, 'a part is never said as all saved');
 });
 
@@ -147,4 +149,25 @@ test('9 · the server reads the plan as drawn only for this event’s guests and
   assert.equal(out.find((r) => r.guest_id === 'ana')?.assignment_id, 's1', 'an unchanged seat lost its saved row');
   assert.equal(out.find((r) => r.guest_id === 'cai')?.table_id, 't2');
   assert.equal(seatsFromOverlay(null, savedRows, new Set(['ana']), new Set(['t1'])), savedRows, 'no overlay must read the saved seats');
+});
+
+test('ONE COUNT · the chip, the sheet, the leave question and Done all count the same changes (controller review of #8967)', () => {
+  const tables = [{ table_id: 't1', removed_seats: [] as number[] }, { table_id: 'choir', removed_seats: [] as number[] }];
+  // Clear t1 (two guests leave) is one list step; seating Cai at Choir is the next — 3 changes in the chip's unit.
+  const clear = change('clear', [{ type: 'unseat', guestId: 'ana' }, { type: 'unseat', guestId: 'ben' }]);
+  const choir = change('choir', [{ type: 'seat', guestId: 'cai', tableId: 'choir', seat: 0 }]);
+  const list = [clear, choir];
+  assert.equal(seatChangeCount(saved, tables, list), 3, 'the chip counts guests, not list steps');
+  assert.equal(seatChangeCount(saved, tables, []), 0);
+  // Done: the clear landed, Choir refused. Total is what the chip said; what is left is what the chip says next.
+  const t = doneTally(saved, tables, list, 1);
+  assert.deepEqual(t, { total: 3, left: 1 });
+  const afterSaved = overlaySeatChanges(saved, [clear]);
+  assert.equal(t.left, seatChangeCount(afterSaved, tables, [choir]), 'Done’s “left” is not the chip’s next number');
+  assert.equal(doneWords(t.total, t.left, 'Choir has no free chair'), 'Saved 2 of 3 changes. 1 couldn’t be saved: Choir has no free chair.');
+  // The layout's unsaved moves stay unsaved when a seat is refused, and count in both.
+  assert.deepEqual(doneTally(saved, tables, list, 1, 2), { total: 5, left: 3 });
+  // Nothing landed: all of it is left. Everything landed: nothing is.
+  assert.deepEqual(doneTally(saved, tables, list, 0), { total: 3, left: 3 });
+  assert.deepEqual(doneTally(saved, tables, list, 2), { total: 3, left: 0 });
 });

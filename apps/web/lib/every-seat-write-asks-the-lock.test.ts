@@ -112,12 +112,15 @@ test('2 · the editor refuses before it writes, and says the server’s refusal'
   const ed = readFileSync(join(WEB, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
   const doMove = ed.slice(ed.indexOf('const doMove = '), ed.indexOf('const moveSheet ='));
   assert.match(doMove, /refuseLocked\(\.\.\.party\.map\(\(g\) => g\.guest_id\)\)/, 'the phone’s Move to… moves a locked guest');
-  assert.match(doMove, /else saidLocked\(made\)/, '+ New table’s refusal is not said');
+  assert.match(doMove, /if \(saidLocked\(made\)\) return;/, '+ New table’s refusal is not said');
   /* 10 Dec 2026 (owner: seat changes wait for Done): Move to… and a table swap are ONE change in the waiting list; on
      Done a refusal stops the list there, says why, and keeps what did not land (sendWaiting). */
-  assert.match(doMove, /queueSeat\(\{[\s\S]*?calls,/, 'Move to… writes before Done');
-  assert.match(doMove, /ONE write per table the party lands at \(`along`\)|fd\.set\('along', JSON\.stringify\(rest\.map/, 'Move to… sends the +1 apart from their guest');
-  assert.doesNotMatch(doMove, /for \(let i = 0; i < party\.length/, 'Move to… writes the party one guest at a time again');
+  // The queueing lives in `queuePartyAt` (shared with a table made or grown for someone, controller review of #8967).
+  const queueParty = ed.slice(ed.indexOf('const queuePartyAt = '), ed.indexOf('const [seatWhenMade, setSeatWhenMade]'));
+  assert.match(doMove, /queuePartyAt\(unit, party\);/, 'Move to… writes before Done');
+  assert.match(queueParty, /queueSeat\(\{[\s\S]*?calls,/, 'Move to… writes before Done');
+  assert.match(queueParty, /fd\.set\('along', JSON\.stringify\(rest\.map/, 'Move to… sends the +1 apart from their guest');
+  assert.doesNotMatch(doMove + queueParty, /for \(let i = 0; i < party\.length/, 'Move to… writes the party one guest at a time again');
   assert.match(ed, /calls: \[\{ call: 'swapTableOccupants', fd \}\]/, 'a table swap writes before Done');
   const send = ed.slice(ed.indexOf('const sendWaiting = '), ed.indexOf('const saveAll = '));
   assert.match(send, /if \(isSeatLockedRefusal\(res\)\) refused = SEAT_LOCKED_WORDS;/, 'Done does not say a lock refusal');

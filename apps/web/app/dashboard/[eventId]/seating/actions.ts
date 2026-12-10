@@ -98,7 +98,7 @@ import { buildArrangePreview, parseArrangePlan, seatPlanBase, type ArrangePrevie
 import { seatsFromOverlay } from '@/lib/seat-plan-pending';
 import { seatPlanDryRun } from '@/lib/seat-plan-dry-run';
 import { guestDisplayName } from '@/lib/guests';
-import { arrangeView, decodePlanId, dryRunView, stillUnseated, type ArrangeView, type DryRunView } from '@/lib/seat-plan-api';
+import { arrangeView, decodePlanId, dryRunView, encodePlanId, stillUnseated, type ArrangeView, type DryRunView } from '@/lib/seat-plan-api';
 import { autoDefaultLabel, hostNameClash, isDefaultTableLabel, renameWrites } from '@/lib/table-auto-name';
 import { readTableDisplayNames } from '@/lib/table-auto-name.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -3833,7 +3833,7 @@ const DRAFT_SEAT_WINDOW_MS = 120_000;
 
 export async function buildSeatingDraft(
   formData: FormData,
-): Promise<{ tables: number; seated: number; kept?: true }> {
+): Promise<{ tables: number; seated: number; kept?: true; planId?: string; toSeat?: number }> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) {
@@ -4003,6 +4003,22 @@ export async function buildSeatingDraft(
     undefined,
     floorPlan.role_seating,
   );
+  /* 🪑 SEAT LATER (owner 10 Dec 2026, seat changes wait for Done; controller review of #8967). The seat plan sends
+     `seat_later`: the tables are made now (the layout), and the seats come back as a plan for its waiting list, written
+     on Done through `acceptArrange` like any accepted plan — nothing is seated here. Without it the seats are written now. */
+  if (formData.get('seat_later') === '1') {
+    await refreshSeatingLock(supabase, lockId);
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    const planId = encodePlanId({
+      base: seatPlanBase([]),
+      clear: [],
+      newTables: [],
+      positions: {},
+      rows: rows.map((r) => ({ guest_id: r.guest_id, table: r.table_id, seat_number: r.seat_number })),
+      unseated: Math.max(0, guests.filter((g) => g.rsvp_status !== 'declined').length - rows.length),
+    });
+    return { tables: tables.length, seated: 0, planId, toSeat: rows.length };
+  }
   if (rows.length > 0) {
     const { error } = await supabase.from('event_seat_assignments').insert(
       rows.map((r) => ({

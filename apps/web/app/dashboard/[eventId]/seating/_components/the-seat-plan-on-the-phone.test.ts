@@ -165,7 +165,8 @@ test('4 · "Move … to…" lists only tables with room for the party (a linked 
   const ed = editor();
   assert.match(ed, /<MoveGuestSheet/);
   assert.match(ed, /label: '\+ New table'/);
-  assert.match(ed, /fd\.set\('seat_guest_ids', JSON\.stringify\(party\.map/);
+  // 🪑 10 Dec 2026 (controller review of #8967): the new table is made now; its party waits in the list for Done.
+  assert.match(ed, /setSeatWhenMade\(\{ tableId, ids: party\.map\(\(g\) => g\.guest_id\)/);
 });
 
 function tbl(over: Partial<EventTableRow> & Pick<EventTableRow, 'table_id'>): EventTableRow {

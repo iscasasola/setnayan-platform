@@ -14,6 +14,7 @@ import {
   changedChairKeys,
   changedTableIds,
   changesWords,
+  doneTally,
   doneWords,
   draftLine,
   draftOutcome,
@@ -23,10 +24,10 @@ import {
   overlaySeats,
   parseSeatDraft,
   pendingForm,
-  pendingSeatCount,
   planOps,
   readPlanId,
   savedSeatsStamp,
+  seatChangeCount,
   seatDraftKey,
   writePlanId,
   SEAT_DRAFT_VERSION,
@@ -1292,8 +1293,6 @@ export function SeatingEditor({
   /** ＋ The Add box is open (Guests): shape and seats one row above it, the floor showing where the table lands. */
   const [addingTable, setAddingTable] = useState(false);
   const [addDraft, setAddDraft] = useState<{ type: TableType; capacity: number }>({ type: DEFAULT_TABLE_TYPE, capacity: 10 });
-  /** The draft's tables, waited for: when they arrive the toast offers to take exactly those back. */
-  const draftUndoRef = useRef<{ text: string } | null>(null);
   useEffect(() => {
     if (pickedId) setPickedGroupId(null);
   }, [pickedId]);
@@ -2449,12 +2448,16 @@ export function SeatingEditor({
       setFloorNote({ text: lb.undone.words, undo: null });
     });
   };
+  /* 🪑 "SEAT EVERYONE FOR ME" (controller review of #8967: no seat is written before Done). The tables are made now — a
+     table is the layout, as Accept's new tables are — and the seats the solver picked wait in the list as ONE change,
+     written on Done through `acceptArrange`. No Undo (owner 10 Dec 2026): Discard changes drops the seats. */
   const buildDraft = () => {
     if (!canEdit) return; // view-only: someone else holds the editor lock.
     if (tables.length > 0) return; // guard: only ever builds onto a blank floor.
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');
+    fd.set('seat_later', '1');
     startTransition(async () => {
       const res = await runGated(() => (floorWrites?.buildSeatingDraft ?? buildSeatingDraft)(fd));
       if (!res) return; // lock lost — runGated already dropped us to view-only.
@@ -2462,40 +2465,27 @@ export function SeatingEditor({
         setNotice('Add your guests first — then “Seat everyone for me” lays out the whole floor.');
         return;
       }
-      /* 🔔 ONE LINE WITH UNDO (owner 2026-11-20; it was three lines of how-to that covered the zoom — the how-to is in
-         the card's ⓘ now). The Undo is armed when the draft's tables arrive (`draftUndoRef`, the effect below). */
+      const plan = res.planId ? readPlanId(res.planId) : null;
+      const toSeat = plan?.rows.length ?? 0;
+      if (plan && toSeat > 0) {
+        const pf = new FormData();
+        pf.set('event_id', eventId);
+        pf.set('plan_id', res.planId!);
+        queueSeat({
+          label: 'Seat everyone for me',
+          detail: `${formatCount(toSeat)} ${toSeat === 1 ? 'guest' : 'guests'} seated at ${formatCount(res.tables)} ${res.tables === 1 ? 'table' : 'tables'}`,
+          calls: [{ call: 'acceptArrange', fd: pf }],
+          ops: planOps(plan),
+        });
+      }
+      /* 🔔 ONE LINE (owner 2026-11-20; it was three lines of how-to that covered the zoom — the how-to is in the card's ⓘ). */
       const text =
-        res.seated > 0
-          ? `${formatCount(res.seated)} ${res.seated === 1 ? 'guest' : 'guests'} seated at ${formatCount(res.tables)} ${res.tables === 1 ? 'table' : 'tables'}`
+        toSeat > 0
+          ? `${formatCount(toSeat)} ${toSeat === 1 ? 'guest' : 'guests'} seated at ${formatCount(res.tables)} ${res.tables === 1 ? 'table' : 'tables'} · not saved yet`
           : `${formatCount(res.tables)} ${res.tables === 1 ? 'table' : 'tables'} placed`;
-      draftUndoRef.current = { text };
       setFloorNote({ text, undo: null });
     });
   };
-  /** ↩ Take the draft back: exactly the tables it made, in one write. */
-  const undoDraft = (tableIds: readonly string[]) => {
-    setFloorNote(null);
-    if (!canEdit || tableIds.length === 0) return;
-    const fd = new FormData();
-    fd.set('event_id', eventId);
-    fd.set('lock_id', lock.lockId ?? '');
-    fd.set('undo_table_ids', JSON.stringify(tableIds));
-    startTransition(async () => {
-      const res = await runGated(() => (floorWrites?.buildSeatingDraft ?? buildSeatingDraft)(fd));
-      // The server refused: guests were seated by hand since the draft, so it is not the draft any more.
-      if (res && 'kept' in res && res.kept) setNotice('Guests moved since the draft, so it stays.');
-    });
-  };
-  /* The Undo is armed once BOTH are here — the draft's answer (the line) and its tables. They arrive in either order
-     (the page's fresh tables can land before the action's answer does), so this waits on the two of them. */
-  useEffect(() => {
-    const waiting = draftUndoRef.current;
-    if (!waiting || tables.length === 0 || !floorNote || floorNote.text !== waiting.text) return;
-    draftUndoRef.current = null;
-    const ids = tables.map((t) => t.table_id);
-    setFloorNote({ text: waiting.text, undo: () => undoDraft(ids) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- armed once, when the line and the tables are both here
-  }, [tables.length, floorNote]);
 
   // Tap the P-chip to cycle a guest's explicit priority override: from the
   // derived tier it starts an override at 1, then 2→3→4, then back to derived
@@ -3663,7 +3653,8 @@ export function SeatingEditor({
     fd.set('unit_seats', String(total));
     if (newPieces.length) fd.set('new_pieces', JSON.stringify(newPieces));
     if (kind === 'serpentine') fd.set('serpentine_sides', sides);
-    if (opts.newcomers?.length) fd.set('seat_guest_ids', JSON.stringify(opts.newcomers));
+    // 🪑 The newcomers are NOT sent with the growth (controller review of #8967): the table grows now (the layout) and
+    // they wait in the list for Done (`seatWhenMade`), seated at the chairs it grew.
     const name = u.label;
     const unsaved = unsavedSpotsOf(ordered);
     startTransition(async () => {
@@ -3688,11 +3679,9 @@ export function SeatingEditor({
               : ''
           : ` Shared evenly: ${spread}.`;
       const sideWords = opts.sides && opts.sides !== sidesWas ? (opts.sides === 'both' ? ' Chairs on both sides now.' : ' Chairs on one side now.') : '';
-      const seatedWords = opts.newcomers?.length
-        ? res.notSeated
-          ? ` ${formatCount(res.seated ?? 0)} seated; ${formatCount(res.notSeated)} didn’t fit.`
-          : ` ${formatCount(res.seated ?? 0)} seated.`
-        : '';
+      const comers = opts.newcomers ?? [];
+      if (comers.length) setSeatWhenMade({ tableId: anchor.table_id, ids: comers, seats: total });
+      const seatedWords = comers.length ? ` ${formatCount(comers.length)} to seat · not saved yet.` : '';
       const line = `“${name}” now seats ${formatCount(total)}.${what}${sideWords}${seatedWords}`;
       // One line: with its Undo when it can be taken back, else the plain notice (never two lines on one spot).
       if (opts.undoable !== false && !opts.newcomers?.length) {
@@ -7176,7 +7165,7 @@ export function SeatingEditor({
      layout's unsaved moves; a guest moved away and back again is 0. Its words are always shown ("3 changes"); its press
      opens the changes sheet. The tables a waiting change touches wear the dashed ring (`waitingTables`). */
   const changedChairs = useMemo(() => changedChairKeys(tablesSaved, tablesBase), [tablesSaved, tablesBase]);
-  const changeCount = (waiting.length > 0 ? pendingSeatCount(guestsSaved, guestsBase, changedChairs) : 0) + unsavedCount;
+  const changeCount = seatChangeCount(guestsSaved, tablesSaved, waiting) + unsavedCount;
   const waitingTables = useMemo(
     () => (waiting.length > 0 ? changedTableIds(guestsSaved, guests, changedChairs) : new Set<string>()),
     [waiting.length, guestsSaved, guests, changedChairs],
@@ -7233,7 +7222,7 @@ export function SeatingEditor({
       sent.add(c.id);
     }
     if (sent.size > 0) setWaiting((w) => w.filter((c) => !sent.has(c.id)));
-    return { total: list.length, failed: list.length - sent.size, reason, lost };
+    return { list, sent: sent.size, failed: list.length - sent.size, reason, lost };
   };
   /* ✅ DONE · ⌘S · SAVE (owner 10 Dec 2026): Done saves everything — the waiting seat changes in order, then the layout —
      and gives the plan back (the lock is released; the next touch takes it again). ⌘S, the chip's sheet and the leave
@@ -7256,8 +7245,11 @@ export function SeatingEditor({
       const again = () => saveAll(opts);
       if (r.failed > 0) {
         setSaving(false);
-        setDoneSay({ text: doneWords(r.total, r.failed, r.reason), onUndo: again, actionLabel: 'Try again', bad: true, lasting: true, onDismiss: () => setDoneSay(null) });
-        if (!inGuests) setNotice(doneWords(r.total, r.failed, r.reason));
+        // 🔢 In the chip's unit (`doneTally`): "Saved 6 of 7 changes" — and the chip then reads the 1 that is left.
+        const tally = doneTally(guestsSaved, tablesSaved, r.list, r.sent, unsavedCount);
+        const said = doneWords(tally.total, tally.left, r.reason);
+        setDoneSay({ text: said, onUndo: again, actionLabel: 'Try again', bad: true, lasting: true, onDismiss: () => setDoneSay(null) });
+        if (!inGuests) setNotice(said);
         return;
       }
       if (hadLayout) {
@@ -7282,8 +7274,8 @@ export function SeatingEditor({
       setSeatNotice(null);
       if (opts.release) {
         lock.release();
-        setNotice(r.total > 0 || hadLayout ? doneWords(r.total, 0, null) : 'Done. Others can edit the plan now.');
-      } else if (r.total > 0 || hadLayout) {
+        setNotice(r.list.length > 0 || hadLayout ? doneWords(r.list.length, 0, null) : 'Done. Others can edit the plan now.');
+      } else if (r.list.length > 0 || hadLayout) {
         setNotice('Saved.');
       }
       opts.then?.();
@@ -10036,6 +10028,51 @@ export function SeatingEditor({
       const removed = removedSeatSet(m.removed_seats, m.capacity);
       return occupantsFor(m).flatMap((g, i) => (g === null && !removed.has(i) ? [{ tableId: m.table_id, seat: i }] : []));
     });
+  /** 🪑 Seat a party (its lead first) at a unit's free chairs — ONE change in the waiting list (owner 10 Dec 2026), sent on
+   *  Done as one write per table the party lands at (`along`), so a refusal never moves a +1 without them. False when
+   *  there is no chair. The move sheet, a table made for someone and a grown serpentine all queue through this. */
+  const queuePartyAt = (unit: TableDisplayUnit, party: readonly SeatingGuest[]): boolean => {
+    const lead = party[0];
+    if (!lead) return false;
+    const chairs = freeChairsOf(unit);
+    const legs = new Map<string, Array<{ guestId: string; seat: number }>>();
+    party.slice(0, chairs.length).forEach((g, i) => {
+      const c = chairs[i]!;
+      legs.set(c.tableId, [...(legs.get(c.tableId) ?? []), { guestId: g.guest_id, seat: c.seat }]);
+    });
+    const calls = [...legs].map(([tableId, seats]) => {
+      const [first, ...rest] = seats;
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('table_id', tableId);
+      fd.set('guest_id', first!.guestId);
+      fd.set('seat_number', String(first!.seat));
+      if (rest.length) fd.set('along', JSON.stringify(rest.map((x) => ({ guest_id: x.guestId, seat_number: x.seat }))));
+      return { call: 'assignGuest' as const, fd };
+    });
+    if (calls.length === 0) return false;
+    const firstLeg = [...legs][0]!;
+    queueSeat({
+      label: party.length > 1 ? `${lead.name} and ${formatCount(party.length - 1)} more` : lead.name,
+      detail: `${seatWords(lead.seated_table_id, lead.seat_number)} → ${seatWords(firstLeg[0], firstLeg[1][0]!.seat)}`,
+      calls,
+      ops: [...legs].flatMap(([tableId, seats]) => seats.map((x) => ({ type: 'seat' as const, guestId: x.guestId, tableId, seat: x.seat }))),
+    });
+    return true;
+  };
+  /* 🪑 A TABLE MADE OR GROWN FOR SOMEONE (controller review of #8967: no seat is written before Done). The table is the
+     layout and is made now, as Accept's new tables are; the people it was made for wait in the list like any move —
+     queued once the fresh tables draw its chairs (`seats`: the unit's size it was made or grown to). */
+  const [seatWhenMade, setSeatWhenMade] = useState<{ tableId: string; ids: string[]; seats: number } | null>(null);
+  useEffect(() => {
+    if (!seatWhenMade) return;
+    const unit = unitOfTable(seatWhenMade.tableId);
+    if (!unit || unit.capacity < seatWhenMade.seats) return; // its chairs are not drawn yet — the fresh tables bring them
+    setSeatWhenMade(null);
+    const party = seatWhenMade.ids.map((id) => guestsById.get(id)).filter((g): g is SeatingGuest => Boolean(g));
+    if (!queuePartyAt(unit, party)) setNotice(`${unit.label} has no free chair, so nobody was seated there.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the made table's chairs arrive
+  }, [seatWhenMade, displayUnits]);
   const NEW_TABLE_KEY = '__new_table';
   const newTableType = TABLE_TYPE_CATALOG.find((c) => c.type === 'round_10')!;
   const moveOptions = moveGuest
@@ -10073,44 +10110,22 @@ export function SeatingEditor({
         fd.set('x_pos', String(spawn.x));
         fd.set('y_pos', String(spawn.y));
       }
-      fd.set('seat_guest_ids', JSON.stringify(party.map((g) => g.guest_id)));
+      // 🪑 The table is made now (the layout); the party waits in the list for Done (`seatWhenMade`), like any move.
       startTransition(async () => {
         const made = await runGated(() => createTable(fd));
         // A table that landed is redrawn by `createTable`'s own answer (it revalidates); only a refused one re-reads.
         // one-render: keep (after-failure) — the refused create revalidated nothing; re-read what the plan really holds.
-        if (made === null) router.refresh();
-        else saidLocked(made);
+        if (made === null) return router.refresh();
+        if (saidLocked(made)) return;
+        const tableId = (made as { tableId?: string | null } | undefined)?.tableId;
+        if (!tableId) return sayRefused('The new table wasn’t made, so nobody moved. Try again.');
+        setSeatWhenMade({ tableId, ids: party.map((g) => g.guest_id), seats: newTableType.defaultCapacity });
       });
       return;
     }
     const unit = displayUnits.find((u) => u.key === moveTo);
     if (!unit || unit.members.some((m) => m.table_id === moveGuest.seated_table_id)) return;
-    const chairs = freeChairsOf(unit);
-    // ONE write per table the party lands at (`along`), so a refusal or a failure never moves the +1 without them.
-    const legs = new Map<string, Array<{ guestId: string; seat: number }>>();
-    party.slice(0, chairs.length).forEach((g, i) => {
-      const c = chairs[i]!;
-      legs.set(c.tableId, [...(legs.get(c.tableId) ?? []), { guestId: g.guest_id, seat: c.seat }]);
-    });
-    // 🪑 One change in the waiting list (owner 10 Dec 2026), sent on Done as one write per table.
-    const calls = [...legs].map(([tableId, seats]) => {
-      const [first, ...rest] = seats;
-      const fd = new FormData();
-      fd.set('event_id', eventId);
-      fd.set('table_id', tableId);
-      fd.set('guest_id', first!.guestId);
-      fd.set('seat_number', String(first!.seat));
-      if (rest.length) fd.set('along', JSON.stringify(rest.map((x) => ({ guest_id: x.guestId, seat_number: x.seat }))));
-      return { call: 'assignGuest' as const, fd };
-    });
-    if (calls.length === 0) return;
-    const firstLeg = [...legs][0]!;
-    queueSeat({
-      label: party.length > 1 ? `${moveGuest.name} and ${formatCount(party.length - 1)} more` : moveGuest.name,
-      detail: `${seatWords(moveGuest.seated_table_id, moveGuest.seat_number)} → ${seatWords(firstLeg[0], firstLeg[1][0]!.seat)}`,
-      calls,
-      ops: [...legs].flatMap(([tableId, seats]) => seats.map((x) => ({ type: 'seat' as const, guestId: x.guestId, tableId, seat: x.seat }))),
-    });
+    queuePartyAt(unit, party);
   };
   const moveSheet =
     moveGuest && isPhone ? (
@@ -11377,6 +11392,10 @@ export function SeatingEditor({
   const partsOnFloor =
     1 + [entrance.enabled, serviceDoor.enabled, dance.enabled, speakers.enabled, cocktail.enabled].filter(Boolean).length + booths.length + signs.length;
   const stepFacts = { roomSet: venueScaled, tables: displayUnits.length, toSeat: unseatedComing };
+  /* 🔢 ONE SEATED COUNT (controller review of #8967): the summary, the top row's doors and the line under the plan all
+     read these two — guests coming, as the plan draws them (saved + waiting). A declined guest still in a chair is not
+     "seated" anywhere on the screen. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
+  const seatedComing = guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length;
   const stepStatus = in3d
     ? SEAT_3D_LOOK_ONLY
     : seatStep === 'room'
@@ -11385,7 +11404,7 @@ export function SeatingEditor({
         ? displayUnits.length
           ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
           : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`
-        : `${formatCount(guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`;
+        : `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`;
   const stepsStrip = stepsOn ? (
     <div className={view === 'list' && !in3d ? 'shrink-0' : 'mt-[var(--gs-stick-h,0px)] shrink-0'} data-seat-plan-steps-hold="">
     <SeatPlanSteps
@@ -11393,7 +11412,7 @@ export function SeatingEditor({
       step={seatStep}
       onStep={goStep}
       done={(k) => stepDone(k, stepFacts)}
-      status={`${stepStatus}${canEdit ? (changeCount > 0 ? ' · not saved yet' : ' · editing') : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
+      status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
     />
     {/* 🔝 The tools row's seat on 2D (ruling 1): Find · Fit, −, + · Add, under the three steps (`toolsOnTop`). */}
     {roomOnly ? <div ref={setTopTools} data-seat-tools-top="" className="flex min-w-0 flex-col px-2 pb-2 pt-1" /> : null}
@@ -11421,7 +11440,6 @@ export function SeatingEditor({
   /* 🗂 R4 · Guests › Seats' summary row — the Guests carousel's own cards (`view-summary-cards.tsx`), counted here from
      the plan this editor holds, never typed: the units (linked tables once), who is coming and seated, who is coming and
      still to seat (that count is the door to them). */
-  const seatedComing = guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length;
   /* 📌 THE COUNTS RIDE THE ONE TOP ROW (owner 2026-10-30, iPhone app: *"Seat ls should be pinned on top row and on map
      and 3d"* → *"Like this one"* — Guests › List's `✓ 80 ✗ 0 ? 152`). The fixed count row of four tiles (#7044) is GONE:
      its three counts are the row's own doors on EVERY Seats mode (List · 2D · 3D), drawn by the ONE count door
@@ -12012,7 +12030,7 @@ export function SeatingEditor({
             drawn the chairs say it), and Supplier spots at its end — never a second row over the floor. */}
         <p data-seat-legend="" className="pointer-events-none flex flex-nowrap items-center gap-x-3 whitespace-nowrap px-1 text-[11px] leading-tight text-ink/70">
           <span>
-            <b className="font-semibold text-ink">{formatCount(seatedNow)}</b> seated · <b className="font-semibold text-ink">{formatCount(comingUnseated.length)}</b> to seat
+            <b className="font-semibold text-ink">{formatCount(seatedComing)}</b> seated · <b className="font-semibold text-ink">{formatCount(unseatedComing)}</b> to seat
           </span>
           {chairsOn ? null : (
             <>

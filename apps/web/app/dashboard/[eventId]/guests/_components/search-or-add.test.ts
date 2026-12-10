@@ -157,6 +157,11 @@ test('Enter with no match still adds, and the typed Add row runs the same addTyp
   assert.match(SCREEN, /const addTypedOrSheet = \(v: string\) => \{\s*if \(addTyped\(v\) === NEEDS_BOTH_NAMES\) openAddGuest\(v\);/);
   assert.match(SCREEN, /<SearchAddRow query=\{q\} as="a guest" onAdd=\{addTypedOrSheet\}[^>]*\/>/, 'the typed Add row does not add the way Enter does');
   assert.match(SCREEN, /<AddWordChips[\s\S]{0,900}onAdd=\{addTypedOrSheet\}/, 'the word bar’s Add does not add the way Enter does');
+  // One Add at a time (owner 10 Dec 2026, the word bar): when the box adds WITH hits (a tap on 🔍 turns it to ＋), the bar
+  // carries the Add, so the list's typed Add steps aside — never two Adds on screen. Server render cannot press the
+  // icon, so this reads the gate.
+  assert.match(SCREEN, /\{q && !noMatch && !writesOff && addMode === 'search' \? \(\s*<div className=\{styles\.typedAdd\} data-typed-add=""/, 'the list’s typed Add shows while the bar adds too');
+  assert.match(SCREEN, /onMode: setAddMode/, 'the screen does not hear the box’s mode');
 });
 
 test('the Add label fits a phone — a long name is clipped inside its quotes, the "as …" end stays', () => {

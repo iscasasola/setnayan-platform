@@ -18,8 +18,8 @@ test('1 · rooms are locked outside the venue editor', () => {
   assert.match(ed, /const roomsLocked = !isVenue;/);
   assert.match(ed, /if \(!roomsLocked\) setCocktail\(\(c\) => \(c\.linked \? \{ \.\.\.c, x, y, linked: false \} : \{ \.\.\.c, x, y \}\)\);/, 'a drag moves the second room');
   assert.match(ed, /onPointerDown=\{!roomsLocked && partPress\('cocktail'\) === 'drag' \? onMarkerPointerDown\('cocktail'\)/, 'the room label starts a drag');
-  assert.match(ed, /selMarker\?\.kind === 'cocktail' && !roomsLocked \?/, 'the room has a resize grip');
-  assert.match(ed, /\{venueScaled && !roomsLocked \? \(\s*<>\s*<button\s+type="button"\s+onPointerDown=\{onWallGripDown\('e'\)\}/, 'the hall has wall grips');
+  assert.match(ed, /selMarker\?\.kind === 'cocktail' && !roomsLocked && partGrips \?/, 'the room has a resize grip');
+  assert.match(ed, /\{venueScaled && !roomsLocked && partGrips \? \(\s*<>\s*<button\s+type="button"\s+onPointerDown=\{onWallGripDown\('e'\)\}/, 'the hall has wall grips');
   assert.match(ed, /\{roomsLocked \? \(\s*venueScaled \?/, 'a locked room still offers "With entrance" (a re-dock moves it)');
 });
 

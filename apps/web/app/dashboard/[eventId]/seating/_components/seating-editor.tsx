@@ -121,7 +121,6 @@ import {
   SeatingViewSegment,
   type SaveState,
 } from './seating-frame';
-import { DropConfirmBubble, type DropConfirmState } from './drop-confirm-bubble';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { LeaveAskSheet, LeaveClose, useLeaveAsk } from '@/components/leave-ask';
 import { chipClass } from '@/app/_components/chip-classes';
@@ -285,7 +284,7 @@ import { SeatingLockError } from '../seating-lock-error';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { SEAT_WRITE_MAX, fixAllWords, suggestionFor, seatCheckFromView, type SeatCheckState, type SeatDryRunFeed, type SeatProblem, type SeatSuggestion } from '@/lib/seat-check';
 import { SeatCheckSheet } from './seat-check';
-import { EASE_SETTLE, SHEEN_MS } from '@/lib/motion-table';
+import { EASE_SETTLE, QUICK_MS, SHEEN_MS } from '@/lib/motion-table';
 import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
@@ -300,6 +299,7 @@ import {
   planPress,
   PLAN_ZOOM_MAX_FLOOR,
   resizeFromCorner,
+  SEAT_PICK_HINT,
   seatAtChoices,
   seatPlanGuestSections,
   seatPlanHeadline,
@@ -934,13 +934,7 @@ export function SeatingEditor({
   } | null>(null);
   const [dragInvalid, setDragInvalid] = useState(false);
   const [snapBackIds, setSnapBackIds] = useState<ReadonlySet<string>>(() => new Set());
-  // Universal confirm-on-drop (owner 2026-07-17 · Confirm-on-drop + universal
-  // draggability) — the SAME shared bubble component the 3D lab uses. `dropConfirm`
-  // positions it at the drop point; `pendingDropRef` holds the ✓ commit / ✗ revert
-  // out of render. `markerStartRef` is the zone/marker/booth/sign twin of
-  // dragStartRef — the start pose so an invalid or cancelled release returns it.
-  const [dropConfirm, setDropConfirm] = useState<DropConfirmState | null>(null);
-  const pendingDropRef = useRef<{ commit: () => void; revert: () => void } | null>(null);
+  // `markerStartRef` is the zone/marker/booth/sign twin of dragStartRef — the start pose an invalid release returns to.
   const lastPointerRef = useRef<{ cx: number; cy: number }>({ cx: 0, cy: 0 });
   const markerStartRef = useRef<{ kind: string; pos: { x: number; y: number } } | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -4779,10 +4773,22 @@ export function SeatingEditor({
 
   // Apply the world transform straight to the DOM (no per-frame re-render);
   // only flip `detail` state when crossing the level-of-detail threshold.
+  /* 🔎 SHARP AT REST (owner 10 Dec 2026, a zoomed plan *"what is happening now? why is it blurred?"*). A layer that keeps
+     `will-change: transform` keeps the bitmap it drew at the OLD zoom and stretches it, so every name and chair smears
+     until it is drawn again — worst on a big room zoomed close. The hint is put on only WHILE the view moves (a pan, a
+     pinch, a wheel, the opening) and taken off a Quick beat after the last move, so the browser draws the plan again,
+     sharp, at the zoom it settled on. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  const sharpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const applyView = (z: number, p: { x: number; y: number }) => {
     zoomRef.current = z;
     panRef.current = p;
     if (worldRef.current) {
+      const world = worldRef.current;
+      world.style.willChange = 'transform';
+      if (sharpTimerRef.current) clearTimeout(sharpTimerRef.current);
+      sharpTimerRef.current = setTimeout(() => {
+        world.style.willChange = 'auto';
+      }, QUICK_MS);
       worldRef.current.style.transform = `translate(${p.x}px, ${p.y}px) scale(${z})`;
       // 📐 The zoom, published for what must keep its on-screen size inside the world (the wall grips' 44 px press).
       worldRef.current.style.setProperty('--seat-zoom', String(z));
@@ -5339,27 +5345,15 @@ export function SeatingEditor({
     }
   };
 
-  // ── Confirm-on-drop helpers (owner 2026-07-17) — one shared bubble, both
-  // projections. The bubble anchors at the drop point in canvas-relative coords,
-  // flipping toward the interior near the right / top edges so it never occludes.
-  const bubbleAnchor = () => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    const { cx, cy } = lastPointerRef.current;
-    if (!rect) return { x: cx, y: cy, flipX: false, flipY: false };
-    const x = cx - rect.left;
-    const y = cy - rect.top;
-    /* 📱 A phone's canvas is narrower than the bubble's room on EITHER side (240 + its offset), so a flip pushed it off
-       the left edge (seen on the first phone drag, 2026-11-01). There the bubble is kept inside the canvas instead. */
-    if (rect.width < 2 * 260) return { x: Math.max(8, Math.min(x, rect.width - 260)), y, flipX: false, flipY: y < 150 };
-    return { x, y, flipX: x > rect.width - 260, flipY: y < 150 };
-  };
-  const askConfirmDrop = (commit: () => void, revert: () => void) => {
-    pendingDropRef.current = { commit, revert };
-    setDropConfirm({ kind: 'confirm', ...bubbleAnchor() });
-  };
+  /* 🫳 A DROP LANDS AT ONCE (owner 10 Dec 2026, *"maybe we can remove the Drop here toolbar?"*; the controller's ruling:
+     every change already waits for Done, and ✕ asks before leaving, so a "Drop here? ✓ / ✕" on each drop was a second
+     confirmation). A valid drop counts at once as one change on the chip — Done saves it, ✕ › Discard throws it away; an
+     invalid one shows the invalid look while dragging, snaps back on release and says why in ONE line (the notice), never
+     a bubble with buttons. 2D and 3D alike: 3D is a view (`room-is-view-only.test.ts`).
+     🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  const landDrop = (commit: () => void) => commit();
   /** `partGap`: the refused move was a room part's (it keeps `PART_TABLE_GAP_M` from a table, not the walkway). */
-  const showRejectDrop = (hit: DropHit, partGap = false) => {
-    pendingDropRef.current = null;
+  const sayDropRefused = (hit: DropHit, partGap = false) => {
     const name = hit.otherId
       ? shownNames.get(hit.otherId) ?? 'another table'
       : hit.zoneId
@@ -5369,19 +5363,7 @@ export function SeatingEditor({
       hit.kind === 'tight'
         ? `Too close to ${name} — needs ${partGap || hit.zoneId ? PART_TABLE_GAP_M.toFixed(2) : walkwayMetres(aisleM)} m clear.`
         : `This area intersects with ${name} — please choose a different area.`;
-    setDropConfirm({ kind: 'reject', message, ...bubbleAnchor() });
-  };
-  const onDropConfirm = () => {
-    const p = pendingDropRef.current;
-    pendingDropRef.current = null;
-    setDropConfirm(null);
-    p?.commit();
-  };
-  const onDropCancel = () => {
-    const p = pendingDropRef.current;
-    pendingDropRef.current = null;
-    setDropConfirm(null);
-    p?.revert();
+    sayRefused(message);
   };
   // The moved zone's oracle footprint at its released centre (for zoneDropViolation).
   const movedZoneFootprint = (
@@ -5521,7 +5503,7 @@ export function SeatingEditor({
           setDragInvalid(false);
           if (turned) undoDragTurn(turned);
           setSnapBackIds(new Set(moved));
-          showRejectDrop(dropHit);
+          sayDropRefused(dropHit);
           // Drop the kit-ease flag once the bounce-back has played (instant under
           // reduced motion, where the transition is suppressed anyway).
           const clearing = moved;
@@ -5574,13 +5556,11 @@ export function SeatingEditor({
             await runGated(() => commitWeld(fd));
           });
         } else {
-          // Plain move (single table or a linked unit moved as one) → confirm-on-
-          // drop (owner 2026-07-17). The table is already at the drop pose
-          // (optimistic during drag); ✓ marks it dirty (Save persists each own
-          // x/y — the join, if any, survives reload from each table's own
-          // coordinates); ✗ / Esc returns it to the drag-START pose with the bounce.
+          // Plain move (single table or a linked unit moved as one) → it LANDS (owner 10 Dec 2026, `landDrop`). The
+          // table is already at the drop pose (optimistic during drag); it is marked dirty, one change on the chip, and
+          // Done persists each own x/y (the join, if any, survives reload from each table's own coordinates).
           const startPositions = dragStartRef.current;
-          askConfirmDrop(
+          landDrop(
             () => {
               setDirty((s) => {
                 const n = new Set(s);
@@ -5606,32 +5586,10 @@ export function SeatingEditor({
                 // Where the drag began: the set's start layout, or the one table's start spot and the angle it was picked up at.
                 persistGroupTransform(nextPos, nextRot, turned.snap ? snapBefore(turned.snap) : { pos: startPositions ?? {}, rot: { [d.id]: turned.from } });
               }
-            },
-            () => {
-              if (turned) undoDragTurn(turned);
-              if (startPositions) {
-                setPositions((p) => {
-                  const n = { ...p };
-                  for (const id of moved) if (startPositions[id]) n[id] = startPositions[id]!;
-                  return n;
-                });
-              }
-              setSnapBackIds(new Set(moved));
-              const clearing = moved;
-              window.setTimeout(() => {
-                setSnapBackIds((s) => {
-                  if (!s.size) return s;
-                  const n = new Set(s);
-                  for (const id of clearing) n.delete(id);
-                  return n;
-                });
-              }, 340);
-            },
-          );
+            });
         }
       } else {
-        // A NON-table element moved (owner 2026-07-17 · universal draggability +
-        // confirm-on-drop). The stage / dance floor / cocktail room carry a
+        // A NON-table element moved (owner 2026-07-17 · universal draggability; it lands at once since 10 Dec 2026). The stage / dance floor / cocktail room carry a
         // footprint → route their release through the SHARED zone-drop rule (the
         // bypass this editor left open for markers); an invalid drop names what it
         // hit and returns to the drag-START centre. Entrances / service doors /
@@ -5680,31 +5638,17 @@ export function SeatingEditor({
             else if (d.kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
             else if (d.kind === 'sign') setSigns((ss) => ss.map((x) => (x.sign_id === d.id ? { ...x, x_pos: p.x, y_pos: p.y } : x)));
           }
-          showRejectDrop(zoneHit, true);
+          sayDropRefused(zoneHit, true);
         } else {
-          // Valid → confirm-on-drop. The marker is already at the drop spot
-          // (optimistic during drag); ✓ marks the layer dirty, ✗ returns it.
+          // Valid → it lands (`landDrop`). The marker is already at the drop spot (optimistic during drag); the
+          // layer is marked dirty — one change on the chip until Done.
           const kind = d.kind;
-          const dropId = d.id;
-          askConfirmDrop(
+          landDrop(
             () => {
               if (kind === 'booth') setBoothsDirty(true);
               else if (kind === 'sign') setSignsDirty(true);
               else setFloorDirty(true);
-            },
-            () => {
-              if (!ms) return;
-              const p = ms.pos;
-              if (kind === 'stage') setStage((s) => ({ ...s, x: p.x, y: p.y }));
-              else if (kind === 'dance') setDance((dz) => ({ ...dz, x: p.x, y: p.y }));
-              else if (kind === 'cocktail') setCocktail((c) => ({ ...c, x: p.x, y: p.y }));
-              else if (kind === 'service') setServiceDoor((sd) => ({ ...sd, x: p.x, y: p.y }));
-              else if (kind === 'speakers') setSpeakers((sp) => ({ ...sp, x: p.x, y: p.y }));
-              else if (kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === dropId ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
-              else if (kind === 'sign') setSigns((ss) => ss.map((s) => (s.sign_id === dropId ? { ...s, x_pos: p.x, y_pos: p.y } : s)));
-              else setEntrance((en) => ({ ...en, x: p.x, y: p.y }));
-            },
-          );
+            });
         }
       }
     } else if (d && !d.moved && roomOnly && !roomPartsEditing && d.kind === 'booth' && booths.some((b) => b.booth_id === d.id && boothHasSupplier(b))) {
@@ -5829,7 +5773,7 @@ export function SeatingEditor({
   /** A change from a part's dock: checked against the tables first, then against the other tunnels. */
   const changeVparts = (next: VenuePartsState) => {
     const hit = vpartsCoverTable(next);
-    if (hit) return showRejectDrop(hit, true);
+    if (hit) return sayDropRefused(hit, true);
     if (newTunnelOverlap(vroomsNow(), vpartsRef.current, next)) return sayRefused(TUNNEL_ON_TUNNEL);
     commitVparts(next);
   };
@@ -6083,7 +6027,7 @@ export function SeatingEditor({
     vpartsRef.current = saved;
     if (hit) {
       setVparts(start);
-      return showRejectDrop(hit, true);
+      return sayDropRefused(hit, true);
     }
     if (newTunnelOverlap(vroomsNow(), start, now)) {
       setVparts(start);
@@ -6101,16 +6045,14 @@ export function SeatingEditor({
       setVparts(start);
       return sayRefused(stopped);
     }
-    askConfirmDrop(
+    landDrop(
       () => {
         commitVparts(vpartsRef.current);
         if (moved) {
           const where = moved.doorId === null ? 'Tunnel stands free here.' : 'Tunnel is on the door.';
           setFloorNote({ text: stopped ? `${where} It stopped short: ${stopped}` : where, undo: () => commitVparts(start) });
         }
-      },
-      () => setVparts(start),
-    );
+      });
   };
   /* 🔊 Speakers land at the stage's side (the drawing's two boxes beside the stage); drag them where the DJ stands. */
   const addSpeakers = () => {
@@ -6579,6 +6521,11 @@ export function SeatingEditor({
      light. Tables: the tables, the parts light. People: only a table with a free seat (a serpentine counts all its
      pieces' seats), every full table and every part light. Look only — what a step can press is unchanged. */
   const roomPartsFaded = stepsOn && roomOnly && seatStep !== 'room';
+  /* 📐 THE ROOM IS SIZED ON THE ROOM STEP (owner 10 Dec 2026: *"room elements cannot resize when on tables. they should be
+     when on rooms. check it on browser"*). On Room the stage, dance floor and cocktail area and the room's walls wear
+     their ↘ grips, on a phone and a computer alike; on Tables and People no part shows a grip — those steps are for
+     tables. Without the steps (the editor on its own) the grips stay. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  const partGrips = !stepsOn || seatStep === 'room';
   const tableFaded = (t: EventTableRow): boolean => {
     if (!stepsOn || !roomOnly) return false;
     if (seatStep === 'room') return true;
@@ -8836,7 +8783,7 @@ export function SeatingEditor({
         <ContextDock variant="dock" edge="bottom" tone="picked-guest" boundsRef={regionRef}>
           <ChairAvatar guest={pickedGuest} color={colorFor(pickedGuest)} size={24} />
           <span className="min-w-0 flex-1 truncate px-1 text-sm">
-            Seating <span className="font-semibold text-ink">{pickedGuest.name}</span> — tap a chair or a table.
+            Seating <span className="font-semibold text-ink">{pickedGuest.name}</span> — {SEAT_PICK_HINT}
           </span>
           {pickedGuest.seated_table_id ? (
             <button
@@ -11114,7 +11061,7 @@ export function SeatingEditor({
         {pickedGuest ? (
           <>
             <span className="min-w-0 flex-1 text-[13.5px] text-ink">
-              <b className="font-semibold">{pickedGuest.name}</b> — tap a seat
+              Seating <b className="font-semibold">{pickedGuest.name}</b> — {SEAT_PICK_HINT}
             </span>
             <ActionButton tone="neutral" icon={X} label="Cancel" onClick={() => setPickedId(null)} />
           </>
@@ -11803,10 +11750,10 @@ export function SeatingEditor({
     return { buttons, more: menu.more };
   };
   /* 🫧 ONE FLOATING THING AT A TIME (owner 10 Dec 2026, *"this menu did not disappear when i had other menus opened. if
-     we have a different element working on, that menu should be gone."*). Through `lib/one-open.ts`, the app's one
-     mechanism: the dropdowns (＋, Show, ⋯) and the "Drop here?" bubble JOIN it; every sheet, picker and question below,
-     the piece the person turns to and the guest or chair they start on TAKE OVER through it — each one opening closes
-     what is open, and a bubble closed that way is a Cancel (the piece goes back). A new floating thing goes in this list.
+     we have a different element working on, that menu should be gone."* — said of the "Drop here?" bubble, which is gone:
+     a drop lands at once, `landDrop`). Through `lib/one-open.ts`, the app's one mechanism: the dropdowns (＋, Show, ⋯) JOIN
+     it; every sheet, picker and question below, the piece the person turns to and the guest or chair they start on TAKE
+     OVER through it — each one opening closes what is open. A new floating thing goes in this list.
      🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
   useOneOpenTakeover([
     highlightId && `table:${highlightId}`,
@@ -12729,9 +12676,8 @@ export function SeatingEditor({
                 {seatLegend}
               </div>
             ) : null}
-            {/* While "Drop here?" asks about the piece, its own small menu steps aside: one floating thing at a time. */}
-            {dropConfirm ? null : tableMenu}
-            {dropConfirm ? null : partMenu}
+            {tableMenu}
+            {partMenu}
             <SeatMiniMap
               floor={regionRef.current}
               world={worldRef.current}
@@ -12907,12 +12853,8 @@ export function SeatingEditor({
               : {}),
           }}
         >
-          {/* Universal confirm-on-drop bubble (owner 2026-07-17) — screen-space
-              child of the canvas (outside the pan/zoom world layer), anchored at
-              the drop point. Shared component with the 3D lab. */}
-          <DropConfirmBubble state={dropConfirm} onConfirm={onDropConfirm} onCancel={onDropCancel} />
           {/* world layer — pan/zoom applied to its transform directly via refs */}
-          <div ref={worldRef} className={`absolute inset-0 will-change-transform ${roomPartsFaded ? ROOM_PARTS_FADED : ''}`} style={{ transformOrigin: '0 0' }}>
+          <div ref={worldRef} className={`absolute inset-0 ${roomPartsFaded ? ROOM_PARTS_FADED : ''}`} style={{ transformOrigin: '0 0' }}>
           {/* room outline (walls) + metric labels, when a venue size is set.
               🖼 In Guests (owner 2026-10-29, "remove it" — R4 slice 6): no rounded outline on the frameless floor; the edge
               is drawn only for a FIXED room (the couple's own saved size — then it is a wall), square, never for the
@@ -12948,7 +12890,7 @@ export function SeatingEditor({
               house touch floor (`button { min-height: 44px }`) is what had stretched the bar into a block — and a thin
               bar inside it marks the wall. Drag them to resize the ROOM; the typed Room-size inputs stay the precise way.
               🔒 lib/the-wall-grips-sit-on-the-walls.test.ts */}
-          {venueScaled && !roomsLocked ? (
+          {venueScaled && !roomsLocked && partGrips ? (
             <>
               <button
                 type="button"
@@ -13093,7 +13035,7 @@ export function SeatingEditor({
               </button>
               {/* Resize grip renders ONLY while selected (§1.4). Ambient × deleted
                   — Remove now lives in the dock. */}
-              {selMarker?.kind === 'dance' ? (
+              {selMarker?.kind === 'dance' && partGrips ? (
                 <button
                   type="button"
                   onPointerDown={onRectGripDown('dance')}
@@ -13185,7 +13127,7 @@ export function SeatingEditor({
               {/* Ambient link toggle + × deleted — the worded
                   [With entrance | Separate] segmented + Remove live in the dock
                   now (§1.4 / §6.3). Resize grip only while selected. */}
-              {selMarker?.kind === 'cocktail' && !roomsLocked ? (
+              {selMarker?.kind === 'cocktail' && !roomsLocked && partGrips ? (
                 <button
                   type="button"
                   onPointerDown={onRectGripDown('cocktail')}
@@ -13249,7 +13191,7 @@ export function SeatingEditor({
               style={{ height: '100%', minHeight: PLAN_PRESS }}
             />
             {/* Resize grip only while selected (§1.4). Stage keeps NO remove. */}
-            {selMarker?.kind === 'stage' ? (
+            {selMarker?.kind === 'stage' && partGrips ? (
               <button
                 type="button"
                 onPointerDown={onRectGripDown('stage')}
@@ -14293,6 +14235,7 @@ export function SeatingEditor({
             }}
             onRemove={unseat}
             onSeatHere={tapBlank}
+            onFull={(table) => sayRefused(`${table} is full`)}
             addMenu={seatListAdd}
             headTools={seatListPencil}
             renaming={seatListRename}

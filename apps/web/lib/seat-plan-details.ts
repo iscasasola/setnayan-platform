@@ -307,6 +307,13 @@ export function seatPlanHeadline(input: {
 }
 
 /**
+ * 👆 THE ONE PICK HINT (owner 10 Dec 2026, *"i picked miguel cruz and then tapped table 1, it did not move"*): while a
+ * guest is picked, a press on a table seats them at its next free chair and a press on a chair seats them there — and
+ * every place that says so says it in these same words (the dock's line, the pill over the thumb row, the picked row).
+ */
+export const SEAT_PICK_HINT = 'tap a table or a chair';
+
+/**
  * NO DRAG ON A PHONE (owner 2026-10-01: "tap → one dropdown → done; drag stays
  * on desktop"). Below 768 px a press on a table, an element, a booth or a sign
  * is a TAP — it selects (or seats the picked guest) — and never moves anything;

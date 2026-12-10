@@ -32,7 +32,7 @@ test('2 · a picked part wears the table\'s own small menu, in the same place (d
   assert.match(part, /marks=\{\{ 'data-seat-part-bar': selM\.kind \}\}/, 'the part bar anchor is gone');
   // A picker never rides inside the menu: Pick a supplier opens the house Sheet.
   assert.match(ed, /'pick-supplier': \{ onClick: \(\) => setBoothPickId\(b\.booth_id\) \}/);
-  assert.match(ed, /\{dropConfirm \? null : tableMenu\}\s*\{dropConfirm \? null : partMenu\}/);
+  assert.match(ed, /\{tableMenu\}\s*\{partMenu\}/);
 });
 
 test('3 · on a computer a part ends with the table’s quiet icon Remove and Done', () => {

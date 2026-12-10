@@ -6,7 +6,7 @@
  *   Auto arrange (a waiting button while it arranges)            → Action button (brand, the filled step)
  *   the Auto arrange line + Undo                                 → Messages: toast (`PeekToast`, one Undo action; leaves by itself)
  *   Edit / Take over / Opening… (the dock, the phone head, the "Viewing only" chip) → Action button
- *   "Drop here" / Cancel / OK (the drop's confirm bubble)        → Action button (brand + neutral)
+ *   ("Drop here" / Cancel / OK — the drop's confirm bubble was REMOVED 10 Dec 2026: a drop lands at once, a refusal is one line)
  *   Move (the move-a-guest sheet)                                → Action button (brand)
  *   Show guests their seats early (+ its ⓘ, status line, refusal) → Switch (`SwitchRow`) — LIVE write, unchanged (`publishSeating` / `unpublishSeating`)
  *   Only unseated                                                → Switch (`SwitchRow`)
@@ -24,7 +24,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 
@@ -67,22 +67,16 @@ test('1 · the thumb zone is the templates’: Auto arrange is the ActionButton,
   assert.match(head, /data-peek-toast-action/);
 });
 
-test('2 · the drop’s confirm bubble and the move sheet’s Move are the ActionButton — same handlers', async () => {
-  const { DropConfirmBubble } = await import(`../${S}/drop-confirm-bubble`);
-  const confirm = await html(React.createElement(DropConfirmBubble as never, { state: { kind: 'confirm', x: 1, y: 1 }, onConfirm: () => {}, onCancel: () => {} } as never));
-  assert.deepEqual(tags(confirm, 'button').map((b) => /class="ab ab-(brand|neutral)/.exec(b)?.[1] ?? 'HAND'), ['brand', 'neutral']);
-  assert.match(confirm, /aria-label="Confirm drop"/);
-  assert.match(confirm, /aria-label="Cancel drop"/);
-  const reject = await html(React.createElement(DropConfirmBubble as never, { state: { kind: 'reject', x: 1, y: 1, message: 'That table is full.' }, onConfirm: () => {}, onCancel: () => {} } as never));
-  assert.deepEqual(tags(reject, 'button').map((b) => /class="ab ab-(neutral)/.exec(b)?.[1] ?? 'HAND'), ['neutral']);
+test('2 · the drop has no confirm bubble any more; the move sheet’s Move is the ActionButton — same handler', async () => {
+  /* 🫳 Owner 10 Dec 2026, *"maybe we can remove the Drop here toolbar?"*: the bubble is gone — a drop lands at once and a
+     refusal is one line (🔒 seating/_components/one-floating-thing-at-a-time.test.ts). */
+  assert.equal(existsSync(join(process.cwd(), S, 'drop-confirm-bubble.tsx')), false, 'the Drop here bubble is back');
   const phone = read(`${S}/seat-plan-phone.tsx`);
   assert.match(phone, /<span data-seat-plan-move-go="" className="flex">\s*<ActionButton tone="brand" main waiting=\{busy\} disabled=\{value === null && !busy\} icon=\{ArrowRight\} label="Move" onClick=\{onMove\}/, 'Move is not the ActionButton with the same handler');
   /* The recorded handlers: each press called the one handler it names. */
   assert.deepEqual(golden.auto, ['autoArrange']);
   assert.deepEqual(golden.undo, ['undo']);
-  assert.deepEqual(golden.dropConfirm, ['dropConfirm']);
-  assert.deepEqual(golden.dropCancel, ['dropCancel']);
-  assert.deepEqual(golden.rejectDismiss, ['dropCancel']);
+  for (const k of ['dropConfirm', 'dropCancel', 'rejectButtons', 'rejectDismiss']) assert.equal(k in golden, false, `${k}: the bubble's presses are back in the record`);
   assert.deepEqual(golden.move, ['move']);
   assert.deepEqual((golden.busy as { calls: unknown[] }).calls, [], 'a busy Auto arrange called a handler');
   for (const k of ['disabledCalls', 'moveEmpty', 'moveBusy']) assert.deepEqual(golden[k], [], `${k}: a disabled / busy button called a handler`);
@@ -177,6 +171,6 @@ test('4 · NO LAB draws the seat plan — a lab press cannot reach it — and FI
   assert.deepEqual(others, [], `a lab draws the seat plan: ${others.join(', ')}`);
   for (const f of ['maker-details.tsx', 'maker-shell.tsx', 'details-workspace.tsx', 'details-lazy.tsx']) {
     const src = read(`app/dashboard/[eventId]/launch/_components/${f}`).replace(/^import type [^;]*;$/gm, '').replace(/import\(\/\*[^*]*\*\/ '[^']*'\)/g, '');
-    assert.doesNotMatch(src, /seat-plan-phone|seating-editor|drop-confirm-bubble|from '@\/app\/_components\/toast\/peek-toast'|from '@\/components\/action-button'|from '@\/app\/_components\/form-row'/, `${f} imports the seating chrome or a template statically`);
+    assert.doesNotMatch(src, /seat-plan-phone|seating-editor|from '@\/app\/_components\/toast\/peek-toast'|from '@\/components\/action-button'|from '@\/app\/_components\/form-row'/, `${f} imports the seating chrome or a template statically`);
   }
 });

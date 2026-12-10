@@ -4,6 +4,37 @@
 >
 > ⚠ **A handoff is not evidence.** Re-measure each line with the command given before acting on it.
 
+## 00 · UPDATE, 10 Dec 2026 ~19:00 PH. Read this before § 0 (it wins where they disagree)
+
+**Live:** `2e994ed` (verified 17:47 PH via `/api/health`). That includes #8967 (seat plan: changes wait for Done, no Undo, Clear this table), #8970 (maker Done + ✕), #8972 (tap answers at once), #8976 (one floating thing open; corner grips; drops land), #8978 (hold to lift), #8968/#8960 (Guests add box = word bar), #8969, #8959, #8961, #8964–#8966.
+
+**The seat plan: the owner APPROVED a new design. Build it in 3 parts; promised "live by lunchtime 11 Dec".**
+- Spec: PR #8979 (`build-sessions/seat-plan-compact-prototype-2026-12-10/index.html` + README; held, docs only). Owner's link: https://claude.ai/artifact/GFzL3nU11tRmBs1wWfgjen (private to the owner's account).
+- Decisions, all in Setnayan-specs `DECISION_LOG.md`, rows dated 2026-12-10, grep `SEATING HAPPENS IN THE GUESTS LIST`, `OWNER APPROVED THE SEAT PLAN PROTOTYPE`, `ROTATE-ONLY`, `KEEPS THE SETNAYAN BAR`:
+  - seating happens IN the Guests list with a dark table bar (one table at a time, ‹ ›, faces, a tap seats with the +1s, it asks only when they don't fit);
+  - the table picker is the overview;
+  - Guests rows get a quiet "Table 5" tag;
+  - "No seat yet" is a new Show filter;
+  - the guest card gets a "Table 5 · Seat 3 · with …" line + Priority, and KEEPS its Table dropdown;
+  - 3D is ROTATE ONLY (from a table at eye height, or from above), with no walking;
+  - ONE open table at a time and at most ONE live 3D view (performance);
+  - phone = full screen, top row ✕ · changes · Done · ⚙ (Guests|Seats pill dropped);
+  - desktop keeps the Setnayan app bar.
+- **Part 1, the seat plan shell:** builder session "Seat plan: Done, no Undo, Back, Clear this table" (`local_7c9bf534…`), branch `claude/seat-plan-one-switch` from `2e994ed1ea`. Seven commits (one per item): one switch Room·Tables·People·3D; 3D look-only and rotate (re-map the existing OrbitControls: one finger rotates, two dolly, no pan; drop WalkController); People leaves the 2D canvas; read-only columns; rail hides on People; phone full screen via `useChromeAway` + `use-shell-bar-offset.ts`; the 22 px jump fix. NOT PUSHED as of 19:00. Required proof in the PR body: real input at 375 and 390 px and on desktop; the owner's "Miguel + Table 1 did not move" repro; zero jump on the first change; old links `seat=list` / bare `gview=seats` landing right. Title prefix `DO NOT AUTO-MERGE · `; the controller releases.
+- **Part 2, seating in the Guests list (the #8979 design):** reuse `useLookGesture` (`app/_components/plan3d/use-look-gesture.ts`) for the table's look-around, and `useOneOpenTakeover` (`lib/one-open.ts`). Add a test: two open tables, or two 3D canvases, fail. No migration (builder confirmed).
+- **Part 3, room parts stay inside the room and never overlap.**
+- Parts 2 and 3 start TOGETHER (two builders) only after part 1 merges; they share files with part 1.
+- **The owner's plan has "1 change from 2:53 PM, not saved yet"** in his browser. It's his; never touch or test on his real plan.
+
+**Queue after the seat plan (controller order):**
+- quick fixes #8973 (tabs white), #8974 (44 px icon buttons), #8977 (My Home failed read), #8971 (door pass prints the party), #8863 (guided first login);
+- then the booking fee chain #8951→#8955→#8956→#8957 (migration: owner GO pinned to the blob);
+- then Branches #8866 (read-only prod check, then the GO);
+- then #8941 Face ID, #8815 Articles (conflicting), #8843/#8905 supplier, #8765 supplier offline;
+- app 1.1 per #8868.
+
+**Owner said today:** replies short and mobile-friendly; he decides functions, the controller decides looks; he wants a morning note saying what's live, what's waiting and why.
+
 ## 0 · The first 15 minutes
 
 0. ✅ Countdown video verified live at 02:04 (`685df1c`); still re-check `/api/health`. **Was:** Is the countdown video live? `curl -s https://www.setnayan.com/api/health` — expect `685df1c` or later. If not, see § 2 and release it (main must be green).

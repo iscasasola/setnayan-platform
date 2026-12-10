@@ -109,7 +109,7 @@ test('3 · resume reads the account’s OWN step rows, resume only (no Start ove
   assert.match(server, /if \(\(events\.count \?\? 0\) > 0\) return null;/, 'an account with an event is sent back into the run');
   assert.doesNotMatch(server, /localStorage/);
   for (const door of ['app/login/actions.ts', 'app/auth/callback/route.ts']) {
-    assert.match(read(door), /firstRunResumeLanding\(supabase, userId, (?:destination|landing)\)/, `${door} does not resume the run`);
+    assert.match(read(door), /firstRunResumeLanding\(supabase, \{ id: userId, created_at: [^}]+\}, (?:destination|landing)\)/, `${door} does not resume the run`);
   }
   assert.equal(FIRST_RUN_RESUME_PARAM, 'pickup', 'the wizard’s `?resume=1` is the account-gate bounce — a second meaning');
   for (const f of [

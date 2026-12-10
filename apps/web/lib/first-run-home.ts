@@ -3,6 +3,7 @@ import { budgetPageHref } from '@/lib/pillar-parts';
 import { peopleWithAccessHref } from '@/lib/people-with-access-href';
 import { detailsDoorHref } from '@/lib/maker-details-items';
 import { routes } from '@/lib/routes';
+import { seatIsFullCohost } from '@/lib/guest-access';
 
 /**
  * 🧭 THE GUIDED FIRST LOGIN'S ROWS ON HOME (DECISION_LOG 2026-12-07 "A GUIDED FIRST LOGIN" + "THE 8 QUESTIONS";
@@ -31,12 +32,46 @@ export type FirstRunHomeRead =
       runOn: boolean;
       loveStoryKept: boolean;
       ceremonyLocked: boolean;
-      /** A second host (couple seat) is on the event. */
+      /** A second host has really joined: `partnerHasJoined` over the event's seats and couple members. */
       partnerJoined: boolean;
       /** The other half of the couple, as the guest list has them ("Marco"); null when unknown. */
       partnerName: string | null;
     }
   | { ok: false };
+
+/** One `event_moderators` row as the read returns it (the seat a co-host holds). */
+export type FirstRunSeat = {
+  user_id: string | null;
+  role_subtype: string | null;
+  accepted_at: string | null;
+  removed_at: string | null;
+};
+
+/**
+ * 🤝 HAS THE PARTNER REALLY JOINED? ("Invite <partner> to co-host" clears on this; controller review of #8863, 8 Dec.)
+ *
+ * The first cut counted `event_members` rows with `member_type = 'couple'` and asked for two. That misses the shape
+ * an accepted co-host has had for most of the product's life: `/host/accept/[token]` and the first
+ * `sync_delegate_membership` (20271161203067) minted every accepted seat as a `coordinator` member, so the partner
+ * joined and the row stayed. The seat is the truth for "a co-host joined", so this reads the seat first:
+ *
+ *   · a LIVE, CLAIMED seat of another person: `user_id` set and not the viewer, `removed_at` null, `accepted_at` set.
+ *     ⚠ `accepted_at` is `DEFAULT now()`, so a seat waiting for its guest to join is "accepted" with nobody in it —
+ *     `user_id` is what says someone took it (the same rule `activate_guest_seats` keeps);
+ *   · of a FULL CO-HOST kind (`seatIsFullCohost`, the twin of `public.seat_is_full_cohost`): co_host, host, bride,
+ *     groom, partner1/2, celebrant. A limited helper or a hired planner is a helper, not the co-host this row invites;
+ *   · OR another account already holds a `couple` membership (equal to the creator) by any other door.
+ */
+export function partnerHasJoined(i: {
+  viewerUserId: string;
+  seats: readonly FirstRunSeat[];
+  coupleUserIds: readonly (string | null)[];
+}): boolean {
+  const live = i.seats.some(
+    (s) => Boolean(s.user_id) && s.user_id !== i.viewerUserId && !s.removed_at && Boolean(s.accepted_at) && seatIsFullCohost(s.role_subtype ?? ''),
+  );
+  return live || i.coupleUserIds.some((u) => Boolean(u) && u !== i.viewerUserId);
+}
 
 /** A guided-plan step's state as Home's guide read it (`readHomeGuide`); null = not read / not for this viewer. */
 export type FirstRunGuideStates = { hero: 'done' | 'left' | 'check' | null; theme: 'done' | 'left' | 'check' | null } | null;

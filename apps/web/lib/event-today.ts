@@ -119,7 +119,7 @@ export type EventTodayAsk = {
   /** 🧭 See `EventTodayRow.tour` / `.jump`. */
   tour?: string;
   jump?: boolean;
-  /** Pinned first, above every level (the guided first login's Love Story row until a moment is kept). */
+  /** Pinned first among the first run's rows, under the red ones (the guided first login's Love Story row until a moment is kept). */
   pin?: boolean;
 };
 
@@ -210,8 +210,10 @@ export function buildEventToday(i: {
   /** ✓ What this event finished today (`readEventDoneToday`); null = it could not be read; absent = not asked. */
   done?: readonly EventTodayDone[] | null;
   /**
-   * 🧭 THE GUIDED FIRST LOGIN'S ROWS (`lib/first-run-home.ts`): drawn FIRST, in their own order — the pinned Love Story
-   * row, then the setup rows together (one ring spans them, stop 6) — never sorted among the levels, never put off.
+   * 🧭 THE GUIDED FIRST LOGIN'S ROWS (`lib/first-run-home.ts`): drawn right after the RED rows (Overdue · Today come
+   * first, always — a payment past due outranks "Write your Love Story"; controller review of #8863, 8 Dec), in their
+   * own order — the pinned Love Story row, then the setup rows together (one ring spans them, stop 6) — never sorted
+   * among the levels, never put off.
    */
   firstRun?: readonly EventTodayAsk[];
 }): EventToday {
@@ -442,7 +444,18 @@ export function buildEventToday(i: {
   const held = activePutOffs(i.putOffs, i.todayIso, EVENT_PUT_OFF_KEY);
   const list: EventTodayRow[] = [];
   const tomorrow: EventTodayRow[] = [];
-  /* 🧭 The guided first login's rows lead the list, pinned one first (see `firstRun` above). */
+  const place = (raw: EventTodayRow) => {
+    // A red row can never go to tomorrow, and neither can a "couldn't load" row or a key the record cannot hold.
+    const putOff = raw.kind !== 'unread' && canPutOff(raw.urgency?.level) && EVENT_PUT_OFF_KEY.test(raw.key);
+    const row = { ...raw, putOff };
+    if (putOff && held.has(row.key)) tomorrow.push(row);
+    else list.push(row);
+  };
+  const ordered = orderByUrgency(rows);
+  const isRed = (r: EventTodayRow) => r.urgency?.level === 'red';
+  /* 🔴 Red rows (Overdue · Today) lead the list — above the first run's setup rows too. */
+  for (const raw of ordered) if (isRed(raw)) place(raw);
+  /* 🧭 Then the guided first login's rows, pinned one first (see `firstRun` above). */
   for (const a of [...(i.firstRun ?? [])].sort((x, y) => Number(Boolean(y.pin)) - Number(Boolean(x.pin)))) {
     if (a.unread) {
       unread = true;
@@ -464,13 +477,7 @@ export function buildEventToday(i: {
       ...(a.jump ? { jump: true } : {}),
     });
   }
-  for (const raw of orderByUrgency(rows)) {
-    // A red row can never go to tomorrow, and neither can a "couldn't load" row or a key the record cannot hold.
-    const putOff = raw.kind !== 'unread' && canPutOff(raw.urgency?.level) && EVENT_PUT_OFF_KEY.test(raw.key);
-    const row = { ...raw, putOff };
-    if (putOff && held.has(row.key)) tomorrow.push(row);
-    else list.push(row);
-  }
+  for (const raw of ordered) if (!isRed(raw)) place(raw);
 
   const counted = (r: EventTodayRow) => r.kind !== 'unread' && !r.offer;
   const listCount = list.filter(counted).length;

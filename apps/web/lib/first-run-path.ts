@@ -147,6 +147,15 @@ export function momentHasWords(m: Pick<LoveStoryMoment, 'line' | 'voices'>): boo
   return Boolean(m.voices && ((m.voices.a ?? '').trim().length > 0 || (m.voices.b ?? '').trim().length > 0));
 }
 
+/**
+ * The anchor a NEW moment starts with in the run's sheet (drawing § Steps 8–9: the first moment is "How we met"). Only
+ * when no moment already holds it: one moment anchors a chapter, so defaulting a second one to `met` would quietly
+ * take the anchor off the couple's own "How we met" when they keep it (controller review of #8863, 8 Dec).
+ */
+export function runNewMomentAnchor(moments: readonly Pick<LoveStoryMoment, 'anchor'>[]): 'met' | '' {
+  return moments.some((m) => m.anchor === 'met') ? '' : 'met';
+}
+
 /** The story has at least one kept, shown moment with words. */
 export function loveStoryKept(moments: readonly Pick<LoveStoryMoment, 'line' | 'voices' | 'hidden'>[]): boolean {
   return moments.some((m) => !m.hidden && momentHasWords(m));

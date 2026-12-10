@@ -28,6 +28,7 @@ import { InMakerReturnTo } from './in-maker-return-to';
 import { MomentVoicesFields, addedByShows } from './moment-voices-fields';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 import { actionButtonClass } from '@/components/action-button-class';
+import { runNewMomentAnchor } from '@/lib/first-run-path';
 
 /**
  * A moment the Maker's instant scrapbook could not keep (`love-story-live.tsx`
@@ -165,7 +166,7 @@ export function MomentSheet({
   const [year, setYear] = useState(d ? String(d.y) : '');
   const [month, setMonth] = useState(d?.m ? String(d.m) : '');
   const [day, setDay] = useState(d?.d ? String(d.d) : '');
-  const [anchor, setAnchor] = useState<MomentAnchor | ''>(moment?.anchor ?? (run && !moment ? 'met' : ''));
+  const [anchor, setAnchor] = useState<MomentAnchor | ''>(moment?.anchor ?? (run && !moment ? runNewMomentAnchor(moments) : ''));
   /* The chapter the panel's "Add a moment" was pressed under — null otherwise. */
   const [target, setTarget] = useState<LoveStoryChapter | null>(null);
 

@@ -182,9 +182,11 @@ async function exchangeCredentials(formData: FormData): Promise<
   // Shop. The account type is read only for that case (a named `next` is honoured as given and never needs it).
   let accountType: string | null = null;
   let userId: string | null = null;
+  let createdAt: string | null = null;
   if (rawNext === '/') {
     const { data: auth } = await supabase.auth.getUser();
     userId = auth.user?.id ?? null;
+    createdAt = auth.user?.created_at ?? null;
     if (userId) {
       const { data: row } = await supabase.from('users').select('account_type').eq('user_id', userId).maybeSingle();
       accountType = (row?.account_type as string | null | undefined) ?? null;
@@ -195,7 +197,7 @@ async function exchangeCredentials(formData: FormData): Promise<
   // so another device resumes too (drawing `guided_first_login_2026-12-07` § Resume). Only for a sign-in that named
   // nowhere: a real `next` is honoured as given.
   const resumed =
-    rawNext === '/' && accountType === 'customer' && userId ? await firstRunResumeLanding(supabase, userId, destination) : destination;
+    rawNext === '/' && accountType === 'customer' && userId ? await firstRunResumeLanding(supabase, { id: userId, created_at: createdAt }, destination) : destination;
 
   // 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.5): an account with an authenticator owes its six digits before it goes on.
   // Read from the session this sign-in just made (`assuranceOf`, the one reader); a read that fails owes the code too

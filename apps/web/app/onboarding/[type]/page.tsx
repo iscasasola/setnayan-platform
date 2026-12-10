@@ -49,6 +49,7 @@ import { getBlockingLifeEvent } from '@/app/dashboard/(account)/create-event/lif
 import { GenericOnboarding } from './_components/generic-onboarding';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { HOST_MEMBER_TYPES } from '@/app/[slug]/_lib/host-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -159,8 +160,9 @@ export default async function GenericOnboardingPage({
   // byte-identical. SELF facts only; RLS scopes the read to this user.
   // 🧭 THE GUIDED FIRST LOGIN (DECISION_LOG 2026-12-07; drawing `guided_first_login_2026-12-07` § Other types): a
   // signed-in account with no event yet is on its first run, so this wizard asks three questions — who or what ·
-  // when · where — as Steps 3–5 of 5, and the last one makes the event. The same count the type picker reads for
-  // `nothingBehind`. A refused count is not a first run: the shipped wizard is drawn, never a guess.
+  // when · where — as Steps 3–5 of 5, and the last one makes the event. "No event" = no HOST membership
+  // (`HOST_MEMBER_TYPES`, the same rule resume keeps in `lib/first-run-resume.server.ts`): a guest row from an RSVP
+  // is not an event of theirs. A refused count is not a first run: the shipped wizard is drawn, never a guess.
   const [self, firstRun] = await Promise.all([
     getSelfPersonalization(),
     user
@@ -168,6 +170,7 @@ export default async function GenericOnboardingPage({
           .from('event_members')
           .select('event_id', { count: 'exact', head: true })
           .eq('user_id', user.id)
+          .in('member_type', [...HOST_MEMBER_TYPES])
           .then(({ count, error }) => {
             if (error) logQueryError('GenericOnboardingPage.eventCount', error, { user_id: user.id }, 'graceful_degrade');
             return !error && (count ?? 0) === 0;

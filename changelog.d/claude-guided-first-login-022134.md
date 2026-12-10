@@ -20,6 +20,13 @@ DECISION_LOG 2026-12-07 "A GUIDED FIRST LOGIN" + "THE 8 QUESTIONS"; drawing `pro
   A failed read is one "couldn't load" row.
 - **The host tour's first run** walks the welcome, the setup rows (one ring), the Love Story row, "Add a moment" and the two voices. "You're set 🎉" fires only once a moment with words is kept (the `until: 'story-kept'` stop), and its link opens the Event Hub. Guests and Suppliers left the first run and stay in "Show me around".
 - **Resume** (`lib/first-run-resume.server.ts`): a sign-in that named nowhere, by an account with no event and an unfinished run, lands on its saved step. The saved step is read from the account's own `first_run_steps` rows, through both the password door and the Google/Apple door. The landed screen says "Pick up where you left off". Resume only, no Start over.
+- **The controller's review of 8 Dec, closed** (each with a guard in `lib/the-guided-first-login-closes-the-review.test.ts`, seen red first):
+  - "Invite <partner> to co-host" clears when the partner's full co-host seat is live and claimed (`partnerHasJoined`), whatever member type the accept minted; a waiting, removed or limited-helper seat does not clear it;
+  - `event_created` is written before the commit answers (`recordFirstRunStepNow`, awaited in all four commit paths), so Home never reads before it and the tour no longer drops steps 6–9;
+  - resume and the generic wizard count only host memberships (a guest row from an RSVP is not an event of theirs), and resume ends with the first-run window;
+  - red rows (Overdue · Today) sit above the setup rows on Home;
+  - "One quick thing" is read from `terms_accepted_at` (`neverAgreedToTerms`);
+  - a new moment in the run starts as "How we met" only when no moment holds that anchor (`runNewMomentAnchor`).
 - 🔒 `lib/the-guided-first-login.test.ts` (the count of nine, "You're set" only after a kept moment, resume from own rows, the Love Story row pinned first, non-weddings ending at five, Guests and Suppliers out of the first run, any other type's three questions).
 
 Not in this PR:

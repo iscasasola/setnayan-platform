@@ -240,7 +240,7 @@ export async function GET(request: NextRequest) {
       if (rawNext === '/') landing = landingForAccount(rawNext, accountType);
       // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the same one rule as the
       // password door (`firstRunResumeLanding`). A brand-new account still meets the You card below first.
-      if (rawNext === '/' && accountType === 'customer') landing = await firstRunResumeLanding(supabase, userId, landing);
+      if (rawNext === '/' && accountType === 'customer') landing = await firstRunResumeLanding(supabase, { id: userId, created_at: data.user?.created_at ?? null }, landing);
       if (
         accountType === 'customer' &&
         !isEventConnectNext(fallbackNext) &&

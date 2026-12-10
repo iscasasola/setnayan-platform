@@ -20,7 +20,7 @@
  */
 
 import { useId, useState, type ReactNode } from 'react';
-import { BookHeart, Clapperboard, Sparkles, X, Zap, type LucideIcon } from 'lucide-react';
+import { BookHeart, Clapperboard, Sparkles, Timer, X, Zap, type LucideIcon } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
@@ -32,6 +32,7 @@ const ICONS: Record<KeepsakeKey, LucideIcon> = {
   recap: Sparkles,
   flash: Zap,
   'thank-you': Clapperboard,
+  countdown: Timer,
 };
 
 /**

@@ -67,9 +67,9 @@ test('ids are exactly the ruled ones (FOREVER), kinds and the owner’s display 
     ['com.setnayan.app.event_plus', 'EVENT_PLUS', 'event-plus', 'Event Plus', null],
     ['com.setnayan.app.event_pro', 'COUPLE_WEBSITE_PRO', 'event-hub-pro', 'Event Pro', null],
     ['com.setnayan.app.event_ultra', 'EVENT_ULTRA', 'event-ultra', 'Event Ultra', null],
-    ['com.setnayan.app.papic_pack_150', 'PAPIC_GUEST_150', 'papic-credits', 'Papic 150', 150], // gitleaks:allow — catalog service_codes, not secrets
-    ['com.setnayan.app.papic_pack_1000', 'PAPIC_GUEST_1K', 'papic-credits', 'Papic 1000', 1_000], // gitleaks:allow — catalog service_codes, not secrets
-    ['com.setnayan.app.papic_pack_3000', 'PAPIC_GUEST', 'papic-credits', 'Papic 3000', 3_000], // gitleaks:allow — catalog service_codes, not secrets
+    ['com.setnayan.app.papic_pack_150', 'PAPIC_GUEST_150', 'papic-credits', 'Papic Small', 150], // gitleaks:allow — catalog service_codes, not secrets
+    ['com.setnayan.app.papic_pack_1000', 'PAPIC_GUEST_1K', 'papic-credits', 'Papic Medium', 1_000], // gitleaks:allow — catalog service_codes, not secrets
+    ['com.setnayan.app.papic_pack_3000', 'PAPIC_GUEST', 'papic-credits', 'Papic Large', 3_000], // gitleaks:allow — catalog service_codes, not secrets
     ['com.setnayan.app.live_watch', 'LIVE_STUDIO', 'live-watch', 'Live Watch', null],
     // 🗑 com.setnayan.app.music_maker and com.setnayan.app.patiktok are RETIRED (owner 2026-11-20) — held below.
     // 🗑 com.setnayan.app.papic_thank_you is RETIRED (owner 2026-10-26) — held by the test below.

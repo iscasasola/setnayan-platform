@@ -44,7 +44,7 @@ export function ShareBudgetBandToggle({
             <Users aria-hidden className="h-4 w-4 text-terracotta" strokeWidth={1.75} />
             <h2
               id="share-budget-band-heading"
-              className="tabular-nums text-xs uppercase tracking-[0.06em] text-terracotta-700"
+              className="tabular-nums text-xs text-terracotta-700"
             >
               Share budget ranges with suppliers
             </h2>

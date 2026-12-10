@@ -10,6 +10,7 @@ import {
 } from '@/lib/papic-upload-intents.server';
 import { SHOT_TTL_MS } from '@/lib/papic-upload/replayer';
 import { sweepUnsettledIntent } from '@/lib/papic-upload/sweep-plan';
+import { APP_BACKGROUND_PUT_TTL_SECONDS } from '@/lib/papic-upload/background-send';
 
 // ============================================================================
 // lib/papic-upload-sweep.ts — ANYTHING UPLOADED BUT NEVER RECORDED IS REMOVED.
@@ -20,6 +21,11 @@ import { sweepUnsettledIntent } from '@/lib/papic-upload/sweep-plan';
 // FINAL copy that attempt wrote. Three jobs, each in batches until done or the
 // time budget runs out (review 2026-10-23, major 6 — it must keep up):
 //
+//   0. STAGED phases (app 1.1 record step (b), papic_pending_records): a phase whose
+//      file landed with no ping from the app is recorded through its lane's ONE
+//      record function, and what can no longer land is forgotten
+//      (lib/papic-upload/landed.server.ts `landStagedRecords`). A failure here is
+//      logged and never stops jobs 1–3.
 //   1. SETTLED rows (a row points at the final copy) older than the signed
 //      URL's life: drop the staging upload (again — a late re-PUT on a
 //      still-valid URL lands there and nowhere else) and forget the row.
@@ -40,8 +46,13 @@ import { sweepUnsettledIntent } from '@/lib/papic-upload/sweep-plan';
 
 /** Unsettled pieces older than this are swept — the phone's TTL plus a day. */
 export const UNSETTLED_SWEEP_AFTER_MS = SHOT_TTL_MS + 24 * 60 * 60 * 1000;
-/** A settled row is kept just past its presigned URL's life (5 min), then forgotten. */
-export const SETTLED_FORGET_AFTER_MS = 15 * 60 * 1000;
+/**
+ * A settled row is kept just past the LONGEST presigned URL's life, then forgotten — a late re-PUT on a still-valid
+ * URL lands in staging, and this job drops it again on the way out. The web signs for 5 minutes; a background stage
+ * (app 1.1) for APP_BACKGROUND_PUT_TTL_SECONDS, and an intent does not say which signed it, so every settled row waits
+ * for the longer one (PLAN § 2.2 step 6: "SETTLED_FORGET_AFTER_MS follows it").
+ */
+export const SETTLED_FORGET_AFTER_MS = APP_BACKGROUND_PUT_TTL_SECONDS * 1000 + 15 * 60 * 1000;
 const BATCH = 200;
 const BUDGET_MS = 20_000;
 
@@ -51,6 +62,15 @@ export async function runPapicUploadSweep(nowMs = Date.now()): Promise<number> {
   const admin = createAdminClient();
   const started = Date.now();
   let removed = 0;
+
+  // 0 · staged phases (record step (b)) — first, so a landed shot reaches the wall before the cleanup runs. Loaded
+  // lazily: the lanes it records through import this file.
+  try {
+    const { landStagedRecords } = await import('@/lib/papic-upload/landed.server');
+    await landStagedRecords(nowMs, started + BUDGET_MS / 2);
+  } catch (err) {
+    console.error('[papic-upload-sweep] job 0 (staged records) failed', err instanceof Error ? err.message : err);
+  }
 
   // 1 · settled rows — drop the staging upload again, forget the row.
   for (;;) {

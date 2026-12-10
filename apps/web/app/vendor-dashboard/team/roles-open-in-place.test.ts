@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { TEAM_INQUIRIES_HREF, TEAM_ROLES_HREF, teamSectionOf } from '@/lib/team-sections';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const src = (rel: string) => stripComments(readFileSync(join(web, rel), 'utf8'));
@@ -30,21 +31,17 @@ test('1 · Team draws a section for ?section=, the layer stays; the old addresse
   const page = src('app/vendor-dashboard/team/page.tsx');
   assert.match(page, /if \(section === 'roles'\) return <RolesSection /);
   assert.match(page, /if \(section === 'inquiries'\) \{\s*return <InquiriesSection /);
-  const land = async (mod: string, sp: Record<string, string>) => {
-    const { default: forward } = await import(mod);
-    try {
-      await forward({ searchParams: Promise.resolve(sp) });
-    } catch (e) {
-      const url = String((e as { digest?: string }).digest ?? '').split(';').find((p) => p.startsWith('/'));
-      if (url) return url;
-      throw e;
-    }
-    throw new Error(`${mod} no longer forwards`);
+  // The old addresses are rows of the one redirect list since consolidation Phase 3 (8 Dec 2026), not stub pages.
+  const land = (path: string, sp: Record<string, string>) => {
+    const qs = new URLSearchParams(sp).toString();
+    const to = legacyRedirectTarget(path, qs ? `?${qs}` : '');
+    if (to === null) throw new Error(`${path} no longer forwards`);
+    return to;
   };
-  assert.equal(await land('./roles/page', {}), TEAM_ROLES_HREF);
-  assert.equal(await land('./roles/page', { saved: '1' }), `${TEAM_ROLES_HREF}&saved=1`);
-  assert.equal(await land('./roles/inquiries/page', {}), TEAM_INQUIRIES_HREF);
-  assert.equal(await land('./roles/inquiries/page', { branch: 'b1', adjust: 's1', type: 'wedding' }), `${TEAM_INQUIRIES_HREF}&branch=b1&adjust=s1&type=wedding`);
+  assert.equal(land('/vendor-dashboard/team/roles', {}), TEAM_ROLES_HREF);
+  assert.equal(land('/vendor-dashboard/team/roles', { saved: '1' }), `${TEAM_ROLES_HREF}&saved=1`);
+  assert.equal(land('/vendor-dashboard/team/roles/inquiries', {}), TEAM_INQUIRIES_HREF);
+  assert.equal(land('/vendor-dashboard/team/roles/inquiries', { branch: 'b1', adjust: 's1', type: 'wedding' }), `${TEAM_INQUIRIES_HREF}&branch=b1&adjust=s1&type=wedding`);
 });
 
 test('2 · ‹ over Team, one level at a time, by replacing the address; no back box or page title of their own', () => {

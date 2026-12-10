@@ -142,7 +142,6 @@ const APP_LD = {
     'Guests become the photo crew — everyone contributes',
     'A QR scan tags who is in a photo — no typing',
     'Each guest gets their own Memories',
-    'Face tagging a guest opts into, and can delete',
     'Anyone can ask not to be shown — the photo itself is blurred',
     'Every photo is screened before it can appear',
     'Photo challenges and video greetings',
@@ -187,8 +186,8 @@ const FAQ = [
     a: 'Shooting still works. Photos are held on the phone and send themselves when the signal comes back.',
   },
   {
-    q: 'Can someone opt out of face matching?',
-    a: 'Yes. A guest who never adds a selfie is never matched at all, and anyone can ask not to be shown — we blur the picture itself rather than hiding it behind a filter, and if the blurring fails the photo does not go up at all. Face data is deleted on request, and automatically three months after the event.',
+    q: 'Can someone ask not to be shown?',
+    a: 'Yes. Anyone can ask not to be shown — we blur the picture itself rather than hiding it behind a filter, and if the blurring fails the photo does not go up at all. Face data is deleted on request, and automatically three months after the event.',
   },
   {
     /* The objection the supplier channel hears most, and the page argued it
@@ -248,7 +247,7 @@ const STEPS = [
 const VS: readonly (readonly [string, string])[] = [
   ['A shared link everyone digs through', 'Each guest’s own Memories, sorted as you shoot'],
   ['Photos only', 'Photos and Snippets — ten-second candid videos'],
-  ['You scroll to find yourself', 'Your photos find you'],
+  ['You scroll to find yourself', 'Photos you’re tagged in wait for you'],
   ['A separate site that expires', 'Lives on your own Event Hub'],
   ['Someone always ends up in a photo they hate', 'Anyone can ask to disappear'],
 ];

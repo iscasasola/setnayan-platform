@@ -24,8 +24,18 @@ test('a computer table press in a non-Tables step remembers the tap, so the canv
   assert.match(early, /tapRef\.current = \{ kind: 'table', id: t\.table_id, sx: e\.clientX, sy: e\.clientY \}/);
   // …and the canvas lift turns a still press into runTap, which opens the table in People.
   assert.match(ED, /if \(tap && e && Math\.hypot\(e\.clientX - tap\.sx, e\.clientY - tap\.sy\) <= 8\) runTap\(tap\)/);
-  // 4 Dec 2026: the tap also asks for the lock when the plan is not editable yet — and still opens the sheet.
-  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*return openTablePeople\(tap\.id\);\s*\}/);
+  // 4 Dec 2026: the tap also asks for the lock when the plan is not editable yet. 9 Dec 2026 (drawing #8920, decision 2):
+  // it picks the table and brings it close; the menu's People lists who sits there OVER the plan (`tablePeopleSheet`),
+  // and "See in the list" is the way on to the full table card (`openTablePeople`).
+  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*setSelMarker\(null\);\s*setHighlightId\(tap\.id\);\s*requestAnimationFrame\(\(\) => zoomToTable\(tap\.id\)\);\s*return;\s*\}/);
+});
+
+test('People on a picked table lists its people over the plan; the list is one press on', () => {
+  assert.match(ED, /people: \{ onClick: \(\) => setPeopleSheetFor\(st\.table_id\) \}/, 'the table\'s People does not open its people');
+  const sheet = ED.slice(ED.indexOf('const tablePeopleSheet ='), ED.indexOf('const boothCardRow'));
+  assert.match(sheet, /<SeatPeoplePanel\s+table=\{peopleTable\}/, 'the people over the plan are not the shipped panel');
+  assert.match(sheet, /setPeopleSheetFor\(null\);\s*openTablePeople\(id\);/, '"See in the list" does not open the table card');
+  assert.match(ED, /\{boothPicker\}\s*\{tablePeopleSheet\}/, 'the people sheet is not drawn');
 });
 
 test('openTablePeople rings the doorbell after the List is drawn — one key, on a later frame', () => {

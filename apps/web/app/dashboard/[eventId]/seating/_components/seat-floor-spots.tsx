@@ -78,16 +78,20 @@ export function SpotChip({
   named,
   picked,
   onPointerDown,
+  'data-pick': pick,
 }: {
   spot: SupplierSpot;
   named: boolean;
   picked: boolean;
   onPointerDown: PointerEventHandler<HTMLButtonElement>;
+  /** The piece's pick key (`booth:<id>`): the tap menu stands on it and Find, tap-again and the near miss find it. */
+  'data-pick'?: string;
 }) {
   return (
     <button
       type="button"
       onPointerDown={onPointerDown}
+      data-pick={pick}
       aria-label={`Supplier spot ${spot.n} · ${spot.name}`}
       aria-pressed={named}
       data-seat-spot={spot.n}

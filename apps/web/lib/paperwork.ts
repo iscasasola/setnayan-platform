@@ -52,6 +52,15 @@ export type PaperworkDocumentType =
   // Civil + OFW
   | 'cfo_counseling_complete';
 
+/**
+ * One document's card on the Paperwork page — `id` of its row, so a checklist task ("Apply for your marriage
+ * license") lands on THAT card (`CHECKLIST_TASK_DOORS` in lib/checklist.ts). One function, so the card and the link
+ * can never spell it two ways.
+ */
+export function paperworkDocAnchor(documentType: PaperworkDocumentType): string {
+  return `doc-${documentType}`;
+}
+
 export type PaperworkStatus =
   | 'not_started'
   | 'requested'

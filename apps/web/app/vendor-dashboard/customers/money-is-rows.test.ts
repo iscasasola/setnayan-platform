@@ -70,7 +70,9 @@ test('1 · Money is one segment: the old surfaces are gone, Shop draws no copy, 
     assert.ok(!existsSync(join(VD, gone)), `${gone} is back — Money is the one money page`);
   }
   assert.doesNotMatch(code(join(VD, 'shop', 'page.tsx')), /<EarningsSurface\b|earnings\/surface/, 'Shop draws a second copy of the money');
-  assert.match(code(join(VD, 'earnings', 'page.tsx')), /qs\.set\('seg', 'money'\)[\s\S]*redirect\(`\/vendor-dashboard\/customers\?/, '/earnings does not land on Money');
+  // /earnings is a row of the one redirect list since consolidation Phase 3 (8 Dec 2026), not a stub page.
+  assert.ok(!existsSync(join(VD, 'earnings', 'page.tsx')), '/earnings is a page again — it forwards in the middleware');
+  assert.match(legacyRedirectTarget('/vendor-dashboard/earnings') ?? '', /^\/vendor-dashboard\/customers\?seg=money#/, '/earnings does not land on Money');
   // 🔁 S10 (27 Nov walk): /payday is a middleware forward now, not a page — it still lands on Money.
   assert.ok(!existsSync(join(VD, 'payday', 'page.tsx')), '/payday is a page again — it forwards in the middleware');
   assert.match(legacyRedirectTarget('/vendor-dashboard/payday') ?? '', /^\/vendor-dashboard\/customers\?tab=payday&seg=money/, '/payday does not land on Money');

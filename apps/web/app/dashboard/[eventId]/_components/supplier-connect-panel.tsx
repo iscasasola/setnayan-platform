@@ -51,6 +51,7 @@ import { ActionButton } from '@/components/action-button';
 import { shareBlobToDevice } from '@/lib/save-to-device';
 import { claimLinkWords } from '@/lib/add-your-own';
 import { createManualVendorInvite, type SupplierInviteView } from '../vendors/actions';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 export function SupplierConnectPanel({
   eventId,
@@ -140,7 +141,7 @@ export function SupplierConnectPanel({
 
   return (
     <div data-supplier-connect="">
-      <p className="text-xs font-medium uppercase tracking-[0.06em] text-ink/65">{words.heading}</p>
+      <p className={SHEET_LABEL}>{words.heading}</p>
       <p className="mt-1 text-[13px] leading-snug text-ink/65">{words.how}</p>
 
       {invite ? (

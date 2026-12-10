@@ -37,8 +37,10 @@ const readWeb = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf
 const COULDNT = /We couldn(?:&rsquo;|’|')t load/;
 
 test('rule 0 · Try again re-runs the read in place — it never navigates', () => {
-  const tryAgain = read('_components/set-two/try-again.tsx');
+  // Phase 5 (8 Dec 2026): the ONE Try again moved to `app/_components/states/` — every area presses the same button.
+  const tryAgain = readWeb('app/_components/states/try-again.tsx');
   assert.match(tryAgain, /router\.refresh\(\)/, 'Try again must re-run the read with router.refresh()');
+  assert.match(read('_components/set-two/read-failed.tsx'), /import \{ TryAgain \} from '@\/app\/_components\/states\/try-again';/, 'the supplier frame draws its own Try again');
   assert.doesNotMatch(tryAgain, /router\.(push|replace|back)\(|redirect\(|href=/, 'Try again must never leave the page');
   const failed = read('_components/set-two/read-failed.tsx');
   assert.match(failed, /<TryAgain main \/>/, 'a whole-page failure offers Try again as the one main button');

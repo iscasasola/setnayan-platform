@@ -40,6 +40,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { afterPageArrives } from '@/lib/page-arrival';
 import { CheckSquare, EyeOff, FolderPlus, Play, Plus, Share, Tag, Trash2, type LucideIcon } from 'lucide-react';
 import { ThumbRow } from '@/components/thumb-row';
 import { ActionButton } from '@/components/action-button';
@@ -833,14 +834,8 @@ function MemoriesThumbRow({
   const heading = useId();
   useEffect(() => {
     setHost(document.body);
-    let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => setUp(true));
-    });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-    };
+    // Up once the page has arrived (lib/page-arrival.ts), never over a page still entering.
+    return afterPageArrives(() => setUp(true));
   }, []);
   if (!host) return null;
   return (

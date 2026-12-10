@@ -201,14 +201,22 @@ export function replyDayLabel(ymd: string | null | undefined): string | null {
  * What a guest reads when replies are not open (DECISION_LOG 📬 items 2 and 3, the approved words).
  * `line` is the card's headline, `sub` the line under it. Null while replies are open.
  * `organizer` is the event's own word for its hosts (`EventWords.theOrganizer` — "the couple").
+ *
+ * 💬 "Need to change? Message the couple." only where a guest CAN message them (walk M2, 9 Dec 2026): the line stood
+ * as plain text with no way to message anyone behind it. A caller that draws a real way to message the hosts passes
+ * `canMessage`; until one exists (guest → host messages, #8909) a closed window says only that it is closed.
  */
-export function replyWindowWords(window: ReplyWindow, organizer = 'the couple'): { line: string; sub: string | null } | null {
+export function replyWindowWords(
+  window: ReplyWindow,
+  organizer = 'the couple',
+  { canMessage = false }: { canMessage?: boolean } = {},
+): { line: string; sub: string | null } | null {
   if (window.state === 'open') return null;
   if (window.state === 'not_yet') {
     const label = replyDayLabel(window.opensOn);
     return { line: label ? `Replies open on ${label}` : 'Replies are not open yet', sub: null };
   }
-  return { line: 'Replies are closed.', sub: `Need to change? Message ${organizer}.` };
+  return { line: 'Replies are closed.', sub: canMessage ? `Need to change? Message ${organizer}.` : null };
 }
 
 /** The refusal a writer gives when a reply arrives outside the window — one sentence, the page shows it. */

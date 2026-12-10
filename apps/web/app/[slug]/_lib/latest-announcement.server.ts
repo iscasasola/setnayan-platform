@@ -10,7 +10,7 @@ import {
 import { BROADCASTS_UNREADABLE, fetchLatestBroadcasts } from '@/lib/coordinator-broadcasts-server';
 import { notRemembered, rememberedLiveRead } from '@/lib/live-day-cache';
 import { isAuthCookieName } from '@/lib/hub-view-key';
-import type { CoordinatorBroadcastItem } from '@/lib/coordinator-broadcasts';
+import { announcementFromOf, type AnnouncementFrom, type CoordinatorBroadcastItem } from '@/lib/coordinator-broadcasts';
 
 /**
  * THE COORDINATOR'S WORDS, READ FOR A GUEST — one answer per event, one gate per phone (EV1, 2026-10-28).
@@ -36,7 +36,8 @@ import type { CoordinatorBroadcastItem } from '@/lib/coordinator-broadcasts';
  *   · somebody SIGNED IN goes through `readGuestSession` itself, so "the account outranks the pass" still decides.
  */
 
-export type LatestAnnouncement = { body: string; createdAt: string };
+/** `from`: who sent it (walk M1) — the card names them, never "the coordinator" for a line the hosts sent. */
+export type LatestAnnouncement = { body: string; createdAt: string; from: AnnouncementFrom | null };
 
 /** The event's latest announcement (null: none) — remembered per event; throws on a refused read. */
 export async function latestAnnouncementFor(eventId: string): Promise<LatestAnnouncement | null> {
@@ -52,7 +53,7 @@ export async function latestAnnouncementFor(eventId: string): Promise<LatestAnno
   if (items === BROADCASTS_UNREADABLE) throw new Error('announcement unreadable');
   const latest = items[0];
   if (!latest?.body?.trim()) return null;
-  return { body: latest.body.trim(), createdAt: latest.createdAt };
+  return { body: latest.body.trim(), createdAt: latest.createdAt, from: announcementFromOf(latest.senderRole) };
 }
 
 async function sealOf(guestId: string, qrToken: string): Promise<string> {
@@ -107,15 +108,15 @@ export async function holdsThisEventsCurrentPass(eventId: string): Promise<boole
 export async function latestNoticeForGuest(eventId: string, guestId: string): Promise<LatestAnnouncement | null> {
   const { data, error } = await createAdminClient()
     .from('coordinator_broadcasts')
-    .select('body, created_at')
+    .select('body, created_at, sender_role')
     .eq('event_id', eventId)
     .eq('target_guest_id', guestId)
     .order('created_at', { ascending: false })
     .limit(1);
   if (error) throw new Error('notice unreadable');
-  const row = (data ?? [])[0] as { body: string | null; created_at: string } | undefined;
+  const row = (data ?? [])[0] as { body: string | null; created_at: string; sender_role: string | null } | undefined;
   if (!row?.body?.trim()) return null;
-  return { body: row.body.trim(), createdAt: row.created_at };
+  return { body: row.body.trim(), createdAt: row.created_at, from: announcementFromOf(row.sender_role) };
 }
 
 /** The newer of the room's announcement and this guest's own notice — the ONE card shows one line. */

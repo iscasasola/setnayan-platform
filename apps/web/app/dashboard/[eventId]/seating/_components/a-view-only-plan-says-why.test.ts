@@ -52,6 +52,7 @@ test('3 · a touch after a failed open asks for the lock again', () => {
   assert.match(touch, /lock\.acquire\(\);/);
 });
 
-test('4 · opening a table sheet in People is a touch', () => {
-  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*setSelMarker\(null\);\s*setHighlightId\(tap\.id\);\s*requestAnimationFrame\(\(\) => zoomToTable\(tap\.id\)\);\s*return;\s*\}/);
+test('4 · People left the 2D plan (owner 10 Dec 2026): no table tap opens a People sheet there', () => {
+  // People is the List now (the one switch); the plan's table tap only picks. 🔒 people-is-the-list.test.ts
+  assert.doesNotMatch(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\)/);
 });

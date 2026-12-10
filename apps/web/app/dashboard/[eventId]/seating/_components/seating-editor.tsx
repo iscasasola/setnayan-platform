@@ -290,8 +290,7 @@ import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
-import { guestsViewHref, SEAT_MODE_LABEL, type SeatMode } from '@/lib/guests-views';
-import { PillSelector } from '@/app/_components/pill-selector';
+import { guestsViewHref } from '@/lib/guests-views';
 import {
   moveTargets,
   nextUnseatedGuest,
@@ -322,15 +321,15 @@ import { SeatMiniMap } from './seat-mini-map';
 import { findMatches, findPlaceholderOf, rankFound, supplierPickRows, tapMenuFor, type FoundKind, type TapAction, type TapKind } from '@/lib/seat-plan-tap-menu';
 import { SeatPlanSteps } from './seat-plan-steps';
 import {
-  SEAT_3D_LOOK_ONLY,
   SEAT_EDITING_ELSEWHERE,
   SEAT_EDITING_STARTED,
   SEAT_PLAN_VIEW_ONLY_DENIED,
   seatLockWords,
   seatUnsavedDroppedElsewhere,
   chapterLine,
-  openingStep,
-  stepDone,
+  seatStopFromLink,
+  seatStopOf,
+  type SeatStop,
   wrongStepWords,
   type SeatPressKind,
   type SeatStep,
@@ -1499,13 +1498,8 @@ export function SeatingEditor({
   const roomHolder = canEdit ? null : lockHolderPeer?.lockHolderLabel ?? lock.holderLabel;
   /** 🪟 This person is editing the plan in another window (tab or device): a touch here takes it back. */
   const editingElsewhere = !canEdit && lock.status === 'view_only' && lock.why === 'elsewhere';
-  const roomLink = useMemo<SeatRoomLink>(
-    () => ({
-      lock: floorWrites ? null : { holding: canEdit, holder: roomHolder, waiting: lock.status === 'acquiring', onTakeOver: lock.acquire, elsewhere: editingElsewhere },
-      guide: roomGuide,
-    }),
-    [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, editingElsewhere, roomGuide],
-  );
+  // 🔄 3D is for looking (owner 10 Dec 2026): the room no longer shows who is editing or offers Take over — only the search.
+  const roomLink = useMemo<SeatRoomLink>(() => ({ guide: roomGuide }), [roomGuide]);
   /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
   const sayEditFirst = () => {
@@ -1538,9 +1532,15 @@ export function SeatingEditor({
      `prototypes/seat_plan_simple_2026-12-02`): Room · Tables · People, in Guests › Seats. Each step moves only its own
      kind; a press on the wrong kind says where to go, with a button that goes there (`lib/seat-plan-steps.ts`). */
   const stepsOn = details?.host === 'guests' && !isVenue;
-  const [seatStep, setSeatStep] = useState<SeatStep>(() =>
-    openingStep({ roomSet: Boolean(floorPlan?.venue_width_m && floorPlan?.venue_length_m), tables: tables.length }),
-  );
+  /* 🎚 THE ONE SWITCH opens on the first step not done (owner 10 Dec 2026): an address that names a look keeps it
+     (`seat=list` is People, `seat=3d` is 3D); the bare Seats address lands on Room, Tables or People. */
+  const openStop: SeatStop = stepsOn
+    ? seatStopFromLink(details?.open3d ? '3d' : initialView === 'list' ? 'list' : null, {
+        roomSet: Boolean(floorPlan?.venue_width_m && floorPlan?.venue_length_m),
+        tables: tables.length,
+      })
+    : 'tables';
+  const [seatStep, setSeatStep] = useState<SeatStep>(() => (openStop === '3d' ? 'tables' : openStop));
   const [stepNote, setStepNote] = useState<{ text: string; go: SeatStep | '2d'; button: string } | null>(null);
   const viewKey = stepsOn ? seatStep : 'plan';
   viewKeyRef.current = viewKey;
@@ -1552,7 +1552,7 @@ export function SeatingEditor({
       setStepNote(w);
       return false;
     }
-    return seatStep !== 'people' || kind === 'table';
+    return true;
   };
   /* ✋ FIRST TOUCH TAKES THE LOCK (ruling (3): *"drag without an Edit tap first … Done releases it"*): a press on the
      plan while nobody holds it starts this person's turn — no Edit tap first. A peer who holds it still gets the
@@ -1597,7 +1597,7 @@ export function SeatingEditor({
   // The spatial chair canvas can't hold many tables on a phone, so small
   // screens default to a scrollable table-card list (0008 spec's mobile
   // surface). Both views are available on both platforms via the toggle.
-  const [view, setView] = useState<'plan' | 'list'>(initialView);
+  const [view, setView] = useState<'plan' | 'list'>(() => (stepsOn && openStop === 'people' ? 'list' : initialView));
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   useEffect(() => {
     // Mobile default is List (verdict §7) — unless the URL explicitly asked for
@@ -2477,6 +2477,8 @@ export function SeatingEditor({
           calls: [{ call: 'acceptArrange', fd: pf }],
           ops: planOps(plan),
         });
+        // 🎚 Who sits where is People, and People is the List (owner 10 Dec 2026): the seats it picked are read there.
+        if (stepsOn) onSelectViewRef.current('list');
       }
       /* 🔔 ONE LINE (owner 2026-11-20; it was three lines of how-to that covered the zoom — the how-to is in the card's ⓘ). */
       const text =
@@ -4591,7 +4593,7 @@ export function SeatingEditor({
     const lets = (k: string) => {
       if (!stepsOn) return true;
       const kind = k.startsWith('table:') ? 'table' : 'part';
-      return !wrongStepWords(seatStep, kind) && (seatStep !== 'people' || kind === 'table');
+      return !wrongStepWords(seatStep, kind);
     };
     /* 👆 THE STEP'S OWN PIECE FIRST (drawing PR #8920 § 3, "The step's own pieces come first: tables in Tables and People,
        room parts in Room"; iOS walk 9 Dec: a supplier spot under a table's chairs picked the table in Room). A first tap
@@ -4613,7 +4615,7 @@ export function SeatingEditor({
        the step and keeps the pick). In 2D the tap picks it — nothing moves, its drag still refuses in this step — and its
        small menu's one button goes to the step that moves it; the old "moves in step N" line is for the other views. */
     const pressKind = tap.kind === 'table' ? 'table' : 'part';
-    if (roomOnly && stepsOn && (wrongStepWords(seatStep, pressKind) || (seatStep === 'people' && pressKind === 'part'))) {
+    if (roomOnly && stepsOn && wrongStepWords(seatStep, pressKind)) {
       setStepNote(null);
       if (tap.kind === 'table') return selectTable(tap.id);
       return selectMarker(tap.kind, tap.kind === 'booth' || tap.kind === 'sign' || tap.kind === 'vpart' ? tap.id : null);
@@ -4625,18 +4627,8 @@ export function SeatingEditor({
       setBoothCardId(tap.id);
       return;
     }
-    /* 🔁 Opening a table's sheet in People is a touch too: not editing yet, it asks for the lock (walkthrough 4 Dec 2026 —
-       the sheet opened read-only, with no "Add people", and nothing on screen ever asked). */
-    /* 👥 PEOPLE: THE TABLE COMES CLOSE, ITS PEOPLE OVER THE PLAN (drawing PR #8920, decision 2, 9 Dec 2026): the tap
-       picks the table and glides it near (its chairs drawn); its menu's People lists who sits there in a sheet over the
-       plan — never a jump to the List. */
-    if (stepsOn && seatStep === 'people' && tap.kind === 'table') {
-      if (!canEdit) touchTakes();
-      setSelMarker(null);
-      setHighlightId(tap.id);
-      requestAnimationFrame(() => zoomToTable(tap.id));
-      return;
-    }
+    /* 👥 PEOPLE LEFT THE 2D PLAN (owner 10 Dec 2026, the one switch): People is the List, so the plan never seats — a
+       table tap there only picks it (Room · Tables). 🔒 seating/_components/people-is-the-list.test.ts */
     if (!stepLets(pressKind)) return;
     /* ✋ A PART'S TAP TAKES THE LOCK TOO (live fault 4 Dec, DEAD_TAP "Stage — tap to select, drag to move"): only a table's
        first touch asked for the lock, so the Stage, the entrance, a booth or a sign tapped before editing did NOTHING —
@@ -4657,8 +4649,8 @@ export function SeatingEditor({
     if (tap.kind === 'table') {
       const t = tables.find((x) => x.table_id === tap.id);
       if (!t) return;
-      if (pickedGroupId) return seatGroupAt(t.table_id);
-      if (pickedId) {
+      if (!stepsOn && pickedGroupId) return seatGroupAt(t.table_id);
+      if (!stepsOn && pickedId) {
         const free = occupantsFor(t).indexOf(null);
         return place(t.table_id, free >= 0 ? free : null);
       }
@@ -4679,9 +4671,9 @@ export function SeatingEditor({
   const onHubPointerDown = (t: EventTableRow) => (e: React.PointerEvent) => {
     // View-only (a peer holds the editor lock): no drag, no seating. Let the
     // event bubble so the canvas can still pan/zoom for inspection.
-    if (stepsOn && seatStep !== 'tables' && !pickedId && !pickedGroupId) {
+    if (stepsOn && seatStep !== 'tables') {
       // The tap says where to go (runTap) — remembered here, because a computer's table never gets `onTapDown` (its press
-      // is this one), so without it a click on a table in the People step opened nothing (walkthrough PR #8695, 3 Dec).
+      // is this one). With the steps on the plan never seats (People is the List), so a picked guest changes nothing here.
       tapRef.current = { kind: 'table', id: t.table_id, sx: e.clientX, sy: e.clientY };
       return;
     }
@@ -6593,13 +6585,8 @@ export function SeatingEditor({
      their ↘ grips, on a phone and a computer alike; on Tables and People no part shows a grip — those steps are for
      tables. Without the steps (the editor on its own) the grips stay. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
   const partGrips = !stepsOn || seatStep === 'room';
-  const tableFaded = (t: EventTableRow): boolean => {
-    if (!stepsOn || !roomOnly) return false;
-    if (seatStep === 'room') return true;
-    if (seatStep !== 'people') return false;
-    const { occ, cap } = tipSeatsOf(t);
-    return occ.filter(Boolean).length >= cap;
-  };
+  // 👥 Tables fade only in Room (where they do not move). People left the plan (10 Dec 2026), so no "full" fade there.
+  const tableFaded = stepsOn && roomOnly && seatStep === 'room';
   /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
      under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
   const onSeatList = inGuests && !in3d && view === 'list';
@@ -7608,6 +7595,17 @@ export function SeatingEditor({
       else router.push(labUrl);
       return;
     }
+    /* 🎚 People IS the List (owner 10 Dec 2026): the 2D plan never draws the People step, and the List is always it —
+       whichever door led here (the counts, 3D's "Switch to 2D", the switch). */
+    if (stepsOn) {
+      if (target === 'list') setSeatStep('people');
+      else {
+        if (seatStep === 'people') setSeatStep('tables');
+        // Seating happens only in the List: a guest picked there is not carried onto the 2D plan.
+        setPickedId(null);
+        setPickedGroupId(null);
+      }
+    }
     setView(target === 'list' ? 'list' : 'plan');
     if (in3d) leave3d(target === 'list' ? 'list' : null);
     else if (inGuests) window.history.replaceState(null, '', seatViewHref(target === 'list' ? 'list' : null));
@@ -7627,10 +7625,20 @@ export function SeatingEditor({
     setStepNote(null);
     clearSelection();
     setAddingTable(false);
+    // The view first: `onSelectView` squares the step with the view, then the step picked here has the last word.
+    if (to === 'people') onSelectView('list');
+    else if (view === 'list' || in3d) onSelectView('2d');
     setSeatStep(to);
-    if (to !== 'people' && view === 'list') onSelectView('2d');
   };
   const goStepOrView = (to: SeatStep | '2d') => (to === '2d' ? onSelectView('2d') : goStep(to));
+  /** 🎚 The one switch: Room and Tables are the 2D plan on that step, People is the List, 3D is the room to look at. */
+  const goStop = (to: SeatStop) => {
+    setStepNote(null);
+    clearSelection();
+    setAddingTable(false);
+    if (to === '3d') return onSelectView('3d');
+    goStep(to);
+  };
   /** The floor's view pill and the Guests row's View ▾ drive ONE mode; picking List from either is the People step. */
   const pickPlanView = (v: '2d' | '3d' | 'list') => {
     if (v === 'list' && stepsOn && seatStep !== 'people') setSeatStep('people');
@@ -7777,6 +7785,8 @@ export function SeatingEditor({
     const hidden = hiddenGroups.has(grp.group_id);
     return (
       <>
+        {/* 👁 Not on 3D: it is for looking; groups are seated in the List (owner 10 Dec 2026). */}
+        {in3d ? null : (
         <button
           type="button"
           onClick={() => {
@@ -7798,6 +7808,7 @@ export function SeatingEditor({
         >
           <Armchair className="h-3.5 w-3.5" />
         </button>
+        )}
         <button
           type="button"
           onClick={() =>
@@ -9908,6 +9919,15 @@ export function SeatingEditor({
       return;
     }
     const sel = parseSeatPlanPiece(key);
+    if (stepsOn) {
+      /* 🎚 The one switch (owner 10 Dec 2026): a table row opens Tables, a part's row opens Room — the 2D step that moves
+         it. The column only points; seating happens only in the List. */
+      onSelectView('2d');
+      setSeatStep(sel.table ? 'tables' : 'room');
+      if (sel.table) selectTable(sel.table);
+      else if (sel.marker) selectMarker(sel.marker.kind, sel.marker.id);
+      return;
+    }
     if (in3d) leave3d(null);
     if (view !== 'plan') setView('plan');
     if (sel.table) {
@@ -9982,6 +10002,11 @@ export function SeatingEditor({
   const unseatedComing = countStillToSeat(guests);
   const detailsTable = details && highlightId ? tables.find((t) => t.table_id === highlightId) ?? null : null;
   const togglePick = (g: SeatingGuest) => setPickedId((id) => (id === g.guest_id ? null : g.guest_id));
+  /* 👁 THE COLUMN IS READ-ONLY ON 3D (owner 10 Dec 2026, the one switch): seating happens only in the List. A name tapped
+     beside the room shows where they sit — the room's own Guide me walks them to their seat (the same as the search). */
+  const showSeatIn3d = (g: SeatingGuest) => {
+    if (g.seated_table_id) setRoomGuide((c) => ({ guestId: g.guest_id, at: (c?.at ?? 0) + 1 }));
+  };
   const seatAtMenu = (g: SeatingGuest) =>
     seatAtOptions.length === 0 ? (
       <span className="shrink-0 text-xs text-ink/70">No free seats</span>
@@ -10322,10 +10347,10 @@ export function SeatingEditor({
                       color={colorFor(g)}
                       picked={pickedId === id}
                       tableLabel={g.seated_table_id ? tableLabelById.get(g.seated_table_id) ?? null : null}
-                      onPick={() => togglePick(g)}
+                      onPick={() => (in3d ? showSeatIn3d(g) : togglePick(g))}
                       onCyclePriority={() => cyclePriority(g)}
                       roleSet={roleSet}
-                      trailing={!g.seated_table_id && canEdit ? seatAtMenu(g) : undefined}
+                      trailing={!g.seated_table_id && canEdit && !in3d ? seatAtMenu(g) : undefined}
                     />
                   );
                 })}
@@ -11382,17 +11407,26 @@ export function SeatingEditor({
               settings={seatSettings}
               share={stepEditing ? undefined : seatShare}
               trailing={
-                /* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; this slot shows Done ONLY
-                   while editing, and nothing otherwise. */
-                canEdit && !isVenue ? (
-                  <>
-                    {/* ✕ Close, beside Done (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to
-                        the Guests look used last; with changes it asks first. Done saves and stays. */}
-                    {lens?.leaveSeats ? <LeaveClose onClick={lens.leaveSeats} /> : null}
-                    {saveState !== 'saved' ? changesChip : null}
-                    <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
-                  </>
-                ) : null
+                <>
+                  {/* ✕ Close (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to the Guests
+                      look used last; with changes it asks first. ALWAYS here: on a phone the app's bars step away while
+                      Seats is open, so ✕ is the way out (`useChromeAway`, guests-screen). */}
+                  {lens?.leaveSeats ? <LeaveClose onClick={lens.leaveSeats} /> : null}
+                  {/* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; Done shows ONLY while
+                      editing. 🔄 3D is for looking (owner 10 Dec 2026): Done rides along there only while 2D changes wait. */}
+                  {canEdit && !isVenue && (!in3d || saveState !== 'saved') ? (
+                    <>
+                      {/* 📏 THE CHIP'S SEAT IS HELD WHILE EDITING (owner 10 Dec 2026, the 22 px jump): the first change
+                          used to arrive mid-drag, widen the row, push its counts to a second line and drop the plan
+                          under the finger. The seat is there from the first touch, so the change only fills it.
+                          🔒 seating/_components/the-plan-holds-still-when-a-change-arrives.test.ts */}
+                      <span data-seat-changes-seat="" className="inline-flex min-w-28 shrink-0 justify-end">
+                        {saveState !== 'saved' ? changesChip : null}
+                      </span>
+                      <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
+                    </>
+                  ) : null}
+                </>
               }
             />
           ) : (
@@ -11405,27 +11439,25 @@ export function SeatingEditor({
      are the editor's own (the same the pinned row's doors show), never a second reader. */
   const partsOnFloor =
     1 + [entrance.enabled, serviceDoor.enabled, dance.enabled, speakers.enabled, cocktail.enabled].filter(Boolean).length + booths.length + signs.length;
-  const stepFacts = { roomSet: venueScaled, tables: displayUnits.length, toSeat: unseatedComing };
   /* 🔢 ONE SEATED COUNT (controller review of #8967): the summary, the top row's doors and the line under the plan all
      read these two — guests coming, as the plan draws them (saved + waiting). A declined guest still in a chair is not
      "seated" anywhere on the screen. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
   const seatedComing = guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length;
-  const stepStatus = in3d
-    ? SEAT_3D_LOOK_ONLY
-    : seatStep === 'room'
+  const seatStop = seatStopOf({ in3d, list: view === 'list', step: seatStep });
+  const stepStatus =
+    seatStop === 'people' || seatStop === '3d'
+      ? `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`
+      : seatStop === 'room'
       ? `${venueScaled ? (roomName.endsWith(' m room') ? roomName : `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m`) : 'Room size not set yet'} · ${formatCount(partsOnFloor)} ${partsOnFloor === 1 ? 'part' : 'parts'}`
-      : seatStep === 'tables'
-        ? displayUnits.length
-          ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
-          : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`
-        : `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`;
+      : displayUnits.length
+        ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
+        : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`;
   const stepsStrip = stepsOn ? (
     <div className={view === 'list' && !in3d ? 'shrink-0' : 'mt-[var(--gs-stick-h,0px)] shrink-0'} data-seat-plan-steps-hold="">
     <SeatPlanSteps
       chapter={chapterLine(seatChapter)}
-      step={seatStep}
-      onStep={goStep}
-      done={(k) => stepDone(k, stepFacts)}
+      stop={seatStop}
+      onStop={goStop}
       status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
     />
     {/* 🔝 The tools row's seat on 2D (ruling 1): Find · Fit, −, + · Add, under the three steps (`toolsOnTop`). */}
@@ -11500,27 +11532,7 @@ export function SeatingEditor({
               attrs={{ 'data-seat-count': 'tables' }}
               atOnceOnLoad
             />
-            {/* 🎚 THE LOOK IS A 3-WAY SELECTOR (owner 6 Dec 2026, on the List · 2D floor plan · 3D room menu: *"don't make
-                this a drop down. make this a 3-way selector"*): the house pill (`PillSelector` — views of one place, max 3 on
-                a phone), its short words, at the end of the counts' line. The thumb row has no room for three choices on a
-                phone, so the look left it. The long words stay its names. */}
-            {lens.lookRound ? (
-              <span className="ml-auto flex shrink-0 items-center" data-seat-looks="">
-                <PillSelector
-                  label={lens.lookRound.label}
-                  value={lens.lookRound.value}
-                  grow={false}
-                  data="seat-looks"
-                  options={lens.lookRound.menu.map((o) => ({
-                    key: o.key,
-                    label: SEAT_MODE_LABEL[o.key as SeatMode] ?? o.label,
-                    ariaLabel: o.label,
-                    title: o.label,
-                  }))}
-                  onPick={(k) => lens.lookRound?.onPick(k)}
-                />
-              </span>
-            ) : null}
+            {/* 🎚 The look left this line: it is the ONE switch, Room · Tables · People · 3D, under the row (owner 10 Dec 2026). */}
           </>,
           lens.countsSlot,
         )
@@ -12107,7 +12119,7 @@ export function SeatingEditor({
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
   /* 👆 The picked table's or part's controls are no longer here: they are the small menu ON the plan (`tableMenu`,
      `partMenu`, drawing #8920). Over the thumb row stays only what is not a pick: the seat pop, the Add box, the start. */
-  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
+  const overThumb = in3d ? null : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
   /* 🔝 THE TOOLS ARE AT THE TOP (owner 8 Dec 2026, ruling 1: *"maybe have the navigation on the upper part? so we still
      get to access the whole floor plan?"*). On 2D the SAME `ThumbRow` — the same controls — stands in the top block under
      the three steps (`topTools`), and nothing is pinned over the floor; the legend and Find's pill drop from the floor's
@@ -12149,7 +12161,9 @@ export function SeatingEditor({
                   setSeatQ('');
                 },
               }}
-              right={[
+              /* 🔄 3D is for looking (owner 10 Dec 2026): only the search there (it guides a guest to their seat) — no ＋, no
+                 filter. */
+              right={in3d ? [] : [
                 /* 🔍 2D: fit · − · + is a pill here, never a stack on the plan (drawing § 5; `seat-floor-zoom.tsx`). */
                 ...(roomOnly ? [{ node: <SeatZoomPill onFit={fitView} onOut={() => zoomAround(0.8)} onIn={() => zoomAround(1.25)} atClosest={zoomAtClosest} atFarthest={zoomAtFarthest} /> }] : []),
                 guestsFilterMenu({
@@ -13772,9 +13786,9 @@ export function SeatingEditor({
                         : 'left 280ms cubic-bezier(0.2,0.7,0.2,1), top 280ms cubic-bezier(0.2,0.7,0.2,1)'
                       : 'left 140ms ease, top 140ms ease',
                   zIndex: dragging ? 30 : 20,
-                  ...(tableFaded(t) ? { opacity: STEP_FADE } : null),
+                  ...(tableFaded ? { opacity: STEP_FADE } : null),
                 }}
-                data-plan-table-faded={tableFaded(t) ? '' : undefined}
+                data-plan-table-faded={tableFaded ? '' : undefined}
               >
                 {/* warm-red invalid-drop ring — while this table (or its unit) is
                     dragged over an oracle-rejected pose, so the "no room here"
@@ -14764,7 +14778,9 @@ export function SeatingEditor({
           right part — drawn by this editor, so they are its state, live. */}
       {details ? (
         <>
-          <SeatPlanPortal name="place" on>
+          {/* 🚪 THE RAIL RULE (owner 10 Dec 2026): the place column goes on People (the List is the work) and stays on Room,
+              Tables and 3D. */}
+          <SeatPlanPortal name="place" on={!(stepsOn && seatStop === 'people')}>
             {placeList}
           </SeatPlanPortal>
           <SeatPlanPortal name="guests" on={!peopleInSheet && !roomOnly}>

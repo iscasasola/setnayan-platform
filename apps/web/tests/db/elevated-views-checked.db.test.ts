@@ -94,8 +94,10 @@ test('INVENTORY · the definer views an app principal can read are exactly the r
       FROM pg_class c
      WHERE c.relnamespace = 'public'::regnamespace
        AND c.relkind = 'v'
-       AND (has_table_privilege('anon', c.oid, 'SELECT')
-         OR has_table_privilege('authenticated', c.oid, 'SELECT'))
+       -- has_any_column_privilege, not has_table_privilege: a view readable through COLUMN grants only
+       -- (vendor_completed_events since 20271384396618) still runs with the owner's rights.
+       AND (has_any_column_privilege('anon', c.oid, 'SELECT')
+         OR has_any_column_privilege('authenticated', c.oid, 'SELECT'))
        AND (c.reloptions IS NULL OR NOT (c.reloptions::text ILIKE '%security_invoker=true%'))
      ORDER BY c.relname
   `);

@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PlusOneFilter } from '@/lib/guest-roster-view';
-import { guestsFilterIsOn, type GuestsFilter } from '@/lib/guests-filter';
+import { SlidersHorizontal } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { guestsFilterApplied, guestsFilterIsOn, type GuestsFilter } from '@/lib/guests-filter';
 import type { PaxListService, PaxPick } from '@/lib/guest-pax-filter';
-import { SortFace, sortLabel } from '@/components/sort-face';
+import { sortLabel } from '@/components/sort-face';
 
 /**
  * guests-filter-sheet.tsx — THE LIST'S ≡ AS A "SHOW & SORT" SHEET (owner approved 2026-11-03, prototype
@@ -72,22 +74,35 @@ export function GuestsFilterSheet({
   tour?: string;
 }) {
   const [open, setOpen] = useState(false);
-  // The dot only — the count ("· N applied") is the panel's, so it loads with it.
   const on = guestsFilterIsOn(props.filter, 'list') || Boolean(props.plus?.value) || Boolean(props.asking?.on) || Boolean(props.pax?.value);
+  /* 🔢 ONE ROUND, A SMALL COUNT WHEN A FILTER IS ON (seat plan 2a, item 5; drawing `toprow` frame 3): the grey 44 px round
+     every tool in the top row wears (`ActionButton` neutral, icon only), and the SAME count the sheet's title says
+     ("· N applied" — `guestsFilterApplied`), so the badge and the sheet never disagree. */
+  const applied = guestsFilterApplied(props.filter, { plus: Boolean(props.plus?.value), asking: Boolean(props.asking?.on) }) + (props.pax?.value ? 1 : 0);
   return (
     <>
-      <button
-        type="button"
-        aria-label={sortLabel(on)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink"
-        data-tour={tour}
-        {...{ [mark]: '' }}
-      >
-        <SortFace on={on} />
-      </button>
+      <span className="relative inline-flex shrink-0" data-tour={tour} {...{ [mark]: '' }}>
+        <ActionButton
+          tone="neutral"
+          iconOnly
+          icon={SlidersHorizontal}
+          label={sortLabel(on)}
+          name={applied > 0 ? `Show and sort · ${applied} applied` : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+          data-guests-show-sort=""
+        />
+        {applied > 0 ? (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-mulberry px-1 text-sn-11 font-semibold tabular-nums text-cream"
+            data-sort-count=""
+          >
+            {applied}
+          </span>
+        ) : null}
+      </span>
       {open ? <GuestsFilterPanel {...props} onClose={() => setOpen(false)} /> : null}
     </>
   );

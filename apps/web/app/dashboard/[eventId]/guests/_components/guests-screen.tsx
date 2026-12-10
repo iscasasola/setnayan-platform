@@ -2035,7 +2035,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
       <ThumbRow
         name="guests"
         field={field}
-        right={[{ node: filterSheet }]}
+        /* ⇅ Show & sort sits in the top row now (item 5); inside the seat plan's People step that row is the plan's own,
+           so there it stays here, beside the search. */
+        right={seatingPeople ? [{ node: filterSheet }] : []}
       />
     );
   } else if (gview === 'map') {
@@ -2404,15 +2406,40 @@ export function GuestsScreen(props: GuestsScreenProps) {
                 (owner 3 Nov: Select left the ≡ — the filter only filters). The same select mode and the same bulk bar as before;
                 hidden while selecting (the bar's Done leaves it) and for a viewer who may not write. */}
             <span ref={setToolsSlot} className="flex shrink-0 items-center gap-1.5 empty:hidden" data-guests-view-rounds="">
-              {gview === 'list' && !selectMode && !writesOff && !asking ? (
-                <ActionButton tone="neutral" icon={SquareCheck} label="Select" onClick={() => setSelectMode(true)} data-testid="guests-select" />
+              {/* 🔘 ONE TOOL ROW (seat plan 2a, item 5; drawing `toprow`): Guests | Seats · ☑ Select · Show & sort · ⚙ —
+                  every round the same grey 44 px (`ActionButton` neutral, icon only); a round that is ON fills in (Select
+                  while selecting — a second press leaves, as the bar's Done does). Show & sort left the thumb for this row
+                  (its small count says a filter is on); the search stays at the thumb. */}
+              {gview === 'list' && !writesOff && !asking ? (
+                <ActionButton
+                  tone="neutral"
+                  iconOnly
+                  filled={selectMode}
+                  icon={SquareCheck}
+                  label="Select"
+                  name={selectMode ? 'Stop selecting' : undefined}
+                  aria-pressed={selectMode}
+                  onClick={() => (selectMode ? leaveSelect() : setSelectMode(true))}
+                  data-testid="guests-select"
+                />
               ) : null}
+              {gview === 'list' && !seatingPeople ? filterSheet : null}
             </span>
-            {props.info && !selectMode && !editingSeats ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
+            {/* ⓘ The page's help moved into ⚙ (item 5: "ⓘ is dropped; its text goes into ⚙") — kept in the row only for a
+                viewer who has no ⚙, so the guide is never out of reach. */}
+            {props.info && !setup && !selectMode && !editingSeats ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
             {setup && !editingSeats ? (
               <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup" line={guestsViews.includes('march') ? undefined : GUESTS_SHEET_NO_MARCH}>
                 <OpenMarchContext.Provider value={guestsViews.includes('march') ? openMarch : null}>
-                  <PickWhoContext.Provider value={writesOff ? null : pickWho}>{setup}</PickWhoContext.Provider>
+                  <PickWhoContext.Provider value={writesOff ? null : pickWho}>
+                    {props.info ? (
+                      <div className="flex min-h-11 items-center justify-between gap-3" data-guests-info="">
+                        <span className="text-sn-base text-ink">Help with this page</span>
+                        {props.info}
+                      </div>
+                    ) : null}
+                    {setup}
+                  </PickWhoContext.Provider>
                 </OpenMarchContext.Provider>
               </MenuSettingsButton>
             ) : null}

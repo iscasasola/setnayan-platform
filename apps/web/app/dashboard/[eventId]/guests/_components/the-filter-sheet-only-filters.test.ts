@@ -63,7 +63,10 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   assert.match(PANEL, /showLabel=\{`Show \$\{formatCount\(shown\)\} \$\{shown === 1 \? 'guest' : 'guests'\}`\}/, '"Show N guests" is missing');
   assert.match(FRAME, /label=\{showLabel\} onClick=\{onClose\}/, 'the frame does not draw the "Show N" it is given');
   // 🎚 1 Dec 2026 (simpler event dashboard, G2): the look round moved INTO the sheet ("Look"), so the sheet is the row's round.
-  assert.match(SCREEN, /right=\{\[\{ node: filterSheet \}\]\}/, 'the List’s thumb row does not seat the sheet');
+  // 🔘 11 Dec 2026 (seat plan 2a, item 5): the sheet is the TOP row's round on the List; the thumb seats it only inside the
+  // seat plan's People step (whose top row is the plan's own).
+  assert.match(SCREEN, /\{gview === 'list' && !seatingPeople \? filterSheet : null\}/, 'the List’s top row does not seat the sheet');
+  assert.match(SCREEN, /right=\{seatingPeople \? \[\{ node: filterSheet \}\] : \[\]\}/, 'the People step’s thumb row does not seat the sheet');
 });
 
 test('2 · it only filters — no action inside', () => {
@@ -93,7 +96,8 @@ test('4 · each action in its new home', () => {
   assert.match(SCREEN, /onAdd: writesOff \|\| gview !== 'list' \? undefined : addTypedOrSheet,/, 'the field is not the add');
   assert.match(SCREEN, /data-empty-ways=""[^>]*>\s*<TypedWays eventId=\{eventId\}/, 'the empty field lost From your people · Import a file');
   assert.doesNotMatch(SCREEN, /action=\{addMenu\}/, '＋ Add ▾ is back beside the field that adds');
-  assert.match(SCREEN, /label="Select" onClick=\{\(\) => setSelectMode\(true\)\} data-testid="guests-select"/, '☑ Select is not on the top row');
+  // 🔘 11 Dec 2026 (item 5): ☑ Select is the top row's grey round, and it FILLS while selecting (a second press leaves).
+  assert.match(SCREEN, /iconOnly\s+filled=\{selectMode\}\s+icon=\{SquareCheck\}\s+label="Select"[\s\S]{0,200}onClick=\{\(\) => \(selectMode \? leaveSelect\(\) : setSelectMode\(true\)\)\}\s+data-testid="guests-select"/, '☑ Select is not on the top row');
   assert.match(ROWS, /<DownloadExcelRow \/>/, 'Guests ⚙ has no Download as Excel');
 });
 

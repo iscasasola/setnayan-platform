@@ -137,3 +137,13 @@ test('placement: a bottom bar slid wholly off the screen is put away, not out of
   );
   expect(await page.evaluate(reachProbe)).toEqual([]);
 });
+
+test('placement: a 16 px ⓘ with the house halo presses at 46 and is fine; the same ⓘ with no halo is too small', async ({ page }) => {
+  await draw(
+    page,
+    `<button class="halo" aria-label="About the count" style="width:16px;height:16px;min-height:0;margin:40px">i</button>
+     <button aria-label="About the date" style="width:16px;height:16px;min-height:0;margin:40px">i</button>`,
+    `.halo{position:relative}.halo::after{content:'';position:absolute;inset:-15px}`,
+  );
+  expect((await page.evaluate(tapTargetsProbe)).map((f) => f.what)).toEqual(['About the date']);
+});

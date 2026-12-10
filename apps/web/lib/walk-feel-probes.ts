@@ -47,8 +47,24 @@ export function tapTargetsProbe(): FeelFault[] {
       const around = (el.parentElement.textContent ?? '').trim().length;
       if (around > own + 10) continue;
     }
-    if (r.width < 43.5 || r.height < 43.5) {
-      out.push({ kind: 'small-target', what: label(el), detail: `${Math.round(r.width)}×${Math.round(r.height)}` });
+    /* The PRESS, not the drawing: the house halos (`.sn-hit`, `.sn-hit-2d`, `.sn-dot-btn` — an invisible absolute
+       `::after`) widen where a finger lands without changing what is painted (globals.css). */
+    let w = r.width;
+    let h = r.height;
+    for (const pseudo of ['::before', '::after']) {
+      const ps = getComputedStyle(el, pseudo);
+      if (ps.content === 'none' || ps.position !== 'absolute') continue;
+      const px = (v: string) => (v.endsWith('px') ? parseFloat(v) : NaN);
+      const [l, rt, t, b] = [px(ps.left), px(ps.right), px(ps.top), px(ps.bottom)];
+      const pw = px(ps.width);
+      const ph = px(ps.height);
+      if (!Number.isNaN(l) && !Number.isNaN(rt)) w = Math.max(w, r.width - Math.min(0, l) - Math.min(0, rt));
+      else if (!Number.isNaN(pw)) w = Math.max(w, pw);
+      if (!Number.isNaN(t) && !Number.isNaN(b)) h = Math.max(h, r.height - Math.min(0, t) - Math.min(0, b));
+      else if (!Number.isNaN(ph)) h = Math.max(h, ph);
+    }
+    if (w < 43.5 || h < 43.5) {
+      out.push({ kind: 'small-target', what: label(el), detail: `presses at ${Math.round(w)}×${Math.round(h)}` });
     }
   }
   return out;

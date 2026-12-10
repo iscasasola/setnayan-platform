@@ -97,8 +97,8 @@ test('3 · every slide is the arrival, and a slow route is never faked with the 
   assert.doesNotMatch(ctl, /dataset\.snPush/, 'the push is marked on <html> again');
   assert.match(
     ctl,
-    /tooSlow = true;[\s\S]{0,400}?delete document\.documentElement\.dataset\.snNavDir;[\s\S]{0,40}?resolve\(\);/,
-    'a skipped slide keeps its slide mark, so the late page lands with no entrance at all',
+    /tooSlow = true;[\s\S]{0,400}?delete document\.documentElement\.dataset\.snNavDir;[\s\S]{0,40}?noteTabArrival\(dir\);[\s\S]{0,40}?resolve\(\);/,
+    'a skipped slide keeps its slide mark (or leaves no side to come from), so the late page lands with no entrance of its own',
   );
 });
 

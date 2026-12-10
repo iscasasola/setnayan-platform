@@ -60,7 +60,8 @@ export async function readSupplierSheet(
         console.error('[supplier-sheet] reviews read failed', err);
         return null;
       }),
-    fetchVendorCompletedEvents(supabase, vendorProfileId).catch(() => []),
+    // The track record's event ids are service-role only (20271384396618), hence `admin`.
+    fetchVendorCompletedEvents(admin, vendorProfileId).catch(() => []),
     admin
       .from('vendor_profiles')
       .select(SHEET_PROFILE_COLUMNS)

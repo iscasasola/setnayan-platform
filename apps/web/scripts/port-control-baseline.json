@@ -11360,7 +11360,6 @@
       "files": [
         "dashboard/[eventId]/seating/_components/close-outside.ts",
         "dashboard/[eventId]/seating/_components/day-of-editing-banner.tsx",
-        "dashboard/[eventId]/seating/_components/drop-confirm-bubble.tsx",
         "dashboard/[eventId]/seating/_components/room-size-sheet.tsx",
         "dashboard/[eventId]/seating/_components/seat-arrange-preview.tsx",
         "dashboard/[eventId]/seating/_components/seat-check.tsx",
@@ -11442,8 +11441,6 @@
         "DetailsPieceButton",
         "Drag",
         "DrawerSnap",
-        "DropConfirmBubble",
-        "DropConfirmState",
         "DryRunView",
         "EqualRow",
         "EventTableRow",

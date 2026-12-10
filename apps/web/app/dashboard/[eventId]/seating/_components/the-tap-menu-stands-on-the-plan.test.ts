@@ -77,7 +77,7 @@ test('4 · the tools row is the one ThumbRow, at the top on 2D; the mini map rea
 
 test("5 · the wrong step's piece wears one quiet button; a supplier spot can be picked", () => {
   const run = ED.slice(ED.indexOf('const runTap = '), ED.indexOf('const onHubPointerDown = '));
-  const wrong = run.indexOf('if (roomOnly && stepsOn && (wrongStepWords(seatStep, pressKind)');
+  const wrong = run.indexOf('if (roomOnly && stepsOn && wrongStepWords(seatStep, pressKind)');
   assert.ok(wrong > 0, 'a wrong-step tap in 2D no longer picks its piece');
   assert.ok(wrong < run.indexOf('if (!stepLets(pressKind)) return;'), 'the "moves in step N" line answers before the pick');
   assert.ok(wrong < run.indexOf('setBoothCardId(tap.id)'), "a booth in the wrong step opens its card, not its menu");

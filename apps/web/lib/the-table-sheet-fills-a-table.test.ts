@@ -90,16 +90,18 @@ test('3 · Group / Role count people by the lead, and a search folds case and ac
   assert.ok(!seatNameMatches('Maria Clara', '   '));
 });
 
-test('4 · the server plans the same units; the editor writes Seat all through assignGroup with one Undo', () => {
+test('4 · the server plans the same units; the editor sends Seat all through assignGroup on Done', () => {
   const ag = ACT.slice(ACT.indexOf('export async function assignGroup('), ACT.indexOf('export async function autoSeatGuests('));
   assert.match(ag, /formData\.get\('units'\)/, 'assignGroup does not read the units');
   assert.match(ag, /planSeatAll\(/, 'assignGroup does not plan whole units');
   assert.match(ag, /units\.filter\(\(u\) => !u\.some\(\(id\) => pinned\.has\(id\)\)\)/, 'a unit holding a locked member is split');
   const all = ED.slice(ED.indexOf('const seatAllHere = '), ED.indexOf('const seatAllHere = ') + 2200);
   assert.match(all, /fd\.set\('units', JSON\.stringify\(b\.units\)\)/);
-  assert.match(all, /runGated\(\(\) => assignGroup\(fd\)\)/, 'Seat all writes some other way');
-  assert.match(all, /undo: \(\) => \{\s*setMoveNote\(null\);\s*putBack\(before\);/, 'Seat all has no Undo');
-  assert.match(all, /seatAllDoneWords\(seated, table, leftNames, formatCount\)/, 'the rest are not named');
+  // 10 Dec 2026 (owner: seat changes wait for Done, no Undo): ONE change in the waiting list, sent on Done by assignGroup.
+  assert.match(all, /return \{ call: 'assignGroup' as const, fd \};/, 'Seat all writes some other way');
+  assert.match(all, /queueSeat\(\{\s*label: 'Seat all here',/, 'Seat all writes before Done');
+  assert.doesNotMatch(all, /runGated\(|putBack\(/, 'Seat all writes at once, or has an Undo again');
+  assert.match(all, /seatAllDoneWords\(ids\.length, table, leftNames, formatCount\)/, 'the rest are not named');
   assert.match(ED, /<SeatList[\s\S]{0,2000}?onSeatAll=\{seatAllHere\}/, 'the sheet is not wired to Seat all');
 });
 

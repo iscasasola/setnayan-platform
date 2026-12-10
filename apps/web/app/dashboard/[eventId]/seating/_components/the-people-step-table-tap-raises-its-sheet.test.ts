@@ -17,17 +17,15 @@ const here = join(process.cwd(), 'app/dashboard/[eventId]/seating/_components');
 const ED = stripComments(readFileSync(join(here, 'seating-editor.tsx'), 'utf8'));
 const PHONE = stripComments(readFileSync(join(here, 'seat-plan-phone.tsx'), 'utf8'));
 
-test('a computer table press in a non-Tables step remembers the tap, so the canvas lift runs runTap', () => {
+test('a computer table press in a non-Tables step remembers the tap, so the canvas lift runs runTap (it only picks)', () => {
   const hub = ED.slice(ED.indexOf('const onHubPointerDown = '), ED.indexOf('const onMarkerPointerDown'));
   const early = hub.slice(0, hub.indexOf('if (!touchTakes())'));
   assert.match(early, /seatStep !== 'tables'/);
   assert.match(early, /tapRef\.current = \{ kind: 'table', id: t\.table_id, sx: e\.clientX, sy: e\.clientY \}/);
   // …and the canvas lift turns a still press into runTap, which opens the table in People.
   assert.match(ED, /if \(tap && e && Math\.hypot\(e\.clientX - tap\.sx, e\.clientY - tap\.sy\) <= 8\) runTap\(tap\)/);
-  // 4 Dec 2026: the tap also asks for the lock when the plan is not editable yet. 9 Dec 2026 (drawing #8920, decision 2):
-  // it picks the table and brings it close; the menu's People lists who sits there OVER the plan (`tablePeopleSheet`),
-  // and "See in the list" is the way on to the full table card (`openTablePeople`).
-  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*setSelMarker\(null\);\s*setHighlightId\(tap\.id\);\s*requestAnimationFrame\(\(\) => zoomToTable\(tap\.id\)\);\s*return;\s*\}/);
+  // 10 Dec 2026 (owner, the one switch): People is the List, so a table tap on the 2D plan never opens People there.
+  assert.doesNotMatch(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\)/);
 });
 
 test('People on a picked table lists its people over the plan; the list is one press on', () => {

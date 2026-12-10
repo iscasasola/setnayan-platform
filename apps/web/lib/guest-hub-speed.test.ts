@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
-type View = { depth: number; calls: number; ms: number; outcome: string };
+type View = { depth: number; calls: number; ms: number; outcome: string; facts?: Record<string, unknown> };
 type Report = Record<'redeem' | 'findSeat' | 'findSeatStranger' | 'hub' | 'me' | 'guestContext', View>;
 
 const WEB = join(__dirname, '..');
@@ -59,4 +59,15 @@ test('the personal link still lands on the invitation, carrying its landing code
 
 test('the personal link asks the database no more than it did', () => {
   assert.ok(REPORT.redeem.calls <= 7, `redeem sent ${REPORT.redeem.calls} requests (was 8; 7 once the pass book takes the slug the route just read)`);
+});
+
+/* 🪑 THE PASS COUNTS WHO THEY BRING (2026-12-10). The harness's Ana brings Ben, a named plus-one who is coming. Find
+   your seat's door pass must print him: "party of N" counts every named seat row who is coming
+   (lib/extra-seats.ts `companionNames`). Until 2026-12-10 the page handed `companionNames` the TABLE's seat assignments
+   instead (a `seatRows` inside `if (table)` shadowed the guest's own), so the line never printed for anyone — and a
+   source check that only asked for `companionNames(` could not see it. This one runs the real page. */
+test('find-seat: the seated guest\'s pass prints the party they bring', () => {
+  const party = REPORT.findSeat.facts?.party;
+  assert.equal(typeof party, 'string', `the pass printed no party line for a guest bringing a named plus-one (got ${String(party)})`);
+  assert.match(party as string, /^party of 2 · Ben\b/, `the party line is not Ana's own two: ${String(party)}`);
 });

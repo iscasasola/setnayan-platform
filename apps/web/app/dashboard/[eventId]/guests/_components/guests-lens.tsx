@@ -13,7 +13,7 @@
  */
 import { createContext, useContext } from 'react';
 import type { GuestsFilter } from '@/lib/guests-filter';
-import type { ThumbMenu, ThumbRow } from '@/components/thumb-row';
+import type { ThumbRow } from '@/components/thumb-row';
 import type { GuestsView, SeatMode } from '@/lib/guests-views';
 import type { SectionHeadToolbar } from './section-head-toolbar';
 
@@ -60,14 +60,13 @@ export type GuestsLens = {
    * door (`PinCountDoor`).
    */
   countsSlot?: HTMLElement | null;
-  /**
-   * 🎚 Guests redesign § 8 (20 Nov) — THE LOOK ROUND: the screen's one round that wears the current look and opens
-   * upward (Seats: List · 2D floor plan · 3D room). A maker seats it in its thumb row just before its Show round. Null =
-   * this place has one look (March never has one).
-   */
-  lookRound?: ThumbMenu | null;
   /** 🎚 § 8 — the March tells the place menu how many walks it draws ("10 walks"), so the count is never guessed. */
   reportWalks?: (walks: number) => void;
+  /**
+   * ← BACK FROM SEATS (owner 10 Dec 2026, the seat plan's Done amendment): the plan's Back, beside its Done, goes to the
+   * Guests look used last (List or Map) — through the same switch as the top row, so its leave question asks first.
+   */
+  leaveSeats?: () => void;
 };
 
 export type SeatsChannel = {
@@ -76,6 +75,11 @@ export type SeatsChannel = {
   show3D: boolean;
   /** 📏 The plan is being edited (its Done is in the row): the Guests ⓘ and ⚙ step aside so the row stays one line. */
   editing?: boolean;
+  /**
+   * 🪑 Leaving Seats with changes not saved yet (owner 10 Dec 2026): the plan asks once — Save · Discard · Keep editing —
+   * and calls `go` itself when the person goes on. True = the plan is asking (the switch waits); false = nothing to ask.
+   */
+  confirmLeave?: (go: () => void) => boolean;
 };
 
 export const GuestsLensContext = createContext<GuestsLens | null>(null);

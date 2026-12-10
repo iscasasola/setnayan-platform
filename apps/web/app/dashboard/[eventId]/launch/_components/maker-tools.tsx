@@ -129,5 +129,5 @@ export const MAKER_TOOLS: readonly MakerTool[] = [
   { key: 'maker:part-edit-bar', label: 'Who is editing', load: () => import('@/app/_components/part-edit/part-edit-bar-lazy').then(warmDynamicExports) },
   /* ✅ The Apply sheet (`apply-pro-sheet-lazy.tsx`, #8712): only an Apply press opens it, so it left the Maker's first
      load; warmed here so the press never waits for it. */
-  { key: 'maker:apply-sheet', label: 'Apply sheet', load: () => import('../../website/_components/apply-pro-sheet-lazy').then(warmDynamicExports) },
+  { key: 'maker:apply-sheet', label: 'Done sheet', load: () => import('../../website/_components/apply-pro-sheet-lazy').then(warmDynamicExports) },
 ];

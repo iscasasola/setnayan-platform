@@ -37,6 +37,7 @@ import type { SeatCheckState, SeatSuggestion } from '@/lib/seat-check';
 import { RiseScreen, WithRiseClose } from '@/app/_components/rise/rise-screen';
 import { dropGhost, ghostAt, liftGhost } from '@/lib/lift';
 import { SheetGroup } from '@/app/_components/sheet-groups';
+import { SEAT_PICK_HINT } from '@/lib/seat-plan-details';
 
 /**
  * 🪑 GUESTS › SEATS › LIST — EVERY TABLE AS A CARD (owner 20 Nov 2026, Guests redesign pick 5, drawing
@@ -120,9 +121,11 @@ export function SeatList({
   onPick,
   onRemove,
   onSeatHere,
+  onFull,
   headTools,
   renaming,
   tableTools,
+  clearTable,
   onDrop,
   dim = () => false,
   cardLook = 'faces',
@@ -149,6 +152,8 @@ export function SeatList({
   onRemove: (guestId: string) => void;
   /** An empty seat tapped while someone is picked: they sit here. */
   onSeatHere: (tableId: string, seat: number) => void;
+  /** A FULL table's card pressed while someone is picked: say so in one line ("Table 1 is full"); the pick stays. */
+  onFull?: (table: string) => void;
   /** An empty seat's Add ▾ (who comes and has no seat) — the shared dropdown, drawn by the editor. */
   addMenu: (tableId: string, seat: number) => ReactNode;
   /** ✎ on the picked table's header (null = none for this table). */
@@ -157,6 +162,8 @@ export function SeatList({
   renaming: (key: string) => ReactNode;
   /** Type ▾ · seats − N + — under the picked table's header. */
   tableTools: (key: string) => ReactNode;
+  /** 🧹 Clear this table (owner 10 Dec 2026) — its line and button, drawn by the editor at the sheet's foot. */
+  clearTable?: (key: string) => ReactNode;
   /** A guest let go on a seat (or on "To seat"). */
   onDrop: (guestId: string, target: SeatDropTarget) => void;
   /** ⇅ A guest the shared Show or the search leaves out — drawn faint, their seat still taken. */
@@ -384,7 +391,7 @@ export function SeatList({
             <span aria-hidden className={`${gs.dot} ${sideClass(g.side)}`} />
             <span className={gs.nmt}>{g.name}</span>
           </div>
-          <div className={gs.meta}>{picked ? 'Moving — tap a seat' : g.locked ? `${meta} · Locked` : meta}</div>
+          <div className={gs.meta}>{picked ? `Moving — ${SEAT_PICK_HINT}` : g.locked ? `${meta} · Locked` : meta}</div>
         </button>
         {canEdit ? (
           <span className={gs.acts} data-fit-row="" data-row-acts="">
@@ -648,8 +655,12 @@ export function SeatList({
       // While someone is picked ("Move"), the card is where they go: the table's next free seat.
       pickedId ? (free ? `Move here — ${u.label}, seat ${free.seat + 1}` : `${u.label} is full`) : `${u.label}, ${seatTallyWords(u.seated, u.capacity, formatCount)} — open`,
       () => {
+        /* 👆 While someone is picked, a press ANYWHERE on the card seats them at its next free chair — the lowest free
+           seat; a full table says so and keeps the pick (owner 10 Dec 2026, *"i picked miguel cruz and then tapped
+           table 1, it did not move"*). 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
         if (pickedId) {
           if (free) onSeatHere(free.tableId, free.seat);
+          else onFull?.(u.label);
           return;
         }
         setSheet(u.key);
@@ -736,6 +747,7 @@ export function SeatList({
             <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-ink/10 py-3" data-seat-table-tools={unit.key}>
               {tableTools(unit.key)}
             </div>
+            {canEdit && clearTable ? clearTable(unit.key) : null}
             <div className="flex min-w-0 items-center gap-2 pt-2">
               {canEdit ? <span className="inline-flex shrink-0">{headTools(unit.key)}</span> : null}
               <WithRiseClose fallback={close}>{(shut) => <ActionButton tone="brand" main icon={Check} label="Done" onClick={shut} className="ml-auto" data-testid="seat-sheet-done" />}</WithRiseClose>

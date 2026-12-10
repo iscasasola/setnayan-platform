@@ -101,13 +101,7 @@ export function SeatLab({ removed: removed0, seated: seated0 }: { removed: numbe
           seatsLine={c.line}
           seatNote={
             note
-              ? {
-                  words: seatStepWords(note.seat, note.removed),
-                  onUndo: () => {
-                    toggle(note.seat, !note.removed);
-                    setNote(null);
-                  },
-                }
+              ? { words: seatStepWords(note.seat, note.removed) } // 10 Dec 2026: the seat plan has no Undo; it waits for Done
               : null
           }
           canEdit

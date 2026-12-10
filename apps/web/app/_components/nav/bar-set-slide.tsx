@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { barSlideFor } from '@/lib/bar-set';
-import { holdArrival } from '@/lib/page-arrival';
+import { SHAPE_BUDGET_MS, holdArrival, noteTabArrival } from '@/lib/page-arrival';
 
 /**
  * BarSetSlide — the bottom bar's build-out / build-in when a press changes
@@ -102,16 +102,20 @@ export function BarSetSlide() {
         router.push(dest);
         // Hold the old frame until the NEW BAR is in the page (its address and
         // its tabs) — a snapshot taken any earlier is the old page sliding in
-        // again. Never longer than 1.2 s: a route that slow (not prefetched, a
-        // slow network) is NOT faked with a slide of the old page — the
-        // transition is skipped and the page swaps when it arrives, as a plain
-        // link would (measured in the lab, 2026-10-22: an unprefetched dev
-        // navigation commits in 1.5–2.3 s).
+        // again. Never longer than the shape budget (10 Dec 2026; it was 1.2 s,
+        // a freeze the owner felt on his phone): a route not yet in hand is NOT
+        // faked with a slide of the old page — the transition is skipped, the
+        // old page stays live, and the page comes in from its side when it lands.
         return new Promise<void>((done) => {
           const t0 = Date.now();
           const wait = () => {
             if (location.pathname === url.pathname && tabs() !== before) return done();
-            if (Date.now() - t0 > 1200) {
+            if (Date.now() - t0 > SHAPE_BUDGET_MS) {
+              if (token === mine) {
+                delete root.dataset.snNavDir;
+                delete root.dataset.snBarDir;
+                noteTabArrival(dir);
+              }
               vt.skipTransition();
               return done();
             }

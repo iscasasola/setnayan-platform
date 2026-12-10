@@ -43,14 +43,14 @@ test('2 · ONE reader: the headline, the Show options and the part picker count 
   // The headline's statuses — the counts are the summary's own `rosterStats`, the words GUEST_STATUS_WORDS.
   assert.match(SCREEN, /const stats = rosterStats\(roster\);/);
   const head = SCREEN.slice(SCREEN.indexOf('const headline = ('), SCREEN.indexOf('const partChoices'));
-  for (const [f, v] of [['attending', 'shownStats.yes'], ['toinvite', 'shownToInvite'], ['none', 'shownStats.none'], ['declined', 'shownStats.no']]) {
+  for (const [f, v] of [['attending', 'shownStats.yes'], ['toinvite', 'shownToInvite'], ['none', 'shownStats.none'], ['declined', 'shownStats.no']] as const) {
     assert.match(head, new RegExp(`\\{ f: '${f}', value: ${v.replace('.', '\\.')}, id: '`), `the headline's ${f} is not rosterStats'`);
   }
   assert.match(head, /\.filter\(\(h\) => h\.value > 0\)/, 'a count of none is drawn');
   assert.match(head, /word: GUEST_STATUS_WORDS\[h\.f\]/, 'the headline says other words');
   // The Show options say the SAME numbers.
   const show = SCREEN.slice(SCREEN.indexOf('const showCounts'), SCREEN.indexOf('const partChoices'));
-  for (const [k, v] of [['all', 'shownStats.total'], ['attending', 'shownStats.yes'], ['declined', 'shownStats.no'], ['none', 'shownStats.none'], ['toinvite', 'shownToInvite']]) {
+  for (const [k, v] of [['all', 'shownStats.total'], ['attending', 'shownStats.yes'], ['declined', 'shownStats.no'], ['none', 'shownStats.none'], ['toinvite', 'shownToInvite']] as const) {
     assert.match(show, new RegExp(`${k}: ${v.replace('.', '\\.')},`), `Show › ${k} counts its own way`);
   }
   assert.match(show, /noseat: partRoster\.filter\(\(g\) => replyFilterMatches\(g, 'noseat', seatLook\)\)\.length/);

@@ -1,0 +1,46 @@
+# Open PRs, measured 10 Dec ~22:15 PH (gh pr list --state open). #  state  updated  title
+#8980 BLOCKED 12-10 feat(seat plan): one switch Room · Tables · People · 3D; 3D only turns; People is the List
+#8979 CLEAN 12-10 DO NOT AUTO-MERGE · docs(seat plan): compact People prototype, phone + desktop
+#8977 BLOCKED 12-10 DO NOT AUTO-MERGE · fix(my-home): a failed read says so (walk faults F1–F7)
+#8974 BLOCKED 12-10 DO NOT AUTO-MERGE · fix(press): icon-only ActionButtons press at 44 × 44 (cloud brief 5)
+#8973 BLOCKED 12-10 DO NOT AUTO-MERGE · fix(design): picked tabs go white; "Web V1" off the poster card
+#8971 BLOCKED 12-10 fix(find-seat): the door pass prints the party a guest brings again
+#8963 BLOCKED 12-09 DO NOT AUTO-MERGE · drawing: Guests add box — fewer words, tap chips, group Done
+#8962 CLEAN 12-09 DO NOT AUTO-MERGE · drawing: Event Hub maker takes the seat plan's Done + ✕ close
+#8958 BLOCKED 12-09 DO NOT AUTO-MERGE · drawing: seat plan Done, no Undo + Clear this table (plan only)
+#8957 BLOCKED 12-09 DO NOT AUTO-MERGE · feat(booking-fee): the minimum fee is an admin setting beside the othe
+#8956 CLEAN 12-09 DO NOT AUTO-MERGE · feat(booking-fee): the supplier's yes lands on the fee's pay page, wit
+#8955 CLEAN 12-09 DO NOT AUTO-MERGE · feat(booking-fee): due 7 days after the first payment; an overdue fee 
+#8951 BLOCKED 12-09 DO NOT AUTO-MERGE · fix(booking-fee): the booking fee gates every supplier write in SQL to
+#8941 BLOCKED 12-09 DO NOT AUTO-MERGE · feat(sign-in): Face ID and fingerprint sign-in, behind a switch (PR 4 
+#8939 CLEAN 12-09 DO NOT AUTO-MERGE · drawing: simpler booking fee (plan only)
+#8933 BLOCKED 12-09 chore(security): refresh the prod schema snapshot (automatic)
+#8925 BLOCKED 12-09 walk: running a whole event on the Event Hub (report only)
+#8920 BLOCKED 12-08 docs(seat-plan): drawing for one small menu on the piece you tap
+#8913 BLOCKED 12-08 DO NOT AUTO-MERGE · fix(ci): required checks posted as commit statuses, so a later suite c
+#8905 BLOCKED 12-09 Phase 8 · Supplier 1: Today, Shop tab, QR pages, open-shop on the shared layouts
+#8902 CLEAN 12-10 walk: My Home per template
+#8894 BLOCKED 12-08 Drawing: Event Hub day template
+#8892 CLEAN 12-08 drawing: missing Phase 8 layouts for hosts, events and suppliers (plan only)
+#8891 CLEAN 12-08 walk: every Event Hub page a guest sees (report only)
+#8885 CLEAN 12-08 drawing: branded claim stubs that tear (plan only)
+#8879 BLOCKED 12-08 PLAN ONLY, never merge: two-step sign-in and Face ID sign-in (suppliers + admins)
+#8868 BLOCKED 12-08 🟠 plan: next app version — decided; 1.1 build brief
+#8867 BLOCKED 12-07 plan: consolidation — owner decisions (answered 8 Dec)
+#8866 CLEAN 12-10 DO NOT AUTO-MERGE · Branches: papers first, one at a time, no limit
+#8863 CLEAN 12-10 DO NOT AUTO-MERGE · feat(first-run): the guided first login — Step N of 9 (You · type · 3 
+#8843 BLOCKED 12-09 feat(supplier): the pages behind the five supplier tabs open on top of their tab (HELD)
+#8815 DIRTY 12-09 feat(articles): Articles like Reddit, Stages 1–5 and the owner's comment rule (anonymous c
+#8813 BLOCKED 12-06 design: simplified site map (§ 8 W1–W14), PARKED, never merge
+#8809 BLOCKED 12-07 audit: consolidation checker — verdicts, SITE.draft, one design system (PLAN ONLY, never m
+#8808 BLOCKED 12-06 feat(social): the 21 owner-approved supplier Facebook posts, held until the Meta app is Li
+#8806 BLOCKED 12-05 Design audit · supplier
+#8804 BLOCKED 12-05 Motion coverage audit
+#8803 BLOCKED 12-05 Links + buttons audit
+#8802 BLOCKED 12-05 Design audit · coordinator + team
+#8801 BLOCKED 12-05 Design audit · couple
+#8800 BLOCKED 12-05 Design audit · admin
+#8799 BLOCKED 12-05 Design audit · guest
+#8798 BLOCKED 12-05 Design audit · public
+#8765 CLEAN 12-08 feat(supplier offline) C/3: the phone — the queue, sw.js sends it, the desktop says offlin
+#8289 DIRTY 11-24 [parked until Setnayan is approved] Supnayan iPhone shell

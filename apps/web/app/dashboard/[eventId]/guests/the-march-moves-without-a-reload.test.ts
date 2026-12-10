@@ -81,7 +81,7 @@ test('a refusal reaches the RENDER, not just a live region', () => {
   // 🔑 The reason used to travel as `?error=<sentence>` through a page load.
   // Returned-and-dropped would be worse: the move would simply appear not to happen.
   // (Since 2026-10-06 a drop is DRAFTED — owner: *"Wait for apply"* — so the refusal a drop can meet is the draft's.)
-  assert.match(MAKER, /say\(\{ said: r\.reason, undo: false, before: null, refused: true \}\)/, 'a refused save is not said');
+  assert.match(MAKER, /say\(\{ said: r\.reason, refused: true \}\)/, 'a refused save is not said');
   assert.match(MAKER, /setMine\(null\);\s*say\(\{ said: r\.reason/, 'a refused save is said but the drop stays drawn');
   // Half a move is never reported as "nothing was changed" — the half-made march is Apply's now, said by name.
   const bar = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'website', '_components', 'hub-draft-bar.tsx'), 'utf8'));

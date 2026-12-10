@@ -147,8 +147,8 @@ test('(2b) the remove confirm answers with the second button and the DELETE butt
   assert.equal((confirm.match(/<ActionButton tone="neutral" icon=\{Check\} label="Keep it" onClick=\{onClose\}/g) ?? []).length, 1, 'Keep it is not the second button');
   assert.match(confirm, /const w = makerRemoveWords\(label, true\);/, 'the one confirm left is not the scene of their own’s');
   assert.match(confirm, /\{remover \?\? <p /, 'the yes answer is not the shipped Remove for good');
-  /* …and the line's Undo is the app's one action button too (the second button, never a hand-made pill). */
-  assert.match(read(`${L}/scene-drag.tsx`), /<ActionButton tone="neutral" icon=\{Undo2\} label=\{SCENE_DRAG_WORDS\.undo\} onClick=\{pressUndo\}/);
+  /* …and the line has no Undo (the Maker's Undo left on 10 Dec 2026): it says what happened and that it waits for Done. */
+  assert.doesNotMatch(read(`${L}/scene-drag.tsx`), /icon=\{Undo2\}|pressUndo/, 'the line’s Undo is back');
   assert.doesNotMatch(confirm, /<button\b|bg-danger-|bg-ink/, 'a hand-made answer is back');
   /* …and what those tones paint: delete is the house danger token, outlined — never filled like the main verb. */
   const del = renderToStaticMarkup(React.createElement(AB.ActionButton, { tone: 'danger', icon: Dot, label: 'Remove' }));

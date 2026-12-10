@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { clearPush, settleStreamedSwap, takeEntrance, type Entrance } from '@/lib/page-arrival';
+import { clearPush, notePageMounted, settleStreamedSwap, takeEntrance, type Entrance } from '@/lib/page-arrival';
 
 /**
  * PageEnter — the ONE wrapper a shell's `template.tsx` puts around its page (App Router remounts a template on every
@@ -18,6 +18,8 @@ import { clearPush, settleStreamedSwap, takeEntrance, type Entrance } from '@/li
  * ONLY for that (10 Dec 2026, `streamedSwap`): a swap while the page is still arriving rides the entrance, and a swap
  * from the page's own kept copy (`data-page-copy`) happens in place — each used to fade the page in again.
  *
+ * Mounted INSIDE a page too, keyed by section, where a tab keeps the path: the account home's `HomeSegBody` (10 Dec 2026).
+ *
  * Fill is `backwards`, never `both` (globals.css `.sn-page-enter`). 🔒 app/_components/nav/a-page-arrives-in-one-piece.test.ts
  */
 export function PageEnter({ children, ...rest }: { children: ReactNode } & Record<`data-${string}`, string>) {
@@ -25,6 +27,8 @@ export function PageEnter({ children, ...rest }: { children: ReactNode } & Recor
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     clearPush();
+    // A tab that keeps the path (Home's `?seg=`) waits for this, not for a pathname (lib/page-arrival.ts § 2b).
+    notePageMounted();
     const el = ref.current;
     if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const seen = new Set(Array.from(el.children));

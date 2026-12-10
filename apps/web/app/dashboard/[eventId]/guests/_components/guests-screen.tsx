@@ -484,6 +484,11 @@ export function GuestsScreen(props: GuestsScreenProps) {
     else setSeatMode(api.mode);
   }, []);
   const pickView = (v: GuestsView, seat?: SeatMode) => {
+    // 🪑 Leaving Seats with changes not saved yet: the plan asks first (Save · Discard · Keep editing), then goes on.
+    if (gview === 'seats' && v !== 'seats' && seatsApi.current?.confirmLeave?.(() => pickViewNow(v, seat))) return;
+    pickViewNow(v, seat);
+  };
+  const pickViewNow = (v: GuestsView, seat?: SeatMode) => {
     if (v === 'list' || v === 'map') lastGuestLook.current = v;
     setGview(v);
     setSeenViews((s) => (s.has(v) ? s : new Set([...s, v])));
@@ -1489,6 +1494,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
   ];
   /** Back to Guests — on the look used last (List or Map). */
   const openGuests = () => pickView(guestModes.some((o) => o.key === lastGuestLook.current) ? lastGuestLook.current : 'list');
+  const openGuestsRef = useRef(openGuests);
+  openGuestsRef.current = openGuests;
   const pinMenu =
     placeOptions.length > 1 ? (
       <PillSelector
@@ -2285,6 +2292,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
         return new Set(w ? roster.filter((g) => rosterSearchMatches(w, g, facts)).map((g) => g.guest_id) : []);
       },
       registerSeats,
+      leaveSeats: () => openGuestsRef.current(),
       toolsSlot,
       countsSlot,
       lookRound: lookMenu,

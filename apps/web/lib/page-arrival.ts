@@ -31,7 +31,7 @@ import { useEffect, useState } from 'react';
 import { EASE_SETTLE, QUICK_MS } from '@/lib/motion-table';
 
 /** Which entrance the arriving page plays. `slide` — a View Transition is already moving it, so it plays none. */
-export type Entrance = 'rise' | 'push-fwd' | 'push-back' | 'slide';
+export type Entrance = 'rise' | 'push-fwd' | 'push-back' | 'slide' | 'tab-fwd' | 'tab-back';
 
 /* ── 1 · THE NEXT PAGE'S ENTRANCE, NOTED AT THE TAP, TAKEN BY THE PAGE THAT ARRIVES ───────────────────────────────── */
 
@@ -46,6 +46,28 @@ export function notePush(dir: 'fwd' | 'back' | null): void {
 }
 
 /**
+ * ↔ A TAB WHOSE PAGE LANDED AFTER THE SHAPE BUDGET (10 Dec 2026): the slide was let go so the old page never froze;
+ * the page that lands comes in from the tab's side instead. A route can take a phone network seconds, so this note
+ * lives longer than a push's. 🔒 app/_components/nav/a-tap-answers-at-once.test.ts
+ */
+export const TAB_STALE_MS = 30_000;
+
+/**
+ * ⏱ THE SHAPE BUDGET (owner 10 Dec 2026, on his phone: *"pressing a button is not realtime. there is like a 1 second
+ * delay"* · *"facebook's buttons responds instantaneously"*). The longest any tab's slide may hold the old frame still:
+ * about a frame on a slow phone, for the new page's SHAPE (its prefetched `loading.tsx`, its kept copy, a cached page)
+ * to be on screen. The slides used to hold for the ROUTE (600 ms for a tab, 1.2 s for a bar-set change), and on a
+ * phone network the route almost never came that fast, so nothing moved for about a second. Past the budget the slide
+ * is let go (the old page stays live, never frozen) and the page comes in from the tab's side when it lands
+ * (`noteTabArrival`). A WAIT, not a speed. Held by `NavSlideController` and `BarSetSlide`.
+ */
+export const SHAPE_BUDGET_MS = 100;
+let nextTab: { dir: 'fwd' | 'back'; at: number } | null = null;
+export function noteTabArrival(dir: 'fwd' | 'back' | null): void {
+  nextTab = dir ? { dir, at: Date.now() } : null;
+}
+
+/**
  * Read by the arriving page's wrapper on its FIRST render — the one moment it is decided. A slide in flight wins (the
  * slide is the entrance); otherwise a fresh push note; otherwise the plain rise. It does not consume the note, so a
  * render React throws away cannot steal it from the one it keeps; `PageEnter` clears it once mounted (`clearPush`).
@@ -53,12 +75,14 @@ export function notePush(dir: 'fwd' | 'back' | null): void {
 export function takeEntrance(): Entrance {
   if (typeof document === 'undefined') return 'rise';
   if (document.documentElement.dataset.snNavDir) return 'slide';
+  if (nextTab && Date.now() - nextTab.at < TAB_STALE_MS) return nextTab.dir === 'fwd' ? 'tab-fwd' : 'tab-back';
   if (nextPush && Date.now() - nextPush.at < PUSH_STALE_MS) return nextPush.dir === 'fwd' ? 'push-fwd' : 'push-back';
   return 'rise';
 }
 
 export function clearPush(): void {
   nextPush = null;
+  nextTab = null;
 }
 
 /* ── 2 · LAYERS DRAWN INTO <body> WAIT FOR THE ENTRANCE ───────────────────────────────────────────────────────────── */
@@ -117,6 +141,26 @@ export function afterPageArrives(show: () => void): () => void {
 export function fadeIn(el: Element): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: QUICK_MS, easing: EASE_SETTLE, fill: 'backwards' });
+}
+
+/* ── 2b · A PAGE THAT ANSWERS TO ITS QUERY LANDS WHEN ITS OWN PageEnter MOUNTS ──────────────────────────────────────── */
+/*
+ * A tab that keeps the path (the account home's `?seg=` sections) commits no new pathname, so the slide cannot wait
+ * for one. Its arrival is the page's own entrance wrapper mounting: Home keys a `PageEnter` by section
+ * (`HomeSegBody`), and every `PageEnter` reports its first effect here. 🔒 app/_components/nav/home-tabs-move-like-event-tabs.test.ts
+ */
+const mountWaiters = new Set<() => void>();
+
+/** Called once by every `PageEnter`, after its first commit. */
+export function notePageMounted(): void {
+  const now = [...mountWaiters];
+  mountWaiters.clear();
+  for (const w of now) w();
+}
+
+/** Resolves at the next `PageEnter` mount. The caller bounds the wait (the slide's hold). */
+export function whenNextPageMounts(): Promise<void> {
+  return new Promise((resolve) => mountWaiters.add(resolve));
 }
 
 /* ── 3 · A SWAP INSIDE A PAGE THAT IS STILL ARRIVING, OR FROM ITS OWN COPY, IS NOT A SECOND ARRIVAL ──────────────── */

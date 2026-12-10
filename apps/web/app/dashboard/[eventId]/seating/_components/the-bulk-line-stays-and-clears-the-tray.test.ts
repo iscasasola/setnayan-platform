@@ -1,21 +1,19 @@
 /**
- * the-bulk-undo-stays-and-clears-the-tray.test.ts — THE SEAT PLAN'S BULK UNDO STAYS LONG ENOUGH TO USE, AND NEVER SITS
- * ON THE "TO SEAT" TRAY (owner 5 Dec 2026, *"Yes, fix it"*, for two faults seen on the live seat plan at 390 px:
- * People step → Arrange ▾ → Clear all seats).
+ * the-bulk-line-stays-and-clears-the-tray.test.ts — THE SEAT PLAN'S BULK LINE, AND THE TOAST THAT NEVER SITS ON THE
+ * "TO SEAT" TRAY (owner 5 Dec 2026, *"Yes, fix it"*; moved 10 Dec 2026 when seat changes began to wait for Done and the
+ * seat plan's Undo was removed — was `the-bulk-undo-stays-and-clears-the-tray.test.ts`).
  *
- *   1 · LIFE — "Cleared N seats · Undo" was gone in ~5 s (the 6-s life of every action toast, less its rise); the Undo
- *       for a change to every seat could not be reached. Every bulk change (Clear all seats · Seat everyone again · an
- *       accepted Auto arrange) lands in `autoRun`, and its one toast object (`autoRunToast`) is `lasting`: PeekToast
- *       then keeps it `PEEK_TOAST_LASTING_MS` (≥ 10 s) — and while the pointer, a finger or focus is on its Undo it
- *       does not leave at all. One-seat moves keep the 6-s window.
- *   2 · PLACE — the toast stood on `--sn-thumb-clear` (the thumb row's own fixed height), so it covered the tray drawn
- *       over the row (two guest faces). It now stands on the higher of that and `--sn-thumb-room` — the height the
- *       tray, the row and every card over the row MEASURE and publish (lib/thumb-room.ts) — one rule, PeekToast's own
- *       `PEEK_TOAST_BOTTOM` (not globals.css: its byte ceiling).
+ *   1 · LIFE — a toast WITH an action (Done's "Try again", a kept draft's "Discard") that is `lasting` stays
+ *       `PEEK_TOAST_LASTING_MS` (≥ 10 s), and while a finger or focus is on its action it does not leave at all.
+ *   2 · THE BULK LINE — Clear all seats · Clear this table · an accepted Auto arrange land in `autoRun`, whose ONE toast
+ *       object (`autoRunToast`) carries NO Undo (the change waits for Done; Discard changes drops it) and says
+ *       "not saved yet". Done's failure line is the lasting one, with Try again.
+ *   3 · PLACE — the toast stands on the higher of `--sn-thumb-clear` and `--sn-thumb-room` (what the tray and the row
+ *       measure and publish, lib/thumb-room.ts) — one rule, PeekToast's own `PEEK_TOAST_BOTTOM`.
  *
- * Sabotage (each goes red): drop `lasting: true` from `autoRunToast` · put an inline autoRun toast back at any of its
- * three places · lower `PEEK_TOAST_LASTING_MS` under 10 000 · drop `lasting` from SeatToast's PeekToast · drop the hold
- * from the Undo button · put `PEEK_TOAST_BOTTOM` back on `--sn-thumb-clear` alone · drop the tray's `useThumbRoom`.
+ * Sabotage (each goes red): give `autoRunToast` an Undo again · drop "not saved yet" from Clear all seats or Auto
+ * arrange · drop `lasting` from Done's Try again · lower `PEEK_TOAST_LASTING_MS` under 10 000 · put `PEEK_TOAST_BOTTOM`
+ * back on `--sn-thumb-clear` alone · drop the tray's `useThumbRoom`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +32,7 @@ const TOAST = code(join(WEB, 'app', '_components', 'toast', 'peek-toast.tsx'));
 /** The chosen floor for an Undo that puts back every seat. */
 const BULK_UNDO_FLOOR_MS = 10_000;
 
-test('1 · the bulk Undo lives at least the floor, and longer than a one-seat Undo', () => {
+test('1 · a lasting action lives at least the floor, and longer than a one-seat action', () => {
   assert.ok(PEEK_TOAST_LASTING_MS >= BULK_UNDO_FLOOR_MS, `a bulk Undo leaves after ${PEEK_TOAST_LASTING_MS} ms`);
   assert.ok(PEEK_TOAST_LASTING_MS > PEEK_TOAST_ACTION_MS, 'a bulk Undo is no longer than a one-seat Undo');
   assert.match(TOAST, /const life = hasAction \? \(lasting \? PEEK_TOAST_LASTING_MS : PEEK_TOAST_ACTION_MS\) : PEEK_TOAST_MS\[tone\];/);
@@ -44,19 +42,21 @@ test('1 · the bulk Undo lives at least the floor, and longer than a one-seat Un
   assert.match(TOAST, /onClick=\{action\.onPress\} \{\.\.\.hold\} data-peek-toast-action=""/, 'the hold is not on the Undo button');
 });
 
-test('2 · every bulk seat change draws ONE lasting toast, at every place it is drawn', () => {
+test('2 · every bulk seat change draws ONE line, with no Undo, at every place it is drawn', () => {
   assert.match(
     ED,
-    /const autoRunToast: SeatToastSay \| null = autoRun \? \{ text: autoRun\.text, onUndo: autoRun\.undo \? undoAutoRun : null, lasting: true, onDismiss: \(\) => setAutoRun\(null\) \} : null;/,
-    'the bulk Undo is not lasting',
+    /const autoRunToast: SeatToastSay \| null = autoRun \? \{ text: autoRun\.text, onUndo: null, lasting: true, onDismiss: \(\) => setAutoRun\(null\) \} : null;/,
+    'the bulk line carries an Undo again',
   );
   assert.equal(ED.match(/toast=\{autoRunToast\}/g)?.length, 2, 'a phone / studio head draws its own autoRun toast');
   assert.match(ED, /: autoRunToast;/, 'the thumb row’s toast draws its own autoRun toast');
-  assert.doesNotMatch(ED, /\{ text: autoRun\.text, onUndo: autoRun\.undo \? undoAutoRun : null, onDismiss/, 'an inline, short-lived autoRun toast is back');
-  // Clear all seats and Auto arrange both land in autoRun (anti-vacuity: the toast is for these actions).
-  assert.match(ED, /const runClearAll = \(\) => \{[\s\S]*?setAutoRun\(\{\s*text: n > 0 \? `Cleared/);
-  assert.match(ED, /const acceptPlan = [\s\S]*?setAutoRun\(\{\s*text: words\(res\)/);
-  // The seat plan's toast hands `lasting` on — only with an Undo.
+  assert.doesNotMatch(ED, /undoAutoRun/, 'the bulk Undo is back');
+  // Clear all seats and Auto arrange both land in autoRun, saying the change waits (anti-vacuity).
+  assert.match(ED, /const runClearAll = \(\) => \{[\s\S]*?setAutoRun\(\{ text: `\$\{words\} · not saved yet` \}\);/);
+  assert.match(ED, /const acceptPlan = [\s\S]*?setAutoRun\(\{ text: `\$\{said\} · not saved yet` \}\);/);
+  // Done's failure is the lasting line, with Try again.
+  assert.match(ED, /onUndo: again, actionLabel: 'Try again', bad: true, lasting: true/);
+  // The seat plan's toast hands `lasting` on — only with an action.
   assert.match(PHONE, /lasting=\{Boolean\(toast\.lasting && toast\.onUndo\)\}/, 'SeatToast drops `lasting`');
 });
 

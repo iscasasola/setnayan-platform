@@ -92,8 +92,9 @@ import type { GuestCardResult } from '../../guests/_components/guest-card';
  * Guests see nothing until ✓ Apply, which replays every drafted step through
  * the shipped march actions (`guests/march-step.ts`). The march drawn here is
  * the live one with the drafted moves laid on (`replayMarch`, in the loader).
- * Opening the march writes nothing. Undo on the toast takes the last drafted
- * move back off (`marchUndo`); the toolbar's ↺ Undo steps the draft back too.
+ * Opening the march writes nothing. No Undo on the toast (owner 10 Dec 2026, the
+ * seat plan's concept — drawing PR #8962): a wrong move is moved again, and the
+ * Done sheet's Discard changes takes the whole draft back.
  */
 
 export type MarchSectionData = MarchSection;
@@ -142,7 +143,7 @@ const NEW_GROUP = 'new-group';
 const MARCH_FOLD_ALL = 'march:fold-all';
 
 /** What one drop puts in the draft: its steps, after the drafted ones — or the last drafted move back off. */
-type MarchDraftPatch = Pick<HubDraftPatch, 'march' | 'marchUndo'>;
+type MarchDraftPatch = Pick<HubDraftPatch, 'march'>;
 
 /**
  * The ONE door to the server from this maker: the Event Hub draft's own save
@@ -177,7 +178,7 @@ type Drag = {
 
 /** What the maker shows: the walks, the printed sections' saved order (what a header drag steps through), the tray. */
 type Shown = { sections: MarchSection[]; printed: string[]; out: MarchOut[] };
-type Toast = { said: string; undo: boolean; before: Shown | null; refused?: boolean; /** Which toast this is — a new one restarts the toast's own life. */ id?: number };
+type Toast = { said: string; refused?: boolean; /** Which toast this is — a new one restarts the toast's own life. */ id?: number };
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -401,7 +402,7 @@ function MarchMakerBody({
               era.current += 1;
               flip.current = measure();
               setMine(null);
-              say({ said: r.reason, undo: false, before: null, refused: true });
+              say({ said: r.reason, refused: true });
             }
           } finally {
             inFlight.current -= 1;
@@ -417,24 +418,16 @@ function MarchMakerBody({
     (plan: MarchMove | null) => {
       if (!plan) return;
       if (!plan.ok) {
-        say({ said: plan.reason, undo: false, before: null, refused: true });
+        say({ said: plan.reason, refused: true });
         return;
       }
       commit({ sections: plan.sections, printed: plan.printed, out: plan.out ?? shownOut }, { march: [plan.steps] }, {
         said: plan.said,
-        undo: true,
-        before: { sections: shown, printed: shownPrinted, out: shownOut },
       });
     },
-    [commit, say, shown, shownPrinted, shownOut],
+    [commit, say, shownOut],
   );
 
-  /* Undo: the last drafted move comes back off the draft — nothing is sent to the
-     march guests see, so there is nothing to reverse there. */
-  const undo = () => {
-    if (!toast?.undo || !toast.before) return;
-    commit(toast.before, { marchUndo: true }, { said: 'Put back', undo: false, before: null });
-  };
 
   /* ── the re-flow (FLIP) and the ghost's landing, after the drop is drawn ── */
   useLayoutEffect(() => {
@@ -865,7 +858,7 @@ function MarchMakerBody({
     if (!v) return;
     const hit = outFor(v)[0];
     if (!hit) {
-      say({ said: outUnread ? 'The Not walking names couldn’t load — Retry' : `Nobody called “${v}” is out of the march`, undo: false, before: null, refused: true });
+      say({ said: outUnread ? 'The Not walking names couldn’t load — Retry' : `Nobody called “${v}” is out of the march`, refused: true });
       return;
     }
     addWalkOf(hit.id);
@@ -1429,7 +1422,7 @@ function MarchMakerBody({
         );
       })}
       {sectionsMoved(shownPrinted) ? (
-        /* One line, not a toolbar: the built-in section order back (Undo puts yours back). */
+        /* One line, not a toolbar: the built-in section order back. */
         <span data-march-sections-default="" className="mt-3 inline-flex self-start">
           <ActionButton tone="neutral" quiet icon={RotateCcw} label="Put the sections back in their usual order" onClick={() => run(planSectionsDefault(shown, shownPrinted))} />
         </span>
@@ -1459,7 +1452,6 @@ function MarchMakerBody({
           tone={toast.refused ? 'bad' : 'ok'}
           data={toast.refused ? 'march-refused' : 'march-done'}
           onGone={() => setToast((t) => (t && t.id === toast.id ? null : t))}
-          action={toast.undo ? { label: 'Undo', onPress: undo } : undefined}
         >
           {toast.said}
         </PeekToast>

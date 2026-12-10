@@ -141,8 +141,8 @@ export default async function OurPhotosEditorPage({
             <PaidMark state="try" word={EVENT_HUB_PLAN_WORD} label={paidMarkLabel('try', EVENT_HUB_PLAN_NAME)} size="xs" />
             <span>
               {heldForPro || drafted
-                ? 'Saved in your Event Hub draft. Guests see these photos after you Apply with ' + EVENT_HUB_PLAN_NAME + ' in your Event Hub Maker.'
-                : 'Add your photos and see them here. Guests see them after you Apply with ' + EVENT_HUB_PLAN_NAME + ' in your Event Hub Maker.'}
+                ? 'Saved in your Event Hub draft. Guests see these photos after you tap Done with ' + EVENT_HUB_PLAN_NAME + ' in your Event Hub Maker.'
+                : 'Add your photos and see them here. Guests see them after you tap Done with ' + EVENT_HUB_PLAN_NAME + ' in your Event Hub Maker.'}
             </span>
           </p>
         ) : null}

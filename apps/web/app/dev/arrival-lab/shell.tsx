@@ -1,11 +1,14 @@
 'use client';
 
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { Suspense, useLayoutEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { CalendarDays, Images, Store, Users } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { CalendarDays, House, Images, Sparkles, Store, Users } from 'lucide-react';
 import { BottomNav } from '@/app/_components/nav/bottom-nav';
 import { Screen, Sk, SkCircle } from '@/components/skeletons';
 import { LastSeenView } from '@/app/_components/last-seen/last-seen-fallback';
+import { HomeSegBody } from '@/app/dashboard/(launcher)/_components/home-segment-bar';
+import type { HomeSeg } from '@/lib/home-segments';
 
 /**
  * /dev/arrival-lab — Today → Guests as the event shell draws it, with no sign-in and no database (owner 10 Dec 2026:
@@ -26,7 +29,27 @@ const TABS = [
   { key: 'memories', label: 'Memories', href: `${BASE}/memories`, icon: Images, activeMatch: `${BASE}/memories` },
 ];
 
-export function ArrivalShell({ children }: { children: ReactNode }) {
+/**
+ * 🏠 THE ACCOUNT HOME's bar (`/dev/home-arrival-lab`): three tabs on ONE path, told apart by `?seg=` — the shape of
+ * `accountBarItems` (lib/account-bar-items.ts: `activeMatchAlsoExact` on the path for the lit section, Home's
+ * `firstScreenAnyQuery`). Owner 10 Dec 2026: *"on user home dashboard, the pages did not make the same transition as
+ * the events dashboard"*.
+ */
+export const HOME_BASE = '/dev/home-arrival-lab';
+function homeTabs(seg: string | null) {
+  const on = seg === 'people' || seg === 'memories' ? seg : 'events';
+  const here = (k: string) => (on === k ? [HOME_BASE] : []);
+  return [
+    { key: 'home', label: 'Home', href: `${HOME_BASE}?hub=1`, icon: House, activeMatchAlsoExact: here('events'), activeMatch: [`${HOME_BASE}/none`], firstScreenAnyQuery: true },
+    { key: 'people', label: 'People', href: `${HOME_BASE}?seg=people`, icon: Users, activeMatchAlsoExact: here('people'), activeMatch: [`${HOME_BASE}/none`] },
+    { key: 'memories', label: 'Memories', href: `${HOME_BASE}?seg=memories`, icon: Sparkles, activeMatchAlsoExact: here('memories'), activeMatch: [`${HOME_BASE}/none`] },
+  ];
+}
+function HomeBarBySeg() {
+  return <BottomNav items={homeTabs(useSearchParams()?.get('seg') ?? null)} />;
+}
+
+export function ArrivalShell({ children, bar = 'event' }: { children: ReactNode; bar?: 'event' | 'home' }) {
   return (
     <div className="min-h-screen bg-[rgb(var(--sn-page-bg))] text-ink" data-chrome="app">
       <div className="shell-topbar sticky top-0 z-20 flex h-[51px] items-center border-b border-ink/10 bg-[rgb(var(--sn-page-bg))] px-4 font-semibold">
@@ -35,7 +58,13 @@ export function ArrivalShell({ children }: { children: ReactNode }) {
       <main className="sn-vt-page">
         <div data-shell-main>{children}</div>
       </main>
-      <BottomNav items={TABS} />
+      {bar === 'home' ? (
+        <Suspense fallback={<BottomNav items={homeTabs(null)} />}>
+          <HomeBarBySeg />
+        </Suspense>
+      ) : (
+        <BottomNav items={TABS} />
+      )}
     </div>
   );
 }
@@ -134,4 +163,35 @@ export function LabPlainPage({ title }: { title: string }) {
 
 export function LabSkeleton({ label }: { label: string }) {
   return <Skeleton label={label} />;
+}
+
+/** Home's page as `HomeProfile` draws it: the name line, then the section's body in the SHIPPED `HomeSegBody`. */
+export function LabHomePage({ seg }: { seg: HomeSeg }) {
+  const title = seg === 'people' ? 'People' : seg === 'memories' ? 'Memories' : 'Events';
+  return (
+    <>
+      <div className="px-4 pt-4">
+        <p className="text-sn-22 font-semibold">Ana Reyes</p>
+        <p className="text-sn-13 text-ink/60">@anareyes</p>
+      </div>
+      <HomeSegBody seg={seg}>
+        <div className="space-y-3 px-4 pb-28 pt-3">
+          <h1 className="text-sn-19 font-semibold">{title}</h1>
+          {/* Desktop has no bottom bar: the same doors as plain links, so the walk runs at 1280 too. */}
+          <nav className="flex gap-3 text-sn-14 underline" aria-label="Lab doors">
+            {homeTabs(seg).map((t) => (
+              <Link key={t.key} href={t.href} data-lab-go={t.href.slice(HOME_BASE.length)}>
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+          {Array.from({ length: 10 }, (_, i) => (
+            <div key={i} className="sn-frame px-3 py-4 text-sn-15">
+              {title} · row {i + 1}
+            </div>
+          ))}
+        </div>
+      </HomeSegBody>
+    </>
+  );
 }

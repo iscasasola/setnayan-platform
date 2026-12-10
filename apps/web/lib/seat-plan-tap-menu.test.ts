@@ -48,7 +48,9 @@ test('1 · every step × kind: at most three actions, the step owns its controls
         assert.equal(new Set(m.actions).size, m.actions.length, 'no action twice');
         if (step === 'people') {
           assert.ok(m.actions.every((a) => !SETTING_ACTIONS.has(a)), `People sets nothing (${kind})`);
-          assert.equal(m.more, false, 'People has no More');
+          // 10 Dec 2026 (drawing PR #8958): a table's More (a serpentine is a table) holds Clear this table; a room part has none.
+          const seats = kind === 'table' || kind === 'serpentine';
+          assert.equal(m.more, seats, seats ? `People × ${kind} has no More (Clear this table)` : `People × ${kind} has a More`);
         } else {
           assert.ok(m.actions.every((a) => !PEOPLE_ACTIONS.has(a)), `${step} never edits people (${kind})`);
         }
@@ -59,7 +61,7 @@ test('1 · every step × kind: at most three actions, the step owns its controls
   assert.deepEqual(tapMenuFor('room', 'table').actions, ['edit-in-tables']);
   assert.deepEqual(tapMenuFor('tables', 'booth').actions, ['edit-in-room']);
   assert.deepEqual(tapMenuFor('people', 'door').actions, ['edit-in-room']);
-  assert.deepEqual(tapMenuFor('people', 'table'), { actions: ['people'], main: 'people', more: false });
+  assert.deepEqual(tapMenuFor('people', 'table'), { actions: ['people'], main: 'people', more: true });
   // The drawing's rows.
   assert.deepEqual(tapMenuFor('tables', 'table').actions, ['turn', 'seats', 'style']);
   assert.deepEqual(tapMenuFor('tables', 'serpentine').actions, ['turn', 'seats', 'flip']);

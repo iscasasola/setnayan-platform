@@ -36,51 +36,40 @@ test('THE RULE: it has reached the screen only when nothing is in flight AND the
 const read = (...p: string[]) => stripComments(readFileSync(join(process.cwd(), ...p), 'utf8'));
 const L = ['app', 'dashboard', '[eventId]', 'launch', '_components'];
 
-test('↺ · Restore · Reset: the bar stays busy until the page shows it — a second press cannot be a second step', () => {
+test('Discard changes · Reset: the bar stays busy until the page shows it — a second press cannot be a second step', () => {
   const bar = read('app', 'dashboard', '[eventId]', 'website', '_components', 'hub-draft-bar.tsx');
   const hook = bar.slice(bar.indexOf('function useDraftIntent('), bar.indexOf('function ResultLine('));
-  /* Watched FROM THE PRESS (the frame on show is read before anything is sent), and busy at once. */
-  /* (2026-10-13, `rd/maker-undo-instant`: a ↺ the Maker DREW at the press — the journal's step, `lib/maker-undo-run.ts` —
-     is busy only while the page it keeps still moves (`drawn.settle`); `lib/an-older-undo-is-drawn-at-once.test.ts`.
-     Every other ↺ · Restore · Reset — the `slow` path — as before.) */
-  assert.match(hook, /const slow = \(fields: Record<string, string>, intent: HubDraftIntent \| null\) => \{\s*const watch = intent && DRAFT_INTENT_RELOADS\.includes\(intent\) \? canvasSettleWatch\(\) : null;\s*if \(watch\) \{\s*setSettling\(intent\);\s*void watch\.done\.then\(\(\) => setSettling\(null\)\);\s*\}\s*start\(async/);
-  assert.match(hook, /const drawn = runner\.runDrawnUndo\(drawnIo\(\)\);\s*if \(!drawn\) return false;\s*if \(drawn\.now\) return true;\s*setSettling\('undo'\);\s*void drawn\.settle\.then\(\(\) => setSettling\(null\)\);/, 'a drawn ↺ is busy until the page it keeps settles (one drawn in full at once has nothing to wait for)');
+  /* Watched FROM THE PRESS (the frame on show is read before anything is sent), and busy at once. (↺ left the Maker,
+     owner 10 Dec 2026: Discard changes and Reset are the slow path's only presses.) */
+  assert.match(hook, /const slow = \(fields: Record<string, string>, intent: HubDraftIntent \| null\) =>\s*new Promise<HubDraftActionResult>\(\(answered\) => \{\s*const watch = intent && DRAFT_INTENT_RELOADS\.includes\(intent\) \? canvasSettleWatch\(\) : null;\s*if \(watch\) \{\s*setSettling\(intent\);\s*void watch\.done\.then\(\(\) => setSettling\(null\)\);\s*\}\s*start\(async/);
+  assert.match(bar, /const DRAFT_INTENT_RELOADS: readonly HubDraftIntent\[\] = \['restore', 'reset'\];/);
   /* Busy is the action OR the wait for the page: every control of the bar reads the one `pending`. */
-  assert.match(hook, /return \{ pending: pending \|\| settling !== null, working: settling, result, run \};/);
+  assert.match(hook, /return \{ pending: pending \|\| settling !== null, result, run \};/);
   /* A refusal brings no render: the bar is given back at once. */
   assert.match(hook, /if \(!r\.ok\) watch\?\.cancel\(\);/);
   /* ⚠ Never awaited INSIDE the transition — React holds every transition's commit (the Maker's render among them)
      until an async one ends, so the wait would be waiting on itself. */
   const inTransition = hook.slice(hook.indexOf('start(async'));
   assert.doesNotMatch(inTransition, /await (whenCanvasShowsIt|watch\.done)/);
-  /* …and the pressed button says so. */
-  /* ↺ is ⚙'s now (20 Nov) — "Undo last change" there is told the same busy state through the bar's door. */
-  assert.match(bar, /const historyBusy = working === 'undo' \|\| working === 'history';/);
-  assert.match(bar, /busy: historyBusy,/);
 });
 
-test('↺ shows its count from the action’s OWN answer — never only from the whole-Maker render that follows', () => {
-  /* The real action: Undo and Reset write the next draft and, asked, read the bar of THAT SAME draft beside the write. */
+test('Reset shows its count from the action’s OWN answer — never only from the whole-Maker render that follows', () => {
+  /* The real action: Reset writes the next draft and, asked, reads the bar of THAT SAME draft beside the write. */
   const action = read('app', 'dashboard', '[eventId]', 'website', 'hub-draft-actions.ts');
   const helper = action.slice(action.indexOf('const answerWithBar = '), action.indexOf("if (intent === 'save')"));
-  /* RE-AIMED 2026-10-18 (two hosts never overwrite): every draft write goes through `updateHubDraft` — the compare-and-set that builds again on the draft as it is when the write lands. Same property, new shape. */
-  /* RE-AIMED 2026-10-18 round 3 (owner rulings A + B): every step now carries who made it (`by`, handed to the builder by `updateHubDraft`) and ↺ takes back only the host's own step. Same property, new shape. */
   assert.match(helper, /updateHubDraft\(supabase, eventId, \(cur, by\) => \{[\s\S]{0,200}?const next = build\(c, by\);/);
   assert.match(helper, /if \(formData\.get\(HUB_DRAFT_BAR_FIELD\) === '1'\) barP = hubDraftBarAfterSave\(supabase, eventId, next, me\);/);
   assert.match(helper, /return bar \? \{ \.\.\.done\(\), bar, \.\.\.said \} : \{ \.\.\.done\(\), \.\.\.said \};/, 'the bar (and the state’s stamp) in the one answer');
-  for (const intent of ['undo', 'reset']) {
-    const at = action.indexOf(`if (intent === '${intent}') {`);
-    assert.ok(at > 0, intent);
-    const branch = action.slice(at, action.indexOf('\n    }', at));
-    assert.match(branch, /return answerWithBar\(/, `${intent} answers without its bar`);
-    assert.doesNotMatch(branch, /writeHubDraft\(/, `${intent} writes outside the one answer`);
-  }
+  const at = action.indexOf(`if (intent === 'reset') {`);
+  assert.ok(at > 0, 'reset');
+  const branch = action.slice(at, action.indexOf('\n    }', at));
+  assert.match(branch, /return answerWithBar\(/, 'reset answers without its bar');
+  assert.doesNotMatch(branch, /writeHubDraft\(/, 'reset writes outside the one answer');
+  assert.ok(action.indexOf(`if (intent === 'undo')`) < 0, 'the server’s undo is back');
   /* The toolbar asks for it on exactly the presses it waits on, and `makerSave` hands the answer's bar to it. */
   const bar = read('app', 'dashboard', '[eventId]', 'website', '_components', 'hub-draft-bar.tsx');
   const hook = bar.slice(bar.indexOf('function useDraftIntent('), bar.indexOf('function ResultLine('));
   assert.match(hook, /if \(watch\) fd\.set\(HUB_DRAFT_BAR_FIELD, '1'\);/);
-  /* …and a ↺ the Maker drew asks for it too: no render follows it at all. */
-  assert.match(hook.slice(hook.indexOf('const drawnIo = ')), /fd\.set\('intent', 'undo'\);\s*fd\.set\(HUB_DRAFT_BAR_FIELD, '1'\);/);
   assert.match(hook, /makerSave\(\(\) => action\(eventId, fd\)/);
   const refresh = read('lib', 'maker-refresh.ts');
   assert.match(refresh.slice(refresh.indexOf('export function makerSave<T>(')), /announceDraftBar\(result\);/);

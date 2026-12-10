@@ -45,6 +45,13 @@
   - KEEP, build still open: #8979 seat compact (parts 2a/2b), #8939 booking fee (chain #8951→#8955→#8956→#8957 open), #8879 auth (#8896 MERGED; #8941 two-step→M1 open).
   - DECIDE: #8920 seat plan tap menu drawing (only the booth part shipped, #8921; the rest unbuilt?), #8885 claim stubs that tear (no build found), #8892 Phase 8 layouts (feeds #8905), #8925 Event Hub walk report (read its findings, then close), #8913 CI stranded checks fix (review + ship).
 - **#8971 door pass: APPROVED ~22:30**, hold lifted, `ship8971.sh` merging at `dc6e4de282` when green. Confirm it merged.
+- **CONTROLLER DECISIONS ON THE FIVE (~22:45, owner asked for them now):**
+  1. **#8925 Event Hub walk → FIRST PRIORITY, before part 2b.** The owner's real events are **12 and 18 Dec**. Fix the guest-blocking faults first: **B3** the offline ticket never saves (the seal is missing from the server HTML; `hub-saved-mark.tsx` bails to client rendering, so `sw.js` returns unsealed); **B2** the supplier scanner has no manual entry; **W1** the check-in desk says "1 / 1 attending" after a no-reply guest arrives; **L1** "What to wear" points at a missing `#site-dress-code`. Check **B1** (the Live console shuts at PH midnight) is really fixed by #8869 (merged). S1 speed and M1–M6 come after. Then close #8925 with pointers.
+  2. **#8913 stuck-checks fix → review and SHIP next.** It hit us again tonight: #8971 stranded "9 of 13 required" after a title edit; fixed by update-branch.
+  3. **#8920 tap menu → folds into PART 3** (room parts): the small menu on a tapped room piece ships with "room parts stay inside the room". Its "Pick a vendor" half already shipped (#8921). Close #8920 when part 3 merges.
+  4. **#8892 Phase 8 layouts → approved as the design for Phase 8** (hosts, events, suppliers). Build after the seat plan; it feeds #8905. Keep it held as docs.
+  5. **#8885 claim stubs that tear → the OWNER's call** (new look on the guest's ticket). Show him the drawing; build only on his yes, after the 12 Dec event fixes.
+- **#8971 re-armed:** update-branch → head `b84bc8a0eb`; `ship8971.sh` merges it when green.
 - **WHEN #8980 IS LIVE** (`ship8980.sh`; check `/api/health`), tell the builder `local_7c9bf534…` "#8980 is live, branch 2a". Its plan is saved as `pr2a-plan.md` in its notes folder.
 - **PART 3 SHARES `seating-editor.tsx`,** so it goes AFTER 2a (two writers never on one file). Order: 1 → 2a → 2b and 3 (in parallel only if 3's files don't overlap 2b's).
 - **Part 2, seating in the Guests list (the #8979 design):** reuse `useLookGesture` (`app/_components/plan3d/use-look-gesture.ts`) for the table's look-around, and `useOneOpenTakeover` (`lib/one-open.ts`). Add a test: two open tables, or two 3D canvases, fail. No migration (builder confirmed).

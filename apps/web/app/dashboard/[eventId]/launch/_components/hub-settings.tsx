@@ -1,8 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ChevronRight, History, Lock, Printer, Undo2 } from 'lucide-react';
-import type { MakerDraftDoor } from './maker-context';
+import { ChevronRight, Lock, Printer } from 'lucide-react';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { FormRow, FormRows } from '@/app/_components/form-row';
@@ -33,11 +32,9 @@ import { PRINTS_PAGE_LABEL } from '@/lib/prints-page-href';
  *   · E-GIFTS — Ways to give: the shipped E-Gifts page (2026-10-27 "APPROVED — SETTINGS PER MENU", call 5);
  *   · and one closing line: the names, the date, the venues and the parents are Home › Event Settings.
  *
- * ↺ HISTORY · WAITING FOR ✓ APPLY (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN, APPROVED"
- * (5) and "MAKER: EVENT HUB SETTINGS REGROUPED" (1); prototype v17 `gearSheet`): ↺ left the top bar, so the newest edits
- * waiting for ✓ Apply are listed here, with "Undo last change" and the whole list (the shipped `hub-history-sheet.tsx`) —
- * after the rows that change right away, before Event info. ⏭ The rest of that regroup (Sharing · On every page · Share and
- * print as their own groups, Event info 🔒, and the Look row leaving ⚙ for the toolbar's 🎨 Look button) is part 4's.
+ * ✓ NO HISTORY GROUP (owner 10 Dec 2026, "Yes, build both" — drawing PR #8962): Undo left the Maker with the seat plan's
+ * concept, so the 20 Nov "History · waiting for ✓ Apply" group (Undo last change · All changes) went. The changes
+ * waiting are named in the Done sheet; Discard changes is the way back.
  *
  * ⚡ Its own module, reached through the lazy stand-in (`details-lazy.tsx` `HubSettingsGear`): the house sheet, its ⓘ and
  * its rows are not in the Maker's first load (`scripts/check-maker-js-budget.mjs` — the first load sits at its
@@ -61,8 +58,6 @@ export type HubSettingsDoors = {
   mood?: (() => void) | null;
   /** 🖨 Prints — the shipped Prints page's address (`printsPageHref`); null where the event has no Hub to print from. */
   prints: { href: string } | null;
-  /** ↺ History — the draft bar's list and its one step back (`MakerDraftDoor.history`); absent until the bar is up. */
-  history?: MakerDraftDoor['history'] | null;
 };
 
 /** The Prints row's line — the prototype's words (frame H4). */
@@ -127,46 +122,6 @@ export function HubSettingsGear({
               <ActionButton tone="neutral" iconOnly icon={Printer} label={`Open ${PRINTS_PAGE_LABEL}`} href={doors.prints.href} />
             </FormRow>
           </FormRows>
-        ) : null}
-
-        {/* ── HISTORY · waiting for ✓ Apply ── after the rows that change right away (20 Nov, "EVENT HUB SETTINGS REGROUPED"). */}
-        {doors.history ? (
-          <section data-hub-settings-group="history">
-            <p className={HUB_SETTINGS_GROUP}>
-              <InfoTip label="History · waiting for ✓ Apply" align="start">
-                Every edit saves to your draft by itself. Guests see nothing until ✓ Apply.
-              </InfoTip>
-            </p>
-            {doors.history.recent === null ? (
-              <p role="alert" className="py-3 text-[13px] text-danger-700" data-hub-settings-history="unread">
-                Your history could not be read just now. Nothing was changed.
-              </p>
-            ) : doors.history.recent.length === 0 ? (
-              <p className="py-3 text-[13px] text-ink/60" data-hub-settings-history="none">
-                <span className="block font-semibold text-ink/80">Nothing waiting</span>
-                Your changes collect here until ✓ Apply
-              </p>
-            ) : (
-              <FormRows data="hub-history">
-                {doors.history.recent.map((what, i) => (
-                  <FormRow key={`${i}:${what}`} data={`history-${i}`} name={what} line="Waiting for ✓ Apply" attrs={{ 'data-hub-settings-history-row': String(i) }} />
-                ))}
-              </FormRows>
-            )}
-            {doors.history.recent !== null && doors.history.recent.length > 0 ? (
-              <div className="flex gap-2 pt-2" data-hub-settings-history-actions="">
-                <ActionButton
-                  tone="neutral"
-                  icon={Undo2}
-                  label="Undo last change"
-                  disabled={!doors.history.canUndo}
-                  waiting={doors.history.busy}
-                  onClick={go(doors.history.undo)}
-                />
-                <ActionButton tone="neutral" icon={History} label="All changes" onClick={go(doors.history.open)} />
-              </div>
-            ) : null}
-          </section>
         ) : null}
 
         {children}

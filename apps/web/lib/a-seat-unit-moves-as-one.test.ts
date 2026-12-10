@@ -150,18 +150,18 @@ test('3 · 🔒 a locked seat is never moved by a hand (#17)', () => {
   assert.match(editor, /const saidLocked = /, 'the server’s refusal is not said');
 });
 
-test('4 · one write and one Undo per unit move; "tap · move" is the drag’s own answer', () => {
+test('4 · one write per unit move (it waits for Done since 10 Dec 2026); "tap · move" is the drag’s own answer', () => {
   const editor = read('seating-editor.tsx');
   const drop = editor.slice(editor.indexOf('const dropSeat = '), editor.indexOf('const noteDrop = '));
   assert.match(drop, /seatGuestHere\(t, guestId, plan\.seat, along\)/, 'a unit is placed in more than one write');
   assert.doesNotMatch(drop, /for \(const x of along\) seatGuestHere/, 'a unit is placed one guest at a time');
-  assert.match(drop, /return unseat\(guestId, false, plan\.along\)/, '"To seat" unseats the party one by one');
+  assert.match(drop, /return unseat\(guestId, plan\.along\)/, '"To seat" unseats the party one by one');
   assert.match(drop, /occupantUnit = target\.kind === 'seat' && target\.occupantId \? unitOf\(target\.occupantId\)/, 'a trade does not know the other unit');
   assert.match(action('assignGuest'), /\.\.\.along\.map\(\(x\) => \(\{ event_id: eventId, table_id: tableId, guest_id: x\.guest_id/, 'assignGuest does not seat the unit in one upsert');
   assert.match(action('unassignGuest'), /\.in\('guest_id', everyone\)/, 'unassignGuest does not take the unit off in one delete');
-  // ONE Undo: the unit goes back in the same write.
+  // ONE change in the waiting list: the unit leaves in the same write (no Undo since 10 Dec 2026 — Discard puts it back).
   const unseat = editor.slice(editor.indexOf('const unseat = '), editor.indexOf('const removeTables = '));
-  assert.match(unseat, /back\.set\('along', JSON\.stringify\(backAlong/, 'the Undo puts back only the lead');
+  assert.match(unseat, /ops: \[guestId, \.\.\.also\]\.map\(/, 'the unit leaves in more than one change');
   // tap · move → the same answer as a drag.
   const tapBlank = editor.slice(editor.indexOf('const tapBlank = '), editor.indexOf('const comingUnseated = '));
   assert.match(tapBlank, /dropSeat\(pickedId, \{ kind: 'seat', tableId, seat, occupantId: null \}\)/, 'tap · move skips the unit rule');

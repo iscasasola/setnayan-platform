@@ -284,16 +284,16 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   // the "Seat plan · 2D ▾" head is gone in Guests, its Edit · ⋯ ride the top row (portal into `lens.toolsSlot`), and the
   // mode's ONE state stays the plan's (`lens.registerSeats`). No desk segment in Guests.
   const scr = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
-  assert.match(scr, /const seatModes: PickOption\[\] = SEAT_MODES\.filter\(\(m\) => m !== '3d' \|\| seatShow3D\)/, 'Seats ▾ does not list List · 2D · 3D');
-  // 🎚 20 Nov (§ 8): Seats' modes are the look round at the thumb (the lens's `lookRound`), not lines of the ▾.
-  assert.match(scr, /const lookKeys = gview === 'seats' \? seatModes\.map\(/, 'the look round does not list Seats’ modes');
+  // 🎚 10 Dec 2026 (owner, the one switch): Seats' looks are no longer a Seats ▾ list nor the look round at the thumb —
+  // they are the ONE switch Room · Tables · People · 3D under the row (seating/_components/people-is-the-list.test.ts).
+  assert.doesNotMatch(scr, /seatModes|lookRound|lookKeys/, 'a second Seats switch is back (the ▾ or the look round)');
   assert.match(ed, /const studioHead = studioSeat && !inGuests \?/, 'Guests draws the old "Seat plan · 2D ▾" head');
   // 🪜 2 Dec (seat plan in three steps, drawing `seat_plan_simple_2026-12-02`): in Guests the rounds are ⚙ + Share (the ⋯ is
   // gone; Edit / Done moved into the steps strip). Other surfaces keep Edit · ⋯.
   assert.match(ed, /<SeatPlanToolRounds\s+settings=\{seatSettings\}\s+share=\{stepEditing \? undefined : seatShare\}/, 'Seats’ ⚙ · Share have no home in the top row, or Share stays while editing');
   assert.match(ed, /<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>/, 'Edit · ⋯ lost their home off the steps');
   assert.match(ed, /lens\.toolsSlot,\s*\)/, 'the rounds are not portalled into the top row');
-  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing \}\)/, 'the plan does not tell the top row its mode');
+  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing, confirmLeave: \(go\) => askLeaveRef\.current\(go, \{ view: true \}\) \}\)/, 'the plan does not tell the top row its mode');
   assert.match(ed, /\{isPhone \|\| inGuests \? null : \(\s*<CommandBar>/, 'the desk command bar (its pill segment) is drawn in Guests');
   // ⇅ R4 slice 1: the thumb row is THE shared ThumbRow (guests-seats), drawn into the Guests screen's seat — ⇕ on the
   // list · Search guests · ⇅ (Show + the people) · ＋ Add ▾ with the plan's own placeables. Rules live in the head's ⋯.

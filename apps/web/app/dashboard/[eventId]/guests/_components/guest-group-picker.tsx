@@ -12,7 +12,7 @@ import { plainRefusal } from './plain-refusal';
 import type { GuestGroupTeamSide, GuestSide } from '@/lib/guests';
 import { GROUP_SIDE_WORD, listedOwnGroups, OFF_SIDE_WORD, sidesForNamesakes, teamSideForNewGroup } from '@/lib/groups-for-side';
 import { clashWords, groupNameClash, type GroupNameClash } from '@/lib/group-name-clash';
-import { revealAboveChrome } from '@/lib/reveal-above-chrome';
+import { clearBand, revealAboveChrome } from '@/lib/reveal-above-chrome';
 import { subscribeKeyboard } from '@/lib/keyboard-ride';
 
 /**
@@ -25,8 +25,14 @@ import { subscribeKeyboard } from '@/lib/keyboard-ride';
  * ONE list, in order: **Standard · one of these** (the event type's groups — `group_category`, one column, so ticking another
  * swaps it) → **Your groups · as many as apply** (the couple's own — memberships, ticked freely; each with a ✎ that opens the
  * row into its name box with Save and "Delete group…") → **＋ New group…** (Quick add's shipped strip, #782: name + Create + ×;
- * Enter creates, Esc cancels; the new group comes back ticked) → "Tick as many as apply. · Done ✓" (the shipped checkmark
- * PickMenu's footer). Ticked = accent words + ✓, drawn with the PickMenu's own classes (`pick-menu-place.ts`).
+ * Enter creates, Esc cancels; the new group comes back ticked). Ticked = accent words + ✓, drawn with the PickMenu's own
+ * classes (`pick-menu-place.ts`).
+ *
+ * ✅ DONE IS PINNED AT THE LIST'S HEAD (owner 10 Dec 2026: *"the group since done button sometimes hide offscreen and cannot
+ * find it instantly"*; drawing `guests-add-box-2026-12-10` board 4, controller pick C2 — every place this one list opens).
+ * The list opens with a head row "Group · Done" and its ticks scroll UNDER it, in a body capped to the room left above the
+ * keyboard and the bars (`clearBand`, re-read when the keyboard moves). The old foot row ("Tick as many as apply. · Done ✓")
+ * is gone: however many groups the couple has, Done is in sight the moment the list opens.
  *
  * 🧩 EXPORTED FOR REUSE — the guest card (`guest-card-rows.tsx` › `CardGroup`) and the add card's sticky Group pill
  * (rd/quick-add-fast, #6696) draw THIS, so the two can never mean different things. It is CONTROLLED: it says which key was
@@ -85,6 +91,10 @@ function useFormFieldSide(anchor: { current: HTMLElement | null }, field: string
   }, [field]);
   return side;
 }
+
+/** The list's body never shrinks below about three rows, and keeps a little air above the band's floor. */
+const MIN_BODY_PX = 132;
+const BAND_GAP_PX = 16;
 
 type Mode = { kind: 'list' } | { kind: 'new' } | { kind: 'rename'; id: string } | { kind: 'delete'; id: string };
 
@@ -145,6 +155,7 @@ export function GuestGroupPicker({
   const [own, setOwn] = useState<OwnGroup[] | null>(groups ? [...groups] : null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   /** Groups made HERE — kept until the server's list has them too. */
   const madeHere = useRef(new Set<string>());
@@ -200,7 +211,7 @@ export function GuestGroupPicker({
   }, [open]);
 
   useEffect(() => {
-    if (mode.kind === 'new' || mode.kind === 'rename') {
+    if (mode.kind === 'rename') {
       const el = inputRef.current;
       el?.focus({ preventScroll: true });
       if (el) el.setSelectionRange(el.value.length, el.value.length);
@@ -215,13 +226,25 @@ export function GuestGroupPicker({
     if (!open) return;
     const box = boxRef.current;
     const editor = () => box?.querySelector('[data-group-rename],[data-group-delete]') ?? box?.querySelector('[data-group-new]')?.closest('li');
+    /* ✅ The body is capped to the room the bars and the keyboard leave, less the head row — so the whole list, Done
+       first, fits the band and the reveal can show all of it. */
+    const cap = () => {
+      const body = bodyRef.current;
+      if (!box || !body) return;
+      const band = clearBand(box);
+      const head = box.querySelector('[data-group-head]')?.getBoundingClientRect().height ?? 0;
+      const frame = box.getBoundingClientRect().height - body.getBoundingClientRect().height - head;
+      body.style.maxHeight = `${Math.max(MIN_BODY_PX, Math.floor(band.bottom - band.top - head - frame - BAND_GAP_PX))}px`;
+    };
     const show = () => {
+      cap();
       const ed = editor();
       revealAboveChrome(ed ?? box, ed ? null : btnRef.current);
     };
     const frame = requestAnimationFrame(show);
-    /* The keyboard moving the screen's edge (a viewport RESIZE — never its scroll), from the one reading. */
-    const stop = subscribeKeyboard((_k, cause) => (cause === 'resize' && editor() ? show() : undefined));
+    /* The keyboard moving the screen's edge (a viewport RESIZE — never its scroll), from the one reading: the body is
+       re-capped to the new band, and an open editor is revealed again (the list itself is not scrolled under a thumb). */
+    const stop = subscribeKeyboard((_k, cause) => (cause === 'resize' ? (editor() ? show() : cap()) : undefined));
     return () => {
       cancelAnimationFrame(frame);
       stop();
@@ -234,34 +257,8 @@ export function GuestGroupPicker({
   };
 
   const startNew = () => {
-    setDraft('');
     setErr(null);
     setMode({ kind: 'new' });
-  };
-
-  const create = () => {
-    const name = draft.trim();
-    if (!name) return;
-    /* The guest's side's group (both → both). */
-    const teamSide = teamSideForNewGroup(liveSide);
-    /* One name, one group: a standard group, or an own group in the same list (the other side's namesake is another family's). */
-    const c = groupNameClash(name, teamSide, standard, own ?? []);
-    if (c) return setErr(clashWords(c), c);
-    setErr(null);
-    startGroupTransition(async () => {
-      const res = await hearAction(() => editGuestGroupInPlace(eventId, '', { op: 'create', label: name, side: teamSide }));
-      if (!res.ok || !('group' in res)) {
-        const told = !res.ok && 'clash' in res ? res.clash : undefined;
-        setErr(told ? clashWords(told) : plainRefusal(res.ok ? '' : res.error, 'Couldn’t make that group. Try again.'), told ?? null);
-        return;
-      }
-      const made: OwnGroup = { groupId: res.group.group_id, label: res.group.label, teamSide };
-      madeHere.current.add(made.groupId);
-      if (!(own ?? []).some((g) => g.groupId === made.groupId)) tell([...(own ?? []), made]);
-      if (!picked.includes(made.groupId)) onPick(made.groupId);
-      setDraft('');
-      setMode({ kind: 'list' });
-    });
   };
 
   const rename = (id: string) => {
@@ -452,8 +449,18 @@ export function GuestGroupPicker({
     );
   };
 
+  const done = () => {
+    close();
+    btnRef.current?.focus();
+  };
   const list = open ? (
-    <div ref={boxRef} data-group-list="" onKeyDown={(e) => { if (e.key === 'Escape' && mode.kind === 'list') { e.stopPropagation(); close(); btnRef.current?.focus(); } }} className="sn-glass-bare mb-2.5 mt-0.5 rounded-2xl p-1.5 shadow-[0_10px_30px_-18px_rgba(30,26,18,.4)] ring-1 ring-ink/[0.08]">
+    <div ref={boxRef} data-group-list="" onKeyDown={(e) => { if (e.key === 'Escape' && mode.kind === 'list') { e.stopPropagation(); done(); } }} className="sn-glass-bare mb-2.5 mt-0.5 rounded-2xl p-1.5 shadow-[0_10px_30px_-18px_rgba(30,26,18,.4)] ring-1 ring-ink/[0.08]">
+      {/* ✅ The head row: the list's name and Done, pinned — the ticks scroll under it, never Done (C2). */}
+      <div className="sticky top-0 z-[1] flex min-h-11 items-center justify-between gap-2 border-b border-ink/10 pb-1 pl-3" data-group-head="">
+        <span className="text-sm font-semibold text-ink">{label}</span>
+        <ActionButton tone="brand" main icon={Check} label="Done" onClick={done} data-pick-done="" />
+      </div>
+      <div ref={bodyRef} className="overflow-y-auto overscroll-contain" data-group-body="">
       <ul role="listbox" aria-label={label} aria-multiselectable="true">
         <li role="group" aria-label="Standard" data-pick-group="Standard">
           {head('Standard', 'one of these')}
@@ -486,18 +493,20 @@ export function GuestGroupPicker({
                 {listed.map((l) => ownRow(l.group, l.offSide))}
                 <li role="none">
                   {mode.kind === 'new' ? (
-                    strip(
-                      false,
-                      <>
-                        <div className="flex flex-wrap items-center gap-2" data-group-new="">
-                          <input ref={inputRef} value={draft} onChange={(e) => { setDraft(e.target.value); setErr(null); }} onKeyDown={keys(create)} placeholder="New group name" aria-label="New group name" autoComplete="off" maxLength={64} className="input-field min-w-[11rem] flex-1" />
-                          <ActionButton tone="brand" main icon={Check} label={pending ? 'Creating…' : 'Create'} onClick={create} disabled={pending || !draft.trim()} />
-                          <ActionButton tone="neutral" quiet iconOnly icon={X} label="Cancel new group" onClick={back} disabled={pending} />
-                        </div>
-                        <p className="text-[11px] text-ink/55">Enter creates · Esc cancels · the new group is ticked for this guest.</p>
-                        {said}
-                      </>,
-                    )
+                    <NewGroupStrip
+                      eventId={eventId}
+                      side={liveSide}
+                      standard={standard}
+                      own={own}
+                      onMade={(made) => {
+                        madeHere.current.add(made.groupId);
+                        if (!own.some((g) => g.groupId === made.groupId)) tell([...own, made]);
+                        if (!picked.includes(made.groupId)) onPick(made.groupId);
+                        setMode({ kind: 'list' });
+                      }}
+                      onUse={takeClash}
+                      onCancel={back}
+                    />
                   ) : (
                     <button type="button" data-group-new-open="" onClick={startNew} className={pickOptionClass(false, false)}>
                       <Plus aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2.2} />
@@ -509,15 +518,113 @@ export function GuestGroupPicker({
             )}
           </ul>
         </li>
-        <li role="none" className="mt-1 border-t border-ink/10 pt-1">
-          <button type="button" data-pick-done="" onClick={() => { close(); btnRef.current?.focus(); }} className="flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] text-ink/60 hover:bg-ink/5">
-            <span>Tick as many as apply.</span>
-            <span className="font-semibold text-ink">Done ✓</span>
-          </button>
-        </li>
       </ul>
+      </div>
     </div>
   ) : null;
 
   return <>{layout ? layout(button, list) : <div className="min-w-0">{button}{list}</div>}</>;
+}
+
+/**
+ * ＋ THE NEW GROUP STRIP — name · Create · × (Quick add's shipped strip, #782; the one Group list's "＋ New group…", A3).
+ * Enter creates, Esc cancels. One name, one group: a standard group's name or an own group in the guest's side's list is
+ * refused in place with "Use “…”" (`groupNameClash`; the server runs the same rule). It makes the group on the guest's
+ * side (`teamSideForNewGroup`: both → both) through `editGuestGroupInPlace`, and hands it back (`onMade`).
+ * 🧩 Drawn by the Group list above AND by the Guests word bar's "＋ Group" chip (`search-add-card.tsx` › `AddWordChips`),
+ * so a group is made one way only. `bare`: no tinted frame and no hint line (the word bar's own row).
+ */
+export function NewGroupStrip({
+  eventId,
+  side,
+  standard,
+  own,
+  onMade,
+  onUse,
+  onCancel,
+  bare = false,
+}: {
+  eventId: string;
+  /** The guest's side — the new group is made on it. */
+  side: GuestSide | null | undefined;
+  standard: readonly PickOption[];
+  own: readonly OwnGroup[];
+  onMade: (made: OwnGroup) => void;
+  /** "Use “Family”" — the typed name already is this group. */
+  onUse: (c: GroupNameClash) => void;
+  onCancel: () => void;
+  bare?: boolean;
+}) {
+  const { editGuestGroupInPlace } = useGuestActions();
+  const [draft, setDraft] = useState('');
+  const [err, setErrWords] = useState<string | null>(null);
+  const [clash, setClash] = useState<GroupNameClash | null>(null);
+  const [pending, startGroupTransition] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const setErr = (words: string | null, c: GroupNameClash | null = null) => {
+    setErrWords(words);
+    setClash(c);
+  };
+  useEffect(() => {
+    inputRef.current?.focus({ preventScroll: true });
+  }, []);
+  const create = () => {
+    const name = draft.trim();
+    if (!name) return;
+    const teamSide = teamSideForNewGroup(side);
+    const c = groupNameClash(name, teamSide, standard, own);
+    if (c) return setErr(clashWords(c), c);
+    setErr(null);
+    startGroupTransition(async () => {
+      const res = await hearAction(() => editGuestGroupInPlace(eventId, '', { op: 'create', label: name, side: teamSide }));
+      if (!res.ok || !('group' in res)) {
+        const told = !res.ok && 'clash' in res ? res.clash : undefined;
+        setErr(told ? clashWords(told) : plainRefusal(res.ok ? '' : res.error, 'Couldn’t make that group. Try again.'), told ?? null);
+        return;
+      }
+      setDraft('');
+      onMade({ groupId: res.group.group_id, label: res.group.label, teamSide });
+    });
+  };
+  const onKey = (e: KE<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      create();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel();
+    }
+  };
+  const said = clash ? (
+    <p role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-danger-700" data-group-clash={clash.kind === 'standard' ? clash.key : clash.groupId}>
+      <span>{clashWords(clash)}</span>
+      <ActionButton tone="brand" icon={Check} label={`Use “${clash.label}”`} onClick={() => onUse(clash)} disabled={pending} />
+    </p>
+  ) : err ? (
+    <p role="alert" className="text-xs text-danger-700">{err}</p>
+  ) : null;
+  const row = (
+    <div className="flex flex-wrap items-center gap-2" data-group-new="">
+      <input ref={inputRef} value={draft} onChange={(e) => { setDraft(e.target.value); setErr(null); }} onKeyDown={onKey} placeholder="New group name" aria-label="New group name" autoComplete="off" maxLength={64} className="input-field min-w-[11rem] flex-1" />
+      <ActionButton tone="brand" main={!bare} icon={Check} label={pending ? 'Creating…' : 'Create'} onClick={create} disabled={pending || !draft.trim()} />
+      <ActionButton tone="neutral" quiet iconOnly icon={X} label="Cancel new group" onClick={onCancel} disabled={pending} />
+    </div>
+  );
+  if (bare) {
+    return (
+      <div className="space-y-1.5" data-group-new-strip="">
+        {row}
+        {said}
+      </div>
+    );
+  }
+  return (
+    <div className="mx-1 my-1 space-y-1.5 rounded-xl bg-terracotta/10 p-2.5" data-group-new-strip="">
+      {row}
+      <p className="text-[11px] text-ink/55">Enter creates · Esc cancels · the new group is ticked for this guest.</p>
+      {said}
+    </div>
+  );
 }

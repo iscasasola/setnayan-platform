@@ -201,7 +201,8 @@ test('in Details the editor draws no panel column, no fixed drawer, no fixed she
   assert.match(ed, /\{isNarrow && !details \? \(/, 'the fixed bottom drawer is drawn inside Details');
   assert.match(ed, /const sheetVariant: 'sheet' \| 'inline' = details \? 'inline' : 'sheet';/, 'a fixed sheet over the Maker');
   assert.doesNotMatch(ed, /variant=\{isPhone \? 'sheet'/, 'a dock variant bypasses the Details rule');
-  assert.match(ed, /<SeatPlanPortal name="place" on>\s*\{placeList\}/, 'the place is not drawn into the navigator');
+  // 🚪 THE RAIL RULE (owner 10 Dec 2026): the place goes on People only when the steps are on; everywhere else it is drawn.
+  assert.match(ed, /<SeatPlanPortal name="place" on(?:=\{!\(stepsOn && seatStop === 'people'\)\})?>\s*\{placeList\}/, 'the place is not drawn into the navigator');
   // The right part's JSX is named a NODE (\`guestsNode\`, train m): \`guestsPart\` read as a guest COUNT to T4.
   /* In the new Maker's Studio on a phone the guests are the pull-up sheet over the map instead (owner 2026-10-08). */
   /* …and Guests › Seats › 2D draws no guest list (`!roomOnly`, owner 2026-11-01 "SEATS 2D IS THE ROOM, LIST IS THE PEOPLE"). */

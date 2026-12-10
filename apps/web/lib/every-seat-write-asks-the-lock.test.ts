@@ -112,12 +112,22 @@ test('2 · the editor refuses before it writes, and says the server’s refusal'
   const ed = readFileSync(join(WEB, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
   const doMove = ed.slice(ed.indexOf('const doMove = '), ed.indexOf('const moveSheet ='));
   assert.match(doMove, /refuseLocked\(\.\.\.party\.map\(\(g\) => g\.guest_id\)\)/, 'the phone’s Move to… moves a locked guest');
-  assert.match(doMove, /else saidLocked\(made\)/, '+ New table’s refusal is not said');
-  assert.match(doMove, /if \(saidLocked\(res\)\) return;/, 'Move to… keeps going after a refusal (the +1 would move alone)');
-  assert.doesNotMatch(doMove, /for \(let i = 0; i < party\.length/, 'Move to… writes the party one guest at a time again');
-  assert.match(ed, /if \(saidLocked\(await swapTableOccupants\(fd\)\)\) return;/, 'a table swap’s refusal is not said');
+  assert.match(doMove, /if \(saidLocked\(made\)\) return;/, '+ New table’s refusal is not said');
+  /* 10 Dec 2026 (owner: seat changes wait for Done): Move to… and a table swap are ONE change in the waiting list; on
+     Done a refusal stops the list there, says why, and keeps what did not land (sendWaiting). */
+  // The queueing lives in `queuePartyAt` (shared with a table made or grown for someone, controller review of #8967).
+  const queueParty = ed.slice(ed.indexOf('const queuePartyAt = '), ed.indexOf('const [seatWhenMade, setSeatWhenMade]'));
+  assert.match(doMove, /queuePartyAt\(unit, party\);/, 'Move to… writes before Done');
+  assert.match(queueParty, /queueSeat\(\{[\s\S]*?calls,/, 'Move to… writes before Done');
+  assert.match(queueParty, /fd\.set\('along', JSON\.stringify\(rest\.map/, 'Move to… sends the +1 apart from their guest');
+  assert.doesNotMatch(doMove + queueParty, /for \(let i = 0; i < party\.length/, 'Move to… writes the party one guest at a time again');
+  assert.match(ed, /calls: \[\{ call: 'swapTableOccupants', fd \}\]/, 'a table swap writes before Done');
+  const send = ed.slice(ed.indexOf('const sendWaiting = '), ed.indexOf('const saveAll = '));
+  assert.match(send, /if \(isSeatLockedRefusal\(res\)\) refused = SEAT_LOCKED_WORDS;/, 'Done does not say a lock refusal');
+  assert.match(send, /if \(refused\) \{\s*reason = refused;\s*break;\s*\}/, 'Done keeps going after a refusal');
   assert.match(ed, /if \(saidLocked\(res\)\) return; \/\/ 🔒 #17: the new shape/, 'a shape change’s refusal is not said');
-  assert.match(ed, /if \(res\?\.locked\) \{/, 'a group seated past its locked members says nothing');
+  // 10 Dec 2026: a group waits for Done; the list keeps a locked member where they sit and says so at the press.
+  assert.match(ed, /\$\{formatCount\(locked\.length\)\} locked \$\{locked\.length === 1 \? 'seat stays' : 'seats stay'\} · Unlock to move/, 'a group seated past its locked members says nothing');
   const remove = ed.slice(ed.indexOf('const removeTables = '), ed.indexOf('const removeTable = '));
   assert.match(remove, /if \(refuseLocked\(\.\.\.guests\.filter/, 'a table holding a locked seat is deleted from the editor');
   assert.match(remove, /if \(saidLocked\(res\)\) return \{ ok: false \};/, 'the server’s refusal of a delete is not said');
@@ -131,6 +141,9 @@ test('3 · a unit trade is ONE transaction (nothing half-traded), and the plan r
   assert.match(swap, /rpc\('swap_seat_unit_assignments', \{/, 'a trade with +1s is not one transaction');
   assert.doesNotMatch(swap, /for \(const \[a, b\] of \[\[guestA, guestB\]/, 'a per-pair swap loop can leave the leads swapped and the +1s not');
   const ed = readFileSync(join(WEB, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
+  /* 10 Dec 2026: a trade waits for Done as ONE change (the swap's own one write); one that fails on Done stays in the list,
+     drawn as waiting, and the line says what was not saved — the screen never shows it as saved. */
   const trade = ed.slice(ed.indexOf('const tradeSeats = '), ed.indexOf('const place = '));
-  assert.match(trade, /if \(res === null\) router\.refresh\(\);/, 'a failed swap leaves the screen showing the move');
+  assert.match(trade, /calls\.push\(\{ call: 'swapSeats', fd \}\);/, 'a seated trade is not one swapSeats write');
+  assert.match(trade, /queueSeat\(\{ label: `\$\{a\.name\} ⇄ \$\{b\.name\}`/, 'a trade writes before Done');
 });

@@ -334,8 +334,8 @@ export default async function OurStoryEditorPage({
               <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} />
               {search.drafted === '1'
                 ? search.slotted
-                  ? `Slotted into ${search.slotted.slice(0, 80)} — in your draft. Guests see it after you press Apply in the Event Hub Maker.`
-                  : 'Saved to your draft. Guests see it after you press Apply in the Event Hub Maker.'
+                  ? `Slotted into ${search.slotted.slice(0, 80)} — in your draft. Guests see it after you tap Done in the Event Hub Maker.`
+                  : 'Saved to your draft. Guests see it after you tap Done in the Event Hub Maker.'
                 : search.slotted
                   ? `Slotted into ${search.slotted.slice(0, 80)} — live on your Event Hub.`
                   : 'Saved — your story is live on your Event Hub.'}
@@ -355,10 +355,10 @@ export default async function OurStoryEditorPage({
             ? 'We could not read your draft, so this shows what guests see now.'
             : 'You are editing your draft — guests still see your live story.'}{' '}
           {inMaker ? (
-            draftReadFailed ? null : 'Press Apply when it is ready.'
+            draftReadFailed ? null : 'Tap Done when it is ready.'
           ) : (
             <a href={`${base}/launch`} className="font-semibold text-ink underline underline-offset-4">
-              {draftReadFailed ? 'Open the Event Hub Maker' : 'Apply it in the Event Hub Maker'}
+              {draftReadFailed ? 'Open the Event Hub Maker' : 'Finish it in the Event Hub Maker'}
             </a>
           )}
         </p>

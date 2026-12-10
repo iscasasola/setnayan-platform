@@ -138,6 +138,19 @@
   min-width: 0;
   height: 44px;
 }
+/* 📱 THE SEAT PLAN IS THE WHOLE PHONE (owner + controller, 10 Dec 2026): on a phone in Seats the row is ✕ · changes ·
+   Done · ⚙ — the Guests|Seats menu and the count doors leave it (✕ is the way back to Guests; the step line under the
+   switch carries the counts, and People's "To seat" card and the switch are their doors). At 390 the six did not fit
+   (358 px for ~490) and the menu slid under the counts and the ✕. The tablet and the desk keep the row as it was.
+   🔒 app/dashboard/[eventId]/guests/the-seat-plan-is-the-whole-phone.test.ts */
+@media (max-width: 700.98px) {
+  .screen[data-guests-screen='seats'] .face {
+    display: none;
+  }
+  .screen[data-guests-screen='seats'] .topRow [data-guests-view-rounds] {
+    margin-left: auto;
+  }
+}
 /* 🎚 THE VIEW'S OWN ROUNDS in the top row (Seats: Edit · ⋯ — owner v14, "RIGHT action rounds only"): 40-px rounds, the
    word in the button's name (an icon-only `.ab` still reads "Edit"). Under 360 the rounds are 36 (prototype v14's fit). */
 /* ▶ The view's MAIN verb keeps its word (drawing v4 § 7: "▷ Preview", the one terracotta button in the top row) — only
@@ -1224,21 +1237,10 @@ button.ico {
   min-width: 0;
 }
 .nomatch {
-  border: 1px solid var(--gs-line);
-  border-radius: var(--m-r-md);
-  padding: 14px;
   margin-top: 14px;
 }
-.nomatch .title {
-  font-size: 19px;
-  font-weight: 600;
-  margin: 4px 0 2px;
-  letter-spacing: -0.01em;
-}
-.nomatch .body {
-  color: var(--gs-mute);
-  font-size: 14px;
-  margin: 0 0 10px;
+.nomatch:empty {
+  display: none;
 }
 
 /* ═══ a row of buttons — ONE state for the whole group (rule 3a) ═══
@@ -1352,13 +1354,18 @@ button.ico {
   max-width: 30rem;
   min-width: 0;
 }
-/* What rises from the field opens UNDER it here — the field is at the top, not the thumb. */
+/* What rises from the field opens UNDER it here — the field is at the top, not the thumb: the empty field's ways, and the
+   word bar that rides on the box while it adds (`ThumbField.above`). */
 .topThumb .emptyWays,
-.topThumb .dragHint {
+.topThumb [data-thumb-above] {
   left: 0;
   right: 0;
   bottom: auto;
   top: calc(100% + 8px);
+}
+/* The word bar fades with the row while the row is away (`data-on`), as the glass seats do. */
+.lower:not([data-on='true']) [data-thumb-above] {
+  opacity: 0;
 }
 /* 🫧 THE FADE IS ON EACH GLASS CONTROL ITSELF — NEVER ON THE ROW OR ANY WRAPPER AROUND THE CONTROLS. An ancestor with
    opacity below 1 (or an opacity transition running on it) becomes the blur's backdrop root: each control's frosted glass
@@ -2113,33 +2120,6 @@ button.countsDoor[aria-pressed='true'] {
   font-weight: 600;
 }
 
-/* 👉 The box's two lines (Guests redesign §2): the drag hint while searching; while adding, what Enter will add. Both
-   sit right above the thumb row, in the page's muted words; the add line in the add colour. */
-.dragHint {
-  position: absolute;
-  /* An unframed line on a band of the page colour, gutter to gutter (22 Nov, Fable review of the built page: a framed
-     pill reads as pressable and still hid a result). The band keeps the rows behind it from showing through. */
-  left: max(16px, calc(var(--sn-safe-l) + 4px));
-  right: max(16px, calc(var(--sn-safe-r) + 4px));
-  bottom: 100%;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 6px 4px;
-  background: var(--gs-paper);
-  font-size: 12px;
-  color: var(--gs-mute);
-  pointer-events: none;
-}
-.dragHint svg {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-}
-.addNext {
-  color: rgb(var(--color-mulberry));
-}
 
 /* 🪑 Seats › List says its counts in words under the row ("34 seated · 0 to seat · 9 tables · 43 empty chairs",
    Guests redesign §4: "no sofa, person or target icons"), so the top row's icon counts step aside on that view only.

@@ -11363,6 +11363,17 @@ input.sn-switch:focus-visible {
  * neither a row nor `useFitRow` (vertical only) can see. */
 :where(.ab) { position: relative; }
 .ab::after { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - 46px) / 2)); bottom: min(0px, calc((100% - 46px) / 2)); }
+/* 👆 AN ICON-ONLY BUTTON PRESSES AT 44 ACROSS TOO (cloud brief 5, 10 Dec 2026): a live walk at 375 measured the icon-only
+ * ActionButtons (the settings cog, Select, Minimize, Close) pressing 40 wide — the expander above is vertical only, and
+ * an icon-only `.ab` paints 40 × 40. So its press reaches 46 ACROSS as well (`.sn-hit-2d`'s reach); the circle it paints
+ * stays 40. NOT in a `useFitRow` row: the pass marks every button it sees (`data-fit-seen`) before it measures, and a
+ * sideways bleed there would add to the row's `scrollWidth` and strip words the row has room for — those keep the
+ * vertical press. A group whose buttons sit < 4 px apart keeps it vertical too (`[data-press-tight]` on the group; the
+ * seat plan's zoom pill, whose three buttons touch), so no halo reaches over a neighbour's press.
+ * 🛡 tests/e2e/an-icon-only-button-presses-at-44.spec.ts · lib/an-icon-only-button-presses-at-44.test.ts */
+.ab.icon-only:not([data-fit-seen])::after { left: min(0px, calc((100% - 46px) / 2)); right: min(0px, calc((100% - 46px) / 2)); }
+[data-press-tight] > .ab.icon-only::after,
+[data-seat-plan-zoom] > .ab.icon-only::after { left: 0; right: 0; }
 /* Tone rules are ELEMENT + BASE CLASS + TONE (specificity 0,2,1) — never a bare
  * tone class. Owner 2026-10-07: a specificity slip (a bare `.t-brand` losing to
  * the base rule) made every tone fall back to ink in the prototypes. The main

@@ -1,0 +1,10 @@
+## 2026-12-10 · fix(seat plan): one floating thing open at a time; the grips resize on a phone
+
+Owner, verbatim: *"this menu did not disappear when i had other menus opened. if we have a different element working on, that menu should be gone."* And *"dance floor and stage can be resized"* → *"look at the browser. try to resize it"*.
+
+- **One floating thing at a time.** "Drop here?" now joins `lib/one-open.ts`, the app's one-open-at-a-time mechanism. When another menu, sheet, picker, question or the search opens, or the person turns to another table, room part, guest or chair, the bubble closes **as a Cancel**: the piece goes back to where the drag started, never a silent drop. Its own opening closes what was open. While it asks, the piece's own small menu steps aside.
+- The seat plan's sheets and questions don't join the live set (a picker inside a sheet must not close the sheet). They **take over** through a new `useOneOpenTakeover` in `lib/one-open.ts`, and the search's focus through `useOneOpenAnnounce`. Each one opening closes the open dropdowns and the bubble; one closing announces nothing.
+- **The grips resize on a phone.** The ↘ grips on the stage, dance floor and cocktail area, and the room's three wall grips, were drawn but dead on a phone (`press === 'drag' ? … : undefined`). The press fell through to the body and moved the dance floor, then asked "Drop here?". Now each grip resizes on every screen and never moves the piece: the top-left corner stays put (`resizeFromCorner`). It doesn't ask "Drop here?", lets no page pan under the finger (`touch-none`), and gives a 44 px press around the same drawn 20 px square.
+- 🔒 `seating/_components/one-floating-thing-at-a-time.test.ts` (seen red on the old code). `the-seat-plan-on-the-phone.test.ts`, `rooms-are-locked-parts-cross-rooms.test.ts` and the two picked-part tests are re-aimed.
+
+SPEC IMPACT: None (it applies the existing ONE OPEN AT A TIME rule, DECISION_LOG 2026-10-04, to the seat plan; the grips do what they were drawn to do).

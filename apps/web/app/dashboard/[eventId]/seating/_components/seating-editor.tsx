@@ -299,6 +299,7 @@ import {
   planMaxZoom,
   planPress,
   PLAN_ZOOM_MAX_FLOOR,
+  resizeFromCorner,
   seatAtChoices,
   seatPlanGuestSections,
   seatPlanHeadline,
@@ -409,7 +410,7 @@ import {
   SIGNS_AT_CAP_WORDS,
 } from '@/lib/seat-plan-engine';
 import { SeatPlanPortal } from './seat-plan-slots';
-import { useOneOpen } from '@/lib/one-open';
+import { useOneOpen, useOneOpenAnnounce, useOneOpenTakeover } from '@/lib/one-open';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { SheetGroup } from '@/app/_components/sheet-groups';
 
@@ -6702,10 +6703,7 @@ export function SeatingEditor({
     e.stopPropagation();
     const dW = ((e.clientX - r.sx) / zoomRef.current / rect.width) * 100;
     const dH = ((e.clientY - r.sy) / zoomRef.current / rect.height) * 100;
-    const w = Math.max(4, Math.min(96, r.startW + dW));
-    const h = Math.max(3, Math.min(96, r.startH + dH));
-    const x = r.startX + (w - r.startW) / 2;
-    const y = r.startY + (h - r.startH) / 2;
+    const { x, y, w, h } = resizeFromCorner({ x: r.startX, y: r.startY, w: r.startW, h: r.startH }, dW, dH);
     if (r.kind === 'stage') setStage({ x, y, w, h });
     else if (r.kind === 'cocktail')
       setCocktail((c) => {
@@ -11804,6 +11802,39 @@ export function SeatingEditor({
     }
     return { buttons, more: menu.more };
   };
+  /* 🫧 ONE FLOATING THING AT A TIME (owner 10 Dec 2026, *"this menu did not disappear when i had other menus opened. if
+     we have a different element working on, that menu should be gone."*). Through `lib/one-open.ts`, the app's one
+     mechanism: the dropdowns (＋, Show, ⋯) and the "Drop here?" bubble JOIN it; every sheet, picker and question below,
+     the piece the person turns to and the guest or chair they start on TAKE OVER through it — each one opening closes
+     what is open, and a bubble closed that way is a Cancel (the piece goes back). A new floating thing goes in this list.
+     🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  useOneOpenTakeover([
+    highlightId && `table:${highlightId}`,
+    selMarker && `part:${selMarker.kind}:${selMarker.id ?? ''}`,
+    pickedId && `guest:${pickedId}`,
+    blankAt && `chair:${blankAt.tableId}:${blankAt.seat}`,
+    askMove && 'move',
+    peopleSheetFor && `people:${peopleSheetFor}`,
+    peopleOpen && 'people',
+    styleSheetFor && `style:${styleSheetFor}`,
+    nameSheetFor && `name:${nameSheetFor}`,
+    boothPickId && `booth:${boothPickId}`,
+    pickerOpen && 'seat-people',
+    shapePickerOpen && 'shape',
+    checkOpen && 'check',
+    changesOpen && 'changes',
+    askDiscard && 'discard',
+    askArrange && 'arrange',
+    askClear && 'clear',
+    askLayoutBack && 'layout-back',
+    confirmAuto && 'auto',
+    confirmFill && 'fill',
+    confirmSwap && 'swap',
+    confirmDelete && 'delete',
+    leave.open && 'leave',
+  ]);
+  /** The search taking the row is a take-over too: the field's focus closes the bubble and the open menus. */
+  const searchTakesOver = useOneOpenAnnounce();
   const tableMenu = barTable
     ? (() => {
         const st = barTable;
@@ -12079,6 +12110,7 @@ export function SeatingEditor({
                 input: {
                   defaultValue: seatQ,
                   enterKeyHint: 'search',
+                  onFocus: searchTakesOver,
                   'data-seats-search': '',
                   'data-seats-search-count': (findsPieces ? pieceCount : findCount) ?? undefined,
                   onInput: (e) => {
@@ -12697,8 +12729,9 @@ export function SeatingEditor({
                 {seatLegend}
               </div>
             ) : null}
-            {tableMenu}
-            {partMenu}
+            {/* While "Drop here?" asks about the piece, its own small menu steps aside: one floating thing at a time. */}
+            {dropConfirm ? null : tableMenu}
+            {dropConfirm ? null : partMenu}
             <SeatMiniMap
               floor={regionRef.current}
               world={worldRef.current}
@@ -12919,42 +12952,42 @@ export function SeatingEditor({
             <>
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('e') : undefined}
+                onPointerDown={onWallGripDown('e')}
                 onPointerMove={onWallGripMove}
                 onPointerUp={onWallGripUp}
                 onPointerCancel={onWallGripUp}
                 aria-label="Drag to change the room width"
                 title="Drag to resize the room width"
                 data-seat-wall-grip="e"
-                className="group absolute right-0 top-1/2 z-20 flex h-11 w-11 cursor-ew-resize items-center justify-center"
+                className="group absolute right-0 top-1/2 z-20 flex h-11 w-11 cursor-ew-resize touch-none items-center justify-center"
                 style={{ transform: 'translate(50%, -50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
                 <span aria-hidden className="h-10 w-1.5 rounded-full border border-ink/50 bg-cream group-hover:border-terracotta group-hover:bg-terracotta" />
               </button>
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('s') : undefined}
+                onPointerDown={onWallGripDown('s')}
                 onPointerMove={onWallGripMove}
                 onPointerUp={onWallGripUp}
                 onPointerCancel={onWallGripUp}
                 aria-label="Drag to change the room length"
                 title="Drag to resize the room length"
                 data-seat-wall-grip="s"
-                className="group absolute bottom-0 left-1/2 z-20 flex h-11 w-11 cursor-ns-resize items-center justify-center"
+                className="group absolute bottom-0 left-1/2 z-20 flex h-11 w-11 cursor-ns-resize touch-none items-center justify-center"
                 style={{ transform: 'translate(-50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
                 <span aria-hidden className="h-1.5 w-10 rounded-full border border-ink/50 bg-cream group-hover:border-terracotta group-hover:bg-terracotta" />
               </button>
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('se') : undefined}
+                onPointerDown={onWallGripDown('se')}
                 onPointerMove={onWallGripMove}
                 onPointerUp={onWallGripUp}
                 onPointerCancel={onWallGripUp}
                 aria-label="Drag to resize the room"
                 title="Drag to resize the room"
                 data-seat-wall-grip="se"
-                className="group absolute bottom-0 right-0 z-20 flex h-11 w-11 cursor-nwse-resize items-center justify-center"
+                className="group absolute bottom-0 right-0 z-20 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
                 style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
                 <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border border-ink/50 bg-cream text-ink/70 group-hover:border-terracotta group-hover:text-terracotta-700">
@@ -13063,15 +13096,19 @@ export function SeatingEditor({
               {selMarker?.kind === 'dance' ? (
                 <button
                   type="button"
-                  onPointerDown={press === 'drag' ? onRectGripDown('dance') : undefined}
+                  onPointerDown={onRectGripDown('dance')}
                   onPointerMove={onRectGripMove}
                   onPointerUp={onRectGripUp}
                   onPointerCancel={onRectGripUp}
                   aria-label="Resize dance floor"
                   title="Drag to resize the dance floor"
-                  className="absolute -bottom-2 -right-2 z-10 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-md border-2 border-mulberry bg-cream text-mulberry shadow-sm"
+                  data-seat-resize-grip="dance"
+                  className="absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
+                  style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
                 >
-                  <Maximize2 className="h-3 w-3 rotate-90" />
+                  <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-mulberry bg-cream text-mulberry shadow-sm">
+                    <Maximize2 className="h-3 w-3 rotate-90" />
+                  </span>
                 </button>
               ) : null}
             </div>
@@ -13151,15 +13188,19 @@ export function SeatingEditor({
               {selMarker?.kind === 'cocktail' && !roomsLocked ? (
                 <button
                   type="button"
-                  onPointerDown={press === 'drag' ? onRectGripDown('cocktail') : undefined}
+                  onPointerDown={onRectGripDown('cocktail')}
                   onPointerMove={onRectGripMove}
                   onPointerUp={onRectGripUp}
                   onPointerCancel={onRectGripUp}
                   aria-label="Resize cocktail area"
                   title="Drag to resize the cocktail area"
-                  className="pointer-events-auto absolute -bottom-2 -right-2 z-10 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm"
+                  data-seat-resize-grip="cocktail"
+                  className="pointer-events-auto absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
+                  style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
                 >
-                  <Maximize2 className="h-3 w-3 rotate-90" />
+                  <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm">
+                    <Maximize2 className="h-3 w-3 rotate-90" />
+                  </span>
                 </button>
               ) : null}
             </div>
@@ -13211,15 +13252,19 @@ export function SeatingEditor({
             {selMarker?.kind === 'stage' ? (
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onRectGripDown('stage') : undefined}
+                onPointerDown={onRectGripDown('stage')}
                 onPointerMove={onRectGripMove}
                 onPointerUp={onRectGripUp}
                 onPointerCancel={onRectGripUp}
                 aria-label="Resize stage"
                 title="Drag to resize the stage"
-                className="absolute -bottom-2 -right-2 z-10 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm"
+                data-seat-resize-grip="stage"
+                className="absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
+                style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
-                <Maximize2 className="h-3 w-3 rotate-90" />
+                <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm">
+                  <Maximize2 className="h-3 w-3 rotate-90" />
+                </span>
               </button>
             ) : null}
           </div>

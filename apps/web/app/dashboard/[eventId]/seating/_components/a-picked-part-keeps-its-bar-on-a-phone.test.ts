@@ -43,7 +43,7 @@ test('2 · in 2D a picked part wears its small menu, editable or not (drawing #8
   for (const k of ["kind: 'booth'", "kind: 'door'", "kind: 'divider'", "kind: 'tunnel'", "kind: 'standing'", "kind: 'truss'", "kind: 'foyer'", "kind: 'dance'", "kind: 'mark'", "kind: 'stage'"]) assert.ok(dock.includes(k), `a picked ${k} has no small menu`);
   const viewOnly = dock.slice(dock.indexOf("if (!canEdit && (dockPrimary === 'table' || dockPrimary === 'marker'))"), dock.indexOf("if (dockPrimary === 'picked-guest'"));
   assert.match(viewOnly, /if \(roomOnly\) \{[\s\S]*?viewOnly: true,[\s\S]*?'take-over': \{ onClick: lock\.acquire[\s\S]*?return null;\s*\}/, 'a part a peer holds offers no Take over');
-  assert.match(ed, /\{tableMenu\}\s*\{partMenu\}/, 'the small menu is not on the floor');
+  assert.match(ed, /\{dropConfirm \? null : tableMenu\}\s*\{dropConfirm \? null : partMenu\}/, 'the small menu is not on the floor');
 });
 
 test('3 · outside 2D a phone still raises the sheet, where the dock is drawn', () => {

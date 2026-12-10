@@ -12,7 +12,10 @@
  *   choose a different area", or the walkway variant) with ✗ only. The element
  *   has already snapped back; the bubble explains why.
  *
- * Esc cancels either state. Anchored BESIDE the drop point (offset right, or
+ * Esc cancels either state. ONE FLOATING THING AT A TIME (owner 10 Dec 2026, *"this menu did not disappear when i had
+ * other menus opened. if we have a different element working on, that menu should be gone."*): the bubble joins
+ * `lib/one-open.ts`, so another menu, sheet, picker, search or piece opening closes it — and closed that way it is a
+ * CANCEL (the piece snaps back to where the drag started), never a silent drop. Its own opening closes what was open. Anchored BESIDE the drop point (offset right, or
  * left near the right edge; above, or below near the top edge) so it never
  * occludes the element it's asking about — the Context Dock's occlusion-flip
  * thinking. Not a modal: the canvas stays live behind it. ≥44px touch targets;
@@ -26,6 +29,7 @@
 import { useEffect } from 'react';
 import { Check, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { useOneOpen } from '@/lib/one-open';
 
 export type DropConfirmState =
   | { kind: 'confirm'; x: number; y: number; flipX?: boolean; flipY?: boolean }
@@ -40,6 +44,7 @@ export function DropConfirmBubble({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  useOneOpen(state !== null, () => onCancel());
   useEffect(() => {
     if (!state) return;
     const onKey = (e: KeyboardEvent) => {

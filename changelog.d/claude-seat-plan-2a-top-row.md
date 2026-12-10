@@ -12,7 +12,7 @@ Seat plan part 2a, items 5–7 (spec #8979; drawing `toprow`). Builds on items 1
   - "Can't come" is a quiet neutral, never red. A count of none is left out of both.
   - Each count taps to show exactly those guests.
   - **"All parts ▾"** moved here from Show & sort. Picking a part makes the number, the bar and the counts that part's.
-  - **The per-guest suppliers** moved here from Show & sort as one quiet line, "Catering · 2 guests". Each supplier is a door to the guests it counts.
+  - **The per-guest suppliers** moved here from Show & sort as one quiet line, "Catering · 2 plates", counted inside the picked part. Each supplier is a door to the guests it counts.
   - With no supplier priced per guest, the line is greyed, never hidden (owner, 13 Nov). A failed read says "couldn't read".
 - **One set of words:** coming · can't come · to invite · no reply, from `GUEST_STATUS_WORDS` (`lib/guests.ts`).
   - The Show filter, the List's reply headings, the Map's count doors and the bulk "Set reply" menu all say them.
@@ -20,4 +20,4 @@ Seat plan part 2a, items 5–7 (spec #8979; drawing `toprow`). Builds on items 1
   - The per-part "N going · M not replied" line (`invitedTallyLine`, `invitedTally`) is retired.
 - **Guard:** `lib/one-set-of-guest-words.test.ts`. One reader and one set of words for the headline, the picker and the Show filter; one colour per status.
 
-SPEC IMPACT: None. This builds the approved 2a scope (spec #8979, DECISION_LOG 10 Dec rows) and makes no new decision. Exception: the controller's item 6 asked that the per-guest line show nothing when no supplier is priced per guest. That would lift the owner's 13 Nov "grey it, never hide it" ruling, so it is kept greyed until the controller confirms.
+SPEC IMPACT: None. This builds the approved 2a scope (spec #8979, DECISION_LOG 10 Dec rows) and makes no new decision. The per-guest line stays greyed, never hidden, while no supplier is priced per guest: the owner's 13 Nov rule stands (controller, 11 Dec).

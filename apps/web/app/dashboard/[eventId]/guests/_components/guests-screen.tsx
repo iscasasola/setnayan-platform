@@ -1502,7 +1502,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
           />
         </span>
       ) : null}
-      {/* 🍽 PER-GUEST SUPPLIERS, ONE QUIET LINE (item 6 — moved out of Show & sort): "Catering · 2 guests" — the guests
+      {/* 🍽 PER-GUEST SUPPLIERS, ONE QUIET LINE (item 6 — moved out of Show & sort): "Catering · 2 plates" — the guests
           each per-head supplier counts (`paxFilterMatches` › counted, the same rule `get_event_service_counts` counts).
           Greyed while none is priced per guest (owner 13 Nov); a read that failed says so. */}
       {paxRefused ? (
@@ -1513,7 +1513,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
         <p className={styles.sumPax} data-guests-pax="">
           {paxServices.map((sv, i) => {
             const pick = { id: sv.id, side: 'counted' as const };
-            const n = roster.filter((g) => paxFilterMatches(g, pick, paxServices)).length;
+            // Counted inside the picked part, as the rest of the headline is (controller, 11 Dec).
+            const n = partRoster.filter((g) => paxFilterMatches(g, pick, paxServices)).length;
             const on = paxPick?.id === sv.id && paxPick.side === 'counted';
             return (
               <Fragment key={sv.id}>
@@ -1529,7 +1530,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
                     window.scrollTo({ top: 0 });
                   }}
                 >
-                  {sv.name} · <b>{formatCount(n)}</b> {n === 1 ? 'guest' : 'guests'}
+                  {sv.name} · <b>{formatCount(n)}</b> {n === 1 ? 'plate' : 'plates'}
                 </button>
               </Fragment>
             );

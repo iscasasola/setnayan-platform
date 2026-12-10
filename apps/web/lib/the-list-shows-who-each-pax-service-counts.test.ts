@@ -82,7 +82,7 @@ test('1 · only per-head services get a row — a tick on anything else makes no
   assert.match(rpc, /AND public\.event_vendor_counts_per_head\(ev\.vendor_id\)/);
   assert.match(sql, /vs\.pricing_basis = 'per_pax'/);
   // 🍽 Seat plan 2a (item 6): the services left Show & sort for one quiet line under the headline's counts — a door per
-  // service it is handed ("Catering · 2 guests"), and nothing else.
+  // service it is handed ("Catering · 2 plates"), and nothing else.
   const screen = read(`${GUESTS}/_components/guests-screen.tsx`);
   assert.match(screen, /\{paxServices\.map\(\(sv, i\) => \{/);
   assert.equal((screen.match(/data-pax-door=\{sv\.id\}/g) ?? []).length, 1);
@@ -121,6 +121,6 @@ test('5 · the screen narrows by it, its door counts by the same rule, and every
   assert.match(screen, /const filtered = Boolean\(plusFilter \|\| replyFilter \|\| paxPick \|\| invitedKey\);/);
   assert.equal((screen.match(/setPaxPick\(null\);/g) ?? []).length, 2, 'Clear all and × Clear each drop the pax pick');
   // The door's number is the guests its pick shows — the same `paxFilterMatches` the list narrows by; a second tap shows all.
-  assert.match(screen, /const n = roster\.filter\(\(g\) => paxFilterMatches\(g, pick, paxServices\)\)\.length;/);
+  assert.match(screen, /const n = partRoster\.filter\(\(g\) => paxFilterMatches\(g, pick, paxServices\)\)\.length;/);
   assert.match(screen, /setPaxPick\(on \? null : pick\);/);
 });

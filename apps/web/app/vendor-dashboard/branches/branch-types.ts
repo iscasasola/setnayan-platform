@@ -5,6 +5,9 @@
  * the server actions import the type and return it.
  */
 
+// A type-only import: erased, so the client that imports this file never loads paper-intake (node:crypto).
+import type { IntakeReport } from '@/lib/paper-intake';
+
 export type BranchActionState =
   | { status: 'idle' }
   | {
@@ -22,5 +25,5 @@ export const BRANCH_IDLE: BranchActionState = { status: 'idle' };
  * reads from its own action (`DocSlotSaveResult`'s ok / error / reports), so the one upload place reads either.
  */
 export type BranchRequestResult =
-  | { ok: true; reports?: import('@/lib/paper-intake').IntakeReport[] }
+  | { ok: true; reports?: IntakeReport[] }
   | { ok: false; error: string };

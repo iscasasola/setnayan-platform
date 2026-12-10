@@ -41,6 +41,7 @@ import { SamahanStories, type StoriesControl } from './samahan-stories';
 import { CollagePlayer, GroupCollage } from './group-collage';
 import { StayForm } from '@/app/_components/stay-form';
 import { GroupComposer } from './group-composer';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 
 /**
  * group-chatroom.tsx — 💬 THE GROUP IS A CHATROOM (owner 2026-10-28, verbatim: *"groups should look like a chatroom
@@ -261,6 +262,7 @@ export function GroupChatroom({
   memberCount,
   eventCount,
   events,
+  eventsUnreadable = false,
   doors,
   pinned,
   stories,
@@ -282,6 +284,8 @@ export function GroupChatroom({
   memberCount: number | null;
   eventCount: number;
   events: ChatEvent[];
+  /** The events read was REFUSED (F6, walk 8 Dec 2026): the pinned event must not silently vanish — it says so. */
+  eventsUnreadable?: boolean;
   doors: Record<string, EventDoor>;
   pinned: ChatEvent | null;
   stories: SamahanStory[];
@@ -340,7 +344,7 @@ export function GroupChatroom({
   };
   const moreOptions: PickOption[] = [
     { key: 'members', label: 'Members', icon: <Users className="h-[18px] w-[18px]" />, ...(count ? { trail: { text: formatCount(memberCount ?? 0), tone: 'muted' as const } } : {}) },
-    { key: 'events', label: 'All events', icon: <CalendarDays className="h-[18px] w-[18px]" />, trail: { text: formatCount(eventCount), tone: 'muted' } },
+    { key: 'events', label: 'All events', icon: <CalendarDays className="h-[18px] w-[18px]" />, ...(eventsUnreadable ? {} : { trail: { text: formatCount(eventCount), tone: 'muted' as const } }) },
     ...(isOrganizer ? [{ key: 'bring-in', label: 'Bring people in', icon: <UserPlus className="h-[18px] w-[18px]" /> }] : []),
     { key: 'notifications', label: 'Notifications', icon: <Bell className="h-[18px] w-[18px]" />, hint: 'Group notices land in your inbox' },
     { key: 'leave', label: 'Leave group', icon: <LogOut className="h-[18px] w-[18px]" /> },
@@ -437,8 +441,13 @@ export function GroupChatroom({
         />
       </div>
 
-      {/* 3 · THE NEXT EVENT, pinned, with Going? (the event's own page, where the reply lives). */}
-      {pinned ? (
+      {/* 3 · THE NEXT EVENT, pinned, with Going? (the event's own page, where the reply lives). A refused events read
+          says so here (F6) — never a group that simply has no next event. */}
+      {eventsUnreadable ? (
+        <div className="border-b border-ink/10 py-2" data-group-part="next-event">
+          <ReadFailedLine what="this group’s events" mark="group-events" />
+        </div>
+      ) : pinned ? (
         <div className="flex items-center gap-2.5 border-b border-ink/10 py-2" data-group-part="next-event">
           <DateChip iso={pinned.event_date} />
           <span className="min-w-0 flex-1">

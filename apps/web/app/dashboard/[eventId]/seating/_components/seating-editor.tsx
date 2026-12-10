@@ -321,7 +321,6 @@ import { SeatMiniMap } from './seat-mini-map';
 import { findMatches, findPlaceholderOf, rankFound, supplierPickRows, tapMenuFor, type FoundKind, type TapAction, type TapKind } from '@/lib/seat-plan-tap-menu';
 import { SeatPlanSteps } from './seat-plan-steps';
 import {
-  SEAT_3D_LOOK_ONLY,
   SEAT_EDITING_ELSEWHERE,
   SEAT_EDITING_STARTED,
   SEAT_PLAN_VIEW_ONLY_DENIED,
@@ -1499,13 +1498,8 @@ export function SeatingEditor({
   const roomHolder = canEdit ? null : lockHolderPeer?.lockHolderLabel ?? lock.holderLabel;
   /** 🪟 This person is editing the plan in another window (tab or device): a touch here takes it back. */
   const editingElsewhere = !canEdit && lock.status === 'view_only' && lock.why === 'elsewhere';
-  const roomLink = useMemo<SeatRoomLink>(
-    () => ({
-      lock: floorWrites ? null : { holding: canEdit, holder: roomHolder, waiting: lock.status === 'acquiring', onTakeOver: lock.acquire, elsewhere: editingElsewhere },
-      guide: roomGuide,
-    }),
-    [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, editingElsewhere, roomGuide],
-  );
+  // 🔄 3D is for looking (owner 10 Dec 2026): the room no longer shows who is editing or offers Take over — only the search.
+  const roomLink = useMemo<SeatRoomLink>(() => ({ guide: roomGuide }), [roomGuide]);
   /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
   const sayEditFirst = () => {
@@ -11410,8 +11404,8 @@ export function SeatingEditor({
               share={stepEditing ? undefined : seatShare}
               trailing={
                 /* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; this slot shows Done ONLY
-                   while editing, and nothing otherwise. */
-                canEdit && !isVenue ? (
+                   while editing, and nothing otherwise. 🔄 3D is for looking (owner 10 Dec 2026): Done rides along there only while 2D changes wait. */
+                canEdit && !isVenue && (!in3d || saveState !== 'saved') ? (
                   <>
                     {/* ✕ Close, beside Done (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to
                         the Guests look used last; with changes it asks first. Done saves and stays. */}
@@ -12112,7 +12106,7 @@ export function SeatingEditor({
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
   /* 👆 The picked table's or part's controls are no longer here: they are the small menu ON the plan (`tableMenu`,
      `partMenu`, drawing #8920). Over the thumb row stays only what is not a pick: the seat pop, the Add box, the start. */
-  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
+  const overThumb = in3d ? null : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
   /* 🔝 THE TOOLS ARE AT THE TOP (owner 8 Dec 2026, ruling 1: *"maybe have the navigation on the upper part? so we still
      get to access the whole floor plan?"*). On 2D the SAME `ThumbRow` — the same controls — stands in the top block under
      the three steps (`topTools`), and nothing is pinned over the floor; the legend and Find's pill drop from the floor's
@@ -12154,7 +12148,9 @@ export function SeatingEditor({
                   setSeatQ('');
                 },
               }}
-              right={[
+              /* 🔄 3D is for looking (owner 10 Dec 2026): only the search there (it guides a guest to their seat) — no ＋, no
+                 filter. */
+              right={in3d ? [] : [
                 /* 🔍 2D: fit · − · + is a pill here, never a stack on the plan (drawing § 5; `seat-floor-zoom.tsx`). */
                 ...(roomOnly ? [{ node: <SeatZoomPill onFit={fitView} onOut={() => zoomAround(0.8)} onIn={() => zoomAround(1.25)} atClosest={zoomAtClosest} atFarthest={zoomAtFarthest} /> }] : []),
                 guestsFilterMenu({

@@ -12100,7 +12100,8 @@ export function SeatingEditor({
     lens && lens.slot
       ? createPortal(
           <>
-            {seatToast ? <SeatToast toast={seatToast} /> : null}
+            {/* The leave question covers the plan: its own words, never a toast over them (Done's line comes back after). */}
+            {seatToast && !leave.open ? <SeatToast toast={seatToast} /> : null}
             {toolsOnTop ? null : seatLegend}
             {overThumb}
             {toolsOnTop ? null : seatThumbRow}

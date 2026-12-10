@@ -381,7 +381,10 @@ test('(5) the four Maker selectors wear the ONE thumb — Stages | Studio, Look�
   const sw = side.slice(side.indexOf('export function StageSwitch('), side.indexOf('/**\n * ▁ THE ONE BOTTOM SHEET'));
   assert.ok(sw.length > 1500, 'anti-vacuity: the stage pill was not found');
   assert.doesNotMatch(sw, /<ISegmented\b|StudioHalf|<PillThumb/, 'the stage pill is still a track of halves');
-  assert.match(sw, /data-stage-pill=""[\s\S]*?className="sn-press [^"]*rounded-full bg-sn-accent [^"]*text-sn-on-accent"/, 'the stage pill is not the accent pill');
+  /* 🔁 UPDATED ON PURPOSE 10 Dec 2026 (drawing PR #8962 pick 10): ✓ Done is the bar's one accent button, so the stage
+     pill is the quiet wash with ink words — still one pill, still no thumb. */
+  assert.match(sw, /data-stage-pill=""[\s\S]*?className="sn-press [^"]*rounded-full bg-ink\/\[0\.06\] [^"]*text-ink"/, 'the stage pill is not the quiet pill');
+  assert.doesNotMatch(sw.slice(sw.indexOf('data-stage-pill=""'), sw.indexOf('data-stage-pill=""') + 900), /bg-sn-accent/, 'the stage pill is the accent again — Done is the one accent');
   // RE-AIMED 23 Nov (Maker parts 4–6): Look's bar is Theme · Background · Elements · Music (`STUDIO_LOOK_TABS`) — still ONE thumb.
   assert.match(read(`${L}/studio-tools.tsx`), /<ISegmented label="Look">\s*(?:\{\s*\}\s*)?\{STUDIO_LOOK_TABS\.map\(\(k\) => \(\s*<ISeg /);
 

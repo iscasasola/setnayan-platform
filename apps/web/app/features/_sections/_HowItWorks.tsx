@@ -95,7 +95,7 @@ const COPY: Record<
         who: 'You’re planning an event — a wedding, a debut, a christening, a reunion, a concert — and more. An event can have several hosts.',
         where: [
           'Today · Guests · Suppliers · Memories · Hub — the guest list, seat plan, budget, schedule and mood board live here',
-          'The Event Hub Maker: five stages, drafted until you press Apply',
+          'The Event Hub Maker: five stages, drafted until you tap Done',
           'Event Plus, Event Pro or Event Ultra (Setnayan AI comes inside Pro and Ultra), and add-ons: Papic credits, Live Watch',
         ],
       },

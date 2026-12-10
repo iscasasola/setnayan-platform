@@ -44,6 +44,8 @@ export type CardListRow = {
   lockRequestState: LockRequestState | null;
   /** The chat with this shop on this event, if anyone wrote. */
   threadId: string | null;
+  /** That chat's `inquiry_status` — "Said yes · waiting for their quote" once they accepted (live walk M13). */
+  inquiryStatus?: string | null;
   /** The ★'s group; null → this row cannot carry a ★. */
   planGroupId: string | null;
 };
@@ -109,7 +111,7 @@ export function cardInListOf(f: CardInListFacts): CardInList {
   return {
     inList: true,
     state,
-    line: askAwareLineOf(state, row.lockRequestState, quoteOf(f.standing)),
+    line: askAwareLineOf(state, row.lockRequestState, quoteOf(f.standing), row.inquiryStatus ?? null),
     main,
     compare:
       !settled && f.category && f.category.others > 0

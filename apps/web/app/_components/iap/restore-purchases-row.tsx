@@ -3,11 +3,17 @@
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { restoreWithApple } from '@/lib/iap/native-store';
-import { iapProductForServiceKey, iapProductIsRepeatable } from '@/lib/iap/products';
+import { iapProductForServiceKey, iapProductIsRepeatable, iapProductLabel } from '@/lib/iap/products';
 import type { IapRestoreResult } from '@/lib/iap/iap-outcome';
 
 /** 🗑 A code no product on sale carries any more, still restorable (Setnayan AI left sale 2026-11-04) — its own name, never the raw code. */
 const RETIRED_NAME: Readonly<Record<string, string>> = { SETNAYAN_AI: 'Setnayan AI' };
+
+/** A restored product's name, its Papic size beside it ("Papic Small · 150 credits", `iapProductLabel`). */
+function restoredName(serviceKey: string): string {
+  const product = iapProductForServiceKey(serviceKey);
+  return product ? iapProductLabel(product) : (RETIRED_NAME[serviceKey] ?? serviceKey);
+}
 
 /**
  * 🍎 PROFILE › RESTORE PURCHASES (Apple requires it; prototype
@@ -60,7 +66,7 @@ export function RestorePurchasesRow({ className }: { className: string }) {
               <ul className="space-y-1">
                 {listed.map((r) => (
                   <li key={`${r.eventId}:${r.serviceKey}`}>
-                    ✓ {iapProductForServiceKey(r.serviceKey)?.appStoreName ?? RETIRED_NAME[r.serviceKey] ?? r.serviceKey}
+                    ✓ {restoredName(r.serviceKey)}
                     {r.eventName ? ` · ${r.eventName}` : ''}
                   </li>
                 ))}

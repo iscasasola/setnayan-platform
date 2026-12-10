@@ -57,6 +57,7 @@ export const ALLOWED: ReadonlyMap<string, string> = new Map([
   ['app/dashboard/[eventId]/website/our-story/milestones-field.tsx', 'editor field — a milestone’s year / date / title inputs inside the Our Story form'],
   ['app/dashboard/[eventId]/website/photo-moments/_components/photo-moments-editor.tsx', 'editor field — a photo moment’s card of inputs inside its editor'],
   ['app/dashboard/[eventId]/story/_components/editorial-editor.tsx', 'editor field — a custom column’s name + body and a wish’s fields inside the editorial editor'],
+  ['app/dashboard/[eventId]/memories/countdown/_components/countdown-maker.tsx', 'tile — a photo tile’s own ✕ in the countdown video’s 60-photo grid (a grid of square photos, not a list row; a swipe would fight the drag that orders them)'],
   ['app/_components/file-upload.tsx', 'tile — every ✕ / Remove is a photo or file tile’s own (a staged, failed or uploaded tile, and the round logo’s [Remove] pill under its one picture, A3)'],
   ['app/open-shop/_components/claim-door.tsx', 'editor field — an inclusion line’s input and a picked service inside the claim door’s edit slide, written only on “Claim it” (A6)'],
   ['app/vendor-dashboard/shop/_components/gown-swatch-scan.tsx', 'editor — a page photo’s own Remove inside the swatch-book scan editor (one picked photo, held in the browser, nothing saved yet)'],

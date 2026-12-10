@@ -11,6 +11,7 @@ import { saveDayOfOverride } from '@/lib/vendor-dayof-config';
 import { resolveModules } from '@/lib/vendor-dayof-modules';
 import { readHubToolSuggestions } from '@/lib/hub-tool-suggestions.server';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { PLAYLIST_SLOT_TYPES } from '@/lib/playlist';
 import { nextSetPosition } from '@/lib/vendor-sets';
 import {
@@ -20,6 +21,7 @@ import {
   type DayRequestRow,
   type DayRequestStatus,
 } from '@/lib/day-requests';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
 
@@ -101,6 +103,10 @@ async function requireSongDeskAct(eventId: string): Promise<SongDeskGate> {
     bookings.map((b) => b.eventId),
   );
   if (!access.ok) return { ok: false, error: access.error };
+  // The booking fee unlocks the event (owner, 2026-09-20): booked and holding `song_desk` is not enough while the
+  // shop's fee for THIS event is unsettled. A refused or missing fee read returns null (fail open).
+  const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
 
   return { ok: true, supabase, profile, eventTiles: access.eventTiles };
 }
@@ -441,7 +447,9 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
   const { data, error } = await ctx.supabase
     .from('event_day_requests')
     .select(
-      'request_id, origin, kind, status, body, preset_key, author_user_id, author_vendor_profile_id, created_at',
+      // 💬 The guest lane (8 Dec 2026): its author and the name they sent it under — the one value the writer also put
+      // in the bell notice (`author_guest_name`, written by guest_send_day_message), so the bell and the inbox agree.
+      'request_id, origin, kind, status, body, preset_key, author_user_id, author_vendor_profile_id, author_guest_id, author_guest_name, created_at',
     )
     .eq('event_id', eventId)
     .order('created_at', { ascending: false })
@@ -561,6 +569,36 @@ export async function setDayRequestStatus(
     return { ok: false, gated: true };
   }
 
+  // 💬 HOSTS GET THE LIST (owner, 9 Dec 2026): the hosts — and a coordinator who holds a seat on the event, not a
+  // booked shop — mark a guest's message Seen or Done from their own day (Home's "Messages from guests"), like the
+  // booked coordinator. Asked first: a host who also runs a shop is a host on their own event. The boundary is RLS
+  // (event_day_requests_event_update + the restrictive event_day_requests_guest_lane_update); this only keeps the
+  // hosts to the guest lane, and asks the Limited-helper gate ("may view but may not edit") on the day's area.
+  // 🔀 ONLY A GUEST'S MESSAGE takes this path (#8909 review 3): the row's lane is read first. One person can be a
+  // coordinator seat AND the booked coordinator shop on the same event; their Seen on a supplier's row goes on to the
+  // shop path below, exactly as before the hosts got the list.
+  const host = await eventSideOf(eventId);
+  if (host === 'unread') return { ok: false, error: 'Could not update that item.' };
+  const lane = host ? await laneOf(host.supabase, eventId, requestId) : null;
+  if (lane === 'unread') return { ok: false, error: 'Could not update that item.' };
+  if (host && lane === 'guest') {
+    const refusal = await limitedHelperRefusal(eventId, 'schedule');
+    if (refusal) return { ok: false, error: refusal };
+    const { data, error } = await host.supabase
+      .from('event_day_requests')
+      .update({ status, resolved_by_user_id: status === 'resolved' ? host.userId : null })
+      .eq('request_id', requestId)
+      .eq('event_id', eventId)
+      .eq('origin', 'guest')
+      .select('request_id');
+    if (error) return { ok: false, error: error.message };
+    if (!data || data.length === 0) return { ok: false, error: 'Could not update that item.' };
+    revalidatePath(`/dashboard/${eventId}`);
+    revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
+    revalidatePath('/vendor-dashboard/on-the-day');
+    return { ok: true };
+  }
+
   const ctx = await requireBookedVendor(eventId);
   if ('error' in ctx) return { ok: false, error: ctx.error };
   if (ctx.side !== 'coordinator') {
@@ -582,7 +620,52 @@ export async function setDayRequestStatus(
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   revalidatePath('/vendor-dashboard/on-the-day');
+  // 💬 The hosts' Messages from guests shows the same Seen · Done.
+  revalidatePath(`/dashboard/${eventId}`);
   return { ok: true };
+}
+
+/**
+ * The lane of one row of the day's stream, read through the caller's own session: 'unread' when the read failed,
+ * null when the caller cannot see the row (RLS) — never guessed as a guest's message.
+ */
+async function laneOf(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, requestId: string) {
+  const { data, error } = await supabase
+    .from('event_day_requests')
+    .select('origin')
+    .eq('request_id', requestId)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (error) {
+    logQueryError('on-the-day.request-lane', error);
+    return 'unread' as const;
+  }
+  return (data as { origin?: string } | null)?.origin ?? null;
+}
+
+/**
+ * The event side of a day — a host (`couple`) or a coordinator who holds a seat (`coordinator`), the two
+ * `current_couple_or_coordinator_event_ids()` admits — read through the caller's own session. Null when the caller is
+ * neither; 'unread' when the read failed (refused, never guessed as "not a host").
+ */
+async function eventSideOf(eventId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await supabase
+    .from('event_members')
+    .select('member_type')
+    .eq('event_id', eventId)
+    .eq('user_id', user.id)
+    .in('member_type', ['couple', 'coordinator'])
+    .limit(1);
+  if (error) {
+    logQueryError('on-the-day.event-side', error);
+    return 'unread' as const;
+  }
+  return data && data.length > 0 ? { supabase, userId: user.id } : null;
 }
 
 /**
@@ -683,6 +766,9 @@ export async function createVendorEventSet(
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
 
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
+
   const { data: existing } = await supabase
     .from('vendor_event_sets')
     .select('position')
@@ -724,6 +810,9 @@ export async function updateVendorEventSet(
     moveSong?: { setSongId: string; dir: 'up' | 'down' };
   },
 ): Promise<SetActionResult> {
+  // One gate for every set edit, the song edits (`editSetSongs`) included.
+  const feeBlocked = await callerEventFeeBlocksAction(await createClient(), eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
   if (patch.removeSong !== undefined || patch.moveSong !== undefined) {
     return editSetSongs(eventId, setId, patch.removeSong, patch.moveSong);
   }
@@ -756,6 +845,8 @@ export async function deleteVendorEventSet(
   setId: string,
 ): Promise<SetActionResult> {
   const supabase = await createClient();
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase
     .from('vendor_event_sets')
     .delete()
@@ -791,6 +882,9 @@ export async function addSongToVendorEventSet(
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
+
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
 
   const { data: owned } = await supabase
     .from('vendor_songs')

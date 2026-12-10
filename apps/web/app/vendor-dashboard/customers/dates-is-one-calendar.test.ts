@@ -34,8 +34,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { buildCustomerCalendarMonth } from '@/lib/vendor-customers';
-import { asksByDate, capacityLine, dayAnswerOf, dayRowsOf, dayStateOf, HOW_MANY_A_DAY_ANCHOR, openAsksOf, SET_HOW_MANY_A_DAY_HREF } from '@/lib/vendor-dates';
+import { asksByDate, capacityLine, daySheetHref, dayAnswerOf, dayRowsOf, dayStateOf, HOW_MANY_A_DAY_ANCHOR, openAsksOf, SET_HOW_MANY_A_DAY_HREF } from '@/lib/vendor-dates';
 import { dayStateWords } from '@/lib/calendar-grid';
 
 /* The Dates rows save through the stay door (owner 2026-10-26 "a save never resets the screen"); its registry is
@@ -305,9 +306,12 @@ test('5 · every Dates form posts the shipped action and comes back to Dates (an
 /* ── 6 · one day ──────────────────────────────────────────────────────── */
 
 test('6 · the old day route forwards to the day; its Not available switch is a real submit; opening a long block or a repeat asks; Show a QR has the date', async () => {
-  const old = code(join(VD, 'calendar', '[date]', 'page.tsx'));
-  assert.match(old, /redirect\(`\$\{daySheetHref\(date\)\}/, '/calendar/[date] no longer lands on the day sheet');
-  assert.doesNotMatch(old, /fetchVendor/, 'the old day route still reads and draws a second day');
+  // The old day route is a row of the one redirect list since consolidation Phase 3 (8 Dec 2026): it reads nothing and
+  // draws no second day; it only forwards.
+  assert.ok(!existsSync(join(VD, 'calendar', '[date]', 'page.tsx')), 'the old day route draws a page again');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar/2026-12-05'), daySheetHref('2026-12-05'), '/calendar/[date] no longer lands on the day sheet');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar/2026-12-05', '?notice=blocked'), `${daySheetHref('2026-12-05')}&notice=blocked`);
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar/not-a-date'), null, 'a word that is no date forwards somewhere');
   assert.match(PAGE, /<CustomersDay day=\{search\.day as string\}/);
   const { DaySheet } = await import('./_components/day-sheet');
   const act = async () => {};
@@ -388,7 +392,7 @@ test('8 · the shop’s codes are ONE list — a row per code, the QR card (Shar
   assert.doesNotMatch(view + page, /<CustomersPick label="Which code"/, 'the one-code dropdown is back — Option B is one list');
   assert.match(view, /<QrCodeList rows=\{rows\}/, 'the codes are not ONE list');
   assert.doesNotMatch(view + page, /<PillTrack|role="tablist"/, 'the QR type is a pill track again');
-  assert.match(code(join(VD, 'locked-qr', 'page.tsx')), /redirect\('\/vendor-dashboard\/invite\?mode=locked&ledger=1#issued'\)/, '/locked-qr does not land on the Issued fold');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/locked-qr'), '/vendor-dashboard/invite?mode=locked&ledger=1#issued', '/locked-qr does not land on the Issued fold');
   // B2-A #34: the Issued fold is the Booked QRs list (Waiting · Used · Deleted) — same fold, same `#issued` landing.
   assert.match(view, /<Fold\s+title="Booked QRs"/);
   assert.equal(existsSync(join(VD, '_components', 'qr-section.tsx')), false, 'the second QR card is back on Dates');

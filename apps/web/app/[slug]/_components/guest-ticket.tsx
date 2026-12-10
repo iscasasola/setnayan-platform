@@ -7,6 +7,8 @@ import type { AppleWalletLink } from '@/lib/wallet-pass';
 import { AppleWalletButton } from './apple-wallet-button';
 import { GuestCodeKeepers } from './guest-code-keepers';
 import { TicketPicture } from './ticket-picture';
+import { StubStrip } from './claim-stub-ticket';
+import type { TicketStubStrip } from './arrival-action';
 
 /**
  * THE GUEST'S DIGITAL TICKET, ON ME.
@@ -50,7 +52,12 @@ export function GuestTicket({
   mark = null,
   appleWallet = null,
   keep = null,
+  stubs = null,
+  replyChangeable = true,
 }: {
+  /** 🚫 Can the reply be changed right now? False (not open yet, or closed): a "can't come" ticket says so plainly and
+   *  promises no update (F6). Default true — the shipped line. */
+  replyChangeable?: boolean;
   state: PassCardEligibility;
   name: string;
   invitationUrl: string;
@@ -93,6 +100,12 @@ export function GuestTicket({
    * save to wallet, correct?"). Only under a REAL ticket (`pass`); the page draws it elsewhere when there is none.
    */
   keep?: ReactNode;
+  /**
+   * 🎟 THE STUBS' STRIP (owner 2026-12-08, tickets drawing frame E): hangs under the ticket picture — a REAL ticket
+   * (`pass`) only. The picture itself is untouched: it is still the one PNG "Save my ticket" downloads, and the Apple
+   * Wallet pass does not carry the stubs either (owner answer 4). Null: no stubs, the ticket as it is today.
+   */
+  stubs?: TicketStubStrip | null;
 }) {
   if (state === 'none') return null;
   if (state === 'pass' && replyHref) {
@@ -108,7 +121,7 @@ export function GuestTicket({
   if (state === 'cannotCome') {
     return (
       <section id={PASS_ANCHOR} data-guest-ticket="cannotCome" className="scroll-mt-6 text-center">
-        <p className="text-sm text-ink/70">{passCardLine(state)}</p>
+        <p className="text-sm text-ink/70">{passCardLine(state, replyChangeable)}</p>
       </section>
     );
   }
@@ -148,6 +161,11 @@ export function GuestTicket({
           </div>
         }
       />
+      {state === 'pass' && stubs ? (
+        <div className="st-vt">
+          <StubStrip strip={stubs.strip} href={stubs.href} alone />
+        </div>
+      ) : null}
       <p className="mx-auto mt-3 max-w-prose text-sm text-ink/70">
         {pending ? REQUEST_WORDS.sentUnlocks : 'Show this at the door.'}
       </p>

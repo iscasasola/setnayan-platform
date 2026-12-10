@@ -40,6 +40,7 @@ import { boothTypeLabel, type Lab3DBooth } from '@/lib/seating-3d';
 import { boothTemplateFor } from '@/app/_components/plan3d/kit/booth-templates';
 import { BoothCardContent } from '@/app/_components/plan3d/kit/booth-card-content';
 import { shopInitials } from '@/lib/shop-initials';
+import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /** Two-letter initials fallback for a vendor with no logo. Delegates to the
  * shared shop/vendor helper (lib/shop-initials.ts). */
@@ -84,7 +85,8 @@ export function BoothVendorCard({
         <div className="flex flex-col gap-5 px-5 py-5">
           {/* Booth identity */}
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink/45">{typeLabel}</p>
+            {/* 🪟 A label in a pop-up is small and normal case — never tracked capitals (owner 8 Dec 2026, simpler pop-ups). */}
+            <p className={SHEET_LABEL}>{typeLabel}</p>
             <h2 id={headingId} className="mt-1 text-xl font-semibold leading-tight text-ink">
               {booth.label}
             </h2>
@@ -119,9 +121,7 @@ export function BoothVendorCard({
           {/* Offerings — "what they're serving". */}
           {booth.offerings ? (
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink/45">
-                What they&rsquo;re serving
-              </p>
+              <p className={SHEET_LABEL}>What they&rsquo;re serving</p>
               <p className="mt-1 text-sm leading-relaxed text-ink/80">{booth.offerings}</p>
             </div>
           ) : null}

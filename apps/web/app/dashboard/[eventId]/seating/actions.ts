@@ -32,13 +32,13 @@ import { MOODBOARD_STYLE_FAMILIES, type MoodboardStyleFamily } from '@/lib/moodb
 import { PILOT_DECOR_ZONES, type DecorLayerCatalog } from '@/lib/reception-decor-layers';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
 import { changedFields, mergeFromBase, MERGE_BASE_FIELD, TWO_SCREENS_NOTE } from '@/lib/merge-from-base';
-import { clampPlacePct, floorPlanRowFrom, partSizeM, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
+import { clampPlacePct, floorPlanRowFrom, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
 import { floorItemsThisScreenChanged } from '@/lib/floor-items-merge';
+import { parseBoothsPayload, sizeFieldsOf, type BoothPayload } from '@/lib/floor-booths-payload';
 import { SeatingLockError } from './seating-lock-error';
 import { floorPlanOrStop, guestsOrStop, keepApartOrStop, membershipsOrStop } from '@/lib/seating-inputs';
 import { parseRoleSeating, type RoleSeating } from '@/lib/role-seating';
 import {
-  BOOTH_CATALOG,
   autoArrangeNewTableKey,
   autoSeatRoom,
   chainableShapes,
@@ -60,7 +60,6 @@ import {
   type AutoSeatCannotFit,
   type AutoSeatGuest,
   type VipPlusOneSeating,
-  type BoothType,
   type PriorityOrder,
   type TableKind,
   guestsStillToSeat,
@@ -83,8 +82,11 @@ import {
   seatCapRefusal,
   unitKindOf,
   unitSeats,
-  partShapeOf,
   venuePartsFrom,
+  FLOOR_BOOTHS_MAX,
+  FLOOR_SIGNS_MAX,
+  FloorSaveRefused,
+  SIGNS_OVER_CAP_WORDS,
   type SerpentineSides,
 } from '@/lib/seat-plan-engine';
 import { arrangeKeeps, parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
@@ -623,7 +625,7 @@ async function landHallBars(
       const have = (boothsRead.data ?? []) as { booth_type: string; label: string }[];
       const already = have.filter((b) => b.booth_type === HALL_BAR_BOOTH_TYPE && b.label === HALL_BAR_LABEL).length;
       const want = onto.bars.slice(already);
-      const add = want.slice(0, Math.max(0, MAX_BOOTHS - have.length));
+      const add = want.slice(0, Math.max(0, FLOOR_BOOTHS_MAX - have.length));
       barsNotAdded += want.length - add.length;
       if (add.length > 0) {
         const { data: made, error: barErr } = await supabase
@@ -2848,91 +2850,7 @@ export async function seatRoleAtTable(
 // auto-seat pass server-side. No AI calls anywhere on this path.
 // ---------------------------------------------------------------------------
 
-// The 6 pickable kinds + 'unassigned' (a blank pin the couple hasn't typed yet).
-const VALID_BOOTH_TYPES = new Set<BoothType>([...BOOTH_CATALOG.map((b) => b.type), 'unassigned']);
-const MAX_BOOTHS = 12;
-
-type BoothPayload = {
-  booth_id: string | null;
-  booth_type: BoothType;
-  label: string;
-  x_pos: number;
-  y_pos: number;
-  sort_order: number;
-  zone: 'reception' | 'cocktail';
-  event_vendor_id: string | null;
-  // Guest-facing "what this booth serves / offers" copy (<=280, or null).
-  offerings: string | null;
-  // 📐 Its size (metres, null = the default footprint) — present only when the screen sent it, so an older page never
-  // wipes a size it did not draw.
-  width_m?: number | null;
-  length_m?: number | null;
-  // 🏛 Rectangle or Round (5 Dec, six venue parts) — only when sent, like the size.
-  shape?: 'rect' | 'round';
-};
-
-/** 📐 The size keys a part's payload carries, only when sent (`partSizeM` clamps to the DB CHECK). */
-function sizeFieldsOf(o: Record<string, unknown>): { width_m?: number | null; length_m?: number | null } {
-  return {
-    ...('width_m' in o ? { width_m: partSizeM(o.width_m) } : {}),
-    ...('length_m' in o ? { length_m: partSizeM(o.length_m) } : {}),
-  };
-}
-
-// Parse + clamp the booths JSON. Throws on anything malformed — the editor
-// always sends well-formed data, so a failure here is a tampered request.
-function parseBoothsPayload(raw: unknown): BoothPayload[] {
-  if (typeof raw !== 'string') throw new Error('Invalid input');
-  let arr: unknown;
-  try {
-    arr = JSON.parse(raw);
-  } catch {
-    throw new Error('Invalid input');
-  }
-  if (!Array.isArray(arr) || arr.length > MAX_BOOTHS) throw new Error('Invalid input');
-  return arr.map((b, i) => {
-    const o = b as Record<string, unknown>;
-    const type = o.booth_type;
-    if (typeof type !== 'string' || !VALID_BOOTH_TYPES.has(type as BoothType)) {
-      throw new Error('Invalid booth type');
-    }
-    const label = typeof o.label === 'string' ? o.label.trim().slice(0, 60) : '';
-    const x = Number(o.x_pos);
-    const y = Number(o.y_pos);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Invalid input');
-    const zone = o.zone === 'cocktail' ? 'cocktail' : 'reception';
-    const vendorId =
-      typeof o.event_vendor_id === 'string' && o.event_vendor_id.length > 0
-        ? o.event_vendor_id
-        : null;
-    // Offerings: trimmed + capped at 280 (mirrors the DB CHECK / vendor RPC);
-    // blank -> null so an empty field clears the copy on the next save.
-    const offerings =
-      typeof o.offerings === 'string' && o.offerings.trim().length > 0
-        ? o.offerings.trim().slice(0, 280)
-        : null;
-    // Cocktail booths can sit in a room docked OUTSIDE the reception walls
-    // (off the 0–100 canvas), so they clamp to the same widened band as the
-    // cocktail room; reception booths stay on-canvas.
-    const lo = zone === 'cocktail' ? -80 : 0;
-    const hi = zone === 'cocktail' ? 180 : 100;
-    return {
-      booth_id: typeof o.booth_id === 'string' && o.booth_id.length > 0 ? o.booth_id : null,
-      booth_type: type as BoothType,
-      label:
-        label ||
-        (type === 'unassigned' ? 'New booth' : BOOTH_CATALOG.find((c) => c.type === type)?.label ?? 'Booth'),
-      x_pos: Math.max(lo, Math.min(hi, x)),
-      y_pos: Math.max(lo, Math.min(hi, y)),
-      sort_order: i,
-      zone: zone as 'reception' | 'cocktail',
-      event_vendor_id: vendorId,
-      offerings,
-      ...sizeFieldsOf(o),
-      ...('shape' in o ? { shape: partShapeOf(o.shape) } : {}),
-    };
-  });
-}
+// The booths' parse (and its cap, `FLOOR_BOOTHS_MAX`) lives in `lib/floor-booths-payload.ts`, beside the editor's ＋.
 
 // Replace-all save of the event's booth markers (RLS scopes writes to the
 // couple's own events). Booths NOT in the payload are deleted.
@@ -3023,11 +2941,18 @@ async function nullOutForeignBoothVendors(
   }
 }
 
-export async function saveBooths(formData: FormData) {
+/** A plan past its cap (`FLOOR_BOOTHS_MAX`) is refused in the plan's own words (`refusedWhy`), said by the editor as a failure. */
+export async function saveBooths(formData: FormData): Promise<{ refusedWhy: string } | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) throw new Error('Invalid input');
-  const booths = parseBoothsPayload(formData.get('booths'));
+  let booths: BoothPayload[];
+  try {
+    booths = parseBoothsPayload(formData.get('booths'));
+  } catch (err) {
+    if (err instanceof FloorSaveRefused) return { refusedWhy: err.message };
+    throw err;
+  }
 
   const supabase = await createClient();
   const {
@@ -3049,7 +2974,6 @@ export async function saveBooths(formData: FormData) {
 }
 
 // --- wayfinding signs (replace-all, same shape as saveBooths) ----------------
-const MAX_SIGNS = 24;
 
 type SignPayload = {
   sign_id: string | null;
@@ -3070,7 +2994,8 @@ function parseSignsPayload(raw: unknown): SignPayload[] {
   } catch {
     throw new Error('Invalid input');
   }
-  if (!Array.isArray(arr) || arr.length > MAX_SIGNS) throw new Error('Invalid input');
+  if (!Array.isArray(arr)) throw new Error('Invalid input');
+  if (arr.length > FLOOR_SIGNS_MAX) throw new FloorSaveRefused(SIGNS_OVER_CAP_WORDS);
   return arr.map((s, i) => {
     const o = s as Record<string, unknown>;
     const label = typeof o.label === 'string' ? o.label.trim().slice(0, 40) : '';
@@ -3140,11 +3065,18 @@ async function persistSigns(
   }
 }
 
-export async function saveSigns(formData: FormData) {
+/** A plan past its cap (`FLOOR_SIGNS_MAX`) is refused in the plan's own words (`refusedWhy`), said by the editor as a failure. */
+export async function saveSigns(formData: FormData): Promise<{ refusedWhy: string } | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) throw new Error('Invalid input');
-  const signs = parseSignsPayload(formData.get('signs'));
+  let signs: SignPayload[];
+  try {
+    signs = parseSignsPayload(formData.get('signs'));
+  } catch (err) {
+    if (err instanceof FloorSaveRefused) return { refusedWhy: err.message };
+    throw err;
+  }
 
   const supabase = await createClient();
   const {

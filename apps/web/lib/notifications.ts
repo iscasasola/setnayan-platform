@@ -558,6 +558,11 @@ export type NotificationType =
      coordinators — get this; the shop owner and the hosts keep `chat_message`, as it ships. Sent by `notifyOtherParty`
      (lib/chat-actions.ts). ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271337067968. */
   | 'chat_message_in_app'
+  /* 💬 A GUEST'S MESSAGE ON THE DAY (the Event Hub day template, owner-approved 8 Dec 2026, PLAN §5.3: "an in-app
+     message … No call button"). → each coordinator of the event — or, with none, each host. The guest's words are the
+     body. Written straight into `notifications` by `guest_send_day_message` (migration 20271382547823), never
+     emitNotification. ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271381590094. */
+  | 'guest_day_message'
   /* 🕵️ FOUND-YOU LEAD ALERT (DECISION_LOG 2026-07-27, built 2026-11-05). → the supplier who claimed a couple's link,
      when the couple's Approve finds the couple had already opened that shop on Setnayan before typing it in by hand
      (`found_you_check_at_claim`): "<couple> found you on Setnayan on <date>". Data-minimal: the couple's event name,
@@ -612,6 +617,11 @@ export type NotificationType =
      Sent by `lib/papic-originals-reminder.ts`, once per stage per host. ⚠ IN-APP ONLY (owner: no new emails): NOT on
      EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271304032942. */
   | 'papic_originals_reminder'
+  /* ⏳ THE COUNTDOWN VIDEO IS DELETED AFTER THE EVENT DAY (owner, planning session 7 Dec 2026): the Event Ultra countdown
+     video's file is kept only until the event day ends; each host is told once, from the day before, to download their
+     copy. Sent by `lib/countdown-video-sweep.ts`. ⚠ IN-APP ONLY (the email allowlist is frozen —
+     lib/the-email-allowlist-is-frozen.test.ts): NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271381387520. */
+  | 'countdown_video_expiring'
   /* ❓ QUESTIONS FOR THE COUPLE — EVERY SUPPLIER (owner 2026-11-04, "Yes, every supplier"): a supplier sent their
      question set into the event from the chat ＋; each host is told, linking to that supplier's room where they answer.
      Sent by `app/vendor-dashboard/messages/[threadId]/questions-actions.ts`. ⚠ IN-APP ONLY (no new emails): NOT on
@@ -656,6 +666,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   event_auto_surfaced: 'You were added to an event',
   chat_message: 'New message',
   chat_message_in_app: 'New message',
+  guest_day_message: 'A guest’s message',
   order_quoted: 'Order quoted',
   order_paid: 'Order paid',
   payment_matched: 'Payment matched',
@@ -795,6 +806,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   schedule_ask_answered: 'A supplier answered your ask',
   supplier_where_asked: 'A supplier picked their chapters',
   papic_originals_reminder: 'Keep your original photos',
+  countdown_video_expiring: 'Download your countdown video',
   supplier_questions_sent: 'A supplier sent you questions',
   supplier_report: 'A supplier sent a report',
   service_card_shared: 'A supplier shared a service card',
@@ -813,6 +825,8 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   event_auto_surfaced: 'bg-sky-100 text-sky-800',
   chat_message: 'bg-sky-100 text-sky-800',
   chat_message_in_app: 'bg-sky-100 text-sky-800',
+  // A guest at the event waits on the people running it → the action-needed amber.
+  guest_day_message: 'bg-warn-100 text-warn-900',
   order_quoted: 'bg-warn-100 text-warn-900',
   order_paid: 'bg-success-200 text-success-900',
   payment_matched: 'bg-success-100 text-success-800',
@@ -1058,6 +1072,8 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   coordinator_reminded_payment: 'bg-warn-100 text-warn-900',
   // A deadline on the couple's own originals → the action-needed amber.
   papic_originals_reminder: 'bg-warn-100 text-warn-900',
+  // A file about to be deleted → the action-needed amber, like the originals reminder.
+  countdown_video_expiring: 'bg-warn-100 text-warn-900',
   // A supplier waits on the couple's answers → the action-needed amber, like every other ask.
   supplier_questions_sent: 'bg-warn-100 text-warn-900',
   // A report waits on an admin → the action-needed amber, like every other ask.
@@ -1278,6 +1294,7 @@ export const NOTIFICATION_TYPE_SHORT_LABEL: Partial<Record<NotificationType, str
   rsvp_received: 'RSVP',
   chat_message: 'Message',
   chat_message_in_app: 'Message',
+  guest_day_message: 'Message',
   samahan_message: 'Message',
   order_quoted: 'Order',
   order_paid: 'Order',
@@ -1324,6 +1341,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   rsvp_received: 'user-check',
   chat_message: 'message',
   chat_message_in_app: 'message',
+  guest_day_message: 'message',
   samahan_message: 'message',
   vendor_inquiry_received: 'message',
   inquiry_accepted: 'message',
@@ -1387,6 +1405,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   schedule_ask_answered: 'calendar',
   supplier_where_asked: 'calendar',
   papic_originals_reminder: 'image',
+  countdown_video_expiring: 'image',
   supplier_questions_sent: 'message',
   supplier_report: 'message',
   service_card_shared: 'message',

@@ -41,7 +41,10 @@ import { MORE_SERVICES_PARAM, MORE_SERVICES_VALUE } from './studio-hub';
 import { DETAILS_ROWS_MOVED_TO_GUESTS, DETAILS_ROWS_MOVED_TO_SUPPLIERS } from './event-settings-record';
 import { papicCardHref } from './papic-home-href';
 import { DISCOVER_HREF, DISCOVER_PARAM, asksForDiscover } from './discover-href';
-import { CALENDAR_ANCHOR, customerLandingAnchor } from '@/app/vendor-dashboard/customers/anchors';
+import { BOOKINGS_ANCHOR, CALENDAR_ANCHOR, customerLandingAnchor } from '@/app/vendor-dashboard/customers/anchors';
+import { ONE_ANALYTICS_HREF } from '@/app/vendor-dashboard/shop/_components/shop-sections';
+import { forwardToHome } from './home-segments';
+import { daySheetHref } from './vendor-dates';
 
 /** The More menu's address, relative to the event (`studioHubHref`). */
 const MORE_MENU = `?${MORE_SERVICES_PARAM}=${MORE_SERVICES_VALUE}`;
@@ -389,6 +392,241 @@ function supplierForwardTarget(path: string, search: string): string | null {
   return `/vendor-dashboard/customers?${q.toString()}${bare ? CALENDAR_ANCHOR : ''}`;
 }
 
+/* ── 📋 PHASE 3 · THE LAST STUB PAGES (consolidation plan § 3, owner 8 Dec 2026) ──────────────────────────────────────
+ * The admin, supplier-console and host pages whose `page.tsx` only forwarded. Each was a deployed route against Vercel's
+ * 2,048 cap (a 6 Dec preview failed at 2,051). Each row below does EXACTLY what its stub did, read off the stub's own
+ * code: the same target, the same visitor keys carried (first value, or strings only, as that stub had it), the same
+ * anchor — and the same STATUS, 307, because a page's `redirect()` was a 307 (admin forwards stay temporary on purpose,
+ * D-R2). Proven case by case against what the stubs answered before they went: `lib/legacy-redirects.stub-answers.json`,
+ * held by `lib/legacy-redirects-moved-stubs.test.ts`. Their folders keep everything that is still live.
+ * Four admin stubs are not here: `/admin/discount-codes`, `/admin/queues`, `/admin/referrals` and
+ * `/admin/spotlight-awards` were never reached — the middleware's admin forward (`adminMergedForward`) answers them
+ * first, and still does.
+ */
+
+/** A page's `searchParams`, as Next hands them: a repeated key is an array, every value decoded. */
+type NextQuery = Readonly<Record<string, string | string[]>>;
+
+function nextQuery(search: string): NextQuery {
+  const out: Record<string, string | string[]> = {};
+  for (const [k, v] of new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)) {
+    const had = out[k];
+    out[k] = had === undefined ? v : Array.isArray(had) ? [...had, v] : [had, v];
+  }
+  return out;
+}
+
+const firstOf = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+
+/** The admin stubs' one shape: the merged page's tab, then each listed key's first value (an empty one too). */
+function adminTab(page: string, tab: string, keys: readonly string[]) {
+  return (q: NextQuery): string => {
+    const out = new URLSearchParams();
+    out.set('tab', tab);
+    for (const k of keys) {
+      const v = firstOf(q[k]);
+      if (v !== undefined) out.set(k, v);
+    }
+    return `${page}?${out.toString()}`;
+  };
+}
+
+/** The console stubs' one shape: every single, non-empty value rides along, except the keys the target owns. */
+function carryStrings(q: NextQuery, into: URLSearchParams, except: readonly string[] = []): URLSearchParams {
+  for (const [k, v] of Object.entries(q)) {
+    if (typeof v === 'string' && v.length > 0 && !except.includes(k)) into.set(k, v);
+  }
+  return into;
+}
+
+const pathPlusParams = (path: string, q: URLSearchParams, hash = ''): string => {
+  const qs = q.toString();
+  return `${path}${qs ? `?${qs}` : ''}${hash}`;
+};
+
+/** `?saved=1`-style keys read the way the Team stubs read them: a truthy value, a repeated key joined by commas. */
+function carryTruthy(q: NextQuery, keys: readonly string[], into: URLSearchParams): URLSearchParams {
+  for (const k of keys) {
+    const v = q[k];
+    if (v) into.set(k, String(v));
+  }
+  return into;
+}
+
+/** Old `/admin/settings?tab=…` → each tab's new home (the stub's `settingsTabHome`). */
+const ADMIN_SETTINGS_CARRIED = ['saved', 'error', 'brand_icon', 'brand_icon_removed', 'loader_saved', 'toggled'] as const;
+function adminSettingsTarget(q: NextQuery): string {
+  const tab = firstOf(q.tab);
+  const { path, hash } =
+    tab === 'compliance' ? { path: '/admin/business', hash: '#compliance' }
+    : tab === 'notifications' ? { path: '/admin/switches?view=email', hash: '' }
+    : tab === 'demo-mode' ? { path: '/admin/switches', hash: '#demo-mode' }
+    : { path: '/admin/business', hash: '' };
+  const out = new URLSearchParams();
+  for (const k of ADMIN_SETTINGS_CARRIED) {
+    const v = firstOf(q[k]);
+    if (v !== undefined) out.set(k, v);
+  }
+  const joiner = path.includes('?') ? '&' : '?';
+  return `${path}${out.toString() ? `${joiner}${out.toString()}` : ''}${hash}`;
+}
+
+/** Whole-path stub rows: old address → its target, from the visitor's query. All answer 307, as the pages did. */
+const MOVED_STUBS: ReadonlyMap<string, (q: NextQuery) => string> = new Map<string, (q: NextQuery) => string>([
+  // ── Admin (each tab opens inside its merged page; ADMIN REORG v7, 17 Nov 2026) ──
+  ['/admin/addons', () => '/admin/pricing'],
+  ['/admin/brain', () => '/admin/ugat?tab=brain'],
+  ['/admin/compliance', () => '/admin/business'],
+  ['/admin/connection-logs', () => '/admin/app-performance?tab=connection-logs'],
+  ['/admin/demo-vendors', () => '/admin/accounts?tab=demo-vendors'],
+  ['/admin/events', adminTab('/admin/accounts', 'events', ['q', 'archived'])],
+  ['/admin/funnels', adminTab('/admin/app-performance', 'funnels', ['range', 'vendor'])],
+  ['/admin/growth', adminTab('/admin/app-performance', 'growth', ['range', 'demo'])],
+  ['/admin/insights', () => '/admin/app-performance'],
+  ['/admin/intelligence', adminTab('/admin/app-performance', 'intelligence', ['quiet', 'demo'])],
+  ['/admin/journal-spotlights', adminTab('/admin/studio', 'journal-spotlights', ['ok', 'error'])],
+  ['/admin/menus', () => '/admin/ugat?tab=menus'],
+  ['/admin/moodboard-library', () => '/admin/studio?tab=moodboard-library'],
+  ['/admin/notifications', () => '/admin/switches?view=email'],
+  ['/admin/npc-readiness', () => '/admin/business?view=privacy&tab=checklist'],
+  ['/admin/offline', () => '/admin/app-performance?tab=offline'],
+  ['/admin/onboarding', adminTab('/admin/ugat', 'onboarding', ['saved', 'error'])],
+  ['/admin/operations-hiring', () => '/admin/app-performance?tab=operations'],
+  ['/admin/patiktok', () => '/admin/studio?tab=patiktok'],
+  ['/admin/price-bands', adminTab('/admin/pricing', 'price-bands', ['recomputed', 'funnelRecomputed'])],
+  ['/admin/real-stories', adminTab('/admin/studio', 'real-stories', ['ok', 'error'])],
+  ['/admin/recaps', adminTab('/admin/studio', 'recaps', ['ok', 'error'])],
+  ['/admin/reveal-studio', () => '/admin/studio?tab=reveal-studio'],
+  ['/admin/seo', () => '/admin/app-performance?tab=seo'],
+  ['/admin/settings', adminSettingsTarget],
+  [
+    '/admin/settings/demo-mode',
+    (q) => {
+      const out = new URLSearchParams();
+      const toggled = firstOf(q.toggled);
+      if (toggled !== undefined) out.set('toggled', toggled);
+      return pathPlusParams('/admin/switches', out, '#demo-mode');
+    },
+  ],
+  [
+    '/admin/social-queue',
+    adminTab('/admin/studio', 'social-queue', [
+      'posted', 'vendor_posted', 'taken_down', 'settings_saved', 'pulled', 'posted_now', 'retried', 'body_saved',
+      'announcement_created', 'evergreen_saved', 'moved', 'photo_added', 'left_on_fb', 'at', 'error',
+    ]),
+  ],
+  ['/admin/songs', adminTab('/admin/studio', 'songs', ['q', 'merged', 'deleted', 'error'])],
+  ['/admin/users', adminTab('/admin/accounts', 'users', ['q', 'filter', 'expand', 'grant_banner', 'signed_out', 'error'])],
+  ['/admin/vendors', adminTab('/admin/accounts', 'vendors', ['q', 'status'])],
+  ['/admin/venues', adminTab('/admin/accounts', 'venues', ['q', 'type', 'city'])],
+  ['/admin/website', adminTab('/admin/studio', 'website', ['page'])],
+  // ── Supplier console (the five-tab console; each old page is a fold, a tab or a section now) ──
+  [
+    '/vendor-dashboard/bookings',
+    (q) => {
+      const out = new URLSearchParams([['tab', 'bookings'], ['seg', 'money']]);
+      return `/vendor-dashboard/customers?${carryStrings(q, out, ['tab', 'seg']).toString()}${BOOKINGS_ANCHOR}`;
+    },
+  ],
+  [
+    '/vendor-dashboard/branches',
+    (q) => {
+      const out = new URLSearchParams();
+      for (const [k, v] of Object.entries(q)) {
+        if (typeof v === 'string') out.set(k, v);
+        else if (Array.isArray(v) && v[0]) out.set(k, v[0]);
+      }
+      return pathPlusParams('/vendor-dashboard/profile', out, '#where');
+    },
+  ],
+  ['/vendor-dashboard/demand', (q) => pathPlusParams(ONE_ANALYTICS_HREF, carryStrings(q, new URLSearchParams(), ['tab']))],
+  [
+    '/vendor-dashboard/earnings',
+    (q) => {
+      const out = carryStrings(q, new URLSearchParams([['seg', 'money']]), ['seg', 'tab']);
+      return `/vendor-dashboard/customers?${out.toString()}${customerLandingAnchor('payday')}`;
+    },
+  ],
+  ['/vendor-dashboard/events', () => '/vendor-dashboard/on-the-day'],
+  ['/vendor-dashboard/help', () => '/vendor-dashboard/settings?help=1'],
+  ['/vendor-dashboard/locked-qr', () => '/vendor-dashboard/invite?mode=locked&ledger=1#issued'],
+  ['/vendor-dashboard/more', () => '/vendor-dashboard/settings'],
+  ['/vendor-dashboard/payment-options', (q) => pathPlusParams('/vendor-dashboard/profile', carryStrings(q, new URLSearchParams(), ['tab']), '#pay')],
+  ['/vendor-dashboard/performance', () => ONE_ANALYTICS_HREF],
+  [
+    '/vendor-dashboard/proposals',
+    (q) => {
+      const out = carryStrings(q, new URLSearchParams([['tab', 'proposals']]), ['tab']);
+      return `/vendor-dashboard/customers?${out.toString()}${customerLandingAnchor('proposals')}`;
+    },
+  ],
+  ['/vendor-dashboard/recaps', () => '/vendor-dashboard/shop/promote#share'],
+  [
+    '/vendor-dashboard/team/roles',
+    (q) => {
+      const rest = carryTruthy(q, ['saved', 'error'], new URLSearchParams()).toString();
+      return `/vendor-dashboard/team?section=roles${rest ? `&${rest}` : ''}`;
+    },
+  ],
+  [
+    '/vendor-dashboard/team/roles/inquiries',
+    (q) => {
+      const rest = carryTruthy(q, ['branch', 'adjust', 'type', 'saved', 'error'], new URLSearchParams()).toString();
+      return `/vendor-dashboard/team?section=inquiries${rest ? `&${rest}` : ''}`;
+    },
+  ],
+  ['/vendor-dashboard/verify', (q) => pathPlusParams('/vendor-dashboard/profile', carryStrings(q, new URLSearchParams()), '#docs')],
+  // ── The account's Home segments (a person's Memories, People and Samahan live on Home now) ──
+  ['/dashboard/library', (q) => forwardToHome('memories', q)],
+  ['/dashboard/people', (q) => forwardToHome('people', q)],
+  [
+    '/dashboard/samahan',
+    (q) => `/dashboard?seg=people&view=samahan${q.left === '1' ? '&left=1' : q.archived === '1' ? '&archived=1' : ''}`,
+  ],
+]);
+
+/** `/vendor-dashboard/calendar/<YYYY-MM-DD>` → that day's sheet; any other day word is no page (404, as before). */
+const SUPPLIER_DAY_RE = /^\/vendor-dashboard\/calendar\/(\d{4}-\d{2}-\d{2})$/;
+
+/** The add-on words the retired `studio/[addon]` page forwarded (any other word was a 404, and still is). */
+const STUDIO_ADDON_FORWARDS: Readonly<Record<string, string>> = {
+  'monogram-creator': 'monogram',
+  'landing-page': 'launch',
+  'music-creator': 'studio/pakanta',
+  orders: 'orders',
+  'supplies-marketplace': MORE_MENU,
+  rsvp: 'launch',
+  event: 'launch',
+  editorial: 'launch',
+};
+
+function movedStubTarget(path: string, search: string): string | null {
+  const whole = MOVED_STUBS.get(path);
+  if (whole) return whole(nextQuery(search));
+  const day = SUPPLIER_DAY_RE.exec(path);
+  if (day) {
+    const notice = nextQuery(search).notice;
+    return `${daySheetHref(day[1]!)}${typeof notice === 'string' && /^[a-z_]{1,40}$/.test(notice) ? `&notice=${notice}` : ''}`;
+  }
+  const ev = /^\/dashboard\/([^/]+)\/(progress|studio\/([^/]+))$/.exec(path);
+  if (!ev) return null;
+  if (ev[2] === 'progress') {
+    const sai = nextQuery(search).sai;
+    return `/dashboard/${ev[1]}${sai ? `?sai=${encodeURIComponent(String(sai))}` : ''}`;
+  }
+  const to = ev[3] === undefined ? undefined : STUDIO_ADDON_FORWARDS[ev[3]];
+  if (to === undefined) return null;
+  return to.startsWith('?') ? `/dashboard/${ev[1]}${to}` : `/dashboard/${ev[1]}/${to}`;
+}
+
+/** Every old address of the Phase 3 stub rows, with `<eventId>` / `<date>` as placeholders — for tests and SITE.md. */
+export const MOVED_STUB_OLD_PATHS: readonly string[] = [
+  ...MOVED_STUBS.keys(),
+  '/vendor-dashboard/calendar/<YYYY-MM-DD>',
+  '/dashboard/<eventId>/progress',
+  ...Object.keys(STUDIO_ADDON_FORWARDS).map((a) => `/dashboard/<eventId>/studio/${a}`),
+];
+
 const EVENT_SCOPED_RE: ReadonlyMap<string, string> = new Map(EVENT_SCOPED);
 const FIXED_MAP: ReadonlyMap<string, string> = new Map(FIXED);
 
@@ -414,12 +652,31 @@ export const LEGACY_REDIRECT_OLD_PATHS: readonly string[] = [
   '/admin/event-types/<type>/onboarding',
 ];
 
+/** A forward's answer: where, and with which status (308 for the older rows, 307 for the Phase 3 stub rows). */
+export type LegacyRedirect = { readonly to: string; readonly status: 307 | 308 };
+
+/**
+ * Where a retired address forwards, and how, or `null` when `pathname` is not one of them. Pure — no request, no I/O.
+ * The middleware answers with it before any session work.
+ */
+export function legacyRedirect(pathname: string, search = ''): LegacyRedirect | null {
+  const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+  const stub = movedStubTarget(path, search);
+  if (stub) return { to: stub, status: 307 };
+  const to = olderRowTarget(path, search);
+  return to ? { to, status: 308 } : null;
+}
+
 /**
  * The path a retired page forwards to, or `null` when `pathname` is not one of
  * them. Pure — no request, no I/O — so the middleware pays one Map lookup.
  */
 export function legacyRedirectTarget(pathname: string, search = ''): string | null {
-  const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+  return legacyRedirect(pathname, search)?.to ?? null;
+}
+
+/** The rows before Phase 3, every one a 308. `path` has no trailing slash. */
+function olderRowTarget(path: string, search: string): string | null {
 
   const fixed = FIXED_MAP.get(path);
   if (fixed) return fixed;

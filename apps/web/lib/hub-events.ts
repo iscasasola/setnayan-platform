@@ -12,7 +12,8 @@
  * events whose date is not set yet after Coming up. Pure — `today` is injected as `YYYY-MM-DD` (Manila), and dates
  * are compared as strings, never as `Date`s (`lib/vendor-day-picker.ts` says why).
  */
-import { pickConfigureDay, type VendorDay } from './vendor-day-picker';
+import { hasDayToday, pickConfigureDay, type VendorDay } from './vendor-day-picker';
+import type { EventClock } from './event-clock';
 import { formatWallClock } from './schedule-datetime-local';
 
 export type HubLock = { headline: string; cta: string | null; payHref: string };
@@ -106,6 +107,20 @@ export function hubEvents({
     if (a.when === 'past') return (b.date ?? '').localeCompare(a.date ?? '');
     return (a.date ?? '').localeCompare(b.date ?? '') || a.name.localeCompare(b.name);
   });
+}
+
+/**
+ * 🕰 A booked event's "when", corrected by its own clock (`hasDayToday`, lib/vendor-day-picker.ts). The list above is
+ * built from booked DATES, and a date compared with "today" cannot see day 2 of a two-day event (it reads as past) or
+ * a venue whose day is not Manila's. The clock decides "today"; the date's answer stands otherwise.
+ */
+export function hubWhenOnTheClock(
+  when: HubEvent['when'],
+  clock: Pick<EventClock, 'automatic' | 'nowMs' | 'opensMs'>,
+): HubEvent['when'] {
+  if (hasDayToday([clock])) return 'today';
+  if (when !== 'today') return when;
+  return Number.isFinite(clock.opensMs) && clock.nowMs < clock.opensMs ? 'upcoming' : 'past';
 }
 
 /**

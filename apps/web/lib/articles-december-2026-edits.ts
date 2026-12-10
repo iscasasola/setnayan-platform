@@ -439,4 +439,11 @@ export const DECEMBER_EDITS_AFTER_APPLY: readonly JournalEditAfterImport[] = [
     to: "Who is it for?",
     migration: "20271378568432_journal_posts_answer_the_question_first.sql",
   },
+  {
+    // 8 Dec 2026 (specs DECISION_LOG): face matching does not run in production; the post says the QR tag that ships.
+    slug: "every-guest-phone-becomes-your-camera",
+    from: "Guests tap \"Were you there?\" and add a selfie, and Papic finds the photos they're in.\n\nA guest who never adds a selfie is never matched. And a guest who",
+    to: "A photo is tagged to a guest when whoever is shooting holds that guest's invitation QR in the shot, and the photos they're tagged in wait for them under \"Memories of you.\"\n\nA guest who",
+    migration: "20271381479617_papic_article_says_the_qr_tag_not_a_selfie.sql",
+  },
 ];

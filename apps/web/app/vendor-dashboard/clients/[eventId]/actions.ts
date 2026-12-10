@@ -39,6 +39,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
 import { createVendorChallenge } from '@/lib/papic-games';
@@ -584,6 +585,11 @@ export async function suggestScheduleChange(formData: FormData): Promise<Supplie
     if (error || data !== true) return { ok: false, error: 'It was already answered, so it can’t be taken back.' };
     return done({ ok: true, outcome: 'done' });
   }
+  // The booking fee unlocks the event (owner, 2026-09-20 · item 1: actual updates of the event). The Schedule tab is
+  // gated, so is every write behind it — an answer from the chat's time-ask card included. Taking back your own
+  // request (above) never is.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) return { ok: false, error: feeBlocked };
   // ── Answer a host's or the coordinator's ask — the database says whether this supplier was asked ────────────────
   if (request === 'answer') {
     const decision = formData.get('decision');
@@ -1016,6 +1022,9 @@ export async function createVendorChallengeAction(formData: FormData) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // The booking fee unlocks the event (owner, 2026-09-20 · item 3: Papic for that event). The client page draws the lock.
+  const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
+  if (feeBlocked) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
 
   // The RPC is the authoritative gate (booked + Pro-and-up + copy bounds). On a
   // gate failure it no-ops and the challenge simply doesn't appear in the list;
@@ -1834,6 +1843,9 @@ export async function vendorAgreeToLock(formData: FormData) {
   const back = lockAnswerReturnTo(formData.get('return_to'));
   revalidatePath('/vendor-dashboard');
   if (back !== '/vendor-dashboard') revalidatePath(back);
+  // 🤝 Live walk M15 (9 Dec 2026): the thread forwards to the client page, where the "They asked to book you" layer is
+  // drawn — refreshed too, so the answer closes it (the layer closes only when the page says the ask is no longer open).
+  if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   // 📶 A teammate holds this day for expo mode (`event_vendors_respect_offline_holds`): only they can take it.
   const flag = error
     ? /service_on_hold/.test(error.message ?? '') ? 'service_on_hold' : /date_held/.test(error.message ?? '') ? 'date_held' : 'error'
@@ -1932,6 +1944,8 @@ export async function vendorDeclineLock(formData: FormData) {
   const back = lockAnswerReturnTo(formData.get('return_to'));
   revalidatePath('/vendor-dashboard');
   if (back !== '/vendor-dashboard') revalidatePath(back);
+  // 🤝 Live walk M15: the no closes the "They asked to book you" layer on the client page too.
+  if (eventId) revalidatePath(routes.vendorDashboard.clients.detail(eventId), 'layout');
   const flag = error ? 'error' : (env.status ?? 'ok');
   redirect(`${back}?lock_decline=${flag}`);
 }

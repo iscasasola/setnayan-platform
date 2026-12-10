@@ -20,7 +20,9 @@
 
 import { isCoordinatorTrade } from './coordinator-trade';
 
-export type DayRequestOrigin = 'couple' | 'vendor' | 'host' | 'coordinator';
+/** 💬 `guest` (8 Dec 2026, the Event Hub day template): a guest's "Message the coordinator" — written only by the
+ *  service-role `guest_send_day_message` (migration 20271382547823), read only by the people running the day. */
+export type DayRequestOrigin = 'couple' | 'vendor' | 'host' | 'coordinator' | 'guest';
 export type DayRequestKind = 'issue' | 'request' | 'status_update';
 export type DayRequestStatus = 'open' | 'acknowledged' | 'resolved';
 
@@ -32,6 +34,7 @@ export const DAY_REQUEST_ORIGINS: readonly DayRequestOrigin[] = [
   'vendor',
   'host',
   'coordinator',
+  'guest',
 ];
 
 /** A row as every reader sees it. Kept to what the inbox actually renders. */
@@ -44,6 +47,12 @@ export type DayRequestRow = {
   preset_key: string | null;
   author_user_id: string | null;
   author_vendor_profile_id: string | null;
+  /** The guest lane's author (`event_day_requests.author_guest_id`); null on every other lane. Optional so a reader
+   *  that does not select it keeps compiling. */
+  author_guest_id?: string | null;
+  /** The name the guest sent it under (`event_day_requests.author_guest_name`, snapshotted by the writer — the same
+   *  value as the bell notice's "Message from <name>"); null on every other lane. */
+  author_guest_name?: string | null;
   created_at: string;
 };
 
@@ -202,6 +211,7 @@ export function summarizeInbox(rows: readonly DayRequestRow[]): InboxSummary {
     vendor: 0,
     host: 0,
     coordinator: 0,
+    guest: 0,
   };
   let openWork = 0;
   let statusUpdates = 0;
@@ -297,6 +307,12 @@ export function sortInbox(rows: readonly DayRequestRow[]): DayRequestRow[] {
   });
 }
 
+/**
+ * 💬 How many guest messages the hosts' "Messages from guests" lists on their day (owner, 9 Dec 2026: "Hosts get the
+ * list") — newest first, open work sorted to the top by `sortInbox`. A list length, not a rule about anyone.
+ */
+export const GUEST_MESSAGES_SHOWN = 30;
+
 // ─── 6. Labels ─────────────────────────────────────────────────────────────
 
 const LANE_LABEL: Record<DayRequestOrigin, string> = {
@@ -304,6 +320,7 @@ const LANE_LABEL: Record<DayRequestOrigin, string> = {
   vendor: 'Supplier',
   host: 'Host',
   coordinator: 'Coordinator',
+  guest: 'Guest',
 };
 
 /** Falls back to the raw value so a lane added later still renders readably. */

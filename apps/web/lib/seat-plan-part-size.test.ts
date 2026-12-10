@@ -54,7 +54,10 @@ test('booths and signs carry their size through the read, the screen and the sav
   assert.match(lib, /'booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,/);
   assert.match(lib, /\.select\('sign_id,event_id,label,x_pos,y_pos,rotation_deg,sort_order,width_m,length_m'\)/);
   assert.match(lib, /speakers_width_m,speakers_length_m,entrance_width_m,service_entrance_width_m/);
-  const act = readFileSync(new URL('../app/dashboard/[eventId]/seating/actions.ts', import.meta.url), 'utf8');
+  // The booths' parse (and `sizeFieldsOf`) moved beside the cap they share with the editor (`lib/floor-booths-payload.ts`).
+  const act =
+    readFileSync(new URL('../app/dashboard/[eventId]/seating/actions.ts', import.meta.url), 'utf8') +
+    readFileSync(new URL('./floor-booths-payload.ts', import.meta.url), 'utf8');
   assert.match(act, /\.\.\.sizeFieldsOf\(o\)/);
   assert.match(act, /\.\.\.\('width_m' in o \? \{ width_m: partSizeM\(o\.width_m\) \} : \{\}\)/, 'an older page never wipes a size');
 });

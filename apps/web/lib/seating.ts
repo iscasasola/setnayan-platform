@@ -2183,9 +2183,14 @@ export const SETNAYAN_BOOTH_PROMO_LABEL = 'SETNAYAN';
  * callers handle its "Pick type" prompt separately and never pass it here.
  */
 export function boothPresenceLabel(
-  booth: { event_vendor_id: string | null; label: string },
+  booth: { event_vendor_id: string | null; label: string; booth_type?: string },
 ): string {
-  return booth.event_vendor_id ? booth.label : SETNAYAN_BOOTH_PROMO_LABEL;
+  if (booth.event_vendor_id) return booth.label;
+  /* 🏷 A CUSTOM BOOTH PRINTS ITS OWN NAME (owner, 9 Dec 2026, DECISION_LOG "SEAT PLAN TAP MENU — DRAWING APPROVED
+     (#8920)", decision 3): the couple named it (a supplier booked elsewhere, a photo wall), so the plan and the A3 print
+     say that name, never SETNAYAN. It links to no one and opens no card. No new storage: the booth keeps its label. */
+  if (booth.booth_type === 'custom' && booth.label.trim()) return booth.label.trim();
+  return SETNAYAN_BOOTH_PROMO_LABEL;
 }
 
 /**

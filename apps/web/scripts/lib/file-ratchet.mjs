@@ -21,7 +21,7 @@
  * name, its baseline file, its words and its fix. See `lint-type-scale.mjs` for the smallest one.
  */
 
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -208,9 +208,25 @@ export function fileRatchet(spec) {
   return { name, BASELINE_PATH, MIN_FILES: minFiles, scan, formatBaseline, parseBaseline, compare, main };
 }
 
-/** True when `metaUrl`'s file is the script node was started with. */
+/** A path with every symlink followed; the path as given when it cannot be read. */
+function realPath(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolve(p);
+  }
+}
+
+/**
+ * True when `metaUrl`'s file is the script node was started with.
+ *
+ * Both sides are compared with their symlinks followed. Node gives the entry module its REAL path in
+ * `import.meta.url`, but leaves `process.argv[1]` as typed, so a guard started through a symlinked
+ * folder (a macOS `/tmp` worktree is one) used to see two different paths, skip `main()` and exit 0
+ * having checked nothing.
+ */
 export function isEntry(metaUrl) {
-  return Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(fileURLToPath(metaUrl));
+  return Boolean(process.argv[1]) && realPath(resolve(process.argv[1])) === realPath(fileURLToPath(metaUrl));
 }
 
 /**

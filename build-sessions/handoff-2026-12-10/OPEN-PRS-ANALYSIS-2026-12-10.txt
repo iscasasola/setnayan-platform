@@ -1,0 +1,44 @@
+8979 left=6/6 files=51 DO NOT AUTO-MERGE · docs(seat plan): compact People prototype, phone + desktop
+8977 left=1/1 files=26 DO NOT AUTO-MERGE · fix(my-home): a failed read says so (walk faults F1–F7)
+8974 left=1/1 files=7 DO NOT AUTO-MERGE · fix(press): icon-only ActionButtons press at 44 × 44 (cloud 
+8973 left=1/1 files=18 DO NOT AUTO-MERGE · fix(design): picked tabs go white; "Web V1" off the poster c
+8971 left=1/2 files=4 fix(find-seat): the door pass prints the party a guest brings again
+8963 left=3/3 files=3 DO NOT AUTO-MERGE · drawing: Guests add box — fewer words, tap chips, group Done
+8962 left=2/2 files=3 DO NOT AUTO-MERGE · drawing: Event Hub maker takes the seat plan's Done + ✕ clos
+8958 left=1/1 files=3 DO NOT AUTO-MERGE · drawing: seat plan Done, no Undo + Clear this table (plan on
+8957 left=1/2 files=10 DO NOT AUTO-MERGE · feat(booking-fee): the minimum fee is an admin setting besid
+8956 left=2/3 files=7 DO NOT AUTO-MERGE · feat(booking-fee): the supplier's yes lands on the fee's pay
+8955 left=2/3 files=9 DO NOT AUTO-MERGE · feat(booking-fee): due 7 days after the first payment; an ov
+8951 left=1/2 files=3 DO NOT AUTO-MERGE · fix(booking-fee): the booking fee gates every supplier write
+8941 left=3/4 files=19 DO NOT AUTO-MERGE · feat(sign-in): Face ID and fingerprint sign-in, behind a swi
+8939 left=4/4 files=6 DO NOT AUTO-MERGE · drawing: simpler booking fee (plan only)
+8933 left=1/1 files=2 chore(security): refresh the prod schema snapshot (automatic)
+8925 left=5/5 files=53 walk: running a whole event on the Event Hub (report only)
+8920 left=3/3 files=35 docs(seat-plan): drawing for one small menu on the piece you tap
+8913 left=1/1 files=6 DO NOT AUTO-MERGE · fix(ci): required checks posted as commit statuses, so a lat
+8905 left=11/18 files=127 Phase 8 · Supplier 1: Today, Shop tab, QR pages, open-shop on the shared layouts
+8902 left=1/2 files=50 walk: My Home per template
+8894 left=5/5 files=29 Drawing: Event Hub day template
+8892 left=1/1 files=26 drawing: missing Phase 8 layouts for hosts, events and suppliers (plan only)
+8891 left=2/2 files=44 walk: every Event Hub page a guest sees (report only)
+8885 left=1/1 files=12 drawing: branded claim stubs that tear (plan only)
+8879 left=6/6 files=5 PLAN ONLY, never merge: two-step sign-in and Face ID sign-in (suppliers + admins
+8868 left=10/10 files=2 🟠 plan: next app version — decided; 1.1 build brief
+8867 left=5/5 files=2 plan: consolidation — owner decisions (answered 8 Dec)
+8866 left=10/14 files=51 DO NOT AUTO-MERGE · Branches: papers first, one at a time, no limit
+8863 left=22/30 files=73 DO NOT AUTO-MERGE · feat(first-run): the guided first login — Step N of 9 (You ·
+8843 left=5/8 files=27 feat(supplier): the pages behind the five supplier tabs open on top of their tab
+8815 left=17/23 files=103 feat(articles): Articles like Reddit, Stages 1–5 and the owner's comment rule (a
+8813 left=64/64 files=210 design: simplified site map (§ 8 W1–W14), PARKED, never merge
+8809 left=41/41 files=6 audit: consolidation checker — verdicts, SITE.draft, one design system (PLAN ONL
+8808 left=5/7 files=25 feat(social): the 21 owner-approved supplier Facebook posts, held until the Meta
+8806 left=1/1 files=474 Design audit · supplier
+8804 left=1/1 files=19 Motion coverage audit
+8803 left=1/1 files=3 Links + buttons audit
+8802 left=1/1 files=60 Design audit · coordinator + team
+8801 left=1/1 files=481 Design audit · couple
+8800 left=1/1 files=94 Design audit · admin
+8799 left=1/1 files=82 Design audit · guest
+8798 left=1/1 files=294 Design audit · public
+8765 left=9/14 files=31 feat(supplier offline) C/3: the phone — the queue, sw.js sends it, the desktop s
+8289 left=1/1 files=19 [parked until Setnayan is approved] Supnayan iPhone shell

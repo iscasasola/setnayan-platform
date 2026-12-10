@@ -53,6 +53,11 @@
   4. **#8892 Phase 8 layouts → approved as the design for Phase 8** (hosts, events, suppliers). Build after the seat plan; it feeds #8905. Keep it held as docs.
   5. **#8885 claim stubs that tear → OWNER SAID YES (10 Dec ~22:50, verbatim "Yes, build them").** Build it AFTER the 12 Dec event fixes, from the drawing + PLAN.md in `build-sessions/claim-stub-tickets-2026-12-08/` (supplier's logo on the stub, tear animation when used, several stubs shown together). Log a DECISION_LOG row in Setnayan-specs.
 - **#8971 re-armed:** update-branch → head `b84bc8a0eb`; `ship8971.sh` merges it when green.
+- **OPEN-PR ANALYSIS (~23:10; `OPEN-PRS-ANALYSIS-2026-12-10.txt`, git cherry vs origin/main):** no open PR is already fully on main. By purpose:
+  - **CLOSE, purpose done:** #8958, #8962, #8963 (drawings, builds merged #8967/#8970/#8968); #8925 walk (faults fixed; verify B2 + S1 first).
+  - **CHECK, then likely close:** design audits #8798–#8806, #8803, #8804 and walk #8891 (old reports; confirm their findings were consumed by the consolidation work); #8867 consolidation plan (decisions answered 8 Dec); #8933 automatic schema snapshot (merge or close).
+  - **KEEP, never merge (parked/plans):** #8289 Supnayan, #8813 site map, #8809 checker, #8879 auth plan (until #8941), #8902 My Home walk (until #8977), #8894 day template drawing, #8892 Phase 8, #8885 claim stubs (APPROVED to build), #8920 (part 3), #8939 (booking fee), #8979 (parts 2a/2b), #8868 app 1.1 plan.
+  - **REAL BUILDS to review + ship:** #8971 (shipping), #8913, #8973, #8974, #8977, #8951→#8955→#8956→#8957, #8941, #8843, #8905, #8815, #8863, #8866, #8765, #8808 (held for Meta).
 - **WHEN #8980 IS LIVE** (`ship8980.sh`; check `/api/health`), tell the builder `local_7c9bf534…` "#8980 is live, branch 2a". Its plan is saved as `pr2a-plan.md` in its notes folder.
 - **PART 3 SHARES `seating-editor.tsx`,** so it goes AFTER 2a (two writers never on one file). Order: 1 → 2a → 2b and 3 (in parallel only if 3's files don't overlap 2b's).
 - **Part 2, seating in the Guests list (the #8979 design):** reuse `useLookGesture` (`app/_components/plan3d/use-look-gesture.ts`) for the table's look-around, and `useOneOpenTakeover` (`lib/one-open.ts`). Add a test: two open tables, or two 3D canvases, fail. No migration (builder confirmed).

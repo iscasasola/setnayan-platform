@@ -53,7 +53,9 @@ export type TapAction =
   | 'room-size'
   | 'edit-in-room'
   | 'edit-in-tables'
-  | 'take-over';
+  | 'take-over'
+  /** 🧹 Under More in People (owner 10 Dec 2026): every unlocked guest here leaves their seat, waiting for Done. */
+  | 'clear-table';
 
 /** At most this many actions before More (drawing § 3, "one row of at most three actions, then More"). */
 export const TAP_MENU_MAX = 3;
@@ -90,7 +92,8 @@ export function tapMenuFor(step: SeatStep, kind: TapKind, facts: TapFacts = {}):
   if (facts.viewOnly) return { actions: ['take-over'], main: 'take-over', more: false };
   const part = isRoomPart(kind);
   // People: a table shows who sits there; nothing is set or moved, and a room part is edited in Room.
-  if (step === 'people') return part ? { actions: ['edit-in-room'], main: null, more: false } : { actions: ['people'], main: 'people', more: false };
+  // Its More holds Clear this table (owner 10 Dec 2026), the one other thing People does to a table.
+  if (step === 'people') return part ? { actions: ['edit-in-room'], main: null, more: false } : { actions: ['people'], main: 'people', more: true };
   // The wrong step's piece: one quiet button that goes to its step and keeps the pick.
   if (step === 'room' && !part) return { actions: ['edit-in-tables'], main: null, more: false };
   if (step === 'tables' && part) return { actions: ['edit-in-room'], main: null, more: false };

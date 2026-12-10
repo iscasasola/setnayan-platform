@@ -293,7 +293,7 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   assert.match(ed, /<SeatPlanToolRounds\s+settings=\{seatSettings\}\s+share=\{stepEditing \? undefined : seatShare\}/, 'Seats’ ⚙ · Share have no home in the top row, or Share stays while editing');
   assert.match(ed, /<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>/, 'Edit · ⋯ lost their home off the steps');
   assert.match(ed, /lens\.toolsSlot,\s*\)/, 'the rounds are not portalled into the top row');
-  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing \}\)/, 'the plan does not tell the top row its mode');
+  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing, confirmLeave: \(go\) => askLeaveRef\.current\(go, \{ view: true \}\) \}\)/, 'the plan does not tell the top row its mode');
   assert.match(ed, /\{isPhone \|\| inGuests \? null : \(\s*<CommandBar>/, 'the desk command bar (its pill segment) is drawn in Guests');
   // ⇅ R4 slice 1: the thumb row is THE shared ThumbRow (guests-seats), drawn into the Guests screen's seat — ⇕ on the
   // list · Search guests · ⇅ (Show + the people) · ＋ Add ▾ with the plan's own placeables. Rules live in the head's ⋯.

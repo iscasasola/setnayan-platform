@@ -316,14 +316,15 @@ test('7 · a window that heard the newer claim LATE writes nothing over it — i
   assert.match(HOOK, /return \{[^}]*\bsteppedBackLate,[^}]*\};/, 'the hook does not hand the late step-back out');
 
   // The editor: drops what is unsaved, says how many, and reads the plan once.
-  const drop = ED.slice(ED.indexOf('if (lock.steppedBackLate === 0 || unsavedCount === 0) return;'), ED.indexOf('}, [lock.steppedBackLate]);'));
+  const drop = ED.slice(ED.indexOf('if (lock.steppedBackLate === 0 || changeCount === 0) return;'), ED.indexOf('}, [lock.steppedBackLate]);'));
   assert.ok(drop.length > 0, 'the editor no longer drops a late window’s unsaved moves');
-  for (const clear of ['setDirty(new Set());', 'setFloorDirty(false);', 'setBoothsDirty(false);', 'setSignsDirty(false);']) {
+  // 10 Dec 2026: the count is every change not saved (the waiting seat changes too), and the waiting list goes as well.
+  for (const clear of ['setWaiting([]);', 'setDirty(new Set());', 'setFloorDirty(false);', 'setBoothsDirty(false);', 'setSignsDirty(false);']) {
     assert.ok(drop.includes(clear), `a late window keeps "${clear}" undone — Save or Done there would still write the stale moves`);
   }
-  assert.match(drop, /setNotice\(\s*`\$\{SEAT_EDITING_ELSEWHERE\} \$\{seatUnsavedDroppedElsewhere\(unsavedCount\)\}/, 'the moves are dropped with nobody told');
+  assert.match(drop, /setNotice\(\s*`\$\{SEAT_EDITING_ELSEWHERE\} \$\{seatUnsavedDroppedElsewhere\(changeCount\)\}/, 'the moves are dropped with nobody told');
   assert.ok(
-    ED.indexOf('if (lock.steppedBackLate === 0 || unsavedCount === 0) return;') > ED.indexOf('if (editingElsewhere) sayEditFirst();'),
+    ED.indexOf('if (lock.steppedBackLate === 0 || changeCount === 0) return;') > ED.indexOf('if (editingElsewhere) sayEditFirst();'),
     'the shorter "in another window" line runs after the fuller one and hides it',
   );
   assert.equal(seatUnsavedDroppedElsewhere(1), 'This window was away while you edited there, so its 1 unsaved change was not kept.');

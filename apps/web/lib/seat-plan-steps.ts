@@ -77,7 +77,8 @@ export function seatUnsavedDroppedElsewhere(n: number): string {
  * for editing in another window (a touch here takes it back). Nothing while editing, idle or opening.
  */
 export function seatLockWords(why: 'held' | 'failed' | 'denied' | 'elsewhere' | null, holder: string | null): string {
-  if (why === 'held') return ` · ${holder ?? 'Someone else'} is editing`;
+  // 10 Dec 2026 (drawing PR #8958 board 6): the other person's changes wait for their Done — said in words with no pronoun.
+  if (why === 'held') return ` · ${holder ?? 'Someone else'} is editing · their changes show here after Done`;
   if (why === 'elsewhere') return ' · you’re editing in another window';
   if (why === 'failed') return ' · couldn’t open for editing — tap the plan to try again';
   if (why === 'denied') return ' · view only';

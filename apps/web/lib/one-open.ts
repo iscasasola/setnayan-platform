@@ -41,6 +41,7 @@ import {
   createElement,
   useContext,
   useId,
+  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -100,6 +101,41 @@ export function useOneOpen(open: boolean, setOpen: (open: false) => void, mounts
     return open ? joinOneOpen(id, chain, () => closeRef.current(false), opening) : undefined;
   }, [open, id, chain]);
   return id;
+}
+
+/**
+ * 🫧 A TAKE-OVER: what opens and must close every open dropdown, bubble and ⋯ menu, but must NOT join the live set — a
+ * modal sheet, a question, the piece a person turns to on a plan, a search field taking the row. Seat plan, owner
+ * 10 Dec 2026: *"if we have a different element working on, that menu should be gone."*
+ *
+ * `keys` names what is open now (empty, `false` or `null` for what is closed). Whenever a key appears that was not
+ * there on the last render, it announces — so the peers close — and it joins nothing, so a picker opened INSIDE the
+ * sheet never closes the sheet (the reason sheets stay out of `useOneOpen`). A key going away announces nothing.
+ */
+export function useOneOpenTakeover(keys: readonly (string | false | null | undefined)[]): void {
+  const id = useId();
+  const chain = useContext(Chain);
+  const now = keys.filter((k): k is string => typeof k === 'string' && k.length > 0);
+  const sig = now.join('\u0000');
+  const was = useRef<ReadonlySet<string>>(new Set(now));
+  useLayoutEffect(() => {
+    const next = sig ? sig.split('\u0000') : [];
+    const appeared = keysAppeared(was.current, next);
+    was.current = new Set(next);
+    if (appeared) announceOpen(id, chain);
+  }, [sig, id, chain]);
+}
+
+/** The take-over's decision: did something open that was not open before? (A key going away is a close, not an opening.) */
+export function keysAppeared(was: ReadonlySet<string>, now: readonly string[]): boolean {
+  return now.some((k) => !was.has(k));
+}
+
+/** The same take-over for an opening that is an EVENT, not a state (a field taking the focus): call what it returns. */
+export function useOneOpenAnnounce(): () => void {
+  const id = useId();
+  const chain = useContext(Chain);
+  return useCallback(() => announceOpen(id, chain), [id, chain]);
 }
 
 /** Marks everything rendered inside as a CHILD of opener `id` — opening a child never closes it. */

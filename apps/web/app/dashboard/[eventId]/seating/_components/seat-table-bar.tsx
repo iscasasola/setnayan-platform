@@ -1,6 +1,7 @@
 'use client';
 
 import { Armchair, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
 
 /**
@@ -86,18 +87,8 @@ export function SeatTableBar({
     );
   }
   if (state === 'off') {
-    return (
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex h-11 w-full items-center gap-2 rounded-full border border-ink/10 bg-cream px-4 text-left text-sn-base font-medium text-ink"
-        data-seat-bar="off"
-      >
-        <Armchair aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
-        <span className="min-w-0 flex-1">Seat guests</span>
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
-      </button>
-    );
+    // On the page's own surface it is a plain action, so it is the house button (template score: no hand-made pill).
+    return <ActionButton tone="neutral" icon={Armchair} label="Seat guests" onClick={onOpen} className="w-full" data-seat-bar="off" />;
   }
   const title = full ? `${label} is full` : `Seating at ${label}`;
   return (

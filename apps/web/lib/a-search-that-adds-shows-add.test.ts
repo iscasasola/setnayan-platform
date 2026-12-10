@@ -28,6 +28,9 @@
  *       file `search-add.module.css` is pinned by its hash;
  *  13 · MARCH STILL ADDS A WALK BY ENTER AND BY ＋ (controller, 10 Dec 2026): its field hands `addTypedWalk` as `onAdd`,
  *       the row's Enter and the icon's press reach any field's `onAdd`, and the walk is the tray's own move.
+ *  14 · THE WORD BAR RIDES ON THE ROW ONLY WHILE IT ADDS (owner 10 Dec 2026, "Yes, build both"): `ThumbField.above` is
+ *       drawn only in add mode, marked `data-thumb-above`, which the search pin counts as a floor (results pin above
+ *       it); Guests hands it the word bar, never to a viewer who may not write or in select mode.
  *
  * Sabotage — RUN 2026-11-19, eleven ways, each red then restored: `if (!matches) return 'add'` → `'search'` (1) ·
  * `return words ? held : false` → `return held` (2 — clearing no longer lets go) · → `return words` (2 — a no-match
@@ -374,4 +377,13 @@ test('13 · March still adds a walk by Enter and by ＋ (controller, 10 Dec 2026
   assert.match(MARCH, /const addWalkOf = \(id: string\) => \{[\s\S]{0,300}run\(planMove\(shown, shownPrinted, \{ kind: 'out', id \}, \{ kind: 'gap', section: o\.section, index: sec \? sec\.rows\.length : 0 \}, shownOut\)\);/, 'the walk is not the tray’s own move');
   // The add line March shows while it adds stays ("→ … · end of Groomsmen" / nobody out by those words).
   assert.match(MARCH, /\{walkPreview \?\? `Nobody called “\$\{marchQ\}” is out of the march`\}/);
+});
+
+test('14 · the word bar rides on the row only while it adds, and the pin keeps results above it', () => {
+  assert.match(ROW, /const adding = Boolean\(adds\) && searchAdd\.mode === 'add';\s*const above = useLeaving\(adding \? \(ownField\?\.above \?\? null\) : null\);/, 'the bar is drawn outside add mode');
+  assert.match(ROW, /data-thumb-above=""/, 'the bar is not marked for the pin');
+  assert.match(ROW, /\{adding && field\.addKind \? \(\s*<span className=\{styles\.kind\} data-search-add-kind="">/, '“Guest ▾ / Walk ▾” shows outside add mode');
+  assert.match(read('lib/search-pin.ts'), /querySelectorAll\('[^']*\[data-thumb-above\][^']*'\)/, 'the pin does not count the word bar as a floor');
+  const guests = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
+  assert.match(guests, /above:\s*writesOff \|\| gview !== 'list' \|\| selectMode \? undefined : \(\s*<AddWordChips/, 'the word bar shows to a viewer who may not write, or in select mode');
 });

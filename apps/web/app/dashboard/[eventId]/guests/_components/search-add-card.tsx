@@ -173,6 +173,8 @@ export function AddWordChips({
   );
 }
 
+const LABEL = 'block text-xs font-semibold uppercase tracking-[0.06em] text-ink/70';
+
 export type PersonHit = { key: string; name: string; lastName: string; from: string; source: string };
 
 /** "FROM YOUR PEOPLE · NOT ON THIS LIST YET" — the shipped Add-from-your-people rows' look and words, one tap adds. */

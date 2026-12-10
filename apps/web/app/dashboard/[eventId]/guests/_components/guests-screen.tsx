@@ -1810,7 +1810,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
           offeredRoles={offeredRoles}
           roleNames={roleNames}
           groups={allGroups}
-          picks={picks}
+          picks={addPicks}
           setPicks={setPicks}
           line={q}
           setLine={(next) => {

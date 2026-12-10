@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { canManageVendor, type VendorTeamRole } from '@/lib/vendor-role';
+import { canManageVendor } from '@/lib/vendor-role';
+import type { VendorTeamRole } from '@/lib/vendor-team';
 
 /**
  * 🔒 WHO MAY RE-PRICE OR DECLINE A RE-BOOKING (Reusable Locked Bookings, the supplier's side).

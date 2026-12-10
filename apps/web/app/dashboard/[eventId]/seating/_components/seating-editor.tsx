@@ -4,11 +4,38 @@ import { seatPlacedShort, type SeatPlacedBy } from '@/lib/seat-why';
 import { plusOneMark, plusOneSeatIndexes } from '@/lib/plus-one-of';
 import { boothCardFromRow, boothHasSupplier } from '@/lib/booth-card-from-row';
 import { BoothVendorCard } from '@/app/_components/plan3d/booth-vendor-card';
-import { assessSeatMove, seatMoveDoneWords, seatMoveUndo, type MoveAssessment, type MoveGuest, type SeatBefore } from '@/lib/seat-move-assess';
+import { assessSeatMove, seatMoveDoneWords, type MoveAssessment, type MoveGuest } from '@/lib/seat-move-assess';
 import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { floorPlanFieldsOf } from '@/lib/floor-plan-row';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { roomOverviewZoom } from '@/lib/seat-plan-overview';
+import {
+  applySeatOp,
+  changedChairKeys,
+  changedTableIds,
+  changesWords,
+  doneWords,
+  draftLine,
+  draftOutcome,
+  fieldsOf,
+  overlayChairs,
+  overlaySeatChanges,
+  overlaySeats,
+  parseSeatDraft,
+  pendingForm,
+  pendingSeatCount,
+  planOps,
+  readPlanId,
+  savedSeatsStamp,
+  seatDraftKey,
+  writePlanId,
+  SEAT_DRAFT_VERSION,
+  type PendingCallName,
+  type PendingChairOp,
+  type PendingSeatChange,
+  type PendingSeatOp,
+  type SeatDraft,
+} from '@/lib/seat-plan-pending';
 import { GLIDE_OUT_TOTAL_MS, SEAT_GLIDE_LANDED_EVENT, requestSeatGlide, seatGlide } from '@/lib/seat-plan-glide';
 
 // useLayoutEffect on the server is a no-op + warns; fall back to useEffect there.
@@ -16,6 +43,7 @@ const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : use
 import {
   Armchair,
   ArrowLeftRight,
+  Eraser,
   CakeSlice,
   Camera,
   Check,
@@ -93,6 +121,7 @@ import {
 } from './seating-frame';
 import { DropConfirmBubble, type DropConfirmState } from './drop-confirm-bubble';
 import { ActionButton, EqualRow } from '@/components/action-button';
+import { LeaveAskSheet, LeaveClose, useLeaveAsk } from '@/components/leave-ask';
 import { chipClass } from '@/app/_components/chip-classes';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
@@ -779,47 +808,35 @@ export function SeatingEditor({
      EVERY LIST ROW"): gone from the plan at once, and everyone at them shown unseated — exactly what the delete's
      ON DELETE CASCADE will do when it is written. Undo brings them back with nothing written. */
   const [heldTables, setHeldTables] = useState<ReadonlySet<string>>(() => new Set());
-  const guestsBase = useMemo(
+  /* 🪑 SEAT CHANGES WAIT FOR DONE (owner 10 Dec 2026, DECISION_LOG 2026-12-10; drawing PR #8958): every seat change —
+     seat, move, swap, remove, seat a group, lock, Auto arrange, Fill the rest, Seat everyone again, Clear all seats, Clear
+     this table, a chair taken away — goes into ONE waiting list (`lib/seat-plan-pending.ts`) and NOTHING is written until
+     Done (or Save in the leave question, or ⌘S). The plan draws the saved seats with the list laid over them; Discard
+     changes drops the list. Undo is gone from the seat plan: nothing is saved yet, so there is nothing to undo.
+     🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
+  const [waiting, setWaiting] = useState<PendingSeatChange[]>([]);
+  const waitingRef = useRef(waiting);
+  waitingRef.current = waiting;
+  /** The SAVED seats (a held table delete already counted out) — what the net count and the dashed rings compare with. */
+  const guestsSaved = useMemo(
     () =>
       heldTables.size === 0
         ? guestsProp
         : guestsProp.map((g) => (g.seated_table_id && heldTables.has(g.seated_table_id) ? { ...g, seated_table_id: null, seat_number: null } : g)),
     [guestsProp, heldTables],
   );
-  const tablesBase = useMemo(
+  const guestsBase = useMemo(() => overlaySeatChanges(guestsSaved, waiting), [guestsSaved, waiting]);
+  const tablesSaved = useMemo(
     () => (heldTables.size === 0 ? tablesProp : tablesProp.filter((t) => !heldTables.has(t.table_id))),
     [tablesProp, heldTables],
   );
-  const [guests, applyGuestOpt] = useOptimistic(guestsBase, (state: SeatingGuest[], op: GuestSeatOp) => {
-    switch (op.type) {
-      /* 🪑 Every seat op here is a HAND placement, which the server stamps 'couple' (`placedByCouple`): the optimistic row
-         says so too, never the old "placed by Auto arrange" for the ~2 s the save takes (walk small fault, 5 Dec 2026). */
-      case 'seat':
-        return state.map((g) =>
-          g.guest_id === op.guestId ? { ...g, seated_table_id: op.tableId, seat_number: op.seat, seat_placed_by: 'couple' as const } : g,
-        );
-      case 'unseat':
-        return state.map((g) =>
-          g.guest_id === op.guestId ? { ...g, seated_table_id: null, seat_number: null } : g,
-        );
-      case 'priority':
-        return state.map((g) =>
-          g.guest_id === op.guestId ? { ...g, seating_priority: op.value } : g,
-        );
-      case 'lock':
-        return state.map((g) =>
-          g.guest_id === op.guestId ? { ...g, seat_locked: op.locked } : g,
-        );
-      case 'seatGroup': {
-        const set = new Set(op.ids);
-        return state.map((g) =>
-          set.has(g.guest_id) ? { ...g, seated_table_id: op.tableId, seat_number: null, seat_placed_by: 'couple' as const } : g,
-        );
-      }
-      default:
-        return state;
-    }
-  });
+  const tablesBase = useMemo(() => overlayChairs(tablesSaved, waiting), [tablesSaved, waiting]);
+  const [guests, applyGuestOpt] = useOptimistic(guestsBase, (state: SeatingGuest[], op: GuestSeatOp) =>
+    // The seat ops are the waiting list's own reducer (`applySeatOp`); a priority still answers at the press.
+    op.type === 'priority' ? state.map((g) => (g.guest_id === op.guestId ? { ...g, seating_priority: op.value } : g)) : applySeatOp(state, op),
+  );
+  const guestsNowRef = useRef(guests);
+  guestsNowRef.current = guests;
   const [tables, applyTableOpt] = useOptimistic(
     tablesBase,
     (
@@ -1420,18 +1437,14 @@ export function SeatingEditor({
   const [liveHolderHeartbeatAt, setLiveHolderHeartbeatAt] = useState<string | null>(null);
   /* 🗑 Table deletes waiting out their Undo window still need the lock: written before it is given back (Done, leaving). */
   const heldDeleteFlushes = useRef<Set<() => Promise<void>>>(new Set());
-  /* 💾 …and so do the layout's unsaved moves (a dragged table, the room's size, the stage): null while nothing is unsaved. */
-  const layoutFlushRef = useRef<(() => Promise<void>) | null>(null);
+  /* 💾 The layout's unsaved moves are NOT written on the way out any more (owner 10 Dec 2026, drawing PR #8958 § 3
+     step 7: "the lock's beforeRelease stops writing silently"): Done saves them, and leaving with changes asks first
+     (Save · Discard · Keep editing). Only the held table deletes, already past their own press, are written. */
   const lock = useSeatingLock(eventId, me.name, liveHolderHeartbeatAt, {
     beforeRelease: () => {
-      const waiting = [...heldDeleteFlushes.current];
+      const held = [...heldDeleteFlushes.current];
       heldDeleteFlushes.current.clear();
-      const layout = layoutFlushRef.current;
-      layoutFlushRef.current = null;
-      return Promise.all([
-        ...waiting.map((flush) => flush()),
-        layout ? layout().catch((err: unknown) => console.error('seat plan: unsaved layout not written on leaving', err)) : null,
-      ]);
+      return Promise.all(held.map((flush) => flush()));
     },
     /* 🪟 One editable plan per person (7 Dec 2026): this person's other TABS hear this window's claim on the browser's
        own channel; their other DEVICES on presence (below). The newest keeps the edit, the rest only look. */
@@ -1562,21 +1575,9 @@ export function SeatingEditor({
   };
   const [showAddTable, setShowAddTable] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
-  // 🪑 The last Auto arrange: its one line, what Undo puts back, and the
-  // tables it changed (the gold ring). Cleared on dismiss or Undo.
-  const [autoRun, setAutoRun] = useState<{
-    text: string;
-    undo: {
-      addedTableIds: string[];
-      seatedGuestIds: string[];
-      positions: Record<string, { x: number; y: number } | null>;
-      /** null = this run moved no booth (Clear all seats) — Undo leaves the booths alone. */
-      booths: FloorBoothRow[] | null;
-      /** 🪑 Seats this run took off — Undo puts exactly these back (lib/seat-plan-scope.ts). */
-      restore?: RestoreSeat[];
-    } | null;
-    changed: ReadonlySet<string>;
-  } | null>(null);
+  // 🪑 The last change to many seats at once (Auto arrange accepted · Clear all seats · Clear this table): its one line.
+  // No Undo (owner 10 Dec 2026): it waits for Done with every other change, and Discard changes drops it.
+  const [autoRun, setAutoRun] = useState<{ text: string } | null>(null);
   // 📱 "Move Ana to…" — the guest whose sheet is open, and the table picked in it.
   const [moveGuestId, setMoveGuestId] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<string | null>(null);
@@ -1849,6 +1850,30 @@ export function SeatingEditor({
     }
   };
 
+  /** 🪑 One change into the waiting list (nothing is written — Done sends it). Edit must be held. */
+  const waitSeq = useRef(0);
+  const queueSeat = (c: { label: string; detail: string; calls: Array<{ call: PendingCallName; fd: FormData }>; ops: PendingSeatOp[]; chairs?: PendingChairOp[] }) => {
+    waitSeq.current += 1;
+    const change: PendingSeatChange = {
+      id: `w${Date.now().toString(36)}${waitSeq.current}`,
+      at: Date.now(),
+      label: c.label,
+      detail: c.detail,
+      calls: c.calls.map((x) => ({ call: x.call, fields: fieldsOf(x.fd) })),
+      ops: c.ops,
+      ...(c.chairs?.length ? { chairs: c.chairs } : {}),
+    };
+    setWaiting((w) => [...w, change]);
+  };
+  /** "Table 4, seat 9" — the table's shown name and the chair as people count it (from 1). */
+  const seatWords = (tableId: string | null, seat: number | null): string => {
+    if (!tableId) return 'To seat';
+    const t = tables.find((x) => x.table_id === tableId);
+    const name = t ? nameOf(t) : 'A table';
+    return seat !== null && seat !== undefined ? `${name}, seat ${formatCount(seat + 1)}` : name;
+  };
+  const guestName = (id: string): string => guestsById.get(id)?.name ?? 'A guest';
+
   // --- seat / move / unseat -------------------------------------------------
   /**
    * 🗂 R4 · SWAP (owner 2026-10-29, *"tapping picks a guest or removes that guest or swaps it to another"*): two seated
@@ -1893,38 +1918,33 @@ export function SeatingEditor({
       return gx && gy ? [{ x, y, tx: gx.seated_table_id, sx: gx.seat_number, ty: gy.seated_table_id, sy: gy.seat_number }] : [];
     });
     setPickedId(null);
-    startTransition(async () => {
-      for (const [id, t, seat] of [[aId, tb, sb], [bId, ta, sa], ...rest.flatMap((r) => [[r.x, r.ty, r.sy], [r.y, r.tx, r.sx]] as const)] as const) {
-        if (t) applyGuestOpt({ type: 'seat', guestId: id, tableId: t, seat });
-        else applyGuestOpt({ type: 'unseat', guestId: id });
-      }
-      if (ta && tb) {
-        const fd = form(aId);
-        fd.delete('guest_id');
-        fd.set('guest_a_id', aId);
-        fd.set('guest_b_id', bId);
-        if (rest.length) fd.set('pairs', rest.map((r) => `${r.x}:${r.y}`).join(','));
-        const res = await runGated(() => swapSeats(fd));
-        // A failed swap is rolled back on the server; re-read so the screen shows what is saved (never a half trade).
-        // one-render: keep (after-failure) — the failed swap revalidated nothing; re-read what the plan really holds.
-        if (res === null) router.refresh();
-        else saidLocked(res);
-      } else if (tb) {
-        const off = form(bId);
-        if (rest.length) off.set('also', rest.map((r) => r.y).join(','));
-        if (saidLocked(await runGated(() => unassignGuest(off)))) return;
-        const on = form(aId, tb, sb);
-        if (rest.length) on.set('along', JSON.stringify(rest.map((r) => ({ guest_id: r.x, seat_number: r.sy }))));
-        saidLocked(await runGated(() => assignGuest(on)));
-      } else if (ta) {
-        const off = form(aId);
-        if (rest.length) off.set('also', rest.map((r) => r.x).join(','));
-        if (saidLocked(await runGated(() => unassignGuest(off)))) return;
-        const on = form(bId, ta, sa);
-        if (rest.length) on.set('along', JSON.stringify(rest.map((r) => ({ guest_id: r.y, seat_number: r.sx }))));
-        saidLocked(await runGated(() => assignGuest(on)));
-      }
-    });
+    const ops: PendingSeatOp[] = [];
+    for (const [id, t, seat] of [[aId, tb, sb], [bId, ta, sa], ...rest.flatMap((r) => [[r.x, r.ty, r.sy], [r.y, r.tx, r.sx]] as const)] as const) {
+      ops.push(t ? { type: 'seat', guestId: id, tableId: t, seat } : { type: 'unseat', guestId: id });
+    }
+    const calls: Array<{ call: PendingCallName; fd: FormData }> = [];
+    if (ta && tb) {
+      const fd = form(aId);
+      fd.delete('guest_id');
+      fd.set('guest_a_id', aId);
+      fd.set('guest_b_id', bId);
+      if (rest.length) fd.set('pairs', rest.map((r) => `${r.x}:${r.y}`).join(','));
+      calls.push({ call: 'swapSeats', fd });
+    } else if (tb) {
+      const off = form(bId);
+      if (rest.length) off.set('also', rest.map((r) => r.y).join(','));
+      const on = form(aId, tb, sb);
+      if (rest.length) on.set('along', JSON.stringify(rest.map((r) => ({ guest_id: r.x, seat_number: r.sy }))));
+      calls.push({ call: 'unassignGuest', fd: off }, { call: 'assignGuest', fd: on });
+    } else if (ta) {
+      const off = form(aId);
+      if (rest.length) off.set('also', rest.map((r) => r.x).join(','));
+      const on = form(bId, ta, sa);
+      if (rest.length) on.set('along', JSON.stringify(rest.map((r) => ({ guest_id: r.y, seat_number: r.sx }))));
+      calls.push({ call: 'unassignGuest', fd: off }, { call: 'assignGuest', fd: on });
+    }
+    if (calls.length === 0) return;
+    queueSeat({ label: `${a.name} ⇄ ${b.name}`, detail: `${seatWords(ta, sa)} ⇄ ${seatWords(tb, sb)}`, calls, ops });
   };
 
   const place = (tableId: string, seatNumber: number | null) => {
@@ -1946,54 +1966,34 @@ export function SeatingEditor({
     fd.set('guest_id', guestId);
     if (seatNumber !== null) fd.set('seat_number', String(seatNumber));
     setPickedId(null);
-    startTransition(async () => {
-      applyGuestOpt({ type: 'seat', guestId, tableId, seat: seatNumber });
-      saidLocked(await runGated(() => assignGuest(fd)));
+    const was = guestsById.get(guestId);
+    queueSeat({
+      label: guestName(guestId),
+      detail: `${seatWords(was?.seated_table_id ?? null, was?.seat_number ?? null)} → ${seatWords(tableId, seatNumber)}`,
+      calls: [{ call: 'assignGuest', fd }],
+      ops: [{ type: 'seat', guestId, tableId, seat: seatNumber }],
     });
   };
 
-  /** `quiet`: an Undo putting someone back off a seat says nothing more (its own line already spoke). */
-  /** `also`: the +1s who leave the seat with this guest — ONE write, ONE Undo that puts the whole unit back (R3). */
-  const unseat = (guestId: string, quiet = false, also: readonly string[] = []) => {
+  /** `also`: the +1s who leave the seat with this guest — ONE write, so the unit never splits (R3). No Undo: it waits for
+   *  Done, and Discard changes puts it back (owner 10 Dec 2026). */
+  const unseat = (guestId: string, also: readonly string[] = []) => {
     if (!canEdit) return;
     // 🔒 #17: Remove (and its swipe) never takes a locked guest off their seat.
     if (refuseLocked(guestId, ...also)) return;
     const was = guests.find((g) => g.guest_id === guestId);
-    const wereAlso = also.map((id) => guests.find((g) => g.guest_id === id)).filter((g): g is SeatingGuest => Boolean(g));
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('guest_id', guestId);
     if (also.length) fd.set('also', also.join(','));
     if (pickedId === guestId) setPickedId(null);
-    startTransition(async () => {
-      applyGuestOpt({ type: 'unseat', guestId });
-      for (const id of also) applyGuestOpt({ type: 'unseat', guestId: id });
-      const res = await runGated(() => unassignGuest(fd));
-      if (res === null || saidLocked(res) || !was?.seated_table_id || quiet) return;
-      /* ↩ Undo (owner 2026-11-03, "SWIPE LEFT TO DELETE ON EVERY LIST ROW"): back on the SAME chair, through the
-         shipped seat write (`assignGuest`) — the place it was taken from; the +1s who left with them go back in the
-         same write. */
-      const tableId = was.seated_table_id;
-      const seat = was.seat_number;
-      const backAlong = wereAlso.filter((g) => g.seated_table_id === tableId && g.seat_number !== null);
-      pushUndo({
-        label: backAlong.length ? `${was.name} and ${formatCount(backAlong.length)} more are off their seats` : `${was.name} is off the seat`,
-        undo: async () => {
-          const back = new FormData();
-          back.set('event_id', eventId);
-          back.set('lock_id', lock.lockId ?? '');
-          back.set('table_id', tableId);
-          back.set('guest_id', guestId);
-          if (seat !== null) back.set('seat_number', String(seat));
-          if (backAlong.length) back.set('along', JSON.stringify(backAlong.map((g) => ({ guest_id: g.guest_id, seat_number: g.seat_number }))));
-          startTransition(async () => {
-            applyGuestOpt({ type: 'seat', guestId, tableId, seat });
-            for (const g of backAlong) applyGuestOpt({ type: 'seat', guestId: g.guest_id, tableId, seat: g.seat_number });
-            saidLocked(await runGated(() => assignGuest(back)));
-          });
-        },
-      });
+    if (!was?.seated_table_id && also.length === 0) return;
+    queueSeat({
+      label: also.length ? `${guestName(guestId)} and ${formatCount(also.length)} more` : guestName(guestId),
+      detail: `${seatWords(was?.seated_table_id ?? null, was?.seat_number ?? null)} → To seat`,
+      calls: [{ call: 'unassignGuest', fd }],
+      ops: [guestId, ...also].map((id) => ({ type: 'unseat' as const, guestId: id })),
     });
   };
 
@@ -2191,7 +2191,13 @@ export function SeatingEditor({
     setArrangeFailed(null);
     const arranging = ask.scope === 'all' ? guests.filter((g) => g.seated_table_id && !g.seat_locked).length + unseatedComing : unseatedComing;
     setArrangePreview({ ask, state: { status: 'working', arranging, locked: ask.locked } });
-    (arrangeCalls?.preview ?? previewArrange)(eventId, { scope: ask.scope === 'all' ? 'everyone' : 'unseated', lockedTableIds: [...ask.locked], positions: ask.layout })
+    (arrangeCalls?.preview ?? previewArrange)(eventId, {
+      scope: ask.scope === 'all' ? 'everyone' : 'unseated',
+      lockedTableIds: [...ask.locked],
+      positions: ask.layout,
+      // 🪑 Planned on the plan AS DRAWN — the waiting changes included — never on the seats last saved.
+      seats: waitingRef.current.length > 0 ? overlaySeats(guests) : null,
+    })
       .then((view) => {
         if (n !== previewRun.current) return;
         setArrangePreview({ ask, state: 'cannotFit' in view ? { status: 'cannot', view, locked: ask.locked } : { status: 'ready', view, locked: ask.locked } });
@@ -2230,33 +2236,69 @@ export function SeatingEditor({
     closePreview();
     addTable();
   };
-  /* ✔ ACCEPT — and Take, Fix and Fix all: the engine's plan, written by `acceptArrange` (one transaction), then ONE line
-     with ONE Undo (the same `intent=undo` as every run). No second save path. */
+  /* ✔ ACCEPT — and Take, Fix and Fix all: the engine's plan goes into the waiting list as ONE change (owner 10 Dec 2026:
+     seat changes wait for Done), sent on Done through `acceptArrange` — the ONE save path, re-checked against the seats
+     as they are then (`rebase`). A table the plan ADDS is made now (a table is the layout, not a seat), so the plan's
+     seats can name it; the seats themselves still wait. No Undo: Discard changes drops it. */
   const acceptPlan = (
     planId: string,
     words: (res: AutoArrangeResult) => string,
     after?: { positions?: Record<string, { x: number; y: number } | null>; done?: () => void; failed?: () => void },
   ) => {
     if (needsEdit() || accepting) return;
+    const plan = readPlanId(planId);
+    if (!plan) {
+      after?.failed?.();
+      setNotice(ARRANGE_FAILED_WORDS);
+      return;
+    }
     setAccepting(true);
     startTransition(async () => {
-      const res = await runGated(() => (arrangeCalls?.accept ?? acceptArrange)(eventId, planId, { lockId: lock.lockId }), ARRANGE_FAILED_WORDS);
-      setAccepting(false);
-      if (!res) {
-        after?.failed?.();
-        return;
+      let rows = plan.rows;
+      let made: string[] = [];
+      let positions = plan.positions;
+      if (plan.newTables.length > 0) {
+        const tablesOnly = writePlanId({ ...plan, clear: [], rows: [] });
+        const res = await runGated(() => (arrangeCalls?.accept ?? acceptArrange)(eventId, tablesOnly, { lockId: lock.lockId, rebase: true }), ARRANGE_FAILED_WORDS);
+        if (!res) {
+          setAccepting(false);
+          after?.failed?.();
+          return;
+        }
+        const ids = res.newTableIds ?? {};
+        made = res.addedTableIds;
+        rows = plan.rows.map((r) => {
+          const realId = r.table.startsWith('new:') ? ids[r.table.slice(4)] : undefined;
+          return realId ? { ...r, table: realId } : r;
+        });
+        positions = {};
+        setDirty((d) => new Set([...d].filter((id) => !made.includes(id))));
       }
-      after?.done?.();
-      setDirty(new Set());
-      const positions = after?.positions ?? {};
-      setAutoRun({
-        text: words(res),
-        undo:
-          res.addedTableIds.length > 0 || res.seatedGuestIds.length > 0 || (res.restoreSeats?.length ?? 0) > 0
-            ? { addedTableIds: res.addedTableIds, seatedGuestIds: res.seatedGuestIds, positions, booths: null, restore: res.restoreSeats ?? [] }
-            : null,
-        changed: new Set(res.changedTableIds),
+      setAccepting(false);
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('plan_id', writePlanId({ ...plan, newTables: [], positions, rows: rows.filter((r) => !r.table.startsWith('new:')) }));
+      const kept = rows.filter((r) => !r.table.startsWith('new:'));
+      const changed = new Set([...kept.map((r) => r.table), ...made]);
+      const said = words({
+        seated: kept.length,
+        tablesAdded: made.length,
+        unseated: plan.unseated,
+        totalRules: 0,
+        satisfiedRules: 0,
+        unsatisfiedRules: 0,
+        addedTableIds: made,
+        seatedGuestIds: kept.map((r) => r.guest_id),
+        changedTableIds: [...changed],
       });
+      queueSeat({
+        label: 'Auto arrange',
+        detail: said,
+        calls: [{ call: 'acceptArrange', fd }],
+        ops: planOps({ clear: plan.clear, rows: kept }),
+      });
+      after?.done?.();
+      setAutoRun({ text: `${said} · not saved yet` });
     });
   };
   const acceptPreview = (planId: string) => {
@@ -2267,32 +2309,6 @@ export function SeatingEditor({
       (res) => autoArrangeSummary({ tablesAdded: res.tablesAdded, seated: res.seated, unseated: res.unseated }) + cur.ask.note,
       { positions: cur.ask.before, done: () => setArrangePreview(null) },
     );
-  };
-
-  // ↩ Undo the last Auto arrange — an intent of the same action (`autoArrange`
-  // with intent=undo): un-seats exactly who it seated, removes the tables it
-  // added, puts every table back where it was.
-  const undoAutoRun = () => {
-    const run = autoRun;
-    if (!run?.undo || !canEdit) return;
-    const fd = new FormData();
-    fd.set('event_id', eventId);
-    fd.set('lock_id', lock.lockId ?? '');
-    fd.set('intent', 'undo');
-    fd.set('undo', JSON.stringify({ addedTableIds: run.undo.addedTableIds, seatedGuestIds: run.undo.seatedGuestIds, positions: run.undo.positions, restore: run.undo.restore ?? [] }));
-    const boothsBack = run.undo.booths;
-    if (boothsBack) fd.set('booths', boothsPayload(boothsBack));
-    setAutoRun(null);
-    if (boothsBack) setBooths(boothsBack);
-    startTransition(async () => {
-      const res = await runGated(() => autoArrange(fd));
-      if (!res) return;
-      const back: Record<string, { x: number; y: number }> = {};
-      for (const [id, p] of Object.entries(run.undo!.positions)) if (p) back[id] = p;
-      setPositions((p) => ({ ...p, ...back }));
-      setDirty(new Set());
-      setNotice(boothsBack ? 'Put back — the seat plan is as it was before Auto arrange.' : 'Put back — every seat is where it was.');
-    });
   };
 
   /* 🪑 WHO MOVES (owner 2026-11-02, live on his own event: *"When we click auto seat. We ask if we change all seated or
@@ -2308,34 +2324,34 @@ export function SeatingEditor({
   };
 
   /* 🧹 CLEAR ALL SEATS (owner 2026-11-02, *"We want to be able to remove all seated"*) — asks first; locked seats stay
-     unless the host picks otherwise; Undo puts every seat back (the same Undo as Auto arrange). */
+     unless the host picks otherwise. It waits for Done like every seat change (owner 10 Dec 2026); Discard changes puts
+     every seat back. The ops are the server's own rule (`seatsToClear`: a locked seat, or a seat at a locked table). */
   const [askClear, setAskClear] = useState(false);
   const [clearLocked, setClearLocked] = useState<'keep' | 'clear'>('keep');
   const runClearAll = () => {
     setAskClear(false);
     if (!canEdit) return;
+    const keep = clearLocked === 'keep';
+    const lockedTables = new Set(tables.filter((t) => t.locked === true).map((t) => t.table_id));
+    const off = guests.filter((g) => g.seated_table_id && !(keep && (g.seat_locked || lockedTables.has(g.seated_table_id))));
+    if (off.length === 0) {
+      setAutoRun({ text: 'No seats to clear' });
+      return;
+    }
     const fd = new FormData();
     fd.set('event_id', eventId);
-    fd.set('lock_id', lock.lockId ?? '');
     fd.set('intent', 'clear');
-    fd.set('keep_locked', clearLocked === 'keep' ? 'true' : 'false');
-    startTransition(async () => {
-      const res = await runGated(() => autoArrange(fd));
-      if (!res) return;
-      const n = res.restoreSeats?.length ?? 0;
-      setAutoRun({
-        text: n > 0 ? `Cleared ${formatCount(n)} ${n === 1 ? 'seat' : 'seats'}` : 'No seats to clear',
-        undo: n > 0 ? { addedTableIds: [], seatedGuestIds: [], positions: {}, booths: null, restore: res.restoreSeats ?? [] } : null,
-        changed: new Set(res.changedTableIds),
-      });
-    });
+    fd.set('keep_locked', keep ? 'true' : 'false');
+    const words = `Cleared ${formatCount(off.length)} ${off.length === 1 ? 'seat' : 'seats'}`;
+    queueSeat({ label: 'Clear all seats', detail: words, calls: [{ call: 'autoArrange', fd }], ops: off.map((g) => ({ type: 'unseat' as const, guestId: g.guest_id })) });
+    setAutoRun({ text: `${words} · not saved yet` });
   };
 
-  /* 🧹 THE BULK UNDO'S ONE TOAST (owner 5 Dec 2026, *"Yes, fix it"*): `autoRun` is only ever a change to every seat at once
-     — Clear all seats · Seat everyone again · an accepted Auto arrange — so its Undo is `lasting` (PeekToast's
-     `PEEK_TOAST_LASTING_MS`, never the 6 s of a one-seat move). One object, read by every place that draws it.
-     🔒 seating/_components/the-bulk-undo-stays-and-clears-the-tray.test.ts */
-  const autoRunToast: SeatToastSay | null = autoRun ? { text: autoRun.text, onUndo: autoRun.undo ? undoAutoRun : null, lasting: true, onDismiss: () => setAutoRun(null) } : null;
+  /* 🧹 THE BULK LINE'S ONE TOAST (owner 5 Dec 2026): `autoRun` is only ever a change to many seats at once — Clear all
+     seats · Clear this table · an accepted Auto arrange — so its line is `lasting`. No Undo since 10 Dec 2026: the change
+     waits for Done. One object, read by every place that draws it.
+     🔒 seating/_components/the-bulk-line-stays-and-clears-the-tray.test.ts */
+  const autoRunToast: SeatToastSay | null = autoRun ? { text: autoRun.text, onUndo: null, lasting: true, onDismiss: () => setAutoRun(null) } : null;
 
   // "Build my seating" — one tap turns a blank floor into a full, editable draft
   // (UX goal: draft, don't blank). The server action recommends a table set from
@@ -2372,7 +2388,7 @@ export function SeatingEditor({
      back; the couple's own tables, joined sets and sweetheart table stay (`hallLayoutBack`). The server writes nothing
      while anyone would lose a seat unnamed: it answers with their names (`ask`), shown in the sheet below, and the
      press after "Put it back" sends exactly those (`unseat_ok`). One line with ONE lasting Undo (the bulk Undo's
-     life, `the-bulk-undo-stays-and-clears-the-tray.test.ts`). 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts */
+     life, `the-bulk-line-stays-and-clears-the-tray.test.ts`). 🔒 lib/seat-plan-engine/the-venue-layout-comes-back.test.ts */
   const [askLayoutBack, setAskLayoutBack] = useState<LayoutBackAsk | null>(null);
   /** The tables the server just set: their saved spot and turn are the truth again, over any unsaved one drawn here. */
   const takeServerSpots = (at: readonly LayoutBackSpot[]) => {
@@ -2714,9 +2730,11 @@ export function SeatingEditor({
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('guest_id', g.guest_id);
     fd.set('locked', String(next));
-    startTransition(async () => {
-      applyGuestOpt({ type: 'lock', guestId: g.guest_id, locked: next });
-      await runGated(() => toggleSeatLock(fd));
+    queueSeat({
+      label: g.name,
+      detail: next ? `Seat locked · ${seatWords(g.seated_table_id, g.seat_number)}` : `Seat unlocked · ${seatWords(g.seated_table_id, g.seat_number)}`,
+      calls: [{ call: 'toggleSeatLock', fd }],
+      ops: [{ type: 'lock', guestId: g.guest_id, locked: next }],
     });
   };
 
@@ -2732,20 +2750,30 @@ export function SeatingEditor({
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');
+    /* 🪑 WAITS FOR DONE (owner 10 Dec 2026): the engine plans the fill on the plan AS DRAWN (`intent=preview` + `seats`,
+       nothing written), the list draws it, and Done sends the same fill. */
+    const ask = new FormData();
+    for (const [k, v] of fd.entries()) ask.set(k, v);
+    ask.set('intent', 'preview');
+    if (waitingRef.current.length > 0) ask.set('seats', JSON.stringify(overlaySeats(guests)));
     startTransition(async () => {
-      const res = await runGated(() => lockAndFill(fd));
+      const res = await runGated(() => lockAndFill(ask));
       if (!res) return;
+      const ops: PendingSeatOp[] = [
+        ...(res.cleared ?? []).map((guestId) => ({ type: 'unseat' as const, guestId })),
+        ...(res.rows ?? []).map((r) => ({ type: 'seat' as const, guestId: r.guest_id, tableId: r.table_id, seat: r.seat_number })),
+      ];
       const keepApartNote =
         res.totalRules > 0
           ? ` Honored ${res.satisfiedRules}/${res.totalRules} keep-apart rule${res.totalRules === 1 ? '' : 's'}${
               res.unsatisfiedRules > 0 ? ` — couldn't separate ${res.unsatisfiedRules}.` : '.'
             }`
           : '';
-      setNotice(
-        `Filled around ${formatCount(lockedCount)} locked seat${lockedCount === 1 ? '' : 's'}: ${formatCount(res.seated)} guest${
-          res.seated === 1 ? '' : 's'
-        } re-seated.` + keepApartNote,
-      );
+      const said = `Filled around ${formatCount(lockedCount)} locked seat${lockedCount === 1 ? '' : 's'}: ${formatCount(res.seated)} guest${
+        res.seated === 1 ? '' : 's'
+      } re-seated.`;
+      queueSeat({ label: 'Fill the rest', detail: said, calls: [{ call: 'lockAndFill', fd }], ops });
+      setNotice(`${said}${keepApartNote} Not saved yet.`);
     });
   };
 
@@ -2884,21 +2912,29 @@ export function SeatingEditor({
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('table_id', tableId);
     fd.set('guest_ids', JSON.stringify(memberIds));
-    startTransition(async () => {
-      applyGuestOpt({ type: 'seatGroup', ids: memberIds, tableId });
-      const res = await runGated(() => assignGroup(fd));
-      // 🔒 #17: members whose seat is locked stayed where they are — said; `assignGroup` revalidated, so the plan re-reads.
-      if (res?.locked) {
-        setNotice(`${groupLabel}: ${formatCount(res.locked)} locked ${res.locked === 1 ? 'seat stays' : 'seats stay'} · Unlock to move`);
-        return;
-      }
-      if (res && res.overflow > 0) {
-        const label = tableLabelById.get(tableId) ?? 'that table';
-        setNotice(
-          `${groupLabel}: seated ${formatCount(res.seated)} of ${formatCount(res.requested)} at ${label} — ${res.overflow} didn't fit. Pick another table for the rest.`,
-        );
-      }
-    });
+    /* 🪑 Waits for Done (owner 10 Dec 2026). The list seats who fits here as drawn: a locked seat stays (#17), and no
+       more than the table's free chairs — the server's own seat-what-fits, said the same way. */
+    const t = tables.find((x) => x.table_id === tableId);
+    const locked = guests.filter((g) => memberIds.includes(g.guest_id) && g.seat_locked && g.seated_table_id !== tableId);
+    const movers = memberIds.filter((id) => !locked.some((g) => g.guest_id === id) && guestsById.get(id)?.seated_table_id !== tableId);
+    const free = t ? occupantsFor(t).filter((o, i) => o === null && !removedSeatSet(t.removed_seats, t.capacity).has(i)).length : 0;
+    const fits = movers.slice(0, free);
+    if (fits.length > 0) {
+      queueSeat({
+        label: groupLabel,
+        detail: `${formatCount(fits.length)} → ${tableLabelById.get(tableId) ?? 'a table'}`,
+        calls: [{ call: 'assignGroup', fd }],
+        ops: [{ type: 'seatGroup', ids: fits, tableId }],
+      });
+    }
+    if (locked.length) {
+      setNotice(`${groupLabel}: ${formatCount(locked.length)} locked ${locked.length === 1 ? 'seat stays' : 'seats stay'} · Unlock to move`);
+    } else if (movers.length > fits.length) {
+      const label = tableLabelById.get(tableId) ?? 'that table';
+      setNotice(
+        `${groupLabel}: seated ${formatCount(fits.length)} of ${formatCount(movers.length)} at ${label} — ${movers.length - fits.length} didn't fit. Pick another table for the rest.`,
+      );
+    }
   };
 
   const seatGroupAt = (tableId: string) => {
@@ -2934,12 +2970,14 @@ export function SeatingEditor({
     if (free !== null) fd.set('seat_number', String(free));
     // 🧑‍🤝‍🧑 The unit's +1s, each to their own chair — in the SAME write, so a failure never splits the pair.
     if (along.length) fd.set('along', JSON.stringify(along.map((x) => ({ guest_id: x.guestId, seat_number: x.seat }))));
-    startTransition(async () => {
-      applyGuestOpt({ type: 'seat', guestId, tableId: t.table_id, seat: free });
-      for (const x of along) applyGuestOpt({ type: 'seat', guestId: x.guestId, tableId: t.table_id, seat: x.seat });
-      const res = await runGated(() => assignGuest(fd));
-      onDone?.(res !== null && !saidLocked(res));
+    const was = guestsById.get(guestId);
+    queueSeat({
+      label: along.length ? `${guestName(guestId)} and ${formatCount(along.length)} more` : guestName(guestId),
+      detail: `${seatWords(was?.seated_table_id ?? null, was?.seat_number ?? null)} → ${seatWords(t.table_id, free)}`,
+      calls: [{ call: 'assignGuest', fd }],
+      ops: [{ type: 'seat', guestId, tableId: t.table_id, seat: free }, ...along.map((x) => ({ type: 'seat' as const, guestId: x.guestId, tableId: t.table_id, seat: x.seat }))],
     });
+    onDone?.(true);
   };
 
   // Seat a whole role tier here (the picker's Role tab). Server-side
@@ -2952,8 +2990,21 @@ export function SeatingEditor({
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('table_id', t.table_id);
     fd.set('tier', String(tier));
+    // 🪑 Waits for Done: planned on the plan as drawn (`intent=preview`, nothing written), sent on Done.
+    const ask = new FormData();
+    for (const [k, v] of fd.entries()) ask.set(k, v);
+    ask.set('intent', 'preview');
+    if (waitingRef.current.length > 0) ask.set('seats', JSON.stringify(overlaySeats(guests)));
     startTransition(async () => {
-      const res = await runGated(() => seatRoleAtTable(fd));
+      const res = await runGated(() => seatRoleAtTable(ask));
+      if (res && (res.rows?.length ?? 0) > 0) {
+        queueSeat({
+          label: roleSet.tierLabels[tier],
+          detail: `${formatCount(res.seated)} → ${nameOf(t)}`,
+          calls: [{ call: 'seatRoleAtTable', fd }],
+          ops: (res.rows ?? []).map((r) => ({ type: 'seat' as const, guestId: r.guest_id, tableId: t.table_id, seat: r.seat_number })),
+        });
+      }
       if (res && res.overflow > 0) {
         setNotice(
           `${roleSet.tierLabels[tier]}: seated ${formatCount(res.seated)} of ${formatCount(res.requested)} at ${nameOf(t)} — ${res.overflow} didn't fit. Pick another table for the rest.`,
@@ -2979,14 +3030,22 @@ export function SeatingEditor({
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('table_id_a', a);
     fd.set('table_id_b', b);
-    startTransition(async () => {
-      try {
-        if (saidLocked(await swapTableOccupants(fd))) return;
-        setNotice('Swapped — each table now seats the other’s guests, in the same chairs.');
-      } catch (err) {
-        if (!handleLockLost(err)) sayRefused('Couldn’t swap those tables — please try again.');
-      }
-    });
+    // 🔒 #17: two tables never trade while either holds a locked seat (the server's own refusal, said at the press).
+    if (guests.some((g) => g.seat_locked && (g.seated_table_id === a || g.seated_table_id === b))) {
+      setNotice(SEAT_LOCKED_WORDS);
+      return;
+    }
+    // 🪑 Waits for Done: every guest at A goes to B's same chair and B's to A's.
+    const ops: PendingSeatOp[] = guests.flatMap((g): PendingSeatOp[] =>
+      g.seated_table_id === a
+        ? [{ type: 'seat', guestId: g.guest_id, tableId: b, seat: g.seat_number }]
+        : g.seated_table_id === b
+          ? [{ type: 'seat', guestId: g.guest_id, tableId: a, seat: g.seat_number }]
+          : [],
+    );
+    if (ops.length === 0) return;
+    queueSeat({ label: 'Tables swapped', detail: `${tableLabelById.get(a) ?? 'A table'} ⇄ ${tableLabelById.get(b) ?? 'a table'}`, calls: [{ call: 'swapTableOccupants', fd }], ops });
+    setNotice('Swapped — each table now seats the other’s guests, in the same chairs. Not saved yet.');
   };
   const doUnlink = (tableId: string) => {
     if (!canEdit) return;
@@ -3877,11 +3936,6 @@ export function SeatingEditor({
     toggleSeat(t.table_id, seat, false);
     setSeatNotice({ tableId: t.table_id, seat, removed: false });
   };
-  const undoSeatRemoval = () => {
-    if (!seatNotice) return;
-    toggleSeat(seatNotice.tableId, seatNotice.seat, !seatNotice.removed);
-    setSeatNotice(null);
-  };
 
   // Delete / restore a single chair (clears the edge where two tables connect).
   const toggleSeat = (tableId: string, seatNumber: number, removed: boolean) => {
@@ -3892,12 +3946,15 @@ export function SeatingEditor({
     fd.set('table_id', tableId);
     fd.set('seat_number', String(seatNumber));
     fd.set('removed', removed ? 'true' : 'false');
-    startTransition(async () => {
-      /* The number ticks AT the press (owner: a press answers at once); a refused save puts it back and says so. */
-      applyTableOpt({ type: 'chair', id: tableId, seat: seatNumber, removed });
-      const res = await runGated(() => setTableSeat(fd));
-      // 🪑 A chair brought back past a set's 20 is refused with the reason (the optimistic chair goes back with the read).
-      if (res && 'refusedWhy' in res) sayRefused(res.refusedWhy);
+    /* 🪑 A chair taken away or brought back is a seat change: it waits for Done with the rest (owner 10 Dec 2026). The
+       number ticks AT the press (the list's own chair op); a chair the server refuses on Done (past a set's 20) is said
+       then, with the reason. */
+    queueSeat({
+      label: tableLabelById.get(tableId) ?? 'A table',
+      detail: removed ? `Chair ${formatCount(seatNumber + 1)} taken away` : `Chair ${formatCount(seatNumber + 1)} back`,
+      calls: [{ call: 'setTableSeat', fd }],
+      ops: [],
+      chairs: [{ tableId, seat: seatNumber, removed }],
     });
   };
 
@@ -6894,11 +6951,9 @@ export function SeatingEditor({
   }, [cocktail.enabled]);
 
   const layoutDirty = dirty.size > 0 || floorDirty || boothsDirty || signsDirty;
-  /* 💾 THE LAYOUT'S WRITES, ONE PLACE (walk fault 1, 5 Dec 2026): Save, Done, the 3D switch AND leaving all send the same
-     writes. Leaving (in-app navigation, back, a tab closing) used to send only the held table DELETES (#8727) before the
-     lock was given back, so a moved table read "1 unsaved", the host went Home, and the table was back in its old spot
-     on return. `layoutFlushRef` hands these writes to the lock's `beforeRelease`, so every exit writes what is unsaved
-     BEFORE the lock goes. A step that fails throws to its caller (Save says it; leaving logs it through the action). */
+  /* 💾 THE LAYOUT'S WRITES, ONE PLACE (walk fault 1, 5 Dec 2026): Save (a venue), Done, ⌘S, the 3D switch and the leave
+     question's Save all send the same writes. Since 10 Dec 2026 leaving writes nothing on its own: with changes not
+     saved yet it asks first (Save · Discard · Keep editing). A step that fails throws to its caller, which says it. */
   const writeLayoutNow = async () => {
     const ids = Array.from(dirty);
     const fdDirty = floorDirty;
@@ -7028,8 +7083,6 @@ export function SeatingEditor({
       }
     });
   };
-  // 💾 What leaving must write first (the lock's `beforeRelease`): the unsaved layout, read fresh every render.
-  layoutFlushRef.current = canEdit && layoutDirty ? writeLayoutNow : null;
 
   // ── Scroll-less frame plumbing (council verdict 2026-07-15) ───────────────
   const router = useRouter();
@@ -7116,30 +7169,237 @@ export function SeatingEditor({
         })()
       : null;
 
+  const unsavedCount =
+    dirty.size + (floorDirty ? 1 : 0) + (boothsDirty ? 1 : 0) + (signsDirty ? 1 : 0);
+  /* 🪑 THE CHANGES CHIP (owner 10 Dec 2026, drawing PR #8958 board 2 + § 3 step 3): one NET count for everything not
+     saved yet — each guest whose seat (or lock) differs from the saved one, each chair taken away or back, plus the
+     layout's unsaved moves; a guest moved away and back again is 0. Its words are always shown ("3 changes"); its press
+     opens the changes sheet. The tables a waiting change touches wear the dashed ring (`waitingTables`). */
+  const changedChairs = useMemo(() => changedChairKeys(tablesSaved, tablesBase), [tablesSaved, tablesBase]);
+  const changeCount = (waiting.length > 0 ? pendingSeatCount(guestsSaved, guestsBase, changedChairs) : 0) + unsavedCount;
+  const waitingTables = useMemo(
+    () => (waiting.length > 0 ? changedTableIds(guestsSaved, guests, changedChairs) : new Set<string>()),
+    [waiting.length, guestsSaved, guests, changedChairs],
+  );
+  const [changesOpen, setChangesOpen] = useState(false);
+  const [askDiscard, setAskDiscard] = useState(false);
+  const [saving, setSaving] = useState(false);
   // Permanent save-status chip state (no autosave in v1 — sign-off S2).
-  const saveState: SaveState = isPending ? 'saving' : layoutDirty ? 'dirty' : 'saved';
-  /* 🪜 DONE GIVES THE LOCK BACK (ruling (3)): what is not saved yet is saved first, then the lock is released — the next
-     touch takes it again. A failed save keeps the lock (and its line says so); nothing is dropped. */
-  const releaseAfterSave = useRef(false);
+  const saveState: SaveState = saving || (isPending && layoutDirty) ? 'saving' : changeCount > 0 ? 'dirty' : 'saved';
+  /** Done's own line when it could not save everything (with Try again), and a kept draft's line on return. */
+  const [doneSay, setDoneSay] = useState<SeatToastSay | null>(null);
+  /** The writes the list sends, by the call's own name — the ONE resolver's (`useSeatingWrites`). */
+  const seatWrites: Record<Exclude<PendingCallName, 'acceptArrange'>, (fd: FormData) => Promise<unknown>> = {
+    assignGuest,
+    unassignGuest,
+    swapSeats,
+    swapTableOccupants,
+    assignGroup,
+    seatRoleAtTable,
+    toggleSeatLock,
+    lockAndFill,
+    autoArrange,
+    setTableSeat,
+  };
+  /* 📤 Send the list IN ORDER, each change's calls in turn, under the lock held now. The first change refused or failed
+     stops the run: it and every change after it stay in the list (an order the later ones may lean on), and Done says
+     how many were saved — never a ✓ for a part (board 8). */
+  const sendWaiting = async () => {
+    const list = waitingRef.current;
+    const sent = new Set<string>();
+    let reason: string | null = null;
+    let lost = false;
+    for (const c of list) {
+      let refused: string | null = null;
+      try {
+        for (const call of c.calls) {
+          const fd = pendingForm(call, lock.lockId);
+          const res =
+            call.call === 'acceptArrange'
+              ? await (arrangeCalls?.accept ?? acceptArrange)(eventId, String(fd.get('plan_id') ?? ''), { lockId: lock.lockId, rebase: true })
+              : await seatWrites[call.call](fd);
+          if (isSeatLockedRefusal(res)) refused = SEAT_LOCKED_WORDS;
+          else if (res && typeof res === 'object' && typeof (res as { refusedWhy?: unknown }).refusedWhy === 'string') refused = (res as { refusedWhy: string }).refusedWhy;
+          if (refused) break;
+        }
+      } catch (err) {
+        lost = isSeatingLockLost(err);
+        refused = 'the save didn’t go through';
+      }
+      if (refused) {
+        reason = refused;
+        break;
+      }
+      sent.add(c.id);
+    }
+    if (sent.size > 0) setWaiting((w) => w.filter((c) => !sent.has(c.id)));
+    return { total: list.length, failed: list.length - sent.size, reason, lost };
+  };
+  /* ✅ DONE · ⌘S · SAVE (owner 10 Dec 2026): Done saves everything — the waiting seat changes in order, then the layout —
+     and gives the plan back (the lock is released; the next touch takes it again). ⌘S, the chip's sheet and the leave
+     question's Save do the same and keep editing (`release: false`), then go on (`then`). A save that fails keeps the
+     lock and every change that did not land. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
+  const saveAll = (opts: { release: boolean; then?: () => void }) => {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    setDoneSay(null);
+    setChangesOpen(false);
+    const hadLayout = layoutDirty;
+    startTransition(async () => {
+      const r = await sendWaiting();
+      if (r.lost) {
+        setSaving(false);
+        lock.notifyLost();
+        sayRefused('Editing was taken over by another co-host — you’re viewing only now. Your changes weren’t saved.');
+        return;
+      }
+      const again = () => saveAll(opts);
+      if (r.failed > 0) {
+        setSaving(false);
+        setDoneSay({ text: doneWords(r.total, r.failed, r.reason), onUndo: again, actionLabel: 'Try again', bad: true, lasting: true, onDismiss: () => setDoneSay(null) });
+        if (!inGuests) setNotice(doneWords(r.total, r.failed, r.reason));
+        return;
+      }
+      if (hadLayout) {
+        try {
+          await writeLayoutNow();
+        } catch (err) {
+          setSaving(false);
+          if (handleLockLost(err)) return;
+          const why = err instanceof FloorSaveRefused ? err.message : SEAT_PLAN_NOT_SAVED;
+          setDoneSay({ text: why, onUndo: again, actionLabel: 'Try again', bad: true, lasting: true, onDismiss: () => setDoneSay(null) });
+          if (!inGuests) setNotice(why);
+          return;
+        }
+      }
+      setSaving(false);
+      try {
+        localStorage.removeItem(seatDraftKey(eventId));
+      } catch {
+        /* private mode — nothing was kept */
+      }
+      setAutoRun(null);
+      setSeatNotice(null);
+      if (opts.release) {
+        lock.release();
+        setNotice(r.total > 0 || hadLayout ? doneWords(r.total, 0, null) : 'Done. Others can edit the plan now.');
+      } else if (r.total > 0 || hadLayout) {
+        setNotice('Saved.');
+      }
+      opts.then?.();
+    });
+  };
   const doneEditing = () => {
     clearSelection();
     setAddingTable(false);
-    if (layoutDirty) {
-      releaseAfterSave.current = true;
-      saveLayout();
+    saveAll({ release: true });
+  };
+  /* 🗑 DISCARD CHANGES (board 4): asks once ("This can't be taken back"), then the plan goes back to how it was last
+     saved — the list is dropped, the layout's unsaved moves go back to their saved spots. A floor part moved and not
+     saved does not re-read from the page, so the plan is read again from the start for it. */
+  /** Drops every change not saved yet; true when a floor part was among them (it re-reads only from the start). */
+  const discardCore = (): boolean => {
+    setAskDiscard(false);
+    setChangesOpen(false);
+    setDoneSay(null);
+    const floorWas = floorDirty;
+    const movedIds = [...dirty];
+    setWaiting([]);
+    try {
+      localStorage.removeItem(seatDraftKey(eventId));
+    } catch {
+      /* private mode — nothing was kept */
+    }
+    setAutoRun(null);
+    setSeatNotice(null);
+    setMoveNote(null);
+    setDirty(new Set());
+    setFloorDirty(false);
+    setBoothsDirty(false);
+    setSignsDirty(false);
+    setBooths(boothsBase.current);
+    setSigns(signsBase.current);
+    setPositions((p) => {
+      const next = { ...p };
+      for (const id of movedIds) {
+        const t = tablesProp.find((x) => x.table_id === id);
+        if (t && t.x_pos !== null && t.y_pos !== null) next[id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
+        else delete next[id];
+      }
+      return next;
+    });
+    return floorWas;
+  };
+  const discardAll = () => {
+    if (discardCore()) {
+      window.location.reload();
       return;
     }
-    lock.release();
-    setNotice('Done. Others can edit the plan now.');
+    setNotice('Changes discarded');
   };
+  /* 💾 KEPT ON THIS DEVICE (board 10): while changes wait, the list is kept in this browser, so a closed tab, a phone that
+     slept or a back swipe loses nothing. On return (once Edit is held) the changes come back while the saved plan is
+     still the one they were made on; if it was saved since, they are not put back, and the line says so. */
+  const [draftChecked, setDraftChecked] = useState(false);
   useEffect(() => {
-    if (!releaseAfterSave.current || isPending || layoutDirty) return;
-    releaseAfterSave.current = false;
-    lock.release();
-    setNotice('Saved. Others can edit the plan now.');
-  }, [isPending, layoutDirty, lock]);
-  const unsavedCount =
-    dirty.size + (floorDirty ? 1 : 0) + (boothsDirty ? 1 : 0) + (signsDirty ? 1 : 0);
+    if (draftChecked || isVenue || !canEdit) return;
+    setDraftChecked(true);
+    const key = seatDraftKey(eventId);
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      return;
+    }
+    const draft = parseSeatDraft(raw, eventId);
+    if (!draft) return;
+    const kept = new Date(draft.keptAt);
+    const when = kept.toDateString() === new Date().toDateString()
+      ? kept.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      : kept.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    if (draftOutcome(draft, savedSeatsStamp(guestsSaved, tablesSaved)) === 'restore') {
+      setWaiting(draft.changes);
+      setDoneSay({ text: draftLine(draft.changes.length, when, 'restore', formatCount), onUndo: () => setAskDiscard(true), actionLabel: 'Discard', lasting: true, onDismiss: () => setDoneSay(null) });
+    } else {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* nothing to clear */
+      }
+      setDoneSay({ text: draftLine(draft.changes.length, when, 'stale', formatCount), onUndo: null, lasting: true, onDismiss: () => setDoneSay(null) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when Edit is first held
+  }, [canEdit]);
+  useEffect(() => {
+    if (!draftChecked || isVenue) return;
+    const key = seatDraftKey(eventId);
+    try {
+      if (waiting.length === 0) localStorage.removeItem(key);
+      else {
+        const draft: SeatDraft = { v: SEAT_DRAFT_VERSION, eventId, stamp: savedSeatsStamp(guestsSaved, tablesSaved), keptAt: Date.now(), changes: waiting };
+        localStorage.setItem(key, JSON.stringify(draft));
+      }
+    } catch {
+      /* private mode or full — the list still waits in this window */
+    }
+  }, [draftChecked, isVenue, eventId, waiting, guestsSaved, tablesSaved]);
+  /* ✕ LEAVING WITH CHANGES NOT SAVED (owner 10 Dec 2026, the amendments to the approved drawing): the X beside Done, the
+     Guests | Seats switch, and a link to another page all ask ONCE — "Save your N changes?" · Save · Discard · Keep
+     editing (never "Cancel"). Nothing waiting → they go at once. Done saves and STAYS. The ONE shared piece
+     (`components/leave-ask.tsx`), which the Event Hub maker takes unchanged. `ctx.view`: the plan stays mounted
+     (Guests › List), so a floor part discarded is read again from the start. */
+  const leave = useLeaveAsk<{ view: boolean }>({
+    dirty: !isVenue && canEdit && changeCount > 0,
+    onSave: (go) => saveAll({ release: false, then: go }),
+    onDiscard: (go, ctx) => {
+      const floorWas = discardCore();
+      go();
+      if (floorWas && ctx?.view) window.location.reload();
+    },
+    links: !isVenue,
+  });
+  const askLeaveRef = useRef(leave.ask);
+  askLeaveRef.current = leave.ask;
   /* 🛌 A window that heard LATE that this person was editing the plan in another window (`lock.steppedBackLate`: the lid
      was shut, the tab frozen, the socket gone while the other window edited and saved) wrote nothing on its way back:
      its unsaved moves are older than those saves (review, 7 Dec 2026 — written, they put the phone's saved table back
@@ -7147,13 +7407,14 @@ export function SeatingEditor({
      (`useSeatingLiveRefresh`'s `readAgain`) and drawn as saved, and the notice says how many. Declared after the
      "in another window" line above, so this fuller one is what is left on screen. */
   useEffect(() => {
-    if (lock.steppedBackLate === 0 || unsavedCount === 0) return;
+    if (lock.steppedBackLate === 0 || changeCount === 0) return;
+    setWaiting([]);
     setDirty(new Set());
     setFloorDirty(false);
     setBoothsDirty(false);
     setSignsDirty(false);
     setNotice(
-      `${SEAT_EDITING_ELSEWHERE} ${seatUnsavedDroppedElsewhere(unsavedCount)} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`,
+      `${SEAT_EDITING_ELSEWHERE} ${seatUnsavedDroppedElsewhere(changeCount)} ${stepsOn ? 'Tap the plan' : 'Tap Edit at the top'} to edit here instead.`,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on the change only
   }, [lock.steppedBackLate]);
@@ -7179,7 +7440,8 @@ export function SeatingEditor({
   // ⌘S / Ctrl+S saves the layout (menu-row shortcut suffices for v1 — no ⌘K).
   const cmdSaveRef = useRef<() => void>(() => {});
   cmdSaveRef.current = () => {
-    if (layoutDirty && canEdit) saveLayout();
+    // 🪑 ⌘S saves everything not saved yet — the waiting seat changes too — and keeps editing.
+    if (canEdit && (waiting.length > 0 || layoutDirty)) saveAll({ release: false });
   };
   // 🪑 The same save, when Details hides the plan (see `seatPlanShowing`).
   saveOnHideRef.current = () => {
@@ -8684,14 +8946,7 @@ export function SeatingEditor({
           <>
             <span className="min-w-0 flex-1 px-1 text-[13px] text-ink/80">
               Editing chairs — tap a chair to remove, a ghost to restore.
-              {seatNotice && seatNotice.tableId === st.table_id ? (
-                <>
-                  {' · '}
-                  <button type="button" onClick={undoSeatRemoval} className="font-semibold text-terracotta-700 underline">
-                    Undo chair {seatNotice.seat + 1}
-                  </button>
-                </>
-              ) : null}
+              {seatNotice && seatNotice.tableId === st.table_id ? ` · ${seatStepWords(seatNotice.seat, seatNotice.removed)} · not saved yet` : null}
             </span>
             <button
               type="button"
@@ -8709,17 +8964,13 @@ export function SeatingEditor({
         );
       }
 
-      /* The counter's last step, said where it was pressed (kind 12 status line) — Undo takes back that ONE step. */
-      const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: seatStepWords(seatNotice.seat, seatNotice.removed), onUndo: undoSeatRemoval } : null;
+      /* The counter's last step, said where it was pressed (kind 12 status line). No Undo (owner 10 Dec 2026): it waits
+         for Done, and Discard changes takes it back. */
+      const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: `${seatStepWords(seatNotice.seat, seatNotice.removed)} · not saved yet` } : null;
       const undoStrip = seatNote ? (
-        <button
-          type="button"
-          onClick={seatNote.onUndo}
-          data-seat-note=""
-          className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-ink/[0.05] px-2 text-xs text-ink/75"
-        >
-          {seatNote.words} <span className="font-bold underline underline-offset-2">Undo</span>
-        </button>
+        <span data-seat-note="" className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-ink/[0.05] px-2 text-xs text-ink/75">
+          {seatNote.words}
+        </span>
       ) : null;
 
       const body = isPhone ? (
@@ -9387,16 +9638,11 @@ export function SeatingEditor({
     }
 
     // ── Notice (lowest precedence) ──
-    // The last Auto arrange's one line + Undo (desktop; a phone shows it in its head).
+    // The last change to many seats' one line (desktop; a phone shows it in its head). No Undo: it waits for Done.
     if (dockPrimary === 'notice' && !notice && autoRun) {
       return (
         <ContextDock variant="dock" edge="bottom" tone="notice" boundsRef={regionRef}>
           <span data-seat-plan-toast="" className="min-w-0 flex-1 px-1 text-sm text-warn-900">{autoRun.text}</span>
-          {autoRun.undo ? (
-            <button type="button" onClick={undoAutoRun} data-seat-plan-undo="" className="inline-flex h-11 shrink-0 items-center rounded-full px-2 text-xs font-semibold text-warn-800 hover:bg-warn-100">
-              Undo
-            </button>
-          ) : null}
           <button type="button" onClick={() => setAutoRun(null)} aria-label="Dismiss" className="flex h-11 w-11 items-center justify-center rounded-full text-warn-700 hover:bg-warn-100">
             <X className="h-4 w-4" />
           </button>
@@ -9846,22 +10092,24 @@ export function SeatingEditor({
       const c = chairs[i]!;
       legs.set(c.tableId, [...(legs.get(c.tableId) ?? []), { guestId: g.guest_id, seat: c.seat }]);
     });
-    startTransition(async () => {
-      for (const [tableId, seats] of legs) {
-        const [first, ...rest] = seats;
-        const fd = new FormData();
-        fd.set('event_id', eventId);
-        fd.set('lock_id', lock.lockId ?? '');
-        fd.set('table_id', tableId);
-        fd.set('guest_id', first!.guestId);
-        fd.set('seat_number', String(first!.seat));
-        if (rest.length) fd.set('along', JSON.stringify(rest.map((x) => ({ guest_id: x.guestId, seat_number: x.seat }))));
-        for (const x of seats) applyGuestOpt({ type: 'seat', guestId: x.guestId, tableId, seat: x.seat });
-        const res = await runGated(() => assignGuest(fd));
-        // one-render: keep (after-failure) — re-read what is saved, so the screen never shows a half move.
-        if (res === null) return router.refresh();
-        if (saidLocked(res)) return;
-      }
+    // 🪑 One change in the waiting list (owner 10 Dec 2026), sent on Done as one write per table.
+    const calls = [...legs].map(([tableId, seats]) => {
+      const [first, ...rest] = seats;
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('table_id', tableId);
+      fd.set('guest_id', first!.guestId);
+      fd.set('seat_number', String(first!.seat));
+      if (rest.length) fd.set('along', JSON.stringify(rest.map((x) => ({ guest_id: x.guestId, seat_number: x.seat }))));
+      return { call: 'assignGuest' as const, fd };
+    });
+    if (calls.length === 0) return;
+    const firstLeg = [...legs][0]!;
+    queueSeat({
+      label: party.length > 1 ? `${moveGuest.name} and ${formatCount(party.length - 1)} more` : moveGuest.name,
+      detail: `${seatWords(moveGuest.seated_table_id, moveGuest.seat_number)} → ${seatWords(firstLeg[0], firstLeg[1][0]!.seat)}`,
+      calls,
+      ops: [...legs].flatMap(([tableId, seats]) => seats.map((x) => ({ type: 'seat' as const, guestId: x.guestId, tableId, seat: x.seat }))),
     });
   };
   const moveSheet =
@@ -10137,45 +10385,8 @@ export function SeatingEditor({
   useEffect(() => {
     if (floorNote) setMoveNote(null);
   }, [floorNote]);
-  /* ↩ ONE UNDO FOR EVERY GUEST DROP (owner 2026-11-16, batch 2 "Seat plan (drag-first)": *"every guest drop shows one
-     Undo line (trades have none today)"*). An Undo is pressed a render or more after its move, so it calls the LATEST
-     shipped moves (`seatOps`): the move's own render still holds the seats as they were BEFORE it — a swap "again" from
-     there swapped nobody, and a put-back found its own chair still taken. */
-  const seatOps = useRef({ tradeSeats, seatGuestHere, unseat, tables });
-  seatOps.current = { tradeSeats, seatGuestHere, unseat, tables };
-  /* ↩ One write per table: a unit goes back to its chairs together (`along`), so an Undo never splits a pair either. */
-  const putBack = (before: readonly SeatBefore[]) => {
-    const o = seatOps.current;
-    const byTable = new Map<string, SeatBefore[]>();
-    const off: string[] = [];
-    for (const b of before) {
-      if (b.tableId && o.tables.some((x) => x.table_id === b.tableId)) byTable.set(b.tableId, [...(byTable.get(b.tableId) ?? []), b]);
-      else off.push(b.id);
-    }
-    // A write carries at most SEAT_WRITE_MAX guests (the server refuses more), so a big Undo goes back in pieces.
-    for (const [tableId, all] of byTable) {
-      const t = o.tables.find((x) => x.table_id === tableId)!;
-      for (let i = 0; i < all.length; i += SEAT_WRITE_MAX) {
-        const [first, ...rest] = all.slice(i, i + SEAT_WRITE_MAX);
-        const chaired = rest.filter((b): b is SeatBefore & { seat: number } => b.seat !== null);
-        o.seatGuestHere(t, first!.id, first!.seat ?? undefined, chaired.map((b) => ({ guestId: b.id, seat: b.seat })));
-        for (const b of rest) if (b.seat === null) o.seatGuestHere(t, b.id);
-      }
-    }
-    // The guests who had no seat leave in writes of at most SEAT_WRITE_MAX too (the server refuses more).
-    for (let i = 0; i < off.length; i += SEAT_WRITE_MAX) {
-      const [head, ...tail] = off.slice(i, i + SEAT_WRITE_MAX);
-      o.unseat(head!, true, tail);
-    }
-  };
-  /* ↩ An Undo restores EVERYONE the move moved (`seatMoveUndo`): a swap is swapped back AND the +1 who came along goes
-     back to their chair (#7906 follow-up, walk 18 Nov — the swap's Undo used to stop at the two). */
-  const undoMove = (moverId: string, otherId: string | null, before: readonly SeatBefore[]) => {
-    setMoveNote(null);
-    const plan = seatMoveUndo(moverId, otherId, before);
-    if (plan.trade) seatOps.current.tradeSeats(plan.trade[0], plan.trade[1]);
-    putBack(plan.putBack);
-  };
+  /* 🪑 No Undo on a guest drop since 10 Dec 2026 (owner: seat changes wait for Done): the line still says what moved;
+     Discard changes puts it back. */
   const moveGuestOf = (g: SeatingGuest): MoveGuest => ({
     guest_id: g.guest_id,
     name: g.name,
@@ -10216,20 +10427,13 @@ export function SeatingEditor({
     if (!mover || !target) return;
     const other = ask.otherId ? guestsById.get(ask.otherId) ?? null : null;
     const along = ask.a.sideEffects.filter((x) => ask.on[x.key]);
-    // What Undo puts back: everyone this moves, where they sat before.
-    const before = [mover, ...along.map((x) => guestsById.get(x.guestId)).filter((g): g is SeatingGuest => Boolean(g))].map((g) => ({
-      id: g.guest_id,
-      tableId: g.seated_table_id,
-      seat: g.seat_number,
-    }));
     setPickedId(null);
     if (other) tradeSeats(mover.guest_id, other.guest_id);
     else seatGuestHere(target, mover.guest_id, ask.seat ?? undefined);
     for (const x of along) seatGuestHere(target, x.guestId, x.seat);
-    const undo = () => undoMove(mover.guest_id, other?.guest_id ?? null, before);
     setMoveNote({
       text: seatMoveDoneWords(ask.a, moveGuestOf(mover), other ? moveGuestOf(other) : null, nameOf(target), ask.seat, along.map((x) => guestsById.get(x.guestId)?.name ?? '')),
-      undo,
+      undo: null,
     });
   };
   const askBefore = (moverId: string, tableId: string, seat: number | null, otherId: string | null): boolean => {
@@ -10288,7 +10492,11 @@ export function SeatingEditor({
   // existing `autoArrange` action's dry-run intent. No feed → no loader → nothing drawn.
   const hasDryRun = dryRun != null;
   const feedLoad = dryRun?.load ?? null;
-  const loadDryRun = useMemo(() => (hasDryRun ? (feedLoad ?? (() => askDryRun(eventId))) : null), [hasDryRun, feedLoad, eventId]);
+  // 🪑 While changes wait for Done the check reads the plan AS DRAWN (`seats`), never the seats last saved.
+  const loadDryRun = useMemo(
+    () => (hasDryRun ? (feedLoad ?? (() => askDryRun(eventId, waitingRef.current.length > 0 ? overlaySeats(guestsNowRef.current) : null))) : null),
+    [hasDryRun, feedLoad, eventId],
+  );
   const runSeatCheck = useCallback(() => {
     if (!loadDryRun) return;
     const n = ++checkRun.current;
@@ -10397,47 +10605,88 @@ export function SeatingEditor({
     group: g.group_id ? (groupLabelById.get(g.group_id) ?? null) : null,
     role: g.role_label ?? null,
   });
-  /* 🪑 PEOPLE STEP · SEAT ALL HERE (seat plan PR D): the sheet's plan (`planSeatAll`, whole units that fit), written by the
+  /* 🪑 PEOPLE STEP · SEAT ALL HERE (seat plan PR D): the sheet's plan (`planSeatAll`, whole units that fit), sent by the
      shipped group seating (`assignGroup`, which plans the same units again on the server, so a +1 is never split), one
-     write per table of the card. One line after, naming who did not fit, with ONE Undo that puts everyone back. */
+     write per table of the card — ONE change in the waiting list, sent on Done (owner 10 Dec 2026). One line after,
+     naming who did not fit. */
   const seatAllHere = (plan: SeatAllPlan, table: string, leftNames: string[]) => {
     if (needsEdit()) return;
     const ids = plan.byTable.flatMap((b) => b.units.flat());
     if (ids.length === 0) return;
-    const before: SeatBefore[] = ids.map((id) => {
-      const g = guestsById.get(id);
-      return { id, tableId: g?.seated_table_id ?? null, seat: g?.seat_number ?? null };
-    });
     setNotice(null);
-    startTransition(async () => {
-      for (const b of plan.byTable) applyGuestOpt({ type: 'seatGroup', ids: b.units.flat(), tableId: b.tableId });
-      let seated = 0;
-      let locked = 0;
-      for (const b of plan.byTable) {
-        const fd = new FormData();
-        fd.set('event_id', eventId);
-        fd.set('lock_id', lock.lockId ?? '');
-        fd.set('table_id', b.tableId);
-        fd.set('guest_ids', JSON.stringify(b.units.flat()));
-        fd.set('units', JSON.stringify(b.units));
-        const res = await runGated(() => assignGroup(fd));
-        if (res === null) {
-          // Not saved: whoever this press did seat goes back, so a failure never reads as half done.
-          if (seated > 0) putBack(before);
-          return;
-        }
-        seated += res.seated;
-        locked += res.locked ?? 0;
-      }
-      if (locked > 0) setNotice(`${formatCount(locked)} locked ${locked === 1 ? 'seat stays' : 'seats stay'} · Unlock to move`);
-      setMoveNote({
-        text: seatAllDoneWords(seated, table, leftNames, formatCount),
-        undo: () => {
-          setMoveNote(null);
-          putBack(before);
-        },
-      });
+    const calls = plan.byTable.map((b) => {
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('table_id', b.tableId);
+      fd.set('guest_ids', JSON.stringify(b.units.flat()));
+      fd.set('units', JSON.stringify(b.units));
+      return { call: 'assignGroup' as const, fd };
     });
+    queueSeat({
+      label: 'Seat all here',
+      detail: `${formatCount(ids.length)} → ${table}`,
+      calls,
+      ops: plan.byTable.map((b) => ({ type: 'seatGroup' as const, ids: b.units.flat(), tableId: b.tableId })),
+    });
+    setMoveNote({ text: seatAllDoneWords(ids.length, table, leftNames, formatCount), undo: null });
+  };
+  /* 🧹 CLEAR THIS TABLE (owner 10 Dec 2026): every unlocked guest at the table (a joined set or a serpentine: all of it)
+     leaves their seat — ONE change in the waiting list, sent on Done in writes of at most SEAT_WRITE_MAX. Locked seats
+     stay (#17). Its home: People › a table › More, the table's people sheet, and the list's table sheet. */
+  const clearTableFacts = (tableId: string) => {
+    const u = unitOfTable(tableId);
+    const members = u && countsAsUnit(u) ? u.members : tables.filter((t) => t.table_id === tableId);
+    const ids = new Set(members.map((m) => m.table_id));
+    const at = guests.filter((g) => g.seated_table_id && ids.has(g.seated_table_id));
+    const off = at.filter((g) => !g.seat_locked);
+    const name = shownNames.get(tableId) ?? (members[0] ? nameOf(members[0]) : 'This table');
+    return { name, off, stay: at.length - off.length };
+  };
+  const clearTableLine = (tableId: string): string => {
+    const { off, stay } = clearTableFacts(tableId);
+    if (off.length === 0) return stay > 0 ? 'Every seat here is locked.' : 'Nobody sits here yet.';
+    const leave = `${formatCount(off.length)} ${off.length === 1 ? 'guest leaves their seat' : 'guests leave their seats'}.`;
+    return stay > 0 ? `${leave} ${formatCount(stay)} locked ${stay === 1 ? 'seat stays' : 'seats stay'}.` : leave;
+  };
+  const clearTable = (tableId: string) => {
+    if (needsEdit()) return;
+    const { name, off, stay } = clearTableFacts(tableId);
+    if (off.length === 0) return;
+    const calls: Array<{ call: PendingCallName; fd: FormData }> = [];
+    for (let i = 0; i < off.length; i += SEAT_WRITE_MAX) {
+      const [head, ...tail] = off.slice(i, i + SEAT_WRITE_MAX);
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('guest_id', head!.guest_id);
+      if (tail.length) fd.set('also', tail.map((g) => g.guest_id).join(','));
+      calls.push({ call: 'unassignGuest', fd });
+    }
+    const words = `${name} cleared · ${formatCount(off.length)} to seat${stay > 0 ? ` · ${formatCount(stay)} locked stay` : ''}`;
+    queueSeat({ label: `Clear ${name}`, detail: words, calls, ops: off.map((g) => ({ type: 'unseat' as const, guestId: g.guest_id })) });
+    setAutoRun({ text: `${words} · not saved yet` });
+  };
+  /** The part every home draws: the plain line, then the button (gone when nothing here can leave). */
+  const clearTablePart = (tableId: string, close?: () => void) => {
+    const look = tapActionLook('clear-table');
+    const { off } = clearTableFacts(tableId);
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5" data-seat-clear-table={tableId}>
+        <p className="text-sn-13 text-ink/70">{clearTableLine(tableId)}</p>
+        {off.length > 0 ? (
+          <ActionButton
+            tone="danger"
+            icon={look.icon}
+            label={look.label}
+            disabled={!canEdit}
+            onClick={() => {
+              close?.();
+              clearTable(tableId);
+            }}
+            data-seat-clear-table-go=""
+          />
+        ) : null}
+      </div>
+    );
   };
   /* 🪑 S1c · Seats › List = the Guests list grouped by table: one row per seat that exists (a removed chair is no row),
      in seat order, "8 of 10 seats" counted from those rows — never typed. */
@@ -10511,8 +10760,8 @@ export function SeatingEditor({
       return;
     }
     if (plan.kind === 'unseat') {
-      // The whole unit leaves in ONE write, with ONE Undo that puts them all back.
-      if (plan.along?.length) return unseat(guestId, false, plan.along);
+      // The whole unit leaves in ONE write (one change in the list), so a pair never splits.
+      if (plan.along?.length) return unseat(guestId, plan.along);
       return unseat(guestId);
     }
     if (plan.kind === 'trade') {
@@ -10521,7 +10770,7 @@ export function SeatingEditor({
         // Two units of the same size trade (judged here — the sheet's own "+1 comes along" would ask it again), in ONE
         // write; the Undo is the same trade again.
         tradeSeats(guestId, plan.otherId, pairs);
-        return noteDrop(g, guestsById.get(plan.otherId) ?? null, plan.tableId, plan.seat, [], () => seatOps.current.tradeSeats(guestId, plan.otherId, pairs));
+        return noteDrop(g, guestsById.get(plan.otherId) ?? null, plan.tableId, plan.seat);
       }
       if (askBefore(guestId, plan.tableId, plan.seat, plan.otherId)) return;
       tradeSeats(guestId, plan.otherId);
@@ -10544,28 +10793,12 @@ export function SeatingEditor({
     }
   };
   /* ↩ The drop that asked nothing still says what it did, with its Undo — the asked one's own line (`seatMoveDoneWords`). */
-  const noteDrop = (mover: SeatingGuest, other: SeatingGuest | null, tableId: string, seat: number, alongIds: readonly string[] = [], swapBack?: () => void) => {
+  const noteDrop = (mover: SeatingGuest, other: SeatingGuest | null, tableId: string, seat: number, alongIds: readonly string[] = []) => {
     const a = assessFor(mover.guest_id, tableId, seat, other?.guest_id ?? null);
     const t = tables.find((x) => x.table_id === tableId);
     if (!a || !t) return;
     const along = alongIds.map((id) => guestsById.get(id)).filter((x): x is SeatingGuest => Boolean(x));
-    const before = [mover, ...along].map((x) => ({ id: x.guest_id, tableId: x.seated_table_id, seat: x.seat_number }));
-    const text = seatMoveDoneWords(a, moveGuestOf(mover), other ? moveGuestOf(other) : null, nameOf(t), seat, along.map((x) => x.name));
-    // Two units traded: the Undo is the same trade again (one write), never a pair put back one by one.
-    if (swapBack) {
-      setMoveNote({
-        text,
-        undo: () => {
-          setMoveNote(null);
-          swapBack();
-        },
-      });
-      return;
-    }
-    setMoveNote({
-      text,
-      undo: () => undoMove(mover.guest_id, other?.guest_id ?? null, before),
-    });
+    setMoveNote({ text: seatMoveDoneWords(a, moveGuestOf(mover), other ? moveGuestOf(other) : null, nameOf(t), seat, along.map((x) => x.name)), undo: null });
   };
   /* ✋ A FACE (OR A GROUP) LET GO ON THE FLOOR — the tray under the 2D floor on a phone (`seat-face-tray.tsx`, owner
      2026-11-16 "Yes, phone too"). A chair → that chair; only a table (zoomed out, or a group) → its first free chair /
@@ -10576,15 +10809,8 @@ export function SeatingEditor({
     if (!t) return;
     const label = nameOf(t);
     if (item.kind === 'group') {
-      const before = guests.filter((g) => g.group_id === item.id).map((g) => ({ id: g.guest_id, tableId: g.seated_table_id, seat: g.seat_number }));
       seatGroupMembers(item.id, t.table_id);
-      setMoveNote({
-        text: `${item.name} → ${label}`,
-        undo: () => {
-          setMoveNote(null);
-          putBack(before);
-        },
-      });
+      setMoveNote({ text: `${item.name} → ${label}`, undo: null });
       return;
     }
     const occ = occupantsFor(t);
@@ -11034,12 +11260,24 @@ export function SeatingEditor({
       )}
     </>
   );
+  /* 🪑 The ONE changes chip, wherever the plan draws its save state: "3 changes" opens the changes sheet (an event); a
+     venue's plan keeps its layout Save. */
+  const changesChip = (
+    <SaveStatusChip
+      state={saveState}
+      unsavedCount={unsavedCount}
+      savedAt={savedAt}
+      onSave={isVenue ? saveLayout : () => setChangesOpen(true)}
+      disabled={!canEdit}
+      words={isVenue ? undefined : changesWords(changeCount, formatCount)}
+    />
+  );
   const phoneTrailing = (
     <>
       {!canEdit ? (
         <ActionButton tone="neutral" main icon={Pencil} label={lock.status === 'acquiring' ? 'Opening…' : lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'} waiting={lock.status === 'acquiring'} onClick={lock.acquire} data-seat-plan-edit="" />
       ) : saveState !== 'saved' ? (
-        <SaveStatusChip state={saveState} unsavedCount={unsavedCount} savedAt={savedAt} onSave={saveLayout} disabled={!canEdit} />
+        changesChip
       ) : null}
     </>
   );
@@ -11119,8 +11357,11 @@ export function SeatingEditor({
                    while editing, and nothing otherwise. */
                 canEdit && !isVenue ? (
                   <>
-                    {saveState !== 'saved' ? <SaveStatusChip state={saveState} unsavedCount={unsavedCount} savedAt={savedAt} onSave={saveLayout} disabled={!canEdit} /> : null}
-                    <ActionButton tone="brand" main icon={Check} label="Done" waiting={releaseAfterSave.current && isPending} onClick={doneEditing} data-seat-plan-done="" />
+                    {/* ✕ Close, beside Done (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to
+                        the Guests look used last; with changes it asks first. Done saves and stays. */}
+                    {lens?.leaveSeats ? <LeaveClose onClick={lens.leaveSeats} /> : null}
+                    {saveState !== 'saved' ? changesChip : null}
+                    <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
                   </>
                 ) : null
               }
@@ -11152,7 +11393,7 @@ export function SeatingEditor({
       step={seatStep}
       onStep={goStep}
       done={(k) => stepDone(k, stepFacts)}
-      status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
+      status={`${stepStatus}${canEdit ? (changeCount > 0 ? ' · not saved yet' : ' · editing') : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
     />
     {/* 🔝 The tools row's seat on 2D (ruling 1): Find · Fit, −, + · Add, under the three steps (`toolsOnTop`). */}
     {roomOnly ? <div ref={setTopTools} data-seat-tools-top="" className="flex min-w-0 flex-col px-2 pb-2 pt-1" /> : null}
@@ -11175,7 +11416,7 @@ export function SeatingEditor({
   const registerSeats = inGuests ? lens?.registerSeats : undefined;
   useEffect(() => {
     if (!registerSeats) return;
-    registerSeats({ mode: studioView, setMode: (m) => pickPlanViewRef.current(m), show3D, editing: stepEditing });
+    registerSeats({ mode: studioView, setMode: (m) => pickPlanViewRef.current(m), show3D, editing: stepEditing, confirmLeave: (go) => askLeaveRef.current(go, { view: true }) });
   }, [registerSeats, studioView, show3D, stepEditing]);
   /* 🗂 R4 · Guests › Seats' summary row — the Guests carousel's own cards (`view-summary-cards.tsx`), counted here from
      the plan this editor holds, never typed: the units (linked tables once), who is coming and seated, who is coming and
@@ -11402,7 +11643,9 @@ export function SeatingEditor({
   /* 🔔 ONE toast line at a time, in the thumb row's own toast — never a strip across the floor's foot, where it covered
      the zoom (owner 2026-11-20, live: the draft's three-line notice sat on Zoom in / Zoom out). In Guests the plan's
      plain notices ride it too (`notice`), so the foot of the floor carries no strip at all. */
-  const seatToast = moveNote
+  const seatToast = doneSay
+    ? doneSay
+    : moveNote
     ? { text: moveNote.text, onUndo: moveNote.undo, onDismiss: () => setMoveNote(null) }
     : arrangeFailed
     ? { text: ARRANGE_FAILED_WORDS, onUndo: () => askPreview(arrangeFailed), actionLabel: 'Try again', bad: true, onDismiss: () => setArrangeFailed(null) }
@@ -11544,7 +11787,7 @@ export function SeatingEditor({
   const tableMenu = barTable
     ? (() => {
         const st = barTable;
-        const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: seatStepWords(seatNotice.seat, seatNotice.removed), onUndo: undoSeatRemoval } : null;
+        const seatNote = seatNotice && seatNotice.tableId === st.table_id ? { words: `${seatStepWords(seatNotice.seat, seatNotice.removed)} · not saved yet` } : null;
         const armed = linkFrom === st.table_id || swapFrom === st.table_id;
         const u = unitOfTable(st.table_id);
         const serp = !!u && unitKindOf(u.members) === 'serpentine';
@@ -11583,13 +11826,15 @@ export function SeatingEditor({
                   {notice}
                 </StatusLine>
               ) : seatNote ? (
-                <StatusLine tone="info" data="seat-step" action={{ label: 'Undo', onClick: seatNote.onUndo }}>
+                <StatusLine tone="info" data="seat-step">
                   {seatNote.words}
                 </StatusLine>
               ) : null
             }
             more={
-              more
+              more && tapStep === 'people'
+                ? (close) => clearTablePart(st.table_id, close)
+                : more
                 ? (close) => (
                     <>
                       <FormRows data="seat-table-bar-name">
@@ -11744,6 +11989,7 @@ export function SeatingEditor({
           }}
           data-seat-table-people-list=""
         />
+        {canEdit ? clearTablePart(peopleTable.table_id) : null}
       </div>
     </Sheet>
   ) : null;
@@ -11971,6 +12217,56 @@ export function SeatingEditor({
           onFixAll={fixAllProblems}
         />
       ) : null}
+      {changesOpen && !askDiscard ? (
+        /* 🪑 THE CHANGES SHEET (drawing PR #8958 board 3): every change not saved yet, newest first, then the layout's
+           unsaved moves as one row; Discard changes (asks once) and Done. */
+        <Sheet open onClose={() => setChangesOpen(false)} labelledById="seat-changes-title" rise>
+          <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-changes-sheet="">
+            <h2 id="seat-changes-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+              {changeCount > 0 ? `${changesWords(changeCount, formatCount)}, not saved yet` : 'Everything is saved'}
+            </h2>
+            <p className="text-sn-14 text-ink/70">Done saves them. Guests see them only after that.</p>
+            {changeCount > 0 ? (
+              <ul className="flex max-h-[50vh] min-w-0 flex-col overflow-y-auto" data-seat-changes-list="">
+                {[...waiting].reverse().map((c) => (
+                  <li key={c.id} className="sn-row flex min-h-11 min-w-0 flex-col justify-center py-1.5" data-seat-change="">
+                    <span className="truncate text-sn-14 font-semibold text-ink">{c.label}</span>
+                    <span className="truncate text-sn-13 tabular-nums text-ink/70">{c.detail}</span>
+                  </li>
+                ))}
+                {unsavedCount > 0 ? (
+                  <li className="sn-row flex min-h-11 min-w-0 flex-col justify-center py-1.5" data-seat-change="layout">
+                    <span className="truncate text-sn-14 font-semibold text-ink">Tables and room</span>
+                    <span className="truncate text-sn-13 tabular-nums text-ink/70">
+                      {formatCount(unsavedCount)} {unsavedCount === 1 ? 'move' : 'moves'} on the floor
+                    </span>
+                  </li>
+                ) : null}
+              </ul>
+            ) : null}
+            <div className="flex justify-end gap-2 pt-1">
+              {changeCount > 0 ? <ActionButton tone="danger" icon={Trash2} label="Discard changes" onClick={() => setAskDiscard(true)} data-seat-changes-discard="" /> : null}
+              <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-changes-done="" />
+            </div>
+          </div>
+        </Sheet>
+      ) : null}
+      {askDiscard ? (
+        <Sheet open onClose={() => setAskDiscard(false)} labelledById="seat-discard-ask-title" rise>
+          <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-discard-ask="">
+            <h2 id="seat-discard-ask-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+              Discard {changesWords(changeCount, formatCount)}?
+            </h2>
+            <p className="text-sn-14 text-ink/70">The plan goes back to how it was last saved. This can’t be taken back.</p>
+            <div className="flex justify-end gap-2 pt-1">
+              <ActionButton tone="neutral" icon={Pencil} label="Keep editing" onClick={() => setAskDiscard(false)} />
+              <ActionButton tone="danger" main icon={Trash2} label="Discard" onClick={discardAll} data-seat-discard-go="" />
+            </div>
+          </div>
+        </Sheet>
+      ) : null}
+      {/* ✕ THE LEAVE QUESTION (owner 10 Dec 2026): Save · Discard · Keep editing — the shared piece's words. */}
+      <LeaveAskSheet leave={leave} title={`Save your ${changesWords(changeCount, formatCount)}?`} line="You’re leaving the seat plan. Changes you don’t save are lost." saving={saving} />
       {askArrange ? (
         <Sheet open onClose={() => setAskArrange(false)} labelledById="seat-arrange-ask-title" rise>
           <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-arrange-ask="">
@@ -12016,7 +12312,7 @@ export function SeatingEditor({
               Clear all seats?
             </h2>
             <p className="text-sm text-ink/70">
-              {formatCount(clearLocked === 'keep' ? seatedNow - lockedCount : seatedNow)} {seatedNow === 1 ? 'guest comes' : 'guests come'} off their seat. Undo puts every seat back.
+              {formatCount(clearLocked === 'keep' ? seatedNow - lockedCount : seatedNow)} {seatedNow === 1 ? 'guest comes' : 'guests come'} off their seat. Nothing is saved until Done.
             </p>
             {lockedCount > 0 ? (
               <div className="flex min-h-11 items-center gap-2">
@@ -12248,13 +12544,7 @@ export function SeatingEditor({
         </div>
 
         {/* Permanent save-status chip (verdict §2 SAVE). */}
-        <SaveStatusChip
-          state={saveState}
-          unsavedCount={unsavedCount}
-          savedAt={savedAt}
-          onSave={saveLayout}
-          disabled={!canEdit}
-        />
+        {changesChip}
 
         {/* §5.3 — the one gold: Auto Arrange split-button. Primary opens the
             one-dialog confirm; the caret holds Build-my-seating-draft + Fill-
@@ -12486,7 +12776,7 @@ export function SeatingEditor({
               setAisleM(walkwayM);
               setFloorDirty(true);
               setShowRoomPanel(false);
-              setAutoRun({ text: `Room set to ${width} × ${length} m.`, undo: null, changed: new Set() });
+              setAutoRun({ text: `Room set to ${width} × ${length} m.` });
             }}
           />
         )}
@@ -13398,13 +13688,13 @@ export function SeatingEditor({
                     }}
                   />
                 ) : null}
-                {/* 🪑 gold ring — Auto arrange changed this table's people (or
-                    added it) — until its line is dismissed or undone. */}
-                {autoRun?.changed.has(t.table_id) ? (
+                {/* 🪑 THE DASHED RING (drawing PR #8958 board 1): a change waiting for Done touches this table's people or
+                    chairs. It goes when Done saves it, or Discard changes drops it. */}
+                {waitingTables.has(t.table_id) ? (
                   <span
                     aria-hidden
-                    data-auto-changed={t.table_id}
-                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-terracotta"
+                    data-seat-waiting={t.table_id}
+                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-terracotta"
                     style={{ width: geo.hub.w + 26, height: geo.hub.h + 26 }}
                   />
                 ) : null}
@@ -13914,6 +14204,10 @@ export function SeatingEditor({
             renaming={seatListRename}
             tableTools={seatListTools}
             onDrop={dropSeat}
+            clearTable={(key) => {
+              const id = displayUnits.find((u) => u.key === key)?.members[0]?.table_id;
+              return id ? clearTablePart(id) : null;
+            }}
             dim={seatDim}
             cardLook={cardLook}
             suggest={cardSuggestion}

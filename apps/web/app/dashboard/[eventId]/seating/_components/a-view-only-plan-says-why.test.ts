@@ -24,15 +24,15 @@ const HOOK = stripComments(readFileSync(join(__dirname, 'use-seating-lock.ts'), 
 const ED = stripComments(readFileSync(join(__dirname, 'seating-editor.tsx'), 'utf8'));
 
 test('1 · the status line says why the plan is not editable', () => {
-  assert.equal(seatLockWords('held', 'Ana'), ' · Ana is editing');
-  assert.equal(seatLockWords('held', null), ' · Someone else is editing');
+  assert.equal(seatLockWords('held', 'Ana'), ' · Ana is editing · their changes show here after Done');
+  assert.equal(seatLockWords('held', null), ' · Someone else is editing · their changes show here after Done');
   assert.match(seatLockWords('failed', null), /couldn’t open for editing — tap the plan to try again/);
   assert.equal(seatLockWords('denied', null), ' · view only');
   assert.equal(seatLockWords(null, 'Ana'), '', 'editing / idle / opening say nothing more');
   assert.match(SEAT_PLAN_VIEW_ONLY_DENIED, /edit access/);
   assert.match(
     ED,
-    /status=\{`\$\{stepStatus\}\$\{canEdit \? ' · editing' : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\)\}`\}/,
+    /status=\{`\$\{stepStatus\}\$\{canEdit \? \(changeCount > 0 \? ' · not saved yet' : ' · editing'\) : lock\.status === 'acquiring' \? ' · opening…' : seatLockWords\(lock\.why, roomHolder\)\}`\}/,
     'the steps status line no longer says why the plan is read-only',
   );
 });

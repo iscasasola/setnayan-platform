@@ -161,7 +161,19 @@ test('4 · NO LAB draws the seat plan — a lab press cannot reach it — and FI
       'the joins room fixture imports more than the editor’s guest type',
     );
   }
-  const others = found.filter((f) => f !== SHEET_LAB && f !== SEATS_LAB && f !== FLOOR_LAB && f !== JOINS_LAB && f !== JOINS_ROOM);
+  /* ONE more (2026-12-10, seat changes wait for Done — the changes chip, the dashed rings, Discard, Back's question and
+     Done failing partway must be walked at 375): `&done=1|fail` draws the shipped editor inside `lab-seat-done.tsx`,
+     mounted only by the seats lab above, with EVERY write stood in through `SeatingStoreContext` (Done lands in the lab's
+     own state) and the floor's through `SeatFloorWritesContext`, as the joins lab does. 🔒 held here the same way. */
+  const DONE_LAB = 'app/dev/guests-lab/lab-seat-done.tsx';
+  if (found.includes(DONE_LAB)) {
+    const lab = readFileSync(join(WEB, DONE_LAB), 'utf8');
+    assert.doesNotMatch(lab, /seating\/actions'|indoor-blueprint\/actions'|'use server'/, 'the Done lab imports a seat-plan action');
+    assert.match(lab, /<SeatingStoreContext\.Provider value=\{store\}>/, 'the Done lab does not stand in for the writes');
+    assert.match(lab, /<SeatFloorWritesContext\.Provider value=\{floor\}>/, 'the Done lab does not stand in for the floor writes');
+    assert.match(lab, /SEATING_STORE_ACTIONS\.map\(\(k\) => \[k, async \(\) => undefined\]\)/, 'a write the Done lab does not name reaches a real action');
+  }
+  const others = found.filter((f) => f !== SHEET_LAB && f !== SEATS_LAB && f !== FLOOR_LAB && f !== JOINS_LAB && f !== JOINS_ROOM && f !== DONE_LAB);
   assert.deepEqual(others, [], `a lab draws the seat plan: ${others.join(', ')}`);
   for (const f of ['maker-details.tsx', 'maker-shell.tsx', 'details-workspace.tsx', 'details-lazy.tsx']) {
     const src = read(`app/dashboard/[eventId]/launch/_components/${f}`).replace(/^import type [^;]*;$/gm, '').replace(/import\(\/\*[^*]*\*\/ '[^']*'\)/g, '');

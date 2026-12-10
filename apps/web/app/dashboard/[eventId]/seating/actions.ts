@@ -94,7 +94,8 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
 import { isGhostBoothCategory } from '@/lib/ghost-booths';
 import { clampSeatsOfType, maxSeatsOfType, minSeatsOfType, planSquareResize } from '@/lib/seat-plan-square';
 import { checkAutoSeatPlan } from '@/lib/seat-plan-validator';
-import { buildArrangePreview, parseArrangePlan, type ArrangePreview } from '@/lib/seat-plan-preview';
+import { buildArrangePreview, parseArrangePlan, seatPlanBase, type ArrangePreview } from '@/lib/seat-plan-preview';
+import { seatsFromOverlay } from '@/lib/seat-plan-pending';
 import { seatPlanDryRun } from '@/lib/seat-plan-dry-run';
 import { guestDisplayName } from '@/lib/guests';
 import { arrangeView, decodePlanId, dryRunView, stillUnseated, type ArrangeView, type DryRunView } from '@/lib/seat-plan-api';
@@ -1644,7 +1645,15 @@ export async function toggleSeatLock(formData: FormData) {
 // rest." Returns the keep-apart outcome so the editor can report it.
 export async function lockAndFill(
   formData: FormData,
-): Promise<{ seated: number; totalRules: number; satisfiedRules: number; unsatisfiedRules: number }> {
+): Promise<{
+  seated: number;
+  totalRules: number;
+  satisfiedRules: number;
+  unsatisfiedRules: number;
+  /** intent=preview: who comes off and who sits where — NOTHING written (the editor puts it in the waiting list). */
+  cleared?: string[];
+  rows?: Array<{ guest_id: string; table_id: string; seat_number: number | null }>;
+}> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   if (typeof eventId !== 'string' || eventId.length === 0) {
@@ -1660,7 +1669,7 @@ export async function lockAndFill(
   const lockId = lockIdFrom(formData);
   await assertSeatingLockHeld(supabase, eventId, lockId);
 
-  const [tables, assignments, guests, floorPlan, memberships, constraints] = await Promise.all([
+  const [tables, savedSeats, guests, floorPlan, memberships, constraints] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     guestsOrStop(supabase, eventId),
@@ -1668,6 +1677,12 @@ export async function lockAndFill(
     membershipsOrStop(supabase, eventId),
     keepApartOrStop(supabase, eventId),
   ]);
+
+  /* 🪑 Seat changes wait for Done (owner 10 Dec 2026): "Fill the rest" first asks for its plan (intent=preview) on the plan
+     as DRAWN (`seats`, the waiting changes; read-only), and the editor puts it in the waiting list. Done sends it again
+     with no intent: by then the changes before it are written, so the same solver plans on the same seats. */
+  const preview = formData.get('intent') === 'preview';
+  const assignments = preview ? seatsFromOverlay(formData.get('seats'), savedSeats, new Set(guests.map((g) => g.guest_id)), new Set(tables.map((t) => t.table_id))) : savedSeats;
 
   // Keep locked seats — and EVERY seat at a locked table (seat plan § 5: a locked table is kept exactly as it is);
   // clear everyone else so the solver re-seats around them. The shared rule, `seatsToClear` / `seatsThatStay`.
@@ -1715,6 +1730,16 @@ export async function lockAndFill(
   ) {
     logQueryError('lockAndFill.validator', { message: 'plan refused' }, { event_id: eventId }, 'will_throw');
     throw new Error("Couldn't make a plan. Nothing changed.");
+  }
+  if (preview) {
+    return {
+      seated: solved.assignments.length,
+      totalRules: solved.totalRules,
+      satisfiedRules: solved.satisfiedCount,
+      unsatisfiedRules: solved.violations.length,
+      cleared: cleared.map((r) => r.guest_id),
+      rows: solved.assignments.map((r) => ({ guest_id: r.guest_id, table_id: r.table_id, seat_number: r.seat_number })),
+    };
   }
   if (cleared.length > 0) {
     const { error: delErr } = await supabase
@@ -2764,7 +2789,7 @@ export async function unlinkTable(formData: FormData) {
 // evicts a current occupant, never fills a removed chair, never seats the couple.
 export async function seatRoleAtTable(
   formData: FormData,
-): Promise<{ seated: number; requested: number; overflow: number }> {
+): Promise<{ seated: number; requested: number; overflow: number; rows?: Array<{ guest_id: string; seat_number: number }> }> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
@@ -2783,11 +2808,15 @@ export async function seatRoleAtTable(
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
-  const [tables, assignments, guests] = await Promise.all([
+  const [tables, savedSeats, guests] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     guestsOrStop(supabase, eventId),
   ]);
+  /* 🪑 Seat changes wait for Done (owner 10 Dec 2026): intent=preview answers who WOULD sit here, on the plan as drawn
+     (`seats`, read-only), and writes nothing; Done sends it again with no intent, after the changes before it. */
+  const preview = formData.get('intent') === 'preview';
+  const assignments = preview ? seatsFromOverlay(formData.get('seats'), savedSeats, new Set(guests.map((g) => g.guest_id)), new Set(tables.map((t) => t.table_id))) : savedSeats;
   const table = tables.find((t) => t.table_id === tableId);
   if (!table) throw new Error('Table not found');
 
@@ -2830,6 +2859,8 @@ export async function seatRoleAtTable(
     occupiedSeats.add(seat);
     return { event_id: eventId, table_id: tableId, guest_id: g.guest_id, seat_number: seat, ...placedByCouple() };
   });
+
+  if (preview) return { seated: rows.length, requested: eligible.length, overflow: eligible.length - rows.length, rows: rows.map((r) => ({ guest_id: r.guest_id, seat_number: r.seat_number })) };
 
   if (rows.length > 0) {
     const { error } = await supabase
@@ -3150,6 +3181,8 @@ export type AutoArrangeResult = {
   cannotFit?: AutoSeatCannotFit[];
   /** 🪑 The seats this run took OFF ("Seat everyone again" · "Clear all seats") — Undo puts exactly these back. */
   restoreSeats?: RestoreSeat[];
+  /** The tables a plan made, by its own key (`new:<key>` in its rows) → the row now saved. */
+  newTableIds?: Record<string, string>;
   /** 🪑 intent=preview (seat plan § 4.6): the plan, NOTHING written; `{ ok: false }` = no plan passed the check. */
   preview?: ArrangePreview | { ok: false };
   /** 🪑 intent=preview, in the screens' shape (`lib/seat-plan-api.ts` › `arrangeView`). */
@@ -3257,7 +3290,7 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
   }
   // ✦ The smart layer's dry run (seat plan § 4.4): suggestions + Seat check, nothing written.
   if (typeof eventId === 'string' && eventId.length > 0 && formData.get('intent') === 'dry-run') {
-    return dryRunSeatPlan(eventId);
+    return dryRunSeatPlan(eventId, formData);
   }
   // 🪑 "Only the unseated" (default) or "Seat everyone again" (owner 2026-11-02) — see lib/seat-plan-scope.ts.
   const scope = parseSeatScope(formData.get('scope'));
@@ -3550,7 +3583,7 @@ async function previewAutoArrange(eventId: string, formData: FormData): Promise<
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const [tables, assignments, guests, floorPlan, memberships, constraints, roleSet, eventRow, groupsRes, groupAdjacency] = await Promise.all([
+  const [tables, savedSeats, guests, floorPlan, memberships, constraints, roleSet, eventRow, groupsRes, groupAdjacency] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     guestsOrStop(supabase, eventId),
@@ -3566,6 +3599,10 @@ async function previewAutoArrange(eventId: string, formData: FormData): Promise<
     logQueryError('previewAutoArrange.groups', groupsRes.error, { event_id: eventId }, 'will_throw');
     throw new Error("Couldn't make a plan. Nothing changed.");
   }
+    /* 🪑 Seat changes wait for Done (owner 10 Dec 2026): the preview plans on the plan as DRAWN — the saved seats with the
+     waiting changes over them (`seats`; read-only, this event's guests and tables only). Accept then puts the plan into the
+     waiting list, and Done writes it (`rebase`, below). */
+  const assignments = seatsFromOverlay(formData.get('seats'), savedSeats, new Set(guests.map((g) => g.guest_id)), new Set(tables.map((t) => t.table_id)));
   const keepSet = new Set(keep.filter((id) => tables.some((t) => t.table_id === id)));
   const keeps = arrangeKeeps(tables, guests, roleSet.coupleRoles);
   const closed = new Set([...keeps.tables, ...keepSet]);
@@ -3625,14 +3662,14 @@ function nameReader(guests: ReadonlyArray<Parameters<typeof guestDisplayName>[0]
  * (`dryRunView`): every suggestion, fix and Fix all carries a planId that Accept writes in one transaction. A refused
  * read stops it, and a failed run comes back `{ ok: false }` ("Couldn't check seats · Try again"), never "All good".
  */
-async function dryRunSeatPlan(eventId: string): Promise<AutoArrangeResult> {
+async function dryRunSeatPlan(eventId: string, formData?: FormData): Promise<AutoArrangeResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   try {
-    const [tables, assignments, guests, floorPlan, memberships, roleSet, groupsRes, groupAdjacency] = await Promise.all([
+    const [tables, savedSeats, guests, floorPlan, memberships, roleSet, groupsRes, groupAdjacency] = await Promise.all([
       fetchTables(supabase, eventId),
       fetchAssignments(supabase, eventId),
       guestsOrStop(supabase, eventId),
@@ -3643,6 +3680,9 @@ async function dryRunSeatPlan(eventId: string): Promise<AutoArrangeResult> {
       fetchGroupAdjacency(supabase, eventId),
     ]);
     if (groupsRes.error) throw new Error(groupsRes.error.message);
+    /* 🪑 Seat changes wait for Done (owner 10 Dec 2026): with changes waiting, the check answers the plan as DRAWN (`seats`,
+       the waiting plan) — read-only, never written; only this event's guests and tables are taken (`seatsFromOverlay`). */
+    const assignments = seatsFromOverlay(formData?.get('seats'), savedSeats, new Set(guests.map((g) => g.guest_id)), new Set(tables.map((t) => t.table_id)));
     const run = seatPlanDryRun({
       tables,
       guests: guests.map((g) => ({
@@ -3702,10 +3742,16 @@ async function acceptAutoArrange(eventId: string, formData: FormData): Promise<A
   if (!user) redirect('/login');
   const lockId = lockIdFrom(formData);
   await assertSeatingLockHeld(supabase, eventId, lockId);
+  /* 🪑 SENT ON DONE (owner 10 Dec 2026, seat changes wait for Done): an accepted plan waits in the list and is written on
+     Done, after the changes made before it — so the seats it was planned on are the ones those changes leave, not the
+     ones saved at the preview. `rebase` takes the fingerprint of the seats as they are NOW (the TS twin of the SQL's own
+     md5); every hard rule is still re-checked in `apply_seat_plan`, a taken chair still trips the unique index, and the
+     edit lock (asserted above) keeps anyone else from moving a seat meanwhile. */
+  const base = formData.get('rebase') === '1' ? seatPlanBase(await fetchAssignments(supabase, eventId)) : plan.base;
 
   const { data, error } = await supabase.rpc('apply_seat_plan', {
     p_event_id: eventId,
-    p_base: plan.base,
+    p_base: base,
     p_clear: plan.clear,
     p_new_tables: plan.newTables,
     p_positions: plan.positions,
@@ -3733,6 +3779,7 @@ async function acceptAutoArrange(eventId: string, formData: FormData): Promise<A
     seatedGuestIds: plan.rows.map((r) => r.guest_id),
     changedTableIds: [...new Set([...plan.rows.map((r) => tableOf(r.table)), ...addedTableIds, ...restoreSeats.map((r) => r.table_id)])].filter(Boolean),
     restoreSeats,
+    newTableIds: Object.fromEntries(Object.entries(newIds).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : []))),
   };
 }
 

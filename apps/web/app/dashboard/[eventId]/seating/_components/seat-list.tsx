@@ -123,6 +123,7 @@ export function SeatList({
   headTools,
   renaming,
   tableTools,
+  clearTable,
   onDrop,
   dim = () => false,
   cardLook = 'faces',
@@ -157,6 +158,8 @@ export function SeatList({
   renaming: (key: string) => ReactNode;
   /** Type ▾ · seats − N + — under the picked table's header. */
   tableTools: (key: string) => ReactNode;
+  /** 🧹 Clear this table (owner 10 Dec 2026) — its line and button, drawn by the editor at the sheet's foot. */
+  clearTable?: (key: string) => ReactNode;
   /** A guest let go on a seat (or on "To seat"). */
   onDrop: (guestId: string, target: SeatDropTarget) => void;
   /** ⇅ A guest the shared Show or the search leaves out — drawn faint, their seat still taken. */
@@ -736,6 +739,7 @@ export function SeatList({
             <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-ink/10 py-3" data-seat-table-tools={unit.key}>
               {tableTools(unit.key)}
             </div>
+            {canEdit && clearTable ? clearTable(unit.key) : null}
             <div className="flex min-w-0 items-center gap-2 pt-2">
               {canEdit ? <span className="inline-flex shrink-0">{headTools(unit.key)}</span> : null}
               <WithRiseClose fallback={close}>{(shut) => <ActionButton tone="brand" main icon={Check} label="Done" onClick={shut} className="ml-auto" data-testid="seat-sheet-done" />}</WithRiseClose>

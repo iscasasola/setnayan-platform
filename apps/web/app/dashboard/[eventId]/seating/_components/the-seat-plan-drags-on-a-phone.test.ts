@@ -85,27 +85,16 @@ test('3 · one drop, reused — the tray lets go into dropSeat; a group into sea
   assert.match(drop, /askBefore\(guestId, plan\.tableId, plan\.seat, plan\.otherId\)/, 'a trade no longer asks first');
 });
 
-test('4 · every guest drop has ONE Undo line, and every Undo calls the latest moves', () => {
+test('4 · every guest drop has ONE line, with no Undo (10 Dec 2026: it waits for Done; Discard changes puts it back)', () => {
   const ed = code('seating-editor.tsx');
   const drop = ed.slice(ed.indexOf('const dropSeat = '), ed.indexOf('const noteDrop = '));
   const trade = drop.slice(drop.indexOf("plan.kind === 'trade'"), drop.indexOf("plan.kind === 'place'"));
   const place = drop.slice(drop.indexOf("plan.kind === 'place'"));
-  assert.match(trade, /noteDrop\(/, 'a trade has no Undo line');
-  assert.match(place, /noteDrop\(/, 'a place has no Undo line');
+  assert.match(trade, /noteDrop\(/, 'a trade has no line');
+  assert.match(place, /noteDrop\(/, 'a place has no line');
   const note = ed.slice(ed.indexOf('const noteDrop = '), ed.indexOf('const floorDrop = '));
-  assert.match(note, /setMoveNote\(\{/);
-  assert.match(note, /seatMoveDoneWords\(/, 'the drop speaks other words than the asked move');
-  assert.match(ed, /seatOps\.current = \{ tradeSeats, seatGuestHere, unseat, tables \};/);
-  for (const [name, from, to] of [
-    ['noteDrop', 'const noteDrop = ', 'const floorDrop = '],
-    ['doAskedMove', 'const doAskedMove = ', 'const askBefore = '],
-    ['putBack', 'const putBack = ', 'const moveGuestOf = '],
-  ] as const) {
-    const body = ed.slice(ed.indexOf(from), ed.indexOf(to));
-    assert.ok(body.length > 0, `${name} is gone`);
-    const undo = name === 'putBack' ? body : body.slice(body.indexOf('undo'));
-    assert.doesNotMatch(undo, /(?<![.\w])(tradeSeats|seatGuestHere|unseat)\(/, `${name}: an Undo calls a move of the render it was made in (stale seats)`);
-  }
+  assert.match(note, /setMoveNote\(\{ text: seatMoveDoneWords\([\s\S]*?\), undo: null \}\);/, 'the drop speaks other words, or has an Undo again');
+  assert.doesNotMatch(ed, /seatOps\.current|const putBack = |const undoMove = /, 'the seat plan’s Undo is back');
 });
 
 test('2b · nothing typed: the faces that fit are measured, the "+N" is the rest, and every colour is a token', () => {

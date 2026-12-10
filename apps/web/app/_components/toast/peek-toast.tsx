@@ -82,7 +82,7 @@ export const PEEK_TOAST_LAYER = 'pointer-events-none fixed inset-x-0 z-[100] fle
  *  `--sn-thumb-room` (lib/thumb-room.ts: the row, the tray, the cards over it), so the toast stands on the higher of the two.
  *  From 1024 the foot is 1.5 rem over the safe area, again unless something floats higher. Its own classes, not a rule in
  *  globals.css (the stylesheet's byte ceiling, lib/the-stylesheet-stays-in-budget.test.ts).
- *  🔒 seating/_components/the-bulk-undo-stays-and-clears-the-tray.test.ts */
+ *  🔒 seating/_components/the-bulk-line-stays-and-clears-the-tray.test.ts */
 export const PEEK_TOAST_BOTTOM =
   'bottom-[max(var(--sn-thumb-clear),var(--sn-thumb-room,0px))] lg:bottom-[max(calc(1.5rem+env(safe-area-inset-bottom)),var(--sn-thumb-room,0px))]';
 export const PEEK_TOAST_PLACE = `${PEEK_TOAST_BOTTOM} ${PEEK_TOAST_LAYER}`;

@@ -219,14 +219,17 @@ test('5 · Auto arrange places new tables only in free space — every placed ta
   assert.match(editor(), /keepPlaced,\s*floorPlan:/);
 });
 
-test('6 · Undo is an intent of autoArrange — no new server action', () => {
+test('6 · the server’s Undo is an intent of autoArrange — no new server action; the editor rings the changed tables', () => {
   const actions = code('actions.ts');
   assert.match(actions, /formData\.get\('intent'\) === 'undo'/);
   assert.doesNotMatch(actions, /export async function undoAutoArrange/, 'Undo became its own exported server action');
   assert.match(actions, /seatedGuestIds: rows\.map\(\(r\) => r\.guest_id\)/, 'Undo would not know who this run seated');
+  /* 10 Dec 2026 (owner: seat changes wait for Done, no Undo on the seat plan): the editor no longer calls the server's
+     undo intent (it stays for the action's own callers); a table a waiting change touches wears the dashed ring. */
   const ed = editor();
-  assert.match(ed, /fd\.set\('intent', 'undo'\)/);
-  assert.match(ed, /data-auto-changed=\{t\.table_id\}/, 'the gold ring on changed tables is gone');
+  assert.doesNotMatch(ed, /fd\.set\('intent', 'undo'\)/, 'the seat plan has an Undo again');
+  assert.match(ed, /waitingTables\.has\(t\.table_id\)/, 'the ring on changed tables is gone');
+  assert.match(ed, /data-seat-waiting=\{t\.table_id\}/);
 });
 
 test('7 · REACHABLE: Guests › Seats → the editor → on a phone the head, ⋯ → Share & print → the A3', () => {

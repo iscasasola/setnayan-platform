@@ -42,16 +42,12 @@ import {
   ArrowDown,
   ArrowUpRight,
   Armchair,
-  Box,
   Check,
   ChevronDown,
   ChevronRight,
   CircleHelp,
   Footprints,
-  LayoutGrid,
-  List as ListIcon,
   Mail,
-  Network,
   Plus,
   Send,
   Share,
@@ -176,8 +172,6 @@ import {
   GUESTS_TOP_LABEL,
   topOfView,
   GUESTS_VIEW_LABEL,
-  SEAT_MODES,
-  SEAT_MODE_MENU_LABEL,
   guestsViewHref,
   isFullScreenView,
   isGuestsMakerView,
@@ -454,7 +448,6 @@ export function GuestsScreen(props: GuestsScreenProps) {
      `[Page · View ▾] · counts · ⋯ · ⚙`; its ▾ lists every view. Seats' mode is the SEAT PLAN's own state — it reports it
      here through the lens (`registerSeats`), and a mode picked while the plan is not on screen waits for it. */
   const [seatMode, setSeatMode] = useState<SeatMode>(seatModeOf(seatAsked));
-  const [seatShow3D, setSeatShow3D] = useState(process.env.NEXT_PUBLIC_SEATING_3D !== 'false');
   /** 📏 The seat plan is being edited — the row keeps one line at 390 px: the ⓘ and the Guests ⚙ step aside until Done. */
   const [seatEditing, setSeatEditing] = useState(false);
   /** 🎚 Guests redesign § 8 (20 Nov): "A place opens on the look you used last" — Guests' last look (List or Map). Seats'
@@ -476,7 +469,6 @@ export function GuestsScreen(props: GuestsScreenProps) {
       setSeatEditing(false);
       return;
     }
-    setSeatShow3D(api.show3D);
     setSeatEditing(api.editing === true);
     const want = seatWanted.current;
     seatWanted.current = null;
@@ -1484,7 +1476,6 @@ export function GuestsScreen(props: GuestsScreenProps) {
      used last. 🔒 guests/the-top-row-is-guests-and-seats.test.ts */
   const tops = GUESTS_TOPS.filter((t) => t === 'guests' || guestsViews.includes(t));
   const guestModes: PickOption[] = guestsViews.filter((v) => v === 'list' || v === 'map').map((v) => ({ key: v, label: GUESTS_VIEW_LABEL[v] }));
-  const seatModes: PickOption[] = SEAT_MODES.filter((m) => m !== '3d' || seatShow3D).map((m) => ({ key: m, label: SEAT_MODE_MENU_LABEL[m] }));
   const placeValue = topOfView(gview);
   const placeOptions: PillOption<GuestsTop>[] = [
     { key: 'guests', label: GUESTS_TOP_LABEL.guests },
@@ -1515,37 +1506,6 @@ export function GuestsScreen(props: GuestsScreenProps) {
         {GUESTS_TOP_LABEL.guests}
       </span>
     );
-  /* 🎚 THE LOOK ROUND (Guests redesign § 8, pick 1): one round in the thumb row wears the current look and opens UPWARD —
-     Seats: List · 2D floor plan · 3D room (Guests' List · Map is Show & sort's "Look" since 1 Dec 2026). March has none. Seats stays one place: a look never
-     leaves it. Absent when a place has one look only. */
-  const lookIcon = { list: ListIcon, map: Network, '2d': LayoutGrid, '3d': Box } as const;
-  const lookOption = (key: keyof typeof lookIcon, label: string): PickOption => {
-    const Icon = lookIcon[key];
-    return { key, label, icon: <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} /> };
-  };
-  /** The look's pick, always the newest closures — so the round itself is built once per look, and the lens it rides
-      on is not rebuilt on every render. */
-  const lookPick = useRef<(k: string) => void>(() => {});
-  lookPick.current = (k) => (gview === 'seats' ? chooseSeat(k as SeatMode) : pickView(k as GuestsView));
-  // 🗺 Seats only (1 Dec 2026): Guests' List · Map moved into Show & sort (`look`), so Guests has no round of its own.
-  const lookKeys = gview === 'seats' ? seatModes.map((o) => o.key).join() : '';
-  const lookValue = gview === 'seats' ? seatMode : gview;
-  const lookMenu = useMemo<ThumbMenu | null>(() => {
-    const keys = lookKeys ? lookKeys.split(',') : [];
-    if (keys.length < 2) return null;
-    const seats = gview === 'seats';
-    const words: Record<string, string> = seats ? SEAT_MODE_MENU_LABEL : GUESTS_VIEW_LABEL;
-    return {
-      menu: keys.map((k) => lookOption(k as keyof typeof lookIcon, words[k] ?? k)),
-      label: seats ? 'How Seats looks' : 'How Guests looks',
-      value: lookValue,
-      onPick: (k) => lookPick.current(k),
-      mark: 'data-guests-look',
-      opensUp: true,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- lookOption/lookIcon are constant in what they draw
-  }, [gview, lookKeys, lookValue]);
-
   /* ═══ the thumb row ═══ */
   /* ➕ NO ROUND ＋ (owner 2026-10-25, verbatim: *"Yes, remove the + on the guest list. Typing in the search adds; put
      From People, Import and Scan in the search results and the menu."*). The field adds (Enter, or the typed results'
@@ -2295,7 +2255,6 @@ export function GuestsScreen(props: GuestsScreenProps) {
       leaveSeats: () => openGuestsRef.current(),
       toolsSlot,
       countsSlot,
-      lookRound: lookMenu,
       reportWalks: setWalkCount,
       ...(writesOff
         ? {}
@@ -2311,7 +2270,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             },
           }),
     }),
-    [gview, thumbSlot, toolsSlot, countsSlot, registerSeats, lookMenu, filter, hasSides, rosterById, roster, facts, writesOff, roleNames, setRoleNames, eventId],
+    [gview, thumbSlot, toolsSlot, countsSlot, registerSeats, filter, hasSides, rosterById, roster, facts, writesOff, roleNames, setRoleNames, eventId],
   );
 
   return (

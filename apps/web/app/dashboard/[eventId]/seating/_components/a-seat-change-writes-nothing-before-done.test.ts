@@ -173,7 +173,7 @@ test('8 · ONE COUNT: the chip, the sheet, the leave question and Done’s line 
   assert.match(ED, /title=\{`Save your \$\{changesWords\(changeCount, formatCount\)\}\?`\}/, 'the leave question');
   assert.doesNotMatch(ED, /changesWords\(waiting\.length|doneWords\(r\.total|doneWords\(list\.length/, 'a count of list steps is said to a person');
   // Seated: one pair of readers for the summary, the top row's doors and the line under the plan.
-  assert.match(ED, /: `\$\{formatCount\(seatedComing\)\} seated · \$\{formatCount\(unseatedComing\)\} not seated · /, 'the summary');
+  assert.match(ED, /[?:] `\$\{formatCount\(seatedComing\)\} seated · \$\{formatCount\(unseatedComing\)\} not seated · /, 'the summary');
   assert.match(ED, /<b className="font-semibold text-ink">\{formatCount\(seatedComing\)\}<\/b> seated · <b className="font-semibold text-ink">\{formatCount\(unseatedComing\)\}<\/b> to seat/, 'the line under the plan (without the steps)');
   assert.match(ED, /dot="seated"\s*value=\{seatedComing\}/, 'the top row');
   assert.match(ED, /dot="unseated"\s*value=\{unseatedComing\}/, 'the top row');

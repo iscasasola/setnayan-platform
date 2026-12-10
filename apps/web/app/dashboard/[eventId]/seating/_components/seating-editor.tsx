@@ -290,8 +290,7 @@ import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
-import { guestsViewHref, SEAT_MODE_LABEL, type SeatMode } from '@/lib/guests-views';
-import { PillSelector } from '@/app/_components/pill-selector';
+import { guestsViewHref } from '@/lib/guests-views';
 import {
   moveTargets,
   nextUnseatedGuest,
@@ -329,8 +328,9 @@ import {
   seatLockWords,
   seatUnsavedDroppedElsewhere,
   chapterLine,
-  openingStep,
-  stepDone,
+  seatStopFromLink,
+  seatStopOf,
+  type SeatStop,
   wrongStepWords,
   type SeatPressKind,
   type SeatStep,
@@ -1538,9 +1538,15 @@ export function SeatingEditor({
      `prototypes/seat_plan_simple_2026-12-02`): Room · Tables · People, in Guests › Seats. Each step moves only its own
      kind; a press on the wrong kind says where to go, with a button that goes there (`lib/seat-plan-steps.ts`). */
   const stepsOn = details?.host === 'guests' && !isVenue;
-  const [seatStep, setSeatStep] = useState<SeatStep>(() =>
-    openingStep({ roomSet: Boolean(floorPlan?.venue_width_m && floorPlan?.venue_length_m), tables: tables.length }),
-  );
+  /* 🎚 THE ONE SWITCH opens on the first step not done (owner 10 Dec 2026): an address that names a look keeps it
+     (`seat=list` is People, `seat=3d` is 3D); the bare Seats address lands on Room, Tables or People. */
+  const openStop: SeatStop = stepsOn
+    ? seatStopFromLink(details?.open3d ? '3d' : initialView === 'list' ? 'list' : null, {
+        roomSet: Boolean(floorPlan?.venue_width_m && floorPlan?.venue_length_m),
+        tables: tables.length,
+      })
+    : 'tables';
+  const [seatStep, setSeatStep] = useState<SeatStep>(() => (openStop === '3d' ? 'tables' : openStop));
   const [stepNote, setStepNote] = useState<{ text: string; go: SeatStep | '2d'; button: string } | null>(null);
   const viewKey = stepsOn ? seatStep : 'plan';
   viewKeyRef.current = viewKey;
@@ -1597,7 +1603,7 @@ export function SeatingEditor({
   // The spatial chair canvas can't hold many tables on a phone, so small
   // screens default to a scrollable table-card list (0008 spec's mobile
   // surface). Both views are available on both platforms via the toggle.
-  const [view, setView] = useState<'plan' | 'list'>(initialView);
+  const [view, setView] = useState<'plan' | 'list'>(() => (stepsOn && openStop === 'people' ? 'list' : initialView));
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   useEffect(() => {
     // Mobile default is List (verdict §7) — unless the URL explicitly asked for
@@ -7608,6 +7614,17 @@ export function SeatingEditor({
       else router.push(labUrl);
       return;
     }
+    /* 🎚 People IS the List (owner 10 Dec 2026): the 2D plan never draws the People step, and the List is always it —
+       whichever door led here (the counts, 3D's "Switch to 2D", the switch). */
+    if (stepsOn) {
+      if (target === 'list') setSeatStep('people');
+      else {
+        if (seatStep === 'people') setSeatStep('tables');
+        // Seating happens only in the List: a guest picked there is not carried onto the 2D plan.
+        setPickedId(null);
+        setPickedGroupId(null);
+      }
+    }
     setView(target === 'list' ? 'list' : 'plan');
     if (in3d) leave3d(target === 'list' ? 'list' : null);
     else if (inGuests) window.history.replaceState(null, '', seatViewHref(target === 'list' ? 'list' : null));
@@ -7627,10 +7644,20 @@ export function SeatingEditor({
     setStepNote(null);
     clearSelection();
     setAddingTable(false);
+    // The view first: `onSelectView` squares the step with the view, then the step picked here has the last word.
+    if (to === 'people') onSelectView('list');
+    else if (view === 'list' || in3d) onSelectView('2d');
     setSeatStep(to);
-    if (to !== 'people' && view === 'list') onSelectView('2d');
   };
   const goStepOrView = (to: SeatStep | '2d') => (to === '2d' ? onSelectView('2d') : goStep(to));
+  /** 🎚 The one switch: Room and Tables are the 2D plan on that step, People is the List, 3D is the room to look at. */
+  const goStop = (to: SeatStop) => {
+    setStepNote(null);
+    clearSelection();
+    setAddingTable(false);
+    if (to === '3d') return onSelectView('3d');
+    goStep(to);
+  };
   /** The floor's view pill and the Guests row's View ▾ drive ONE mode; picking List from either is the People step. */
   const pickPlanView = (v: '2d' | '3d' | 'list') => {
     if (v === 'list' && stepsOn && seatStep !== 'people') setSeatStep('people');
@@ -11405,27 +11432,25 @@ export function SeatingEditor({
      are the editor's own (the same the pinned row's doors show), never a second reader. */
   const partsOnFloor =
     1 + [entrance.enabled, serviceDoor.enabled, dance.enabled, speakers.enabled, cocktail.enabled].filter(Boolean).length + booths.length + signs.length;
-  const stepFacts = { roomSet: venueScaled, tables: displayUnits.length, toSeat: unseatedComing };
   /* 🔢 ONE SEATED COUNT (controller review of #8967): the summary, the top row's doors and the line under the plan all
      read these two — guests coming, as the plan draws them (saved + waiting). A declined guest still in a chair is not
      "seated" anywhere on the screen. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
   const seatedComing = guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length;
-  const stepStatus = in3d
-    ? SEAT_3D_LOOK_ONLY
-    : seatStep === 'room'
+  const seatStop = seatStopOf({ in3d, list: view === 'list', step: seatStep });
+  const stepStatus =
+    seatStop === 'people' || seatStop === '3d'
+      ? `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`
+      : seatStop === 'room'
       ? `${venueScaled ? (roomName.endsWith(' m room') ? roomName : `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m`) : 'Room size not set yet'} · ${formatCount(partsOnFloor)} ${partsOnFloor === 1 ? 'part' : 'parts'}`
-      : seatStep === 'tables'
-        ? displayUnits.length
-          ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
-          : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`
-        : `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`;
+      : displayUnits.length
+        ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
+        : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`;
   const stepsStrip = stepsOn ? (
     <div className={view === 'list' && !in3d ? 'shrink-0' : 'mt-[var(--gs-stick-h,0px)] shrink-0'} data-seat-plan-steps-hold="">
     <SeatPlanSteps
       chapter={chapterLine(seatChapter)}
-      step={seatStep}
-      onStep={goStep}
-      done={(k) => stepDone(k, stepFacts)}
+      stop={seatStop}
+      onStop={goStop}
       status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
     />
     {/* 🔝 The tools row's seat on 2D (ruling 1): Find · Fit, −, + · Add, under the three steps (`toolsOnTop`). */}
@@ -11500,27 +11525,7 @@ export function SeatingEditor({
               attrs={{ 'data-seat-count': 'tables' }}
               atOnceOnLoad
             />
-            {/* 🎚 THE LOOK IS A 3-WAY SELECTOR (owner 6 Dec 2026, on the List · 2D floor plan · 3D room menu: *"don't make
-                this a drop down. make this a 3-way selector"*): the house pill (`PillSelector` — views of one place, max 3 on
-                a phone), its short words, at the end of the counts' line. The thumb row has no room for three choices on a
-                phone, so the look left it. The long words stay its names. */}
-            {lens.lookRound ? (
-              <span className="ml-auto flex shrink-0 items-center" data-seat-looks="">
-                <PillSelector
-                  label={lens.lookRound.label}
-                  value={lens.lookRound.value}
-                  grow={false}
-                  data="seat-looks"
-                  options={lens.lookRound.menu.map((o) => ({
-                    key: o.key,
-                    label: SEAT_MODE_LABEL[o.key as SeatMode] ?? o.label,
-                    ariaLabel: o.label,
-                    title: o.label,
-                  }))}
-                  onPick={(k) => lens.lookRound?.onPick(k)}
-                />
-              </span>
-            ) : null}
+            {/* 🎚 The look left this line: it is the ONE switch, Room · Tables · People · 3D, under the row (owner 10 Dec 2026). */}
           </>,
           lens.countsSlot,
         )

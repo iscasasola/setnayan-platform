@@ -22,6 +22,15 @@ import { useEffect, type RefObject } from 'react';
  */
 export function shellBarShows(bar: HTMLElement | null): bar is HTMLElement {
   if (!bar || getComputedStyle(bar).display === 'none') return false;
+  /* 🫥 The chrome stepped away (`useChromeAway`, `html[data-chrome-away]`): the app's bar slides up on a phone (below 701,
+     `front-door.css`), so the head pins at the safe area, never under a bar that is gone (seat plan full screen, owner
+     10 Dec 2026). The tablet strip and the desk keep their bar. */
+  if (
+    document.documentElement?.hasAttribute('data-chrome-away') &&
+    bar.closest("[data-chrome='app']") &&
+    window.matchMedia('(max-width: 700.98px)').matches
+  )
+    return false;
   if (bar.getAttribute('data-hidden') !== 'true') return true;
   if (!bar.closest("[data-chrome='app']")) return true;
   if (window.matchMedia('(min-width: 1024px)').matches) return true;
@@ -62,6 +71,7 @@ export function useShellBarOffset(root: RefObject<HTMLElement | null>, name = '-
       if (!bar) return;
       const mo = new MutationObserver(sync);
       mo.observe(bar, { attributes: true, attributeFilter: ['data-hidden', 'style', 'class'] });
+      if (document.documentElement) mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chrome-away'] });
       window.addEventListener('resize', sync);
       return () => {
         mo.disconnect();
@@ -88,6 +98,7 @@ export function useShellBarOffset(root: RefObject<HTMLElement | null>, name = '-
     sync();
     const mo = bar ? new MutationObserver(soon) : null;
     mo?.observe(bar!, { attributes: true, attributeFilter: ['data-hidden', 'style', 'class'] });
+    if (document.documentElement) mo?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chrome-away'] });
     window.addEventListener('resize', soon);
     window.addEventListener('scroll', soon, { passive: true });
     return () => {

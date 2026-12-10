@@ -96,7 +96,7 @@ import { AccentsSheet } from './accents-sheet';
 import { useSeatingLiveRefresh } from '@/app/dashboard/[eventId]/seating/_components/use-seating-live-refresh';
 import { SeatRoomLinkContext } from '@/app/dashboard/[eventId]/seating/_components/seat-room-link';
 import { usePlan3dRoom, PLAN3D_SHARED_ROOM_ENABLED, type LocalPlayer } from '@/app/_components/plan3d/use-plan3d-room';
-import { RemotePlayers, CameraMoveBroadcaster } from '@/app/_components/plan3d/plan3d-remote-players';
+import { RemotePlayers } from '@/app/_components/plan3d/plan3d-remote-players';
 import { colorFromId } from '@/lib/plan3d-room';
 import type { KeepApartRule, PriorityOrder } from '@/lib/seating';
 
@@ -140,7 +140,6 @@ import {
   pointInZone,
   danceSpots,
   pickDanceGuest,
-  chairObstacles,
   chairObstaclesForWalk,
   dropDiscsContaining,
   buildObstacleGrid,
@@ -149,8 +148,6 @@ import {
   cocktailObstacles,
   pushOutOfDiscs,
   separateAgents,
-  walkVector,
-  walkSpawnPoint,
   steerPath,
   seatApproachPath,
   resolvePalette,
@@ -553,12 +550,6 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
   // that box moved by `board.box.centre`, so a position goes out relative to the box's centre and a peer's comes back
   // onto it (the `<group>` round `RemotePlayers`). Unchanged on every board that did not grow (the centre is 0, 0).
   const boxCentre = board.box.centre;
-  const sendShared = sharedRoom.sendMove;
-  const sendMoveInBox = useCallback(
-    (x: number, z: number, vx: number, vz: number, heading: number, moving: boolean) =>
-      sendShared(x - boxCentre.x, z - boxCentre.z, vx, vz, heading, moving),
-    [sendShared, boxCentre.x, boxCentre.z],
-  );
   // The view-only room follows the editor live (2D, or a co-host's 2D) — always: it holds no drag of its own to clobber.
   useSeatingLiveRefresh(eventId, true);
   // ✨ The Accents sheet — opened from the tools, or from the 2D plan's ⋯ (`&accents=1` on the address).
@@ -602,10 +593,6 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
   const [camBusy, setCamBusy] = useState(false);
   // 🎞 True while the 2D ↔ 3D glide drives the camera (`RoomGlide`); the rig and the orbit wait for it.
   const glidingRef = useRef(false);
-  // Game-pad "walk the room" mode (Play only). The on-screen sticks write into
-  // walkInput each frame; WalkController reads it to drive the camera.
-  const [walking, setWalking] = useState(false);
-  const walkInput = useRef<WalkInput>({ moveX: 0, moveZ: 0, lookDX: 0, lookDY: 0, pinch: 0 });
   const [notice, setNotice] = useState<string | null>(null);
   // Unsaved-2D-changes marker (Sync verdict 2026-07-16 · § 5 · GUN C · door
   // audit). The 2D editor stamps `seating-dirty:{eventId}` in localStorage while
@@ -704,39 +691,6 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     ],
     [sceneObjects, booths, signs, cocktail, room, coldSpark, entranceWorld],
   );
-  // What the walking camera can't pass through: TRUE table footprints (a
-  // banquet reads as a capsule, a serpentine as its band — corners included) +
-  // stage/dance + fixture discs. Chair discs are emitted for SERPENTINE
-  // tables only: every other shape's chair discs sit strictly inside their
-  // table's footprint clearance disc (round reach w/2+0.75 vs footprint
-  // w/2+0.8, banquet d/2+0.7 vs d/2+0.8, …), and this set keeps every
-  // footprint solid — those ~150 discs could never bind and were pure
-  // query/build overhead. Seated guests stay covered by the footprint the
-  // roaming couple already can't enter; only the serpentine's chairs ride
-  // OUTSIDE its deliberately-tight band clearance and do real work.
-  // Spatial-hashed: the roam clamp runs EVERY frame — the grid keeps that
-  // query local while pushOutOfDiscs stays bit-identical to the brute-force
-  // walk (the parity test's contract).
-  const walkObstacles = useMemo(
-    () =>
-      buildObstacleGrid([
-        ...floorObstacles(floor, tables, room, []),
-        ...tables.filter((t) => t.shape === 'serpentine').flatMap((t) => chairObstacles(t, room)),
-        ...fixtureObstacles,
-      ]),
-    [floor, tables, room, fixtureObstacles],
-  );
-  // Entrance for the walk camera's SPAWN (walkSpawnPoint) — strictly null when
-  // the doorway is disabled, unlike entranceWorld's walk-in fallback: with no
-  // door there's nothing to step in through, so the spawn clamps in instead.
-  const walkEntrance = useMemo<Vec2 | null>(
-    () => (floor.entrance.enabled ? pctToWorld(floor.entrance.xPct, floor.entrance.yPct, room) : null),
-    [floor, room],
-  );
-  // Walk mode only makes sense in Play — drop it whenever we leave.
-  useEffect(() => {
-    if (mode !== 'play') setWalking(false);
-  }, [mode]);
   // Open-canvas framing: the free board lets tables sit far outside the default
   // room, so let the camera zoom out far enough to take the WHOLE layout in
   // (not just the fixed venue rectangle). Drives OrbitControls maxDistance.
@@ -996,83 +950,6 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
 
 
 
-  // Populate-Play: send EVERY seated guest walking in from the entrance at once.
-  // Each gets a cleared path to their chair + their own spatial-hashed obstacle
-  // set; the Crowd component resolves overlap (predictive "make way") and
-  // object clearance per frame. A small per-guest stagger keeps them from
-  // spawning on top of each other, and Crowd's MAX_CONCURRENT_WALKERS cap
-  // queues the rest at the entrance so a big room never reads as a stampede.
-  const walkEveryone = useCallback(() => {
-    const agents: CrowdAgent[] = [];
-    // Shared obstacle bases, hoisted OUT of the per-guest loop (they were
-    // rebuilt 150× each, ~300 near-identical footprint recomputations per
-    // populate tap): the full-footprint array is identical for every agent,
-    // and the skip-own-table variant only varies per destination TABLE, so
-    // guests sharing a table share it too.
-    const floorAll = floorObstacles(floor, tables, room, []);
-    const floorSkipByTable = new Map<string, ObstacleDisc[]>();
-    let i = 0;
-    for (const [gid, s] of seats) {
-      const g = guestById.get(gid);
-      if (!g || seatStatusOf(g.rsvp) === 'hidden') continue; // declined seats are freed
-      const table = tablesById.get(s.tableId);
-      if (!table) continue;
-      // Chairs are solid for this agent too — every table's chairs (occupied
-      // or not) EXCEPT their own destination chair + its approach corridor
-      // (chairObstaclesForWalk), so they can weave between tables without
-      // clipping a seat back yet still reach their own hand-off spot.
-      const chairDiscs = chairObstaclesForWalk(tables, room, { tableId: s.tableId, seatNumber: s.seatNumber });
-      // Same retarget as the single walk-in: the crowd walk ends at the sit
-      // approach point, and each agent's own sit clip plays the final step-in.
-      const pose = seatWorld(table, s.seatNumber, room);
-      const handOff = approachPoint(pose, SIT_TIMING.APPROACH_M);
-      // The PATH routes around every table (own included — true multi-disc
-      // footprints, so banquet corners count) so the walk-in never crosses a
-      // tabletop; the per-frame obstacle set still SKIPS the guest's own
-      // table so that, once arrived, the seated avatar isn't shoved off its
-      // chair — and, on cramped back-to-back layouts, additionally drops any
-      // NEIGHBOURING footprint/fixture disc that reaches the hand-off point
-      // (dropDiscsContaining), or the clamp would shove the agent off the
-      // spot every frame and its sit clip would start with a visible snap.
-      // Both sets are spatial-hashed per agent: the path steer samples them
-      // hundreds of times NOW, and the Crowd re-clamp queries `obstacles`
-      // every frame — the grid keeps each lookup local while staying
-      // bit-identical to the brute-force walk.
-      let floorSkip = floorSkipByTable.get(s.tableId);
-      if (!floorSkip) {
-        floorSkip = floorObstacles(floor, tables, room, [s.tableId]);
-        floorSkipByTable.set(s.tableId, floorSkip);
-      }
-      const walkAround = buildObstacleGrid([...floorAll, ...fixtureObstacles, ...chairDiscs]);
-      const obstacles = buildObstacleGrid([
-        ...dropDiscsContaining([...floorSkip, ...fixtureObstacles], handOff),
-        ...chairDiscs,
-      ]);
-      // 🏛 In through their own side of a closed airwall (`walkInFrom`) — never through the wall.
-      const path = seatApproachPath(walkInFrom(parts3D, entranceWorld, pose), table, s.seatNumber, room, walkAround, 0.2);
-      path[path.length - 1] = handOff;
-      // The crowd agent walks in AS the guest — same outfit / selfie / status
-      // spec (same OBJECT — tokenByGuest) as their seated figure.
-      const style = tokenByGuest.get(gid);
-      if (!style?.spec) continue; // hidden is already skipped above; defensive
-      agents.push({
-        id: gid,
-        name: g.name,
-        path,
-        spec: style.spec,
-        startDelay: i * 0.16,
-        obstacles,
-        tableId: s.tableId,
-        seatIndex: s.seatNumber,
-        seat: pose,
-      });
-      i += 1;
-    }
-    setWalker(null);
-    setArrived(null);
-    setMode('play');
-    setCrowd(agents.length ? agents : null);
-  }, [seats, guestById, tablesById, room, floor, tables, entranceWorld, parts3D, fixtureObstacles, tokenByGuest]);
 
   /* 🧭 GUIDE ME (owner 2026-11-01, DECISION_LOG "SEATS: WHAT EACH VIEW DOES" item 2 — *"3d only views and tests the guide
      me to seat plan"*): the host picks a guest and watches them walk from the entrance to their seat — the guest venue's
@@ -1175,12 +1052,6 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
 
 
 
-  const seatedCount = useMemo(() => {
-    const ids = new Set<string>();
-    for (const [gid, s] of seats) if (tablesById.has(s.tableId)) ids.add(gid);
-    return ids.size;
-  }, [seats, tablesById]);
-
   // PERF — the seated-crowd budget's GLOBAL half: past 60 guests, EVERY seated
   // figure drops to kit quality 'low' (one baked pose, zero per-frame joint
   // writes) regardless of camera distance — 60 idle-swaying articulated rigs is
@@ -1196,7 +1067,6 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     !camBusy &&
     !walker &&
     !crowd &&
-    !walking &&
     movers.length === 0 &&
     dancers.length === 0;
 
@@ -1431,31 +1301,19 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         ))}
 
         {/* Shared room (slice 8): draw the OTHER online people's characters (Play
-            mode), and broadcast MY camera position while I first-person-walk.
-            Both render nothing / no-op when the flag is off or I'm alone. */}
+            mode). Nothing when the flag is off or I'm alone. The room is turned, never walked (10 Dec 2026). */}
         {sharedRoom.enabled && mode === 'play' ? (
           <group position={[boxCentre.x, 0, boxCentre.z]}>
             <RemotePlayers remotes={sharedRoom.remotes} quality="low" />
           </group>
         ) : null}
-        {sharedRoom.enabled && walking ? <CameraMoveBroadcaster sendMove={sendMoveInBox} /> : null}
 
-        {walking ? (
-          <WalkController
-            active={walking}
-            input={walkInput}
-            room={room}
-            entrance={walkEntrance}
-            obstacles={walkObstacles}
-          />
-        ) : (
-          <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
-        )}
+        <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         {/* 📐 The top view lands on the 2D plan's own box: on a grown free board that is part of the room, off centre. */}
         <RoomGlide room={room} planBox={board.box} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
         <OrbitControls
           makeDefault
-          enabled={!camBusy && !walking}
+          enabled={!camBusy}
           enableDamping={!reduced}
           dampingFactor={0.08}
           minDistance={6}
@@ -1463,14 +1321,14 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           minPolarAngle={mode === 'build' ? 0.05 : 0.18}
           maxPolarAngle={mode === 'build' ? ROOM_VIEW_TILT + 0.2 : Math.PI / 2 - 0.04}
           target={[0, 0.5, 0]}
-          /* 🗺 THE ROOM MOVES LIKE A MAP (owner 6 Dec 2026: *"single tap drag should move where the center point is like
-             waze. two fingers pinch to change angles and tilt and zoom."*). One finger slides the centre point across the
-             floor (a pan along the ground, never up into the air); two fingers pinch to zoom and drag to turn and tilt.
-             The mouse matches: drag to move, right-drag to turn and tilt, the wheel zooms. It was the other way round
-             (one finger turned the room, two moved it). */
-          screenSpacePanning={false}
-          touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }}
-          mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
+          /* 🔄 THE ROOM TURNS, IT IS NOT TRAVELLED (owner 10 Dec 2026, DECISION_LOG 13cee0bf: *"No need to travel around the
+             3d just rotatable so they see what their surrounding looks like."*). It supersedes the 6 Dec "moves like a
+             map" ruling (one finger panned the centre point). One finger or a mouse drag turns the room round its centre;
+             two fingers pinch to zoom within the limits above; the wheel zooms. No pan: the room never slides off. No idle
+             spin. 🔒 seating/lab/the-3d-room-only-turns.test.ts */
+          enablePan={false}
+          touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+          mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
         />
       </Canvas>
       ) : null}
@@ -1526,36 +1384,15 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         />
       ) : null}
 
-      {/* Walking (Play): the look pad (right half) and the stick, lifted above the tools row. */}
-      {mode === 'play' && walking ? (
-        <>
-          <LookPad input={walkInput} />
-          <WalkStick input={walkInput} />
-          <div className="pointer-events-none absolute inset-x-0 top-3 z-20 text-center text-[11px] text-white/60">
-            Left stick walks · drag right to look · pinch to zoom
-          </div>
-        </>
-      ) : null}
-
       {/* 👁 THE ROOM'S TOOLS — one row in the thumb zone (the approved Guests prototype's 3D: nothing on the room). */}
       <RoomViewTools
         playing={mode === 'play'}
-        onPlay={(on) => {
-          setMode(on ? 'play' : 'build');
-          if (!on) {
-            setWalking(false);
-            setCrowd(null);
-          }
+        onStop={() => {
+          setMode('build');
+          setCrowd(null);
         }}
-        walking={walking}
-        onWalk={setWalking}
-        crowdActive={!!crowd}
-        canWalkEveryone={seatedCount > 0}
-        onWalkEveryone={walkEveryone}
-        onClearCrowd={() => setCrowd(null)}
         guide={{ options: guideOptions, onPick: (gid) => void guideTo(gid), active: walker?.gid ?? null }}
         guideInSearch={roomLink !== null}
-        lock={roomLink?.lock ?? null}
         dancingCount={dancers.length}
         onClearFloor={clearFloor}
         sayHi={
@@ -3121,189 +2958,6 @@ function DancerToken({ dancer, reduced, onReturn }: { dancer: Dancer; reduced: b
     >
       <Figure spec={dancer.spec} pose={dancing ? 'dance' : 'run'} phase={phase} name={dancer.name} />
     </group>
-  );
-}
-
-/* ---------------------- Game-pad walk controls (Play) -------------------- */
-
-type WalkInput = { moveX: number; moveZ: number; lookDX: number; lookDY: number; pinch: number };
-
-/**
- * First-person "walk the room" camera, driven by the on-screen sticks (owner
- * 2026-06-26: "left circle walks, right sets the camera angle, pinch zooms").
- * Reads the shared `input` ref each frame: left stick → move (relative to look
- * via the unit-tested walkVector), right pad → yaw/pitch, pinch → FOV. Reuses
- * pushOutOfDiscs — against the pre-hashed ObstacleGrid of true table
- * footprints + chairs + fixtures — so you can't walk through tables, chairs,
- * seated guests, or a banquet's corner. Renders nothing — it just drives the
- * existing camera while `active`; CameraRig is unmounted then.
- */
-function WalkController({
-  active,
-  input,
-  room,
-  entrance,
-  obstacles,
-}: {
-  active: boolean;
-  input: React.MutableRefObject<WalkInput>;
-  room: { w: number; d: number };
-  /** Entrance point (world m) — null when the couple disabled the doorway. */
-  entrance: Vec2 | null;
-  obstacles: ObstacleDisc[] | ObstacleGrid;
-}) {
-  const { camera } = useThree();
-  const yaw = useRef(0);
-  const pitch = useRef(-0.06);
-  const pos = useRef(new THREE.Vector3());
-  const inited = useRef(false);
-
-  useEffect(() => {
-    if (!active) inited.current = false;
-  }, [active]);
-
-  useFrame((_, delta) => {
-    if (!active) return;
-    const cam = camera as THREE.PerspectiveCamera;
-    if (!inited.current) {
-      // Drop in INSIDE the room (walkSpawnPoint): keep the camera's spot when
-      // it's already in the rectangle, otherwise step in just inside the
-      // entrance (or clamp in) — the orbit camera can be 15–30 m out at max
-      // zoom, and spawning there put the walker in the black void. Eye
-      // height, facing the room centre from wherever the spawn landed.
-      const spawn = walkSpawnPoint(
-        { x: camera.position.x, z: camera.position.z },
-        room,
-        entrance,
-        obstacles,
-      );
-      pos.current.set(spawn.x, 1.6, spawn.z);
-      yaw.current = Math.atan2(-spawn.x, -spawn.z);
-      pitch.current = -0.06;
-      inited.current = true;
-    }
-    // Right pad → look. Deltas are consumed (zeroed) each frame.
-    yaw.current -= input.current.lookDX * 0.004;
-    pitch.current = Math.max(-1.25, Math.min(0.5, pitch.current - input.current.lookDY * 0.004));
-    input.current.lookDX = 0;
-    input.current.lookDY = 0;
-    // Pinch → FOV zoom.
-    if (input.current.pinch !== 0) {
-      cam.fov = Math.max(28, Math.min(72, cam.fov - input.current.pinch * 0.04));
-      cam.updateProjectionMatrix();
-      input.current.pinch = 0;
-    }
-    // Left stick → walk, relative to look; clear tables/stage; stay near the room.
-    const speed = 3.4 * delta;
-    const v = walkVector(yaw.current, input.current.moveX, -input.current.moveZ);
-    const cleared = pushOutOfDiscs({ x: pos.current.x + v.dx * speed, z: pos.current.z + v.dz * speed }, obstacles);
-    const lim = Math.max(room.w, room.d) * 1.6;
-    pos.current.x = Math.max(-lim, Math.min(lim, cleared.x));
-    pos.current.z = Math.max(-lim, Math.min(lim, cleared.z));
-    pos.current.y = 1.6;
-    camera.position.copy(pos.current);
-    const cp = Math.cos(pitch.current);
-    camera.lookAt(
-      pos.current.x + Math.sin(yaw.current) * cp,
-      pos.current.y + Math.sin(pitch.current),
-      pos.current.z + Math.cos(yaw.current) * cp,
-    );
-  });
-
-  return null;
-}
-
-/** Left on-screen joystick → input.moveX / moveZ (−1..1), springs back on release. */
-function WalkStick({ input }: { input: React.MutableRefObject<WalkInput> }) {
-  const base = useRef<HTMLDivElement>(null);
-  const id = useRef<number | null>(null);
-  const [nub, setNub] = useState({ x: 0, y: 0 });
-  const R = 46;
-  const track = (e: React.PointerEvent) => {
-    if (id.current !== e.pointerId || !base.current) return;
-    const b = base.current.getBoundingClientRect();
-    let dx = e.clientX - (b.left + b.width / 2);
-    let dy = e.clientY - (b.top + b.height / 2);
-    const len = Math.hypot(dx, dy);
-    if (len > R) {
-      dx = (dx / len) * R;
-      dy = (dy / len) * R;
-    }
-    setNub({ x: dx, y: dy });
-    input.current.moveX = dx / R;
-    input.current.moveZ = dy / R;
-  };
-  const release = () => {
-    id.current = null;
-    setNub({ x: 0, y: 0 });
-    input.current.moveX = 0;
-    input.current.moveZ = 0;
-  };
-  return (
-    <div
-      ref={base}
-      onPointerDown={(e) => {
-        id.current = e.pointerId;
-        (e.target as Element).setPointerCapture(e.pointerId);
-        track(e);
-      }}
-      onPointerMove={track}
-      onPointerUp={release}
-      onPointerCancel={release}
-      className="absolute bottom-6 left-6 z-20 flex h-28 w-28 touch-none items-center justify-center rounded-full border border-white/20 bg-white/10 backdrop-blur-md"
-      aria-label="Walk joystick"
-    >
-      <div className="h-12 w-12 rounded-full bg-white/45" style={{ transform: `translate(${nub.x}px, ${nub.y}px)` }} />
-    </div>
-  );
-}
-
-/** Right-half drag → input.lookDX / lookDY (camera angle). */
-function LookPad({ input }: { input: React.MutableRefObject<WalkInput> }) {
-  const id = useRef<number | null>(null);
-  const last = useRef<{ x: number; y: number } | null>(null);
-  const pinchLast = useRef<number | null>(null);
-  const move = (e: React.PointerEvent) => {
-    if (id.current !== e.pointerId || !last.current) return;
-    input.current.lookDX += e.clientX - last.current.x;
-    input.current.lookDY += e.clientY - last.current.y;
-    last.current = { x: e.clientX, y: e.clientY };
-  };
-  const release = () => {
-    id.current = null;
-    last.current = null;
-  };
-  // Two-finger pinch → input.pinch (WalkController turns it into FOV zoom).
-  // Look is suspended while pinching so a stray finger doesn't yank the camera.
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      const d = Math.hypot(
-        e.touches[0]!.clientX - e.touches[1]!.clientX,
-        e.touches[0]!.clientY - e.touches[1]!.clientY,
-      );
-      if (pinchLast.current != null) input.current.pinch += d - pinchLast.current;
-      pinchLast.current = d;
-      last.current = null;
-    }
-  };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (e.touches.length < 2) pinchLast.current = null;
-  };
-  return (
-    <div
-      onPointerDown={(e) => {
-        id.current = e.pointerId;
-        last.current = { x: e.clientX, y: e.clientY };
-        (e.target as Element).setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={move}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      className="absolute inset-y-0 right-0 z-10 w-1/2 touch-none"
-      aria-label="Look around"
-    />
   );
 }
 

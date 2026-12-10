@@ -121,7 +121,6 @@ import {
   SeatingViewSegment,
   type SaveState,
 } from './seating-frame';
-import { DropConfirmBubble, type DropConfirmState } from './drop-confirm-bubble';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { LeaveAskSheet, LeaveClose, useLeaveAsk } from '@/components/leave-ask';
 import { chipClass } from '@/app/_components/chip-classes';
@@ -285,13 +284,13 @@ import { SeatingLockError } from '../seating-lock-error';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { SEAT_WRITE_MAX, fixAllWords, suggestionFor, seatCheckFromView, type SeatCheckState, type SeatDryRunFeed, type SeatProblem, type SeatSuggestion } from '@/lib/seat-check';
 import { SeatCheckSheet } from './seat-check';
-import { EASE_SETTLE, SHEEN_MS } from '@/lib/motion-table';
+import { EASE_SETTLE, QUICK_MS, SHEEN_MS } from '@/lib/motion-table';
+import { LIFT_HOLD_MS } from '@/lib/lift';
 import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
-import { guestsViewHref, SEAT_MODE_LABEL, type SeatMode } from '@/lib/guests-views';
-import { PillSelector } from '@/app/_components/pill-selector';
+import { guestsViewHref } from '@/lib/guests-views';
 import {
   moveTargets,
   nextUnseatedGuest,
@@ -299,6 +298,8 @@ import {
   planMaxZoom,
   planPress,
   PLAN_ZOOM_MAX_FLOOR,
+  resizeFromCorner,
+  SEAT_PICK_HINT,
   seatAtChoices,
   seatPlanGuestSections,
   seatPlanHeadline,
@@ -320,15 +321,15 @@ import { SeatMiniMap } from './seat-mini-map';
 import { findMatches, findPlaceholderOf, rankFound, supplierPickRows, tapMenuFor, type FoundKind, type TapAction, type TapKind } from '@/lib/seat-plan-tap-menu';
 import { SeatPlanSteps } from './seat-plan-steps';
 import {
-  SEAT_3D_LOOK_ONLY,
   SEAT_EDITING_ELSEWHERE,
   SEAT_EDITING_STARTED,
   SEAT_PLAN_VIEW_ONLY_DENIED,
   seatLockWords,
   seatUnsavedDroppedElsewhere,
   chapterLine,
-  openingStep,
-  stepDone,
+  seatStopFromLink,
+  seatStopOf,
+  type SeatStop,
   wrongStepWords,
   type SeatPressKind,
   type SeatStep,
@@ -409,7 +410,7 @@ import {
   SIGNS_AT_CAP_WORDS,
 } from '@/lib/seat-plan-engine';
 import { SeatPlanPortal } from './seat-plan-slots';
-import { useOneOpen } from '@/lib/one-open';
+import { useOneOpen, useOneOpenAnnounce, useOneOpenTakeover } from '@/lib/one-open';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { SheetGroup } from '@/app/_components/sheet-groups';
 
@@ -933,13 +934,7 @@ export function SeatingEditor({
   } | null>(null);
   const [dragInvalid, setDragInvalid] = useState(false);
   const [snapBackIds, setSnapBackIds] = useState<ReadonlySet<string>>(() => new Set());
-  // Universal confirm-on-drop (owner 2026-07-17 · Confirm-on-drop + universal
-  // draggability) — the SAME shared bubble component the 3D lab uses. `dropConfirm`
-  // positions it at the drop point; `pendingDropRef` holds the ✓ commit / ✗ revert
-  // out of render. `markerStartRef` is the zone/marker/booth/sign twin of
-  // dragStartRef — the start pose so an invalid or cancelled release returns it.
-  const [dropConfirm, setDropConfirm] = useState<DropConfirmState | null>(null);
-  const pendingDropRef = useRef<{ commit: () => void; revert: () => void } | null>(null);
+  // `markerStartRef` is the zone/marker/booth/sign twin of dragStartRef — the start pose an invalid release returns to.
   const lastPointerRef = useRef<{ cx: number; cy: number }>({ cx: 0, cy: 0 });
   const markerStartRef = useRef<{ kind: string; pos: { x: number; y: number } } | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -1503,13 +1498,8 @@ export function SeatingEditor({
   const roomHolder = canEdit ? null : lockHolderPeer?.lockHolderLabel ?? lock.holderLabel;
   /** 🪟 This person is editing the plan in another window (tab or device): a touch here takes it back. */
   const editingElsewhere = !canEdit && lock.status === 'view_only' && lock.why === 'elsewhere';
-  const roomLink = useMemo<SeatRoomLink>(
-    () => ({
-      lock: floorWrites ? null : { holding: canEdit, holder: roomHolder, waiting: lock.status === 'acquiring', onTakeOver: lock.acquire, elsewhere: editingElsewhere },
-      guide: roomGuide,
-    }),
-    [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, editingElsewhere, roomGuide],
-  );
+  // 🔄 3D is for looking (owner 10 Dec 2026): the room no longer shows who is editing or offers Take over — only the search.
+  const roomLink = useMemo<SeatRoomLink>(() => ({ guide: roomGuide }), [roomGuide]);
   /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
   const sayEditFirst = () => {
@@ -1542,9 +1532,15 @@ export function SeatingEditor({
      `prototypes/seat_plan_simple_2026-12-02`): Room · Tables · People, in Guests › Seats. Each step moves only its own
      kind; a press on the wrong kind says where to go, with a button that goes there (`lib/seat-plan-steps.ts`). */
   const stepsOn = details?.host === 'guests' && !isVenue;
-  const [seatStep, setSeatStep] = useState<SeatStep>(() =>
-    openingStep({ roomSet: Boolean(floorPlan?.venue_width_m && floorPlan?.venue_length_m), tables: tables.length }),
-  );
+  /* 🎚 THE ONE SWITCH opens on the first step not done (owner 10 Dec 2026): an address that names a look keeps it
+     (`seat=list` is People, `seat=3d` is 3D); the bare Seats address lands on Room, Tables or People. */
+  const openStop: SeatStop = stepsOn
+    ? seatStopFromLink(details?.open3d ? '3d' : initialView === 'list' ? 'list' : null, {
+        roomSet: Boolean(floorPlan?.venue_width_m && floorPlan?.venue_length_m),
+        tables: tables.length,
+      })
+    : 'tables';
+  const [seatStep, setSeatStep] = useState<SeatStep>(() => (openStop === '3d' ? 'tables' : openStop));
   const [stepNote, setStepNote] = useState<{ text: string; go: SeatStep | '2d'; button: string } | null>(null);
   const viewKey = stepsOn ? seatStep : 'plan';
   viewKeyRef.current = viewKey;
@@ -1556,16 +1552,14 @@ export function SeatingEditor({
       setStepNote(w);
       return false;
     }
-    return seatStep !== 'people' || kind === 'table';
+    return true;
   };
   /* ✋ FIRST TOUCH TAKES THE LOCK (ruling (3): *"drag without an Edit tap first … Done releases it"*): a press on the
      plan while nobody holds it starts this person's turn — no Edit tap first. A peer who holds it still gets the
      shipped answer (their name and Take over). True = editing already. */
   const touchTakes = (): boolean => {
     if (canEdit) return true;
-    /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
-       2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
-    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || editingElsewhere)) {
+    if (lockTakeable()) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
       return false;
@@ -1573,6 +1567,10 @@ export function SeatingEditor({
     sayEditFirst();
     return false;
   };
+  /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
+     2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
+  const lockTakeable = (): boolean =>
+    stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || editingElsewhere);
   const [showAddTable, setShowAddTable] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
   // 🪑 The last change to many seats at once (Auto arrange accepted · Clear all seats · Clear this table): its one line.
@@ -1599,7 +1597,7 @@ export function SeatingEditor({
   // The spatial chair canvas can't hold many tables on a phone, so small
   // screens default to a scrollable table-card list (0008 spec's mobile
   // surface). Both views are available on both platforms via the toggle.
-  const [view, setView] = useState<'plan' | 'list'>(initialView);
+  const [view, setView] = useState<'plan' | 'list'>(() => (stepsOn && openStop === 'people' ? 'list' : initialView));
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   useEffect(() => {
     // Mobile default is List (verdict §7) — unless the URL explicitly asked for
@@ -2479,6 +2477,8 @@ export function SeatingEditor({
           calls: [{ call: 'acceptArrange', fd: pf }],
           ops: planOps(plan),
         });
+        // 🎚 Who sits where is People, and People is the List (owner 10 Dec 2026): the seats it picked are read there.
+        if (stepsOn) onSelectViewRef.current('list');
       }
       /* 🔔 ONE LINE (owner 2026-11-20; it was three lines of how-to that covered the zoom — the how-to is in the card's ⓘ). */
       const text =
@@ -4540,8 +4540,30 @@ export function SeatingEditor({
     roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : foyerHolds(kind, id) ? 'drag' : press;
   const onTapDown =
     (kind: NonNullable<typeof tapRef.current>['kind'], id: string) => (e: React.PointerEvent) => {
-      tapRef.current = { kind, id, sx: e.clientX, sy: e.clientY };
+      const tap = { kind, id, sx: e.clientX, sy: e.clientY };
+      tapRef.current = tap;
+      dropHold();
+      /* ✋ HOLD TO LIFT (owner 8 Dec 2026, on his phone: *"I have a hard time moving an element. long press to lift the
+         element?"* · *"we want it light and responsive"*). On a phone an unpicked piece took a tap, then a drag. Held still
+         for the house's one hold (`LIFT_HOLD_MS`, 350 ms) it is now picked AND lifted in the same press (`liftHeld`).
+         A finger that travels first is still a pan, a second finger still a pinch, and a quick lift still a tap: each
+         clears `tapRef`, so the hold finds a different press and does nothing. */
+      if (press === 'tap' && canEdit) {
+        holdRef.current = setTimeout(() => {
+          holdRef.current = null;
+          if (tapRef.current === tap) liftRef.current(tap);
+        }, LIFT_HOLD_MS);
+      }
     };
+  const holdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dropHold = () => {
+    if (holdRef.current) clearTimeout(holdRef.current);
+    holdRef.current = null;
+  };
+  useEffect(() => dropHold, []);
+  /** The hold's lift, read fresh at the moment it fires (the timer would otherwise see the render that started it). */
+  const liftRef = useRef<(tap: NonNullable<typeof tapRef.current>) => void>(() => {});
+  liftRef.current = (tap) => liftHeld(tap);
   /* 👆 TAP AGAIN, THE NEXT ONE UNDER (owner 8 Dec 2026: a Foyer standing table lay under a Main door's press, the dance
      floor under the truss, a divider under the tables). A second tap on the same spot, while the top one is picked, picks
      the one under it (`nextPickUnder`); only what this step lets a tap pick is counted, so the round never sticks. */
@@ -4571,7 +4593,7 @@ export function SeatingEditor({
     const lets = (k: string) => {
       if (!stepsOn) return true;
       const kind = k.startsWith('table:') ? 'table' : 'part';
-      return !wrongStepWords(seatStep, kind) && (seatStep !== 'people' || kind === 'table');
+      return !wrongStepWords(seatStep, kind);
     };
     /* 👆 THE STEP'S OWN PIECE FIRST (drawing PR #8920 § 3, "The step's own pieces come first: tables in Tables and People,
        room parts in Room"; iOS walk 9 Dec: a supplier spot under a table's chairs picked the table in Room). A first tap
@@ -4593,7 +4615,7 @@ export function SeatingEditor({
        the step and keeps the pick). In 2D the tap picks it — nothing moves, its drag still refuses in this step — and its
        small menu's one button goes to the step that moves it; the old "moves in step N" line is for the other views. */
     const pressKind = tap.kind === 'table' ? 'table' : 'part';
-    if (roomOnly && stepsOn && (wrongStepWords(seatStep, pressKind) || (seatStep === 'people' && pressKind === 'part'))) {
+    if (roomOnly && stepsOn && wrongStepWords(seatStep, pressKind)) {
       setStepNote(null);
       if (tap.kind === 'table') return selectTable(tap.id);
       return selectMarker(tap.kind, tap.kind === 'booth' || tap.kind === 'sign' || tap.kind === 'vpart' ? tap.id : null);
@@ -4605,32 +4627,30 @@ export function SeatingEditor({
       setBoothCardId(tap.id);
       return;
     }
-    /* 🔁 Opening a table's sheet in People is a touch too: not editing yet, it asks for the lock (walkthrough 4 Dec 2026 —
-       the sheet opened read-only, with no "Add people", and nothing on screen ever asked). */
-    /* 👥 PEOPLE: THE TABLE COMES CLOSE, ITS PEOPLE OVER THE PLAN (drawing PR #8920, decision 2, 9 Dec 2026): the tap
-       picks the table and glides it near (its chairs drawn); its menu's People lists who sits there in a sheet over the
-       plan — never a jump to the List. */
-    if (stepsOn && seatStep === 'people' && tap.kind === 'table') {
-      if (!canEdit) touchTakes();
-      setSelMarker(null);
-      setHighlightId(tap.id);
-      requestAnimationFrame(() => zoomToTable(tap.id));
-      return;
-    }
+    /* 👥 PEOPLE LEFT THE 2D PLAN (owner 10 Dec 2026, the one switch): People is the List, so the plan never seats — a
+       table tap there only picks it (Room · Tables). 🔒 seating/_components/people-is-the-list.test.ts */
     if (!stepLets(pressKind)) return;
     /* ✋ A PART'S TAP TAKES THE LOCK TOO (live fault 4 Dec, DEAD_TAP "Stage — tap to select, drag to move"): only a table's
        first touch asked for the lock, so the Stage, the entrance, a booth or a sign tapped before editing did NOTHING —
        no lock, no word. Ruling (3), "first touch takes the lock", is for any press on the plan: the same `touchTakes`.
        (A supplier spot in 2D is tapped to look at — its name said above — so it alone does not start editing.) */
     if (!canEdit) {
-      if (!(roomOnly && tap.kind === 'booth')) touchTakes();
-      return;
+      if (roomOnly && tap.kind === 'booth') return;
+      /* 👆 THE FIRST TAP PICKS TOO (owner 8 Dec 2026: *"some inconsistency when tapping an element"*): the tap that
+         starts editing used to only ask for the lock, so the piece tapped stayed unpicked and a second tap was needed.
+         While the lock is on its way the tap picks it at once (as People's first tap already does); a lock a peer holds
+         picks nothing — that answer (their name, Take over) is all the tap gives. */
+      const coming = lockTakeable();
+      touchTakes();
+      if (!coming || pickedId || pickedGroupId || linkFrom || swapFrom) return;
+      if (tap.kind === 'table') return selectTable(tap.id);
+      return selectMarker(tap.kind, tap.kind === 'booth' || tap.kind === 'sign' || tap.kind === 'vpart' ? tap.id : null);
     }
     if (tap.kind === 'table') {
       const t = tables.find((x) => x.table_id === tap.id);
       if (!t) return;
-      if (pickedGroupId) return seatGroupAt(t.table_id);
-      if (pickedId) {
+      if (!stepsOn && pickedGroupId) return seatGroupAt(t.table_id);
+      if (!stepsOn && pickedId) {
         const free = occupantsFor(t).indexOf(null);
         return place(t.table_id, free >= 0 ? free : null);
       }
@@ -4651,9 +4671,9 @@ export function SeatingEditor({
   const onHubPointerDown = (t: EventTableRow) => (e: React.PointerEvent) => {
     // View-only (a peer holds the editor lock): no drag, no seating. Let the
     // event bubble so the canvas can still pan/zoom for inspection.
-    if (stepsOn && seatStep !== 'tables' && !pickedId && !pickedGroupId) {
+    if (stepsOn && seatStep !== 'tables') {
       // The tap says where to go (runTap) — remembered here, because a computer's table never gets `onTapDown` (its press
-      // is this one), so without it a click on a table in the People step opened nothing (walkthrough PR #8695, 3 Dec).
+      // is this one). With the steps on the plan never seats (People is the List), so a picked guest changes nothing here.
       tapRef.current = { kind: 'table', id: t.table_id, sx: e.clientX, sy: e.clientY };
       return;
     }
@@ -4680,8 +4700,7 @@ export function SeatingEditor({
     // it begins — the table won't move. A real second finger lands on the
     // canvas (not this hub), so it still reaches the rotate detector.
     e.stopPropagation();
-    dragRef.current = { kind: 'table', id: t.table_id, sx: e.clientX, sy: e.clientY, moved: false };
-    setDragId(t.table_id);
+    beginDrag('table', t.table_id, e.clientX, e.clientY);
     // Tracked in pointersRef too, so a SECOND finger landing on the canvas can
     // pair with this one and convert the drag into a two-finger rotate.
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -4704,13 +4723,7 @@ export function SeatingEditor({
       // the canvas pointer handler (no stray pan / gesture-detection on a marker
       // drag).
       e.stopPropagation();
-      dragRef.current = { kind, id: kind, sx: e.clientX, sy: e.clientY, moved: false };
-      // Capture the marker's drag-START centre so an invalid / cancelled release
-      // returns it (the zone twin of dragStartRef · owner 2026-07-17).
-      const src =
-        kind === 'stage' ? stage : kind === 'dance' ? dance : kind === 'cocktail' ? cocktail : kind === 'service' ? serviceDoor : kind === 'speakers' ? speakers : entrance;
-      markerStartRef.current = { kind, pos: { x: src.x, y: src.y } };
-      setDragId(`__${kind}__`);
+      beginDrag(kind, kind, e.clientX, e.clientY);
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     };
 
@@ -4725,10 +4738,7 @@ export function SeatingEditor({
     }
     e.preventDefault();
     e.stopPropagation();
-    dragRef.current = { kind: 'booth', id: boothId, sx: e.clientX, sy: e.clientY, moved: false };
-    const b0 = booths.find((x) => x.booth_id === boothId);
-    markerStartRef.current = b0 ? { kind: 'booth', pos: { x: b0.x_pos, y: b0.y_pos } } : null;
-    setDragId(`__booth_${boothId}__`);
+    beginDrag('booth', boothId, e.clientX, e.clientY);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
@@ -4741,11 +4751,59 @@ export function SeatingEditor({
     }
     e.preventDefault();
     e.stopPropagation();
-    dragRef.current = { kind: 'sign', id: signId, sx: e.clientX, sy: e.clientY, moved: false };
-    const s0 = signs.find((x) => x.sign_id === signId);
-    markerStartRef.current = s0 ? { kind: 'sign', pos: { x: s0.x_pos, y: s0.y_pos } } : null;
-    setDragId(`__sign_${signId}__`);
+    beginDrag('sign', signId, e.clientX, e.clientY);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  /** ✊ THE ONE START OF A DRAG, for a press on a picked piece and a held one (`liftHeld`) alike: what is moving, from
+   *  where (an invalid or cancelled drop returns it there), and the piece drawn as lifted (`dragId`). */
+  const beginDrag = (kind: NonNullable<typeof dragRef.current>['kind'], id: string, sx: number, sy: number) => {
+    dragRef.current = { kind, id, sx, sy, moved: false };
+    if (kind === 'table') return setDragId(id);
+    if (kind === 'vpart') {
+      vpartsDragStart.current = vpartsRef.current;
+      tunnelGrabRef.current = null;
+      tunnelRefusedRef.current = null;
+      return setDragId(`__vpart_${id}__`);
+    }
+    if (kind === 'booth') {
+      const b0 = booths.find((x) => x.booth_id === id);
+      markerStartRef.current = b0 ? { kind: 'booth', pos: { x: b0.x_pos, y: b0.y_pos } } : null;
+      return setDragId(`__booth_${id}__`);
+    }
+    if (kind === 'sign') {
+      const s0 = signs.find((x) => x.sign_id === id);
+      markerStartRef.current = s0 ? { kind: 'sign', pos: { x: s0.x_pos, y: s0.y_pos } } : null;
+      return setDragId(`__sign_${id}__`);
+    }
+    // Capture the marker's drag-START centre so an invalid / cancelled release returns it (the zone twin of
+    // dragStartRef · owner 2026-07-17).
+    const src =
+      kind === 'stage' ? stage : kind === 'dance' ? dance : kind === 'cocktail' ? cocktail : kind === 'service' ? serviceDoor : kind === 'speakers' ? speakers : entrance;
+    markerStartRef.current = { kind, pos: { x: src.x, y: src.y } };
+    setDragId(`__${kind}__`);
+  };
+  /** ✋ A held piece is picked and lifted at once (`onTapDown`'s hold) — only where its own press would drag it once
+   *  picked: 2D, editing, its step (or an open foyer), nothing waiting for a table, one finger down. Else nothing. */
+  const liftHeld = (tap: NonNullable<typeof tapRef.current>) => {
+    if (!roomOnly || !canEdit || pickedId || pickedGroupId || linkFrom || swapFrom) return;
+    if (pointersRef.current.size !== 1 || dragRef.current) return;
+    const { kind } = tap;
+    if (kind === 'table') {
+      if (stepsOn && seatStep !== 'tables') return;
+      setSelMarker(null);
+      setHighlightId(tap.id);
+    } else {
+      const markerId = kind === 'booth' || kind === 'sign' || kind === 'vpart' ? tap.id : null;
+      if (stepsOn && seatStep !== 'room' && !foyerHolds(kind, markerId)) return;
+      if (kind === 'cocktail' && roomsLocked) return;
+      setHighlightId(null);
+      setSelMarker({ kind, id: markerId });
+    }
+    tapRef.current = null;
+    floorTapRef.current = null;
+    panStartRef.current = null; // the press was panning until now: it moves the piece from here
+    beginDrag(tap.kind, tap.id, tap.sx, tap.sy);
   };
 
   const ZOOM_MIN = 0.1; // low enough that Fit frames even a large free auto-grow board
@@ -4778,10 +4836,22 @@ export function SeatingEditor({
 
   // Apply the world transform straight to the DOM (no per-frame re-render);
   // only flip `detail` state when crossing the level-of-detail threshold.
+  /* 🔎 SHARP AT REST (owner 10 Dec 2026, a zoomed plan *"what is happening now? why is it blurred?"*). A layer that keeps
+     `will-change: transform` keeps the bitmap it drew at the OLD zoom and stretches it, so every name and chair smears
+     until it is drawn again — worst on a big room zoomed close. The hint is put on only WHILE the view moves (a pan, a
+     pinch, a wheel, the opening) and taken off a Quick beat after the last move, so the browser draws the plan again,
+     sharp, at the zoom it settled on. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  const sharpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const applyView = (z: number, p: { x: number; y: number }) => {
     zoomRef.current = z;
     panRef.current = p;
     if (worldRef.current) {
+      const world = worldRef.current;
+      world.style.willChange = 'transform';
+      if (sharpTimerRef.current) clearTimeout(sharpTimerRef.current);
+      sharpTimerRef.current = setTimeout(() => {
+        world.style.willChange = 'auto';
+      }, QUICK_MS);
       worldRef.current.style.transform = `translate(${p.x}px, ${p.y}px) scale(${z})`;
       // 📐 The zoom, published for what must keep its on-screen size inside the world (the wall grips' 44 px press).
       worldRef.current.style.setProperty('--seat-zoom', String(z));
@@ -5338,27 +5408,15 @@ export function SeatingEditor({
     }
   };
 
-  // ── Confirm-on-drop helpers (owner 2026-07-17) — one shared bubble, both
-  // projections. The bubble anchors at the drop point in canvas-relative coords,
-  // flipping toward the interior near the right / top edges so it never occludes.
-  const bubbleAnchor = () => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    const { cx, cy } = lastPointerRef.current;
-    if (!rect) return { x: cx, y: cy, flipX: false, flipY: false };
-    const x = cx - rect.left;
-    const y = cy - rect.top;
-    /* 📱 A phone's canvas is narrower than the bubble's room on EITHER side (240 + its offset), so a flip pushed it off
-       the left edge (seen on the first phone drag, 2026-11-01). There the bubble is kept inside the canvas instead. */
-    if (rect.width < 2 * 260) return { x: Math.max(8, Math.min(x, rect.width - 260)), y, flipX: false, flipY: y < 150 };
-    return { x, y, flipX: x > rect.width - 260, flipY: y < 150 };
-  };
-  const askConfirmDrop = (commit: () => void, revert: () => void) => {
-    pendingDropRef.current = { commit, revert };
-    setDropConfirm({ kind: 'confirm', ...bubbleAnchor() });
-  };
+  /* 🫳 A DROP LANDS AT ONCE (owner 10 Dec 2026, *"maybe we can remove the Drop here toolbar?"*; the controller's ruling:
+     every change already waits for Done, and ✕ asks before leaving, so a "Drop here? ✓ / ✕" on each drop was a second
+     confirmation). A valid drop counts at once as one change on the chip — Done saves it, ✕ › Discard throws it away; an
+     invalid one shows the invalid look while dragging, snaps back on release and says why in ONE line (the notice), never
+     a bubble with buttons. 2D and 3D alike: 3D is a view (`room-is-view-only.test.ts`).
+     🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  const landDrop = (commit: () => void) => commit();
   /** `partGap`: the refused move was a room part's (it keeps `PART_TABLE_GAP_M` from a table, not the walkway). */
-  const showRejectDrop = (hit: DropHit, partGap = false) => {
-    pendingDropRef.current = null;
+  const sayDropRefused = (hit: DropHit, partGap = false) => {
     const name = hit.otherId
       ? shownNames.get(hit.otherId) ?? 'another table'
       : hit.zoneId
@@ -5368,19 +5426,7 @@ export function SeatingEditor({
       hit.kind === 'tight'
         ? `Too close to ${name} — needs ${partGap || hit.zoneId ? PART_TABLE_GAP_M.toFixed(2) : walkwayMetres(aisleM)} m clear.`
         : `This area intersects with ${name} — please choose a different area.`;
-    setDropConfirm({ kind: 'reject', message, ...bubbleAnchor() });
-  };
-  const onDropConfirm = () => {
-    const p = pendingDropRef.current;
-    pendingDropRef.current = null;
-    setDropConfirm(null);
-    p?.commit();
-  };
-  const onDropCancel = () => {
-    const p = pendingDropRef.current;
-    pendingDropRef.current = null;
-    setDropConfirm(null);
-    p?.revert();
+    sayRefused(message);
   };
   // The moved zone's oracle footprint at its released centre (for zoneDropViolation).
   const movedZoneFootprint = (
@@ -5520,7 +5566,7 @@ export function SeatingEditor({
           setDragInvalid(false);
           if (turned) undoDragTurn(turned);
           setSnapBackIds(new Set(moved));
-          showRejectDrop(dropHit);
+          sayDropRefused(dropHit);
           // Drop the kit-ease flag once the bounce-back has played (instant under
           // reduced motion, where the transition is suppressed anyway).
           const clearing = moved;
@@ -5573,13 +5619,11 @@ export function SeatingEditor({
             await runGated(() => commitWeld(fd));
           });
         } else {
-          // Plain move (single table or a linked unit moved as one) → confirm-on-
-          // drop (owner 2026-07-17). The table is already at the drop pose
-          // (optimistic during drag); ✓ marks it dirty (Save persists each own
-          // x/y — the join, if any, survives reload from each table's own
-          // coordinates); ✗ / Esc returns it to the drag-START pose with the bounce.
+          // Plain move (single table or a linked unit moved as one) → it LANDS (owner 10 Dec 2026, `landDrop`). The
+          // table is already at the drop pose (optimistic during drag); it is marked dirty, one change on the chip, and
+          // Done persists each own x/y (the join, if any, survives reload from each table's own coordinates).
           const startPositions = dragStartRef.current;
-          askConfirmDrop(
+          landDrop(
             () => {
               setDirty((s) => {
                 const n = new Set(s);
@@ -5605,32 +5649,10 @@ export function SeatingEditor({
                 // Where the drag began: the set's start layout, or the one table's start spot and the angle it was picked up at.
                 persistGroupTransform(nextPos, nextRot, turned.snap ? snapBefore(turned.snap) : { pos: startPositions ?? {}, rot: { [d.id]: turned.from } });
               }
-            },
-            () => {
-              if (turned) undoDragTurn(turned);
-              if (startPositions) {
-                setPositions((p) => {
-                  const n = { ...p };
-                  for (const id of moved) if (startPositions[id]) n[id] = startPositions[id]!;
-                  return n;
-                });
-              }
-              setSnapBackIds(new Set(moved));
-              const clearing = moved;
-              window.setTimeout(() => {
-                setSnapBackIds((s) => {
-                  if (!s.size) return s;
-                  const n = new Set(s);
-                  for (const id of clearing) n.delete(id);
-                  return n;
-                });
-              }, 340);
-            },
-          );
+            });
         }
       } else {
-        // A NON-table element moved (owner 2026-07-17 · universal draggability +
-        // confirm-on-drop). The stage / dance floor / cocktail room carry a
+        // A NON-table element moved (owner 2026-07-17 · universal draggability; it lands at once since 10 Dec 2026). The stage / dance floor / cocktail room carry a
         // footprint → route their release through the SHARED zone-drop rule (the
         // bypass this editor left open for markers); an invalid drop names what it
         // hit and returns to the drag-START centre. Entrances / service doors /
@@ -5679,31 +5701,17 @@ export function SeatingEditor({
             else if (d.kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
             else if (d.kind === 'sign') setSigns((ss) => ss.map((x) => (x.sign_id === d.id ? { ...x, x_pos: p.x, y_pos: p.y } : x)));
           }
-          showRejectDrop(zoneHit, true);
+          sayDropRefused(zoneHit, true);
         } else {
-          // Valid → confirm-on-drop. The marker is already at the drop spot
-          // (optimistic during drag); ✓ marks the layer dirty, ✗ returns it.
+          // Valid → it lands (`landDrop`). The marker is already at the drop spot (optimistic during drag); the
+          // layer is marked dirty — one change on the chip until Done.
           const kind = d.kind;
-          const dropId = d.id;
-          askConfirmDrop(
+          landDrop(
             () => {
               if (kind === 'booth') setBoothsDirty(true);
               else if (kind === 'sign') setSignsDirty(true);
               else setFloorDirty(true);
-            },
-            () => {
-              if (!ms) return;
-              const p = ms.pos;
-              if (kind === 'stage') setStage((s) => ({ ...s, x: p.x, y: p.y }));
-              else if (kind === 'dance') setDance((dz) => ({ ...dz, x: p.x, y: p.y }));
-              else if (kind === 'cocktail') setCocktail((c) => ({ ...c, x: p.x, y: p.y }));
-              else if (kind === 'service') setServiceDoor((sd) => ({ ...sd, x: p.x, y: p.y }));
-              else if (kind === 'speakers') setSpeakers((sp) => ({ ...sp, x: p.x, y: p.y }));
-              else if (kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === dropId ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
-              else if (kind === 'sign') setSigns((ss) => ss.map((s) => (s.sign_id === dropId ? { ...s, x_pos: p.x, y_pos: p.y } : s)));
-              else setEntrance((en) => ({ ...en, x: p.x, y: p.y }));
-            },
-          );
+            });
         }
       }
     } else if (d && !d.moved && roomOnly && !roomPartsEditing && d.kind === 'booth' && booths.some((b) => b.booth_id === d.id && boothHasSupplier(b))) {
@@ -5828,7 +5836,7 @@ export function SeatingEditor({
   /** A change from a part's dock: checked against the tables first, then against the other tunnels. */
   const changeVparts = (next: VenuePartsState) => {
     const hit = vpartsCoverTable(next);
-    if (hit) return showRejectDrop(hit, true);
+    if (hit) return sayDropRefused(hit, true);
     if (newTunnelOverlap(vroomsNow(), vpartsRef.current, next)) return sayRefused(TUNNEL_ON_TUNNEL);
     commitVparts(next);
   };
@@ -6003,11 +6011,7 @@ export function SeatingEditor({
     }
     e.preventDefault();
     e.stopPropagation();
-    dragRef.current = { kind: 'vpart', id: key, sx: e.clientX, sy: e.clientY, moved: false };
-    vpartsDragStart.current = vpartsRef.current;
-    tunnelGrabRef.current = null;
-    tunnelRefusedRef.current = null;
-    setDragId(`__vpart_${key}__`);
+    beginDrag('vpart', key, e.clientX, e.clientY);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   /* 🚇 Where on a dragged tunnel the press landed, from its middle (canvas percent): a long tunnel grabbed at its end
@@ -6082,7 +6086,7 @@ export function SeatingEditor({
     vpartsRef.current = saved;
     if (hit) {
       setVparts(start);
-      return showRejectDrop(hit, true);
+      return sayDropRefused(hit, true);
     }
     if (newTunnelOverlap(vroomsNow(), start, now)) {
       setVparts(start);
@@ -6100,16 +6104,14 @@ export function SeatingEditor({
       setVparts(start);
       return sayRefused(stopped);
     }
-    askConfirmDrop(
+    landDrop(
       () => {
         commitVparts(vpartsRef.current);
         if (moved) {
           const where = moved.doorId === null ? 'Tunnel stands free here.' : 'Tunnel is on the door.';
           setFloorNote({ text: stopped ? `${where} It stopped short: ${stopped}` : where, undo: () => commitVparts(start) });
         }
-      },
-      () => setVparts(start),
-    );
+      });
   };
   /* 🔊 Speakers land at the stage's side (the drawing's two boxes beside the stage); drag them where the DJ stands. */
   const addSpeakers = () => {
@@ -6578,13 +6580,13 @@ export function SeatingEditor({
      light. Tables: the tables, the parts light. People: only a table with a free seat (a serpentine counts all its
      pieces' seats), every full table and every part light. Look only — what a step can press is unchanged. */
   const roomPartsFaded = stepsOn && roomOnly && seatStep !== 'room';
-  const tableFaded = (t: EventTableRow): boolean => {
-    if (!stepsOn || !roomOnly) return false;
-    if (seatStep === 'room') return true;
-    if (seatStep !== 'people') return false;
-    const { occ, cap } = tipSeatsOf(t);
-    return occ.filter(Boolean).length >= cap;
-  };
+  /* 📐 THE ROOM IS SIZED ON THE ROOM STEP (owner 10 Dec 2026: *"room elements cannot resize when on tables. they should be
+     when on rooms. check it on browser"*). On Room the stage, dance floor and cocktail area and the room's walls wear
+     their ↘ grips, on a phone and a computer alike; on Tables and People no part shows a grip — those steps are for
+     tables. Without the steps (the editor on its own) the grips stay. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  const partGrips = !stepsOn || seatStep === 'room';
+  // 👥 Tables fade only in Room (where they do not move). People left the plan (10 Dec 2026), so no "full" fade there.
+  const tableFaded = stepsOn && roomOnly && seatStep === 'room';
   /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
      under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
   const onSeatList = inGuests && !in3d && view === 'list';
@@ -6702,10 +6704,7 @@ export function SeatingEditor({
     e.stopPropagation();
     const dW = ((e.clientX - r.sx) / zoomRef.current / rect.width) * 100;
     const dH = ((e.clientY - r.sy) / zoomRef.current / rect.height) * 100;
-    const w = Math.max(4, Math.min(96, r.startW + dW));
-    const h = Math.max(3, Math.min(96, r.startH + dH));
-    const x = r.startX + (w - r.startW) / 2;
-    const y = r.startY + (h - r.startH) / 2;
+    const { x, y, w, h } = resizeFromCorner({ x: r.startX, y: r.startY, w: r.startW, h: r.startH }, dW, dH);
     if (r.kind === 'stage') setStage({ x, y, w, h });
     else if (r.kind === 'cocktail')
       setCocktail((c) => {
@@ -7596,6 +7595,17 @@ export function SeatingEditor({
       else router.push(labUrl);
       return;
     }
+    /* 🎚 People IS the List (owner 10 Dec 2026): the 2D plan never draws the People step, and the List is always it —
+       whichever door led here (the counts, 3D's "Switch to 2D", the switch). */
+    if (stepsOn) {
+      if (target === 'list') setSeatStep('people');
+      else {
+        if (seatStep === 'people') setSeatStep('tables');
+        // Seating happens only in the List: a guest picked there is not carried onto the 2D plan.
+        setPickedId(null);
+        setPickedGroupId(null);
+      }
+    }
     setView(target === 'list' ? 'list' : 'plan');
     if (in3d) leave3d(target === 'list' ? 'list' : null);
     else if (inGuests) window.history.replaceState(null, '', seatViewHref(target === 'list' ? 'list' : null));
@@ -7615,10 +7625,20 @@ export function SeatingEditor({
     setStepNote(null);
     clearSelection();
     setAddingTable(false);
+    // The view first: `onSelectView` squares the step with the view, then the step picked here has the last word.
+    if (to === 'people') onSelectView('list');
+    else if (view === 'list' || in3d) onSelectView('2d');
     setSeatStep(to);
-    if (to !== 'people' && view === 'list') onSelectView('2d');
   };
   const goStepOrView = (to: SeatStep | '2d') => (to === '2d' ? onSelectView('2d') : goStep(to));
+  /** 🎚 The one switch: Room and Tables are the 2D plan on that step, People is the List, 3D is the room to look at. */
+  const goStop = (to: SeatStop) => {
+    setStepNote(null);
+    clearSelection();
+    setAddingTable(false);
+    if (to === '3d') return onSelectView('3d');
+    goStep(to);
+  };
   /** The floor's view pill and the Guests row's View ▾ drive ONE mode; picking List from either is the People step. */
   const pickPlanView = (v: '2d' | '3d' | 'list') => {
     if (v === 'list' && stepsOn && seatStep !== 'people') setSeatStep('people');
@@ -7765,6 +7785,8 @@ export function SeatingEditor({
     const hidden = hiddenGroups.has(grp.group_id);
     return (
       <>
+        {/* 👁 Not on 3D: it is for looking; groups are seated in the List (owner 10 Dec 2026). */}
+        {in3d ? null : (
         <button
           type="button"
           onClick={() => {
@@ -7786,6 +7808,7 @@ export function SeatingEditor({
         >
           <Armchair className="h-3.5 w-3.5" />
         </button>
+        )}
         <button
           type="button"
           onClick={() =>
@@ -8838,7 +8861,7 @@ export function SeatingEditor({
         <ContextDock variant="dock" edge="bottom" tone="picked-guest" boundsRef={regionRef}>
           <ChairAvatar guest={pickedGuest} color={colorFor(pickedGuest)} size={24} />
           <span className="min-w-0 flex-1 truncate px-1 text-sm">
-            Seating <span className="font-semibold text-ink">{pickedGuest.name}</span> — tap a chair or a table.
+            Seating <span className="font-semibold text-ink">{pickedGuest.name}</span> — {SEAT_PICK_HINT}
           </span>
           {pickedGuest.seated_table_id ? (
             <button
@@ -9896,6 +9919,15 @@ export function SeatingEditor({
       return;
     }
     const sel = parseSeatPlanPiece(key);
+    if (stepsOn) {
+      /* 🎚 The one switch (owner 10 Dec 2026): a table row opens Tables, a part's row opens Room — the 2D step that moves
+         it. The column only points; seating happens only in the List. */
+      onSelectView('2d');
+      setSeatStep(sel.table ? 'tables' : 'room');
+      if (sel.table) selectTable(sel.table);
+      else if (sel.marker) selectMarker(sel.marker.kind, sel.marker.id);
+      return;
+    }
     if (in3d) leave3d(null);
     if (view !== 'plan') setView('plan');
     if (sel.table) {
@@ -9970,6 +10002,11 @@ export function SeatingEditor({
   const unseatedComing = countStillToSeat(guests);
   const detailsTable = details && highlightId ? tables.find((t) => t.table_id === highlightId) ?? null : null;
   const togglePick = (g: SeatingGuest) => setPickedId((id) => (id === g.guest_id ? null : g.guest_id));
+  /* 👁 THE COLUMN IS READ-ONLY ON 3D (owner 10 Dec 2026, the one switch): seating happens only in the List. A name tapped
+     beside the room shows where they sit — the room's own Guide me walks them to their seat (the same as the search). */
+  const showSeatIn3d = (g: SeatingGuest) => {
+    if (g.seated_table_id) setRoomGuide((c) => ({ guestId: g.guest_id, at: (c?.at ?? 0) + 1 }));
+  };
   const seatAtMenu = (g: SeatingGuest) =>
     seatAtOptions.length === 0 ? (
       <span className="shrink-0 text-xs text-ink/70">No free seats</span>
@@ -10310,10 +10347,10 @@ export function SeatingEditor({
                       color={colorFor(g)}
                       picked={pickedId === id}
                       tableLabel={g.seated_table_id ? tableLabelById.get(g.seated_table_id) ?? null : null}
-                      onPick={() => togglePick(g)}
+                      onPick={() => (in3d ? showSeatIn3d(g) : togglePick(g))}
                       onCyclePriority={() => cyclePriority(g)}
                       roleSet={roleSet}
-                      trailing={!g.seated_table_id && canEdit ? seatAtMenu(g) : undefined}
+                      trailing={!g.seated_table_id && canEdit && !in3d ? seatAtMenu(g) : undefined}
                     />
                   );
                 })}
@@ -11116,7 +11153,7 @@ export function SeatingEditor({
         {pickedGuest ? (
           <>
             <span className="min-w-0 flex-1 text-[13.5px] text-ink">
-              <b className="font-semibold">{pickedGuest.name}</b> — tap a seat
+              Seating <b className="font-semibold">{pickedGuest.name}</b> — {SEAT_PICK_HINT}
             </span>
             <ActionButton tone="neutral" icon={X} label="Cancel" onClick={() => setPickedId(null)} />
           </>
@@ -11370,17 +11407,26 @@ export function SeatingEditor({
               settings={seatSettings}
               share={stepEditing ? undefined : seatShare}
               trailing={
-                /* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; this slot shows Done ONLY
-                   while editing, and nothing otherwise. */
-                canEdit && !isVenue ? (
-                  <>
-                    {/* ✕ Close, beside Done (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to
-                        the Guests look used last; with changes it asks first. Done saves and stays. */}
-                    {lens?.leaveSeats ? <LeaveClose onClick={lens.leaveSeats} /> : null}
-                    {saveState !== 'saved' ? changesChip : null}
-                    <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
-                  </>
-                ) : null
+                <>
+                  {/* ✕ Close (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to the Guests
+                      look used last; with changes it asks first. ALWAYS here: on a phone the app's bars step away while
+                      Seats is open, so ✕ is the way out (`useChromeAway`, guests-screen). */}
+                  {lens?.leaveSeats ? <LeaveClose onClick={lens.leaveSeats} /> : null}
+                  {/* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; Done shows ONLY while
+                      editing. 🔄 3D is for looking (owner 10 Dec 2026): Done rides along there only while 2D changes wait. */}
+                  {canEdit && !isVenue && (!in3d || saveState !== 'saved') ? (
+                    <>
+                      {/* 📏 THE CHIP'S SEAT IS HELD WHILE EDITING (owner 10 Dec 2026, the 22 px jump): the first change
+                          used to arrive mid-drag, widen the row, push its counts to a second line and drop the plan
+                          under the finger. The seat is there from the first touch, so the change only fills it.
+                          🔒 seating/_components/the-plan-holds-still-when-a-change-arrives.test.ts */}
+                      <span data-seat-changes-seat="" className="inline-flex min-w-28 shrink-0 justify-end">
+                        {saveState !== 'saved' ? changesChip : null}
+                      </span>
+                      <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
+                    </>
+                  ) : null}
+                </>
               }
             />
           ) : (
@@ -11393,27 +11439,25 @@ export function SeatingEditor({
      are the editor's own (the same the pinned row's doors show), never a second reader. */
   const partsOnFloor =
     1 + [entrance.enabled, serviceDoor.enabled, dance.enabled, speakers.enabled, cocktail.enabled].filter(Boolean).length + booths.length + signs.length;
-  const stepFacts = { roomSet: venueScaled, tables: displayUnits.length, toSeat: unseatedComing };
   /* 🔢 ONE SEATED COUNT (controller review of #8967): the summary, the top row's doors and the line under the plan all
      read these two — guests coming, as the plan draws them (saved + waiting). A declined guest still in a chair is not
      "seated" anywhere on the screen. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
   const seatedComing = guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length;
-  const stepStatus = in3d
-    ? SEAT_3D_LOOK_ONLY
-    : seatStep === 'room'
+  const seatStop = seatStopOf({ in3d, list: view === 'list', step: seatStep });
+  const stepStatus =
+    seatStop === 'people' || seatStop === '3d'
+      ? `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`
+      : seatStop === 'room'
       ? `${venueScaled ? (roomName.endsWith(' m room') ? roomName : `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m`) : 'Room size not set yet'} · ${formatCount(partsOnFloor)} ${partsOnFloor === 1 ? 'part' : 'parts'}`
-      : seatStep === 'tables'
-        ? displayUnits.length
-          ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
-          : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`
-        : `${formatCount(seatedComing)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`;
+      : displayUnits.length
+        ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
+        : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`;
   const stepsStrip = stepsOn ? (
     <div className={view === 'list' && !in3d ? 'shrink-0' : 'mt-[var(--gs-stick-h,0px)] shrink-0'} data-seat-plan-steps-hold="">
     <SeatPlanSteps
       chapter={chapterLine(seatChapter)}
-      step={seatStep}
-      onStep={goStep}
-      done={(k) => stepDone(k, stepFacts)}
+      stop={seatStop}
+      onStop={goStop}
       status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
     />
     {/* 🔝 The tools row's seat on 2D (ruling 1): Find · Fit, −, + · Add, under the three steps (`toolsOnTop`). */}
@@ -11488,27 +11532,7 @@ export function SeatingEditor({
               attrs={{ 'data-seat-count': 'tables' }}
               atOnceOnLoad
             />
-            {/* 🎚 THE LOOK IS A 3-WAY SELECTOR (owner 6 Dec 2026, on the List · 2D floor plan · 3D room menu: *"don't make
-                this a drop down. make this a 3-way selector"*): the house pill (`PillSelector` — views of one place, max 3 on
-                a phone), its short words, at the end of the counts' line. The thumb row has no room for three choices on a
-                phone, so the look left it. The long words stay its names. */}
-            {lens.lookRound ? (
-              <span className="ml-auto flex shrink-0 items-center" data-seat-looks="">
-                <PillSelector
-                  label={lens.lookRound.label}
-                  value={lens.lookRound.value}
-                  grow={false}
-                  data="seat-looks"
-                  options={lens.lookRound.menu.map((o) => ({
-                    key: o.key,
-                    label: SEAT_MODE_LABEL[o.key as SeatMode] ?? o.label,
-                    ariaLabel: o.label,
-                    title: o.label,
-                  }))}
-                  onPick={(k) => lens.lookRound?.onPick(k)}
-                />
-              </span>
-            ) : null}
+            {/* 🎚 The look left this line: it is the ONE switch, Room · Tables · People · 3D, under the row (owner 10 Dec 2026). */}
           </>,
           lens.countsSlot,
         )
@@ -11804,6 +11828,39 @@ export function SeatingEditor({
     }
     return { buttons, more: menu.more };
   };
+  /* 🫧 ONE FLOATING THING AT A TIME (owner 10 Dec 2026, *"this menu did not disappear when i had other menus opened. if
+     we have a different element working on, that menu should be gone."* — said of the "Drop here?" bubble, which is gone:
+     a drop lands at once, `landDrop`). Through `lib/one-open.ts`, the app's one mechanism: the dropdowns (＋, Show, ⋯) JOIN
+     it; every sheet, picker and question below, the piece the person turns to and the guest or chair they start on TAKE
+     OVER through it — each one opening closes what is open. A new floating thing goes in this list.
+     🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
+  useOneOpenTakeover([
+    highlightId && `table:${highlightId}`,
+    selMarker && `part:${selMarker.kind}:${selMarker.id ?? ''}`,
+    pickedId && `guest:${pickedId}`,
+    blankAt && `chair:${blankAt.tableId}:${blankAt.seat}`,
+    askMove && 'move',
+    peopleSheetFor && `people:${peopleSheetFor}`,
+    peopleOpen && 'people',
+    styleSheetFor && `style:${styleSheetFor}`,
+    nameSheetFor && `name:${nameSheetFor}`,
+    boothPickId && `booth:${boothPickId}`,
+    pickerOpen && 'seat-people',
+    shapePickerOpen && 'shape',
+    checkOpen && 'check',
+    changesOpen && 'changes',
+    askDiscard && 'discard',
+    askArrange && 'arrange',
+    askClear && 'clear',
+    askLayoutBack && 'layout-back',
+    confirmAuto && 'auto',
+    confirmFill && 'fill',
+    confirmSwap && 'swap',
+    confirmDelete && 'delete',
+    leave.open && 'leave',
+  ]);
+  /** The search taking the row is a take-over too: the field's focus closes the bubble and the open menus. */
+  const searchTakesOver = useOneOpenAnnounce();
   const tableMenu = barTable
     ? (() => {
         const st = barTable;
@@ -12062,7 +12119,7 @@ export function SeatingEditor({
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
   /* 👆 The picked table's or part's controls are no longer here: they are the small menu ON the plan (`tableMenu`,
      `partMenu`, drawing #8920). Over the thumb row stays only what is not a pick: the seat pop, the Add box, the start. */
-  const overThumb = seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
+  const overThumb = in3d ? null : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
   /* 🔝 THE TOOLS ARE AT THE TOP (owner 8 Dec 2026, ruling 1: *"maybe have the navigation on the upper part? so we still
      get to access the whole floor plan?"*). On 2D the SAME `ThumbRow` — the same controls — stands in the top block under
      the three steps (`topTools`), and nothing is pinned over the floor; the legend and Find's pill drop from the floor's
@@ -12079,6 +12136,7 @@ export function SeatingEditor({
                 input: {
                   defaultValue: seatQ,
                   enterKeyHint: 'search',
+                  onFocus: searchTakesOver,
                   'data-seats-search': '',
                   'data-seats-search-count': (findsPieces ? pieceCount : findCount) ?? undefined,
                   onInput: (e) => {
@@ -12103,7 +12161,9 @@ export function SeatingEditor({
                   setSeatQ('');
                 },
               }}
-              right={[
+              /* 🔄 3D is for looking (owner 10 Dec 2026): only the search there (it guides a guest to their seat) — no ＋, no
+                 filter. */
+              right={in3d ? [] : [
                 /* 🔍 2D: fit · − · + is a pill here, never a stack on the plan (drawing § 5; `seat-floor-zoom.tsx`). */
                 ...(roomOnly ? [{ node: <SeatZoomPill onFit={fitView} onOut={() => zoomAround(0.8)} onIn={() => zoomAround(1.25)} atClosest={zoomAtClosest} atFarthest={zoomAtFarthest} /> }] : []),
                 guestsFilterMenu({
@@ -12874,12 +12934,8 @@ export function SeatingEditor({
               : {}),
           }}
         >
-          {/* Universal confirm-on-drop bubble (owner 2026-07-17) — screen-space
-              child of the canvas (outside the pan/zoom world layer), anchored at
-              the drop point. Shared component with the 3D lab. */}
-          <DropConfirmBubble state={dropConfirm} onConfirm={onDropConfirm} onCancel={onDropCancel} />
           {/* world layer — pan/zoom applied to its transform directly via refs */}
-          <div ref={worldRef} className={`absolute inset-0 will-change-transform ${roomPartsFaded ? ROOM_PARTS_FADED : ''}`} style={{ transformOrigin: '0 0' }}>
+          <div ref={worldRef} className={`absolute inset-0 ${roomPartsFaded ? ROOM_PARTS_FADED : ''}`} style={{ transformOrigin: '0 0' }}>
           {/* room outline (walls) + metric labels, when a venue size is set.
               🖼 In Guests (owner 2026-10-29, "remove it" — R4 slice 6): no rounded outline on the frameless floor; the edge
               is drawn only for a FIXED room (the couple's own saved size — then it is a wall), square, never for the
@@ -12915,46 +12971,46 @@ export function SeatingEditor({
               house touch floor (`button { min-height: 44px }`) is what had stretched the bar into a block — and a thin
               bar inside it marks the wall. Drag them to resize the ROOM; the typed Room-size inputs stay the precise way.
               🔒 lib/the-wall-grips-sit-on-the-walls.test.ts */}
-          {venueScaled && !roomsLocked ? (
+          {venueScaled && !roomsLocked && partGrips ? (
             <>
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('e') : undefined}
+                onPointerDown={onWallGripDown('e')}
                 onPointerMove={onWallGripMove}
                 onPointerUp={onWallGripUp}
                 onPointerCancel={onWallGripUp}
                 aria-label="Drag to change the room width"
                 title="Drag to resize the room width"
                 data-seat-wall-grip="e"
-                className="group absolute right-0 top-1/2 z-20 flex h-11 w-11 cursor-ew-resize items-center justify-center"
+                className="group absolute right-0 top-1/2 z-20 flex h-11 w-11 cursor-ew-resize touch-none items-center justify-center"
                 style={{ transform: 'translate(50%, -50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
                 <span aria-hidden className="h-10 w-1.5 rounded-full border border-ink/50 bg-cream group-hover:border-terracotta group-hover:bg-terracotta" />
               </button>
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('s') : undefined}
+                onPointerDown={onWallGripDown('s')}
                 onPointerMove={onWallGripMove}
                 onPointerUp={onWallGripUp}
                 onPointerCancel={onWallGripUp}
                 aria-label="Drag to change the room length"
                 title="Drag to resize the room length"
                 data-seat-wall-grip="s"
-                className="group absolute bottom-0 left-1/2 z-20 flex h-11 w-11 cursor-ns-resize items-center justify-center"
+                className="group absolute bottom-0 left-1/2 z-20 flex h-11 w-11 cursor-ns-resize touch-none items-center justify-center"
                 style={{ transform: 'translate(-50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
                 <span aria-hidden className="h-1.5 w-10 rounded-full border border-ink/50 bg-cream group-hover:border-terracotta group-hover:bg-terracotta" />
               </button>
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('se') : undefined}
+                onPointerDown={onWallGripDown('se')}
                 onPointerMove={onWallGripMove}
                 onPointerUp={onWallGripUp}
                 onPointerCancel={onWallGripUp}
                 aria-label="Drag to resize the room"
                 title="Drag to resize the room"
                 data-seat-wall-grip="se"
-                className="group absolute bottom-0 right-0 z-20 flex h-11 w-11 cursor-nwse-resize items-center justify-center"
+                className="group absolute bottom-0 right-0 z-20 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
                 style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
                 <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border border-ink/50 bg-cream text-ink/70 group-hover:border-terracotta group-hover:text-terracotta-700">
@@ -13060,18 +13116,22 @@ export function SeatingEditor({
               </button>
               {/* Resize grip renders ONLY while selected (§1.4). Ambient × deleted
                   — Remove now lives in the dock. */}
-              {selMarker?.kind === 'dance' ? (
+              {selMarker?.kind === 'dance' && partGrips ? (
                 <button
                   type="button"
-                  onPointerDown={press === 'drag' ? onRectGripDown('dance') : undefined}
+                  onPointerDown={onRectGripDown('dance')}
                   onPointerMove={onRectGripMove}
                   onPointerUp={onRectGripUp}
                   onPointerCancel={onRectGripUp}
                   aria-label="Resize dance floor"
                   title="Drag to resize the dance floor"
-                  className="absolute -bottom-2 -right-2 z-10 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-md border-2 border-mulberry bg-cream text-mulberry shadow-sm"
+                  data-seat-resize-grip="dance"
+                  className="absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
+                  style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
                 >
-                  <Maximize2 className="h-3 w-3 rotate-90" />
+                  <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-mulberry bg-cream text-mulberry shadow-sm">
+                    <Maximize2 className="h-3 w-3 rotate-90" />
+                  </span>
                 </button>
               ) : null}
             </div>
@@ -13148,18 +13208,22 @@ export function SeatingEditor({
               {/* Ambient link toggle + × deleted — the worded
                   [With entrance | Separate] segmented + Remove live in the dock
                   now (§1.4 / §6.3). Resize grip only while selected. */}
-              {selMarker?.kind === 'cocktail' && !roomsLocked ? (
+              {selMarker?.kind === 'cocktail' && !roomsLocked && partGrips ? (
                 <button
                   type="button"
-                  onPointerDown={press === 'drag' ? onRectGripDown('cocktail') : undefined}
+                  onPointerDown={onRectGripDown('cocktail')}
                   onPointerMove={onRectGripMove}
                   onPointerUp={onRectGripUp}
                   onPointerCancel={onRectGripUp}
                   aria-label="Resize cocktail area"
                   title="Drag to resize the cocktail area"
-                  className="pointer-events-auto absolute -bottom-2 -right-2 z-10 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm"
+                  data-seat-resize-grip="cocktail"
+                  className="pointer-events-auto absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
+                  style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
                 >
-                  <Maximize2 className="h-3 w-3 rotate-90" />
+                  <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm">
+                    <Maximize2 className="h-3 w-3 rotate-90" />
+                  </span>
                 </button>
               ) : null}
             </div>
@@ -13208,18 +13272,22 @@ export function SeatingEditor({
               style={{ height: '100%', minHeight: PLAN_PRESS }}
             />
             {/* Resize grip only while selected (§1.4). Stage keeps NO remove. */}
-            {selMarker?.kind === 'stage' ? (
+            {selMarker?.kind === 'stage' && partGrips ? (
               <button
                 type="button"
-                onPointerDown={press === 'drag' ? onRectGripDown('stage') : undefined}
+                onPointerDown={onRectGripDown('stage')}
                 onPointerMove={onRectGripMove}
                 onPointerUp={onRectGripUp}
                 onPointerCancel={onRectGripUp}
                 aria-label="Resize stage"
                 title="Drag to resize the stage"
-                className="absolute -bottom-2 -right-2 z-10 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm"
+                data-seat-resize-grip="stage"
+                className="absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-nwse-resize touch-none items-center justify-center"
+                style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
               >
-                <Maximize2 className="h-3 w-3 rotate-90" />
+                <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm">
+                  <Maximize2 className="h-3 w-3 rotate-90" />
+                </span>
               </button>
             ) : null}
           </div>
@@ -13718,9 +13786,9 @@ export function SeatingEditor({
                         : 'left 280ms cubic-bezier(0.2,0.7,0.2,1), top 280ms cubic-bezier(0.2,0.7,0.2,1)'
                       : 'left 140ms ease, top 140ms ease',
                   zIndex: dragging ? 30 : 20,
-                  ...(tableFaded(t) ? { opacity: STEP_FADE } : null),
+                  ...(tableFaded ? { opacity: STEP_FADE } : null),
                 }}
-                data-plan-table-faded={tableFaded(t) ? '' : undefined}
+                data-plan-table-faded={tableFaded ? '' : undefined}
               >
                 {/* warm-red invalid-drop ring — while this table (or its unit) is
                     dragged over an oracle-rejected pose, so the "no room here"
@@ -14248,6 +14316,7 @@ export function SeatingEditor({
             }}
             onRemove={unseat}
             onSeatHere={tapBlank}
+            onFull={(table) => sayRefused(`${table} is full`)}
             addMenu={seatListAdd}
             headTools={seatListPencil}
             renaming={seatListRename}
@@ -14709,7 +14778,9 @@ export function SeatingEditor({
           right part — drawn by this editor, so they are its state, live. */}
       {details ? (
         <>
-          <SeatPlanPortal name="place" on>
+          {/* 🚪 THE RAIL RULE (owner 10 Dec 2026): the place column goes on People (the List is the work) and stays on Room,
+              Tables and 3D. */}
+          <SeatPlanPortal name="place" on={!(stepsOn && seatStop === 'people')}>
             {placeList}
           </SeatPlanPortal>
           <SeatPlanPortal name="guests" on={!peopleInSheet && !roomOnly}>

@@ -12023,29 +12023,38 @@ export function SeatingEditor({
      like everything else over the thumb row. The zoom is in the thumb row now, so the line runs to the right edge.
      🏪 "Supplier spots · N" ends it when the floor has any: its list is who is where, and a pick names that chip. */
   const floorSpots = supplierSpots(booths, venueScaled ? roomM : undefined);
+  /* 🔢 ONE COUNT LINE (controller review of #8967, shot 03: "13 seated · 15 to seat" stood under "13 seated · 15 not seated"
+     and the top row's doors said it a third time). With the three steps on, the step line and the top row carry the
+     counts, so the line under the plan keeps only the rings' key and Supplier spots — and is not drawn with neither. */
+  const legendCounts = !stepsOn;
+  const legendSpots = floorSpots.length > 0 && (!stepsOn || seatStep === 'room');
   const seatLegend =
-    roomOnly && tables.length > 0 && !addingTable ? (
+    roomOnly && tables.length > 0 && !addingTable && (foundPill || legendCounts || !chairsOn || legendSpots) ? (
       <OverThumbRow mark="legend">
         {/* 🔎 Find's pill ("Name · Table · Seat N", seat plan C) rides with the legend, above what is over the thumb row. */}
         {foundPill}
         {/* 📏 ONE line (Ship's review of #8735): the counts, the rings' key only while tables are rings (with their chairs
             drawn the chairs say it), and Supplier spots at its end — never a second row over the floor. */}
-        <p data-seat-legend="" className="pointer-events-none flex flex-nowrap items-center gap-x-3 whitespace-nowrap px-1 text-[11px] leading-tight text-ink/70">
-          <span>
-            <b className="font-semibold text-ink">{formatCount(seatedComing)}</b> seated · <b className="font-semibold text-ink">{formatCount(unseatedComing)}</b> to seat
-          </span>
-          {chairsOn ? null : (
-            <>
-              <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-success-600" />Full</span>
-              <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-gold" />Has room</span>
-              <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-ink/20" />Empty</span>
-            </>
-          )}
-          {/* 🏪 THE ROOM'S PARTS ARE LISTED IN ROOM ONLY (owner 6 Dec 2026: *"tables are for tables only, room will be the
-              other elements"*). In Tables the list of buffets, live cooking, screens… read as things to add there; the
-              parts stay drawn on the floor (tables are placed around them), only their list waits for the Room step. */}
-          {floorSpots.length > 0 && (!stepsOn || seatStep === 'room') ? <span className="pointer-events-auto ml-auto shrink-0"><SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /></span> : null}
-        </p>
+        {legendCounts || !chairsOn || legendSpots ? (
+          <p data-seat-legend="" className="pointer-events-none flex flex-nowrap items-center gap-x-3 whitespace-nowrap px-1 text-[11px] leading-tight text-ink/70">
+            {legendCounts ? (
+              <span>
+                <b className="font-semibold text-ink">{formatCount(seatedComing)}</b> seated · <b className="font-semibold text-ink">{formatCount(unseatedComing)}</b> to seat
+              </span>
+            ) : null}
+            {chairsOn ? null : (
+              <>
+                <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-success-600" />Full</span>
+                <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-gold" />Has room</span>
+                <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-ink/20" />Empty</span>
+              </>
+            )}
+            {/* 🏪 THE ROOM'S PARTS ARE LISTED IN ROOM ONLY (owner 6 Dec 2026: *"tables are for tables only, room will be the
+                other elements"*). In Tables the list of buffets, live cooking, screens… read as things to add there; the
+                parts stay drawn on the floor (tables are placed around them), only their list waits for the Room step. */}
+            {legendSpots ? <span className="pointer-events-auto ml-auto shrink-0"><SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /></span> : null}
+          </p>
+        ) : null}
       </OverThumbRow>
     ) : null;
   /* ✋ Over the thumb row: the picked seat's or table's bar — or, with neither picked, the people still to seat (the tray
@@ -12670,10 +12679,13 @@ export function SeatingEditor({
       {/* 📐 With the three steps on, the steps strip already stands under the pinned row (`mt-[var(--gs-stick-h)]`), so the
           floor starts below it: nothing pinned covers its top, and Fit, the opening and the tray's edge-pan read 0 there
           (they read the row's height twice — 104 px of a 375 phone's floor stood empty above the room). */}
+      {/* ✂ `overflow-clip`, not `-hidden` (controller review of #8967, shot 03: the line on the floor's top read "eated · 15 to
+          seat"): a hidden box can still be scrolled — a chair taking focus scrolled it 35 px sideways, and everything
+          pinned on the floor went with it. A clipped box can't scroll; the plan pans by its own transform. */}
       <div
         ref={regionRef}
         data-plan-floor=""
-        className={`relative min-h-0 flex-1 overflow-hidden ${details ? '' : 'lg:flex-none'}`}
+        className={`relative min-h-0 flex-1 overflow-clip ${details ? '' : 'lg:flex-none'}`}
         style={stepsOn ? ({ ['--gs-stick-h' as string]: '0px' } as React.CSSProperties) : undefined}
       >
         {/* 👆 What stands ON the floor in 2D (drawing #8920): the picked piece's small menu, the mini map while part of the

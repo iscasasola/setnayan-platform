@@ -35,7 +35,7 @@ import { stripComments } from './strip-comments';
 import { QUICK_MS } from './motion-table';
 import {
   PEEK_TOAST_ACTION_MS, PEEK_TOAST_BOTTOM, PEEK_TOAST_LAYER, PEEK_TOAST_LEAVE_MS, PEEK_TOAST_MOTION, PEEK_TOAST_MS, PEEK_TOAST_PILL, PEEK_TOAST_PLACE, PEEK_TOAST_TONE,
-  PEEK_TOAST_WORDS, PeekToast,
+  PEEK_TOAST_WORDS, PEEK_TOAST_WORDS_ALL, peekToastWords, PeekToast,
 } from '../app/_components/toast/peek-toast';
 
 (globalThis as unknown as { React: unknown }).React = React;
@@ -86,7 +86,12 @@ test('(9) a sentence is read in full: one line or two, never a third', () => {
   assert.equal(PEEK_TOAST_WORDS, 'min-w-0 line-clamp-2 [text-wrap:balance]');
   for (const c of ['truncate', 'whitespace-nowrap', 'line-clamp-1']) assert.ok(!has(PEEK_TOAST_WORDS, c) && !has(PEEK_TOAST_PILL, c), `the words are one line again (“${c}”)`);
   assert.equal((SRC.match(/\{children\}/g) ?? []).length, 1);
-  assert.match(SRC, /<span className=\{PEEK_TOAST_WORDS\}>\{children\}<\/span>/);
+  assert.match(SRC, /<span className=\{peekToastWords\(tone\)\}>\{children\}<\/span>/);
+  /* A FAILURE is never cut (owner rule: every word shows — controller review of #8967: "Choir has n…"). */
+  assert.equal(PEEK_TOAST_WORDS_ALL, 'min-w-0 [text-wrap:balance]');
+  for (const c of ['truncate', 'whitespace-nowrap', 'line-clamp']) assert.ok(!PEEK_TOAST_WORDS_ALL.includes(c), `a failure's words are cut again (“${c}”)`);
+  assert.equal(peekToastWords('bad'), PEEK_TOAST_WORDS_ALL);
+  for (const t of ['ok', 'note', 'ink'] as const) assert.equal(peekToastWords(t), PEEK_TOAST_WORDS);
   assert.ok(has(PEEK_TOAST_PILL, 'rounded-full'), 'the notice lost its rounded ends');
 });
 
@@ -225,7 +230,8 @@ test('(8) an action: a small pill at the right, 6 s, the only tap — and withou
 
 test('(10) ONE PILL — the app-wide provider and the admin map’s toast wear the same pill, place and motion', async () => {
   const provider = read('app/_components/toast/toast-provider.tsx');
-  assert.match(provider, /import \{ PEEK_TOAST_MOTION, PEEK_TOAST_PILL, PEEK_TOAST_TONE, PEEK_TOAST_WORDS, type PeekToastTone \} from '\.\/peek-toast';/);
+  assert.match(provider, /import \{ PEEK_TOAST_MOTION, PEEK_TOAST_PILL, PEEK_TOAST_TONE, peekToastWords, type PeekToastTone \} from '\.\/peek-toast';/);
+  assert.match(provider, /<span className=\{peekToastWords\(tone\)\}>\{message\}<\/span>/, 'the provider cuts a failure');
   assert.match(provider, /className=\{`\$\{PEEK_TOAST_MOTION\} \$\{PEEK_TOAST_PILL\} \$\{PEEK_TOAST_TONE\[tone\]\}/, 'the provider draws a shape of its own');
   assert.match(provider, /className="sn-m-toast-place pointer-events-none fixed inset-x-0 z-\[100\] /, 'the provider is not in the toast’s place');
   assert.doesNotMatch(provider, /\bbottom-\d|\btop-\d|\btop-\[|sn-rise|animation:|\d+ms/, 'the provider places or times itself');

@@ -174,10 +174,15 @@ test('8 · ONE COUNT: the chip, the sheet, the leave question and Done’s line 
   assert.doesNotMatch(ED, /changesWords\(waiting\.length|doneWords\(r\.total|doneWords\(list\.length/, 'a count of list steps is said to a person');
   // Seated: one pair of readers for the summary, the top row's doors and the line under the plan.
   assert.match(ED, /: `\$\{formatCount\(seatedComing\)\} seated · \$\{formatCount\(unseatedComing\)\} not seated · /, 'the summary');
-  assert.match(ED, /<b className="font-semibold text-ink">\{formatCount\(seatedComing\)\}<\/b> seated · <b className="font-semibold text-ink">\{formatCount\(unseatedComing\)\}<\/b> to seat/, 'the line under the plan');
+  assert.match(ED, /<b className="font-semibold text-ink">\{formatCount\(seatedComing\)\}<\/b> seated · <b className="font-semibold text-ink">\{formatCount\(unseatedComing\)\}<\/b> to seat/, 'the line under the plan (without the steps)');
   assert.match(ED, /dot="seated"\s*value=\{seatedComing\}/, 'the top row');
   assert.match(ED, /dot="unseated"\s*value=\{unseatedComing\}/, 'the top row');
   assert.match(ED, /status=\{`\$\{stepStatus\}\$\{canEdit \? ' · editing' : /, 'the summary says “not saved yet” beside the chip again');
+  // ONE count line, whole (controller review, shot 03): with the steps on, the line under the plan says no count — the step
+  // line and the top row do — and the floor can't be scrolled sideways under what is pinned on it.
+  assert.match(ED, /const legendCounts = !stepsOn;/, 'the line under the plan repeats the step line’s count');
+  assert.match(ED, /\{legendCounts \? \(\s*<span>\s*<b className="font-semibold text-ink">\{formatCount\(seatedComing\)\}/, 'the line under the plan counts without asking');
+  assert.match(ED, /data-plan-floor=""\s*className=\{`relative min-h-0 flex-1 overflow-clip /, 'the floor can be scrolled sideways again (“eated · 15 to seat”)');
 });
 
 test('9 · a table made or grown for someone seats nobody at once: the table now, the people in the list', () => {

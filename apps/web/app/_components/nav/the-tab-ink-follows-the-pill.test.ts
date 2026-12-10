@@ -57,7 +57,8 @@ test('the ink cross-fades over the pill’s own duration, on Settle', () => {
 });
 
 test('every style that paints a tab’s ink from `active` follows the pill', () => {
-  const painted = [...nav.matchAll(/color:\s*(?:[^,{}]*\?\s*)?active\s*\?|\?\s*active\s*\?\s*'var\(--sn-dock-on-pill\)'/g)];
+  // The flat cell paints from `lit` (the address's tab, or the one just pressed — a-tap-answers-at-once.test.ts).
+  const painted = [...nav.matchAll(/color:\s*(?:[^,{}]*\?\s*)?(?:active|lit)\s*\?|\?\s*(?:active|lit)\s*\?\s*'var\(--sn-dock-on-pill\)'/g)];
   assert.ok(painted.length >= 4, `expected the flat tab (link + icon) and the accordion cell (content + icon) — found ${painted.length}`);
   for (const p of painted) {
     const style = enclosingObject(nav, p.index!);

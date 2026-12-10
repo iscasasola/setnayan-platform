@@ -81,8 +81,8 @@ test('the app hands the Apply sheet no part pricing — it is the one-unlock she
   assert.equal(applySheetButtons(null, null), null);
   const sheet = code('app/dashboard/[eventId]/website/_components/apply-pro-sheet.tsx');
   assert.doesNotMatch(sheet, /appleStore|everythingOffered/, 'the sheet still has an Apple parts branch');
-  // 20 Nov 2026 ("MAKER PAYWALL"): the one unlock reads "◆ Get the full Event Hub and apply".
-  assert.match(sheet, /◆ Get the full Event Hub and apply/);
+  // 20 Nov 2026 ("MAKER PAYWALL"): the one unlock reads "◆ Get the full Event Hub and finish" ("…and apply" until ✓ Done, 10 Dec 2026).
+  assert.match(sheet, /◆ Get the full Event Hub and finish/);
 });
 
 /* ── 3 · the server refuses ─────────────────────────────────────────────── */

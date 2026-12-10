@@ -66,7 +66,7 @@ export async function HomeMusicCard({ eventId, name, brand }: { eventId: string;
                 read.draftUnread
                   ? 'Your waiting changes couldn’t load — this shows your live page.'
                   : read.hubMusicOn !== read.liveMusicOn
-                    ? 'Waiting for Apply on your Event Hub.'
+                    ? 'Waiting for Done on your Event Hub.'
                     : read.hubMusicOn
                       ? 'Guests hear it now.'
                       : 'Guests hear nothing now.'

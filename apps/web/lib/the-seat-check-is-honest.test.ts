@@ -75,7 +75,7 @@ test('3 · a suggestion must fit the card’s free chairs; the strip says the se
   assert.equal(suggestionSeatWords([2, 4, 8]), 'Seats 3, 5 and 9');
 });
 
-test('4 · no engine → nothing drawn; a take or a Fix is ONE write and ONE Undo', () => {
+test('4 · no engine → nothing drawn; a take or a Fix is ONE change, sent on Done', () => {
   assert.match(ED, /check=\{dryRun \? \{ state: seatCheck, onOpen: \(\) => setCheckOpen\(true\), onRetry: runSeatCheck \} : null\}/, 'the line is drawn with no engine');
   assert.match(ED, /if \(!suggestOn \|\| !checkRunData\) return null;/, 'a strip is drawn with no read run');
   assert.match(ED, /\{dryRun \? \(\s*<MenuRow\s+icon=\{Sparkles\}\s+label="Suggest seats on the cards"/, 'the switch is drawn with no engine');
@@ -86,9 +86,10 @@ test('4 · no engine → nothing drawn; a take or a Fix is ONE write and ONE Und
   assert.match(take, /setJustTaken\(\(c\) => new Set\(\[\.\.\.c, \.\.\.ids\]\)\);\s*acceptPlan\(planId, words, \{/, 'a take is not the engine’s plan');
   assert.match(take, /failed: \(\) => setJustTaken\(\(c\) => new Set\(\[\.\.\.c\]\.filter\(\(id\) => !ids\.includes\(id\)\)\)\)/, 'refused guests stay hidden');
   const accept = ED.slice(ED.indexOf('const acceptPlan = ('), ED.indexOf('const acceptPreview = '));
-  assert.match(accept, /\(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, planId, \{ lockId: lock\.lockId \}\)/, 'a second save path');
-  assert.match(accept, /if \(!res\) \{\s*after\?\.failed\?\.\(\);\s*return;/, 'a failed accept reads as done');
-  assert.match(accept, /\{ addedTableIds: res\.addedTableIds, seatedGuestIds: res\.seatedGuestIds, positions, booths: null, restore: res\.restoreSeats \?\? \[\] \}/, 'no Undo for what was written');
+  // 10 Dec 2026 (owner: seat changes wait for Done, no Undo): the plan waits in the list; Done sends it by acceptArrange.
+  assert.match(accept, /calls: \[\{ call: 'acceptArrange', fd \}\]/, 'a second save path');
+  assert.match(accept, /if \(!plan\) \{\s*after\?\.failed\?\.\(\);/, 'an unreadable plan reads as taken');
+  assert.match(accept, /if \(!res\) \{\s*setAccepting\(false\);\s*after\?\.failed\?\.\(\);\s*return;/, 'a failed accept reads as done');
   assert.doesNotMatch(ED, /const seatGroups = |const placeAll = /, 'the old fix-by-fix writes came back');
   const all = ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const cardSuggestion = '));
   assert.match(all, /takePlan\(checkRunData\.fixAllPlanId, ids,/, 'Fix all is not ONE plan');
@@ -154,12 +155,10 @@ test('8 · no guest dropped past the cap: writes are packed to SEAT_WRITE_MAX an
   assert.equal(SEAT_WRITE_MAX, 9);
   assert.doesNotMatch(ACT, /raw\.slice\(0, \d+\)/, 'assignGuest cuts the along list silently');
   assert.match(ACT, /if \(Array\.isArray\(raw\) && raw\.length > SEAT_WRITE_MAX - 1\) throw new Error\(/, 'assignGuest takes a list past the cap');
-  // The Undo goes back in writes of at most SEAT_WRITE_MAX too.
-  const back = ED.slice(ED.indexOf('const putBack = '), ED.indexOf('const undoMove = '));
-  assert.match(back, /for \(let i = 0; i < all\.length; i \+= SEAT_WRITE_MAX\) \{\s*const \[first, \.\.\.rest\] = all\.slice\(i, i \+ SEAT_WRITE_MAX\);/, 'an Undo writes past the cap');
-  // …and the guests who had no seat before (12 unseated → Fix all → Undo) leave in writes of at most SEAT_WRITE_MAX.
-  assert.match(back, /for \(let i = 0; i < off\.length; i \+= SEAT_WRITE_MAX\) \{\s*const \[head, \.\.\.tail\] = off\.slice\(i, i \+ SEAT_WRITE_MAX\);\s*o\.unseat\(head!, true, tail\);/, 'an Undo unseats past the cap in one write');
-  assert.doesNotMatch(back, /o\.unseat\(off\[0\]!, true, off\.slice\(1\)\)/, 'an Undo unseats past the cap in one write');
+  // Clear this table (10 Dec 2026) takes its guests off in writes of at most SEAT_WRITE_MAX too.
+  const clear = ED.slice(ED.indexOf('const clearTable = '), ED.indexOf('const clearTablePart = '));
+  assert.match(clear, /i \+= SEAT_WRITE_MAX/, 'Clear this table writes past the cap');
+  assert.match(clear, /for \(let i = 0; i < off\.length; i \+= SEAT_WRITE_MAX\) \{\s*const \[head, \.\.\.tail\] = off\.slice\(i, i \+ SEAT_WRITE_MAX\);/, 'Clear this table unseats past the cap in one write');
   // unassignGuest refuses an `also` list past the cap, never cuts it.
   const un = ACT.slice(ACT.indexOf('export async function unassignGuest'));
   assert.doesNotMatch(un.slice(0, 2000), /\.filter\(Boolean\)\.slice\(0, \d+\)/, 'unassignGuest cuts the also list silently');

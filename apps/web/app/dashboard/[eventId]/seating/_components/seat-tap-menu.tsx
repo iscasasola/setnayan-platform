@@ -27,6 +27,7 @@ import {
   MoveVertical,
   ChevronRight,
   Columns2,
+  Eraser,
   Eye,
   FlipHorizontal2,
   Maximize2,
@@ -67,6 +68,7 @@ const TAP_LOOK: Record<TapAction, { label: string; icon: ActionButtonProps['icon
   'edit-in-room': { label: 'Edit in Room', icon: ChevronRight },
   'edit-in-tables': { label: 'Edit in Tables', icon: ChevronRight },
   'take-over': { label: 'Take over', icon: Eye },
+  'clear-table': { label: 'Clear this table', icon: Eraser },
 };
 export function tapActionLook(a: TapAction): { label: string; icon: ActionButtonProps['icon'] } {
   return TAP_LOOK[a];

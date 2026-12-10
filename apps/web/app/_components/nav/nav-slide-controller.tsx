@@ -3,8 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { usePrefersReducedMotion, useIsMobile } from '@/lib/use-responsive';
-import { activeTabIndex, pushDir, tabSlideDir } from '@/lib/nav-slide';
-import { holdArrival, notePush } from '@/lib/page-arrival';
+import { activeTabIndex, pushDir, tabMove, tabSlideDir } from '@/lib/nav-slide';
+import { SHAPE_BUDGET_MS, holdArrival, notePush, noteTabArrival, whenNextPageMounts } from '@/lib/page-arrival';
 
 /**
  * NavSlideController — the mobile bottom-nav "carousel" page slide (owner 2026-06-21).
@@ -59,11 +59,18 @@ import { holdArrival, notePush } from '@/lib/page-arrival';
  * `PUSH_STALE_MS`. Every width; never under reduced motion.
  * 🔒 app/_components/nav/the-screens-move-by-the-standard.test.ts · a-page-arrives-in-one-piece.test.ts
  *
+ * ── 🏠 THE ACCOUNT HOME's TABS TOO (owner 10 Dec 2026) ──
+ * *"on user home dashboard, the pages did not make the same transition as the events dashboard"*. Home's Events ·
+ * People · Memories are ONE page at `/dashboard?seg=…`, and a press that kept the path used to be let through as a
+ * plain link: the bar's pill moved, the page did its own 28 px slide. Now a tab that changes only the query
+ * (`tabMove` → 'query') takes the same slide, held until the section's own `PageEnter` mounts (`whenNextPageMounts`),
+ * under the same hold. 🔒 app/_components/nav/home-tabs-move-like-event-tabs.test.ts
+ *
  * ── ⏱ EVERY SLIDE IS THE ARRIVAL (owner 9 Dec 2026) ──
  * Each View Transition started here registers its `finished` (`holdArrival`), so a layer the new page draws into
- * <body> waits for the slide before it shows (lib/page-arrival.ts). A route that has not committed within the hold
- * is NOT faked with the old page sliding into itself: the transition is skipped and the page arrives with its own
- * rise when it lands — the rule `BarSetSlide` already kept.
+ * <body> waits for the slide before it shows (lib/page-arrival.ts). A route that has not committed within the shape
+ * budget is NOT faked with the old page sliding into itself: the transition is skipped and the page slides in from
+ * the tab's side when it lands (10 Dec 2026; it used to rise after a 600 ms freeze).
  */
 
 type VTDocument = Document & {
@@ -71,8 +78,8 @@ type VTDocument = Document & {
 };
 
 const NAV_SEL = 'nav[aria-label="Primary navigation"]';
-/** The longest the old frame is held for the new route to commit — a WAIT, not a speed. Past it, no slide. */
-const SLIDE_HOLD_MS = 600;
+/** The card → its page hold (Picture leads, § 5 #33) — not a tab; unchanged here. A WAIT, not a speed. */
+const PICTURE_HOLD_MS = 600;
 
 export function NavSlideController() {
   const router = useRouter();
@@ -150,7 +157,9 @@ export function NavSlideController() {
         return;
       }
       if (url.origin !== location.origin) return;
-      if (url.pathname === location.pathname) return;
+      // A new page, or the same page at another section (Home's `?seg=` tabs): both slide. The address you are on: not.
+      const move = tabMove(location, url);
+      if (!move) return;
 
       const tabs = Array.from(nav.querySelectorAll('a[href]')) as HTMLAnchorElement[];
       // The lit tab is the BAR's own answer (`aria-current`), so a shop page lit
@@ -180,18 +189,30 @@ export function NavSlideController() {
       let tooSlow = false;
       const navDone = new Promise<void>((resolve) => {
         pending.current = { path: url.pathname, resolve };
-        // Never hold the frozen old frame past SLIDE_HOLD_MS (a slow route, a redirect): skip the slide — the old
-        // page sliding into itself is not an arrival — and let the page rise when it lands.
+        // 🏠 The same page at another section commits no new pathname: it has landed when its own `PageEnter` mounts.
+        if (move === 'query') {
+          void whenNextPageMounts().then(() => {
+            if (pending.current && pending.current.resolve === resolve) {
+              pending.current = null;
+              resolve();
+            }
+          });
+        }
+        // Never hold the old frame past the shape budget: the slide is skipped (the old page sliding into itself is
+        // not an arrival), the old page stays live, and the page slides in from the tab's side when it lands.
         window.setTimeout(() => {
           if (pending.current && pending.current.resolve === resolve) {
             pending.current = null;
             tooSlow = true;
-            // The page has not landed yet: drop the slide mark now, so when it does land it takes the ordinary rise
-            // (`takeEntrance`), not the no-motion slide entrance (seen on iPhone Safari: a skipped slide swapped in one frame).
-            if (token.current === myToken) delete document.documentElement.dataset.snNavDir;
+            // The page has not landed yet: drop the slide mark now (else it would take the no-motion slide entrance —
+            // seen on iPhone Safari, a skipped slide swapped in one frame) and leave the side it comes from.
+            if (token.current === myToken) {
+              delete document.documentElement.dataset.snNavDir;
+              noteTabArrival(dir);
+            }
             resolve();
           }
-        }, SLIDE_HOLD_MS);
+        }, SHAPE_BUDGET_MS);
       });
 
       const vt = doc.startViewTransition!(() => {
@@ -246,7 +267,7 @@ export function NavSlideController() {
             pending.current = null;
             resolve();
           }
-        }, SLIDE_HOLD_MS);
+        }, PICTURE_HOLD_MS);
       });
       const vt = doc.startViewTransition!(() => {
         router.push(url.pathname + url.search);

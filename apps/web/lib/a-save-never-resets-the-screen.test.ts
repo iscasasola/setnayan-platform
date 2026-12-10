@@ -211,6 +211,7 @@ const RELOAD_ALLOWED: Readonly<Record<string, string>> = {
   'app/dashboard/[eventId]/_components/home-tile.tsx': '"Try again" with no router (router.refresh() otherwise)',
   'app/dashboard/[eventId]/guests/_components/guest-copy-mark.tsx': '"Try again" on the guest copy',
   'app/dashboard/[eventId]/launch/_components/details-look-pages.tsx': 'reloads the PREVIEW frame, not the page',
+  'app/dashboard/[eventId]/seating/_components/seating-editor.tsx': 'Discard changes (never a save) with an unsaved floor part: the plan is read again from its last save (owner 10 Dec 2026, seat changes wait for Done)',
   'app/dashboard/[eventId]/launch/_components/maker-reveal.tsx': 'reloads the PREVIEW frame, not the page',
   'app/dashboard/[eventId]/story/_components/make-it-yours.tsx': '"Try again" on a failed read',
   'app/dashboard/[eventId]/studio/website-pro/_components/event-services-view.tsx': '"Try again" when the App Store did not answer (the iPhone app re-asks Apple for its prices) — not a save',

@@ -14769,7 +14769,9 @@ export function SeatingEditor({
           right part — drawn by this editor, so they are its state, live. */}
       {details ? (
         <>
-          <SeatPlanPortal name="place" on>
+          {/* 🚪 THE RAIL RULE (owner 10 Dec 2026): the place column goes on People (the List is the work) and stays on Room,
+              Tables and 3D. */}
+          <SeatPlanPortal name="place" on={!(stepsOn && seatStop === 'people')}>
             {placeList}
           </SeatPlanPortal>
           <SeatPlanPortal name="guests" on={!peopleInSheet && !roomOnly}>

@@ -1,26 +1,49 @@
-# Seat plan · People, compact: hand-over (10 Dec 2026)
+# Seat plan · seating inside the Guests list: hand-over (10 Dec 2026)
 
 A drawing you can press. Not app code: nothing in the app reads it.
 
 - **Open:** `index.html` in any browser. One file, no outside fonts or scripts.
-- **Switches at the top:** Look (Light · Dark), State (Full · Everyone seated · No match · Failed to load), **Phone layout (A · tables first, B · guest list first)**, Show (All · Guests · Phone · Desktop). On a real phone the page shows one screen at a time: Guests or Phone.
-- **Three frames:** the Guests page (as today, plus the table tag), People on the phone (layout A or B), People on the desktop.
-- **Renders:** `renders/phone-light.png`, `phone-dark.png` (layout A), `phone-b-light.png`, `phone-b-dark.png` (layout B), `guests-light.png`, `guests-dark.png`, `desktop-light.png`, `desktop-dark.png`, the whole page twice, plus extra frames: a name picked, a party that does not fit, a table open with the Event Hub result, the list open, the Show filter, 3D on both, and for B: two guests seated, a full table, a party that does not fit, all 12 tables, one table open in the picker, the bar closed.
-- **Starts from:** PR #8975 (`build-sessions/seat-plan-desktop-people-2026-12-10/`) and the shipped `seat-list.tsx`, `seat-face-tray.tsx`, `seating-editor.tsx`, `lib/seat-plan-details.ts`. The words are the shipped words.
+- **Three frames:** Guests (home for people) · Seating on the phone · Seating on the desktop.
+- **Switches at the top:** Look (Light · Dark), State (Full · Everyone seated · No match · Failed to load), Phone layout (**B · the design**, A · to compare), Show (All · Guests · Phone · Desktop). On a real phone the page shows one screen at a time: Guests or Phone.
+- **Starts from:** PR #8975 (`build-sessions/seat-plan-desktop-people-2026-12-10/`) and the shipped Guests list, guest card and seat plan. The words are the shipped words.
 
-## Added 10 Dec (second push): one list, and layout B
+## The design (owner chose it on 10 Dec: "let's do this")
 
-Two follow-ups from the controller, both drawn here.
+One connected product, in five parts.
 
-### 1 · One list, two views (controller ruling: never a second guest list)
+1. **Guests is home for people.** The shipped Guests list: the real row, search, the "Show and sort" round, add a guest. A seated guest wears a quiet **"Table 5" tag**. A guest with no seat shows nothing. Tap the tag and seating opens at that table.
+2. **Seating happens inside the Guests list.** Press "Seats" (the door that ships today, in the Guests | Seats pill). The list stays; a dark **table bar** rises at the thumb: ‹ · "Seating at Table 5 · 7/10 ▾" · › · ✕, and under it the people at that table as small faces, with dashed circles for the empty chairs.
+   - **A tap on a guest seats them**, with their +1s. It asks only when they do not fit ("Seat Miguel + 1" · "Pick another table").
+   - **A tap on a face in the bar** takes that guest (and their +1s) off the table.
+   - **A full table** says so in the bar, and › gets a ring.
+   - **✕ on the bar** ends seating. Rows open the guest again. One line, "Seat guests", brings the bar back.
+   - **The mode is unmistakable:** the dark bar, and a small + at the end of every row. Both leave when seating ends.
+   - **"No seat yet"** is on while you seat. A guest you just seated stays in view, with the tag, until you change table.
+3. **The table picker is the overview.** Tap the table's name in the bar: all 12 tables, one line each, with the chairs in group colour and the count. Tap a line to seat there. The arrow opens a table: its seats, the small 2D plan with the way in, the guest's **"Find your seat" card on the Event Hub**, and **See it in 3D**.
+4. **The guest card** has the Seat line (see below). Tap it and seating opens at that table. "Not seated" opens seating with that guest picked: the picker reads "Seat Lorna at…", tables with room say "Seat 8", full ones dim, and one tap seats them.
+5. **The seat plan switch stays** Room · Tables · People · 3D. People is this seating screen. Room and Tables are still only sketched. 3D is for looking only, with Walk in, From above and Accents.
 
-The guest column (desktop), the tray (phone) and layout B all draw **the Guests list**: the shipped row, the shipped search, the shipped "Show and sort" round. Only the filter that is on differs: **"No seat yet"**.
+**Desktop** is the same thing, wide. The Guests list is on the left (search, Show, tags, add). The tables are on the right: 12 compact tiles, and under them the open table with its seats, the 2D plan, the Event Hub card and 3D. **Click a table** and it becomes the "Seating at" table. **Click a guest** and they sit there. **Click a seated name** and they come off. **Drag** also works: a guest onto any table, or a seated name onto an empty chair.
 
-On the Guests page each seated guest wears a quiet **"Table 4" tag**. A guest with no seat shows nothing. Tap the tag and People opens at that table (in B, the bar moves to that table). Seating still happens in People only.
+## The guest card: what exists, what is missing, the delta
 
-**The two rows are different components today.** This is how they differ:
+Rule 0, read from `app/dashboard/[eventId]/guests/_components/guest-card-body.tsx`.
 
-| | Guests list today (`GuestRowLine` in `guests/_components/guests-screen.tsx`) | Seat plan today (`MemberRow` in `seating/_components/seating-editor.tsx`; `guestRow` in `seat-list.tsx`) |
+- **Exists.** The card already has a "Seat" row. Its summary reads "Table 8 · Seat 2", "Not seated", or "Couldn't read their seat". The quick action "Seat" opens that row. Inside the row today: a **"Table" dropdown** ("Not seated" plus every table) that changes the table in place, a line saying who placed the seat, the "As Ana will see it" map, "Watch Ana walk to it in 3D", and the attire line.
+- **Missing.** Who else is at the table. A way from the card into seating.
+- **Delta (the only change drawn).** Inside the Seat row, the Table dropdown is gone. In its place is one line:
+  - **Seated:** "Table 5 · Seat 3", then "with Ana and Luis" when their party sits with them, then "At their table: Joy · Edwin · Grace". A tap opens seating at that table.
+  - **Not seated:** "Not seated", and "Seat Lorna ›". A tap opens seating with that guest picked.
+  - **Can't come:** plain "Not seated", no door, as today.
+- **Kept as today:** the head, the four quick actions (Send invite · Call · Seat · Note), "Their ticket", every other row, and inside Seat the map and the 3D walk.
+
+**Flag.** Removing the dropdown reverses a rule written in the code beside it: "the table, in place (never 'go edit elsewhere')". The controller's 10 Dec rule is the newer one: the table changes only through seating. It is the first item under "For the owner".
+
+## One list: how the two rows differ today
+
+The Guests row and the seat plan row are two components today. The design draws the Guests row everywhere.
+
+| | Guests list today (`GuestRowLine`, `guests-screen.tsx`) | Seat plan today (`MemberRow`, `seating-editor.tsx`; `guestRow`, `seat-list.tsx`) |
 |---|---|---|
 | Face | 40 px, one soft gold disc for everyone, a side dot on the face | 24 px `ChairAvatar`, a solid disc in the group colour (else the side) |
 | Lines | Two: the name and a "+N" pill; then the role word · "Table 8", or an amber "No seat yet" | One: the name and a quiet badge (the table name, "unseated", or "Ana's +1") |
@@ -32,113 +55,98 @@ On the Guests page each seated guest wears a quiet **"Table 4" tag**. A guest wi
 | Sections | By "Group by" (Role first) | "Unseated · N", then side or group, then "N not coming — not listed." |
 | A tap | Opens the guest's card | Picks the guest to seat |
 
-**What the drawing does with that:**
+What the drawing does with that:
 
 - Every list draws the Guests row: the 40 px face with the side dot, the "+N" pill, +1s as joined rows ("On Miguel's invitation"), the ✓ or the reply pill.
-- The table is a small tag at the start of the second line. It is the only new thing on the row.
-- **"No seat yet" is a new option in Show.** Nothing like it ships today. With it, the amber "No seat yet" line leaves the row, as the controller ruled (a seated guest shows a tag, the others show nothing).
-- I named the filter "No seat yet", not "Not seated": those are the words the row already uses. Easy to change.
-- Chairs, the thin line of chairs on a table, and the faces in B's bar keep the **group colour**. Only list rows use the Guests face.
-- The seat plan's "P1–P4" chip and "Seat at… ▾" are not on the row. Priority stays on A's picked bar.
+- The table is a small tag on the second line. It is the only new thing on the row.
+- **"No seat yet" is a new option in Show.** With it, the amber "No seat yet" line leaves the row. I named it with the row's own words, not "Not seated".
+- Chairs, the line of chairs on a table and the faces in the bar keep the **group colour**. Only list rows use the Guests face.
+- The seat plan's "P1–P4" chip and "Seat at… ▾" are not on the row.
 - The sample has no roles, so the drawing groups by Group. The shipped first grouping is Role.
 
-### 2 · Layout B: the Guests list is the seating screen (owner's idea)
+## The numbers (390 × 844, a fresh screen, measured by the page itself)
 
-Switch "Phone layout" to **B**. Layout A is unchanged apart from the shared list.
+| | Today | **This design (B)** | A, to compare |
+|---|---|---|---|
+| Bars | 361 px | 236 px (one row 56 · search row and table bar 180; the bar alone is 100) | 160 px |
+| Room for the guest list | a tray | **604 px** | the tray, raised to half |
+| Guest rows in view | | **8**, with the table bar up | 4, with the list open |
+| Tables in view | about 480 px of tables | 1 · all 12 one tap away | 12 of 12 (684 px) |
 
-- **Most of the screen:** the Guests list, with "No seat yet" on. The same row, search, Show round and add-a-guest entry as Guests.
-- **At the thumb:** the search row, then a dark **table bar** (100 px): ‹ · "Seating at Table 5 · 7/10 ▾" · › · ✕, and under it the people at that table as small faces, with dashed circles for the empty chairs.
-- **Seating:** while the bar is up, each row ends in a small + and a tap seats that guest, with their +1s, at the bar's table. The face appears in the bar and the row's tag reads "Table 5". The row stays in view until you change table.
-- **Take someone off:** tap their face in the bar. Their +1s go with them.
-- **Full table:** the bar says "Table 5 is full" and › gets a ring. A tap on a row says the same and seats no one.
-- **A party that does not fit:** the question shows inside the bar ("Seat Miguel + 1" · "Pick another table").
-- **The mode:** the dark bar and the + on each row are the signal. ✕ closes the bar: the + goes, a tap opens the guest again, and one quiet line "Seat guests at a table" brings it back.
-- **All 12 tables:** tap the name in the bar. Each table is one line with its chairs and count. Tap a line to seat there. The arrow on a line opens it: the seats, the Guests' map and "See it in 3D".
+## What changed from A, and why
 
-### A and B, measured the same way (390 × 844, a fresh screen)
+- **The guest list is the screen.** A put the tables on the screen and the guests in a tray. Guests is already the list, so seating now happens in it: one list, one search, one place to add.
+- **The tables moved into a bar and a picker.** One table at the thumb, all 12 one tap away. The list shows 8 rows, against 4 in A's open tray.
+- **One tap seats.** In A you picked a name, then a table. Here the bar holds the table.
+- **Name first still works**, from the guest card ("Not seated" opens seating with them picked).
+- **Desktop follows:** the list moved to the left, the tables to the right, and a click on a guest seats them at the open table. A's desktop picked a name first.
+- **What it costs:** one table in view at a time on the phone; no drag on the phone; no Priority control yet.
 
-| | A · tables first | B · guest list first |
-|---|---|---|
-| Bars | 56 + 104 = 160 px | 56 + 180 = 236 px (search row and table bar) |
-| Room for tables | 684 px, 12 of 12 in view | 1 table in view, 12 one tap away |
-| Room for the guest list | The tray, raised to half | 604 px |
-| Guest rows in view | 4 (list open) | 8 |
-
-**Honest read.** A shows every table's fill at a glance and is better for name first, for drag, and for Priority. B is the Guests screen the owner already knows, gives the list the most room, and is better for filling one table at a time. B costs: one table in view, a row tap that means two things by mode, small faces in the bar, no drag and no Priority yet.
-
-## The number
-
-On a 390 × 844 phone, the room for tables is **684 px**. Today it is about 480 px.
-All **12 of 12** closed tables show with no scrolling. The page measures this itself and prints it.
-
-| | Bars | Px |
-|---|---|---|
-| Today | app top bar · Guests \| Seats · Room/Tables/People · three summary lines · bottom tools · app bottom nav | 361 |
-| This drawing | one row (✕ · Room · Tables · People · 3D · Done) 56 · the To seat tray, lowered 104 | 160 |
+Layout A stays behind "Phone layout: A · to compare". It is unchanged apart from drawing the same Guests row.
 
 ## Where it leaves #8975, and why
 
 | # | #8975 | This drawing | Why |
 |---|---|---|---|
-| 1 | Phone keeps the app top bar and bottom nav | Phone is full screen | Owner ruling. It gives back 114 px. |
-| 2 | Guests \| Seats toggle in the top row | **Dropped** in full screen | ✕ already goes back to Guests. Two ways out of one screen is one too many. |
-| 3 | Phone has two rows: Guests \| Seats · ✕ · Done, then the one bar beside a changes chip | One row. The count sits inside Done ("Done 12"). Desktop keeps its changes chip, in the same row | One header row. |
-| 4 | Table cards: name, "7 of 10 seats", faces, dotted empty chairs and a "Tap to seat" line | One 52 px line per table: name · chairs · "7/10". The chairs are a thin line, each in its guest's group colour | 12 tables fit at once, and you still see the mix of a table without opening it. |
-| 5 | Tray lowered shows "To seat · N" and the whole search box | Tray lowered shows "To seat · N", "102 of 119 seated", a search icon and the first names as chips | The first tap can already be a name. Search is an icon until tapped. The summary needs no line of its own. |
-| 6 | One list, "To seat". Replies are not shown | The Guests list with "No seat yet" on: people who are **coming** and have no table. "3 no reply · 1 can't come" is one quiet line; it switches Show to "No reply". They can still be seated from there | One list (controller, 10 Dec). Today's app lists no-reply guests to seat, so this is a change of behaviour. See "For the owner". |
-| 7 | The picked bar is one line | Still one line, plus one small line of facts: reply · group · side · who they bring · diet. Seated guests get "Remove" there | The brief asked for a name peek. A second popup would be a second place for the same guest. |
-| 8 | Open table: faces and one seat per line | Two seats per line. Each empty chair says "Seat here" | Half the height. "Seat here" is the table-first way in: the list opens and each tap fills the next chair. |
-| 9 | One small plan in the open table | Two small pictures: "Guests' map" (the plan with the dotted way in) and "See it in 3D" | Event Hub and 3D are the two things the others do not have in one place. |
-| 10 | Nothing about the Event Hub | The line "Guests find their table on your Event Hub" and the "Find your seat" result that guest gets | Brief. The words are the shipped guest words. |
-| 11 | "Seat Miguel and 1 of his 2?" | "Seat Miguel and 1 of the 2 +1s?" | A name does not tell us "his". |
-| 12 | Desktop: table cards on the left, opened in place | Desktop: 12 compact tiles on top, one open table below them, guests on the right | All 12 tables and one open table in view at once, with no scrolling. |
-| 13 | No filter | The Guests thumb row: "Search guests" with the filter that is on as a pill inside it, and the one "Show and sort" round | One list: the same search and filter as Guests. My first push had its own "All groups ▾"; that is gone. |
-| 17 | The seat plan's own row | The shipped Guests row, with a table tag | One list (controller, 10 Dec). |
-| 18 | Guests list not drawn | A third frame: the Guests page with the table tag. Tap a tag: People opens at that table | Controller, 10 Dec. |
-| 19 | One phone layout | Two: A (tables first) and B (the guest list with a table bar) | Owner's idea, 10 Dec. For the owner to compare. |
-| 14 | While you drag, the card under the name lights up | It lights up, and its count turns into the answer: "Seat 7", "2 free", "Full" | You know before you let go. A drop anywhere on the table counts. |
-| 15 | 3D is its own frame | "See it in 3D" jumps to 3D at that table, walked in. 3D has "From above · Walk in" and "Accents" | Brief. 3D stays for looking only. |
-| 16 | Flat pictures, 375 wide on the phone | A page with script, 390 wide on the phone | The brief asked for a prototype you can press, at 390 × 844. The house standard says owner drawings are script-free; this one is the asked-for exception. |
+| 1 | Phone keeps the app top bar and bottom nav | Seating is full screen | Owner ruling. |
+| 2 | Guests \| Seats toggle in the top row | **Dropped** in full screen | ✕ already goes back to Guests. |
+| 3 | Two header rows and a changes chip on the phone | One row. The count sits inside Done ("Done 12"). Desktop keeps its changes chip | One header row. |
+| 4 | Table cards with faces and a "Tap to seat" line, as the screen | The Guests list is the screen. One table sits in a bar; all 12 are one-line rows in the picker (name · chairs in group colour · "7/10") | Owner, 10 Dec: seating happens in the guest list. |
+| 5 | Tray "To seat" with its own row and search | The shipped Guests row, "Search guests" and the "Show and sort" round, with "No seat yet" on | One list (controller, 10 Dec). |
+| 6 | Replies not shown; everyone listed to seat | The ✓ or the reply pill is on the row. "No seat yet" lists people who are coming and have no table. "3 no reply · 1 can't come" is one quiet line that switches Show to "No reply" | A live guest list. A change of behaviour: see "For the owner". |
+| 7 | Pick a name, then a card | A tap seats at the bar's table. From the card, a picked guest then a table | Owner's idea, 10 Dec. |
+| 8 | A picked bar for the name | No picked bar. The dark bar holds the table | The same. |
+| 9 | One small plan in the open table | The open table (in the picker; on desktop, always open) shows the Guests' map with the way in, the "Find your seat" card and "See it in 3D" | Event Hub and 3D in one place. |
+| 10 | "Seat Miguel and 1 of his 2?" | "Seat Miguel and 1 of the 2 +1s?" | A name does not tell us "his". |
+| 11 | Desktop: table cards on the left, guests on the right | Desktop: guests on the left, 12 tiles and one open table on the right | Controller, 10 Dec. |
+| 12 | While you drag, the card lights up | It lights up and its count turns into the answer: "Seat 7", "2 free", "Full" | You know before you let go. |
+| 13 | 3D is its own frame | "See it in 3D" jumps to 3D at that table, walked in | 3D stays for looking only. |
+| 14 | Guests list and guest card not drawn | Both drawn: the tag on the row, the Seat line on the card | Controller, 10 Dec. |
+| 15 | Flat pictures, 375 wide | A page with script, 390 wide | The brief asked for a prototype you can press. The house standard says owner drawings are script-free; this is the asked-for exception. |
 
 ## Only sketched, not designed
 
-- **Room** and **Tables** show the read-only plan and the picked table's names. They were not the task.
-- No loading skeleton is drawn. The four states are full, everyone seated, no match, failed to load.
-- The Priority menu opens without the shared dim backdrop. The Show sheet, the table picker and the "Save your changes?" sheet have it.
+- **Room** and **Tables** show the read-only plan and the picked table's names.
+- No loading skeleton is drawn. The four states are full, everyone seated, no match, failed to load. "Failed to load" is drawn for seating only, not for the Guests frame.
 - The Show sheet draws only "Show". Group by, Sort and the rest stay as they are on Guests today.
-- The Guests frame draws the app's top bar and bottom nav as plain labelled bars, and its Select, settings and guest-card presses only say "as today". "Failed to load" is drawn for the seat plan only.
-- Layout B is phone only. The desktop frame is the same in A and B.
+- The Guests frame draws the app's top bar and bottom nav as plain labelled bars. Select, settings, the card's other rows and "Their ticket" only say "As today".
+- The guest card is drawn on the phone only. On the desktop a click on a guest seats them, so the card has no door there yet.
+- In the picker with a guest picked, the "Seat 8" labels use the accent colour on several lines at once (A's light-up). Worth a second look against "one orange thing per screen".
 
 ## For the owner
 
-1. **A or B** for the phone. Or both: A as the plan, B when you press "Seats" from Guests.
+1. **The card's Table dropdown goes.** Today the guest card changes the table in place. Here the table changes only in seating. OK?
 2. **"No seat yet" is a new Show filter**, and the amber "No seat yet" line leaves the Guests row. OK?
-3. **B brings "add a guest" into seating.** On 10 Dec the seat plan search was ruled find-only. A keeps that. B is the Guests list, so it adds. OK for B?
-4. **Guests | Seats is dropped** in full screen. ✕ goes back to Guests. OK?
-5. **People with no reply are not in "No seat yet".** One quiet line opens them, and they can still be seated. Today they are listed to seat. Keep it so, or list them?
-6. **Desktop keeps the slim app bar.** Full screen was ruled for the phone only. Should desktop go full screen too?
+3. **You can add a guest while seating.** On 10 Dec the seat plan search was ruled find-only. Seating is now the Guests list, so it adds. OK?
+4. **Priority and phone drag** are not in this design yet. Bring them back? (Priority could live on the guest card.)
+5. **Guests | Seats is dropped** in full screen. ✕ goes back to Guests. OK?
+6. **People with no reply are not in "No seat yet".** One quiet line opens them, and they can still be seated. Keep it so, or list them?
+7. **Desktop keeps the slim app bar.** Should desktop go full screen too?
+
+## Renders (`renders/`)
+
+- The design: `phone-light.png`, `phone-dark.png`, `desktop-light.png`, `desktop-dark.png`, `guests-light.png`, `guests-dark.png`, `guest-card-light.png`, `guest-card-dark.png`, `whole-page-light.png`, `whole-page-dark.png`.
+- Phone moments: `phone-seated`, `phone-party-does-not-fit`, `phone-table-full-dark`, `phone-tables` (the picker), `phone-table-open` and `phone-table-open-2` (plan, Event Hub card, 3D), `phone-seat-one-guest` (a guest picked), `phone-bar-closed`, `phone-show-filter`, `phone-3d-walk-in`, `phone-everyone-seated`, `phone-no-match`, `phone-failed`.
+- Guest card: `guest-card-not-seated`, `guest-card-plus-ones`.
+- Desktop moments: `desktop-seated`, `desktop-party-does-not-fit`, `desktop-3d-walk-in`, `desktop-everyone-seated`, `desktop-failed`.
+- Layout A, to compare: `phone-a-light`, `phone-a-dark`, `phone-a-name-picked`, `phone-a-party-does-not-fit`, `phone-a-list-open`, `phone-a-table-open-event-hub`.
 
 ## Checked
 
 Walked in Chromium with a script, zero page errors:
 
-- Tap a name, tap a table: seated, counts change, Done counts up, both frames agree.
-- "Miguel Cruz +2" onto a table with 2 chairs: the question shows; "Seat Miguel + 1" leaves Luis to seat.
-- Search finds a seated guest with the "Table 5" tag. Tapping the tag opens that table.
-- Priority menu, Remove, Seat here (table first: three taps fill three chairs), the Show sheet, the filter pill, the no-reply line, folding a heading.
-- A +1's row picks the whole party.
-- **Guests frame:** 120 rows, the tags, a tag opens People at that table (A and B), search, add a guest, "No seat yet".
-- **Layout B:** a tap seats and the tag, the bar, Done and the Guests frame all agree; a second tap says "already at Table 5"; a face in the bar takes the guest (and party) off; a party fills the table and the bar says full; ‹ › step; the picker lists 12, opens one with the map and 3D, and picks one; the does-not-fit question; a tag moves the bar; add a guest then seat them; ✕ closes the bar and a tap opens the guest; See it in 3D and back; ✕ with changes; switching A and B keeps the data; failed to load.
-- Desktop mouse drag, a drop on a full table ("Table 2 is full"), ✕ with changes ("Save your 6 changes?"), Done.
-- A real phone size (390 × 844, touch): the frame becomes the screen; hold a name (a chip or a list row), then drag, drops on a table; scrolling the list picks no one; layout B and the Guests frame both work there.
-- A 1440 laptop: both frames shrink to fit, drag still lands.
-- 3D: walk in and from above, light and dark, Accents on.
+- **Phone:** a tap seats, and the tag, the bar, Done and the Guests frame agree; a face takes a guest off; a +1's row seats the whole party; a full table says so; the does-not-fit question, and "Pick another table" opens the picker; the picker lists 12 and an open table shows the plan, the Event Hub card and 3D; ✕ closes the bar and a tap opens the card; "Not seated" on the card opens the picker with the guest picked (5 full tables dimmed) and one tap seats them.
+- **Guests:** a tag opens seating at that table; a row opens the card; the Seat line for a seated guest, a guest who brings two, a +1 ("with Miguel and Luis"), and a guest who can't come (no door); "Seats".
+- **Desktop:** the list is on the left; a click seats; a click on a seated name takes them off; the does-not-fit question inside the open table; a full table; drag onto a table (the count turns into "Seat 8"); drag a seated name onto an empty chair; add a guest then seat them; 3D and back; ✕ with changes; Done.
+- **States:** everyone seated, no match, failed to load, on phone and desktop. Light and dark.
+- **Layout A:** still seats from a chip, opens from a Guests tag, and takes a picked guest from the card.
+- **A real phone size** (390 × 844, touch): the frame is the screen; a tap seats; Guests, the card and the jump into seating all work.
 
 ## Not checked
 
 - A real iPhone or Android phone in Safari or Chrome. Only Chromium's phone mode.
 - Reduced motion, and widths 320 and 360.
-- B with a table of more than 10 chairs: the faces in the bar would need to shrink or scroll.
-- The shipped Guests page side by side with the Guests frame. The frame is drawn from the code (sizes, words, order), not from a screenshot of the live page.
-- The font: the page names the app's font and falls back to the system font. The renders use whichever this Mac had.
-- The "about 480 px today" figure comes from the brief's count of today's bars. I did not re-measure the live app.
+- A table of more than 10 chairs: the faces in the bar would need to shrink or scroll.
+- The Guests frame and the guest card against screenshots of the live pages. Both are drawn from the code (sizes, words, order).
+- The font: the page names the app's font and falls back to the system font.
+- "About 480 px today" comes from the brief's count of today's bars, not a fresh measure of the live app.

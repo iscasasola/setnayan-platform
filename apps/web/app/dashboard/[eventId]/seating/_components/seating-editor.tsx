@@ -7785,6 +7785,8 @@ export function SeatingEditor({
     const hidden = hiddenGroups.has(grp.group_id);
     return (
       <>
+        {/* 👁 Not on 3D: it is for looking; groups are seated in the List (owner 10 Dec 2026). */}
+        {in3d ? null : (
         <button
           type="button"
           onClick={() => {
@@ -7806,6 +7808,7 @@ export function SeatingEditor({
         >
           <Armchair className="h-3.5 w-3.5" />
         </button>
+        )}
         <button
           type="button"
           onClick={() =>
@@ -9916,6 +9919,15 @@ export function SeatingEditor({
       return;
     }
     const sel = parseSeatPlanPiece(key);
+    if (stepsOn) {
+      /* 🎚 The one switch (owner 10 Dec 2026): a table row opens Tables, a part's row opens Room — the 2D step that moves
+         it. The column only points; seating happens only in the List. */
+      onSelectView('2d');
+      setSeatStep(sel.table ? 'tables' : 'room');
+      if (sel.table) selectTable(sel.table);
+      else if (sel.marker) selectMarker(sel.marker.kind, sel.marker.id);
+      return;
+    }
     if (in3d) leave3d(null);
     if (view !== 'plan') setView('plan');
     if (sel.table) {
@@ -9990,6 +10002,11 @@ export function SeatingEditor({
   const unseatedComing = countStillToSeat(guests);
   const detailsTable = details && highlightId ? tables.find((t) => t.table_id === highlightId) ?? null : null;
   const togglePick = (g: SeatingGuest) => setPickedId((id) => (id === g.guest_id ? null : g.guest_id));
+  /* 👁 THE COLUMN IS READ-ONLY ON 3D (owner 10 Dec 2026, the one switch): seating happens only in the List. A name tapped
+     beside the room shows where they sit — the room's own Guide me walks them to their seat (the same as the search). */
+  const showSeatIn3d = (g: SeatingGuest) => {
+    if (g.seated_table_id) setRoomGuide((c) => ({ guestId: g.guest_id, at: (c?.at ?? 0) + 1 }));
+  };
   const seatAtMenu = (g: SeatingGuest) =>
     seatAtOptions.length === 0 ? (
       <span className="shrink-0 text-xs text-ink/70">No free seats</span>
@@ -10330,10 +10347,10 @@ export function SeatingEditor({
                       color={colorFor(g)}
                       picked={pickedId === id}
                       tableLabel={g.seated_table_id ? tableLabelById.get(g.seated_table_id) ?? null : null}
-                      onPick={() => togglePick(g)}
+                      onPick={() => (in3d ? showSeatIn3d(g) : togglePick(g))}
                       onCyclePriority={() => cyclePriority(g)}
                       roleSet={roleSet}
-                      trailing={!g.seated_table_id && canEdit ? seatAtMenu(g) : undefined}
+                      trailing={!g.seated_table_id && canEdit && !in3d ? seatAtMenu(g) : undefined}
                     />
                   );
                 })}

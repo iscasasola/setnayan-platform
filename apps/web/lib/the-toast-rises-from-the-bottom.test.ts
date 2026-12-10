@@ -8,7 +8,8 @@
  *
  *   (1) WHERE — the BOTTOM centre, above the thumb row or the bottom nav (`--sn-thumb-clear`); never the top; over
  *       everything; it takes no tap.
- *   (2) A GOOD RESULT IS THE ACCENT WITH A ✓ — from the token, never a colour written in the file.
+ *   (2) A GOOD RESULT IS THE ACCENT WITH A ✓ — from the token, never a colour written in the file. The one other good
+ *       look is the `ink` tone (owner 10 Dec 2026): a screen whose one terracotta fill is its main button (the seat plan).
  *   (3) A FAILURE NEVER LOOKS LIKE SUCCESS — the danger token, a warning mark, said as an alert, and "Try again" only
  *       where the caller can do it again.
  *   (4) IT LEAVES BY ITSELF and tells the caller — 2.2 s, 4.2 s for a failure; one life per message, cleaned up.
@@ -95,9 +96,13 @@ test('(2) a good result is the accent with a ✓ — and the file writes no colo
   assert.match(html, /role="status"[^>]*class="[^"]*bg-sn-accent text-sn-on-accent"/);
   assert.match(html, /<svg[^>]*lucide-check\b/, 'no ✓');
   assert.doesNotMatch(html, /Try again/);
-  for (const [what, re] of [['a hex colour', /#[0-9a-fA-F]{3,8}\b/], ['`mulberry`', /mulberry/], ['`text-white`', /\btext-white\b/], ['an ink fill', /\bbg-ink\b/]] as const) {
+  for (const [what, re] of [['a hex colour', /#[0-9a-fA-F]{3,8}\b/], ['`mulberry`', /mulberry/], ['`text-white`', /\btext-white\b/]] as const) {
     assert.doesNotMatch(SRC, re, `the toast writes ${what}`);
   }
+  /* ✓ The ink fill lives ONLY in the `ink` tone (owner 10 Dec 2026: one terracotta fill per screen; the seat plan's good
+     result is the ink pill, so it never echoes Done). Every other good result is still the accent. */
+  assert.equal((SRC.match(/\bbg-ink\b/g) ?? []).length, 1, 'the toast writes an ink fill outside the `ink` tone');
+  assert.equal(PEEK_TOAST_TONE.ink, 'bg-ink text-cream');
 });
 
 test('(3) a failure never looks like success: the danger token, a warning mark, an alert — and Try again only when it can be done again', async () => {
@@ -128,7 +133,7 @@ test('(3b) a NOTE is neither a result nor a fault: white with a hairline and ink
 });
 
 test('(4) it leaves by itself and tells the caller — one life per message, cleaned up', () => {
-  assert.deepEqual(PEEK_TOAST_MS, { ok: 2200, bad: 4200, note: 3200 });
+  assert.deepEqual(PEEK_TOAST_MS, { ok: 2200, bad: 4200, note: 3200, ink: 2200 });
   assert.ok(PEEK_TOAST_LEAVE_MS >= QUICK_MS, 'the caller is told it has gone before it has sunk back (Quick)');
   assert.ok(PEEK_TOAST_LEAVE_MS <= QUICK_MS + 120, 'the caller waits long after the toast has gone');
   assert.match(SRC, /const life = hasAction \? \(lasting \? PEEK_TOAST_LASTING_MS : PEEK_TOAST_ACTION_MS\) : PEEK_TOAST_MS\[tone\];/);

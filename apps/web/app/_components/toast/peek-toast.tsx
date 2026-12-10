@@ -58,10 +58,10 @@ import { QUICK_MS } from '@/lib/motion-table';
  * No request, no timer but its own leaving. Guard: `lib/the-toast-rises-from-the-bottom.test.ts`.
  */
 
-export type PeekToastTone = 'ok' | 'bad' | 'note';
+export type PeekToastTone = 'ok' | 'bad' | 'note' | 'ink';
 
 /** How long a toast stays before it leaves — the approved gallery's own figures. */
-export const PEEK_TOAST_MS: Readonly<Record<PeekToastTone, number>> = { ok: 2200, bad: 4200, note: 3200 };
+export const PEEK_TOAST_MS: Readonly<Record<PeekToastTone, number>> = { ok: 2200, bad: 4200, note: 3200, ink: 2200 };
 /** How long a toast that carries an ACTION stays — the removal's undo window, and the time to reach the pill. */
 export const PEEK_TOAST_ACTION_MS = 6000;
 /** 🧹 How long an Undo for a BULK change stays (`lasting`: Clear all seats · Seat everyone again · an accepted Auto arrange —
@@ -98,6 +98,9 @@ export const PEEK_TOAST_TONE: Readonly<Record<PeekToastTone, string>> = {
   ok: 'bg-sn-accent text-sn-on-accent',
   bad: 'bg-[color-mix(in_srgb,rgb(var(--color-danger))_68%,black)] !pl-[18px] !pr-2 text-cream dark:text-ink',
   note: 'bg-white text-ink ring-1 ring-inset ring-ink/15 dark:bg-raised',
+  /* ✓ A good result on a screen whose one terracotta fill is its main button (owner 10 Dec 2026, the seat plan: "too many
+     similar colored buttons"): the ink pill, cream words (paired: cream turns dark where ink turns light), never the accent. */
+  ink: 'bg-ink text-cream',
 };
 
 /** The toast's mark, and the small pill its one action ("Undo", "Try again") is drawn as. */

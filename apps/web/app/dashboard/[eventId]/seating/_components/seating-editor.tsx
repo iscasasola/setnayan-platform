@@ -12110,8 +12110,24 @@ export function SeatingEditor({
                     else if (k.startsWith(CARD_LOOK_KEY)) pickCardLook(parseSeatCardLook(k.slice(CARD_LOOK_KEY.length)));
                   },
                 }),
+                /* ＋ NEUTRAL, NOT TERRACOTTA (owner 10 Dec 2026, from his phone: *"too many similar colored buttons. hard to
+                   differentiate from each other."* House rule: one terracotta fill per screen, and on the seat plan that is
+                   Done). The add menu sits with the search and sliders as a white round with an ink ＋, not as the row's
+                   terracotta main verb. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts 10 */
+                {
+                  menu: stepAddOptions,
+                  label: stepAddLabel,
+                  value: null,
+                  onPick: onStepAdd,
+                  mark: 'data-seat-plan-add',
+                  face: (
+                    <span aria-hidden className="inline-flex">
+                      <Plus className="h-5 w-5" strokeWidth={2} />
+                    </span>
+                  ),
+                },
               ]}
-              action={{ menu: stepAddOptions, label: stepAddLabel, value: null, onPick: onStepAdd, mark: 'data-seat-plan-add' }}
+              action={null}
             />
   ) : null;
   const seatThumb =

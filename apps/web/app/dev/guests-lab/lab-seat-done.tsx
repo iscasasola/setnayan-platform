@@ -8,7 +8,7 @@ import type { SeatingGuest } from '@/app/dashboard/[eventId]/seating/_components
 import type { EventTableRow } from '@/lib/seating';
 
 /**
- * 🧪 `&done=1` · `&done=fail` — SEAT CHANGES WAIT FOR DONE, ON FIXTURE DATA (owner 10 Dec 2026, drawing PR #8958). The
+ * 🧪 `&seatdone=1` · `&seatdone=fail` — SEAT CHANGES WAIT FOR DONE, ON FIXTURE DATA (owner 10 Dec 2026, drawing PR #8958). The
  * shipped editor with its seat writes stood in locally: a change waits in the list (the chip, the dashed rings, the
  * changes sheet, Discard, Back's question), and Done sends it to THIS component's state, never a database. With
  * `fail`, any change that seats someone at "Choir" is refused on Done, so Done failing partway can be seen. No sign-in.

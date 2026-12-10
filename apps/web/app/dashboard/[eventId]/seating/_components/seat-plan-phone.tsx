@@ -46,11 +46,13 @@ import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 export type SeatToastSay = { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; lasting?: boolean; onDismiss: () => void };
 
 export function SeatToast({ toast }: { toast: SeatToastSay }) {
+  /* ✓ INK, NEVER THE ACCENT (owner 10 Dec 2026: one terracotta fill per screen, and on the seat plan that is Done): a good
+     result is the ink pill, so it never echoes the Done button. */
   /* 🔝 On <body>, not in the thumb row's slot: a table's full-screen sheet (`RiseScreen`, on <body> at `--sn-z-pop`) covered
      the slot, so "Move here"'s line and its Undo were drawn behind the sheet (walkthrough PR #8695, 3 Dec). On <body> the
      toast's own layer (z 100) is over the sheet and over the plan alike. */
   const pill = (
-    <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ok'} onGone={toast.onDismiss} lasting={Boolean(toast.lasting && toast.onUndo)} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
+    <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ink'} onGone={toast.onDismiss} lasting={Boolean(toast.lasting && toast.onUndo)} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
       {toast.text}
     </PeekToast>
   );

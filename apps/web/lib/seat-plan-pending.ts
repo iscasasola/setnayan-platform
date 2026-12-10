@@ -12,6 +12,8 @@
  * Pure: no React, no Supabase, no Node (it runs in the browser). 🔒 lib/seat-plan-pending.test.ts
  */
 
+import { formatCount } from '@/lib/format-number';
+
 /** What a change draws on the plan. Every op is absolute, so laying one twice (or over a newer read) is harmless. */
 export type PendingSeatOp =
   | { type: 'seat'; guestId: string; tableId: string; seat: number | null }
@@ -215,7 +217,7 @@ export function fieldsOf(fd: FormData): Array<[string, string]> {
 export function doneWords(sent: number, failed: number, reason: string | null): string {
   if (failed === 0) return 'Saved. Others can edit the plan now.';
   const why = reason ? `: ${reason.replace(/[.\s]+$/, '')}.` : '.';
-  return `Saved ${sent - failed} of ${changesWords(sent)}. ${failed} couldn’t be saved${why}`;
+  return `Saved ${formatCount(sent - failed)} of ${changesWords(sent, formatCount)}. ${formatCount(failed)} couldn’t be saved${why}`;
 }
 
 // ── Kept on the device when the tab closes (drawing pick 3, board 10) ─────────────────────────────────────────────

@@ -198,3 +198,13 @@ test('9 · a table made or grown for someone seats nobody at once: the table now
   assert.match(draft, /fd\.set\('seat_later', '1'\);/);
   assert.match(draft, /calls: \[\{ call: 'acceptArrange', fd: pf \}\],/);
 });
+
+test('10 · one terracotta fill on the seat plan, and it is Done: the ＋ is a neutral round, a good result is the ink toast', async () => {
+  /* Owner, 10 Dec 2026, from his phone: "too many similar colored buttons. hard to differentiate from each other." */
+  assert.match(ED, /mark: 'data-seat-plan-add',\s*face: \(\s*<span aria-hidden className="inline-flex">\s*<Plus /, 'the ＋ is not the neutral menu round');
+  assert.match(ED, /\]\}\s*action=\{null\}\s*\/>/, 'the seat plan’s thumb row has a terracotta main verb again');
+  assert.match(PHONE, /tone=\{toast\.bad \? 'bad' : 'ink'\}/, 'the seat plan’s good result wears the accent again');
+  const { PEEK_TOAST_TONE } = await import('@/app/_components/toast/peek-toast');
+  assert.equal(PEEK_TOAST_TONE.ink, 'bg-ink text-cream');
+  assert.doesNotMatch(PEEK_TOAST_TONE.ink, /accent|terracotta/);
+});

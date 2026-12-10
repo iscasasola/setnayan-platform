@@ -162,7 +162,7 @@ test('4 · NO LAB draws the seat plan — a lab press cannot reach it — and FI
     );
   }
   /* ONE more (2026-12-10, seat changes wait for Done — the changes chip, the dashed rings, Discard, Back's question and
-     Done failing partway must be walked at 375): `&done=1|fail` draws the shipped editor inside `lab-seat-done.tsx`,
+     Done failing partway must be walked at 375): `&seatdone=1|fail` draws the shipped editor inside `lab-seat-done.tsx`,
      mounted only by the seats lab above, with EVERY write stood in through `SeatingStoreContext` (Done lands in the lab's
      own state) and the floor's through `SeatFloorWritesContext`, as the joins lab does. 🔒 held here the same way. */
   const DONE_LAB = 'app/dev/guests-lab/lab-seat-done.tsx';

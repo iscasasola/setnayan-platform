@@ -182,6 +182,13 @@ svg.i{flex:0 0 auto}
 .vframe svg{display:block;width:100%;height:auto}
 .vtag{position:absolute;left:12px;top:12px;background:var(--held);color:var(--onHeld);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
 .vbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* 3D is for looking: you drag to turn it, you never move through it */
+[data-turn]{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+[data-turn]:active{cursor:grabbing}
+.vhint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--card) 82%,transparent);color:var(--ink2);font-size:12px;white-space:nowrap;pointer-events:none}
+.sWallP{fill:var(--wash);stroke:var(--line2);stroke-width:1}
+.sDoor{fill:var(--card);stroke:var(--line2);stroke-width:1}
+.sLbl{font-size:11px;font-weight:600;fill:var(--ink3);text-anchor:middle;pointer-events:none}
 .vbar .seg{flex:0 0 auto}.vbar .seg button{padding:0 14px}
 .ro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 12px}
 .ro .seat{cursor:default}
@@ -512,7 +519,7 @@ html.narrow .notes{padding:16px}
         <li><b>The guest card</b> says “Table 5 · Seat 3”, who they sit with and who else is at the table. Tap it to open seating there. The Table pick stays under it, as today, and Priority is one more row.</li>
         <li><b>Seating</b> is the Guests list with a table bar. “No seat yet” is on while you seat.</li>
         <li><b>The table picker is the overview.</b> Open a table there: the small plan with the way in, the guest’s “Find your seat” card on the Event Hub, and See it in 3D.</li>
-        <li><b>3D</b> is for looking only: Walk in, From above, Accents.</li>
+        <li><b>3D</b> is for looking only. From above, drag to turn the room. From a table, you sit and drag to look around. No moving through the room.</li>
       </ul>
     </div>
     <div class="note">
@@ -609,7 +616,7 @@ function build() {
 }
 
 /* ── state: the data is shared; each frame keeps its own view ── */
-const ui0 = (s) => ({ mode: 'people', open: s === 'desk' ? 't5' : null, picked: null, tray: 'peek', q: '', show: s === 'guests' ? 'all' : 'noseat', fold: {}, sheet: null, seatAt: null, ask: null, hub: s === 'desk', menu: null, focus: null, walk: false, accents: false, leave: false, bar: true, bt: 't5', picker: false, pOpen: null, just: [], pop: [], card: null, pickG: null });
+const ui0 = (s) => ({ mode: 'people', open: s === 'desk' ? 't5' : null, picked: null, tray: 'peek', q: '', show: s === 'guests' ? 'all' : 'noseat', fold: {}, sheet: null, seatAt: null, ask: null, hub: s === 'desk', menu: null, focus: null, seatView: false, yaw: 0, spin: 0, hintOff: false, accents: false, leave: false, bar: true, bt: 't5', picker: false, pOpen: null, just: [], pop: [], card: null, pickG: null });
 const S = { data: null, changes: 0, failed: false, view: 'both', lay: 'B', ui: {} };
 const layB = (s) => s === 'phone' && S.lay === 'B';
 // The bar way of seating: a table is held (the phone's bar, the desktop's open table) and a press on a guest seats them there.
@@ -688,7 +695,7 @@ function cells(s, t, ro = false) {
 }
 function thumbs(s, t) {
   const u = S.ui[s];
-  return `<div class="thumbs"><button class="thumb${u.hub ? ' on' : ''}" data-act="hub" aria-pressed="${u.hub}">${plan(t.id, { path: true })}<span>${ico('map', 14)}Guests’ map</span></button><button class="thumb" data-act="see3d" data-t="${t.id}">${scene(t.id, { walk: true, w: 300, h: 156 })}<span>${ico('box', 14)}See it in 3D</span></button></div>`;
+  return `<div class="thumbs"><button class="thumb${u.hub ? ' on' : ''}" data-act="hub" aria-pressed="${u.hub}">${plan(t.id, { path: true })}<span>${ico('map', 14)}Guests’ map</span></button><button class="thumb" data-act="see3d" data-t="${t.id}" data-turn="thumb">${sceneAt(s, 'thumb', t.id)}<span>${ico('box', 14)}See it in 3D</span></button></div>`;
 }
 // What a guest sees on the Event Hub for this table (the words of app/[slug]/find-seat).
 function hub(s, t) {
@@ -853,9 +860,17 @@ function v2(s) {
   const u = S.ui[s], t = T(u.focus || u.open || 't5');
   return `<div class="view"><div class="vframe">${plan(t.id, { labels: u.mode === 'tables', fix: true, path: true, act: true })}</div><p class="hubCap">${ico('map', 14)}Guests’ map · Find my table · the way in</p>${s === 'phone' ? roNames(t) : ''}</div>`;
 }
+// One place builds every 3D picture, so a drag can redraw just that picture.
+//   thumb = the open table's preview: the room from that table. view = the 3D step: the room from above, or from a table after "See it in 3D".
+function sceneAt(s, kind, tid) {
+  const u = S.ui[s], big = s !== 'phone';
+  if (kind === 'thumb') return scene(tid, { seat: true, yaw: u.yaw, w: 300, h: 156 });
+  const o = { accents: u.accents, w: big ? 840 : 358, h: big ? 520 : 300 };
+  return scene(tid, u.seatView ? { ...o, seat: true, yaw: u.yaw } : { ...o, spin: u.spin, labels: true, act: true });
+}
 function v3(s) {
-  const u = S.ui[s], t = T(u.focus || u.open || 't5');
-  return `<div class="view"><div class="vframe">${scene(t.id, { walk: u.walk, accents: u.accents, labels: true, act: true, w: s === 'phone' ? 358 : 840, h: s === 'phone' ? 280 : 520 })}<span class="vtag">${t.name} · ${seatedN(t)} of ${t.cap} seats</span></div><div class="vbar"><div class="seg" role="group" aria-label="Where you look from"><button class="${u.walk ? '' : 'on'}" data-act="view3" data-v="above">From above</button><button class="${u.walk ? 'on' : ''}" data-act="view3" data-v="walk">Walk in</button></div><button class="btn${u.accents ? ' pressed' : ''}" data-act="accents" aria-pressed="${u.accents}">${ico('spark', 16)}Accents</button></div>${s === 'phone' ? roNames(t) : ''}</div>`;
+  const u = S.ui[s], t = T(u.focus || u.open || 't5'), sv = u.seatView;
+  return `<div class="view"><div class="vframe" data-turn="view" data-t="${t.id}">${sceneAt(s, 'view', t.id)}<span class="vtag">${sv ? `From ${t.name}` : `${t.name} · ${seatedN(t)} of ${t.cap} seats`}</span>${u.hintOff ? '' : `<span class="vhint">${sv ? 'Drag to look around' : 'Drag to turn the room'}</span>`}</div><div class="vbar"><button class="btn" data-act="view3">${sv ? `${ico('box', 16)}The whole room` : `${ico('chair', 16)}See from ${t.name}`}</button><button class="btn${u.accents ? ' pressed' : ''}" data-act="accents" aria-pressed="${u.accents}">${ico('spark', 16)}Accents</button></div>${s === 'phone' ? roNames(t) : ''}</div>`;
 }
 function layer(s) {
   const u = S.ui[s];
@@ -890,26 +905,48 @@ function plan(lit, o = {}) {
   return `<svg class="plan" viewBox="0 0 300 156" role="img" aria-label="Where ${T(lit).name} is, and the way in from the entrance">${h}</svg>`;
 }
 
-/* ── the room, 3D (a drawn frame: the same tables, seen from above or walked in to one table) ── */
+/* ── the room, 3D (a drawn frame). Two ways to look, and no way to move:
+     seat  = you sit at the table, at eye height. yaw 0 faces the stage; a drag turns you around.
+     above = the whole room from above. A drag turns the room around its centre. ── */
 function scene(lit, o = {}) {
-  const W = o.w || 600, t0 = T(lit); let H = o.h || 360;
-  // Walk in: you stand a few steps from the table, on the way from the entrance, looking at it.
-  let c = { cx: 150, cy: 300, h: 250, pitch: 0.95, yaw: 0 };
-  if (o.walk) { const dx = 150 - t0.x, dy = 156 - t0.y, L = Math.hypot(dx, dy) || 1; c = { cx: t0.x + (dx / L) * 72, cy: t0.y + (dy / L) * 72, h: 50, pitch: 0.5 }; c.yaw = Math.atan2(t0.x - c.cx, c.cy - t0.y); }
+  const W = o.w || 600, H = o.h || 360, t0 = T(lit), seat = !!o.seat, CX = 150, CY = 78, N = 3;
+  const a0 = seat ? 0 : (o.spin || 0), ca = Math.cos(a0), sa = Math.sin(a0);
+  const w = (x, y) => (seat ? [x, y] : [CX + (x - CX) * ca - (y - CY) * sa, CY + (x - CX) * sa + (y - CY) * ca]);
+  const c = seat ? { cx: t0.x, cy: t0.y, h: 17, pitch: 0.16, yaw: Math.atan2(150 - t0.x, t0.y - 12) + (o.yaw || 0) } : { cx: 150, cy: 478, h: 540, pitch: 0.933, yaw: 0 };
   const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
-  const raw = (x, y, z) => { const X = x - c.cx, Y = c.cy - y, Z = z - c.h, X2 = X * cs - Y * sn, Y2 = X * sn + Y * cs, d = Y2 * cp - Z * sp, v = Y2 * sp + Z * cp; return { x: X2 / d, y: -v / d, d }; };
+  // camera space: [right, up, depth]
+  const cam = (x, y, z) => { const [wx, wy] = w(x, y), X = wx - c.cx, Y = c.cy - wy, Z = z - c.h, X2 = X * cs - Y * sn, Y2 = X * sn + Y * cs; return [X2, Y2 * sp + Z * cp, Y2 * cp - Z * sp]; };
   let K, ox, oy;
-  if (o.walk) { K = Math.min(W * 0.8, H); ox = W / 2; oy = H * 0.56; }
-  else { const b = [[0, 0], [300, 0], [300, 156], [0, 156]].map(([x, y]) => raw(x, y, 0)), xs = b.map((p) => p.x), ys = b.map((p) => p.y), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys); K = (W - 12) / bw; H = Math.round(bh * K + 52); ox = W / 2 - ((Math.max(...xs) + Math.min(...xs)) / 2) * K; oy = 44 - Math.min(...ys) * K; }
-  const P = (x, y, z) => { const p = raw(x, y, z); return { x: ox + p.x * K, y: oy + p.y * K, d: p.d, k: K / p.d }; };
-  const sq = (x, y, z) => { const hz = c.h - z, hd = Math.hypot(x - c.cx, c.cy - y); return Math.max(0.16, hz / Math.hypot(hz, hd)); };
-  const f = (n) => +n.toFixed(1), poly = (pts, cls) => pts.some((p) => p.d < 4) ? '' : `<polygon points="${pts.map((p) => f(p.x) + ',' + f(p.y)).join(' ')}" class="${cls}"/>`;
+  if (seat) { K = Math.min(W * 0.6, H); ox = W / 2; oy = H * 0.5; }
+  else {   // fit the circle the room turns in, so nothing jumps as it turns
+    const b = Array.from({ length: 24 }, (_, i) => { const a = (Math.PI * 2 * i) / 24, q = cam(CX + Math.cos(a) * 172, CY + Math.sin(a) * 172, 0); return [q[0] / q[2], -q[1] / q[2]]; });
+    const xs = b.map((q) => q[0]), ys = b.map((q) => q[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+    K = Math.min((W - 12) / bw, (H - 40) / bh); ox = W / 2 - ((Math.max(...xs) + Math.min(...xs)) / 2) * K; oy = (H + 16) / 2 - ((Math.max(...ys) + Math.min(...ys)) / 2) * K;
+  }
+  const f = (n) => +n.toFixed(1);
+  const pj = (q) => ({ x: ox + (q[0] / q[2]) * K, y: oy - (q[1] / q[2]) * K });
+  const P = (x, y, z) => { const q = cam(x, y, z), r = pj(q); return { x: r.x, y: r.y, d: q[2], k: K / q[2] }; };
+  const sq = (x, y, z) => { const [wx, wy] = w(x, y), hz = c.h - z, hd = Math.hypot(wx - c.cx, c.cy - wy); return Math.max(0.16, hz / Math.hypot(hz, hd)); };
+  // a flat face from 3D corners, cut where it passes behind the eye
+  const poly = (pts, cls) => {
+    const q = pts.map((v) => cam(v[0], v[1], v[2])), out = [];
+    q.forEach((a, i) => { const b = q[(i + 1) % q.length], ia = a[2] >= N, ib = b[2] >= N; if (ia) out.push(a); if (ia !== ib) { const k = (N - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, N]); } });
+    return out.length < 3 ? '' : `<polygon points="${out.map((v) => { const r = pj(v); return f(r.x) + ',' + f(r.y); }).join(' ')}" class="${cls}"/>`;
+  };
+  const label = (x, y, z, word) => { const q = P(x, y, z); return q.d < 20 ? '' : `<text x="${f(q.x)}" y="${f(q.y)}" class="sLbl">${word}</text>`; };
   const items = [];
   let bg;
-  if (o.walk) { const hor = Math.max(0, oy - Math.tan(c.pitch) * K); bg = `<rect width="${W}" height="${f(hor)}" class="sWall"/><rect y="${f(hor)}" width="${W}" height="${f(H - hor)}" class="sFloorW"/>`; }
-  else bg = poly([P(0, 0, 0), P(300, 0, 0), P(300, 156, 0), P(0, 156, 0)], 'sFloor');
-  bg += poly([P(122, 62, 0), P(178, 62, 0), P(178, 98, 0), P(122, 98, 0)], 'sDance');
-  items.push({ d: P(150, 12, 0).d, h: poly([P(105, 5, 7), P(195, 5, 7), P(195, 19, 7), P(105, 19, 7)], 'sFix') + poly([P(105, 19, 7), P(195, 19, 7), P(195, 19, 0), P(105, 19, 0)], 'sFix') });
+  if (seat) {
+    const hor = Math.max(0, Math.min(H, oy - Math.tan(c.pitch) * K)), Hc = 72;
+    bg = `<rect width="${W}" height="${f(hor)}" class="sWall"/><rect y="${f(hor)}" width="${W}" height="${f(H - hor)}" class="sFloorW"/>`;
+    bg += [[0, 0, 300, 0], [300, 0, 300, 156], [300, 156, 0, 156], [0, 156, 0, 0]].map(([x1, y1, x2, y2]) => poly([[x1, y1, 0], [x2, y2, 0], [x2, y2, Hc], [x1, y1, Hc]], 'sWallP')).join('');
+    bg += poly([[105, 0.5, 7], [195, 0.5, 7], [195, 0.5, 48], [105, 0.5, 48]], 'sFix');
+    bg += poly([[136, 155.5, 0], [164, 155.5, 0], [164, 155.5, 36], [136, 155.5, 36]], 'sDoor');
+    for (const x of [0.5, 299.5]) for (const y of [26, 100]) bg += poly([[x, y, 20], [x, y + 30, 20], [x, y + 30, 50], [x, y, 50]], 'sDoor');
+  } else bg = poly([[0, 0, 0], [300, 0, 0], [300, 156, 0], [0, 156, 0]], 'sFloor');
+  bg += poly([[122, 62, 0], [178, 62, 0], [178, 98, 0], [122, 98, 0]], 'sDance');
+  const box = (x1, y1, x2, y2, z, cls) => [[x1, y1, x2, y1], [x2, y1, x2, y2], [x2, y2, x1, y2], [x1, y2, x1, y1]].map(([ax, ay, bx, by]) => poly([[ax, ay, z], [bx, by, z], [bx, by, 0], [ax, ay, 0]], cls)).join('');
+  items.push({ d: P(150, 12, 0).d, h: box(105, 5, 195, 19, 7, 'sFix') + poly([[105, 5, 7], [195, 5, 7], [195, 19, 7], [105, 19, 7]], 'sFix') });
   // A chair: empty = a hollow seat; taken = a small person in the guest's group colour.
   const chair = (x, y, id) => {
     const p = P(x, y, 5); if (p.d < 12) return null;
@@ -918,26 +955,34 @@ function scene(lit, o = {}) {
     return { d: p.d, h: `<line x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}" stroke="${col}" stroke-width="${f(2.8 * p.k)}" stroke-linecap="round"/><circle cx="${f(hd.x)}" cy="${f(hd.y)}" r="${f(1.8 * p.k)}" fill="${col}" class="sChair"/>` };
   };
   for (const t of D().tables) {
-    const top = P(t.x, t.y, 10); if (o.walk && top.d < 52) continue;
+    if (seat && t.id === lit) continue;                   // you are sitting at it
+    const top = P(t.x, t.y, 10); if (top.d < 16) continue;   // behind you
     const on = t.id === lit, chairs = [];
     let body;
     if (t.shape === 'long') {
       t.seats.forEach((id, i) => chairs.push(chair(t.x - 26 + (i % 5) * 13, t.y + (i < 5 ? -10 : 10), id)));
-      body = poly([P(t.x - 32, t.y + 6, 10), P(t.x + 32, t.y + 6, 10), P(t.x + 32, t.y + 6, 0), P(t.x - 32, t.y + 6, 0)], 'sSkirt') + poly([P(t.x - 32, t.y - 6, 10), P(t.x + 32, t.y - 6, 10), P(t.x + 32, t.y + 6, 10), P(t.x - 32, t.y + 6, 10)], 'sTop');
+      body = box(t.x - 32, t.y - 6, t.x + 32, t.y + 6, 10, 'sSkirt') + poly([[t.x - 32, t.y - 6, 10], [t.x + 32, t.y - 6, 10], [t.x + 32, t.y + 6, 10], [t.x - 32, t.y + 6, 10]], 'sTop');
     } else {
       t.seats.forEach((id, i) => { const a = (Math.PI * 2 * i) / t.cap - Math.PI / 2; chairs.push(chair(t.x + Math.cos(a) * 17.5, t.y + Math.sin(a) * 17.5, id)); });
       const bot = P(t.x, t.y, 0), rt = 13 * top.k, rb = 13 * bot.k, et = rt * sq(t.x, t.y, 10), eb = rb * sq(t.x, t.y, 0);
       body = `<path d="M${f(top.x - rt)} ${f(top.y)}L${f(bot.x - rb)} ${f(bot.y)}A${f(rb)} ${f(eb)} 0 0 0 ${f(bot.x + rb)} ${f(bot.y)}L${f(top.x + rt)} ${f(top.y)}Z" class="sSkirt"/><ellipse cx="${f(top.x)}" cy="${f(top.y)}" rx="${f(rt)}" ry="${f(et)}" class="sTop"/>`;
     }
     const fs = Math.max(7, Math.min(20, 9 * top.k));
-    const num = o.labels && !o.walk ? `<text x="${f(top.x)}" y="${f(top.y + fs * 0.35)}" font-size="${f(fs)}" class="sNum">${t.name.replace('Table ', '')}</text>` : '';
+    const num = o.labels && !seat ? `<text x="${f(top.x)}" y="${f(top.y + fs * 0.35)}" font-size="${f(fs)}" class="sNum">${t.name.replace('Table ', '')}</text>` : '';
     const far = chairs.filter((x) => x && x.d >= top.d).map((x) => x.h).join(''), near = chairs.filter((x) => x && x.d < top.d).map((x) => x.h).join('');
     items.push({ d: top.d, h: `<g${on ? ' class="lit"' : ''}${o.act ? ` data-act="focus" data-t="${t.id}"` : ''}>${far}${body}${num}${near}</g>` });
   }
   items.sort((a, b) => b.d - a.d);
   let acc = '';
-  if (o.accents) for (const y of [34, 80, 128]) { const a = P(0, y, 64), m = P(150, y, 34), b = P(300, y, 64); if (Math.min(a.d, m.d, b.d) < 10) continue; const d = `M${f(a.x)} ${f(a.y)}Q${f(m.x)} ${f(m.y)} ${f(b.x)} ${f(b.y)}`; acc += `<path d="${d}" class="sWire"/><path d="${d}" class="sLight"/>`; }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t0.name} in the 3D room">${bg}${items.map((i) => i.h).join('')}${acc}</svg>`;
+  if (o.accents) for (const y of [34, 80, 128]) {
+    let d = '', pen = false;
+    for (let i = 0; i <= 18; i++) { const k = i / 18, q = cam(300 * k, y, 64 - 60 * k * (1 - k)); if (q[2] < N) { pen = false; continue; } const r = pj(q); d += `${pen ? 'L' : 'M'}${f(r.x)} ${f(r.y)}`; pen = true; }
+    if (d) acc += `<path d="${d}" class="sWire"/><path d="${d}" class="sLight"/>`;
+  }
+  // your own table, under you: a round table looks the same whichever way you face
+  const words = seat ? label(150, 0.5, 40, 'Stage') + label(150, 155.5, 42, 'Way in') : '';
+  const mine = seat ? `<g class="lit"><ellipse cx="${W / 2}" cy="${f(H * 1.05)}" rx="${f(W * 0.5)}" ry="${f(H * 0.21)}" class="sTop"/></g>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${seat ? `The room, seen from ${t0.name}` : `${t0.name} in the 3D room, from above`}">${bg}${items.map((i) => i.h).join('')}${acc}${words}${mine}</svg>`;
 }
 
 /* ── paint ── */
@@ -1005,7 +1050,7 @@ function probe() {
 function act(s, a, el) {
   const u = S.ui[s], ds = el.dataset;
   switch (a) {
-    case 'mode': u.mode = ds.v; u.picked = u.ask = u.seatAt = u.menu = u.sheet = null; u.picker = false; if (u.mode !== 'people') u.focus = u.focus || u.open || 't5'; else if (u.focus && s === 'desk') u.open = u.focus; if (s === 'phone') u.tray = 'peek'; break;
+    case 'mode': u.mode = ds.v; u.seatView = false; u.picked = u.ask = u.seatAt = u.menu = u.sheet = null; u.picker = false; if (u.mode !== 'people') u.focus = u.focus || u.open || 't5'; else if (u.focus && s === 'desk') u.open = u.focus; if (s === 'phone') u.tray = 'peek'; break;
     case 'table': {
       if (u.picked) return seatUnit(s, u.picked, ds.t);
       u.ask = null; u.menu = null;
@@ -1072,8 +1117,8 @@ function act(s, a, el) {
     case 'restOpen': u.show = 'pending'; u.tray = 'half'; break;
     case 'hub': u.hub = !u.hub; render(); if (s === 'phone' && u.hub) reveal(s, u.open); return;
     case 'hubLine': u.open = u.open || 't5'; u.hub = true; render(); reveal(s, u.open); return;
-    case 'see3d': u.mode = '3d'; u.focus = ds.t; u.walk = true; u.picked = u.ask = u.seatAt = null; u.picker = false; if (s === 'phone') u.tray = 'peek'; break;
-    case 'view3': u.walk = ds.v === 'walk'; break;
+    case 'see3d': u.mode = '3d'; u.focus = ds.t; u.seatView = true; u.yaw = 0; u.picked = u.ask = u.seatAt = null; u.picker = false; if (s === 'phone') u.tray = 'peek'; break;
+    case 'view3': u.seatView = !u.seatView; u.yaw = 0; break;
     case 'accents': u.accents = !u.accents; break;
     case 'focus': u.focus = ds.t; break;
     case 'askYes': { const a2 = u.ask, g = G(a2.gid), t = T(a2.tid), unit = unitOf(g).slice(0, a2.fit); place(unit, t, nextFree(t)); S.changes++; if (barModel(s)) { u.just.push(...unit.map((x) => x.id)); u.pop = unit.map((x) => x.id); } toast(s, unit.length > 1 ? `${first(g.name)} + ${unit.length - 1} seated at ${t.name}` : `${first(g.name)} seated at ${t.name}`); return after(s, t); }
@@ -1134,6 +1179,20 @@ function endDrag(drop) {
   d.ghost.remove(); clearOver(); delete $('#' + d.s).dataset.dragging; swallow = true; setTimeout(() => (swallow = false), 0);
   if (drop && d.over) seatUnit(d.s, d.gid, d.over.t, d.over.seat ? d.over.seat - 1 : null); else render();
 }
+let turn = null;
+document.addEventListener('pointerdown', (e) => { const el = e.target.closest('[data-turn]'); if (!el || e.button > 0) return; turn = { el, s: el.closest('.board').id, x: e.clientX, moved: false }; });
+document.addEventListener('pointermove', (e) => {
+  if (!turn) return;
+  const dx = e.clientX - turn.x; if (!turn.moved && Math.abs(dx) < 5) return;
+  const u = S.ui[turn.s], kind = turn.el.dataset.turn, w = turn.el.getBoundingClientRect().width || 300, svg = $('svg', turn.el);
+  turn.moved = true; turn.x = e.clientX;
+  if (kind === 'thumb' || u.seatView) u.yaw -= (dx / w) * 1.7; else u.spin -= (dx / w) * 2.6;
+  if (svg) svg.outerHTML = sceneAt(turn.s, kind, turn.el.dataset.t);
+  if (kind === 'view' && !u.hintOff) { u.hintOff = true; const h = $('.vhint', turn.el); if (h) h.remove(); }
+});
+const endTurn = () => { if (!turn) return; if (turn.moved) { swallow = true; setTimeout(() => (swallow = false), 0); } turn = null; };
+document.addEventListener('pointerup', endTurn);
+document.addEventListener('pointercancel', endTurn);
 document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('[data-drag]'); if (!el || e.button !== 0 || drag) return;
   const s = el.closest('.board').id; if (S.ui[s].seatAt) return;

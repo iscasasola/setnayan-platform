@@ -21,9 +21,20 @@ One connected product, in five parts.
    - **"No seat yet"** is on while you seat. A guest you just seated stays in view, with the tag, until you change table.
 3. **The table picker is the overview.** Tap the table's name in the bar: all 12 tables, one line each, with the chairs in group colour and the count. Tap a line to seat there. The arrow opens a table: its seats, the small 2D plan with the way in, the guest's **"Find your seat" card on the Event Hub**, and **See it in 3D**.
 4. **The guest card** has the Seat line (see below). Tap it and seating opens at that table. "Not seated" opens seating with that guest picked: the picker reads "Seat Lorna at…", tables with room say "Seat 8", full ones dim, and one tap seats them.
-5. **The seat plan switch stays** Room · Tables · People · 3D. People is this seating screen. Room and Tables are still only sketched. 3D is for looking only, with Walk in, From above and Accents.
+5. **The seat plan switch stays** Room · Tables · People · 3D. People is this seating screen. Room and Tables are still only sketched. 3D is for looking only: you turn it, you never move through it (see "3D" below).
 
 **Desktop** is the same thing, wide. The Guests list is on the left (search, Show, tags, add). The tables are on the right: 12 compact tiles, and under them the open table with its seats, the 2D plan, the Event Hub card and 3D. **Click a table** and it becomes the "Seating at" table. **Click a guest** and they sit there. **Click a guest's name** and their card opens as a right-hand pane. **Click a seated name** and they come off. **Drag** also works: a guest onto any table, or a seated name onto an empty chair.
+
+## 3D: look around, don't travel (owner, 10 Dec)
+
+Owner: *"No need to travel around the 3d just rotatable so they see what their surrounding looks like."*
+
+- **The "From above · Walk in" switch is gone** everywhere.
+- **The open table's 3D preview, and "See it in 3D":** the room as seen from that table, at seated eye height. It opens facing the stage. Drag left or right to turn all the way around. One quiet hint, "Drag to look around", leaves after the first drag. The walls, the stage ("Stage"), the door ("Way in") and the other tables are drawn so you can tell where you are facing. The small preview turns the same way; a plain tap on it still opens 3D.
+- **The 3D step** (3D in the top row): the whole room from above. Drag to turn the room around its centre. Tap a table to light it.
+- **Accents** stay. Nothing moves you through the room.
+- **Left as today, because they ship:** the guest card's "Watch Ana walk to it in 3D", and "Walk to your seat" on the guest's Event Hub card. Both are the guest's own walk to a seat, not this screen.
+- **One thing to rule:** with the switch gone, a way between the two views is still needed inside the 3D step. I drew one quiet button: "See from Table 5" from above, "The whole room" from a table. If that is too close to the old switch, the table view can be reached only from "See it in 3D" on an open table.
 
 ## The guest card: what exists, what is missing, the delta
 
@@ -102,7 +113,7 @@ Layout A stays behind "Phone layout: A · to compare". It is unchanged apart fro
 | 10 | "Seat Miguel and 1 of his 2?" | "Seat Miguel and 1 of the 2 +1s?" | A name does not tell us "his". |
 | 11 | Desktop: table cards on the left, guests on the right | Desktop: guests on the left, 12 tiles and one open table on the right | Controller, 10 Dec. |
 | 12 | While you drag, the card lights up | It lights up and its count turns into the answer: "Seat 7", "2 free", "Full" | You know before you let go. |
-| 13 | 3D is its own frame | "See it in 3D" jumps to 3D at that table, walked in | 3D stays for looking only. |
+| 13 | 3D is its own frame | "See it in 3D" opens the room as seen from that table; drag to look around | Owner, 10 Dec: no travelling in 3D, just turning. |
 | 14 | Guests list and guest card not drawn | Both drawn: the tag on the row, the Seat line on the card | Controller, 10 Dec. |
 | 15 | Flat pictures, 375 wide | A page with script, 390 wide | The brief asked for a prototype you can press. The house standard says owner drawings are script-free; this is the asked-for exception. |
 
@@ -139,9 +150,9 @@ Only two things are still open.
 ## Renders (`renders/`)
 
 - The design: `phone-light.png`, `phone-dark.png`, `desktop-light.png`, `desktop-dark.png`, `guests-light.png`, `guests-dark.png`, `guest-card-light.png`, `guest-card-dark.png`, `whole-page-light.png`, `whole-page-dark.png`.
-- Phone moments: `phone-seated`, `phone-party-does-not-fit`, `phone-table-full-dark`, `phone-tables` (the picker), `phone-table-open` and `phone-table-open-2` (plan, Event Hub card, 3D), `phone-seat-one-guest` (a guest picked), `phone-bar-closed`, `phone-show-filter`, `phone-3d-walk-in`, `phone-everyone-seated`, `phone-no-match`, `phone-failed`.
+- Phone moments: `phone-seated`, `phone-party-does-not-fit`, `phone-table-full-dark`, `phone-tables` (the picker), `phone-table-open` and `phone-table-open-2` (plan, Event Hub card, 3D), `phone-seat-one-guest` (a guest picked), `phone-bar-closed`, `phone-show-filter`, `phone-3d-from-table`, `phone-3d-from-table-turned`, `phone-3d-from-table-behind` (dark, turned to face away from the stage), `phone-3d-above`, `phone-3d-above-turned`, `phone-everyone-seated`, `phone-no-match`, `phone-failed`.
 - Guest card: `guest-card-not-seated`, `guest-card-plus-ones`, `guest-card-priority` and `guest-card-table-pick` (the picks open), `desktop-guest-card`, `desktop-guest-card-dark`.
-- Desktop moments: `desktop-seated`, `desktop-party-does-not-fit`, `desktop-3d-walk-in`, `desktop-everyone-seated`, `desktop-failed`.
+- Desktop moments: `desktop-seated`, `desktop-party-does-not-fit`, `desktop-3d-from-table`, `desktop-3d-from-table-turned` (dark), `desktop-3d-above`, `desktop-3d-above-turned` (Accents on), `desktop-thumb-turned`, `desktop-everyone-seated`, `desktop-failed`.
 - Layout A, to compare: `phone-a-light`, `phone-a-dark`, `phone-a-name-picked`, `phone-a-party-does-not-fit`, `phone-a-list-open`, `phone-a-table-open-event-hub`.
 
 ## Checked
@@ -151,6 +162,7 @@ Walked in Chromium with a script, zero page errors:
 - **Phone:** a tap seats, and the tag, the bar, Done and the Guests frame agree; a face takes a guest off; a +1's row seats the whole party; a full table says so; the does-not-fit question, and "Pick another table" opens the picker; the picker lists 12 and an open table shows the plan, the Event Hub card and 3D; ✕ closes the bar and a tap opens the card; "Not seated" on the card opens the picker with the guest picked (5 full tables dimmed) and one tap seats them.
 - **Guests:** a tag opens seating at that table; a row opens the card; the Seat line for a seated guest, a guest who brings two, a +1 ("with Miguel and Luis"), and a guest who can't come (no door); Priority on the card (pick 1 to 4, Esc closes the pick first); the card's Table pick (move, and "Not seated"); "Seats".
 - **Desktop:** the list is on the left; a click seats; a click on a name opens the card, and its Seat line seats at the open table; a click on a seated name takes them off; the does-not-fit question inside the open table; a full table; drag onto a table (the count turns into "Seat 8"); drag a seated name onto an empty chair; add a guest then seat them; 3D and back; ✕ with changes; Done.
+- **3D:** "See it in 3D" opens the table view with its hint; a drag redraws it and the hint leaves; a drag on the small preview turns it and does not open 3D; "The whole room" goes to the view from above; a drag turns the room; a tap lights a table; Accents; the 3D step opens from above; the words "Walk in" and "From above" are nowhere on the screens.
 - **States:** everyone seated, no match, failed to load, on phone and desktop. Light and dark.
 - **Layout A:** still seats from a chip, opens from a Guests tag, and takes a picked guest from the card.
 - **A real phone size** (390 × 844, touch): the frame is the screen; a tap seats; Guests, the card and the jump into seating all work.
@@ -159,6 +171,7 @@ Walked in Chromium with a script, zero page errors:
 
 - A real iPhone or Android phone in Safari or Chrome. Only Chromium's phone mode.
 - Reduced motion, and widths 320 and 360.
+- Turning the 3D view with a finger on a real phone. A touch drag was walked in Chromium only (it turns the view and the page does not scroll).
 - A table of more than 10 chairs: the faces in the bar would need to shrink or scroll.
 - The Guests frame and the guest card against screenshots of the live pages. Both are drawn from the code (sizes, words, order).
 - The font: the page names the app's font and falls back to the system font.

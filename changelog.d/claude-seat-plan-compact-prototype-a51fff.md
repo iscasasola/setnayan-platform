@@ -11,6 +11,7 @@ Drawing only (`build-sessions/seat-plan-compact-prototype-2026-12-10/`): one HTM
 - Owner chose the direction (10 Dec): seating happens inside the Guests list. Layout B is now the design and the default; A stays behind a switch to compare. The desktop follows: the guest list on the left, the tables on the right, a click on a guest seats them at the open table.
 - The guest card is drawn with one change: inside its Seat row a new line ("Table 5 · Seat 3", who they sit with, who else is at the table) opens seating at that table, above the Table dropdown, which stays; "Not seated" opens seating with that guest picked.
 - Priority moves to the guest card (one row under the Seat line), since the design has no picked-guest bar.
+- 3D (owner, 10 Dec): no travelling, just turning. The "From above · Walk in" switch is gone. From a table you sit at eye height and drag to look around; the 3D step shows the room from above and a drag turns it.
 
 No app code.
 

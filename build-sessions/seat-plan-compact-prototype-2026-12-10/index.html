@@ -401,6 +401,14 @@ button.bchip::after{content:"";position:absolute;inset:-7px -1px}
 .cpri .w small{font-size:13px;color:var(--ink2)}
 .cpri .go{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 10px 0 12px;flex:0 0 auto;border-radius:999px;background:var(--wash);font-size:13px;font-weight:600;white-space:nowrap}
 .cpri .menu{right:8px}
+.cpri .menu.tall{max-height:252px;overflow-y:auto}
+.menu button[disabled]{opacity:.45}
+/* the picker with a guest picked: the answer is in ink, not accent (one orange thing) */
+.trow.ok .tcount{color:var(--ink);font-weight:600}
+/* desktop: the card is a right-hand pane; a guest's name is its door (the rest of the row seats) */
+.desk .csheet{left:auto;right:0;top:0;bottom:0;width:400px;max-height:none;border-radius:22px 0 0 22px}
+.desk .nlink{cursor:pointer}
+.desk .nlink:hover,.desk .nlink:focus-visible{text-decoration:underline}
 .csee{font-size:12px;color:var(--ink2)}
 .cmap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--page)}
 .cmap svg{display:block;width:100%;height:132px}
@@ -501,7 +509,7 @@ html.narrow .notes{padding:16px}
       <h2>One connected product</h2>
       <ul>
         <li><b>Guests is home for people.</b> A seated guest wears a quiet “Table 5” tag. Tap it and seating opens at that table.</li>
-        <li><b>The guest card</b> says “Table 5 · Seat 3”, who they sit with and who else is at the table. Tap it to open seating there. Priority is one row under it.</li>
+        <li><b>The guest card</b> says “Table 5 · Seat 3”, who they sit with and who else is at the table. Tap it to open seating there. The Table pick stays under it, as today, and Priority is one more row.</li>
         <li><b>Seating</b> is the Guests list with a table bar. “No seat yet” is on while you seat.</li>
         <li><b>The table picker is the overview.</b> Open a table there: the small plan with the way in, the guest’s “Find your seat” card on the Event Hub, and See it in 3D.</li>
         <li><b>3D</b> is for looking only: Walk in, From above, Accents.</li>
@@ -515,19 +523,16 @@ html.narrow .notes{padding:16px}
         <li><b>A party.</b> Miguel Cruz brings two: one tap seats all three. Go to Table 7 first: it has 2 chairs, so it asks.</li>
         <li><b>One guest.</b> On Guests, tap a guest, then their Seat line.</li>
         <li><b>Stop.</b> ✕ on the bar. A tap opens the guest again.</li>
-        <li><b>Desktop.</b> Click a table, then click guests. Or drag a guest onto any table.</li>
+        <li><b>Desktop.</b> Click a table, then click guests. Click a name to open their card. Or drag a guest onto any table.</li>
       </ul>
     </div>
     <div class="note">
       <h2>For the owner to decide</h2>
       <ul>
-        <li><b>The card’s Table dropdown goes.</b> Today the guest card changes the table in place. Here the table changes only in seating.</li>
-        <li><b>No drag on the phone.</b> A tap seats; drag stays on the desktop. OK?</li>
-        <li><b>People with no reply</b> are not in “No seat yet”. One quiet line opens them.</li>
         <li><b>Guests | Seats is dropped</b> in full screen. ✕ already goes back to Guests.</li>
         <li><b>Desktop keeps the slim app bar.</b> Full screen was ruled for the phone only.</li>
       </ul>
-      <p style="margin-top:8px;font-size:13px;color:var(--docInk2)">Settled by the controller, 10 Dec: “No seat yet” is a Show filter and the amber line stays off the row; you can add a guest while seating; Priority lives on the guest card.</p>
+      <p style="margin-top:8px;font-size:13px;color:var(--docInk2)">Settled by the controller, 10 Dec: the card keeps its Table pick; “No seat yet” is a Show filter and the amber line stays off the row; you can add a guest while seating; Priority lives on the guest card; a tap seats on the phone, drag is for the desktop.</p>
     </div>
   </section>
 </div>
@@ -740,7 +745,7 @@ function gRow(s, g, o = {}) {
   }
   if (host && o.joined) cls += ' plus1 joined';
   const attrs = a ? ` role="button" tabindex="0" data-act="${a}" data-g="${gid}"${a === 'pick' || a === 'hit' || (a === 'bseat' && s === 'desk') ? ` data-drag="${gid}"` : ''}` : '';
-  return `<div class="${cls}"${attrs}><span class="ava">${ini(g.name)}<i style="--c:var(--s-${g.side})"></i></span><span class="gw"><span class="gn"><span class="nmt">${esc(g.name)}</span>${n ? `<em class="plus">+${n}</em>` : ''}</span>${word || tag ? `<span class="gm">${word ? `<span>${word}</span>` : ''}${tag}</span>` : ''}</span><span class="ge">${mark}${end}</span></div>`;
+  return `<div class="${cls}"${attrs}><span class="ava">${ini(g.name)}<i style="--c:var(--s-${g.side})"></i></span><span class="gw"><span class="gn">${s === 'desk' && a === 'bseat' ? `<span class="nmt nlink" role="link" tabindex="0" data-act="gopen" data-g="${g.id}" aria-label="${esc(g.name)}. Open their card">${esc(g.name)}</span>` : `<span class="nmt">${esc(g.name)}</span>`}${n ? `<em class="plus">+${n}</em>` : ''}</span>${word || tag ? `<span class="gm">${word ? `<span>${word}</span>` : ''}${tag}</span>` : ''}</span><span class="ge">${mark}${end}</span></div>`;
 }
 function gList(s) {
   const u = S.ui[s], q = u.q.trim(), p = pool(s), c = counts(), inSet = new Set(p.map((g) => g.id));
@@ -795,7 +800,7 @@ function bstack() {
 function pRow(t) {
   const u = S.ui.phone, n = seatedN(t), free = t.cap - n, open = u.pOpen === t.id, pk = u.pickG ? G(u.pickG) : null;
   let cls = 'trow', right = `${n}/${t.cap}`, dis = '';
-  if (pk) { const need = unitOf(pk).length; if (free === 0) { cls += ' full'; right = 'Full'; dis = ' disabled'; } else if (free < need) right = `${free} free`; else { cls += ' can'; right = `Seat ${nextFree(t) + 1}`; } }
+  if (pk) { const need = unitOf(pk).length; if (free === 0) { cls += ' full'; right = 'Full'; dis = ' disabled'; } else if (free < need) right = `${free} free`; else { cls += ' ok'; right = `Seat ${nextFree(t) + 1}`; } }
   const pips = t.seats.map((id) => (id ? `<i style="--c:var(--g-${G(id).group})"></i>` : '<i class="e"></i>')).join('');
   return `<div class="prow${u.bt === t.id && !pk ? ' on' : ''}"><button class="${cls}" data-act="pchoose" data-t="${t.id}"${dis} aria-label="${pk ? `Seat ${esc(first(pk.name))} at` : 'Seat at'} ${t.name}, ${n} of ${t.cap} seats"><span class="tname">${t.name}${t.vip ? '<em class="vip">VIP</em>' : ''}</span><span class="pips" aria-hidden="true">${pips}</span><span class="tcount">${right}</span></button><button class="icoBtn sm" data-act="pmore" data-t="${t.id}" aria-expanded="${open}" aria-label="${open ? 'Close' : 'Look at'} ${t.name}">${ico(open ? 'up' : 'down', 16)}</button></div>${open ? `<div class="topen"><div class="seats">${cells('phone', t, true)}</div>${thumbs('phone', t)}${hub('phone', t)}</div>` : ''}`;
 }
@@ -806,7 +811,8 @@ function barSeat(s, gid) {
   seatUnit(s, g.id, t.id);
 }
 // ── the guest card, as today (guest-card-body.tsx): the head, the four quick actions, their ticket, then the rows.
-// THE ONE CHANGE is inside "Seat": the Table dropdown is gone; a line says where they sit and with whom, and opens seating.
+// THE CHANGE is inside "Seat": a new line says where they sit and with whom, and opens seating. The Table pick under it stays, as today.
+// Priority is one more row there (the bar way has no picked-guest bar to hold it).
 function card(s) {
   const u = S.ui[s], g = G(u.card), f = esc(first(g.name)), t = g.table ? T(g.table) : null, host = g.plusOf ? G(g.plusOf) : null, ps = plusOnes(g);
   const and = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
@@ -816,11 +822,13 @@ function card(s) {
   const reply = g.rsvp === 'attending' ? `<span class="ok">${ico('check', 14)}Coming</span>` : `<span>${PILL[g.rsvp]}</span>`;
   const row = (label, value) => `<button class="crow" data-act="asToday"><b>${label}</b><span>${value}</span>${ico('down', 16)}</button>`;
   const seatWords = t ? `${t.name} · Seat ${g.seat}` : 'Not seated';
-  const pri = `<div class="cpri"><span class="w"><b>Priority<em class="newB">NEW</em></b><small>Nearest the stage is 1</small></span><button class="go" data-act="cardPriMenu" aria-haspopup="menu" aria-expanded="${u.menu === 'cpri'}">Priority ${g.pri}${ico('down', 14)}</button>${u.menu === 'cpri' ? `<div class="menu" role="menu">${[1, 2, 3, 4].map((x) => `<button role="menuitem" class="${g.pri === x ? 'on' : ''}" data-act="cardPri" data-v="${x}">Priority ${x}${x === 1 ? '<small>nearest the stage</small>' : ''}</button>`).join('')}</div>` : ''}</div>`;
+  const pri = `<div class="cpri"><span class="w"><b>Priority<em class="newB">NEW</em></b><small>1 = nearest the stage</small></span><button class="go" data-act="cardPriMenu" aria-haspopup="menu" aria-expanded="${u.menu === 'cpri'}">Priority ${g.pri}${ico('down', 14)}</button>${u.menu === 'cpri' ? `<div class="menu" role="menu">${[1, 2, 3, 4].map((x) => `<button role="menuitem" class="${g.pri === x ? 'on' : ''}" data-act="cardPri" data-v="${x}">Priority ${x}${x === 1 ? '<small>nearest the stage</small>' : ''}</button>`).join('')}</div>` : ''}</div>`;
+  const unitN = unitOf(g).length;
+  const tab = `<div class="cpri"><span class="w"><b>Table</b></span><button class="go" data-act="cardTabMenu" aria-haspopup="menu" aria-expanded="${u.menu === 'ctab'}">${t ? t.name : 'Not seated'}${ico('down', 14)}</button>${u.menu === 'ctab' ? `<div class="menu tall" role="menu"><button role="menuitem" class="${t ? '' : 'on'}" data-act="cardTab" data-v="">Not seated</button>${D().tables.map((x) => { const fr = freeN(x) + (g.table === x.id ? unitN : 0), no = fr < unitN && g.table !== x.id; return `<button role="menuitem" class="${g.table === x.id ? 'on' : ''}" data-act="cardTab" data-v="${x.id}"${no ? ' disabled' : ''}>${x.name}<small>${no ? (fr ? `${fr} free` : 'Full') : `${seatedN(x)}/${x.cap}`}</small></button>`; }).join('')}</div>` : ''}</div>`;
   let seat;
   if (g.rsvp === 'declined') seat = `<p class="csee">Not seated</p>`;
-  else if (t) seat = `<button class="cdoor" data-act="cardSeat" aria-label="${seatWords}. Open seating at ${t.name}"><span class="w"><b>${seatWords}<em class="newB">NEW</em></b>${withThem.length ? `<small>with ${and(withThem.map((x) => esc(first(x.name))))}</small>` : ''}<small>${others.length ? `At their table: ${others.join(' · ')}` : 'No one else at their table yet'}</small></span><span class="go">Seating${ico('right', 14)}</span></button>${pri}<p class="csee">As ${f} will see it · 2D · ${t.name} · seat ${g.seat}</p><div class="cmap">${plan(t.id, { path: true })}</div><button class="btn" data-act="cardWalk">${ico('walk', 14)}Watch ${f} walk to it in 3D</button>`;
-  else seat = `<button class="cdoor" data-act="cardSeat" aria-label="Not seated. Open seating with ${f} picked"><span class="w"><b>Not seated<em class="newB">NEW</em></b>${party.length ? `<small>${host ? `On ${esc(first(host.name))}’s invitation` : `Brings ${and(party.map((x) => esc(first(x.name))))}`}</small>` : ''}</span><span class="go">Seat ${f}${ico('right', 14)}</span></button>${pri}`;
+  else if (t) seat = `<button class="cdoor" data-act="cardSeat" aria-label="${seatWords}. Open seating at ${t.name}"><span class="w"><b>${seatWords}<em class="newB">NEW</em></b>${withThem.length ? `<small>with ${and(withThem.map((x) => esc(first(x.name))))}</small>` : ''}<small>${others.length ? `At their table: ${others.join(' · ')}` : 'No one else at their table yet'}</small></span><span class="go">Seating${ico('right', 14)}</span></button>${tab}${pri}<p class="csee">As ${f} will see it · 2D · ${t.name} · seat ${g.seat}</p><div class="cmap">${plan(t.id, { path: true })}</div><button class="btn" data-act="cardWalk">${ico('walk', 14)}Watch ${f} walk to it in 3D</button>`;
+  else seat = `<button class="cdoor" data-act="cardSeat" aria-label="Not seated. Open seating with ${f} picked"><span class="w"><b>Not seated<em class="newB">NEW</em></b>${party.length ? `<small>${host ? `On ${esc(first(host.name))}’s invitation` : `Brings ${and(party.map((x) => esc(first(x.name))))}`}</small>` : ''}</span><span class="go">${s === 'desk' ? `Seat at ${barT(s).name}` : `Seat ${f}`}${ico('right', 14)}</span></button>${tab}${pri}`;
   return `<div class="scrim" data-act="cardClose"></div><div class="csheet" role="dialog" aria-label="${esc(g.name)}"><header class="chead"><span class="cava">${ini(g.name)}<i style="--c:var(--s-${g.side})"></i></span><span class="cname"><b>${esc(g.name)}</b>${reply}</span><button class="icoBtn sm" data-act="cardClose" aria-label="Close">${ico('x', 16)}</button></header><div class="cbody" data-scroll="card"><div class="cquick"><button data-act="asToday">${ico('send', 18)}Send invite</button><button data-act="asToday">${ico('call', 18)}Add mobile</button><button data-act="asToday">${ico('chair', 18)}Seat</button><button data-act="asToday">${ico('note', 18)}Note</button></div><button class="cticket" data-act="asToday"><i></i><span><b>Their ticket</b>What they see on their phone.</span>${ico('right', 16)}</button>${row('Name and contact', 'Add a mobile')}${row('Role and group', `${GN[g.group]} · ${SIDE[g.side]}`)}${ps.length ? row('Plus-ones', `+${ps.length} · ${ps.map((x) => esc(x.name)).join(', ')}`) : ''}${row('Reply', g.rsvp === 'attending' ? 'Coming' : PILL[g.rsvp])}<div class="crow"><b>Seat</b><span>${seatWords}</span>${ico('up', 16)}</div><div class="cseat">${seat}</div>${row('Photos', '')}${row('Notes', 'None')}${row('Access', '—')}</div></div>`;
 }
 function phoneContent() {
@@ -1032,11 +1040,14 @@ function act(s, a, el) {
     case 'gopen': u.card = ds.g; u.menu = null; break;
     case 'cardClose': u.card = null; u.menu = null; break;
     case 'cardPriMenu': u.menu = u.menu === 'cpri' ? null : 'cpri'; break;
+    case 'cardTabMenu': u.menu = u.menu === 'ctab' ? null : 'ctab'; break;
+    case 'cardTab': { const g = G(u.card), unit = unitOf(g), v = ds.v; u.menu = null; if ((g.table || '') === v) break; if (!v) { unit.forEach(unseat); toast(s, `${first(g.name)} is not seated`); } else { const x = T(v); place(unit, x, nextFree(x)); toast(s, `${first(g.name)}${unit.length > 1 ? ` + ${unit.length - 1}` : ''} seated at ${x.name}`); } if (s !== 'guests') S.changes++; break; }
     case 'cardPri': { const g = G(u.card); u.menu = null; if (g.pri !== +ds.v) { g.pri = +ds.v; if (s !== 'guests') S.changes++; toast(s, `${first(g.name)} is Priority ${g.pri}`); } break; }
     case 'cardWalk': toast(s, 'Opens the 3D walk to their seat, as today'); return;
     case 'cardSeat': {
       const g = G(u.card);
       if (s === 'guests') return jump(g.table, g.table ? null : g.id);
+      if (s === 'desk') { u.card = null; u.menu = null; if (g.table) { u.open = g.table; u.just = []; break; } return barSeat(s, g.id); }
       u.card = null; u.menu = null; u.bar = true; u.just = []; u.ask = null;
       if (g.table) u.bt = g.table; else { u.pickG = g.id; u.picker = true; u.pOpen = null; }
       break;

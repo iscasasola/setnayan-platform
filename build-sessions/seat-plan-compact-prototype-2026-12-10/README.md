@@ -23,7 +23,7 @@ One connected product, in five parts.
 4. **The guest card** has the Seat line (see below). Tap it and seating opens at that table. "Not seated" opens seating with that guest picked: the picker reads "Seat Lorna at…", tables with room say "Seat 8", full ones dim, and one tap seats them.
 5. **The seat plan switch stays** Room · Tables · People · 3D. People is this seating screen. Room and Tables are still only sketched. 3D is for looking only, with Walk in, From above and Accents.
 
-**Desktop** is the same thing, wide. The Guests list is on the left (search, Show, tags, add). The tables are on the right: 12 compact tiles, and under them the open table with its seats, the 2D plan, the Event Hub card and 3D. **Click a table** and it becomes the "Seating at" table. **Click a guest** and they sit there. **Click a seated name** and they come off. **Drag** also works: a guest onto any table, or a seated name onto an empty chair.
+**Desktop** is the same thing, wide. The Guests list is on the left (search, Show, tags, add). The tables are on the right: 12 compact tiles, and under them the open table with its seats, the 2D plan, the Event Hub card and 3D. **Click a table** and it becomes the "Seating at" table. **Click a guest** and they sit there. **Click a guest's name** and their card opens as a right-hand pane. **Click a seated name** and they come off. **Drag** also works: a guest onto any table, or a seated name onto an empty chair.
 
 ## The guest card: what exists, what is missing, the delta
 
@@ -31,14 +31,14 @@ Rule 0, read from `app/dashboard/[eventId]/guests/_components/guest-card-body.ts
 
 - **Exists.** The card already has a "Seat" row. Its summary reads "Table 8 · Seat 2", "Not seated", or "Couldn't read their seat". The quick action "Seat" opens that row. Inside the row today: a **"Table" dropdown** ("Not seated" plus every table) that changes the table in place, a line saying who placed the seat, the "As Ana will see it" map, "Watch Ana walk to it in 3D", and the attire line.
 - **Missing.** Who else is at the table. A way from the card into seating.
-- **Delta (the only change drawn).** Inside the Seat row, the Table dropdown is gone. In its place is one line:
+- **Delta (the only change drawn).** Inside the Seat row, one new line sits above the Table dropdown:
   - **Seated:** "Table 5 · Seat 3", then "with Ana and Luis" when their party sits with them, then "At their table: Joy · Edwin · Grace". A tap opens seating at that table.
   - **Not seated:** "Not seated", and "Seat Lorna ›". A tap opens seating with that guest picked.
   - **Can't come:** plain "Not seated", no door, as today.
-  - **Priority (controller, 10 Dec):** one row under that line: "Priority · Nearest the stage is 1", with a "Priority 4 ▾" pick of 1 to 4. The design has no picked-guest bar, so Priority lives here. Today it is the "P1–P4" chip on the seat plan row.
-- **Kept as today:** the head, the four quick actions (Send invite · Call · Seat · Note), "Their ticket", every other row, and inside Seat the map and the 3D walk.
+  - **Priority (controller, 10 Dec):** one row under the Table dropdown: "Priority · 1 = nearest the stage", with a "Priority 4 ▾" pick of 1 to 4. The design has no picked-guest bar, so Priority lives here. Today it is the "P1–P4" chip on the seat plan row.
+- **Kept as today:** the head, the four quick actions (Send invite · Call · Seat · Note), "Their ticket", every other row, and inside Seat the Table dropdown, the map and the 3D walk.
 
-**Flag.** Removing the dropdown reverses a rule written in the code beside it: "the table, in place (never 'go edit elsewhere')". The controller's 10 Dec rule is the newer one: the table changes only through seating. It is the first item under "For the owner".
+**Ruled (controller, 10 Dec).** The Table dropdown stays. It is shipped and deliberate ("the table, in place"), and it is the same single field, so the new line is a second door and not a second list. An earlier push of this drawing removed it; this one puts it back. In the drawing the pick works: tables without room for the party are dimmed.
 
 ## One list: how the two rows differ today
 
@@ -112,17 +112,15 @@ Layout A stays behind "Phone layout: A · to compare". It is unchanged apart fro
 - No loading skeleton is drawn. The four states are full, everyone seated, no match, failed to load. "Failed to load" is drawn for seating only, not for the Guests frame.
 - The Show sheet draws only "Show". Group by, Sort and the rest stay as they are on Guests today.
 - The Guests frame draws the app's top bar and bottom nav as plain labelled bars. Select, settings, the card's other rows and "Their ticket" only say "As today".
-- A Priority change on the card counts toward Done when the card is opened inside seating. Opened from Guests it saves as the card saves today. Not designed further.
-- The guest card is drawn on the phone only. On the desktop a click on a guest seats them, so the card has no door there yet.
-- In the picker with a guest picked, the "Seat 8" labels use the accent colour on several lines at once (A's light-up). Worth a second look against "one orange thing per screen".
+- A Table or Priority change on the card counts toward Done when the card is opened inside seating. Opened from Guests it saves as the card saves today. Not designed further.
+- On the desktop the card is a right-hand pane. Its door is the name inside a row that seats on a click: a small target, and no keyboard way in is drawn. Seated names in the open table do not open the card yet.
 
 ## For the owner
 
-1. **The card's Table dropdown goes.** Today the guest card changes the table in place. Here the table changes only in seating. OK?
-2. **No drag on the phone.** A tap seats; drag stays on the desktop. OK?
-3. **Guests | Seats is dropped** in full screen. ✕ goes back to Guests. OK?
-4. **People with no reply are not in "No seat yet".** One quiet line opens them, and they can still be seated. Keep it so, or list them?
-5. **Desktop keeps the slim app bar.** Should desktop go full screen too?
+Only two things are still open.
+
+1. **Guests | Seats is dropped** in full screen. ✕ goes back to Guests. OK?
+2. **Desktop keeps the slim app bar.** Should desktop go full screen too?
 
 ### Settled by the controller, 10 Dec
 
@@ -132,12 +130,17 @@ Layout A stays behind "Phone layout: A · to compare". It is unchanged apart fro
 - The +1 form as shipped: the "+2" pill, joined rows, one tap moves the whole party.
 - Group colour on chairs and on the faces in the bar; the Guests face on list rows.
 - Priority lives on the guest card.
+- The card's Table dropdown stays; the new Seat line is the way into seating.
+- No drag on the phone: a tap is the main action on touch. Drag stays on the desktop.
+- Desktop: a click on a guest's name opens the card; a click anywhere else on the row seats.
+- In the picker with a guest picked, "Seat 8" is in ink at weight 600. Accent stays on the pressed or held thing.
+- Not ruled, kept as drawn: people with no reply are not in "No seat yet"; one quiet line opens them, and they can still be seated.
 
 ## Renders (`renders/`)
 
 - The design: `phone-light.png`, `phone-dark.png`, `desktop-light.png`, `desktop-dark.png`, `guests-light.png`, `guests-dark.png`, `guest-card-light.png`, `guest-card-dark.png`, `whole-page-light.png`, `whole-page-dark.png`.
 - Phone moments: `phone-seated`, `phone-party-does-not-fit`, `phone-table-full-dark`, `phone-tables` (the picker), `phone-table-open` and `phone-table-open-2` (plan, Event Hub card, 3D), `phone-seat-one-guest` (a guest picked), `phone-bar-closed`, `phone-show-filter`, `phone-3d-walk-in`, `phone-everyone-seated`, `phone-no-match`, `phone-failed`.
-- Guest card: `guest-card-not-seated`, `guest-card-plus-ones`, `guest-card-priority` (the pick open).
+- Guest card: `guest-card-not-seated`, `guest-card-plus-ones`, `guest-card-priority` and `guest-card-table-pick` (the picks open), `desktop-guest-card`, `desktop-guest-card-dark`.
 - Desktop moments: `desktop-seated`, `desktop-party-does-not-fit`, `desktop-3d-walk-in`, `desktop-everyone-seated`, `desktop-failed`.
 - Layout A, to compare: `phone-a-light`, `phone-a-dark`, `phone-a-name-picked`, `phone-a-party-does-not-fit`, `phone-a-list-open`, `phone-a-table-open-event-hub`.
 
@@ -146,8 +149,8 @@ Layout A stays behind "Phone layout: A · to compare". It is unchanged apart fro
 Walked in Chromium with a script, zero page errors:
 
 - **Phone:** a tap seats, and the tag, the bar, Done and the Guests frame agree; a face takes a guest off; a +1's row seats the whole party; a full table says so; the does-not-fit question, and "Pick another table" opens the picker; the picker lists 12 and an open table shows the plan, the Event Hub card and 3D; ✕ closes the bar and a tap opens the card; "Not seated" on the card opens the picker with the guest picked (5 full tables dimmed) and one tap seats them.
-- **Guests:** a tag opens seating at that table; a row opens the card; the Seat line for a seated guest, a guest who brings two, a +1 ("with Miguel and Luis"), and a guest who can't come (no door); Priority on the card (pick 1 to 4, Esc closes the pick first); "Seats".
-- **Desktop:** the list is on the left; a click seats; a click on a seated name takes them off; the does-not-fit question inside the open table; a full table; drag onto a table (the count turns into "Seat 8"); drag a seated name onto an empty chair; add a guest then seat them; 3D and back; ✕ with changes; Done.
+- **Guests:** a tag opens seating at that table; a row opens the card; the Seat line for a seated guest, a guest who brings two, a +1 ("with Miguel and Luis"), and a guest who can't come (no door); Priority on the card (pick 1 to 4, Esc closes the pick first); the card's Table pick (move, and "Not seated"); "Seats".
+- **Desktop:** the list is on the left; a click seats; a click on a name opens the card, and its Seat line seats at the open table; a click on a seated name takes them off; the does-not-fit question inside the open table; a full table; drag onto a table (the count turns into "Seat 8"); drag a seated name onto an empty chair; add a guest then seat them; 3D and back; ✕ with changes; Done.
 - **States:** everyone seated, no match, failed to load, on phone and desktop. Light and dark.
 - **Layout A:** still seats from a chip, opens from a Guests tag, and takes a picked guest from the card.
 - **A real phone size** (390 × 844, touch): the frame is the screen; a tap seats; Guests, the card and the jump into seating all work.

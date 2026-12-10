@@ -60,7 +60,11 @@ export function reuseShopGateDeps(session: SupabaseClient, admin: SupabaseClient
         .select('vendor_profile_id')
         .eq('request_id', requestId)
         .maybeSingle();
-      if (error) return null;
+      if (error) {
+        // A refused read denies (null), and says why — never a silent no.
+        console.warn('[reuse-gate] request shop read failed; refusing:', requestId, error.message);
+        return null;
+      }
       return (data as { vendor_profile_id?: string } | null)?.vendor_profile_id ?? null;
     },
   };

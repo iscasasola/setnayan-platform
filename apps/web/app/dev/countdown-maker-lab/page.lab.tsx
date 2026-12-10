@@ -16,7 +16,7 @@ export default async function CountdownMakerLabPage({
   const sp = await searchParams;
   return (
     <main className="sn-col space-y-6 py-8">
-      <PageMasthead title="Countdown Video" shown />
+      <PageMasthead title="Countdown Video" />
       <CountdownMakerLab
         photos={Math.max(0, Math.min(60, Number(sp.photos ?? '12')))}
         file={sp.file ?? 'none'}

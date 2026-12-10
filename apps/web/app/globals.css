@@ -5912,6 +5912,11 @@ html.dark [data-art='candlelight'] {
   opacity: 0;
   pointer-events: none;
 }
+/* The thumb is white (owner 10 Dec 2026, "ONE ORANGE PER SCREEN"). A track whose choices still paint their OWN accent
+   face (lib/maker-stage-room.ts, until they move) keeps an accent thumb, so its words never sit on white. */
+.group\/seg:has(> [class~='aria-pressed:bg-sn-accent']) > .sn-pill-thumb {
+  background-color: rgb(var(--sn-accent));
+}
 .sn-pill-thumb[data-pulse] {
   animation: sn-pill-press var(--sn-pill-dur) var(--sn-ease);
 }

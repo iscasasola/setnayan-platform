@@ -62,7 +62,7 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
 
   return (
     <div className="sn-col space-y-6 py-8" data-countdown-page={read.kind === 'ultra' ? read.window.state : read.kind}>
-      <PageMasthead title="Countdown Video" shown />
+      <PageMasthead title="Countdown Video" />
       {read.kind === 'read-failed' ? (
         <ReadRefusedNotice what={read.what} />
       ) : read.kind === 'locked' ? (

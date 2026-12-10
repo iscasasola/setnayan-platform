@@ -50,7 +50,8 @@ test('1 · no photo and no band — and no mast, greeting or cover: the top is t
   for (const [name, src] of [['page.tsx', PAGE], ['supplier-today-screen.tsx', SCREEN], ['supplier-today-first-screen.tsx', FIRST]] as const) {
     assert.doesNotMatch(src, /<TodayCover\b|<TodaySettings\b|\bcover=\{/, `${name} mounts the mast or its ⚙ on Today again`);
   }
-  assert.match(FIRST, /data-today-date=""[\s\S]*<PageMasthead titleNode=/);
+  // The date and the day's sentence share one line; the h1 is screen-reader-only (owner 11 Dec 2026: no title row).
+  assert.match(FIRST, /<PageMasthead title="Today" \/>[\s\S]*data-today-date=""[\s\S]*data-today-title=""/);
 });
 
 test('2 · the list comes first: nothing sits above it but the date, the title and the status line; nothing sits under it', () => {

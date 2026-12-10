@@ -38,11 +38,12 @@ const PAGE = read('page.tsx');
 let isEventTodayPath: (p: string) => boolean;
 let isDeeperEventPath: (p: string) => boolean;
 let dayOfBannerLine: typeof import('./_components/day-of-mode/banner').dayOfBannerLine;
+let dayOfNoticeKey: typeof import('./_components/day-of-mode/banner').dayOfNoticeKey;
 let locatePosition: typeof import('./_components/day-of-mode/banner').locatePosition;
 let DAY_OF_SCHEDULE_UNREAD: string;
 before(async () => {
   ({ isEventTodayPath, isDeeperEventPath } = await import('./_components/event-notice-top'));
-  ({ dayOfBannerLine, locatePosition } = await import('./_components/day-of-mode/banner'));
+  ({ dayOfBannerLine, dayOfNoticeKey, locatePosition } = await import('./_components/day-of-mode/banner'));
   ({ DAY_OF_SCHEDULE_UNREAD } = await import('./_components/day-of-mode/schedule-unread'));
 });
 
@@ -124,4 +125,21 @@ test('4 · the banner says nothing with no schedule, "wrapped" only when every t
   const banner = read('_components', 'day-of-mode', 'banner.tsx');
   assert.match(banner, /title=\{failed \|\| subdued === null \? 'Event day mode is active' :/, 'an empty line still rides the title');
   assert.match(banner, /subdued === null \? null :/, 'an empty line still draws under the title');
+});
+
+test('5 · Hide lasts the whole Manila day: the key turns at Manila midnight, not at 8 am (UTC midnight)', () => {
+  const key = (iso: string) => dayOfNoticeKey('E1', Date.parse(iso));
+  // 12 Dec in Manila: just after its midnight (still 11 Dec in UTC) and just before 8 am (UTC's midnight) are one day.
+  const justAfterMidnight = key('2026-12-11T16:00:30Z'); // 00:00:30, 12 Dec, Manila
+  const justBeforeEight = key('2026-12-11T23:59:30Z'); // 07:59:30, 12 Dec, Manila
+  const justAfterEight = key('2026-12-12T00:00:30Z'); // 08:00:30, 12 Dec, Manila (the old UTC key turned here)
+  assert.equal(justAfterMidnight, 'event-day:E1:2026-12-12');
+  assert.equal(justBeforeEight, justAfterMidnight);
+  assert.equal(justAfterEight, justAfterMidnight, 'the key must not turn at 8 am Manila, mid-event');
+  // The next Manila day gives a new key, so a hidden notice comes back.
+  assert.equal(key('2026-12-12T16:00:30Z'), 'event-day:E1:2026-12-13');
+  // The banner uses this key, never a UTC date.
+  const banner = stripComments(read('_components', 'day-of-mode', 'banner.tsx'));
+  assert.match(banner, /noticeKey=\{dayOfNoticeKey\(eventId\)\}/);
+  assert.doesNotMatch(banner, /toISOString\(\)\.slice\(0, 10\)/);
 });

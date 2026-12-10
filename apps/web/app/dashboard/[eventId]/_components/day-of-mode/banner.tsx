@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Notice } from '@/app/_components/notices/notices';
 import { formatRelativeMs } from '@/lib/day-of-mode';
 import { venueNowMs } from '@/lib/schedule';
+import { todayInManila } from '@/lib/schedule-shift-notice';
 import { isTimeTba } from '@/lib/schedule-chapters';
 import { DAY_OF_SCHEDULE_UNREAD, ScheduleUnread } from './schedule-unread';
 
@@ -53,6 +54,14 @@ export function locatePosition(blocks: Block[], now: number): Position {
  * A refused read is said (`DAY_OF_SCHEDULE_UNREAD`), never read as an empty or a finished day.
  * 🔒 app/dashboard/[eventId]/today-notices-sit-under-the-band.test.ts
  */
+/**
+ * The notice's key. "Hide" lasts until the next MANILA day: the day in the key is Manila's, never UTC's, which
+ * rolled over at 8 am Manila, mid-event (controller, 11 Dec 2026). 🔒 today-notices-sit-under-the-band.test.ts
+ */
+export function dayOfNoticeKey(eventId: string, nowMs: number = Date.now()): string {
+  return `event-day:${eventId}:${todayInManila(nowMs)}`;
+}
+
 export function dayOfBannerLine({
   blocks,
   position,
@@ -103,12 +112,12 @@ export function DayOfModeBanner({ eventId, blocks, failed = false }: Props) {
   const subdued = dayOfBannerLine({ blocks, position, now, failed });
 
   // 🔔 Inventory #16 — a LIVE notice (one notice system, owner approved 14 Nov 2026): "Hide" works until the next day
-  // (the day is in its key). Where things stand is the line itself; a refused schedule read is said, never hidden.
+  // (the Manila day is in its key). Where things stand is the line itself; a refused schedule read is said, never hidden.
   return (
     <Notice
       kind="live"
       tone="info"
-      noticeKey={`event-day:${eventId}:${new Date().toISOString().slice(0, 10)}`}
+      noticeKey={dayOfNoticeKey(eventId)}
       title={failed || subdued === null ? 'Event day mode is active' : `Event day mode is active · ${subdued}`}
       titleNode={
         <>

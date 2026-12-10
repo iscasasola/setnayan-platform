@@ -280,8 +280,8 @@ export function writeMaskMarkup(id: string, l: Pick<LogoLayer, 'w' | 'h'> & { wr
  * `<img>` — its layers must be live SVG for each to move — so every surface
  * that plays it (guests, the vendor's client page, the Maker) builds a real
  * tree from a mark that is host-writable through PostgREST (SEC-3). The read
- * gate (`safeMonogramSvg`) is a DENYLIST; this is the ALLOWLIST behind it, so a
- * playing logo never depends on that denylist being complete. The player
+ * gate (`safeMonogramSvg`) is an allowlist too; this parsed-tree check sits behind it, so a
+ * playing logo never depends on one check alone. The player
  * parses into an inert `<template>` and checks the PARSED tree (the browser's
  * own parse — no parser disagreement), and refuses the whole logo on any miss:
  * the caller then draws the still `<img>`, exactly as before. Reject, never

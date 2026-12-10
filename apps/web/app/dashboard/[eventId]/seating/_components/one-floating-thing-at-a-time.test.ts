@@ -23,8 +23,8 @@
  * Chromium walk in the PR (375 and 1280, shots before and after).
  *
  * Seen red on the old code (origin/main 9df3979dc6, the source files put back, this file kept, the two new lib exports
- * stubbed so it loads): 3, 4, 6, 7 and 8 red; 2 red by its missing export. 1 and 5 hold the mechanism and the corner
- * rule, which were right before; they keep them right.
+ * stubbed so it loads): 2, 3, 4, 6, 7 and 8 red. 1 and 5 hold the mechanism and the corner rule, which were right
+ * before; they keep them right.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';

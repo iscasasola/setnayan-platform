@@ -20,6 +20,7 @@ const P = {
   okc: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   up: '<path d="m18 15-6-6-6 6"/>',
   pointer: '<path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
 };
 const ico = (k, s = 16) =>
   `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
@@ -81,13 +82,27 @@ function tableCard(i, seated, o = {}) {
   }
   const title = `<span class="ctitle">${name}${id === 1 ? ' <span class="vip">VIP</span>' : ''}</span>`;
   if (o.expanded) {
+    const mini = miniPlan(id, o.phone ? 104 : 132);
     const rows = o.expanded.map((p, k) => seatRow(p, k + 1, { hover: o.hoverAt === k, lit: o.litAt === k, phone: o.phone })).join('');
     const empty = free > 0 ? emptyRow(free, seated + 1) : '';
-    return `<div class="${cls} open${o.phone ? '' : ' span'}"><span class="chead">${title}<span class="ctally">${seated} of ${cap} seats</span><span class="chev">${ico('up', 18)}</span></span><div class="seatRows${o.phone ? '' : ' two'}">${rows}${empty}</div></div>`;
+    return `<div class="${cls} open${o.phone ? '' : ' span'}"><span class="ohead"><span class="ohText">${title}<span class="ctally">${seated} of ${cap} seats</span></span>${mini}<span class="chev">${ico('up', 18)}</span></span><div class="seatRows${o.phone ? '' : ' two'}">${rows}${empty}</div></div>`;
   }
-  const faces = Array.from({ length: cap }, (_, c) => (c < seated ? `<span class="face s${SIDES[(c + i) % 10]}">${FIRSTS[(c + i) % 16][0]}${'ABCDEFGHIJKLMNOP'[(c * 3 + i) % 16]}</span>` : '<span class="face empty"></span>')).join('');
+  const faces = Array.from({ length: cap }, (_, c) => (o.added && c >= seated - o.added.length && c < seated ? `<span class="face sg">${o.added[c - (seated - o.added.length)]}</span>` : c < seated ? `<span class="face s${SIDES[(c + i) % 10]}">${FIRSTS[(c + i) % 16][0]}${'ABCDEFGHIJKLMNOP'[(c * 3 + i) % 16]}</span>` : '<span class="face empty"></span>')).join('');
   const pop = o.pop ? plusPop(o.pop) : '';
   return `<div class="${cls}"><span class="chead">${title}<span class="ctally">${seated} of ${cap} seats</span></span><span class="faces">${faces}</span>${foot}${pop}</div>`;
+}
+// 🧭 The open card's small plan (owner: "a small 2D Plan of just the tables and show where that table is"): the room's
+// outline and every table in its 2D shape and place (the sweetheart long, the rounds round), no chairs, no names. The open
+// table is lit with the accent outline. It reads from what the editor already holds (as seat-mini-map.tsx does).
+function miniPlan(lit, w) {
+  let t = `<rect x="2" y="2" width="296" height="146" rx="8" class="mRoom"/>`;
+  t += `<rect x="122" y="12" width="56" height="12" rx="3" class="mTbl"/>`;
+  for (let i = 0; i < 12; i++) {
+    const cx = 34 + (i % 6) * 46.5;
+    const cy = 62 + Math.floor(i / 6) * 50;
+    t += `<circle cx="${cx}" cy="${cy}" r="15" class="${lit === i + 1 ? 'mLit' : 'mTbl'}"/>`;
+  }
+  return `<svg class="mini" width="${w}" height="${Math.round(w / 2)}" viewBox="0 0 300 150" role="img" aria-label="Where Table ${lit} is in the room">${t}</svg>`;
 }
 function seatRow([name, side, group, bringer], seat, { hover = false, lit = false, phone = false } = {}) {
   const meta = [`Seat ${seat}`, bringer ? `${bringer}’s +1` : group].join(' · ');
@@ -102,18 +117,21 @@ function emptyRow(free, from) {
   return `<div class="row"><span class="ava emptyAva"></span><span class="who"><span class="nm"><span class="nmt">${free} empty ${free === 1 ? 'seat' : 'seats'}</span></span><span class="meta">${words}</span></span><span></span></div>`;
 }
 // "Bring Miguel's +1s?" — a small question on the card it landed on (not a modal: the page stays live behind it).
-function plusPop({ name, bring, free }) {
-  return `<div class="pop" role="dialog" aria-label="Bring ${name}’s +1s?">
-    <p class="popT">Bring ${name}’s +1s?</p>
-    ${free != null ? `<p class="popL">This table has ${free} free chairs.</p>` : ''}
-    <div class="popB"><span class="obtn">Bring ${bring}</span><span class="btn">Just ${name}</span></div>
+// Asked ONLY when the table can't fit the guest and all their +1s (ruling 10 Dec). A normal seat never asks.
+function plusPop({ name, table, free, plus }) {
+  const fits = free - 1;
+  return `<div class="pop" role="dialog" aria-label="${table} has ${free} free chairs">
+    <p class="popT">${table} has ${free} free chairs.</p>
+    <p class="popL">Seat ${name} and ${fits} of his ${plus}?</p>
+    <div class="popB"><span class="obtn">Seat ${name} + ${fits}</span><span class="btn">Pick another table</span></div>
   </div>`;
 }
+const toast = (words) => `<div class="toast">${words}</div>`;
 
 /* ── the guests-to-seat list (the details panel's MemberRow, trimmed) ── */
 function guestRow([name, side, group, plus], o = {}) {
   return `<div class="grow${o.picked ? ' picked' : ''}${o.lifted ? ' lifted' : ''}">
-    ${o.phone ? '' : `<span class="grip">${ico('grip', 16)}</span>`}
+    ${o.phone ? '' : o.readOnly ? '<span></span>' : `<span class="grip">${ico('grip', 16)}</span>`}
     <span class="ava sm">${ini(name)}</span>
     <span class="who"><span class="nm">${dot(side)}<span class="nmt">${name}</span>${plus ? `<span class="plus">+${plus}</span>` : ''}</span><span class="meta">${group}</span></span>
     ${o.table ? `<span class="badge">${o.table}</span>` : '<span></span>'}
@@ -136,12 +154,13 @@ function guestList({ count, q = '', rows = TO_SEAT, line = '', picked = null, li
 const seg = (items, on, cls = '') => `<div class="seg ${cls}">${items.map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</div>`;
 const steps = (cls = '') => `<div class="steps seg wide ${cls}"><span>${ico('okc', 16)}Room</span><span>${ico('okc', 16)}Tables</span><span class="on">People</span></div>`;
 function topDesk({ changes, failed }) {
-  return `<div class="top"><div class="cmd">${seg(['Guests', 'Seats'], 1)}${seg(['List', '2D', '3D'], 0)}<span class="sp"></span><span class="round">${ico('x', 18)}</span>${failed ? '' : `<span class="chip"><i class="cdot"></i>${changes} changes</span><span class="main">${ico('check', 16)}Done</span>`}<span class="round">${ico('sliders', 18)}</span></div>${steps()}</div>`;
+  return `<div class="top"><div class="cmd">${seg(['Guests', 'Seats'], 1)}${seg(['List', '2D', '3D'], 0)}<span class="sp"></span><span class="round">${ico('x', 18)}</span>${failed ? '' : `<span class="chip"><i class="cdot"></i>${changes} changes</span><span class="main">${ico('check', 16)}Done</span>`}<span class="round">${ico('sliders', 18)}</span></div></div>`;
 }
 function topPhone({ changes, failed }) {
-  return `<div class="top phone"><div class="cmd">${seg(['Guests', 'Seats'], 1, 'small')}<span class="sp"></span><span class="round sm">${ico('x', 17)}</span>${failed ? '' : `<span class="main sm">${ico('check', 15)}Done</span>`}</div><div class="cmd">${seg(['List', '2D', '3D'], 0, 'small')}<span class="sp"></span>${failed ? '' : `<span class="chip sm"><i class="cdot"></i>${changes} changes</span>`}</div>${steps('small')}</div>`;
+  return `<div class="top phone"><div class="cmd">${seg(['Guests', 'Seats'], 1, 'small')}<span class="sp"></span><span class="round sm">${ico('x', 17)}</span>${failed ? '' : `<span class="main sm">${ico('check', 15)}Done</span>`}</div><div class="cmd">${seg(['List', '2D', '3D'], 0, 'small')}<span class="sp"></span>${failed ? '' : `<span class="chip sm"><i class="cdot"></i>${changes} changes</span>`}</div></div>`;
 }
-const heldLine = (name) => `<div class="held"><span><b>Seating ${name}</b><small>tap a table</small></span><span class="btn">${ico('x', 15)}Cancel</span></div>`;
+// The picked guest's bar (seat-face-tray.tsx's held line) + their seating priority, the one place it is changed (ruling 10 Dec).
+const heldLine = (name, phone = false) => `<div class="held"><span><b>Seating ${name}</b><small>tap a table</small></span><span class="btn">Priority 4${ico('down', 15)}</span>${phone ? `<span class="btn round36" aria-label="Cancel">${ico('x', 16)}</span>` : `<span class="btn">${ico('x', 15)}Cancel</span>`}</div>`;
 const ghost = (name, x, y) => `<div class="ghost" style="left:${x}px;top:${y}px"><span class="ava sm">${ini(name)}</span>${name}<span class="cursor">${ico('pointer', 18)}</span></div>`;
 
 /* ── a state = what each surface shows ── */
@@ -153,7 +172,8 @@ function cards(st, phone) {
       if (st.expand === id) Object.assign(o, { expanded: st.expandPeople, hoverAt: phone ? -1 : st.hoverAt, litAt: phone ? -1 : st.litAt });
       if (st.over === id) Object.assign(o, { over: true, overName: st.dragName.split(' ')[0] });
       if (st.overFull === id) o.overFull = true;
-      if (st.popOn === id) o.pop = phone ? st.popPhone : st.pop;
+      if (st.addedOn === id) o.added = st.added;
+      if (st.popOn === id) o.pop = (phone && st.popPhone) || st.pop;
       return tableCard(i, n, o);
     })
     .join('');
@@ -168,7 +188,7 @@ function desk(st, w, h, dark) {
   const left = `<div class="left">${st.picked ? heldLine(st.picked) : ''}<div class="cards">${cards(st, false)}</div></div>`;
   const right = `<aside class="panel col">${g.head}${g.search}${g.line}${g.list}</aside>`;
   const gh = st.dragName ? ghost(st.dragName, st.ghostDesk[0], st.ghostDesk[1]) : '';
-  return frame(w, h, dark, `${topDesk({ changes: st.changes })}<div class="body" style="grid-template-columns:minmax(0,1fr) ${colW}px">${left}${right}</div>${gh}`, st, 'desk');
+  return frame(w, h, dark, `${topDesk({ changes: st.changes })}<div class="body" style="grid-template-columns:minmax(0,1fr) ${colW}px">${left}${right}</div>${gh}${st.toast ? toast(st.toast) : ''}`, st, 'desk');
 }
 
 function phone(st, dark) {
@@ -182,9 +202,9 @@ function phone(st, dark) {
   if (st.trayOpen) tray = `<div class="tray open"><span class="handle"></span>${g.head}${g.search}${g.line}${g.list}</div>`;
   else if (st.picked || st.dragName) tray = `<div class="tray low"><span class="handle"></span>${g.head}</div>`;
   else tray = `<div class="tray"><span class="handle"></span>${g.head}${st.list.line ? `<p class="cLine tight">${st.list.line}</p>` : ''}${g.search}</div>`;
-  const held = st.picked ? `<div class="pheld">${heldLine(st.picked)}</div>` : '';
+  const held = st.picked ? `<div class="pheld">${heldLine(st.picked, true)}</div>` : '';
   const gh = st.dragName ? ghost(st.dragName, st.ghostPhone[0], st.ghostPhone[1]) : '';
-  return frame(w, h, dark, `${topPhone({ changes: st.changes })}<div class="pbody" style="--scroll:${st.phoneScroll ?? 0}px"><div class="cards one">${cards(st, true)}</div></div>${held}${tray}${gh}`, st, 'phone');
+  return frame(w, h, dark, `${topPhone({ changes: st.changes })}<div class="pbody" style="--scroll:${st.phoneScroll ?? 0}px"><div class="cards one">${cards(st, true)}</div></div>${held}${tray}${gh}${st.toast ? toast(st.toast) : ''}`, st, 'phone');
 }
 
 function frame(w, h, dark, inner, st, kind) {
@@ -198,18 +218,45 @@ function frame(w, h, dark, inner, st, kind) {
 const base = { tables: FULL, changes: 3, list: { count: 18 } };
 const STATES = [
   { ...base, key: 'full', label: '1 · Full: 120 guests, 12 tables', note: 'Left: every table card, as today, with no “To seat” card. Right: the guests to seat in one place, 16 rows for 18 people (Miguel Cruz brings 2). Phone: the same cards; the tray at the bottom holds the count and the one search.' },
-  { ...base, key: 'expanded', label: '2 · One table open (found by search)', note: 'Computer: the search found two seated Santoses, with their table beside the name. Pressing Carlo opened Table 5 in place, and his row is lit for a moment. Each row has its seat number. Joy sits joined to Carlo as his +1, with no line between them. Edwin is hovered, so Remove shows. Only one table is open at a time. Phone: the same card opened by a tap, with Remove on a left swipe as today.', expand: 5, expandPeople: TABLE5, hoverAt: 2, litAt: 0, phoneScroll: 380, list: { count: 18, q: 'Santos', hits: [['Carlo Santos', 'g', 'Office', 0, 'Table 5'], ['Joy Santos', 'b', 'Office', 0, 'Table 5']] } },
-  { ...base, key: 'picked', label: '3 · A guest picked: the cards say they can be tapped', note: 'Tess Lim is picked: her row takes the accent outline, and the shipped “Seating …” line says what to do, with Cancel. Each card with room says which seat she gets. Full cards dim and say Full. On the phone the tray lowers so the tables show.', picked: 'Tess Lim', list: { count: 18, picked: 'Tess Lim' } },
+  { ...base, key: 'expanded', label: '2 · One table open (found by search)', note: 'The open card carries a small 2D plan of the tables only (top right): the room’s outline, every table in its shape and place, and Table 5 lit with the accent outline, so where it sits reads at a glance. Only the open card has it. Computer: the search found two seated Santoses, with their table beside the name. Pressing Carlo opened Table 5 in place, and his row is lit for a moment. Each row has its seat number. Joy sits joined to Carlo as his +1, with no line between them. Edwin is hovered, so Remove shows. Only one table is open at a time. Phone: the same card opened by a tap, with Remove on a left swipe as today.', expand: 5, expandPeople: TABLE5, hoverAt: 2, litAt: 0, phoneScroll: 380, list: { count: 18, q: 'Santos', hits: [['Carlo Santos', 'g', 'Office', 0, 'Table 5'], ['Joy Santos', 'b', 'Office', 0, 'Table 5']] } },
+  { ...base, key: 'picked', label: '3 · A guest picked: the cards say they can be tapped', note: 'Tess Lim is picked: her row takes the accent outline, and the shipped “Seating …” line says what to do, with Cancel. Her seating priority shows here and only here: “Priority 4 ▾” changes the tier, as tapping the P4 chip does today (the chip leaves every row). On the phone, Cancel is the ✕ so the line fits 375. Each card with room says which seat she gets. Full cards dim and say Full. On the phone the tray lowers so the tables show.', picked: 'Tess Lim', list: { count: 18, picked: 'Tess Lim' } },
   { ...base, key: 'drag', label: '4 · Dragging a name onto a card', note: 'Press a name and move it (phone: hold, then drag up). The row fades in place and the name follows the pointer. The card under it lights up (the List’s shipped drop look) and says where she lands. Letting go seats her at once, as an unsaved change: no “Drop here?”. On the phone the tray is open to half the screen, the tables stay visible above it, and the name is held and dragged up onto a card.', dragName: 'Tess Lim', over: 7, ghostDesk: [190, 500], ghostPhone: [110, 250], phoneScroll: 600, trayOpen: true, list: { count: 18, lifted: 'Tess Lim' } },
-  { ...base, key: 'plus-ones', label: '5 · “Bring Miguel’s +1s?”', note: 'Miguel brings 2 people who have no seat yet, so dropping or tapping him onto a table asks first, on that card only (the page stays live, no dim). Computer: Table 7 has only 2 free chairs, so the question says so and offers what fits (Miguel + 1). Phone: Table 10 has room for all three, so it offers Bring 2 or Just Miguel. Nobody is asked when the +1s are already seated or there are none.', popOn: 7, pop: { name: 'Miguel', bring: 1, free: 2 }, popPhone: { name: 'Miguel', bring: 2 }, list: { count: 18 } },
-  { ...base, key: 'full-table', label: '6 · A full table', note: 'Table 3 is full. A name held over it does not light the card, which says “Table 3 is full” (the shipped words). Letting go there does nothing. When picked, a full card is dimmed and says Full (state 3).', dragName: 'Tess Lim', overFull: 3, ghostDesk: [190, 305], ghostPhone: [120, 360], phoneScroll: 110, list: { count: 18, lifted: 'Tess Lim' } },
-  { ...base, key: 'everyone', label: '7 · Everyone seated', tables: ALL, changes: 21, note: 'The count reads 0 and one plain line says so (the shipped line). The search stays: it finds anyone seated, to move them.', list: { count: 0, rows: [], line: 'Everyone who is coming has a seat.' } },
-  { ...base, key: 'no-match', label: '8 · A search with no match', note: 'The shipped no-match line. The tables stay as they are. On the phone the tray opens to half the screen while a name is typed.', trayOpen: true, list: { count: 18, q: 'Kuya Ding', rows: [], line: 'No one by that name.' } },
-  { key: 'failed', label: '9 · The load failed', failed: true, note: 'One sentence and Try again. No count and no empty list, so nothing can read as “0 to seat”. With nothing to save, Done is not drawn, so Try again is the one fill. (Today’s error card, <code>seating/error.tsx</code>, says three sentences; the brief asks for one.)' },
+  { ...base, key: 'plus-ones', label: '5 · +1s come along', tables: FULL.map((n, i) => (i === 9 ? 9 : n)), changes: 4, toast: 'Miguel + 2 seated at Table 10', addedOn: 10, added: ['MC', '+1', '+1'], note: 'Miguel brings 2. Seating him seats them too, in the next free chairs beside him, with no question (today’s behaviour, <code>planSeatDrop</code> carries the party). The seat line says so, in the ink toast. The count drops by 3. To split a +1 off on purpose, drag that +1 to another table afterwards: it is one more unsaved change until Done.', list: { count: 15, rows: TO_SEAT.filter((r) => r[0] !== 'Miguel Cruz') } },
+  { ...base, key: 'plus-ones-no-fit', label: '6 · +1s that don’t fit', note: 'Asked only when the table can’t hold him and all his +1s, never on a normal seat. Table 7 has 2 free chairs, so the question, on that card (the page stays live), offers what fits, “Seat Miguel + 1”, or “Pick another table”, which puts the cards back in pick mode. The +1 left over stays to seat, joined to Miguel’s name.', popOn: 7, pop: { name: 'Miguel', table: 'Table 7', free: 2, plus: 2 }, list: { count: 18 } },
+  { ...base, key: 'full-table', label: '7 · A full table', note: 'Table 3 is full. A name held over it does not light the card, which says “Table 3 is full” (the shipped words). Letting go there does nothing. When picked, a full card is dimmed and says Full (state 3).', dragName: 'Tess Lim', overFull: 3, ghostDesk: [190, 305], ghostPhone: [120, 360], phoneScroll: 110, list: { count: 18, lifted: 'Tess Lim' } },
+  { ...base, key: 'everyone', label: '8 · Everyone seated', tables: ALL, changes: 21, note: 'The count reads 0 and one plain line says so (the shipped line). The search stays: it finds anyone seated, to move them.', list: { count: 0, rows: [], line: 'Everyone who is coming has a seat.' } },
+  { ...base, key: 'no-match', label: '9 · A search with no match', note: 'The shipped no-match line. The tables stay as they are. On the phone the tray opens to half the screen while a name is typed.', trayOpen: true, list: { count: 18, q: 'Kuya Ding', rows: [], line: 'No one by that name.' } },
+  { key: 'failed', label: '10 · The load failed', failed: true, note: 'One sentence and Try again. No count and no empty list, so nothing can read as “0 to seat”. With nothing to save, Done is not drawn, so Try again is the one fill. (Today’s error card, <code>seating/error.tsx</code>, says three sentences; the brief asks for one.)' },
 ].map((s, i) => ({ ...s, n: i + 1 }));
 // The phone asks state 5 on Table 10 (room for all three).
 const phoneOf = (s) =>
-  s.key === 'plus-ones' ? { ...s, popOn: 10, phoneScroll: 760 } : s.key === 'expanded' ? { ...s, list: { count: 18 } } : s.key === 'picked' ? { ...s, phoneScroll: 300 } : s;
+  s.key === 'plus-ones' ? { ...s, phoneScroll: 760 } : s.key === 'plus-ones-no-fit' ? { ...s, phoneScroll: 470 } : s.key === 'expanded' ? { ...s, list: { count: 18 } } : s.key === 'picked' ? { ...s, phoneScroll: 300 } : s;
+
+/* ── the 2D frame: two steps, the names read-only ── */
+function plan2D(litTable, litChair) {
+  let t = `<rect x="8" y="8" width="1184" height="404" rx="10" class="room"/><rect x="470" y="22" width="260" height="34" rx="6" class="stage"/><text x="600" y="45" class="stageT">Stage</text>`;
+  t += `<rect x="540" y="78" width="120" height="26" rx="5" class="tbl"/><text x="600" y="96" class="tblT">Sweetheart</text>`;
+  for (let i = 0; i < 12; i++) {
+    const cx = 130 + (i % 6) * 188;
+    const cy = 190 + Math.floor(i / 6) * 150;
+    if (litTable === i + 1) t += `<circle cx="${cx}" cy="${cy}" r="66" class="pick"/>`;
+    for (let c = 0; c < 10; c++) {
+      const a = (-90 + c * 36) * (Math.PI / 180);
+      const taken = (c + 6) % 10 < FULL[i];
+      const lit = litTable === i + 1 && litChair === c;
+      t += `<circle cx="${(cx + Math.cos(a) * 52).toFixed(1)}" cy="${(cy + Math.sin(a) * 52).toFixed(1)}" r="10" class="${lit ? 'chairLit' : taken ? `chair s${SIDES[(c + i) % 10]}` : 'chairFree'}"/>`;
+    }
+    t += `<circle cx="${cx}" cy="${cy}" r="34" class="tbl"/><text x="${cx}" y="${cy + 6}" class="tblN">${i + 1}</text>`;
+  }
+  return `<svg class="planSvg" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The 2D plan">${t}</svg>`;
+}
+function twoD(dark) {
+  const st = { n: 11, key: '2d-read-only', label: '11 · 2D: two steps, names read-only' };
+  const top = `<div class="top"><div class="cmd">${seg(['Guests', 'Seats'], 1)}${seg(['List', '2D', '3D'], 1)}<span class="sp"></span><span class="round">${ico('x', 18)}</span><span class="chip"><i class="cdot"></i>3 changes</span><span class="main">${ico('check', 16)}Done</span><span class="round">${ico('sliders', 18)}</span></div><div class="steps seg wide"><span>${ico('okc', 16)}Room</span><span class="on">Tables</span></div></div>`;
+  const rows = [['Carlo Santos', 'g', 'Office', 0, 'Table 5'], ['Joy Santos', 'b', 'Office', 0, 'Table 5']].map((r, k) => guestRow(r, { table: r[4], picked: k === 0, readOnly: true })).join('');
+  const col = `<aside class="panel col"><p class="roHead">120 guests · <b>18 unseated</b></p><label class="search">${ico('search', 16)}<span class="typed">Santos</span><span class="clear">${ico('x', 16)}</span></label><div class="glist">${rows}</div></aside>`;
+  return frame(1280, 800, dark, `${top}<div class="body" style="grid-template-columns:minmax(0,1fr) 380px"><div class="panel planBox">${plan2D(5, 8)}</div>${col}</div>`, st, 'desk');
+}
 
 /* ── styles ── */
 const CSS = `
@@ -323,6 +370,31 @@ body{font-family:Hanken,system-ui,sans-serif;background:#E9E6E3;color:#2C2A29;pa
 .held b{font-size:14px} .held small{font-size:13px;opacity:.8}
 .held .btn{background:rgba(255,255,255,.14);color:inherit}
 .board.dark .held .btn{background:rgba(0,0,0,.08)}
+.ohead{display:flex;align-items:flex-start;gap:12px}
+.ohText{flex:1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mini{flex:0 0 auto;border-radius:6px;background:var(--page)}
+.mRoom{fill:none;stroke:var(--line);stroke-width:3}
+.mTbl{fill:none;stroke:var(--ink3);stroke-width:3;opacity:.55}
+.mLit{fill:var(--accentTint);stroke:var(--accent);stroke-width:6}
+.toast{position:absolute;z-index:7;left:50%;bottom:28px;transform:translateX(-50%);background:var(--held);color:var(--onHeld);border-radius:999px;padding:12px 20px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:var(--float)}
+.phone .toast{bottom:150px}
+.planBox{position:relative;background:var(--page);overflow:hidden}
+.planSvg{position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px)}
+.room{fill:var(--card);stroke:var(--line);stroke-width:2}
+.stage{fill:var(--wash);stroke:var(--line);stroke-width:1.5}
+.stageT,.tblT{fill:var(--ink2);font-size:15px;font-weight:600;text-anchor:middle}
+.tbl{fill:var(--card);stroke:var(--line);stroke-width:2}
+.tblN{fill:var(--ink);font-size:19px;font-weight:700;text-anchor:middle}
+.chair.sb{fill:var(--bride)} .chair.sg{fill:var(--groom)} .chair.so{fill:var(--gold)}
+.chairFree{fill:var(--card);stroke:var(--ink3);stroke-width:1.5;stroke-dasharray:3 3}
+.chairLit{fill:var(--accent);stroke:var(--card);stroke-width:3}
+.pick{fill:none;stroke:var(--accent);stroke-width:3}
+.roHead{font-size:14px;color:var(--ink2);padding:16px 0 12px}
+.roHead b{color:var(--ink);font-weight:600}
+.held .round36{width:36px;padding:0;justify-content:center}
+.hold{flex:1;display:grid;place-items:center;padding:24px}
+.holdBox{border:2px dashed var(--ink3);border-radius:14px;padding:28px 32px;max-width:560px;text-align:center;display:flex;flex-direction:column;gap:8px}
+.holdBox b{font-size:17px} .holdBox span{font-size:14px;color:var(--ink2)}
 .ghost{position:absolute;z-index:6;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 6px;border-radius:22px;background:var(--card);border:1px solid var(--line);box-shadow:var(--float);font-size:15px;font-weight:500}
 .ghost .cursor{position:absolute;left:18px;top:26px;color:var(--ink)}
 .pop{position:absolute;z-index:4;left:16px;right:16px;top:calc(100% - 6px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--float);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
@@ -365,9 +437,12 @@ const html = `<!doctype html>
 <tr><td>A card opened in place</td><td>The rows of the table that rises today (<code>seat-list.tsx › guestRow</code>): seat number, side dot, name, a +1 joined to the person who brings them (<code>cardUnits</code>, “Carlo’s +1”), Move, and Remove on hover or swipe. Also “3 empty seats · Seats 8 to 10”.</td><td>The rows open inside the card instead of rising full screen, one card at a time. The table tools stay in the Tables step.</td></tr>
 <tr><td>Picking a guest, then pressing a card</td><td><code>seat-list.tsx</code> “tap · move”: in pick mode a card is where they go (its next free seat; <code>Move here — Table 5, seat 8</code> / <code>Table 3 is full</code>). The held line: <code>seat-face-tray.tsx</code> “Seating Tess Lim” with Cancel</td><td>The card shows its words on screen, not only to screen readers: “Tap to seat at seat 8” or “Full”.</td></tr>
 <tr><td>Dragging a name onto a card</td><td><code>seat-list.tsx</code> drag and drop (<code>OVER</code>: accent outline and tint), <code>planSeatDrop</code></td><td>It now starts from the right column.</td></tr>
-<tr><td>The right column</td><td><code>seating-editor.tsx</code> details panel: “Search people…” (<code>searchRow</code>), <code>MemberRow</code> (name, and a table badge when seated), “Everyone who is coming has a seat.”, sections from <code>lib/seat-plan-details.ts › seatPlanGuestSections</code></td><td>It lists the Unseated section only. Search adds seated hits with their table badge, and pressing one opens that card. Gone: the seated sections by side or group, “Only unseated”, the grey “unseated” word, the P4 chip and “Seat at… ▾”.</td></tr>
+<tr><td>The right column</td><td><code>seating-editor.tsx</code> details panel: “Search people…” (<code>searchRow</code>), <code>MemberRow</code> (name, and a table badge when seated), “Everyone who is coming has a seat.”, sections from <code>lib/seat-plan-details.ts › seatPlanGuestSections</code></td><td>It is built on <code>seatPlanGuestSections</code> as it is: the Unseated section only (its <code>onlyUnseated</code> path), and a search adds seated hits with their table badge. Pressing a seated hit opens that card. No “by table” branch is needed. Gone: the seated sections by side or group, “Only unseated”, the grey “unseated” word, the P4 chip and “Seat at… ▾”.</td></tr>
 <tr><td>The phone tray</td><td><code>seat-face-tray.tsx</code> (“To seat · N”, faces, hold and drag, and the held line)</td><td>It shows in List view, holds the one search, and opens to half the screen as a list of names in place of faces.</td></tr>
-<tr><td>“Bring Miguel’s +1s?”</td><td>A drop moves the whole unit today, without asking (<code>planSeatDrop</code> <code>party</code>)</td><td>New: it asks when the +1s have no seat yet, and says when the table cannot fit everyone. “Just Miguel” needs <code>planSeatDrop</code> to allow an empty party.</td></tr>
+<tr><td>Seating priority</td><td><code>MemberRow</code>’s P chip: tier P1 to P4 (P1 sits nearest the stage), tap to override (<code>cyclePriority</code>)</td><td>It leaves every row and shows only on the picked guest’s bar as “Priority 4 ▾”. Same override, and the word is always spelled out.</td></tr>
+<tr><td>+1s</td><td>A seat moves the whole unit today, without asking (<code>planSeatDrop</code> <code>party</code>, <code>cardUnits</code>)</td><td>Kept. New: the seat line names them (“Miguel + 2 seated at Table 10”), and one question only when the table can’t fit them all (“Seat Miguel + 1” / “Pick another table”). “Seat Miguel + 1” needs <code>planSeatDrop</code> to take part of the party.</td></tr>
+<tr><td>The open card’s small plan</td><td><code>seat-mini-map.tsx › SeatMiniMap</code> (drawing 8920, decision 5): a small SVG of the room drawn from what the editor holds, no new read</td><td>Drawn inside the open card as the tables only, each in its 2D shape and place, the open one lit. Not a control in List. <i>I would add: tapping it opens 2D on that table (one view switch plus the table’s id, no new read).</i></td></tr>
+<tr><td>2D steps and its names</td><td><code>seat-plan-steps.tsx</code> (Room · Tables · People); the details panel’s <code>MemberRow</code> with “Seat at… ▾”</td><td>2D keeps Room · Tables only. Its names are read-only: tapping one lights their chair.</td></tr>
 </table>
 
 <h2>Now</h2>
@@ -375,27 +450,30 @@ const html = `<!doctype html>
 
 ${STATES.map((s) => `<h2>${s.label}</h2><p class="note">${s.note}</p><div class="set">${deskBoards(s)}</div><div class="set">${phoneBoards(s)}</div>`).join('\n')}
 
+<h2>11 · 2D: two steps, the names read-only</h2>
+<p class="note">Owner ruling: List is for seating people, 2D sets up the room in two steps (<b>Room · Tables</b>; People leaves 2D), and 3D is for looking. The side column in 2D (and 3D) is read-only: no “Seat at…”. Tapping a name lights the chair they sit in and outlines their table. Names still show on the chairs. The rest of 2D is as shipped.</p><div class="set">${[false, true].map((d) => twoD(d)).join('')}</div>
+
 <h2>What it removes</h2>
 <ul>
 <li>The “To seat” card on the left. The right column (the tray on the phone) holds those people.</li>
-<li>From the right column: the seated sections (by side or group), the “Only unseated” switch, the grey “unseated” word and “Seat at… ▾” (the cards do its job). The P4 chip moves (see question 1).</li>
+<li>From the right column: the seated sections (by side or group), the “Only unseated” switch, the grey “unseated” word and “Seat at… ▾” (the cards do its job). The P4 chip leaves the rows (priority moves to the picked guest’s bar).</li>
 <li>The floating search pill at the bottom, on a computer. There is one search.</li>
 <li>The table rising full screen when pressed. It opens in place instead.</li>
+<li>The Room · Tables · People steps bar in List. List is the seating view, so it has no steps.</li>
+<li>The People step in 2D, and “Seat at…” in the 2D and 3D side columns (read-only there).</li>
 </ul>
 
-<h2>Questions for the owner (functions only)</h2>
-<ol>
-<li><b>Where does seating priority (the “P4” chip) live now?</b> P1 is nearest the stage, and tapping the chip changes a guest’s priority. It is the only place to change it. <i>My pick: on the guest’s own page, not on this row.</i></li>
-<li><b>“Just Miguel” leaves his +1s still to seat. Should they stay joined to him on the list?</b> If so, they show as “Miguel’s +1” rows until seated. <i>My pick: yes.</i></li>
-</ol>
+<h2>Questions for the owner</h2>
+<p>None open. The +1 ruling, the priority’s place and the three views are drawn as decided on 10 Dec.</p>
 
 <h2>Look calls I made (the controller’s to change)</h2>
 <ul>
 <li>On a computer, cards sit two to a row; an open card takes the full width. The right column is 380 px wide (400 at 1440).</li>
-<li>The +1 question is a small card under the table card, with no dim behind it. It follows the tap menu ruling of drawing 8920 (“small menu leaves the plan live”). Bring is an accent outline, so Done stays the one fill.</li>
+<li>On the phone, the picked guest’s bar uses ✕ for Cancel so “Priority 4 ▾” fits at 375.</li>
 <li>In pick mode, the free seat is named in the accent word colour, and full cards dim to half.</li>
 <li>Each row on a computer has a grip, so it shows it can be dragged. On the phone, a row is held to drag (shipped).</li>
-<li>The top rows are drawn simplified from today’s, with picked tabs as white thumbs (PR 8973).</li>
+<li>The top rows are drawn simplified from today’s, with picked tabs as white thumbs (PR 8973). List is picked on the List · 2D · 3D switch.</li>
+<li>The small plan in the open card is 132 px wide on a computer and 104 px on the phone, with its own room colour so it reads as a picture, not a button.</li>
 </ul>
 </main></body></html>`;
 

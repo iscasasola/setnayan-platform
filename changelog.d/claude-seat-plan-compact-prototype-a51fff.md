@@ -10,6 +10,7 @@ Drawing only (`build-sessions/seat-plan-compact-prototype-2026-12-10/`): one HTM
 - `README.md` lists every place it leaves the #8975 drawing, how the Guests row and the seat plan row differ today, A and B measured the same way, and six questions for the owner.
 - Owner chose the direction (10 Dec): seating happens inside the Guests list. Layout B is now the design and the default; A stays behind a switch to compare. The desktop follows: the guest list on the left, the tables on the right, a click on a guest seats them at the open table.
 - The guest card is drawn with one change: inside its Seat row the Table dropdown gives way to a line ("Table 5 · Seat 3", who they sit with, who else is at the table) that opens seating at that table; "Not seated" opens seating with that guest picked.
+- Priority moves to the guest card (one row under the Seat line), since the design has no picked-guest bar.
 
 No app code.
 

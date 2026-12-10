@@ -1552,7 +1552,7 @@ export function SeatingEditor({
       setStepNote(w);
       return false;
     }
-    return seatStep !== 'people' || kind === 'table';
+    return true;
   };
   /* ✋ FIRST TOUCH TAKES THE LOCK (ruling (3): *"drag without an Edit tap first … Done releases it"*): a press on the
      plan while nobody holds it starts this person's turn — no Edit tap first. A peer who holds it still gets the
@@ -2477,6 +2477,8 @@ export function SeatingEditor({
           calls: [{ call: 'acceptArrange', fd: pf }],
           ops: planOps(plan),
         });
+        // 🎚 Who sits where is People, and People is the List (owner 10 Dec 2026): the seats it picked are read there.
+        if (stepsOn) onSelectViewRef.current('list');
       }
       /* 🔔 ONE LINE (owner 2026-11-20; it was three lines of how-to that covered the zoom — the how-to is in the card's ⓘ). */
       const text =
@@ -4591,7 +4593,7 @@ export function SeatingEditor({
     const lets = (k: string) => {
       if (!stepsOn) return true;
       const kind = k.startsWith('table:') ? 'table' : 'part';
-      return !wrongStepWords(seatStep, kind) && (seatStep !== 'people' || kind === 'table');
+      return !wrongStepWords(seatStep, kind);
     };
     /* 👆 THE STEP'S OWN PIECE FIRST (drawing PR #8920 § 3, "The step's own pieces come first: tables in Tables and People,
        room parts in Room"; iOS walk 9 Dec: a supplier spot under a table's chairs picked the table in Room). A first tap
@@ -4613,7 +4615,7 @@ export function SeatingEditor({
        the step and keeps the pick). In 2D the tap picks it — nothing moves, its drag still refuses in this step — and its
        small menu's one button goes to the step that moves it; the old "moves in step N" line is for the other views. */
     const pressKind = tap.kind === 'table' ? 'table' : 'part';
-    if (roomOnly && stepsOn && (wrongStepWords(seatStep, pressKind) || (seatStep === 'people' && pressKind === 'part'))) {
+    if (roomOnly && stepsOn && wrongStepWords(seatStep, pressKind)) {
       setStepNote(null);
       if (tap.kind === 'table') return selectTable(tap.id);
       return selectMarker(tap.kind, tap.kind === 'booth' || tap.kind === 'sign' || tap.kind === 'vpart' ? tap.id : null);
@@ -4625,18 +4627,8 @@ export function SeatingEditor({
       setBoothCardId(tap.id);
       return;
     }
-    /* 🔁 Opening a table's sheet in People is a touch too: not editing yet, it asks for the lock (walkthrough 4 Dec 2026 —
-       the sheet opened read-only, with no "Add people", and nothing on screen ever asked). */
-    /* 👥 PEOPLE: THE TABLE COMES CLOSE, ITS PEOPLE OVER THE PLAN (drawing PR #8920, decision 2, 9 Dec 2026): the tap
-       picks the table and glides it near (its chairs drawn); its menu's People lists who sits there in a sheet over the
-       plan — never a jump to the List. */
-    if (stepsOn && seatStep === 'people' && tap.kind === 'table') {
-      if (!canEdit) touchTakes();
-      setSelMarker(null);
-      setHighlightId(tap.id);
-      requestAnimationFrame(() => zoomToTable(tap.id));
-      return;
-    }
+    /* 👥 PEOPLE LEFT THE 2D PLAN (owner 10 Dec 2026, the one switch): People is the List, so the plan never seats — a
+       table tap there only picks it (Room · Tables). 🔒 seating/_components/people-is-the-list.test.ts */
     if (!stepLets(pressKind)) return;
     /* ✋ A PART'S TAP TAKES THE LOCK TOO (live fault 4 Dec, DEAD_TAP "Stage — tap to select, drag to move"): only a table's
        first touch asked for the lock, so the Stage, the entrance, a booth or a sign tapped before editing did NOTHING —
@@ -4657,8 +4649,8 @@ export function SeatingEditor({
     if (tap.kind === 'table') {
       const t = tables.find((x) => x.table_id === tap.id);
       if (!t) return;
-      if (pickedGroupId) return seatGroupAt(t.table_id);
-      if (pickedId) {
+      if (!stepsOn && pickedGroupId) return seatGroupAt(t.table_id);
+      if (!stepsOn && pickedId) {
         const free = occupantsFor(t).indexOf(null);
         return place(t.table_id, free >= 0 ? free : null);
       }
@@ -4679,9 +4671,9 @@ export function SeatingEditor({
   const onHubPointerDown = (t: EventTableRow) => (e: React.PointerEvent) => {
     // View-only (a peer holds the editor lock): no drag, no seating. Let the
     // event bubble so the canvas can still pan/zoom for inspection.
-    if (stepsOn && seatStep !== 'tables' && !pickedId && !pickedGroupId) {
+    if (stepsOn && seatStep !== 'tables') {
       // The tap says where to go (runTap) — remembered here, because a computer's table never gets `onTapDown` (its press
-      // is this one), so without it a click on a table in the People step opened nothing (walkthrough PR #8695, 3 Dec).
+      // is this one). With the steps on the plan never seats (People is the List), so a picked guest changes nothing here.
       tapRef.current = { kind: 'table', id: t.table_id, sx: e.clientX, sy: e.clientY };
       return;
     }
@@ -6593,13 +6585,8 @@ export function SeatingEditor({
      their ↘ grips, on a phone and a computer alike; on Tables and People no part shows a grip — those steps are for
      tables. Without the steps (the editor on its own) the grips stay. 🔒 seating/_components/one-floating-thing-at-a-time.test.ts */
   const partGrips = !stepsOn || seatStep === 'room';
-  const tableFaded = (t: EventTableRow): boolean => {
-    if (!stepsOn || !roomOnly) return false;
-    if (seatStep === 'room') return true;
-    if (seatStep !== 'people') return false;
-    const { occ, cap } = tipSeatsOf(t);
-    return occ.filter(Boolean).length >= cap;
-  };
+  // 👥 Tables fade only in Room (where they do not move). People left the plan (10 Dec 2026), so no "full" fade there.
+  const tableFaded = stepsOn && roomOnly && seatStep === 'room';
   /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
      under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
   const onSeatList = inGuests && !in3d && view === 'list';
@@ -13773,9 +13760,9 @@ export function SeatingEditor({
                         : 'left 280ms cubic-bezier(0.2,0.7,0.2,1), top 280ms cubic-bezier(0.2,0.7,0.2,1)'
                       : 'left 140ms ease, top 140ms ease',
                   zIndex: dragging ? 30 : 20,
-                  ...(tableFaded(t) ? { opacity: STEP_FADE } : null),
+                  ...(tableFaded ? { opacity: STEP_FADE } : null),
                 }}
-                data-plan-table-faded={tableFaded(t) ? '' : undefined}
+                data-plan-table-faded={tableFaded ? '' : undefined}
               >
                 {/* warm-red invalid-drop ring — while this table (or its unit) is
                     dragged over an oracle-rejected pose, so the "no room here"

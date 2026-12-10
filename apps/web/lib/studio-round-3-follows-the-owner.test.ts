@@ -119,13 +119,14 @@ test('2 · Look › Background: a still is drawn over its swatch and never as a 
   for (const id of hubMovingBackgroundIds()) {
     assert.match(P.loopSwatch(id, '#fff'), /^linear-gradient\(160deg, #[0-9a-f]{6}, #[0-9a-f]{6}\)$/i, `${id} has no drawn swatch`);
   }
-  const gone = await html(React.createElement(P.StillOverSwatch, { src: null, swatch: P.loopSwatch('galeriya', '#fff') }));
+  const { StillOverSwatch } = await import('../components/still-over-swatch');
+  const gone = await html(React.createElement(StillOverSwatch, { src: null, swatch: P.loopSwatch('galeriya', '#fff') }));
   assert.match(gone, /data-still-over-swatch="loading"[^>]*style="background:linear-gradient/, 'a missing still leaves no swatch');
   assert.doesNotMatch(gone, /<img/, 'a missing still still draws an <img>');
-  const drawn = await html(React.createElement(P.StillOverSwatch, { src: '/x.jpg', swatch: '#abc' }));
+  const drawn = await html(React.createElement(StillOverSwatch, { src: '/x.jpg', swatch: '#abc' }));
   assert.match(drawn, /<img[^>]*class="[^"]*opacity-0/, 'a still shows before it has loaded (a broken glyph would show)');
   const src = read(`${D}/website/editor/_components/main-background-panel.tsx`);
-  assert.match(src, /onError=\{\(\) => setState\('failed'\)\}/, 'a failed still is not removed');
+  assert.match(read('components/still-over-swatch.tsx'), /onError: \(\) => setState\('failed'\)/, 'a failed still is not removed');
   /* The carousel became the Source ▾ cards (2026-10-08, the Look restudy row 2) — the SAME rule on them:
      every picture is laid over a swatch, never a bare <img>. */
   const cards = src.slice(src.indexOf('if (studio) {'), src.indexOf('<p className="text-[14px] font-semibold text-ink">Behind every scene</p>'));

@@ -33,7 +33,7 @@ export function SeatPlanSteps({
   return (
     <div data-seat-plan-steps="" data-seat-step={stop} className="flex shrink-0 flex-col gap-1.5 px-4 pb-2 pt-1">
       <PillSelector label="Seat plan" value={stop} options={options} onPick={onStop} data="data-seat-plan-step" />
-      <p data-seat-plan-step-status="" className="min-w-0 text-sn-sm leading-snug text-ink/70 [overflow-wrap:anywhere]">
+      <p data-seat-plan-step-status="" className="min-w-0 truncate whitespace-nowrap text-sn-sm leading-snug text-ink/70">
         {chapter ? (
           <>
             <span data-seat-plan-chapter="" className="font-semibold">

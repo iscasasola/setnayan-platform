@@ -118,7 +118,9 @@ test('5 · the X sits beside Done, leaving with changes asks Save · Discard · 
   assert.match(ED, /\{lens\?\.leaveSeats \? <LeaveClose onClick=\{lens\.leaveSeats\} \/> : null\}/);
   const x = ED.indexOf('<LeaveClose ');
   const done = ED.indexOf('data-seat-plan-done');
-  assert.ok(x > 0 && done > x && done - x < 400, 'the X is not beside Done');
+  // ✕ first, then the changes chip's held seat, then Done — one block (owner 10 Dec 2026: ✕ is always there, Done only while editing).
+  assert.ok(x > 0 && done > x && done - x < 1600, 'the X is not beside Done');
+  assert.match(ED.slice(x, done), /data-seat-changes-seat=""/, 'the chip no longer sits between the X and Done');
   assert.doesNotMatch(ED, /label="Back"|icon=\{ArrowLeft\}/, 'the ← Back is back (the owner asked for an X)');
   assert.match(LEAVE, /icon=\{X\} label=\{label\}/);
   // The shared question: those words, never "Cancel"; nothing unsaved → it goes at once.

@@ -11416,7 +11416,13 @@ export function SeatingEditor({
                       editing. 🔄 3D is for looking (owner 10 Dec 2026): Done rides along there only while 2D changes wait. */}
                   {canEdit && !isVenue && (!in3d || saveState !== 'saved') ? (
                     <>
-                      {saveState !== 'saved' ? changesChip : null}
+                      {/* 📏 THE CHIP'S SEAT IS HELD WHILE EDITING (owner 10 Dec 2026, the 22 px jump): the first change
+                          used to arrive mid-drag, widen the row, push its counts to a second line and drop the plan
+                          under the finger. The seat is there from the first touch, so the change only fills it.
+                          🔒 seating/_components/the-plan-holds-still-when-a-change-arrives.test.ts */}
+                      <span data-seat-changes-seat="" className="inline-flex min-w-28 shrink-0 justify-end">
+                        {saveState !== 'saved' ? changesChip : null}
+                      </span>
                       <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
                     </>
                   ) : null}

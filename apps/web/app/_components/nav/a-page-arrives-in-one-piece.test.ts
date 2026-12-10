@@ -80,7 +80,8 @@ test('2 · every shell template wears PageEnter, and it decides the entrance onc
   assert.match(enter, /useState<Entrance>\(takeEntrance\)/, 'the entrance is no longer taken once, on the first render');
   assert.match(enter, /data-enter=\{entrance\}/);
   assert.match(enter, /useEffect\(\(\) => \{\s*clearPush\(\);/, 'the push note outlives the page it was for');
-  assert.match(enter, /fadeIn\(n\)/, 'content streaming in after the page mounted pops in again');
+  // Content streaming in after the page mounted: one rule decides it (a-swap-is-not-a-second-arrival.test.ts).
+  assert.match(enter, /settleStreamedSwap\(el, records, seen\)/, 'content streaming in after the page mounted pops in again');
 });
 
 test('3 · every slide is the arrival, and a slow route is never faked with the old page', () => {

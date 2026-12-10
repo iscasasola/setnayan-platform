@@ -238,7 +238,7 @@ export function PhotoMomentsEditor({
           className="text-sm font-semibold text-success-800"
         >
           {draft
-            ? 'Saved to your draft. Guests see it after you press Apply.'
+            ? 'Saved to your draft. Guests see it after you tap Done.'
             : 'Saved. Your guests will see the new list on their next visit.'}
         </p>
       ) : null}

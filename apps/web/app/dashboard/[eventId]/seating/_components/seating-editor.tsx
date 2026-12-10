@@ -285,6 +285,7 @@ import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { SEAT_WRITE_MAX, fixAllWords, suggestionFor, seatCheckFromView, type SeatCheckState, type SeatDryRunFeed, type SeatProblem, type SeatSuggestion } from '@/lib/seat-check';
 import { SeatCheckSheet } from './seat-check';
 import { EASE_SETTLE, QUICK_MS, SHEEN_MS } from '@/lib/motion-table';
+import { LIFT_HOLD_MS } from '@/lib/lift';
 import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
 import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
@@ -1558,9 +1559,7 @@ export function SeatingEditor({
      shipped answer (their name and Take over). True = editing already. */
   const touchTakes = (): boolean => {
     if (canEdit) return true;
-    /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
-       2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
-    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || editingElsewhere)) {
+    if (lockTakeable()) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
       return false;
@@ -1568,6 +1567,10 @@ export function SeatingEditor({
     sayEditFirst();
     return false;
   };
+  /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
+     2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
+  const lockTakeable = (): boolean =>
+    stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed') || editingElsewhere);
   const [showAddTable, setShowAddTable] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
   // 🪑 The last change to many seats at once (Auto arrange accepted · Clear all seats · Clear this table): its one line.
@@ -4535,8 +4538,30 @@ export function SeatingEditor({
     roomOnly && selMarker !== null && selMarker.kind === kind && selMarker.id === id ? 'drag' : foyerHolds(kind, id) ? 'drag' : press;
   const onTapDown =
     (kind: NonNullable<typeof tapRef.current>['kind'], id: string) => (e: React.PointerEvent) => {
-      tapRef.current = { kind, id, sx: e.clientX, sy: e.clientY };
+      const tap = { kind, id, sx: e.clientX, sy: e.clientY };
+      tapRef.current = tap;
+      dropHold();
+      /* ✋ HOLD TO LIFT (owner 8 Dec 2026, on his phone: *"I have a hard time moving an element. long press to lift the
+         element?"* · *"we want it light and responsive"*). On a phone an unpicked piece took a tap, then a drag. Held still
+         for the house's one hold (`LIFT_HOLD_MS`, 350 ms) it is now picked AND lifted in the same press (`liftHeld`).
+         A finger that travels first is still a pan, a second finger still a pinch, and a quick lift still a tap: each
+         clears `tapRef`, so the hold finds a different press and does nothing. */
+      if (press === 'tap' && canEdit) {
+        holdRef.current = setTimeout(() => {
+          holdRef.current = null;
+          if (tapRef.current === tap) liftRef.current(tap);
+        }, LIFT_HOLD_MS);
+      }
     };
+  const holdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dropHold = () => {
+    if (holdRef.current) clearTimeout(holdRef.current);
+    holdRef.current = null;
+  };
+  useEffect(() => dropHold, []);
+  /** The hold's lift, read fresh at the moment it fires (the timer would otherwise see the render that started it). */
+  const liftRef = useRef<(tap: NonNullable<typeof tapRef.current>) => void>(() => {});
+  liftRef.current = (tap) => liftHeld(tap);
   /* 👆 TAP AGAIN, THE NEXT ONE UNDER (owner 8 Dec 2026: a Foyer standing table lay under a Main door's press, the dance
      floor under the truss, a divider under the tables). A second tap on the same spot, while the top one is picked, picks
      the one under it (`nextPickUnder`); only what this step lets a tap pick is counted, so the round never sticks. */
@@ -4618,8 +4643,16 @@ export function SeatingEditor({
        no lock, no word. Ruling (3), "first touch takes the lock", is for any press on the plan: the same `touchTakes`.
        (A supplier spot in 2D is tapped to look at — its name said above — so it alone does not start editing.) */
     if (!canEdit) {
-      if (!(roomOnly && tap.kind === 'booth')) touchTakes();
-      return;
+      if (roomOnly && tap.kind === 'booth') return;
+      /* 👆 THE FIRST TAP PICKS TOO (owner 8 Dec 2026: *"some inconsistency when tapping an element"*): the tap that
+         starts editing used to only ask for the lock, so the piece tapped stayed unpicked and a second tap was needed.
+         While the lock is on its way the tap picks it at once (as People's first tap already does); a lock a peer holds
+         picks nothing — that answer (their name, Take over) is all the tap gives. */
+      const coming = lockTakeable();
+      touchTakes();
+      if (!coming || pickedId || pickedGroupId || linkFrom || swapFrom) return;
+      if (tap.kind === 'table') return selectTable(tap.id);
+      return selectMarker(tap.kind, tap.kind === 'booth' || tap.kind === 'sign' || tap.kind === 'vpart' ? tap.id : null);
     }
     if (tap.kind === 'table') {
       const t = tables.find((x) => x.table_id === tap.id);
@@ -4675,8 +4708,7 @@ export function SeatingEditor({
     // it begins — the table won't move. A real second finger lands on the
     // canvas (not this hub), so it still reaches the rotate detector.
     e.stopPropagation();
-    dragRef.current = { kind: 'table', id: t.table_id, sx: e.clientX, sy: e.clientY, moved: false };
-    setDragId(t.table_id);
+    beginDrag('table', t.table_id, e.clientX, e.clientY);
     // Tracked in pointersRef too, so a SECOND finger landing on the canvas can
     // pair with this one and convert the drag into a two-finger rotate.
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -4699,13 +4731,7 @@ export function SeatingEditor({
       // the canvas pointer handler (no stray pan / gesture-detection on a marker
       // drag).
       e.stopPropagation();
-      dragRef.current = { kind, id: kind, sx: e.clientX, sy: e.clientY, moved: false };
-      // Capture the marker's drag-START centre so an invalid / cancelled release
-      // returns it (the zone twin of dragStartRef · owner 2026-07-17).
-      const src =
-        kind === 'stage' ? stage : kind === 'dance' ? dance : kind === 'cocktail' ? cocktail : kind === 'service' ? serviceDoor : kind === 'speakers' ? speakers : entrance;
-      markerStartRef.current = { kind, pos: { x: src.x, y: src.y } };
-      setDragId(`__${kind}__`);
+      beginDrag(kind, kind, e.clientX, e.clientY);
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     };
 
@@ -4720,10 +4746,7 @@ export function SeatingEditor({
     }
     e.preventDefault();
     e.stopPropagation();
-    dragRef.current = { kind: 'booth', id: boothId, sx: e.clientX, sy: e.clientY, moved: false };
-    const b0 = booths.find((x) => x.booth_id === boothId);
-    markerStartRef.current = b0 ? { kind: 'booth', pos: { x: b0.x_pos, y: b0.y_pos } } : null;
-    setDragId(`__booth_${boothId}__`);
+    beginDrag('booth', boothId, e.clientX, e.clientY);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
@@ -4736,11 +4759,59 @@ export function SeatingEditor({
     }
     e.preventDefault();
     e.stopPropagation();
-    dragRef.current = { kind: 'sign', id: signId, sx: e.clientX, sy: e.clientY, moved: false };
-    const s0 = signs.find((x) => x.sign_id === signId);
-    markerStartRef.current = s0 ? { kind: 'sign', pos: { x: s0.x_pos, y: s0.y_pos } } : null;
-    setDragId(`__sign_${signId}__`);
+    beginDrag('sign', signId, e.clientX, e.clientY);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  /** ✊ THE ONE START OF A DRAG, for a press on a picked piece and a held one (`liftHeld`) alike: what is moving, from
+   *  where (an invalid or cancelled drop returns it there), and the piece drawn as lifted (`dragId`). */
+  const beginDrag = (kind: NonNullable<typeof dragRef.current>['kind'], id: string, sx: number, sy: number) => {
+    dragRef.current = { kind, id, sx, sy, moved: false };
+    if (kind === 'table') return setDragId(id);
+    if (kind === 'vpart') {
+      vpartsDragStart.current = vpartsRef.current;
+      tunnelGrabRef.current = null;
+      tunnelRefusedRef.current = null;
+      return setDragId(`__vpart_${id}__`);
+    }
+    if (kind === 'booth') {
+      const b0 = booths.find((x) => x.booth_id === id);
+      markerStartRef.current = b0 ? { kind: 'booth', pos: { x: b0.x_pos, y: b0.y_pos } } : null;
+      return setDragId(`__booth_${id}__`);
+    }
+    if (kind === 'sign') {
+      const s0 = signs.find((x) => x.sign_id === id);
+      markerStartRef.current = s0 ? { kind: 'sign', pos: { x: s0.x_pos, y: s0.y_pos } } : null;
+      return setDragId(`__sign_${id}__`);
+    }
+    // Capture the marker's drag-START centre so an invalid / cancelled release returns it (the zone twin of
+    // dragStartRef · owner 2026-07-17).
+    const src =
+      kind === 'stage' ? stage : kind === 'dance' ? dance : kind === 'cocktail' ? cocktail : kind === 'service' ? serviceDoor : kind === 'speakers' ? speakers : entrance;
+    markerStartRef.current = { kind, pos: { x: src.x, y: src.y } };
+    setDragId(`__${kind}__`);
+  };
+  /** ✋ A held piece is picked and lifted at once (`onTapDown`'s hold) — only where its own press would drag it once
+   *  picked: 2D, editing, its step (or an open foyer), nothing waiting for a table, one finger down. Else nothing. */
+  const liftHeld = (tap: NonNullable<typeof tapRef.current>) => {
+    if (!roomOnly || !canEdit || pickedId || pickedGroupId || linkFrom || swapFrom) return;
+    if (pointersRef.current.size !== 1 || dragRef.current) return;
+    const { kind } = tap;
+    if (kind === 'table') {
+      if (stepsOn && seatStep !== 'tables') return;
+      setSelMarker(null);
+      setHighlightId(tap.id);
+    } else {
+      const markerId = kind === 'booth' || kind === 'sign' || kind === 'vpart' ? tap.id : null;
+      if (stepsOn && seatStep !== 'room' && !foyerHolds(kind, markerId)) return;
+      if (kind === 'cocktail' && roomsLocked) return;
+      setHighlightId(null);
+      setSelMarker({ kind, id: markerId });
+    }
+    tapRef.current = null;
+    floorTapRef.current = null;
+    panStartRef.current = null; // the press was panning until now: it moves the piece from here
+    beginDrag(tap.kind, tap.id, tap.sx, tap.sy);
   };
 
   const ZOOM_MIN = 0.1; // low enough that Fit frames even a large free auto-grow board
@@ -5948,11 +6019,7 @@ export function SeatingEditor({
     }
     e.preventDefault();
     e.stopPropagation();
-    dragRef.current = { kind: 'vpart', id: key, sx: e.clientX, sy: e.clientY, moved: false };
-    vpartsDragStart.current = vpartsRef.current;
-    tunnelGrabRef.current = null;
-    tunnelRefusedRef.current = null;
-    setDragId(`__vpart_${key}__`);
+    beginDrag('vpart', key, e.clientX, e.clientY);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   /* 🚇 Where on a dragged tunnel the press landed, from its middle (canvas percent): a long tunnel grabbed at its end

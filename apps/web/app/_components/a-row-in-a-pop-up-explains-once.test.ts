@@ -148,7 +148,6 @@ const LABELS: Record<string, number> = {
   'vendors/[vendorId]/workspace/_components/consent-gated-invite-form.tsx': 1,
   'vendors/_components/fact-sheets.tsx': 5,
   'vendors/_components/pay-sheet.tsx': 1,
-  'website/_components/hub-history-sheet.tsx': 1,
   'website/our-story/_components/moment-sheet-studio.tsx': 1,
 };
 /** A pop-up's groups of 3 or fewer, told apart by a 24 px gap. */

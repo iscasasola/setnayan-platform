@@ -262,7 +262,7 @@ test('7 · the Digital ticket’s three looks are on its slide — Classic ▾ b
   /* ONE state, ONE save: the slide and the dropdown read the same pick, which is the picker's own (the draft — waits for Apply). */
   assert.match(carousel, /const look = usePassLookPick\(ticket\?\.guest\?\.eventId \?\? '', ticket\?\.ticketStyle\?\.saved \?\? DEFAULT_PASS_CARD_DESIGN\);/);
   assert.match(carousel, /onPick=\{look\.pick\}/);
-  assert.match(carousel, /What each guest saves · waits for Apply/, 'the open list does not say the pick waits for Apply');
+  assert.match(carousel, /What each guest saves · waits for Done/, 'the open list does not say the pick waits for Done');
   assert.doesNotMatch(carousel, /passDesignDraftPatch|noteDraftedPassLook|hubDraftAction/, 'the carousel saves the look a way of its own — a fork of the state');
   const picker = read(`${L}/pass-card-design-picker.tsx`);
   const hook = picker.slice(picker.indexOf('export function usePassLookPick('), picker.indexOf('export function PassCardDesignPicker('));

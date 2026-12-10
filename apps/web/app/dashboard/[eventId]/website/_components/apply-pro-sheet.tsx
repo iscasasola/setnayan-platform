@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRef, useState, type ReactNode } from 'react';
 import { useModalA11y } from '@/lib/use-modal-a11y';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, Trash2, X } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { formatCount } from '@/lib/format-number';
 import { PaidMark } from '@/app/_components/paid-mark';
@@ -50,8 +51,21 @@ export const APPLY_SHEET_MAX_LINES = 8;
  * walk the count makes (`hubDraftCountedChanges`), so the lines and the number
  * cannot disagree. A Pro line keeps its ◆. Reading it writes nothing.
  *
+ * ✓ DONE, NOT APPLY (owner 10 Dec 2026, "Yes, build both" — drawing PR #8962, the seat plan's concept): the sheet is
+ * the Done sheet — "Ready for guests", "Done needs …", its one labelled Done — and its foot holds 🗑 Discard changes
+ * (the shipped Restore, the seat plan's word), which asks ONCE because it cannot be taken back. ⚙ › Discard changes
+ * opens this same sheet straight on that question (`askDiscard`) — one question, never a second sheet.
+ *
  * No server imports — its actions come in as props, so a test can mount it.
  */
+/** 🗑 Discard's one question, in the seat plan's words with the Maker's line (drawing frame 5). */
+export function discardQuestion(count: number): { title: string; line: string } {
+  return {
+    title: `Discard ${count === 1 ? '1 change' : `${formatCount(count)} changes`}?`,
+    line: 'Your Event Hub goes back to what guests see now. Every change waiting goes, whoever made it. This can’t be taken back.',
+  };
+}
+
 /** The one line under ◆ Get the full Event Hub (20 Nov "MAKER PAYWALL"). */
 export const APPLY_FULL_HUB_COMES_WITH = 'Comes with Event Plus, Pro and Ultra.';
 
@@ -70,7 +84,13 @@ export function ApplyProSheet({
   heldForPro = 0,
   onRemoveHeld,
   pricing = null,
+  onDiscard,
+  askDiscard = false,
 }: {
+  /** 🗑 Discard changes — the draft back to what guests see (`restore`), after the one question. Absent: no foot row. */
+  onDiscard?: () => void;
+  /** Opened from ⚙ › Discard changes: the sheet starts on the question, and Keep editing shuts it. */
+  askDiscard?: boolean;
   /**
    * 💎 PART BY PART (owner 2026-10-22): each part's catalogue price, Full Pro's, and what the event holds — the sheet
    * groups the held effects under their part, prices them, and offers everything for the rest. Null (the store shell,
@@ -97,7 +117,7 @@ export function ApplyProSheet({
   pending: boolean;
   onGo: (effect: HubProEffectView) => void;
   onRemove: (effect: HubProEffectView) => void;
-  /** The existing Apply: free changes go live, the Pro effects stay in the draft. */
+  /** Done (the shipped Apply): free changes go live, the Pro effects stay in the draft. */
   onApplyFree: () => void;
   onClose: () => void;
   /** First visit only (`customer_apply_pro_v1`) — shown while the sheet names effects. */
@@ -109,6 +129,9 @@ export function ApplyProSheet({
   const grouped = none ? null : applySheetParts(effects, pricing);
   const buttons = applySheetButtons(grouped, pricing);
   const [openPart, setOpenPart] = useState<string | null>(null);
+  /* 🗑 The one question — asked inside this sheet, never a second layer over it. */
+  const [asking, setAsking] = useState(askDiscard);
+  const question = discardQuestion(changeCount);
   /* The house modal hook: focus moves in and is trapped, Escape closes, and
      focus goes back to Apply when the sheet shuts (`lib/use-modal-a11y.ts`). */
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -133,13 +156,13 @@ export function ApplyProSheet({
         <span aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-ink/15 lg:hidden" />
         <div className="flex items-center gap-2 px-4 pt-3">
           <p id={titleId} className="min-w-0 flex-1 text-lg font-bold tracking-tight text-ink">
-            {none ? 'Ready to apply' : grouped ? `Apply needs ${grouped.parts.length === 1 ? '1 Plus part' : `${formatCount(grouped.parts.length)} Plus parts`}` : 'Apply needs the full Event Hub'}
+            {asking ? question.title : none ? 'Ready for guests' : grouped ? `Done needs ${grouped.parts.length === 1 ? '1 Plus part' : `${formatCount(grouped.parts.length)} Plus parts`}` : 'Done needs the full Event Hub'}
           </p>
-          {none ? null : (
+          {none || asking ? null : (
             <InfoTip label="" ariaLabel="About the full Event Hub’s changes" align="end">
               {grouped
-                ? 'These are in your draft. Guests see them once their part is unlocked for this event — everyone on it. Tap one to go to it, take one off, or apply the rest now; the Pro ones stay in your draft.'
-                : 'These are in your draft. Guests see them once you get the full Event Hub. Take one off, or apply the rest now — the ◆ ones stay in your draft.'}
+                ? 'These are in your draft. Guests see them once their part is unlocked for this event — everyone on it. Tap one to go to it, take one off, or tap Done for the rest now; the Pro ones stay in your draft.'
+                : 'These are in your draft. Guests see them once you get the full Event Hub. Take one off, or tap Done for the rest now — the ◆ ones stay in your draft.'}
             </InfoTip>
           )}
           <button
@@ -152,11 +175,16 @@ export function ApplyProSheet({
           </button>
         </div>
 
-        {none ? null : tour}
-        {none ? (
+        {none || asking ? null : tour}
+        {asking ? (
+          /* 🗑 THE ONE QUESTION (drawing frame 5): what goes, and that it can't be taken back. */
+          <div className="px-4 py-3" data-apply-discard-ask="">
+            <p className="text-sn-base text-ink/75">{question.line}</p>
+          </div>
+        ) : none ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-sm text-ink/70" data-apply-ready="">
             <p>
-              {changeCount === 1 ? '1 change' : `${formatCount(changeCount)} changes`} guests do not see yet. Apply puts{' '}
+              {changeCount === 1 ? '1 change' : `${formatCount(changeCount)} changes`} guests do not see yet. Done puts{' '}
               {changeCount === 1 ? 'it' : 'them'} on your Event Hub.
             </p>
             {changes && changes.length > 0 ? (
@@ -341,15 +369,35 @@ export function ApplyProSheet({
         )}
 
         <div className="flex flex-col gap-2 px-4 pt-3">
-          {none ? (
-            <button type="button" disabled={pending} onClick={onApplyFree} className="ab ab-brand ab-main w-full">
-              {pending ? 'Applying…' : 'Apply'}
+          {asking ? (
+            <div className="flex gap-2" data-apply-discard-actions="">
+              <ActionButton
+                tone="neutral"
+                icon={X}
+                label="Keep editing"
+                className="flex-1"
+                onClick={() => (askDiscard ? onClose() : setAsking(false))}
+              />
+              <ActionButton
+                tone="danger"
+                main
+                icon={Trash2}
+                label="Discard"
+                className="flex-1"
+                disabled={pending}
+                onClick={() => onDiscard?.()}
+                data-apply-discard-yes=""
+              />
+            </div>
+          ) : none ? (
+            <button type="button" disabled={pending} onClick={onApplyFree} className="ab ab-brand ab-main w-full" data-apply-done="">
+              {pending ? 'Putting it live…' : 'Done'}
             </button>
           ) : (
             <>
-              {/* Owner 2026-09-28, verbatim: "Unlock Pro and Apply". The one
-                  purchase page, asked to come back and finish the Apply
-                  (`unlockAndApplyOnReturn`); the price is the catalogue's. */}
+              {/* Owner 2026-09-28, verbatim: "Unlock Pro and Apply" — its words moved to Done (10 Dec 2026). The one
+                  purchase page, asked to come back and finish Done (`unlockAndApplyOnReturn`); the price is the
+                  catalogue's. */}
               {proHref && buttons ? (
                 /* 💎 THE LEAD RULE (prototype frames 1 · 1-closer · 2, `hubApplyOffer`): parts lead while they cost less
                    than the "more"; everything leads once the "more" is no more than they cost; and the parts are not
@@ -363,7 +411,7 @@ export function ApplyProSheet({
                       className={`ab ab-brand ${primary ? 'ab-main' : ''} w-full text-center`}
                     >
                       {primary
-                        ? `Unlock ${buttons.partsLabel} and Apply · ${formatPhp(buttons.subtotalPhp)}`
+                        ? `Unlock ${buttons.partsLabel} and finish · ${formatPhp(buttons.subtotalPhp)}`
                         : `Just ${buttons.partIds.length === 1 ? buttons.partsLabel : `these ${formatCount(buttons.partIds.length)} parts`} · ${formatPhp(buttons.subtotalPhp)}`}
                     </Link>
                   );
@@ -374,7 +422,7 @@ export function ApplyProSheet({
                       data-apply-pro-unlock=""
                       className={`ab ab-brand ${primary ? 'ab-main' : ''} w-full text-center`}
                     >
-                      {primary ? `Unlock everything and Apply · ${formatPhp(buttons.restPhp)}` : `Everything instead · ${formatPhp(buttons.restPhp)}`}
+                      {primary ? `Unlock everything and finish · ${formatPhp(buttons.restPhp)}` : `Everything instead · ${formatPhp(buttons.restPhp)}`}
                     </Link>
                   );
                   if (!buttons.showParts) return everything(true);
@@ -386,7 +434,7 @@ export function ApplyProSheet({
                 data-apply-pro-unlock=""
                 className="ab ab-brand ab-main w-full text-center"
               >
-                ◆ Get the full Event Hub and apply{priceLabel ? ` · ${priceLabel}` : ''}
+                ◆ Get the full Event Hub and finish{priceLabel ? ` · ${priceLabel}` : ''}
               </Link>
               ) : null}
               {/* ◆ = the full Event Hub (20 Nov "MAKER PAYWALL"): it comes with Event Plus, Pro and Ultra. Nothing is lost. */}
@@ -402,10 +450,24 @@ export function ApplyProSheet({
                 data-apply-pro-without=""
                 className="ab ab-neutral quiet w-full"
               >
-                {pending ? 'Applying…' : 'Apply without the ◆ changes'}
+                {pending ? 'Putting it live…' : 'Done without the ◆'}
               </button>
             </>
           )}
+          {/* 🗑 DISCARD CHANGES at the sheet's foot (the shipped Restore, the seat plan's word): quiet, danger, and it
+              asks once — the sheet becomes the question. */}
+          {!asking && onDiscard ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => setAsking(true)}
+              data-apply-discard=""
+              className="sn-press inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full text-sn-base font-semibold text-danger-700 hover:bg-danger-700/5 disabled:opacity-50"
+            >
+              <Trash2 aria-hidden className="h-4 w-4" strokeWidth={2} />
+              Discard changes
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

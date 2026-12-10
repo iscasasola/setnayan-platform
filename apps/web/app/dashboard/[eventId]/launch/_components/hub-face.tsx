@@ -34,7 +34,7 @@ import { StudioQrActions } from './studio-tools';
 
 /** The words of the View sheet (drawing H4). */
 export const HUB_VIEW_ROWS = {
-  preview: { name: 'Preview as a guest', line: 'Your edits, before ✓ Apply' },
+  preview: { name: 'Preview as a guest', line: 'Your edits, before ✓ Done' },
   live: { name: 'Open the live page', line: 'What guests see now' },
 } as const;
 

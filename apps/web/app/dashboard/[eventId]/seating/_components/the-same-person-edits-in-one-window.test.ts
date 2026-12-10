@@ -259,7 +259,8 @@ test('6 · the editor wires it: presence carries the claim, a touch takes it bac
 
   assert.match(ED, /const editingElsewhere = !canEdit && lock\.status === 'view_only' && lock\.why === 'elsewhere';/);
   const touch = ED.slice(ED.indexOf('const touchTakes = (): boolean => {'), ED.indexOf('const [showAddTable, setShowAddTable]'));
-  assert.match(touch, /\|\| editingElsewhere\)\) \{\s*lock\.acquire\(\);/, 'a touch on the older window does not take the edit back');
+  assert.match(touch, /\|\| editingElsewhere\);/, 'a touch on the older window does not take the edit back');
+  assert.match(touch, /if \(lockTakeable\(\)\) \{\s*lock\.acquire\(\);/, 'a touch on the older window does not take the edit back');
   assert.match(ED, /if \(lock\.status === 'idle' \|\| editingElsewhere\) pendingAdd\.current = k;/, 'a pick on the older window is dropped after it takes the edit');
   assert.match(ED, /editingElsewhere\s*\? `\$\{SEAT_EDITING_ELSEWHERE\} \$\{stepsOn \? 'Tap the plan' : 'Tap Edit at the top'\} to edit here instead\.`/);
   assert.match(ED, /useEffect\(\(\) => \{\s*if \(editingElsewhere\) sayEditFirst\(\);[\s\S]{0,120}\}, \[editingElsewhere\]\);/, 'a window that stepped back says nothing (the Maker shows only "Viewing only")');

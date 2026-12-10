@@ -171,6 +171,46 @@ export function seatChangeCount<T extends { table_id: string; removed_seats?: nu
   return pendingSeatCount(savedGuests, overlaySeatChanges(savedGuests, list), changedChairKeys(savedTables, overlayChairs(savedTables, list)));
 }
 
+/** The hand calls a later change can stand in for: each one's ops name every guest it moves or locks, and nothing else. */
+const FOLDING_CALLS: ReadonlySet<PendingCallName> = new Set(['assignGuest', 'unassignGuest', 'swapSeats', 'toggleSeatLock']);
+
+/** What a hand change sets, as "seat:<guest>" / "lock:<guest>" — null for a change that can't fold (a bulk run, a chair). */
+function setsOf(c: PendingSeatChange): Set<string> | null {
+  if (c.chairs?.length || c.calls.some((x) => !FOLDING_CALLS.has(x.call))) return null;
+  const out = new Set<string>();
+  for (const op of c.ops) {
+    if (op.type === 'seatGroup') return null;
+    out.add(`${op.type === 'lock' ? 'lock' : 'seat'}:${op.guestId}`);
+  }
+  return out;
+}
+
+/**
+ * 🪑 ONE CHANGE INTO THE LIST, FOLDED (found walking #8967, 10 Dec 2026: Maria seated at Choir, taken off, seated at
+ * Family — Done still sent "Maria → Choir" first, Choir refused it, and Done stopped on a write nobody wanted any more).
+ * A hand change at the end of the list that only set what the new one sets again is dropped — its write would be undone
+ * at once. Only the end folds, so every other write keeps its order. A list that comes back to the saved seats (net 0,
+ * the chip's own count) is emptied: Done has nothing to send. 🔒 lib/seat-plan-pending.test.ts
+ */
+export function foldSeatChange<T extends { table_id: string; removed_seats?: number[] | null }>(
+  list: readonly PendingSeatChange[],
+  change: PendingSeatChange,
+  savedGuests: readonly SeatFacts[],
+  savedTables: readonly T[],
+): PendingSeatChange[] {
+  const next = [...list];
+  const covers = setsOf(change);
+  if (covers) {
+    for (let tail = next.at(-1); tail; tail = next.at(-1)) {
+      const sets = setsOf(tail);
+      if (!sets || sets.size === 0 || [...sets].some((k) => !covers.has(k))) break;
+      next.pop();
+    }
+  }
+  next.push(change);
+  return seatChangeCount(savedGuests, savedTables, next) === 0 ? [] : next;
+}
+
 /**
  * Done's tally in the chip's unit: everything the chip counted when Done was pressed (`total`), and what is still not
  * saved after the first `sent` changes of the list landed (`left` — the chip's next number). `layout` is the layout's

@@ -7,7 +7,8 @@
  *
  * Sabotage (each goes red): let `applySeatOp` keep a seat on unseat · let a later change lose to an earlier one · send a
  * kept form under the lock it was made with · count a change that put a guest back where they were saved · say "Saved"
- * when one failed · restore a draft made on another saved plan · read a planId that is not one.
+ * when one failed · restore a draft made on another saved plan · read a planId that is not one · keep a write the next
+ * change undoes at once · fold a bulk run or a chair · drop a list that still changes a lock.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,6 +22,7 @@ import {
   draftLine,
   draftOutcome,
   fieldsOf,
+  foldSeatChange,
   overlayChairs,
   overlaySeatChanges,
   overlaySeats,
@@ -170,4 +172,32 @@ test('ONE COUNT · the chip, the sheet, the leave question and Done all count th
   // Nothing landed: all of it is left. Everything landed: nothing is.
   assert.deepEqual(doneTally(saved, tables, list, 0), { total: 3, left: 3 });
   assert.deepEqual(doneTally(saved, tables, list, 2), { total: 3, left: 0 });
+});
+
+test('FOLD · a change the next one undoes is not sent; a list back at the saved seats is empty (walk of #8967)', () => {
+  const tables = [{ table_id: 't1', removed_seats: [] as number[] }, { table_id: 'choir', removed_seats: [] as number[] }];
+  const seatAt = (id: string, guestId: string, tableId: string) => change(id, [{ type: 'seat', guestId, tableId, seat: 0 }]);
+  const unseatOf = (id: string, guestId: string): PendingSeatChange => ({ ...change(id, [{ type: 'unseat', guestId }]), calls: [{ call: 'unassignGuest', fields: [] }] });
+  // Cai: Choir → off → t2. Only "Cai → t2" is left to send — Choir's write would be refused and hold Done up.
+  let list: PendingSeatChange[] = [];
+  list = foldSeatChange(list, seatAt('a', 'cai', 'choir'), saved, tables);
+  list = foldSeatChange(list, unseatOf('b', 'cai'), saved, tables);
+  assert.deepEqual(list, [], 'Cai seated and taken off again is no change: Done sends nothing');
+  list = foldSeatChange([seatAt('a', 'cai', 'choir'), unseatOf('b', 'cai')], seatAt('c', 'cai', 't2'), saved, tables);
+  assert.deepEqual(list.map((c) => c.id), ['c']);
+  // Only the END folds: a change for someone else in between keeps the earlier write (its order may matter).
+  list = foldSeatChange([seatAt('a', 'cai', 'choir'), unseatOf('b', 'ana')], seatAt('c', 'cai', 't2'), saved, tables);
+  assert.deepEqual(list.map((c) => c.id), ['a', 'b', 'c']);
+  // A change that set more than the new one does stays (Clear t1 took Ana AND Ben off; re-seating Ana keeps it).
+  const clearT1: PendingSeatChange = { ...change('clear', [{ type: 'unseat', guestId: 'ana' }, { type: 'unseat', guestId: 'ben' }]), calls: [{ call: 'unassignGuest', fields: [] }] };
+  assert.deepEqual(foldSeatChange([clearT1], seatAt('d', 'ana', 'choir'), saved, tables).map((c) => c.id), ['clear', 'd']);
+  // A bulk run or a chair never folds — its calls do more than its ops say.
+  const bulk: PendingSeatChange = { ...seatAt('run', 'cai', 'choir'), calls: [{ call: 'autoArrange', fields: [] }] };
+  assert.deepEqual(foldSeatChange([bulk], seatAt('e', 'cai', 't2'), saved, tables).map((c) => c.id), ['run', 'e']);
+  const chair = change('chair', [{ type: 'seat', guestId: 'cai', tableId: 'choir', seat: 0 }], [{ tableId: 'choir', seat: 4, removed: true }]);
+  assert.deepEqual(foldSeatChange([chair], seatAt('f', 'cai', 't2'), saved, tables).map((c) => c.id), ['chair', 'f']);
+  // A seat change never stands in for a lock: Ana’s lock stays when Ana is moved, and a list holding only a lock is kept.
+  const lockAna: PendingSeatChange = { ...change('lock', [{ type: 'lock', guestId: 'ana', locked: true }]), calls: [{ call: 'toggleSeatLock', fields: [] }] };
+  assert.deepEqual(foldSeatChange([lockAna], seatAt('g', 'ana', 'choir'), saved, tables).map((c) => c.id), ['lock', 'g']);
+  assert.deepEqual(foldSeatChange([], lockAna, saved, tables).map((c) => c.id), ['lock']);
 });

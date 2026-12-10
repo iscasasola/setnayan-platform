@@ -28,6 +28,7 @@ import {
   readPlanId,
   savedSeatsStamp,
   seatChangeCount,
+  foldSeatChange,
   seatDraftKey,
   writePlanId,
   SEAT_DRAFT_VERSION,
@@ -1862,7 +1863,8 @@ export function SeatingEditor({
       ops: c.ops,
       ...(c.chairs?.length ? { chairs: c.chairs } : {}),
     };
-    setWaiting((w) => [...w, change]);
+    // 🪑 Folded (`foldSeatChange`): a write the new change undoes at once is not sent; back at the saved seats, nothing is.
+    setWaiting((w) => foldSeatChange(w, change, guestsSaved, tablesSaved));
   };
   /** "Table 4, seat 9" — the table's shown name and the chair as people count it (from 1). */
   const seatWords = (tableId: string | null, seat: number | null): string => {

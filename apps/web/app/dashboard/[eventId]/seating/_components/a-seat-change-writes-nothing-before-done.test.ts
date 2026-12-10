@@ -208,3 +208,9 @@ test('10 · one terracotta fill on the seat plan, and it is Done: the ＋ is a n
   assert.equal(PEEK_TOAST_TONE.ink, 'bg-ink text-cream');
   assert.doesNotMatch(PEEK_TOAST_TONE.ink, /accent|terracotta/);
 });
+
+test('11 · a change undone before Done is not sent: every change goes into the list through the fold', () => {
+  /* Found walking #8967: Maria → Choir, off, → Family sent the Choir write first; Choir refused it and Done stopped. */
+  assert.match(ED, /setWaiting\(\(w\) => foldSeatChange\(w, change, guestsSaved, tablesSaved\)\);/, 'the list takes a change without folding it');
+  assert.doesNotMatch(ED, /setWaiting\(\(w\) => \[\.\.\.w, /, 'a change is appended to the list without the fold');
+});

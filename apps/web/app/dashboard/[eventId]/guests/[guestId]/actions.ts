@@ -487,6 +487,9 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
   const tablePosted = clean(formData.get('table_posted')) === '1';
   const invitedChaptersPosted = clean(formData.get('invited_chapters_posted')) === '1';
   const postedTableId = clean(formData.get('table_id'));
+  // 🔢 The card's Priority (seat plan 2a): 1–4, or empty = their role's. Same marker rule as the Table.
+  const priorityPosted = clean(formData.get('priority_posted')) === '1';
+  const postedPriority = clean(formData.get('seating_priority'));
 
   /**
    * AUTOSAVE (2026-09-22). The guest card has no Save button — it posts this
@@ -977,13 +980,18 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     const seated = await syncCardTable(supabase, eventId, guestId, postedTableId);
     if (!seated.ok) return refuse(seated.error);
   }
+  if (priorityPosted && (!merge.based || merge.changed.has('seating_priority'))) {
+    const value = ['1', '2', '3', '4'].includes(postedPriority) ? Number(postedPriority) : null;
+    const { error: prioErr } = await supabase.from('guests').update({ seating_priority: value }).eq('guest_id', guestId).eq('event_id', eventId);
+    if (prioErr) return refuse('seat_failed');
+  }
 
   // ⚖ "+ will have seats beside the person invited" — one seat row per extra
   // seat, seated beside this guest (a no-op when the number did not change).
   await syncExtraSeats(supabase, eventId, guestId);
 
   revalidatePath(`/dashboard/${eventId}/guests`);
-  if (tablePosted) revalidatePath(`/dashboard/${eventId}/seating`);
+  if (tablePosted || priorityPosted) revalidatePath(`/dashboard/${eventId}/seating`);
   revalidatePath(backTo);
 
   /*

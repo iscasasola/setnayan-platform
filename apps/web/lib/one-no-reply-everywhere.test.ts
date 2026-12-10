@@ -104,7 +104,8 @@ test('2 · no second "no reply" definition can be written', () => {
   assert.match(LIB, /if \(NO_REPLY_WORDS\.includes\(q\)\) return replyFilterMatches\(g, 'none'\);/, 'the typed words do not read the filter');
   // ONE no-reply key: the union, exactly.
   const union = /export type ReplyFilter = ([^;]+);/.exec(LIB)?.[1]?.split('|').map((s) => s.trim().replace(/'/g, '')).sort();
-  assert.deepEqual(union, ['attending', 'declined', 'maybe', 'none', 'toinvite'], 'ReplyFilter grew a second no-reply key');
+  // 🪑 'noseat' (seat plan 2a, "No seat yet") is a seat door, not a reply: coming guests with no table.
+  assert.deepEqual(union, ['attending', 'declined', 'maybe', 'none', 'noseat', 'toinvite'], 'ReplyFilter grew a second no-reply key');
 
   // Across the whole app: no file defines the old rule again, and none counts raw 'pending' rows beside "no reply" words.
   const COPY = /no reply|not replied|n(?:'|’|&rsquo;)t replied|still to reply|awaiting RSVP|still quiet/i;

@@ -81,6 +81,8 @@ test('1 · each count IS its filter’s rows — and the search words for the sa
     // search-word claim: the word "maybe" also finds a Maybe who does not count toward the event (asking to join,
     // passed away) — the search's own rule, older than this door — while the door, like its siblings, counts who counts.
     maybe: [],
+    // 🪑 Seat plan 2a: "No seat yet" is a Show door with no typed word and no headline count — it reads the plan.
+    noseat: [],
   };
   for (let n = 0; n < 6; n++) {
     const r = roster(n);

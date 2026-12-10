@@ -46,7 +46,7 @@ test('1 · the summary words add up to the total — a kept Maybe is named, not 
   const SCREEN = read(join(HERE, 'guests-screen.tsx'));
   assert.match(SCREEN, /\{shownStats\.maybe > 0 \? \(\s*<>\s*<span aria-hidden> · <\/span>\s*\{wordDoor\('maybe', shownStats\.maybe, 'gs-maybe'/, 'the Maybe word is gone from the summary');
   // Maybe is retired as a filter (owner 2026-09-30): the door narrows in place, the address never carries it.
-  assert.match(read(join(WEB, 'lib', 'guests-filter.ts')), /const REPLY_FILTERS: readonly ReplyFilter\[\] = \['attending', 'declined', 'none', 'toinvite'\];/);
+  assert.match(read(join(WEB, 'lib', 'guests-filter.ts')), /const REPLY_FILTERS: readonly ReplyFilter\[\] = \['attending', 'declined', 'none', 'toinvite', 'noseat'\];/);
 });
 
 test('2 · March captions: everyone’s role, never the heading twice, never on the print', () => {

@@ -58,6 +58,8 @@ export type GuestsFilterSheetProps = {
   /** 🗺 "Look: List · Map" — the list's look, moved here from the thumb row (owner 1 Dec 2026, simpler event dashboard,
    *  frame G2). Absent where the event has no Map. */
   look?: { value: 'list' | 'map'; onPick: (next: 'list' | 'map') => void } | null;
+  /** 🪑 The event has tables — Show offers "No seat yet" (seat plan part 2a). */
+  seats?: boolean;
 };
 
 export function GuestsFilterSheet({

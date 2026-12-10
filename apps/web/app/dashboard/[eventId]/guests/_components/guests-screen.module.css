@@ -2106,10 +2106,50 @@ button.countsDoor[aria-pressed='true'] {
   background: color-mix(in srgb, var(--gs-warn) 13%, transparent);
   color: var(--gs-warn);
 }
-/* "No seat yet" carries the waiting colour in the plain second line. */
-.noSeat {
-  color: var(--gs-warn);
-  font-weight: 500;
+/* 🏷 THE QUIET TABLE TAG (seat plan part 2a, spec #8979): a seated guest's table, a small hairline pill on the second
+   line — a door into seating at that table. A guest with no seat shows nothing (the amber "No seat yet" line is gone;
+   it is a Show option now). */
+.tableTag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--gs-line);
+  border-radius: var(--m-r-full);
+  color: var(--gs-mute);
+  font-size: var(--sn-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+}
+/* ＋ While seating, every row that can be seated ends in a small round ＋ — the tap seats them at the bar's table. A
+   44 px press around a 36 px grey round (the house round button). */
+.seatPlus {
+  grid-column: 4;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px -6px -4px 0;
+  border-radius: var(--m-r-full);
+  color: var(--gs-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.seatPlus::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--m-r-full);
+  background: var(--gs-line);
+}
+.g:has(> .seatPlus) {
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+}
+.seatPlus svg {
+  grid-area: 1 / 1;
+  position: relative;
+  width: 18px;
+  height: 18px;
 }
 /* The redesigned rows breathe as the drawing's: a 58 px line, the name at 16. */
 .screen[data-guests-screen] .g[data-guest-row] {

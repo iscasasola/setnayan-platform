@@ -60,10 +60,11 @@ export function GuestsFilterPanel({
   onClearAll,
   fold = null,
   look = null,
+  seats = false,
   onClose,
 }: GuestsFilterSheetProps & { onClose: () => void }) {
   const applied = guestsFilterApplied(filter, { plus: Boolean(plus?.value), asking: Boolean(asking?.on) }) + (pax?.value ? 1 : 0);
-  const opts = guestsFilterOptions('list', filter, { hasSides });
+  const opts = guestsFilterOptions('list', filter, { hasSides, seats });
   const of = (group: string): PickOption[] => opts.filter((o) => o.group === group).map((o) => ({ key: o.key, label: o.label }));
   const on = (group: string) => opts.find((o) => o.group === group && o.on)?.key ?? null;
   const showOptions = of('Show').concat(asking ? [{ key: 'asking', label: asking.label }] : []);

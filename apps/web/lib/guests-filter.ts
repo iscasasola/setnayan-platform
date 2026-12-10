@@ -55,6 +55,8 @@ export const GUESTS_SHOW: readonly { key: ReplyFilter | 'all'; label: string }[]
   { key: 'declined', label: RSVP_ROW_WORDS.declined },
   { key: 'none', label: RSVP_ROW_WORDS.pending },
   { key: 'toinvite', label: 'To invite' },
+  /* 🪑 Seat plan part 2a: offered only where the event has tables (`guestsFilterOptions` › `seats`). */
+  { key: 'noseat', label: 'No seat yet' },
 ];
 
 export const GUESTS_SORTS: readonly { key: GuestsSort; label: string }[] = [
@@ -65,7 +67,7 @@ export const GUESTS_SORTS: readonly { key: GuestsSort; label: string }[] = [
 
 // `maybe` is NOT here: Maybe was retired (owner 2026-09-30); the summary's "· 2 maybe" door narrows the list in place and
 // a reload shows everyone again — never a Maybe filter carried in the address (lib/guests-filter.test.ts).
-const REPLY_FILTERS: readonly ReplyFilter[] = ['attending', 'declined', 'none', 'toinvite'];
+const REPLY_FILTERS: readonly ReplyFilter[] = ['attending', 'declined', 'none', 'toinvite', 'noseat'];
 
 function isReplyFilter(v: string | null | undefined): v is ReplyFilter {
   return REPLY_FILTERS.includes(v as ReplyFilter);
@@ -154,8 +156,8 @@ export const INVITED_TO_FILTER_PARTS: readonly { key: InvitedToBlock; label: str
  * The ⇅ menu for one view, in the prototype's order: Show, then Group by (List · Map), then Sort (List). The keys are
  * `show:<key>`, `group:<key>`, `sort:<key>` — `applyGuestsFilterPick` reads them back.
  */
-export function guestsFilterOptions(view: GuestsView, f: GuestsFilter, opts: { hasSides: boolean }): GuestsFilterOption[] {
-  const out: GuestsFilterOption[] = GUESTS_SHOW.map((s) => ({
+export function guestsFilterOptions(view: GuestsView, f: GuestsFilter, opts: { hasSides: boolean; seats?: boolean }): GuestsFilterOption[] {
+  const out: GuestsFilterOption[] = GUESTS_SHOW.filter((s) => s.key !== 'noseat' || opts.seats).map((s) => ({
     key: `show:${s.key}`,
     label: s.label,
     group: 'Show',

@@ -48,7 +48,8 @@ test('the seat plan reads its seated total from countSeated, once', () => {
   assert.ok(!/seated_table_id && g\.rsvp_status !== 'declined'\)\.length/.test(src), 'no second "seated coming" filter');
   assert.ok(!/seated: guests\.filter\(/.test(src), 'the 3D facts read the one count');
   assert.ok(/const seatedComing = seatedCount;/.test(src), 'the step line reads the one count');
-  assert.ok(/seatedTotal=\{seatedCount\}/.test(src), 'the People headline is handed the one count');
+  // Seat plan 2a: the People step is the Guests list (no table cards). If the cards ever come back, they are handed the one count.
+  assert.ok(!/<SeatList\b/.test(src) || /seatedTotal=\{seatedCount\}/.test(src), 'the People headline is handed the one count');
 });
 
 test('the People headline never sums the cards for its total', () => {

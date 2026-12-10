@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Seat plan · People, compact</title>
+<script>if (matchMedia('(max-width:700px)').matches) document.documentElement.classList.add('narrow');</script>
+<!-- Seat plan · the People screen, compact. A drawing (owner goal, 10 Dec 2026), not app code: nothing in the app reads this.
+     One file, no outside fonts or scripts. Starts from PR #8975 (build-sessions/seat-plan-desktop-people-2026-12-10). -->
+<style>
+:root{
+  --font:"Hanken Grotesk",Hanken,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --page:#F7F5F4;--card:#FFFFFF;--ink:#2C2A29;--ink2:#55524F;--ink3:#6B6764;--line:rgba(44,42,41,.12);--line2:rgba(44,42,41,.3);
+  --wash:rgba(44,42,41,.06);--track:rgba(44,42,41,.07);--thumb:#FFFFFF;--thumbShadow:0 1px 2px rgba(44,42,41,.1);
+  --accent:#C24E25;--onAccent:#FFFFFF;--accentWord:#9D3F1E;--accentTint:rgba(194,78,37,.08);--litFill:#F8E9E2;
+  --danger:#B3261E;--gold:#A9834B;--ok:#2B744A;--glow:none;
+  --float:0 12px 32px rgba(44,42,41,.18);--held:#2C2A29;--onHeld:#FFFFFF;--heldBtn:rgba(255,255,255,.14);--scrim:rgba(28,26,24,.42);
+  --g-spo:#A9834B;--g-fam:#B5677F;--g-bar:#4F7CAC;--g-off:#3E8E7E;--g-cho:#7A68A6;--onDisc:#FFFFFF;
+  --doc:#E9E6E3;--docInk:#2C2A29;--docInk2:#5E5B59;--docCard:#FFFFFF;--docLine:rgba(44,42,41,.14);
+  --tap:100ms;--quick:200ms;--release:280ms;--move:320ms;--settle:cubic-bezier(.2,.8,.2,1);
+}
+:root[data-theme=dark]{
+  --page:#121110;--card:#1C1A16;--ink:#F7F4EE;--ink2:#D2CCC1;--ink3:#A49E93;--line:rgba(247,244,238,.11);--line2:rgba(247,244,238,.3);
+  --wash:#26231E;--track:#26231E;--thumb:#3A352E;--thumbShadow:none;
+  --accent:#EE8456;--onAccent:#1A120C;--accentWord:#F2A07D;--accentTint:rgba(238,132,86,.1);--litFill:#3A2A21;
+  --danger:#F28B82;--gold:#CBA766;--ok:#7CC49A;
+  --glow:radial-gradient(120% 160% at 88% -40%,rgba(238,132,86,.38) 0%,rgba(238,132,86,0) 58%);
+  --float:0 12px 32px rgba(0,0,0,.5);--held:#F7F4EE;--onHeld:#1A120C;--heldBtn:rgba(26,18,12,.09);--scrim:rgba(0,0,0,.55);
+  --g-spo:#CBA766;--g-fam:#D2879E;--g-bar:#78A3D2;--g-off:#5FB3A1;--g-cho:#9F8DCB;--onDisc:#1A120C;
+  --doc:#0A0908;--docInk:#F7F4EE;--docInk2:#A49E93;--docCard:#1C1A16;--docLine:rgba(247,244,238,.14);
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--font);background:var(--doc);color:var(--docInk);line-height:1.45;padding:24px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,.q:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg.i{flex:0 0 auto}
+[hidden]{display:none!important}
+
+/* ── the page around the frames ── */
+.doc{max-width:1760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.docHead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px}
+.docHead h1{font-size:22px;line-height:1.15;letter-spacing:-.01em;font-weight:600}
+.docHead p{font-size:13px;color:var(--docInk2)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 16px;margin-left:auto;align-items:center}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--docInk2)}
+.cseg{display:inline-flex;background:var(--track);border-radius:999px;padding:3px;gap:2px}
+.cseg button{height:32px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:500;color:var(--docInk2);white-space:nowrap}
+.cseg button.on{background:var(--thumb);color:var(--docInk);font-weight:600;box-shadow:var(--thumbShadow)}
+.stage{display:flex;gap:24px;align-items:flex-start}
+.fig{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+.fig figcaption{font-size:12px;font-weight:600;color:var(--docInk2)}
+#zoomNote{font-size:12px;color:var(--docInk2);min-height:16px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.note{background:var(--docCard);border:1px solid var(--docLine);border-radius:12px;padding:16px;font-size:14px}
+.note h2{font-size:15px;font-weight:600;margin-bottom:8px}
+.note li{margin:0 0 6px 18px}
+.note table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.note td{padding:4px 0;border-top:1px solid var(--docLine)}
+.note td:last-child{text-align:right;white-space:nowrap}
+.note tr.sum td{font-weight:600;border-top:1px solid var(--docInk2)}
+.bars{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.bar i{height:10px;border-radius:4px;background:var(--docInk2);opacity:.45;display:block}
+.bar.new i{background:var(--docInk);opacity:1}
+.bar b{min-width:132px;font-weight:500}
+
+/* ── a frame (the app) ── */
+.board{position:relative;overflow:hidden;background:var(--page);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.35;display:flex;flex-direction:column;
+  box-shadow:0 0 0 1px var(--docLine);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-variant-numeric:tabular-nums}
+.board.phone{width:390px;height:844px;border-radius:36px;--peek:104px}
+.board.desk{width:1280px;height:800px;border-radius:12px}
+.appbar{height:48px;flex:0 0 auto;display:flex;align-items:center;padding:0 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.mark{font-size:13px;font-weight:600;letter-spacing:.28em;color:var(--gold)}
+
+/* the ONE chrome row: ✕ · Room · Tables · People · 3D · Done */
+.hdr{flex:0 0 auto;display:flex;align-items:center;gap:8px;height:56px;padding:0 16px;background:var(--glow),var(--card);border-bottom:1px solid var(--line);position:relative;z-index:2}
+.icoBtn{width:40px;height:40px;flex:0 0 auto;border-radius:999px;border:1px solid var(--line);background:var(--card);display:inline-grid;place-items:center}
+.icoBtn.sm{width:36px;height:36px;border:0;background:var(--wash)}
+.seg{display:flex;background:var(--track);border-radius:999px;padding:3px;height:40px}
+.phone .hdr .seg{flex:1;min-width:0}
+.seg button{flex:1;padding:0 8px;border-radius:999px;font-size:13px;font-weight:500;color:var(--ink2);white-space:nowrap;transition:background var(--quick) var(--settle)}
+.desk .seg button{padding:0 20px;font-size:14px}
+.seg button.on{background:var(--thumb);color:var(--ink);font-weight:600;box-shadow:var(--thumbShadow)}
+.sp{flex:1}
+.main{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;flex:0 0 auto;border-radius:999px;background:var(--accent);color:var(--onAccent);font-size:15px;font-weight:600;transition:transform var(--tap)}
+.main:active,.btn:active,.icoBtn:active{transform:scale(.97)}
+.main.idle{background:var(--wash);color:var(--ink2)}
+.main .n{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--onAccent);color:var(--accent);font-size:12px;font-weight:700;display:grid;place-items:center}
+.chipC{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500;white-space:nowrap}
+.chipC i{width:7px;height:7px;border-radius:50%;background:var(--ink3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;background:var(--wash);color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap;transition:transform var(--tap)}
+.btn.pressed{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.obtn{display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--accent);color:var(--accentWord);font-size:14px;font-weight:600;white-space:nowrap}
+
+/* ── phone: the list of tables ── */
+.content{flex:1;min-height:0;overflow-y:auto;padding:8px 16px calc(var(--peek) + 4px);scrollbar-width:none;overscroll-behavior:contain}
+.content::-webkit-scrollbar,.glist::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.phone[data-tray=half] .content{padding-bottom:calc(52% + 8px)}
+.phone[data-tray=slim] .content{padding-bottom:120px}
+.phone[data-tray=off] .content{padding-bottom:16px}
+.tables{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.trow{display:grid;grid-template-columns:auto minmax(0,1fr) auto 16px;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 12px 0 16px;border-top:1px solid var(--line);text-align:left;background:var(--card);transition:opacity var(--quick),background var(--quick)}
+.tables>.trow:first-child{border-top:0}
+.tname{display:inline-flex;align-items:center;gap:6px;min-width:72px;font-size:15px;font-weight:600}
+.vip{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--gold);border:1px solid var(--gold);border-radius:4px;padding:0 4px}
+.pips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;height:6px}
+.pips i{border-radius:2px;background:var(--c)}
+.pips i.e{background:none;box-shadow:inset 0 0 0 1px var(--line2)}
+.tcount{min-width:38px;text-align:right;font-size:13px;color:var(--ink2);white-space:nowrap}
+.trow>svg{color:var(--ink3)}
+.trow.can .tcount,.trow.over .tcount{color:var(--accentWord);font-weight:600}
+.trow.can .pips i.e{box-shadow:inset 0 0 0 1px var(--accent)}
+.trow.full{opacity:.45}
+.trow.over{box-shadow:inset 0 0 0 2px var(--accent);background:linear-gradient(var(--accentTint),var(--accentTint)),var(--card)}
+.trow.over.no{box-shadow:inset 0 0 0 2px var(--ink3);background:var(--card)}
+.trow.over.no .tcount{color:var(--ink2)}
+.ask{border-top:1px solid var(--line);padding:12px 16px;background:linear-gradient(var(--accentTint),var(--accentTint)),var(--card);display:flex;flex-direction:column;gap:8px}
+.ask p{font-size:14px}.ask b{font-weight:600}
+.askB{display:flex;gap:8px;flex-wrap:wrap}
+
+/* an open table */
+.topen{border-top:1px solid var(--line);padding:4px 12px 12px;display:flex;flex-direction:column;gap:12px;background:var(--page)}
+.seats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:8px}
+.seat{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 6px 0 2px;border-radius:8px;min-width:0;font-size:14px;text-align:left;touch-action:pan-y}
+.sn{width:16px;flex:0 0 auto;font-size:11px;color:var(--ink3);text-align:right}
+.av{width:26px;height:26px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:var(--c);color:var(--onDisc);font-size:10px;font-weight:700}
+.av.add{background:none;border:1px dashed var(--line2);color:var(--ink3)}
+.nmt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat.empty .nmt{color:var(--ink3)}
+.seat.sel{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.seat.flash{animation:flash 1.4s var(--settle)}
+@keyframes flash{0%,60%{background:var(--accentTint)}100%{background:transparent}}
+.picking .seat.empty .av.add,.board[data-dragging] .seat.empty .av.add{border-color:var(--accent);color:var(--accentWord)}
+.picking .seat.empty .nmt{color:var(--accentWord);font-weight:600}
+.seat.over{box-shadow:inset 0 0 0 2px var(--accent)}
+.seat>svg,.nm>svg{color:var(--ink3)}
+.plus{font-style:normal;flex:0 0 auto;font-size:11px;font-weight:600;color:var(--ink2);border:1px solid var(--line);border-radius:999px;padding:0 6px}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thumb{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px 6px 0;text-align:left;min-width:0}
+.thumb>svg{display:block;width:100%;height:auto;border-radius:8px;background:var(--page)}
+.thumb span{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 4px;font-size:13px;font-weight:500}
+.thumb.on{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.hub{display:flex;flex-direction:column;gap:8px}
+.hubCap{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+.hubCard{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 16px;display:flex;flex-direction:column;gap:2px}
+.hubK{font-size:12px;color:var(--ink3)}
+.hubT{font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-bottom:6px}
+.hubN{font-size:14px}
+.hubW{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:var(--ink2)}
+.hubLine{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 4px;font-size:13px;color:var(--ink2);text-align:left}
+.hubLine span{flex:1}
+
+/* the plan (2D) and the room (3D) */
+.pRoom{fill:none;stroke:var(--line2);stroke-width:1.5}
+.pFix{fill:var(--wash)}
+.pFix.dash{fill:none;stroke:var(--line2);stroke-dasharray:3 3}
+.pTbl{fill:var(--card);stroke:var(--ink3);stroke-width:1.5}
+.pLit{fill:var(--litFill);stroke:var(--accent);stroke-width:3}
+.pPath{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-dasharray:.1 5.5;stroke-linecap:round}
+.pDoor{fill:var(--ink2)}
+.pNum{font-size:9px;font-weight:600;fill:var(--ink2);text-anchor:middle;pointer-events:none}
+.pTxt{font-size:7px;fill:var(--ink3);text-anchor:middle}
+[data-act=focus]{cursor:pointer}
+.sWall{fill:var(--wash)}
+.sFloor{fill:var(--card);stroke:var(--line2);stroke-width:1}
+.sFloorW{fill:var(--card)}
+.sFix{fill:var(--page);stroke:var(--line2);stroke-width:1}
+.sDance{fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:4 4}
+.sTop{fill:var(--card);stroke:var(--ink3);stroke-width:1.1}
+.sSkirt{fill:var(--page);stroke:var(--ink3);stroke-width:1.1}
+.lit .sTop{fill:var(--litFill);stroke:var(--accent);stroke-width:2.4}
+.lit .sSkirt{stroke:var(--accent);stroke-width:1.6}
+.sChair{stroke:var(--card);stroke-width:.6}
+.sChairE{fill:var(--card);stroke:var(--ink3);stroke-width:.8}
+.sNum{font-weight:600;fill:var(--ink2);text-anchor:middle;pointer-events:none}
+.sWire{fill:none;stroke:var(--gold);stroke-width:.7;opacity:.7}
+.sLight{fill:none;stroke:var(--gold);stroke-width:3;stroke-dasharray:.1 11;stroke-linecap:round}
+.view{display:flex;flex-direction:column;gap:12px}
+.vframe{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--page);overflow:hidden}
+.vframe svg{display:block;width:100%;height:auto}
+.vtag{position:absolute;left:12px;top:12px;background:var(--held);color:var(--onHeld);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.vbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vbar .seg{flex:0 0 auto}.vbar .seg button{padding:0 14px}
+.ro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 12px}
+.ro .seat{cursor:default}
+.roHead{display:flex;align-items:baseline;gap:8px;min-height:44px;padding:8px 4px 0}
+.roHead b{font-size:15px;font-weight:600}.roHead span{font-size:13px;color:var(--ink2)}
+
+/* ── phone: the tray (To seat) — not a modal: the tables stay live behind it ── */
+.tray{position:absolute;left:0;right:0;bottom:0;height:52%;z-index:5;display:flex;flex-direction:column;padding:0 16px;background:var(--card);border-top:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:var(--float);
+  transform:translateY(calc(100% - var(--peek)));transition:transform var(--move) var(--settle)}
+.tray[data-state=half]{transform:none}
+.tray[data-state=slim],.tray[data-state=off]{transform:translateY(104%)}
+.grab{height:16px;flex:0 0 auto;display:grid;place-items:center;width:100%;touch-action:none}
+.grab i{width:36px;height:4px;border-radius:999px;background:var(--line2)}
+.thead{display:flex;align-items:center;gap:8px;height:40px;flex:0 0 auto;cursor:pointer}
+.thead b{font-size:15px;font-weight:600;white-space:nowrap}
+.sum{flex:1;text-align:right;font-size:13px;color:var(--ink2);white-space:nowrap}
+.chips{display:flex;align-items:center;gap:8px;height:44px;flex:0 0 auto;margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.chipN{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500;white-space:nowrap;touch-action:pan-x}
+.dot{width:8px;height:8px;flex:0 0 auto;border-radius:50%;background:var(--c)}
+.search{position:relative;display:flex;align-items:center;gap:8px;height:44px;flex:0 0 auto;padding:0 4px 0 12px;border-radius:999px;border:1px solid var(--line);background:var(--page);color:var(--ink3)}
+.q{flex:1;min-width:0;height:100%;border:0;background:none;font:inherit;font-size:15px;color:var(--ink);user-select:text;-webkit-user-select:text}
+.q::placeholder{color:var(--ink3);opacity:1}
+.clr{width:36px;height:36px;display:grid;place-items:center;border-radius:999px;color:var(--ink2)}
+.grpB{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 10px;border-radius:999px;background:var(--wash);color:var(--ink);font-size:13px;font-weight:500;white-space:nowrap}
+.menu{position:absolute;z-index:9;right:0;top:calc(100% + 4px);min-width:200px;padding:4px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--float)}
+.menu.up{top:auto;bottom:calc(100% + 4px);right:48px}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 12px;border-radius:8px;font-size:14px;text-align:left}
+.menu button.on{background:var(--wash);font-weight:600}
+.menu small{margin-left:auto;font-size:12px;color:var(--ink3);font-weight:400}
+.glist{flex:1;min-height:0;overflow-y:auto;margin-top:4px;scrollbar-width:none;overscroll-behavior:contain}
+.grow{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px;border-top:1px solid var(--line);font-size:15px;text-align:left;touch-action:pan-y}
+.glist>.grow:first-child{border-top:0}
+.grow .grip{color:var(--ink3);opacity:.7;cursor:grab}
+.who{flex:1;min-width:0;display:flex;flex-direction:column}
+.nm{display:flex;align-items:center;gap:6px;min-width:0;font-weight:500}
+.meta{font-size:12px;color:var(--ink3)}
+.grp{font-size:13px;color:var(--ink3);white-space:nowrap}
+.grow.picked{border-radius:8px;border-top-color:transparent;box-shadow:inset 0 0 0 2px var(--accent);background:var(--accentTint)}
+.grow.lifted,.chipN.lifted,.seat.lifted{opacity:.3}
+.grow.off{cursor:default}.grow.off .nmt{color:var(--ink3)}
+.rest{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 4px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2);text-align:left}
+.rest span{flex:1}
+.allDone{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;font-size:14px;font-weight:500;white-space:nowrap;flex:0 0 auto}
+.allDone svg{color:var(--ok)}
+.none{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px 4px}
+.none p{font-size:14px;color:var(--ink2)}
+
+/* the picked guest's bar — also the guest-list peek (reply, group, +1s, diet) and the one home of Priority */
+.held{position:absolute;left:12px;right:12px;bottom:12px;z-index:6}
+.heldIn{position:relative;display:flex;flex-direction:column;gap:4px;padding:8px 8px 8px 16px;border-radius:22px;background:var(--held);color:var(--onHeld);box-shadow:var(--float)}
+.h1,.h2{display:flex;align-items:center;gap:6px;min-height:36px}
+.h2{min-height:0;padding-bottom:4px}
+.hT{flex:1;min-width:0;font-size:13px;line-height:1.3}.hT b{font-weight:600}
+.hF{flex:1;min-width:0;font-size:12px;line-height:1.4;opacity:.82}
+.hF svg{vertical-align:-2px}
+.hbtn{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 10px;flex:0 0 auto;border-radius:999px;background:var(--heldBtn);color:inherit;font-size:13px;font-weight:500;white-space:nowrap}
+.hbtn.rnd{width:36px;padding:0;justify-content:center}
+.toast{position:absolute;z-index:8;left:50%;top:68px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border-radius:22px;background:var(--held);color:var(--onHeld);font-size:13px;font-weight:600;text-align:center;box-shadow:var(--float);pointer-events:none;transition:opacity var(--quick)}
+.toast[data-off]{opacity:0}
+.desk .toast{top:auto;bottom:88px;left:calc((100% - 376px)/2);font-size:14px}
+.fail{margin:24px auto;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;display:flex;flex-direction:column;align-items:flex-start;gap:16px}
+.fail p{font-size:15px;font-weight:500}
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet{position:absolute;z-index:21;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:8px;padding:24px 16px 16px;background:var(--card);border-radius:22px 22px 0 0;box-shadow:var(--float)}
+.sheet h3{font-size:17px;font-weight:600;margin-bottom:8px}
+.sheet .main,.sheet .btn{width:100%;height:44px}
+.desk .sheet{left:50%;right:auto;bottom:auto;top:50%;width:360px;transform:translate(-50%,-50%);border-radius:22px;padding:24px}
+.ghost{position:fixed;z-index:99;left:0;top:0;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:22px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:var(--float);font:500 15px var(--font);pointer-events:none;white-space:nowrap}
+
+/* ── desktop ── */
+.body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16px;position:relative}
+.desk[data-failed] .body{grid-template-columns:1fr}
+.dleft{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.desk .trow{grid-template-columns:auto minmax(0,1fr) auto;min-height:48px;padding:0 16px;border:1px solid var(--line);border-radius:12px}
+.desk .trow.on{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.desk .trow.over{box-shadow:inset 0 0 0 2px var(--accent)}
+.desk .trow.over.no{box-shadow:inset 0 0 0 2px var(--ink3)}
+.desk .ask{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;flex-direction:row;align-items:center;justify-content:space-between}
+.dopen{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:24px;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.dhead{display:flex;align-items:center;gap:8px;min-height:36px;margin-bottom:4px}
+.dhead b{font-size:19px;font-weight:600;letter-spacing:-.01em}.dhead span{font-size:14px;color:var(--ink2)}
+.desk .seats{column-gap:24px}
+.desk .seat{min-height:46px;gap:10px;font-size:15px;border-top:1px solid var(--line);border-radius:0;padding:0 8px 0 2px}
+.desk .seat:nth-child(5n+1){border-top:0}
+.desk .seat.sel{border-radius:8px;border-top-color:transparent}
+.desk .av{width:30px;height:30px;font-size:11px}
+.dside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.aside{min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:4px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.aside .thead{height:48px;cursor:default}
+.aside .thead b{font-size:17px}
+.desk .grow{min-height:44px;font-size:14px}
+.desk .held{left:16px;right:392px;bottom:16px}
+.desk .heldIn{flex-direction:row;align-items:center;gap:12px;padding:8px 8px 8px 20px}
+.desk .h1{flex:1;min-width:0}.desk .h2{padding:0;min-height:36px;order:-1;display:contents}
+.desk .hT{flex:0 1 auto;font-size:14px}.desk .hF{font-size:13px}
+.desk .view{flex:1;min-height:0}
+.desk .vframe{flex:1;min-height:0;display:grid;place-items:center;background:var(--card)}
+.desk .vframe svg{max-height:100%;width:auto;max-width:100%;height:100%}
+
+/* a real phone: the frame is the screen */
+html.narrow body{padding:0;overflow-x:hidden}
+html.narrow .doc{gap:0}
+html.narrow .docHead{padding:6px 12px;gap:6px;flex-wrap:nowrap;overflow-x:auto;align-items:center;height:48px}
+html.narrow .docHead>div:first-child,html.narrow .figDesk,html.narrow .fig figcaption,html.narrow #zoomNote,html.narrow .ctl .wide{display:none}
+html.narrow .ctl{margin:0;flex-wrap:nowrap}
+html.narrow .board.phone{width:100vw;height:calc(100dvh - 48px);border-radius:0;box-shadow:none}
+html.narrow .notes{padding:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <header class="docHead">
+    <div>
+      <h1>Seat plan · People, compact</h1>
+      <p>A drawing you can press. 10 Dec 2026 · starts from PR #8975 · not app code.</p>
+    </div>
+    <div class="ctl">
+      <label>Look<span class="cseg" data-ctl="theme"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></span></label>
+      <label>State<span class="cseg" data-ctl="sc"><button data-v="full" class="on">Full</button><button data-v="everyone">Everyone seated</button><button data-v="nomatch">No match</button><button data-v="failed">Failed to load</button></span></label>
+      <label class="wide">Show<span class="cseg" data-ctl="view"><button data-v="both" class="on">Both</button><button data-v="phone">Phone</button><button data-v="desk">Desktop</button></span></label>
+    </div>
+  </header>
+  <div id="zoomNote"></div>
+  <div class="stage">
+    <figure class="fig figPhone"><figcaption>Phone · 390 × 844 · full screen (no app top bar, no bottom nav)</figcaption>
+      <div id="phone" class="board phone" data-mode="people">
+        <header class="hdr"></header>
+        <main class="content" data-scroll="content"></main>
+        <section class="tray" data-state="peek" aria-label="Guests to seat"></section>
+        <div class="held"></div>
+        <div class="toast" data-off role="status"></div>
+        <div class="layer"></div>
+      </div>
+    </figure>
+    <figure class="fig figDesk"><figcaption>Desktop · 1280 × 800</figcaption>
+      <div id="desk" class="board desk" data-mode="people">
+        <div class="appbar"><span class="mark">SETNAYAN</span></div>
+        <header class="hdr"></header>
+        <div class="body">
+          <div class="dleft"></div>
+          <aside class="aside" aria-label="Guests to seat"></aside>
+          <div class="held"></div>
+        </div>
+        <div class="toast" data-off role="status"></div>
+        <div class="layer"></div>
+      </div>
+    </figure>
+  </div>
+  <section class="notes">
+    <div class="note">
+      <h2>Room for tables on a phone (390 × 844)</h2>
+      <div class="bars">
+        <div class="bar"><b>Today · 480 px</b><i style="width:96px"></i></div>
+        <div class="bar new"><b>This drawing · <span id="mArea">684</span> px</b><i id="mBar" style="width:137px"></i></div>
+      </div>
+      <table>
+        <tr><td>Today: app top bar 50 · Guests | Seats 44 · Room/Tables/People 44 · three summary lines 115 · bottom tools 44 · app bottom nav 64</td><td>361 px of chrome</td></tr>
+        <tr><td>This drawing: one row (✕ · Room · Tables · People · 3D · Done) <span id="mHdr">56</span> · the To seat tray, lowered <span id="mPeek">104</span></td><td><span id="mChrome">160</span> px of chrome</td></tr>
+        <tr class="sum"><td>Tables that fit closed, with no scrolling</td><td><span id="mRows">12</span> of 12</td></tr>
+      </table>
+      <p style="margin-top:8px;font-size:13px;color:var(--docInk2)">Measured from this page as it is drawn. A closed table is one 52 px line: name · a thin line of chairs · 7/10.</p>
+    </div>
+    <div class="note">
+      <h2>What the others do not have in one place</h2>
+      <ul>
+        <li><b>The guest list is live.</b> Only people who are coming are listed to seat. “3 no reply · 1 not coming” is one quiet line. Each chair wears the guest’s group colour. Press a name and the dark bar shows the reply, group, side, +1s and diet.</li>
+        <li><b>Event Hub.</b> Open a table and press Guests’ map: you see the “Find your seat” result that guest gets, with the dotted way in.</li>
+        <li><b>3D.</b> Open a table and press See it in 3D: the 3D view opens at that table, walked in. 3D is for looking only.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>How to seat here</h2>
+      <ul>
+        <li><b>Name first.</b> Tap a name (the row of names, or the list). Tables with room say “Seat 8”; full ones dim. Tap a table.</li>
+        <li><b>Table first.</b> Open a table, tap “Seat here”. The list opens; each tap seats the next chair.</li>
+        <li><b>Drag.</b> Desktop: drag a name onto any table. Phone: hold a name, then drop it.</li>
+        <li><b>Party.</b> “Miguel Cruz +2” is one row. Try Table 7: it has 2 chairs, so it asks.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>For the owner to decide</h2>
+      <ul>
+        <li><b>Guests | Seats is dropped</b> in full screen. ✕ already goes back to Guests.</li>
+        <li><b>People with no reply</b> are folded under the quiet line. Today they are listed to seat. They can still be seated from there.</li>
+        <li><b>Desktop keeps the slim app bar.</b> Full screen was ruled for the phone only.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ── icons (Lucide shapes, stroke 1.75) ── */
+const IC = {
+  x: '<path d="M18 6 6 18M6 6l12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  down: '<path d="m6 9 6 6 6-6"/>', up: '<path d="m18 15-6-6-6 6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  grip: '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',
+  minus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  map: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  retry: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  okc: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  diet: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  walk: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+  spark: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+};
+const ico = (k, s = 16) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+
+/* ── the event: 120 guests, 12 tables (sample people, made up for this drawing) ── */
+const GN = { spo: 'Sponsors', fam: 'Family', bar: 'Barkada', off: 'Office', cho: 'Choir' };
+const PRI = { spo: 1, fam: 2, off: 3, bar: 4, cho: 4 };
+const SIDE = { b: 'Bride’s side', g: 'Groom’s side' };
+const RSVP = { attending: 'Coming', pending: 'No reply', declined: 'Not coming' };
+const MODES = [['room', 'Room'], ['tables', 'Tables'], ['people', 'People'], ['3d', '3D']];
+// id, name, x, y on the plan (300 × 156), shape, VIP
+const TABLES = [['t1', 'Table 1', 150, 38, 'long', 1], ['t2', 'Table 2', 62, 36], ['t3', 'Table 3', 238, 36], ['t4', 'Table 4', 36, 80], ['t5', 'Table 5', 88, 80], ['t6', 'Table 6', 212, 80], ['t7', 'Table 7', 264, 80], ['t8', 'Table 8', 40, 124], ['t9', 'Table 9', 95, 124], ['t10', 'Table 10', 150, 124], ['t11', 'Table 11', 205, 124], ['t12', 'Table 12', 260, 124]];
+const FILL = { t1: ['spo', 6, 'fam', 4], t2: ['fam', 10], t3: ['fam', 10], t4: ['fam', 5, 'bar', 4], t6: ['off', 10], t7: ['off', 5, 'cho', 3], t8: ['bar', 10], t9: ['bar', 5, 'cho', 4], t10: ['cho', 6], t11: ['off', 3, 'fam', 3], t12: ['bar', 4, 'off', 3] };
+const FIRST = ['Ana', 'Ben', 'Carmela', 'Dante', 'Elena', 'Ferdie', 'Gina', 'Hector', 'Imelda', 'Jomar', 'Karen', 'Lito', 'Marites', 'Nestor', 'Ofelia', 'Pepe', 'Queenie', 'Ramon', 'Susan', 'Tonyo', 'Ursula', 'Vic', 'Weng', 'Xavier', 'Yolly', 'Zaldy', 'Aileen', 'Boyet', 'Cora', 'Dodong', 'Emy', 'Froilan', 'Glenda', 'Henry', 'Irma', 'Jojo', 'Kristine', 'Leo', 'Mylene', 'Nonoy'];
+const LAST = ['Santos', 'Reyes', 'Cruz', 'Bautista', 'Ocampo', 'Garcia', 'Mendoza', 'Torres', 'Flores', 'Ramos', 'Aquino', 'Villanueva', 'Castro', 'Rivera', 'Navarro', 'Dela Cruz', 'Salazar', 'Domingo', 'Mercado', 'Pascual', 'Lim', 'Tan', 'Sy', 'Go', 'Dizon', 'Soriano', 'Valdez', 'Manalo', 'Padilla', 'Robles'];
+// name, side, group, extra
+const TO_SEAT = [['Tess Lim', 'b', 'bar', { diet: 'No pork' }], ['Miguel Cruz', 'g', 'off', { plus: [['Ana Cruz', 'b', { diet: 'Vegetarian' }], ['Luis Cruz', 'g', {}]] }], ['Lorna Dizon', 'b', 'fam', { diet: 'Allergic to shellfish' }], ['Paolo Reyes', 'g', 'bar'], ['Kat Mendoza', 'b', 'cho'], ['Jun Villanueva', 'g', 'fam'], ['Bea Ocampo', 'b', 'bar'], ['Mark Tan', 'g', 'off'], ['Celia Ramos', 'b', 'fam'], ['Dindo Aquino', 'g', 'fam'], ['Ivy Bautista', 'b', 'cho'], ['Noel Garcia', 'g', 'off']];
+const REST = [['Rica Flores', 'b', 'bar', 'pending'], ['Andoy Pascual', 'g', 'fam', 'pending'], ['Liza Torres', 'b', 'cho', 'pending'], ['Gab Navarro', 'g', 'bar', 'declined']];
+
+function build() {
+  const guests = [], byId = {}; let n = 0;
+  const used = new Set([...TO_SEAT.map((r) => r[0]), ...REST.map((r) => r[0]), 'Ana Cruz', 'Luis Cruz']);
+  const add = (name, side, group, o = {}) => { const g = { id: 'g' + (++n), name, side, group, rsvp: 'attending', plusOf: null, diet: null, pri: PRI[group], table: null, seat: null, ...o }; guests.push(g); byId[g.id] = g; used.add(name); return g; };
+  const tables = TABLES.map(([id, name, x, y, shape, vip]) => ({ id, name, x, y, shape: shape || 'round', vip: !!vip, cap: 10, seats: Array(10).fill(null) }));
+  const tById = Object.fromEntries(tables.map((t) => [t.id, t]));
+  const sit = (g, t) => { const i = t.seats.indexOf(null); t.seats[i] = g.id; g.table = t.id; g.seat = i + 1; };
+  const carlo = add('Carlo Santos', 'g', 'off');
+  [carlo, add('Joy Santos', 'b', 'off', { plusOf: carlo.id }), add('Edwin Lopez', 'g', 'off'), add('Grace Lopez', 'b', 'off'), add('Arnel Sy', 'g', 'bar'), add('Pia Sy', 'b', 'bar', { diet: 'Vegetarian' }), add('Toni Rivera', 'b', 'bar')].forEach((g) => sit(g, tById.t5));
+  let k = 0;
+  const gen = () => { let nm; do { nm = FIRST[(k * 7 + 3) % FIRST.length] + ' ' + LAST[(k * 11 + 5) % LAST.length]; k++; } while (used.has(nm)); return nm; };
+  const DIETS = { 9: 'No seafood', 31: 'Halal', 58: 'Allergic to nuts', 77: 'No beef' };
+  for (const [tid, spec] of Object.entries(FILL)) for (let i = 0; i < spec.length; i += 2) for (let j = 0; j < spec[i + 1]; j++) sit(add(gen(), guests.length % 2 ? 'b' : 'g', spec[i], { diet: DIETS[guests.length] || null }), tById[tid]);
+  for (const [name, side, group, o = {}] of TO_SEAT) { const g = add(name, side, group, { diet: o.diet || null }); (o.plus || []).forEach(([pn, ps, po]) => add(pn, ps, group, { plusOf: g.id, diet: po.diet || null })); }
+  for (const [name, side, group, rsvp] of REST) add(name, side, group, { rsvp });
+  return { guests, byId, tables, tById };
+}
+
+/* ── state: the data is shared; each frame keeps its own view ── */
+const ui0 = (s) => ({ mode: 'people', open: s === 'desk' ? 't5' : null, picked: null, tray: 'peek', q: '', grp: 'all', seatAt: null, ask: null, hub: s === 'desk', rest: false, menu: null, focus: null, walk: false, accents: false, leave: false });
+const S = { data: null, changes: 0, failed: false, view: 'both', ui: {} };
+const D = () => S.data, G = (id) => D().byId[id], T = (id) => D().tById[id];
+const seatedN = (t) => t.seats.filter(Boolean).length, freeN = (t) => t.cap - seatedN(t), nextFree = (t) => t.seats.indexOf(null);
+const first = (n) => n.split(' ')[0];
+const ini = (n) => n.split(' ').filter((w) => /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join('');
+const plusOnes = (g) => D().guests.filter((x) => x.plusOf === g.id);
+// Who moves together: a guest and the +1s still beside them (planSeatDrop's party). A +1 on their own moves alone.
+const unitOf = (g) => (g.plusOf ? [g] : [g, ...plusOnes(g).filter((p) => p.table === g.table)]);
+const toSeatUnits = () => D().guests.filter((g) => !g.table && g.rsvp === 'attending' && !(g.plusOf && !G(g.plusOf).table)).map(unitOf);
+function counts() { const g = D().guests; return { seated: g.filter((x) => x.table).length, base: g.filter((x) => x.rsvp !== 'declined').length, toSeat: g.filter((x) => !x.table && x.rsvp === 'attending').length, pend: g.filter((x) => !x.table && x.rsvp === 'pending'), decl: g.filter((x) => x.rsvp === 'declined') }; }
+function unseat(g) { if (!g.table) return; T(g.table).seats[g.seat - 1] = null; g.table = null; g.seat = null; }
+function place(gs, t, from) {
+  gs.forEach(unseat);
+  const idx = []; for (let k = 0; k < t.cap && idx.length < gs.length; k++) { const i = (Math.max(from, 0) + k) % t.cap; if (!t.seats[i]) idx.push(i); }
+  gs.forEach((g, k) => { t.seats[idx[k]] = g.id; g.table = t.id; g.seat = idx[k] + 1; });
+}
+
+/* ── seating ── */
+function seatUnit(s, gid, tid, at = null) {
+  const u = S.ui[s], g = G(gid), t = T(tid), unit = unitOf(g);
+  if (g.table === tid && at === null) { toast(s, `${first(g.name)} is already at ${t.name}`); return render(); }
+  const free = freeN(t) + (g.table === tid ? unit.length : 0);
+  if (free === 0) { toast(s, `${t.name} is full`); return render(); }
+  if (free < unit.length) { u.ask = { gid, tid, fit: free }; return render(); }
+  place(unit, t, at ?? nextFree(t)); S.changes++;
+  toast(s, unit.length > 1 ? `${first(g.name)} + ${unit.length - 1} seated at ${t.name}` : `${first(g.name)} seated at ${t.name}`);
+  after(s, t);
+}
+function after(s, t) {
+  const u = S.ui[s]; u.picked = null; u.ask = null; u.menu = null;
+  if (u.seatAt) { const nf = nextFree(t); if (nf < 0 || (!toSeatUnits().length && !counts().pend.length)) { u.seatAt = null; if (s === 'phone') u.tray = 'peek'; } else u.seatAt.seat = nf + 1; }
+  if (s === 'phone' && u.mode === 'people' && u.open !== t.id && !u.seatAt) lastSeated = t.id;
+  render();
+}
+let lastSeated = null;
+
+/* ── pieces ── */
+function hdr(s) {
+  const u = S.ui[s], n = S.changes;
+  const seg = MODES.map(([v, l]) => `<button class="${u.mode === v ? 'on' : ''}" data-act="mode" data-v="${v}" aria-pressed="${u.mode === v}">${l}</button>`).join('');
+  let done = '';
+  if (!S.failed) done = s === 'desk'
+    ? `${n ? `<span class="chipC"><i></i>${n} ${n === 1 ? 'change' : 'changes'}</span>` : ''}<button class="main${n ? '' : ' idle'}" data-act="done">${ico('check', 16)}Done</button>`
+    : `<button class="main${n ? '' : ' idle'}" data-act="done" aria-label="Done, ${n} changes">Done${n ? `<span class="n">${n}</span>` : ''}</button>`;
+  return `<button class="icoBtn" data-act="close" aria-label="Close the seat plan">${ico('x', 18)}</button><div class="seg" role="group" aria-label="Seat plan">${seg}</div>${s === 'desk' ? '<span class="sp"></span>' : ''}${done}`;
+}
+function tRow(s, t) {
+  const u = S.ui[s], n = seatedN(t), free = t.cap - n, open = u.mode === 'people' && u.open === t.id;
+  const pk = u.picked ? G(u.picked) : null;
+  let cls = 'trow', right = `${n}/${t.cap}`;
+  if (pk) {
+    const need = unitOf(pk).length;
+    if (pk.table === t.id) right = 'Here';
+    else if (free === 0) { cls += ' full'; right = 'Full'; }
+    else if (free < need) right = `${free} free`;
+    else { cls += ' can'; right = `Seat ${nextFree(t) + 1}`; }
+  }
+  const pips = t.seats.map((id) => (id ? `<i style="--c:var(--g-${G(id).group})"></i>` : '<i class="e"></i>')).join('');
+  return `<button class="${cls}${open ? ' on' : ''}" data-act="table" data-t="${t.id}" data-drop="${t.id}" aria-expanded="${open}" aria-label="${t.name}, ${n} of ${t.cap} seats"><span class="tname">${t.name}${t.vip ? '<em class="vip">VIP</em>' : ''}</span><span class="pips" aria-hidden="true">${pips}</span><span class="tcount">${right}</span>${s === 'phone' ? ico(open ? 'up' : 'down', 16) : ''}</button>`;
+}
+function cells(s, t, ro = false) {
+  const u = S.ui[s];
+  return t.seats.map((id, i) => {
+    if (!id) return ro ? `<span class="seat empty"><span class="sn">${i + 1}</span><span class="av add"></span><span class="nmt">Empty</span></span>`
+      : `<button class="seat empty" data-act="empty" data-t="${t.id}" data-seat="${i + 1}" data-drop="${t.id}"><span class="sn">${i + 1}</span><span class="av add">${ico('plus', 14)}</span><span class="nmt">Seat here</span></button>`;
+    const g = G(id), inner = `<span class="sn">${i + 1}</span><span class="av" style="--c:var(--g-${g.group})">${ini(g.name)}</span><span class="nmt">${esc(g.name)}</span>${g.plusOf ? '<em class="plus">+1</em>' : ''}${g.diet ? ico('diet', 14) : ''}`;
+    return ro ? `<span class="seat">${inner}</span>` : `<button class="seat${u.picked === id ? ' sel' : ''}" data-act="pick" data-g="${id}" data-drag="${id}" data-drop="${t.id}" data-seat="${i + 1}">${inner}</button>`;
+  }).join('');
+}
+function thumbs(s, t) {
+  const u = S.ui[s];
+  return `<div class="thumbs"><button class="thumb${u.hub ? ' on' : ''}" data-act="hub" aria-pressed="${u.hub}">${plan(t.id, { path: true })}<span>${ico('map', 14)}Guests’ map</span></button><button class="thumb" data-act="see3d" data-t="${t.id}">${scene(t.id, { walk: true, w: 300, h: 156 })}<span>${ico('box', 14)}See it in 3D</span></button></div>`;
+}
+// What a guest sees on the Event Hub for this table (the words of app/[slug]/find-seat).
+function hub(s, t) {
+  const u = S.ui[s], ids = t.seats.filter(Boolean);
+  const who = u.picked && G(u.picked).table === t.id ? G(u.picked) : ids.length ? G(ids[0]) : null;
+  const body = who
+    ? `<span class="hubK">Find your seat · For ${first(who.name)}</span><b class="hubT">${t.name}</b><span class="hubK">At your table</span><span class="hubN">${ids.filter((i) => i !== who.id).map((i) => first(G(i).name)).join(' · ') || '—'}</span><span class="hubW">${ico('walk', 14)}Walk to your seat</span>`
+    : '<span class="hubN">Your table will show here once you’re seated.</span>';
+  return `<div class="hub"><p class="hubCap">${ico('phone', 14)}Guests find their table on your Event Hub</p><div class="hubCard">${body}</div></div>`;
+}
+function tOpen(s, t) { const u = S.ui[s]; return `<div class="topen" data-open="${t.id}"><div class="seats">${cells(s, t)}</div>${thumbs(s, t)}${u.hub ? hub(s, t) : ''}</div>`; }
+function ask(s) {
+  const a = S.ui[s].ask, g = G(a.gid), t = T(a.tid), n = unitOf(g).length - 1, fit = a.fit - 1, f = first(g.name);
+  const q = fit > 0 ? `Seat ${f} and ${fit} of the ${n} +1s?` : `Seat ${f} without the ${n === 1 ? '+1' : `${n} +1s`}?`;
+  return `<div class="ask" role="group" aria-label="${t.name} has ${a.fit} free ${a.fit === 1 ? 'chair' : 'chairs'}"><p><b>${t.name} has ${a.fit} free ${a.fit === 1 ? 'chair' : 'chairs'}.</b> ${q}</p><div class="askB"><button class="obtn" data-act="askYes">${fit > 0 ? `Seat ${f} + ${fit}` : `Seat just ${f}`}</button><button class="btn" data-act="askNo">Pick another table</button></div></div>`;
+}
+function held(s) {
+  const u = S.ui[s]; if (!u.picked || u.mode !== 'people') return '';
+  const g = G(u.picked), unit = unitOf(g), extra = unit.length - 1, ps = plusOnes(g);
+  const facts = [RSVP[g.rsvp], GN[g.group], SIDE[g.side]];
+  if (ps.length) facts.push('brings ' + ps.map((p) => first(p.name)).join(' and '));
+  if (g.plusOf) facts.push(`${first(G(g.plusOf).name)}’s +1`);
+  const diets = unit.filter((x) => x.diet).map((x) => (unit.length > 1 ? `${first(x.name)}: ${x.diet}` : x.diet));
+  const pri = `<button class="hbtn" data-act="priMenu" aria-expanded="${u.menu === 'pri'}">Priority ${g.pri}${ico('down', 14)}</button>`;
+  const cancel = s === 'desk' ? `<button class="hbtn" data-act="cancel">${ico('x', 15)}Cancel</button>` : `<button class="hbtn rnd" data-act="cancel" aria-label="Cancel">${ico('x', 15)}</button>`;
+  const remove = g.table ? `<button class="hbtn" data-act="remove">${ico('minus', 14)}Remove</button>` : '';
+  const menu = u.menu === 'pri' ? `<div class="menu up" role="menu">${[1, 2, 3, 4].map((p) => `<button role="menuitem" class="${g.pri === p ? 'on' : ''}" data-act="pri" data-v="${p}">Priority ${p}${p === 1 ? '<small>nearest the stage</small>' : ''}</button>`).join('')}</div>` : '';
+  return `<div class="heldIn"><div class="h1"><span class="hT"><b>${g.table ? 'Moving' : 'Seating'} ${esc(g.name)}${extra ? ` +${extra}` : ''}</b> — tap a table</span>${s === 'desk' ? '' : pri + cancel}</div><div class="h2"><span class="hF">${facts.join(' · ')}${diets.length ? ` · ${ico('diet', 13)} ${diets.join(', ')}` : ''}</span>${remove}${s === 'desk' ? pri + cancel : ''}</div>${menu}</div>`;
+}
+function searchBox(s) {
+  const u = S.ui[s];
+  const menu = u.menu === 'grp' ? `<div class="menu" role="menu">${[['all', 'All groups'], ...Object.entries(GN)].map(([k, l]) => `<button role="menuitem" class="${u.grp === k ? 'on' : ''}" data-act="grp" data-v="${k}">${k === 'all' ? '' : `<i class="dot" style="--c:var(--g-${k})"></i>`}${l}<small>${toSeatUnits().filter((x) => k === 'all' || x[0].group === k).reduce((a, x) => a + x.length, 0)}</small></button>`).join('')}</div>` : '';
+  return `<div class="search">${ico('search', 16)}<input class="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Search people…" aria-label="Search people" value="${esc(u.q)}"><button class="clr" data-act="clear" aria-label="Clear the search"${u.q ? '' : ' hidden'}>${ico('x', 16)}</button><button class="grpB" data-act="grpMenu" aria-expanded="${u.menu === 'grp'}">${u.grp === 'all' ? 'All groups' : GN[u.grp]}${ico('down', 14)}</button>${menu}</div>`;
+}
+function listRows(s) {
+  const u = S.ui[s], q = u.q.trim().toLowerCase(), c = counts(), ro = u.mode !== 'people';
+  const row = (unit, o = {}) => {
+    const g = unit[0], n = unit.length - 1;
+    const sub = o.sub || (g.plusOf ? `${first(G(g.plusOf).name)}’s +1` : g.rsvp === 'pending' ? 'No reply · a held seat' : '');
+    const inner = `${s === 'desk' && !o.off && !ro ? `<span class="grip">${ico('grip', 16)}</span>` : ''}<i class="dot" style="--c:var(--g-${g.group})"></i><span class="who"><span class="nm"><span class="nmt">${esc(g.name)}</span>${n ? `<em class="plus">+${n}</em>` : ''}${unit.some((x) => x.diet) ? ico('diet', 14) : ''}</span>${sub ? `<span class="meta">${sub}</span>` : ''}</span><span class="grp">${GN[g.group]}</span>`;
+    if (o.off || ro) return `<div class="grow off">${inner}</div>`;
+    return `<button class="grow${u.picked === g.id ? ' picked' : ''}" data-act="${o.hit ? 'hit' : 'pick'}" data-g="${g.id}" data-drag="${g.id}">${inner}</button>`;
+  };
+  const inGrp = (g) => u.grp === 'all' || g.group === u.grp;
+  if (q) {
+    const m = D().guests.filter((g) => inGrp(g) && g.name.toLowerCase().includes(q));
+    if (!m.length) return `<div class="none"><p>No one by that name.</p><button class="btn" data-act="clear">Clear the search</button></div>`;
+    const seen = new Set();
+    return m.map((g) => {
+      if (seen.has(g.id)) return '';
+      if (g.rsvp === 'declined') return row([g], { off: true, sub: 'Not coming' });
+      if (g.table) return row([g], { hit: true, sub: `At ${T(g.table).name} · seat ${g.seat}` });
+      const head = g.plusOf && !G(g.plusOf).table ? G(g.plusOf) : g, unit = unitOf(head);
+      if (seen.has(head.id)) return ''; unit.forEach((x) => seen.add(x.id));
+      return row(unit);
+    }).join('');
+  }
+  const units = toSeatUnits().filter((x) => inGrp(x[0]));
+  let h = units.map((x) => row(x)).join('') || `<p class="allDone">${ico('okc', 18)}${u.grp === 'all' ? 'Everyone coming has a seat.' : 'Everyone in this list has a seat.'}</p>`;
+  const words = [c.pend.length ? `${c.pend.length} no reply` : '', c.decl.length ? `${c.decl.length} not coming` : ''].filter(Boolean).join(' · ');
+  if (words) h += c.pend.length && !ro ? `<button class="rest" data-act="rest" aria-expanded="${u.rest}"><span>${words}</span>${ico(u.rest ? 'up' : 'down', 16)}</button>${u.rest ? c.pend.map((g) => row([g])).join('') : ''}` : `<p class="rest"><span>${words}</span></p>`;
+  return h;
+}
+function headWords(s) { const u = S.ui[s], c = counts(); return u.seatAt ? `Seat at ${T(u.seatAt.t).name} · seat ${u.seatAt.seat}` : `To seat · ${c.toSeat}`; }
+function tray() {
+  const u = S.ui.phone, c = counts(), units = toSeatUnits();
+  const right = u.seatAt ? `<button class="icoBtn sm" data-act="seatAtEnd" aria-label="Stop seating at this table">${ico('x', 16)}</button>`
+    : u.tray === 'half' ? `<button class="icoBtn sm" data-act="tray" aria-label="Lower the list">${ico('down', 16)}</button>`
+    : `<button class="icoBtn sm" data-act="traySearch" aria-label="Search people">${ico('search', 16)}</button>`;
+  const words = [c.pend.length ? `${c.pend.length} no reply` : '', c.decl.length ? `${c.decl.length} not coming` : ''].filter(Boolean).join(' · ');
+  const chips = units.length
+    ? units.map((x) => `<button class="chipN" data-act="pick" data-g="${x[0].id}" data-drag="${x[0].id}"><i class="dot" style="--c:var(--g-${x[0].group})"></i>${esc(x[0].name)}${x.length > 1 ? `<em class="plus">+${x.length - 1}</em>` : ''}</button>`).join('')
+    : `<p class="allDone">${ico('okc', 18)}Everyone coming has a seat.</p>${c.pend.length ? `<button class="chipN" data-act="restOpen">${c.pend.length} no reply${ico('right', 14)}</button>` : ''}`;
+  return `<button class="grab" data-act="tray" aria-label="${u.tray === 'half' ? 'Lower the list' : 'Open the list'}"><i></i></button><div class="thead" data-act="tray"><b>${headWords('phone')}</b><span class="sum">${c.seated} of ${c.base} seated</span>${right}</div>${u.tray === 'half' ? `${searchBox('phone')}<div class="glist" data-list data-scroll="glist">${listRows('phone')}</div>` : `<div class="chips" data-scroll="chips">${chips}</div>`}`;
+}
+function aside() {
+  const u = S.ui.desk, c = counts();
+  if (u.mode !== 'people') { const t = T(u.focus || u.open || 't5'); return `<header class="thead"><b>${t.name}</b><span class="sum">${seatedN(t)} of ${t.cap} seats</span></header><div class="glist"><div class="seats" style="grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row">${cells('desk', t, true)}</div></div>`; }
+  const right = u.seatAt ? `<button class="icoBtn sm" data-act="seatAtEnd" aria-label="Stop seating at this table">${ico('x', 16)}</button>` : '';
+  return `<header class="thead"><b>${headWords('desk')}</b><span class="sum">${c.seated} of ${c.base} seated</span>${right}</header>${searchBox('desk')}<div class="glist" data-list data-scroll="glist">${listRows('desk')}</div>`;
+}
+const failed = () => `<div class="fail"><p>Couldn’t open the seat plan.</p><button class="main" data-act="retry">${ico('retry', 16)}Try again</button></div>`;
+function phoneContent() {
+  const u = S.ui.phone;
+  if (S.failed) return failed();
+  if (u.mode === '3d') return v3('phone');
+  if (u.mode !== 'people') return v2('phone');
+  return `<div class="tables">${D().tables.map((t) => tRow('phone', t) + (u.ask && u.ask.tid === t.id ? ask('phone') : '') + (u.open === t.id ? tOpen('phone', t) : '')).join('')}</div><button class="hubLine" data-act="hubLine">${ico('phone', 16)}<span>Guests find their table on your Event Hub</span>${ico('right', 16)}</button>`;
+}
+function deskLeft() {
+  const u = S.ui.desk;
+  if (S.failed) return failed();
+  if (u.mode === '3d') return v3('desk');
+  if (u.mode !== 'people') return v2('desk');
+  const t = T(u.open) || D().tables[0];
+  const grid = D().tables.map((x) => tRow('desk', x) + (u.ask && u.ask.tid === x.id ? ask('desk') : '')).join('');
+  return `<div class="tgrid">${grid}</div><section class="dopen" data-drop="${t.id}" data-open="${t.id}"><div><header class="dhead"><b>${t.name}</b>${t.vip ? '<em class="vip">VIP</em>' : ''}<span>${seatedN(t)} of ${t.cap} seats</span></header><div class="seats">${cells('desk', t)}</div></div><div class="dside">${thumbs('desk', t)}${u.hub ? hub('desk', t) : ''}</div></section>`;
+}
+function roNames(t) { return `<div class="ro"><header class="roHead"><b>${t.name}</b><span>${seatedN(t)} of ${t.cap} seats</span></header><div class="seats">${cells('phone', t, true)}</div></div>`; }
+function v2(s) {
+  const u = S.ui[s], t = T(u.focus || u.open || 't5');
+  return `<div class="view"><div class="vframe">${plan(t.id, { labels: u.mode === 'tables', fix: true, path: true, act: true })}</div><p class="hubCap">${ico('map', 14)}Guests’ map · Find my table · the way in</p>${s === 'phone' ? roNames(t) : ''}</div>`;
+}
+function v3(s) {
+  const u = S.ui[s], t = T(u.focus || u.open || 't5');
+  return `<div class="view"><div class="vframe">${scene(t.id, { walk: u.walk, accents: u.accents, labels: true, act: true, w: s === 'phone' ? 358 : 840, h: s === 'phone' ? 280 : 520 })}<span class="vtag">${t.name} · ${seatedN(t)} of ${t.cap} seats</span></div><div class="vbar"><div class="seg" role="group" aria-label="Where you look from"><button class="${u.walk ? '' : 'on'}" data-act="view3" data-v="above">From above</button><button class="${u.walk ? 'on' : ''}" data-act="view3" data-v="walk">Walk in</button></div><button class="btn${u.accents ? ' pressed' : ''}" data-act="accents" aria-pressed="${u.accents}">${ico('spark', 16)}Accents</button></div>${s === 'phone' ? roNames(t) : ''}</div>`;
+}
+function layer(s) {
+  const u = S.ui[s]; if (!u.leave) return '';
+  const n = S.changes;
+  return `<div class="scrim" data-act="leaveKeep"></div><div class="sheet" role="dialog" aria-label="Save your changes?"><h3>Save your ${n} ${n === 1 ? 'change' : 'changes'}?</h3><button class="main" data-act="leaveSave">Save</button><button class="btn" data-act="leaveDiscard">Discard</button><button class="btn" data-act="leaveKeep">Keep editing</button></div>`;
+}
+
+/* ── the plan, 2D: the room's outline and each table in its real shape and place ── */
+function wayIn(t) {
+  const ax = t.x <= 150 ? 116 : 184, p = [[150, 152]];
+  if (t.y > 110) p.push([t.x, 147]); else if (t.y > 60) p.push([ax, 146], [ax, 103], [t.x, 103]); else p.push([ax, 146], [ax, 58]);
+  const l = p[p.length - 1], dx = t.x - l[0], dy = t.y - l[1], L = Math.hypot(dx, dy) || 1, r = t.shape === 'long' ? 9 : 15;
+  p.push([t.x - (dx / L) * r, t.y - (dy / L) * r]);
+  return 'M' + p.map((q) => q.map((v) => +v.toFixed(1)).join(' ')).join('L');
+}
+function plan(lit, o = {}) {
+  let h = `<rect x="1.5" y="1.5" width="297" height="153" rx="6" class="pRoom"/><rect x="105" y="5" width="90" height="14" rx="2" class="pFix"/><rect x="122" y="62" width="56" height="36" rx="2" class="pFix dash"/><circle cx="150" cy="152" r="2.6" class="pDoor"/>`;
+  if (o.fix) h += `<text x="150" y="14.5" class="pTxt">Stage</text><text x="150" y="82.5" class="pTxt">Dance floor</text>`;
+  for (const t of D().tables) {
+    const cls = t.id === lit ? 'pLit' : 'pTbl', a = o.act ? ` data-act="focus" data-t="${t.id}"` : '';
+    h += t.shape === 'long' ? `<rect x="${t.x - 32}" y="${t.y - 6}" width="64" height="12" rx="3" class="${cls}"${a}/>` : `<circle cx="${t.x}" cy="${t.y}" r="13" class="${cls}"${a}/>`;
+    if (o.labels) h += `<text x="${t.x}" y="${t.y + 3.2}" class="pNum">${t.name.replace('Table ', '')}</text>`;
+  }
+  if (o.path && lit) h += `<path d="${wayIn(T(lit))}" class="pPath"/>`;
+  return `<svg class="plan" viewBox="0 0 300 156" role="img" aria-label="Where ${T(lit).name} is, and the way in from the entrance">${h}</svg>`;
+}
+
+/* ── the room, 3D (a drawn frame: the same tables, seen from above or walked in to one table) ── */
+function scene(lit, o = {}) {
+  const W = o.w || 600, t0 = T(lit); let H = o.h || 360;
+  // Walk in: you stand a few steps from the table, on the way from the entrance, looking at it.
+  let c = { cx: 150, cy: 300, h: 250, pitch: 0.95, yaw: 0 };
+  if (o.walk) { const dx = 150 - t0.x, dy = 156 - t0.y, L = Math.hypot(dx, dy) || 1; c = { cx: t0.x + (dx / L) * 72, cy: t0.y + (dy / L) * 72, h: 50, pitch: 0.5 }; c.yaw = Math.atan2(t0.x - c.cx, c.cy - t0.y); }
+  const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+  const raw = (x, y, z) => { const X = x - c.cx, Y = c.cy - y, Z = z - c.h, X2 = X * cs - Y * sn, Y2 = X * sn + Y * cs, d = Y2 * cp - Z * sp, v = Y2 * sp + Z * cp; return { x: X2 / d, y: -v / d, d }; };
+  let K, ox, oy;
+  if (o.walk) { K = Math.min(W * 0.8, H); ox = W / 2; oy = H * 0.56; }
+  else { const b = [[0, 0], [300, 0], [300, 156], [0, 156]].map(([x, y]) => raw(x, y, 0)), xs = b.map((p) => p.x), ys = b.map((p) => p.y), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys); K = (W - 12) / bw; H = Math.round(bh * K + 52); ox = W / 2 - ((Math.max(...xs) + Math.min(...xs)) / 2) * K; oy = 44 - Math.min(...ys) * K; }
+  const P = (x, y, z) => { const p = raw(x, y, z); return { x: ox + p.x * K, y: oy + p.y * K, d: p.d, k: K / p.d }; };
+  const sq = (x, y, z) => { const hz = c.h - z, hd = Math.hypot(x - c.cx, c.cy - y); return Math.max(0.16, hz / Math.hypot(hz, hd)); };
+  const f = (n) => +n.toFixed(1), poly = (pts, cls) => pts.some((p) => p.d < 4) ? '' : `<polygon points="${pts.map((p) => f(p.x) + ',' + f(p.y)).join(' ')}" class="${cls}"/>`;
+  const items = [];
+  let bg;
+  if (o.walk) { const hor = Math.max(0, oy - Math.tan(c.pitch) * K); bg = `<rect width="${W}" height="${f(hor)}" class="sWall"/><rect y="${f(hor)}" width="${W}" height="${f(H - hor)}" class="sFloorW"/>`; }
+  else bg = poly([P(0, 0, 0), P(300, 0, 0), P(300, 156, 0), P(0, 156, 0)], 'sFloor');
+  bg += poly([P(122, 62, 0), P(178, 62, 0), P(178, 98, 0), P(122, 98, 0)], 'sDance');
+  items.push({ d: P(150, 12, 0).d, h: poly([P(105, 5, 7), P(195, 5, 7), P(195, 19, 7), P(105, 19, 7)], 'sFix') + poly([P(105, 19, 7), P(195, 19, 7), P(195, 19, 0), P(105, 19, 0)], 'sFix') });
+  // A chair: empty = a hollow seat; taken = a small person in the guest's group colour.
+  const chair = (x, y, id) => {
+    const p = P(x, y, 5); if (p.d < 12) return null;
+    if (!id) { const r = 3 * p.k; return { d: p.d, h: `<ellipse cx="${f(p.x)}" cy="${f(p.y)}" rx="${f(r)}" ry="${f(r * Math.max(0.4, sq(x, y, 5)))}" class="sChairE"/>` }; }
+    const a = P(x, y, 4), b = P(x, y, 10.5), hd = P(x, y, 14.5), col = `var(--g-${G(id).group})`;
+    return { d: p.d, h: `<line x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}" stroke="${col}" stroke-width="${f(2.8 * p.k)}" stroke-linecap="round"/><circle cx="${f(hd.x)}" cy="${f(hd.y)}" r="${f(1.8 * p.k)}" fill="${col}" class="sChair"/>` };
+  };
+  for (const t of D().tables) {
+    const top = P(t.x, t.y, 10); if (o.walk && top.d < 52) continue;
+    const on = t.id === lit, chairs = [];
+    let body;
+    if (t.shape === 'long') {
+      t.seats.forEach((id, i) => chairs.push(chair(t.x - 26 + (i % 5) * 13, t.y + (i < 5 ? -10 : 10), id)));
+      body = poly([P(t.x - 32, t.y + 6, 10), P(t.x + 32, t.y + 6, 10), P(t.x + 32, t.y + 6, 0), P(t.x - 32, t.y + 6, 0)], 'sSkirt') + poly([P(t.x - 32, t.y - 6, 10), P(t.x + 32, t.y - 6, 10), P(t.x + 32, t.y + 6, 10), P(t.x - 32, t.y + 6, 10)], 'sTop');
+    } else {
+      t.seats.forEach((id, i) => { const a = (Math.PI * 2 * i) / t.cap - Math.PI / 2; chairs.push(chair(t.x + Math.cos(a) * 17.5, t.y + Math.sin(a) * 17.5, id)); });
+      const bot = P(t.x, t.y, 0), rt = 13 * top.k, rb = 13 * bot.k, et = rt * sq(t.x, t.y, 10), eb = rb * sq(t.x, t.y, 0);
+      body = `<path d="M${f(top.x - rt)} ${f(top.y)}L${f(bot.x - rb)} ${f(bot.y)}A${f(rb)} ${f(eb)} 0 0 0 ${f(bot.x + rb)} ${f(bot.y)}L${f(top.x + rt)} ${f(top.y)}Z" class="sSkirt"/><ellipse cx="${f(top.x)}" cy="${f(top.y)}" rx="${f(rt)}" ry="${f(et)}" class="sTop"/>`;
+    }
+    const fs = Math.max(7, Math.min(20, 9 * top.k));
+    const num = o.labels && !o.walk ? `<text x="${f(top.x)}" y="${f(top.y + fs * 0.35)}" font-size="${f(fs)}" class="sNum">${t.name.replace('Table ', '')}</text>` : '';
+    const far = chairs.filter((x) => x && x.d >= top.d).map((x) => x.h).join(''), near = chairs.filter((x) => x && x.d < top.d).map((x) => x.h).join('');
+    items.push({ d: top.d, h: `<g${on ? ' class="lit"' : ''}${o.act ? ` data-act="focus" data-t="${t.id}"` : ''}>${far}${body}${num}${near}</g>` });
+  }
+  items.sort((a, b) => b.d - a.d);
+  let acc = '';
+  if (o.accents) for (const y of [34, 80, 128]) { const a = P(0, y, 64), m = P(150, y, 34), b = P(300, y, 64); if (Math.min(a.d, m.d, b.d) < 10) continue; const d = `M${f(a.x)} ${f(a.y)}Q${f(m.x)} ${f(m.y)} ${f(b.x)} ${f(b.y)}`; acc += `<path d="${d}" class="sWire"/><path d="${d}" class="sLight"/>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t0.name} in the 3D room">${bg}${items.map((i) => i.h).join('')}${acc}</svg>`;
+}
+
+/* ── paint ── */
+function paint(s) {
+  const b = $('#' + s), u = S.ui[s];
+  const keep = $$('[data-scroll]', b).map((e) => [e.dataset.scroll, e.scrollTop, e.scrollLeft]);
+  b.dataset.mode = u.mode; b.classList.toggle('picking', !!u.picked); b.toggleAttribute('data-failed', S.failed);
+  $('.hdr', b).innerHTML = hdr(s);
+  if (s === 'phone') {
+    $('.content', b).innerHTML = phoneContent();
+    const st = S.failed || u.mode !== 'people' ? 'off' : u.picked ? 'slim' : u.tray, tr = $('.tray', b);
+    tr.dataset.state = st; b.dataset.tray = st; tr.innerHTML = tray();
+  } else { $('.dleft', b).innerHTML = deskLeft(); const a = $('.aside', b); a.hidden = S.failed; a.innerHTML = S.failed ? '' : aside(); }
+  $('.held', b).innerHTML = held(s);
+  $('.layer', b).innerHTML = layer(s);
+  for (const [k, top, left] of keep) { const e = $(`[data-scroll="${k}"]`, b); if (e) { e.scrollTop = top; e.scrollLeft = left; } }
+}
+function render() { paint('phone'); paint('desk'); measure(); }
+function reveal(s, tid) { const b = $('#' + s), c = $('.content', b), row = c && $(`.trow[data-t="${tid}"]`, c), e = c && $(`[data-open="${tid}"]`, c); if (!row || !e) return; const top = row.offsetTop - c.offsetTop - 8, bottom = e.offsetTop + e.offsetHeight - c.offsetTop + 8, vis = c.clientHeight - parseFloat(getComputedStyle(c).paddingBottom); if (top < c.scrollTop) c.scrollTop = top; else if (bottom > c.scrollTop + vis) c.scrollTop = Math.min(top, bottom - vis); }
+const timers = {};
+function toast(s, words) { const t = $('#' + s + ' .toast'); t.textContent = words; t.removeAttribute('data-off'); clearTimeout(timers[s]); timers[s] = setTimeout(() => t.setAttribute('data-off', ''), 2600); }
+function measure() {
+  const b = $('#phone'), fh = b.offsetHeight, hh = $('.hdr', b).offsetHeight, peek = parseFloat(getComputedStyle(b).getPropertyValue('--peek')) || 104, area = fh - hh - peek;
+  $('#mArea').textContent = area; $('#mHdr').textContent = hh; $('#mPeek').textContent = peek; $('#mChrome').textContent = hh + peek;
+  $('#mRows').textContent = Math.min(12, Math.floor((area - 8) / 52)); $('#mBar').style.width = Math.round(area / 5) + 'px';
+}
+
+/* ── presses ── */
+function act(s, a, el) {
+  const u = S.ui[s], ds = el.dataset;
+  switch (a) {
+    case 'mode': u.mode = ds.v; u.picked = u.ask = u.seatAt = u.menu = null; if (u.mode !== 'people') u.focus = u.focus || u.open || 't5'; else if (u.focus && s === 'desk') u.open = u.focus; if (s === 'phone') u.tray = 'peek'; break;
+    case 'table': {
+      if (u.picked) return seatUnit(s, u.picked, ds.t);
+      u.ask = null; u.menu = null;
+      if (s === 'desk') u.open = ds.t; else { u.open = u.open === ds.t ? null : ds.t; u.hub = false; if (u.seatAt && u.seatAt.t !== u.open) { u.seatAt = null; u.tray = 'peek'; } }
+      render(); if (s === 'phone' && u.open) reveal(s, u.open); return;
+    }
+    case 'pick': {
+      if (u.seatAt) return seatUnit(s, ds.g, u.seatAt.t, u.seatAt.seat - 1);
+      u.picked = u.picked === ds.g ? null : ds.g; u.ask = null; u.menu = null; break;
+    }
+    case 'hit': { const g = G(ds.g); u.open = g.table; u.picked = g.id; u.ask = null; render(); if (s === 'phone') reveal(s, g.table); const c = $(`#${s} .seat[data-g="${g.id}"]`); if (c) c.classList.add('flash'); return; }
+    case 'empty': {
+      if (u.picked) return seatUnit(s, u.picked, ds.t, +ds.seat - 1);
+      u.seatAt = { t: ds.t, seat: +ds.seat }; u.q = ''; if (s === 'phone') u.tray = 'half'; render(); if (s === 'phone') reveal(s, ds.t); return;
+    }
+    case 'seatAtEnd': u.seatAt = null; if (s === 'phone') u.tray = 'peek'; break;
+    case 'tray': u.tray = u.tray === 'half' ? 'peek' : 'half'; u.menu = null; if (u.tray === 'peek') u.seatAt = null; break;
+    case 'traySearch': u.tray = 'half'; render(); { const q = $('#phone .q'); if (q) q.focus({ preventScroll: true }); } return;
+    case 'cancel': u.picked = u.ask = u.menu = null; break;
+    case 'priMenu': u.menu = u.menu === 'pri' ? null : 'pri'; break;
+    case 'pri': { const g = G(u.picked); if (g.pri !== +ds.v) { g.pri = +ds.v; S.changes++; } u.menu = null; break; }
+    case 'remove': { const g = G(u.picked), unit = unitOf(g); unit.forEach(unseat); S.changes++; u.picked = null; u.menu = null; toast(s, `${first(g.name)}${unit.length > 1 ? ` + ${unit.length - 1}` : ''} back in To seat`); break; }
+    case 'grpMenu': u.menu = u.menu === 'grp' ? null : 'grp'; break;
+    case 'grp': u.grp = ds.v; u.menu = null; break;
+    case 'clear': u.q = ''; break;
+    case 'rest': u.rest = !u.rest; break;
+    case 'restOpen': u.rest = true; u.tray = 'half'; break;
+    case 'hub': u.hub = !u.hub; render(); if (s === 'phone' && u.hub) reveal(s, u.open); return;
+    case 'hubLine': u.open = u.open || 't5'; u.hub = true; render(); reveal(s, u.open); return;
+    case 'see3d': u.mode = '3d'; u.focus = ds.t; u.walk = true; u.picked = u.ask = u.seatAt = null; if (s === 'phone') u.tray = 'peek'; break;
+    case 'view3': u.walk = ds.v === 'walk'; break;
+    case 'accents': u.accents = !u.accents; break;
+    case 'focus': u.focus = ds.t; break;
+    case 'askYes': { const a2 = u.ask, g = G(a2.gid), t = T(a2.tid), unit = unitOf(g).slice(0, a2.fit); place(unit, t, nextFree(t)); S.changes++; toast(s, unit.length > 1 ? `${first(g.name)} + ${unit.length - 1} seated at ${t.name}` : `${first(g.name)} seated at ${t.name}`); return after(s, t); }
+    case 'askNo': u.ask = null; break;
+    case 'done': if (S.changes) { toast(s, `Saved · ${S.changes} ${S.changes === 1 ? 'change' : 'changes'}. The app goes back to Guests here.`); S.changes = 0; } else toast(s, 'Nothing to save. The app goes back to Guests here.'); break;
+    case 'close': if (S.changes) u.leave = true; else toast(s, 'The app goes back to Guests here.'); break;
+    case 'leaveSave': u.leave = false; toast(s, `Saved · ${S.changes} ${S.changes === 1 ? 'change' : 'changes'}. The app goes back to Guests here.`); S.changes = 0; break;
+    case 'leaveDiscard': return scenario('full');
+    case 'leaveKeep': u.leave = false; break;
+    case 'retry': return setCtl('sc', 'full');
+  }
+  render();
+}
+let swallow = false;
+document.addEventListener('click', (e) => {
+  const ctl = e.target.closest('.cseg button'); if (ctl) return setCtl(ctl.parentElement.dataset.ctl, ctl.dataset.v);
+  const b = e.target.closest('.board'); if (!b) return;
+  if (swallow) { swallow = false; return; }
+  const el = e.target.closest('[data-act]'), u = S.ui[b.id];
+  if (!el) { if (u.menu && !e.target.closest('.q')) { u.menu = null; render(); } return; }
+  act(b.id, el.dataset.act, el);
+});
+document.addEventListener('input', (e) => {
+  const q = e.target.closest('.q'); if (!q) return;
+  const b = q.closest('.board'); S.ui[b.id].q = q.value;
+  const l = $('[data-list]', b); if (l) l.innerHTML = listRows(b.id);
+  const c = $('.clr', q.parentElement); if (c) c.hidden = !q.value;
+});
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; for (const s of ['phone', 'desk']) { const u = S.ui[s]; if (u.leave) u.leave = false; else if (u.menu) u.menu = null; else u.picked = u.ask = null; } render(); });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
+
+/* ── drag: a mouse drags at once; a finger holds 350 ms first (the Hold token). Any table, closed or open, is one big drop. ── */
+let pend = null, drag = null;
+const clearOver = () => $$('.over').forEach((e) => { e.classList.remove('over', 'no'); const c = $('.tcount', e); if (c && c.dataset.was != null) { c.textContent = c.dataset.was; delete c.dataset.was; } });
+function lift(x, y) {
+  if (!pend) return; clearTimeout(pend.timer);
+  const g = G(pend.gid), unit = unitOf(g), b = $('#' + pend.s);
+  drag = { ...pend }; pend = null;
+  drag.ghost = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'ghost', innerHTML: `<i class="dot" style="--c:var(--g-${g.group})"></i>${esc(g.name)}${unit.length > 1 ? ` +${unit.length - 1}` : ''}` }));
+  drag.el.classList.add('lifted'); b.dataset.dragging = ''; S.ui[drag.s].picked = null; S.ui[drag.s].ask = null;
+  if (drag.s === 'phone') { b.dataset.tray = 'slim'; $('.tray', b).dataset.state = 'slim'; $('.held', b).innerHTML = `<div class="heldIn"><div class="h1"><span class="hT"><b>Seating ${esc(g.name)}${unit.length > 1 ? ` +${unit.length - 1}` : ''}</b> — drop on a table</span></div></div>`; }
+  moveDrag(x, y);
+}
+function moveDrag(x, y) {
+  drag.ghost.style.transform = drag.touch ? `translate(${Math.max(8, x - 60)}px,${y - 72}px)` : `translate(${x + 12}px,${y - 22}px)`;
+  clearOver(); drag.over = null;
+  const hit = document.elementFromPoint(x, y), dz = hit && hit.closest('[data-drop]');
+  if (!dz || dz.closest('.board').id !== drag.s) return;
+  const g = G(drag.gid), t = T(dz.dataset.drop), need = unitOf(g).length, free = freeN(t), b = $('#' + drag.s);
+  const seat = dz.classList.contains('empty') ? +dz.dataset.seat : null, row = $(`.trow[data-t="${t.id}"]`, b);
+  const no = free === 0 && g.table !== t.id;
+  if (row) { row.classList.add('over'); row.classList.toggle('no', no); const c = $('.tcount', row); c.dataset.was = c.textContent; c.textContent = g.table === t.id && !seat ? 'Here' : no ? 'Full' : free < need ? `${free} free` : `Seat ${seat || nextFree(t) + 1}`; }
+  if (seat) dz.classList.add('over');
+  drag.over = { t: t.id, seat };
+}
+function endDrag(drop) {
+  const d = drag; drag = null; if (!d) return;
+  d.ghost.remove(); clearOver(); delete $('#' + d.s).dataset.dragging; swallow = true; setTimeout(() => (swallow = false), 0);
+  if (drop && d.over) seatUnit(d.s, d.gid, d.over.t, d.over.seat ? d.over.seat - 1 : null); else render();
+}
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-drag]'); if (!el || e.button !== 0 || drag) return;
+  const s = el.closest('.board').id; if (S.ui[s].seatAt) return;
+  pend = { el, gid: el.dataset.drag, s, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', timer: null };
+  if (pend.touch) pend.timer = setTimeout(() => lift(pend.x, pend.y), 350);
+});
+document.addEventListener('pointermove', (e) => {
+  if (drag) return moveDrag(e.clientX, e.clientY);
+  if (!pend) return;
+  const d = Math.hypot(e.clientX - pend.x, e.clientY - pend.y);
+  if (pend.touch) { if (d > 8) { clearTimeout(pend.timer); pend = null; } } else if (d > 6) lift(e.clientX, e.clientY);
+});
+document.addEventListener('pointerup', () => { if (pend) { clearTimeout(pend.timer); pend = null; } if (drag) endDrag(true); });
+document.addEventListener('pointercancel', () => { if (pend) { clearTimeout(pend.timer); pend = null; } if (drag && !drag.touch) endDrag(false); });
+document.addEventListener('touchmove', (e) => { if (drag) { e.preventDefault(); const t = e.touches[0]; moveDrag(t.clientX, t.clientY); } }, { passive: false });
+document.addEventListener('touchend', () => { if (drag) endDrag(true); });
+// The tray's handle: pull up to open, down to lower.
+let pull = null;
+document.addEventListener('pointerdown', (e) => { if (e.target.closest('.grab')) pull = e.clientY; });
+document.addEventListener('pointerup', (e) => { if (pull == null) return; const dy = e.clientY - pull; pull = null; const u = S.ui.phone; if (Math.abs(dy) < 16) return; swallow = true; setTimeout(() => (swallow = false), 0); u.tray = dy < 0 ? 'half' : 'peek'; if (u.tray === 'peek') u.seatAt = null; render(); });
+
+/* ── the switches beside the frames ── */
+function scenario(name) {
+  S.data = build(); S.changes = 0; S.failed = name === 'failed'; S.ui = { phone: ui0('phone'), desk: ui0('desk') };
+  if (name === 'everyone') for (const unit of toSeatUnits()) { const t = D().tables.find((x) => freeN(x) >= unit.length); place(unit, t, nextFree(t)); S.changes++; }
+  if (name === 'nomatch') { S.ui.phone.q = S.ui.desk.q = 'Zenaida'; S.ui.phone.tray = 'half'; }
+  render();
+}
+function setCtl(k, v) {
+  $$(`[data-ctl="${k}"] button`).forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  if (k === 'theme') document.documentElement.dataset.theme = v;
+  if (k === 'sc') scenario(v);
+  if (k === 'view') { S.view = v; fit(); }
+}
+function fit() {
+  const narrow = matchMedia('(max-width:700px)').matches, st = $('.stage'); document.documentElement.classList.toggle('narrow', narrow);
+  $('.figPhone').hidden = !narrow && S.view === 'desk'; $('.figDesk').hidden = !narrow && S.view === 'phone';
+  if (narrow) { st.style.zoom = ''; $('#zoomNote').textContent = ''; return measure(); }
+  const need = S.view === 'both' ? 390 + 24 + 1280 : S.view === 'phone' ? 390 : 1280, z = Math.min(1, (document.documentElement.clientWidth - 48) / need);
+  st.style.zoom = z; $('#zoomNote').textContent = z < 1 ? `Shown at ${Math.round(z * 100)}% to fit this window. “Show: Phone” gives the phone at full size.` : '';
+  measure();
+}
+addEventListener('resize', fit);
+const P0 = new URLSearchParams(location.search);
+scenario(P0.get('state') || 'full');
+if (P0.get('theme')) setCtl('theme', P0.get('theme'));
+if (P0.get('state')) $$('[data-ctl="sc"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === P0.get('state')));
+fit();
+window.__seat = { S, act, render, G, T };
+})();
+</script>
+</body>
+</html>

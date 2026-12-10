@@ -11407,17 +11407,20 @@ export function SeatingEditor({
               settings={seatSettings}
               share={stepEditing ? undefined : seatShare}
               trailing={
-                /* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; this slot shows Done ONLY
-                   while editing, and nothing otherwise. 🔄 3D is for looking (owner 10 Dec 2026): Done rides along there only while 2D changes wait. */
-                canEdit && !isVenue && (!in3d || saveState !== 'saved') ? (
-                  <>
-                    {/* ✕ Close, beside Done (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to
-                        the Guests look used last; with changes it asks first. Done saves and stays. */}
-                    {lens?.leaveSeats ? <LeaveClose onClick={lens.leaveSeats} /> : null}
-                    {saveState !== 'saved' ? changesChip : null}
-                    <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
-                  </>
-                ) : null
+                <>
+                  {/* ✕ Close (owner 10 Dec 2026: "an X button instead of back button"): out of the seat plan to the Guests
+                      look used last; with changes it asks first. ALWAYS here: on a phone the app's bars step away while
+                      Seats is open, so ✕ is the way out (`useChromeAway`, guests-screen). */}
+                  {lens?.leaveSeats ? <LeaveClose onClick={lens.leaveSeats} /> : null}
+                  {/* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; Done shows ONLY while
+                      editing. 🔄 3D is for looking (owner 10 Dec 2026): Done rides along there only while 2D changes wait. */}
+                  {canEdit && !isVenue && (!in3d || saveState !== 'saved') ? (
+                    <>
+                      {saveState !== 'saved' ? changesChip : null}
+                      <ActionButton tone="brand" main icon={Check} label="Done" waiting={saving} onClick={doneEditing} data-seat-plan-done="" />
+                    </>
+                  ) : null}
+                </>
               }
             />
           ) : (

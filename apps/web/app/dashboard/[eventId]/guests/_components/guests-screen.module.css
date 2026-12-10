@@ -138,6 +138,19 @@
   min-width: 0;
   height: 44px;
 }
+/* 📱 THE SEAT PLAN IS THE WHOLE PHONE (owner + controller, 10 Dec 2026): on a phone in Seats the row is ✕ · changes ·
+   Done · ⚙ — the Guests|Seats menu and the count doors leave it (✕ is the way back to Guests; the step line under the
+   switch carries the counts, and People's "To seat" card and the switch are their doors). At 390 the six did not fit
+   (358 px for ~490) and the menu slid under the counts and the ✕. The tablet and the desk keep the row as it was.
+   🔒 app/dashboard/[eventId]/guests/the-seat-plan-is-the-whole-phone.test.ts */
+@media (max-width: 700.98px) {
+  .screen[data-guests-screen='seats'] .face {
+    display: none;
+  }
+  .screen[data-guests-screen='seats'] .topRow [data-guests-view-rounds] {
+    margin-left: auto;
+  }
+}
 /* 🎚 THE VIEW'S OWN ROUNDS in the top row (Seats: Edit · ⋯ — owner v14, "RIGHT action rounds only"): 40-px rounds, the
    word in the button's name (an icon-only `.ab` still reads "Edit"). Under 360 the rounds are 36 (prototype v14's fit). */
 /* ▶ The view's MAIN verb keeps its word (drawing v4 § 7: "▷ Preview", the one terracotta button in the top row) — only

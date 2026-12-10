@@ -154,6 +154,7 @@ import { AddWordChips, PeopleHits, picksForAdd, useAddPicks, type PersonHit } fr
 import { useRowState } from './use-row-state';
 import { followColumn } from './dock-follows-column';
 import { useShellBarOffset } from './use-shell-bar-offset';
+import { useChromeAway } from '@/app/_components/nav/use-chrome-away';
 import { GuestMapCanvas } from './guest-map-canvas';
 import { companionNamesByBringer, plusOneHasNoName, seatNumbersAfter } from '@/lib/extra-seats';
 import type { GuestMutation } from '@/lib/guest-optimistic';
@@ -568,6 +569,10 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const fieldRef = useRef<HTMLInputElement>(null);
   // The coordinator's dark line sits between the bar and this page: the pinned row sits under it, never over it.
   useShellBarOffset(rootRef, '--gs-top', { under: '[data-coordinating-line]' });
+  /* 📱 THE SEAT PLAN IS THE WHOLE PHONE (owner 10 Dec 2026): while Seats is open, on every step, the app's top bar and
+     bottom nav step away (the shipped `useChromeAway`; `front-door.css` draws it below 1024, the desk keeps both). ✕ on
+     the row leaves Seats and they come back. 🔒 guests/the-seat-plan-is-the-whole-phone.test.ts */
+  useChromeAway(gview === 'seats');
 
   // ── The optimistic overlay: a removed guest vanishes at once, Undo returns them.
   const optimistic = useGuestOptimistic();

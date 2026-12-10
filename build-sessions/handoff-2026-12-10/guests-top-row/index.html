@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Setnayan Guests top row prototype: one tool row, matched headline colours">
+<title>Guests top row · one tool row</title>
+<style>
+:root{--bg:#F5F3EF;--ink:#2B2724;--mute:#77706A;--line:#E4E0DA;--btn:#E9E6E1;--brand:#B5532F;--go:#3F7552;--wait:#A8741F;--no:#9C958E;--none:#DDD9D3}
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 system-ui,-apple-system,sans-serif;background:#E8E5E0;color:var(--ink);padding:24px 12px}
+h1{font-size:18px;margin:0 0 4px;text-align:center}.sub{color:var(--mute);font-size:14px;text-align:center;margin:0 0 20px}
+.wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:center}
+.phone{width:375px;background:var(--bg);border-radius:28px;padding:16px;box-shadow:0 8px 30px #0002}
+.cap{font-size:13px;color:var(--mute);margin:0 0 10px;text-align:center}
+.row{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.seg{display:flex;background:var(--btn);border-radius:999px;padding:4px;margin-right:auto}
+.seg button{border:0;background:none;font:600 15px system-ui;padding:9px 16px;border-radius:999px;color:var(--mute);cursor:pointer}
+.seg button.on{background:var(--brand);color:#fff}
+.ib{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:var(--btn);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.ib.on{background:var(--ink);color:#fff}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:var(--brand);color:#fff;font:700 11px/18px system-ui;padding:0 5px}
+.head{padding:16px 0 8px}.big{font:700 38px/1 system-ui}.big small{font:400 20px system-ui;color:var(--mute);margin-left:6px}
+.bar{display:flex;gap:4px;height:8px;margin:12px 0 10px}.bar i{border-radius:4px;display:block}
+.counts{font-size:15px;display:flex;flex-wrap:wrap;gap:4px 10px}.counts a{text-decoration:none;color:inherit;cursor:pointer}
+.counts b{font-weight:700}.go{color:var(--go)}.no{color:var(--no)}.wait{color:var(--wait)}
+.chip{display:inline-flex;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;margin-top:12px}
+.list{margin-top:12px;border-top:1px solid var(--line)}.g{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.av{width:36px;height:36px;border-radius:50%;background:#D9D2C8;display:grid;place-items:center;font:600 14px system-ui;color:#5b524a}
+.g .n{flex:1}.g .s{font-size:13px;color:var(--mute)}.tick{width:22px;height:22px;border-radius:6px;border:1.8px solid var(--mute)}.tick.y{background:var(--ink);border-color:var(--ink)}
+.selbar{margin-top:12px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;font-size:15px}
+.note{max-width:820px;margin:24px auto 0;font-size:14px;color:var(--mute)}
+@media (prefers-color-scheme:dark){body{background:#151311}}
+</style></head><body>
+<h1>Guests · one tool row</h1>
+<p class="sub">Guests | Seats · Select · Show &amp; sort · Settings. No ⓘ. Every round button looks the same; a button that is on fills in.</p>
+<div class="wrap">
+
+<div><p class="cap">1 · Normal</p><div class="phone">
+<div class="row"><div class="seg"><button class="on">Guests</button><button>Seats</button></div>
+<button class="ib" aria-label="Select"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></button>
+<button class="ib" aria-label="Show and sort"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg></button>
+<button class="ib" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div>
+<div class="head"><div class="big">5<small>guests</small></div>
+<div class="bar"><i style="flex:2;background:var(--go)"></i><i style="flex:2;background:var(--wait)"></i><i style="flex:1;background:var(--none)"></i></div>
+<div class="counts"><a class="go"><b>2</b> coming</a><a class="wait"><b>2</b> to invite</a><a class="no"><b>1</b> can't come</a></div></div>
+<div class="list">
+<div class="g"><div class="av">MC</div><div class="n">Miguel Cruz<div class="s">+2 · Table 5</div></div></div>
+<div class="g"><div class="av">AR</div><div class="n">Ana Reyes<div class="s">Coming · no seat yet</div></div></div>
+<div class="g"><div class="av">JS</div><div class="n">Jo Santos<div class="s">To invite</div></div></div>
+</div></div></div>
+
+<div><p class="cap">2 · Selecting (Select fills in)</p><div class="phone">
+<div class="row"><div class="seg"><button class="on">Guests</button><button>Seats</button></div>
+<button class="ib on" aria-label="Select"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></button>
+<button class="ib" aria-label="Show and sort"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg></button>
+<button class="ib" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div>
+<div class="list">
+<div class="g"><span class="tick y"></span><div class="av">MC</div><div class="n">Miguel Cruz<div class="s">+2 · Table 5</div></div></div>
+<div class="g"><span class="tick y"></span><div class="av">AR</div><div class="n">Ana Reyes<div class="s">Coming</div></div></div>
+<div class="g"><span class="tick"></span><div class="av">JS</div><div class="n">Jo Santos<div class="s">To invite</div></div></div>
+</div><div class="selbar"><span>2 picked</span><span>Invite · Move · More</span></div></div></div>
+
+<div><p class="cap">3 · A filter is on (small count on Show &amp; sort)</p><div class="phone">
+<div class="row"><div class="seg"><button class="on">Guests</button><button>Seats</button></div>
+<button class="ib" aria-label="Select"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></button>
+<button class="ib on" aria-label="Show and sort, 1 filter on"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg><span class="badge">1</span></button>
+<button class="ib" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div>
+<span class="chip">No seat yet · 1 ✕</span>
+<div class="list"><div class="g"><div class="av">AR</div><div class="n">Ana Reyes<div class="s">Coming · no seat yet</div></div></div></div></div></div>
+
+</div>
+<p class="note">Headline fixed too: the bar and the words share one colour per status, in the same order; "can't come" is a quiet grey, not red; a zero count is left out; each count is a tap that shows those guests.</p>
+</body></html>

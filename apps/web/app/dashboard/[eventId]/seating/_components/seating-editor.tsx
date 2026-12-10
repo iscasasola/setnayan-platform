@@ -133,6 +133,7 @@ import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form
 import { GUEST_SEAT_VIEWS, GUEST_SEAT_VIEW_LABEL, GUEST_SEAT_VIEW_SHORT, parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
+import { centreOfShape, dragPartPct, movePartInside, obstaclesFromZones, partsOverlap, resizePartPct, type ResizeAnchor } from '@/lib/room-parts-stay-inside';
 import { boxSizeWords, canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
 import { maxSeatsOfType, squareCounter } from '@/lib/seat-plan-square';
@@ -5341,11 +5342,14 @@ export function SeatingEditor({
         // In the second room it goes where it is let go: the hall's wall snap is the hall's.
         const r = inRooms();
         const p = r.inSecond ? r : venueScaled ? snapRectToWalls(x, y, stage.w, stage.h) : { x, y };
-        setStage((s) => ({ ...s, x: p.x, y: p.y }));
+        // 🧱 …then the room-parts rule: it stops at a wall and at another part's edge (`partDragTo`).
+        const q = partDragTo('stage', p.x, p.y) ?? p;
+        setStage((s) => ({ ...s, x: q.x, y: q.y }));
       } else if (d.kind === 'dance') {
         const r = inRooms();
         const p = r.inSecond ? r : venueScaled ? snapRectToWalls(x, y, dance.w, dance.h) : { x, y };
-        setDance((dz) => ({ ...dz, x: p.x, y: p.y }));
+        const q = partDragTo('dance', p.x, p.y) ?? p;
+        setDance((dz) => ({ ...dz, x: q.x, y: q.y }));
       } else if (d.kind === 'cocktail') {
         // Dragging the room is the natural "separate" gesture — auto-unlink so
         // the couple can place it freely (re-link via the room's link toggle).
@@ -5353,7 +5357,8 @@ export function SeatingEditor({
       } else if (d.kind === 'service') {
         setServiceDoor((sd) => ({ ...sd, x, y }));
       } else if (d.kind === 'speakers') {
-        const p = inRooms();
+        const r = inRooms();
+        const p = partDragTo('speakers', r.x, r.y) ?? r; // 🧱 sized speakers stop at walls and parts; a small marker goes anywhere
         setSpeakers((sp) => ({ ...sp, x: p.x, y: p.y }));
       } else if (d.kind === 'booth') {
         /* 🏪 A ROOM PART DRAGS ANYWHERE (owner 6 Dec 2026: *"the room elements should drag anywhere, not just walls"*).
@@ -5365,11 +5370,16 @@ export function SeatingEditor({
         // OUTSIDE the hall (a foyer below it), so its box widens the clamp for booths only.
         // 🧱 In a measured room a part stands FLUSH on a wall (owner 6 Dec 2026: "no gaps are needed from wall"): its
         // centre is held by its own half-size, so its edge can touch the wall — not by the board's 2 % inset.
-        const bm = booths.find((x) => x.booth_id === d.id);
+        const bi = booths.findIndex((x) => x.booth_id === d.id);
+        const bm = bi >= 0 ? booths[bi] : undefined;
         const bsz = bm ? partSizeOf('booth', { w: bm.width_m, l: bm.length_m }) : null;
         const loX = venueScaled && bsz ? Math.min(50, (bsz.w / venue.width) * 50) : lo;
         const loY = venueScaled && bsz ? Math.min(50, (bsz.l / venue.length) * 50) : lo;
-        const p = inRooms({ loX, hiX: venueScaled && bsz ? 100 - loX : hi, loY, hiY: venueScaled && bsz ? 100 - loY : hi });
+        // 🧱 In a measured room the room-parts rule holds it: flush on a wall, stopped at another part's edge.
+        const raw = inRooms();
+        const p =
+          (bi >= 0 ? partDragTo(`booth${bi}`, raw.x, raw.y) : null) ??
+          inRooms({ loX, hiX: venueScaled && bsz ? 100 - loX : hi, loY, hiY: venueScaled && bsz ? 100 - loY : hi });
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
         /* 🚪 A FOYER PART MOVES IN THE FOYER (owner 6 Dec 2026: *"Still cannot move items in foyer"*). The standing tables
@@ -5378,7 +5388,8 @@ export function SeatingEditor({
         const p = inRooms();
         moveVpart(d.id, p.x, p.y);
       } else if (d.kind === 'sign') {
-        const p = inRooms();
+        const r = inRooms();
+        const p = partDragTo(`sign-${d.id}`, r.x, r.y) ?? r; // 🧱 a sized sign stops at walls and parts
         setSigns((ss) => ss.map((s) => (s.sign_id === d.id ? { ...s, x_pos: p.x, y_pos: p.y } : s)));
         setSignsDirty(true);
       } else {
@@ -5776,6 +5787,48 @@ export function SeatingEditor({
       cocktail_w: cocktail.w,
       cocktail_h: cocktail.h,
     });
+  /* 🧱 ROOM PARTS STAY INSIDE THE ROOM AND NEVER OVERLAP (controller ruling 10 Dec 2026 on the owner-approved seat plan
+     redesign, part 3): a part dragged or resized into a wall stops at the wall, and into another part stops at that
+     part's edge. Two parts may touch (owner 6 Dec 2026). ONE rule for every part, phone and computer alike (a finger
+     and a mouse both arrive here): `lib/room-parts-stay-inside.ts`. The other parts are the no-table zones (`zonesFor`)
+     drawn at the room's own size, so there is no second list of parts. A free board has no walls: null, the caller's
+     own clamp stands. `zoneId` is the part's own zone: 'stage', 'dance', `booth<i>`, `sign-<id>`, 'speakers',
+     `standing-<id>`, `tunnel-<id>`. 🔒 lib/room-parts-stay-inside.test.ts */
+  const partZonesNow = () =>
+    pxPerMeter && venueScaled ? zonesFor({ width: venue.width * pxPerMeter, height: venue.length * pxPerMeter }) : [];
+  const partDragTo = (zoneId: string, x: number, y: number) =>
+    pxPerMeter && venueScaled ? dragPartPct(vroomsNow(), partZonesNow(), pxPerMeter, zoneId, { x, y }) : null;
+  const partResizeTo = (zoneId: string, to: { w: number; l: number }, anchor: ResizeAnchor = 'centre') =>
+    pxPerMeter && venueScaled ? resizePartPct(vroomsNow(), partZonesNow(), pxPerMeter, zoneId, to, anchor) : null;
+  /** The part a resize stopped at, in words ("the stage", "the Photo Booth"). */
+  const partWordOf = (zoneId: string | null): string => {
+    if (!zoneId) return 'another part';
+    if (zoneId === 'stage') return 'the stage';
+    if (zoneId === 'dance') return 'the dance floor';
+    if (zoneId === 'speakers') return 'the speakers';
+    if (zoneId.startsWith('sign-')) return 'a sign';
+    if (zoneId.startsWith('standing-')) return 'a standing table';
+    if (zoneId.startsWith('tunnel-')) return 'a tunnel';
+    const b = zoneId.startsWith('booth') ? booths[Number(zoneId.slice(5))] : undefined;
+    return b && b.booth_type !== 'unassigned' ? `the ${boothPresenceLabel(b)}` : 'a booth';
+  };
+  /** Why a part could not grow to the size asked: it reached a wall, or another part. */
+  const sayResizeStopped = (what: string, stop: 'wall' | 'part' | null, partId: string | null) => {
+    if (stop === 'wall') sayRefused(`The ${what} is against the wall. Move it into the room to make it bigger.`);
+    else if (stop === 'part') sayRefused(`The ${what} is against ${partWordOf(partId)}. Move one of them to make it bigger.`);
+  };
+  /** 📐 A typed size for the stage or the dance floor (the Room size sheet): it grows about its middle until a wall or
+   *  another part stops it, as the ½ m counters do. */
+  const typeFloorSize = (kind: 'stage' | 'dance', axis: 'w' | 'l', m: number) => {
+    const cur = kind === 'stage' ? stage : dance;
+    const w = axis === 'w' ? Math.max(2, Math.min(100, (m / venue.width) * 100)) : cur.w;
+    const h = axis === 'l' ? Math.max(2, Math.min(100, (m / venue.length) * 100)) : cur.h;
+    const q = partResizeTo(kind, { w: (w / 100) * venue.width, l: (h / 100) * venue.length });
+    const next = q ? { x: q.x, y: q.y, w: (q.w / venue.width) * 100, h: (q.l / venue.length) * 100 } : { w, h };
+    if (kind === 'stage') setStage((st) => ({ ...st, ...next }));
+    else setDance((dz) => ({ ...dz, ...next }));
+    setFloorDirty(true);
+  };
   const vpSelOf = (key: string | null | undefined): VenuePartSel | null => {
     if (!key) return null;
     const i = key.indexOf(':');
@@ -6041,6 +6094,21 @@ export function SeatingEditor({
       const step = tunnelDragTo(rooms, cur, t, x - g.dx, y - g.dy);
       tunnelRefusedRef.current = step.refused ?? null;
       const next = step.next;
+      /* 🧱 …and a tunnel stops at the edge of the other room parts (the stage, the dance floor, a booth): a step onto one
+         is not taken, said when it is let go. A part it already stood on (an old plan) never holds it. */
+      if (next && pxPerMeter && venueScaled) {
+        const to = tunnelPlaceOf(rooms, cur.doors, next)?.rect;
+        const was = tunnelPlaceOf(rooms, cur.doors, t)?.rect;
+        const on = to
+          ? obstaclesFromZones(partZonesNow(), pxPerMeter, `tunnel-${t.id}`).find(
+              (o) => partsOverlap({ kind: 'rect', ...to }, o.shape) && !(was && partsOverlap({ kind: 'rect', ...was }, o.shape)),
+            )
+          : undefined;
+        if (on) {
+          tunnelRefusedRef.current = `A tunnel stops at the edge of ${partWordOf(on.id)}.`;
+          return;
+        }
+      }
       if (next) setVparts({ ...cur, tunnels: cur.tunnels.map((o) => (o.id === t.id ? next : o)) });
       return;
     }
@@ -6070,8 +6138,23 @@ export function SeatingEditor({
          never half through a wall nor in the gap beside a narrower foyer (`keepFloorPieceInRoom`, the turn's own slide).
          A free board (no room size) has no walls to keep it in. */
       const inRoom = (o: VenuePartsState['standing'][number]) => (venueScaled ? keepFloorPieceInRoom(rooms, o) : o);
-      if (sel.kind === 'standing') setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? inRoom({ ...o, x: cx, y: cy }) : o)) });
-      else setVparts({ ...cur, trusses: cur.trusses.map((o) => (o.id === sel.id ? { ...o, x: cx, y: cy } : o)) });
+      // 🧱 …and stops at another part's edge, as every room part does (`partDragTo`).
+      const ruled = sel.kind === 'standing' ? partDragTo(`standing-${sel.id}`, cx, cy) : null;
+      if (sel.kind === 'standing')
+        setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? (ruled ? { ...o, x: ruled.x, y: ruled.y } : inRoom({ ...o, x: cx, y: cy })) : o)) });
+      else {
+        /* 🧱 The truss hangs overhead, so it passes over every other part, but it stays inside the walls like them. */
+        const W = rooms.box.w;
+        const D = rooms.box.d;
+        const tr = cur.trusses.find((o) => o.id === sel.id);
+        let at = { x: cx, y: cy };
+        if (tr && venueScaled && W > 0 && D > 0) {
+          const shape = { kind: 'rect' as const, x: (tr.x / 100) * W - tr.widthM / 2, y: (tr.y / 100) * D - tr.lengthM / 2, w: tr.widthM, h: tr.lengthM };
+          const c = centreOfShape(movePartInside(rooms, [], shape, { x: (cx / 100) * W, y: (cy / 100) * D }).shape);
+          at = { x: (c.x / W) * 100, y: (c.y / D) * 100 };
+        }
+        setVparts({ ...cur, trusses: cur.trusses.map((o) => (o.id === sel.id ? { ...o, ...at } : o)) });
+      }
     }
   };
   /** Release a dragged part: a standing table that would cover a table goes back; otherwise confirm-on-drop. */
@@ -6453,8 +6536,21 @@ export function SeatingEditor({
           : kind === 'speakers'
             ? { x: speakers.x, y: speakers.y }
             : null;
+    /* 🧱 Growing, the room-parts rule holds it: against a wall it slides inward as it grows; a ½ m step that would take it
+       through a wall or into another part is not taken, and says which (`partResizeTo`). */
+    const zoneId =
+      kind === 'booth'
+        ? (() => { const i = booths.findIndex((x) => x.booth_id === id); return i >= 0 ? `booth${i}` : null; })()
+        : kind === 'sign' ? `sign-${id}` : kind === 'speakers' ? 'speakers' : null;
+    const ruled = dir === 1 && at && zoneId ? partResizeTo(zoneId, next) : null;
+    if (ruled && ruled.stop) {
+      sayResizeStopped(PART_WORD[kind], ruled.stop, ruled.partId);
+      return;
+    }
     // 📐 The footprint stays inside the walls: a part against a wall slides inward as it grows (a measured room only).
-    const inRoom = at && venueScaled && partHasLength(kind) ? keepPartInRoom(at, next, { w: venue.width, l: venue.length }) : at;
+    const inRoom = ruled
+      ? { x: ruled.x, y: ruled.y }
+      : at && venueScaled && partHasLength(kind) ? keepPartInRoom(at, next, { w: venue.width, l: venue.length }) : at;
     if (at && !inRoom) {
       sayRefused(`That size is bigger than the room. Make the room bigger or the ${PART_WORD[kind]} smaller.`);
       return;
@@ -6704,7 +6800,18 @@ export function SeatingEditor({
     e.stopPropagation();
     const dW = ((e.clientX - r.sx) / zoomRef.current / rect.width) * 100;
     const dH = ((e.clientY - r.sy) / zoomRef.current / rect.height) * 100;
-    const { x, y, w, h } = resizeFromCorner({ x: r.startX, y: r.startY, w: r.startW, h: r.startH }, dW, dH);
+    let { x, y, w, h } = resizeFromCorner({ x: r.startX, y: r.startY, w: r.startW, h: r.startH }, dW, dH);
+    /* 🧱 The stage and the dance floor stop growing at a wall and at another part's edge (the corner it is not holding
+       stays put; a round floor grows about its middle). The second room is a room, not a part: it is not held here. */
+    if (r.kind !== 'cocktail') {
+      const q = partResizeTo(r.kind, { w: (w / 100) * venue.width, l: (h / 100) * venue.length }, 'top-left');
+      if (q) {
+        x = q.x;
+        y = q.y;
+        w = (q.w / venue.width) * 100;
+        h = (q.l / venue.length) * 100;
+      }
+    }
     if (r.kind === 'stage') setStage({ x, y, w, h });
     else if (r.kind === 'cocktail')
       setCocktail((c) => {
@@ -9421,7 +9528,11 @@ export function SeatingEditor({
         const setAcross = (m: number) => {
           if (!dW || !dD) return;
           const a = Math.max(2, Math.min(dW, dD, m));
-          setDance((dz) => ({ ...dz, w: (a / dW) * 100, h: (a / dD) * 100 }));
+          // 🧱 It grows about its middle until a wall or another part stops it (`partResizeTo`).
+          const q = round ? partResizeTo('dance', { w: a, l: a }) : null;
+          if (q?.stop) sayResizeStopped('dance floor', q.stop, q.partId);
+          const across = q ? q.w : a;
+          setDance((dz) => ({ ...dz, ...(q ? { x: q.x, y: q.y } : {}), w: (across / dW) * 100, h: (across / dD) * 100 }));
           setFloorDirty(true);
         };
         const round = vparts.danceShape === 'round';
@@ -9504,8 +9615,8 @@ export function SeatingEditor({
                 </>
               ) : venueScaled ? (
                 <>
-                  <MetreSizeField label="Dance W (m)" metres={(dance.w / 100) * venue.width} onMetres={(m) => { setDance((dz) => ({ ...dz, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) })); setFloorDirty(true); }} />
-                  <MetreSizeField label="Dance L (m)" metres={(dance.h / 100) * venue.length} onMetres={(m) => { setDance((dz) => ({ ...dz, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) })); setFloorDirty(true); }} />
+                  <MetreSizeField label="Dance W (m)" metres={(dance.w / 100) * venue.width} onMetres={(m) => typeFloorSize('dance', 'w', m)} />
+                  <MetreSizeField label="Dance L (m)" metres={(dance.h / 100) * venue.length} onMetres={(m) => typeFloorSize('dance', 'l', m)} />
                 </>
               ) : undefined,
             },
@@ -9622,8 +9733,8 @@ export function SeatingEditor({
               ? {
                   strip: (
                     <>
-                      <MetreSizeField label="Stage W (m)" metres={(stage.w / 100) * venue.width} onMetres={(m) => { setStage((st) => ({ ...st, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) })); setFloorDirty(true); }} />
-                      <MetreSizeField label="Stage L (m)" metres={(stage.h / 100) * venue.length} onMetres={(m) => { setStage((st) => ({ ...st, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) })); setFloorDirty(true); }} />
+                      <MetreSizeField label="Stage W (m)" metres={(stage.w / 100) * venue.width} onMetres={(m) => typeFloorSize('stage', 'w', m)} />
+                      <MetreSizeField label="Stage L (m)" metres={(stage.h / 100) * venue.length} onMetres={(m) => typeFloorSize('stage', 'l', m)} />
                     </>
                   ),
                 }
@@ -12797,36 +12908,24 @@ export function SeatingEditor({
                   <MetreSizeField
                     label="Stage W (m)"
                     metres={(stage.w / 100) * venue.width}
-                    onMetres={(m) => {
-                      setStage((s) => ({ ...s, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
-                      setFloorDirty(true);
-                    }}
+                    onMetres={(m) => typeFloorSize('stage', 'w', m)}
                   />
                   <MetreSizeField
                     label="Stage L (m)"
                     metres={(stage.h / 100) * venue.length}
-                    onMetres={(m) => {
-                      setStage((s) => ({ ...s, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
-                      setFloorDirty(true);
-                    }}
+                    onMetres={(m) => typeFloorSize('stage', 'l', m)}
                   />
                   {dance.enabled ? (
                     <>
                       <MetreSizeField
                         label="Dance W (m)"
                         metres={(dance.w / 100) * venue.width}
-                        onMetres={(m) => {
-                          setDance((d) => ({ ...d, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
-                          setFloorDirty(true);
-                        }}
+                        onMetres={(m) => typeFloorSize('dance', 'w', m)}
                       />
                       <MetreSizeField
                         label="Dance L (m)"
                         metres={(dance.h / 100) * venue.length}
-                        onMetres={(m) => {
-                          setDance((d) => ({ ...d, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
-                          setFloorDirty(true);
-                        }}
+                        onMetres={(m) => typeFloorSize('dance', 'l', m)}
                       />
                     </>
                   ) : null}

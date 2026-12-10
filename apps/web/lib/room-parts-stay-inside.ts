@@ -361,3 +361,67 @@ export function obstaclesFromZones(zones: readonly OracleZone[], pxPerMeter: num
   }
   return out;
 }
+
+// ── The editor's units: percent of the hall canvas ──────────────────────────
+
+/** Where the rule lets a part stand, as the editor stores it: its centre in percent of the hall canvas. */
+export type PartPlacePct = { x: number; y: number } & RoomPartStop;
+/** The size the rule lets a part have: its centre in percent, its size in metres (`l` = `w` for a round part). */
+export type PartSizePct = { x: number; y: number; w: number; l: number } & RoomPartStop;
+
+/** The part itself and every other part, in metres, from the editor's zones; null when it has no floor there. */
+function partAndOthers(
+  rooms: VenueRooms,
+  zones: readonly OracleZone[],
+  pxPerMeter: number,
+  zoneId: string,
+): { part: ShapeM; others: RoomPartObstacle[] } | null {
+  if (!(pxPerMeter > 0) || !hasWalls(rooms)) return null;
+  const self = zones.find((z) => z.id === zoneId);
+  if (!self || NOT_A_PART(zoneId)) return null;
+  const part = obstaclesFromZones([self], pxPerMeter, '')[0]?.shape;
+  return part ? { part, others: obstaclesFromZones(zones, pxPerMeter, zoneId) } : null;
+}
+
+/**
+ * 🧱 THE RULE FOR A DRAG, in the editor's units. `zones` are the editor's no-table zones (`zonesFor`) drawn on a canvas
+ * of the room's own size (`box × pxPerMeter`), `zoneId` the dragged part's own zone, `to` where the hand puts its centre
+ * (percent). Returns where it may stand, or null when the rule has nothing to say (a free board, or a part with no
+ * floor such as an unsized sign): the caller then keeps its own clamp.
+ */
+export function dragPartPct(
+  rooms: VenueRooms,
+  zones: readonly OracleZone[],
+  pxPerMeter: number,
+  zoneId: string,
+  to: { x: number; y: number },
+): PartPlacePct | null {
+  const at = partAndOthers(rooms, zones, pxPerMeter, zoneId);
+  if (!at) return null;
+  const { w: W, d: D } = rooms.box;
+  const r = movePartInside(rooms, at.others, at.part, { x: (to.x / 100) * W, y: (to.y / 100) * D });
+  const c = centreOfShape(r.shape);
+  return { x: (c.x / W) * 100, y: (c.y / D) * 100, stop: r.stop, partId: r.partId };
+}
+
+/**
+ * 🧱 THE RULE FOR A RESIZE, in the editor's units: `to` is the size the hand asks for in metres. Returns the centre the
+ * part ends at (percent; a 'centre' resize may slide it off a wall) and the size it may have, or null as `dragPartPct`.
+ */
+export function resizePartPct(
+  rooms: VenueRooms,
+  zones: readonly OracleZone[],
+  pxPerMeter: number,
+  zoneId: string,
+  to: { w: number; l: number },
+  anchor: ResizeAnchor = 'centre',
+): PartSizePct | null {
+  const at = partAndOthers(rooms, zones, pxPerMeter, zoneId);
+  if (!at) return null;
+  const { w: W, d: D } = rooms.box;
+  const r = resizePartInside(rooms, at.others, at.part, to, anchor);
+  const c = centreOfShape(r.shape);
+  const w = r.shape.kind === 'circle' ? 2 * r.shape.r : r.shape.w;
+  const l = r.shape.kind === 'circle' ? 2 * r.shape.r : r.shape.h;
+  return { x: (c.x / W) * 100, y: (c.y / D) * 100, w, l, stop: r.stop, partId: r.partId };
+}

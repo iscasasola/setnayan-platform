@@ -16,10 +16,12 @@ import assert from 'node:assert/strict';
 import { venueRoomsOf, type ShapeM } from './seat-plan-engine/venue-parts';
 import {
   centreOfShape,
+  dragPartPct,
   movePartInside,
   obstaclesFromZones,
   partsOverlap,
   resizePartInside,
+  resizePartPct,
   roomForCentre,
   type RoomPartObstacle,
 } from './room-parts-stay-inside';
@@ -266,4 +268,52 @@ test('the editor\'s zones become the other parts, in metres, without the moving 
   assert.deepEqual(parts[0]!.shape, { kind: 'rect', x: 6, y: 0.5, w: 8, h: 3 });
   assert.deepEqual(parts[1]!.shape, { kind: 'circle', cx: 10, cy: 5, r: 2 });
   assert.deepEqual(obstaclesFromZones([{ id: 'stage', x: 1, y: 1, w: 1, h: 1 }], 0, 'x'), []);
+});
+
+// ── In the editor's units (percent of the hall canvas) ──────────────────────
+
+/** The editor's zones for the 20 × 10 m hall drawn at 10 px a metre: a stage 8 × 3 m at the top, a bar 2 × 2 m. */
+const PPM = 10;
+const ZONES = [
+  { id: 'stage', x: 100, y: 20, w: 80, h: 30, sweetheartExempt: true },
+  { id: 'booth0', x: 100, y: 50, w: 20, h: 20 },
+];
+
+test('a drag in percent: walls and parts hold it, and it says why it stopped', () => {
+  // The bar dragged straight up into the stage: it stops on the stage's bottom edge (3.5 m + its own 1 m = 4.5 m → 45 %).
+  const up = dragPartPct(HALL, ZONES, PPM, 'booth0', { x: 50, y: 0 })!;
+  near(up.x, 50, 1e-6);
+  near(up.y, 45, 1e-3);
+  assert.equal(up.stop, 'part');
+  assert.equal(up.partId, 'stage');
+  // Dragged off the right wall: flush on it (x 19 m → 95 %).
+  const right = dragPartPct(HALL, ZONES, PPM, 'booth0', { x: 130, y: 50 })!;
+  near(right.x, 95, 1e-6);
+  assert.equal(right.stop, 'wall');
+  // A free move is exact.
+  const free = dragPartPct(HALL, ZONES, PPM, 'booth0', { x: 20, y: 70 })!;
+  assert.deepEqual({ x: free.x, y: free.y, stop: free.stop }, { x: 20, y: 70, stop: null });
+});
+
+test('a drag in percent has nothing to say on a free board or for a part with no floor', () => {
+  // No room size: no walls (the editor never asks on a free board; `venueScaled` is false there).
+  const FREE = { hall: { x: 0, y: 0, w: 0, h: 0 }, second: null, box: { w: 0, d: 0 } };
+  assert.equal(dragPartPct(FREE, ZONES, PPM, 'booth0', { x: 0, y: 0 }), null);
+  assert.equal(dragPartPct(HALL, ZONES, 0, 'booth0', { x: 0, y: 0 }), null);
+  assert.equal(dragPartPct(HALL, ZONES, PPM, 'sign-unsized', { x: 0, y: 0 }), null);
+  assert.equal(dragPartPct(HALL, [...ZONES, { id: 'cocktail', x: 100, y: 130, w: 200, h: 60 }], PPM, 'cocktail', { x: 0, y: 0 }), null);
+});
+
+test('a resize in percent: the stage held by its top-left corner stops at the bar; centred it stops at the wall', () => {
+  // The stage (x 6–14, y 0.5–3.5) grows down from its top-left corner: the bar's top is at y 4, so 3.5 m long.
+  const down = resizePartPct(HALL, ZONES, PPM, 'stage', { w: 8, l: 9 }, 'top-left')!;
+  near(down.l, 3.5, 1e-3);
+  assert.equal(down.stop, 'part');
+  assert.equal(down.partId, 'booth0');
+  near(down.y, ((0.5 + 3.5 / 2) / 10) * 100, 1e-2);
+  // The bar grown about its middle to 30 m across stops at the room's 20 m.
+  const wide = resizePartPct(HALL, ZONES, PPM, 'booth0', { w: 30, l: 2 })!;
+  near(wide.w, 20, 1e-9);
+  assert.equal(wide.stop, 'wall');
+  assert.equal(resizePartPct(HALL, ZONES, PPM, 'nothing', { w: 1, l: 1 }), null);
 });

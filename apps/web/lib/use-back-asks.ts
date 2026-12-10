@@ -47,22 +47,24 @@ export function useBackAsks(armed: boolean, onBack: () => void): void {
 
   useEffect(() => {
     if (!armed) return;
+    /* The guard's own id never changes for this hook; read once, so the deferred cleanup sees the same one. */
+    const mine = id.current;
     let timer = 0;
     const arm = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         const st = window.history.state as HistoryState;
-        if (st?.[BACK_ASKS_KEY] === id.current) {
+        if (st?.[BACK_ASKS_KEY] === mine) {
           guarded.current = true;
           return;
         }
-        if (!backAsksMayArm(st, id.current)) return;
-        window.history.pushState({ ...(st ?? {}), [BACK_ASKS_KEY]: id.current }, '');
+        if (!backAsksMayArm(st, mine)) return;
+        window.history.pushState({ ...(st ?? {}), [BACK_ASKS_KEY]: mine }, '');
         guarded.current = true;
       }, BACK_ASKS_ARM_MS);
     };
     const onPop = () => {
-      if (backAsksOnPop(window.history.state, id.current) === 'stay') {
+      if (backAsksOnPop(window.history.state, mine) === 'stay') {
         guarded.current = true;
         return;
       }
@@ -84,7 +86,7 @@ export function useBackAsks(armed: boolean, onBack: () => void): void {
       window.setTimeout(() => {
         if (armedRef.current || !guarded.current) return;
         const st = window.history.state as HistoryState;
-        if (st?.[BACK_ASKS_KEY] !== id.current || layerHolder(st)) return;
+        if (st?.[BACK_ASKS_KEY] !== mine || layerHolder(st)) return;
         guarded.current = false;
         window.history.back();
       }, 0);

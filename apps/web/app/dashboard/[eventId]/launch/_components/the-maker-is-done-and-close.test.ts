@@ -223,7 +223,7 @@ test('4c · a phone’s or a browser’s Back asks the same, and closing a layer
   assert.equal(backAsksMayArm({ snLayer: 'layer-3' }, id), false);
   assert.equal(backAsksMayArm({ [BACK_ASKS_KEY]: id }, id), false);
   const hook = code('lib/use-back-asks.ts');
-  assert.match(hook, /if \(!backAsksMayArm\(st, id\.current\)\) return;\s*window\.history\.pushState\(\{ \.\.\.\(st \?\? \{\}\), \[BACK_ASKS_KEY\]: id\.current \}, ''\);/);
+  assert.match(hook, /if \(!backAsksMayArm\(st, mine\)\) return;\s*window\.history\.pushState\(\{ \.\.\.\(st \?\? \{\}\), \[BACK_ASKS_KEY\]: mine \}, ''\);/);
   assert.match(hook, /guarded\.current = false;\s*onBackRef\.current\(\);/);
 });
 

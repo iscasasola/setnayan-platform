@@ -104,7 +104,7 @@ export function SeatTableBar({
     <div
       role="group"
       aria-label={title}
-      className="flex min-w-0 flex-col gap-1 rounded-2xl bg-ink p-2 text-cream shadow-lg"
+      className="flex min-w-0 flex-col gap-1 rounded-2xl bg-ink p-2 text-cream"
       data-seat-bar="on"
       data-seat-bar-full={full ? '' : undefined}
     >

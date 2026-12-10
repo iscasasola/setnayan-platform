@@ -50,7 +50,7 @@
   2. **#8913 stuck-checks fix → review and SHIP next.** It hit us again tonight: #8971 stranded "9 of 13 required" after a title edit; fixed by update-branch.
   3. **#8920 tap menu → folds into PART 3** (room parts): the small menu on a tapped room piece ships with "room parts stay inside the room". Its "Pick a vendor" half already shipped (#8921). Close #8920 when part 3 merges.
   4. **#8892 Phase 8 layouts → approved as the design for Phase 8** (hosts, events, suppliers). Build after the seat plan; it feeds #8905. Keep it held as docs.
-  5. **#8885 claim stubs that tear → the OWNER's call** (new look on the guest's ticket). Show him the drawing; build only on his yes, after the 12 Dec event fixes.
+  5. **#8885 claim stubs that tear → OWNER SAID YES (10 Dec ~22:50, verbatim "Yes, build them").** Build it AFTER the 12 Dec event fixes, from the drawing + PLAN.md in `build-sessions/claim-stub-tickets-2026-12-08/` (supplier's logo on the stub, tear animation when used, several stubs shown together). Log a DECISION_LOG row in Setnayan-specs.
 - **#8971 re-armed:** update-branch → head `b84bc8a0eb`; `ship8971.sh` merges it when green.
 - **WHEN #8980 IS LIVE** (`ship8980.sh`; check `/api/health`), tell the builder `local_7c9bf534…` "#8980 is live, branch 2a". Its plan is saved as `pr2a-plan.md` in its notes folder.
 - **PART 3 SHARES `seating-editor.tsx`,** so it goes AFTER 2a (two writers never on one file). Order: 1 → 2a → 2b and 3 (in parallel only if 3's files don't overlap 2b's).

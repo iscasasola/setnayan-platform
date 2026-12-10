@@ -40,6 +40,11 @@
   - **STILL OPEN from cloud:** #8885 claim-stub tear drawing (plan only), #8892 Phase 8 layouts drawing, #8905 Phase 8 Supplier 1, #8973 picked tabs white, #8974 icon buttons 44 px.
   - **All 45 open PRs** are listed in `OPEN-PRS-2026-12-10.txt` beside this file. Go through them in queue order; close drawings whose build has merged.
 - **#8980 at ~22:15: 27 checks passed, 4 pending, 0 failed.** `ship8980.sh` was waiting to merge it. FIRST: if it is not merged, merge it with `--match-head-commit db43b2c8a5` once green and release.
+- **SESSION ASSESSMENT (~22:30), what each open drawing/doc PR needs:**
+  - CLOSE, build merged: #8962 maker Done+✕ (built #8970), #8958 seat plan Done (built #8967), #8963 Guests add box (built #8968). Archive their sessions.
+  - KEEP, build still open: #8979 seat compact (parts 2a/2b), #8939 booking fee (chain #8951→#8955→#8956→#8957 open), #8879 auth (#8896 MERGED; #8941 two-step→M1 open).
+  - DECIDE: #8920 seat plan tap menu drawing (only the booth part shipped, #8921; the rest unbuilt?), #8885 claim stubs that tear (no build found), #8892 Phase 8 layouts (feeds #8905), #8925 Event Hub walk report (read its findings, then close), #8913 CI stranded checks fix (review + ship).
+- **#8971 door pass: APPROVED ~22:30**, hold lifted, `ship8971.sh` merging at `dc6e4de282` when green. Confirm it merged.
 - **WHEN #8980 IS LIVE** (`ship8980.sh`; check `/api/health`), tell the builder `local_7c9bf534…` "#8980 is live, branch 2a". Its plan is saved as `pr2a-plan.md` in its notes folder.
 - **PART 3 SHARES `seating-editor.tsx`,** so it goes AFTER 2a (two writers never on one file). Order: 1 → 2a → 2b and 3 (in parallel only if 3's files don't overlap 2b's).
 - **Part 2, seating in the Guests list (the #8979 design):** reuse `useLookGesture` (`app/_components/plan3d/use-look-gesture.ts`) for the table's look-around, and `useOneOpenTakeover` (`lib/one-open.ts`). Add a test: two open tables, or two 3D canvases, fail. No migration (builder confirmed).

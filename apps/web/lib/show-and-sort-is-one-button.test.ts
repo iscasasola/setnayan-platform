@@ -89,12 +89,13 @@ test('2 · the dot only when something is not the default — and the name says 
 
 test('3 · the three lists wear it, each on its one button, from its own measure', () => {
   // Guests › List — the sheet's opener.
-  assert.match(SHEET, /const on = guestsFilterIsOn\(props\.filter, 'list'\) \|\| Boolean\(props\.plus\?\.value\) \|\| Boolean\(props\.asking\?\.on\) \|\| Boolean\(props\.pax\?\.value\);/);
+  assert.match(SHEET, /const on = guestsFilterIsOn\(props\.filter, 'list'\) \|\| Boolean\(props\.plus\?\.value\) \|\| Boolean\(props\.asking\?\.on\);/);
+  // (🍽 The per-guest suppliers left the sheet for their own door on the headline — item 6 — which shows its own pressed state.)
   /* 🔘 Amended 11 Dec 2026 (seat plan 2a, item 5 — drawing `toprow`): Guests › List's opener left the thumb for the ONE
      tool row, where every round is the grey 44 px `ActionButton` (neutral, icon only) — still SlidersHorizontal alone,
      still "Show and sort" by name — and its dot became the SAME count the sheet's title says (`guestsFilterApplied`). */
   assert.match(SHEET, /<ActionButton\s+tone="neutral"\s+iconOnly\s+icon=\{SlidersHorizontal\}\s+label=\{sortLabel\(on\)\}/, 'Guests › List does not wear the face');
-  assert.match(SHEET, /const applied = guestsFilterApplied\(props\.filter, \{ plus: Boolean\(props\.plus\?\.value\), asking: Boolean\(props\.asking\?\.on\) \}\) \+ \(props\.pax\?\.value \? 1 : 0\);/, 'the count is not the sheet’s own “N applied”');
+  assert.match(SHEET, /const applied = guestsFilterApplied\(props\.filter, \{ plus: Boolean\(props\.plus\?\.value\), asking: Boolean\(props\.asking\?\.on\) \}\);/, 'the count is not the sheet’s own “N applied”');
   assert.match(SHEET, /\{applied > 0 \? \(\s*<span[\s\S]{0,260}data-sort-count=""/, 'the count shows with nothing applied');
   // Guests › Map — the shared menu, asked for the word.
   assert.match(MENU, /label: word \? sortLabel\(alsoOn \|\| guestsFilterIsOn\(filter, view\)\) : label,/);

@@ -53,9 +53,9 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   for (const name of ['Show', '+1s', 'Group by', 'Sort']) {
     assert.match(SHEET, new RegExp(`<ChosenRow[\\s\\S]{0,80}name="${name.replace('+', '\\+')}"[\\s\\S]{0,60}line=\\{`), `${name} is not ONE dropdown with its one line`);
   }
-  // Five fixed dropdowns (Show, +1s, Invited to — 30 Nov, Group by, Sort) + the per-head services' one row shape (2026-11-12, drawn once per service)
-  // + the Look row (List · Map — 1 Dec 2026, simpler event dashboard G2) — each with its ⓘ.
-  assert.equal((SHEET.match(/about=\{\{ words: /g) ?? []).length, 7, 'a dropdown lost its ⓘ');
+  // Four fixed dropdowns (Show, +1s, Group by, Sort) + the Look row (List · Map — 1 Dec 2026, simpler event dashboard G2),
+  // each with its ⓘ. 🪑 Seat plan 2a (item 6): "Invited to" and the per-head services left for the Guests headline.
+  assert.equal((SHEET.match(/about=\{\{ words: /g) ?? []).length, 5, 'a dropdown lost its ⓘ');
   assert.match(SHEET, /<FormRow data="filter-look" name="Look" line=\{LOOK_LINE\} about=\{\{ words: LOOK_ABOUT \}\}/, 'the Look row (List · Map) left Show & sort');
   assert.match(SHEET, /Show &amp; sort/);
   assert.match(SHEET, /· \{applied\} applied/, 'the title does not say how many choices are applied');
@@ -82,7 +82,7 @@ test('3 · every option the old ≡ held is still offered', () => {
   assert.deepEqual(noTables.filter((o) => o.group === 'Show').map((o) => o.label), GUESTS_SHOW.filter((s) => s.key !== 'noseat').map((s) => s.label));
   assert.deepEqual(list.filter((o) => o.group === 'Group by').map((o) => o.label), ROSTER_VIEWS.map((v) => v.label));
   assert.deepEqual(list.filter((o) => o.group === 'Sort').map((o) => o.label), GUESTS_SORTS.map((s) => s.label));
-  assert.match(SHEET, /of\('Show'\)\.concat\(asking \? \[\{ key: 'asking', label: asking\.label \}\] : \[\]\)/, '“Asking to join” left Show');
+  assert.match(SHEET, /of\('Show'\)\.map\(withCount\)\.concat\(asking \? \[\{ key: 'asking', label: asking\.label \}\] : \[\]\)/, '“Asking to join” left Show');
   assert.match(SHEET, /PLUS_ONE_FILTERS\.map\(/, 'the +1s choices are not the shipped ones');
   assert.equal(PLUS_ONE_FILTERS.length, 2);
   // A new Group by still clears the +1 narrowing: the sheet hands its picks to the screen's `pickFilter`.

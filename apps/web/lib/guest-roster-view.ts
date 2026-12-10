@@ -28,7 +28,7 @@
 import {
   countsTowardEvent,
   guestDisplayName,
-  RSVP_ROW_WORDS,
+  guestStatusOption,
   SIDE_LABELS,
   SIDE_ORDER,
   type GuestRow,
@@ -480,11 +480,12 @@ const ROLE_ICON: Partial<Record<RosterRoleBucket, SectionIcon>> = {
 };
 
 const RSVP_SECTIONS: readonly { status: RsvpStatus | 'to_invite'; label: string; icon: SectionIcon }[] = [
-  { status: 'attending', label: RSVP_ROW_WORDS.attending, icon: 'attending' },
-  { status: 'pending', label: RSVP_ROW_WORDS.pending, icon: 'pending' },
-  { status: 'maybe', label: RSVP_ROW_WORDS.maybe, icon: 'maybe' },
-  { status: 'declined', label: RSVP_ROW_WORDS.declined, icon: 'declined' },
-  { status: 'to_invite', label: 'To invite', icon: 'invite' },
+  // 🗣 The list's one set of words (seat plan 2a, item 7 — `GUEST_STATUS_WORDS`): the headings say what the headline says.
+  { status: 'attending', label: guestStatusOption('attending'), icon: 'attending' },
+  { status: 'pending', label: guestStatusOption('none'), icon: 'pending' },
+  { status: 'maybe', label: guestStatusOption('maybe'), icon: 'maybe' },
+  { status: 'declined', label: guestStatusOption('declined'), icon: 'declined' },
+  { status: 'to_invite', label: guestStatusOption('toinvite'), icon: 'invite' },
 ];
 
 /** A guest's bucket under the RSVP view: a reply, or "To invite" while nothing is sent and nothing answered. */

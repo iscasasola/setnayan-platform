@@ -2003,22 +2003,48 @@ button.countsDoor[aria-pressed='true'] {
   border-radius: var(--m-r-full);
   transition: flex-basis var(--sn-m-move) var(--sn-m-settle);
 }
-.sumBar > i[data-arc='yes'] {
-  flex: 0 0 calc(var(--gs-yes, 0) * 1%);
-  background: var(--gs-ok);
+/* 🎨 ONE COLOUR PER STATUS (seat plan 2a, item 6): the bar's part and the word for a status read the SAME variable —
+   coming green · to invite amber · no reply (and a kept maybe) gold · can't come a quiet neutral, never red. */
+.sum {
+  --gs-c-attending: var(--gs-ok);
+  --gs-c-toinvite: var(--gs-warn);
+  --gs-c-none: color-mix(in srgb, var(--gs-warn) 55%, var(--gs-gild));
+  --gs-c-maybe: var(--gs-gild);
+  --gs-c-declined: var(--gs-mute);
 }
-.sumBar > i[data-arc='none'] {
-  flex: 0 0 calc(var(--gs-none, 0) * 1%);
-  background: color-mix(in srgb, var(--gs-warn) 55%, var(--gs-gild));
+.sumBar > i {
+  flex-grow: 0;
+  flex-shrink: 0;
 }
-.sumBar > i[data-arc='no'] {
-  flex: 0 0 calc(var(--gs-no, 0) * 1%);
-  background: rgb(var(--color-danger));
-}
+.sumBar > i[data-arc='attending'] { background: var(--gs-c-attending); }
+.sumBar > i[data-arc='toinvite'] { background: var(--gs-c-toinvite); }
+.sumBar > i[data-arc='none'] { background: var(--gs-c-none); }
+.sumBar > i[data-arc='maybe'] { background: var(--gs-c-maybe); }
+.sumBar > i[data-arc='declined'] { background: var(--gs-c-declined); }
 @media (prefers-reduced-motion: reduce) {
   .sumBar > i {
     transition: none;
   }
+}
+/* 🎉 "All parts ▾" — a small chip under the counts (item 6; drawing `toprow` .chip). */
+.sumPart {
+  display: inline-flex;
+  margin-top: var(--sn-space-2);
+}
+/* 🍽 "Catering · 2 plates" — one quiet line; greyed while no supplier is priced per guest. */
+.sumPax {
+  margin: var(--sn-space-1) 0 0;
+  font-size: var(--sn-fs-sm);
+  color: var(--gs-mute);
+  font-variant-numeric: tabular-nums;
+}
+.sumPax[aria-disabled='true'] {
+  opacity: 0.5;
+}
+/* A supplier door that is narrowing the list now. */
+.sumPax .sumDoor[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sumWords {
   display: flex;
@@ -2054,14 +2080,21 @@ button.countsDoor[aria-pressed='true'] {
   text-decoration-thickness: 2px;
   color: var(--gs-ink);
 }
-/* An exception carries its colour, only while it is more than none. */
+/* The word wears its status's colour — the same as its part of the bar. */
+.sumDoor[data-tone='attending'],
+.sumDoor[data-tone='attending'] b { color: var(--gs-c-attending); }
+.sumDoor[data-tone='toinvite'],
+.sumDoor[data-tone='toinvite'] b { color: var(--gs-c-toinvite); }
+.sumDoor[data-tone='none'],
+.sumDoor[data-tone='none'] b { color: var(--gs-c-none); }
+.sumDoor[data-tone='maybe'],
+.sumDoor[data-tone='maybe'] b { color: var(--gs-c-maybe); }
+.sumDoor[data-tone='declined'],
+.sumDoor[data-tone='declined'] b { color: var(--gs-c-declined); }
+/* "N asking to join" — the one door on the extra line that waits on the host. */
 .sumWait,
 .sumWait b {
   color: var(--gs-warn);
-}
-.sumNo,
-.sumNo b {
-  color: rgb(var(--color-danger));
 }
 
 /* 🎨 The side is a small dot ON the photo, bottom right, ringed in the page (drawing `.sb::after`). */

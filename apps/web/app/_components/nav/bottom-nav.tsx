@@ -931,6 +931,15 @@ function TuckPill({ Icon }: { Icon?: BottomNavItem['icon'] }) {
   );
 }
 
+/**
+ * 🎨 A TAB'S INK FOLLOWS THE PILL (owner 10 Dec 2026, Today → Guests: the new tab turned white on the white bar while
+ * the pill was still on Today). The motion standard's Highlight (§ 5 #36): the thumb moves on the Spring and the labels
+ * CROSS-FADE — colour on Settle, never overshooting (§ 3 rule 1) — over the pill's own `--bn-dur`, so the word and icon
+ * reach their lit colour as the pill reaches them. Reduced motion: the global freeze makes it instant.
+ * 🔒 app/_components/nav/the-tab-ink-follows-the-pill.test.ts
+ */
+const TAB_INK_FOLLOWS_PILL = 'color var(--bn-dur) var(--sn-m-settle)';
+
 /** The traveling dark stadium pill (--m-ink @ 15%) — travels on release with
  *  the spring + the .nav-pill-stretch liquid stretch keyframe (re-keyed per
  *  index). The single active-indicator for BOTH render paths. */
@@ -1225,7 +1234,7 @@ function BottomNavTab({
           // the bar shorter (inline wins over the min-h-[…] classes). Stays a
           // ≥44px tap target. Transitioned so the collapse reads as motion.
           minHeight: compact ? 48 : undefined,
-          transition: 'min-height 200ms ease',
+          transition: `min-height 200ms ease, ${TAB_INK_FOLLOWS_PILL}`,
         }}
       >
         <span className="relative inline-flex">
@@ -1236,7 +1245,7 @@ function BottomNavTab({
             style={{
               color: active ? 'var(--sn-dock-on-pill)' : 'var(--m-slate)',
               transform: `scale(${pressed ? 'var(--bn-grow)' : '1'})`,
-              transition: 'transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+              transition: `transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1), ${TAB_INK_FOLLOWS_PILL}`,
             }}
           />
           {item.badge && (item.badge.count > 0 || item.badge.text) ? (
@@ -1339,7 +1348,7 @@ function AccordionCell({
                   ? 'var(--sn-dock-on-pill)'
                   : 'var(--m-slate)',
             transform: `scale(${pressed ? 'var(--bn-grow)' : '1'})`,
-            transition: 'transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+            transition: `transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1), ${TAB_INK_FOLLOWS_PILL}`,
           }}
         />
         {item.badge && (item.badge.count > 0 || item.badge.text) ? (
@@ -1379,6 +1388,7 @@ function AccordionCell({
     'flex min-h-[56px] min-h-[44pt] h-full w-full select-none flex-col items-center justify-center gap-0.5 px-1 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
   const contentStyle: CSSProperties = {
     color: active ? 'var(--sn-dock-on-pill)' : 'var(--m-slate)',
+    transition: TAB_INK_FOLLOWS_PILL,
     outlineColor: 'var(--m-nav-active)',
     WebkitTapHighlightColor: 'transparent',
     touchAction: 'manipulation',

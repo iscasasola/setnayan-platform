@@ -1219,7 +1219,12 @@ function MarchMakerBody({
           Drag a name here from Not walking.
         </div>
       ) : null}
-      {shown.map((sec) => {
+      {shown.map((sec, secIndex) => {
+        /* 🪗 A FOLDED HEADING ABOVE CANNOT BE STEPPED INTO (owner, live, 10 Dec 2026: "When march folds" — every heading
+           but the last lost its lower half). The heading's -mt-3 tucks it under the walks above; with the section above
+           folded there are no walks, so it slid over that heading and its paper covered the words. Only tuck when the
+           section above is open. 🔒 a-folded-march-heading-is-whole.test.ts */
+        const tuck = secIndex === 0 || !folded.has(shown[secIndex - 1]!.key);
         /* 🚶 A section moves by dragging its HEADER — every one but the groom's
            side (always first) and the bride's (always last). */
         const fixed = isMarchOnlyGroup(sec.key);
@@ -1260,7 +1265,7 @@ function MarchMakerBody({
                 : guests
                   ? 'text-mulberry'
                   : 'text-ink/70'
-            } ${guests ? '-mt-3 items-end pb-1 text-sn-xs tracking-[0.12em]' : 'mt-3 items-baseline pt-1 text-[12px] tracking-[0.18em]'} flex min-h-11 gap-2 rounded-lg px-1 uppercase ${
+            } ${guests ? `${tuck ? '-mt-3' : 'mt-0'} items-end pb-1 text-sn-xs tracking-[0.12em]` : 'mt-3 items-baseline pt-1 text-[12px] tracking-[0.18em]'} flex min-h-11 gap-2 rounded-lg px-1 uppercase ${
               fixed ? '' : 'cursor-grab touch-pan-y [-webkit-touch-callout:none]'
             }${carried?.key === sectionKey ? ' ring-2 ring-ink' : ''}${ring(`section|${sec.key}`)}`}
           >

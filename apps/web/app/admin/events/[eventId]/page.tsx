@@ -2,7 +2,7 @@ import { FACE_MODE_ERROR, FACE_MODE_NOTICE } from '@/lib/admin/face-mode-notices
 import { readEventTypeNames, type EventTypeName } from '@/lib/admin/event-type-names.server';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
-import { ScanFace, Undo2 } from 'lucide-react';
+import { QrCode, ScanFace, Undo2, UserCheck } from 'lucide-react';
 import { Badge } from '@/app/_components/badge';
 import { ActionButton } from '@/components/action-button';
 import {
@@ -33,6 +33,10 @@ import { guestFullName } from '@/lib/guests';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
 import { readAdminEventScans } from '@/lib/supplier-scan.server';
 import { SupplierScansAdmin } from './_components/supplier-scans-admin';
+import { CopyButton } from '@/app/_components/copy-button';
+import { SearchBox } from '@/app/_components/search-box';
+import { DOOR_ERROR, DOOR_NOTICE, REISSUE_REASONS } from '@/lib/admin-guest-door';
+import { readGuestInvitationLink } from '@/lib/admin-guest-door.server';
 import { NOT_TAKING_CHANGES, SCHEDULE_MARK_COLUMNS, marksByShop, markDay, timesMarkOf } from '@/lib/supplier-schedule-marks';
 import { adminWhereLine, whereChaptersFrom, type WhereBlockRow, type WhereRequestRow } from '@/lib/supplier-where';
 
@@ -75,6 +79,7 @@ const NOTICE: Record<string, string> = {
   guest_list_reopened:
     'Guest list reopened. The hosts can add, remove and change replies again; it stays open until a host presses Finalize.',
   ...FACE_MODE_NOTICE,
+  ...DOOR_NOTICE,
 };
 const ERROR: Record<string, string> = {
   missing_event: 'No event was named, so nothing changed.',
@@ -84,7 +89,11 @@ const ERROR: Record<string, string> = {
   reopen_not_applied:
     'The reopen did not land — the row came back still finalized. Reload and check before trying again.',
   ...FACE_MODE_ERROR,
+  ...DOOR_ERROR,
 };
+
+/** Door rows shown for one search — a name search, never the whole list with buttons. */
+const DOOR_MATCH_CAP = 25;
 
 function fmtDate(v: string | null | undefined): string {
   if (!v) return '—';
@@ -95,7 +104,7 @@ function fmtDate(v: string | null | undefined): string {
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; find?: string; guest?: string }>;
 };
 
 type FaceRow = {
@@ -220,6 +229,17 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       ? null
       : new Set(enrolRows.map((r) => r.guest_id as string));
 
+  // ── 🚪 the door: who is checked in (lib/admin-guest-door.ts) ──────────────
+  const checkinsRead = await admin
+    .from('guest_checkins')
+    .select('guest_id, checked_in_at', { count: 'exact' })
+    .eq('event_id', eventId);
+  if (checkinsRead.error) logQueryError('admin/events/[eventId]:checkins', checkinsRead.error);
+  const checkedInAt: Map<string, string> | null =
+    checkinsRead.error || !checkinsRead.data || (checkinsRead.count ?? -1) !== checkinsRead.data.length
+      ? null
+      : new Map(checkinsRead.data.map((r) => [r.guest_id as string, r.checked_in_at as string]));
+
   // ── booked suppliers and their schedule marks (🔒 CHANGE LOCK, audit D7) ─────
   // Read-only: which booked shop LOCKED their part (a host's change is refused), confirmed their times, or saw a
   // change. Admin words may say "Locked"; the host reads "Not taking changes".
@@ -327,6 +347,20 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
   const notice = sp.saved ? NOTICE[sp.saved] : undefined;
   const failure = sp.error ? (ERROR[sp.error] ?? 'That did not go through. Nothing changed.') : undefined;
 
+  // 🚪 The door: a name search narrows the guests to act on; the new link is shown only right after a reissue.
+  const find = (sp.find ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const findLower = find.toLowerCase();
+  const doorMatches =
+    find.length >= 2 && faceRows !== null ? faceRows.filter((g) => g.name.toLowerCase().includes(findLower)) : null;
+  const reissuedGuestId =
+    sp.saved === 'guest_qr_reissued' && sp.guest && UUID_RE.test(sp.guest) ? sp.guest : null;
+  const reissuedName = reissuedGuestId ? (faceRows?.find((g) => g.guest_id === reissuedGuestId)?.name ?? 'this guest') : null;
+  const newLink = reissuedGuestId ? await readGuestInvitationLink(eventId, reissuedGuestId) : null;
+  const doorSummary =
+    checkedInAt === null ? `${COULD_NOT_LOAD} check-ins` : `${formatCount(checkedInAt.size)} checked in`;
+  const fmtTime = (iso: string) =>
+    new Date(iso).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
+
   const yes = countCell(yesRead);
   const guestSummary = `${closed ? 'Finalized' : 'Open'} · ${countCell(totalRead)} guests`;
   const supplierSummary =
@@ -412,6 +446,112 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
             <ActionButton tone="warn" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Reopen guest list" type="submit" />
           </ConfirmForm>
         ) : null}
+        </RecordFold>
+
+        <RecordFold title="Door" anchor="door" summary={doorSummary} defaultOpen={Boolean(find || sp.guest || (sp.error ?? '').startsWith('door_'))}>
+          {reissuedGuestId ? (
+            <div data-admin-door-new-link="" className="mb-3">
+              <p className="text-sm text-ink">New invitation link for {reissuedName}</p>
+              {newLink ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <code className="min-w-0 flex-1 break-all text-xs text-ink/80">{newLink}</code>
+                  <CopyButton value={newLink} />
+                </div>
+              ) : (
+                <p role="alert" className="mt-1 text-sm text-mulberry">
+                  {COULD_NOT_LOAD} the new link. The QR was replaced; the hosts can share it from their Invitation page.
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          <SearchBox placeholder="Search a guest" name="find" defaultValue={find} hash="door" />
+
+          {checkedInAt === null ? (
+            <p role="alert" className="mt-3 text-sm text-mulberry">
+              {COULD_NOT_LOAD} the check-ins — the &ldquo;Checked in&rdquo; column is unknown, not &ldquo;no&rdquo;.
+            </p>
+          ) : null}
+
+          {doorMatches === null ? null : doorMatches.length === 0 ? (
+            <p className="mt-3 text-sm text-ink/60">No guest on this list matches &ldquo;{find}&rdquo;.</p>
+          ) : (
+            <ul data-admin-door-rows="" className="mt-3 divide-y divide-[color:var(--m-line)]">
+              {doorMatches.slice(0, DOOR_MATCH_CAP).map((g) => {
+                const at = checkedInAt?.get(g.guest_id) ?? null;
+                return (
+                  <li key={g.guest_id} className="flex flex-wrap items-center gap-2 py-2">
+                    <span className="min-w-0 flex-1 text-sm text-ink">
+                      {g.name}
+                      <span className="block text-xs text-ink/60">
+                        {checkedInAt === null ? COULD_NOT_LOAD : at ? `Checked in ${fmtTime(at)}` : 'Not checked in'}
+                      </span>
+                    </span>
+                    {checkedInAt === null ? null : at ? (
+                      <ConfirmForm
+                        action={setEventFaceMode}
+                        title="Undo this check-in?"
+                        confirmLabel="Undo check-in"
+                        message={`Undo the check-in for ${g.name}? The hosts' desk will show them as not arrived. Recorded in the admin audit log.`}
+                      >
+                        <input type="hidden" name="event_id" value={eventId} />
+                        <input type="hidden" name="intent" value="guest_undo_check_in" />
+                        <input type="hidden" name="guest_id" value={g.guest_id} />
+                        <ActionButton tone="warn" icon={<Undo2 aria-hidden strokeWidth={1.9} />} label="Undo" type="submit" />
+                      </ConfirmForm>
+                    ) : (
+                      <ConfirmForm
+                        action={setEventFaceMode}
+                        title="Check this guest in?"
+                        confirmLabel="Check in"
+                        destructive={false}
+                        message={`Check in ${g.name} for the hosts? Use this when the desk can't. Recorded in the admin audit log.`}
+                      >
+                        <input type="hidden" name="event_id" value={eventId} />
+                        <input type="hidden" name="intent" value="guest_check_in" />
+                        <input type="hidden" name="guest_id" value={g.guest_id} />
+                        <ActionButton tone="ok" icon={<UserCheck aria-hidden strokeWidth={1.9} />} label="Check in" type="submit" />
+                      </ConfirmForm>
+                    )}
+                    {/* The reason choices sit in the dialog and join this form by `form=` (the dialog renders
+                        outside the form). Tapped, not typed; the first is picked so a reason always goes. */}
+                    <ConfirmForm
+                      action={setEventFaceMode}
+                      formId={`door-qr-${g.guest_id}`}
+                      title="Replace this guest's QR?"
+                      confirmLabel="Replace QR"
+                      message={
+                        <>
+                          <p>
+                            {g.name}&rsquo;s old code and links stop working at once. You send them the new link.
+                          </p>
+                          <fieldset className="mt-3">
+                            <legend className="text-sm text-ink">Why</legend>
+                            {REISSUE_REASONS.map((r, i) => (
+                              <label key={r} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                                <input type="radio" form={`door-qr-${g.guest_id}`} name="reason" value={r} defaultChecked={i === 0} />
+                                {r}
+                              </label>
+                            ))}
+                          </fieldset>
+                        </>
+                      }
+                    >
+                      <input type="hidden" name="event_id" value={eventId} />
+                      <input type="hidden" name="intent" value="guest_reissue_qr" />
+                      <input type="hidden" name="guest_id" value={g.guest_id} />
+                      <ActionButton tone="danger" icon={<QrCode aria-hidden strokeWidth={1.9} />} label="Replace QR" type="submit" />
+                    </ConfirmForm>
+                  </li>
+                );
+              })}
+              {doorMatches.length > DOOR_MATCH_CAP ? (
+                <li className="py-2 text-xs text-ink/60">
+                  Showing {formatCount(DOOR_MATCH_CAP)} of {formatCount(doorMatches.length)} matches — type more of the name.
+                </li>
+              ) : null}
+            </ul>
+          )}
         </RecordFold>
 
         <RecordFold title="Face tagging" anchor="face" summary={`${faceLabel} · running: ${effective === 'mode_a' ? 'yes' : 'no'}`}>

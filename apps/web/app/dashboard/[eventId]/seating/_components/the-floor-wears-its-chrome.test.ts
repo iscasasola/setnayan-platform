@@ -117,7 +117,8 @@ test('2 · supplier spots: numbered chips on the floor, their name on a tap, "Su
   assert.match(ed, /if \(d && !d\.moved && roomOnly && d\.kind === 'booth'\) nameSpot\(d\.id\);/, 'a press on a chip does not name it (computer)');
   const legendSrc = ed.slice(ed.indexOf('const seatLegend ='), ed.indexOf('const overThumb ='));
   // 🏪 Owner 6 Dec 2026, "tables are for tables only, room will be the other elements": the list shows in Room only.
-  assert.match(legendSrc, /\{floorSpots\.length > 0 && \(!stepsOn \|\| seatStep === 'room'\) \? <span className=\"pointer-events-auto ml-auto shrink-0\"><SupplierSpotsLegend spots=\{floorSpots\} onPick=\{setSpotNamed\} \/><\/span> : null\}/, 'the supplier list shows outside the Room step again');
+  assert.match(ed, /const legendSpots = floorSpots\.length > 0 && \(!stepsOn \|\| seatStep === 'room'\);/, 'the supplier list shows outside the Room step again');
+  assert.match(legendSrc, /\{legendSpots \? <span className=\"pointer-events-auto ml-auto shrink-0\"><SupplierSpotsLegend spots=\{floorSpots\} onPick=\{setSpotNamed\} \/><\/span> : null\}/, 'the supplier list left the legend');
   assert.match(ed, /const floorSpots = supplierSpots\(booths, venueScaled \? roomM : undefined\);/);
 });
 

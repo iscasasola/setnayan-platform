@@ -19,7 +19,7 @@ test('while editing, Share steps aside and the seat-plan ⚙ stays', () => {
 });
 
 test('the plan tells the Guests row it is being edited, and the ⓘ and Guests ⚙ step aside until Done', () => {
-  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: [^}]*\}?[^)]*editing: stepEditing \}\);/);
+  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: [^}]*\}?[^)]*editing: stepEditing, confirmLeave: \(go\) => askLeaveRef\.current\(go, \{ view: true \}\) \}\);/);
   assert.match(ed, /\}, \[registerSeats, studioView, show3D, stepEditing\]\);/, 'Done would not bring them back');
   assert.match(gs, /setSeatEditing\(api\.editing === true\);/);
   assert.match(gs, /if \(!api\) \{\s*setSeatEditing\(false\);/, 'leaving the plan would keep them hidden');

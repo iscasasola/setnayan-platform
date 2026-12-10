@@ -28,6 +28,8 @@
   - Then the controller reviews, merges with `--match-head-commit` once every check is green (never `--admin`), and releases via `release-when-green.sh`.
   - Not verified by the builder: dark shots (the lab renders light), tablet 701–1023, a real two-finger 3D pinch.
   - Found on main, for PR 2: two "Seating X — tap a table" bars at once on People; the step line says 19 seated vs the List headline 22 (two readers).
+- **PART 2 IS SPLIT (controller GO ~21:00):** 2a = commits 1–4 (one seated-count reader + guard; Guests tags, "No seat yet" Show option, amber line off; the dark table bar replacing the tools row, deleting the double "Seating X" bar; the guest card Seat line + Priority, dropdown kept), target live by lunch 11 Dec. 2b = 5–7 (the table picker with one open table, 2D, the Find your seat card, 3D from the table via a new still camera + `useLookGesture`; desktop list-left/tables-right; proof). `GuestRowLine` is extracted into one shared row. Card edits inside seating wait for Done. Same builder (`local_7c9bf534…`) branches 2a from origin/main once #8980 is live.
+- **PART 3 SHARES `seating-editor.tsx`,** so it goes AFTER 2a (two writers never on one file). Order: 1 → 2a → 2b and 3 (in parallel only if 3's files don't overlap 2b's).
 - **Part 2, seating in the Guests list (the #8979 design):** reuse `useLookGesture` (`app/_components/plan3d/use-look-gesture.ts`) for the table's look-around, and `useOneOpenTakeover` (`lib/one-open.ts`). Add a test: two open tables, or two 3D canvases, fail. No migration (builder confirmed).
 - **Part 3, room parts stay inside the room and never overlap.**
 - Parts 2 and 3 start TOGETHER (two builders) only after part 1 merges; they share files with part 1.

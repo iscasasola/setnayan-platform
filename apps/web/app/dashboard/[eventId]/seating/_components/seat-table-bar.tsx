@@ -132,7 +132,7 @@ export function SeatTableBar({
         </button>
       </div>
       {ask ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-cream/15 px-3 py-2" role="alertdialog" aria-label={ask.head} data-seat-bar-ask="">
+        <div className="flex flex-col gap-2 rounded-xl bg-cream/15 px-3 py-2" role="group" aria-label={ask.head} data-seat-bar-ask="">
           <p className="text-sn-base leading-snug">
             <b className="font-semibold">{ask.head}</b> {ask.line}
           </p>

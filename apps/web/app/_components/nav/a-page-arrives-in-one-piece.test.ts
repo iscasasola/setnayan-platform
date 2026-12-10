@@ -186,7 +186,6 @@ const OPENS_ON_PRESS = new Set([
   'app/dashboard/[eventId]/vendors/_components/pay-sheet.tsx',
   'app/dashboard/[eventId]/vendors/_components/sets-sheet.tsx',
   'app/dashboard/[eventId]/website/_components/hub-draft-bar.tsx',
-  'app/dashboard/[eventId]/website/_components/hub-history-sheet.tsx',
   'app/dashboard/[eventId]/website/_components/maker-go-live.tsx',
   'app/dashboard/[eventId]/website/editor/_components/pick-menu-scrim.tsx',
   'app/dashboard/[eventId]/website/editor/_components/pick-menu.tsx',

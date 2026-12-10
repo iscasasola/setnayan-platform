@@ -302,23 +302,19 @@ export type MakerPageJump = { stage: LifecyclePhase; key: string; n: number; sam
 /** ↺ The draft bar's Restore, as it registered it — Page ▾ › Restore runs it (see `MakerState.draft`). */
 export type MakerDraftDoor = {
   canRestore: boolean;
+  /** 🗑 ⚙ › Discard changes (the shipped Restore, renamed 10 Dec 2026): opens the Done sheet on its one question. */
   restore: () => void;
-  /** How many changes the draft holds that are not applied yet — the draft bar's own ✓ count (0: none). */
+  /** 🗑 The leave question's Discard (✕ · Save · Discard · Keep editing): the act itself — the question was the sheet.
+      Answers whether it landed: ✕ leaves only then (a refusal is said on the bar, and the couple stays). */
+  discard: () => Promise<boolean>;
+  /** How many changes the draft holds that are not applied yet — the draft bar's own ✓ Done count (0: none). */
   count: number;
-  /**
-   * ↺ HISTORY IS ⚙'S FIRST GROUP (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN" (5)):
-   * the bar no longer draws ↺, so the draft bar hands the ⚙ its list and its one step back. `recent`: the newest edits
-   * waiting for ✓ Apply, newest first (at most four); null where the history could not be read (said, never empty).
-   */
+  /** ◆ How many of them need the full Event Hub — the leave question adds its one line for them. */
+  proCount: number;
   /** ◆ This event does not own the full Event Hub — the toolbar marks its ◆ rows (20 Nov: ◆ for a Free couple only, never a lock or a grey; ◆ means "the full Event Hub", never "Event Pro"). */
   proMarks?: boolean;
-  history?: {
-    recent: readonly string[] | null;
-    open: () => void;
-    canUndo: boolean;
-    undo: () => void;
-    busy: boolean;
-  };
+  /** ⏳ A draft act (Done, Discard) is on its way — the leave question waits for it. */
+  pending: boolean;
 };
 
 /**

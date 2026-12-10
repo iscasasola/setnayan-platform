@@ -58,8 +58,8 @@ export function PresetTiles({
         {full
           ? 'You have all six of your own scenes. Remove one you are not using to add another.'
           : presets.ownsPro
-            ? 'Each goes into your draft — guests see it when you press Apply.'
-            : 'Every preset is part of Event Pro — try it now; Pro is asked for when you press Apply.'}
+            ? 'Each goes into your draft — guests see it when you tap Done.'
+            : 'Every preset is part of Event Pro — try it now; Pro is asked for when you tap Done.'}
       </p>
       <div className={`mt-2 grid gap-2 ${view === 'desktop' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
         {POST_EVENT_PRESETS.map((p) => {

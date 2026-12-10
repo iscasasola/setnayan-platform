@@ -252,7 +252,7 @@ export function ThemeSetCards({
         <InfoTip label="Theme" align="start">
           One theme dresses your whole Event Hub — every stage, page and guest bar — and the RSVP sheet, the digital
           ticket and every print. Tap a theme to see it on all of them; nothing changes until you use it. It goes into your
-          draft: Undo steps it back, Apply puts it live.
+          draft: Done puts it live, and Discard changes takes it back.
         </InfoTip>
       </div>
       <ul aria-label="Themes" className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">

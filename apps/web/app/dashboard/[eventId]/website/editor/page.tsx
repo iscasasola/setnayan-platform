@@ -1929,7 +1929,7 @@ export default async function WebsiteEditorPage({
             !nextFreeCustomSlot(liveWidgets.map((w) => w.widget_type))
               ? {
                   note: liveWidgets.some((w) => draftRemoves(hubDraft, w.widget_type))
-                    ? 'Apply to finish deleting your scene, then add another.'
+                    ? 'Tap Done to finish deleting your scene, then add another.'
                     : 'You have all six of your own scenes. Remove one you are not using to add another.',
                 }
               : {

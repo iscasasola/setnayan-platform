@@ -5,10 +5,13 @@
  * NEXT_PUBLIC_REUSABLE_BOOKINGS_ENABLED.
  *
  * The vendor OWNS the template and SETS the new price. A vendor is never forced
- * to re-offer — they can decline (e.g. a retired package). Ownership of a
- * request is enforced by RLS: the authed read on vendor_reuse_requests only
- * returns rows whose vendor_profile_id is in current_vendor_profile_ids(), so a
- * successful read IS the ownership proof handed to the service-role wrapper.
+ * to re-offer — they can decline (e.g. a retired package).
+ *
+ * 🔒 The acting shop is the caller's OWN shop, where they hold a managing role
+ * (lib/reusable-bookings-vendor-gate.ts). Being able to read a request row is not
+ * proof of running its shop — the couple who asked reads the same row — so the
+ * row's vendor_profile_id is only ever compared against the caller's shop, never
+ * taken as the actor.
  */
 
 import { revalidatePath } from 'next/cache';
@@ -16,6 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isReusableBookingsEnabled, type ReuseRequestStatus, type ScopeLine } from '@/lib/reusable-bookings';
 import { quoteReuseRequest, declineReuseRequest, type ReuseActionResult } from '@/lib/reusable-bookings.server';
+import { resolveManagedOwnShop, resolveReuseActingShop, reuseShopGateDeps } from '@/lib/reusable-bookings-vendor-gate';
 
 const DISABLED: ReuseActionResult = { status: 'disabled' };
 const REVALIDATE = '/vendor-dashboard/customers'; // the quotes fold's page (the `/proposals` stub only forwards)
@@ -28,7 +32,7 @@ export type VendorReuseRow = {
   category: string | null;
 };
 
-/** List the vendor's live reuse requests (RLS-scoped to the caller's profiles). */
+/** List the live reuse requests addressed to the caller's own shop (only when they manage it). */
 export async function listVendorReuseRequests(): Promise<{ enabled: boolean; rows: VendorReuseRow[] }> {
   if (!isReusableBookingsEnabled()) return { enabled: false, rows: [] };
   const supabase = await createClient();
@@ -36,9 +40,12 @@ export async function listVendorReuseRequests(): Promise<{ enabled: boolean; row
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { enabled: true, rows: [] };
+  const shop = await resolveManagedOwnShop(reuseShopGateDeps(supabase, createAdminClient(), user.id));
+  if (!shop) return { enabled: true, rows: [] };
   const { data } = await supabase
     .from('vendor_reuse_requests')
     .select('request_id, status, scope_snapshot, quoted_total_php, category')
+    .eq('vendor_profile_id', shop)
     .in('status', ['pending', 'quoted'])
     .order('created_at', { ascending: false })
     .limit(50);
@@ -59,21 +66,17 @@ export async function listVendorReuseRequests(): Promise<{ enabled: boolean; row
 }
 
 /**
- * Resolve the acting vendor_profile_id that OWNS the given request via an
- * RLS-scoped authed read. Returns null if the caller can't see it (not theirs).
+ * The caller's own managed shop, when the request is addressed to it; otherwise null.
+ * See lib/reusable-bookings-vendor-gate.ts.
  */
-async function ownedRequestVendorProfileId(requestId: string): Promise<string | null> {
+async function actingShopForRequest(requestId: string): Promise<string | null> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data } = await supabase
-    .from('vendor_reuse_requests')
-    .select('vendor_profile_id')
-    .eq('request_id', requestId)
-    .maybeSingle();
-  return (data as { vendor_profile_id?: string } | null)?.vendor_profile_id ?? null;
+  const gate = await resolveReuseActingShop(reuseShopGateDeps(supabase, createAdminClient(), user.id), requestId);
+  return gate.ok ? gate.vendorProfileId : null;
 }
 
 /** VENDOR RE-PRICES — set the new point-in-time price. */
@@ -83,7 +86,7 @@ async function vendorQuoteReuse(formData: FormData): Promise<ReuseActionResult> 
   const newTotalPhp = Number(formData.get('new_total_php'));
   if (!requestId) return { status: 'error', reason: 'missing_ids' };
   if (!Number.isFinite(newTotalPhp) || newTotalPhp < 0) return { status: 'error', reason: 'bad_price' };
-  const vendorProfileId = await ownedRequestVendorProfileId(requestId);
+  const vendorProfileId = await actingShopForRequest(requestId);
   if (!vendorProfileId) return { status: 'error', reason: 'not_your_request' };
   const res = await quoteReuseRequest(createAdminClient(), { requestId, vendorProfileId, newTotalPhp });
   revalidatePath(REVALIDATE);
@@ -96,7 +99,7 @@ async function vendorDeclineReuse(formData: FormData): Promise<ReuseActionResult
   const requestId = String(formData.get('request_id') ?? '');
   const reason = String(formData.get('reason') ?? '') || null;
   if (!requestId) return { status: 'error', reason: 'missing_ids' };
-  const vendorProfileId = await ownedRequestVendorProfileId(requestId);
+  const vendorProfileId = await actingShopForRequest(requestId);
   if (!vendorProfileId) return { status: 'error', reason: 'not_your_request' };
   const res = await declineReuseRequest(createAdminClient(), { requestId, vendorProfileId, reason });
   revalidatePath(REVALIDATE);

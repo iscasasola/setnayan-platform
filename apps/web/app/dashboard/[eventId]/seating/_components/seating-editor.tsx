@@ -188,6 +188,7 @@ import {
   cannotFitWords,
   parseVipPlusOneSeating,
   type VipPlusOneSeating,
+  countSeated,
   countStillToSeat,
 } from '@/lib/seating';
 import { TABLE_KIND_CHOICES, tableKindButtonWords, tableKindCardLine } from '@/lib/seat-table-kinds';
@@ -1776,7 +1777,8 @@ export function SeatingEditor({
     return occ;
   };
 
-  const seatedCount = guests.filter((g) => g.seated_table_id).length;
+  /* 🪑 THE ONE SEATED COUNT (part 2a): `countSeated` — every seated total on this screen reads it, never a filter of its own. */
+  const seatedCount = countSeated(guests);
   // The tooltip's seats and still-to-seat are the page's own figures (A2-E4): chairs a removed seat no longer offers do
   // not count, and a declined guest is not "unseated".
   const totalCapacity = tables.reduce((acc, t) => acc + effectiveCapacity(t.capacity, t.removed_seats), 0);
@@ -9881,7 +9883,7 @@ export function SeatingEditor({
           published: doorOpen || seatDayHasCome,
           publishedAt: doorOpen ? floorPlan.published_at ?? null : null,
           tables: tables.length,
-          seated: guests.filter((g) => g.seated_table_id !== null).length,
+          seated: seatedCount,
         },
         { shared: true, measured: true, total: guests.length, withAvatar: plan3d?.withAvatar ?? null },
       )
@@ -11442,7 +11444,7 @@ export function SeatingEditor({
   /* 🔢 ONE SEATED COUNT (controller review of #8967): the summary, the top row's doors and the line under the plan all
      read these two — guests coming, as the plan draws them (saved + waiting). A declined guest still in a chair is not
      "seated" anywhere on the screen. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
-  const seatedComing = guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length;
+  const seatedComing = seatedCount;
   const seatStop = seatStopOf({ in3d, list: view === 'list', step: seatStep });
   const stepStatus =
     seatStop === 'people' || seatStop === '3d'
@@ -14332,6 +14334,7 @@ export function SeatingEditor({
             onTakeSuggestion={takeSuggestion}
             check={dryRun ? { state: seatCheck, onOpen: () => setCheckOpen(true), onRetry: runSeatCheck } : null}
             onSeatAll={seatAllHere}
+            seatedTotal={seatedCount}
           />
         ) : (
           <div className="absolute inset-0 space-y-2 overflow-y-auto p-3">

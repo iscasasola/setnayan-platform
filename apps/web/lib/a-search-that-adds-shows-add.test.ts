@@ -31,6 +31,9 @@
  *  14 · THE WORD BAR RIDES ON THE ROW ONLY WHILE IT ADDS (owner 10 Dec 2026, "Yes, build both"): `ThumbField.above` is
  *       drawn only in add mode, marked `data-thumb-above`, which the search pin counts as a floor (results pin above
  *       it); Guests hands it the word bar, never to a viewer who may not write or in select mode.
+ *  15 · ONE TERRACOTTA FILL (owner 10 Dec 2026, house standard: *"too many similar colored buttons. hard to
+ *       differentiate."*): while the row adds, its typed words are ink and the "Guest ▾ / Walk ▾" pick is ink on the
+ *       6 % wash — the bar's "＋ Add" is the one fill; the morph file stays as shipped (12).
  *
  * Sabotage — RUN 2026-11-19, eleven ways, each red then restored: `if (!matches) return 'add'` → `'search'` (1) ·
  * `return words ? held : false` → `return held` (2 — clearing no longer lets go) · → `return words` (2 — a no-match
@@ -224,8 +227,8 @@ test('6 · every add way the buttons opened is still reachable', () => {
   const doors = GUEST_DOORS.slice(GUEST_DOORS.indexOf('export function AddDoors('));
   for (const w of ways) assert.ok(doors.includes(`'${w}'`), `ADD_WAYS “${w}” is not a door AddDoors draws`);
   assert.match(GUESTS, /function TypedWays\([\s\S]{0,400}<AddDoors eventId=\{eventId\} rows \/>/);
-  assert.match(GUESTS, /\{fieldOn && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways=""[^>]*>\s*<TypedWays eventId=\{eventId\}/, 'the EMPTY Guests field offers no other way to add');
-  assert.match(GUESTS, /onFocus: \(\) => \{\s*loadPeople\(\);\s*setFieldOn\(true\);\s*\},\s*onBlur: \(\) => setFieldOn\(false\),/, 'the empty-field ways never show (or never leave)');
+  assert.match(GUESTS, /\{fieldOn && !waysAway && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways=""[^>]*>\s*<TypedWays eventId=\{eventId\}/, 'the EMPTY Guests field offers no other way to add');
+  assert.match(GUESTS, /onFocus: \(\) => \{\s*loadPeople\(\);\s*setFieldOn\(true\);\s*setWaysAway\(false\);\s*\},\s*onBlur: \(\) => setFieldOn\(false\),/, 'the empty-field ways never show (or never leave)');
   // The empty field and the typed results keep the rows; with no match, "Guest ▾" on the box holds them (word bar).
   assert.ok((GUESTS.match(/<TypedWays eventId=\{eventId\}/g) ?? []).length >= 2, 'the empty field or the typed results lost the other ways');
   assert.match(GUESTS, /addKind:\s*writesOff \|\| gview !== 'list' \? undefined : \(\s*<AddKindPick word="Guest" options=\{addWays\}/, 'the box adds with no “Guest ▾” — the other ways are gone');
@@ -386,4 +389,20 @@ test('14 · the word bar rides on the row only while it adds, and the pin keeps 
   assert.match(read('lib/search-pin.ts'), /querySelectorAll\('[^']*\[data-thumb-above\][^']*'\)/, 'the pin does not count the word bar as a floor');
   const guests = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
   assert.match(guests, /above:\s*writesOff \|\| gview !== 'list' \|\| selectMode \? undefined : \(\s*<AddWordChips/, 'the word bar shows to a viewer who may not write, or in select mode');
+});
+
+test('15 · one terracotta fill: the words typed while the row adds are ink, and so is its kind pick', () => {
+  const css = read('components/thumb-row.module.css');
+  const rule = (sel: string) => {
+    const at = css.indexOf(`${sel} {`);
+    assert.ok(at > -1, `${sel} is gone from thumb-row.module.css`);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  assert.match(rule(".field[data-search-mode='add'] .input"), /(?<![-\w])color: rgb\(var\(--color-ink\)\); caret-color: rgb\(var\(--color-ink\)\);/, 'the words typed while adding are not ink');
+  const kind = rule('.kind :global([data-kind-face])');
+  assert.match(kind, /background: rgb\(var\(--color-ink\) \/ 0\.06\);/, 'the kind pick is not on the ink wash');
+  assert.match(kind, /(?<![-\w])color: rgb\(var\(--color-ink\)\);/, 'the kind pick is not ink');
+  assert.doesNotMatch(kind, /mulberry|accent/, 'the kind pick is a second terracotta');
+  // The override outranks the morph file's `.icon[data-mode='add'] ~ input` (0,2,1): class + attribute + class (0,3,0).
+  assert.ok(/\.field\[data-search-mode='add'\] \.input/.test(css));
 });

@@ -136,7 +136,7 @@ test('the same ways — ONE list, the imported openers — at the List’s empty
   // look round left the List's row for Show & sort's "Look", so Show & sort is the row's one round.
   assert.match(SCREEN, /name="guests"\s+field=\{field\}\s+right=\{\[\{ node: filterSheet \}\]\}\s*\/>/, 'the List’s thumb row seats something after Show & sort');
   assert.match(SCREEN, /onAdd: writesOff \|\| gview !== 'list' \? undefined : addTypedOrSheet,/, 'the field is not the add');
-  assert.match(SCREEN, /\{fieldOn && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways="" onPointerDown=\{holdFocus\} onMouseDown=\{holdFocus\}>\s*<TypedWays eventId=\{eventId\}/, 'the empty field does not offer the other ways');
+  assert.match(SCREEN, /\{fieldOn && !waysAway && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways="" onPointerDown=\{holdFocus\} onMouseDown=\{holdFocus\}>\s*<TypedWays eventId=\{eventId\}/, 'the empty field does not offer the other ways');
   assert.match(SCREEN, /<AddDoors eventId=\{eventId\} rows \/>/, 'the ways are not the shipped doors');
   // (1 Dec 2026, G2: after the Map's "Look" group, its way back to the List.)
   assert.match(map, /extras: \[\.\.\.guestModes\.map\([^\n]*\), \.\.\.addWays\],/, 'Arrange ≡ does not list the ways to add');
@@ -162,6 +162,17 @@ test('Enter with no match still adds, and the typed Add row runs the same addTyp
   // icon, so this reads the gate.
   assert.match(SCREEN, /\{q && !noMatch && !writesOff && addMode === 'search' \? \(\s*<div className=\{styles\.typedAdd\} data-typed-add=""/, 'the list’s typed Add shows while the bar adds too');
   assert.match(SCREEN, /onMode: setAddMode/, 'the screen does not hear the box’s mode');
+  // Every word shows (controller review of #8968, 10 Dec 2026): the preview line wraps, never ends in "…".
+  const card = readFileSync(join(HERE, 'search-add-card.tsx'), 'utf8');
+  const preview = card.match(/<p [^>]*data-add-preview=""[^>]*>/)?.[0] ?? '';
+  assert.ok(preview, 'the preview line moved — re-aim this guard');
+  assert.doesNotMatch(preview, /\btruncate\b|line-clamp|text-ellipsis|whitespace-nowrap/, 'the preview line cuts its words');
+  assert.match(preview, /\bbreak-words\b/, 'the preview line does not wrap');
+  // The empty field's ways card: only while the box has the cursor, gone on blur and on the host's own scroll.
+  assert.match(SCREEN, /\{fieldOn && !waysAway && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways=""/, 'the ways card shows at rest or while scrolling');
+  assert.match(SCREEN, /onBlur: \(\) => setFieldOn\(false\)/, 'the ways card stays after blur');
+  assert.match(SCREEN, /window\.addEventListener\('wheel', away, \{ passive: true \}\);\s*window\.addEventListener\('touchmove', away, \{ passive: true \}\);/, 'a scroll does not put the ways card away');
+  assert.doesNotMatch(SCREEN, /addEventListener\('scroll', away/, 'the pin’s own scroll would put the ways card away');
 });
 
 test('the Add label fits a phone — a long name is clipped inside its quotes, the "as …" end stays', () => {

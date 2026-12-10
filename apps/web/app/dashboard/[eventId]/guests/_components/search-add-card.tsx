@@ -109,7 +109,7 @@ export function AddWordChips({
   return (
     <div className="pt-1" data-add-word-bar="">
       <div className="flex min-h-12 items-center gap-2 pl-4 pr-2" onPointerDown={holdFocus} onMouseDown={holdFocus}>
-        <p aria-live="polite" role={needs ? 'alert' : undefined} className={`min-w-0 flex-1 truncate text-sm ${needs ? 'text-warn-700' : 'text-ink/70'}`} data-add-preview="" data-search-needs={needs ? '' : undefined}>
+        <p aria-live="polite" role={needs ? 'alert' : undefined} className={`min-w-0 flex-1 break-words text-sm ${needs ? 'text-warn-700' : 'text-ink/70'}`} data-add-preview="" data-search-needs={needs ? '' : undefined}>
           {needs ?? (needsLast && preview ? (
             <>
               {preview.slice(0, -NEEDS_LAST.length)} · <span className="font-semibold text-warn-700">add a last name</span>

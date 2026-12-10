@@ -1742,6 +1742,28 @@ export function GuestsScreen(props: GuestsScreenProps) {
   };
   /* The field has the cursor — an EMPTY one then shows the other ways to add right above it (`emptyWays`). */
   const [fieldOn, setFieldOn] = useState(false);
+  /* 📜 …and steps aside when the host scrolls the list (controller review of #8968, 10 Dec 2026: after an add the cursor
+     stays in the box for the next name, so the card stayed up over the rows). Only the host's OWN gesture (wheel, a
+     finger moving) puts it away — never a `scroll` event, which the search pin fires itself. The next focus or letter
+     brings it back. */
+  const [waysAway, setWaysAway] = useState(false);
+  useEffect(() => {
+    if (!fieldOn || q) {
+      setWaysAway(false);
+      return;
+    }
+    const away = (e: Event) => {
+      const at = e.target instanceof Element ? e.target : null;
+      if (at?.closest('[data-empty-ways],[data-thumb-row]')) return;
+      setWaysAway(true);
+    };
+    window.addEventListener('wheel', away, { passive: true });
+    window.addEventListener('touchmove', away, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', away);
+      window.removeEventListener('touchmove', away);
+    };
+  }, [fieldOn, q]);
   /* ➕ The box searches or adds (＋ by itself when nothing matches, or a tap on 🔍) — told by the row (`onMode`). */
   const [addMode, setAddMode] = useState<'search' | 'add'>('search');
   const [needsFor, setNeedsFor] = useState<{ q: string; text: string } | null>(null);
@@ -1833,6 +1855,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       onFocus: () => {
         loadPeople();
         setFieldOn(true);
+        setWaysAway(false);
       },
       onBlur: () => setFieldOn(false),
       onInput: (e) => onType(e.currentTarget.value),
@@ -2008,8 +2031,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
       {/* ➕ THE EMPTY FIELD STILL OFFERS EVERY WAY IN (owner 18–19 Nov: no ＋ Add beside the field): while the List's
           search has the cursor and holds nothing, the other ways (`ADD_WAYS` — From your people · Import a file)
           stand right above it; the first letter hands over to the typed results, which carry the same rows. A press
-          here never takes the cursor (`holdFocus`), so the box does not vanish under the finger. */}
-      {fieldOn && !q && gview === 'list' && !selectMode && !writesOff ? (
+          here never takes the cursor (`holdFocus`), so the box does not vanish under the finger. It goes on blur and
+          when the host scrolls (`waysAway`). */}
+      {fieldOn && !waysAway && !q && gview === 'list' && !selectMode && !writesOff ? (
         <div className={styles.emptyWays} data-empty-ways="" onPointerDown={holdFocus} onMouseDown={holdFocus}>
           <TypedWays eventId={eventId} label="Type a name to add, or" />
         </div>

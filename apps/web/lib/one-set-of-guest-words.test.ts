@@ -91,8 +91,8 @@ test('4 · one list draws the bar and the words; one colour per status; can’t 
 
 /* ── The colours, worked out from the real tokens (globals.css) and the real `.sum` variables ── */
 type Rgba = [number, number, number, number];
-const GLOBALS = readFileSync(join(WEB, 'app/globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const CSS_CODE = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+const GLOBALS = read('app/globals.css');
+const CSS_CODE = stripComments(CSS);
 /** The custom properties set by every block whose selector list names `selector` itself (the last one wins, as in CSS). */
 const varsOf = (css: string, selector: string) =>
   [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]

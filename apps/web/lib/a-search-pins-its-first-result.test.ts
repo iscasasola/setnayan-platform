@@ -223,7 +223,7 @@ test('3 · one mechanism: the riding row pins on every input, ThumbRow hands it 
   assert.equal((row.match(/onInput=\{onFieldInput\}/g) ?? []).length, 2, 'both field seats (input and node) must pin');
   // Every bottom search surface marks where its results draw — or its add when nothing matches.
   const MARKS: Array<[string, RegExp]> = [
-    ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /data-plus-one-of=\{plusWords\?\.hostId\}\s+data-search-result=""/],
+    ['app/dashboard/[eventId]/guests/_components/guest-row-line.tsx', /data-plus-one-of=\{plusWords\?\.hostId\}\s+data-search-result=""/],
     // 2026-10-25 (search is the add): the typed results' first box — the Add and the other ways — is the first result;
     // with no hit, the box holding the Add AND the other ways is what pins above the band.
     ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /data-typed-add="" data-search-result=""/],

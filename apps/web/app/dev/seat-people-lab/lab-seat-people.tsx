@@ -81,6 +81,7 @@ export function LabSeatPeople() {
     <main className="relative mx-auto h-[100dvh] max-w-md bg-cream" data-lab-seat-people="">
       <SeatList
         units={units}
+        seatedTotal={units.reduce((n, u) => n + u.seated, 0)}
         unseated={unseated}
         pickedId={null}
         canEdit

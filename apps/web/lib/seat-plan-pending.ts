@@ -19,7 +19,9 @@ export type PendingSeatOp =
   | { type: 'seat'; guestId: string; tableId: string; seat: number | null }
   | { type: 'unseat'; guestId: string }
   | { type: 'seatGroup'; ids: string[]; tableId: string }
-  | { type: 'lock'; guestId: string; locked: boolean };
+  | { type: 'lock'; guestId: string; locked: boolean }
+  /** 🔢 Seat plan 2a (spec #8979): a guest's seating priority (1–4, null = their role's) waits for Done like a seat. */
+  | { type: 'priority'; guestId: string; value: number | null };
 
 /** A chair taken away from a table, or given back (`setTableSeat`). */
 export type PendingChairOp = { tableId: string; seat: number; removed: boolean };
@@ -37,6 +39,7 @@ export const PENDING_CALLS = [
   'autoArrange',
   'setTableSeat',
   'acceptArrange',
+  'setGuestSeatingPriority',
 ] as const;
 export type PendingCallName = (typeof PENDING_CALLS)[number];
 
@@ -63,6 +66,8 @@ export type SeatFacts = {
   seat_number: number | null;
   seat_locked: boolean;
   seat_placed_by?: string | null;
+  /** Their priority override (1–4), null = their role's. Optional: a caller that never sets one need not carry it. */
+  seating_priority?: number | null;
 };
 
 /** One op over the guests (the shipped optimistic reducer, moved here so the pending list and a press draw alike). */
@@ -75,6 +80,8 @@ export function applySeatOp<G extends SeatFacts>(state: readonly G[], op: Pendin
       return state.map((g) => (g.guest_id === op.guestId ? { ...g, seated_table_id: null, seat_number: null } : g));
     case 'lock':
       return state.map((g) => (g.guest_id === op.guestId ? { ...g, seat_locked: op.locked } : g));
+    case 'priority':
+      return state.map((g) => (g.guest_id === op.guestId ? { ...g, seating_priority: op.value } : g));
     case 'seatGroup': {
       const set = new Set(op.ids);
       return state.map((g) => (set.has(g.guest_id) ? { ...g, seated_table_id: op.tableId, seat_number: null, seat_placed_by: 'couple' } : g));
@@ -118,7 +125,13 @@ export function changedGuestIds(saved: readonly SeatFacts[], now: readonly SeatF
   for (const g of now) {
     const b = before.get(g.guest_id);
     if (!b) continue;
-    if (b.seated_table_id !== g.seated_table_id || b.seat_number !== g.seat_number || Boolean(b.seat_locked) !== Boolean(g.seat_locked)) out.push(g.guest_id);
+    if (
+      b.seated_table_id !== g.seated_table_id ||
+      b.seat_number !== g.seat_number ||
+      Boolean(b.seat_locked) !== Boolean(g.seat_locked) ||
+      (b.seating_priority ?? null) !== (g.seating_priority ?? null)
+    )
+      out.push(g.guest_id);
   }
   return out;
 }
@@ -172,7 +185,7 @@ export function seatChangeCount<T extends { table_id: string; removed_seats?: nu
 }
 
 /** The hand calls a later change can stand in for: each one's ops name every guest it moves or locks, and nothing else. */
-const FOLDING_CALLS: ReadonlySet<PendingCallName> = new Set(['assignGuest', 'unassignGuest', 'swapSeats', 'toggleSeatLock']);
+const FOLDING_CALLS: ReadonlySet<PendingCallName> = new Set(['assignGuest', 'unassignGuest', 'swapSeats', 'toggleSeatLock', 'setGuestSeatingPriority']);
 
 /** What a hand change sets, as "seat:<guest>" / "lock:<guest>" — null for a change that can't fold (a bulk run, a chair). */
 function setsOf(c: PendingSeatChange): Set<string> | null {
@@ -180,7 +193,7 @@ function setsOf(c: PendingSeatChange): Set<string> | null {
   const out = new Set<string>();
   for (const op of c.ops) {
     if (op.type === 'seatGroup') return null;
-    out.add(`${op.type === 'lock' ? 'lock' : 'seat'}:${op.guestId}`);
+    out.add(`${op.type === 'lock' ? 'lock' : op.type === 'priority' ? 'priority' : 'seat'}:${op.guestId}`);
   }
   return out;
 }

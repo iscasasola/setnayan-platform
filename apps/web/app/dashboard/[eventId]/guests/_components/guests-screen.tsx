@@ -37,10 +37,9 @@
 import { GuestNick } from '@/app/_components/guest-nick';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowDown,
-  ArrowUpRight,
   Armchair,
   Check,
   ChevronDown,
@@ -55,7 +54,6 @@ import {
   Tag,
   Upload,
   Users,
-  Trash2,
   X,
 } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
@@ -87,8 +85,6 @@ import {
   guestNameWithNick,
   guestInitials,
   guestRoleLabel,
-  plusOneSeats,
-  replyMarkedByHost,
   RSVP_LIST_WORDS,
   RSVP_ROW_WORDS,
   SIDE_LABELS,
@@ -120,17 +116,18 @@ import {
   type MapArrange,
   type PlusOneFilter,
   type ReplyFilter,
+  type SeatLook,
   type PlusOneWords,
   type RosterFacts,
   type RosterView,
 } from '@/lib/guest-roster-view';
-import { withStandIns, proxyForWords, representedByWords, type PairOnRow as StandInOnRow, type StandingInOnRow } from '@/lib/guest-proxy';
+import { withStandIns } from '@/lib/guest-proxy';
+import { GuestRowLine, JumpMark, type HostLink } from './guest-row-line';
 import { GuestsExcelContext, OpenMarchContext, OpenRequestsContext, PickWhoContext, useGuestActions } from './guest-actions-context';
 import { clearDecided, RequestsJustDecided } from './requests-decided';
 import { useRoleNames } from './role-names-context';
 import { guestOptimistic, useGuestOptimistic } from './guest-optimistic-store';
 import { DeleteGuestSheet, useGuestRemoval } from './guest-delete';
-import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { NewGroupInlineForm } from './new-group-inline-form';
 import { GuestPapicBulkSheet, PAPIC_SET_OPTIONS } from './guest-papic-bulk';
 import type { GuestCamera } from '@/lib/papic-guest-camera';
@@ -194,7 +191,9 @@ import {
   writeGuestsFilter,
   type GuestsFilter,
 } from '@/lib/guests-filter';
-import { GuestsLensContext, type GuestsLens, type SeatsChannel } from './guests-lens';
+import { GuestsLensContext, type GuestsLens, type SeatingPeople, type SeatsChannel } from './guests-lens';
+import { SeatingRowsContext } from './seating-rows-context';
+import { setSeatCardRoster } from './seat-card-store';
 import { guestsFilterMenu } from './guests-filter-menu';
 import { NO_FOLDS, foldNarrowed, foldSet, narrowingOf, sectionIsOpen, type NarrowFolds } from './section-fold';
 import { GuestsFilterSheet } from './guests-filter-sheet';
@@ -499,6 +498,19 @@ export function GuestsScreen(props: GuestsScreenProps) {
     setSeatMode(m);
     pickView('seats', m);
   };
+  /* 🏷 THE TABLE TAG IS A DOOR (seat plan part 2a, spec #8979): a tap on a row's "Table 5" opens seating at that table —
+     Seats › People with the bar on that guest's table. The plan reads the ask off the lens (`seatAt`) and clears it. The
+     guest card's Seat line uses the same door (`OpenSeatAtContext`). */
+  const [seatAt, setSeatAt] = useState<{ guestId: string; tick: number } | null>(null);
+  const clearSeatAt = useCallback(() => setSeatAt(null), []);
+  /** 🪑 The plan's People step, while it is on screen: where the list goes and the live seating (`lens.reportPeople`). */
+  const [seatPeople, setSeatPeople] = useState<SeatingPeople | null>(null);
+  const openSeatAt = useCallback((guestId: string) => {
+    setSeatAt({ guestId, tick: Date.now() });
+    chooseSeatRef.current('list');
+  }, []);
+  const chooseSeatRef = useRef(chooseSeat);
+  chooseSeatRef.current = chooseSeat;
   /** 🗺 Map, Seats › 2D and Seats › 3D are ALWAYS FULL SCREEN (`isFullScreenView`) — no ⤢, no toggle: the plan is the
    *  whole screen from under the top nav to the bottom nav (`.fullSurface`). */
   const fullView = isFullScreenView(gview, seatMode);
@@ -679,6 +691,58 @@ export function GuestsScreen(props: GuestsScreenProps) {
       setFilter((f) => ({ ...f, show: typeof next === 'function' ? next(f.show) : next })),
     [],
   );
+  /* 🪑 WHO SITS WHERE, for "No seat yet" and Sort › Table: the plan's live seating while its People step draws this list
+     (changes waiting for Done included), else the saved tables. */
+  const seatingPeople = gview === 'seats' && seatPeople !== null;
+  const seatLook: SeatLook = useMemo(
+    () => (seatingPeople && seatPeople ? { tableOf: seatPeople.rows.tableOf, keep: seatPeople.keep } : { tableOf: (id: string) => tableByGuest[id] ?? null }),
+    [seatingPeople, seatPeople, tableByGuest],
+  );
+  /* 🪑 "No seat yet" IS ON WHILE YOU SEAT (spec #8979): the bar going up turns Show to "No seat yet" when nothing else is
+     picked, and it goes back to everyone when seating ends — never over a Show the host picked. */
+  const seatingNow = seatingPeople && Boolean(seatPeople?.rows.on);
+  const autoNoSeat = useRef(false);
+  useEffect(() => {
+    if (seatingNow) {
+      if (filterRef.current.show === null) {
+        autoNoSeat.current = true;
+        setReplyFilter('noseat');
+      }
+    } else if (autoNoSeat.current) {
+      autoNoSeat.current = false;
+      setReplyFilter((now) => (now === 'noseat' ? null : now));
+    }
+  }, [seatingNow, setReplyFilter]);
+  /* 🪪 THE CARD'S SEAT, LIVE (seat plan 2a, drawing `guest-card-light`): "At their table: …" is read off this list (the
+     plan's waiting changes laid over it while seating — `seatLook`), and the card's "Seating ›" opens the plan at
+     them. No read of its own. `seat-card-store.ts` */
+  const openSeatAtRef = useRef(openSeatAt);
+  openSeatAtRef.current = openSeatAt;
+  useEffect(() => {
+    if (tables.length === 0) {
+      setSeatCardRoster(null);
+      return;
+    }
+    const at = new Map<string, string[]>();
+    for (const g of roster) {
+      if (g.rsvp_status === 'declined') continue;
+      const t = seatLook.tableOf(g.guest_id);
+      if (!t) continue;
+      at.set(t, [...(at.get(t) ?? []), g.guest_id]);
+    }
+    setSeatCardRoster({
+      matesOf: (id) => {
+        const t = seatLook.tableOf(id);
+        if (!t) return null;
+        return (at.get(t) ?? []).filter((x) => x !== id).map((x) => {
+          const g = rosterById.get(x);
+          return g ? g.display_name?.trim() || g.first_name || '' : '';
+        }).filter(Boolean);
+      },
+      seatAt: (id) => openSeatAtRef.current(id),
+    });
+  }, [roster, rosterById, seatLook, tables.length]);
+  useEffect(() => () => setSeatCardRoster(null), []);
   // A guest found by NAME brings their +1s (`withTheirPlusOnes`) — a +1 is never left behind by a search.
   const visible = useMemo(() => {
     const found = q ? withTheirPlusOnes(q, roster.filter((g) => rosterSearchMatches(q, g, facts)), roster) : roster;
@@ -687,14 +751,14 @@ export function GuestsScreen(props: GuestsScreenProps) {
         ? found.filter(
             (g) =>
               plusOneFilterMatches(g, plusFilter) &&
-              replyFilterMatches(g, replyFilter) &&
+              replyFilterMatches(g, replyFilter, seatLook) &&
               (!invitedModel || invitedKeyMatches(g, invitedKey, invitedModel)) &&
               paxFilterMatches(g, paxPick, paxServices),
           )
         : found;
     // ⇅ Sort re-orders the same rows (Importance = the page's own order); a +1 stays beside their guest.
-    return sortGuestsFor(narrowed, filter.sort, (id) => tableByGuest[id] ?? null) as GuestRow[];
-  }, [roster, q, facts, plusFilter, replyFilter, invitedKey, invitedModel, paxPick, paxServices, filter.sort, tableByGuest]);
+    return sortGuestsFor(narrowed, filter.sort, seatLook.tableOf) as GuestRow[];
+  }, [roster, q, facts, plusFilter, replyFilter, invitedKey, invitedModel, paxPick, paxServices, filter.sort, seatLook]);
 
   // ── The one Sort (list) and the one Arrange (map).
   // ⇅ Group by is the shared filter's (List: Role by default; the Map its own default where it has no Last name).
@@ -1558,6 +1622,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       filter={filter}
       onFilter={pickFilter}
       hasSides={hasSides}
+      seats={tables.length > 0}
       plus={
         plusTally.named + plusTally.unnamed > 0
           ? {
@@ -1772,6 +1837,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
   };
   /* 🔎 ONE THUMB ROW (owner 2026-10-22): the field is the shared row's seat — "Search guests", glass, 44 px. Its
      behaviour is unchanged: the same input, the same one-Enter grammar. */
+  /** 🪑 The List is on screen — Guests › List, or the plan's People step drawing it (seating, part 2a). */
+  const listOn = gview === 'list' || seatingPeople;
   const field: ThumbField = {
     placeholder: 'Search guests',
     label: 'Search guests or add',
@@ -1961,7 +2028,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
         </span>
       </div>
     );
-  } else if (gview === 'list') {
+  } else if (listOn) {
     /* ⇕ · Search guests · ≡ (owner 2026-10-22, question 1 "fold ☑ Select into ≡"; 2026-10-25 "remove the +"): the
        field is the add — Enter adds at once — and ≡ holds Sort, Select and the other ways in. */
     thumb = (
@@ -2189,7 +2256,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
                       // 📤 No Share on the row (Guests redesign pick 3): its swipe is Remove, or Release seat.
                       verbs={writesOff ? [] : rowVerbsFor(g, { shareable: false })}
                       roleWord={sec.celebrants || pw ? null : roleWordOn(g, view === 'role' ? sec.label : null)}
-                      noSeatYet={tables.length > 0 && countsTowardEvent(g)}
+                      onTable={tables.length > 0 ? openSeatAt : undefined}
                       onOpen={openCard}
                       onToggle={() => toggleOne(g.guest_id)}
                       onRemove={() => {
@@ -2250,7 +2317,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       hasSides,
       shows: (id) => {
         const g = rosterById.get(id);
-        return !g || replyFilterMatches(g, filter.show);
+        return !g || replyFilterMatches(g, filter.show, seatLook);
       },
       find: (words) => {
         const w = words.trim();
@@ -2258,6 +2325,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
       },
       registerSeats,
       leaveSeats: () => openGuestsRef.current(),
+      seatAt,
+      clearSeatAt,
+      reportPeople: setSeatPeople,
       toolsSlot,
       countsSlot,
       reportWalks: setWalkCount,
@@ -2275,7 +2345,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             },
           }),
     }),
-    [gview, thumbSlot, toolsSlot, countsSlot, registerSeats, filter, hasSides, rosterById, roster, facts, writesOff, roleNames, setRoleNames, eventId],
+    [gview, thumbSlot, toolsSlot, countsSlot, registerSeats, filter, hasSides, rosterById, roster, facts, writesOff, roleNames, setRoleNames, eventId, seatAt, clearSeatAt, seatLook],
   );
 
   return (
@@ -2424,6 +2494,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
             ) : null,
           )}
         </GuestsLensContext.Provider>
+        {/* 🪑 THE PLAN'S PEOPLE STEP DRAWS THIS LIST (seat plan part 2a): the same rows, inside the plan's live seating. */}
+        {seatingPeople && seatPeople ? createPortal(<SeatingRowsContext.Provider value={seatPeople.rows}>{list}</SeatingRowsContext.Provider>, seatPeople.slot) : null}
         {makerView ? null : gview === 'map' ? (
           <div className={styles.fullSurface} data-guests-full-surface="">
             <GuestMapCanvas
@@ -2453,7 +2525,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
             {makerView ? (
               /* 🗂 Seats · March draw their ThumbRow HERE (a portal, `guests-lens.tsx`) — the same seat, glass and slide as
                  the List's; whatever rises above it (a seat's "Pick a guest" bar, a toast) stacks over it. */
-              <div ref={setThumbSlot} data-guests-thumb-slot={gview} className="pointer-events-none flex min-w-0 flex-1 flex-col gap-2 [&>*]:pointer-events-auto" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {/* 🪑 SEATING IN THE GUESTS LIST (spec #8979): the List's own search and Show & sort, above the plan's dark
+                    table bar (drawn into the slot below). */}
+                {seatingPeople ? thumbSeat : null}
+                <div ref={setThumbSlot} data-guests-thumb-slot={gview} className="pointer-events-none flex min-w-0 flex-col gap-2 [&>*]:pointer-events-auto" />
+              </div>
             ) : thumbOnTop ? null : (
               thumbSeat
             )}
@@ -2544,36 +2621,6 @@ export function GuestsScreen(props: GuestsScreenProps) {
 
 
 /**
- * 🏷 THE ROW'S REPLY PILL — ONE FAMILY (owner 2026-10-27, DECISION_LOG "THE ROW REPLY PILLS ARE ONE FAMILY", option A of
- * `prototypes/guests_reply_pills_2026-10-27/`): every state wears its icon and its own colour — the carousel card ②'s
- * dot colours, so the card and the rows say one thing. Before, only Attending had an icon, Not coming was the grey of
- * No reply, and To invite was the avatars' gold. To invite is an OUTLINE: a to-do, never the avatar's fill.
- */
-/** 🗣 The list's own words for a reply (Guests redesign, 20 Nov: "32 coming · 0 can't come · 2 no reply"). The card and
-    the filters keep `RSVP_ROW_WORDS`; the list speaks the drawing's plainer words. */
-export const ROW_WORDS = { ...RSVP_LIST_WORDS, toinvite: 'To invite' } as const;
-/** The pill per state. Coming is never a pill on the row — it is the quiet tick (`status === 'tick'`). No reply is the
-    amber of "waiting", Can't come the red, Maybe the wine, To invite an outline in the accent (a to-do). */
-const PILL: Record<GuestRow['rsvp_status'] | 'toinvite', { cls: string; word: string }> = {
-  attending: { cls: 'pillOk', word: ROW_WORDS.attending },
-  declined: { cls: 'pillNo', word: ROW_WORDS.declined },
-  maybe: { cls: 'pillWine', word: ROW_WORDS.maybe },
-  pending: { cls: 'pillWait', word: ROW_WORDS.pending },
-  toinvite: { cls: 'pillGold', word: ROW_WORDS.toinvite },
-};
-
-/** "Best man · Entourage table" — the second line's parts with one plain " · " between them, nulls left out. */
-function joinMeta(parts: readonly ReactNode[]): ReactNode[] {
-  const out: ReactNode[] = [];
-  for (const p of parts) {
-    if (p === null || p === undefined || p === false) continue;
-    if (out.length) out.push(' · ');
-    out.push(p);
-  }
-  return out;
-}
-
-/**
  * 🤝 Is this row drawn as part of the guest above it? A +1 right after their guest (or after that guest's
  * earlier +1) — no divider between them: a guest and their +1 are one topic.
  */
@@ -2602,252 +2649,6 @@ function guestNameForDrag(g: GuestRow): string {
 function joinedToTheRowAbove(g: GuestRow, above: GuestRow | undefined): boolean {
   const host = g.plus_one_of_guest_id;
   return Boolean(host && above && (above.guest_id === host || above.plus_one_of_guest_id === host));
-}
-
-/** 🧍 The table is the proxy's — the role's seat moved to them (trigger `the_proxy_takes_the_seat`). */
-/** 👥 Whose guest a +1 drawn away from them is, and where the row says it (`hostLink` on `GuestRowLine`). */
-type HostLink = { hostId: string; hostName: string; where: 'name' | 'meta'; /** their guest's row is on screen */ shown: boolean };
-
-/** ↗ — a jump's mark. Drawn INSIDE the row's name button (a button may not hold a button), so the row's own press reads
- *  where it landed (`data-jump-to` / `data-jump-kids`); the words beside it say the same to a screen reader. */
-function JumpMark({ to }: { to?: string }) {
-  return (
-    <span className={styles.jump} data-jump-to={to} aria-hidden>
-      <i>
-        <ArrowUpRight strokeWidth={2.4} />
-      </i>
-    </span>
-  );
-}
-
-function GuestRowLine({
-  g,
-  plusWords,
-  hostLink = null,
-  onJump,
-  jumpKids = null,
-  standIn = null,
-  standingInFor = null,
-  seatsOnList,
-  joined,
-  selectMode,
-  picked,
-  face,
-  table,
-  inviteTag = null,
-  notCounted = null,
-  verbs,
-  roleWord = null,
-  noSeatYet = false,
-  onOpen,
-  onToggle,
-  onRemove,
-  onRelease,
-}: {
-  g: GuestRow;
-  /** Whose +1 this row is (`plusOneWordsFrom`); null for everyone else. */
-  plusWords: PlusOneWords | null;
-  /** 👥 Role view: a +1 drawn away from their guest — "· guest of Antonio Loo ↗". */
-  hostLink?: HostLink | null;
-  /** ↗ Go to a guest's row (their guest, from `hostLink`). */
-  onJump?: (guestId: string) => void;
-  /** 👥 Role view: this guest's "+N" goes to the guests they bring. Null → the "+N" is only a number. */
-  jumpKids?: (() => void) | null;
-  /** 🧍 On a ROLE HOLDER's row: the proxy standing in for them — "Represented by … · not counted" (`withStandIns`). */
-  standIn?: StandInOnRow | null;
-  /** 🧍 On the PROXY's own row: the role holder they stand in for — "Proxy for …". */
-  standingInFor?: StandingInOnRow | null;
-  /** This guest's seats that are rows on the list (`seatRowsByGuest`). */
-  seatsOnList: number;
-  joined: boolean;
-  selectMode: boolean;
-  picked: boolean;
-  face?: string;
-  table: string | null;
-  /** 🏷 A partial invite, quietly — "After party only" (owner 2026-11-02, "Invited to"). */
-  inviteTag?: string | null;
-  /** 🍽 "Not counted for Catering" — a guest who comes but one booked service does not count (owner 2026-11-02). */
-  notCounted?: string | null;
-  /** `rowVerbsFor`: Delete (or Release seat) — the row's swipe. No Share on the row (Guests redesign pick 3, 20 Nov). */
-  verbs: readonly RowVerb[];
-  /** 🏷 Their role in the couple's words when the heading does not already say it ("Best man"); null → none. */
-  roleWord?: string | null;
-  /** 🪑 The event has a seat plan with tables — a coming guest with no table reads "No seat yet". */
-  noSeatYet?: boolean;
-  onOpen: (id: string, el: HTMLElement) => void;
-  onToggle: () => void;
-  onRemove: () => void;
-  /** 🪑 A +1 with no name yet: their seat goes at once, with Undo. */
-  onRelease: () => void;
-}) {
-  // 🪪 Shown cased (owner 2026-10-21, guest_page_fixes_2_4 fix 3 — "yes", one display rule): "pamela labriaga"
-  // reads "Pamela Labriaga". Display only — search still reads every typed part (`nameHas`), and the boxes keep them.
-  // 🪪 The FULL name with the nickname beside it (owner, prototype v24, 2026-10-29 — `guestNameWithNick`); a +1 named by
-  // their guest keeps those words and no nickname.
-  const named = plusWords?.name ? null : guestNameWithNick(g);
-  const name = plusWords?.name ?? displayPersonName(named?.name ?? guestDisplayName(g));
-  const nick = named?.nick ?? null;
-  const plus = plusOneSeats(g);
-  // 🪑 A "+N" with fewer seat rows than N says so — never a +1 the list cannot show (`seatRowsByGuest`).
-  const notAdded = Math.max(0, plus - seatsOnList);
-  const pill = isToInvite(g) && g.rsvp_status === 'pending' ? PILL.toinvite : PILL[g.rsvp_status];
-  // 🪑 A +1 with no name yet travels on their guest's invitation (the send run skips them): the row says whose, instead
-  // of a To invite of its own on every seat. The COUNT rule (`isToInvite`) is untouched — only the drawing.
-  const rides = plusWords?.name ? plusWords.host : null;
-  const act = (e: React.MouseEvent<HTMLElement>) => {
-    if (!selectMode) {
-      // ↗ / "+N" are drawn inside the name button: a press that lands on one is the jump, not the card.
-      const t = e.target as HTMLElement;
-      if (hostLink?.shown && onJump && t.closest('[data-jump-to]')) return onJump(hostLink.hostId);
-      if (jumpKids && t.closest('[data-jump-kids]')) return jumpKids();
-    }
-    return selectMode ? onToggle() : onOpen(g.guest_id, e.currentTarget);
-  };
-  // A +1 shows their guest's side — the side follows the guest who brings them.
-  const side = plusWords?.side ?? g.side;
-  const sideCls = side === 'bride' ? styles.sideBride : side === 'groom' ? styles.sideGroom : styles.sideBoth;
-  /* 🏷 THE ROW'S STATE, AT ITS RIGHT END (owner 20 Nov 2026, Guests redesign pick 4 — "Coming is a quiet green tick on
-     each row; only No reply · Can't come · No seat yet carry colour"). Coming is a tick in the coming green, no word;
-     the exceptions keep a pill in their own colour. A +1 riding on their guest's invitation, a stand-in role holder
-     and a guest who passed away say their line instead. */
-  const quiet = !g.passed_away && !standIn && !rides;
-  const status = !quiet ? null : g.rsvp_status === 'attending' && pill === PILL.attending ? 'tick' : 'pill';
-  // 🪑 "No seat yet" — coming, counted, the plan has tables, and nobody has placed them (owner pick 4: it carries colour).
-  const noSeat = noSeatYet && quiet && g.rsvp_status === 'attending' && !table;
-  const row = (
-    <div
-      className={`${styles.g} ${picked ? styles.picked : ''} ${g.plus_one_of_guest_id && !hostLink ? styles.plus : ''} ${joined ? styles.joined : ''}`}
-      data-guest-row=""
-      // 🔦 The Guests tour rings the first row drawn (the engine takes the first visible match).
-      data-tour="guests-row"
-      data-guest-id={g.guest_id}
-      data-plus-one-of={plusWords?.hostId}
-      // 📌 A result: a search pins the first one under the chrome (lib/search-pin.ts).
-      data-search-result=""
-    >
-      <button
-        type="button"
-        className={styles.ava}
-        onClick={act}
-        aria-label={`${selectMode ? (picked ? 'Unselect' : 'Select') : 'Open'} ${name}`}
-        aria-pressed={selectMode ? picked : undefined}
-      >
-        {selectMode ? (
-          picked ? <Check aria-hidden strokeWidth={2.2} /> : null
-        ) : face ? (
-          // 🖼 Sized in its own markup: a face is never drawn at its file's size before the list's stylesheet
-          // arrives (owner 2026-10-16) — a-face-is-never-drawn-at-its-natural-size.test.ts.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={face} alt="" width={40} height={40} loading="lazy" />
-        ) : (
-          guestInitials(g)
-        )}
-        {/* 🎨 The side is a small dot ON the photo (Guests redesign, 20 Nov: "the side is a small dot on the photo"). */}
-        {selectMode ? null : <span aria-hidden className={`${styles.avaSide} ${sideCls}`} data-row-side={side ?? undefined} />}
-      </button>
-      <button type="button" className={styles.who} onClick={act} data-row-name="">
-        <div className={styles.nm}>
-          {/* ✂ The name gives way, never the state at the row's end: it wraps (up to three lines). */}
-          <span className={styles.nmt} data-row-name-text="">
-            {name}
-            <GuestNick nick={nick} />
-            {plusWords?.of && !hostLink ? <span className={styles.of}> · {plusWords.of}</span> : null}
-            {/* 👥 "Maria Cruz · guest of Antonio Loo ↗" — an unnamed seat already names their guest ("Antonio Loo’s +1 · TBA"). */}
-            {hostLink?.where === 'name' && plusWords?.of ? <span className={styles.of} data-row-guest-of=""> · guest of {hostLink.hostName}</span> : null}
-          </span>
-          {hostLink?.where === 'name' && hostLink.shown ? <JumpMark to={hostLink.hostId} /> : null}
-          {plus > 0 ? (
-            jumpKids ? (
-              <span className={`${styles.pill} ${styles.plusn}`} data-jump-kids="">
-                +{plus}
-                <ArrowDown aria-hidden strokeWidth={2.6} />
-              </span>
-            ) : (
-              <span className={styles.pill}>+{plus}</span>
-            )
-          ) : null}
-        </div>
-        {/* 📝 THE SECOND LINE IS PLAIN (Guests redesign, 20 Nov: "the seat is a plain second line — role, then table"). */}
-        <div className={styles.meta}>
-          {g.passed_away ? (
-            'In loving memory · not counted'
-          ) : standIn ? (
-            /* 🧍 The role holder does not come — their proxy's own row below counts for both. */
-            <span className={styles.mute} data-row-represented-by={standIn.proxyId}>
-              {representedByWords(standIn.proxyName)} · not counted
-            </span>
-          ) : (
-            <>
-              {joinMeta([
-                /* 🧍 The proxy's own row: who they stand in for. */
-                standingInFor ? <span key="proxy" data-row-proxy-for={standingInFor.holderId}>{proxyForWords(standingInFor.holderName)}</span> : null,
-                rides ? <span key="rides" data-row-rides-on="">On {rides}’s invitation</span> : null,
-                roleWord ? <span key="role" data-row-role="">{roleWord}</span> : null,
-                noSeat ? (
-                  <span key="seat" className={styles.noSeat} data-row-no-seat="">
-                    No seat yet
-                  </span>
-                ) : table ? (
-                  <span key="seat" data-row-table="">{table}</span>
-                ) : null,
-                /* 🖐 A reply the host set says so, quietly (owner 2026-10-21: "Marked by you"). */
-                replyMarkedByHost(g) ? <span key="marked" data-reply-marked="">marked</span> : null,
-                inviteTag ? <span key="tag" data-row-invite-tag="">{inviteTag}</span> : null,
-                /* 🍽 Quiet: they come, and one booked service does not count them (owner 2026-11-02). */
-                notCounted ? <span key="nc" data-row-not-counted="">{notCounted}</span> : null,
-                notAdded > 0 ? <span key="na" data-seat-not-added="">{`+${notAdded} not added yet`}</span> : null,
-                g.guest_note ? <span key="note">{`“${g.guest_note}”`}</span> : null,
-                /* 👥 A +1 counted under their OWN role (Ana Reyes, a bridesmaid Antonio brings) — the way back to him. */
-                hostLink?.where === 'meta' ? <span key="of" data-row-guest-of="">{`guest of ${hostLink.hostName}`}</span> : null,
-              ])}
-              {hostLink?.where === 'meta' && hostLink.shown ? <JumpMark to={hostLink.hostId} /> : null}
-            </>
-          )}
-        </div>
-      </button>
-      {/* ➡ THE ROW'S STATE ENDS THE NAME'S LINE — no button (Guests redesign pick 3, 20 Nov: "No share button on guest
-          rows" — Send invite is on the guest card, "Send N invites" in the list's summary). Delete is the row's swipe on
-          a phone and its hover Delete on a computer (`SwipeToDelete`, below). */}
-      {/* The state stays in Select mode too — picking who to invite reads best when the reply is in view. */}
-      {!status ? null : (
-        <span className={styles.state} data-row-state-end="">
-          {status === 'tick' ? (
-            <span className={styles.tick} data-reply-pill="" data-reply="attending" role="img" aria-label={ROW_WORDS.attending}>
-              <Check aria-hidden strokeWidth={2.2} />
-            </span>
-          ) : (
-            <span className={`${styles.pill} ${styles[pill.cls]}`} data-reply-pill="" data-reply={pill === PILL.toinvite ? 'toinvite' : g.rsvp_status}>
-              {pill.word}
-            </span>
-          )}
-        </span>
-      )}
-    </div>
-  );
-  // 👈 The row's delete (owner 2026-11-03): none in select mode — a row is a thing to tick there.
-  const del = selectMode ? null : verbs.includes('remove') ? 'remove' : verbs.includes('release') ? 'release' : null;
-  /* 🖱 ONE RIGHT EDGE ON A COMPUTER (Fable review of the built page, 22 Nov): a row that can be removed keeps a 44 px column
-     for its hover Delete (`SwipeToDelete`); a row that cannot (the couple) keeps the same empty column, so ticks and pills
-     line up down the list. A touch screen has neither column. */
-  if (!del)
-    return selectMode ? row : (
-      <div className="flex items-stretch">
-        <div className="min-w-0 flex-1">{row}</div>
-        <span aria-hidden className="hidden w-11 shrink-0 [@media(hover:hover)_and_(pointer:fine)]:block" data-row-delete-room="" />
-      </div>
-    );
-  return (
-    <SwipeToDelete
-      label={del === 'remove' ? `Remove ${name}` : `Release seat ${name}`}
-      word={del === 'remove' ? 'Remove' : 'Release seat'}
-      icon={del === 'remove' ? Trash2 : Armchair}
-      onDelete={del === 'remove' ? onRemove : onRelease}
-      radiusClass=""
-      surfaceClass="bg-[var(--gs-paper)]"
-    >
-      {row}
-    </SwipeToDelete>
-  );
 }
 
 /**

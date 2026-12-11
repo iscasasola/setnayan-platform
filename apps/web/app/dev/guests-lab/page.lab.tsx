@@ -985,7 +985,9 @@ export default async function GuestsLabPage({
 
   if (part === 'screen' || part === 'setup') {
     const roster000 = sp.answered === '1' ? withAnsweredUnsent(planningRoster()) : planningRoster();
-    const roster00p = sp.plusones === '1' ? withPlusOnes(roster000, sp.backfilled === '1', sp.paired === '1') : roster000;
+    /* 🪑 `&plusones=2` — the same, with Rosa Santos (+2) COMING: the seat plan 2a +1 case (a party of three on a table with
+       two free asks; with three free, all three sit). */
+    const roster00p = sp.plusones === '1' || sp.plusones === '2' ? withPlusOnes(roster000, sp.backfilled === '1', sp.paired === '1').map((g) => (sp.plusones === '2' && (g.guest_id === 'g-mj-14' || g.plus_one_of_guest_id === 'g-mj-14') ? { ...g, rsvp_status: 'attending' as const } : g)) : roster000;
     const roster00 = sp.roleplus === '1' ? withRolePlusOnes(roster00p) : roster00p;
     /* 📜 `&many=N` — N more guests after maria-and-jose's (owner 2026-10-24, live: a search on a long list left the hit
        above the screen), so a search can be walked on a list a phone has to scroll. */

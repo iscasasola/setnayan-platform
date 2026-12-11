@@ -76,13 +76,14 @@ test('3 · a suggestion must fit the card’s free chairs; the strip says the se
 });
 
 test('4 · no engine → nothing drawn; a take or a Fix is ONE change, sent on Done', () => {
-  assert.match(ED, /check=\{dryRun \? \{ state: seatCheck, onOpen: \(\) => setCheckOpen\(true\), onRetry: runSeatCheck \} : null\}/, 'the line is drawn with no engine');
-  assert.match(ED, /if \(!suggestOn \|\| !checkRunData\) return null;/, 'a strip is drawn with no read run');
-  assert.match(ED, /\{dryRun \? \(\s*<MenuRow\s+icon=\{Sparkles\}\s+label="Suggest seats on the cards"/, 'the switch is drawn with no engine');
+  // Seat plan 2a (10 Dec 2026): the People step is the Guests list; the seat check's line sits above it, only with an engine.
+  assert.match(ED, /\{dryRun \? \(\s*<div className="pt-3" data-seat-people-check="">\s*<SeatCheckLine state=\{seatCheck\} onOpen=\{\(\) => setCheckOpen\(true\)\} onRetry=\{runSeatCheck\} \/>/, 'the line is drawn with no engine');
+  // "Suggest seats on the cards" left with the cards: no strip, and no switch for one.
+  assert.doesNotMatch(ED, /label="Suggest seats on the cards"/, 'a switch with no cards to change');
   assert.match(ED, /\.catch\(\(\) => \{\s*if \(n === checkRun\.current\) setSeatCheck\(\{ status: 'failed' \}\);/, 'a failed dry run is not said');
   // 🪑 Seat plan D (§ 4.6): a take, a Fix and Fix all are the engine's plan, written by `acceptArrange` — ONE transaction
   // (`apply_seat_plan`, which re-checks every hard rule, locks included) and ONE Undo, the same path as the preview's Accept.
-  const take = ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const takeSuggestion = '));
+  const take = ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const fixProblem = '));
   assert.match(take, /setJustTaken\(\(c\) => new Set\(\[\.\.\.c, \.\.\.ids\]\)\);\s*acceptPlan\(planId, words, \{/, 'a take is not the engine’s plan');
   assert.match(take, /failed: \(\) => setJustTaken\(\(c\) => new Set\(\[\.\.\.c\]\.filter\(\(id\) => !ids\.includes\(id\)\)\)\)/, 'refused guests stay hidden');
   const accept = ED.slice(ED.indexOf('const acceptPlan = ('), ED.indexOf('const acceptPreview = '));
@@ -91,13 +92,12 @@ test('4 · no engine → nothing drawn; a take or a Fix is ONE change, sent on D
   assert.match(accept, /if \(!plan\) \{\s*after\?\.failed\?\.\(\);/, 'an unreadable plan reads as taken');
   assert.match(accept, /if \(!res\) \{\s*setAccepting\(false\);\s*after\?\.failed\?\.\(\);\s*return;/, 'a failed accept reads as done');
   assert.doesNotMatch(ED, /const seatGroups = |const placeAll = /, 'the old fix-by-fix writes came back');
-  const all = ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const cardSuggestion = '));
+  const all = ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const faceOf = '));
   assert.match(all, /takePlan\(checkRunData\.fixAllPlanId, ids,/, 'Fix all is not ONE plan');
   // A take (and a Fix) moves each guest's whole unit — the drag's own rule.
   assert.match(ED, /const withUnits = \(ids: readonly string\[\]\) => \[\.\.\.new Set\(ids\.flatMap\(\(id\) => \{ const u = unitOf\(id\); return \[u\.leadId, \.\.\.u\.party\]; \}\)\)\];/);
-  assert.match(ED.slice(ED.indexOf('const takeSuggestion = ')), /takePlan\(sug\.planId, withUnits\(sug\.guestIds\), seatedWords\(sug\.tableId\)\);/, 'a take leaves the +1 behind');
-  // Just taken → gone from every strip at once; the dry run is asked once the plan settles.
-  assert.match(ED, /sug\.guestIds\.every\(\(id\) => !justTaken\.has\(id\) && !guestsById\.get\(id\)\?\.seated_table_id\)/, 'a just-taken suggestion stays on the card');
+  assert.match(ED.slice(ED.indexOf('const fixProblem = ')), /takePlan\(p\.fix\.planId, withUnits\(p\.fix\.guestIds\), seatedWords\(p\.fix\.tableId\)/, 'a Fix leaves the +1 behind');
+  // (Seat plan 2a: the strips left with the table cards; the dry run is still asked once the plan settles.)
   assert.match(ED, /const t = setTimeout\(\(\) => \{\s*runSeatCheck\(\);[\s\S]{0,120}\}, SEARCH_WAIT_MS\);/, 'the dry run is asked on every change, not once things settle');
   // The strip sits under its card (the card is one press; the strip's press is its own) — never inside the card button.
   assert.match(LIST, /\{face\}\s*<CardSuggestion /);
@@ -132,7 +132,7 @@ test('7 · a partial Fix all says what LANDED: 3 tables, 6 guests, table 2 fails
   assert.equal(settleSeatWrites(writes, [false, true, true]).firstTableId, 't2');
   assert.deepEqual(settleSeatWrites(writes, [false, false, false]), { landed: [], missed: ['a', 'b', 'c', 'd', 'e', 'f'], firstTableId: null });
   // The editor builds the line from what the ONE transaction wrote (`seatedGuestIds`), never from the planned groups.
-  const all = ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const cardSuggestion = '));
+  const all = ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const faceOf = '));
   assert.match(all, /\(res\) => fixAllWords\(res\.seatedGuestIds\.length, formatCount\)/, 'Fix all counts every planned guest');
   assert.doesNotMatch(all, /groups\.reduce\(/, 'Fix all counts every planned guest');
   assert.match(ED, /const seatedWords = \(tableId: string\) => \(res: AutoArrangeResult\) => `\$\{res\.seatedGuestIds\.map\(shortOf\)/, 'a take names guests that were not written');

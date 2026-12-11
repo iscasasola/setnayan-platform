@@ -1,4 +1,4 @@
-# Admin · find and help anyone · 11 Dec 2026 · DRAWINGS (not yet approved)
+# Admin · find and help anyone · 11 Dec 2026 · DRAWINGS · APPROVED 11 Dec 2026
 
 > Drawings only. No app code is touched, nothing is merged, nothing goes live from this folder.
 > Owner's ask (11 Dec): a page where an admin can reach users, suppliers and events, with every control, and search
@@ -52,4 +52,11 @@ Same as PR #8892 (`phase8-layouts-2026-12-08`), which this folder copies.
 
 ## Status
 
-Nothing here is approved. The build waits for the owner's answers; admin stays behind host and supplier work (owner, 6 and 8 Dec).
+**APPROVED.** Owner, 11 Dec 2026: *"yes to all your recommendations"*: all 26 questions answered as recommended in the PR body
+(specs `DECISION_LOG.md` commit `b5075bb`). The two open numbers, owner 11 Dec: *"view as 30 minutes, photo space step 50 GB"*:
+a view-as session ends after 30 minutes; one raise-photo-space step adds 50 GB; both read from settings at build time.
+Nothing is left open on this drawing.
+
+**Build:** queued 11 Dec after host and supplier work, then **pulled forward by the owner on 12 Dec 2026** (specs
+`DECISION_LOG.md` commit `95e66d57`). PR #8982 (the Door) must land or be folded in first, since Check in and Undo change
+(ruling 19). Opus builds from this drawing and the 2026-12-11/12 rows. This PR stays a drawing: never merge.

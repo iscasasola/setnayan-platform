@@ -11580,7 +11580,7 @@ export function SeatingEditor({
                     moveBar(u.key);
                   }}
                   aria-current={on ? 'true' : undefined}
-                  aria-label={`Seat at ${u.label}, ${n} of ${u.capacity} seats`}
+                  aria-label={`Seat at ${u.label}, ${formatCount(n)} of ${formatCount(u.capacity)} seats`}
                   className={`grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--sn-frame-radius)] bg-frame shadow-sn-frame px-4 text-left ${on ? 'ring-[1.5px] ring-inset ring-ink' : ''}`}
                   data-seat-desk-tile={u.key}
                 >

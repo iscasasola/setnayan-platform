@@ -478,7 +478,10 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
   // 📱 A phone runs the phone tier (`phone-gpu-budget.tsx`, owner 2026-10-29 — *"When i pressed 3d plan"* → the app
   // crashed): the guest walk's 'low' quality, no Tier B composer, a capped pixel ratio and an on-demand render loop.
   // A computer keeps the desktop tier exactly as it was.
-  const phoneGpu = usePhoneGpu();
+  /* 🪑 Seat plan 2b: the open table's SMALL picture (a preview view from the seat plan) runs the phone tier on any
+     screen — a capped pixel ratio, the low quality and an on-demand loop — so the one live canvas stays light. */
+  const smallPictureView = useContext(SeatRoomLinkContext)?.view;
+  const phoneGpu = usePhoneGpu() || (smallPictureView?.kind === 'table' && smallPictureView.preview === true);
   const sceneQuality = phoneGpu ? PHONE_3D.quality : 'high';
   const room = board.room;
   // 🏛 The venue parts in world metres, once: the walk-ins read the closed airwalls from here (`walkInFrom`).
@@ -1143,14 +1146,14 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       <Canvas
         key={webgl.attempt}
         shadows={!preview}
-        dpr={preview ? 1 : canvasDpr(phoneGpu, 1.5)}
-        frameloop={(phoneGpu || preview) && sceneSettled ? 'demand' : 'always'}
+        dpr={canvasDpr(phoneGpu, 1.5)}
+        frameloop={phoneGpu && sceneSettled ? 'demand' : 'always'}
         onCreated={webgl.onCreated}
         camera={{ position: [0, room.d * 1.05 + 6, room.d * 0.95 + 6], fov: 42 }}
         gl={{ antialias: true, powerPreference: phoneGpu ? 'default' : 'high-performance', ...RECOMMENDED_TONEMAP }}
       >
         {onRoomReady ? <RoomReady onReady={onRoomReady} /> : null}
-        {phoneGpu || preview ? <DemandTail busy={!sceneSettled} /> : null}
+        {phoneGpu ? <DemandTail busy={!sceneSettled} /> : null}
         <color attach="background" args={[mode === 'play' ? '#0c0e14' : '#13151c']} />
         {/* Play's fog is the golden-hour tune (warmed toward the key, far
             plane pulled in a touch); Build keeps the studio's neutral haze. */}

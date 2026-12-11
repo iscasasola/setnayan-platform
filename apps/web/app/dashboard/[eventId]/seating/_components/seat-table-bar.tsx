@@ -112,7 +112,7 @@ export function SeatTableBar({
           onClick={onPick}
           disabled={!onPick}
           aria-haspopup="dialog"
-          aria-label={`${title}, ${seated} of ${capacity}. All tables`}
+          aria-label={`${title}, ${formatCount(seated)} of ${formatCount(capacity)}. All tables`}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full px-1.5 text-left disabled:cursor-default"
           data-seat-bar-title=""
         >

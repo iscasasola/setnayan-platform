@@ -5,6 +5,14 @@
 > Code was read from a worktree of `origin/main` at `55ca68554b`. Rulings were read from the specs corpus
 > `DECISION_LOG.md` at its `origin/main`.
 > **No amount or rate is typed in this folder** (house rule). Where a figure matters, the file names its home.
+>
+> **APPROVED.** Owner, 9 Dec 2026 ~22:35 PH, verbatim: *"Approve all nine"*: every recommendation in § 5 stands as written
+> (rate kept; the minimum becomes an admin setting; the supplier pays; the fee is created at the yes; Maya first and the yes lands
+> on the pay page with "Pay later"; a paid fee on a booking that falls through carries to the shop's next fee; a verified shop's own
+> booking is always free; bookings lift the card first, then trust; recent and coming bookings over an admin-set window).
+> Specs DECISION_LOG `cb0e43d2`. Then, ~22:40, verbatim: *"Yes, both"*: (a) the fee is due **7 days after the couple's first
+> payment is confirmed**; (b) **while any fee is overdue, the shop cannot say yes to a new booking** until it is paid, refused
+> server-side in the yes path (existing bookings unchanged). Specs DECISION_LOG `d6c0c64f`. Build PRs: #8951, #8955, #8956, #8957 (open).
 
 The owner asked: is our booking fee the simplest it can be, and is it worth enough to a supplier that they book
 inside Setnayan instead of outside? What does a supplier unlock by paying it?
@@ -279,7 +287,7 @@ I recommend. The owner decides. **No rate or price change is recommended.** Ques
 | 6 | **A paid fee on a booking that never happens** | 12 Oct: it "becomes Papic credits". 24 Nov: the credit pool retired by ruling (not built; the code still writes credits). So by ruling it becomes nothing. No refunds (22 Oct). | **Carry it to that shop's next booking fee.** Not a refund. Rare if question 4 is B. |
 | 7 | **Is a booking the supplier brings always free?** | Free today only for a verified shop that brings a new client inside the window, or is the first imported supplier on that event. Otherwise it is billed. | **Free for every verified shop, every time.** The rate does not change; only who is free does. A fee on a booking they brought is the strongest reason not to register it. Unverified shops still pay. |
 | 8 | **How much do bookings lift a card, and before or after trust?** | Trust lifts by steps at a strength set in Admin. Bookings are not read. | **Bookings first, then trust; start at the same strength as trust.** Blank until the owner sets it. |
-| 9 | **Which bookings count: all time, or recent?** | Not decided. | **Recent and coming bookings, over a window the owner sets.** A shop that stops registering drifts back down. |
+| 9 | **Which bookings count: all time, or recent?** | **Decided 9 Dec: as recommended.** | **Recent and coming bookings, over a window the owner sets.** A shop that stops registering drifts back down. |
 
 ## 6 · Look and word calls I made (the controller's to change)
 
@@ -314,7 +322,7 @@ I recommend. The owner decides. **No rate or price change is recommended.** Ques
 9. **Gap: a free booking opens the event's album and can add nothing** (credits; the 24 Nov ruling is not built).
 10. **Gap: bookings do not rank a shop** in Find or category search, and an outside booking counts for nothing (§ 4b).
 
-## 8 · Build notes for Opus (after the owner answers 4 and 5)
+## 8 · Build notes for Opus (questions 4 and 5 answered 9 Dec)
 
 No migration for the drawn flow. One PR, supplier side only.
 

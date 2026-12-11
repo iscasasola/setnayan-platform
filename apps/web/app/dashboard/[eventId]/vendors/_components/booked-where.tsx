@@ -25,6 +25,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
 import { Check, Send, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { VIEW_AS_HOST_REFUSAL, viewingAsHostInBrowser } from '@/lib/view-as-host';
 import {
   WHERE_ASK_WORDS,
   WHERE_WORDS,
@@ -47,6 +48,8 @@ import { BookedStandInCtx } from './booked-stand-ins';
  * writes the chapters, and tells a booked supplier of a change in the same statement, so nothing can skip the notice).
  */
 export async function saveWhere(args: { vendorId: string; blockIds: string[]; coveredGroup: string | null }): Promise<SetWhereResult> {
+  // 👁 an admin viewing as host never writes from the browser (lib/view-as-host.ts · viewingAsHostInBrowser)
+  if (viewingAsHostInBrowser()) return { ok: false, message: VIEW_AS_HOST_REFUSAL, locked: false };
   const { data, error } = await createClient().rpc('set_supplier_where', {
     p_vendor_id: args.vendorId,
     p_block_ids: args.blockIds,
@@ -66,6 +69,8 @@ export async function saveWhere(args: { vendorId: string; blockIds: string[]; co
  * their Schedule (migration 20271308641275).
  */
 async function askWhere(vendorId: string, blockIds: string[], note: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  // 👁 an admin viewing as host never writes from the browser (lib/view-as-host.ts · viewingAsHostInBrowser)
+  if (viewingAsHostInBrowser()) return { ok: false, message: VIEW_AS_HOST_REFUSAL };
   const { data, error } = await createClient().rpc('host_ask_supplier_where', {
     p_vendor_id: vendorId,
     p_block_ids: blockIds,

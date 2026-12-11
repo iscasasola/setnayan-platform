@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { viewingAsHostInBrowser } from '@/lib/view-as-host';
 import {
   NO_WINDOWS,
   aWindowLetGo,
@@ -210,6 +211,12 @@ export function useSeatingLock(
 
   const acquire = useCallback(() => {
     if (acquiringRef.current) return;
+    // 👁 an admin viewing as host never writes from the browser (lib/view-as-host.ts · viewingAsHostInBrowser)
+    if (viewingAsHostInBrowser()) {
+      setWhy('denied');
+      setStatus('view_only');
+      return;
+    }
     acquiringRef.current = true;
     setStatus((s) => (s === 'editing' ? s : 'acquiring'));
     const supabase = createClient();

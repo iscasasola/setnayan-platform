@@ -10,7 +10,7 @@ import { after } from 'next/server';
 import { markReplyNoticesSeen } from '@/lib/rsvp-push.server';
 import { guestsSettingsHref, isSettingsRowKey } from '@/lib/event-settings-record';
 import { notFound, redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, viewingAsHost } from '@/lib/supabase/server';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
 import { fetchEventViewer, isDelegateWithoutArea, viewerAreaLevel, type EventViewer } from '@/lib/event-viewer.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -638,7 +638,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   const guestsMeasured = guestsRead.measured;
   // 📱 The couple is looking at the list → the next reply's phone notice counts from zero (owner 2026-10-31). Only when
   // the list was really read, after the response, so it adds nothing to this page's wait.
-  if (viewer.isCouple && guestsMeasured) after(() => markReplyNoticesSeen(user.id, eventId));
+  // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
+  if (viewer.isCouple && guestsMeasured && !(await viewingAsHost())) after(() => markReplyNoticesSeen(user.id, eventId));
   // 📏 THE READS BESIDE THE LIST — each value, and whether it is real. A refused read is
   // still an empty stand-in (the tab never crashes over one), but the page now KNOWS,
   // and `sideReads` is what it says: one line in the counts strip, "We couldn’t load

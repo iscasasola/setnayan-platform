@@ -6,7 +6,8 @@ import { COORDINATOR_SEAT_ROLE } from '@/lib/events-you-run';
 import { CoordinatingLine } from './_components/coordinating-line';
 import { applyDelegateAccessWindow } from '@/lib/delegate-access-window.server';
 import { after } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, viewAsHostGrantNow, viewingAsHost } from '@/lib/supabase/server';
+import { ViewAsHostBar } from './_components/view-as-host-bar';
 import { sweepGuardNotifications } from '@/lib/setnayan-ai-notify';
 import { maybeRunPushSchedule } from '@/lib/push-schedule.server';
 import { eventClockOf } from '@/lib/event-clock.server';
@@ -496,9 +497,12 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // '__sweep__' row (the common case exits after one cheap query), gated on
   // isSetnayanAiActiveForUser, and fully fail-soft. Mounted in the LAYOUT so
   // any event-scoped page visit keeps the guards live — not just the Overview.
-  after(() => sweepGuardNotifications(eventId));
-  // 📱 The 7 am release and the evening summary — claimed once a day, cheap otherwise.
-  after(() => maybeRunPushSchedule());
+  // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
+  if (!(await viewingAsHost())) {
+    after(() => sweepGuardNotifications(eventId));
+    // 📱 The 7 am release and the evening summary — claimed once a day, cheap otherwise.
+    after(() => maybeRunPushSchedule());
+  }
 
   // Event Lifecycle Menu (2026-06-16): the bottom-nav roster swaps by lifecycle
   // phase (Plan → Day-of → After). Computed SERVER-SIDE so there's no client
@@ -687,8 +691,17 @@ export default async function EventLayout({ children, panel, params }: Props) {
 
   // 🎫 The desk door on the coordinating line — false for everyone but a coordinator whose guest list is shared.
   const coordinatorCheckIn = await coordinatorCheckInP;
+  // 👁 While an admin views as host, the bar sits above every page of this event (drawing PR #8983).
+  const viewAsGrant = await viewAsHostGrantNow();
+
   return (
     <>
+      {viewAsGrant ? (
+        <ViewAsHostBar
+          names={((event.display_name as string | null) ?? '').trim() || 'this event'}
+          expiresAt={viewAsGrant.expiresAt}
+        />
+      ) : null}
       {/*
         ─── ONE SHELL, SLICE 1 (owner 2026-08-13) ────────────────────────────
         *"the sidebar should stay. look at here as we navigate around. what you

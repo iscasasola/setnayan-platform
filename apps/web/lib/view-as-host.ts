@@ -81,7 +81,7 @@ export function viewAsHostVerdict(input: {
 }
 
 /** Whole minutes left, never below 0. For the bar's "time left". */
-export function viewAsHostMinutesLeft(grant: ViewAsHostGrant, nowMs: number): number {
+export function viewAsHostMinutesLeft(grant: Pick<ViewAsHostGrant, 'expiresAt'>, nowMs: number): number {
   return Math.max(0, Math.ceil((grant.expiresAt - nowMs) / 60_000));
 }
 
@@ -133,3 +133,91 @@ export function viewAsHostRefuses(input: { hasCookie: boolean; method: string; p
 
 /** What a refused request is told. */
 export const VIEW_AS_HOST_REFUSAL = 'Viewing as host is read-only. Press End to make changes.';
+
+/**
+ * 🖥 THE BROWSER'S HALF. The save block (middleware) never sees a write the
+ * browser sends straight to Supabase — an `.rpc(...)`, a presence `track(...)` —
+ * and the browser client holds the ADMIN's own sign-in, not the host's. So while
+ * viewing, a readable marker cookie (no secret: just the event id, set and
+ * cleared beside the sealed one) tells every browser-side write to stand down.
+ * Held by lib/view-as-host-page-writes.test.ts.
+ */
+export const VIEW_AS_HOST_MARK_COOKIE = 'sn-view-as-host-on';
+
+/** True when the cookie string carries the viewing marker. */
+export function viewAsHostMarked(cookieString: string | null | undefined): boolean {
+  if (!cookieString) return false;
+  return cookieString
+    .split(';')
+    .some((part) => {
+      const [name, value] = part.trim().split('=');
+      return name === VIEW_AS_HOST_MARK_COOKIE && Boolean(value);
+    });
+}
+
+/** In the browser: is an admin viewing as host right now? Always false on the server. */
+export function viewingAsHostInBrowser(): boolean {
+  return typeof document !== 'undefined' && viewAsHostMarked(document.cookie);
+}
+
+/* ── Step 4 · starting and ending ─────────────────────────────────────────── */
+
+/** Who may start it: Help & messages, basic (the same gate as the Door and the Drive retry). */
+export const VIEW_AS_HOST_AREA = 'help' as const;
+export const VIEW_AS_HOST_LEVEL = 'basic' as const;
+
+/** The admin_audit_log actions, one on each end. */
+export const VIEW_AS_HOST_STARTED = 'view_as_host_started';
+export const VIEW_AS_HOST_ENDED = 'view_as_host_ended';
+
+/**
+ * Tapped, never typed (owner ruling 8 and 26, 11 Dec 2026: "a reason required"). The first is picked, so a reason
+ * always goes — the drawing's default.
+ */
+export const VIEW_AS_HOST_REASONS = [
+  'Host asked for help',
+  'Checking a problem the host reported',
+  'Checking something that looks wrong',
+] as const;
+export type ViewAsHostReason = (typeof VIEW_AS_HOST_REASONS)[number];
+
+export function cleanViewAsHostReason(raw: unknown): ViewAsHostReason | null {
+  return typeof raw === 'string' && (VIEW_AS_HOST_REASONS as readonly string[]).includes(raw)
+    ? (raw as ViewAsHostReason)
+    : null;
+}
+
+export type ViewAsHostIntent = 'start' | 'end';
+export function viewAsHostIntent(raw: unknown): ViewAsHostIntent | null {
+  return raw === 'start' || raw === 'end' ? raw : null;
+}
+
+/** The one route that starts and ends it. Under /api/admin, so the save block lets End through while viewing. */
+export const VIEW_AS_HOST_ROUTE = '/api/admin/view-as-host';
+
+/**
+ * A POST is taken only from this site: the Origin must be present and be this host. A form post always carries
+ * one; a request without one is refused rather than trusted.
+ */
+export function viewAsHostSameOrigin(origin: string | null, host: string): boolean {
+  if (!origin) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+/** Where the admin lands after an answer. `?view_as=` carries one notice or refusal key to the event's record. */
+export const VIEW_AS_HOST_NOTICE = {
+  ended: 'Viewing ended. The host’s session was closed.',
+} as const;
+export const VIEW_AS_HOST_ERROR = {
+  no_reason: 'Pick a reason first.',
+  no_host: 'This event has no host account to view as.',
+  hosts_unread: 'Couldn’t read the hosts, so viewing did not start.',
+  not_opened: 'A host session could not be opened, so viewing did not start.',
+  refused: 'You can’t view as host: it needs Help & messages access.',
+} as const;
+export type ViewAsHostNoticeKey = keyof typeof VIEW_AS_HOST_NOTICE;
+export type ViewAsHostErrorKey = keyof typeof VIEW_AS_HOST_ERROR;

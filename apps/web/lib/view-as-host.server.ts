@@ -5,9 +5,14 @@ import { createServerClient } from '@supabase/ssr';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { decryptToken, encryptToken } from '@/lib/encryption';
 import {
+  VIEW_AS_HOST_AREA,
+  VIEW_AS_HOST_ENDED,
   VIEW_AS_HOST_MS,
+  VIEW_AS_HOST_STARTED,
   parseViewAsHostGrant,
+  type ViewAsHostErrorKey,
   type ViewAsHostGrant,
+  type ViewAsHostReason,
 } from '@/lib/view-as-host';
 
 /**
@@ -100,17 +105,19 @@ export async function revokeViewAsHostGrant(grant: ViewAsHostGrant): Promise<boo
  */
 export async function hostSessionClient(
   grant: ViewAsHostGrant,
-  fetchImpl?: typeof fetch,
-): Promise<ReturnType<typeof createServerClient> | null> {
+  fetchImpl: typeof fetch = fetch,
+) {
+  // ⚠ No return annotation: written as `ReturnType<typeof createServerClient>` it widened every row the pages read to
+  // `any` (a generic's ReturnType loses the schema), so this is inferred from the same call shape server.ts makes.
   let jar: { name: string; value: string }[] = [];
   const client = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      ...(fetchImpl ? { global: { fetch: fetchImpl } } : {}),
+      global: { fetch: fetchImpl },
       cookies: {
         getAll: () => jar,
-        setAll: (set) => {
+        setAll: (set: { name: string; value: string }[]) => {
           const next = new Map(jar.map((c) => [c.name, c.value]));
           for (const c of set) {
             if (c.value) next.set(c.name, c.value);
@@ -130,4 +137,95 @@ export async function hostSessionClient(
     return null;
   }
   return client;
+}
+
+/* ── Step 4 · start and end ─────────────────────────────────────────────── */
+
+/** One admin_audit_log row. Never fatal: viewing still starts or ends, and a failed write is logged. */
+async function writeViewAsHostAudit(row: {
+  action: typeof VIEW_AS_HOST_STARTED | typeof VIEW_AS_HOST_ENDED;
+  adminUserId: string;
+  eventId: string;
+  metadata: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    const { error } = await createAdminClient().from('admin_audit_log').insert({
+      action: row.action,
+      target_table: 'events',
+      target_id: row.eventId,
+      actor_user_id: row.adminUserId,
+      area: VIEW_AS_HOST_AREA,
+      metadata: { event_id: row.eventId, ...row.metadata },
+    });
+    if (error) console.error(`[view-as-host] audit write failed (${row.action}) for ${row.eventId}: ${error.message}`);
+  } catch (e) {
+    console.error(`[view-as-host] audit write threw (${row.action}) for ${row.eventId}:`, e);
+  }
+}
+
+/**
+ * The host whose session is opened: the first host to join the event. Viewing shows that event's own pages, which
+ * every host of the event shares, so which host is used changes nothing on screen.
+ */
+async function firstHostOf(eventId: string): Promise<{ ok: true; hostUserId: string } | { ok: false; error: ViewAsHostErrorKey }> {
+  const { data, error } = await createAdminClient()
+    .from('event_members')
+    .select('user_id')
+    .eq('event_id', eventId)
+    .eq('member_type', 'couple')
+    .order('joined_at', { ascending: true })
+    .limit(1);
+  if (error) {
+    console.error(`[view-as-host] host read failed for ${eventId}: ${error.message}`);
+    return { ok: false, error: 'hosts_unread' };
+  }
+  const hostUserId = (data?.[0]?.user_id as string | undefined) ?? null;
+  return hostUserId ? { ok: true, hostUserId } : { ok: false, error: 'no_host' };
+}
+
+/** Start: open the host's session, seal it, and log who, which event and why. */
+export async function startViewAsHost(input: {
+  adminUserId: string;
+  eventId: string;
+  reason: ViewAsHostReason;
+}): Promise<{ ok: true; sealed: string; grant: ViewAsHostGrant } | { ok: false; error: ViewAsHostErrorKey }> {
+  const host = await firstHostOf(input.eventId);
+  if (!host.ok) return host;
+  const minted = await mintViewAsHostGrant({
+    adminUserId: input.adminUserId,
+    eventId: input.eventId,
+    hostUserId: host.hostUserId,
+  });
+  if (!minted.ok) return { ok: false, error: 'not_opened' };
+  await writeViewAsHostAudit({
+    action: VIEW_AS_HOST_STARTED,
+    adminUserId: input.adminUserId,
+    eventId: input.eventId,
+    metadata: {
+      reason: input.reason,
+      host_user_id: host.hostUserId,
+      expires_at: new Date(minted.grant.expiresAt).toISOString(),
+    },
+  });
+  return { ok: true, sealed: sealViewAsHostGrant(minted.grant), grant: minted.grant };
+}
+
+/** End: close the host's session so its tokens stop working, and log it. */
+export async function endViewAsHost(
+  grant: ViewAsHostGrant,
+  how: 'pressed_end' | 'timed_out',
+  nowMs: number = Date.now(),
+): Promise<void> {
+  const revoked = await revokeViewAsHostGrant(grant);
+  await writeViewAsHostAudit({
+    action: VIEW_AS_HOST_ENDED,
+    adminUserId: grant.adminUserId,
+    eventId: grant.eventId,
+    metadata: {
+      how,
+      host_user_id: grant.hostUserId,
+      minutes: Math.max(0, Math.round((nowMs - grant.startedAt) / 60_000)),
+      host_session_closed: revoked,
+    },
+  });
 }

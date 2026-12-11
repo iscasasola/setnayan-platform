@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { viewingAsHostInBrowser } from '@/lib/view-as-host';
 import { nextPeers, type PresenceMeta, type PresencePeer } from './seating-presence-peers';
 import { NO_WINDOWS, otherWindowsOnPresence, type WindowClaim } from './seating-other-windows';
 
@@ -61,7 +62,8 @@ export function useSeatingPresence(
   onWindowsRef.current = onOtherWindows;
 
   useEffect(() => {
-    if (!enabled) return;
+    // 👁 an admin viewing as host never writes from the browser (lib/view-as-host.ts · viewingAsHostInBrowser)
+    if (!enabled || viewingAsHostInBrowser()) return;
     const setPeers = (next: Map<string, PresencePeer>) => {
       if (next === peersRef.current) return;
       peersRef.current = next;

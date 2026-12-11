@@ -31,7 +31,7 @@ import { readServiceLabels } from '@/lib/service-labels';
 import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
 import { setnayanAiTierInApp } from '@/lib/iap/setnayan-ai-in-app.server';
 import { storeShellAllowsPaidFeature } from '@/lib/store-shell';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, viewingAsHost } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -369,7 +369,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // same lazy-sweep shape the event layout already runs in `after()` (`sweepGuardNotifications`).
   // The flip shows on the next view of this page; it is never lost — the sweep is idempotent and
   // every view runs it.
-  after(() => sweepRipeReviewRequests(eventId, user.id));
+  // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
+  if (!(await viewingAsHost())) after(() => sweepRipeReviewRequests(eventId, user.id));
 
   const [vendorsRead, eventCtx, photoMaps, changeLines, openDateChange] = await Promise.all([
     // MEASURED, so a refused read reaches the screen as "Couldn't load your

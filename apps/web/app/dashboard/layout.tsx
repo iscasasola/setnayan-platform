@@ -1,7 +1,7 @@
 import { getUserRow } from '@/lib/user-row';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, viewingAsHost } from '@/lib/supabase/server';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
 import { runLoginGhostingCheck } from '@/lib/ghosting';
 import { GuidedTour } from '@/app/_components/guided-tour';
@@ -180,14 +180,16 @@ export default async function DashboardLayout({
   // Login-driven ghosting check (no cron) — runs after the response, gated
   // once per login inside the helper. Couple side: nudge if their inquiries
   // sit unanswered.
-  after(() => runLoginGhostingCheck(user.id, 'couple'));
+  // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
+  if (!(await viewingAsHost())) after(() => runLoginGhostingCheck(user.id, 'couple'));
 
   // Anon-draft: the moment a converted couple lands here authenticated +
   // NON-anonymous, replay the vendor inquiries they held during anonymous
   // onboarding (no-op when there's no held intent). Skipped while still
   // anonymous — the SecureAccountBanner nudges them to convert first. Runs
   // post-response (after()) so it never blocks the dashboard render; idempotent.
-  if (!user.is_anonymous) {
+  // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
+  if (!user.is_anonymous && !(await viewingAsHost())) {
     after(() => dispatchPendingInquiries(user.id));
   }
 

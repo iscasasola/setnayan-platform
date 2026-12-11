@@ -6,7 +6,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { ShieldCheck, ShieldAlert, EyeOff, Eye, Flag, UserX, CheckCircle2, Camera, Trash2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, viewingAsHost } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { reScreenStuckCaptures } from '@/lib/nsfw-screen';
@@ -82,7 +82,8 @@ export default async function PapicModerationPage({
   // Cron-free self-heal: re-screen any capture stuck in 'unscreened' (a
   // capture-time screen that dropped fail-open) so it stops being permanently
   // invisible on the guest allowlist surfaces. Bounded + never throws.
-  after(() => reScreenStuckCaptures(eventId));
+  // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
+  if (!(await viewingAsHost())) after(() => reScreenStuckCaptures(eventId));
 
   const admin = createAdminClient();
 

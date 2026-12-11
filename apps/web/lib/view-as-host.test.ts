@@ -78,8 +78,8 @@ test('time left counts down in whole minutes and stops at zero', () => {
 
 test('createClient keeps the admin’s own client unless the verdict is apply', () => {
   const src = read('lib/supabase/server.ts');
-  assert.ok(src.includes("if (!sealed) return own;"), 'no cookie, no extra work');
-  assert.ok(src.includes("if (verdict !== 'apply') return own;"), 'every other verdict is the admin’s own client');
+  assert.ok(src.includes("if (!sealed) return mine;"), 'no cookie, no extra work');
+  assert.ok(src.includes("if (verdict !== 'apply') return mine;"), 'every other verdict is the admin’s own client');
   assert.ok(src.includes('REQUEST_PATH_HEADER'), 'the path comes from the header middleware always overwrites');
 });
 

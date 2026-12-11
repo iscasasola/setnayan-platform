@@ -35,13 +35,24 @@ export type OpenTableMap = {
   door: { x: number; y: number } | null;
 };
 
+/** The picture's box (the 3D picture beside it has the same one). */
 const W = 300;
+const H = 156;
+
+/** The room drawn as large as fits the box, centred: percent → the picture's units. */
+function fitRoom(aspect: number) {
+  const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1.6;
+  const rw = Math.min(W - 6, (H - 6) * a);
+  const rh = rw / a;
+  const ox = (W - rw) / 2;
+  const oy = (H - rh) / 2;
+  return { rw, rh, ox, oy, px: (x: number) => ox + (x / 100) * rw, py: (y: number) => oy + (y / 100) * rh };
+}
 
 /** The way in, door → table, round the dance floor (an aisle beside it), never through it. */
-export function wayInPath(map: OpenTableMap, to: { x: number; y: number }, h: number): string {
+export function wayInPath(map: OpenTableMap, to: { x: number; y: number }): string {
   if (!map.door) return '';
-  const px = (x: number) => (x / 100) * W;
-  const py = (y: number) => (y / 100) * h;
+  const { px, py } = fitRoom(map.aspect);
   const d = map.door;
   const pts: [number, number][] = [[px(d.x), py(d.y)]];
   const stepIn = d.y > 50 ? d.y - 4 : d.y + 4;
@@ -50,8 +61,7 @@ export function wayInPath(map: OpenTableMap, to: { x: number; y: number }, h: nu
   if (map.dance) {
     const left = map.dance.x - map.dance.w / 2 - 3;
     const right = map.dance.x + map.dance.w / 2 + 3;
-    const crosses = d.x > left && d.x < right;
-    if (crosses) aisle = to.x < map.dance.x ? left : right;
+    if (d.x > left && d.x < right) aisle = to.x < map.dance.x ? left : right;
   }
   if (aisle !== d.x) pts.push([px(aisle), py(stepIn)]);
   pts.push([px(aisle), py(to.y)]);
@@ -60,25 +70,23 @@ export function wayInPath(map: OpenTableMap, to: { x: number; y: number }, h: nu
 }
 
 export function OpenTableMapPicture({ map, label }: { map: OpenTableMap; label: string }) {
-  const a = Number.isFinite(map.aspect) && map.aspect > 0 ? map.aspect : 1.6;
-  const h = Math.max(90, Math.min(260, W / a));
-  const px = (x: number) => (x / 100) * W;
-  const py = (y: number) => (y / 100) * h;
-  const lit = map.tables.filter((t) => map.lit.includes(t.id));
-  const at = lit[0] ?? null;
-  const r = Math.max(5, Math.min(11, W / 30));
+  const { rw, rh, ox, oy, px, py } = fitRoom(map.aspect);
+  const sx = (w: number) => (w / 100) * rw;
+  const sy = (h: number) => (h / 100) * rh;
+  const at = map.tables.find((t) => map.lit.includes(t.id)) ?? null;
+  const r = Math.max(4, Math.min(9, rw / 26));
   return (
-    <svg viewBox={`0 0 ${W} ${h}`} role="img" aria-label={`The room from above, ${label} lit, the way in from the door`} className="block h-auto w-full rounded-lg bg-page">
-      <rect x={1.5} y={1.5} width={W - 3} height={h - 3} rx={6} fill="none" stroke="currentColor" strokeWidth={1} className="text-ink/30" />
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`The room from above, ${label} lit, the way in from the door`} className="block aspect-[300/156] h-auto w-full rounded-lg bg-page">
+      <rect x={ox} y={oy} width={rw} height={rh} rx={6} fill="none" stroke="currentColor" strokeWidth={1} className="text-ink/30" />
       {map.stage ? (
-        <rect x={px(map.stage.x - map.stage.w / 2)} y={py(map.stage.y - map.stage.h / 2)} width={px(map.stage.w)} height={py(map.stage.h)} rx={2} fill="currentColor" className="text-ink/10" />
+        <rect x={px(map.stage.x - map.stage.w / 2)} y={py(map.stage.y - map.stage.h / 2)} width={sx(map.stage.w)} height={sy(map.stage.h)} rx={2} fill="currentColor" className="text-ink/10" />
       ) : null}
       {map.dance ? (
         <rect
           x={px(map.dance.x - map.dance.w / 2)}
           y={py(map.dance.y - map.dance.h / 2)}
-          width={px(map.dance.w)}
-          height={py(map.dance.h)}
+          width={sx(map.dance.w)}
+          height={sy(map.dance.h)}
           rx={2}
           fill="none"
           stroke="currentColor"
@@ -97,7 +105,7 @@ export function OpenTableMapPicture({ map, label }: { map: OpenTableMap; label: 
       })}
       {at && map.door ? (
         <>
-          <path d={wayInPath(map, at, h)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeDasharray="2 3" className="text-terracotta" data-seat-open-way="" />
+          <path d={wayInPath(map, at)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeDasharray="2 3" className="text-terracotta" data-seat-open-way="" />
           <circle cx={px(map.door.x)} cy={py(map.door.y)} r={2.6} fill="currentColor" className="text-ink" />
         </>
       ) : null}

@@ -287,7 +287,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
     details: {
           /* 🧊 The SHIPPED 3D room on synthetic data (`lab-room-3d.tsx`), opened in place like Guests › Seats — it replaces
              #7055's stand-in box, so the lab walks Seats › 3D's full screen, the auto-pin and the glide on the real room. */
-          lab: <LabRoom3D big={big} />,
+          lab: <LabRoom3D big={big} plan={{ tables: LAB_TABLES, guests: seatingGuests }} />,
           open3d: view === '3d',
           sides: [
             { side: 'groom', label: "Jose's side" },

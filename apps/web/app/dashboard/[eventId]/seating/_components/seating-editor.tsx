@@ -336,7 +336,7 @@ import {
   type SeatStep,
 } from '@/lib/seat-plan-steps';
 import { SpotChip, SupplierSpotsLegend, supplierSpots } from './seat-floor-spots';
-import { SeatRoomLinkContext, type SeatRoomLink } from './seat-room-link';
+import { SeatRoomLinkContext, type SeatRoomLink, type SeatRoomView } from './seat-room-link';
 import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, type SeatToastSay, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
@@ -1500,7 +1500,26 @@ export function SeatingEditor({
   /** 🪟 This person is editing the plan in another window (tab or device): a touch here takes it back. */
   const editingElsewhere = !canEdit && lock.status === 'view_only' && lock.why === 'elsewhere';
   // 🔄 3D is for looking (owner 10 Dec 2026): the room no longer shows who is editing or offers Take over — only the search.
-  const roomLink = useMemo<SeatRoomLink>(() => ({ guide: roomGuide }), [roomGuide]);
+  /* 🪑 2b: the room from above or from one table (`roomView`), the table the 3D step's switch names (`seeFrom` — the
+     bar's table, or the one "See it in 3D" came from), and what a tap on the open table's small 3D picture does. */
+  const [roomView, setRoomView] = useState<SeatRoomView>({ kind: 'above' });
+  const [seeFrom, setSeeFrom] = useState<{ tableId: string; label: string } | null>(null);
+  const roomPreviewTapRef = useRef<() => void>(() => {});
+  const roomLink = useMemo<SeatRoomLink>(
+    () => ({
+      guide: roomGuide,
+      view: roomView,
+      onView: seeFrom
+        ? {
+            label: seeFrom.label,
+            toggle: () =>
+              setRoomView((v) => (v.kind === 'table' ? { kind: 'above' } : { kind: 'table', tableId: seeFrom.tableId, label: seeFrom.label, preview: false })),
+          }
+        : null,
+      onPreviewTap: () => roomPreviewTapRef.current(),
+    }),
+    [roomGuide, roomView, seeFrom],
+  );
   /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
   const sayEditFirst = () => {
@@ -7500,10 +7519,11 @@ export function SeatingEditor({
      have moved a table, and the 2D plan must draw saved truth. */
   const glideAllowed = () =>
     typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const go3d = () => {
+  const go3d = (opts?: { glide?: boolean }) => {
     if (inGuests) {
       if (glideTimer.current) clearTimeout(glideTimer.current);
-      if (glideAllowed()) {
+      // 🪑 2b: the room opened AT a table stands at its chair at once — no glide from the plan's top view.
+      if (opts?.glide !== false && glideAllowed()) {
         if (leaving3d) {
           // A tap mid-glide: the room turns round from where it is.
           requestSeatGlide('in');
@@ -7541,6 +7561,8 @@ export function SeatingEditor({
         glideTimer.current = setTimeout(() => setLeaving3d(false), GLIDE_OUT_TOTAL_MS + 1200);
       }
       setShow3d(false);
+      // The next way into 3D starts from above again (2b).
+      setRoomView({ kind: 'above' });
       window.history.replaceState(null, '', seatViewHref(seat));
       // one-render: keep (other-frame) — the 3D room saved its moves through its own lock; the 2D plan re-reads them once.
       router.refresh();
@@ -11439,6 +11461,19 @@ export function SeatingEditor({
     dance: dance.enabled ? dance : null,
     door: entrance.enabled ? { x: entrance.x, y: entrance.y } : null,
   });
+  /** "See it in 3D" (and a tap on the small picture): the 3D step, the room from this table — look around, don't travel. */
+  const seeTableIn3d = (u: TableDisplayUnit) => {
+    const at = { tableId: u.lead.table_id, label: u.label };
+    setSeeFrom(at);
+    setRoomView({ kind: 'table', ...at, preview: false });
+    closeTablePicker();
+    go3d({ glide: false });
+  };
+  // The 3D step's switch names the bar's table until "See it in 3D" names another.
+  useEffect(() => {
+    if (barUnit) setSeeFrom({ tableId: barUnit.lead.table_id, label: barUnit.label });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the bar's table, by its key and name
+  }, [barUnit?.key, barUnit?.label]);
   const openTableBody = (key: string, o: { onMap?: () => void; mapOn?: boolean; showHub?: boolean } = {}) => {
     const u = displayUnits.find((x) => x.key === key);
     if (!u) return null;
@@ -11470,10 +11505,7 @@ export function SeatingEditor({
             <OpenTableMapPicture map={map} label={u.label} />
           </div>
         }
-        onSee3d={() => {
-          closeTablePicker();
-          go3d();
-        }}
+        onSee3d={() => seeTableIn3d(u)}
         hub={seatedHere.length ? { first: firstName(seatedHere[0]!.name), others: seatedHere.slice(1).map((g) => firstName(g.name)) } : null}
         showHub={o.showHub ?? true}
         onMap={o.onMap}

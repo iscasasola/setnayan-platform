@@ -39,7 +39,7 @@
  * walls. A sized room is never changed.
  */
 
-import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
@@ -95,6 +95,7 @@ import { RoomViewTools } from './room-view-tools';
 import { AccentsSheet } from './accents-sheet';
 import { useSeatingLiveRefresh } from '@/app/dashboard/[eventId]/seating/_components/use-seating-live-refresh';
 import { SeatRoomLinkContext } from '@/app/dashboard/[eventId]/seating/_components/seat-room-link';
+import { useLookGesture, type LookState } from '@/app/_components/plan3d/use-look-gesture';
 import { usePlan3dRoom, PLAN3D_SHARED_ROOM_ENABLED, type LocalPlayer } from '@/app/_components/plan3d/use-plan3d-room';
 import { RemotePlayers } from '@/app/_components/plan3d/plan3d-remote-players';
 import { colorFromId } from '@/lib/plan3d-room';
@@ -129,6 +130,8 @@ import {
   type AgentVel,
   contentBounds,
   pctToWorld,
+  tableEyeView,
+  type TableEyeView,
   boothFacingY,
   rotateLocalRad,
   tableDims,
@@ -1000,6 +1003,45 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     if (!guideAsk || guideAsk.at === guidedAt.current) return;
     if (guideTo(guideAsk.guestId)) guidedAt.current = guideAsk.at;
   }, [guideAsk, guideTo]);
+  /* 🪑 THE ROOM FROM A TABLE (seat plan part 2b — owner approved 10 Dec 2026, spec PR #8979: "look around, don't
+     travel"). The plan names a table (`roomLink.view`): the camera stands still at a seated guest's eye at that table,
+     facing the stage (`tableEyeView`), and a drag turns the head (`useLookGesture`) — no orbit, no walking. `preview` is
+     the open table's small picture: no tools, a lower pixel ratio, a plain tap opens the 3D step. */
+  const roomView = roomLink?.view ?? null;
+  const eyeTableId = roomView?.kind === 'table' ? roomView.tableId : null;
+  const eyeLabel = roomView?.kind === 'table' ? roomView.label : null;
+  const eye = useMemo<TableEyeView | null>(() => {
+    if (!eyeTableId) return null;
+    // By id; a room drawn from other rows (the dev lab's) finds it by its name.
+    const t = initialTables.find((x) => x.id === eyeTableId) ?? initialTables.find((x) => x.label === eyeLabel) ?? null;
+    return t ? tableEyeView(t, room, floor.stage) : null;
+  }, [eyeTableId, eyeLabel, initialTables, room, floor.stage]);
+  const preview = roomView?.kind === 'table' && roomView.preview && eye !== null;
+  const { look, handlers: lookHandlers } = useLookGesture();
+  const [looked, setLooked] = useState(false);
+  const invalidateRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    // A new table: face its stage again (a small look down — `tableEyeView`), and say how to look once more.
+    look.current.yawOffset = 0;
+    look.current.pitch = eye?.pitch ?? 0;
+    setLooked(false);
+    invalidateRef.current?.();
+  }, [eye, look]);
+  const eyeHandlers = eye
+    ? {
+        onPointerDown: lookHandlers.onPointerDown,
+        onPointerMove: (e: ReactPointerEvent) => {
+          lookHandlers.onPointerMove(e);
+          if (look.current.suppressTap) invalidateRef.current?.();
+        },
+        onPointerUp: (e: ReactPointerEvent) => {
+          lookHandlers.onPointerUp(e);
+          if (look.current.suppressTap) setLooked(true);
+          else if (preview) roomLink?.onPreviewTap?.();
+        },
+        onPointerCancel: lookHandlers.onPointerCancel,
+      }
+    : null;
   const guideOptions = useMemo(
     () =>
       [...seats.keys()]
@@ -1081,7 +1123,9 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-full overflow-hidden bg-[#11131a] ${inMaker ? 'h-full' : 'h-[82vh] rounded-2xl'}`}
+      className={`relative w-full overflow-hidden bg-[#11131a] ${inMaker ? 'h-full' : 'h-[82vh] rounded-2xl'}${eye ? ' cursor-grab touch-pan-y active:cursor-grabbing' : ''}`}
+      data-room-eye={eye ? (preview ? 'preview' : 'table') : undefined}
+      {...(eyeHandlers ?? {})}
     >
       {webgl.lost ? (
         <ContextLostNotice
@@ -1098,15 +1142,15 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
       {roomOnScreen && !webgl.lost ? (
       <Canvas
         key={webgl.attempt}
-        shadows
-        dpr={canvasDpr(phoneGpu, 1.5)}
-        frameloop={phoneGpu && sceneSettled ? 'demand' : 'always'}
+        shadows={!preview}
+        dpr={preview ? 1 : canvasDpr(phoneGpu, 1.5)}
+        frameloop={(phoneGpu || preview) && sceneSettled ? 'demand' : 'always'}
         onCreated={webgl.onCreated}
         camera={{ position: [0, room.d * 1.05 + 6, room.d * 0.95 + 6], fov: 42 }}
         gl={{ antialias: true, powerPreference: phoneGpu ? 'default' : 'high-performance', ...RECOMMENDED_TONEMAP }}
       >
         {onRoomReady ? <RoomReady onReady={onRoomReady} /> : null}
-        {phoneGpu ? <DemandTail busy={!sceneSettled} /> : null}
+        {phoneGpu || preview ? <DemandTail busy={!sceneSettled} /> : null}
         <color attach="background" args={[mode === 'play' ? '#0c0e14' : '#13151c']} />
         {/* Play's fog is the golden-hour tune (warmed toward the key, far
             plane pulled in a touch); Build keeps the studio's neutral haze. */}
@@ -1308,6 +1352,11 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           </group>
         ) : null}
 
+        {eye ? (
+          /* 🪑 From a table: a still eye that turns (no orbit, no glide — the room is looked at from a chair). */
+          <TableEyeCamera eye={eye} look={look} reduced={reduced} invalidateRef={invalidateRef} />
+        ) : (
+        <>
         <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         {/* 📐 The top view lands on the 2D plan's own box: on a grown free board that is part of the room, off centre. */}
         <RoomGlide room={room} planBox={board.box} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
@@ -1330,6 +1379,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
           mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
         />
+        </>
+        )}
       </Canvas>
       ) : null}
 
@@ -1384,8 +1435,23 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         />
       ) : null}
 
-      {/* 👁 THE ROOM'S TOOLS — one row in the thumb zone (the approved Guests prototype's 3D: nothing on the room). */}
+      {eye && !preview ? (
+        <>
+          <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-black/55 px-3 py-1.5 text-sn-md font-semibold text-white backdrop-blur-md" data-room-eye-tag="">
+            From {eyeLabel}
+          </span>
+          {looked ? null : (
+            <span className="pointer-events-none absolute inset-x-0 top-1/2 z-20 mx-auto w-max rounded-full bg-black/55 px-3 py-1.5 text-sn-md text-white backdrop-blur-md" data-room-eye-hint="">
+              Drag to look around
+            </span>
+          )}
+        </>
+      ) : null}
+      {/* 👁 THE ROOM'S TOOLS — one row in the thumb zone (the approved Guests prototype's 3D: nothing on the room). The open
+          table's small picture draws none. */}
+      {preview ? null : (
       <RoomViewTools
+        seatView={roomLink?.onView ? { label: roomLink.onView.label, atTable: eye !== null, toggle: roomLink.onView.toggle } : null}
         playing={mode === 'play'}
         onStop={() => {
           setMode('build');
@@ -1435,6 +1501,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           </>
         }
       />
+      )}
     </div>
   );
 }
@@ -1512,6 +1579,59 @@ function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number
     (room.w / 2 + 0.6) / Math.tan(halfW) + (room.d / 2) * Math.sin(ROOM_VIEW_TILT),
   );
   return new THREE.Vector3(0, 0.5 + dist * Math.cos(ROOM_VIEW_TILT), dist * Math.sin(ROOM_VIEW_TILT));
+}
+
+/* ----------------------- 🪑 The room from a table ----------------------- */
+
+/** A still eye at a table (seat plan 2b): it stands where `tableEyeView` puts it and turns with the person's drag. On a
+ *  phone (an on-demand loop) each turn asks for the frames it needs. Reduced motion: the head turns with no ease. */
+function TableEyeCamera({
+  eye,
+  look,
+  reduced,
+  invalidateRef,
+}: {
+  eye: TableEyeView;
+  look: { current: LookState };
+  reduced: boolean;
+  invalidateRef: { current: (() => void) | null };
+}) {
+  const { camera, invalidate } = useThree();
+  const yaw = useRef(eye.yaw);
+  const pitch = useRef(0);
+  useEffect(() => {
+    invalidateRef.current = invalidate;
+    return () => {
+      invalidateRef.current = null;
+    };
+  }, [invalidate, invalidateRef]);
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const fov = cam.fov;
+    // A person's eye sees wider than the room view's lens.
+    cam.fov = 62;
+    cam.updateProjectionMatrix();
+    yaw.current = eye.yaw + look.current.yawOffset;
+    pitch.current = look.current.pitch;
+    cam.position.set(eye.position.x, eye.position.y, eye.position.z);
+    cam.rotation.set(pitch.current, yaw.current, 0, 'YXZ');
+    invalidate();
+    return () => {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    };
+  }, [camera, eye, look, invalidate]);
+  useFrame((_, dt) => {
+    const ty = eye.yaw + look.current.yawOffset;
+    const tp = look.current.pitch;
+    const k = reduced ? 1 : Math.min(1, dt * 12);
+    yaw.current += (ty - yaw.current) * k;
+    pitch.current += (tp - pitch.current) * k;
+    camera.position.set(eye.position.x, eye.position.y, eye.position.z);
+    camera.rotation.set(pitch.current, yaw.current, 0, 'YXZ');
+    if (Math.abs(ty - yaw.current) > 1e-4 || Math.abs(tp - pitch.current) > 1e-4) invalidate();
+  });
+  return null;
 }
 
 /* --------------------------- Sims build camera --------------------------- */

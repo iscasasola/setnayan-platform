@@ -59,7 +59,6 @@ import { TermsReacceptSheet } from '@/app/_components/terms-reaccept/terms-reacc
 import { Spotlight } from '@/app/_components/spotlight';
 import { completeTour } from '@/lib/tour-actions';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
-import { CSP_NONCE_HEADER } from '@/lib/csp-policy';
 /* 📌 The supplier frame from 701 — the page picker stepping aside for the bar's menu, and the two columns. */
 import './_components/supplier-frame.css';
 // ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
@@ -113,8 +112,6 @@ export default async function VendorDashboardLayout({
   // The middleware stamps the path; `shopConsolePath` keeps it same-origin and
   // inside the console, falling back to Today.
   if (!user) redirect(loginRedirectPath(shopConsolePath((await headers()).get(REQUEST_PATH_HEADER))));
-  // 🔑 The per-request script nonce (lib/csp-nonce.ts, Report-Only). This layout is already dynamic (the signed-in user).
-  const cspNonce = (await headers()).get(CSP_NONCE_HEADER);
   const supabase = await createClient();
   // The App Store / Play Store shell has no Plan row (lib/store-shell.ts).
   const storeShell = await isStoreShellRequest();
@@ -577,7 +574,7 @@ export default async function VendorDashboardLayout({
   return (
     <div className="app-surface">
       {/* 📶 Tell the worker who is signed in — any other account's saved event pages are erased (EV3). */}
-      <OfflineViewerScript viewer={user.id} nonce={cspNonce} />
+      <OfflineViewerScript viewer={user.id} />
       {/*
         ── ONE SHELL, SLICE 2 (2026-08-14) ──────────────────────────────────
         The shared front-door rail wraps the vendor tree, carrying this

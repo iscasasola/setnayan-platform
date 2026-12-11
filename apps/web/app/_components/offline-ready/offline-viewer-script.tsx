@@ -18,12 +18,7 @@ export function offlineViewerScript(viewer: string): string | null {
   );
 }
 
-/**
- * `nonce` — the per-request script nonce (lib/csp-nonce.ts, Report-Only). Every caller renders in an already-dynamic
- * server component and reads it with `(await headers()).get(CSP_NONCE_HEADER)`. Absent, the script still runs; the
- * report-only policy just files a report for it.
- */
-export function OfflineViewerScript({ viewer, nonce }: { viewer: string; nonce?: string | null }) {
+export function OfflineViewerScript({ viewer }: { viewer: string }) {
   const js = offlineViewerScript(viewer);
-  return js ? <script nonce={nonce ?? undefined} dangerouslySetInnerHTML={{ __html: js }} /> : null;
+  return js ? <script dangerouslySetInnerHTML={{ __html: js }} /> : null;
 }

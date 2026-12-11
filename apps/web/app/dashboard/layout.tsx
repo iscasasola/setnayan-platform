@@ -16,8 +16,6 @@ import { fetchUserRoleSummary } from '@/lib/roles';
 import { needsTermsAgreement } from '@/lib/terms-agreement';
 import { TermsReacceptSheet } from '@/app/_components/terms-reaccept/terms-reaccept-sheet';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
-import { headers } from 'next/headers';
-import { CSP_NONCE_HEADER } from '@/lib/csp-policy';
 // ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
 import '@/app/_components/memories/photo-select.css';
 
@@ -53,8 +51,6 @@ export default async function DashboardLayout({
   if (!user) {
     redirect(loginRedirectPath('/dashboard'));
   }
-  // 🔑 The per-request script nonce (lib/csp-nonce.ts, Report-Only). This layout is already dynamic (the signed-in user).
-  const cspNonce = (await headers()).get(CSP_NONCE_HEADER);
   const supabase = await createClient();
 
   // Defensive users SELECT (5th-hotfix pattern, preserved): explicit error
@@ -210,7 +206,7 @@ export default async function DashboardLayout({
           (their plan isn't yet tied to an email). Vanishes on convert. */}
       {user.is_anonymous ? <SecureAccountBanner /> : null}
       {/* 📶 Tell the worker who is signed in — any other account's saved event pages are erased (EV3). */}
-      <OfflineViewerScript viewer={user.id} nonce={cspNonce} />
+      <OfflineViewerScript viewer={user.id} />
       {/* Compose-first Inquire replay (owner 2026-07-02): if this couple composed
           an inquiry on a vendor profile before signing up, fire it now that
           they're a secured couple with an event. No-op when nothing is stashed

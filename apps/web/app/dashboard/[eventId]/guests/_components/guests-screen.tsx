@@ -35,7 +35,7 @@
  */
 
 import { GuestNick } from '@/app/_components/guest-nick';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -86,6 +86,8 @@ import {
   guestInitials,
   guestRoleLabel,
   RSVP_LIST_WORDS,
+  GUEST_STATUS_WORDS,
+  guestStatusOption,
   RSVP_ROW_WORDS,
   SIDE_LABELS,
   type GuestRow,
@@ -197,7 +199,7 @@ import { setSeatCardRoster } from './seat-card-store';
 import { guestsFilterMenu } from './guests-filter-menu';
 import { NO_FOLDS, foldNarrowed, foldSet, narrowingOf, sectionIsOpen, type NarrowFolds } from './section-fold';
 import { GuestsFilterSheet } from './guests-filter-sheet';
-import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, invitedTally, invitedTallyLine, resolveInvitedKey, type InvitedModel } from '@/lib/guest-invited-model';
+import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, resolveInvitedKey, type InvitedModel } from '@/lib/guest-invited-model';
 import { paxFilterMatches, type PaxListService, type PaxPick } from '@/lib/guest-pax-filter';
 import { ReplyPushAsk } from './reply-push-ask';
 import { NoticeSlot } from '@/app/_components/notices/notices';
@@ -1342,12 +1344,48 @@ export function GuestsScreen(props: GuestsScreenProps) {
      invites" button (the ONE send run, `/guests/send`); "+1s" and "Asking to join" are one extra line, only when there
      are any. Same numbers, same doors, same hrefs. 🔒 the-summary-carousel-holds-the-doors.test.ts */
   const pct = (n: number) => (shownStats.total ? (n / shownStats.total) * 100 : 0);
+  /** 🎨 The headline's statuses, in the ONE order the bar and the words share (item 6) — each count from `rosterStats`
+      (the same rows its Show filter leaves, `replyFilterMatches`), each word the list's one word (`GUEST_STATUS_WORDS`),
+      a count of none left out. */
+  const headline = (
+    [
+      { f: 'attending', value: shownStats.yes, id: 'gs-yes' },
+      { f: 'toinvite', value: shownToInvite, id: 'gs-toinv-w' },
+      { f: 'none', value: shownStats.none, id: 'gs-none' },
+      { f: 'maybe', value: shownStats.maybe, id: 'gs-maybe' },
+      { f: 'declined', value: shownStats.no, id: 'gs-no' },
+    ] as const
+  )
+    .filter((h) => h.value > 0)
+    .map((h) => ({ ...h, word: GUEST_STATUS_WORDS[h.f] }));
+  /** 🔢 What each Show option leaves, said beside it (item 7) — the headline's counts (`rosterStats` of the picked part)
+      and "No seat yet" by its own filter rule, so the option and the headline can never disagree. */
+  const partRoster = invitedKey && invitedModel ? roster.filter((g) => invitedKeyMatches(g, invitedKey, invitedModel)) : roster;
+  const showCounts: Record<string, number> = {
+    all: shownStats.total,
+    attending: shownStats.yes,
+    declined: shownStats.no,
+    none: shownStats.none,
+    toinvite: shownToInvite,
+    noseat: partRoster.filter((g) => replyFilterMatches(g, 'noseat', seatLook)).length,
+  };
+  /** The parts, each with how many it holds ("Reception · 4") — "All parts" first, the whole list. */
+  const partChoices: PickOption[] = invitedModel
+    ? [
+        { key: '', label: `All parts · ${formatCount(stats.total)}` },
+        ...invitedOptions(invitedModel).map((o) => ({
+          key: o.key,
+          label: `${o.label} · ${formatCount(rosterStats(roster.filter((g) => invitedKeyMatches(g, o.key, invitedModel))).total)}`,
+        })),
+      ]
+    : [];
   /** One worded count — the number, then its word; the door to exactly those guests. An exception (no reply, can't
       come) carries its colour only while it is more than none. */
-  const wordDoor = (f: ReplyFilter, value: number, id: string, word: string, tone: '' | 'wait' | 'no' = '') => (
+  const wordDoor = (f: ReplyFilter, value: number, id: string, word: string) => (
     <button
       type="button"
-      className={`${styles.sumDoor} ${tone && value > 0 ? styles[tone === 'wait' ? 'sumWait' : 'sumNo'] : ''}`}
+      className={styles.sumDoor}
+      data-tone={f}
       aria-pressed={replyFilter === f}
       onClick={() => pickReply(f)}
       data-reply-filter={f}
@@ -1421,7 +1459,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     ) : null;
   const plusAll = plusTally.named + plusTally.unnamed;
   const summary = (
-    <div className={styles.sum} data-guests-summary="" style={{ '--gs-yes': pct(shownStats.yes), '--gs-no': pct(shownStats.no), '--gs-none': pct(shownStats.none) } as React.CSSProperties}>
+    <div className={styles.sum} data-guests-summary="">
       <div className={styles.sumTop}>
         <span className={styles.sumBig}>
           <b>
@@ -1434,36 +1472,77 @@ export function GuestsScreen(props: GuestsScreenProps) {
         </span>
         {sendAction}
       </div>
-      {/* The bar: coming green, no reply amber, can't come red — each its share of everyone. */}
+      {/* 🎨 ONE COLOUR PER STATUS, ONE ORDER (seat plan 2a, item 6; drawing `toprow`): the bar's parts and the words are
+          drawn from the SAME list (`headline`) — coming · to invite · no reply (· maybe) · can't come — so a colour means
+          one status in both, and the order never differs. "Can't come" is a quiet neutral, never red. A count of none
+          is left out of both. Each word is the door to exactly those guests (`pickReply`). */}
       <span className={styles.sumBar} data-replied-bar="" aria-hidden>
-        <i data-arc="yes" />
-        <i data-arc="none" />
-        <i data-arc="no" />
+        {headline.map((h) => (
+          <i key={h.f} data-arc={h.f} style={{ flexBasis: `${pct(h.value)}%` }} />
+        ))}
       </span>
       <div className={styles.sumWords} data-roster-replies="">
-        {wordDoor('attending', shownStats.yes, 'gs-yes', RSVP_LIST_WORDS.attending.toLowerCase())}
-        <span aria-hidden> · </span>
-        {wordDoor('declined', shownStats.no, 'gs-no', RSVP_LIST_WORDS.declined.toLowerCase(), 'no')}
-        <span aria-hidden> · </span>
-        {/* 💌 "to invite" · "no reply" (1 Dec 2026): two words, two doors, nobody twice — "no reply" is the invited who have
-            not answered (`awaitsReply`), the SAME set "Needs you" heads No reply with; "to invite" shows only while
-            someone is, so the words still add up to "N guests". */}
-        {shownToInvite > 0 ? (
-          <>
-            {wordDoor('toinvite', shownToInvite, 'gs-toinv-w', 'to invite', 'wait')}
-            <span aria-hidden> · </span>
-          </>
-        ) : null}
-        {wordDoor('none', shownStats.none, 'gs-none', RSVP_LIST_WORDS.pending.toLowerCase(), 'wait')}
-        {/* 🤷 "· 2 maybe" — only when someone still holds a Maybe from before it was retired, so the words add up to
-            "N guests". The same door as the others: a tap shows exactly them. */}
-        {shownStats.maybe > 0 ? (
-          <>
-            <span aria-hidden> · </span>
-            {wordDoor('maybe', shownStats.maybe, 'gs-maybe', RSVP_LIST_WORDS.maybe.toLowerCase(), 'wait')}
-          </>
-        ) : null}
+        {headline.map((h, i) => (
+          <Fragment key={h.f}>
+            {i > 0 ? <span aria-hidden> · </span> : null}
+            {wordDoor(h.f, h.value, h.id, h.word)}
+          </Fragment>
+        ))}
       </div>
+      {/* 🎉 "ALL PARTS ▾" ON THE HEADLINE (item 6 — moved out of Show & sort): a picked part makes the number, the bar and
+          the counts that part's (`partStats`, owner 30 Nov). Each part says how many it holds (item 7), counted by the
+          same `rosterStats` the headline reads. Drawn only where the event has more than one part. */}
+      {partChoices.length > 2 ? (
+        <span className={styles.sumPart} data-guests-part="">
+          <PickMenu
+            label="Invited to"
+            value={invitedKey ?? ''}
+            options={partChoices}
+            onPick={(k) => pickFilter({ ...filter, invited: k || null })}
+          />
+        </span>
+      ) : null}
+      {/* 🍽 PER-GUEST SUPPLIERS, ONE QUIET LINE (item 6 — moved out of Show & sort): "Catering · 2 plates" — the guests
+          each per-head supplier counts (`paxFilterMatches` › counted, the same rule `get_event_service_counts` counts).
+          Greyed while none is priced per guest (owner 13 Nov); a read that failed says so. */}
+      {paxRefused ? (
+        <p className={styles.sumPax} data-guests-pax="refused">
+          Per-guest suppliers: couldn’t read
+        </p>
+      ) : paxServices.length > 0 ? (
+        <p className={styles.sumPax} data-guests-pax="">
+          {paxServices.map((sv, i) => {
+            const pick = { id: sv.id, side: 'counted' as const };
+            // Counted inside the picked part, as the rest of the headline is (controller, 11 Dec).
+            const n = partRoster.filter((g) => paxFilterMatches(g, pick, paxServices)).length;
+            const on = paxPick?.id === sv.id && paxPick.side === 'counted';
+            return (
+              <Fragment key={sv.id}>
+                {i > 0 ? <span aria-hidden> · </span> : null}
+                {/* The door to exactly the guests this supplier counts (the old Show & sort row's "Counted"); again shows all. */}
+                <button
+                  type="button"
+                  className={styles.sumDoor}
+                  aria-pressed={on}
+                  data-pax-door={sv.id}
+                  onClick={() => {
+                    setPaxPick(on ? null : pick);
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  {sv.name} · <b>{formatCount(n)}</b> {n === 1 ? 'plate' : 'plates'}
+                </button>
+              </Fragment>
+            );
+          })}
+        </p>
+      ) : (
+        /* 🔒 Greyed, never hidden (owner 13 Nov, verbatim: "do not hide it. just grey it out until there is an available pax
+           related booked supplier") — it moved, the ruling came with it. */
+        <p className={styles.sumPax} aria-disabled="true" data-guests-pax="none">
+          Per-guest suppliers · none yet
+        </p>
+      )}
       {/* One extra line, only when there is something to say (drawing: "+1s" and "Asking to join" stay in Show and sort). */}
       {plusAll > 0 || (requests > 0 && !needsYouOn) ? (
         <div className={styles.sumWords} data-roster-extra="">
@@ -1623,6 +1702,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       onFilter={pickFilter}
       hasSides={hasSides}
       seats={tables.length > 0}
+      showCounts={showCounts}
       plus={
         plusTally.named + plusTally.unnamed > 0
           ? {
@@ -1634,34 +1714,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             }
           : null
       }
-      /* 🎉 "Invited to" counts follow Show and +1s — the people who will actually go to that part. */
-      invited={
-        invitedModel
-          ? {
-              options: invitedOptions(invitedModel).map((o) => ({ key: o.key, label: o.label })),
-              line: (key) =>
-                invitedTallyLine(
-                  invitedTally(
-                    roster.filter((g) => replyFilterMatches(g, replyFilter) && plusOneFilterMatches(g, plusFilter)),
-                    key,
-                    invitedModel,
-                  ),
-                  key,
-                ),
-            }
-          : null
-      }
       asking={requestsInPlace ? { label: `Asking to join · ${formatCount(requests)}`, on: asking, onPick: () => (asking ? closeAsking() : openAsking()) } : null}
-      pax={{
-        services: paxServices,
-        refused: paxRefused,
-        value: paxPick,
-        count: (pick) => roster.filter((g) => paxFilterMatches(g, pick, paxServices)).length,
-        onPick: (next) => {
-          setPaxPick(next);
-          window.scrollTo({ top: 0 });
-        },
-      }}
       shown={shown}
       onClearAll={clearAllFilters}
       /* ⇕ FOLD ALL IS THE SHEET'S LAST LINE (Guests redesign §1–2, 20 Nov: "⇕ Fold all (thumb row) → last line of the
@@ -1932,8 +1985,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const setNamesakes = sidesForNamesakes(groups.map((g) => ({ groupId: g.group_id, label: g.label, teamSide: g.team_side })));
   const setOptions: PickOption[] = [
     // ✋ Set reply (owner 2026-10-21: "so we can manually accept them in case they just forgot to say yes").
-    { key: 'reply:attending', label: RSVP_ROW_WORDS.attending, group: 'Reply' },
-    { key: 'reply:declined', label: RSVP_ROW_WORDS.declined, group: 'Reply' },
+    { key: 'reply:attending', label: guestStatusOption('attending'), group: 'Reply' },
+    { key: 'reply:declined', label: guestStatusOption('declined'), group: 'Reply' },
     // 👥 Same name, say the side (owner 2026-10-21): two groups of one name each carry their side's word.
     ...groups.map((g) => ({ key: `group:${g.group_id}`, label: groupLabelWithSide(g.label, setNamesakes.get(g.group_id)), group: 'Group' })),
     { key: 'group:new', label: 'New group…', group: 'Group' },
@@ -2035,7 +2088,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
       <ThumbRow
         name="guests"
         field={field}
-        right={[{ node: filterSheet }]}
+        /* ⇅ Show & sort sits in the top row now (item 5); inside the seat plan's People step that row is the plan's own,
+           so there it stays here, beside the search. */
+        right={seatingPeople ? [{ node: filterSheet }] : []}
       />
     );
   } else if (gview === 'map') {
@@ -2385,9 +2440,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
               doors={
                 measured && gview === 'map'
                   ? [
-                      pinDoor('attending', shownStats.yes, 'gs-pin-yes', RSVP_ROW_WORDS.attending, Check),
-                      pinDoor('declined', shownStats.no, 'gs-pin-no', RSVP_ROW_WORDS.declined, X),
-                      pinDoor('none', shownStats.none, 'gs-pin-none', RSVP_ROW_WORDS.pending, CircleHelp),
+                      pinDoor('attending', shownStats.yes, 'gs-pin-yes', guestStatusOption('attending'), Check),
+                      pinDoor('declined', shownStats.no, 'gs-pin-no', guestStatusOption('declined'), X),
+                      pinDoor('none', shownStats.none, 'gs-pin-none', guestStatusOption('none'), CircleHelp),
                     ]
                   : []
               }
@@ -2404,14 +2459,37 @@ export function GuestsScreen(props: GuestsScreenProps) {
                 (owner 3 Nov: Select left the ≡ — the filter only filters). The same select mode and the same bulk bar as before;
                 hidden while selecting (the bar's Done leaves it) and for a viewer who may not write. */}
             <span ref={setToolsSlot} className="flex shrink-0 items-center gap-1.5 empty:hidden" data-guests-view-rounds="">
-              {gview === 'list' && !selectMode && !writesOff && !asking ? (
-                <ActionButton tone="neutral" icon={SquareCheck} label="Select" onClick={() => setSelectMode(true)} data-testid="guests-select" />
+              {/* 🔘 ONE TOOL ROW (seat plan 2a, item 5; drawing `toprow`): Guests | Seats · ☑ Select · Show & sort · ⚙ —
+                  every round the same grey 44 px (`ActionButton` neutral, icon only); a round that is ON fills in (Select
+                  while selecting — a second press leaves, as the bar's Done does). Show & sort left the thumb for this row
+                  (its small count says a filter is on); the search stays at the thumb. */}
+              {gview === 'list' && !writesOff && !asking ? (
+                <ActionButton
+                  tone="neutral"
+                  iconOnly
+                  filled={selectMode}
+                  icon={SquareCheck}
+                  label="Select"
+                  name={selectMode ? 'Stop selecting' : undefined}
+                  aria-pressed={selectMode}
+                  onClick={() => (selectMode ? leaveSelect() : setSelectMode(true))}
+                  data-testid="guests-select"
+                />
               ) : null}
+              {gview === 'list' && !seatingPeople ? filterSheet : null}
             </span>
-            {props.info && !selectMode && !editingSeats ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
+            {/* ⓘ The page's help moved into ⚙ (item 5: "ⓘ is dropped; its text goes into ⚙") — kept in the row only for a
+                viewer who has no ⚙, so the guide is never out of reach. */}
+            {props.info && !setup && !selectMode && !editingSeats ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
             {setup && !editingSeats ? (
               <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup" line={guestsViews.includes('march') ? undefined : GUESTS_SHEET_NO_MARCH}>
                 <OpenMarchContext.Provider value={guestsViews.includes('march') ? openMarch : null}>
+                  {props.info ? (
+                    <div className="flex min-h-11 items-center justify-between gap-3" data-guests-info="">
+                      <span className="text-sn-base text-ink">Help with this page</span>
+                      {props.info}
+                    </div>
+                  ) : null}
                   <PickWhoContext.Provider value={writesOff ? null : pickWho}>{setup}</PickWhoContext.Provider>
                 </OpenMarchContext.Provider>
               </MenuSettingsButton>

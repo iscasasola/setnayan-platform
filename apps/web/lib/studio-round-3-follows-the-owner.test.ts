@@ -269,7 +269,10 @@ test('5 · Seat plan: the map gets the space — one head row, tools in the thum
   assert.match(ed, /const peopleInSheet = studioSeat && isPhone;/);
   assert.match(ed, /const phoneFoot =\s*isPhone && view === 'plan' && !in3d && !studioSeat \?/, 'the Studio still draws the 3D door card under the map');
   // (Guests › Seats › 2D draws no guest list at all — `!roomOnly`, owner 2026-11-01 "SEATS 2D IS THE ROOM".)
-  assert.match(ed, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>/, 'the Studio’s people are drawn in the lower third too');
+  /* 2b (approved drawing `desktop-light`; controller B1, 11 Dec 2026): on the People step the step itself is the list and
+     the tables, so the guests rail steps aside there — that ONE clause, no other. The rail stays on in 2D outside People,
+     and the Studio's phone sheet is unchanged. */
+  assert.match(ed, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly && !\(stepsOn && seatStop === 'people'\)\}>/, 'the Studio’s people are drawn in the lower third too');
   assert.match(ed, /<PeopleSheet[\s\S]{0,900}?\{guestsNode\}\s*<\/PeopleSheet>/, 'the people sheet does not hold the editor’s own list');
   assert.match(ed, /const openDetailsEditor = \(\) => \(peopleInSheet \? setPeopleOpen\(true\) : openDetailsEditorShipped\(\)\);/, 'a table tap / Rules / the people do not raise the sheet in the Studio');
   // (…except a TABLE on Guests › Seats › 2D, whose verbs are the slim thumb bar — owner 2026-11-01 "SEATS 2D IS THE ROOM".)

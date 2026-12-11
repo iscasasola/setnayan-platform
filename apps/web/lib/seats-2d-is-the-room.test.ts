@@ -46,7 +46,11 @@ test('1 · a picked table: no dock, no sheet — ONE small menu on the plan (dra
 });
 
 test('2 · no guest list in 2D', () => {
-  assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>/, 'the guest list is drawn beside the 2D plan');
+  /* 2b (approved drawing `desktop-light`; controller B1, 11 Dec 2026): on the People step the step itself is the list and
+     the tables, so the guests rail steps aside there — that ONE clause, no other. The rail stays on in 2D outside People,
+     and the Studio's phone sheet is unchanged. */
+  assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly && !\(stepsOn && seatStop === 'people'\)\}>/, 'the guest list is drawn beside the 2D plan');
+  assert.match(ED, /const peopleInSheet = studioSeat && isPhone;/, 'the Studio phone sheet changed');
   // 7 Dec 2026 (review of #8827/#8831): no pick raises it in 2D — a table's verbs are the table bar, a part's the part bar.
   assert.match(ED, /if \(peopleInSheet && seatPieceKey && !roomOnly\) setPeopleOpen\(true\);/, 'a pick in 2D raises the people sheet');
   assert.match(ED, /extras: peopleInSheet && !roomOnly/, 'the "People" door is offered in 2D');

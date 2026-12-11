@@ -19,12 +19,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { roomHost, toggleOpenTable } from './seat-plan-room-host';
+import { stripComments } from './strip-comments';
 
 const WEB = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
 const SEATING = 'app/dashboard/[eventId]/seating/_components';
 /** Code only — comments name the patterns they forbid. */
-const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+const code = (src: string) => stripComments(src);
 
 test('1 · one open table: opening B closes A, ▾ on the open one closes it', () => {
   let open: string | null = null;

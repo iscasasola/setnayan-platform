@@ -58,6 +58,7 @@ import { splitCoupleNames } from '@/lib/split-names';
 import { relativeLuminance } from '@/lib/booth-studio';
 import { hubLegibility, hubLegibilityVars } from '@/lib/hub-legibility';
 import { INVITE_THEMES, type InviteTheme, type InviteThemeId } from '@/lib/invite-themes';
+import { themeColours } from '@/lib/theme-colours';
 
 export type PosterKind = 'quiet' | 'photo' | 'theme' | 'deep' | 'moon' | 'invitation';
 
@@ -97,7 +98,7 @@ export type EventPosterFacts = {
   /**
    * Photo / theme only — `hubLegibilityVars` of the Event Hub's legibility rule
    * for this ground: `--hub-ink`, `--hub-heading`, `--hub-accent-text`,
-   * `--hub-scrim`. Hex / rgba built from parsed values only.
+   * `--hub-scrim`; a theme ground adds `--hub-paper` (its canvas). Hex / rgba built from parsed values only.
    */
   legibility: Record<string, string> | null;
   /**
@@ -210,7 +211,8 @@ export function posterFor(input: {
       line: card.line,
       photoSrc: input.themeStillSrc,
       ground: 'theme',
-      legibility: hubLegibilityVars(legible),
+      // `--hub-paper`: the theme's own canvas, painted under its still — a still that never arrives shows the paper.
+      legibility: { ...hubLegibilityVars(legible), '--hub-paper': themeColours(theme.id, null).colours.canvas },
     };
   }
   // 🃏 THE COVER IS THE EVENT HUB HERO — The Card, on Classic, by default (owner

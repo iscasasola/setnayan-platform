@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Notice } from '@/app/_components/notices/notices';
 import { formatRelativeMs } from '@/lib/day-of-mode';
 import { venueNowMs } from '@/lib/schedule';
+import { todayInManila } from '@/lib/schedule-shift-notice';
 import { isTimeTba } from '@/lib/schedule-chapters';
 import { DAY_OF_SCHEDULE_UNREAD, ScheduleUnread } from './schedule-unread';
 
@@ -46,6 +47,47 @@ export function locatePosition(blocks: Block[], now: number): Position {
   return { current, next };
 }
 
+/**
+ * The line under "Event day mode is active", or `null` for none. No timed block at all (an empty schedule, or only
+ * Time-TBA chapters) says nothing — "everything looks wrapped" there told a host whose day had not begun that it was
+ * over (owner's screenshot, 10 Dec 2026). "Wrapped" is said only when timed blocks exist and every one has ended.
+ * A refused read is said (`DAY_OF_SCHEDULE_UNREAD`), never read as an empty or a finished day.
+ * 🔒 app/dashboard/[eventId]/today-notices-sit-under-the-band.test.ts
+ */
+/**
+ * The notice's key. "Hide" lasts until the next MANILA day: the day in the key is Manila's, never UTC's, which
+ * rolled over at 8 am Manila, mid-event (controller, 11 Dec 2026). 🔒 today-notices-sit-under-the-band.test.ts
+ */
+export function dayOfNoticeKey(eventId: string, nowMs: number = Date.now()): string {
+  return `event-day:${eventId}:${todayInManila(nowMs)}`;
+}
+
+export function dayOfBannerLine({
+  blocks,
+  position,
+  now,
+  failed = false,
+}: {
+  blocks: Block[];
+  position: Position;
+  now: number;
+  failed?: boolean;
+}): string | null {
+  if (failed) return DAY_OF_SCHEDULE_UNREAD;
+  if (position.current) {
+    if (position.next) {
+      const ms = new Date(position.next.start_at).getTime() - now;
+      return `Right now: ${position.current.label} · ${position.next.label} ${formatRelativeMs(ms)}`;
+    }
+    return `Right now: ${position.current.label}`;
+  }
+  if (position.next) {
+    const ms = new Date(position.next.start_at).getTime() - now;
+    return `Up next: ${position.next.label} ${formatRelativeMs(ms)}`;
+  }
+  return blocks.some((b) => !isTimeTba(b)) ? 'No schedule blocks queued — everything looks wrapped.' : null;
+}
+
 export function DayOfModeBanner({ eventId, blocks, failed = false }: Props) {
   const [tick, setTick] = useState(0);
 
@@ -67,36 +109,20 @@ export function DayOfModeBanner({ eventId, blocks, failed = false }: Props) {
   // day — announcing hair and make-up as "next" during the ceremony itself.
   const now = venueNowMs();
 
-  // Build subdued copy.
-  let subdued: string;
-  if (failed) {
-    subdued = DAY_OF_SCHEDULE_UNREAD;
-  } else if (position.current) {
-    if (position.next) {
-      const ms = new Date(position.next.start_at).getTime() - now;
-      subdued = `Right now: ${position.current.label} · ${position.next.label} ${formatRelativeMs(ms)}`;
-    } else {
-      subdued = `Right now: ${position.current.label}`;
-    }
-  } else if (position.next) {
-    const ms = new Date(position.next.start_at).getTime() - now;
-    subdued = `Up next: ${position.next.label} ${formatRelativeMs(ms)}`;
-  } else {
-    subdued = 'No schedule blocks queued — everything looks wrapped.';
-  }
+  const subdued = dayOfBannerLine({ blocks, position, now, failed });
 
   // 🔔 Inventory #16 — a LIVE notice (one notice system, owner approved 14 Nov 2026): "Hide" works until the next day
-  // (the day is in its key). Where things stand is the line itself; a refused schedule read is said, never hidden.
+  // (the Manila day is in its key). Where things stand is the line itself; a refused schedule read is said, never hidden.
   return (
     <Notice
       kind="live"
       tone="info"
-      noticeKey={`event-day:${eventId}:${new Date().toISOString().slice(0, 10)}`}
-      title={failed ? 'Event day mode is active' : `Event day mode is active · ${subdued}`}
+      noticeKey={dayOfNoticeKey(eventId)}
+      title={failed || subdued === null ? 'Event day mode is active' : `Event day mode is active · ${subdued}`}
       titleNode={
         <>
           Event day mode is active
-          {failed ? <ScheduleUnread /> : <span className="block text-[13px] font-normal text-ink/70">{subdued}</span>}
+          {failed ? <ScheduleUnread /> : subdued === null ? null : <span className="block text-sn-13 font-normal text-ink/70">{subdued}</span>}
         </>
       }
     />

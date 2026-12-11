@@ -189,6 +189,7 @@ import {
   cannotFitWords,
   parseVipPlusOneSeating,
   type VipPlusOneSeating,
+  countSeated,
   countStillToSeat,
 } from '@/lib/seating';
 import { TABLE_KIND_CHOICES, tableKindButtonWords, tableKindCardLine } from '@/lib/seat-table-kinds';
@@ -283,8 +284,8 @@ import { lockSaysViewOnly, useSeatingLock } from './use-seating-lock';
 import { useSeatingLiveRefresh } from './use-seating-live-refresh';
 import { SeatingLockError } from '../seating-lock-error';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
-import { SEAT_WRITE_MAX, fixAllWords, suggestionFor, seatCheckFromView, type SeatCheckState, type SeatDryRunFeed, type SeatProblem, type SeatSuggestion } from '@/lib/seat-check';
-import { SeatCheckSheet } from './seat-check';
+import { SEAT_WRITE_MAX, fixAllWords, seatCheckFromView, type SeatCheckState, type SeatDryRunFeed, type SeatProblem } from '@/lib/seat-check';
+import { SeatCheckLine, SeatCheckSheet } from './seat-check';
 import { EASE_SETTLE, QUICK_MS, SHEEN_MS } from '@/lib/motion-table';
 import { LIFT_HOLD_MS } from '@/lib/lift';
 import { formatCount } from '@/lib/format-number';
@@ -341,20 +342,20 @@ import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, type SeatToastSay, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
 import { PART_TABLE_GAP_M, RoomSizeSheet, stepWalkway, walkwayMetres, WALKWAY_DEFAULT_M, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
-import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
+import { SEAT_LIST_UNSEATED, type SeatListGuest, type SeatListUnit } from './seat-list';
+import { SeatTableBar, type SeatBarAsk } from './seat-table-bar';
+import type { SeatingRows } from '../../guests/_components/seating-rows-context';
+import { setSeatCardPlan } from '../../guests/_components/seat-card-store';
 import { KindMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
 import {
-  SEAT_CARD_LOOKS,
   SEAT_LOCKED_WORDS,
   isSeatLockedRefusal,
-  parseSeatCardLook,
   planSeatDrop,
   seatAllDoneWords,
   seatDropRefusalWords,
   seatDropUnit,
   type SeatAllPlan,
-  type SeatCardLook,
   type SeatDropTarget,
 } from '@/lib/seat-list-drop';
 import { GuestCardSheet, SHIPPED_GUEST_CARD } from '../../guests/_components/guest-card-sheet';
@@ -439,8 +440,6 @@ const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
 /** 🚇 A change that would stand one tunnel on another (review of #8829). */
 const TUNNEL_ON_TUNNEL = 'That would put one tunnel on another. Move its door along the wall first.';
 /** 🪪 Show ⇅ › On the cards — the keys its two choices wear in the menu, and where this device remembers the pick. */
-const CARD_LOOK_KEY = 'card-look:';
-const CARD_LOOK_STORE = 'seating:card-look';
 /** 🏛 The Tables step's "Put the venue’s layout back" row (approved drawing, 20 Nov) — its key among the step's picks. */
 const LAYOUT_BACK_KEY = 'hallback';
 
@@ -836,8 +835,8 @@ export function SeatingEditor({
   );
   const tablesBase = useMemo(() => overlayChairs(tablesSaved, waiting), [tablesSaved, waiting]);
   const [guests, applyGuestOpt] = useOptimistic(guestsBase, (state: SeatingGuest[], op: GuestSeatOp) =>
-    // The seat ops are the waiting list's own reducer (`applySeatOp`); a priority still answers at the press.
-    op.type === 'priority' ? state.map((g) => (g.guest_id === op.guestId ? { ...g, seating_priority: op.value } : g)) : applySeatOp(state, op),
+    // The seat ops are the waiting list's own reducer (`applySeatOp`), a priority included (seat plan 2a).
+    applySeatOp(state, op),
   );
   const guestsNowRef = useRef(guests);
   guestsNowRef.current = guests;
@@ -1777,7 +1776,8 @@ export function SeatingEditor({
     return occ;
   };
 
-  const seatedCount = guests.filter((g) => g.seated_table_id).length;
+  /* 🪑 THE ONE SEATED COUNT (part 2a): `countSeated` — every seated total on this screen reads it, never a filter of its own. */
+  const seatedCount = countSeated(guests);
   // The tooltip's seats and still-to-seat are the page's own figures (A2-E4): chairs a removed seat no longer offers do
   // not count, and a declined guest is not "unseated".
   const totalCapacity = tables.reduce((acc, t) => acc + effectiveCapacity(t.capacity, t.removed_seats), 0);
@@ -2490,22 +2490,27 @@ export function SeatingEditor({
     });
   };
 
-  // Tap the P-chip to cycle a guest's explicit priority override: from the
-  // derived tier it starts an override at 1, then 2→3→4, then back to derived
-  // (null). Optimistic — the chip flips instantly, the server persists.
-  const cyclePriority = (g: SeatingGuest) => {
+  /* 🔢 A GUEST'S SEATING PRIORITY WAITS FOR DONE (seat plan 2a, spec #8979): one change in the waiting list (op
+     'priority', the shipped `setGuestSeatingPriority` on Done), like a seat. 1 = nearest the stage; null = their role's. */
+  const setPriority = (guestId: string, value: number | null) => {
     if (!canEdit) return;
-    const next =
-      g.seating_priority === null ? 1 : g.seating_priority >= 4 ? null : g.seating_priority + 1;
+    const was = guestsById.get(guestId);
+    if (!was || (was.seating_priority ?? null) === value) return;
     const fd = new FormData();
     fd.set('event_id', eventId);
-    fd.set('lock_id', lock.lockId ?? '');
-    fd.set('guest_id', g.guest_id);
-    fd.set('priority', next === null ? '' : String(next));
-    startTransition(async () => {
-      applyGuestOpt({ type: 'priority', guestId: g.guest_id, value: next });
-      await runGated(() => setGuestSeatingPriority(fd));
+    fd.set('guest_id', guestId);
+    fd.set('priority', value === null ? '' : String(value));
+    queueSeat({
+      label: guestName(guestId),
+      detail: `Priority ${was.seating_priority ?? 'by role'} → ${value ?? 'by role'}`,
+      calls: [{ call: 'setGuestSeatingPriority', fd }],
+      ops: [{ type: 'priority', guestId, value }],
     });
+  };
+  // Tap the P-chip to cycle a guest's explicit priority override: from the derived tier it starts an override at 1, then
+  // 2→3→4, then back to derived (null). It waits for Done like every seat change.
+  const cyclePriority = (g: SeatingGuest) => {
+    setPriority(g.guest_id, g.seating_priority === null ? 1 : g.seating_priority >= 4 ? null : g.seating_priority + 1);
   };
 
   // Smart seat-plan Phase 2 — the couple's seating-priority tier order (who Auto
@@ -6683,32 +6688,8 @@ export function SeatingEditor({
   const partGrips = !stepsOn || seatStep === 'room';
   // 👥 Tables fade only in Room (where they do not move). People left the plan (10 Dec 2026), so no "full" fade there.
   const tableFaded = stepsOn && roomOnly && seatStep === 'room';
-  /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
-     under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
-  const onSeatList = inGuests && !in3d && view === 'list';
-  const [cardLook, setCardLook] = useState<SeatCardLook>('faces');
-  useEffect(() => {
-    try {
-      setCardLook(parseSeatCardLook(localStorage.getItem(CARD_LOOK_STORE)));
-    } catch {
-      /* localStorage unavailable (private mode) — Faces */
-    }
-  }, []);
-  const pickCardLook = (next: SeatCardLook) => {
-    setCardLook(next);
-    try {
-      localStorage.setItem(CARD_LOOK_STORE, next);
-    } catch {
-      /* not remembered — still shown */
-    }
-  };
-  const cardLookOptions: PickOption[] = SEAT_CARD_LOOKS.map((o) => ({
-    key: `${CARD_LOOK_KEY}${o.key}`,
-    label: o.label,
-    group: 'On the cards',
-    trail: cardLook === o.key ? { text: '✓', tone: 'ok' as const, label: 'shown now' } : undefined,
-  }));
-  const listLooks = onSeatList ? cardLookOptions : [];
+  /* 🪪 "On the cards" (Faces · Names) left with the People step's table cards (seat plan 2a, 10 Dec 2026): People is
+     the Guests list now, so there is no card look to pick. */
   const [boothCardId, setBoothCardId] = useState<string | null>(null);
   /** 🏪 The booth whose supplier picker is open (owner 8 Dec 2026: *"the whole seatplan is covered"*). Closed, the
    *  booth's bar is ONE row and the plan stays clear; "Pick a supplier" opens the list in a Sheet. */
@@ -7297,6 +7278,7 @@ export function SeatingEditor({
     lockAndFill,
     autoArrange,
     setTableSeat,
+    setGuestSeatingPriority,
   };
   /* 📤 Send the list IN ORDER, each change's calls in turn, under the lock held now. The first change refused or failed
      stops the run: it and every change after it stay in the list (an order the later ones may lean on), and Done says
@@ -8963,7 +8945,7 @@ export function SeatingEditor({
     }
 
     // ── Pill states (bottom, no flip; shown in both plan + list views) ──
-    if (dockPrimary === 'picked-guest' && pickedGuest) {
+    if (dockPrimary === 'picked-guest' && pickedGuest && !inGuests) {
       return (
         <ContextDock variant="dock" edge="bottom" tone="picked-guest" boundsRef={regionRef}>
           <ChairAvatar guest={pickedGuest} color={colorFor(pickedGuest)} size={24} />
@@ -9992,7 +9974,7 @@ export function SeatingEditor({
           published: doorOpen || seatDayHasCome,
           publishedAt: doorOpen ? floorPlan.published_at ?? null : null,
           tables: tables.length,
-          seated: guests.filter((g) => g.seated_table_id !== null).length,
+          seated: seatedCount,
         },
         { shared: true, measured: true, total: guests.length, withAvatar: plan3d?.withAvatar ?? null },
       )
@@ -10635,23 +10617,8 @@ export function SeatingEditor({
      opens and again whenever who-sits-where changes; a failed read is said, never shown as "All good". */
   const [seatCheck, setSeatCheck] = useState<SeatCheckState>(() => (dryRun?.first ? seatCheckFromView(dryRun.first) : { status: 'idle' }));
   const [checkOpen, setCheckOpen] = useState(false);
-  /* ⋯ "Suggest seats on the cards" — on by default; remembered on this device (a per-viewer convenience). */
-  const [suggestOn, setSuggestOn] = useState(true);
-  useEffect(() => {
-    try {
-      if (localStorage.getItem('seating:suggest') === 'off') setSuggestOn(false);
-    } catch {
-      /* not remembered — on */
-    }
-  }, []);
-  const pickSuggestOn = (on: boolean) => {
-    setSuggestOn(on);
-    try {
-      localStorage.setItem('seating:suggest', on ? 'on' : 'off');
-    } catch {
-      /* not remembered — still applied */
-    }
-  };
+  /* ⋯ "Suggest seats on the cards" left with the People step's table cards (seat plan 2a, 10 Dec 2026): there are no
+     cards to draw a suggestion on. The seat check's Fix and Fix all still seat through the engine's plan. */
   const checkRun = useRef(0);
   // 🔌 The loader: the feed's own `load` (the lab), else the shipped `dryRun(eventId)` — the engine (L11) through the
   // existing `autoArrange` action's dry-run intent. No feed → no loader → nothing drawn.
@@ -10714,10 +10681,6 @@ export function SeatingEditor({
     });
   };
   const seatedWords = (tableId: string) => (res: AutoArrangeResult) => `${res.seatedGuestIds.map(shortOf).filter(Boolean).join(', ')} → ${shownNames.get(tableId) ?? ''}`;
-  const takeSuggestion = (sug: SeatSuggestion) => {
-    if (!sug.planId) return;
-    takePlan(sug.planId, withUnits(sug.guestIds), seatedWords(sug.tableId));
-  };
   /** A seat check's Fix: seat them (one write, one Undo), or open the table to look. */
   const fixProblem = (p: SeatProblem) => {
     if (p.fix.kind === 'review') {
@@ -10735,21 +10698,6 @@ export function SeatingEditor({
     const ids = checkRunData.problems.flatMap((p) => (p.fix.kind === 'seat' ? withUnits(p.fix.guestIds) : []));
     // The count is what the ONE transaction wrote (`seatedGuestIds`), never every planned guest.
     takePlan(checkRunData.fixAllPlanId, ids, (res) => fixAllWords(res.seatedGuestIds.length, formatCount), () => setCheckOpen(false));
-  };
-  /** The strip a card draws: the dry run's suggestion that fits its free chairs, while "Suggest seats on the cards" is on. */
-  const cardSuggestion = (unitKey: string) => {
-    if (!suggestOn || !checkRunData) return null;
-    // A guest just seated (by this press, or already seated now) leaves every strip at once.
-    const open = (sug: SeatSuggestion) => sug.guestIds.every((id) => !justTaken.has(id) && !guestsById.get(id)?.seated_table_id);
-    const fresh = { ...checkRunData, suggestions: checkRunData.suggestions.filter(open) };
-    const unit = displayUnits.find((u) => u.key === unitKey);
-    if (!unit) return null;
-    for (const m of unit.members) {
-      const free = freeChairsAt(m);
-      const sug = suggestionFor(fresh, m.table_id, free.length);
-      if (sug) return { suggestion: sug, names: sug.guestIds.map(shortOf), seats: free.slice(0, sug.guestIds.length) };
-    }
-    return null;
   };
   const faceOf = (g: SeatingGuest): SeatListGuest => ({
     id: g.guest_id,
@@ -11258,6 +11206,8 @@ export function SeatingEditor({
     ));
   };
   const blankTable = blankAt ? tables.find((t) => t.table_id === blankAt.tableId) ?? null : null;
+  /* 🪑 ONE "SEATING" BAR (seat plan part 2a): in Guests the dock's pill is not drawn — this pop says it once. On the
+     People step the dark table bar (`SeatTableBar`) stands here instead (`overThumb`). */
   const seatPop =
     inGuests && (pickedGuest || (blankAt && blankTable)) ? (
       <div data-seat-plan-pop={pickedGuest ? 'moving' : 'blank'} className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-2xl bg-cream px-3 py-1.5 shadow-lg">
@@ -11289,6 +11239,253 @@ export function SeatingEditor({
         ) : null}
       </div>
     ) : null;
+  /* ═══ 🪑 SEATING HAPPENS IN THE GUESTS LIST (seat plan part 2a — owner approved 10 Dec 2026, spec PR #8979) ═══
+     On People the plan draws no table cards: the Guests screen draws ITS OWN list into `peopleSlot` (the same rows,
+     search and Show & sort — `lens.reportPeople`), and the dark table bar (`SeatTableBar`) holds one table at the thumb.
+     A tap on a row seats them here with their +1s (the plan's own `dropSeat`); it asks only when they don't fit. A tap on
+     a face takes them off. Every write is the plan's own, so it waits for Done like any other change. */
+  const peopleOn = inGuests && view === 'list' && !in3d && lens !== null;
+  const [peopleSlot, setPeopleSlot] = useState<HTMLElement | null>(null);
+  const [barKey, setBarKey] = useState<string | null>(null);
+  const [seatingOn, setSeatingOn] = useState(true);
+  const [barAsk, setBarAsk] = useState<{ guestId: string; ids: string[]; free: number } | null>(null);
+  const [barLine, setBarLine] = useState<string | null>(null);
+  /** Guests seated at the bar's table since it was picked — "No seat yet" keeps them in view, with the tag. */
+  const [justSeated, setJustSeated] = useState<ReadonlySet<string>>(() => new Set());
+  const barIndex = Math.max(0, displayUnits.findIndex((u) => u.key === barKey));
+  const barUnit = displayUnits[barIndex] ?? null;
+  /** The bar's chairs in order (a removed chair is none) — each member of a joined unit, one after the other. */
+  const barChairs = barUnit
+    ? barUnit.members.flatMap((m) => {
+        const removed = removedSeatSet(m.removed_seats, m.capacity);
+        return occupantsFor(m).filter((_, i) => !removed.has(i));
+      })
+    : [];
+  const barSeated = barChairs.filter((g) => g !== null).length;
+  const barFull = barUnit !== null && barSeated >= barUnit.capacity;
+  const moveBar = (key: string | null) => {
+    setBarKey(key);
+    setBarAsk(null);
+    setBarLine(null);
+    setJustSeated(new Set());
+  };
+  const stepBar = (by: 1 | -1) => {
+    if (displayUnits.length === 0) return;
+    const next = displayUnits[(barIndex + by + displayUnits.length) % displayUnits.length];
+    moveBar(next?.key ?? null);
+  };
+  /** The joined unit's member with the most free chairs, and those chairs. */
+  const roomIn = (u: TableDisplayUnit) =>
+    u.members.map((m) => ({ t: m, free: freeChairsAt(m) })).sort((a, b) => b.free.length - a.free.length)[0] ?? null;
+  const unitHolding = (tableId: string | null) => (tableId ? displayUnits.find((u) => u.members.some((m) => m.table_id === tableId)) ?? null : null);
+  /** Seat `ids` (a lead first, then the +1s who come) at the bar's table — ONE write, so a party never splits. */
+  const seatIdsAtBar = (ids: readonly string[]) => {
+    if (!barUnit || ids.length === 0) return;
+    const room = roomIn(barUnit);
+    if (!room || room.free.length === 0) return;
+    if (refuseLocked(...ids)) return;
+    const [lead, ...rest] = ids;
+    setPickedId(null);
+    seatGuestHere(room.t, lead!, room.free[0], rest.map((guestId, i) => ({ guestId, seat: room.free[i + 1]! })));
+    setJustSeated((prev) => new Set([...prev, ...ids]));
+  };
+  /** A tap on a guest's row while seating. */
+  const barSeat = (guestId: string) => {
+    if (!barUnit) return;
+    // ✋ First touch takes the plan (the shipped `touchTakes`); a peer holding it gets the shipped answer.
+    if (!touchTakes()) return;
+    const unit = unitOf(guestId);
+    const ids = [unit.leadId, ...unit.party];
+    const here = (id: string) => barUnit.members.some((m) => m.table_id === guestsById.get(id)?.seated_table_id);
+    const comers = ids.filter((id) => !here(id));
+    const leadName = guestsById.get(unit.leadId)?.name ?? 'They';
+    setBarAsk(null);
+    if (comers.length === 0) {
+      setBarLine(`${leadName} is already at ${barUnit.label}.`);
+      return;
+    }
+    const room = roomIn(barUnit);
+    const free = room?.free.length ?? 0;
+    if (free === 0) {
+      setBarLine(`${barUnit.label} is full. › goes to the next table.`);
+      return;
+    }
+    setBarLine(null);
+    if (comers.length > free) {
+      // 🙋 THEY DON'T FIT: ask, inside the bar — "Seat Miguel + 1" · "Pick another table" (spec #8979, the owner's +1 case).
+      setBarAsk({ guestId: unit.leadId, ids: comers, free });
+      return;
+    }
+    if (comers.length === ids.length && room) {
+      // The whole party comes: the plan's own drop (locks, the "before a seat changes hands" ask, the done line).
+      dropSeat(unit.leadId, { kind: 'seat', tableId: room.t.table_id, seat: room.free[0]!, occupantId: null });
+      setJustSeated((prev) => new Set([...prev, ...ids]));
+      return;
+    }
+    seatIdsAtBar(comers);
+  };
+  const askFor = barAsk && barUnit ? guestsById.get(barAsk.guestId) ?? null : null;
+  const barAskView: SeatBarAsk | null =
+    barAsk && barUnit && askFor
+      ? (() => {
+          const others = barAsk.ids.length - 1;
+          const fit = barAsk.free - 1;
+          const first = askFor.name.split(' ')[0] ?? askFor.name;
+          const chairs = `${formatCount(barAsk.free)} free ${barAsk.free === 1 ? 'chair' : 'chairs'}`;
+          return {
+            head: `${barUnit.label} has ${chairs}.`,
+            line:
+              fit > 0
+                ? `Seat ${first} and ${formatCount(fit)} of the ${formatCount(others)} +1s?`
+                : `Seat ${first} alone, without the ${formatCount(others)} ${others === 1 ? '+1' : '+1s'}?`,
+            yes: { label: fit > 0 ? `Seat ${first} + ${formatCount(fit)}` : `Seat ${first} alone`, onClick: () => {
+              const ids = barAsk.ids.slice(0, barAsk.free);
+              setBarAsk(null);
+              seatIdsAtBar(ids);
+            } },
+            other: {
+              label: 'Pick another table',
+              onClick: () => {
+                // 2a: the next table where the whole party fits (the table picker comes in part 2b).
+                const need = barAsk.ids.length;
+                const n = displayUnits.length;
+                for (let k = 1; k <= n; k++) {
+                  const u = displayUnits[(barIndex + k) % n];
+                  if (u && (roomIn(u)?.free.length ?? 0) >= need) {
+                    moveBar(u.key);
+                    setBarLine(`${u.label} has room for ${first}'s party. Tap ${first} to seat them.`);
+                    return;
+                  }
+                }
+                setBarAsk(null);
+                setBarLine(`No table has ${formatCount(need)} free chairs together.`);
+              },
+            },
+          };
+        })()
+      : null;
+  /* The rows read the plan's live seats; `barSeatRef` keeps the row's tap on the latest closure without changing the
+     context on every render (the list re-draws only when the seats, the bar's table or the mode change). */
+  const barSeatRef = useRef(barSeat);
+  barSeatRef.current = barSeat;
+  const seatingRows = useMemo<SeatingRows>(() => {
+    const byId = new Map(guests.map((g) => [g.guest_id, g] as const));
+    return {
+      on: seatingOn && displayUnits.length > 0,
+      tableOf: (id) => {
+        const t = byId.get(id)?.seated_table_id;
+        return t ? tableLabelById.get(t) ?? null : null;
+      },
+      canSeat: (id) => {
+        const g = byId.get(id);
+        return Boolean(g) && g!.rsvp_status !== 'declined';
+      },
+      seat: (id) => barSeatRef.current(id),
+      showTableOf: (id) => {
+        const u = unitHolding(byId.get(id)?.seated_table_id ?? null);
+        setSeatingOn(true);
+        if (u) moveBar(u.key);
+      },
+      barTable: barUnit?.label ?? null,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the seats, the bar's table and the mode are what it reads
+  }, [guests, seatingOn, displayUnits, tableLabelById, barUnit?.label]);
+  const reportPeople = lens?.reportPeople;
+  useEffect(() => {
+    if (!reportPeople) return;
+    reportPeople(peopleOn && peopleSlot ? { slot: peopleSlot, rows: seatingRows, keep: justSeated } : null);
+  }, [reportPeople, peopleOn, peopleSlot, seatingRows, justSeated]);
+  useEffect(() => () => reportPeople?.(null), [reportPeople]);
+  /* 🪪 THE GUEST CARD INSIDE SEATING (seat plan 2a, spec #8979): while Guests › Seats is on screen, a card opened from
+     the list or a face reads this plan's live table and priority, and its Table and Priority picks become changes in
+     the waiting list — they wait for Done like every seat change. Off Seats (the card from Guests › List) the card
+     saves as it always has. `seat-card-store.ts` */
+  const cardPlanRef = useRef<{ move: (id: string, t: string | null) => void; priority: (id: string, v: number | null) => void }>({ move: () => {}, priority: () => {} });
+  cardPlanRef.current = {
+    move: (id, tableId) => {
+      if (!touchTakes()) return;
+      if (tableId === null) {
+        if (guestsById.get(id)?.seated_table_id) unseat(id);
+        return;
+      }
+      const t = tables.find((x) => x.table_id === tableId);
+      if (!t || guestsById.get(id)?.seated_table_id === tableId) return;
+      seatGuestHere(t, id);
+    },
+    priority: (id, v) => {
+      if (!touchTakes()) return;
+      setPriority(id, v);
+    },
+  };
+  const cardPlanOn = inGuests && lens?.view === 'seats';
+  useEffect(() => {
+    if (!cardPlanOn) return;
+    const byId = new Map(guests.map((g) => [g.guest_id, g] as const));
+    setSeatCardPlan({
+      canEdit,
+      tables: tables.map((t) => ({ tableId: t.table_id, label: nameOf(t) })),
+      tableOf: (id) => byId.get(id)?.seated_table_id ?? null,
+      seatOf: (id) => byId.get(id)?.seat_number ?? null,
+      priorityOf: (id) => byId.get(id)?.seating_priority ?? null,
+      moveTo: (id, t) => cardPlanRef.current.move(id, t),
+      setPriority: (id, v) => cardPlanRef.current.priority(id, v),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the seats, the tables and the edit are what it reads
+  }, [cardPlanOn, guests, tables, canEdit, shownNames]);
+  useEffect(() => (cardPlanOn ? () => setSeatCardPlan(null) : undefined), [cardPlanOn]);
+  /* 🏷 "Open seating at this guest's table" — a Guests row's Table tag, or the guest card's Seat line (`lens.seatAt`). A
+     guest with no seat: the first table where their party fits, and one line that says to tap them. */
+  const seatAsk = lens?.seatAt ?? null;
+  const clearSeatAsk = lens?.clearSeatAt;
+  useEffect(() => {
+    if (!seatAsk || !peopleOn) return;
+    clearSeatAsk?.();
+    const g = guestsById.get(seatAsk.guestId);
+    setSeatingOn(true);
+    if (!g) return;
+    const at = unitHolding(g.seated_table_id);
+    if (at) {
+      moveBar(at.key);
+      return;
+    }
+    const unit = unitOf(g.guest_id);
+    const need = 1 + unit.party.length;
+    const fits = displayUnits.find((u) => (roomIn(u)?.free.length ?? 0) >= need) ?? displayUnits.find((u) => (roomIn(u)?.free.length ?? 0) > 0);
+    if (fits) {
+      moveBar(fits.key);
+      setBarLine(`Tap ${g.name} to seat them at ${fits.label}.`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per ask (its tick)
+  }, [seatAsk?.tick, peopleOn]);
+  const seatBar = peopleOn ? (
+    <SeatTableBar
+      state={displayUnits.length === 0 ? 'no-tables' : seatingOn ? 'on' : 'off'}
+      label={barUnit?.label ?? ''}
+      seated={barSeated}
+      capacity={barUnit?.capacity ?? 0}
+      faces={barChairs.map((g) => (g ? { id: g.guest_id, name: g.name, initials: g.initials, photo: g.photo_url ?? null, color: colorFor(g) } : null))}
+      full={barFull}
+      ask={barAskView}
+      line={barLine}
+      canEdit={canEdit}
+      onPrev={() => stepBar(-1)}
+      onNext={() => stepBar(1)}
+      onClose={() => {
+        setSeatingOn(false);
+        setBarAsk(null);
+        setBarLine(null);
+        setJustSeated(new Set());
+      }}
+      onOpen={() => setSeatingOn(true)}
+      onFace={(id) => {
+        if (!canEdit) return;
+        setBarAsk(null);
+        setBarLine(null);
+        dropSeat(id, { kind: 'unseated' });
+      }}
+      onAddTables={() => goStop('tables')}
+    />
+  ) : null;
   const faceCardSheet =
     inGuests && faceCard ? (
       <GuestCardSheet
@@ -11376,17 +11573,6 @@ export function SeatingEditor({
             }}
             disabled={!canEdit || seatedNow === 0 || isPending}
           />
-          {/* ✦ Seat plan S — ON by default; drawn only once the engine's dry run is read (`dryRun`). */}
-          {dryRun ? (
-            <MenuRow
-              icon={Sparkles}
-              label="Suggest seats on the cards"
-              hint="A table with empty seats shows who could sit there"
-              badge={suggestOn ? 'On' : 'Off'}
-              keepOpen
-              onClick={() => pickSuggestOn(!suggestOn)}
-            />
-          ) : null}
           <MenuDivider />
         </>
       ) : null}
@@ -11484,16 +11670,6 @@ export function SeatingEditor({
     <>
       {phoneRules}
       {seatingPoliciesBlock}
-      {dryRun ? (
-        <MenuRow
-          icon={Sparkles}
-          label="Suggest seats on the cards"
-          hint="A table with empty seats shows who could sit there"
-          badge={suggestOn ? 'On' : 'Off'}
-          keepOpen
-          onClick={() => pickSuggestOn(!suggestOn)}
-        />
-      ) : null}
       <MenuDivider />
       <MenuCaption>What guests see</MenuCaption>
       {doorStrip}
@@ -11553,7 +11729,7 @@ export function SeatingEditor({
   /* 🔢 ONE SEATED COUNT (controller review of #8967): the summary, the top row's doors and the line under the plan all
      read these two — guests coming, as the plan draws them (saved + waiting). A declined guest still in a chair is not
      "seated" anywhere on the screen. 🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
-  const seatedComing = guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length;
+  const seatedComing = seatedCount;
   const seatStop = seatStopOf({ in3d, list: view === 'list', step: seatStep });
   const stepStatus =
     seatStop === 'people' || seatStop === '3d'
@@ -12230,7 +12406,7 @@ export function SeatingEditor({
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
   /* 👆 The picked table's or part's controls are no longer here: they are the small menu ON the plan (`tableMenu`,
      `partMenu`, drawing #8920). Over the thumb row stays only what is not a pick: the seat pop, the Add box, the start. */
-  const overThumb = in3d ? null : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
+  const overThumb = in3d ? null : peopleOn ? seatBar : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
   /* 🔝 THE TOOLS ARE AT THE TOP (owner 8 Dec 2026, ruling 1: *"maybe have the navigation on the upper part? so we still
      get to access the whole floor plan?"*). On 2D the SAME `ThumbRow` — the same controls — stands in the top block under
      the three steps (`topTools`), and nothing is pinned over the floor; the legend and Find's pill drop from the floor's
@@ -12283,13 +12459,9 @@ export function SeatingEditor({
                   onFilter: lens.setFilter,
                   hasSides: lens.hasSides,
                   label: 'Show, or open the people',
-                  /* 🪪 "On the cards" (Faces · Names) is its own section, only on Seats › List — before Open. */
-                  extras: peopleInSheet && !roomOnly
-                    ? [...listLooks, { key: 'people', label: unseatedComing > 0 ? `People · ${formatCount(unseatedComing)} to seat` : 'People', group: 'Open' }]
-                    : listLooks,
+                  extras: peopleInSheet && !roomOnly ? [{ key: 'people', label: unseatedComing > 0 ? `People · ${formatCount(unseatedComing)} to seat` : 'People', group: 'Open' }] : [],
                   onExtra: (k) => {
                     if (k === 'people') setPeopleOpen(true);
-                    else if (k.startsWith(CARD_LOOK_KEY)) pickCardLook(parseSeatCardLook(k.slice(CARD_LOOK_KEY.length)));
                   },
                 }),
                 /* ＋ NEUTRAL, NOT TERRACOTTA (owner 10 Dec 2026, from his phone: *"too many similar colored buttons. hard to
@@ -12320,7 +12492,7 @@ export function SeatingEditor({
             {seatToast && !leave.open ? <SeatToast toast={seatToast} /> : null}
             {toolsOnTop ? null : seatLegend}
             {overThumb}
-            {toolsOnTop ? null : seatThumbRow}
+            {toolsOnTop || peopleOn ? null : seatThumbRow}
           </>,
           lens.slot,
         )
@@ -14400,38 +14572,21 @@ export function SeatingEditor({
         </div>
         </>
         ) : inGuests ? (
-          /* 🪑 S1c · Guests › Seats › List: the Guests list grouped by table — its rows and headers, a row per seat. */
-          <SeatList
-            units={faceUnits}
-            unseated={comingUnseated.map(faceOf)}
-            pickedId={pickedId}
-            canEdit={canEdit}
-            open={faceOpen}
-            onToggle={toggleFaceFold}
-            onOpenGuest={tapFace}
-            onPick={(id) => {
-              setBlankAt(null);
-              setPickedId((cur) => (cur === id ? null : id));
-            }}
-            onRemove={unseat}
-            onSeatHere={tapBlank}
-            onFull={(table) => sayRefused(`${table} is full`)}
-            addMenu={seatListAdd}
-            headTools={seatListPencil}
-            renaming={seatListRename}
-            tableTools={seatListTools}
-            onDrop={dropSeat}
-            clearTable={(key) => {
-              const id = displayUnits.find((u) => u.key === key)?.members[0]?.table_id;
-              return id ? clearTablePart(id) : null;
-            }}
-            dim={seatDim}
-            cardLook={cardLook}
-            suggest={cardSuggestion}
-            onTakeSuggestion={takeSuggestion}
-            check={dryRun ? { state: seatCheck, onOpen: () => setCheckOpen(true), onRetry: runSeatCheck } : null}
-            onSeatAll={seatAllHere}
-          />
+          /* 🪑 SEATING HAPPENS IN THE GUESTS LIST (seat plan part 2a, spec #8979): People is the Guests screen's own list,
+             drawn here by the screen (`lens.reportPeople` → a portal into this box); the table cards are gone (the table
+             picker is part 2b). The seat check's one line stays on top. */
+          <div
+            data-seat-people=""
+            className="absolute inset-0 overflow-y-auto overscroll-contain px-4"
+            style={{ ['--gs-top' as string]: '0px', ['--gs-stick-h' as string]: '0px' } as React.CSSProperties}
+          >
+            {dryRun ? (
+              <div className="pt-3" data-seat-people-check="">
+                <SeatCheckLine state={seatCheck} onOpen={() => setCheckOpen(true)} onRetry={runSeatCheck} />
+              </div>
+            ) : null}
+            <div ref={setPeopleSlot} data-seat-people-list="" />
+          </div>
         ) : (
           <div className="absolute inset-0 space-y-2 overflow-y-auto p-3">
             {tables.length === 0 ? (

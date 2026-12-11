@@ -72,8 +72,11 @@ test('2 · it only filters — no action inside', () => {
 });
 
 test('3 · every option the old ≡ held is still offered', () => {
-  const list = guestsFilterOptions('list', NO_GUESTS_FILTER, { hasSides: true });
+  const list = guestsFilterOptions('list', NO_GUESTS_FILTER, { hasSides: true, seats: true });
   assert.deepEqual(list.filter((o) => o.group === 'Show').map((o) => o.label), GUESTS_SHOW.map((s) => s.label));
+  // 🪑 Seat plan 2a: "No seat yet" is offered only once the event has tables — with none it would always be everyone.
+  const noTables = guestsFilterOptions('list', NO_GUESTS_FILTER, { hasSides: true });
+  assert.deepEqual(noTables.filter((o) => o.group === 'Show').map((o) => o.label), GUESTS_SHOW.filter((s) => s.key !== 'noseat').map((s) => s.label));
   assert.deepEqual(list.filter((o) => o.group === 'Group by').map((o) => o.label), ROSTER_VIEWS.map((v) => v.label));
   assert.deepEqual(list.filter((o) => o.group === 'Sort').map((o) => o.label), GUESTS_SORTS.map((s) => s.label));
   assert.match(SHEET, /of\('Show'\)\.concat\(asking \? \[\{ key: 'asking', label: asking\.label \}\] : \[\]\)/, '“Asking to join” left Show');

@@ -339,7 +339,16 @@ export function toInviteNames(guests: readonly GuestRow[], max = 6): string[] {
 /** `maybe` (22 Nov 2026): a guest who answered Maybe before it was retired (owner 2026-09-30) is kept as they said it —
  *  the summary names them, so its words always add up to "N guests" (Fable review of the built page). */
 /** `none` is "No reply" — `awaitsReply`, invited guests who have not replied (owner 2026-12-02). */
-export type ReplyFilter = 'attending' | 'declined' | 'none' | 'toinvite' | 'maybe';
+export type ReplyFilter = 'attending' | 'declined' | 'none' | 'toinvite' | 'maybe' | 'noseat';
+
+/**
+ * 🪑 "NO SEAT YET" (seat plan part 2a, controller 10 Dec 2026): a Show option, in the row's own words — guests who are
+ * COMING and sit at no table. Guests with no reply are not in it (they can still be seated). Who sits where is the
+ * caller's to say (`tableOf`: the saved tables on Guests, the plan's live state while seating); `keep` holds the guests
+ * just seated at the bar's table, so they stay in view, with their tag, until the table changes. With no seating to read
+ * nobody matches — never a guess.
+ */
+export type SeatLook = { tableOf: (guestId: string) => string | null; keep?: ReadonlySet<string> };
 
 /**
  * 🎠 `toinvite` (owner 2026-10-27, "APPROVED — GUESTS CAROUSEL STYLE A"): the carousel's fourth count, "To invite", is a
@@ -347,11 +356,16 @@ export type ReplyFilter = 'attending' | 'declined' | 'none' | 'toinvite' | 'mayb
  * (`rosterStats().toInvite`) and the "to invite" search word reads.
  */
 export function replyFilterMatches(
-  g: Pick<GuestRow, 'role' | 'rsvp_status' | 'entry_source' | 'passed_away'> & { invitation_sent_at?: string | null },
+  g: Pick<GuestRow, 'role' | 'rsvp_status' | 'entry_source' | 'passed_away'> & { invitation_sent_at?: string | null; guest_id?: string },
   f: ReplyFilter | null,
+  seat?: SeatLook | null,
 ): boolean {
   if (f === null) return true;
   if (!countsTowardEvent(g)) return false;
+  if (f === 'noseat') {
+    if (!seat || !g.guest_id || g.rsvp_status !== 'attending') return false;
+    return !seat.tableOf(g.guest_id) || Boolean(seat.keep?.has(g.guest_id));
+  }
   if (f === 'toinvite') return isToInvite(g);
   return f === 'none' ? awaitsReply(g) : g.rsvp_status === f;
 }

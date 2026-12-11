@@ -32,10 +32,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
-// The report-only policy moved to lib/csp-policy.ts (2026-12-12) so middleware's nonce'd variant is built from the
-// SAME list; read both files, so every assertion below still sees the whole CSP.
-const CONFIG = () =>
-  readFileSync(join(WEB, 'next.config.ts'), 'utf8') + '\n' + readFileSync(join(WEB, 'lib', 'csp-policy.ts'), 'utf8');
+const CONFIG = () => readFileSync(join(WEB, 'next.config.ts'), 'utf8');
 
 /**
  * Extracts one named directive's full string from the draft `CSP_REPORT_ONLY`

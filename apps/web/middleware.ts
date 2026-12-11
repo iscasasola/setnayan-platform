@@ -2,7 +2,6 @@ import { customDomainShopPath, setnayanAddressFor } from '@/lib/custom-domain-sh
 import { NextResponse, after, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { sessionFirst, type UpdateSessionResult } from '@/lib/supabase/middleware';
-import { beginCspNonce, stampCspNonce } from '@/lib/csp-nonce';
 import {
   DEMO_MODE_COOKIE_NAME,
   DEMO_MODE_COOKIE_MAX_AGE_S,
@@ -244,9 +243,6 @@ async function refreshGuestSessionCookie(
 }
 
 export async function middleware(request: NextRequest) {
-  // 🔑 SCRIPT NONCE, REPORT-ONLY (lib/csp-nonce.ts). FIRST, so its snapshot is the request as it arrived; the finished
-  // response is stamped at the end. Prerendered pages (the cached Event Hub and shop, help articles) are left alone.
-  const cspNonce = beginCspNonce(request);
   const activated = await activatePassForEvent(request);
   // The path the person asked for, for layouts that must send them to sign in
   // and back (Next does not hand a layout its URL). ALWAYS overwritten, so a
@@ -318,7 +314,6 @@ export async function middleware(request: NextRequest) {
   // Everything that is not a view (store shell, bots, /admin, prefetches,
   // redirects) is decided inside — lib/visits/visit-capture.ts.
   if (request.method === 'GET') after(() => recordSiteVisit(request, response));
-  stampCspNonce(response, cspNonce);
   return response;
 }
 

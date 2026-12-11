@@ -38,7 +38,7 @@ test('1 · the store action gets a token, never a card box', () => {
 });
 
 test('2 · the CSP reaches exactly Maya’s payment hosts', () => {
-  const cfg = read('lib/csp-policy.ts'); // the report-only policy's home since 2026-12-12 (was next.config.ts)
+  const cfg = read('next.config.ts');
   const connect = cfg.split('\n').find((l) => l.includes('"connect-src'))!;
   for (const h of MAYA_VAULT_BROWSER_HOSTS) assert.ok(connect.includes(` ${h} `), `${h} in connect-src`);
 });

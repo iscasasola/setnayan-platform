@@ -1,7 +1,5 @@
 import { HubSavedMark } from '@/app/_components/offline-ready/hub-saved-mark';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
-import { headers } from 'next/headers';
-import { CSP_NONCE_HEADER } from '@/lib/csp-policy';
 import { CopySeal } from '@/app/_components/offline-ready/copy-seal';
 import { guestHubBase } from '@/lib/offline-copy-addresses';
 
@@ -28,13 +26,10 @@ export async function RoomSavedMark({ slug }: { slug: string }) {
   if (!event?.event_id) return null;
   const viewer = await roomCopyViewer(event.event_id);
   if (!viewer) return null;
-  // 🔑 The per-request script nonce (lib/csp-nonce.ts, Report-Only). Read only once a viewer exists — `roomCopyViewer`
-  // has read the guest's pass cookie by then, so this render is already dynamic; nothing new is opted out of caching.
-  const cspNonce = (await headers()).get(CSP_NONCE_HEADER);
   return (
     <>
       {/* 🔑 ONE VIEWER: on a shared phone, this guest's room erases the copies somebody else saved here. */}
-      <OfflineViewerScript viewer={viewer} nonce={cspNonce} />
+      <OfflineViewerScript viewer={viewer} />
       {/* 🔒 B3: the seal from the server itself (`CopySeal`). */}
       <CopySeal viewer={viewer} />
       <HubSavedMark

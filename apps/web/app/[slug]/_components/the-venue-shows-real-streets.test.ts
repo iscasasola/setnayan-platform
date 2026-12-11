@@ -184,8 +184,7 @@ test('the OpenStreetMap tile host stays reachable, and the pin says who needs it
   // images without it (today it is frame-only), and the report-only DRAFT's `img-src` must carry it, so the day the
   // draft is enforced the maps do not silently become empty grey boxes. The reason to assert it HERE is unchanged: a
   // CSP refusal is invisible — the markup is perfect and the map is a grey box with nothing logged.
-  // The report-only draft lives in lib/csp-policy.ts since 2026-12-12; the enforced header stays in next.config.ts.
-  const config = read('next.config.ts') + '\n' + read('lib/csp-policy.ts');
+  const config = read('next.config.ts');
   const enforced = /key: 'Content-Security-Policy',[\s\S]{0,200}?"([^"]*)"/.exec(config)?.[1] ?? '';
   assert.notEqual(enforced, '', 'no enforced CSP found');
   const enforcedImg = /img-src ([^;]*)/.exec(enforced)?.[1];

@@ -63,11 +63,11 @@ function faceGateOrigins(): string[] {
   return unique;
 }
 
-/** One CSP directive's value, out of lib/csp-policy.ts (the report-only policy's home since 2026-12-12). */
+/** One CSP directive's value, out of next.config.ts. */
 function directive(name: string): string {
-  const src = read('lib/csp-policy.ts');
+  const src = read('next.config.ts');
   const m = src.match(new RegExp(`"${name} ([^"]*)"`));
-  assert.ok(m, `the ${name} directive is gone from lib/csp-policy.ts`);
+  assert.ok(m, `the ${name} directive is gone from next.config.ts`);
   return m[1]!;
 }
 

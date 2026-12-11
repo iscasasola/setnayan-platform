@@ -98,12 +98,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-// The report-only policy moved to lib/csp-policy.ts (2026-12-12) so middleware's nonce'd variant is built from the
-// SAME list; read both files, so every assertion below still sees the whole CSP.
-const CONFIG =
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'next.config.ts'), 'utf8') +
-  '\n' +
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'csp-policy.ts'), 'utf8');
+const CONFIG = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '..', 'next.config.ts'),
+  'utf8',
+);
 
 test('it is REPORT-ONLY — the enforced header is untouched', () => {
   assert.match(CONFIG, /key: 'Content-Security-Policy-Report-Only'/);

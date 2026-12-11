@@ -86,10 +86,7 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-// The report-only policy moved to lib/csp-policy.ts (2026-12-12) so middleware's nonce'd variant is built from the
-// SAME list; read both files, so every assertion below still sees the whole CSP.
-const CONFIG = () =>
-  readFileSync(join(WEB, 'next.config.ts'), 'utf8') + '\n' + readFileSync(join(WEB, 'lib', 'csp-policy.ts'), 'utf8');
+const CONFIG = () => readFileSync(join(WEB, 'next.config.ts'), 'utf8');
 
 /**
  * The ENFORCED policy — the report-only one blocks nothing and proves nothing.

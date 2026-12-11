@@ -23,7 +23,6 @@ import { eventShortcutMetadata } from '@/lib/event-app-icon';
 import { notFound, redirect } from 'next/navigation';
 import AccountProfilePage from '@/app/u/[userSlug]/page';
 import { headers } from 'next/headers';
-import { CSP_NONCE_HEADER } from '@/lib/csp-policy';
 import { invitationReentryHref, isLinkPreviewFetch, isUrlSecretShaped } from '@/lib/guest-pass-hop';
 import { invitationLinkOn } from '@/lib/invitation-link';
 import { after } from 'next/server';
@@ -2672,9 +2671,6 @@ async function invitationBody({
     passGuestId: session?.event_id === event.event_id ? (session?.guest_id ?? null) : null,
     drawnGuestId: guest.guest_id,
   });
-  // 🔑 The per-request script nonce for the inline viewer script below (lib/csp-nonce.ts, Report-Only). The cached hub
-  // renders through this same function and must read nothing from the request: it has no nonce.
-  const cspNonce = hubViewer ? null : (await headers()).get(CSP_NONCE_HEADER);
   const meCopyPath = ownDayViewer ? guestMePath(event.slug ?? slug) : null;
   /* 📶 R18 — THE WHOLE EVENT HUB, SAVED FOR ITS GUEST: the mark at the top of every one of their pages (the 28 Oct
      drawing: "the saved mark at the top of Home"), the seal the worker keeps it by, and the save of every page they can
@@ -2684,7 +2680,7 @@ async function invitationBody({
     ownDayViewer && hubCopyBase && !isEditorCanvas ? (
       <>
       {/* 🔑 ONE VIEWER: on a shared phone, this guest's page erases the copies somebody else saved here. */}
-      <OfflineViewerScript viewer={ownDayViewer} nonce={cspNonce} />
+      <OfflineViewerScript viewer={ownDayViewer} />
       {/* 🔒 B3: the seal from the server itself, so the saved copy is sealed whatever the client parts do. */}
       <CopySeal viewer={ownDayViewer} />
       <HubSavedMark
@@ -2699,7 +2695,7 @@ async function invitationBody({
   const meSaved =
     ownDayViewer && meCopyPath && yourScheduleRead ? (
       <>
-        <OfflineViewerScript viewer={ownDayViewer} nonce={cspNonce} />
+        <OfflineViewerScript viewer={ownDayViewer} />
         <ScheduleSavedMark
           viewer={ownDayViewer}
           eventKey={meCopyPath.slice(1, meCopyPath.indexOf('?'))}

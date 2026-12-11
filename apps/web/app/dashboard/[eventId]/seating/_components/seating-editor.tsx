@@ -6143,11 +6143,14 @@ export function SeatingEditor({
          never half through a wall nor in the gap beside a narrower foyer (`keepFloorPieceInRoom`, the turn's own slide).
          A free board (no room size) has no walls to keep it in. */
       const inRoom = (o: VenuePartsState['standing'][number]) => (venueScaled ? keepFloorPieceInRoom(rooms, o) : o);
-      // 🧱 …and stops at another part's edge, as every room part does (`partDragTo`).
-      const ruled = sel.kind === 'standing' ? partDragTo(`standing-${sel.id}`, cx, cy) : null;
-      if (sel.kind === 'standing')
-        setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? (ruled ? { ...o, x: ruled.x, y: ruled.y } : inRoom({ ...o, x: cx, y: cy })) : o)) });
-      else {
+      if (sel.kind === 'standing') {
+        /* 🧱 …and stops at another part's edge, as every room part does (`partDragTo`). The stop comes first, then the
+           piece is kept in the room it is in, so it never slips through the hall's wall into the foyer. */
+        const ruled = partDragTo(`standing-${sel.id}`, cx, cy);
+        const placeAt = (cx: number, cy: number) =>
+          setVparts({ ...cur, standing: cur.standing.map((o) => (o.id === sel.id ? inRoom({ ...o, x: cx, y: cy }) : o)) });
+        placeAt(ruled?.x ?? cx, ruled?.y ?? cy);
+      } else {
         /* 🧱 The truss hangs overhead, so it passes over every other part, but it stays inside the walls like them. */
         const W = rooms.box.w;
         const D = rooms.box.d;

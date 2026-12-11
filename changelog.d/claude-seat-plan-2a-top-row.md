@@ -10,6 +10,7 @@ Seat plan part 2a, items 5–7 (spec #8979; drawing `toprow`). Builds on items 1
 - **The headline:**
   - The bar's parts and the words are drawn from one list, so each status has one colour and one place in the order: coming · to invite · no reply · can't come.
   - "Can't come" is a quiet neutral, never red. A count of none is left out of both.
+  - Every status colour is at least 4.6:1 on the light page and 4.5:1 in dark, and the greyed per-guest line is over 3:1. The guard works this out from the real tokens.
   - Each count taps to show exactly those guests.
   - **"All parts ▾"** moved here from Show & sort. Picking a part makes the number, the bar and the counts that part's.
   - **The per-guest suppliers** moved here from Show & sort as one quiet line, "Catering · 2 plates", counted inside the picked part. Each supplier is a door to the guests it counts.

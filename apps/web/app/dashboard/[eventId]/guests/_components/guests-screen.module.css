@@ -2004,13 +2004,15 @@ button.countsDoor[aria-pressed='true'] {
   transition: flex-basis var(--sn-m-move) var(--sn-m-settle);
 }
 /* 🎨 ONE COLOUR PER STATUS (seat plan 2a, item 6): the bar's part and the word for a status read the SAME variable —
-   coming green · to invite amber · no reply (and a kept maybe) gold · can't come a quiet neutral, never red. */
+   coming green · to invite amber · no reply gold · a kept maybe a deeper, duller gold · can't come a quiet neutral,
+   never red. Ink is mixed in so every word is at least 4.6:1 on the light page (4.5:1 in dark), and the three golds
+   stay apart — held by `lib/one-set-of-guest-words.test.ts` (5). */
 .sum {
   --gs-c-attending: var(--gs-ok);
   --gs-c-toinvite: var(--gs-warn);
-  --gs-c-none: color-mix(in srgb, var(--gs-warn) 55%, var(--gs-gild));
-  --gs-c-maybe: var(--gs-gild);
-  --gs-c-declined: var(--gs-mute);
+  --gs-c-none: color-mix(in srgb, color-mix(in srgb, var(--gs-warn) 35%, var(--gs-gild)) 82%, var(--gs-ink));
+  --gs-c-maybe: color-mix(in srgb, var(--gs-gild) 55%, var(--gs-ink));
+  --gs-c-declined: color-mix(in srgb, var(--gs-mute) 80%, var(--gs-ink));
 }
 .sumBar > i {
   flex-grow: 0;
@@ -2035,11 +2037,12 @@ button.countsDoor[aria-pressed='true'] {
 .sumPax {
   margin: var(--sn-space-1) 0 0;
   font-size: var(--sn-fs-sm);
-  color: var(--gs-mute);
+  color: color-mix(in srgb, var(--gs-mute) 80%, var(--gs-ink));
   font-variant-numeric: tabular-nums;
 }
+/* Greyed, but readable: 0.5 on grey words was 1.8:1 in light; this is over 3:1. */
 .sumPax[aria-disabled='true'] {
-  opacity: 0.5;
+  opacity: 0.8;
 }
 /* A supplier door that is narrowing the list now. */
 .sumPax .sumDoor[aria-pressed='true'] {

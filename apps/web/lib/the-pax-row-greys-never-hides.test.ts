@@ -25,7 +25,7 @@ test('the headline always draws the per-guest line; with no service it is greyed
   assert.ok(line.length > 0, 'the per-guest line is gone from the headline');
   assert.match(line, /^\{paxRefused \? \(\s*<p[^>]*data-guests-pax="refused">\s*Per-guest suppliers: couldn’t read/, 'a refusal no longer says so');
   assert.match(line, /\) : paxServices\.length > 0 \? \([\s\S]*?\) : \(\s*<p className=\{styles\.sumPax\} aria-disabled="true" data-guests-pax="none">\s*Per-guest suppliers · none yet/, 'with no per-head service the line is hidden, not greyed');
-  assert.match(readFileSync(join(G, '_components/guests-screen.module.css'), 'utf8'), /\.sumPax\[aria-disabled='true'\] \{\s*opacity: 0\.5;/);
+  assert.match(readFileSync(join(G, '_components/guests-screen.module.css'), 'utf8'), /\.sumPax\[aria-disabled='true'\] \{\s*opacity: 0\.8;/, 'the line is not greyed (0.8 since 12 Dec: 0.5 on grey words was 1.8:1 in light)');
   assert.match(read('page.tsx'), /paxRefused=\{!notCountedList\}/);
 });
 

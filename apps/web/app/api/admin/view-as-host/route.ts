@@ -18,13 +18,14 @@ import {
   VIEW_AS_HOST_COOKIE,
   VIEW_AS_HOST_LEVEL,
   VIEW_AS_HOST_MARK_COOKIE,
-  VIEW_AS_HOST_MS,
+  VIEW_AS_HOST_COOKIE_MAX_AGE_S,
   cleanViewAsHostReason,
   viewAsHostIntent,
+  viewAsHostMarkValue,
   viewAsHostSameOrigin,
   type ViewAsHostErrorKey,
 } from '@/lib/view-as-host';
-import { endViewAsHost, openViewAsHostGrant, startViewAsHost } from '@/lib/view-as-host.server';
+import { clearBoth, endViewAsHost, openViewAsHostGrant, startViewAsHost } from '@/lib/view-as-host.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,12 +34,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const recordUrl = (req: NextRequest, eventId: string, key: string) =>
   new URL(`/admin/events/${eventId}?view_as=${key}#view-as`, req.url);
-
-function clearBoth(res: NextResponse): NextResponse {
-  res.cookies.set(VIEW_AS_HOST_COOKIE, '', { path: '/', maxAge: 0 });
-  res.cookies.set(VIEW_AS_HOST_MARK_COOKIE, '', { path: '/', maxAge: 0 });
-  return res;
-}
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!viewAsHostSameOrigin(req.headers.get('origin'), req.nextUrl.host)) {
@@ -77,10 +72,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     path: '/',
     sameSite: 'lax' as const,
     secure: process.env.NODE_ENV === 'production',
-    maxAge: Math.floor(VIEW_AS_HOST_MS / 1000),
+    // Longer than the grant on purpose (lib/view-as-host.ts · VIEW_AS_HOST_COOKIE_GRACE_MS): the first load after
+    // the deadline must still SEE the viewing, so the timed-out route can close the host's session.
+    maxAge: VIEW_AS_HOST_COOKIE_MAX_AGE_S,
   };
   res.cookies.set(VIEW_AS_HOST_COOKIE, started.sealed, { ...base, httpOnly: true });
-  // Readable by the browser on purpose (lib/view-as-host.ts · viewingAsHostInBrowser): it holds only the event id.
-  res.cookies.set(VIEW_AS_HOST_MARK_COOKIE, eventId, { ...base, httpOnly: false });
+  // Readable by the browser on purpose (lib/view-as-host.ts · viewingAsHostInBrowser): the event id and the deadline.
+  res.cookies.set(VIEW_AS_HOST_MARK_COOKIE, viewAsHostMarkValue(started.grant), { ...base, httpOnly: false });
   return res;
 }

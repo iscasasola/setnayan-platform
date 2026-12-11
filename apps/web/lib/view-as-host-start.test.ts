@@ -54,8 +54,8 @@ test('the route: origin first, start gated and reasoned, end always lets go, coo
   assert.ok(post.indexOf('cleanViewAsHostReason') < post.indexOf('startViewAsHost('), 'a reason before anything opens');
   assert.ok(post.indexOf("endViewAsHost(held, 'pressed_end')", post.indexOf('cleanViewAsHostReason')) < post.indexOf('startViewAsHost('), 'a held session is closed before a new one starts');
   assert.match(post, /res\.cookies\.set\(VIEW_AS_HOST_COOKIE, started\.sealed, \{ \.\.\.base, httpOnly: true \}\)/, 'the sealed grant is never readable by script');
-  assert.match(post, /res\.cookies\.set\(VIEW_AS_HOST_MARK_COOKIE, eventId, \{ \.\.\.base, httpOnly: false \}\)/, 'the marker holds only the event id');
-  assert.match(post, /maxAge: Math\.floor\(VIEW_AS_HOST_MS \/ 1000\)/, 'both cookies die with the grant');
+  assert.match(post, /res\.cookies\.set\(VIEW_AS_HOST_MARK_COOKIE, viewAsHostMarkValue\(started\.grant\), \{ \.\.\.base, httpOnly: false \}\)/, 'the marker holds only the event id and the deadline');
+  assert.match(post, /maxAge: VIEW_AS_HOST_COOKIE_MAX_AGE_S/, 'both cookies outlive the grant, so its end is seen (step 5)');
 });
 
 test('start and end each leave an admin_audit_log row', () => {

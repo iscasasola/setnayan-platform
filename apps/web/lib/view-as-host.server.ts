@@ -2,10 +2,13 @@ import 'server-only';
 
 import { createClient as createSupabaseJsClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
+import type { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { decryptToken, encryptToken } from '@/lib/encryption';
 import {
   VIEW_AS_HOST_AREA,
+  VIEW_AS_HOST_COOKIE,
+  VIEW_AS_HOST_MARK_COOKIE,
   VIEW_AS_HOST_ENDED,
   VIEW_AS_HOST_MS,
   VIEW_AS_HOST_STARTED,
@@ -228,4 +231,11 @@ export async function endViewAsHost(
       host_session_closed: revoked,
     },
   });
+}
+
+/** Both cookies gone, on any answer that ends or refuses a viewing. */
+export function clearBoth(res: NextResponse): NextResponse {
+  res.cookies.set(VIEW_AS_HOST_COOKIE, '', { path: '/', maxAge: 0 });
+  res.cookies.set(VIEW_AS_HOST_MARK_COOKIE, '', { path: '/', maxAge: 0 });
+  return res;
 }

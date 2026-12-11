@@ -211,6 +211,7 @@ export function viewAsHostSameOrigin(origin: string | null, host: string): boole
 /** Where the admin lands after an answer. `?view_as=` carries one notice or refusal key to the event's record. */
 export const VIEW_AS_HOST_NOTICE = {
   ended: 'Viewing ended. The host’s session was closed.',
+  timed_out: `Viewing ended by itself after ${VIEW_AS_HOST_MINUTES} minutes. The host’s session was closed.`,
 } as const;
 export const VIEW_AS_HOST_ERROR = {
   no_reason: 'Pick a reason first.',
@@ -221,3 +222,44 @@ export const VIEW_AS_HOST_ERROR = {
 } as const;
 export type ViewAsHostNoticeKey = keyof typeof VIEW_AS_HOST_NOTICE;
 export type ViewAsHostErrorKey = keyof typeof VIEW_AS_HOST_ERROR;
+
+/* ── Step 5 · it ends by itself ───────────────────────────────────────────── */
+
+/**
+ * Both cookies outlive the grant by this much, on purpose. If they died WITH the grant, the browser would simply drop
+ * them at minute 30 and the server would never learn the viewing had ended — the host's session would stay open. Kept
+ * a while longer, the next request after the deadline is seen, the host's session is closed, and the admin is told.
+ */
+export const VIEW_AS_HOST_COOKIE_GRACE_MS = 12 * 60 * 60 * 1000;
+export const VIEW_AS_HOST_COOKIE_MAX_AGE_S = Math.floor((VIEW_AS_HOST_MS + VIEW_AS_HOST_COOKIE_GRACE_MS) / 1000);
+
+/** The marker's value: `<eventId>.<expiresAt ms>` — still no secret, and enough for middleware to see the deadline. */
+export function viewAsHostMarkValue(grant: Pick<ViewAsHostGrant, 'eventId' | 'expiresAt'>): string {
+  return `${grant.eventId}.${grant.expiresAt}`;
+}
+
+export function parseViewAsHostMark(value: string | null | undefined): { eventId: string; expiresAt: number } | null {
+  if (!value) return null;
+  const dot = value.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const eventId = value.slice(0, dot);
+  const expiresAt = Number(value.slice(dot + 1));
+  if (!/^[0-9a-f-]{36}$/i.test(eventId) || !Number.isFinite(expiresAt) || expiresAt <= 0) return null;
+  return { eventId, expiresAt };
+}
+
+/** The route's own path for a timed-out viewing (GET: a page load is what discovers it). */
+export const VIEW_AS_HOST_TIMED_OUT_PATH = `${VIEW_AS_HOST_ROUTE}/timed-out`;
+
+/**
+ * Middleware asks this on every page load: has the viewing's time run out? Then the request goes to the timed-out
+ * route, which closes the host's session and returns the admin to the event. Only for GET/HEAD (a save is refused by
+ * the block before this), and never for the route itself.
+ */
+export function viewAsHostTimedOut(input: { markValue: string | null | undefined; method: string; path: string; nowMs: number }): boolean {
+  const method = input.method.toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  if (input.path.startsWith('/api/admin/view-as-host')) return false;
+  const mark = parseViewAsHostMark(input.markValue);
+  return mark !== null && input.nowMs >= mark.expiresAt;
+}

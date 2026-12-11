@@ -18,7 +18,13 @@ export function ViewAsHostBar({ names, expiresAt }: Props) {
   const [left, setLeft] = useState(() => viewAsHostMinutesLeft({ expiresAt }, Date.now()));
   useEffect(() => {
     const id = setInterval(() => setLeft(viewAsHostMinutesLeft({ expiresAt }, Date.now())), 15_000);
-    return () => clearInterval(id);
+    // ⏱ At the deadline the page reloads; middleware sees the time is up and the timed-out route closes the host's
+    // session and returns the admin to the event (step 5). A page left open never sits on stale host data.
+    const end = setTimeout(() => window.location.reload(), Math.max(0, expiresAt - Date.now()) + 1_000);
+    return () => {
+      clearInterval(id);
+      clearTimeout(end);
+    };
   }, [expiresAt]);
 
   return (

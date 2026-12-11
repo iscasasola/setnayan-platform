@@ -1,8 +1,14 @@
-# Phase 8 · build plan for the eight missing layouts · 8 Dec 2026 · PLAN (not yet approved)
+# Phase 8 · build plan for the eight missing layouts · 8 Dec 2026 · PLAN · APPROVED 8 Dec 2026
 
 > Plan only. No app code is touched by this folder. Fable drew; Opus builds.
 > The order is the consolidation plan's (PR #8867, § 3 "Phase 8"): **supplier → payments and receipts → host → guest**.
-> Public and admin wait (owner, 8 Dec). Nothing here starts until the owner has answered the questions that block it.
+> Public and admin wait (owner, 8 Dec).
+> **APPROVED, owner 8 Dec 2026, verbatim: "yes to all even your 37,44,47".** All 49 questions are answered as recommended on
+> `index.html`; every recommendation stands as the decision. The three owner-only calls: **37** remove the Live Watch "no refunds …
+> Papic credits" line; **44** remove the vinyl floor-sticker line from the retired Video booth page; **47** until a perk is named,
+> Refer a couple's words say only what happened ("Booked their first service"), never "perk". Specs `DECISION_LOG.md` row
+> 2026-12-08 "Phase 8 layouts, all 49 owner answers". Batches still wait on the PRs named below (#8843, #8866, #8863).
+> **Build started 12 Dec 2026 (owner).** This drawing PR is never merged.
 > "Question n" below means the numbered list on `index.html` (the same numbers as the PR and the hand-over).
 
 ## The boards

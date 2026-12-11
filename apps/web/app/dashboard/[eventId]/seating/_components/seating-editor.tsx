@@ -343,6 +343,8 @@ import { Sheet } from '@/app/_components/sheet';
 import { PART_TABLE_GAP_M, RoomSizeSheet, stepWalkway, walkwayMetres, WALKWAY_DEFAULT_M, WALKWAY_MAX_M, WALKWAY_MIN_M } from './room-size-sheet';
 import { SEAT_LIST_UNSEATED, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { SeatTableBar, type SeatBarAsk } from './seat-table-bar';
+import { SeatTablePicker, type PickerRow } from './seat-table-picker';
+import { OpenTableMapPicture, SeatOpenTable, type OpenChair, type OpenTableMap } from './seat-open-table';
 import type { SeatingRows } from '../../guests/_components/seating-rows-context';
 import { setSeatCardPlan } from '../../guests/_components/seat-card-store';
 import { KindMark } from './vip-mark';
@@ -11136,6 +11138,28 @@ export function SeatingEditor({
   const peopleOn = inGuests && view === 'list' && !in3d && lens !== null;
   const [peopleSlot, setPeopleSlot] = useState<HTMLElement | null>(null);
   const [barKey, setBarKey] = useState<string | null>(null);
+  /* 2b: the table picker — open, the guest picked for it (null = just looking), the ONE open table, and a guest to seat at
+     the bar's table once it has moved there (`seatNext`, so the seat reads the new table). */
+  const [tablePickerOpen, setTablePickerOpen] = useState(false);
+  const [tablePickerFor, setTablePickerFor] = useState<string | null>(null);
+  const [openTableKey, setOpenTableKey] = useState<string | null>(null);
+  const [seatNext, setSeatNext] = useState<string | null>(null);
+  const openTablePicker = (guestId: string | null) => {
+    setBarAsk(null);
+    setBarLine(null);
+    setTablePickerFor(guestId);
+    setOpenTableKey(null);
+    setTablePickerOpen(true);
+  };
+  const closeTablePicker = () => {
+    setTablePickerOpen(false);
+    setTablePickerFor(null);
+    setOpenTableKey(null);
+  };
+  // Leaving the People step closes the picker, so it never comes back on its own.
+  useEffect(() => {
+    if (!peopleOn) closeTablePicker();
+  }, [peopleOn]);
   const [seatingOn, setSeatingOn] = useState(true);
   const [barAsk, setBarAsk] = useState<{ guestId: string; ids: string[]; free: number } | null>(null);
   const [barLine, setBarLine] = useState<string | null>(null);
@@ -11234,21 +11258,8 @@ export function SeatingEditor({
             } },
             other: {
               label: 'Pick another table',
-              onClick: () => {
-                // 2a: the next table where the whole party fits (the table picker comes in part 2b).
-                const need = barAsk.ids.length;
-                const n = displayUnits.length;
-                for (let k = 1; k <= n; k++) {
-                  const u = displayUnits[(barIndex + k) % n];
-                  if (u && (roomIn(u)?.free.length ?? 0) >= need) {
-                    moveBar(u.key);
-                    setBarLine(`${u.label} has room for ${first}'s party. Tap ${first} to seat them.`);
-                    return;
-                  }
-                }
-                setBarAsk(null);
-                setBarLine(`No table has ${formatCount(need)} free chairs together.`);
-              },
+              // 2b: the table picker, with this guest picked ("Seat Miguel + 1 at…").
+              onClick: () => openTablePicker(barAsk.guestId),
             },
           };
         })()
@@ -11257,6 +11268,11 @@ export function SeatingEditor({
      context on every render (the list re-draws only when the seats, the bar's table or the mode change). */
   const barSeatRef = useRef(barSeat);
   barSeatRef.current = barSeat;
+  useEffect(() => {
+    if (!seatNext) return;
+    setSeatNext(null);
+    barSeatRef.current(seatNext);
+  }, [seatNext, barKey]);
   const seatingRows = useMemo<SeatingRows>(() => {
     const byId = new Map(guests.map((g) => [g.guest_id, g] as const));
     return {
@@ -11337,13 +11353,8 @@ export function SeatingEditor({
       moveBar(at.key);
       return;
     }
-    const unit = unitOf(g.guest_id);
-    const need = 1 + unit.party.length;
-    const fits = displayUnits.find((u) => (roomIn(u)?.free.length ?? 0) >= need) ?? displayUnits.find((u) => (roomIn(u)?.free.length ?? 0) > 0);
-    if (fits) {
-      moveBar(fits.key);
-      setBarLine(`Tap ${g.name} to seat them at ${fits.label}.`);
-    }
+    // 2b: no seat yet — the table picker, with them picked ("Seat Lorna + 1 at…"); a tap on a table seats them there.
+    if (displayUnits.length > 0) openTablePicker(g.guest_id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per ask (its tick)
   }, [seatAsk?.tick, peopleOn]);
   const seatBar = peopleOn ? (
@@ -11373,6 +11384,121 @@ export function SeatingEditor({
         dropSeat(id, { kind: 'unseated' });
       }}
       onAddTables={() => goStop('tables')}
+      onPick={() => openTablePicker(null)}
+    />
+  ) : null;
+  /* ═══ 🪑 THE TABLE PICKER AND THE ONE OPEN TABLE (seat plan part 2b — owner approved 10 Dec 2026, spec PR #8979) ═══
+     The bar's title opens every table; ▾ opens ONE of them (owner, 11 Dec: *"we must not allow multiple rows expanded.
+     Just keep 1 so it will not be graphic intensive."*) — one `openTableKey`, so opening B closes A by construction.
+     🔒 lib/one-open-table-one-3d.test.ts */
+  const chairsOf = (u: TableDisplayUnit) =>
+    u.members.flatMap((m) => {
+      const removed = removedSeatSet(m.removed_seats, m.capacity);
+      return occupantsFor(m).filter((_, i) => !removed.has(i));
+    });
+  const pickerRows: PickerRow[] =
+    tablePickerOpen
+      ? displayUnits.map((u) => {
+          const chairs = chairsOf(u);
+          const seated = chairs.filter((g) => g !== null).length;
+          let fit: PickerRow['fit'];
+          if (tablePickerFor) {
+            const unit = unitOf(tablePickerFor);
+            const need = [unit.leadId, ...unit.party].filter((id) => !u.members.some((m) => m.table_id === guestsById.get(id)?.seated_table_id)).length;
+            const free = roomIn(u)?.free.length ?? 0;
+            fit = free === 0 ? { kind: 'full' } : free < need ? { kind: 'some', free } : { kind: 'seat', chair: chairs.findIndex((g) => g === null) + 1 };
+          }
+          return {
+            key: u.key,
+            label: u.label,
+            vip: u.members.some((m) => parseTableKind(m.table_kind, m.is_vip) === 'vip'),
+            dots: chairs.map((g) => (g ? colorFor(g) : null)),
+            seated,
+            capacity: u.capacity,
+            here: u.key === barUnit?.key,
+            fit,
+          };
+        })
+      : [];
+  const pickerGuest = tablePickerFor ? guestsById.get(tablePickerFor) ?? null : null;
+  const pickerHead = pickerGuest
+    ? (() => {
+        const more = unitOf(pickerGuest.guest_id).party.length;
+        return `Seat ${pickerGuest.name.split(' ')[0] ?? pickerGuest.name}${more > 0 ? ` + ${formatCount(more)}` : ''} at…`;
+      })()
+    : 'Tables';
+  /** The room from above, from what the plan holds (no read): tables in percent, the stage, the dance floor, the door. */
+  const openTableMap = (u: TableDisplayUnit): OpenTableMap => ({
+    aspect: venueScaled && venue.length > 0 ? venue.width / venue.length : 1.6,
+    tables: tables.map((t, i) => {
+      const p = positions[t.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
+      return { id: t.table_id, x: p.x, y: p.y, round: shapeHintFor(t.table_type) === 'round' };
+    }),
+    lit: u.members.map((m) => m.table_id),
+    stage: isVenue ? null : stage,
+    dance: dance.enabled ? dance : null,
+    door: entrance.enabled ? { x: entrance.x, y: entrance.y } : null,
+  });
+  const openTableBody = (key: string, o: { onMap?: () => void; mapOn?: boolean; showHub?: boolean } = {}) => {
+    const u = displayUnits.find((x) => x.key === key);
+    if (!u) return null;
+    const chairs = chairsOf(u);
+    const shown: OpenChair[] = chairs.map((g, i) => ({
+      n: i + 1,
+      guest: g
+        ? {
+            id: g.guest_id,
+            name: g.name,
+            initials: g.initials,
+            photo: g.photo_url ?? null,
+            color: colorFor(g),
+            plusOne: Boolean(g.plus_one_of),
+            diet: Boolean(g.dietary_restrictions?.trim()),
+          }
+        : null,
+    }));
+    const firstName = (n: string) => n.split(' ')[0] ?? n;
+    const seatedHere = chairs.filter((g): g is SeatingGuest => g !== null);
+    const map = openTableMap(u);
+    return (
+      <SeatOpenTable
+        label={u.label}
+        chairs={shown}
+        map={map}
+        roomStill={
+          <div className="h-full w-full opacity-40">
+            <OpenTableMapPicture map={map} label={u.label} />
+          </div>
+        }
+        onSee3d={() => {
+          closeTablePicker();
+          go3d();
+        }}
+        hub={seatedHere.length ? { first: firstName(seatedHere[0]!.name), others: seatedHere.slice(1).map((g) => firstName(g.name)) } : null}
+        showHub={o.showHub ?? true}
+        onMap={o.onMap}
+        mapOn={o.mapOn}
+      />
+    );
+  };
+  const tablePicker = peopleOn ? (
+    <SeatTablePicker
+      open={tablePickerOpen}
+      onClose={closeTablePicker}
+      head={pickerHead}
+      seated={seatedCount}
+      base={seatedCount + unseatedCount}
+      rows={pickerRows}
+      openKey={openTableKey}
+      onToggle={(key) => setOpenTableKey((k) => (k === key ? null : key))}
+      onChoose={(key) => {
+        const gid = tablePickerFor;
+        closeTablePicker();
+        setSeatingOn(true);
+        moveBar(key);
+        if (gid) setSeatNext(gid);
+      }}
+      renderOpen={(key) => openTableBody(key)}
     />
   ) : null;
   const faceCardSheet =
@@ -12022,6 +12148,8 @@ export function SeatingEditor({
     nameSheetFor && `name:${nameSheetFor}`,
     boothPickId && `booth:${boothPickId}`,
     pickerOpen && 'seat-people',
+    tablePickerOpen && 'table-picker',
+    openTableKey && `open-table:${openTableKey}`,
     shapePickerOpen && 'shape',
     checkOpen && 'check',
     changesOpen && 'changes',
@@ -14689,6 +14817,8 @@ export function SeatingEditor({
       {/* 🏪 A picked booth's supplier picker — in Guests and in the Studio alike, over everything. */}
       {boothPicker}
       {tablePeopleSheet}
+      {/* 🪑 2b: the table picker (People step). */}
+      {tablePicker}
       {/* ↩ Who loses a seat if the venue's layout comes back — asked before anything is written. */}
       {askLayoutBack ? (
         <Sheet open onClose={() => setAskLayoutBack(null)} labelledById="seat-layout-back-title" rise>

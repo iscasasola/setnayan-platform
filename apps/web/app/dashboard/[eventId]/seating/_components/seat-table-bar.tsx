@@ -1,6 +1,6 @@
 'use client';
 
-import { Armchair, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Armchair, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
 
@@ -16,6 +16,7 @@ import { formatCount } from '@/lib/format-number';
  *   · a full table says so, and › gets a ring;
  *   · ✕ ends seating — the bar folds to one line, "Seat guests", that brings it back.
  * No tables yet: the bar reads "Add tables first" and opens the Tables step (controller ruling, 10 Dec 2026).
+ * Part 2b: the title is a button — "Seating at Table 5 · 7/10 ▾" opens the table picker (`seat-table-picker.tsx`).
  *
  * Presentational: every write is the seat plan's own (the editor hands in its handlers). It is the inverse surface —
  * `bg-ink text-cream` — so it reads dark on the light page and light on the dark one, like the house toast.
@@ -52,6 +53,7 @@ export function SeatTableBar({
   onOpen,
   onFace,
   onAddTables,
+  onPick,
 }: {
   /** `on` — seating; `off` — ✕ pressed, one line brings it back; `no-tables` — nothing to seat at yet. */
   state: 'on' | 'off' | 'no-tables';
@@ -71,6 +73,8 @@ export function SeatTableBar({
   onOpen: () => void;
   onFace: (guestId: string) => void;
   onAddTables: () => void;
+  /** The title opens the table picker (part 2b). */
+  onPick?: () => void;
 }) {
   if (state === 'no-tables') {
     return (
@@ -103,12 +107,23 @@ export function SeatTableBar({
         <button type="button" className={ROUND} onClick={onPrev} aria-label="The table before" data-seat-bar-prev="">
           <ChevronLeft aria-hidden className="h-4 w-4" strokeWidth={2} />
         </button>
-        <p className="flex min-w-0 flex-1 items-baseline gap-1.5 px-1.5" aria-live="polite" data-seat-bar-title="">
-          <b className="truncate text-sn-base font-semibold">{title}</b>
-          <span className="shrink-0 text-sn-md tabular-nums text-cream/80" data-seat-bar-count="">
-            {formatCount(seated)}/{formatCount(capacity)}
+        <button
+          type="button"
+          onClick={onPick}
+          disabled={!onPick}
+          aria-haspopup="dialog"
+          aria-label={`${title}, ${seated} of ${capacity}. All tables`}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full px-1.5 text-left disabled:cursor-default"
+          data-seat-bar-title=""
+        >
+          <span className="flex min-w-0 items-baseline gap-1.5" aria-live="polite">
+            <b className="truncate text-sn-base font-semibold">{title}</b>
+            <span className="shrink-0 text-sn-md tabular-nums text-cream/80" data-seat-bar-count="">
+              {formatCount(seated)}/{formatCount(capacity)}
+            </span>
           </span>
-        </p>
+          {onPick ? <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-cream/80" strokeWidth={2} /> : null}
+        </button>
         <button
           type="button"
           className={`${ROUND} ${full ? 'before:ring-[1.5px] before:ring-inset before:ring-cream' : ''}`}

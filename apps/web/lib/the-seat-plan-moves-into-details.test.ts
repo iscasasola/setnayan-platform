@@ -206,7 +206,12 @@ test('in Details the editor draws no panel column, no fixed drawer, no fixed she
   // The right part's JSX is named a NODE (\`guestsNode\`, train m): \`guestsPart\` read as a guest COUNT to T4.
   /* In the new Maker's Studio on a phone the guests are the pull-up sheet over the map instead (owner 2026-10-08). */
   /* …and Guests › Seats › 2D draws no guest list (`!roomOnly`, owner 2026-11-01 "SEATS 2D IS THE ROOM, LIST IS THE PEOPLE"). */
-  assert.match(ed, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>\s*\{guestsNode\}/, 'the guests are not drawn into the right part');
+  /* 2b (approved drawing `desktop-light`; controller B1, 11 Dec 2026): on the People step the step itself is the list and
+     the tables, so the guests rail steps aside there — that ONE clause, no other. The rail stays on in 2D outside People,
+     and the Studio's phone sheet is unchanged. */
+  assert.match(ed, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly && !\(stepsOn && seatStop === 'people'\)\}>\s*\{guestsNode\}/, 'the guests are not drawn into the right part');
+  assert.equal((ed.match(/<SeatPlanPortal name="guests"/g) ?? []).length, 1, 'a second guests rail');
+  assert.match(ed, /const peopleInSheet = studioSeat && isPhone;/, 'the Studio phone sheet changed');
   assert.match(ed, /<SeatingFrame fill=\{details !== null\}>/);
   assert.match(ed, /<FrameBody single=\{details !== null\}>/);
   // Every existing verb stays in the ONE command bar (Add · Auto Arrange · Share & print).
@@ -240,13 +245,18 @@ test('"Show guests their seats early" opens with publishSeating and closes with 
 
 test('3D is drawn IN the middle part and never leaves Details; it takes no lock of its own', () => {
   const ed = code('seating', '_components', 'seating-editor.tsx');
-  /* 🗂 R4: in Guests the room is mounted when first opened and kept (hidden while 2D or List shows). */
+  /* Owner's Q2 ruling via the controller, 11 Dec 2026 (seat plan 2b): "one live canvas beats the R4 keep-alive". The
+     room is no longer kept mounted while hidden: it mounts only where `roomHost` says (lib/seat-plan-room-host.ts) — the
+     3D step here, or the open table's small picture — and the step is still drawn IN the middle part. */
   // 🎞 …and, on the way back to 2D, kept up while the glide lands (`leaving3d`, lib/seat-plan-glide.ts).
-  assert.match(ed, /\{details\?\.lab && \(!inGuests \|\| seen3d\) \? \([\s\S]{0,400}?<div\s+ref=\{room3dRef\}\s+data-seat-plan-3d=""\s+hidden=\{!in3d && !leaving3d\}/);
+  assert.match(ed, /\{roomNode && roomAt === 'step' \? \([\s\S]{0,120}?<div\s+ref=\{room3dRef\}\s+data-seat-plan-3d=""\s+hidden=\{!in3d && !leaving3d\}/);
+  assert.match(ed, /const roomAt: RoomHost = inGuests \? roomHost\(\{/);
+  assert.doesNotMatch(ed, /seen3d/, 'the room is kept alive hidden again');
   const view = ed.slice(ed.indexOf('const onSelectView = '), ed.indexOf('const onSelectView = ') + 900);
   /* 🗂 R4: in Guests the 3D room is a client switch over the room streamed with the page (`go3d`), no new request. */
   assert.match(view, /if \(details\) go3d\(\);/);
-  assert.match(ed, /const go3d = \(\) => \{\s*if \(inGuests\) \{[\s\S]{0,1400}?setShow3d\(true\);\s*setSeen3d\(true\);\s*window\.history\.replaceState/);
+  // (Q2, as above: `go3d` shows the step; opened from a table it skips the glide — the eye stands at the table at once.)
+  assert.match(ed, /const go3d = \(opts\?: \{ glide\?: boolean \}\) => \{\s*if \(inGuests\) \{[\s\S]{0,400}?if \(opts\?\.glide !== false && glideAllowed\(\)\) \{[\s\S]{0,1100}?setShow3d\(true\);\s*window\.history\.replaceState/);
   const lab = stripComments(readFileSync(join(APP, 'seating', 'lab', '_components', 'seating-lab-3d.tsx'), 'utf8'));
   /* 👁 The room is VIEW-ONLY since 2026-10-30 (owner: "let's make 3d become view only because all are plottend on the
      2d"): it takes no seat-plan lock, so it can never drop or steal the 2D editor's. */

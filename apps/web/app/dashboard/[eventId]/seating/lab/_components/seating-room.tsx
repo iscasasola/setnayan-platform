@@ -1,5 +1,5 @@
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { danceRaiseOf } from '@/lib/seat-plan-engine';
+import { DEFAULT_ROOM_M, danceRaiseOf, relayJoinedSets } from '@/lib/seat-plan-engine';
 import { savedVenueParts } from '@/lib/venue-parts-3d';
 import { spreadForDisplay } from '@/lib/table-order';
 import { notFound, redirect } from 'next/navigation';
@@ -183,11 +183,17 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
   // otherwise stack every un-positioned table in the back-left corner.
   const spread = !(floorPlan.venue_width_m && floorPlan.venue_length_m);
   // 🪑 Two tables stored on one spot are drawn apart, as in 2D (display only — lib/table-order.ts).
+  // 🐍 A serpentine saved apart (its room changed size after it was laid) stands welded, as the 2D plan draws it.
+  const relaid = relayJoinedSets(
+    tablesRaw,
+    spread ? DEFAULT_ROOM_M : { w: Number(floorPlan.venue_width_m), d: Number(floorPlan.venue_length_m) },
+    !spread,
+  );
   const tables: Lab3DTable[] = spreadForDisplay(tablesRaw).map((t, i) => {
     const positioned = t.x_pos != null && t.y_pos != null;
-    const pos = positioned
-      ? { x: Number(t.x_pos), y: Number(t.y_pos) }
-      : defaultTablePosition(i, tablesRaw.length, spread);
+    const pos =
+      relaid[t.table_id] ??
+      (positioned ? { x: Number(t.x_pos), y: Number(t.y_pos) } : defaultTablePosition(i, tablesRaw.length, spread));
     return {
       id: t.table_id,
       label: shownNames?.get(t.table_id) ?? t.link_group_label ?? t.table_label,

@@ -1,9 +1,12 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
 import { applyPersistentCookieDefaults, readClientType } from './cookies';
 import { createLoggingFetch } from './db-error-log';
 import { onTheCachedHub } from '@/lib/hub-request';
+import { REQUEST_PATH_HEADER } from '@/lib/shop-console-path';
+import { VIEW_AS_HOST_COOKIE, viewAsHostVerdict } from '@/lib/view-as-host';
+import { hostSessionClient, openViewAsHostGrant } from '@/lib/view-as-host.server';
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
@@ -32,7 +35,7 @@ export const createClient = cache(async () => {
     cookieStore.get('setnayan-client-type')?.value,
   );
 
-  return createServerClient(
+  const own = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -59,4 +62,26 @@ export const createClient = cache(async () => {
       },
     },
   );
+
+  /*
+    👁 VIEW AS HOST (lib/view-as-host.ts). Only when the sealed cookie is present,
+    so every other request pays nothing. The host's session stands in for the
+    admin's only on that one event's dashboard, only for the admin who started
+    it, and only until it expires; any other answer keeps the admin's own client.
+  */
+  const sealed = cookieStore.get(VIEW_AS_HOST_COOKIE)?.value;
+  if (!sealed) return own;
+  const grant = openViewAsHostGrant(sealed);
+  if (!grant) return own;
+  const {
+    data: { user: signedIn },
+  } = await own.auth.getUser();
+  const verdict = viewAsHostVerdict({
+    grant,
+    signedInUserId: signedIn?.id ?? null,
+    path: (await headers()).get(REQUEST_PATH_HEADER),
+    nowMs: Date.now(),
+  });
+  if (verdict !== 'apply') return own;
+  return (await hostSessionClient(grant, createLoggingFetch('anon'))) ?? own;
 });

@@ -344,11 +344,11 @@ import { PART_TABLE_GAP_M, RoomSizeSheet, stepWalkway, walkwayMetres, WALKWAY_DE
 import { SEAT_LIST_UNSEATED, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { SeatTableBar, type SeatBarAsk } from './seat-table-bar';
 import { SeatTablePicker, type PickerRow } from './seat-table-picker';
-import { roomHost, toggleOpenTable, useCardMapOpen, type RoomHost } from '@/lib/seat-plan-room-host';
+import { peopleTwoColumns, roomHost, toggleOpenTable, useCardMapOpen, type RoomHost } from '@/lib/seat-plan-room-host';
 import { OpenTableMapPicture, SeatOpenTable, type OpenChair, type OpenTableMap } from './seat-open-table';
 import type { SeatingRows } from '../../guests/_components/seating-rows-context';
 import { setSeatCardPlan } from '../../guests/_components/seat-card-store';
-import { KindMark } from './vip-mark';
+import { KindMark, VipMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
 import {
   SEAT_LOCKED_WORDS,
@@ -11164,6 +11164,18 @@ export function SeatingEditor({
   const [tablePickerFor, setTablePickerFor] = useState<string | null>(null);
   const [openTableKey, setOpenTableKey] = useState<string | null>(null);
   const [seatNext, setSeatNext] = useState<string | null>(null);
+  /* 🖥 2b: THE PEOPLE STEP ON A WIDE SCREEN (drawing `desktop-light`): the list on the left, the tables on the right — when
+     both fit. Width-driven (the cell itself, not the window), so a tablet keeps the two columns until they no longer fit,
+     then takes the phone's form. */
+  const [peopleCell, setPeopleCell] = useState<HTMLDivElement | null>(null);
+  const [peopleWide, setPeopleWide] = useState(false);
+  useEffect(() => {
+    if (!peopleCell || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => setPeopleWide(peopleTwoColumns(e?.contentRect.width ?? 0)));
+    ro.observe(peopleCell);
+    return () => ro.disconnect();
+  }, [peopleCell]);
+  const [deskCard, setDeskCard] = useState(true);
   const openTablePicker = (guestId: string | null) => {
     setBarAsk(null);
     setBarLine(null);
@@ -11475,7 +11487,10 @@ export function SeatingEditor({
     if (barUnit) setSeeFrom({ tableId: barUnit.lead.table_id, label: barUnit.label });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the bar's table, by its key and name
   }, [barUnit?.key, barUnit?.label]);
-  const openTableBody = (key: string, o: { onMap?: () => void; mapOn?: boolean; showHub?: boolean } = {}) => {
+  const openTableBody = (
+    key: string,
+    o: { onMap?: () => void; mapOn?: boolean; showHub?: boolean; side?: boolean; head?: React.ReactNode; onUnseat?: ((id: string) => void) | null } = {},
+  ) => {
     const u = displayUnits.find((x) => x.key === key);
     if (!u) return null;
     const chairs = chairsOf(u);
@@ -11501,7 +11516,9 @@ export function SeatingEditor({
         label={u.label}
         chairs={shown}
         map={map}
-        roomSlot={roomThumbFor === u.key ? setRoomThumb : null}
+        /* One host for the one room: the picker's open table while the picker is up, else the computer's open table —
+           never both, even when they show the same table (lib/one-open-table-one-3d.test.ts). */
+        roomSlot={roomThumbFor === u.key && (o.side ? !tablePickerOpen : tablePickerOpen) ? setRoomThumb : null}
         roomStill={
           <div className="h-full w-full opacity-40">
             <OpenTableMapPicture map={map} label={u.label} />
@@ -11512,6 +11529,9 @@ export function SeatingEditor({
         showHub={o.showHub ?? true}
         onMap={o.onMap}
         mapOn={o.mapOn}
+        side={o.side}
+        head={o.head}
+        onUnseat={o.onUnseat}
       />
     );
   };
@@ -11519,7 +11539,7 @@ export function SeatingEditor({
      the page never holds two live canvases. The small picture is the open table in the picker (phone); the guest card's
      map pauses it. */
   const [roomThumb, setRoomThumb] = useState<HTMLDivElement | null>(null);
-  const roomThumbFor = peopleOn && tablePickerOpen ? openTableKey : null;
+  const roomThumbFor = !peopleOn ? null : tablePickerOpen ? openTableKey : peopleWide ? barUnit?.key ?? null : null;
   const cardMapOpen = useCardMapOpen();
   const roomAt: RoomHost = inGuests ? roomHost({ in3d: in3d || leaving3d, openTable: roomThumbFor && roomThumb ? roomThumbFor : null, cardMapOpen }) : 'step';
   const thumbUnit = roomAt === 'thumb' && roomThumbFor ? displayUnits.find((u) => u.key === roomThumbFor) ?? null : null;
@@ -11536,6 +11556,90 @@ export function SeatingEditor({
   const roomNode = details?.lab ? (
     <SeatRoomLinkContext.Provider value={inGuests ? roomLinkHere : null}>{details.lab}</SeatRoomLinkContext.Provider>
   ) : null;
+  const deskTables =
+    peopleOn && peopleWide ? (
+      <div className="flex min-w-0 flex-col gap-3 pb-4" data-seat-desk-tables="">
+        {displayUnits.length === 0 ? (
+          <ActionButton tone="neutral" icon={Armchair} label="Add tables first" onClick={() => goStop('tables')} data-seat-bar="no-tables" />
+        ) : (
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2" role="list" aria-label="Tables">
+            {displayUnits.map((u) => {
+              const chairs = chairsOf(u);
+              const n = chairs.filter((g) => g !== null).length;
+              const on = u.key === barUnit?.key && seatingOn;
+              return (
+                <button
+                  key={u.key}
+                  type="button"
+                  role="listitem"
+                  onClick={() => {
+                    setSeatingOn(true);
+                    moveBar(u.key);
+                  }}
+                  aria-current={on ? 'true' : undefined}
+                  aria-label={`Seat at ${u.label}, ${n} of ${u.capacity} seats`}
+                  className={`grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--sn-frame-radius)] bg-frame shadow-sn-frame px-4 text-left ${on ? 'ring-[1.5px] ring-inset ring-ink' : ''}`}
+                  data-seat-desk-tile={u.key}
+                >
+                  <span className="flex min-w-0 items-baseline gap-1.5">
+                    <b className="truncate text-sn-lg font-semibold text-ink">{u.label}</b>
+                    {u.members.some((m) => parseTableKind(m.table_kind, m.is_vip) === 'vip') ? <VipMark /> : null}
+                  </span>
+                  <span aria-hidden className="grid h-1.5 min-w-0 auto-cols-fr grid-flow-col gap-0.5">
+                    {chairs.map((g, i) =>
+                      g ? <i key={i} className="block rounded-sm" style={{ backgroundColor: colorFor(g) }} /> : <i key={i} className="block rounded-sm ring-1 ring-inset ring-ink/25" />,
+                    )}
+                  </span>
+                  <span className="shrink-0 text-sn-md tabular-nums text-ink/70">
+                    {formatCount(n)}/{formatCount(u.capacity)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {barUnit
+          ? openTableBody(barUnit.key, {
+              side: true,
+              onMap: () => setDeskCard((v) => !v),
+              mapOn: deskCard,
+              showHub: deskCard,
+              onUnseat: canEdit
+                ? (id) => {
+                    setBarAsk(null);
+                    setBarLine(null);
+                    dropSeat(id, { kind: 'unseated' });
+                  }
+                : null,
+              head: (
+                <div className="flex min-w-0 flex-col gap-2">
+                  <p className="flex min-w-0 flex-wrap items-center gap-2" aria-live="polite" data-seat-desk-head="">
+                    {seatingOn ? <span className="rounded-full bg-ink px-3 py-1 text-sn-md font-semibold text-cream">Seating at</span> : null}
+                    <b className="text-sn-3xl font-semibold text-ink">{barUnit.label}</b>
+                    <span className="text-sn-base tabular-nums text-ink/70">
+                      {barFull ? 'Full' : `${formatCount(barSeated)} of ${formatCount(barUnit.capacity)} seats`}
+                    </span>
+                  </p>
+                  {barAskView ? (
+                    <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={barAskView.head} data-seat-bar-ask="">
+                      <p className="w-full text-sn-base text-ink">
+                        <b className="font-semibold">{barAskView.head}</b> {barAskView.line}
+                      </p>
+                      {barAskView.yes ? <ActionButton tone="brand" icon={Armchair} label={barAskView.yes.label} onClick={barAskView.yes.onClick} data-seat-bar-ask-yes="" /> : null}
+                      <ActionButton tone="neutral" icon={ArrowLeftRight} label={barAskView.other.label} onClick={barAskView.other.onClick} data-seat-bar-ask-other="" />
+                    </div>
+                  ) : null}
+                  {barLine ? (
+                    <p className="text-sn-md text-ink/70" role="status" data-seat-bar-line="">
+                      {barLine}
+                    </p>
+                  ) : null}
+                </div>
+              ),
+            })
+          : null}
+      </div>
+    ) : null;
   const tablePicker = peopleOn ? (
     <SeatTablePicker
       open={tablePickerOpen}
@@ -12477,7 +12581,7 @@ export function SeatingEditor({
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
   /* 👆 The picked table's or part's controls are no longer here: they are the small menu ON the plan (`tableMenu`,
      `partMenu`, drawing #8920). Over the thumb row stays only what is not a pick: the seat pop, the Add box, the start. */
-  const overThumb = in3d ? null : peopleOn ? seatBar : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
+  const overThumb = in3d ? null : peopleOn ? (peopleWide ? null : seatBar) : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
   /* 🔝 THE TOOLS ARE AT THE TOP (owner 8 Dec 2026, ruling 1: *"maybe have the navigation on the upper part? so we still
      get to access the whole floor plan?"*). On 2D the SAME `ThumbRow` — the same controls — stands in the top block under
      the three steps (`topTools`), and nothing is pinned over the floor; the legend and Find's pill drop from the floor's
@@ -14659,16 +14763,27 @@ export function SeatingEditor({
              drawn here by the screen (`lens.reportPeople` → a portal into this box); the table cards are gone (the table
              picker is part 2b). The seat check's one line stays on top. */
           <div
-            data-seat-people=""
-            className="absolute inset-0 overflow-y-auto overscroll-contain px-4"
-            style={{ ['--gs-top' as string]: '0px', ['--gs-stick-h' as string]: '0px' } as React.CSSProperties}
+            ref={setPeopleCell}
+            data-seat-people={peopleWide ? 'wide' : ''}
+            className={
+              peopleWide
+                ? 'absolute inset-0 grid grid-cols-[minmax(21rem,1fr)_minmax(32.5rem,1.9fr)] gap-4 px-4'
+                : 'absolute inset-0 overflow-y-auto overscroll-contain px-4'
+            }
+            style={peopleWide ? undefined : ({ ['--gs-top' as string]: '0px', ['--gs-stick-h' as string]: '0px' } as React.CSSProperties)}
           >
-            {dryRun ? (
-              <div className="pt-3" data-seat-people-check="">
-                <SeatCheckLine state={seatCheck} onOpen={() => setCheckOpen(true)} onRetry={runSeatCheck} />
-              </div>
-            ) : null}
-            <div ref={setPeopleSlot} data-seat-people-list="" />
+            <div
+              className={peopleWide ? 'min-w-0 overflow-y-auto overscroll-contain' : 'contents'}
+              style={peopleWide ? ({ ['--gs-top' as string]: '0px', ['--gs-stick-h' as string]: '0px' } as React.CSSProperties) : undefined}
+            >
+              {dryRun ? (
+                <div className="pt-3" data-seat-people-check="">
+                  <SeatCheckLine state={seatCheck} onOpen={() => setCheckOpen(true)} onRetry={runSeatCheck} />
+                </div>
+              ) : null}
+              <div ref={setPeopleSlot} data-seat-people-list="" />
+            </div>
+            {peopleWide ? <div className="min-w-0 overflow-y-auto overscroll-contain pt-3">{deskTables}</div> : null}
           </div>
         ) : (
           <div className="absolute inset-0 space-y-2 overflow-y-auto p-3">
@@ -15125,7 +15240,8 @@ export function SeatingEditor({
           <SeatPlanPortal name="place" on={!(stepsOn && seatStop === 'people')}>
             {placeList}
           </SeatPlanPortal>
-          <SeatPlanPortal name="guests" on={!peopleInSheet && !roomOnly}>
+          {/* 🖥 2b (drawing `desktop-light`): on People the step itself is the list and the tables — no guests rail beside it. */}
+          <SeatPlanPortal name="guests" on={!peopleInSheet && !roomOnly && !(stepsOn && seatStop === 'people')}>
             {guestsNode}
           </SeatPlanPortal>
         </>

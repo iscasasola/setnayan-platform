@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Box, Footprints, MapPin, Smartphone, Utensils } from 'lucide-react';
+import { Box, Footprints, MapPin, Smartphone, Utensils, X } from 'lucide-react';
 
 /**
  * 🪑 THE OPEN TABLE (seat plan part 2b, owner approved 10 Dec 2026 — spec PR #8979, renders `phone-table-open`,
@@ -124,6 +124,9 @@ export function SeatOpenTable({
   showHub = true,
   onMap,
   mapOn = false,
+  side = false,
+  head = null,
+  onUnseat = null,
 }: {
   label: string;
   chairs: readonly OpenChair[];
@@ -139,6 +142,11 @@ export function SeatOpenTable({
   /** Desktop: the map picture is a switch that shows the card (as drawn). */
   onMap?: () => void;
   mapOn?: boolean;
+  /** Desktop (drawing `desktop-light`): the chairs on the left, the pictures and the card on the right, under `head`. */
+  side?: boolean;
+  head?: ReactNode;
+  /** Desktop: ✕ on a seated name takes them off (null = view only). */
+  onUnseat?: ((guestId: string) => void) | null;
 }) {
   const half = Math.ceil(chairs.length / 2);
   const mapFace = (
@@ -150,8 +158,7 @@ export function SeatOpenTable({
       </span>
     </>
   );
-  return (
-    <div className="flex min-w-0 flex-col gap-3 bg-page px-3 pb-3 pt-1" data-seat-open-table={label}>
+  const seats = (
       <ol
         className="grid min-w-0 grid-flow-col grid-cols-2 gap-x-2"
         style={{ gridTemplateRows: `repeat(${Math.max(1, half)}, auto)` }}
@@ -173,6 +180,17 @@ export function SeatOpenTable({
                 <span className="min-w-0 truncate text-ink">{c.guest.name}</span>
                 {c.guest.plusOne ? <span className="shrink-0 rounded-full px-1.5 text-sn-xs font-semibold text-ink/70 ring-1 ring-inset ring-ink/20">+1</span> : null}
                 {c.guest.diet ? <Utensils aria-label="Has a meal note" className="h-3.5 w-3.5 shrink-0 text-ink/60" strokeWidth={1.9} /> : null}
+                {onUnseat ? (
+                  <button
+                    type="button"
+                    onClick={() => onUnseat(c.guest!.id)}
+                    aria-label={`Take ${c.guest.name} off ${label}`}
+                    className="ml-auto grid h-11 w-9 shrink-0 place-items-center text-ink/60 hover:text-ink"
+                    data-seat-open-unseat={c.guest.id}
+                  >
+                    <X aria-hidden className="h-4 w-4" strokeWidth={2} />
+                  </button>
+                ) : null}
               </>
             ) : (
               <>
@@ -183,6 +201,8 @@ export function SeatOpenTable({
           </li>
         ))}
       </ol>
+  );
+  const pictures = (
       <div className="grid min-w-0 grid-cols-2 gap-2">
         {onMap ? (
           <button
@@ -210,7 +230,8 @@ export function SeatOpenTable({
           </button>
         </div>
       </div>
-      {showHub ? (
+  );
+  const card = showHub ? (
         <div className="flex min-w-0 flex-col gap-2" data-seat-open-hub="">
           <p className="flex items-center gap-1.5 text-sn-md text-ink/70">
             <Smartphone aria-hidden className="h-3.5 w-3.5" strokeWidth={1.9} />
@@ -233,7 +254,26 @@ export function SeatOpenTable({
             )}
           </div>
         </div>
-      ) : null}
+      ) : null;
+  if (side) {
+    return (
+      <div className="sn-frame flex min-w-0 flex-col gap-3" data-seat-open-table={label} data-seat-open-side="">
+        {head}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-4">
+          {seats}
+          <div className="flex min-w-0 flex-col gap-3">
+            {pictures}
+            {card}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-3 bg-page px-3 pb-3 pt-1" data-seat-open-table={label}>
+      {seats}
+      {pictures}
+      {card}
     </div>
   );
 }

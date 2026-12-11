@@ -2336,10 +2336,11 @@ export const DEMO_PALETTES: { key: string; label: string; palette: Lab3DPalette 
 
 /** A seated guest's eye height, metres. */
 export const TABLE_EYE_HEIGHT_M = 1.15;
-/** How far out from the table's centre the eye sits — the rim of a round of ten, toward the stage. */
-export const TABLE_EYE_RING_M = 0.95;
-/** A small look down, so the table's own rim shows at the bottom of the view. */
-export const TABLE_EYE_PITCH = -0.12;
+/** How far out from the table's centre the eye sits, toward the stage — just inside the rim of a round of ten (the eye
+ *  is above the tabletop, so the guest's own rim runs across the bottom of the view and the centrepiece is behind). */
+export const TABLE_EYE_RING_M = 0.6;
+/** A small look down, so the table's own rim shows at the bottom of the view (the drawing's red arc). */
+export const TABLE_EYE_PITCH = -0.2;
 
 export type TableEyeView = { position: { x: number; y: number; z: number }; yaw: number; pitch: number; look: Vec2 };
 

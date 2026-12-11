@@ -20,6 +20,15 @@ export function toggleOpenTable(open: string | null, key: string): string | null
   return open === key ? null : key;
 }
 
+/** 🖥 The People step's two columns (drawing `desktop-light`): the list needs 21 rem, the tables 32.5 rem, with the gap
+ *  and the edges between them. Below that the phone's form (the list, the dark bar, the picker). Width of the step's own
+ *  cell, so a tablet keeps the columns while they fit. */
+export const PEOPLE_LIST_MIN_PX = 336;
+export const PEOPLE_TABLES_MIN_PX = 520;
+export function peopleTwoColumns(cellWidth: number): boolean {
+  return cellWidth >= PEOPLE_LIST_MIN_PX + PEOPLE_TABLES_MIN_PX + 16 + 32;
+}
+
 export type RoomHost = 'step' | 'thumb' | null;
 
 /** Where the room is drawn. One answer — so one canvas at most. */

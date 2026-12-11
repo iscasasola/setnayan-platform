@@ -622,7 +622,9 @@ export function serpentineChainFromTurns<T extends { x: number; y: number; rot: 
     rest.forEach((r, i) => perm([...prefix, r], [...rest.slice(0, i), ...rest.slice(i + 1)]));
   };
   perm([], pieces.map((_, i) => i));
-  return best ? { ordered: best.ordered, laid: best.laid } : null;
+  // `best` is only written inside `lay`, so TypeScript reads it as null here: say its type
+  const found = best as { ordered: T[]; laid: PiecePose[]; cost: number } | null;
+  return found ? { ordered: found.ordered, laid: found.laid } : null;
 }
 
 /** The box a laid serpentine covers, chairs in, in the poses' units (`tableGeometry`'s outline and seats, a chair's half

@@ -344,6 +344,7 @@ import { PART_TABLE_GAP_M, RoomSizeSheet, stepWalkway, walkwayMetres, WALKWAY_DE
 import { SEAT_LIST_UNSEATED, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { SeatTableBar, type SeatBarAsk } from './seat-table-bar';
 import { SeatTablePicker, type PickerRow } from './seat-table-picker';
+import { roomHost, toggleOpenTable, useCardMapOpen, type RoomHost } from '@/lib/seat-plan-room-host';
 import { OpenTableMapPicture, SeatOpenTable, type OpenChair, type OpenTableMap } from './seat-open-table';
 import type { SeatingRows } from '../../guests/_components/seating-rows-context';
 import { setSeatCardPlan } from '../../guests/_components/seat-card-store';
@@ -6583,7 +6584,6 @@ export function SeatingEditor({
   /* 🗂 R4: is the 3D room the view? In Guests it is a client switch over the room streamed with the page; in the Maker
      (no longer drawn) it was the address re-read with the lab in it. */
   const [show3d, setShow3d] = useState(inGuests ? details?.open3d === true : Boolean(details?.lab));
-  const [seen3d, setSeen3d] = useState(show3d);
   /* 🎞 2D ↔ 3D glide (owner 4 Dec, `lib/seat-plan-glide.ts`): on the way back to 2D the room stays up — fading — until
      its camera has landed on the top view; the 2D plan is already live underneath. */
   const [leaving3d, setLeaving3d] = useState(false);
@@ -7540,7 +7540,6 @@ export function SeatingEditor({
       }
       setLeaving3d(false);
       setShow3d(true);
-      setSeen3d(true);
       window.history.replaceState(null, '', seatViewHref('3d'));
     } else router.push(seatViewHref('3d'), { scroll: false });
   };
@@ -7548,7 +7547,6 @@ export function SeatingEditor({
      switch it. `&accents=1` is read by the room (`seating-lab-3d.tsx`), which closes the sheet back to the room. */
   const openAccents = () => {
     setShow3d(true);
-    setSeen3d(true);
     window.history.replaceState(null, '', `${seatViewHref('3d')}&accents=1`);
   };
   const leave3d = (seat: 'list' | null) => {
@@ -11178,6 +11176,9 @@ export function SeatingEditor({
     setTablePickerFor(null);
     setOpenTableKey(null);
   };
+  /* 🔒 The open table JOINS one-open: a peer opening — the guest card's map above all — closes it (owner, 11 Dec: one open
+     at a time). lib/one-open-table-one-3d.test.ts */
+  useOneOpen(openTableKey !== null, () => setOpenTableKey(null));
   // Leaving the People step closes the picker, so it never comes back on its own.
   useEffect(() => {
     if (!peopleOn) closeTablePicker();
@@ -11500,6 +11501,7 @@ export function SeatingEditor({
         label={u.label}
         chairs={shown}
         map={map}
+        roomSlot={roomThumbFor === u.key ? setRoomThumb : null}
         roomStill={
           <div className="h-full w-full opacity-40">
             <OpenTableMapPicture map={map} label={u.label} />
@@ -11513,6 +11515,27 @@ export function SeatingEditor({
       />
     );
   };
+  /* 🪑 THE ONE ROOM'S HOST (2b): the 3D step, the open table's small picture, or nowhere — `roomHost`'s one answer, so
+     the page never holds two live canvases. The small picture is the open table in the picker (phone); the guest card's
+     map pauses it. */
+  const [roomThumb, setRoomThumb] = useState<HTMLDivElement | null>(null);
+  const roomThumbFor = peopleOn && tablePickerOpen ? openTableKey : null;
+  const cardMapOpen = useCardMapOpen();
+  const roomAt: RoomHost = inGuests ? roomHost({ in3d: in3d || leaving3d, openTable: roomThumbFor && roomThumb ? roomThumbFor : null, cardMapOpen }) : 'step';
+  const thumbUnit = roomAt === 'thumb' && roomThumbFor ? displayUnits.find((u) => u.key === roomThumbFor) ?? null : null;
+  const roomLinkHere = useMemo<SeatRoomLink>(
+    () =>
+      thumbUnit
+        ? { ...roomLink, view: { kind: 'table', tableId: thumbUnit.lead.table_id, label: thumbUnit.label, preview: true }, onView: null }
+        : roomLink,
+    [roomLink, thumbUnit?.lead.table_id, thumbUnit?.label],
+  );
+  roomPreviewTapRef.current = () => {
+    if (thumbUnit) seeTableIn3d(thumbUnit);
+  };
+  const roomNode = details?.lab ? (
+    <SeatRoomLinkContext.Provider value={inGuests ? roomLinkHere : null}>{details.lab}</SeatRoomLinkContext.Provider>
+  ) : null;
   const tablePicker = peopleOn ? (
     <SeatTablePicker
       open={tablePickerOpen}
@@ -11522,7 +11545,7 @@ export function SeatingEditor({
       base={seatedCount + unseatedCount}
       rows={pickerRows}
       openKey={openTableKey}
-      onToggle={(key) => setOpenTableKey((k) => (k === key ? null : key))}
+      onToggle={(key) => setOpenTableKey((k) => toggleOpenTable(k, key))}
       onChoose={(key) => {
         const gid = tablePickerFor;
         closeTablePicker();
@@ -12181,7 +12204,6 @@ export function SeatingEditor({
     boothPickId && `booth:${boothPickId}`,
     pickerOpen && 'seat-people',
     tablePickerOpen && 'table-picker',
-    openTableKey && `open-table:${openTableKey}`,
     shapePickerOpen && 'shape',
     checkOpen && 'check',
     changesOpen && 'changes',
@@ -14826,16 +14848,19 @@ export function SeatingEditor({
             always on — DECISION_LOG "3D SEAT PLANNING STAYS FREE"). The 2D plan
             stays mounted beneath it, so its lock, guests and lists stay put. In Guests the room reads who holds this
             plan's lock, and the thumb row's search, from `SeatRoomLinkContext` (drawing § 6). */}
-        {details?.lab && (!inGuests || seen3d) ? (
-          /* 🗂 R4: in Guests the room is mounted the first time it is opened and KEPT (hidden while 2D or List shows) —
-             its code and its lock load once. */
+        {/* 🪑 2b: ONE room, ONE site (lib/one-open-table-one-3d.test.ts). In Guests its host is `roomAt` — the 3D step, the
+            open table's small picture (a portal into it), or nowhere: leaving 3D unmounts the room and frees its WebGL
+            (the controller, 11 Dec: one live canvas beats R4's keep-alive). Coming back draws the plan's poster at once
+            while the room loads behind it (`SeatingLabLoader`, "never a blank screen"). */}
+        {roomNode && roomAt === 'thumb' && roomThumb ? createPortal(roomNode, roomThumb) : null}
+        {roomNode && roomAt === 'step' ? (
           <div
             ref={room3dRef}
             data-seat-plan-3d=""
             hidden={!in3d && !leaving3d}
             className={`absolute inset-0 z-[45] overflow-hidden bg-cream${leaving3d ? ' pointer-events-none' : ''}`}
           >
-            <SeatRoomLinkContext.Provider value={inGuests ? roomLink : null}>{details.lab}</SeatRoomLinkContext.Provider>
+            {roomNode}
           </div>
         ) : null}
         {/* 🧭 Studio: the thumb-zone tools and the people, pulled up over the map. */}

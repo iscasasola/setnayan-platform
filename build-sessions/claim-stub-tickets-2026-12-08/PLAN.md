@@ -1,6 +1,10 @@
 # Claim stubs as tickets · build plan (8 Dec 2026, Fable)
 
-**Status:** drawing and plan only, waiting for the owner's OK. No app code in this PR.
+**Status: APPROVED.** Owner, 8 Dec 2026: *"Yes, all six"* (every pick accepted: a pressed stub opens big; it tears by itself within
+about 10 s on the event day; used stubs tuck into a pile only past six; the saved ticket picture and the Apple Wallet pass do **not**
+carry the stubs; a shop with no logo shows the service's icon; a supplier may **not** pick another picture, it is the shop logo).
+Owner, 10 Dec 2026: *"Yes, build them"*, queued after the 12 Dec Event Hub fixes (#8925 B3, B2, W1, L1). The build goes onto
+#8874 (`claude/claim-stubs`); its migration GO is re-pinned to the new blob. Drawing and plan only; no app code in this PR; never merge.
 **Drawing:** [`claim_stub_tickets_2026-12-08_fable.html`](claim_stub_tickets_2026-12-08_fable.html) (script-free; the steps under each phone are radio buttons). Proof shots in [`shots/`](shots/).
 **Builds on:** PR #8874 "every scanner gives the guest a claim stub" (held, `claude/claim-stubs`) and PR #8877 "the day leads with your ticket" (merged).
 

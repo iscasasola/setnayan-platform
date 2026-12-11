@@ -4394,8 +4394,18 @@ export function SeatingEditor({
     const resized = was !== null && (Math.abs(was.w - rect.width) >= 1 || Math.abs(was.h - rect.height) >= 1);
     placedForRef.current = { w: rect.width, h: rect.height };
     const shelf = venueScaled ? venueShelfBase(rect) : null;
-    // 📏 a joined set saved before the one scale is drawn laid again (`relayJoinedSets`); once saved it needs nothing
-    const relaid = relayJoinedSets(tables, roomM);
+    // 📏 a joined set saved before the one scale is drawn laid again (`relayJoinedSets`); once saved it needs nothing.
+    // 🐍 It reads the set AS DRAWN — a piece moved or turned but not saved yet at its drawn spot and angle — in the room as
+    // it is now, so a serpentine whose walls moved (a wall dragged, a size typed, a hall laid) is welded again, its first
+    // piece where it stands, and slid back inside real walls (owner 11 Dec 2026: "the seat still keeps disconnecting").
+    const drawnRows = tables.map((t) => {
+      const p = dirty.has(t.table_id) ? positions[t.table_id] : undefined;
+      return { ...t, ...(p ? { x_pos: p.x, y_pos: p.y } : {}), rotation_deg: rotById[t.table_id] ?? t.rotation_deg };
+    });
+    const relaid = relayJoinedSets(drawnRows, roomM, venueScaled);
+    // the pieces it moved are unsaved moves, like a drag, for the person who may edit (Save, Done or leaving writes them)
+    const relaidIds = Object.keys(relaid);
+    if (canEdit && relaidIds.length > 0) setDirty((d) => (relaidIds.every((id) => d.has(id)) ? d : new Set([...d, ...relaidIds])));
     setPositions((prev) => {
       const placed: Record<string, LocalPos> = {};
       tables.forEach((t) => {
@@ -4403,7 +4413,7 @@ export function SeatingEditor({
           // 💾 A table moved but not saved yet keeps the spot it is drawn at: a refresh (any other change saving) put it
           // back where it was saved while it still counted as unsaved, and a serpentine grown off it came apart (6 Dec 2026).
           const kept = dirty.has(t.table_id) ? prev[t.table_id] : undefined;
-          placed[t.table_id] = kept ?? relaid[t.table_id] ?? { x: Number(t.x_pos), y: Number(t.y_pos) };
+          placed[t.table_id] = relaid[t.table_id] ?? kept ?? { x: Number(t.x_pos), y: Number(t.y_pos) };
         }
       });
       tables.forEach((t, i) => {
@@ -4454,7 +4464,7 @@ export function SeatingEditor({
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tables, venueScaled, canvasW, wallSettled, isPending]);
+  }, [tables, venueScaled, roomM.w, roomM.d, canvasW, wallSettled, isPending]);
 
   // Council verdict § 6 — READ-ONLY mount audit. Saved anchors are NEVER
   // rearranged on load (the resolver above honours them verbatim); this just

@@ -29,9 +29,10 @@ const WEB = resolve(HERE, '..');
 const SCRIPTS = resolve(WEB, '..', '..', 'scripts');
 
 function directive(name: string): string {
-  const src = stripComments(readFileSync(join(WEB, 'next.config.ts'), 'utf8'));
+  // The policy lives in lib/csp-policy.ts since 2026-12-12 (one list for next.config.ts AND middleware's nonce'd copy).
+  const src = stripComments(readFileSync(join(WEB, 'lib', 'csp-policy.ts'), 'utf8'));
   const m = src.match(new RegExp(`"${name} ([^"]*)"`));
-  assert.ok(m, `the ${name} directive is gone from next.config.ts`);
+  assert.ok(m, `the ${name} directive is gone from lib/csp-policy.ts`);
   return m[1]!;
 }
 

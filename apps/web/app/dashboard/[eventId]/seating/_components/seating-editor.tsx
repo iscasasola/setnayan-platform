@@ -11392,7 +11392,8 @@ export function SeatingEditor({
     if (displayUnits.length > 0) openTablePicker(g.guest_id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per ask (its tick)
   }, [seatAsk?.tick, peopleOn]);
-  const seatBar = peopleOn ? (
+  // 🖥 2b: on the wide form the "Seating at" head over the open table plays the bar (drawing `desktop-light`).
+  const seatBar = peopleOn && !peopleWide ? (
     <SeatTableBar
       state={displayUnits.length === 0 ? 'no-tables' : seatingOn ? 'on' : 'off'}
       label={barUnit?.label ?? ''}
@@ -11543,12 +11544,14 @@ export function SeatingEditor({
   const cardMapOpen = useCardMapOpen();
   const roomAt: RoomHost = inGuests ? roomHost({ in3d: in3d || leaving3d, openTable: roomThumbFor && roomThumb ? roomThumbFor : null, cardMapOpen }) : 'step';
   const thumbUnit = roomAt === 'thumb' && roomThumbFor ? displayUnits.find((u) => u.key === roomThumbFor) ?? null : null;
+  const thumbTableId = thumbUnit?.lead.table_id ?? null;
+  const thumbLabel = thumbUnit?.label ?? null;
   const roomLinkHere = useMemo<SeatRoomLink>(
     () =>
-      thumbUnit
-        ? { ...roomLink, view: { kind: 'table', tableId: thumbUnit.lead.table_id, label: thumbUnit.label, preview: true }, onView: null }
+      thumbTableId && thumbLabel
+        ? { ...roomLink, view: { kind: 'table', tableId: thumbTableId, label: thumbLabel, preview: true }, onView: null }
         : roomLink,
-    [roomLink, thumbUnit?.lead.table_id, thumbUnit?.label],
+    [roomLink, thumbTableId, thumbLabel],
   );
   roomPreviewTapRef.current = () => {
     if (thumbUnit) seeTableIn3d(thumbUnit);
@@ -12581,7 +12584,7 @@ export function SeatingEditor({
   /* While the Add box is open the people still to seat stay in sight above it (drawing § 9 frame 2). */
   /* 👆 The picked table's or part's controls are no longer here: they are the small menu ON the plan (`tableMenu`,
      `partMenu`, drawing #8920). Over the thumb row stays only what is not a pick: the seat pop, the Add box, the start. */
-  const overThumb = in3d ? null : peopleOn ? (peopleWide ? null : seatBar) : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
+  const overThumb = in3d ? null : peopleOn ? seatBar : seatPop ?? (addBar ? <>{seatTray}{addBar}</> : startCard ?? seatTray);
   /* 🔝 THE TOOLS ARE AT THE TOP (owner 8 Dec 2026, ruling 1: *"maybe have the navigation on the upper part? so we still
      get to access the whole floor plan?"*). On 2D the SAME `ThumbRow` — the same controls — stands in the top block under
      the three steps (`topTools`), and nothing is pinned over the floor; the legend and Find's pill drop from the floor's

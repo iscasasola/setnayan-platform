@@ -46,7 +46,8 @@ test('1 · a picked table: no dock, no sheet — ONE small menu on the plan (dra
 });
 
 test('2 · no guest list in 2D', () => {
-  assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly\}>/, 'the guest list is drawn beside the 2D plan');
+  // (2b: the People step drops the rail too — the step is the list there; drawing `desktop-light`.)
+  assert.match(ED, /<SeatPlanPortal name="guests" on=\{!peopleInSheet && !roomOnly(?: && !\(stepsOn && seatStop === 'people'\))?\}>/, 'the guest list is drawn beside the 2D plan');
   // 7 Dec 2026 (review of #8827/#8831): no pick raises it in 2D — a table's verbs are the table bar, a part's the part bar.
   assert.match(ED, /if \(peopleInSheet && seatPieceKey && !roomOnly\) setPeopleOpen\(true\);/, 'a pick in 2D raises the people sheet');
   assert.match(ED, /extras: peopleInSheet && !roomOnly/, 'the "People" door is offered in 2D');

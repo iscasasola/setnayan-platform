@@ -47,11 +47,11 @@ test('the cookies outlive the grant, so a deadline passed while the tab was clos
 
 test('middleware asks it right after the save block, and redirects to the timed-out route', () => {
   const src = read('middleware.ts');
-  const body = src.slice(src.indexOf('export async function middleware'));
+  const body = src.slice(src.indexOf('async function middlewareCore('));
   const block = body.indexOf('viewAsHostRefuses(');
   const ends = body.indexOf('viewAsHostTimedOut(');
   assert.ok(block > 0 && ends > block, 'the save block stays first');
-  assert.ok(ends < body.indexOf('activatePassForEvent'), 'before anything else runs');
+  assert.ok(ends < body.indexOf('doorRoute('), 'before any routing');
   assert.ok(body.slice(ends, ends + 500).includes('NextResponse.redirect(new URL(VIEW_AS_HOST_TIMED_OUT_PATH'));
 });
 
@@ -71,8 +71,8 @@ test('the admin is told it ended by itself, in the minutes the rule uses', () =>
   assert.ok(VIEW_AS_HOST_NOTICE.timed_out.includes(`${VIEW_AS_HOST_MINUTES} minutes`));
 });
 
-test('the bar reloads at the deadline, so an open tab never sits on host pages past it', () => {
+test('the bar leaves at the deadline, on the server’s clock, so an open tab never sits on host pages past it', () => {
   const bar = read('app/dashboard/[eventId]/_components/view-as-host-bar.tsx');
-  assert.ok(bar.includes('window.location.reload()'));
-  assert.ok(bar.includes('expiresAt - Date.now()'));
+  assert.ok(bar.includes('window.location.assign(VIEW_AS_HOST_TIMED_OUT_PATH)'));
+  assert.ok(bar.includes('Math.max(0, msLeft)'));
 });

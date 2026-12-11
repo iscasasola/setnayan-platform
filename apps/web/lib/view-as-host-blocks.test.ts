@@ -58,11 +58,11 @@ test('every route.ts under the host dashboard is on the file list', () => {
   assert.ok(segments.length > 0, 'the walk found the routes');
 });
 
-test('the block runs first in middleware, before anything else', () => {
+test('the block runs first in the routing, right behind the sign-in gate', () => {
   const src = readFileSync(join(process.cwd(), 'middleware.ts'), 'utf8');
-  const start = src.indexOf('export async function middleware(');
+  const start = src.indexOf('async function middlewareCore(');
   const block = src.indexOf('viewAsHostRefuses(', start);
-  const firstOther = src.indexOf('activatePassForEvent(', start);
+  const firstOther = src.indexOf('const { pathname, search } = request.nextUrl', start);
   assert.ok(start >= 0 && block > start && block < firstOther, 'the read-only check comes first');
   assert.ok(src.includes('request.cookies.has(VIEW_AS_HOST_COOKIE)'));
 });

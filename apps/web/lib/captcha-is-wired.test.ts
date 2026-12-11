@@ -108,6 +108,12 @@ const ACCEPTED_UNWIRED: Record<string, string> = {
     'nothing. Nobody has tested it, so OWNER_ACTIONS.md step 4 now ends with ' +
     '"open a reset link and finish it" — the one check that settles it, before ' +
     'the switch is thrown rather than after.',
+  'lib/view-as-host.server.ts:verifyOtp':
+    'View as host (admin): the server redeems, at once, a single-use token the ADMIN API minted for it a line ' +
+    'earlier. No person, no form and no browser is involved, so nothing can mint a Turnstile stamp. Same unmeasured ' +
+    'question as /auth/confirm above: if GoTrue gates /verify, then once captcha is on View as host stops starting. ' +
+    'Cost: bounded and visible — the admin lands back on the event with "A host session could not be opened, so ' +
+    'viewing did not start." No host and no guest is affected.',
   'app/signup/actions.ts:signInWithPassword':
     'The auto-sign-in immediately AFTER a successful signUp. A Turnstile token is ' +
     'SINGLE-USE and signUp just spent this form’s one token, so there is nothing ' +

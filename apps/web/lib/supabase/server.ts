@@ -6,7 +6,6 @@ import { createLoggingFetch } from './db-error-log';
 import { onTheCachedHub } from '@/lib/hub-request';
 import { REQUEST_PATH_HEADER } from '@/lib/shop-console-path';
 import { VIEW_AS_HOST_COOKIE, viewAsHostVerdict, type ViewAsHostGrant } from '@/lib/view-as-host';
-import { hostSessionClient, openViewAsHostGrant } from '@/lib/view-as-host.server';
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
@@ -90,6 +89,8 @@ const resolveRequestClient = cache(async () => {
   const mine = { client: own, viewingAsHost: false, grant: null as ViewAsHostGrant | null };
   const sealed = cookieStore.get(VIEW_AS_HOST_COOKIE)?.value;
   if (!sealed) return mine;
+  // Loaded only now: it is `server-only`, and this file is imported by code that runs outside the server bundle (tests).
+  const { hostSessionClient, openViewAsHostGrant } = await import('@/lib/view-as-host.server');
   const grant = openViewAsHostGrant(sealed);
   if (!grant) return mine;
   const {

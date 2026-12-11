@@ -699,7 +699,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
       {viewAsGrant ? (
         <ViewAsHostBar
           names={((event.display_name as string | null) ?? '').trim() || 'this event'}
-          expiresAt={viewAsGrant.expiresAt}
+          msLeft={viewAsGrant.expiresAt - Date.now()}
         />
       ) : null}
       {/*

@@ -25,6 +25,12 @@
      - the 6 "Apply" buttons in force majeure;
      - speed: one `Promise.all` per screen (the layout makes 5 rounds, Payments about 14 serial reads).
    - The plan is written first, and nothing is built until the owner OKs it.
+   - **Admin "find and help anyone" joined this step on 11 Dec** (owner, verbatim: *"schedule the build after host and supplier work"*). It is the FIRST admin build of this step.
+     - What it is: a search box on `/admin/accounts` over the shipped read `searchAdminRecords` (people, shops, events, guests), plus the new controls on the three record pages.
+     - Its drawing is approved, so it needs no further plan: PR #8983 (`build-sessions/admin-people-search-2026-12-11/`), owner 11 Dec: *"yes to all your recommendations"* (26 rulings).
+     - Numbers (owner, 11 Dec): view-as ends after 30 minutes; one photo-space step adds 50 GB. Both read from settings.
+     - Before it starts: check open PRs, and PR #8982 (the Door) must have landed or be folded in, because Check in and Undo now happen at once with Undo in the toast.
+     - Opus builds it. Full rules: the three specs DECISION_LOG rows of 2026-12-11 (`b5075bb`, `23c930e`, `bea38d1`).
 3. **THEN: document every change made:** the changelog fragments collected into CHANGELOG, the specs/DECISION_LOG rows, and STATUS.md refreshed, so the consolidation starts from a true record.
 4. **THEN: the consolidation session** (Phase 2 onward).
 

@@ -47,6 +47,7 @@ import {
 } from '@/lib/store-shell';
 import { iapAvailable } from '@/lib/iap/iap-gate';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/shop-console-path';
+import { VIEW_AS_HOST_COOKIE, VIEW_AS_HOST_REFUSAL, viewAsHostRefuses } from '@/lib/view-as-host';
 import { DOOR_COOKIE, DOOR_HEADER, DOOR_LABELS, appShellDoor, doorRoute } from '@/lib/doors';
 import { siteOrigin } from '@/lib/site-origin';
 import { isAppleIapEnabled } from '@/lib/apple-iap-flag';
@@ -243,6 +244,17 @@ async function refreshGuestSessionCookie(
 }
 
 export async function middleware(request: NextRequest) {
+  // 👁 VIEW AS HOST IS READ-ONLY (lib/view-as-host.ts › viewAsHostRefuses). FIRST, before anything can write: while
+  // the cookie is present, no save, send or pay reaches a page or a route, and no host file leaves.
+  if (
+    viewAsHostRefuses({
+      hasCookie: request.cookies.has(VIEW_AS_HOST_COOKIE),
+      method: request.method,
+      path: request.nextUrl.pathname,
+    })
+  ) {
+    return new NextResponse(VIEW_AS_HOST_REFUSAL, { status: 403, headers: { 'cache-control': 'no-store' } });
+  }
   const activated = await activatePassForEvent(request);
   // The path the person asked for, for layouts that must send them to sign in
   // and back (Next does not hand a layout its URL). ALWAYS overwritten, so a

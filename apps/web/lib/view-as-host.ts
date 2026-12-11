@@ -84,3 +84,52 @@ export function viewAsHostVerdict(input: {
 export function viewAsHostMinutesLeft(grant: ViewAsHostGrant, nowMs: number): number {
   return Math.max(0, Math.ceil((grant.expiresAt - nowMs) / 60_000));
 }
+
+/**
+ * The host-dashboard routes that are FILES, not pages (exports, prints, zips).
+ * Viewing is for looking: a guest list or a photo zip leaving as the host is a
+ * copy of their data, so these are refused while viewing. Every `route.ts`
+ * under app/dashboard/[eventId] must be listed (held by view-as-host-blocks.test.ts).
+ */
+export const VIEW_AS_HOST_FILE_ROUTES = [
+  'guests/export',
+  'guests/share',
+  'studio/papic/save-photo',
+  'studio/papic/gallery-zip',
+  'studio/papic/gallery-zip/part',
+  'studio/papic/magazine',
+  'seating/print',
+  'seating/export',
+  'seating/caterer',
+  'studio/mood-board/concept-pdf',
+  'studio/mood-board/print-pdf',
+] as const;
+
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * 🔒 STEP 2 · THE ONE SAVE BLOCK. Asked of every request in middleware, from the
+ * cookie's PRESENCE alone (middleware cannot decrypt it, and a stale cookie
+ * failing closed costs only a save that waits for End).
+ *
+ * Refused while viewing:
+ *   · every non-read request — server actions and API writes — anywhere but the
+ *     admin console and sign-in paths, which never run as the host;
+ *   · a host dashboard FILE route (VIEW_AS_HOST_FILE_ROUTES), even as a GET.
+ */
+export function viewAsHostRefuses(input: { hasCookie: boolean; method: string; path: string }): boolean {
+  if (!input.hasCookie) return false;
+  const path = input.path.split(/[?#]/)[0] ?? '';
+  const eventId = dashboardEventIdOf(path);
+  if (eventId) {
+    const rest = path.slice(`/dashboard/${eventId}/`.length).replace(/\/+$/, '');
+    if ((VIEW_AS_HOST_FILE_ROUTES as readonly string[]).includes(rest)) return true;
+  }
+  if (READ_METHODS.has(input.method.toUpperCase())) return false;
+  if (path === '/admin' || path.startsWith('/admin/') || path.startsWith('/api/admin/')) return false;
+  if (path.startsWith('/auth/')) return false;
+  return true;
+}
+
+/** What a refused request is told. */
+export const VIEW_AS_HOST_REFUSAL = 'Viewing as host is read-only. Press End to make changes.';

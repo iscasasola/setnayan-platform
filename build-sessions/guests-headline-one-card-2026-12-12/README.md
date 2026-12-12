@@ -21,7 +21,7 @@ Open `index.html`. Four tabs: **A · tiles (recommended)**, **B · pills**, **No
 
 Each at 390 and 1440, light and dark, for A and B: full · a new event with no guests · a status picked · a part
 picked · a supplier door picked · the list could not be read · only the per-guest suppliers could not be read.
-A also has 320 (K5). Now: the shipped headline, full and with a status picked. Shots are in `renders/`.
+A also has every state at 320 (K5). The chrome around the card copies the live #9001 row: Guests | Seats · Select · Show & sort (its count when a filter is on) · ⚙, and only the search at the thumb. Now: the shipped headline, full and with a status picked. Shots are in `renders/`.
 
 ## How it is made
 

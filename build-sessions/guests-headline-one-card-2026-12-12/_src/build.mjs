@@ -16,6 +16,7 @@ const P = {
   retry: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
   gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  squarecheck: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   sliders: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
@@ -53,7 +54,7 @@ const STATES = [
   { id: 'part', title: '4 · A part picked (Reception)', say: 'The number, the bar and the counts become Reception’s, The part button wears the ring and says “Reception · 26”; “26 of 34 shown” sits under it. Its ▾ opens the parts, its ✕ goes back to All parts. Send still counts the whole list, as shipped.', d: { ...BASE, total: 26, part: 'Reception', st: ST(14, 4, 5, 1, 2), pax: [ { name: 'Catering', n: 14, unit: ['plate', 'plates'] }, { name: 'Lights & sounds', n: 14, unit: ['guest', 'guests'] } ], pick: { kind: 'part', key: 'Reception' } } },
   { id: 'pax', title: '5 · A supplier door picked (Catering)', say: 'Same ring, same ✕, and the “shown” line sits under the quiet row, beside the door you tapped. Lights & sounds now says guests, not plates.', d: { ...BASE, pick: { kind: 'pax', key: 'Catering' } } },
   { id: 'fail', title: '6 · The guest list could not be read', say: 'No number, no bar, no zero. What broke, that nothing changed, and Try again (the list’s own reload).', d: { ...BASE, fail: 'all' } },
-  { id: 'failpax', title: '6b · Only the per-guest suppliers could not be read', say: 'Everything that was read shows. The doors that were not read are not drawn as “none”: one line under the quiet row says “Per-guest suppliers: couldn’t read” with Try again, where it cannot slide out of view.', d: { ...BASE, fail: 'pax' } },
+  { id: 'failpax', title: '6b · Only the per-guest suppliers could not be read', say: 'Everything that was read shows. The suppliers that were not read are not drawn as “none”: in their own place on the quiet row, “Per-guest suppliers · couldn’t read” with Try again.', d: { ...BASE, fail: 'pax' } },
 ];
 
 const fmt = (n) => n.toLocaleString('en-PH');
@@ -99,7 +100,7 @@ function quiet(d) {
       ? `<span class="chip" aria-pressed="true"><button class="cin">${d.part} · <b>${fmt(d.total)}</b>${ic('down')}</button><a class="cx" href="#" aria-label="Back to all parts">${ic('x')}</a></span>`
       : `<button class="chip">All parts · <b>${fmt(d.parts)}</b>${ic('down')}</button>`,
   );
-  if (d.fail === 'pax') {}
+  if (d.fail === 'pax') chips.push(`<span class="chip grey">Per-guest suppliers · couldn’t read<a class="cl" href="#">${ic('retry')}Try again</a></span>`);
   else if (d.pax.length === 0) chips.push(`<span class="chip grey" aria-disabled="true">Per-guest suppliers · none yet</span>`);
   else
     for (const p of d.pax) {
@@ -111,7 +112,7 @@ function quiet(d) {
   if (d.plus.unnamed) chips.push(`<button class="chip">+1s · <b>${fmt(d.plus.unnamed)}</b> no name yet</button>`);
   if (d.asking > 0) chips.push(`<a class="chip wait" href="#"><b>${fmt(d.asking)}</b> asking to join${ic('right')}</a>`);
   const pickedPax = d.pick?.kind === 'pax' ? d.pax.find((p) => p.name === d.pick.key) : null;
-  const s = d.fail === 'pax' ? `<p class="strip"><span>Per-guest suppliers: couldn’t read</span><a class="clr" href="#">${ic('retry')}Try again</a></p>` : pickedPax ? shown(d, pickedPax.n) : d.pick?.kind === 'part' ? shown(d, d.total) : '';
+  const s = pickedPax ? shown(d, pickedPax.n) : d.pick?.kind === 'part' ? shown(d, d.total) : '';
   return `<div class="hair"></div><div class="chips">${chips.join('')}</div>${s}`;
 }
 function failed(d) {
@@ -136,15 +137,19 @@ function nowCard(d) {
 }
 
 // ── The page around the card: drawn faded, it does not change (the tool row above is out of scope).
-const ctxPhoneTop = `<div class="ctx shell"><span class="bk">${ic('back')}</span><b>Cale &amp; Ice</b><span class="av"></span></div>
-<div class="ctx pinrow"><span class="seg"><span class="on">Guests</span><span>Seats</span></span><span class="rd">${ic('check')}</span><span class="rd">${ic('gear')}</span></div>`;
+// The live top row (#9001, seat plan 2a item 5): Guests | Seats · ☑ Select · Show & sort (its count when a filter is on:
+// `guestsFilterApplied` — a status or a part counts, a supplier door does not) · ⚙. The thumb row holds only the search.
+const sortRound = (n) => `<span class="rd sr">${ic('sliders')}${n ? `<i class="badge">${n}</i>` : ''}</span>`;
+const applied = (d) => (d.pick?.kind === 'status' || d.pick?.kind === 'part' ? 1 : 0);
+const ctxPhoneTop = (d) => `<div class="ctx shell"><span class="bk">${ic('back')}</span><b>Cale &amp; Ice</b><span class="av"></span></div>
+<div class="ctx pinrow"><span class="seg"><span class="on">Guests</span><span>Seats</span></span><span class="rd">${ic('squarecheck')}</span>${sortRound(applied(d))}<span class="rd">${ic('gear')}</span></div>`;
 const ctxPhoneList = `<div class="ctx list"><p class="sec">Family <span>· 8</span></p>${['Ana Reyes', 'Ben Cruz', 'Carla Santos'].map((n) => `<div class="row"><span class="ava"></span><span><b>${n}</b><i>coming · Reception</i></span></div>`).join('')}</div>
-<div class="ctx thumb"><span class="rd">${ic('check')}</span><span class="sbx">${ic('search')}Search</span><span class="rd">${ic('sliders')}</span><span class="rd add">+</span></div>`;
-const phone = (inner, theme, w = 390) => `<div class="ph t-${theme}" style="width:${w}px">${ctxPhoneTop}<div class="pad">${inner}</div>${ctxPhoneList}</div>`;
-const desk = (inner, theme) => `<div class="dk t-${theme}">
+<div class="ctx thumb"><span class="sbx">${ic('search')}Search guests</span></div>`;
+const phone = (inner, theme, w = 390, d = BASE) => `<div class="ph t-${theme}" style="width:${w}px">${ctxPhoneTop(d)}<div class="pad">${inner}</div>${ctxPhoneList}</div>`;
+const desk = (inner, theme, d = BASE) => `<div class="dk t-${theme}">
   <aside class="ctx rail"><b class="wm">SETNAYAN</b>${['Home', 'Guests', 'Seats', 'Budget', 'Suppliers', 'Event Hub', 'Memories'].map((x) => `<span${x === 'Guests' ? ' class="on"' : ''}>${x}</span>`).join('')}</aside>
   <main class="dmain">
-    <div class="ctx pinrow"><span class="seg"><span class="on">Guests</span><span>Seats</span></span><span class="grow"></span><span class="sbx">${ic('search')}Search</span><span class="rd">${ic('sliders')}</span><span class="rd">${ic('check')}</span><span class="rd">${ic('gear')}</span></div>
+    <div class="ctx pinrow"><span class="seg"><span class="on">Guests</span><span>Seats</span></span><span class="sbx grow">${ic('search')}Search guests</span><span class="rd">${ic('squarecheck')}</span>${sortRound(applied(d))}<span class="rd">${ic('gear')}</span></div>
     ${inner}
     <div class="ctx dlist"><div><p class="sec">Family <span>· 8</span></p>${['Ana Reyes', 'Ben Cruz', 'Carla Santos', 'Dina Lopez'].map((n) => `<div class="row"><span class="ava"></span><span><b>${n}</b><i>coming · Reception</i></span></div>`).join('')}</div><div class="gcard"></div></div>
   </main></div>`;
@@ -153,15 +158,15 @@ const fig = (id, label, body) => `<figure class="fr" id="${id}"><figcaption>${la
 
 function optionBoard(look) {
   return STATES.map((s) => `<section class="st"><h3>${s.title}</h3><p class="say">${s.say}</p>
-    <div class="pair">${fig(`${look}-${s.id}-390-light`, '390 · light', phone(card(s.d, look), 'light'))}${fig(`${look}-${s.id}-390-dark`, '390 · dark', phone(card(s.d, look), 'dark'))}</div>
-    <div class="dz">${fig(`${look}-${s.id}-1440-light`, '1440 · light', desk(card(s.d, look), 'light'))}${fig(`${look}-${s.id}-1440-dark`, '1440 · dark', desk(card(s.d, look), 'dark'))}</div>
-  </section>`).join('') + (look === 'A' ? `<section class="st"><h3>K5 · the narrowest phone</h3><p class="say">At 320 the five counts still sit in one row; a long word takes two lines inside its own button, the row never wraps.</p><div class="pair">${fig('A-full-320-light', '320 · light', phone(card(BASE, 'A'), 'light', 320))}${fig('A-full-320-dark', '320 · dark', phone(card(BASE, 'A'), 'dark', 320))}</div></section>` : '');
+    <div class="pair">${fig(`${look}-${s.id}-390-light`, '390 · light', phone(card(s.d, look), 'light', 390, s.d))}${fig(`${look}-${s.id}-390-dark`, '390 · dark', phone(card(s.d, look), 'dark', 390, s.d))}</div>
+    <div class="dz">${fig(`${look}-${s.id}-1440-light`, '1440 · light', desk(card(s.d, look), 'light', s.d))}${fig(`${look}-${s.id}-1440-dark`, '1440 · dark', desk(card(s.d, look), 'dark', s.d))}</div>
+  </section>`).join('') + (look === 'A' ? `<section class="st"><h3>K5 · the narrowest phone</h3><p class="say">At 320 the five counts still sit in one row; a long word takes two lines inside its own button. The quiet row wraps onto as many lines as it needs; nothing is cut off.</p><div class="pair">${STATES.map((s) => fig(`A-${s.id}-320-light`, `320 · light · ${s.title}`, phone(card(s.d, 'A'), 'light', 320, s.d))).join('')}</div><div class="pair" style="margin-top:16px">${fig('A-full-320-dark', '320 · dark · 1 · Full', phone(card(BASE, 'A'), 'dark', 320))}</div></section>` : '');
 }
 
 const nowBoard = `<section class="st"><h3>Now · what shipped in PR #9001 (live 12 Dec)</h3><p class="say">Drawn from <code>guests-screen.tsx</code> on main. Five loose lines of small grey words under the bar, the part button alone on its own line, “plates” for lights &amp; sounds, and two browns for “to invite” and “no reply”.</p>
   <div class="pair">${fig('now-full-390-light', 'Now · 390 · light', phone(nowCard(BASE), 'light'))}${fig('now-full-390-dark', 'Now · 390 · dark', phone(nowCard(BASE), 'dark'))}</div></section>
   <section class="st"><h3>Now · a status picked</h3><p class="say">The number and the word are underlined apart (two lines), and “6 of 34 shown × Clear” floats centred, away from what was tapped.</p>
-  <div class="pair">${fig('now-status-390-light', 'Now · 390 · light', phone(nowCard({ ...BASE, pick: { kind: 'status', key: 'none' } }), 'light'))}</div></section>`;
+  <div class="pair">${fig('now-status-390-light', 'Now · 390 · light', phone(nowCard({ ...BASE, pick: { kind: 'status', key: 'none' } }), 'light', 390, { pick: { kind: 'status' } }))}</div></section>`;
 
 const notes = `
 <section class="notes">
@@ -203,15 +208,15 @@ const notes = `
 <li>The underline on a picked word (replaced by the ring).</li>
 <li>The “ · ” dots between counts.</li>
 <li>The second brown for “no reply”.</li>
-<li>A +1s door whose count is zero (“0 named”), the same rule the statuses already follow. Tapping it showed an empty list.</li>
+<li>A +1s door whose count is zero (“0 named”), the same rule the statuses already follow (approved by the controller, 12 Dec: the greyed-never-hidden rule is only for the per-guest supplier line).</li>
 <li>The centred “shown” line under the card.</li>
 </ul>
 
 <h3>Controls, by kind</h3>
 <ul>
 <li>Count tile: a filter door (toggle; again shows everyone). 44 px or taller. Press: Tap 100 to 0.97, back on Release 280.</li>
-<li>Quiet row (one line): All parts = <code>PickMenu</code> trigger (▾ opens the real list as a sheet on a phone). Supplier and +1s chips = filter doors. Asking to join = a link (›). Chips: 32 px paint inside a 44 px press, 8 px corners, hairline, no fill.</li>
-<li>Send invites: <code>ActionButton</code> tone neutral, as shipped. The one terracotta button on Guests stays the + Add at the thumb.</li>
+<li>Quiet row (wraps, never scrolls): All parts = <code>PickMenu</code> trigger (▾ opens the real list as a sheet on a phone). Supplier and +1s chips = filter doors. Asking to join = a link (›). Chips: 32 px paint inside a 44 px press, 8 px corners, hairline, no fill.</li>
+<li>Send invites: <code>ActionButton</code> tone neutral, as shipped; the card adds no terracotta. Adding stays in the search at the thumb (search-add), as shipped.</li>
 <li>✕ inside a picked door, and Clear: both clear that pick.</li>
 </ul>
 
@@ -226,7 +231,7 @@ const notes = `
 
 <h3>Phone, desktop, dark</h3>
 <ul>
-<li>390 and 320 phone: the card fills the column with 16 px gutters. The quiet row stays ONE line: it slides sideways, the next chip peeking at the card’s edge (the standard’s one-axis snap row). A picked chip is slid into view. The order is fixed: All parts · the per-guest suppliers · +1s · Asking to join.</li>
+<li>390 and 320 phone: the card fills the column with 16 px gutters. The quiet row never scrolls sideways: it wraps onto as many lines as it needs, so nothing is cut off. The order is fixed: All parts · each per-guest supplier · +1s · Asking to join (controller, 12 Dec).</li>
 <li>1440: the same card across the full Guests body (the page already uses the full width from 1024). The five counts get wider, never more of them.</li>
 <li>Dark: the page is flat; this card is the screen’s top block, so it carries the tone glow (<code>--color-band-glow</code>) on the <code>--color-raised</code> card. No shadow, no white.</li>
 </ul>
@@ -289,9 +294,12 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .seg span{padding:7px 14px;border-radius:999px}
 .seg .on{background:rgb(var(--raised));box-shadow:0 0 0 1px var(--line)}
 .pinrow .seg{margin-right:auto}
+.pinrow{gap:6px}
 .dk .pinrow .seg{margin-right:0}
 .rd{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgb(var(--ink)/.06)}
-.rd.add{background:rgb(var(--mul));color:rgb(var(--page));font-size:24px;font-weight:500}
+.rd{width:44px;height:44px;flex:0 0 auto}
+.sr{position:relative}
+.badge{position:absolute;right:-4px;top:-4px;display:grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:999px;background:rgb(var(--mul));color:rgb(var(--page));font-style:normal;font-size:11px;font-weight:600}
 .sbx{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;background:rgb(var(--ink)/.06);font-size:14px;color:rgb(var(--ink3))}
 .list{padding:4px 16px 8px}
 .sec{font-size:13px;font-weight:700;margin:6px 0 4px}
@@ -301,7 +309,7 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .row i{font-style:normal;font-size:12px;color:rgb(var(--ink3))}
 .ava{width:40px;height:40px;border-radius:50%;background:rgb(var(--ink)/.12);flex:0 0 auto}
 .thumb{display:flex;gap:8px;align-items:center;padding:10px 16px 18px}
-.thumb .sbx{flex:1}
+.thumb .sbx{flex:1;height:44px}
 .rail{width:256px;padding:20px 16px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);font-size:15px}
 .rail .wm{letter-spacing:.15em;font-weight:800;margin-bottom:16px}
 .rail span{padding:10px 12px;border-radius:8px}
@@ -309,7 +317,7 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .dmain{flex:1;padding:8px 32px 32px;min-width:0}
 .dmain .pinrow{padding:0;height:60px}
 .dmain .grow{flex:1}
-.dmain .sbx{width:280px}
+.dmain .sbx{margin:0 8px}
 .dlist{display:grid;grid-template-columns:1fr 440px;gap:24px;margin-top:8px}
 .gcard{border:1px solid var(--line);border-radius:12px;height:300px;background:rgb(var(--raised))}
 
@@ -359,15 +367,16 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .dk .hair{margin:10px -24px 0}
 
 /* The one quiet row. */
-.chips{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:10px 16px 4px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
-.chips::-webkit-scrollbar{display:none}
-.dk .chips{flex-wrap:wrap;overflow:visible;margin:0;padding:12px 0 4px;-webkit-mask-image:none;mask-image:none}
+.chips{display:flex;flex-wrap:wrap;gap:0 6px;padding:10px 0 2px}
+.dk .chips{padding:12px 0 4px}
 .chip{display:inline-flex;align-items:center;gap:4px;height:32px;margin:0 0 6px;padding:0 10px;border:1px solid rgb(var(--ink)/.12);border-radius:8px;flex:0 0 auto;background:transparent;color:rgb(var(--ink2));font:inherit;font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer}
 .chip b{color:rgb(var(--ink));font-weight:700}
 .chip .ic{width:15px;height:15px;color:rgb(var(--ink3))}
 .chip.wait,.chip.wait b,.chip.wait .ic{color:rgb(var(--warn))}
 .chip.grey{border-style:dashed;color:color-mix(in srgb,rgb(var(--ink)/.6) 80%,rgb(var(--ink)));opacity:.8}
-.chip .cl{color:rgb(var(--link));font-weight:600;text-decoration:none;margin-left:6px}
+.chip .cl{display:inline-flex;align-items:center;gap:3px;color:rgb(var(--link));font-weight:600;text-decoration:none;margin-left:6px}
+.chip .cl .ic{color:currentColor;width:14px;height:14px}
+.chip{max-width:100%}
 .chip[aria-pressed=true]{border:1.5px solid rgb(var(--ink));background:rgb(var(--ink)/.07);padding:0 2px 0 10px;color:rgb(var(--ink))}
 .cin{display:inline-flex;align-items:center;gap:4px;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
 .cx{display:inline-grid;place-items:center;width:26px;height:26px;color:rgb(var(--ink))}
@@ -402,7 +411,7 @@ const html = `<!DOCTYPE html>
 <style>${CSS}</style></head>
 <body>
 <h1>Guests headline, one card</h1>
-<p class="lede">Drawing only, 12 Dec 2026. Nothing here is built and nothing goes live today. Sample names and numbers. The faded parts around the card are the page as it ships and do not change.</p>
+<p class="lede">Drawing only, 12 Dec 2026. Nothing here is built and nothing goes live today. Sample names and numbers. The faded parts around the card are the page as it ships (#9001: Guests | Seats · Select · Show &amp; sort · ⚙ on top, only the search at the thumb) and do not change.</p>
 <input type="radio" name="tab" id="t-a" checked><input type="radio" name="tab" id="t-b"><input type="radio" name="tab" id="t-now"><input type="radio" name="tab" id="t-notes">
 <nav class="tabs"><label for="t-a">A · tiles (recommended)</label><label for="t-b">B · pills</label><label for="t-now">Now</label><label for="t-notes">Notes</label></nav>
 <div class="pane" id="p-a"><p class="legend">A: the counts are one row of equal buttons right under the bar, same order, same colours.</p>${optionBoard('A')}</div>

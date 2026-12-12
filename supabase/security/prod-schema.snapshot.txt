@@ -7,9 +7,9 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2084
+# ledger: 2085
 # tables: 570
-# columns: 6886
+# columns: 6887
 # notnull: 4141
 [ledger]
 20260512000000
@@ -2092,6 +2092,7 @@
 20271381157723
 20271381303764
 20271381479617
+20271381536499
 20271381590094
 20271382259175
 20271382547823
@@ -6967,6 +6968,7 @@ supplier_scan_settings.coverage_id
 supplier_scan_settings.created_at
 supplier_scan_settings.enabled
 supplier_scan_settings.mode
+supplier_scan_settings.stub_line
 supplier_scan_settings.updated_at
 supplier_scan_settings.updated_by_user_id
 supplier_scan_settings.vendor_profile_id

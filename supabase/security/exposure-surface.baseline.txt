@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8641
+# facts: 8648
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     685
 #   col       6262
-#   policy    1245
-#   view      10
-#   func      435
+#   policy    1252
+#   view      9
+#   func      436
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -2657,15 +2657,15 @@ col	public.events.chapters_peek	anon=- authenticated=SU
 col	public.events.cleared_at	anon=S authenticated=S
 col	public.events.cleared_by_user_id	anon=S authenticated=S
 col	public.events.community_id	anon=S authenticated=S
-col	public.events.concierge_activated_at	anon=SIU authenticated=SIU
-col	public.events.concierge_expires_at	anon=SIU authenticated=SIU
-col	public.events.concierge_long_engagement_advised_at	anon=SIU authenticated=SIU
-col	public.events.concierge_status	anon=SIU authenticated=SIU
-col	public.events.concierge_tier	anon=SIU authenticated=SIU
-col	public.events.concierge_trial_started_by_user_id	anon=SIU authenticated=SIU
-col	public.events.concierge_trial_used_at	anon=SIU authenticated=SIU
-col	public.events.concierge_unlock_source	anon=SIU authenticated=SIU
-col	public.events.concierge_unlock_via_vendor_profile_id	anon=SIU authenticated=SIU
+col	public.events.concierge_activated_at	anon=S authenticated=S
+col	public.events.concierge_expires_at	anon=S authenticated=S
+col	public.events.concierge_long_engagement_advised_at	anon=S authenticated=S
+col	public.events.concierge_status	anon=S authenticated=S
+col	public.events.concierge_tier	anon=S authenticated=S
+col	public.events.concierge_trial_started_by_user_id	anon=S authenticated=S
+col	public.events.concierge_trial_used_at	anon=S authenticated=S
+col	public.events.concierge_unlock_source	anon=S authenticated=S
+col	public.events.concierge_unlock_via_vendor_profile_id	anon=S authenticated=S
 col	public.events.couple_media_bytes	anon=- authenticated=S
 col	public.events.cover_photo_wanted	anon=- authenticated=SU
 col	public.events.created_at	anon=S authenticated=S
@@ -7356,6 +7356,7 @@ policy	public.event_stage_notes|event_stage_notes_recipient_ack	mode=PERMISSIVE 
 policy	public.event_stage_notes|event_stage_notes_recipient_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(recipient_vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.event_stage_notes|event_stage_notes_sender_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level IS NOT NULL))) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_std_views|event_member_can_read_std_views	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=((event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.event_supplier_files|event_supplier_files_fee_gate_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=caller_shop_fee_open(event_id, vendor_profile_id)
 policy	public.event_supplier_files|event_supplier_files_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_supplier_files|event_supplier_files_vendor_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.event_supplier_files|event_supplier_files_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
@@ -7363,6 +7364,7 @@ policy	public.event_supplier_files|event_supplier_files_vendor_update	mode=PERMI
 policy	public.event_supplier_schedule_marks|event_supplier_schedule_marks_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
 policy	public.event_supplier_schedule_marks|event_supplier_schedule_marks_moderator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level IS NOT NULL))) check=NULL
 policy	public.event_supplier_schedule_marks|event_supplier_schedule_marks_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
+policy	public.event_supplier_story_shares|event_supplier_story_shares_fee_gate_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=caller_shop_fee_open(event_id, vendor_profile_id)
 policy	public.event_supplier_story_shares|event_supplier_story_shares_shop_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (shared_by = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM event_supplier_files f WHERE ((f.file_id = event_supplier_story_shares.file_id) AND (f.event_id = event_supplier_story_shares.event_id) AND (f.vendor_profile_id = event_supplier_story_shares.vendor_profile_id) AND (f.kind = 'photo'::text)))))
 policy	public.event_supplier_story_shares|event_supplier_story_shares_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_tables|event_tables_coordinator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = event_tables.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid)) AND (em.member_type = 'coordinator'::member_type)))) AND (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('seat_plan'::text) l(event_id, level) WHERE (l.level IS NOT NULL)))) check=NULL
@@ -7810,6 +7812,7 @@ policy	public.songs|songs_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenti
 policy	public.songs|songs_authenticated_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=true
 policy	public.songs|songs_public_select	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=true check=NULL
 policy	public.stewardship_transfers|stewardship_transfers_participant_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=(( SELECT is_admin() AS is_admin) OR (from_user_id = ( SELECT auth.uid() AS uid)) OR (to_user_id = ( SELECT auth.uid() AS uid))) check=NULL
+policy	public.supplier_event_wrap_ups|supplier_event_wrap_ups_fee_gate_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=caller_shop_fee_open(event_id, vendor_profile_id)
 policy	public.supplier_event_wrap_ups|supplier_event_wrap_ups_shop_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (wrapped_by = ( SELECT auth.uid() AS uid)) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)))
 policy	public.supplier_event_wrap_ups|supplier_event_wrap_ups_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.supplier_media|supplier_media_couple_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(media_id IN ( SELECT f.media_id FROM event_supplier_files f WHERE ((f.media_id IS NOT NULL) AND (f.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))))) check=NULL
@@ -7818,6 +7821,8 @@ policy	public.supplier_media|supplier_media_owner_select	mode=PERMISSIVE cmd=SEL
 policy	public.supplier_media|supplier_media_owner_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
 policy	public.supplier_night_before_email_log|supplier_night_before_email_log_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.supplier_own_times|supplier_own_times_event_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_event_ids() AS current_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.supplier_own_times|supplier_own_times_fee_gate_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=caller_shop_fee_open(event_id, vendor_profile_id)
+policy	public.supplier_own_times|supplier_own_times_fee_gate_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=true check=caller_shop_fee_open(event_id, vendor_profile_id)
 policy	public.supplier_own_times|supplier_own_times_shop_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (updated_by = ( SELECT auth.uid() AS uid)))
 policy	public.supplier_own_times|supplier_own_times_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids))) check=NULL
 policy	public.supplier_own_times|supplier_own_times_shop_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids))) check=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (updated_by = ( SELECT auth.uid() AS uid)))
@@ -7949,6 +7954,8 @@ policy	public.vendor_event_access_grants|vendor_event_access_grants_grantee_read
 policy	public.vendor_event_access_grants|vendor_event_access_grants_manage_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)))
 policy	public.vendor_event_access_grants|vendor_event_access_grants_manage_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) check=NULL
 policy	public.vendor_event_access_grants|vendor_event_access_grants_manage_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids))
+policy	public.vendor_event_album_shares|vendor_event_album_shares_fee_gate_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT shared) OR caller_shop_fee_open(event_id, vendor_profile_id))
+policy	public.vendor_event_album_shares|vendor_event_album_shares_fee_gate_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=true check=((NOT shared) OR caller_shop_fee_open(event_id, vendor_profile_id))
 policy	public.vendor_event_album_shares|vendor_event_album_shares_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)))
 policy	public.vendor_event_album_shares|vendor_event_album_shares_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_event_album_shares|vendor_event_album_shares_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)))
@@ -8219,7 +8226,6 @@ view	public.event_supplier_photos_listed	type=view owner=postgres honours_rls=ye
 view	public.events_host	type=view owner=postgres honours_rls=NO select=authenticated
 view	public.inspiration_part_categories_derived	type=view owner=postgres honours_rls=yes select=authenticated
 view	public.vendor_active_ads	type=view owner=postgres honours_rls=yes select=anon,authenticated
-view	public.vendor_completed_events	type=view owner=postgres honours_rls=NO select=anon,authenticated
 view	public.vendor_market_stats	type=view owner=postgres honours_rls=yes select=anon,authenticated
 view	public.vendor_profiles_self	type=view owner=postgres honours_rls=NO select=authenticated
 view	public.vendor_public_completed_events_stats	type=matview owner=postgres honours_rls=NO select=anon,authenticated
@@ -8270,6 +8276,7 @@ func	public.booking_fee_free_window_active(p_at timestamp with time zone)	secdef
 func	public.booking_fee_proposal_cleared(p_proposal_id uuid)	secdef=no exec=anon,authenticated search_path=public
 func	public.bundles_granting_sku(p_child text)	secdef=no exec=anon,authenticated search_path=public
 func	public.call_rtc_can_access(p_topic text)	secdef=no exec=authenticated search_path=public, pg_temp
+func	public.caller_shop_fee_open(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.can_change_mood_board_photos(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.cancel_event_deletion_request(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.cancel_part_finalization_request(p_finalization_id uuid)	secdef=yes exec=authenticated search_path=public

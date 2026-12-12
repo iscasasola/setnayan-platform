@@ -128,7 +128,8 @@ const WIRED: ReadonlyArray<{ file: string; scope: boolean; calls?: number }> = [
      labelled button inside the opened ticket, and its Reset-or-delete dropdown is the shared PickMenu, wired above.) */
   { file: 'app/dashboard/[eventId]/seating/_components/seating-frame.tsx', scope: true },
   { file: 'app/dashboard/[eventId]/seating/_components/seat-plan-phone.tsx', scope: true },
-  { file: 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx', scope: false, calls: 2 },
+  // 3 since seat plan 2b: the picker's open table joins too (one open table — lib/one-open-table-one-3d.test.ts).
+  { file: 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx', scope: false, calls: 3 },
   { file: 'app/dashboard/[eventId]/launch/_components/maker-shell.tsx', scope: true, calls: 1 }, // ShutDoor went with the old bar (2026-10-25)
   { file: 'app/dashboard/[eventId]/launch/_components/sheet-sections.tsx', scope: false },
   { file: 'app/dashboard/[eventId]/launch/_components/print-menu-editor.tsx', scope: false },

@@ -33,7 +33,7 @@ import {
 import type { GenericOnboardingPayload, GenericCommitResult } from '@/lib/onboarding/types';
 import { accountMayNotCreateEvents } from '@/lib/vendor-event-creation';
 import { reportToMeta } from '@/lib/meta-conversions.server';
-import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
+import { recordFirstRunStepNow } from '@/lib/first-run-steps.server';
 
 export async function commitOnboardingEvent(
   payload: GenericOnboardingPayload,
@@ -247,8 +247,9 @@ export async function commitOnboardingEvent(
   }
   // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
   await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
-  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
-  recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: payload.eventType });
+  // 👣 First-run step record (lib/first-run-steps.ts): AWAITED, so Home (the next page) reads it — it never fails the
+  // commit (`recordFirstRunStepNow` logs and goes on).
+  await recordFirstRunStepNow(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: payload.eventType });
 
   // ── what the couple picked on the Papic services step (owner 2026-08-11) ──
   // LAST, and deliberately so: the event, its ownership row and BOTH free

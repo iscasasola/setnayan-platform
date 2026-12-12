@@ -160,9 +160,7 @@ export function articleStructuredData(
 }
 
 /**
- * JSON for a `<script type="application/ld+json">`. A post's title is the writer's own text, so `<` is escaped:
- * a title holding `</script>` must not end the script tag.
+ * JSON for a `<script type="application/ld+json">`. A post's title is the writer's own text, so it goes through
+ * the one escaping helper: a title holding `</script>` must not end the script tag.
  */
-export function jsonLdText(data: unknown): string {
-  return JSON.stringify(data).replace(/</g, '\\u003c');
-}
+export { jsonLdText } from './json-ld';

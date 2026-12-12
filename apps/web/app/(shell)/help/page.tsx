@@ -21,6 +21,7 @@ import { HowSearchField, HowSearchResults } from '@/app/_components/how-search/h
 import { runHowSearch } from '@/lib/how-search';
 import type { HowHit } from '@/lib/how-search-core';
 import { isReferralProgramEnabled } from '@/lib/platform-settings';
+import { jsonLdText } from '@/lib/json-ld';
 
 
 /*
@@ -217,7 +218,7 @@ export default async function HelpPage({ searchParams }: Props) {
       group. ⏭ THE /help/<slug> ARTICLES ARE DELIBERATELY OUTSIDE THIS GROUP (prerendered; see app/help/[slug]).
     */
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_JSONLD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(FAQ_JSONLD) }} />
       <main className="min-h-dvh bg-page pb-24 lg:pb-0">
         <div className="mx-auto w-full max-w-xl px-4 pb-12 pt-6 sm:px-6 sm:pt-10" data-help-coverage={coverage}>
           <h1 className="text-sn-title text-ink">Help</h1>

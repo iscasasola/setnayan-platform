@@ -38,6 +38,8 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (...p: string[]) => stripComments(readFileSync(join(HERE, ...p), 'utf8'));
 const CARD = read('guest-card-body.tsx');
+/** 🪑 The card's Seat (Table · Priority), its own piece since seat plan 2a — drawn with the card's own `K.Pick`. */
+const SEAT = read('guest-card-seat.tsx');
 const GUESTS_LIB = stripComments(readFileSync(join(HERE, '..', '..', '..', '..', '..', 'lib', 'guests.ts'), 'utf8'));
 const PARTS = read('guest-ticket-parts.tsx');
 const CELL = read('guest-invite-cell.tsx');
@@ -84,7 +86,9 @@ test('card body: every choice is ONE shipped PickMenu — never a native select,
      what their role's dress code gives them (`K.Fact`), held in lib/the-seat-plan-wears-the-role-dress-code.test.ts. */
   assert.doesNotMatch(CARD, /<K\.Pick\s+name="attire"/, 'the attire pick is back on the card');
   assert.match(CARD, /<K\.Fact\s+field="attire"/, 'the card no longer says what their role dresses them in');
-  for (const name of ['side', 'rsvp_status', 'plus_one_count', 'meal_preference', 'table_id']) {
+  assert.match(CARD, /<GuestCardSeat\b[^>]*\bPick=\{K\.Pick\}/, 'the card Seat no longer draws with the card kit');
+  assert.match(SEAT, /<Pick name="table_id"/, 'table_id is not a dropdown on the card');
+  for (const name of ['side', 'rsvp_status', 'plus_one_count', 'meal_preference']) {
     assert.match(CARD, new RegExp(`<K\\.Pick\\s+name="${name}"`), `${name} is not a dropdown on the card`);
     // ⤷ 2026-10-09 (4B): the body names the field; the kit draws it — a FormPick in the Maker's card, a Form row on the Guests pages.
   }
@@ -156,7 +160,7 @@ test('card: "walks with" is not on the card — the Maker’s Wedding March owns
 
 test('card: Groups, Also serves as and Table are written ONLY when the card posted them', () => {
   for (const marker of ['extra_roles_posted', 'groups_posted', 'table_posted']) {
-    assert.match(CARD, new RegExp(`name="${marker}" value="1"`), `the card no longer marks ${marker}`);
+    assert.match(CARD + SEAT, new RegExp(`name="${marker}" value="1"`), `the card no longer marks ${marker}`);
     assert.match(ACTIONS, new RegExp(`formData\\.get\\('${marker}'\\)\\) === '1'`), `updateGuest no longer reads ${marker}`);
   }
   /* RE-AIMED 2026-10-18 (two hosts never overwrite): …and, with a base, only when THIS card changed them. */

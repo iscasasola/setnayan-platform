@@ -105,7 +105,7 @@ import { detailsItemLayout } from '@/lib/maker-details-items';
 import type { LookSection } from '@/lib/maker-look-sections';
 import { studioTileItem, studioTileOfItem, type StudioTileKey } from '@/lib/studio-tile-defs';
 import type { StudioTileModel } from '@/lib/studio-tiles';
-import { BookOpen, ClipboardList, Info, PanelsTopLeft, RotateCcw, Undo, Users } from 'lucide-react';
+import { BookOpen, ClipboardList, Info, PanelsTopLeft, RotateCcw, Trash2, Users } from 'lucide-react';
 import { keyboardIsOpen, readKeyboard, subscribeKeyboard } from '@/lib/keyboard-ride';
 
 /**
@@ -1004,9 +1004,10 @@ export function MakerShell({
           { key: 'who', label: 'Who can view', icon: <Users aria-hidden className="h-5 w-5" strokeWidth={1.75} />, on: moreOpen, onPick: () => setMoreOpen(true) },
           ...(draft
             ? [{
+                /* 🗑 The shipped Restore, renamed (owner 10 Dec 2026): it opens the Done sheet on its one question. */
                 key: 'restore',
-                label: 'Restore what guests see',
-                icon: <Undo aria-hidden className="h-5 w-5" strokeWidth={1.75} />,
+                label: 'Discard changes',
+                icon: <Trash2 aria-hidden className="h-5 w-5" strokeWidth={1.75} />,
                 on: false,
                 disabled: !draft.canRestore,
                 note: draft.canRestore ? undefined : 'Guests already see this.',
@@ -1201,11 +1202,11 @@ export function MakerShell({
           {/* 🧭 THE STAGE PILL where the screen's name was (Build 6 Lane F, 2026-11-10 — the Studio half is gone): ● the
               stage ▾ opens the five stages' one list; while a scene's editor is risen the same place reads ✕ · its
               name, and ✕ falls back into the scene (`StageSwitch`). A desktop shows it too (`maker-desk.tsx`). */}
-          {/* ‹ THE WAY OUT (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN" (6)): the app's
-              bars step away while the Maker is open, so the bar leads out itself — to the event's Home, the door the
-              bottom nav's Home tab opened. The draft stays as it is (every edit is already saved to it). */}
+          {/* ✕ THE WAY OUT (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN" (6); ‹ became ✕
+              on 10 Dec 2026, drawing PR #8962): the app's bars step away while the Maker is open, so the bar leads out
+              itself — to the event's Home. With changes waiting for Done it asks Save · Discard · Keep editing first. */}
           <span data-maker-tool="leave" data-bar-item="Leave" className={`inline-flex h-11 w-11 shrink-0 ${MAKER_BAR_PHONE.leave}`}>
-            <MakerLeave eventId={eventId} />
+            <MakerLeave eventId={eventId} draft={draft} />
           </span>
           {printsPage ? (
             /* 🖨 The Prints page names itself where the stage pill stands — it has no stage to switch to. */
@@ -1283,8 +1284,6 @@ export function MakerShell({
                   mood: studio?.tiles.some((t) => t.key === 'mood') ? () => openStudio('mood') : null,
                   /* 🖨 Prints left the ⚙ for Hub › Tools (1 Dec 2026, drawing H1 "Hub ⚙ loses … Prints → Tools"): one door. */
                   prints: hubFace ? null : { href: printsPageHref(eventId) },
-                  /* ↺ History moved in from the bar (20 Nov) — the draft bar registered it (`MakerDraftDoor.history`). */
-                  history: draft?.history ?? null,
                 }}
               >
                 {/* The work area's own extras for Your Event Hub (the Event Pro line), and what the page hands in. */}

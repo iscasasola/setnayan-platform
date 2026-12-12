@@ -1,4 +1,6 @@
 import { getUserRow } from '@/lib/user-row';
+import { getCurrentUser } from '@/lib/auth';
+import { switcherReadFailed } from './switcher-read-failed';
 import { shopPath } from '@/lib/shop-address';
 import 'server-only';
 
@@ -114,6 +116,11 @@ export type SwitcherData = {
    * literal): the row then reconciles nothing and shows what the browser paints. Never a guessed Light.
    */
   themePreference?: string | null;
+  /**
+   * False when the account read itself FAILED and every field above is the fallback (`switcher-read-failed.ts`): the
+   * menu then says "We couldn’t load your account" (walk 8 Dec 2026, F1). Absent = read normally.
+   */
+  accountMeasured?: boolean;
 };
 
 /**
@@ -308,16 +315,8 @@ async function loadSwitcherData(userId: string): Promise<SwitcherData> {
   };
   } catch (err) {
     console.error('[AccountSwitcher] getSwitcherData threw unexpectedly:', err);
-    return {
-      userId,
-      displayName: null,
-      email: '',
-      isAnonymous: false,
-      photoUrl: null,
-      events: [],
-      eventsMeasured: false,
-      shopsMeasured: false,
-      context: { hasVendor: false, vendorName: null, isAdmin: false, canOpenShop: false, shops: [] },
-    };
+    // F1 (walk 8 Dec 2026): built from the VERIFIED user, never a hard-coded "not anonymous" — a draft plan offered
+    // Sign out loses the plan. It says it measured nothing (`switcher-read-failed.ts`).
+    return switcherReadFailed(userId, await getCurrentUser().catch(() => null));
   }
 }

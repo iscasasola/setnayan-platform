@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE } from '@/lib/bookings-open';
 import { LOCKED_QR_SHOP_NOT_VERIFIED } from '@/lib/vendor-verification';
+import { CLOSED_DAY_COUPLE_MESSAGE } from '@/lib/closed-day';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Lock, CalendarDays, Store } from 'lucide-react';
@@ -60,6 +61,8 @@ const STATUS_COPY: Record<string, string> = {
   // 🚪 owner 2026-11-02 — bookings closed (`lib/bookings-open.ts`, door 7b). The code stays unused.
   bookings_closed: BOOKINGS_CLOSED_COUPLE_MESSAGE,
   not_verified: LOCKED_QR_SHOP_NOT_VERIFIED,
+  // 📶 a day the shop's team holds for expo mode — the closed-day sentence (`couplesWordsForBookingRefusal`).
+  date_held: CLOSED_DAY_COUPLE_MESSAGE,
   error: 'Something went wrong locking the supplier. Please try again.',
 };
 

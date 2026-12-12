@@ -57,6 +57,7 @@ import { SampleShopSwitch } from './_components/sample-shop-switch';
 import { verifiedElsewhere } from '@/lib/one-registered-business.server';
 import { readSpaceList } from '@/lib/spaces.server';
 import { spacesCountLine, tileLine } from '@/lib/spaces';
+import { parseBranchReviewState, type BranchReviewState } from '@/lib/vendor-branches';
 
 export const metadata = { title: 'Supplier · Admin', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -104,6 +105,14 @@ type BranchRow = {
   branch_city: string | null;
   cancelled_at: string | null;
   included_in_plan: boolean | null;
+  review_state: string | null;
+};
+
+/** 🏬 A branch's review, in the words the supplier reads (owner 8 Dec 2026: papers first, one at a time). */
+const BRANCH_REVIEW_WORD: Record<Exclude<BranchReviewState, 'accepted'>, string> = {
+  draft: 'Request · papers not sent',
+  waiting: 'Waiting for Setnayan',
+  sent_back: 'Sent back',
 };
 
 const PUBLIC_ID_RE = /^S89V-[0-9A-Za-z]{10}$/;
@@ -209,7 +218,7 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
   const [branchRead, numberHolder] = await Promise.all([
     admin
       .from('vendor_branches')
-      .select('branch_id, branch_label, branch_city, cancelled_at, included_in_plan')
+      .select('branch_id, branch_label, branch_city, cancelled_at, included_in_plan, review_state')
       .eq('parent_vendor_profile_id', shopId)
       .order('created_at', { ascending: true })
       .limit(BRANCH_CAP),
@@ -688,7 +697,12 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
               { header: 'Registration number', mono: true, cell: () => registrationNumber ?? 'None yet' },
               {
                 header: 'Status',
-                cell: (b) => (b.cancelled_at ? 'Cancelled' : b.included_in_plan ? 'Open · in the plan' : 'Open'),
+                cell: (b) => {
+                  if (b.cancelled_at) return 'Cancelled';
+                  const review = parseBranchReviewState(b.review_state);
+                  if (review !== 'accepted') return BRANCH_REVIEW_WORD[review];
+                  return b.included_in_plan ? 'Open · in the plan' : 'Open';
+                },
               },
             ]}
           />

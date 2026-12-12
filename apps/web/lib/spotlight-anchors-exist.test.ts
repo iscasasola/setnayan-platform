@@ -90,6 +90,9 @@ test('each `tour` prop a home hands on is stamped as a real data-tour (2026-10-2
     [join('app', 'dashboard', '(account)', '_components', 'account-thumb-row.tsx'), /data-thumb-tool="" data-tour=\{tour\}/],
     [join('app', 'dashboard', '(account)', '_components', 'account-thumb-row.tsx'), /data-thumb-field=\{words\} data-tour=\{tour\}/],
     [join('app', '_components', 'search-box.tsx'), /data-tour=\{tour\}/],
+    // 🧭 The Love Story sheet's trigger (the run's "Add a moment" stop) and Home's one list's rows (the setup rows).
+    [join('app', 'dashboard', '[eventId]', 'website', 'our-story', '_components', 'moment-sheet.tsx'), /data-tour=\{tour\}/],
+    [join('app', 'dashboard', '[eventId]', '_components', 'event-today-list.tsx'), /data-tour=\{row\.tour\}/],
     [join('app', '_components', 'unread-messages-badge.tsx'), /data-tour=\{tour\}/],
     [join('app', 'vendor-dashboard', '_components', 'open-fold-button.tsx'), /tour=\{tour\}/],
     [join('components', 'action-button.tsx'), /data-tour=\{(?:props|p)\.tour\}/],
@@ -154,7 +157,14 @@ test('the spotlight never draws the old centred card', () => {
  */
 const ANCHOR_HOME: Record<string, string | string[]> = {
   // (16 Nov 2026, W1-B14) the seven supplier page tours were retired; their stops left this map with them.
-  'create-event': 'app/dashboard/(launcher)/_components/unihome.tsx',
+  // 🧭 The guided first login (DECISION_LOG 2026-12-07): the setup rows and the pinned Love Story row are Home's ONE
+  // list's rows — `firstRunHomeRows` hands each its `tour`, `EventTodayRowItem` stamps it (pinned below). The run's
+  // Love Story stops: the dock's "Add a moment" and the sheet's two voices. (The old `create-event` stop left the
+  // first run: the run makes the event before Home.)
+  'home-setup': 'lib/first-run-home.ts',
+  'home-love-story': 'lib/first-run-home.ts',
+  'story-add': 'app/dashboard/[eventId]/website/our-story/_components/love-story-book.tsx',
+  'story-words': 'app/dashboard/[eventId]/website/our-story/_components/moment-sheet.tsx',
   'guests-add': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-setup': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   // Owner 3 Dec: retire the old bench — the search field is Find's own box now.

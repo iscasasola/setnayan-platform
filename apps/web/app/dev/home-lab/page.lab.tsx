@@ -499,7 +499,7 @@ export default async function HomeLab({
   // 📇 `?view=qr` — Phase 8 · Host 1's three cards with sample links: the crew pairing code (save only), Papic's one code
   // (Share · Copy link · Download, the poster row and the reset row) and Refer's link-only card.
   if (q.view === 'qr') {
-    const pairing = 'setnayan://crew-pair?event_id=lab&token=0123456789abcdef';
+    const pairing = 'setnayan://crew-pair?event_id=lab&token=lab-sample';
     const join = 'https://setnayan.com/carmina/maria-jose/invite';
     const [crewSvg, joinSvg] = await Promise.all([renderUrlQrSvg(pairing, 320), renderUrlQrSvg(join, 200)]);
     return (

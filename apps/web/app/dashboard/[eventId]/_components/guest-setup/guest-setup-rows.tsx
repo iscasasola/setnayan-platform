@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type MouseEvent, type React
 import { Check, ChevronRight, Copy, Footprints, Share, X } from 'lucide-react';
 import { ActionButton, useFitRow } from '@/components/action-button';
 import { LockMoveIcon } from '@/components/lock-move-icon';
+import { formatCount } from '@/lib/format-number';
 import { ChosenRow, FormRow, FormRows } from '@/app/_components/form-row';
 import { readOneAtATime, type RsvpAskConfig } from '@/lib/rsvp-ask';
 import type { KeepAnswer } from '@/lib/form-row';
@@ -455,7 +456,7 @@ function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountVi
           <p className={`text-sn-sm font-bold ${view.locked ? 'text-ink/70' : 'text-success-700'}`}>{view.locked ? FINALIZE_LOCKED_TITLE : LIST_OPEN}</p>
           {count === null ? null : (
             <p className="mt-2 flex items-baseline gap-2">
-              <b className="text-sn-title text-ink">{count}</b>
+              <b className="text-sn-title text-ink tabular-nums">{formatCount(count)}</b>
               <span className="text-sn-lg font-medium text-ink/70">{view.locked ? 'heads' : 'attending'}</span>
             </p>
           )}

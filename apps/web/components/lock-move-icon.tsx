@@ -7,7 +7,7 @@ import { useState, type SVGProps } from 'react';
  *
  * lucide's `Lock` as two parts, so its shackle can travel: `shut={false}` stands lifted and swung out, `shut` sits in the
  * body. Keep it MOUNTED and change `shut`: the shackle then drops in with one small click of the body, or springs up and
- * swings out. The first paint never moves. The motion is `.sn-lock-move` in `app/globals.css`, on the one timing table;
+ * swings out. The first paint never moves. The motion is `.sn-lock-move` in `components/lock-move-icon.css` (loaded by the event layout), on the one timing table;
  * the global reduced-motion rule makes it a plain swap.
  */
 export function LockMoveIcon({ shut, strokeWidth = 1.9, ...rest }: { shut: boolean } & SVGProps<SVGSVGElement>) {

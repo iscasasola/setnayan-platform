@@ -11,6 +11,7 @@ type BookingFeeRow = {
   booking_fee_tail_rate_pct?: number | string | null;
   booking_fee_tier1_limit_php?: number | string | null;
   booking_fee_cap_php?: number | string | null;
+  booking_fee_min_php?: number | string | null;
   booking_fee_new_client_free_months?: number | string | null;
   max_payment_php?: number | string | null;
 };
@@ -35,10 +36,8 @@ type BookingFeeRow = {
  * transient read error degrades to today's schedule rather than to a zero fee
  * or a thrown page. `platform_settings` is a singleton at id = 1.
  *
- * 🔒 The ₱50 floor and the no-cap rule are NOT read from the database: the
- * owner did not rule on them, so they stay `BOOKING_FEE.minPhp` in code. If
- * they ever become editable, they get columns of their own — they are not
- * quietly folded in here.
+ * ⚖ The minimum is read too (owner 2026-12-09: "make it a setting beside the
+ * other four") — `booking_fee_min_php`, the column the SQL twins floor at.
  */
 export async function getBookingFeeSchedule(
   admin: SupabaseClient,
@@ -51,11 +50,11 @@ export async function getBookingFeeSchedule(
     // the tag in the same action, so a new rate is quoted on the next page.
     // ⛔ A refused read THROWS inside, so it is never remembered, and lands on the locked
     // default below for this page only — as before.
-    const data = await rememberedGlobalRead('platform_settings-booking-fee-v3', GLOBAL_SETTINGS_TAGS.platformSettings, async () => {
+    const data = await rememberedGlobalRead('platform_settings-booking-fee-v4', GLOBAL_SETTINGS_TAGS.platformSettings, async () => {
       const res = await admin
         .from('platform_settings')
         .select(
-          'booking_fee_rate_pct, booking_fee_tail_rate_pct, booking_fee_tier1_limit_php, booking_fee_cap_php, max_payment_php, booking_fee_new_client_free_months',
+          'booking_fee_rate_pct, booking_fee_tail_rate_pct, booking_fee_tier1_limit_php, booking_fee_cap_php, booking_fee_min_php, max_payment_php, booking_fee_new_client_free_months',
         )
         .eq('id', 1)
         .maybeSingle();
@@ -76,8 +75,8 @@ export async function getBookingFeeSchedule(
         row.booking_fee_tier1_limit_php,
         BOOKING_FEE.tier1LimitPhp,
       ),
-      // FIXED in code — see the docblock. Deliberately not read.
-      minPhp: BOOKING_FEE.minPhp,
+      // THE MINIMUM (owner 2026-12-09) — `booking_fee_min_php`, the same column `booking_fee_centavos` floors at.
+      minPhp: positiveOr(row.booking_fee_min_php, BOOKING_FEE.minPhp),
       // THE LOCK (owner 2026-11-20) — `booking_fee_cap_php`, the same column `booking_fee_centavos` reads.
       capPhp: positiveOr(row.booking_fee_cap_php, BOOKING_FEE.capPhp as number),
       // THE NEW-CLIENT FREE WINDOW (owner 2026-11-16) — the column `booking_fee_new_client_window_covers` reads. No

@@ -24,14 +24,17 @@ import { LOCK_AGREE_FEE_HELD, lockAgreeFeeHeld, lockAgreeNotice } from './lock-a
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (rel: string) => stripComments(readFileSync(resolve(WEB, rel), 'utf8'));
 
-test('1 · a held-back yes says so and names the fee as the way to tell the couple; a told yes says it was told', () => {
+test('1 · a billed yes says the couple was told (decision 4, option B), that the fee is due and when, and gives Pay', () => {
   const held = lockAgreeNotice('ok', { feeHeld: true })!;
   assert.equal(held.tone, 'ok');
-  assert.doesNotMatch(held.text, /has been told/i, 'the supplier is told the couple knows while the news is held back');
-  // RW-38 (walk 13 Nov 2026): the booking stands for the couple; the door is "Pay the booking fee" (below).
+  // ⏳ 9 Dec 2026, decision 4 (option B): the couple hears the yes at once, so the supplier is told exactly that.
+  assert.match(held.text, /The couple has been told/);
+  assert.doesNotMatch(held.text, /once it is paid/, 'the old held-back sentence survived the ruling');
   assert.match(held.text, /it stands for the couple whatever happens/);
-  assert.match(held.text, /tell the couple their booking is confirmed/);
+  assert.match(held.text, /7 days after the couple’s first payment/);
   assert.deepEqual(held.door, { label: 'Pay the booking fee', href: '/vendor-dashboard/booking-fees' });
+  // 💳 With the fee named on the way back, Pay opens THAT fee's pay page (plan #8939 § 8 item 1).
+  assert.deepEqual(lockAgreeNotice('ok', { feeHeld: true, payHref: '/pay/SN4K7P2M9Q' })!.door, { label: 'Pay the booking fee', href: '/pay/SN4K7P2M9Q' });
   for (const told of [lockAgreeNotice('ok', { feeHeld: false })!, lockAgreeNotice('ok')!]) {
     assert.match(told.text, /The couple has been told/);
     assert.equal(told.door, undefined);
@@ -40,17 +43,18 @@ test('1 · a held-back yes says so and names the fee as the way to tell the coup
   for (const other of [undefined, null, '', 'HELD', 'paid', ['held']]) assert.equal(lockAgreeFeeHeld(other), false);
 });
 
-test('2 · the redirect’s flag IS the hold: written from `feeBilledUnpaid`, the value that holds the couple’s news back', () => {
+test('2 · the redirect’s flag is written from `feeBilledUnpaid`, and nothing holds the couple’s news back any more', () => {
   const a = src('app/vendor-dashboard/clients/[eventId]/actions.ts');
   const start = a.indexOf('export async function vendorAgreeToLock');
   const body = a.slice(start, a.indexOf('\n}\n', start));
   assert.ok(body.length > 500, 'vendorAgreeToLock moved — re-anchor, do not drop');
-  // The hold: one variable, set only from the mint's answer, and it gates both pieces of couple news.
+  // One variable, set only from the mint's answer…
   assert.match(body, /let feeBilledUnpaid = false;/);
-  assert.equal((body.match(/(?<!let )feeBilledUnpaid = /g) ?? []).length, 1, 'the hold is decided in more than one place');
+  assert.equal((body.match(/(?<!let )feeBilledUnpaid = /g) ?? []).length, 1, 'the billed answer is decided in more than one place');
   assert.match(body, /feeBilledUnpaid = mintLeftAnUnpaidBill\(mint\.fee\?\.status\);/);
-  assert.match(body, /if \(feeBilledUnpaid\) \{/, 'the couple’s "said yes" is no longer held by it');
-  assert.match(body, /feeBilledUnpaid \? \{ emit: async \(\) => \{\} \} : undefined/, 'the "booking confirmed" notice is no longer held by it');
+  // ⏳ …and since 9 Dec (decision 4, option B) it holds back NEITHER piece of couple news.
+  assert.doesNotMatch(body, /if \(feeBilledUnpaid\) \{/, 'the couple’s "said yes" is held back by the fee again');
+  assert.doesNotMatch(body, /feeBilledUnpaid \? \{ emit: async \(\) => \{\} \} : undefined/, 'the "booking confirmed" notice is held back by the fee again');
   // …and the supplier's sentence reads the SAME value.
   assert.match(body, /const feeHeld = flag === 'ok' && feeBilledUnpaid \? `&fee=\$\{LOCK_AGREE_FEE_HELD\}` : '';/);
   assert.match(body, /redirect\(`\$\{back\}\?lock_agree=\$\{flag\}\$\{competing\}\$\{feeHeld\}\$\{gift\}`\);/);

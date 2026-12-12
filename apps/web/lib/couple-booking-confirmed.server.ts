@@ -5,10 +5,10 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { routes } from '@/lib/routes';
 
 /**
- * THE COUPLE HEARS "BOOKED" WHEN THE FEE SETTLES — the confirmation held back
- * at the supplier's yes because the fee was billed and unpaid (owner
- * 2026-10-07: "no handshake, no confirmation of the event being booked to them
- * · meaning. no booking fee paid to us"; 2026-10-12 #1; audit F6 / item 13).
+ * THE COUPLE HEARS "BOOKED" WHEN THE FEE SETTLES — for a booking whose yes was
+ * held back before 9 Dec 2026. Since then (specs DECISION_LOG cb0e43d2 decision
+ * 4, option B) the couple is told at the yes itself, so this sends only to a
+ * couple member who was never told about this booking.
  *
  * Called by the booking-fee settle hook (`lib/sku-activation.ts`) ONLY when the
  * charge flipped to paid just now, so it sends once. It says nothing about a
@@ -64,8 +64,21 @@ export async function tellCoupleTheBookingIsConfirmed(
       logQueryError('couple-booking-confirmed.members', mErr, { chargeId });
       return;
     }
+    // ⏳ Since 9 Dec 2026 (decision 4, option B) the couple hears the yes AT the yes. This settle notice is now only for a
+    // booking whose yes was held back before that change: a member already told about THIS booking is not told twice.
+    // A refused read tells them (a second "said yes" is a smaller wrong than none).
+    const workspace = routes.dashboard.vendors.workspace(row.event_id, c.event_vendor_id);
     for (const m of (members ?? []) as Array<{ user_id: string | null }>) {
       if (!m.user_id) continue;
+      const { data: told, error: toldErr } = await admin
+        .from('notifications')
+        .select('notification_id')
+        .eq('user_id', m.user_id)
+        .eq('type', 'lock_request_agreed')
+        .like('related_url', `${workspace}%`)
+        .limit(1);
+      if (toldErr) logQueryError('couple-booking-confirmed.told', toldErr, { chargeId });
+      else if ((told ?? []).length > 0) continue;
       await emitNotification({
         userId: m.user_id,
         type: 'lock_request_agreed',

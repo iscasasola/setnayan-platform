@@ -69,6 +69,7 @@
 
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
 import { TOP_UP_CHARGE_KIND, TOP_UP_WORDS, topUpIsHeld } from '@/lib/booking-fee-top-up';
+import { formatPhp } from './php';
 
 /** The flag. OFF by default: with it off, every stage resolves to `unlocked`. */
 export function isFeeUnlocksEventEnabled(): boolean {
@@ -124,6 +125,8 @@ export type BookingFeeChargeFacts =
       dueAt: string | null;
       /** The `orders` row that bills it, when one exists (waived charges have none). */
       orderId: string | null;
+      /** That order's `reference_code`, so the lock's Pay opens the fee's own pay page (plan #8939 § 8 item 1). */
+      referenceCode?: string | null;
       /**
        * `booking_fee_charges.kind` — `amendment_delta` is a TOP-UP (owner 2026-11-12): HELD, not owed, through its
        * due day (the event day). Absent → read as an ordinary charge, exactly as before.
@@ -195,7 +198,13 @@ export type EventAccessDecision = {
   unlocked: boolean;
   reason: EventAccessReason;
   /** Present only when `unlocked === false` — what the locked screen must say. */
-  owed: { amountPhp: number; dueAt: string | null; orderId: string | null; topUp?: boolean } | null;
+  owed: {
+    amountPhp: number;
+    dueAt: string | null;
+    orderId: string | null;
+    referenceCode?: string | null;
+    topUp?: boolean;
+  } | null;
 };
 
 /**
@@ -254,7 +263,13 @@ export function eventAccessUnlocked(args: {
   return {
     unlocked: false,
     reason: 'fee_due',
-    owed: { amountPhp: charge.amountPhp, dueAt: charge.dueAt, orderId: charge.orderId, ...(topUp ? { topUp: true } : {}) },
+    owed: {
+      amountPhp: charge.amountPhp,
+      dueAt: charge.dueAt,
+      orderId: charge.orderId,
+      ...(charge.referenceCode ? { referenceCode: charge.referenceCode } : {}),
+      ...(topUp ? { topUp: true } : {}),
+    },
   };
 }
 
@@ -502,10 +517,6 @@ export const WITHHELD_FIELD_LABEL: Record<WithheldBriefField, string> = {
   monogram: 'the couple’s monogram',
 };
 
-const PHP = new Intl.NumberFormat('en-PH', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 
 /**
  * WHAT AN UNPAID BOOKING FEE ACTUALLY COSTS THE SUPPLIER — ONE SENTENCE,
@@ -568,6 +579,35 @@ export function feeEnforcementSentence(opts: { enforced: boolean }): string {
 }
 
 /**
+ * 🔒 THE LOCK'S WORDS AS ROWS (owner 9 Dec 2026, DECISION_LOG cb0e43d2; plan #8939 § 8 item 5, drawing E). A billed lock
+ * leads with what is LEFT ("One step left"), one amount and one button straight to the fee's pay page, then a plain list
+ * of what opens when it is paid, then one line of what is open now. `detail` keeps the whole sentence (with the one
+ * consequence sentence, `feeEnforcementSentence`) for the screens that draw a single line.
+ */
+export type FeeLockCopy = {
+  headline: string;
+  detail: string;
+  cta: string | null;
+  /** The one line under the headline on a billed lock (drawing E). */
+  lead?: string;
+  /** The fee, as the bill says it (formatted by `lib/php.ts`). */
+  amountLine?: string;
+  /** What opens when it is paid — the withheld fields, one per row, then the day-of screen. */
+  opens?: readonly string[];
+  /** What is open now (`ALWAYS_OPEN_SURFACES`, in words). */
+  openNow?: string;
+};
+
+/** Drawing E, word for word, after the 9 Dec ruling (decision 4: the couple hears the yes at once). */
+export const FEE_LOCK_WORDS = {
+  headline: 'One step left',
+  lead: 'You took this booking. Your couple has been told.',
+  opensTitle: 'Opens when paid',
+  dayOf: 'Your day-of screen',
+  openNow: 'Open now: your chat with the couple and this booking’s money page.',
+} as const;
+
+/**
  * The words on a locked screen. Never a blank page, never a 404, never a silent
  * empty state — the amount, the due date, and the way to pay it.
  */
@@ -577,7 +617,7 @@ export function feeLockCopy(args: {
   withheld: readonly WithheldBriefField[];
   /** Why it is locked. `no_charge` has no bill, so it asks for no payment. */
   reason?: EventAccessReason;
-}): { headline: string; detail: string; cta: string | null } {
+}): FeeLockCopy {
   const list = args.withheld.map((f) => WITHHELD_FIELD_LABEL[f]);
   const listed =
     list.length === 0
@@ -622,10 +662,15 @@ export function feeLockCopy(args: {
     };
   }
 
-  const amount = args.owed ? `₱${PHP.format(args.owed.amountPhp)}` : 'your booking fee';
+  const amount = args.owed ? formatPhp(args.owed.amountPhp) : null;
   const due = args.owed?.dueAt ? ` Due ${formatDue(args.owed.dueAt)}.` : '';
+  const opens = [...list.map((l) => l.charAt(0).toUpperCase() + l.slice(1)), FEE_LOCK_WORDS.dayOf];
   return {
-    headline: `Pay ${amount} to unlock this event`,
+    headline: FEE_LOCK_WORDS.headline,
+    lead: `${FEE_LOCK_WORDS.lead}${due}`,
+    amountLine: amount ? `Booking fee ${amount}` : undefined,
+    opens,
+    openNow: FEE_LOCK_WORDS.openNow,
     // 🔑 THE SAME SENTENCE THE DUE/OVERDUE COPY USES. This screen only renders
     // when the gate is enforced, so it asks for that state explicitly — the
     // function is the one source, not a second hand-written version of it.
@@ -634,7 +679,7 @@ export function feeLockCopy(args: {
     } — and this event’s day-of tools — open the moment your Setnayan booking fee is settled.${due} ${feeEnforcementSentence(
       { enforced: true },
     )}`,
-    cta: 'Pay the booking fee',
+    cta: amount ? `Pay ${amount}` : 'Pay the booking fee',
   };
 }
 

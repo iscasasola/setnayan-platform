@@ -162,9 +162,9 @@ import { readSettlePay } from '@/lib/booking-fee-settle-pay.server';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import type { SettlePay } from '@/app/_components/payment/settle-pay-by';
 import { TopUpSettleSheet } from '@/app/_components/top-up-settle-sheet';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feePayHref } from '@/lib/vendor-booking-fees';
 import { ASKED, supplierAskOutcomeOf, type SupplierAskRow } from '@/lib/booking-ask-words';
-import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockDeclineNotice } from '@/lib/lock-answer-notice';
+import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { PaymentAsksPanel } from './_components/payment-asks-panel';
@@ -635,6 +635,8 @@ type Props = {
     lock_agree?: string;
     /** `held` — the couple's news waits on the booking fee (`vendorAgreeToLock`). */
     fee?: string;
+    /** 💳 The fee the yes left (`payLaterHref`), so its Pay opens that fee's pay page. */
+    ref?: string;
     /** 🎁 What happened to the gift picked with the yes (`vendorAgreeToLock` → `booking_gift_pick`). */
     gift?: string;
     /** 🎁 `gift_needed` — the store door with the way back (`lockAgreeGiftBuy`). */
@@ -1023,7 +1025,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     isBooked || lockRequest ? null : supplierAskOutcomeOf(completionRow, isLockHandshakeEnabled());
   // The answer to Agree / Decline pressed HERE lands back here (`return_to`).
   const lockNotice =
-    lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), storeShell: await isStoreShellRequest() }) ??
+    lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), storeShell: await isStoreShellRequest() }) ??
     lockDeclineNotice(search.lock_decline);
   // 🔒 The couple's deposit receipt is a PRIVATE file. What reaches the card is
   // a short-lived link scoped to THIS event's deposit folder — never the stored
@@ -1253,7 +1255,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           amountPhp: topUpOwedPhp(overdueElsewhere),
           coupleName: overdueElsewhere[0]!.coupleName,
           dueOn: overdueElsewhere[0]!.dueOn,
-          payHref: vendorBookingFeePayPath(overdueElsewhere[0]!.orderId),
+          payHref: feePayHref(overdueElsewhere[0]!),
           pay: overdueElsewhere.length === 1 ? (settlePays.get(overdueElsewhere[0]!.orderId) ?? null) : null,
         }
       : null;

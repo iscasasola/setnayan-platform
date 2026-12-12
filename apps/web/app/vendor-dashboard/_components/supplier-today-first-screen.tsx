@@ -26,7 +26,7 @@ import {
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ActionButton } from '@/components/action-button';
 import { shortDay, type SupplierNextTarget, type TodayRowIcon } from '@/lib/supplier-today';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feePayHref } from '@/lib/vendor-booking-fees';
 import { customerLandingHref } from '@/app/vendor-dashboard/customers/anchors';
 import { routes } from '@/lib/routes';
 import { customerCardHref, supplierChatHref } from '@/lib/upcoming-schedule-door';
@@ -71,7 +71,7 @@ export function nextHref(t: SupplierNextTarget): string {
       return href;
     }
     case 'fee':
-      return vendorBookingFeePayPath(t.orderId);
+      return feePayHref(t);
     case 'payday': {
       const href = customerLandingHref('payday');
       return href;

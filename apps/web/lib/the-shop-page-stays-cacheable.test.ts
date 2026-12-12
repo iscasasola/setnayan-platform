@@ -292,8 +292,10 @@ test('§3 · the route’s own address is refused from outside, and the rewrite 
   const mw = code('middleware.ts');
   const refuse = mw.indexOf("if (isShopViewPath(pathname) && process.env.HUB_VIEW_LAB_DIRECT !== '1') return new NextResponse(");
   const rewrite = mw.indexOf('const shopView = envFlagEnabled(process.env.SHOP_CACHE_DISABLED)');
-  const session = mw.indexOf('const { response, user } = await updateSession(request);');
-  assert.ok(refuse > 0 && rewrite > refuse && session > rewrite, 'refuse the cached path, then rewrite, then refresh the session');
+  // The session check runs before ANY routing now (`sessionFirst`, the two-step gate of #8896), so where it sits in
+  // this file proves nothing. What keeps a cached open cacheable is BEHAVIOUR: a request with no session cookie costs
+  // no network call and gets no Set-Cookie. lib/auth/signed-out-elsewhere-never-loops.test.ts › F3 runs that.
+  assert.ok(refuse > 0 && rewrite > refuse, 'refuse the cached path from outside, then rewrite to it');
   assert.match(mw, /rewrite\.pathname = `\/v\/\$\{shopView\.slug\}\/\$\{SHOP_VIEW_SEGMENT\}`;/);
   const visits = code('lib/visits/record-visit.ts');
   assert.match(visits, /if \(isShopViewPath\(target\)\) return request\.nextUrl\.pathname;/, 'a cached open is still counted as /v/{slug}');
@@ -322,6 +324,8 @@ test('§4 · the live render counts with after(); a cached copy counts each open
  * with the reason. Everything else that writes one MUST reach `revalidateShopPage`.
  */
 const NOT_A_SHOP_SAVE: Record<string, string> = {
+  'app/vendor-dashboard/branches/actions.ts :: branchRequest':
+    "a branch REQUEST (draft · waiting · sent back) — it refuses an accepted branch, and the shop page draws accepted branches only (`fetchPublicVendorBranches` asks `review_state = 'accepted'`); Accept clears the shop's copy (`settleBranchRequest` → `revalidateShopPage`)",
   'app/admin/vendor-partnerships/actions.ts :: createPartnershipHq':
     "a PROPOSAL (status 'proposed') — no shop shows it until the recommended shop accepts (`respondToPartnership`, which revalidates)",
   'app/admin/spotlight-awards/actions.ts :: toggleHomepageFeatured':

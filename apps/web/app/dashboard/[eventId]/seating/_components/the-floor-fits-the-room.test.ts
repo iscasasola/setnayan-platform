@@ -39,11 +39,15 @@ test('1 · Fit is the room — the core’s answer, clear of the pinned row and 
   assert.match(ed, /fitViewRef\.current\(\);\s*studioFitRef\.current = \{ z: zoomRef\.current, x: panRef\.current\.x, y: panRef\.current\.y \};\s*\}, 80\);[\s\S]{0,200}\}, \[tables\.length, addingTable\]\);/, 'the plan does not refit after an add or a draft');
 });
 
-test('2 · the draft says one line with Undo, in the thumb row’s toast — nothing across the floor’s foot', () => {
-  const draft = ed.slice(ed.indexOf('const buildDraft = () => {'), ed.indexOf('const undoDraft = '));
+test('2 · the draft says one line, in the thumb row’s toast — nothing across the floor’s foot; its seats wait for Done', () => {
+  const draft = ed.slice(ed.indexOf('const buildDraft = () => {'), ed.indexOf('// Tap the P-chip to cycle'));
   assert.doesNotMatch(ed, /Built a starting floor/, 'the three-line notice is back');
   assert.match(draft, /seated at \$\{formatCount\(res\.tables\)\}/);
   assert.match(draft, /setFloorNote\(\{ text, undo: null \}\);/);
+  // 🪑 10 Dec 2026 (controller review of #8967): the tables are made now, the seats wait in the list for Done.
+  assert.match(draft, /fd\.set\('seat_later', '1'\);/, 'the draft writes its seats at once again');
+  assert.match(draft, /queueSeat\(\{\s*label: 'Seat everyone for me',[\s\S]*?calls: \[\{ call: 'acceptArrange', fd: pf \}\],\s*ops: planOps\(plan\),/, 'the draft’s seats do not wait in the list');
+  assert.doesNotMatch(ed, /const undoDraft = |draftUndoRef/, 'the draft has an Undo again');
   assert.match(ed, /: floorNote\s*\? \{[\s\S]{0,400}: floorNote\.text;[\s\S]{0,40}onUndo: floorNote\.undo,\s*lasting: floorNote\.lasting,\s*onDismiss: \(\) => setFloorNote\(null\),?\s*\}/, 'the floor’s line is not the toast');
   // ↩ A line may ask for the bulk Undo's life ("Put the venue's layout back": lib/seat-plan-engine/the-venue-layout-comes-back.test.ts).
   assert.match(ed, /const \[floorNote, setFloorNote\] = useState<\{ text: string; undo: \(\(\) => void\) \| null; named\?: \{ tableId: string; beside: string \| null \}; lasting\?: boolean \} \| null>\(null\);/);
@@ -52,7 +56,7 @@ test('2 · the draft says one line with Undo, in the thumb row’s toast — not
   assert.match(ed, /: inGuests && notice\s*\? \{ text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: \(\) => setNotice\(null\) \}/, 'a plain notice is lost in Guests, or a refusal is drawn as a ✓');
 });
 
-test('3 · the draft uses the grid, and its Undo takes back exactly its own tables', () => {
+test('3 · the draft uses the grid; its seats come back as a plan (seat_later); the server’s Undo takes back exactly its own tables', () => {
   const draft = actions.slice(actions.indexOf('export async function buildSeatingDraft('), actions.indexOf('export async function saveReceptionDesign('));
   assert.match(draft, /const grid = seatingGridLayout\(\s*seatingFloorOf\(floorPlan\),/, 'the draft is not laid out by the shared core');
   assert.match(draft, /const layout: Record<string, \{ x: number; y: number \}> = \{ \.\.\.spill, \.\.\.grid \};/, 'the grid does not win over the old layout');
@@ -68,8 +72,12 @@ test('3 · the draft uses the grid, and its Undo takes back exactly its own tabl
   assert.match(undo, /batch\.size === 1/, 'Undo no longer asks for one draft batch');
   assert.match(undo, /r\.placed_by === 'auto'/, 'a seat placed by hand no longer stops Undo');
   assert.match(undo, /if \(!stillTheDrafts\) \{[\s\S]{0,120}return \{ tables: 0, seated: 0, kept: true \};/, 'a refused Undo is not reported as kept');
-  assert.match(ed, /if \(res && 'kept' in res && res\.kept\) setNotice\(/, 'a refused Undo reads as done on the screen');
-  assert.match(ed, /const ids = tables\.map\(\(t\) => t\.table_id\);\s*setFloorNote\(\{ text: waiting\.text, undo: \(\) => undoDraft\(ids\) \}\);[\s\S]{0,200}\}, \[tables\.length, floorNote\]\);/, 'the draft’s Undo is not armed with exactly its own tables, whichever arrives first');
+  // 🪑 Seat later: nothing is seated before the plan goes back; the seats are the solver's rows, as a plan for the list.
+  const later = draft.slice(draft.indexOf("if (formData.get('seat_later') === '1') {"), draft.indexOf('if (rows.length > 0) {'));
+  assert.ok(later.length > 0, 'the draft cannot hand its seats back for the list');
+  assert.doesNotMatch(later, /event_seat_assignments/, 'seat_later still writes a seat');
+  assert.match(later, /rows: rows\.map\(\(r\) => \(\{ guest_id: r\.guest_id, table: r\.table_id, seat_number: r\.seat_number \}\)\),/);
+  assert.match(later, /return \{ tables: tables\.length, seated: 0, planId, toSeat: rows\.length \};/);
 });
 
 test('4 · names come on a tap until they can be read', async () => {
@@ -81,10 +89,8 @@ test('4 · names come on a tap until they can be read', async () => {
   const ring = ed.slice(ed.indexOf('function TableFillRing('), ed.indexOf('function dominantColor('));
   assert.match(ring, /const tone = full \? 'text-success-600' : 'text-gold';/, 'green is not full / gold is not "has room"');
   assert.match(ring, /strokeDasharray=\{`\$\{c \* share\} \$\{c\}`\}/, 'the ring does not fill with the chairs');
-  const bubble = ed.slice(ed.indexOf('data-plan-table-names={st.table_id}') - 4000, ed.indexOf('data-plan-table-names={st.table_id}') + 900);
-  assert.match(bubble, /roomOnly && !detail && !dragId && highlightId/);
-  assert.match(bubble, /onPointerDown=\{\(e\) => e\.stopPropagation\(\)\}/, 'the bubble’s tap is swallowed by the floor’s pan');
-  assert.match(bubble, /onSelectView\('list'\);/, 'the bubble has no way into the table');
+  // The dark names card on a tapped table is retired (drawing PR #8920): the tap menu names the table, People lists who.
+  assert.doesNotMatch(ed, /data-plan-table-names=/, 'the dark names card is back over the tap menu');
 });
 
 test('5 · the Spaces look: an ink outline, square corners, the hall’s name and size', () => {

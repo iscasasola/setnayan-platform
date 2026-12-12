@@ -96,6 +96,7 @@ const DOORS = [
 
 /** Files that name a date column in a write but do not set an EVENT's date. */
 const NOT_AN_EVENT_DATE_WRITE: Record<string, string> = {
+  'lib/countdown-video-sweep.ts': 'reads the event’s dates to decide when its countdown video file goes; it writes only event_countdown_videos',
   'app/admin/events/actions.ts': 'the audit snapshot of an event — a copy into admin_audit_log, not a date change',
   'lib/guest-reminder-emails.ts': "the reminder log's idempotency key (guest × milestone × date)",
   'lib/hub-draft.ts': 'the draft model: column → section names; every draft write passes hub-draft-actions.ts',

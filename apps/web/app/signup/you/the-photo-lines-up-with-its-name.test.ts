@@ -131,17 +131,13 @@ test('4 · a person’s photo never says "logo"; the shop logo still does', () =
       assert.ok(/row=\{\{[\s\S]*?title: 'Your photo'/.test(m[0]) || (says !== undefined && !/logo/i.test(says)), `${f}: a person's photo says "Add your logo"`);
     }
   }
-  assert.ok(seen >= 2, `only ${seen} profile-photo uploads found — the scan no longer sees the You card and the profile`);
+  // 🧭 Since the guided first login (7 Dec 2026) the You card asks the name only: the profile page is the one place.
+  assert.ok(seen >= 1, `only ${seen} profile-photo uploads found — the scan no longer sees the profile`);
   assert.doesNotMatch(draw({ row: { title: 'Your photo' } }), /logo/i);
   assert.match(draw({ pathPrefix: 'vendors/x/logo', name: 'logo_url', unsavedHint: 'x' }), /Add your logo/, 'the shop logo lost its words');
 });
 
-test('5 · the You card: the photo row, then the Display name at full width', () => {
-  // The photo row is the `ProfilePhotoField` mount (its upload + the one align/zoom control, owner 2026-11-06).
-  const fu = /<ProfilePhotoField\b[\s\S]*?\n\s{12}\/>/.exec(CARD)?.[0] ?? '';
-  assert.ok(fu, 'the You card has no photo upload');
-  assert.match(fu, /row=\{\{/, 'the You card photo is not the row');
-  const after = CARD.slice(CARD.indexOf(fu) + fu.length, CARD.indexOf(fu) + fu.length + 300);
-  assert.match(after, /^\s*(?:\{\s*\}\s*)?<FormRows\b[^>]*>\s*<DisplayNameField\b/, 'the Display name is not the Field row right under the photo row');
-  assert.doesNotMatch(CARD, /width:\s*96|display: 'flex', alignItems: 'center', gap: 14/, 'the 96 px side-by-side is back');
+test('5 · the You card asks the name only — the photo moved to Profile (guided first login, 7 Dec 2026)', () => {
+  assert.doesNotMatch(CARD, /<ProfilePhotoField\b|<FileUpload\b/, 'the photo row is back on the You card');
+  assert.match(CARD, /<FormRows\b[^>]*>\s*<DisplayNameField\b/, 'the Display name is not the card’s Field row');
 });

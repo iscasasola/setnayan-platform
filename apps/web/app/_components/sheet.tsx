@@ -498,6 +498,9 @@ export function Sheet({
             }}
             onPointerDown={(e) => {
               dragFrom.current = e.clientY;
+              // A drag whose finger lifted off the handle sends no click, so its "swallow one click" must not wait for
+              // the NEXT press: every press starts clean (else the next tap on the handle did nothing).
+              dragged.current = false;
               e.currentTarget.setPointerCapture?.(e.pointerId);
             }}
             onPointerUp={(e) => {

@@ -1054,7 +1054,7 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { key: 'fk', name: '(event_id, guest_id)', note: 'composite → guests, ON DELETE CASCADE — always a guest OF THIS EVENT' },
       { key: 'fk', name: 'coverage_id', note: '→ vendor_coverages: the SERVICE scanned for (its scanner is supplier_scan_settings, set once per service)' },
       { key: '', name: 'scan_number', note: 'the shared #0001 sequence per service per event (supplier_scan_counters), moved only under the claim’s own lock' },
-      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc — a tag carries the same link as the QR' },
+      { key: '', name: 'method', note: 'supplier_qr · supplier_nfc · supplier_manual — a tag carries the same link as the QR; manual = a guest picked from Find by name (supplier_scan_find)' },
     ],
     edges: [
       { verb: 'claim for', to: 'TYPE-GUESTS' },
@@ -2949,6 +2949,14 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'table', table: 'vendor_services' },
       { kind: 'no_column', table: 'vendor_coverages', column: 'region_slug' },
       { kind: 'fk', table: 'vendor_branches', column: 'parent_vendor_profile_id', references: 'vendor_profiles' },
+      // 🏬 PAPERS FIRST, ONE AT A TIME (owner 8 Dec 2026): a branch is a request until Setnayan accepts its OWN Business
+      // Permit and BIR 2303 (`vendor_branch_papers`, written by the branch request action, read by the supplier's
+      // upload place and /admin/verify). One open request per shop (`vendor_branches_one_request_at_a_time`).
+      { kind: 'column', table: 'vendor_branches', column: 'review_state' },
+      { kind: 'check', table: 'vendor_branches', name: 'vendor_branches_review_state_known', mentions: 'review_state' },
+      { kind: 'table', table: 'vendor_branch_papers' },
+      { kind: 'fk', table: 'vendor_branch_papers', column: 'branch_id', references: 'vendor_branches' },
+      { kind: 'fk', table: 'vendor_branch_papers', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'fk', table: 'vendor_coverages', column: 'vendor_profile_id', references: 'vendor_profiles' },
       // THE SEAL AND PLATE's private clean copy (owner 2026-11-04 "perfect applt that watermark"): one row per MARKED
       // public photo a shop published on its cards / portfolio, paired with its unmarked original in the PRIVATE

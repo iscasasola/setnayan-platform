@@ -13,16 +13,18 @@ import { stripComments } from '@/lib/strip-comments';
 const dir = join(process.cwd(), 'app/dashboard/[eventId]/seating/_components');
 const ED = stripComments(readFileSync(join(dir, 'seating-editor.tsx'), 'utf8'));
 
-test('1 · a moved table (and the room size) is written before the lock goes back on EVERY exit, not only Done', () => {
-  // Save, Done, the 3D switch and leaving send the one set of writes.
+test('1 · a moved table (and the room size) is written by Done, ⌘S and Save — and leaving asks first, never writes silently', () => {
+  /* 10 Dec 2026 (owner: changes wait for Done; drawing PR #8958 § 3 step 7): until then the lock's beforeRelease wrote
+     the unsaved layout on every exit. Now Done, ⌘S and the leave question's Save write it; leaving with changes asks
+     Save · Discard · Keep editing, and the lock's way out writes only the held table deletes. */
   assert.match(ED, /const writeLayoutNow = async \(\) => \{/);
   assert.match(ED, /const saveLayout = \(\) => \{[\s\S]{0,600}await writeLayoutNow\(\);/);
-  // Leaving: the lock's beforeRelease writes the unsaved layout alongside the held deletes.
-  const before = ED.slice(ED.indexOf('beforeRelease: () => {'), ED.indexOf('beforeRelease: () => {') + 500);
-  assert.match(before, /const layout = layoutFlushRef\.current;/);
-  assert.match(before, /layout \? layout\(\)/);
-  // …read fresh each render, and only while something is unsaved.
-  assert.match(ED, /layoutFlushRef\.current = canEdit && layoutDirty \? writeLayoutNow : null;/);
+  const before = ED.slice(ED.indexOf('beforeRelease: () => {'), ED.indexOf('beforeRelease: () => {') + 300);
+  assert.match(before, /const held = \[\.\.\.heldDeleteFlushes\.current\];/);
+  assert.doesNotMatch(before, /layout|writeLayoutNow/, 'leaving writes the layout without asking');
+  assert.doesNotMatch(ED, /layoutFlushRef/, 'the silent layout write on leaving is back');
+  const save = ED.slice(ED.indexOf('const saveAll = '), ED.indexOf('const doneEditing = '));
+  assert.match(save, /sendWaiting\(\)[\s\S]*?writeLayoutNow\(\)/, 'Done does not write the layout after the seats');
   // The position and the floor (room size) writes are both inside it.
   const w = ED.slice(ED.indexOf('const writeLayoutNow'), ED.indexOf('const saveLayout = () =>'));
   assert.match(w, /await updateTablePosition\(fd\)/);
@@ -74,8 +76,11 @@ test('small · "More shapes…" opens every shape in place: the same menu opens 
 });
 
 test('small · "Move here" reads "placed by you" at once: the optimistic seat is a hand placement', () => {
-  assert.match(ED, /seated_table_id: op\.tableId, seat_number: op\.seat, seat_placed_by: 'couple' as const/);
-  assert.match(ED, /seated_table_id: op\.tableId, seat_number: null, seat_placed_by: 'couple' as const/);
+  // 10 Dec 2026: the waiting list's one overlay (`applySeatOp`, lib/seat-plan-pending.ts) draws every hand move.
+  const PENDING = readFileSync(join(process.cwd(), 'lib/seat-plan-pending.ts'), 'utf8');
+  assert.match(PENDING, /seated_table_id: op\.tableId, seat_number: op\.seat, seat_placed_by: 'couple'/);
+  assert.match(PENDING, /seated_table_id: op\.tableId, seat_number: null, seat_placed_by: 'couple'/);
+  assert.match(ED, /\(state: SeatingGuest\[\], op: GuestSeatOp\) =>[^;]*?\bapplySeatOp\(state, op\)/, 'the plan does not draw the waiting moves through the one overlay');
 });
 
 test('small · a saved table is drawn where it is from the first paint, never at the default grid first', () => {

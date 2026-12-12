@@ -39,6 +39,7 @@ import { STUDIO_APPS } from '@/lib/studio-apps';
 export { railToolsSignedIn } from '@/lib/studio-rail';
 
 import type { FrontDoorAccount, RailTool } from './front-door-shell';
+import { initialsFrom, RAIL_SIGNED_OUT, railAccountUnread } from './rail-account-read';
 
 /**
  * The Studio group — ONE ROW PER PRODUCT, TWO BEHAVIOURS.
@@ -155,25 +156,14 @@ export const resolveRailStudioEvent = cache(
   },
 );
 
-function initialsFrom(email: string | null, name: string | null): string {
-  const src = (name ?? '').trim() || (email ?? '').trim();
-  if (!src) return '··';
-  const parts = src.replace(/@.*$/, '').split(/[\s._-]+/).filter(Boolean);
-  return (
-    parts
-      .map((p) => p[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase() || '··'
-  );
-}
-
 /**
  * Who is looking, and what their account slot should say.
  *
  * Everything here is best-effort by design: a failed profile read must never
- * blank the front door for a stranger. It degrades to the signed-out slot,
- * which is a correct page rather than a broken one.
+ * blank the front door for a stranger. Nobody verified → the signed-out slot.
+ * A VERIFIED person whose reads failed → a signed-in slot with its counts unread
+ * (`railAccountUnread`, rail-account-read.ts) — never the signed-out slot, which
+ * drew the marketing landing inside the app chrome (walk 8 Dec 2026, F7).
  */
 export async function resolveRailAccount(): Promise<FrontDoorAccount> {
   return railAccountThisRender();
@@ -186,40 +176,33 @@ export async function resolveRailAccount(): Promise<FrontDoorAccount> {
  * of asking then: one database trip less in front of the first paint.
  */
 const railAccountThisRender = cache(async (): Promise<FrontDoorAccount> => {
-  const signedOut: FrontDoorAccount = {
-    signedIn: false,
-    initials: '··',
-    shopName: null,
-    isAdmin: false,
-  };
-
+  /* ⚡ THE ONE VERIFIED USER OF THIS REQUEST (`getCurrentUser`, cache()d) — this called
+     `auth.getUser()` itself, a second auth-server round trip on every signed-in page and
+     every prefetch, in front of the rail's reads (measured 2026-10-16: two `/auth/v1/user`
+     per render). Same check, same server, once. */
   try {
-    /* ⚡ THE ONE VERIFIED USER OF THIS REQUEST (`getCurrentUser`, cache()d) — this called
-       `auth.getUser()` itself, a second auth-server round trip on every signed-in page and
-       every prefetch, in front of the rail's reads (measured 2026-10-16: two `/auth/v1/user`
-       per render). Same check, same server, once. */
     const user = await getCurrentUser();
-    if (!user) return signedOut;
-    /* ⚡ A prefetch reuses this person's rail slot from their last page (≤ 20 s, only a
-       complete answer) — `lib/chrome-snapshot.ts`. */
-    return await chromeSnapshot(
-      'rail-account',
-      user.id,
-      () => loadRailAccount(user),
-      (a) => a.signedIn && a.eventCount !== null && a.storyChapterCount !== null,
-    );
+    if (!user) return RAIL_SIGNED_OUT;
+    try {
+      /* ⚡ A prefetch reuses this person's rail slot from their last page (≤ 20 s, only a
+         complete answer) — `lib/chrome-snapshot.ts`. */
+      return await chromeSnapshot(
+        'rail-account',
+        user.id,
+        () => loadRailAccount(user),
+        (a) => a.signedIn && a.eventCount !== null && a.storyChapterCount !== null,
+      );
+    } catch {
+      // F7: verified, so signed in — only the counts are unread.
+      return railAccountUnread(user);
+    }
   } catch {
-    return signedOut;
+    // Nobody could be verified: the stranger's slot.
+    return RAIL_SIGNED_OUT;
   }
 });
 
 async function loadRailAccount(user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>): Promise<FrontDoorAccount> {
-  const signedOut: FrontDoorAccount = {
-    signedIn: false,
-    initials: '··',
-    shopName: null,
-    isAdmin: false,
-  };
   try {
     const supabase = await createClient();
 
@@ -321,6 +304,7 @@ async function loadRailAccount(user: NonNullable<Awaited<ReturnType<typeof getCu
       storyChapterCount: storyErr ? null : (storyCount ?? 0),
     };
   } catch {
-    return signedOut;
+    // F7 (walk 8 Dec 2026): the person is VERIFIED — a read that threw is "couldn't load", never "signed out".
+    return railAccountUnread(user);
   }
 }

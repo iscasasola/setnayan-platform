@@ -45,15 +45,26 @@ import { envFlagEnabled } from './env-flag';
 /**
  * Must a new account confirm its email before it can sign in?
  *
- * Default FALSE — the auto-confirm bypass stays exactly as it is today. Set
- * `NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION=true` in Vercel **only after**
- * Supabase Auth's sender is pointed at Resend and a test signup has been seen
- * to receive its confirmation mail.
+ * 🔒 ALWAYS on a deployed build (production, and every Vercel preview — previews share the production database, so
+ * an account confirmed there is confirmed everywhere). The auto-confirm `email_confirm: true` marks an address as
+ * proven when nobody proved it, and an account's address is what later decides which invitation seat it may be
+ * offered (lib/event-account-link.ts, the email-match path). The Supabase sender it worked around has gone through
+ * Resend since 2026-09-22, so the bypass has no remaining reason to exist where real accounts are made.
+ *
+ * `NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION` now only matters off a deployed build (local `next dev`, tests), where it
+ * still defaults to FALSE so a developer can sign up without an inbox. It can no longer switch verification OFF in
+ * production: a missing or mistyped flag used to mean auto-confirm.
  */
 export function isEmailVerificationRequired(): boolean {
+  if (isDeployedBuild()) return true;
   // Inlined literally, not via a local: Next.js replaces the exact
   // `process.env.NEXT_PUBLIC_*` expression at build time by static analysis.
   return envFlagEnabled(process.env.NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION);
+}
+
+/** A production or preview build: `next build` sets NODE_ENV, and Vercel sets VERCEL_ENV on every deployment. */
+function isDeployedBuild(): boolean {
+  return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL_ENV);
 }
 
 /**

@@ -275,10 +275,9 @@ test('an action’s answer is SAID beside Apply — it never opens the ⋯ panel
   // Superseded 2026-10-02 (owner, live phone test): the panel opened by itself
   // after Apply, would not close and came back. `hubDraftPanelStaysOpen` is
   // retired; `hubDraftOutcome` says the same things in the status line.
-  const ok = (intent: 'apply' | 'undo' | 'restore' | 'reset' | 'save', held: Array<{ label: string; reason: 'needs_pro' }> = []) =>
+  const ok = (intent: 'apply' | 'restore' | 'reset' | 'save', held: Array<{ label: string; reason: 'needs_pro' }> = []) =>
     ({ ok: true, intent, applied: 2, held }) as const;
   assert.deepEqual(hubDraftOutcome(ok('apply')), { kind: 'live' }, 'a clean Apply says "Live now"');
-  assert.equal(hubDraftOutcome(ok('undo')), null);
   assert.equal(hubDraftOutcome(ok('restore')), null);
   assert.equal(hubDraftOutcome(ok('apply', [{ label: 'The ombre', reason: 'needs_pro' }]))?.kind, 'held', 'a held key is never silent');
   assert.deepEqual(hubDraftOutcome(ok('reset')), { kind: 'reset' }, "Reset's note is said");

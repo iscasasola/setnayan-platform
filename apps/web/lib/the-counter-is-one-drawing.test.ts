@@ -100,7 +100,7 @@ test('2 · the Counter: one pill, accent signs, a grey sign is disabled AND name
   assert.match(src, /prefers-reduced-motion: reduce/, 'the tick moves under reduce motion');
 });
 
-test('3 · the sheet: "Seats at this table" is the third row (after Table name and Shape) with its line; the last step is the status line with Undo', async () => {
+test('3 · the sheet: "Seats at this table" is the third row (after Table name and Shape) with its line; the last step is the status line (no Undo since 10 Dec 2026)', async () => {
   const { PhoneTableDock } = await import(`../${S}/seat-plan-phone`);
   const { Counter } = await import('../app/_components/counter');
   const noop = () => {};
@@ -110,19 +110,19 @@ test('3 · the sheet: "Seats at this table" is the third row (after Table name a
     seatPeople: null, onDone: noop, onDelete: noop, seatsLine: '6 seated · of 10 chairs',
     seats: React.createElement(Counter, { label: 'Seats at this table', value: 7, onLess: noop, onMore: noop }),
   };
-  let undone = 0;
-  const m = await html(React.createElement(PhoneTableDock as never, { ...base, seatNote: { words: 'Chair 8 removed.', onUndo: () => (undone += 1) } } as never));
+  const m = await html(React.createElement(PhoneTableDock as never, { ...base, seatNote: { words: 'Chair 8 removed · not saved yet' } } as never));
   const at = (re: RegExp) => m.search(re);
   assert.ok(at(/Table name/) >= 0 && at(/Table name/) < at(/>Shape</) && at(/>Shape</) < at(/Seats at this table/), 'the seats row is not the third row');
   assert.match(m, /data-form-row="seat-table-seats"[\s\S]*?Seats at this table[\s\S]*?6 seated · of 10 chairs[\s\S]*?data-counter=""/, 'the row is not name · line · the Counter');
-  assert.match(m, /role="status" data-status-line="seat-step" data-status-tone="info"[\s\S]*?Chair 8 removed\.[\s\S]*?data-status-action=""[^>]*>Undo<\/button>/, 'the step is not the status line with Undo');
+  assert.match(m, /role="status" data-status-line="seat-step" data-status-tone="info"[\s\S]*?Chair 8 removed · not saved yet/, 'the step is not the status line');
+  assert.doesNotMatch(m, />Undo<\/button>/, 'the chair step has an Undo again (owner 10 Dec 2026: changes wait for Done)');
   assert.ok(at(/data-status-line="seat-step"/) > at(/data-counter=""/) && at(/data-status-line="seat-step"/) < at(/>Rotate</), 'the status line is not under the rows, above the verbs');
   const none = await html(React.createElement(PhoneTableDock as never, { ...base, seatNote: null } as never));
   assert.doesNotMatch(none, /data-status-line/, 'a status line with nothing to say');
   assert.doesNotMatch(none, /removed · Undo/, 'the old strip is back');
 });
 
-test('4 · the editor: both docks draw the Counter; −/+ read the rules; Undo is the opposite of the LAST step; the chair is drawn at the press and saved by the one action', () => {
+test('4 · the editor: both docks draw the Counter; −/+ read the rules; the chair is drawn at the press and waits for Done in the one action', () => {
   const ed = read(`${S}/seating-editor.tsx`);
   const stepper = ed.slice(ed.indexOf('const dockSeatsStepper = (t: EventTableRow) => {'), ed.indexOf('const dockRotateCluster'));
   assert.match(stepper, /<Counter\b[\s\S]*?value=\{c\.value\}[\s\S]*?onLess=\{\(\) => decSeat\(t\)\}[\s\S]*?onMore=\{\(\) => incSeat\(t\)\}[\s\S]*?lessDisabled=\{c\.less === null \|\| !canEdit\}[\s\S]*?moreDisabled=\{c\.more === null \|\| !canEdit\}/);
@@ -130,9 +130,10 @@ test('4 · the editor: both docks draw the Counter; −/+ read the rules; Undo i
   // − reads the rule (`less`, and `moveDown` — owner 4 Dec 2026: the top chair's guest moves down first), then the chair goes.
   assert.match(ed, /const decSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const c = counterFor\(t\);\s*const seat = c\.less;[\s\S]{0,800}toggleSeat\(t\.table_id, seat, true\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: true \}\);/);
   assert.match(ed, /const incSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const c = counterFor\(t\);\s*const seat = c\.more;[\s\S]{0,300}if \(c\.grows\) return resizeTableCapacity\(t, c\.capacity \+ 1\);\s*toggleSeat\(t\.table_id, seat, false\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: false \}\);/);
-  assert.match(ed, /const undoSeatRemoval = \(\) => \{\s*if \(!seatNotice\) return;\s*toggleSeat\(seatNotice\.tableId, seatNotice\.seat, !seatNotice\.removed\);\s*setSeatNotice\(null\);/, 'Undo is not the opposite of the last step');
+  assert.doesNotMatch(ed, /const undoSeatRemoval = /, 'the chair Undo is back (owner 10 Dec 2026: changes wait for Done; Discard changes puts it back)');
   const toggle = ed.slice(ed.indexOf('const toggleSeat = (tableId: string, seatNumber: number, removed: boolean) => {'), ed.indexOf('// --- collision avoidance'));
-  assert.match(toggle, /startTransition\(async \(\) => \{\s*applyTableOpt\(\{ type: 'chair', id: tableId, seat: seatNumber, removed \}\);\s*(?:const res = )?await runGated\(\(\) => setTableSeat\(fd\)\);/, 'the chair is not drawn at the press, or not saved by setTableSeat');
+  assert.match(toggle, /queueSeat\(\{[\s\S]*?calls: \[\{ call: 'setTableSeat', fd \}\],[\s\S]*?chairs: \[\{ tableId, seat: seatNumber, removed \}\],/, 'the chair is not drawn at the press, or not sent by setTableSeat on Done');
+  assert.doesNotMatch(toggle.slice(0, toggle.indexOf('\n  };\n')), /runGated\(/, 'a chair is written before Done');
   assert.match(ed, /op\.removed\) next\.add\(op\.seat\);\s*else next\.delete\(op\.seat\);/, 'the optimistic chair op does not add/remove the chair');
   /* The phone sheet gets the Counter, its line and the step; the desktop dock the same Counter. */
   assert.match(ed, /seats=\{dockSeatsStepper\(st\)\}\s*seatsLine=\{counterFor\(st\)\.line\}\s*seatNote=\{seatNote\}/);

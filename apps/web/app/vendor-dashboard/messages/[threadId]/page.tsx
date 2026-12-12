@@ -79,6 +79,8 @@ import { chatNegotiationEnabled } from '@/lib/chat-negotiation-flag';
 import type { PinFact } from '@/lib/chat-pins';
 import { readChatPinFacts, type ChatPinRead } from '@/lib/chat-pin-facts.server';
 import { BLOCKER_OF, firstBlocker } from '@/lib/chat-pin-facts';
+import { eventClockOf } from '@/lib/event-clock.server';
+import { theDayClosed } from '@/lib/event-clock';
 import { decisionPinBodies } from '@/app/_components/chat/decision-pin-bodies';
 import { callTimeHref, schedulePinBodies } from '@/app/_components/chat/schedule-pin-bodies';
 import { ActionButton } from '@/components/action-button';
@@ -528,7 +530,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const eventRead = (async () => {
     return await paxAdmin
       .from('events')
-      .select('display_name, event_date, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end')
+      .select('display_name, event_date, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude')
       .eq('event_id', thread.event_id)
       .maybeSingle();
   })();
@@ -981,6 +983,17 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 📌 THE PINS' OWN FACTS (Build 3 round 2) — payment due · call time · access ask · booking fee · coordinator Agree
   // · quote expired · open decisions, read as the supplier (`readChatPinFacts`). Started here, beside the batch; a
   // failure drops the pins it would have drawn, never the page.
+  // 🕕 Live walk M8 (9 Dec 2026): the unset call time takes the screen ONCE per event — this person's own count of that
+  // showing (`chat_blocker_shows`, own-read). A refused read counts as shown: a nudge never repeats on a guess.
+  const callTimeShownRead = supabase
+    .from('chat_blocker_shows')
+    .select('shown_count')
+    .eq('user_id', user.id)
+    .eq('thread_id', threadId)
+    .eq('blocker_kind', 'call_time_unset')
+    .gt('shown_count', 0)
+    .limit(1)
+    .then(({ data, error }) => Boolean(error) || (data ?? []).length > 0);
   const chatPinsRead: Promise<ChatPinRead> = (async () => {
     const [{ data: ev }, money] = await Promise.all([eventRead, bookedMoneyRead]);
     return readChatPinFacts(supabase, {
@@ -1254,7 +1267,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const planProgress = plansUnread ? [] : planRead.plans;
   const heldAskService = await heldServiceRead;
   const agreeGiftBasis = await agreeGiftBasisRead;
-  const chatPins = await chatPinsRead;
+  const [chatPins, callTimeShown] = await Promise.all([chatPinsRead, callTimeShownRead]);
 
   const composerGiftBasis = giftBasisFrom(composerPapicStanding);
   const shopGifts = await shopGiftsRead;
@@ -1645,7 +1658,11 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const blockFact =
     askPin && toolNodes['booking-ask']
       ? askPin
-      : firstBlocker(chatPins.facts, { nowMs: Date.now(), eventDate: event?.event_date ?? null }, ['quote_expired', 'booking_fee', 'call_time', 'change_approval']);
+      : firstBlocker(
+          chatPins.facts,
+          { nowMs: Date.now(), eventDate: event?.event_date ?? null },
+          callTimeShown ? ['quote_expired', 'booking_fee', 'change_approval'] : ['quote_expired', 'booking_fee', 'call_time', 'change_approval'],
+        );
   // 🔗 THE COMPOSE DOORS ARE ABSOLUTE INSIDE THE PICKED CLIENT (supplier dashboard audit, 2026-11-17). This chat box
   // is also drawn at /vendor-dashboard/clients/<id>?tab=chat, where a relative `?compose=…` dropped `tab=chat` and
   // landed on Details: the client page never reads `compose`. Full screen keeps the relative form the page parses.
@@ -1884,7 +1901,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
      the action runs on the RLS-bound user client, so a supplier can only cache
      what they could already read. The card also self-gates to the T-3 → T+1
      window, so on most days it renders nothing at all. */
-  const showDayPrep = railStage === 'booked' && Boolean(event?.event_date);
+  // 🕰 Live walk M8 (9 Dec 2026): "EVENT DAY SOON · Prepare for event day" was still drawn the day AFTER. The one event
+  // clock (`eventClockOf`, the same instants as `EVENT_CLOCK_COLUMNS`) says when The Day closed; after that, never.
+  const theDayIsOver = event ? theDayClosed(eventClockOf(event)) : false;
+  const showDayPrep = railStage === 'booked' && Boolean(event?.event_date) && !theDayIsOver;
 
   /*
     ── ONE CHAT BOX (owner-approved layout, 2026-09-18) ─────────────────────

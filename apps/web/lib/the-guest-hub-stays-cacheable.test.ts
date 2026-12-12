@@ -318,8 +318,10 @@ test('§3 · the route’s own address is refused from outside, and the rewrite 
   const mw = code('middleware.ts');
   const refuse = mw.indexOf("if (isHubViewPath(pathname) && process.env.HUB_VIEW_LAB_DIRECT !== '1') return new NextResponse(");
   const rewrite = mw.indexOf('const hubView = await hubViewRewritePath(request);');
-  const session = mw.indexOf('const { response, user } = await updateSession(request);');
-  assert.ok(refuse > 0 && rewrite > refuse && session > rewrite, 'refuse the cached path, then rewrite, then refresh the session');
+  // The session check runs before ANY routing now (`sessionFirst`, the two-step gate of #8896), so where it sits in
+  // this file proves nothing. What keeps a cached open cacheable is BEHAVIOUR: a request with no session cookie costs
+  // no network call and gets no Set-Cookie. lib/auth/signed-out-elsewhere-never-loops.test.ts › F3 runs that.
+  assert.ok(refuse > 0 && rewrite > refuse, 'refuse the cached path from outside, then rewrite to it');
   assert.match(mw, /name: HUB_BUST_COOKIE/, "a guest's own write must give them a fresh copy");
   const visits = code('lib/visits/record-visit.ts');
   assert.match(visits, /if \(isHubViewPath\(target\)\) return request\.nextUrl\.pathname;/, 'a guest key (id + seal) must never reach the visits table');

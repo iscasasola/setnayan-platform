@@ -32,7 +32,7 @@ import {
   type BranchStatus,
 } from './vendor-branches';
 
-const ALL_STATUSES: BranchStatus[] = ['active', 'pending_payment', 'expired', 'cancelled'];
+const ALL_STATUSES: BranchStatus[] = ['active', 'pending_payment', 'expired', 'cancelled', 'draft', 'waiting', 'sent_back'];
 
 const WEB = path.join(__dirname, '..');
 const read = (rel: string) => readFileSync(path.join(WEB, rel), 'utf8');
@@ -42,9 +42,9 @@ const read = (rel: string) => readFileSync(path.join(WEB, rel), 'utf8');
 test('exactly one status is usable, and it is the paid one', () => {
   const usable = ALL_STATUSES.filter(branchIsUsable);
   assert.deepEqual(usable, ['active']);
-  // Stated as its own assertion so a future edit that adds a fifth status has
+  // Stated as its own assertion so a future edit that adds an eighth status has
   // to decide about it rather than inherit an answer.
-  assert.equal(ALL_STATUSES.length, 4);
+  assert.equal(ALL_STATUSES.length, 7);
 });
 
 test('an unpaid branch is not usable — that is the whole owner ruling', () => {
@@ -75,7 +75,7 @@ test('a paid, live branch is accepted', () => {
 });
 
 test('filing a NEW card under an unpaid branch is refused in words', () => {
-  for (const status of ['pending_payment', 'expired', 'cancelled'] as BranchStatus[]) {
+  for (const status of ['pending_payment', 'expired', 'cancelled', 'draft', 'waiting', 'sent_back'] as BranchStatus[]) {
     const r = resolveBranchAssignment({ requested: 'b1', requestedStatus: status, current: null });
     assert.equal(r.ok, false, `${status} must be refused`);
     assert.equal(r.ok === false && r.message, BRANCH_NOT_ACTIVE_MESSAGE);
@@ -107,17 +107,43 @@ test('the keep-arm is exact — a DIFFERENT unpaid branch is still refused', () 
 // ── The derived status the gate hangs off ───────────────────────────────────
 
 test('no order at all reads as pending payment, never as active', () => {
-  assert.equal(deriveBranchStatus({ cancelled_at: null }, undefined, 1_000), 'pending_payment');
+  assert.equal(deriveBranchStatus({ cancelled_at: null, review_state: 'accepted' }, undefined, 1_000), 'pending_payment');
   assert.equal(
-    deriveBranchStatus({ cancelled_at: null }, { reference_code: 'SN1', status: 'submitted', expires_at: null }, 1_000),
+    deriveBranchStatus({ cancelled_at: null, review_state: 'accepted' }, { reference_code: 'SN1', status: 'submitted', expires_at: null }, 1_000),
     'pending_payment',
   );
 });
 
 test('a paid order past its window reads as expired', () => {
   const paid = (expires: string | null) => ({ reference_code: 'SN1', status: 'paid', expires_at: expires });
-  assert.equal(deriveBranchStatus({ cancelled_at: null }, paid('2026-01-02T00:00:00Z'), Date.parse('2026-01-01T00:00:00Z')), 'active');
-  assert.equal(deriveBranchStatus({ cancelled_at: null }, paid('2026-01-01T00:00:00Z'), Date.parse('2026-01-02T00:00:00Z')), 'expired');
+  assert.equal(deriveBranchStatus({ cancelled_at: null, review_state: 'accepted' }, paid('2026-01-02T00:00:00Z'), Date.parse('2026-01-01T00:00:00Z')), 'active');
+  assert.equal(deriveBranchStatus({ cancelled_at: null, review_state: 'accepted' }, paid('2026-01-01T00:00:00Z'), Date.parse('2026-01-02T00:00:00Z')), 'expired');
+});
+
+// ── 🏬 Papers first (owner 8 Dec 2026): a branch Setnayan has not accepted is never live ─────────────────────
+
+test('a draft, waiting or sent-back branch is its review state — never active, even included in the plan', () => {
+  for (const review_state of ['draft', 'waiting', 'sent_back'] as const) {
+    const status = deriveBranchStatus({ cancelled_at: null, included_in_plan: true, review_state }, undefined, 1_000);
+    assert.equal(status, review_state);
+    assert.equal(branchIsUsable(status), false, `${review_state} must not be usable`);
+  }
+  // A paid, in-window order does not open it either: the papers come first.
+  const paid = { reference_code: 'SN1', status: 'paid', expires_at: '2099-01-01T00:00:00Z' };
+  assert.equal(deriveBranchStatus({ cancelled_at: null, review_state: 'waiting' }, paid, 1_000), 'waiting');
+  // An unknown or missing word reads as a draft — never as accepted.
+  assert.equal(deriveBranchStatus({ cancelled_at: null, included_in_plan: true, review_state: 'bogus' }, undefined, 1_000), 'draft');
+  assert.equal(deriveBranchStatus({ cancelled_at: null, included_in_plan: true, review_state: undefined }, undefined, 1_000), 'draft');
+  // Accepted and included: live.
+  assert.equal(deriveBranchStatus({ cancelled_at: null, included_in_plan: true, review_state: 'accepted' }, undefined, 1_000), 'active');
+  // A cancelled branch is cancelled whatever its review.
+  assert.equal(deriveBranchStatus({ cancelled_at: '2026-01-01', review_state: 'waiting' }, undefined, 1_000), 'cancelled');
+});
+
+test('the public read asks the database for accepted branches only', () => {
+  const src = readFileSync(path.join(__dirname, 'vendor-branches.ts'), 'utf8');
+  const body = src.slice(src.indexOf('export async function fetchPublicVendorBranches'));
+  assert.match(body.slice(0, body.indexOf('\n}\n')), /\.eq\('review_state', 'accepted'\)/);
 });
 
 // ── The public read ─────────────────────────────────────────────────────────
@@ -165,6 +191,7 @@ const branchRow = (id: string, label: string, city: string) => ({
   branch_city: city,
   cancelled_at: null,
   created_at: '2026-08-01T00:00:00Z',
+  review_state: 'accepted',
 });
 const paidOrder = (id: string, expires: string) => ({
   service_key: `vendor_additional_branch__${id}`,
@@ -184,6 +211,23 @@ test('only paid, in-window branches reach a customer', async () => {
     NOW,
   );
   assert.deepEqual(out, [{ branchId: 'b1', branchLabel: 'Cebu studio', branchCity: 'Cebu City' }]);
+});
+
+test('a waiting or sent-back branch never reaches a customer, even included in the plan', async () => {
+  // The stub ignores the query's own filter, so this proves the SECOND gate (the derived status) holds alone.
+  const out = await fetchPublicVendorBranches(
+    stubReader({
+      branches: [
+        { ...branchRow('b1', 'Cebu studio', 'Cebu City'), included_in_plan: true, review_state: 'waiting' },
+        { ...branchRow('b2', 'Davao studio', 'Davao City'), included_in_plan: true, review_state: 'sent_back' },
+        { ...branchRow('b3', 'Iloilo studio', 'Iloilo City'), included_in_plan: true, review_state: 'draft' },
+        { ...branchRow('b4', 'Baguio studio', 'Baguio City'), included_in_plan: true },
+      ],
+    }),
+    'vendor-1',
+    NOW,
+  );
+  assert.deepEqual(out, [{ branchId: 'b4', branchLabel: 'Baguio studio', branchCity: 'Baguio City' }]);
 });
 
 test('a lapsed branch stops being public the day its window ends', async () => {

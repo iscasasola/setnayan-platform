@@ -6,7 +6,9 @@ import { reportToMeta } from '@/lib/meta-conversions.server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
+import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
 import { stampLastLogin } from '@/lib/login-activity';
+import { writeSessionAsServerCookies } from '@/lib/native-session-cookies';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
 import { shouldPromoteToVendor } from '@/lib/oauth-signup';
@@ -119,6 +121,10 @@ export async function GET(request: NextRequest) {
         new URL(`/login?error=${encodeURIComponent(error.message)}`, url.origin),
       );
     }
+    // 🍎 The Apple sheet's session lives only in cookies the page wrote; the page this redirect lands on was rendered
+    // signed out in the phone app (9 Dec). Write it again as server cookies on this redirect, as the code exchange
+    // does for Google (lib/native-session-cookies.ts). Best-effort: a refusal leaves the landing as it was.
+    if (nativeSession) await writeSessionAsServerCookies(supabase.auth);
     // Magic-link / OAuth login completed — stamp last_login_at.
     await stampLastLogin(supabase);
 
@@ -232,6 +238,9 @@ export async function GET(request: NextRequest) {
       // (owner 22 Nov 2026, "start on their profile page"; W1-B25 kept a supplier off the Events board). `fallbackNext`
       // above could not know the account type; this is the same one rule with it.
       if (rawNext === '/') landing = landingForAccount(rawNext, accountType);
+      // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the same one rule as the
+      // password door (`firstRunResumeLanding`). A brand-new account still meets the You card below first.
+      if (rawNext === '/' && accountType === 'customer') landing = await firstRunResumeLanding(supabase, { id: userId, created_at: data.user?.created_at ?? null }, landing);
       if (
         accountType === 'customer' &&
         !isEventConnectNext(fallbackNext) &&

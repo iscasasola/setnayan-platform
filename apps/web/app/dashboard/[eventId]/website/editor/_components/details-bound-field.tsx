@@ -272,7 +272,7 @@ export function DetailsBoundField({
         </div>
       )}
 
-      <p className="text-sn-sm text-ink/75">In your draft — guests see it after you Apply.</p>
+      <p className="text-sn-sm text-ink/75">In your draft — guests see it after you tap Done.</p>
       {error ? (
         <p role="alert" className="text-sn-sm font-semibold text-terracotta-700">
           {error}

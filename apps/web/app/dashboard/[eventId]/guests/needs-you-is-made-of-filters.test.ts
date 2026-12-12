@@ -72,7 +72,7 @@ test('3 · built from the shipped Show filters — no new rule', () => {
   assert.match(SCREEN, /const needToInvite = needsYouOn \? roster\.filter\(\(g\) => replyFilterMatches\(g, 'toinvite'\)\) : \[\];/);
   assert.match(SCREEN, /const needNoReply = needsYouOn \? roster\.filter\(\(g\) => replyFilterMatches\(g, 'none'\)\) : \[\];/);
   // …and the count line's "no reply" is the SAME filter's count (`rosterStats().none`), not a second rule.
-  assert.match(SCREEN, /wordDoor\('none', shownStats\.none, 'gs-none'/, 'the count line counts "no reply" its own way');
+  assert.match(SCREEN, /\{ f: 'none', value: shownStats\.none, id: 'gs-none' \}/, 'the count line counts "no reply" its own way');
   assert.match(LIB, /export function awaitsReply\([^]*?return unanswered\(g\) && !isToInvite\(g\);/, '"no reply" is no longer "not answered, not still to invite"');
   assert.match(LIB, /return f === 'none' \? awaitsReply\(g\) : g\.rsvp_status === f;/);
   assert.match(LIB, /none: guests\.filter\(\(g\) => replyFilterMatches\(g, 'none'\)\)\.length,/);

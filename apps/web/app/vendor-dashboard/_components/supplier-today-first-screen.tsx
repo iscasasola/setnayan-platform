@@ -255,7 +255,7 @@ export type SupplierTodayFirstScreenProps = {
  * 📱 THE SUPPLIER'S TODAY — FIVE TABS (owner 1 Dec 2026; corpus `prototypes/supplier_five_tabs_2026-12-01`, frames
  * today-work · today-new · today-done · today-fail; brief `SUPPLIER_DASHBOARD_SIMPLER_BRIEF_2026-12-01.md` § 4.1):
  *
- *   the date · ONE title ("5 things to do" / "You're done for today") · ONE list in one frame.
+ *   the date · the day's sentence ("5 things to do" / "You're done for today") on one line · ONE list in one frame.
  *
  * Nothing else. Each thing that used to sit here has one home now: the cover's ⚙ and the stats → Shop › Settings and
  * Shop › Business; the Next badge → Shop › Badges; Next events, Coming up and Events you run → Clients; the Shop row →
@@ -265,10 +265,12 @@ export type SupplierTodayFirstScreenProps = {
 export function SupplierTodayFirstScreen({ title, todayIso, rows, outcome = null }: SupplierTodayFirstScreenProps) {
   return (
     <section data-today-first-screen aria-label="Today" className="mx-auto flex w-full max-w-xl flex-col">
+      {/* The date · the day's one sentence ("5 things to do") on ONE line — no title row (owner 11 Dec 2026, his 21 Aug
+          rule: *"they take up a row with no function"*). The page's h1 stays, screen-reader-only. */}
+      <PageMasthead title="Today" />
       <p className="text-sn-14 text-[color:var(--m-slate-2)]" data-today-date="">
-        {shortDay(todayIso)}
+        {shortDay(todayIso)} · <span className="font-semibold text-ink" data-today-title="">{title}</span>
       </p>
-      <PageMasthead titleNode={<span data-today-title="">{title}</span>} shown />
       {/* THE ANSWER'S STATUS LINE — the whole sentence of an answer that redirected here, with the door it asks for. */}
       {outcome ? (
         <div

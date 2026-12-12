@@ -85,27 +85,16 @@ test('3 · one drop, reused — the tray lets go into dropSeat; a group into sea
   assert.match(drop, /askBefore\(guestId, plan\.tableId, plan\.seat, plan\.otherId\)/, 'a trade no longer asks first');
 });
 
-test('4 · every guest drop has ONE Undo line, and every Undo calls the latest moves', () => {
+test('4 · every guest drop has ONE line, with no Undo (10 Dec 2026: it waits for Done; Discard changes puts it back)', () => {
   const ed = code('seating-editor.tsx');
   const drop = ed.slice(ed.indexOf('const dropSeat = '), ed.indexOf('const noteDrop = '));
   const trade = drop.slice(drop.indexOf("plan.kind === 'trade'"), drop.indexOf("plan.kind === 'place'"));
   const place = drop.slice(drop.indexOf("plan.kind === 'place'"));
-  assert.match(trade, /noteDrop\(/, 'a trade has no Undo line');
-  assert.match(place, /noteDrop\(/, 'a place has no Undo line');
+  assert.match(trade, /noteDrop\(/, 'a trade has no line');
+  assert.match(place, /noteDrop\(/, 'a place has no line');
   const note = ed.slice(ed.indexOf('const noteDrop = '), ed.indexOf('const floorDrop = '));
-  assert.match(note, /setMoveNote\(\{/);
-  assert.match(note, /seatMoveDoneWords\(/, 'the drop speaks other words than the asked move');
-  assert.match(ed, /seatOps\.current = \{ tradeSeats, seatGuestHere, unseat, tables \};/);
-  for (const [name, from, to] of [
-    ['noteDrop', 'const noteDrop = ', 'const floorDrop = '],
-    ['doAskedMove', 'const doAskedMove = ', 'const askBefore = '],
-    ['putBack', 'const putBack = ', 'const moveGuestOf = '],
-  ] as const) {
-    const body = ed.slice(ed.indexOf(from), ed.indexOf(to));
-    assert.ok(body.length > 0, `${name} is gone`);
-    const undo = name === 'putBack' ? body : body.slice(body.indexOf('undo'));
-    assert.doesNotMatch(undo, /(?<![.\w])(tradeSeats|seatGuestHere|unseat)\(/, `${name}: an Undo calls a move of the render it was made in (stale seats)`);
-  }
+  assert.match(note, /setMoveNote\(\{ text: seatMoveDoneWords\([\s\S]*?\), undo: null \}\);/, 'the drop speaks other words, or has an Undo again');
+  assert.doesNotMatch(ed, /seatOps\.current|const putBack = |const undoMove = /, 'the seat plan’s Undo is back');
 });
 
 test('2b · nothing typed: the faces that fit are measured, the "+N" is the rest, and every colour is a token', () => {
@@ -148,9 +137,11 @@ test('5 · the gesture: the List hold, the house slop, the one edge rule — and
 
 test('6 · reachable: Guests › Seats › 2D on a phone, over the thumb row, under the Undo line', () => {
   const ed = code('seating-editor.tsx');
-  assert.match(ed, /const trayHere = !stepsOn \|\| seatStep === 'people';\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(\s*<SeatFaceTray/);
-  assert.match(ed, /\{seatToast \? <SeatToast toast=\{seatToast\} \/> : null\}\s*\{seatLegend\}\s*\{overThumb\}/);
-  assert.match(ed, /const overThumb = seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : tableBar \?\? partBar \?\? startCard \?\? seatTray\);/);
+  // Drawing #8920: with the steps on, the tray lies on no step's floor (People keeps its people under Add); without them, as before.
+  assert.match(ed, /const trayHere = !stepsOn;\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(\s*<SeatFaceTray/);
+  // 10 Dec 2026: the toast steps aside while the leave question is open (its words, never a toast over them).
+  assert.match(ed, /\{seatToast && !leave\.open \? <SeatToast toast=\{seatToast\} \/> : null\}\s*\{toolsOnTop \? null : seatLegend\}\s*\{overThumb\}/);
+  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/);
   assert.match(ed, /const roomOnly = inGuests && !in3d && view === 'plan';/);
   assert.match(ed, /onTapFace=\{openMove\}/, 'a tap is no longer the shipped "Move … to…"');
 });

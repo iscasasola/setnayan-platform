@@ -147,8 +147,8 @@ test('(2b) the remove confirm answers with the second button and the DELETE butt
   assert.equal((confirm.match(/<ActionButton tone="neutral" icon=\{Check\} label="Keep it" onClick=\{onClose\}/g) ?? []).length, 1, 'Keep it is not the second button');
   assert.match(confirm, /const w = makerRemoveWords\(label, true\);/, 'the one confirm left is not the scene of their own’s');
   assert.match(confirm, /\{remover \?\? <p /, 'the yes answer is not the shipped Remove for good');
-  /* …and the line's Undo is the app's one action button too (the second button, never a hand-made pill). */
-  assert.match(read(`${L}/scene-drag.tsx`), /<ActionButton tone="neutral" icon=\{Undo2\} label=\{SCENE_DRAG_WORDS\.undo\} onClick=\{pressUndo\}/);
+  /* …and the line has no Undo (the Maker's Undo left on 10 Dec 2026): it says what happened and that it waits for Done. */
+  assert.doesNotMatch(read(`${L}/scene-drag.tsx`), /icon=\{Undo2\}|pressUndo/, 'the line’s Undo is back');
   assert.doesNotMatch(confirm, /<button\b|bg-danger-|bg-ink/, 'a hand-made answer is back');
   /* …and what those tones paint: delete is the house danger token, outlined — never filled like the main verb. */
   const del = renderToStaticMarkup(React.createElement(AB.ActionButton, { tone: 'danger', icon: Dot, label: 'Remove' }));
@@ -188,7 +188,7 @@ test('(2b) the remove confirm answers with the second button and the DELETE butt
 
 /* ── (3) a direction is a dropdown; Grow | Shrink is the pill ─────────── */
 
-test('(3) Move draws ONE dropdown (no button per arrow) and Size draws the app’s pill selector, the picked one in the accent', async () => {
+test('(3) Move draws ONE dropdown (no button per arrow) and Size draws the app’s pill selector, the picked one the white thumb', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { StageAnimate } = await import(`${PANEL}/stage-animate`);
   const { setStageAnimatePhase } = await import(`${PANEL}/store`);
@@ -211,12 +211,15 @@ test('(3) Move draws ONE dropdown (no button per arrow) and Size draws the app�
     assert.match(move, new RegExp(`>${end === 'in' ? 'From' : 'To'} ◆</span>`) /* 💎 RE-AIMED 2026-10-18: every Animate control wears ◆ */, 'the dropdown does not say From / To');
     assert.match(move, /the bottom/, 'the dropdown does not say the way in words');
     assert.doesNotMatch(html, /data-stage-dir=/, 'a button per arrow is back');
-    /* Size: the shared selector, two choices, the picked one the accent — and nothing ink. */
+    /* Size: the shared selector, two choices, the picked one the white thumb — and nothing ink.
+       🔁 RE-AIMED 2026-12-10 (owner, DECISION_LOG "ONE ORANGE PER SCREEN"): a picked segment is the white thumb with the
+       first ink (`PILL_PICKED_CLASS`), never the accent; the accent fill is the one main button on a screen. */
     const size = html.slice(html.indexOf('data-stage-need="size"'), html.indexOf('data-stage-animate-row4='));
     assert.match(size, new RegExp(`role="group" aria-label="Size ${end}" data-pill-selector="${end}-size"`));
     const grow = classOf(size, /<button[^>]*aria-pressed="true"[^>]*class="([^"]*)"[^>]*data-seg="grow"|<button[^>]*data-seg="grow"[^>]*class="([^"]*)"/);
     const picked = /<button type="button" aria-pressed="true" class="([^"]*)" data-seg="grow"/.exec(size)?.[1]?.split(/\s+/) ?? grow;
-    for (const c of P.PILL_ON_CLASS.split(' ')) assert.ok(picked.includes(c), `${end}: the picked size is not the accent (no “${c}”)`);
+    for (const c of P.PILL_PICKED_CLASS.split(' ')) assert.ok(picked.includes(c), `${end}: the picked size is not the white thumb (no “${c}”)`);
+    assert.ok(!picked.includes('bg-sn-accent'), `${end}: the picked size wears the accent`);
     assert.match(size, /<button type="button" aria-pressed="false" class="[^"]*" data-seg="shrink"/);
     assert.doesNotMatch(html, /--sp-ink\)\] bg-\[var\(--sp-ink\)\]|bg-\[var\(--sp-ink\)\] text-white/, 'an ink-black picked button is back');
   }

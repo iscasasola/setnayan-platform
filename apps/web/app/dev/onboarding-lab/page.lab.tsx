@@ -22,6 +22,8 @@
  *                        names step's own-slot prefill. Never press its final create here either.
  *   ?flow=approved       with ?type=wedding: the APPROVED card flow production weddings run (`w_names` first,
  *                        "Which one is you?" — owner 2026-11-08), on the same wedding profile fixture.
+ *   ?run=1               any other type on the guided first login (DECISION_LOG 2026-12-07): a brand-new account's
+ *                        three questions — who or what · when · where — as Steps 3–5 of 5, ending on "Create my event".
  */
 import { notFound } from 'next/navigation';
 import { GenericOnboarding } from '@/app/onboarding/[type]/_components/generic-onboarding';
@@ -67,7 +69,7 @@ const LABEL: Record<string, { label: string; emoji: string }> = {
 export default async function OnboardingLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; services?: string; self?: string; flow?: string }>;
+  searchParams: Promise<{ type?: string; services?: string; self?: string; flow?: string; run?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
@@ -154,6 +156,7 @@ export default async function OnboardingLabPage({
       authed
       anonEnabled={false}
       resume={false}
+      firstRun={sp.run === '1'}
       nextPath={null}
       selfName={selfName}
       todayISO={manilaToday()}

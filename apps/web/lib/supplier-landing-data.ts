@@ -127,13 +127,14 @@ export const loadLandingCards = cache(async (): Promise<LandingSource> => {
       ? admin.from('vendor_coverages').select('id,event_types').in('id', coverageIds)
       : Promise.resolve({ data: [], error: null }),
     fetchVendorsHidingPricesPublicly(admin, shopIds),
-    // Branches are a PAID add-on: only an active, uncancelled branch is a place
-    // the supplier actually is.
+    // Only an ACCEPTED, active, uncancelled branch is a place the supplier actually is (owner 8 Dec 2026: a branch is
+    // live only after Setnayan accepts its own papers).
     shopIds.length
       ? admin
           .from('vendor_branches')
           .select('branch_id,parent_vendor_profile_id,branch_city')
           .in('parent_vendor_profile_id', shopIds)
+          .eq('review_state', 'accepted')
           .eq('branch_subscription_active', true)
           .is('cancelled_at', null)
       : Promise.resolve({ data: [], error: null }),

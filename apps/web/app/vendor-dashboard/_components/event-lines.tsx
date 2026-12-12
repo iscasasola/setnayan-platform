@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Check, ChevronRight, MessageSquare, X } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
-import type { EventLines, EventStage } from '@/lib/supplier-event-lines';
+import { nthEventWords, type EventLines, type EventStage } from '@/lib/supplier-event-lines';
 import { formatCount } from '@/lib/format-number';
 import { SupplierSubmit } from './supplier-submit';
 import { SHEET_LABEL } from '@/app/_components/sheet-label';
@@ -32,7 +32,7 @@ export function EventLinesBody({ lines }: { lines: EventLines }) {
     <div data-event-lines={lines.stage} className="text-ink">
       {lines.firstEvent ? (
         <p className="border-b border-ink/10 py-2.5 text-[13.5px] text-ink/70" data-event-lines-first="">
-          Their 2nd event ·{' '}
+          {nthEventWords(lines.firstEvent.nth)} ·{' '}
           <Link href={lines.firstEvent.href} className="font-medium text-sn-accent">
             see their first · {lines.firstEvent.title}
           </Link>

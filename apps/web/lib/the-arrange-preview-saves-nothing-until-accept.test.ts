@@ -40,7 +40,8 @@ test('2 · the ask opens the preview, and opening it writes nothing', () => {
   assert.match(open, /askPreview\(\{ scope, layout, before, note: overflowNote, locked: keep \}\);/);
   assert.match(open, /if \(!rect \|\| rect\.width === 0 \|\| rect\.height === 0\) return askPreview\(\{ scope, layout: \{\}, before: \{\}, note: '', locked: keep \}\);/, 'Seats › List (no floor drawn) never opens the preview');
   const ask = ED.slice(ED.indexOf('const askPreview = '), ED.indexOf('const closePreview = '));
-  assert.match(ask, /\(arrangeCalls\?\.preview \?\? previewArrange\)\(eventId, \{ scope: ask\.scope === 'all' \? 'everyone' : 'unseated', lockedTableIds: \[\.\.\.ask\.locked\], positions: ask\.layout \}\)/);
+  // 10 Dec 2026: planned on the plan AS DRAWN (the waiting seat changes, `seats`) — the preview still writes nothing.
+  assert.match(ask, /\(arrangeCalls\?\.preview \?\? previewArrange\)\(eventId, \{\s*scope: ask\.scope === 'all' \? 'everyone' : 'unseated',\s*lockedTableIds: \[\.\.\.ask\.locked\],\s*positions: ask\.layout,[\s\S]{0,120}?seats: waitingRef\.current\.length > 0 \? overlaySeats\(guests\) : null,\s*\}\)/);
   assert.match(ask, /if \(n !== previewRun\.current\) return;/, 'an older answer can replace a newer preview');
   // The screen: the shipped RiseScreen, "Nothing is saved yet", Ghost rows while it works, one main Accept.
   assert.match(UI, /<RiseScreen\s+kind="stack"\s+data="seat-arrange-preview"\s+title="Preview"/);
@@ -59,16 +60,17 @@ test('3 · a lock asks again; a failure says nothing changed, with Try again', (
   assert.match(read(`${SEATING}/_components/seat-plan-phone.tsx`), /label: toast\.actionLabel \?\? 'Undo'/);
 });
 
-test('4 · Accept, Take, Fix and Fix all share ONE save path: acceptArrange, one Undo', () => {
+test('4 · Accept, Take, Fix and Fix all share ONE save path: acceptArrange, sent on Done (no Undo since 10 Dec 2026)', () => {
   const accept = ED.slice(ED.indexOf('const acceptPlan = ('), ED.indexOf('const acceptPreview = '));
-  assert.match(accept, /\(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, planId, \{ lockId: lock\.lockId \}\)/);
+  // The plan waits in the list as ONE change; Done sends it through acceptArrange, re-taking the fingerprint (`rebase`).
+  assert.match(accept, /queueSeat\(\{\s*label: 'Auto arrange',\s*detail: said,\s*calls: \[\{ call: 'acceptArrange', fd \}\],/);
+  assert.match(ED.slice(ED.indexOf('const sendWaiting = ')), /call\.call === 'acceptArrange'\s*\? await \(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, String\(fd\.get\('plan_id'\) \?\? ''\), \{ lockId: lock\.lockId, rebase: true \}\)/);
   assert.match(ED.slice(ED.indexOf('const acceptPreview = ')), /acceptPlan\(\s*planId,/);
-  assert.match(ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const takeSuggestion = ')), /acceptPlan\(planId, words, \{/);
-  assert.match(ED.slice(ED.indexOf('const takeSuggestion = '), ED.indexOf('const fixProblem = ')), /takePlan\(sug\.planId,/);
+  assert.match(ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const fixProblem = ')), /acceptPlan\(planId, words, \{/);
   assert.match(ED.slice(ED.indexOf('const fixProblem = '), ED.indexOf('const fixAllProblems = ')), /takePlan\(p\.fix\.planId,/);
-  assert.match(ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const cardSuggestion = ')), /takePlan\(checkRunData\.fixAllPlanId,/);
-  // The only autoArrange calls left in the editor are its Undo and Clear all seats — never a second seat save.
+  assert.match(ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const faceOf = ')), /takePlan\(checkRunData\.fixAllPlanId,/);
+  // No autoArrange write is made at a press any more: Clear all seats waits in the list too — never a second seat save.
   const calls = ED.match(/runGated\(\(\) => autoArrange\(fd\)\)/g) ?? [];
-  assert.equal(calls.length, 2, 'a second way to save auto arrange came back');
+  assert.equal(calls.length, 0, 'a second way to save auto arrange came back');
   assert.match(read('lib/seat-check.ts'), /planId: s\.planId \}\)\),\s*fixAllPlanId: view\.fixAllPlanId,/, 'the engine’s plans do not reach the screen');
 });

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { HardDrive } from 'lucide-react';
+import { ChevronRight, HardDrive } from 'lucide-react';
 import { PRICE_UNREAD } from '@/lib/php';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -14,6 +14,9 @@ import { PoolGalleryCard } from '@/app/dashboard/[eventId]/studio/papic/_compone
 import { DriveCopyCard, type DriveGrant } from '@/app/dashboard/[eventId]/studio/papic/_components/drive-copy-card';
 import { getDriveOAuthConfig } from '@/lib/papic-drive';
 import type { MemoriesManagerRole } from '@/lib/memories-rules';
+import { resolveAddOnState } from '@/lib/add-on-state';
+import { isStoreShellRequest } from '@/lib/request-platform';
+import { memoriesMoreDoors } from '@/lib/memories-more-doors';
 
 /**
  * ⚙ GALLERY SETTINGS — the sheet behind Memories' gear (owner 2026-10-23, verbatim: *"Gallery holds: follow moments in
@@ -32,6 +35,9 @@ import type { MemoriesManagerRole } from '@/lib/memories-rules';
  * 👁 WHO SEES WHAT FIRST (owner 2026-10-30, DECISION_LOG "MEMORIES ⚙ HOLDS THE MEMORIES RULES — HOSTS + COORDINATORS
  * MANAGE THEM; DEFAULT "ONLY TAGGED""): the "Guests see all photos" switch is now the rule **Who sees what** — Only
  * tagged (default) · Share all memories — the SAME column (`pool_gallery_open`), drawn by the same `PoolGalleryCard`.
+ * 🚪 MORE FROM YOUR DAY (Phase 8 · Host 2, owner question 27, 8 Dec): the old Galleries page's three extra doors, as rows
+ * at the end of the sheet, each only when it has something to open — the Live Watch recording (when the event holds
+ * Live Watch, never in the iPhone app), Photo delivery and Guest Stories. ONE list with Galleries: `memoriesMoreDoors`.
  * 👥 `role`: the hosts (the couple + every co-host) get the whole sheet; the event's COORDINATOR gets the rules only
  * (Who sees what) — the photo wall, Google Drive and Keep full resolution are purchases and
  * the hosts' own accounts, not Memories rules. The server action is the authority either way (`memoriesManagerRole`).
@@ -51,7 +57,8 @@ export async function MemoriesSettings({
   if (role === 'coordinator') return <PoolGalleryCard eventId={eventId} variant="row" />;
   const supabase = await createClient();
   const admin = createAdminClient();
-  const [grantRes, driveConfig, owns, priceRes, platform] = await Promise.all([
+  const ent = await eventEntitlementClient(eventId);
+  const [grantRes, driveConfig, owns, priceRes, platform, liveWatch, storeShell] = await Promise.all([
     supabase
       .from('oauth_grants')
       .select('grant_id, external_account_display, granted_at, connection_health, metadata')
@@ -60,10 +67,14 @@ export async function MemoriesSettings({
       .is('revoked_at', null)
       .maybeSingle(),
     getDriveOAuthConfig(),
-    eventEntitlementClient(eventId).then((ent) => eventSkuActive(ent, eventId, 'HIGH_RES_ARCHIVE')),
+    eventSkuActive(ent, eventId, 'HIGH_RES_ARCHIVE'),
     admin.from('platform_retail_catalog_v2').select('retail_price_php, is_active').eq('service_code', 'HIGH_RES_ARCHIVE').maybeSingle(),
     fetchPlatformSettings(supabase),
+    // The Galleries page's own read (`live-studio-roam` is the live LIVE_STUDIO SKU); a failed read hides the row.
+    resolveAddOnState(ent, eventId, 'live-studio-roam', 'couple').catch(() => null),
+    isStoreShellRequest(),
   ]);
+  const doors = memoriesMoreDoors(eventId, { ownsLiveWatch: liveWatch?.state === 'launch', storeShell });
   const price = priceRes.data?.is_active ? Number(priceRes.data.retail_price_php) : null;
   // M-02 (final check): a failed catalogue read is never drawn as "not on sale" (a bare icon, no door).
   const priceUnread = Boolean(priceRes.error);
@@ -128,6 +139,18 @@ export async function MemoriesSettings({
           )}
         </section>
       )}
+      {/* 🚪 MORE FROM YOUR DAY — each a row that opens its page (question 27). */}
+      <nav aria-label="More from your day" className="py-1" data-memories-setting="more">
+        {doors.map((d) => (
+          <Link key={d.key} href={d.href} className="flex min-h-14 items-center justify-between gap-3 py-2" data-memories-more={d.key}>
+            <span className="min-w-0">
+              <span className="block text-sn-15 font-semibold text-ink">{d.name}</span>
+              <span className="block text-sn-12 text-ink/70">{d.line}</span>
+            </span>
+            <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-ink/50" strokeWidth={2} />
+          </Link>
+        ))}
+      </nav>
     </>
   );
 }

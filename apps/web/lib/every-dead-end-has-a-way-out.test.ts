@@ -122,12 +122,15 @@ test('the unowned Thank-You Video is made free and paid for at Save — no loop 
 
 /* ══ 3 · UNREACHABLE PAGES ══════════════════════════════════════════════ */
 
-test('Memories and Photo Delivery each have a doorway — on Galleries', () => {
-  const galleries = code(`${EV}/galleries/page.tsx`);
-  assert.match(galleries, /\$\{base\}\/studio\/photo-delivery/, 'Photo Delivery has no way in again');
-  assert.match(galleries, /\$\{base\}\/alaala/, 'Memories has no way in again');
-  // …and the doorway section actually renders its list.
-  assert.match(galleries, /DOORWAYS\(base\)\.map\(/, 'the doorways are declared but not drawn');
+test('Memories and Photo Delivery each have a doorway — on Galleries and in the Memories ⚙', () => {
+  // The doorways are ONE list since Phase 8 · Host 2 (owner question 27, 8 Dec): `lib/memories-more-doors.ts`, drawn
+  // by Galleries ("More from your day") and by the Memories ⚙ sheet.
+  const doors = code('lib/memories-more-doors.ts');
+  assert.match(doors, /\$\{base\}\/studio\/photo-delivery/, 'Photo Delivery has no way in again');
+  assert.match(doors, /\$\{base\}\/alaala/, 'Memories has no way in again');
+  // …and both places actually render the list.
+  assert.match(code(`${EV}/galleries/page.tsx`), /galleriesDoorways\(base\)\.map\(/, 'the doorways are declared but not drawn on Galleries');
+  assert.match(code(`${EV}/memories/_components/memories-settings.tsx`), /doors\.map\(\(d\) =>/, 'the doorways are not drawn in the Memories ⚙');
 });
 
 test('Paprint is retired to a redirect, never a 404; the placeholder shows no developer notes', () => {

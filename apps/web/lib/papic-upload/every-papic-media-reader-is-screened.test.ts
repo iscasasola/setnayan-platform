@@ -50,6 +50,8 @@ const TABLES: Record<string, Gate> = {
  * line must still be needed.
  */
 const EXEMPT: Record<string, string> = {
+  'lib/admin-help/event.server.ts':
+    'admin console — the event record\'s act sheet (owner 11 Dec 2026, rulings 20–26) reads only the byte sizes and a count of today\'s Papic captures for staff, behind requireAdminAction — no file, key or picture is read or shown',
   'app/admin/user-reports/page.tsx': 'admin console — a report is reviewed BECAUSE it may be unsafe',
   'app/dashboard/[eventId]/studio/papic/moderation/page.tsx':
     'the couple’s moderation queue — it exists to look at what the screen held back',

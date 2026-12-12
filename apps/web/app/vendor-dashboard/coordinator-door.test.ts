@@ -138,10 +138,11 @@ test('3 · "Open their event" and the Coordinator pill — only for an event THI
 
 test('4 · the coordinating line renders only for a seat-admitted coordinator with a shop, after the shipped check', () => {
   const layout = src('app/dashboard/[eventId]/layout.tsx');
-  // The admission query is the shipped one, untouched.
+  // The admission query is the shipped one: its filters untouched. Its select also reads the two columns the admin
+  // support seat is told apart by (View as host, owner 11 Dec 2026) — reading more columns admits nobody new.
   assert.match(
     layout,
-    /\.from\('event_moderators'\)\s*\.select\('moderator_id, role_subtype, permissions_json'\)\s*\.eq\('event_id', eventId\)\s*\.eq\('user_id', user\.id\)\s*\.not\('accepted_at', 'is', null\)\s*\.is\('removed_at', null\)/,
+    /\.from\('event_moderators'\)\s*\.select\('moderator_id, role_subtype, permissions_json, invitation_expires_at, display_label'\)\s*\.eq\('event_id', eventId\)\s*\.eq\('user_id', user\.id\)\s*\.not\('accepted_at', 'is', null\)\s*\.is\('removed_at', null\)/,
     'the event layout’s admission query changed',
   );
   // The flag is set ONLY inside the non-couple branch, AFTER a missing seat has already 404'd.

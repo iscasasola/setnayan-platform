@@ -30,6 +30,7 @@ import {
   isDoorIntent,
   isDoorToastOutcome,
 } from '@/lib/admin-guest-door';
+import { eventActReason, typedNameMatches } from '@/lib/admin-help/event';
 import {
   adminCheckInGuest,
   adminReissueGuestQr,
@@ -69,12 +70,23 @@ async function requireAdmin() {
  */
 export async function deleteEvent(formData: FormData) {
   const { adminUserId } = await requireAdmin();
-  // A8·D-3: "remove an event" is Deletions · Escalated (lib/admin/areas.ts).
-  await requireAdminCan('deletions', 'escalated');
-  const eventId = formData.get('event_id');
-  if (typeof eventId !== 'string' || eventId.length === 0) {
+  const eventIdRaw = String(formData.get('event_id') ?? '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(eventIdRaw)) {
     throw new Error('Invalid event_id');
   }
+  const eventId = eventIdRaw;
+  /*
+    🗑 DELETE MOVED ONTO THE EVENT'S OWN RECORD (owner 11 Dec 2026, "ADMIN FIND AND HELP ANYONE" ruling 24): it left
+    the Events list, where a Delete sat on every row, and now sits in the record's Danger fold with a reason and the
+    event's name typed out. Both are checked HERE, on the server, against the row this action reads — a crafted post
+    without them deletes nothing. A refusal lands back on the record with its sentence (EVENT_DELETE_ERROR).
+  */
+  const refuse = (code: string): never => redirect(`/admin/events/${encodeURIComponent(eventId)}?error=${code}#danger`);
+  // A8·D-3: "remove an event" is Deletions · Escalated (lib/admin/areas.ts).
+  if (await adminCanRefusal('deletions', 'escalated')) refuse('delete_not_allowed');
+  await requireAdminCan('deletions', 'escalated');
+  const reason = eventActReason('event.delete', formData.get('reason'), formData.get('reason_note'));
+  if (!reason) refuse('delete_reason_missing');
 
   const admin = createAdminClient();
 
@@ -93,6 +105,10 @@ export async function deleteEvent(formData: FormData) {
     them is true.
   */
   const snapshot = await snapshotEventForAudit(admin, eventId);
+  // The typed name is checked against the row read HERE (the snapshot), never a posted copy. No snapshot = the
+  // event could not be read, and an unread event is never deleted.
+  if (!snapshot) refuse('delete_event_unread');
+  if (!typedNameMatches(formData.get('typed_name'), snapshot?.display_name ?? null)) refuse('delete_name_mismatch');
 
   // 🔒 THE ADDRESS IS HELD BY THE DATABASE, NOT HERE.
   //
@@ -123,10 +139,14 @@ export async function deleteEvent(formData: FormData) {
   */
   const mediaRefs = await collectEventMediaRefs(eventId);
 
-  const { error } = await admin.from('events').delete().eq('event_id', eventId);
+  const { data: deleted, error } = await admin.from('events').delete().eq('event_id', eventId).select('event_id');
   // The home page remembers this for 60 s — forget it now (lib/home-shelf-clear.ts).
   clearHomeShelf('events');
-  if (error) throw new Error(error.message);
+  if (error) {
+    logQueryError('deleteEvent', error);
+    refuse('delete_failed');
+  }
+  if (!deleted || deleted.length === 0) refuse('delete_event_unread');
 
   let media = { collected: mediaRefs?.length ?? 0, swept: 0, failed: 0 };
   if (mediaRefs && mediaRefs.length > 0) {
@@ -155,7 +175,7 @@ export async function deleteEvent(formData: FormData) {
     const { error: auditError } = await admin
       .from('admin_audit_log')
       .insert(
-        buildEventDeleteAuditRow({ eventId, adminUserId, snapshot, media }),
+        buildEventDeleteAuditRow({ eventId, adminUserId, snapshot, media, reason }),
       );
     if (auditError) {
       console.error(
@@ -170,6 +190,8 @@ export async function deleteEvent(formData: FormData) {
   }
 
   revalidatePath('/admin/events');
+  revalidatePath('/admin/accounts');
+  redirect('/admin/accounts?tab=events&saved=event_deleted');
 }
 
 /**

@@ -19,6 +19,8 @@ import { datetimeLocalToIso } from '@/lib/schedule';
 import { emitNotification } from '@/lib/notification-emit';
 import { compGiftNoticeBody } from '@/lib/comp-gift-notice';
 import { COMP_GRANT_CO_REVIEW_PESOS } from '@/lib/rule-constants';
+import { formatRetailValueCentavos } from '@/lib/comp-grants';
+import { CUSTOMER_COMP_KIND, ERASE_WORD, eraseWordMatches, type CustomerCompPayload } from '@/lib/admin-help/person';
 
 // TTL of the temp-password flash cookie (see TEMP_PASSWORD_FLASH_COOKIE) — a
 // copy-it-now window, not a store.
@@ -309,6 +311,11 @@ export async function deleteUser(formData: FormData) {
   if (typeof targetUserId !== 'string') throw new Error('Invalid input');
   if (targetUserId === adminUserId) {
     throw new Error('You cannot delete your own account from this page');
+  }
+  // The typed word (owner 11 Dec 2026, ADMIN FIND AND HELP ANYONE): erasing cannot be undone, so the sheet asks for
+  // it and the server checks it again — a post without it erases nothing.
+  if (!eraseWordMatches(formData.get('typed'))) {
+    throw new Error(`Type ${ERASE_WORD} to erase this account. Nothing was erased.`);
   }
 
   const admin = createAdminClient();
@@ -604,11 +611,13 @@ function wantsGiftsReturn(formData: FormData): boolean {
  *   - Granting to existing `is_internal` accounts is blocked — they
  *     already carry a permanent grant; per-SKU comps on top of that
  *     would muddy audit + create dead rows.
- *   - Two-admin gate is NOT enforced in code for a customer/event comp.
- *     Grants with retail_value above COMP_GRANT_CO_REVIEW_PESOS still
- *     INSERT; the success message says no second admin checked it and
- *     to tell the owner (16 Nov), and the audit row carries
- *     `requires_two_admin_review`.
+ *   - A LARGE comp WAITS for a second admin (owner 11 Dec 2026, ADMIN FIND
+ *     AND HELP ANYONE ruling 13). A grant worth more than
+ *     COMP_GRANT_CO_REVIEW_PESOS grants NOTHING here: it files an
+ *     `approve_comp_grant` request (`kind: 'customer_comp'`, the whole grant
+ *     in the payload) and a DIFFERENT admin approves it on /admin/approvals,
+ *     where `executeCustomerCompGrant` (lib/admin-help/person.server.ts)
+ *     writes the row with granted_by + approved_by.
  *
  * Source = 'external_promo' for every grant issued through this surface.
  * Owner-internal (§ 10a) + team-pool (§ 10b) + dispute-remedy +
@@ -750,10 +759,69 @@ export async function issueCompGrant(formData: FormData) {
         ?.display_name ?? null;
   }
 
+  // ⚖ RULING 13 (owner 11 Dec 2026): a comp over the § 9.1 limit WAITS. Nothing is granted here — a request is
+  // filed and a different admin approves it on /admin/approvals (executeCustomerCompGrant grants it then).
+  const needsReview = (retailValueCentavos ?? 0) > COMP_GRANT_CO_REVIEW_PESOS * 100;
+  const scopeNote = scopeRaw === 'all_services' ? 'every Setnayan service' : `${scopedSkus?.length ?? 0} scoped services`;
+  const eventNote = eventDisplayName ? ` on "${eventDisplayName}" only` : ' across every event they host';
+  if (needsReview) {
+    const payload: CustomerCompPayload = {
+      kind: CUSTOMER_COMP_KIND,
+      user_id: targetUserId,
+      event_id: eventId,
+      scope: scopeRaw,
+      scoped_skus: scopedSkus,
+      expiry,
+      retail_value_centavos: retailValueCentavos,
+      rationale,
+    };
+    const ask = `Comp worth ${formatRetailValueCentavos(retailValueCentavos ?? 0)} for ${target.email ?? 'this person'}: ${scopeNote}${eventNote}${expiry ? `, until ${expiry}` : ''}. ${rationale}`;
+    const { data: filed, error: fileErr } = await admin
+      .from('admin_approval_requests')
+      .insert({
+        action_type: 'approve_comp_grant',
+        target_user_id: targetUserId,
+        rationale: ask.slice(0, 2000),
+        initiated_by: adminUserId,
+        payload,
+      })
+      .select('approval_id, public_id')
+      .maybeSingle();
+    if (fileErr || !filed) {
+      throw new Error(`Couldn’t file the comp for a second admin, so nothing was granted: ${fileErr?.message ?? 'no row'}`);
+    }
+    const { error: askAuditErr } = await admin.from('admin_audit_log').insert({
+      action: 'comp_grant_requested',
+      area: 'gifts_comps',
+      target_table: 'admin_approval_requests',
+      target_id: targetUserId,
+      actor_user_id: adminUserId,
+      reason: rationale,
+      metadata: {
+        approval_id: filed.approval_id,
+        approval_public_id: filed.public_id ?? null,
+        retail_value_centavos: retailValueCentavos,
+        scope: scopeRaw,
+        event_id: eventId,
+        status: 'pending_second_admin',
+      },
+    });
+    if (askAuditErr) console.error('[issueCompGrant] audit log insert failed', askAuditErr.message);
+    revalidatePath('/admin/approvals');
+    revalidatePath(`/admin/users/${targetUserId}`);
+    const waitBanner = `This comp is worth more than ₱${COMP_GRANT_CO_REVIEW_PESOS.toLocaleString('en-PH')}, the limit where § 9.1 asks for a second admin. Nothing is granted yet: it waits on Approvals until another admin approves it.`;
+    if (wantsGiftsReturn(formData)) {
+      revalidatePath('/admin/gifts');
+      redirect(`/admin/gifts?banner=${encodeURIComponent(waitBanner)}`);
+    }
+    redirect(
+      `/admin/users?expand=${encodeURIComponent(targetUserId)}&grant_banner=${encodeURIComponent(waitBanner)}`,
+    );
+  }
+
   // Insert the grant. `public_id` defaults to generate_public_id('C')
-  // per the schema. `approved_by` stays NULL — no second admin runs on
-  // a customer comp. Rows over COMP_GRANT_CO_REVIEW_PESOS still INSERT;
-  // the success message says so plainly (16 Nov).
+  // per the schema. `approved_by` stays NULL — a comp at or under the
+  // § 9.1 limit is one admin's call.
   const insertedAt = new Date().toISOString();
   const { data: inserted, error: insertErr } = await admin
     .from('comp_grants')
@@ -792,8 +860,7 @@ export async function issueCompGrant(formData: FormData) {
       retail_value_centavos: retailValueCentavos,
       expiry,
       rationale_preview: rationale.slice(0, 120),
-      requires_two_admin_review:
-        (retailValueCentavos ?? 0) > COMP_GRANT_CO_REVIEW_PESOS * 100,
+      requires_two_admin_review: false,
     },
   });
   // Don't throw on audit failure — the grant itself succeeded and rolling
@@ -828,17 +895,8 @@ export async function issueCompGrant(formData: FormData) {
   // shows up immediately.
   revalidatePath('/admin/users');
 
-  // Surface large-grant warning in the success banner via the existing
-  // transient-query-param pattern from resetUserPassword.
-  const needsReview = (retailValueCentavos ?? 0) > COMP_GRANT_CO_REVIEW_PESOS * 100;
-  const scopeNote = scopeRaw === 'all_services' ? 'every Setnayan service' : `${scopedSkus?.length ?? 0} scoped services`;
-  const eventNote = eventDisplayName ? ` on "${eventDisplayName}" only` : ' across every event they host';
-  const banner = needsReview
-    ? /* 💬 Owner 16 Nov (DECISION_LOG 75a46e3c (7), keep the rule, reword the banner): the old banner promised an
-         "owner+spouse co-approval" that nothing ever runs — a customer comp is granted at once by one admin. Say that,
-         and say the § 9.1 limit it went over, so the admin knows to tell the owner. */
-      `Comp grant ${inserted.public_id} issued — it is worth more than ₱${COMP_GRANT_CO_REVIEW_PESOS.toLocaleString('en-PH')}, the limit where § 9.1 asks for a second admin. Nobody else checks a customer comp yet, so tell the owner you gave it.`
-    : `Comp grant ${inserted.public_id} issued — ${target.email ?? 'target user'} can now access ${scopeNote}${eventNote}`;
+  // A comp over the limit never reaches here (it waits, above).
+  const banner = `Comp grant ${inserted.public_id} issued — ${target.email ?? 'target user'} can now access ${scopeNote}${eventNote}`;
 
   // Optional `return_to=/admin/gifts` — a grant made FROM the gifts console
   // lands back there instead of /admin/users. /admin/users reads its OWN

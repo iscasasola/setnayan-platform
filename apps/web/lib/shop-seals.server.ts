@@ -21,6 +21,7 @@ import {
   type StoredSeal,
   type YearlyPicks,
 } from '@/lib/shop-seals';
+import { withHandSetSeals, type HandSetSealRow } from '@/lib/admin-help/supplier';
 
 /**
  * shop-seals.server.ts — the seals engine's reads and its one writer (the badge build, J2). The rules are pure, in
@@ -366,8 +367,21 @@ export async function readShopSeals(
     logQueryError(`${SITE}: shop_seals.select`, error, { vendorProfileId }, 'graceful_degrade');
     return null;
   }
-  const rows = ((data ?? []) as Array<{ seal: string; award_year: number; awarded_at: string }>).filter(
+  const stored = ((data ?? []) as Array<{ seal: string; award_year: number; awarded_at: string }>).filter(
     (r): r is { seal: StoredSeal; award_year: number; awarded_at: string } => (STORED_SEALS as readonly string[]).includes(r.seal),
   );
+  // ✋ A SEAL SET BY HAND (owner 11 Dec 2026, ruling 17 — migration 20271385482513): an admin's seal with a reason and an
+  // END DATE, worn while now < ends_at and not ended early. Read HERE, the one seals reader, so the shop page, the
+  // services page and the print file all wear it and all drop it together. A refused override read is logged and
+  // wears nothing extra — the computed seals still show (they were read).
+  const now = new Date();
+  const { data: handRows, error: handErr } = await admin
+    .from('shop_seal_overrides')
+    .select('seal, starts_at, ends_at, ended_at')
+    .eq('vendor_profile_id', vendorProfileId)
+    .is('ended_at', null)
+    .gt('ends_at', now.toISOString());
+  if (handErr) logQueryError(`${SITE}: shop_seal_overrides.select`, handErr, { vendorProfileId }, 'graceful_degrade');
+  const rows = withHandSetSeals(stored, handErr ? [] : ((handRows ?? []) as HandSetSealRow[]), now);
   return { seals: displayedSeals(rows.map((r) => r.seal), holdsVerifiedBadge), rows };
 }

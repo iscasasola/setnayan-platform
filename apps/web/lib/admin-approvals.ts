@@ -63,7 +63,12 @@ export type ApprovalActionType =
   // Owner 2026-11-13 ("Yes, add both") — what a supplier plan INCLUDES (vendor_plan_contents), changed "like a price".
   // Initiated from /admin/pricing?tab=plan-contents, confirmed by a second admin. Never in the picker. target_id
   // carries `<plan>:<key>`; the new number rides in the payload.
-  | 'approve_plan_contents_change';
+  | 'approve_plan_contents_change'
+  // Owner 2026-12-11 (ADMIN FIND AND HELP ANYONE, ruling 11) — merge a duplicate person account into the one kept.
+  // Filed from the person record (`person.request_merge`, lib/admin-help/person.server.ts), approved by a DIFFERENT
+  // admin here. Never in the picker. target_user_id = the duplicate (it is put on hold); payload.keeper_user_id = the
+  // account that keeps the seats.
+  | 'approve_account_merge';
 
 /**
  * Display labels for action types that are NOT in the manual picker
@@ -81,6 +86,7 @@ const NON_PICKER_ACTION_LABEL: Record<string, string> = {
   approve_retail_price_change: 'Change what a customer pays for a SKU (money)',
   grant_admin_escalated: 'Give an admin the Escalated level',
   approve_plan_contents_change: 'Change what a supplier plan includes',
+  approve_account_merge: 'Merge a duplicate account',
 };
 
 export type ApprovalActionMeta = {

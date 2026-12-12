@@ -15,6 +15,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
+import { adminCanRefusal } from '@/lib/admin/can.server';
 import {
   isSuspendDuration,
   isSuspendReason,
@@ -28,6 +29,20 @@ function back(userId: string, params: Record<string, string>): never {
   redirect(`/admin/users/${userId}?${new URLSearchParams(params).toString()}`);
 }
 
+/**
+ * The gate for every hold act: an admin, a real account id, and Help & messages · ESCALATED (owner 11 Dec 2026,
+ * ADMIN FIND AND HELP ANYONE ruling 12 — "Any admin can suspend today. Limit it? Yes: Help & messages, escalated").
+ * A refusal lands on the record with its plain sentence; nothing is changed.
+ */
+async function holdGate(formData: FormData): Promise<{ adminUserId: string; userId: string }> {
+  const { userId: adminUserId } = await requireAdminAction();
+  const userId = String(formData.get('user_id') ?? '');
+  if (!UUID.test(userId)) throw new Error('Invalid account');
+  const refusal = await adminCanRefusal('help', 'escalated');
+  if (refusal) back(userId, { suspend_error: `${refusal} Nothing was changed.` });
+  return { adminUserId, userId };
+}
+
 async function audit(
   action: string,
   args: { targetId: string; actor: string; reason?: string | null; metadata: Record<string, unknown> },
@@ -35,6 +50,8 @@ async function audit(
   const admin = createAdminClient();
   const { error } = await admin.from('admin_audit_log').insert({
     action,
+    area: 'help',
+    target_table: 'users',
     target_id: args.targetId,
     actor_user_id: args.actor,
     reason: args.reason ?? null,
@@ -45,9 +62,7 @@ async function audit(
 
 /** Suspend… — reason · until (7 days · 30 days · until lifted) · a note for admins that the person never sees. */
 async function suspendAccount(formData: FormData): Promise<void> {
-  const { userId: adminUserId } = await requireAdminAction();
-  const userId = String(formData.get('user_id') ?? '');
-  if (!UUID.test(userId)) throw new Error('Invalid account');
+  const { adminUserId, userId } = await holdGate(formData);
   if (userId === adminUserId) back(userId, { suspend_error: 'You can’t suspend your own account.' });
 
   const reason = formData.get('reason');
@@ -83,9 +98,7 @@ async function suspendAccount(formData: FormData): Promise<void> {
 
 /** Unsuspend — lifts the hold now; the page then offers Undo with the hold it just lifted. */
 async function unsuspendAccount(formData: FormData): Promise<void> {
-  const { userId: adminUserId } = await requireAdminAction();
-  const userId = String(formData.get('user_id') ?? '');
-  if (!UUID.test(userId)) throw new Error('Invalid account');
+  const { adminUserId, userId } = await holdGate(formData);
 
   const admin = createAdminClient();
   const result = await liftSuspensionNow(admin, userId);
@@ -113,9 +126,7 @@ async function unsuspendAccount(formData: FormData): Promise<void> {
  * not re-applied; the admin is told to suspend afresh instead of the hold silently becoming "until lifted".
  */
 async function undoUnsuspend(formData: FormData): Promise<void> {
-  const { userId: adminUserId } = await requireAdminAction();
-  const userId = String(formData.get('user_id') ?? '');
-  if (!UUID.test(userId)) throw new Error('Invalid account');
+  const { adminUserId, userId } = await holdGate(formData);
   const reason = formData.get('reason');
   const untilRaw = String(formData.get('until') ?? '');
   if (!isSuspendReason(reason)) back(userId, { suspend_error: 'Nothing to undo — suspend them again with Suspend….' });

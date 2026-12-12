@@ -391,7 +391,9 @@ test('only the admin actions and the automatic path call the engine', () => {
 
 test('the automatic path is reached only from Submit, and nothing from the form reaches it', () => {
   const callers = SOURCES.filter((f) => /\brunAutoVerifyOnSubmit\s*\(/.test(stripComments(readFileSync(f, 'utf8')))).map(rel).sort();
-  assert.deepEqual(callers, ['app/vendor-dashboard/shop/inline-docs-actions.ts', 'lib/auto-verify.server.ts']);
+  // + the admin supplier record's "Run the checks again" (owner 11 Dec 2026, ruling 18): it passes `rerunByAdminUserId`,
+  // which holds the result for a person and never approves (held by lib/admin-help/supplier.test.ts).
+  assert.deepEqual(callers, ['app/vendor-dashboard/shop/inline-docs-actions.ts', 'lib/admin-help/supplier.server.ts', 'lib/auto-verify.server.ts']);
   const src = stripComments(readFileSync(join(WEB, 'app', 'vendor-dashboard', 'shop', 'inline-docs-actions.ts'), 'utf8'));
   const call = src.slice(src.indexOf('runAutoVerifyOnSubmit({'), src.indexOf('runAutoVerifyOnSubmit({') + 260);
   assert.ok(!/formData|_formData/.test(call), 'the form reaches the automatic decision');

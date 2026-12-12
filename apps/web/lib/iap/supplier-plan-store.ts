@@ -59,6 +59,6 @@ export async function buySupplierPlanWithApple(input: { productId: string }): Pr
   if (!server || server.status === 'pending' || server.status === 'invalid') return { kind: 'pending', askToBuy: false };
   if (server.status === 'on') return { kind: 'on' };
   if (server.status === 'refunded') return { kind: 'refused', message: 'Apple has refunded this plan, so it is not on your shop.' };
-  if (server.status === 'retired') return screenFor('purchased', server);
+  if (server.status === 'retired' || server.status === 'test') return screenFor('purchased', server);
   return { kind: 'refused', message: supplierPlanRefusedLine(server.reason) };
 }

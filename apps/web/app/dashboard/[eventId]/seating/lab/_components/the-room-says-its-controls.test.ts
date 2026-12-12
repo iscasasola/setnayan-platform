@@ -77,8 +77,11 @@ test('2 · no lock in the room: no "is editing", no Take over, no Editing button
   assert.doesNotMatch(open, /is editing|Take over|Edit here|>Editing</, 'the room speaks for the lock again');
   assert.doesNotMatch(read('room-view-tools.tsx'), /RoomLockLine|SeatRoomLock|lock\?\.|p\.lock/, 'the room reads a lock again');
   // The plan hands down only the search; the room takes no lock of its own.
-  assert.match(EDITOR, /const roomLink = useMemo<SeatRoomLink>\(\(\) => \(\{ guide: roomGuide \}\), \[roomGuide\]\);/);
-  assert.match(EDITOR, /<SeatRoomLinkContext\.Provider value=\{inGuests \? roomLink : null\}>\{details\.lab\}<\/SeatRoomLinkContext\.Provider>/);
+  // (2b: the link also carries the view from a table and its switch — still no lock.)
+  const link = EDITOR.slice(EDITOR.indexOf('const roomLink = useMemo<SeatRoomLink>('), EDITOR.indexOf('[roomGuide, roomView, seeFrom]'));
+  assert.match(link, /guide: roomGuide,/);
+  assert.doesNotMatch(link, /\block\b/, 'the plan hands the room a lock again');
+  assert.match(EDITOR, /<SeatRoomLinkContext\.Provider value=\{inGuests \? roomLinkHere : null\}>\{details\.lab\}<\/SeatRoomLinkContext\.Provider>/);
   assert.doesNotMatch(ROOM, /roomLink\?\.lock/);
   assert.doesNotMatch(ROOM + read('room-view-tools.tsx'), /useSeatingLock|lock\.acquire/, 'the room takes a lock of its own');
 });

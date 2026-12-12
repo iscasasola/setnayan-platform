@@ -183,7 +183,8 @@ test('8 · a picked guest: a press anywhere on a table’s card seats them; a fu
   const press = LIST.slice(LIST.indexOf('const tableCard = '), LIST.indexOf('/* ── the risen table'));
   assert.match(press, /if \(pickedId\) \{\s*if \(free\) onSeatHere\(free\.tableId, free\.seat\);\s*else onFull\?\.\(u\.label\);\s*return;\s*\}/, 'a full card stays silent, or a card no longer seats the picked guest');
   assert.match(LIST, /const card = \(key: string,[^\n]*\) => \(\s*<button[^>]*onClick=\{tap\(onPress\)\}/, 'the card is no longer one press');
-  assert.match(ED, /onFull=\{\(table\) => sayRefused\(`\$\{table\} is full`\)\}/);
+  // Seat plan 2a: the plan no longer draws these cards (People is the Guests list); if they come back, a full one says so.
+  assert.ok(!/<SeatList\b/.test(ED) || /onFull=\{\(table\) => sayRefused\(`\$\{table\} is full`\)\}/.test(ED), 'a full card stays silent');
   const hints = [...(ED + LIST).matchAll(/tap a (?:seat\b|chair or a table)[^'"`<]*/g)].map((m) => m[0]);
   assert.deepEqual(hints, [], `a pick hint is typed out instead of SEAT_PICK_HINT: ${hints.join(' · ')}`);
   assert.equal((ED.match(/\{SEAT_PICK_HINT\}/g) ?? []).length, 2, 'the dock and the pill do not say the one hint');

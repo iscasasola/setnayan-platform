@@ -133,6 +133,7 @@ export function SeatList({
   onTakeSuggestion,
   check = null,
   onSeatAll,
+  seatedTotal,
 }: {
   units: SeatListUnit[];
   /** The coming guests with no seat. */
@@ -178,6 +179,8 @@ export function SeatList({
   /** 🪑 People step · Seat all here: the planned whole units per table (`planSeatAll`), the table's name, and the names
    *  of who did not fit. The editor writes it (the shipped `assignGroup`) with one Undo. Absent = no Seat all. */
   onSeatAll?: (plan: SeatAllPlan, table: string, leftNames: string[]) => void;
+  /** 🪑 The headline's seated total — THE one reader's (`countSeated`, handed in by the editor), never a sum of the cards. */
+  seatedTotal: number;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   /* ⇔ ONE state for every row's buttons (Swap · Remove), the Guests list's own fit (BUTTON_RULE 3a). */
@@ -438,7 +441,7 @@ export function SeatList({
      seats · Add a guest" row, and Shape · Seats · VIP at the bottom"; round two pick 5 — "the list stays open so names are
      tapped one after another"). Drawing `prototypes/guests_redesign_2026-11-20/` §4. The rows, the drag, Move (the
      shipped "tap · move"), the swipe off a seat and every write are the ones above — only where they are drawn changed. */
-  const seatedAll = units.reduce((n, u) => n + u.seated, 0);
+  const seatedAll = seatedTotal;
   const emptyAll = units.reduce((n, u) => n + Math.max(0, u.capacity - u.seated), 0);
   /** The table (or "To seat") risen full screen — null = the cards. */
   const [sheet, setSheet] = useState<string | null>(null);

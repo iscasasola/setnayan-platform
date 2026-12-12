@@ -173,10 +173,10 @@ test('4 · one write per unit move (it waits for Done since 10 Dec 2026); "tap �
 test('5 · 🪪 Show ⇅ “On the cards”: Faces or Names, a pair drawn as ONE', () => {
   const list = read('seat-list.tsx');
   const editor = read('seating-editor.tsx');
-  // The pick lives in Show ⇅, under its own heading, only on Seats › List.
-  assert.match(editor, /group: 'On the cards'/);
-  assert.match(editor, /const listLooks = onSeatList \? cardLookOptions : \[\];/, '“On the cards” is offered off the list');
-  assert.match(editor, /cardLook=\{cardLook\}/, 'the list is not told the look');
+  // Seat plan 2a (10 Dec 2026): the People step IS the Guests list now, so the plan no longer draws these cards and
+  // Show ⇅ no longer offers “On the cards” — a pick with nothing to change would be a dead control. The card itself
+  // (still drawn by its labs) keeps its rules below.
+  assert.doesNotMatch(editor, /group: 'On the cards'/, '“On the cards” is offered with no cards to change');
   assert.match(list, /cardLook = 'faces'/, 'Faces is not the default');
   assert.match(list, /data-seat-card-look=\{cardLook\}/);
   // Every face is still a `data-seat-face`; a pair is ONE joined unit in both looks.

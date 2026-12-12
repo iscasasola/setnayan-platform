@@ -12,6 +12,7 @@
  * Outside Guests (the Studio, the lab's other parts) there is no lens: a maker draws its own shipped chrome.
  */
 import { createContext, useContext } from 'react';
+import type { SeatingRows } from './seating-rows-context';
 import type { GuestsFilter } from '@/lib/guests-filter';
 import type { ThumbRow } from '@/components/thumb-row';
 import type { GuestsView, SeatMode } from '@/lib/guests-views';
@@ -67,7 +68,22 @@ export type GuestsLens = {
    * Guests look used last (List or Map) — through the same switch as the top row, so its leave question asks first.
    */
   leaveSeats?: () => void;
+  /**
+   * 🏷 SEAT PLAN PART 2a — "open seating at this guest's table" (a row's Table tag, the guest card's Seat line). The
+   * plan moves its bar there (or, for a guest with no seat, to the first table with room for their party) and clears it.
+   */
+  seatAt?: { guestId: string; tick: number } | null;
+  clearSeatAt?: () => void;
+  /**
+   * 🪑 SEATING HAPPENS IN THE GUESTS LIST (spec #8979): on its People step the plan hands the screen a place for the list
+   * (`slot`) and its live seating (`rows`); the screen draws ITS OWN list there — the same rows, search and Show & sort —
+   * inside `SeatingRowsContext`. `keep` = the guests just seated at the bar's table: "No seat yet" keeps them in view, with
+   * their tag, until the table changes. Null = not seating.
+   */
+  reportPeople?: (people: SeatingPeople | null) => void;
 };
+
+export type SeatingPeople = { slot: HTMLElement; rows: SeatingRows; keep: ReadonlySet<string> };
 
 export type SeatsChannel = {
   mode: SeatMode;

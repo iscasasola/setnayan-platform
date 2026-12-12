@@ -220,7 +220,7 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'account-avatar': 'app/_components/account-switcher/account-switcher.tsx',
   'guests-views': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-counts': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
-  'guests-row': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
+  'guests-row': 'app/dashboard/[eventId]/guests/_components/guest-row-line.tsx',
   'guests-sort': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'suppliers-segments': 'app/dashboard/[eventId]/vendors/_components/services-takeover.tsx',
   // Owner 3 Dec: retire the old bench. Find is the grid: its category menu is the "one row per kind" stop, and its

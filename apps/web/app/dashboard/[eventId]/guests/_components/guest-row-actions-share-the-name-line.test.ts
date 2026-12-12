@@ -33,7 +33,8 @@ import postcss from 'postcss';
 import { stripComments } from '@/lib/strip-comments';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SCREEN = stripComments(readFileSync(join(HERE, 'guests-screen.tsx'), 'utf8'));
+// Seat plan 2a (10 Dec 2026): the row lives in its own file (`GuestRowLine`, shared by Guests and the plan’s People step).
+const SCREEN = stripComments(readFileSync(join(HERE, 'guests-screen.tsx'), 'utf8') + readFileSync(join(HERE, 'guest-row-line.tsx'), 'utf8'));
 const CSS_SRC = readFileSync(join(HERE, 'guests-screen.module.css'), 'utf8');
 const ROOT = postcss.parse(CSS_SRC);
 

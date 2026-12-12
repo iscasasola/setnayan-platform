@@ -9,12 +9,14 @@
  *
  *   1 · A seat change on a set (grow, shrink, sides) saves the set's unsaved spots FIRST, in the same press.
  *   2 · Curve / S-curve re-lays the pieces off the first one: an unsaved first piece is written with them.
- *   3 · A refresh keeps a table that is moved but not saved where it is drawn (it still counts as unsaved).
+ *   3 · A refresh keeps a table that is moved but not saved where it is drawn (it still counts as unsaved). The re-lay
+ *       of a serpentine reads it at that drawn spot, so it never pulls it back.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { M_PER_PX, relayJoinedSets, serpentineChainPoses, type RelayRow } from '@/lib/seat-plan-engine';
 
 const ed = readFileSync(join(__dirname, 'seating-editor.tsx'), 'utf8');
 const between = (from: string, to: string) => {
@@ -44,7 +46,20 @@ test('2 · Curve / S-curve writes an unsaved first piece with the pieces re-laid
 });
 
 test('3 · a refresh keeps a moved-but-unsaved table where it is drawn', () => {
-  const effect = between('const relaid = relayJoinedSets(tables, roomM);', 'Cleanup: greedy placement');
+  // 🐍 The re-lay reads every unsaved table AT ITS DRAWN SPOT (a-serpentine-stays-welded-when-the-room-changes.test.ts), so
+  // it never pulls a dragged table back to its saved one; only a serpentine whose drawn pieces are apart is joined again.
+  const effect = between('const drawnRows = tables.map(', 'Cleanup: greedy placement');
+  assert.match(effect, /const p = dirty\.has\(t\.table_id\) \? positions\[t\.table_id\] : undefined;/, 'the re-lay reads the saved spot of an unsaved table');
+  assert.match(effect, /const relaid = relayJoinedSets\(drawnRows, roomM, venueScaled\);/);
   assert.match(effect, /const kept = dirty\.has\(t\.table_id\) \? prev\[t\.table_id\] : undefined;/);
-  assert.match(effect, /placed\[t\.table_id\] = kept \?\? relaid\[t\.table_id\] \?\? \{ x: Number\(t\.x_pos\), y: Number\(t\.y_pos\) \};/);
+  assert.match(effect, /placed\[t\.table_id\] = relaid\[t\.table_id\] \?\? kept \?\? \{ x: Number\(t\.x_pos\), y: Number\(t\.y_pos\) \};/);
+  // …and what the re-lay does with the drawn spots: a dragged table, or a whole serpentine dragged as one, is left as drawn
+  const room = { w: 20, d: 30 };
+  const serp = serpentineChainPoses({ x: 8, y: 12, rot: 30, scale: M_PER_PX }, 3, 's').map((q, i): RelayRow => ({
+    table_id: `s${i}`, table_type: 'serpentine', capacity: 5, link_group_id: 'g', rotation_deg: q.rot,
+    // drawn 4 m right and 3 m down of where it was saved: the spots the editor hands the re-lay
+    x_pos: ((q.x + 4) / room.w) * 100, y_pos: ((q.y + 3) / room.d) * 100,
+  }));
+  const lone: RelayRow = { table_id: 'r', table_type: 'round_10', capacity: 10, link_group_id: null, x_pos: 71, y_pos: 64 };
+  for (const walls of [false, true]) assert.deepEqual(relayJoinedSets([...serp, lone], room, walls), {}, 'a dragged, unsaved table was moved off the spot it is drawn at');
 });

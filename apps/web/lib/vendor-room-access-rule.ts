@@ -94,9 +94,10 @@ export function admitRoomBookings(
   claimedEventVendorIds: ReadonlySet<string>,
   eventById: ReadonlyMap<string, RoomEventRow>,
   threadByEvent: ReadonlyMap<string, string>,
-  /** ARM 4 — events where the couple approved this shop's claim of their link AND the shop unlocked the event
-   *  (`readApprovedClaimEventIds`). Optional so every older caller reads exactly as before. */
-  approvedClaimEventIds: ReadonlySet<string> = new Set(),
+  /** ARM 4 — the `event_vendors` rows the couple approved this shop's claim onto (`readApprovedClaimEventVendorIds`:
+   *  the ask's own row, the shop's own requester, the claimed invite, the shop's unlock). Keyed by ROW, never by
+   *  event. Optional so every older caller reads exactly as before. */
+  approvedClaimEventVendorIds: ReadonlySet<string> = new Set(),
 ): VendorRoomEvent[] {
   const out: VendorRoomEvent[] = [];
   for (const row of candidates) {
@@ -111,7 +112,7 @@ export function admitRoomBookings(
         ? 'lock_agreed'
         : claimedEventVendorIds.has(row.vendor_id)
           ? 'locked_qr'
-          : approvedClaimEventIds.has(row.event_id)
+          : approvedClaimEventVendorIds.has(row.vendor_id)
             ? 'claim_approved'
             : null;
     if (via === null) continue;

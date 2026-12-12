@@ -92,6 +92,12 @@ test('4 · the link is spent ONCE, by a conditional write, before the ask is rai
   assert.ok(askAt > spendAt, 'the ask is raised before the link is won');
   assert.match(claim, /spent\.length === 0[\s\S]*?INVITE_NOT_PENDING/, 'a lost race is not refused');
   assert.match(claim, /if \(askErr\) \{[\s\S]*?status: 'pending'[\s\S]*?\.eq\('claimed_by_user_id', args\.claimedByUserId\)/, 'a refused ask leaves the link spent');
+  // …but never while an ask from this claimer stands (it may have committed behind a failed reply).
+  assert.match(
+    claim,
+    /if \(askErr\) \{[\s\S]*?from\('event_access_requests'\)[\s\S]*?\.eq\('requester_user_id', args\.claimedByUserId\)[\s\S]*?length > 0\) \{\s*return[\s\S]*?status: 'pending'/,
+    'the link is handed back while this claimer\'s ask stands',
+  );
 });
 
 test('5 · a declined claim retires that claimer’s spent link, so the record can be shared again', () => {

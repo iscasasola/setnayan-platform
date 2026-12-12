@@ -452,6 +452,18 @@ export async function applyClaimAutoLink(args: {
     p_user_id: args.claimedByUserId,
   });
   if (askErr) {
+    // The ask may have committed even though the reply failed. Hand the link back ONLY when no ask from this
+    // claimer stands on the record — else a second claimer could inherit the first one's ask. (Controller, #9022.)
+    const { data: standing, error: standingErr } = await admin
+      .from('event_access_requests')
+      .select('request_id')
+      .eq('event_vendor_id', invite.vendor_id)
+      .eq('kind', 'claim')
+      .eq('requester_user_id', args.claimedByUserId)
+      .limit(1);
+    if (standingErr || (standing ?? []).length > 0) {
+      return { ok: false, code: 'ASK_FAILED', message: askErr.message };
+    }
     await admin
       .from('vendor_invites')
       .update({ status: 'pending', claimed_at: null, claimed_by_user_id: null, claimed_vendor_profile_id: null })

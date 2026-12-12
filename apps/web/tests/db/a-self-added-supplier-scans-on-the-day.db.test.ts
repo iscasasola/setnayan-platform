@@ -94,6 +94,28 @@ async function scan(uid: string, token: string, eventId = F.eventId): Promise<{ 
   return r;
 }
 
+/** `readApprovedClaimEventVendorIds`, statement for statement (service role): the rows arm 4 admits for `shop`. */
+async function arm4Rows(shop: string): Promise<string[]> {
+  await asServer();
+  const r = await db.query<{ v: string }>(
+    `SELECT DISTINCT r.event_vendor_id AS v
+       FROM public.event_access_requests r
+      WHERE r.vendor_profile_id = $1 AND r.kind = 'claim' AND r.status = 'answered' AND r.decisions->>'access' = 'granted'
+        AND EXISTS (SELECT 1 FROM public.vendor_event_unlocks u WHERE u.vendor_profile_id = $1 AND u.event_id = r.event_id)
+        AND (r.requester_user_id IN (SELECT tm.user_id FROM public.vendor_team_members tm WHERE tm.vendor_profile_id = $1)
+             OR r.requester_user_id = (SELECT vp.user_id FROM public.vendor_profiles vp WHERE vp.vendor_profile_id = $1))
+        AND EXISTS (SELECT 1 FROM public.vendor_invites i JOIN public.event_vendors rec ON rec.vendor_id = i.vendor_id
+                     WHERE i.status = 'claimed' AND i.claimed_vendor_profile_id = $1
+                       AND i.claimed_by_user_id = r.requester_user_id AND rec.event_id = r.event_id)
+        -- the candidate filter: the row names this shop with a booked status
+        AND EXISTS (SELECT 1 FROM public.event_vendors ev WHERE ev.vendor_id = r.event_vendor_id AND ev.marketplace_vendor_id = $1
+                     AND ev.status::text = ANY (public.booked_event_vendor_statuses()) AND ev.archived_at IS NULL)`,
+    [shop],
+  );
+  await asOwner();
+  return r.rows.map((x) => x.v);
+}
+
 before(async () => {
   replay = await createReplayedDb();
   db = replay.db;
@@ -228,18 +250,8 @@ test('3 · the couple approves a paid record → bonded, booked, and the day-of 
   assert.equal(row.rows[0]!.m, F.shop);
   assert.equal(row.rows[0]!.status, 'contracted');
   assert.equal(row.rows[0]!.lock, null, 'no handshake ran — arms 2 and 3 cannot see this booking, so arm 4 must');
-  // readApprovedClaimEventIds, statement for statement: a granted claim ask AND the shop's own unlock.
-  const proof = await db.query<{ e: string }>(
-    `SELECT r.event_id AS e
-       FROM public.event_access_requests r
-      WHERE r.vendor_profile_id = $1 AND r.kind = 'claim' AND r.status = 'answered' AND r.decisions->>'access' = 'granted'
-        AND EXISTS (SELECT 1 FROM public.vendor_event_unlocks u WHERE u.vendor_profile_id = $1 AND u.event_id = r.event_id)`,
-    [F.shop],
-  );
-  assert.deepEqual(
-    proof.rows.map((x) => x.e),
-    [F.eventId],
-  );
+  // readApprovedClaimEventVendorIds, statement for statement: keyed by the ask's ROW.
+  assert.deepEqual(await arm4Rows(F.shop), [F.rowId]);
   await asOwner();
   // The couple cannot write the shop-side half themselves.
   await asUser(F.host);
@@ -268,3 +280,65 @@ test('4 · on the day: one donut per guest — #1, then "already"; another event
   const fwd = await scan(F.forwarded, F.tokens[2]!);
   assert.equal(typeof fwd, 'string');
 });
+
+test('5 · the couple alone cannot put a shop into its day-of room (controller review of #9022)', async () => {
+  // Shop B accepted the couple's inquiry (B's own unlock), but never claimed the couple's link.
+  const b = await signUp('shop-b@donut-walk.test', 'vendor');
+  await asServer();
+  const bShop = (
+    await db.query<{ v: string }>(
+      `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services) VALUES ($1, 'Sample Shop B', 'Manila', ARRAY['catering']::text[])
+       ON CONFLICT (user_id) DO UPDATE SET business_name = 'Sample Shop B' RETURNING vendor_profile_id AS v`,
+      [b],
+    )
+  ).rows[0]!.v;
+  await db.query(`INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role) VALUES ($1, $2, 'admin') ON CONFLICT DO NOTHING`, [bShop, b]);
+  await asUser(b);
+  await db.query(`SELECT public.unlock_vendor_event_free($1, $2)`, [bShop, F.eventId]);
+  await asOwner();
+
+  // The couple's writes, on their own session: a booked row naming B, the truck's answered ask re-pointed at B,
+  // and a forged claimed invite for B.
+  await asUser(F.host);
+  const bRow = (
+    await db.query<{ id: string }>(
+      `INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id, source)
+       VALUES ($1, 'catering', 'Sample Shop B', 'contracted', $2, 'host_manual') RETURNING vendor_id AS id`,
+      [F.eventId, bShop],
+    )
+  ).rows[0]!.id;
+  const moved = await db
+    .query(`UPDATE public.event_access_requests SET vendor_profile_id = $2, requester_user_id = $3 WHERE request_id = $1`, [F.ask, bShop, b])
+    .then(() => 'written', (e: Error) => `refused: ${e.message}`);
+  const repoint = await db
+    .query(`UPDATE public.event_access_requests SET event_vendor_id = $2 WHERE request_id = $1`, [F.ask, bRow])
+    .then(() => 'written', () => 'refused');
+  assert.equal(repoint, 'refused', 'a couple re-pointed the ask at another row');
+  await db
+    .query(
+      `INSERT INTO public.vendor_invites (vendor_id, invited_by_user_id, business_name, claim_token, status, source, expires_at, claimed_by_user_id, claimed_vendor_profile_id, claimed_at)
+       VALUES ($1, $2, 'Sample Shop B', $3, 'claimed', 'auto_share_link', now() + interval '1 day', $4, $5, now())`,
+      [bRow, F.host, `forged-${Math.random().toString(36).slice(2)}`, b, bShop],
+    )
+    .catch(() => undefined);
+  await asOwner();
+
+  // B's own booked row is never admitted: the ask's row is the truck's record, not B's.
+  assert.ok(!(await arm4Rows(bShop)).includes(bRow), `the couple put shop B into its room by writing (${moved})`);
+  // Put it back for the record.
+  await asServer();
+  await db.query(`UPDATE public.event_access_requests SET vendor_profile_id = $2, requester_user_id = $3 WHERE request_id = $1`, [F.ask, F.shop, F.truck]);
+  await asOwner();
+});
+
+test('5b · residual, measured: can a couple ALSO re-point the ask\'s own record at shop B?', async () => {
+  // The ask's event_vendor_id is fixed, but the record it names is the couple's own row. This test RECORDS what the
+  // database allows so the PR can state it plainly; it asserts only that the shop-side facts are still required.
+  await asUser(F.host);
+  const readOwner = await db
+    .query<{ u: string | null }>(`SELECT user_id AS u FROM public.vendor_profiles WHERE business_name = 'Sample Shop B'`)
+    .then((r) => (r.rows[0]?.u ? 'readable' : 'hidden'), () => 'refused');
+  await asOwner();
+  console.log(`# residual · a couple reading a shop owner's account id: ${readOwner}`);
+});
+

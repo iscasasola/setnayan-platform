@@ -6,7 +6,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchVendorPoolBookingsDetailed } from '@/lib/vendor-schedule';
 import {
   readClaimedQrEventVendorIds,
-  readApprovedClaimEventIds,
+  readApprovedClaimEventVendorIds,
   readRoomBookingCandidates,
   readRoomEventFacts,
 } from '@/lib/vendor-room-reads';
@@ -209,8 +209,8 @@ export async function fetchVendorRoomEventsDetailed(
   }
   const claimed = tokenRead.ids;
 
-  // Arm 4's proof: events where the couple approved this shop's claim of their own link (and the shop unlocked it).
-  const claimApproved = await readApprovedClaimEventIds(admin, vendorProfileId);
+  // Arm 4's proof: the rows the couple approved this shop's claim onto (see readApprovedClaimEventVendorIds).
+  const claimApproved = await readApprovedClaimEventVendorIds(admin, vendorProfileId);
   if (!claimApproved.complete) {
     logQueryError(
       'fetchVendorRoomEvents.approved_claims',

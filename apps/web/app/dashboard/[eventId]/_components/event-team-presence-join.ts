@@ -10,6 +10,7 @@
  */
 import type { Dispatch, SetStateAction } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { viewingAsHostInBrowser } from '@/lib/view-as-host';
 import { pauseWhileHidden } from '@/lib/tab-return';
 import { eventTeamTopic, nextTeamPeers, type TeamMeta, type TeamPeer } from '@/lib/whos-here';
 import { WHISPER_TYPING_EVENT, WHISPER_TYPING_WINDOW_EVENT, whisperTypingFrom } from '@/lib/chat-whisper';
@@ -25,6 +26,12 @@ export function joinTeamPresence(
   me: { id: string } & TeamMeta,
   setValue: Dispatch<SetStateAction<EventTeamPresenceState>>,
 ): () => void {
+  // 👁 an admin viewing as host never writes from the browser (lib/view-as-host.ts · viewingAsHostInBrowser)
+  // Not joining is honest: the admin is not on the team, and the card says "off", never "Checking…".
+  if (viewingAsHostInBrowser()) {
+    setValue((v) => ({ ...v, peers: [], state: 'off' }));
+    return () => {};
+  }
   const supabase = createClient();
   // Kept across a hidden-tab rejoin, so an unchanged list is the SAME list (no render for nothing).
   let peers: readonly TeamPeer[] = [];

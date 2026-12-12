@@ -2,7 +2,7 @@ import { FACE_MODE_ERROR, FACE_MODE_NOTICE } from '@/lib/admin/face-mode-notices
 import { readEventTypeNames, type EventTypeName } from '@/lib/admin/event-type-names.server';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
-import { ScanFace, Undo2 } from 'lucide-react';
+import { Eye, ScanFace, Undo2 } from 'lucide-react';
 import { Badge } from '@/app/_components/badge';
 import { ActionButton } from '@/components/action-button';
 import {
@@ -20,6 +20,13 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { ConfirmForm } from '@/app/_components/confirm-form';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 import { setEventFaceMode } from '@/app/admin/events/actions';
+import {
+  VIEW_AS_HOST_ERROR,
+  VIEW_AS_HOST_MINUTES,
+  VIEW_AS_HOST_NOTICE,
+  VIEW_AS_HOST_REASONS,
+  VIEW_AS_HOST_ROUTE,
+} from '@/lib/view-as-host';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { logAdminDataAccess } from '@/lib/admin-data-access';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -95,7 +102,7 @@ function fmtDate(v: string | null | undefined): string {
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; view_as?: string }>;
 };
 
 type FaceRow = {
@@ -324,8 +331,13 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
         : 'Off';
 
   const name = (ev.display_name as string | null) ?? 'Untitled event';
-  const notice = sp.saved ? NOTICE[sp.saved] : undefined;
-  const failure = sp.error ? (ERROR[sp.error] ?? 'That did not go through. Nothing changed.') : undefined;
+  const viewAs = sp.view_as ?? '';
+  const notice =
+    (sp.saved ? NOTICE[sp.saved] : undefined) ??
+    (Object.hasOwn(VIEW_AS_HOST_NOTICE, viewAs) ? VIEW_AS_HOST_NOTICE[viewAs as keyof typeof VIEW_AS_HOST_NOTICE] : undefined);
+  const failure =
+    (sp.error ? (ERROR[sp.error] ?? 'That did not go through. Nothing changed.') : undefined) ??
+    (Object.hasOwn(VIEW_AS_HOST_ERROR, viewAs) ? VIEW_AS_HOST_ERROR[viewAs as keyof typeof VIEW_AS_HOST_ERROR] : undefined);
 
   const yes = countCell(yesRead);
   const guestSummary = `${closed ? 'Finalized' : 'Open'} · ${countCell(totalRead)} guests`;
@@ -341,6 +353,45 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
         name={name}
         badges={<Badge tone={ev.archived ? 'quiet' : 'ok'}>{ev.archived ? 'Archived' : 'Active'}</Badge>}
       />
+
+      {/* 👁 VIEW AS HOST (owner ruling 26, 11 Dec 2026): this event only, read-only, timed, logged, a tapped reason.
+          Offered only when a host account exists to view as — never a button that cannot work. The reasons sit in
+          the dialog and join the form by `form=` (the dialog renders outside it); the first is picked. */}
+      {hosts && hosts.length > 0 ? (
+        <div id="view-as" className="my-3 flex flex-wrap items-center gap-2">
+          <ConfirmForm
+            action={VIEW_AS_HOST_ROUTE}
+            formId="view-as-host"
+            title="View this event as its host?"
+            confirmLabel="Start viewing"
+            destructive={false}
+            message={
+              <>
+                <fieldset>
+                  <legend className="text-sm text-ink">Why</legend>
+                  {VIEW_AS_HOST_REASONS.map((r, i) => (
+                    <label key={r} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                      <input type="radio" form="view-as-host" name="reason" value={r} defaultChecked={i === 0} />
+                      {r}
+                    </label>
+                  ))}
+                </fieldset>
+                <ul className="mt-3 space-y-1 text-sm text-ink/80">
+                  <li>You see the hosts&rsquo; pages for this event only.</li>
+                  <li>It ends by itself after {VIEW_AS_HOST_MINUTES} minutes.</li>
+                  <li>You cannot change, send or pay anything.</li>
+                  <li>Both hosts are told by email, now.</li>
+                </ul>
+                <p className="mt-3 text-xs text-ink/60">Recorded in the admin audit log.</p>
+              </>
+            }
+          >
+            <input type="hidden" name="intent" value="start" />
+            <input type="hidden" name="event_id" value={eventId} />
+            <ActionButton tone="brand" icon={<Eye aria-hidden strokeWidth={1.9} />} label="View as host" type="submit" />
+          </ConfirmForm>
+        </div>
+      ) : null}
 
       {notice ? (
         <p role="status" className="my-2 rounded-lg bg-success-100 p-3 text-sm text-success-800">

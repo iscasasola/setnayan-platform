@@ -91,7 +91,7 @@ test('5 · the count is the unread replies, and opening Guests resets it', () =>
   assert.match(reset, /\.eq\('user_id', userId\)[\s\S]*\.eq\('event_id', eventId\)[\s\S]*\.eq\('type', 'rsvp_received'\)[\s\S]*\.is\('read_at', null\)/);
   assert.match(
     read('app/dashboard/[eventId]/guests/page.tsx'),
-    /if \(viewer\.isCouple && guestsMeasured\) after\(\(\) => markReplyNoticesSeen\(user\.id, eventId\)\);/,
+    /if \(viewer\.isCouple && guestsMeasured && !\(await viewingAsHost\(\)\)\) after\(\(\) => markReplyNoticesSeen\(user\.id, eventId\)\);/,
     'opening Guests no longer resets the count',
   );
 });

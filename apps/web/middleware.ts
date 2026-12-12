@@ -47,6 +47,14 @@ import {
 } from '@/lib/store-shell';
 import { iapAvailable } from '@/lib/iap/iap-gate';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/shop-console-path';
+import {
+  VIEW_AS_HOST_COOKIE,
+  VIEW_AS_HOST_MARK_COOKIE,
+  VIEW_AS_HOST_REFUSAL,
+  VIEW_AS_HOST_TIMED_OUT_PATH,
+  viewAsHostRefuses,
+  viewAsHostTimedOut,
+} from '@/lib/view-as-host';
 import { DOOR_COOKIE, DOOR_HEADER, DOOR_LABELS, appShellDoor, doorRoute } from '@/lib/doors';
 import { siteOrigin } from '@/lib/site-origin';
 import { isAppleIapEnabled } from '@/lib/apple-iap-flag';
@@ -318,6 +326,29 @@ export async function middleware(request: NextRequest) {
 }
 
 async function middlewareCore(request: NextRequest, session: UpdateSessionResult): Promise<NextResponse> {
+  // 👁 VIEW AS HOST IS READ-ONLY (lib/view-as-host.ts › viewAsHostRefuses). FIRST of the routing,
+  // right behind the session check and the two-step gate (which answer only with the code step): while the cookie is present, no save, send or pay reaches a page or a route, and no host file leaves.
+  if (
+    viewAsHostRefuses({
+      hasCookie: request.cookies.has(VIEW_AS_HOST_COOKIE),
+      method: request.method,
+      path: request.nextUrl.pathname,
+    })
+  ) {
+    return new NextResponse(VIEW_AS_HOST_REFUSAL, { status: 403, headers: { 'cache-control': 'no-store' } });
+  }
+  // 👁 …and it ENDS BY ITSELF (step 5): the first page load after the deadline goes to the timed-out route, which
+  // closes the host's session and returns the admin to the event's record.
+  if (
+    viewAsHostTimedOut({
+      markValue: request.cookies.get(VIEW_AS_HOST_MARK_COOKIE)?.value,
+      method: request.method,
+      path: request.nextUrl.pathname,
+      nowMs: Date.now(),
+    })
+  ) {
+    return NextResponse.redirect(new URL(VIEW_AS_HOST_TIMED_OUT_PATH, request.url), 303);
+  }
   const { pathname, search } = request.nextUrl;
   const hostname = (request.headers.get('host') ?? '').toLowerCase();
 

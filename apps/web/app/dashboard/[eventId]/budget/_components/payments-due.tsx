@@ -1,5 +1,6 @@
 'use client';
 
+import { VIEW_AS_HOST_REFUSAL, viewingAsHostInBrowser } from '@/lib/view-as-host';
 import { useState } from 'react';
 import { BellRing } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -48,6 +49,11 @@ export function RemindTheHosts({ eventId, vendorId }: { eventId: string; vendorI
   const [said, setSaid] = useState<string | null>(null);
   const remind = async () => {
     if (state !== 'idle') return;
+    // 👁 an admin viewing as host never writes from the browser (lib/view-as-host.ts · viewingAsHostInBrowser)
+    if (viewingAsHostInBrowser()) {
+      setSaid(VIEW_AS_HOST_REFUSAL);
+      return;
+    }
     setState('sending');
     setSaid(null);
     try {

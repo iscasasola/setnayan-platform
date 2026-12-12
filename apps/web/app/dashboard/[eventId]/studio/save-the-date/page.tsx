@@ -7,7 +7,7 @@ import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile'
 import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { ArrowLeft, Check, Eye, Sparkles, Stamp } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, viewingAsHost } from '@/lib/supabase/server';
 import { eventHubPartActive } from '@/lib/couple-website-pro';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { sanitizeRolePalette } from '@/lib/mood-board';
@@ -232,7 +232,9 @@ export default async function SaveTheDatePage({ params }: Props) {
   if (
     stdVideoNeedsScreen(stdMedia, stdNsfwVerdict, eventId) &&
     stdMedia.videoKey &&
-    stdMedia.posterKey
+    stdMedia.posterKey &&
+    // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
+    !(await viewingAsHost())
   ) {
     const videoKey = stdMedia.videoKey;
     const posterR2Key = stdMedia.posterKey;

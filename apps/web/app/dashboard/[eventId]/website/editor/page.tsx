@@ -18,7 +18,7 @@ import { SCENE_TEMPLATES } from '@/lib/scene-templates';
 import { customSectionHasContent, isCustomSectionType, nextFreeCustomSlot, sanitizeCustomSection } from '@/lib/custom-sections';
 import { PUBLIC_STAGE_LABELS } from '@/lib/public-site-stage-labels';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, viewingAsHost } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventCoupleWebsiteProActive, eventHubGateActive, eventHubPartActive } from '@/lib/couple-website-pro';
@@ -523,7 +523,8 @@ export default async function WebsiteEditorPage({
   let mediaUsedBytes = countedMediaBytes;
   if (makerMediaMeterState(countedMediaBytes, coupleMediaCapBytes(mediaPlan)).isNear) {
     mediaUsedBytes = (await settleCoupleMediaBytes(eventId)) ?? countedMediaBytes;
-  } else if (countedMediaBytes > 0) {
+  } else if (countedMediaBytes > 0 && !(await viewingAsHost())) {
+    // 👁 skipped while an admin views as host (lib/supabase/server.ts · viewingAsHost)
     after(async () => {
       await settleCoupleMediaBytes(eventId);
     });

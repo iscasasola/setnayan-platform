@@ -1,5 +1,6 @@
 'use client';
 
+import { VIEW_AS_HOST_REFUSAL, viewingAsHostInBrowser } from '@/lib/view-as-host';
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, KeyRound, Send } from 'lucide-react';
@@ -61,6 +62,11 @@ export function AskTheHosts({
 
   const send = async () => {
     if (!part || sending) return;
+    // 👁 an admin viewing as host never writes from the browser (lib/view-as-host.ts · viewingAsHostInBrowser)
+    if (viewingAsHostInBrowser()) {
+      setRefusal(VIEW_AS_HOST_REFUSAL);
+      return;
+    }
     setSending(true);
     setRefusal(null);
     try {

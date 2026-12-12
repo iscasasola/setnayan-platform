@@ -4,7 +4,11 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ConfirmDialog } from './confirm-dialog';
 
 type Props = {
-  action: (formData: FormData) => void | Promise<void>;
+  /**
+   * A server action, or a URL the form POSTs to (a route handler — e.g. one that must keep working where the
+   * view-as-host save block refuses server actions).
+   */
+  action: ((formData: FormData) => void | Promise<void>) | string;
   /**
    * Dialog body. A plain string is the common case; pass a `ReactNode` when the
    * confirmation needs structure — a before/after diff, a post preview, the
@@ -110,7 +114,7 @@ export function ConfirmForm({
 
   return (
     <>
-      <form ref={formRef} id={formId} action={action} onSubmit={handleSubmit} className={className} {...formProps}>
+      <form ref={formRef} id={formId} action={action} method={typeof action === 'string' ? 'post' : undefined} onSubmit={handleSubmit} className={className} {...formProps}>
         {children}
       </form>
       <ConfirmDialog

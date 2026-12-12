@@ -278,6 +278,8 @@ export const routes = {
   },
   dashboard: {
     index: () => `/dashboard`,
+    /** The event's home — where a host lands. */
+    home: (eventId: string) => `/dashboard/${eventId}`,
     activity: (eventId: string) => `/dashboard/${eventId}/activity`,
     /**
      * 🛒 EVENT SERVICES — the one place to buy for an event (owner 2026-11-23). It lives at the plans page's address

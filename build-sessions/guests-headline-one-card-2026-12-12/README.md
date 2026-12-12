@@ -1,7 +1,19 @@
 # Guests headline, one card · 12 Dec 2026 · DRAWING · awaiting the owner
 
+> **Round 6 (12 Dec): F, to compare. The owner is to choose between E and F.** The owner asked: "since 3D is similar to
+> viewing. the march was hidden inside settings. how do you simplify and unify the concepts inside guests" and then
+> "draw F so I can compare". F is the controller's proposal: who and where.
+> - **Guests | Plan** on top, with ⚙ alone, holding settings only.
+> - **Guests:** List · Map · March become one "Show as" choice at the top of Show & sort. March leaves ⚙.
+> - **The Plan:** it opens in view, with a 2D | 3D toggle and "4 not seated ›" on the plan. Edit shows Room · Tables,
+>   the changes chip and Done.
+> - **A tapped table:** it opens 2b's open table, and an empty chair can "＋ Seat a guest".
+>
+> Seven F frames at 390 / 320, light and dark, and 1440. Where March moves and the old links are in the Notes tab.
+> E is unchanged.
+
 > **Round 5 (12 Dec):** the owner corrected D: "i thought the Guests - Seats will be Guests, Room, Tables, 3D?" (his
-> 10 Dec rows: one seat plan switch, and seating happens in the Guests list). **E is the recommendation.** The page's one
+> 10 Dec rows: one seat plan switch, and seating happens in the Guests list). **E** (owner to choose between E and F). The page's one
 > switch is Guests · Room · Tables · 3D, with ⚙ alone at the right. Guests keeps D's rows. Room, Tables and 3D re-seat
 > the live seat plan under it: its status line, the changes chip and Done, and the #8920 tools on top. The plan's ✕
 > retires (Guests asks the same Save · Discard · Keep editing). The old `?gview=` / `seat=` links are mapped in the
@@ -24,7 +36,7 @@
 > Direction he agreed with: one tidy card; the counts become coloured buttons that line up with the bar; All parts,
 > the suppliers and the +1s on one quiet row; the filter shows right beside what you tapped.
 
-Open `index.html`. Seven tabs: **E · Guests · Room · Tables · 3D (recommended)**, **D · placed by job**, **C · three rows**, **A · tiles**, **B · pills**, **Now**, **Notes**. Script-free.
+Open `index.html`. Eight tabs: **F · Guests | Plan**, **E · Guests · Room · Tables · 3D**, **D · placed by job**, **C · three rows**, **A · tiles**, **B · pills**, **Now**, **Notes**. Script-free.
 
 ## RULE 0
 

@@ -1,5 +1,12 @@
 ## 2026-12-12 · drawing: Guests headline, one card (drawing only)
 
+Round 6 (12 Dec): **F, to compare with E.** The owner chooses between them.
+- **Top row:** Guests | Plan, with ⚙ alone for settings only.
+- **Guests:** List · Map · March become one "Show as" row at the top of Show & sort. March leaves Guests ⚙: `OpenMarchContext`, the "Plan the day" row and `GUESTS_SHEET_NO_MARCH` fold away.
+- **Plan:** it opens in view, with 2D | 3D on the plan. Edit shows Room · Tables, the changes chip and Done.
+- **A tapped table:** it opens 2b's open table, with "＋ Seat a guest" on an empty chair.
+- **Old links:** all mapped in the Notes tab.
+
 Drawing only. No app code is touched.
 
 The owner found the Guests headline shipped in PR #9001 badly designed and approved a redraw. Folder:

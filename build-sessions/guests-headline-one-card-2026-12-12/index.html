@@ -347,7 +347,6 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .otp span{display:grid;place-items:end start;height:72px;padding:8px;border-radius:8px;background:rgb(var(--ink)/.06);font-size:12px;color:rgb(var(--ink2))}
 .dkt{display:flex;gap:16px;align-items:flex-start}.dkt .eplan{flex:1}
 .otpane{flex:0 0 380px;margin-top:8px;padding:12px 16px 16px;border:1px solid var(--line);border-radius:12px;background:rgb(var(--raised))}
-.otpane .otc{grid-auto-flow:row;grid-template-rows:none}
 </style></head>
 <body>
 <h1>Guests headline, one card</h1>
@@ -816,7 +815,37 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
   </section></div><div class="ctx list"><p class="sec">Family <span>· 8</span></p><div class="row"><span class="ava"></span><span><b>Ana Reyes</b><i>coming · Reception</i></span></div><div class="row"><span class="ava"></span><span><b>Ben Cruz</b><i>coming · Reception</i></span></div><div class="row"><span class="ava"></span><span><b>Carla Santos</b><i>coming · Reception</i></span></div></div><div class="ctx thumb"><span class="sbx"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search guests</span></div></div></figure></div></section></div>
 <div class="pane" id="p-notes">
 <section class="notes">
-<h3>E · Guests · Room · Tables · 3D: the recommendation (12 Dec, round 5)</h3>
+<h3>F · Guests | Plan: who and where (12 Dec, round 6) · <b>owner to choose between E and F</b></h3>
+<p>The owner, after E: “since 3D is similar to viewing. the march was hidden inside settings. how do you simplify and unify the concepts inside guests.” F is the controller’s answer, drawn so the owner can compare (“draw F so I can compare”). E stays as it was.</p>
+<ol>
+<li><b>Row 1:</b> <b>Guests 34 | Plan</b>, two equal halves (who, and where), with ⚙ alone at the far right. ⚙ holds settings only, never a view. On Guests it is the Guests settings (parts, sides, replies, how guests get in); on the Plan it is the seat plan’s (Who sits together, Seating policies, What guests see, Share &amp; print, as drawn open in E).</li>
+<li><b>Guests (who):</b> the headline as in D and E, and the thumb row ☑ · Search · Show &amp; sort. Seating still happens here, in the list (the table bar, as live).</li>
+<li><b>List, Map and March are one choice</b>: “Show as: List · Map · March” at the top of Show &amp; sort. It extends the live “Look: List · Map” row and moves it to the top of the sheet. March is offered only where the event prints a march, as live. While Map or March shows, the chip line starts with a ringed “Shown as March ✕” (or Map), and ✕ goes back to the List.</li>
+<li><b>Plan (where) opens in view</b>, where nothing can move by accident: no ＋ and no dragging. Row 2 is the live one-line status plus <b>Edit</b>. Row 3 holds search (an icon until tapped) · fit − + · Show. On the plan itself sit a small <b>2D | 3D</b> toggle (3D is a way of looking, not a place) and the ruled door <b>“4 not seated ›”</b> (Guests narrowed by <code>noseat</code>). Each table shows how many sit there.</li>
+<li><b>Edit</b> turns row 2 into the small <b>Room · Tables</b> choice (walls never shift while you place tables, which is the reason for the 2 Dec steps), the live changes chip and <b>Done</b>. Row 3 gains ＋ (“Add a table”, or “The room” on Room). The 2D | 3D toggle steps away while editing, because edits are 2D. Edit opens on the first step not done, otherwise Tables (E’s ruling 1 carries over).</li>
+<li><b>Tap a table</b>, in view or in edit, and 2b’s open table opens over the plan, as live (a half-height sheet on a phone, the side pane on desktop). <b>The one delta:</b> an empty chair reads “＋ Seat a guest” and opens the same picker as the list’s table bar. The seat becomes a waiting change, just like seating in the list, so the changes chip and Done appear on row 2. At 320 it reads “＋ Seat”.</li>
+</ol>
+<p><b>Measured:</b> Guests is the same height as D and E. Its first heading sits 207 px from the page top at 390 (217 with a filter on), and 239 / 283 at 320. No row runs past the 16 px gutter at 320 or 390 in any F frame. At 320 the March chip line takes two lines, and the Plan’s status line ends in “…”, as live.</p>
+<h3>F · where March moves (what the build changes)</h3>
+<ul>
+<li><code>openMarch</code> and <code>OpenMarchContext</code> (<code>guests-screen.tsx</code>): the provider around the Guests ⚙ rows goes. March becomes the third option of the sheet’s “Show as” row, through the same <code>pickView('march')</code>. Only the Show &amp; sort sheet closes first, not ⚙.</li>
+<li><code>useOpenMarch</code> in <code>guest-setup-rows.tsx</code> (“Plan the day” at the top of Guests ⚙) is removed.</li>
+<li><code>lib/menu-settings.ts</code>: the Guests ⚙ line “March, how guests get in, replies.” retires. <code>GUESTS_SHEET_NO_MARCH</code>’s line, “How guests get in, replies.”, becomes the line for every event, so the two fold into one.</li>
+<li>The <code>look</code> prop of <code>GuestsFilterSheet</code> goes from <code>'list' | 'map'</code> to <code>'list' | 'map' | 'march'</code>, named “Show as”, and moves above “Who you see”. <code>FILTER_SHEET_TOPICS</code> and <code>the-filter-sheet-only-filters.test.ts</code> follow, and so does the <code>LOOK_LINE</code> / <code>LOOK_ABOUT</code> wording. The Map’s own round lists “Show as” with March too.</li>
+<li>The top row’s <code>GUESTS_TOPS</code> goes from guests · seats · march to <b>guests · plan</b>. The “Guests · March” state of the row retires. The word changes from Seats to Plan, but the address stays <code>gview=seats</code>. <code>the-top-row-is-guests-and-seats.test.ts</code> follows.</li>
+<li>The seat plan’s own switch (Room · Tables · People · 3D) splits up. People is Guests. 3D is the toggle on the plan. Room and Tables are the Edit choice.</li>
+</ul>
+<h3>F · old links: every one still lands</h3>
+<ul>
+<li>The bare page and <code>?gview=list</code> → Guests, as List. <code>?gview=map</code> → Guests, as Map. <code>?gview=march</code>, the retired <code>?gview=walk</code> and <code>/launch?tool=details&amp;item=march</code> → Guests, as March.</li>
+<li>A plain <code>?gview=seats</code> → the Plan in view, 2D, when the room and the tables are both done. Otherwise it opens straight into Edit on the first step not done (<code>openingStep</code>: Room, then Tables). In F this replaces E’s ruling 1 (“opens Tables”), because the Plan now has a view.</li>
+<li><code>seat=3d</code> and <code>/plan3d</code> → the Plan in view, 3D. <code>seat=map</code> and <code>/studio/indoor-blueprint</code> → the Plan in view, 2D. <code>seat=list</code> and <code>/seating?view=list</code> → Guests, as List. <code>/seating</code> and <code>/launch?tool=details&amp;item=seating</code> → the Plan, by the plain rule above.</li>
+<li>E’s new <code>seat=room</code> and <code>seat=tables</code> → the Plan in Edit on Room or on Tables. F needs no other new address.</li>
+</ul>
+<p><b>Open for the owner:</b> the word on the switch, “Plan” (the controller’s) or “Seats” (today’s). The address does not change either way.</p>
+</section>
+<section class="notes">
+<h3>E · Guests · Room · Tables · 3D (12 Dec, round 5) · <b>owner to choose between E and F</b></h3>
 <p>The owner, correcting D, verbatim: “i thought the Guests - Seats will be Guests, Room, Tables, 3D?” This follows his two 10 Dec rows: “ONE SWITCH FOR THE SEAT PLAN: Room · Tables · People · 3D” and “SEATING HAPPENS IN THE GUESTS LIST”, where People is seating in the Guests list. So People and Guests are one segment, and the page has one switch. There is no separate Seats segment any more.</p>
 <ol>
 <li><b>Row 1, on every segment:</b> Guests · Room · Tables · 3D, as wide as it can be, with the white thumb and no ✓ ticks (the house <code>PillSelector</code>, as the live seat-plan switch). Guests carries its count: “Guests 34”, or “Guests 6 of 34” while the list is filtered. ⚙ stands alone at the far right as the page’s settings.</li>

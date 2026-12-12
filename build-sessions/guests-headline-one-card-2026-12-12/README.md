@@ -1,7 +1,14 @@
 # Guests headline, one card · 12 Dec 2026 · DRAWING · awaiting the owner
 
+> **Round 5 (12 Dec):** the owner corrected D: "i thought the Guests - Seats will be Guests, Room, Tables, 3D?" (his
+> 10 Dec rows: one seat plan switch, and seating happens in the Guests list). **E is the recommendation.** The page's one
+> switch is Guests · Room · Tables · 3D, with ⚙ alone at the right. Guests keeps D's rows. Room, Tables and 3D re-seat
+> the live seat plan under it: its status line, the changes chip and Done, and the #8920 tools on top. The plan's ✕
+> retires (Guests asks the same Save · Discard · Keep editing). The old `?gview=` / `seat=` links are mapped in the
+> Notes tab, with four open questions.
+
 > **Round 4 (12 Dec):** the owner: "show me the one where both guests and seats are intuitively place and the settings
-> as well." **D · placed by job is the recommendation.** It keeps C's three rows. Row 1 is only the page: a wide
+> as well." **D · placed by job** was the recommendation until round 5. It keeps C's three rows. Row 1 is only the page: a wide
 > Guests | Seats switch and ⚙ alone at the right, as the page's settings. ☑ Select and Show & sort move to the thumb
 > row around the search. Measured at 390, top of the switch to the first heading: D 147 px (157 filtered), C 144 px,
 > live 315 px. On phones D reverses #9001 seat plan 2a item 5 (☑ and Show & sort at the top); that needs the owner's OK.
@@ -16,7 +23,7 @@
 > Direction he agreed with: one tidy card; the counts become coloured buttons that line up with the bar; All parts,
 > the suppliers and the +1s on one quiet row; the filter shows right beside what you tapped.
 
-Open `index.html`. Six tabs: **D · placed by job (recommended)**, **C · three rows**, **A · tiles**, **B · pills**, **Now**, **Notes**. Script-free.
+Open `index.html`. Seven tabs: **E · Guests · Room · Tables · 3D (recommended)**, **D · placed by job**, **C · three rows**, **A · tiles**, **B · pills**, **Now**, **Notes**. Script-free.
 
 ## RULE 0
 
@@ -29,6 +36,8 @@ Open `index.html`. Six tabs: **D · placed by job (recommended)**, **C · three 
   changes (`--gs-c-none`), and `category` is carried to the per-guest supplier line for its unit word.
 
 ## Frames
+
+E: Guests full · status picked · part picked · new event · failed read, and Room · Tables (editing) · 3D, each at 320, 390 and 1440, light and dark, plus the leave question at 390.
 
 D: full · a status picked · a part picked · a new event · a failed read, each at 320, 390 and 1440, light and dark, plus the "+N more" sheet open at 390.
 

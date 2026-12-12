@@ -20,6 +20,11 @@ const P = {
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   sliders: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
+  fit: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
@@ -247,6 +252,93 @@ function optionBoardD() {
   </section>`).join('') + `<section class="st"><h3>“+N more” opened (a status picked)</h3><p class="say">The shared Sheet at half height over the one backdrop; each line is still a door.</p>
     <div class="pair">${['light', 'dark'].map((t) => { const d = STATES.find((x) => x.id === 'status').d; return fig(`D-more-390-${t}`, `390 · ${t}`, phoneD(d, t, 390, moreSheet(d, 390))); }).join('')}</div></section>`;
 }
+// ═══ E · ONE SWITCH FOR THE PAGE: Guests · Room · Tables · 3D (owner, 12 Dec, correcting D: "i thought the Guests - Seats
+// will be Guests, Room, Tables, 3D?"). His 10 Dec rows: "ONE SWITCH FOR THE SEAT PLAN: Room · Tables · People · 3D" and
+// "SEATING HAPPENS IN THE GUESTS LIST" (People = seating in the Guests list). So People IS Guests, and the page's one switch
+// is Guests · Room · Tables · 3D. Row 1 = the switch + ⚙ alone; under it, what the picked segment needs.
+const E_SEGS = [['guests', 'Guests'], ['room', 'Room'], ['tables', 'Tables'], ['3d', '3D']];
+function switchE(seg, d, w, desk) {
+  const narrow = !desk && w <= 320;
+  const picked = d && d.pick?.kind === 'status' ? d.pick.key : null;
+  const shownN = picked ? d.st.find((x) => x[0] === picked)[1] : d ? d.total : 0;
+  let gn = '';
+  if (d && d.fail !== 'all') gn = filteredC(d) && seg === 'guests' && !narrow ? ` <b>${fmt(shownN)}</b><i> of ${fmt(BASE.total)}</i>` : ` <b>${fmt(d.total)}</b>`;
+  return `<span class="esw" role="tablist" aria-label="Guests and seat plan">${E_SEGS.map(([k, l]) => `<span class="${k === seg ? 'on' : ''}" role="tab" aria-selected="${k === seg}">${l}${k === 'guests' ? gn : ''}</span>`).join('')}</span>`;
+}
+const gearE = (seg) => `<span class="dgear" title="${seg === 'guests' ? 'Guests settings' : 'Seat plan settings'}">${ic('gear')}</span>`;
+function blockE(d, w, desk = false) {
+  const picked = d.pick?.kind === 'status' ? d.pick.key : null;
+  const shownN = picked ? d.st.find((x) => x[0] === picked)[1] : d.total;
+  const narrow = !desk && w <= 320;
+  const tail = filteredC(d) && narrow ? `<span class="cshown"><span><b>${fmt(shownN)}</b> of ${fmt(BASE.total)} shown</span></span>` : '';
+  const sw = switchE('guests', d, w, desk);
+  const r1 = desk
+    ? `<div class="c-r1 d e">${sw}<span class="sbx grow ctx">${ic('search')}Search guests</span><span class="rd">${ic('squarecheck')}</span>${sortRound(applied(d))}<span class="dsep"></span>${gearE('guests')}</div>`
+    : `<div class="c-r1 d e">${sw}${gearE('guests')}</div>`;
+  if (d.fail === 'all') return `<div class="cblk">${r1}<div class="cfail"><span><b>Couldn’t read your guest list.</b> Nothing was changed.</span><a class="ab c" href="#">${ic('retry')}<span>Try again</span></a></div></div>`;
+  const r2 = d.total
+    ? `<div class="c-r2">${bar(d).replace('class="bar"', 'class="bar cbar"')}<div class="ccount">${d.st.map(([k, n, w2]) => `<button class="cd" data-s="${k}" aria-pressed="${picked === k}"><b>${fmt(n)}</b> ${w2}${picked === k ? ic('x', 'cdx') : ''}</button>`).join('')}${tail}</div></div>`
+    : `<div class="c-r2 c0"><b>No guests yet</b></div>`;
+  const r3 = rowC3(d, desk ? 1440 - 256 - 64 + 32 : w);
+  return `<div class="cblk">${r1}${r2}${r3.html}</div>`;
+}
+const phoneE = (d, theme, w, extra = '') => `<div class="ph t-${theme}${w <= 320 ? ' w320' : ''}" style="width:${w}px"><div class="ctx shell"><span class="bk">${ic('back')}</span><b>Cale &amp; Ice</b><span class="av"></span></div>${blockE(d, w)}${underC(d)}${thumbD(d)}${extra}</div>`;
+const deskE = (d, theme) => `<div class="dk t-${theme}"><aside class="ctx rail"><b class="wm">SETNAYAN</b>${['Home', 'Guests', 'Budget', 'Suppliers', 'Event Hub', 'Memories'].map((x) => `<span${x === 'Guests' ? ' class="on"' : ''}>${x}</span>`).join('')}</aside><main class="dmain c">${blockE(d, 1440, true)}<div class="dlist ctx"><div>${underC(d).replace('ctx ', '')}</div><div class="gcard"></div></div></main></div>`;
+
+// The seat plan's segments. Everything below row 1 is the LIVE seat plan, re-seated: the status line (SeatPlanSteps'
+// one line), the changes chip + Done (SeatPlanToolRounds' trailing), the tools on top (#8920 ruling 1: Find · fit − + ·
+// Show · ＋), the 2D room or the 3D room. The plan's own ✕ retires (Guests on the same switch does its job, with the
+// same Save · Discard · Keep editing question); its ⚙ becomes the one ⚙ at the end of row 1.
+const E_SEAT = {
+  room: { status: '<b>For the Reception</b> · Quezon Ballroom · 42.9 × 14.7 m · 6 parts', find: 'Search the room', add: 'The room', editing: false },
+  tables: { status: '9 tables · 90 seats for 32', find: 'Search tables', add: 'Add a table', editing: true },
+  '3d': { status: '<b>For the Reception</b> · 14 seated · 4 not seated · 9 tables', find: 'Search guests', add: null, editing: false },
+};
+const planE = (seg) => {
+  const tables = [[22, 40], [38, 40], [54, 40], [70, 40], [22, 70], [38, 70], [54, 70], [70, 70], [86, 55]];
+  const dots = tables.map(([x, y], i) => `<span class="etb${seg === 'tables' && i === 2 ? ' wait' : ''}${seg === 'room' ? ' faded' : ''}" style="left:${x}%;top:${y}%"></span>`).join('');
+  return `<div class="eplan${seg === '3d' ? ' e3d' : ''}"><div class="eroom"><span class="estage${seg === 'room' ? ' picked' : ''}">Stage</span><span class="edance">Dance floor</span>${dots}<span class="edoor">Entrance</span></div></div>`;
+};
+function seatBlockE(seg, d, w, desk = false) {
+  const s = E_SEAT[seg];
+  const chip = s.editing ? `<span class="echg">3 changes</span>` : '';
+  const chg = s.editing ? `<span class="ab main">${ic('check')}<span>Done</span></span>` : '';
+  const tools = s.add
+    ? `<div class="etools"><span class="rd" title="${s.find}">${ic('search')}</span><span class="grow1"></span><span class="ezoom"><span>${ic('fit')}</span><span>${ic('minus')}</span><span>${ic('plus')}</span></span>${sortRound(0)}<span class="rd" title="${s.add}">${ic('plus')}</span></div>`
+    : `<div class="etools"><span class="sbx grow">${ic('search')}${s.find}</span></div>`;
+  const sw = switchE(seg, d, w, desk);
+  if (desk) return `<div class="cblk es"><div class="c-r1 d e">${sw}${chip}<span class="estl dk1">${s.status}</span>${chg}<span class="dsep"></span>${gearE(seg)}</div>${tools}</div>`;
+  return `<div class="cblk es"><div class="c-r1 d e">${sw}${gearE(seg)}</div><div class="est">${chip}<span class="estl">${s.status}</span>${chg}</div>${tools}</div>`;
+}
+const phoneSeatE = (seg, theme, w, extra = '') => { const d = STATES.find((x) => x.id === 'full').d; return `<div class="ph t-${theme}${w <= 320 ? ' w320' : ''}" style="width:${w}px">${seatBlockE(seg, d, w)}${planE(seg)}${extra}</div>`; };
+const deskSeatE = (seg, theme) => { const d = STATES.find((x) => x.id === 'full').d; return `<div class="dk t-${theme}"><aside class="ctx rail"><b class="wm">SETNAYAN</b>${['Home', 'Guests', 'Budget', 'Suppliers', 'Event Hub', 'Memories'].map((x) => `<span${x === 'Guests' ? ' class="on"' : ''}>${x}</span>`).join('')}</aside><main class="dmain c">${seatBlockE(seg, d, 1440, true)}<div class="eplan dkp${seg === '3d' ? ' e3d' : ''}">${planE(seg).replace(/^<div class="eplan[^"]*">/, '').replace(/<\/div>$/, '')}</div></main></div>`; };
+const leaveE = `<div class="scrim"></div><div class="sheet"><span class="grab"></span><p class="sh lv">Save your 3 changes?</p><p class="lvl">You’re leaving the seat plan. Changes you don’t save are lost.</p><div class="lvb"><span class="ab danger">${ic('trash')}<span>Discard</span></span><span class="ab main">${ic('check')}<span>Save</span></span></div><span class="ab quiet wide">${ic('pencil')}<span>Keep editing</span></span></div>`;
+const E_SAY = {
+  full: 'Row 1 is the page’s one switch, <b>Guests · Room · Tables · 3D</b>, as wide as it can be (Guests carries the count), and ⚙ alone at the far right. Rows 2–3 and the thumb row (☑ · Search · Show &amp; sort) belong to Guests only. Guests is also where people are seated (the People step, 10 Dec ruling).',
+  status: 'The tapped count wears the ring and ✕; the switch says “Guests 6 of 34” (at 320, “6 of 34 shown” ends the counts line instead); Show &amp; sort shows its count.',
+  part: 'The part chip wears the ring; the switch says “Guests 26 of 34”.',
+  new: 'The switch reads “Guests 0 · Room · Tables · 3D”; row 2 says “No guests yet”.',
+  fail: 'Guests drops its number; row 2 says what broke and Try again; ☑ and Show &amp; sort grey out, Search stays.',
+};
+const E_SEAT_SAY = {
+  room: '<b>Room</b> (the 2D plan on the Room step). Row 2: the plan’s live one-line status. Row 3: the live tools on top (#8920): Search the room (an icon until tapped) · fit − + · Show · ＋ The room. The plan fills the rest; the app’s bars step away, as live. Not editing yet, so no Done.',
+  tables: '<b>Tables</b>, editing. Row 2 takes the live “3 changes” chip (it opens the changes sheet) where the chapter words were, the step’s counts, and Done (the one main button) on the right; the chip’s seat is held from the first touch, as live, so nothing jumps, and the chapter words come back after Done. Search is an icon until tapped (house rule), which leaves the tools whole. The table with a waiting change wears the dashed ring.',
+  '3d': '<b>3D</b>, for looking: only the search, as live. Done shows here only while 2D changes wait.',
+  leave: '<b>Guests tapped with 3 changes waiting.</b> The live question, unchanged: “Save your 3 changes?” · Discard · Save · Keep editing. This is what the plan’s ✕ asked; with Guests on the same switch, the ✕ retires.',
+};
+const E_STATES = STATES.filter((s) => ['full', 'status', 'part', 'new', 'fail'].includes(s.id));
+function optionBoardE() {
+  const guests = E_STATES.map((s) => `<section class="st"><h3>Guests · ${s.title}</h3><p class="say">${E_SAY[s.id]}</p>
+    <div class="pair">${[390, 320].flatMap((w) => ['light', 'dark'].map((t) => fig(`E-${s.id}-${w}-${t}`, `${w} · ${t}`, phoneE(s.d, t, w)))).join('')}</div>
+    <div class="dz">${fig(`E-${s.id}-1440-light`, '1440 · light', deskE(s.d, 'light'))}${fig(`E-${s.id}-1440-dark`, '1440 · dark', deskE(s.d, 'dark'))}</div>
+  </section>`).join('');
+  const seats = ['room', 'tables', '3d'].map((k) => `<section class="st"><h3>${k === '3d' ? '3D' : k[0].toUpperCase() + k.slice(1)}</h3><p class="say">${E_SEAT_SAY[k]}</p>
+    <div class="pair">${[390, 320].flatMap((w) => ['light', 'dark'].map((t) => fig(`E-${k}-${w}-${t}`, `${w} · ${t}`, phoneSeatE(k, t, w)))).join('')}</div>
+    <div class="dz">${fig(`E-${k}-1440-light`, '1440 · light', deskSeatE(k, 'light'))}${fig(`E-${k}-1440-dark`, '1440 · dark', deskSeatE(k, 'dark'))}</div>
+  </section>`).join('');
+  const leave = `<section class="st"><h3>Leaving the plan with changes</h3><p class="say">${E_SEAT_SAY.leave}</p><div class="pair">${['light', 'dark'].map((t) => fig(`E-leave-390-${t}`, `390 · ${t}`, phoneSeatE('tables', t, 390, leaveE))).join('')}</div></section>`;
+  return guests + seats + leave;
+}
 function nowCard(d) {
   // Live #9001 at rest: Send and Asking to join are in Needs you (`sendInNeedsYou`, `!needsYouOn`); with a filter on they
   // come up to the headline. Sizes are the shipped CSS (`.sum` gap 9 · padding 6 0 12; `.sumDoor` 44 press, -10 margin;
@@ -300,7 +392,37 @@ const nowBoard = `<section class="st"><h3>Now · what shipped in PR #9001 (live 
 
 const notes = `
 <section class="notes">
-<h3>D · placed by job: the recommendation (12 Dec, round 4)</h3>
+<h3>E · Guests · Room · Tables · 3D: the recommendation (12 Dec, round 5)</h3>
+<p>The owner, correcting D, verbatim: “i thought the Guests - Seats will be Guests, Room, Tables, 3D?” This follows his two 10 Dec rows: “ONE SWITCH FOR THE SEAT PLAN: Room · Tables · People · 3D” and “SEATING HAPPENS IN THE GUESTS LIST”, where People is seating in the Guests list. So People and Guests are one segment, and the page has one switch. There is no separate Seats segment any more.</p>
+<ol>
+<li><b>Row 1, on every segment:</b> Guests · Room · Tables · 3D, as wide as it can be, with the white thumb and no ✓ ticks (the house <code>PillSelector</code>, as the live seat-plan switch). Guests carries its count: “Guests 34”, or “Guests 6 of 34” while the list is filtered. ⚙ stands alone at the far right as the page’s settings.</li>
+<li><b>Guests:</b> rows 2–3 (the bar with the counts, and the chip line) and the thumb row (☑ · Search guests · Show &amp; sort), as in D. They show on Guests only. Seating happens here, as the 10 Dec ruling built it.</li>
+<li><b>Room and Tables</b> (the 2D plan on that step): row 2 is the plan’s live one-line status (“For the Reception · …”). Row 3 is the live tools on top (#8920 ruling 1): search (an icon until tapped) · fit − + · Show · ＋ (“The room” on Room, “Add a table” on Tables). The plan fills the rest, and the app’s bars step away, as live (<code>useChromeAway</code>).</li>
+<li><b>3D</b> is for looking: only the search, as live. Done shows there only while 2D changes wait.</li>
+</ol>
+<p><b>At 320</b> the four segments fit with the count (“Guests 34”). While a filter is on, the count leaves the switch and “6 of 34 shown” ends the counts line, as in C. No segment word is cut. Measured: no row scrolls sideways at 320 or 390. Guests has the same height as D: its first heading is 207 px from the page top at 390.</p>
+<h3>Where today’s pieces go</h3>
+<ul>
+<li><b>Today’s Seats segment</b> (Guests | Seats in the top row): gone. Its three looks become segments of the one switch: Room, Tables, 3D. Its People look is the Guests segment itself.</li>
+<li><b>The seat plan’s own switch</b> (Room · Tables · People · 3D, under the top row): gone. It <i>is</i> row 1 now, so the plan gains a row of height.</li>
+<li><b>The plan’s ✕</b> (“out of the seat plan to the Guests look used last; with changes it asks first”): retires. Guests sits on the same switch and does the same job, with the same live question (<code>LeaveAskSheet</code>: “Save your 3 changes?” · Discard · Save · Keep editing). Moving between Room, Tables and 3D does not ask, because it is the same plan.</li>
+<li><b>The changes chip and Done:</b> to row 2 of Room and Tables. The chip takes the chapter words’ place while editing, and they come back after Done. Done is the one main button on the right. The chip’s seat is held from the first touch, as live, so nothing jumps. On desktop they sit in row 1 after the switch.</li>
+<li><b>The plan’s ⚙</b> (who sits together, what guests see): becomes the one ⚙ at the end of row 1 on Room, Tables and 3D. On Guests that spot is the Guests ⚙. One spot, and its contents follow the segment.</li>
+<li><b>The seated · unseated · tables doors</b> on the pinned row: their numbers are in the status line (3D, and People before). <b>Question:</b> should “4 not seated” stay a door that opens Guests narrowed to who is not seated yet? The live door opens the plan’s list, which is now Guests.</li>
+<li><b>Question: Share and print</b> (its own round today, hidden while editing): does it go into the one ⚙ as its last group, or stay a round on row 1? The ⚙ sheet is not drawn open; the frames assume Share goes inside it, so ⚙ stays alone.</li>
+<li><b>Question: the left rail</b> that the 10 Dec row keeps on Room, Tables and 3D as “the room’s index”: it is not live yet, so it is not drawn.</li>
+<li><b>March and Map</b> are unchanged. March opens from ⚙ (“Plan the day”) and the row reads Guests · March while it is open. Map (the guest tree) is under Show &amp; sort’s Look.</li>
+</ul>
+<h3>Old links: every one still lands (<code>lib/guests-views.ts</code>, <code>lib/seat-plan-steps.ts</code>)</h3>
+<ul>
+<li>The bare page, <code>?gview=list</code> → Guests. <code>?gview=map</code> → Guests, Map look.</li>
+<li><code>?gview=seats</code> with no <code>seat=</code> → the first step not done (<code>openingStep</code>): Room while the room has no size, Tables while there are no tables. <b>Question:</b> when both are done, live opens People, which is now Guests. Recommended instead: Tables, so a link called “Seat plan” still shows the plan.</li>
+<li><code>?gview=seats&amp;seat=list</code> → Guests (People). <code>?gview=seats&amp;seat=3d</code> → 3D. <code>?gview=seats&amp;seat=map</code> (the guests’ map to their table) → Tables (2D).</li>
+<li><code>?gview=march</code> and the retired <code>?gview=walk</code> → March, unchanged.</li>
+<li>The forwards through <code>guestsViewHref</code> land the same way: <code>/seating</code> (and its <code>?view=list</code>), <code>/plan3d</code>, <code>/studio/indoor-blueprint</code>, <code>/launch?tool=details&amp;item=seating</code>.</li>
+<li>There is no step in any address today (“There is no <code>seat=2d</code> and no step in any address”). <b>Question:</b> should Room and Tables get <code>seat=room</code> and <code>seat=tables</code> so each segment has its own address? Nothing needs it to land.</li>
+</ul>
+<h3>D · placed by job (12 Dec, round 4)</h3>
 <p>The owner, verbatim: “show me the one where both guests and seats are intuitively place and the settings as well.” D keeps C’s three rows and their height. It moves each piece to where a first-time host looks for it.</p>
 <ol>
 <li><b>Row 1 is the page, and only the page.</b> Guests 34 | Seats is a wide switch of two equal halves, 44 px tall, across the width. It reads as the page’s main switch, not a filter. ⚙ stands alone at the far right as the page’s settings (Help with this page, the ⓘ, page options). No filter shares that row.</li>
@@ -414,8 +536,8 @@ h1{font-size:22px;line-height:1.15;letter-spacing:-.01em}
 .tabs label{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:rgb(44 42 41/.06);font-size:14px;font-weight:600;cursor:pointer}
 input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .pane{display:none}
-#t-d:checked~.tabs label[for=t-d],#t-c:checked~.tabs label[for=t-c],#t-a:checked~.tabs label[for=t-a],#t-b:checked~.tabs label[for=t-b],#t-now:checked~.tabs label[for=t-now],#t-notes:checked~.tabs label[for=t-notes]{background:#2c2a29;color:#fff}
-#t-d:checked~#p-d,#t-c:checked~#p-c,#t-a:checked~#p-a,#t-b:checked~#p-b,#t-now:checked~#p-now,#t-notes:checked~#p-notes{display:block}
+#t-e:checked~.tabs label[for=t-e],#t-d:checked~.tabs label[for=t-d],#t-c:checked~.tabs label[for=t-c],#t-a:checked~.tabs label[for=t-a],#t-b:checked~.tabs label[for=t-b],#t-now:checked~.tabs label[for=t-now],#t-notes:checked~.tabs label[for=t-notes]{background:#2c2a29;color:#fff}
+#t-e:checked~#p-e,#t-d:checked~#p-d,#t-c:checked~#p-c,#t-a:checked~#p-a,#t-b:checked~#p-b,#t-now:checked~#p-now,#t-notes:checked~#p-notes{display:block}
 .st{margin:0 0 28px}
 .st h3{font-size:17px;margin:0 0 4px}
 .say{font-size:14px;color:#55524b;max-width:70ch;margin-bottom:10px}
@@ -536,6 +658,46 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .cx{display:inline-grid;place-items:center;width:26px;height:26px;color:rgb(var(--ink))}
 .cx .ic{width:14px;height:14px;color:currentColor}
 
+/* ── E · Guests · Room · Tables · 3D. */
+.t-light{--onacc:255 255 255}.t-dark{--onacc:18 17 16}
+.esw{display:flex;flex:1;min-width:0;height:44px;padding:3px;border-radius:999px;background:rgb(var(--ink)/.07);font-size:15px;font-weight:600}
+.esw span{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;border-radius:999px;white-space:nowrap;color:rgb(var(--ink2))}
+.esw .on{background:rgb(var(--raised));color:rgb(var(--ink));box-shadow:0 0 0 1px var(--line)}
+.t-dark .esw .on{background:rgb(var(--ink)/.16);box-shadow:none}
+.esw b{font-weight:800}.esw .on i{font-style:normal;font-weight:500;color:rgb(var(--ink3))}
+.esw span:not(.on) b{font-weight:600;color:rgb(var(--ink3))}
+.w320 .esw{font-size:14px}.w320 .esw span{padding:0 5px}
+.dk .esw{flex:0 0 460px}
+.es{padding-bottom:0}
+.est{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px}
+.estl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:rgb(var(--ink)/.7)}
+.estl b{font-weight:600}
+.estl.dk1{padding:0 8px}
+.echg{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;border:1px dashed rgb(var(--ink)/.35);font-size:13px;font-weight:600;white-space:nowrap}
+.ab.main{background:rgb(var(--mul));color:rgb(var(--onacc));height:40px}
+.ab.danger{color:rgb(var(--mul));background:rgb(var(--mul)/.1)}
+.ab.quiet{background:none}.ab.wide{width:100%;justify-content:center;margin-top:8px}
+.etools{display:flex;align-items:center;gap:8px;padding:4px 16px 10px}
+.etools .sbx.grow{flex:1;min-width:0;height:44px;white-space:nowrap;overflow:hidden}
+.grow1{flex:1}
+.ezoom{display:inline-flex;height:44px;border-radius:999px;background:rgb(var(--ink)/.06);flex:0 0 auto}
+.ezoom span{display:inline-grid;place-items:center;width:36px}
+.w320 .ezoom span{width:30px}.w320 .etools{gap:6px}
+.eplan{position:relative;height:430px;margin:0 12px 12px;border-radius:12px;border:1px solid var(--line);background:rgb(var(--ink)/.03);overflow:hidden;opacity:.75}
+.eplan.dkp{height:560px;margin:8px 0 0}
+.eroom{position:absolute;inset:16px;border:2px solid rgb(var(--ink)/.25);border-radius:4px}
+.e3d .eroom{transform:perspective(700px) rotateX(48deg) scale(.92);transform-origin:50% 70%;background:rgb(var(--ink)/.04)}
+.estage{position:absolute;left:30%;right:30%;top:4%;height:12%;border-radius:4px;background:rgb(var(--ink)/.12);font-size:11px;display:grid;place-items:center;color:rgb(var(--ink3))}
+.estage.picked{outline:2px solid rgb(var(--link));outline-offset:2px}
+.edance{position:absolute;left:38%;right:38%;top:22%;height:10%;border-radius:999px;border:1px dashed rgb(var(--ink)/.3);font-size:10px;display:grid;place-items:center;color:rgb(var(--ink3))}
+.edoor{position:absolute;bottom:-2px;left:44%;width:12%;height:4px;background:rgb(var(--page));font-size:10px;text-align:center;line-height:16px;color:rgb(var(--ink3))}
+.etb{position:absolute;width:13%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);border:2px solid rgb(var(--ink)/.35);background:rgb(var(--raised))}
+.dkp .etb{width:6%}
+.etb.faded{opacity:.4}
+.etb.wait{border:2px dashed rgb(var(--mul))}
+.lv{font-size:17px}.lvl{font-size:14px;color:rgb(var(--ink3));margin:0 0 12px}
+.lvb{display:flex;gap:8px}.lvb .ab{flex:1;justify-content:center;height:44px}
+
 /* ── D · placed by job. */
 .c-r1.d{gap:12px}
 .dsw{display:flex;flex:1;min-width:0;height:44px;padding:3px;border-radius:999px;background:rgb(var(--ink)/.07);font-size:15px;font-weight:600}
@@ -652,8 +814,9 @@ const html = `<!DOCTYPE html>
 <body>
 <h1>Guests headline, one card</h1>
 <p class="lede">Drawing only, 12 Dec 2026. Nothing here is built and nothing goes live today. Sample names and numbers. The faded parts around the card are the page as it ships (#9001: Guests | Seats · Select · Show &amp; sort · ⚙ on top, only the search at the thumb) and do not change.</p>
-<input type="radio" name="tab" id="t-d" checked><input type="radio" name="tab" id="t-c"><input type="radio" name="tab" id="t-a"><input type="radio" name="tab" id="t-b"><input type="radio" name="tab" id="t-now"><input type="radio" name="tab" id="t-notes">
-<nav class="tabs"><label for="t-d">D · placed by job (recommended)</label><label for="t-c">C · three rows</label><label for="t-a">A · tiles</label><label for="t-b">B · pills</label><label for="t-now">Now</label><label for="t-notes">Notes</label></nav>
+<input type="radio" name="tab" id="t-e" checked><input type="radio" name="tab" id="t-d"><input type="radio" name="tab" id="t-c"><input type="radio" name="tab" id="t-a"><input type="radio" name="tab" id="t-b"><input type="radio" name="tab" id="t-now"><input type="radio" name="tab" id="t-notes">
+<nav class="tabs"><label for="t-e">E · Guests · Room · Tables · 3D (recommended)</label><label for="t-d">D · placed by job</label><label for="t-c">C · three rows</label><label for="t-a">A · tiles</label><label for="t-b">B · pills</label><label for="t-now">Now</label><label for="t-notes">Notes</label></nav>
+<div class="pane" id="p-e"><p class="legend">E: the page’s one switch is Guests · Room · Tables · 3D (People is the Guests list). Under it, only what the picked segment needs.</p>${optionBoardE()}</div>
 <div class="pane" id="p-d"><p class="legend">D: C’s three rows with each thing where a first-time host looks: the page’s switch and settings on top, the list’s tools at the thumb.</p>${optionBoardD()}</div>
 <div class="pane" id="p-c"><p class="legend">C: A made compact after the owner’s “still taking up too much space”. Same doors, same colours, about two thirds of the height.</p>${optionBoardC()}</div>
 <div class="pane" id="p-a"><p class="legend">A: the counts are one row of equal buttons right under the bar, same order, same colours.</p>${optionBoard('A')}</div>

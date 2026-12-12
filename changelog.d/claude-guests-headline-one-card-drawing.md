@@ -27,3 +27,9 @@ Round 4 (12 Dec): the owner asked for Guests, Seats and the settings each to sit
 is added and recommended: row 1 is only the page (a wide Guests | Seats switch, ⚙ alone at the right); ☑ Select and Show
 & sort move to the thumb row around the search; rows 2 and 3 are as in C. Measured at 390, top of the switch to the first
 heading: D 147 px (157 filtered). On phones it reverses #9001 item 5, flagged for the owner.
+
+Round 5 (12 Dec): the owner corrected D: the page's switch is **Guests · Room · Tables · 3D** (his 10 Dec rows: one
+seat plan switch, and People is seating in the Guests list). **E** is added and recommended. It has one switch with ⚙
+alone at the right. Guests keeps D's rows. Room, Tables and 3D carry the live seat plan's status line, its changes chip
+and Done, and its tools on top. The plan's ✕ retires. Every old `?gview=` / `seat=` link is mapped, with four open
+questions for the owner.

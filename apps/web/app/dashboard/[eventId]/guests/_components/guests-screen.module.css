@@ -2003,22 +2003,51 @@ button.countsDoor[aria-pressed='true'] {
   border-radius: var(--m-r-full);
   transition: flex-basis var(--sn-m-move) var(--sn-m-settle);
 }
-.sumBar > i[data-arc='yes'] {
-  flex: 0 0 calc(var(--gs-yes, 0) * 1%);
-  background: var(--gs-ok);
+/* 🎨 ONE COLOUR PER STATUS (seat plan 2a, item 6): the bar's part and the word for a status read the SAME variable —
+   coming green · to invite amber · no reply gold · a kept maybe a deeper, duller gold · can't come a quiet neutral,
+   never red. Ink is mixed in so every word is at least 4.6:1 on the light page (4.5:1 in dark), and the three golds
+   stay apart — held by `lib/one-set-of-guest-words.test.ts` (5). */
+.sum {
+  --gs-c-attending: var(--gs-ok);
+  --gs-c-toinvite: var(--gs-warn);
+  --gs-c-none: color-mix(in srgb, color-mix(in srgb, var(--gs-warn) 35%, var(--gs-gild)) 82%, var(--gs-ink));
+  --gs-c-maybe: color-mix(in srgb, var(--gs-gild) 55%, var(--gs-ink));
+  --gs-c-declined: color-mix(in srgb, var(--gs-mute) 80%, var(--gs-ink));
 }
-.sumBar > i[data-arc='none'] {
-  flex: 0 0 calc(var(--gs-none, 0) * 1%);
-  background: color-mix(in srgb, var(--gs-warn) 55%, var(--gs-gild));
+.sumBar > i {
+  flex-grow: 0;
+  flex-shrink: 0;
 }
-.sumBar > i[data-arc='no'] {
-  flex: 0 0 calc(var(--gs-no, 0) * 1%);
-  background: rgb(var(--color-danger));
-}
+.sumBar > i[data-arc='attending'] { background: var(--gs-c-attending); }
+.sumBar > i[data-arc='toinvite'] { background: var(--gs-c-toinvite); }
+.sumBar > i[data-arc='none'] { background: var(--gs-c-none); }
+.sumBar > i[data-arc='maybe'] { background: var(--gs-c-maybe); }
+.sumBar > i[data-arc='declined'] { background: var(--gs-c-declined); }
 @media (prefers-reduced-motion: reduce) {
   .sumBar > i {
     transition: none;
   }
+}
+/* 🎉 "All parts ▾" — a small chip under the counts (item 6; drawing `toprow` .chip). */
+.sumPart {
+  display: inline-flex;
+  margin-top: var(--sn-space-2);
+}
+/* 🍽 "Catering · 2 plates" — one quiet line; greyed while no supplier is priced per guest. */
+.sumPax {
+  margin: var(--sn-space-1) 0 0;
+  font-size: var(--sn-fs-sm);
+  color: color-mix(in srgb, var(--gs-mute) 80%, var(--gs-ink));
+  font-variant-numeric: tabular-nums;
+}
+/* Greyed, but readable: 0.5 on grey words was 1.8:1 in light; this is over 3:1. */
+.sumPax[aria-disabled='true'] {
+  opacity: 0.8;
+}
+/* A supplier door that is narrowing the list now. */
+.sumPax .sumDoor[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sumWords {
   display: flex;
@@ -2054,14 +2083,21 @@ button.countsDoor[aria-pressed='true'] {
   text-decoration-thickness: 2px;
   color: var(--gs-ink);
 }
-/* An exception carries its colour, only while it is more than none. */
+/* The word wears its status's colour — the same as its part of the bar. */
+.sumDoor[data-tone='attending'],
+.sumDoor[data-tone='attending'] b { color: var(--gs-c-attending); }
+.sumDoor[data-tone='toinvite'],
+.sumDoor[data-tone='toinvite'] b { color: var(--gs-c-toinvite); }
+.sumDoor[data-tone='none'],
+.sumDoor[data-tone='none'] b { color: var(--gs-c-none); }
+.sumDoor[data-tone='maybe'],
+.sumDoor[data-tone='maybe'] b { color: var(--gs-c-maybe); }
+.sumDoor[data-tone='declined'],
+.sumDoor[data-tone='declined'] b { color: var(--gs-c-declined); }
+/* "N asking to join" — the one door on the extra line that waits on the host. */
 .sumWait,
 .sumWait b {
   color: var(--gs-warn);
-}
-.sumNo,
-.sumNo b {
-  color: rgb(var(--color-danger));
 }
 
 /* 🎨 The side is a small dot ON the photo, bottom right, ringed in the page (drawing `.sb::after`). */
@@ -2106,10 +2142,50 @@ button.countsDoor[aria-pressed='true'] {
   background: color-mix(in srgb, var(--gs-warn) 13%, transparent);
   color: var(--gs-warn);
 }
-/* "No seat yet" carries the waiting colour in the plain second line. */
-.noSeat {
-  color: var(--gs-warn);
-  font-weight: 500;
+/* 🏷 THE QUIET TABLE TAG (seat plan part 2a, spec #8979): a seated guest's table, a small hairline pill on the second
+   line — a door into seating at that table. A guest with no seat shows nothing (the amber "No seat yet" line is gone;
+   it is a Show option now). */
+.tableTag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--gs-line);
+  border-radius: var(--m-r-full);
+  color: var(--gs-mute);
+  font-size: var(--sn-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+}
+/* ＋ While seating, every row that can be seated ends in a small round ＋ — the tap seats them at the bar's table. A
+   44 px press around a 36 px grey round (the house round button). */
+.seatPlus {
+  grid-column: 4;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px -6px -4px 0;
+  border-radius: var(--m-r-full);
+  color: var(--gs-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.seatPlus::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--m-r-full);
+  background: var(--gs-line);
+}
+.g:has(> .seatPlus) {
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+}
+.seatPlus svg {
+  grid-area: 1 / 1;
+  position: relative;
+  width: 18px;
+  height: 18px;
 }
 /* The redesigned rows breathe as the drawing's: a 58 px line, the name at 16. */
 .screen[data-guests-screen] .g[data-guest-row] {

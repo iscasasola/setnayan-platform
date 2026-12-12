@@ -28,7 +28,7 @@
  */
 
 import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight, Eye, Navigation, Sparkles, Square } from 'lucide-react';
+import { Armchair, ArrowLeftRight, Box, Eye, Navigation, Sparkles, Square } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ActionButton } from '@/components/action-button';
@@ -63,6 +63,8 @@ export type RoomViewToolsProps = {
   onShow2d: () => void;
   /** The legend, the theme name and what the room is not drawing — the View only card's foot. */
   about: ReactNode;
+  /** 🪑 Seat plan 2b: "See from Table 5" · "The whole room" — the room from one table, or from above. Absent = no switch. */
+  seatView?: { label: string; atTable: boolean; toggle: () => void } | null;
 };
 
 export function RoomViewTools(p: RoomViewToolsProps) {
@@ -123,6 +125,12 @@ export function RoomViewTools(p: RoomViewToolsProps) {
         </div>
       ) : null}
       <div data-room-tools-row="" className="flex items-center gap-2">
+        {p.seatView ? (
+          <button type="button" onClick={p.seatView.toggle} className={MAIN} data-room-seat-view={p.seatView.atTable ? 'table' : 'above'}>
+            {p.seatView.atTable ? <Box className="h-4 w-4" aria-hidden /> : <Armchair className="h-4 w-4" aria-hidden />}
+            {p.seatView.atTable ? 'The whole room' : `See from ${p.seatView.label}`}
+          </button>
+        ) : null}
         {p.guideInSearch ? null : (
           /* 🧭 GUIDE ME (owner 2026-11-01): the one test the view-only room runs — a guest's walk to their seat. In Guests
              the thumb row's search does it, so it is only here when the room is drawn on its own. */

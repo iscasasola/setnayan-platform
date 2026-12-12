@@ -28,6 +28,8 @@ import {
 } from '@/lib/event-answers';
 import { useState, type ReactNode } from 'react';
 import { formatCount } from '@/lib/format-number';
+import { FirstRunStepLine } from '@/app/_components/first-run-step-line';
+import { FirstRunResumeStrip } from '@/app/_components/first-run-resume-strip';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { Check, ImagePlus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -62,7 +64,13 @@ export function SetupFrame({
   footer = 'You can change this anytime',
   dataCard,
   children,
+  run,
 }: {
+  /**
+   * 🧭 THE GUIDED FIRST LOGIN (drawing `guided_first_login_2026-12-07` § Steps 3–5): the run's "Step N of 9" and bar
+   * replace "n of N", the card's one line moves into its ⓘ, and "You can change this anytime" is cut (K4.7).
+   */
+  run?: { step: number; total: number; pickup?: string | null } | null;
   skin: SetupView['skin'];
   n: number;
   total: number;
@@ -78,9 +86,14 @@ export function SetupFrame({
   const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div data-setup-card={dataCard} data-skin={skin}>
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-ink/70">
-        {formatCount(n)} of {formatCount(total)}
-      </p>
+      {run?.pickup ? <FirstRunResumeStrip where={run.pickup} /> : null}
+      {run ? (
+        <FirstRunStepLine step={run.step} total={run.total} />
+      ) : (
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-ink/70">
+          {formatCount(n)} of {formatCount(total)}
+        </p>
+      )}
       <div className="mt-2 flex items-start gap-2">
         {/* 📐 THE TEMPLATE'S TITLE (Lane P, owner 10 Nov: "our template design should always be followed"):
             22 px / 600 in the house sans on EVERY skin — the serif italic wedding title and the light serif
@@ -100,8 +113,8 @@ export function SetupFrame({
           <span aria-hidden="true">i</span>
         </button>
       </div>
-      <p className="mt-1 text-sm text-ink/60">{line}</p>
-      {infoOpen ? <p className="mt-2 text-sm text-ink/50">{info}</p> : null}
+      {run ? null : <p className="mt-1 text-sm text-ink/60">{line}</p>}
+      {infoOpen ? <p className="mt-2 text-sm text-ink/50">{run ? `${line} ${info}` : info}</p> : null}
 
       <div className="mt-6">{children}</div>
 
@@ -127,7 +140,7 @@ export function SetupFrame({
         </div>
       ) : null}
 
-      <p className="mt-6 text-xs text-ink/70">{footer}</p>
+      {run || !footer ? null : <p className="mt-6 text-xs text-ink/70">{footer}</p>}
     </div>
   );
 }

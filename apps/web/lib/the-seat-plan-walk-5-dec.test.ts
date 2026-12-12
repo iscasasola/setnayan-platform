@@ -80,7 +80,7 @@ test('small · "Move here" reads "placed by you" at once: the optimistic seat is
   const PENDING = readFileSync(join(process.cwd(), 'lib/seat-plan-pending.ts'), 'utf8');
   assert.match(PENDING, /seated_table_id: op\.tableId, seat_number: op\.seat, seat_placed_by: 'couple'/);
   assert.match(PENDING, /seated_table_id: op\.tableId, seat_number: null, seat_placed_by: 'couple'/);
-  assert.match(ED, /: applySeatOp\(state, op\)/, 'the plan does not draw the waiting moves through the one overlay');
+  assert.match(ED, /\(state: SeatingGuest\[\], op: GuestSeatOp\) =>[^;]*?\bapplySeatOp\(state, op\)/, 'the plan does not draw the waiting moves through the one overlay');
 });
 
 test('small · a saved table is drawn where it is from the first paint, never at the default grid first', () => {

@@ -31,7 +31,8 @@ import { rowVerbsFor } from '@/lib/guest-roster-view';
 import { guestRow, renderGuestsScreen } from './render-guests-screen';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SCREEN = stripComments(readFileSync(join(HERE, 'guests-screen.tsx'), 'utf8'));
+// Seat plan 2a (10 Dec 2026): the row lives in its own file (`GuestRowLine`, shared by Guests and the plan’s People step).
+const SCREEN = stripComments(readFileSync(join(HERE, 'guests-screen.tsx'), 'utf8') + readFileSync(join(HERE, 'guest-row-line.tsx'), 'utf8'));
 const CELL = stripComments(readFileSync(join(HERE, 'guest-invite-cell.tsx'), 'utf8'));
 const PAGE = stripComments(readFileSync(join(HERE, '..', 'page.tsx'), 'utf8'));
 
@@ -85,7 +86,8 @@ test('2 · RENDERED: a guest row draws NO button — its state at the end, Remov
 });
 
 test('3 · ONE SENDER: no Share on a row; the card’s Send invite is the shipped Invite cell, reaching the one share', () => {
-  const row = SCREEN.slice(SCREEN.indexOf('function GuestRowLine('), SCREEN.indexOf('function GuestJumpRow('));
+  const ROW_SRC = stripComments(readFileSync(join(HERE, 'guest-row-line.tsx'), 'utf8'));
+  const row = ROW_SRC.slice(ROW_SRC.indexOf('function GuestRowLine('));
   assert.doesNotMatch(row, /<GuestInviteCell\b|\bPencil\b|label="Edit"|MessageCircle|label="Message"/, 'Share, the pencil or Message is back on the row');
   assert.equal((row.match(/<ActionButton\b/g) ?? []).length, 0, 'a visible button is back on the row (owner 2026-11-03: swipe)');
   const swipe = row.slice(row.indexOf('<SwipeToDelete'));

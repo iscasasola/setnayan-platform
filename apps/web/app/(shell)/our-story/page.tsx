@@ -15,6 +15,7 @@
 import Link from 'next/link';
 import { OurStoryManifesto } from '@/app/_components/marketing/OurStory';
 import { fetchAlaalaOrbClips } from '@/lib/alaala-orb';
+import { jsonLdText } from '@/lib/json-ld';
 
 // The Alaala orb is fed by consented + couple-approved Papic clips resolved at
 // render, so new showcase clips appear without a redeploy. The orb
@@ -93,11 +94,11 @@ export default async function OurStoryPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutPageJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(aboutPageJsonLd) }}
       />
       <main className="bg-page text-[var(--m-ink)]">
         <OurStoryManifesto clips={orbClips} />

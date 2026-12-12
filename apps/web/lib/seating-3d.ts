@@ -2327,3 +2327,47 @@ export const DEMO_PALETTES: { key: string; label: string; palette: Lab3DPalette 
     palette: { accent: '#3f7d57', table: '#eef3ec', floor: '#1f2a22', wall: '#2c3a30', ambient: '#dff3e2' },
   },
 ];
+
+/* ═══ 🪑 THE ROOM FROM A TABLE (seat plan part 2b, owner approved 10 Dec 2026 — spec PR #8979, "3D from the table: look
+   around, don't travel"). A still eye at a seated guest's height, at the table's rim on the stage side (the drawing
+   `phone-3d-from-table`: the guest's own table rim at the bottom of the view, its centrepiece behind them), facing the
+   stage (else the room's centre). The person turns their head (`useLookGesture`); the eye never moves.
+   Pure, so the guard can hold it: 🔒 lib/seating-3d-table-eye.test.ts ═══ */
+
+/** A seated guest's eye height, metres. */
+export const TABLE_EYE_HEIGHT_M = 1.15;
+/** How far out from the table's centre the eye sits, toward the stage — just inside the rim of a round of ten (the eye
+ *  is above the tabletop, so the guest's own rim runs across the bottom of the view and the centrepiece is behind). */
+export const TABLE_EYE_RING_M = 0.6;
+/** A small look down, so the table's own rim shows at the bottom of the view (the drawing's red arc). */
+export const TABLE_EYE_PITCH = -0.2;
+
+export type TableEyeView = { position: { x: number; y: number; z: number }; yaw: number; pitch: number; look: Vec2 };
+
+/**
+ * Where the eye sits at a table and which way it faces. `yaw` is three.js's (a camera at yaw 0 looks down −z), so the
+ * room turns a camera with `rotation.set(pitch, yaw + lookOffset, 0, 'YXZ')`. `look` is the point it faces, on the floor.
+ */
+export function tableEyeView(
+  table: { xPct: number; yPct: number },
+  room: { w: number; d: number },
+  stage: { xPct: number; yPct: number } | null,
+  ringM: number = TABLE_EYE_RING_M,
+): TableEyeView {
+  const c = pctToWorld(table.xPct, table.yPct, room);
+  const look = stage ? pctToWorld(stage.xPct, stage.yPct, room) : { x: 0, z: 0 };
+  let dx = look.x - c.x;
+  let dz = look.z - c.z;
+  let len = Math.hypot(dx, dz);
+  if (len < 0.05) {
+    // The table stands on what it would face (or at the room's very centre): face the room's top wall, where a stage goes.
+    dx = 0;
+    dz = -1;
+    len = 1;
+  }
+  const ux = dx / len;
+  const uz = dz / len;
+  // The rim on the stage side: nothing of their own table (its centrepiece) stands between the guest and the stage.
+  const position = { x: c.x + ux * ringM, y: TABLE_EYE_HEIGHT_M, z: c.z + uz * ringM };
+  return { position, yaw: Math.atan2(-ux, -uz), pitch: TABLE_EYE_PITCH, look: { x: c.x + ux * Math.max(len, 1), z: c.z + uz * Math.max(len, 1) } };
+}

@@ -1,0 +1,9 @@
+ok 1 - 1 · one open table: opening B closes A, ▾ on the open one closes it
+ok 2 - 2 · the room has one host at most; none while the card’s map is open
+not ok 3 - 3 · the seat plan renders its room at ONE site, hosted by roomHost, never kept alive hidden
+ok 4 - 4 · the picker and the open table never mount a canvas; the picker draws one open body
+not ok 5 - 5 · the guest card’s map takes over: it closes the open table and pauses the 3D picture
+# pass 3
+# fail 2
+  error: 'the host is roomHost’s one answer'
+  error: |-

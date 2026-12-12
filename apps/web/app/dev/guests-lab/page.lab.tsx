@@ -985,7 +985,9 @@ export default async function GuestsLabPage({
 
   if (part === 'screen' || part === 'setup') {
     const roster000 = sp.answered === '1' ? withAnsweredUnsent(planningRoster()) : planningRoster();
-    const roster00p = sp.plusones === '1' ? withPlusOnes(roster000, sp.backfilled === '1', sp.paired === '1') : roster000;
+    /* 🪑 `&plusones=2` — the same, with Rosa Santos (+2) COMING: the seat plan 2a +1 case (a party of three on a table with
+       two free asks; with three free, all three sit). */
+    const roster00p = sp.plusones === '1' || sp.plusones === '2' ? withPlusOnes(roster000, sp.backfilled === '1', sp.paired === '1').map((g) => (sp.plusones === '2' && (g.guest_id === 'g-mj-14' || g.plus_one_of_guest_id === 'g-mj-14') ? { ...g, rsvp_status: 'attending' as const } : g)) : roster000;
     const roster00 = sp.roleplus === '1' ? withRolePlusOnes(roster00p) : roster00p;
     /* 📜 `&many=N` — N more guests after maria-and-jose's (owner 2026-10-24, live: a search on a long list left the hit
        above the screen), so a search can be walked on a list a phone has to scroll. */
@@ -1065,7 +1067,7 @@ export default async function GuestsLabPage({
                     views={GUESTS_VIEWS}
                     filter={parseGuestsFilter(sp)}
                     bodies={{
-                      seats: <LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} floor={sp.floor === 'empty' ? 'empty' : null} check={sp.check === '1' ? 'ok' : sp.check === 'fail' ? 'fail' : null} kinds={sp.kinds === '1'} arrange={sp.arrange === '1' ? 'ok' : sp.arrange === 'slow' || sp.arrange === 'fail' ? sp.arrange : null} couple={sp.couple === '1'} joins={sp.joins === '1' ? { serpSeats: typeof sp.serpseats === 'string' && Number.isFinite(Number(sp.serpseats)) ? Number(sp.serpseats) : 5, bend: sp.bend === 's' ? 's' : 'curve', sides: sp.sides === 'both' ? 'both' : 'one', room: labRoomOf(sp.room), more: typeof sp.more === 'string' && Number.isFinite(Number(sp.more)) ? Number(sp.more) : 0, few: sp.few === '1' } : null} parts={sp.parts === 'now' || sp.parts === 'proposed' || sp.parts === 'cale' ? sp.parts : null} done={sp.seatdone === '1' ? 'ok' : sp.seatdone === 'fail' ? 'fail' : null} />,
+                      seats: <LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} floor={sp.floor === 'empty' ? 'empty' : null} check={sp.check === '1' ? 'ok' : sp.check === 'fail' ? 'fail' : null} kinds={sp.kinds === '1'} arrange={sp.arrange === '1' ? 'ok' : sp.arrange === 'slow' || sp.arrange === 'fail' ? sp.arrange : null} couple={sp.couple === '1'} joins={sp.joins === '1' ? { serpSeats: typeof sp.serpseats === 'string' && Number.isFinite(Number(sp.serpseats)) ? Number(sp.serpseats) : 5, bend: sp.bend === 's' ? 's' : 'curve', sides: sp.sides === 'both' ? 'both' : 'one', room: labRoomOf(sp.room), savedIn: typeof sp.savedin === 'string' ? labRoomOf(sp.savedin) : undefined, more: typeof sp.more === 'string' && Number.isFinite(Number(sp.more)) ? Number(sp.more) : 0, few: sp.few === '1' } : null} parts={sp.parts === 'now' || sp.parts === 'proposed' || sp.parts === 'cale' ? sp.parts : null} done={sp.seatdone === '1' ? 'ok' : sp.seatdone === 'fail' ? 'fail' : null} />,
                       march: <LabMarch shape={typeof sp.march === 'string' ? sp.march : null} nicks={sp.nicks === '1'} />,
                     }}
                     guests={empty || fail ? [] : sp.oneqr === '1' ? roster.filter((g) => g.role === 'bride' || g.role === 'groom') : roster}

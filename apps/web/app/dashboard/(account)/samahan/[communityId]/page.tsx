@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { siteOrigin } from '@/lib/site-origin';
 import { notFound } from 'next/navigation';
 import { Plus, RefreshCw } from 'lucide-react';
@@ -9,7 +10,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
-  fetchCommunity,
+  fetchCommunityMeasured,
   readCommunityEvents,
   readCommunityRoster,
   readInviteToken,
@@ -55,7 +56,7 @@ export const metadata = {
 //   ?tab=usapan  → the group page (the chat IS the page now)
 //   ?tab=members → the full list + Bring people in (#bring-in) + the group's photo and name
 //   ?tab=events  → every event         ?tab=overview (or anything else) → the group page
-// Membership gate: fetchCommunity returns null (RLS hides the row) → notFound().
+// Membership gate: fetchCommunityMeasured answers "no row" (RLS hides it) → notFound(); a REFUSED read says so (F6).
 //
 // RA 10173 (plan §9): the members list renders display_name + role + join date ONLY — never email, never photo,
 // never an auth UUID in the DOM; organizer action forms target the bigserial member_row_id.
@@ -103,7 +104,19 @@ export default async function SamahanSpacePage({
   if (!user) return null; // parent layout redirects; type narrowing only
 
   const supabase = await createClient();
-  const community = await fetchCommunity(supabase, communityId, user.id);
+  const read = await fetchCommunityMeasured(supabase, communityId, user.id);
+  // F6 (walk 8 Dec 2026): a REFUSED read is not "this group does not exist" — the page stays and says so, with the one
+  // way back and Try again. Only a read that answered "no such row" is a 404.
+  if (!read.measured) {
+    return (
+      <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+        <GroupBack href={GROUP_HOME.href} label={GROUP_HOME.label} />
+        <h1 className="mb-3 text-2xl font-semibold tracking-tight text-ink">Group</h1>
+        <ReadFailedLine what="this group" mark="group" />
+      </div>
+    );
+  }
+  const community = read.community;
   // Null = non-member (RLS), bad id, or archived-and-hidden — all 404.
   if (!community || community.archived) notFound();
 
@@ -198,6 +211,7 @@ export default async function SamahanSpacePage({
           isOrganizer={isOrganizer}
           memberCount={memberCount}
           events={events}
+          eventsUnreadable={eventsRead === null}
           viewerMemberships={viewerMemberships}
           stories={stories ?? []}
           storiesUnreadable={stories === null}

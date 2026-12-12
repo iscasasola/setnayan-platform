@@ -29,9 +29,12 @@ test('2 · a part moves into the second room and back', () => {
   assert.match(helper, /inSecond:/);
   assert.match(ed, /const p = r\.inSecond \? r : venueScaled \? snapRectToWalls\(x, y, stage\.w, stage\.h\)/, 'the stage cannot enter the second room');
   assert.match(ed, /const p = r\.inSecond \? r : venueScaled \? snapRectToWalls\(x, y, dance\.w, dance\.h\)/, 'the dance floor cannot enter the second room');
-  assert.match(ed, /const p = inRooms\(\{ loX, hiX: [^\n]+\);\s*setBooths/, 'a booth cannot enter the second room');
-  assert.match(ed, /const p = inRooms\(\);\s*setSpeakers/, 'the speakers cannot enter the second room');
-  assert.match(ed, /const p = inRooms\(\);\s*setSigns/, 'a sign cannot enter the second room');
+  // 🧱 Part 3 (10 Dec 2026): in a measured room the room-parts rule holds them (`partDragTo`), and its rooms are the hall
+  // AND the second room (`vroomsNow` → `roomForCentre`); the widened clamp stays for a part the rule has nothing to say on.
+  assert.match(ed, /const raw = inRooms\(\);\s*const p =\s*\(bi >= 0 \? partDragTo\(`booth\$\{bi\}`, raw\.x, raw\.y\) : null\) \?\?\s*inRooms\(\{ loX, hiX: [^\n]+\);\s*setBooths/, 'a booth cannot enter the second room');
+  assert.match(ed, /const r = inRooms\(\);\s*const p = partDragTo\('speakers', r\.x, r\.y\) \?\? r;[^\n]*\s*setSpeakers/, 'the speakers cannot enter the second room');
+  assert.match(ed, /const r = inRooms\(\);\s*const p = partDragTo\(`sign-\$\{d\.id\}`, r\.x, r\.y\) \?\? r;[^\n]*\s*setSigns/, 'a sign cannot enter the second room');
+  assert.match(ed, /const partDragTo = \(zoneId: string, x: number, y: number\) =>\s*pxPerMeter && venueScaled \? dragPartPct\(vroomsNow\(\),/, 'the rule is not given the second room');
 });
 
 test('3 · the second room never refuses a part', () => {

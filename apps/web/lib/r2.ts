@@ -11,6 +11,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { mediaCacheControl, presignR2GetSync, stableSigningWindow } from '@/lib/r2-stable-sign';
 import { confineKey, stagingStorage } from '@/lib/staging-locks';
+import { collectR2ListPages } from '@/lib/r2-list-pages';
 import { confineR2Client } from '@/lib/staging-r2-confine';
 
 /**
@@ -278,47 +279,43 @@ export async function r2List(args: {
   bucket: R2BucketName;
   prefix: string;
   maxKeys?: number;
+  /**
+   * Begin after this key (S3 `StartAfter`). With `lastKey` below, a caller that hit its ceiling resumes where it
+   * stopped on its next run — the paging is `collectR2ListPages` (lib/r2-list-pages.ts, tested).
+   */
+  startAfter?: string | null;
 }): Promise<{
   objects: { key: string; size: number; lastModified: Date | null }[];
   truncated: boolean;
+  /** The last key kept (null when nothing was listed): the next run's `startAfter` when `truncated`. */
+  lastKey: string | null;
 }> {
   const client = requireR2Client();
-  const ceiling = args.maxKeys ?? 5000;
-  const objects: { key: string; size: number; lastModified: Date | null }[] = [];
-  let token: string | undefined;
-
-  do {
-    const page = await client.send(
-      new ListObjectsV2Command({
-        Bucket: args.bucket,
-        Prefix: args.prefix,
-        ContinuationToken: token,
-        MaxKeys: 1000,
-      }),
-    );
-    for (const o of page.Contents ?? []) {
-      if (!o.Key) continue;
-      objects.push({
-        key: o.Key,
-        size: o.Size ?? 0,
-        lastModified: o.LastModified ?? null,
-      });
-    }
-    token = page.IsTruncated ? page.NextContinuationToken : undefined;
-
-    // Stop at the ceiling — but "we filled the ceiling" is NOT the same as
-    // "there is more". A folder holding exactly `maxKeys` objects has been read
-    // in full, and reporting it truncated would paint a "there is more you
-    // cannot see" warning over a complete listing. Truncated means: we dropped
-    // something, or R2 says another page exists.
-    if (objects.length >= ceiling) {
-      const dropped = objects.length > ceiling;
-      objects.length = Math.min(objects.length, ceiling);
-      return { objects, truncated: dropped || Boolean(token) };
-    }
-  } while (token);
-
-  return { objects, truncated: false };
+  // Stop at the ceiling — but "we filled the ceiling" is NOT the same as
+  // "there is more". A folder holding exactly `maxKeys` objects has been read
+  // in full, and reporting it truncated would paint a "there is more you
+  // cannot see" warning over a complete listing. Truncated means: we dropped
+  // something, or R2 says another page exists.
+  return collectR2ListPages(
+    async ({ continuationToken, startAfter }) => {
+      const page = await client.send(
+        new ListObjectsV2Command({
+          Bucket: args.bucket,
+          Prefix: args.prefix,
+          ContinuationToken: continuationToken,
+          StartAfter: startAfter,
+          MaxKeys: 1000,
+        }),
+      );
+      const objects: { key: string; size: number; lastModified: Date | null }[] = [];
+      for (const o of page.Contents ?? []) {
+        if (!o.Key) continue;
+        objects.push({ key: o.Key, size: o.Size ?? 0, lastModified: o.LastModified ?? null });
+      }
+      return { objects, nextToken: page.IsTruncated ? page.NextContinuationToken : undefined };
+    },
+    { ceiling: args.maxKeys ?? 5000, startAfter: args.startAfter ?? null },
+  );
 }
 
 /**

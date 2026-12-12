@@ -939,7 +939,7 @@ function PlaceBody({
         />
       ))}
       <p className="text-[12.5px] text-ink/70" data-place-note="">
-        Saves as you type. Guests see it when you Apply your Event Hub. A place you type yourself is only its name and its pin, for
+        Saves as you type. Guests see it when you tap Done in your Event Hub Maker. A place you type yourself is only its name and its pin, for
         your guests — it is not added to your suppliers.
       </p>
     </>

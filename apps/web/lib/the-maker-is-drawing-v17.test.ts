@@ -50,8 +50,8 @@ test('⤢ only where the work needs room — never on Dress code (20 Nov "DRESS 
 
 test('◆ means the full Event Hub at ✓ Apply (20 Nov "MAKER PAYWALL")', () => {
   const sheet = read('app/dashboard/[eventId]/website/_components/apply-pro-sheet.tsx');
-  assert.match(sheet, /◆ Get the full Event Hub and apply/);
-  assert.match(sheet, /Apply without the ◆ changes/);
+  assert.match(sheet, /◆ Get the full Event Hub and finish/);
+  assert.match(sheet, /'Done without the ◆'/); // ✓ Apply became ✓ Done (owner 10 Dec 2026)
   assert.match(sheet, /APPLY_FULL_HUB_COMES_WITH = 'Comes with Event Plus, Pro and Ultra\.'/);
   assert.doesNotMatch(sheet, /Unlock Pro and Apply|Apply without the Pro effects/, 'the retired Apply words are back');
 });

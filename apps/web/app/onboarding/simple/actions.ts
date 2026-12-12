@@ -24,7 +24,7 @@ import { setupColumns } from '@/lib/onboarding/event-insert';
 import { SIMPLE_NEEDS_FIELD, SIMPLE_SETUP_FIELD } from './_components/simple-setup-field';
 import { defaultNeedsFor, needsColumns, sanitizeNeeds, applyNeedsToSetup } from '@/lib/event-needs';
 import { setnayanAiOffered } from '@/lib/setnayan-ai';
-import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
+import { recordFirstRunStepNow } from '@/lib/first-run-steps.server';
 
 /**
  * commitSimpleEvent — the create commit for a SIMPLE EVENT (owner 2026-06-27).
@@ -226,8 +226,9 @@ export async function commitSimpleEvent(formData: FormData) {
     }
     return redirect('/onboarding/simple?error=create_failed');
   }
-  // 👣 First-run step record (lib/first-run-steps.ts): after the response, never in the commit's way.
-  recordFirstRunStepAfter(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: 'simple_event' });
+  // 👣 First-run step record (lib/first-run-steps.ts): AWAITED, so Home (the next page) reads it — it never fails the
+  // commit (`recordFirstRunStepNow` logs and goes on).
+  await recordFirstRunStepNow(user, { step: 'event_created', eventId: insertedEvent.event_id, eventType: 'simple_event' });
 
   // ── what they picked on the Papic step (owner 2026-08-11) ────────────────
   // LAST, after the event, its ownership row and both free grants are committed,

@@ -80,6 +80,7 @@ import { LifeFlashCard } from '@/app/dashboard/[eventId]/studio/papic/_component
 import { ServiceParts } from '@/app/dashboard/[eventId]/studio/_components/service-parts';
 import { UploadsOpenChoice } from '@/app/dashboard/[eventId]/studio/papic/_components/uploads-open-choice';
 import { keepsakeDoors, type KeepsakeKey } from '@/lib/memories-keepsakes';
+import { CountdownDoorCard } from '@/app/dashboard/[eventId]/memories/countdown/_components/countdown-door-card';
 import { SCOPE_MIN_MOMENTS } from '@/lib/life-story-moment-graph';
 import type { RecapCoupleSummary } from '@/lib/auto-recap';
 import { appStoreDetailHref } from '@/lib/add-ons-catalog';
@@ -277,6 +278,7 @@ export default async function BarLab({
       recap: <RecapCard eventId={EVENT} state={recap} seat="sheet" />,
       flash: <LifeFlashCard eventId={EVENT} state={flash} seat="sheet" />,
       'thank-you': <ServiceParts eventId={EVENT} service="papic" door={thankYou} seat="sheet" />,
+      countdown: <CountdownDoorCard eventId={EVENT} />,
     };
     const doors = keepsakeDoors({ magazine, recap, flash, flashMin: SCOPE_MIN_MOMENTS.event, thankYou: true });
     const addState = sp.add === 'off' ? 'off' : 'open';

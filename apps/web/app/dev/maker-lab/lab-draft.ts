@@ -1,4 +1,4 @@
-import { hubDraftStamp, hubDraftUndoMatched } from '@/lib/hub-draft-stamp';
+import { hubDraftStamp } from '@/lib/hub-draft-stamp';
 import {
   HUB_DRAFT_TOO_LARGE_MESSAGE,
   emptyHubDraft,
@@ -25,8 +25,7 @@ import {
 import { hubDraftChangeLines } from '@/lib/hub-draft-change-lines';
 import { rebaseHubDraftPatch } from '@/lib/hub-draft-rebase';
 import { TWO_SCREENS_NOTE } from '@/lib/merge-from-base';
-import { hubDraftStepAuthorOf, twoScreensNoteFor, undoOwnHubDraftStep } from '@/lib/hub-draft-authors';
-import { hubDraftHistoryRows, hubDraftTimelineIndexOf, jumpHubDraft, namedHistoryRows } from '@/lib/hub-draft-history';
+import { hubDraftStepAuthorOf, twoScreensNoteFor } from '@/lib/hub-draft-authors';
 
 /**
  * 👥 THE LAB'S TWO HOSTS (owner 2026-10-18, rulings A + B). A tab opened with `?as=indalecio` or `?as=claire` is that
@@ -58,7 +57,6 @@ import { labScrubCanvases, labWidgetsCookie } from './lab-scrub';
  * them (`website/hub-draft-actions.ts` is the door they stand behind for a real event):
  *
  *   save     `mergeHubDraft`        — the state before goes onto `history`
- *   undo     `undoOwnHubDraftStep`  — one state back (this tab's host's own, `?as=`)
  *   restore  `emptyHubDraft`        — the draft thrown away
  *   reset    `hubResetPatch` merged — into the draft, undoable
  *   the ✓    `summarizeHubDraft`    — keys that DIFFER FROM LIVE (Fade on, then off, is no change)
@@ -192,12 +190,9 @@ export function labLive(scrub: boolean, published: HubDraftState | null = null, 
 /** The ✓ bar for the lab's draft — the SAME summary, named changes and Pro effects the real save answers with. */
 export function labDraftBar(draft: HubDraft, scrub: boolean, published: HubDraftState | null = null, me?: string, own: LabOwnKind = null): HubDraftBarLive {
   const live = labLive(scrub, published, own);
-  /* ↺ The History list's rows, the lab's two hosts named (`LAB_HOSTS`) — the real loader's rows (`historyRowsFor`). */
-  const rows = hubDraftHistoryRows(draft, live, me);
-  const history = namedHistoryRows(rows, new Map(rows.flatMap((r) => (r.by ? [[r.by, labHostName(r.by)] as const] : []))));
   return {
-    free: { ...summarizeHubDraft(draft, live, false, me), changes: hubDraftChangeLines(draft, live, false), history },
-    owned: { ...summarizeHubDraft(draft, live, true, me), changes: hubDraftChangeLines(draft, live, true), history },
+    free: { ...summarizeHubDraft(draft, live, false, me), changes: hubDraftChangeLines(draft, live, false) },
+    owned: { ...summarizeHubDraft(draft, live, true, me), changes: hubDraftChangeLines(draft, live, true) },
     proEffects: hubDraftProEffects(draft, live, false).map(hubProEffectView),
     priceLabel: null,
   };
@@ -272,21 +267,7 @@ export function labDraftStep(
     return { draft: fitted, published, result: { ok: true, intent, applied: 0, held: [], ...(withBar ? { bar: labDraftBar(fitted, scrub, published, me, own) } : {}), ...(intent === 'restore' ? {} : { stamp: hubDraftStamp(fitted) }) } };
   };
   if (intent === 'restore') return done(emptyHubDraft());
-  /* ↺ Undo and Reset answer with the bar when asked — as the real action (`answerWithBar`). */
-  if (intent === 'undo') {
-    /* ↺ A drawn undo says the state it expects to step back from — answered `matched`, as the real action does. */
-    const matched = hubDraftUndoMatched(current, fields.expect);
-    // ↺ Only this tab's host's own steps (ruling B) — with no host, the newest step, as before.
-    const step = done(undoOwnHubDraftStep(current, me), fields.bar === '1');
-    return matched === undefined || !step.result.ok ? step : { ...step, result: { ...step.result, matched } };
-  }
-  /* ↺ HISTORY — one row of the list, by its state's stamp and its place: the real action's `jumpHubDraft`. */
-  if (intent === 'history') {
-    const to = Number(fields.to);
-    const at = typeof fields.stamp === 'string' && Number.isInteger(to) ? hubDraftTimelineIndexOf(current, fields.stamp, to) : -1;
-    if (at < 0) return { draft: current, published, result: { ok: false, intent, error: 'Your history changed on another screen — open ↺ again to see the newest.' } };
-    return done(jumpHubDraft(current, at, me), fields.bar === '1');
-  }
+  /* Reset answers with the bar when asked — as the real action (`answerWithBar`). No undo, no history (10 Dec 2026). */
   if (intent === 'reset') {
     if (!isHubResetScope(fields.stage)) return { draft: current, published, result: { ok: false, intent, error: 'Choose which stage to reset.' } };
     return done(mergeHubDraft(current, hubResetPatch(fields.stage), me), fields.bar === '1');

@@ -44,7 +44,7 @@ import { SeatsShowOnTheDay } from '../_components/seats-show-on-the-day';
 import { ticketName } from '@/lib/name-style';
 import { loadNameStyle } from '@/lib/name-style.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { companionNames, type CompanionSeatRow } from '@/lib/extra-seats';
+import { companionNames } from '@/lib/extra-seats';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
 import { venueSceneUrl, type YourSeatRoomShape } from '@/lib/your-seat-room';
@@ -279,14 +279,15 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     );
     const nameStyleAhead = startAhead(loadNameStyle(admin, event.event_id, 'find-seat'));
     const blocksAhead = dayOf ? startAhead(fetchPublicScheduleBlocks(admin, event.event_id, true).catch(() => [])) : null;
-    const { data: seatRows, error: seatErr } = await admin
+    // (Named for the TABLE: the guest's own `seatRows` — who they bring — is the party line's, below.)
+    const { data: tableSeatRows, error: seatErr } = await admin
       .from('event_seat_assignments')
       .select('guest_id, seat_number')
       .eq('event_id', event.event_id)
       .eq('table_id', table.table_id)
       .order('seat_number', { ascending: true });
     if (seatErr) throw new Error(`find-seat: could not read the table: ${seatErr.message}`);
-    const ids = (seatRows ?? []).map((r) => r.guest_id as string);
+    const ids = (tableSeatRows ?? []).map((r) => r.guest_id as string);
     if (ids.length > 0) {
       // 🔒 DELIBERATELY NARROW (baselined in dup-rule.baseline.txt): a tablemate
       // is shown as first name + last initial and nothing else, so the read
@@ -312,7 +313,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     const checkedIn = (checkin?.checked_in_at as string | null) ?? null;
     /* 🪑 "party of N" counts EVERY named seat who is coming (2026-10-22: a guest bringing two printed "party of 2" with
        one name, from the one-name mirror). A refused read omits the line — never a guessed party. */
-    const companions = seatRowsErr ? [] : companionNames(guest, (seatRows ?? []) as unknown as CompanionSeatRow[]);
+    const companions = seatRowsErr ? [] : companionNames(guest, seatRows ?? []);
     const companionWords = companions.map((n) => {
       const parts = n.split(/\s+/);
       return publicDisplayName(parts[0] ?? n, parts.slice(1).join(' ') || null);

@@ -30,21 +30,20 @@ const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 const HUB = read(`${L}/_components/hub-settings.tsx`);
 const SHELL = read(`${L}/_components/maker-shell.tsx`);
 
-test('1 · one sheet in v17’s order — Sharing · On every page · Share and print · History · Event info 🔒 (20 Nov)', () => {
+test('1 · one sheet in v17’s order — Sharing · On every page · Share and print · Event info 🔒 (History left 10 Dec)', () => {
   /* ⚙ "MAKER: EVENT HUB SETTINGS REGROUPED" (owner 20 Nov 2026, (1)): only what changes right away, one row style, in this
      order — Sharing · changes right away (Live for guests · Address · Who can view · Which version guests see) · On every
-     page (Event Bar) · Share and print (Event QR · Prints) · History · waiting for ✓ Apply (with Undo) · Event info 🔒.
+     page (Event Bar) · Share and print (Event QR · Prints) · Event info 🔒 (History and its Undo left on 10 Dec 2026).
      The first three are the shipped rows' own groups (`StudioHubSettings bare`); the sheet draws the rest after them. */
   const TOOLS = read(`${L}/_components/studio-tools.tsx`);
   const bare = TOOLS.slice(TOOLS.indexOf('const compactRows = ('), TOOLS.indexOf('if (bare) return compactRows;'));
   assert.deepEqual([...bare.matchAll(/data-hub-settings-group="([a-z-]+)"/g)].map((m) => m[1]), ['sharing', 'every-page', 'share-print']);
   for (const words of ['Sharing · changes right away', 'On every page', 'Share and print']) assert.ok(bare.includes(`>${words}</p>`), `"${words}" is not a group’s title`);
   const groups = [...HUB.matchAll(/data-hub-settings-group="([a-z-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(groups, ['history', 'event-info'], 'History and Event info are not after the rows that change right away');
-  assert.ok(HUB.indexOf('{doors.hub ??') < HUB.indexOf('data="hub-prints"') && HUB.indexOf('data="hub-prints"') < HUB.indexOf('data-hub-settings-group="history"'), 'Prints does not close Share and print');
-  assert.match(HUB, /Nothing waiting<\/span>\s*Your changes collect here until ✓ Apply/, 'the empty History does not say the drawing’s words');
-  assert.match(HUB, /label="Undo last change"[\s\S]{0,120}disabled=\{!doors\.history\.canUndo\}[\s\S]{0,80}onClick=\{go\(doors\.history\.undo\)\}/, 'History has no "Undo last change"');
-  assert.match(HUB, /Your history could not be read just now/, 'an unread history would read as "No changes are waiting"');
+  /* ↺ HISTORY LEFT ⚙ (owner 10 Dec 2026, drawing PR #8962 pick 3): the Maker has no Undo and no History list. */
+  assert.deepEqual(groups, ['event-info'], 'Event info is not alone after the rows that change right away');
+  assert.ok(HUB.indexOf('{doors.hub ??') < HUB.indexOf('data="hub-prints"') && HUB.indexOf('data="hub-prints"') < HUB.indexOf('data-hub-settings-group="event-info"'), 'Prints does not close Share and print');
+  assert.doesNotMatch(HUB, /Undo last change|All changes|doors\.history|Your history could not be read/, 'History or Undo is back in ⚙');
   assert.match(HUB, /<MenuSettingsButton menu="hub" open=\{open\} onOpenChange=\{onOpenChange\}>/, 'the sheet is not the house ⚙’s');
   // 🔒 Event info: shown, edited in its one home — names · date · venues · parents in Today › Event settings.
   assert.match(HUB, /Event info · the app runs on these/);

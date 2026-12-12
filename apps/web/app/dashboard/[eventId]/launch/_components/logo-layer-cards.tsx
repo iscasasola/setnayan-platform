@@ -339,7 +339,7 @@ export function LogoUploadAsk({ others, onWhole, onKeep }: { others: number; onW
         <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={onKeep} />
       </div>
       <p className="text-sn-13 text-ink/70">
-        Your logo has {others} {others === 1 ? 'layer' : 'layers'} now. Nothing changes for guests until you Apply.
+        Your logo has {others} {others === 1 ? 'layer' : 'layers'} now. Nothing changes for guests until you tap Done.
       </p>
       <ActionButton tone="neutral" icon={Check} label="Use it as my logo" onClick={onWhole} className="w-full" data-logo-upload-whole="" />
       <ActionButton tone="neutral" icon={Plus} label="Add it to this logo" onClick={onKeep} className="w-full" data-logo-upload-keep="" />

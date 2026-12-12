@@ -108,6 +108,8 @@ type SearchParams = Promise<{
   existing?: string;
   /** "Plan an event together" — a confirmed PARTNER connection id (People). */
   with?: string;
+  /** 🧭 A resumed sign-in (`FIRST_RUN_RESUME_PARAM`): the guided first login picks up here. */
+  pickup?: string;
 }>;
 
 export default async function CreateEventPage({ searchParams }: { searchParams: SearchParams }) {
@@ -408,9 +410,10 @@ export default async function CreateEventPage({ searchParams }: { searchParams: 
       <FoilArm />
       {/* 👣 First-run step record (lib/first-run-steps.ts): once the picker has drawn, a fire-and-forget beacon. */}
       <FirstRunStepSeen step="type_picker_seen" />
-      <NewEventHead nothingBehind={nothingBehind} samahan={samahan} />
+      <NewEventHead nothingBehind={nothingBehind} samahan={samahan} pickup={params.pickup === '1'} />
 
       <EventTypePicker
+        firstRun={nothingBehind && !samahan}
         types={typesForContext}
         budgetBands={budgetBands}
         next={next !== '/' ? next : undefined}

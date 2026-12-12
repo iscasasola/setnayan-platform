@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SCENE_EDGE_PX, sceneBringIntoView, sceneDropSlot, sceneEdgeScroll, sceneEdgeScrollKept, sceneReflow, type SceneRow } from './maker-scene-drag';
-import { createUndoJournal, type DrawnUndo } from './maker-drawn-undo';
 import { CANVAS_REDRAW_COMMITS_EVENT } from '../app/[slug]/_components/maker-section-find';
 import { attachSceneDrag, type SceneDragHost, type SceneDragSubject } from '../app/dashboard/[eventId]/launch/_components/scene-canvas-drag';
 import { stripComments } from './strip-comments';
@@ -209,23 +208,6 @@ test('(2) a step the page shows is HELD: no whole-Maker render, no new page — 
   assert.ok(step.indexOf('drag.slide(') < step.indexOf('dropOn('), 'the step slides FIRST, then saves');
   assert.match(step, /dropOn\(o, t, dir < 0 \? 'above' : 'below', here, back !== null\)/, 'drawn only if it was slid');
   assert.match(bodyOf(sheet, 'const dropOn ='), /const done = heldRedrawWatch\(\);[\s\S]*o\.move\(m\.id, delta, true\)/, 'the wait is read AT the press');
-});
-
-test('(3) ↺ of a drawn step is drawn too: noted in the journal at its press, and the bar’s undo for it is held', async () => {
-  const j = createUndoJournal(() => false);
-  const undo: DrawnUndo = { settle: Promise.resolve('shown'), landed: () => {} };
-  const e = j.push({ undraw: () => undo }, Promise.resolve({ ok: true, stamp: 's' }));
-  assert.equal(j.top(), e, 'the step is the next ↺’s');
-  assert.equal(e.step.undraw(), undo);
-  const shell = read(SHELL);
-  const move = bodyOf(shell, 'const move = (id: string, delta: number, drawn = false) =>');
-  assert.match(move, /if \(held !== null && mover\) noteSceneStep\(\{ kind: 'move', id, stage, key: `w:\$\{mover\.type\}`, label: mover\.label, prior: \[\.\.\.fullOrder\], moved: order \}, saved\);/, 'a drawn move is noted — with the order before and after');
-  const bar = read(BAR);
-  assert.match(bar, /makerSave\(\(\) => action\(eventId, fd\), \(\) => router\.refresh\(\), \{ held: true, undo: 'noted' \}\)/, 'a drawn ↺ owes no render');
-  const run = read('lib/maker-undo-run.ts');
-  assert.match(run, /if \(!r\.ok\) \{\s*drawn\.landed\(false\);/, 'and is told how it ended — a refused one is put back');
-  const drag = read(DRAG);
-  assert.doesNotMatch(drag, /claimDrawnUndo|withdrawDrawnUndo/, 'no claim is left waiting for a click');
 });
 
 /* ── (4) the walk's F1 ── */

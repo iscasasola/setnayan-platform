@@ -13,6 +13,7 @@ import { labMarchSections } from '@/app/dev/details-lab/march-fixture';
 import { parseSeatView } from '@/lib/guests-views';
 import { LabRoom3D } from './lab-room-3d';
 import { LabSeatFloor } from './lab-seat-floor';
+import { LabSeatDone } from './lab-seat-done';
 import { LabSeatJoins } from './lab-seat-joins';
 import { labJoinsRoom } from './lab-seat-joins-room';
 import type { ComponentProps } from 'react';
@@ -147,7 +148,7 @@ function vipLabRoom(mode: VipLab) {
   return { tables, guests, groups };
 }
 
-export function LabSeats({ guests, seat, big = false, cale = null, vip = null, floor = null, check = null, kinds = false, arrange = null, couple = false, joins = null, parts = null }: { /** 🏛 `&parts=now|proposed` — the six venue parts on a Cale-Ice-like room (`lab-venue-parts.ts`). */ parts?: LabVenueParts | null; /** 🪑 `&joins=1` — a joined set of three tables and a serpentine (`&serpseats=` · `&bend=s` · `&sides=both`), written locally by the engine's own plan (`lab-seat-joins.tsx`). */ joins?: { serpSeats: number; bend: 'curve' | 's'; sides: 'one' | 'both'; room?: { w: number; d: number }; more?: number; few?: boolean } | null; /** 💍 `&couple=1` (with `&check=1&arrange=1`) — a Sweetheart Table with the couple seated at it, and the preview from the REAL builder (`buildArrangePreview`), so Auto arrange's handling of the couple is seen (walkthrough 29 Nov, N2). */ couple?: boolean; /** 🪑 `&arrange=1|slow|fail` (with `&check=1`) — seat plan D's preview on the sample. */ arrange?: 'ok' | 'slow' | 'fail' | null; /** 🪑 `&kinds=1` — table kinds (seat plan § 4.7 · E): the last table Spare, the one before it Elders, and Speakers beside the stage. */ kinds?: boolean; /** ✦ `&check=1` — a sample dry run (seat plan S); `&check=fail` — a dry run that fails. */ check?: 'ok' | 'fail' | null; floor?: 'empty' | null; guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
+export function LabSeats({ guests, seat, big = false, cale = null, vip = null, floor = null, check = null, kinds = false, arrange = null, couple = false, joins = null, parts = null, done = null }: { /** 🪑 `&seatdone=1|fail` — seat changes wait for Done, sent to the lab's own state (`lab-seat-done.tsx`); `fail` refuses a seat at Choir. */ done?: 'ok' | 'fail' | null; /** 🏛 `&parts=now|proposed` — the six venue parts on a Cale-Ice-like room (`lab-venue-parts.ts`). */ parts?: LabVenueParts | null; /** 🪑 `&joins=1` — a joined set of three tables and a serpentine (`&serpseats=` · `&bend=s` · `&sides=both`), written locally by the engine's own plan (`lab-seat-joins.tsx`). */ joins?: { serpSeats: number; bend: 'curve' | 's'; sides: 'one' | 'both'; room?: { w: number; d: number }; savedIn?: { w: number; d: number }; more?: number; few?: boolean } | null; /** 💍 `&couple=1` (with `&check=1&arrange=1`) — a Sweetheart Table with the couple seated at it, and the preview from the REAL builder (`buildArrangePreview`), so Auto arrange's handling of the couple is seen (walkthrough 29 Nov, N2). */ couple?: boolean; /** 🪑 `&arrange=1|slow|fail` (with `&check=1`) — seat plan D's preview on the sample. */ arrange?: 'ok' | 'slow' | 'fail' | null; /** 🪑 `&kinds=1` — table kinds (seat plan § 4.7 · E): the last table Spare, the one before it Elders, and Speakers beside the stage. */ kinds?: boolean; /** ✦ `&check=1` — a sample dry run (seat plan S); `&check=fail` — a dry run that fails. */ check?: 'ok' | 'fail' | null; floor?: 'empty' | null; guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null; plus_one_of_guest_id?: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
   const vipRoom = vip ? vipLabRoom(vip) : null;
   const joinsRoom = joins ? labJoinsRoom(joins) : null;
   /* 🧪 `&floor=empty` — no tables, eight people coming with no seat, an unsized (20 × 30 m) room: the owner's test event
@@ -187,11 +188,16 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
   const seatingGuests: SeatingGuest[] = floor === 'empty' ? emptyFloorGuests : joinsRoom ? joinsRoom.guests : vipRoom ? vipRoom.guests : guests.map((g, i) => {
     const name = [g.first_name, g.last_name].filter(Boolean).join(' ') || 'Guest';
     // `&couple=1`: the Sweetheart Table holds only the couple (added below), never the roster.
-    const at = i % 3 !== 2 ? LAB_TABLES_KINDS[i % LAB_TABLES_KINDS.length]! : null;
+    // 🤝 A +1 sits where the guest who brought them sits (none when they have no seat) — a party is seated together.
+    const seatIndex = (id: string) => guests.findIndex((x) => x.guest_id === id);
+    const by = g.plus_one_of_guest_id ? seatIndex(g.plus_one_of_guest_id) : -1;
+    const k = by >= 0 ? by : i;
+    const at = k % 3 !== 2 ? LAB_TABLES_KINDS[k % LAB_TABLES_KINDS.length]! : null;
     // `&kinds=1`: a Spare table is kept free, so nobody sits there in the sample.
     const seated = at && at.table_kind === 'spare' ? null : at;
     return {
       guest_id: g.guest_id,
+      plus_one_of: g.plus_one_of_guest_id ?? null,
       name,
       initials: name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase(),
       photo_url: null,
@@ -281,7 +287,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
     details: {
           /* 🧊 The SHIPPED 3D room on synthetic data (`lab-room-3d.tsx`), opened in place like Guests › Seats — it replaces
              #7055's stand-in box, so the lab walks Seats › 3D's full screen, the auto-pin and the glide on the real room. */
-          lab: <LabRoom3D big={big} />,
+          lab: <LabRoom3D big={big} plan={{ tables: LAB_TABLES, guests: seatingGuests }} />,
           open3d: view === '3d',
           sides: [
             { side: 'groom', label: "Jose's side" },
@@ -327,7 +333,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
   })();
   return (
     <SeatPlanInGuests seat={view}>
-      {floor === 'empty' ? <LabSeatFloor editorProps={editorProps} /> : joinsRoom ? <LabSeatJoins editorProps={editorProps} room={joinsRoom.room} /> : check ? <LabSeatingWithDryRun editorProps={editorProps} check={check} run={labRun} arrange={arrange} real={realArrange} /> : parts ? <LabVenuePartsEditor editorProps={editorProps} /> : <SeatingEditor {...editorProps} />}
+      {done ? <LabSeatDone editorProps={editorProps} fail={done === 'fail'} /> : floor === 'empty' ? <LabSeatFloor editorProps={editorProps} /> : joinsRoom ? <LabSeatJoins editorProps={editorProps} room={joinsRoom.room} /> : check ? <LabSeatingWithDryRun editorProps={editorProps} check={check} run={labRun} arrange={arrange} real={realArrange} /> : parts ? <LabVenuePartsEditor editorProps={editorProps} /> : <SeatingEditor {...editorProps} />}
     </SeatPlanInGuests>
   );
 }

@@ -292,7 +292,7 @@ test('the launch-critical journey', async ({ browser }) => {
   // ── A · THE HOST ────────────────────────────────────────────────────────
   await walk.step('A · Host', 'Sign in as the host', () => host, async (check) => {
     await host.goto(`${BASE}/login?next=${encodeURIComponent(eventUrl)}`);
-    await expect(host.getByRole('heading', { name: 'Sign in to Setnayan.' }).first()).toBeVisible();
+    await expect(host.getByRole('heading', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await host.locator('#hr-si-email:visible').first().fill(FIXTURE.hostEmail);
     await host.locator('#hr-si-password:visible').first().fill(PASSWORD);
     await host.getByRole('button', { name: 'Continue', exact: true }).first().click();

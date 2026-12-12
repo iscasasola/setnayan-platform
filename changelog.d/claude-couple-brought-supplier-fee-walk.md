@@ -7,6 +7,8 @@ A PGlite walk, `apps/web/tests/db/a-couple-brought-supplier-and-the-fee-gate.db.
 - **For someone else, sponsored at ₱0:** a ₱0 settled charge, open, scans.
 - **For someone else, priced:** billed (DECISION_LOG 2026-11-23); shut until paid, open the moment it is paid.
 
+**The owner's own way out, no build:** the shipped booking-fee dispute. A shop's FIRST dispute of a bill is accepted at once (`booking_fee_open_dispute` → `waived_import`), and the day opens. A later one waits at /admin/disputes, where an admin's Accept (`booking_fee_decide_dispute`) opens it the same way. Both are walked here.
+
 No code change: the gate behaves as the rulings say. Sabotaged once (case A made "for someone else" → red), restored.
 
 SPEC IMPACT: None. It pins the shipped rulings (1abf35b, 2026-11-23, 99b6ab50) in a test.

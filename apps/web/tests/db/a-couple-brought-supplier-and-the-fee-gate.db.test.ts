@@ -218,11 +218,37 @@ test('A · For you, priced, the truck made its account from the couple’s link:
   assert.equal(g.scan, 'claimed', `the scanner did not count the guest: ${g.scan}`);
 });
 
-test('A2 · For you, priced, but the truck’s shop already existed: billed (1abf35b), the gate shuts until it pays', async () => {
+test('A2 · For you, priced, but the truck’s shop already existed: billed (1abf35b), the gate shuts until it pays (or disputes)', async () => {
   assert.equal(W.A2.chargeStatus, 'pending', 'an existing shop claiming the couple’s invite pays the normal fee (1abf35b (2))');
   const g = await gate(W.A2);
   assert.equal(g.stage, 'booked_fee_due');
   assert.equal(g.door, false);
+});
+
+/** The bill the walk left on an event (pending), and the shop's own dispute of it — the shipped "Dispute this fee". */
+async function chargeOf(eventId: string): Promise<string> {
+  await asOwner();
+  return (
+    await db.query<{ c: string }>(
+      `SELECT charge_id AS c FROM public.booking_fee_charges WHERE vendor_profile_id = $1 AND event_id = $2 ORDER BY created_at DESC LIMIT 1`,
+      [F.shop, eventId],
+    )
+  ).rows[0]!.c;
+}
+
+test('A2 · THE OWNER’S OWN WAY OUT, no build: the shop disputes the bill — its first dispute is accepted at once, the day opens', async () => {
+  await asServer();
+  const r = (
+    await db.query<{ r: { result: string } }>(`SELECT public.booking_fee_open_dispute($1, $2, 'The couple brought us') AS r`, [
+      await chargeOf(W.A2.eventId),
+      F.truck,
+    ])
+  ).rows[0]!.r;
+  await asOwner();
+  assert.equal(r.result, 'auto_accepted', 'a shop’s first dispute waives the fee (booking_fee_open_dispute)');
+  const g = await gate(W.A2);
+  assert.equal(g.stage, 'unlocked');
+  assert.equal(g.door, true);
 });
 
 test('B · for someone else, sponsored at ₱0: a ₱0 settled charge, never fee-locked', async () => {
@@ -240,7 +266,30 @@ test('C · for someone else, priced: billed by the 23 Nov ruling — the gate sh
   assert.equal(g.door, false, 'the RLS write door stayed open over an unpaid fee');
   // The scan RPC is not fee-gated in SQL: what shuts on the day is the page that holds the scanner (resolveEventFeeGate).
   assert.equal(g.scan, 'claimed');
-  // Paying it opens the event the same moment.
+  // A LATER dispute waits for an admin; the owner accepting it at /admin/disputes opens the day the same way.
+  await asServer();
+  const opened = (
+    await db.query<{ r: { result: string; dispute_id: string } }>(`SELECT public.booking_fee_open_dispute($1, $2, 'The couple brought us') AS r`, [
+      await chargeOf(W.C.eventId),
+      F.truck,
+    ])
+  ).rows[0]!.r;
+  assert.equal(opened.result, 'under_review', 'only a shop’s FIRST dispute is accepted at once');
+  await asOwner();
+  const admin = await signUp('owner@fee-walk.test', 'customer');
+  await db.query(`UPDATE public.users SET account_type = 'admin' WHERE user_id = $1`, [admin]);
+  await asServer();
+  const decided = (
+    await db.query<{ r: { result: string; fee_waived: boolean } }>(`SELECT public.booking_fee_decide_dispute($1, $2, TRUE, 'Sponsored by the couple') AS r`, [
+      opened.dispute_id,
+      admin,
+    ])
+  ).rows[0]!.r;
+  assert.deepEqual([decided.result, decided.fee_waived], ['accepted', true]);
+  const waived = await gate(W.C);
+  assert.equal(waived.stage, 'unlocked', 'an accepted dispute did not open the day');
+  assert.equal(waived.door, true);
+  // (Paying it would open it the same way — the path every other shop takes.)
   await asOwner();
   await db.query(
     `UPDATE public.booking_fee_charges SET status = 'paid', paid_at = now() WHERE vendor_profile_id = $1 AND event_id = $2 AND status = 'pending'`,

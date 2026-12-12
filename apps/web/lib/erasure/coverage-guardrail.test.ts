@@ -390,6 +390,7 @@ const DELIBERATE_EXCLUSIONS: Record<string, string> = {
   admin_received_transactions: 'Our own BDO bank record (owner 2026-11-17): reference, amount and time of money that arrived, read from the ADMIN\'s screenshots. No customer column — the only user ids are created_by / matched_by, STAFF stamps that ON DELETE SET NULL clears when that staff account goes; the customer is reached only through matched_payment_id, whose payment row is retained on the lawful-retention basis payments always carry.',
   admin_data_access_log: 'Record of ADMIN access to an account. Erasing the subject id destroys the accountability trail that protects that same subject.',
   admin_approval_requests: 'Two-admin governance record.',
+  admin_view_as_sessions: 'Record of an ADMIN viewing as an account (View as, owner 11 Dec 2026): who looked, at whom, why, for how long. Erasing the subject id destroys the accountability trail that protects that same subject — the same reason as admin_data_access_log.',
   vendor_plan_contents: 'Setnayan plan configuration (owner 2026-11-13); changed_by/confirmed_by are the two admins who approved a plan change — the accountability stamp of a two-admin decision.',
   vendor_plan_content_changes: 'The change history of plan configuration — the two-admin accountability trail; erasing the admin id destroys it.',
   event_action_log: 'Per-event action trail used for dispute resolution.',

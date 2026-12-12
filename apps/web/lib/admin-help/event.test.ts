@@ -146,7 +146,7 @@ test('7 · delete lives on the record: reason and typed name are checked on the 
   assert.match(fn, /buildEventDeleteAuditRow\(\{[^}]*reason/, 'the reason goes on the audit row');
   assert.doesNotMatch(SURFACE, /deleteEvent|Trash2/, 'the Events list must not carry a Delete');
   assert.match(PAGE, /action=\{deleteEvent\}/);
-  assert.match(PAGE, /name="typed_name"/);
+  assert.match(PAGE, /(?:field)?[nN]ame="typed_name"/, "the typed name posts as typed_name (TypedRow fieldName)");
   assert.equal(typedNameMatches(' ana  &  ben ', 'Ana & Ben'), true);
   assert.equal(typedNameMatches('Ana', 'Ana & Ben'), false);
   assert.equal(typedNameMatches('x', null), false);

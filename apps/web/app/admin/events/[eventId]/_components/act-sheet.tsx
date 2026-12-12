@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
 import type { ActionTone } from '@/components/action-button-class';
+import { TypedField } from './typed-field';
 
 /**
  * 🧰 THE ONE CONFIRM SHEET of the event record's help acts (house look: reason · what happens · what does not · who is
@@ -52,7 +53,6 @@ export function ActSheet({
 }) {
   const [open, setOpen] = useState(false);
   const headingId = useId();
-  const noteId = useId();
   return (
     <>
       <ActionButton tone={tone} icon={icon} label={label} type="button" onClick={() => setOpen(true)} />
@@ -74,10 +74,9 @@ export function ActSheet({
                   {r}
                 </label>
               ))}
-              <label htmlFor={noteId} className="pt-1 text-sn-md text-ink/70">
-                Note, if you picked Other
-              </label>
-              <input id={noteId} name="reason_note" className="input-field mt-1" maxLength={200} autoComplete="off" />
+              <div className="pt-1">
+                <TypedField label="Note, if you picked Other" fieldName="reason_note" maxLength={200} />
+              </div>
             </fieldset>
           ) : null}
           <dl className="flex flex-col gap-2 text-sn-md">

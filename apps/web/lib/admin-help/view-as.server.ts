@@ -240,7 +240,7 @@ async function startViewAs(formData: FormData, adminUserId: string): Promise<Hel
  */
 async function openSupportSeat(admin: Admin, eventId: string, adminUserId: string, endsAt: Date, now: Date): Promise<string | 'member' | 'failed'> {
   const [memberRes, seatRes] = await Promise.all([
-    admin.from('event_members').select('member_type').eq('event_id', eventId).eq('user_id', adminUserId).maybeSingle(),
+    admin.from('event_members').select('event_id').eq('event_id', eventId).eq('user_id', adminUserId).maybeSingle(),
     admin
       .from('event_moderators')
       .select('moderator_id, display_label, role_subtype, removed_at')
@@ -257,6 +257,7 @@ async function openSupportSeat(admin: Admin, eventId: string, adminUserId: strin
   if (seat && !ownSeat) return 'member';
   // A membership the support seat did not mint (host, guest, supplier, a coordinator seat) — refuse. With no seat row
   // at all, any membership is someone's real one.
+  // Any membership row at all (any kind) refuses: an admin who already belongs to this event is not given a second way in.
   if (memberRes.data && !(ownSeat && !seat!.removed_at)) return 'member';
 
   const fields = {

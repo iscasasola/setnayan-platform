@@ -182,7 +182,7 @@ export const PERSON_ERROR: Record<string, string> = {
   areas_unread: 'Couldn’t read your admin areas, so nothing was done. Try again.',
   reason_missing: 'Pick a reason. For Other, say why in a few words.',
   account_unread: 'Couldn’t read this account just now. Nothing was changed.',
-  account_internal: 'This is an internal account (§ 10a). It is locked.',
+  account_internal: 'This is an internal account (§ 10a). It can’t be changed here.',
   account_deleted: 'This account was erased. Nothing was changed.',
   no_email: 'This account has no email to send to.',
   email_invalid: 'Type a whole email address.',

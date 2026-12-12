@@ -28,7 +28,7 @@ export async function ViewAsBar({ adminUserId, onlyEventId }: { adminUserId: str
     <div
       role="status"
       data-view-as-bar={session.kind}
-      className="relative flex min-h-12 w-full items-center gap-2 bg-ink py-1 pl-4 pr-2 text-sn-md text-cream dark:bg-raised dark:text-ink dark:ring-1 dark:ring-inset dark:ring-ink/15"
+      className="relative flex min-h-12 w-full items-center gap-2 bg-ink py-1 pl-4 pr-2 text-sn-md text-cream"
     >
       <Eye aria-hidden="true" size={18} className="flex-none" strokeWidth={1.9} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

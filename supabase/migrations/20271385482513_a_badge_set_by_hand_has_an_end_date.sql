@@ -51,16 +51,11 @@ CREATE INDEX IF NOT EXISTS shop_seal_overrides_shop_idx
 
 ALTER TABLE public.shop_seal_overrides ENABLE ROW LEVEL SECURITY;
 
--- Least reach: a stranger and a supplier read nothing (the shop sees the seal it wears, through the page). An admin
--- may read. Every write is the service role's.
-REVOKE ALL ON public.shop_seal_overrides FROM anon;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.shop_seal_overrides FROM authenticated;
-
-DROP POLICY IF EXISTS shop_seal_overrides_admin_read ON public.shop_seal_overrides;
-CREATE POLICY shop_seal_overrides_admin_read ON public.shop_seal_overrides
-  FOR SELECT
-  TO authenticated
-  USING ((SELECT public.is_admin()));
+-- Least reach: nobody reads or writes through the API. The one reader (readShopSeals) and the admin supplier record
+-- both read on the service role, and every write is the service role's — so no browser role needs a grant, and no
+-- policy is made (the shop sees the seal it wears through the page, never the row).
+REVOKE ALL ON public.shop_seal_overrides FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.shop_seal_overrides TO service_role;
 
 COMMENT ON TABLE public.shop_seal_overrides IS
   'A seal set by hand by an admin (owner 11 Dec 2026, ruling 17): a reason and an end date, always. Read ONLY by readShopSeals (lib/shop-seals.server.ts), which adds the seal while now() < ends_at and ended_at IS NULL. Written only by the admin supplier record (lib/admin-help/supplier.server.ts) on the service role.';

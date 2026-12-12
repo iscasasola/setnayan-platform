@@ -189,11 +189,20 @@ async function editDetails(admin: Admin, shop: ShopRow, formData: FormData, admi
   if (!parsed.ok) return refused(id, parsed.code, ANCHOR_ACTIONS);
   if (parsed.changes.length === 0) return saved(id, 'help_details_same', ANCHOR_ACTIONS);
 
-  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  for (const c of parsed.changes) patch[c.field] = c.value;
+  // The five fields are written by NAME (the unchanged ones keep their own value), so the home-shelf guard can read
+  // which columns this write touches instead of counting an unreadable patch.
+  const next = new Map<string, unknown>(parsed.changes.map((c) => [c.field, c.value]));
+  const keep = (field: keyof ShopRow) => (next.has(field) ? next.get(field) : shop[field]);
   const { data: written, error } = await admin
     .from('vendor_profiles')
-    .update(patch as never)
+    .update({
+      updated_at: new Date().toISOString(),
+      business_name: keep('business_name'),
+      location_city: keep('location_city'),
+      contact_email: keep('contact_email'),
+      contact_phone: keep('contact_phone'),
+      services: keep('services'),
+    })
     .eq('vendor_profile_id', id)
     .not('user_id', 'is', null)
     .select('vendor_profile_id, business_name, location_city, contact_email, contact_phone, services');
@@ -258,7 +267,7 @@ async function suspend(admin: Admin, shop: ShopRow, formData: FormData, adminUse
   const nowIso = new Date().toISOString();
   const { data: written, error } = await admin
     .from('vendor_profiles')
-    .update({ fraud_suspended_at: nowIso, public_visibility: 'hidden' } as never)
+    .update({ fraud_suspended_at: nowIso, public_visibility: 'hidden' })
     .eq('vendor_profile_id', id)
     .is('fraud_suspended_at', null)
     .is('fraud_banned_at', null)
@@ -315,7 +324,7 @@ async function unsuspend(admin: Admin, shop: ShopRow, formData: FormData, adminU
 
   const { data: written, error } = await admin
     .from('vendor_profiles')
-    .update({ fraud_suspended_at: null, public_visibility: restore } as never)
+    .update({ fraud_suspended_at: null, public_visibility: restore })
     .eq('vendor_profile_id', id)
     .eq('fraud_suspended_at', shop.fraud_suspended_at)
     .is('fraud_banned_at', null)

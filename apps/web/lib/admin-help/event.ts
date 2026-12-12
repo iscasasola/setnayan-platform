@@ -175,7 +175,7 @@ export const EVENT_HELP_ERROR: Record<string, string> = {
   help_group_failed: 'The group could not be saved. The guest may be in the old group still. Reload and check.',
   help_reply_missing: 'Pick a reply. Nothing changed.',
   help_reply_locked:
-    'The guest list is finalized, so replies are locked. Reopen the guest list first (Guest list fold), then fix the reply.',
+    'The guest list is finalized, so replies can’t be changed. Reopen the guest list first (Guest list fold), then fix the reply.',
   help_reply_refused: 'The reply could not be saved. Nothing changed.',
   help_reply_fixed_role: 'This guest is the couple or the honoree, who always attend. Their reply cannot change.',
   help_restore_missing: 'Pick at least one removed guest. Nothing changed.',

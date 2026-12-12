@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { Eye, X } from 'lucide-react';
 
 import { ActionButton, EqualRow } from '@/components/action-button';
+import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { Sheet } from '@/app/_components/sheet';
 import { adminFindAndHelp } from '@/app/admin/find-and-help-actions';
 
@@ -36,7 +37,6 @@ export function ViewAsSheet({
   const [picked, setPicked] = useState<string | null>(null);
   const [otherText, setOtherText] = useState('');
   const titleId = useId();
-  const otherId = useId();
   const ready = minutesRead && picked !== null && (picked !== other || otherText.trim().length >= 3);
   const what = [words.sees, words.ends].filter(Boolean);
   return (
@@ -74,20 +74,24 @@ export function ViewAsSheet({
           </fieldset>
           {picked === other ? (
             <div className="mt-2">
-              <label htmlFor={otherId} className="mb-1 block text-sn-md font-semibold text-[color:var(--m-slate-2)]">
-                Say why
-              </label>
-              <textarea
-                id={otherId}
-                name="reason_other"
-                required
-                minLength={3}
-                maxLength={300}
-                rows={2}
-                className="input-field w-full"
-                value={otherText}
-                onChange={(e) => setOtherText(e.target.value)}
-              />
+              <FormRows width="wide">
+                <TypedRow
+                  name="Say why"
+                  value={otherText}
+                  boxed
+                  long
+                  required
+                  maxLength={300}
+                  empty="Add"
+                  check={(t) => (t.trim().length >= 3 ? null : 'Say why in at least 3 letters')}
+                  fieldName="reason_other"
+                  onType={setOtherText}
+                  onKeep={(t) => {
+                    setOtherText(t);
+                  }}
+                  data="viewas-reason_other"
+                />
+              </FormRows>
             </div>
           ) : null}
           <dl className="mt-3 [&>div+div]:border-t [&>div+div]:border-[color:var(--m-line)]">

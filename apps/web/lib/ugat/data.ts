@@ -425,6 +425,7 @@ export { UGAT_TABLE_KEYS, type UgatTableKey } from './data-pure';
 // six of its own signatures — so it is imported as well as re-exported.
 import type { UgatTableKey as UgatTableKeyLocal } from './data-pure';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
 type UgatTableKey = UgatTableKeyLocal;
 
 /** A generic display row. `cells` are pre-formatted strings the table renders. */
@@ -1290,7 +1291,7 @@ function vendorHit(v: any, waiting: Map<string, 'pending_review' | 'in_review'> 
     title: v.business_name || v.public_id || 'Supplier',
     sub,
     href: focusVendorHref(v.vendor_profile_id, status),
-    recordHref: `/admin/vendors/${encodeURIComponent(v.vendor_profile_id)}`,
+    recordHref: routes.admin.vendors.record(v.vendor_profile_id),
     publicId: v.public_id ?? null,
     prepared: [
       ...(status ? [{ label: 'Open its shop page', sub: 'Plan, team and edit live there', href: shop }] : []),
@@ -1307,7 +1308,7 @@ function eventHit(e: any, score: number): UgatSearchHit {
     title: e.display_name || e.public_id || 'Event',
     sub: e.slug ? `Event · ${publicEventPath(e.slug)}` : 'Event',
     href: ugatRecordHref({ kind: 'event', publicId: e.public_id ?? null, slug: e.slug ?? null }),
-    recordHref: `/admin/events/${encodeURIComponent(e.public_id ?? e.event_id)}`,
+    recordHref: routes.admin.eventRecord(e.public_id ?? e.event_id),
     publicId: e.public_id ?? null,
     score,
   };

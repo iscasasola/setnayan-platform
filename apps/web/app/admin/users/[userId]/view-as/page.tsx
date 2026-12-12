@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 import { Eye } from 'lucide-react';
 
@@ -29,7 +28,7 @@ export const metadata = { title: 'View as · Admin' };
  */
 export default async function ViewAsPersonPage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
-  if (!UUID_RE.test(userId)) notFound();
+  if (!UUID_RE.test(userId)) return <NoSuchRecord />;
   const { userId: adminUserId } = await requireAdmin();
   const record = viewAsRecordPath('person', userId);
   const gate = await readViewAsGate(adminUserId, 'person', userId);
@@ -66,7 +65,7 @@ export default async function ViewAsPersonPage({ params }: { params: Promise<{ u
   ]);
   if (userRes.error) logQueryError('admin/view-as person: user', userRes.error);
   const u = (userRes.data ?? null) as { display_name: string | null; slug: string | null; created_at: string | null } | null;
-  if (!userRes.error && !u) notFound();
+  if (!userRes.error && !u) return <NoSuchRecord />;
   const name = u?.display_name?.trim() || 'This person';
 
   after(() =>
@@ -146,4 +145,19 @@ const ROLE_WORD: Readonly<Record<EventWithRole['member_type'], string>> = {
 function eventLine(e: EventWithRole): string {
   const when = e.event_date ? formatEventDate(e.event_date) : 'No date yet';
   return `${ROLE_WORD[e.member_type]} · ${when}${e.archived ? ' · Archived' : ''}`;
+}
+
+/**
+ * A wrong or gone address says so in a sentence instead of `notFound()`: this page streams under its section's
+ * loading boundary, so a 404 decided here would arrive after an HTTP 200 and a skeleton
+ * (`a-route-decides-before-it-streams.test.ts`).
+ */
+function NoSuchRecord() {
+  return (
+    <div className="mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6" data-view-as-page="person" data-view-as-state="missing">
+      <PageMasthead title="View as" />
+      <RecordBack href={'/admin/accounts'} label="Back to People" />
+      <RecordNote>There is no such account.</RecordNote>
+    </div>
+  );
 }

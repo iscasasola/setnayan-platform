@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { AtSign, Merge, Send, ShieldOff, Trash2, X, type LucideIcon } from 'lucide-react';
 
 import { ActionButton, EqualRow } from '@/components/action-button';
+import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { Sheet } from '@/app/_components/sheet';
 import { OTHER_REASON, cleanNewEmail, parseMergeTarget } from '@/lib/admin-help/person';
 
@@ -47,9 +48,6 @@ export function PersonActSheet(props: {
   const [value, setValue] = useState('');
   const [typed, setTyped] = useState('');
   const titleId = useId();
-  const noteId = useId();
-  const fieldId = useId();
-  const typedId = useId();
 
   const reasonOk = !props.reasons || (reason !== null && (reason !== OTHER_REASON || note.trim().length >= 3));
   const fieldOk =
@@ -86,21 +84,24 @@ export function PersonActSheet(props: {
 
           {props.field ? (
             <div className="mt-3">
-              <label htmlFor={fieldId} className="mb-1 block text-sn-13 text-[color:var(--m-slate-2)]">
-                {props.field.label}
-              </label>
-              <input
-                id={fieldId}
-                name={props.field.name}
-                type={props.field.kind === 'email' ? 'email' : 'text'}
-                inputMode={props.field.kind === 'email' ? 'email' : 'text'}
-                autoComplete="off"
-                maxLength={254}
-                required
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                className="input-field w-full"
-              />
+              <FormRows width="wide">
+                <TypedRow
+                  name={props.field.label}
+                  value={value}
+                  boxed
+                  required
+                  maxLength={254}
+                  inputMode={props.field.kind === 'email' ? 'email' : 'text'}
+                  autoCapitalize="off"
+                  empty="Add"
+                  fieldName={props.field.name}
+                  onType={setValue}
+                  onKeep={(t) => {
+                    setValue(t);
+                  }}
+                  data={`person-${props.field.name}`}
+                />
+              </FormRows>
             </div>
           ) : null}
 
@@ -127,18 +128,21 @@ export function PersonActSheet(props: {
               </div>
               {reason === OTHER_REASON ? (
                 <div className="mt-2">
-                  <label htmlFor={noteId} className="mb-1 block text-sn-13 text-[color:var(--m-slate-2)]">
-                    Say why
-                  </label>
-                  <input
-                    id={noteId}
-                    name="reason_note"
-                    type="text"
-                    maxLength={300}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    className="input-field w-full"
-                  />
+                  <FormRows width="wide">
+                    <TypedRow
+                      name="Say why"
+                      value={note}
+                      boxed
+                      maxLength={300}
+                      empty="Add"
+                      fieldName="reason_note"
+                      onType={setNote}
+                      onKeep={(t) => {
+                        setNote(t);
+                      }}
+                      data="person-reason_note"
+                    />
+                  </FormRows>
                 </div>
               ) : null}
             </fieldset>
@@ -171,20 +175,21 @@ export function PersonActSheet(props: {
 
           {props.typedWord ? (
             <div className="mt-3">
-              <label htmlFor={typedId} className="mb-1 block text-sn-13 text-[color:var(--m-slate-2)]">
-                Type {props.typedWord} to confirm
-              </label>
-              <input
-                id={typedId}
-                name="typed"
-                type="text"
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                className="input-field w-full"
-              />
+              <FormRows width="wide">
+                <TypedRow
+                  name={`Type ${props.typedWord} to confirm`}
+                  value={typed}
+                  boxed
+                  autoCapitalize="off"
+                  empty="Add"
+                  fieldName="typed"
+                  onType={setTyped}
+                  onKeep={(t) => {
+                    setTyped(t);
+                  }}
+                  data="person-typed"
+                />
+              </FormRows>
             </div>
           ) : null}
 

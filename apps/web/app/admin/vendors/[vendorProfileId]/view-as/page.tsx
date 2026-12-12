@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 import { Eye } from 'lucide-react';
 
@@ -33,7 +32,7 @@ export const metadata = { title: 'View as · Admin' };
  */
 export default async function ViewAsSupplierPage({ params }: { params: Promise<{ vendorProfileId: string }> }) {
   const { vendorProfileId } = await params;
-  if (!UUID_RE.test(vendorProfileId)) notFound();
+  if (!UUID_RE.test(vendorProfileId)) return <NoSuchRecord />;
   const { userId: adminUserId } = await requireAdmin();
   const record = viewAsRecordPath('supplier', vendorProfileId);
   const gate = await readViewAsGate(adminUserId, 'supplier', vendorProfileId);
@@ -67,7 +66,7 @@ export default async function ViewAsSupplierPage({ params }: { params: Promise<{
     .eq('vendor_profile_id', vendorProfileId)
     .maybeSingle();
   if (shopError) logQueryError('admin/view-as supplier: shop', shopError);
-  if (!shopError && !shopData) notFound();
+  if (!shopError && !shopData) return <NoSuchRecord />;
   const shop = (shopData ?? null) as { business_name: string | null; user_id: string | null; services: string[] | null } | null;
   const name = shop?.business_name?.trim() || 'This shop';
 
@@ -149,6 +148,21 @@ export default async function ViewAsSupplierPage({ params }: { params: Promise<{
         )}
       </RecordSection>
       <RecordNote>You can only look. Nothing here replies, quotes, edits or pays.</RecordNote>
+    </div>
+  );
+}
+
+/**
+ * A wrong or gone address says so in a sentence instead of `notFound()`: this page streams under its section's
+ * loading boundary, so a 404 decided here would arrive after an HTTP 200 and a skeleton
+ * (`a-route-decides-before-it-streams.test.ts`).
+ */
+function NoSuchRecord() {
+  return (
+    <div className="mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6" data-view-as-page="supplier" data-view-as-state="missing">
+      <PageMasthead title="View as" />
+      <RecordBack href={'/admin/accounts'} label="Back to People" />
+      <RecordNote>There is no such shop.</RecordNote>
     </div>
   );
 }

@@ -89,17 +89,10 @@ CREATE INDEX IF NOT EXISTS admin_view_as_sessions_seat_idx
 
 ALTER TABLE public.admin_view_as_sessions ENABLE ROW LEVEL SECURITY;
 
--- Least reach: an admin may read; nobody writes through the API. Every write is the service role's.
-REVOKE ALL ON public.admin_view_as_sessions FROM anon;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.admin_view_as_sessions FROM authenticated;
-GRANT SELECT ON public.admin_view_as_sessions TO authenticated;
+-- Least reach: nobody reads or writes through the API. Every reader (the bar, the two admin view pages, the event
+-- layout) and every writer is server code on the service role, so no browser role needs a grant and no policy is made.
+REVOKE ALL ON public.admin_view_as_sessions FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.admin_view_as_sessions TO service_role;
-
-DROP POLICY IF EXISTS admin_view_as_sessions_admin_read ON public.admin_view_as_sessions;
-CREATE POLICY admin_view_as_sessions_admin_read ON public.admin_view_as_sessions
-  FOR SELECT
-  TO authenticated
-  USING ((SELECT public.is_admin()));
 
 COMMENT ON TABLE public.admin_view_as_sessions IS
   'One admin View-as session (owner 11 Dec 2026, rulings 8 · 14 · 26): read-only, timed by '

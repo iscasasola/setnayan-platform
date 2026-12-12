@@ -37,6 +37,7 @@ import { adminFindAndHelp } from '@/app/admin/find-and-help-actions';
 import { ViewAsControl } from '@/app/admin/_components/view-as-control';
 import { ActSheet } from './_components/act-sheet';
 import { GuestSheet } from './_components/guest-sheet';
+import { TypedField } from './_components/typed-field';
 import { logGuestSheetOpened, readEventHelp } from '@/lib/admin-help/event.server';
 import {
   DELETE_REASONS,
@@ -851,10 +852,14 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                   submitTone="brand"
                   submitIcon={<Pencil aria-hidden strokeWidth={1.9} />}
                 >
-                  <label className="flex flex-col gap-1 text-sm text-ink">
-                    New address (3 to 32 small letters, numbers or hyphens)
-                    <input name="slug" defaultValue={slug ?? ''} required pattern="[a-z0-9-]{3,32}" className="input-field" autoComplete="off" />
-                  </label>
+                  <TypedField
+                    label="New address (3 to 32 small letters, numbers or hyphens)"
+                    fieldName="slug"
+                    initial={slug ?? ''}
+                    maxLength={32}
+                    required
+                    rule="slug"
+                  />
                 </ActSheet>
               }
             />
@@ -1005,10 +1010,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
               submitTone="danger"
               submitIcon={<Trash2 aria-hidden strokeWidth={1.9} />}
             >
-              <label className="flex flex-col gap-1 text-sm text-ink">
-                Type the event&rsquo;s name: {name}
-                <input name="typed_name" required className="input-field" autoComplete="off" />
-              </label>
+              <TypedField label={`Type the event’s name: ${name}`} fieldName="typed_name" required />
             </ActSheet>
           </div>
         </RecordFold>
@@ -1107,14 +1109,8 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                       submitTone="brand"
                       submitIcon={<Pencil aria-hidden strokeWidth={1.9} />}
                     >
-                      <label className="flex flex-col gap-1 text-sm text-ink">
-                        First name
-                        <input name="first_name" defaultValue={sheet.first_name} maxLength={80} className="input-field" autoComplete="off" />
-                      </label>
-                      <label className="flex flex-col gap-1 text-sm text-ink">
-                        Last name
-                        <input name="last_name" defaultValue={sheet.last_name} maxLength={80} className="input-field" autoComplete="off" />
-                      </label>
+                      <TypedField label="First name" fieldName="first_name" initial={sheet.first_name} maxLength={80} />
+                      <TypedField label="Last name" fieldName="last_name" initial={sheet.last_name} maxLength={80} />
                     </ActSheet>
                   }
                 />

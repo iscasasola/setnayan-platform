@@ -338,6 +338,28 @@ const BOOKED_HANDOFF_BILL: ReadonlyMap<string, { count: number; why: string; gat
 
 const SHOP_CONTACT_READ_BILL: ReadonlyMap<string, { count: number; why: string }> = new Map([
   [
+    'lib/admin-help/supplier.server.ts',
+    {
+      count: 2,
+      why:
+        'Staff only. It is in the scanned set because the admin View-as bar (owner 11 Dec 2026, ruling 26), drawn on the ' +
+        'event dashboard ONLY for an admin\'s own support seat, posts its End to the admin find-and-help dispatcher ' +
+        '(app/admin/find-and-help-actions.ts), which also routes the supplier ops. The reads are the shop\'s email/phone ' +
+        'for the admin supplier record\'s Edit details (ruling 15), server-side behind requireAdminAction, never returned ' +
+        'to a couple or public page.',
+    },
+  ],
+  [
+    'lib/verification-checks-server.ts',
+    {
+      count: 1,
+      why:
+        'Staff only, reached by the same edge as lib/admin-help/supplier.server.ts above: that file\'s "Run the checks ' +
+        'again" (ruling 18) runs lib/auto-verify.server.ts, whose duplicate check compares the shop\'s contact with other ' +
+        'shops server-side. Nothing it reads is returned to a couple or public page.',
+    },
+  ],
+  [
     'app/admin/fraud/actions.ts',
     {
       count: 1,

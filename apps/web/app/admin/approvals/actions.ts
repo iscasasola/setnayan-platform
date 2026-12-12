@@ -378,7 +378,7 @@ async function executeApproved(
     if (row.decided_by === t) throw new Error('You cannot approve the reset of your own two-step sign-in.');
     const result = await resetTwoStepFor(admin, t);
     if (!result.ok) {
-      throw new Error(result.reason === 'none' ? 'They have no two-step sign-in, so there was nothing to reset.' : result.error);
+      throw new Error(result.reason === 'none' ? 'They have no two-step sign-in or Face ID sign-in, so there was nothing to reset.' : result.error);
     }
     await audit(admin, {
       action: 'mfa_reset',
@@ -388,6 +388,7 @@ async function executeApproved(
       reason: row.rationale ?? null,
       after_json: {
         factors_removed: result.factorsRemoved,
+        passkeys_removed: result.passkeysRemoved,
         sessions_revoked: result.sessionsRevoked,
         sign_out_error: result.signOutError,
         initiated_by: row.initiated_by,

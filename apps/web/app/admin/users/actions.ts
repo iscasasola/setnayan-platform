@@ -352,7 +352,7 @@ export async function resetTwoStepSignIn(formData: FormData) {
   if (!result.ok) {
     const words =
       result.reason === 'none'
-        ? `${who} has no two-step sign-in, so there was nothing to reset.`
+        ? `${who} has no two-step sign-in or Face ID sign-in, so there was nothing to reset.`
         : `Two-step sign-in was not reset. ${result.error}`;
     redirect(`/admin/users?error=${encodeURIComponent(words)}`);
   }
@@ -364,6 +364,7 @@ export async function resetTwoStepSignIn(formData: FormData) {
     metadata: {
       target_email: target.email ?? null,
       factors_removed: result.factorsRemoved,
+        passkeys_removed: result.passkeysRemoved,
       sessions_revoked: result.sessionsRevoked,
       sign_out_error: result.signOutError,
     },

@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { revokeAllSessions } from '@/lib/force-logout';
 import { sendEmail } from '@/lib/email';
+import { removeEveryPasskey } from './passkey-admin.server';
 
 /**
  * 🔑 THE ONE PLACE THAT RESETS A PERSON'S TWO-STEP SIGN-IN (plan #8879 § 4.1, PR 2b).
@@ -11,14 +12,20 @@ import { sendEmail } from '@/lib/email';
  * `requireAdminAction` (itself a strong session, PR 2a) and refuse the caller's own account.
  *
  * Steps: remove every authenticator (Supabase removes the backup codes with them), then sign the person out on every
- * device (`revokeAllSessions`). Face ID passkeys are not removed here yet: the passkey API is behind its switch and
- * lives only in `lib/auth/passkey.ts` (PR 4, #8941), which adds that step.
+ * device (`revokeAllSessions`). Face ID passkeys are removed too (PR 4, #8941), through the server passkey door
+ * (`lib/auth/passkey-admin.server.ts`), so a lost phone that still holds one cannot sign in.
  *
  * 🔒 HONEST: a factor list that could not be read, or a factor that could not be removed, is a failure with its reason,
  * never "reset". A person with no authenticator is `none`, said as such.
  */
 export type TwoStepResetResult =
-  | { ok: true; factorsRemoved: number; sessionsRevoked: number | null; signOutError: string | null }
+  | {
+      ok: true;
+      factorsRemoved: number;
+      passkeysRemoved: number;
+      sessionsRevoked: number | null;
+      signOutError: string | null;
+    }
   | { ok: false; reason: 'none' }
   | { ok: false; reason: 'failed'; error: string };
 
@@ -26,7 +33,6 @@ export async function resetTwoStepFor(admin: SupabaseClient, userId: string): Pr
   const { data, error } = await admin.auth.admin.mfa.listFactors({ userId });
   if (error || !data) return { ok: false, reason: 'failed', error: `Couldn't read their two-step sign-in: ${error?.message ?? 'no answer'}` };
   const factors = data.factors ?? [];
-  if (factors.length === 0) return { ok: false, reason: 'none' };
   let removed = 0;
   for (const f of factors) {
     const { error: delErr } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId });
@@ -35,10 +41,17 @@ export async function resetTwoStepFor(admin: SupabaseClient, userId: string): Pr
     }
     removed += 1;
   }
+  const passkeys = await removeEveryPasskey(userId);
+  if (!passkeys.ok) {
+    const done = removed > 0 ? `Their authenticator was removed, but Face ID was not. ` : '';
+    return { ok: false, reason: 'failed', error: `${done}${passkeys.error}` };
+  }
+  if (removed === 0 && passkeys.removed === 0) return { ok: false, reason: 'none' };
   const out = await revokeAllSessions(userId);
   return {
     ok: true,
     factorsRemoved: removed,
+    passkeysRemoved: passkeys.removed,
     sessionsRevoked: out.ok ? out.sessionsRevoked : null,
     signOutError: out.ok ? null : out.error,
   };

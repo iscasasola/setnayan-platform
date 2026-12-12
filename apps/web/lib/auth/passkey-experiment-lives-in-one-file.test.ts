@@ -16,6 +16,8 @@ import { passkeysOn } from './passkey-flag';
 
 const WEB = join(__dirname, '..', '..');
 const DOOR = 'lib/auth/passkey.ts';
+/** The server's door (admin side: the two-step reset removes passkeys). Server-only, its own client. */
+const SERVER_DOOR = 'lib/auth/passkey-admin.server.ts';
 const TOUCHES_THE_EXPERIMENT = /experimental\s*:\s*\{\s*passkey|auth\.passkey\.|\.signInWithPasskey\(|\.registerPasskey\(|auth\.admin\.passkey/;
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -29,14 +31,14 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 }
 const src = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
-test('only lib/auth/passkey.ts touches the experimental passkey API', () => {
+test('only the two passkey doors touch the experimental passkey API', () => {
   const offenders: string[] = [];
   let scanned = 0;
   for (const root of ['app', 'lib', 'components']) {
     for (const f of sourceFiles(join(WEB, root))) {
       scanned++;
       const rel = relative(WEB, f).split('\\').join('/');
-      if (rel === DOOR) continue;
+      if (rel === DOOR || rel === SERVER_DOOR) continue;
       if (TOUCHES_THE_EXPERIMENT.test(stripComments(readFileSync(f, 'utf8')))) offenders.push(rel);
     }
   }
@@ -55,6 +57,17 @@ test('the door itself still holds it (a guard on an empty file proves nothing)',
   assert.match(door, /withFaceCheck\(/);
   assert.match(door, /forThisDevice\(/);
   assert.doesNotMatch(door, /\.registerPasskey\(|\.signInWithPasskey\(/, "supabase-js's one-call ceremony asks with the server's 'preferred'");
+});
+
+test('the server door is server-only, waits for the switch, and fails honestly', () => {
+  const door = src(SERVER_DOOR);
+  assert.match(door, /^import 'server-only';/m, 'the service key never reaches a browser bundle');
+  assert.match(door, /experimental\s*:\s*\{\s*passkey\s*:\s*true/);
+  assert.match(door, /auth\.admin\.passkey\.listPasskeys\(/);
+  assert.match(door, /auth\.admin\.passkey\.deletePasskey\(/);
+  assert.match(door, /if \(!passkeysOn\(\)\) return \{ ok: true, removed: 0, skipped: true \}/, 'off: nothing asked of the auth server');
+  assert.match(door, /if \(error \|\| !data\) return \{ ok: false/, 'an unread list is never "none"');
+  assert.doesNotMatch(src(DOOR), /auth\.admin\.passkey|SERVICE_ROLE/, 'the browser door holds no admin call and no server key');
 });
 
 test('supabase-js is pinned to an exact version', () => {

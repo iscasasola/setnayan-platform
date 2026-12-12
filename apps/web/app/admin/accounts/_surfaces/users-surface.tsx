@@ -607,7 +607,7 @@ function PersonActions({
             action={resetTwoStepSignIn}
             title="Reset two-step sign-in?"
             confirmLabel="Reset two-step sign-in"
-            message={`Remove ${u.email ?? 'this user'}'s authenticator and backup codes, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
+            message={`Remove ${u.email ?? 'this user'}'s authenticator, backup codes and Face ID sign-in, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
           >
             <input type="hidden" name="user_id" value={u.user_id} />
             <ResetTwoStepFields />

@@ -1,3 +1,5 @@
+import { UnihomeGhost } from '@/app/dashboard/(launcher)/_components/unihome-ghost';
+
 /**
  * Loading boundary — the press has to commit NOW, not when the payload lands.
  *
@@ -13,16 +15,18 @@
  * between. Owner, watching it: *"there are menu links that do not load."*
  * That is what the rail's "Back to your events" press looked like from the outside.
  *
- * 🔑 IT RENDERS NOTHING ON PURPOSE. This route wears the shared shell, and the
- * shell — rail, top bar — is already on screen and does NOT re-render for this
- * boundary. A skeleton here would paint a second set of furniture inside the
- * first, which is the jump this boundary exists to remove, one frame long.
+ * 👻 IT DRAWS MY HOME'S OWN GHOST, AND ONLY THAT (Phase 8 · Host 3, board `layout-home-dashboard.html`, "My Home ·
+ * Loading": "a Ghost. Today the page draws nothing while it loads."). Until 12 Dec 2026 this returned null: the shell
+ * (rail, top bar) is already on screen and does not re-render for this boundary, so a generic skeleton would have
+ * painted a second set of furniture inside the first. The Ghost draws no furniture: it is `Unihome`'s own column
+ * (the name line, "Yours", the photo, two rows), so the page lands on top of it without a jump.
+ * 🔒 app/dashboard/(launcher)/my-home-waits-on-its-own-ghost.test.ts
  *
  * ⚠ A `loading.tsx` FORCES STREAMING, which commits the HTTP status before the
  * page body runs — that is how `/v/[slug]` shipped a soft-404 (HTTP 200 on a
  * shop that does not exist). Checked rather than assumed before this file was
  * added: `page.tsx` on this route contains ZERO calls to `notFound()`.
  */
-export default function DashboardHomeLoading() {{
-  return null;
-}}
+export default function DashboardHomeLoading() {
+  return <UnihomeGhost />;
+}

@@ -90,7 +90,7 @@ const resolveRequestClient = cache(async () => {
   const sealed = cookieStore.get(VIEW_AS_HOST_COOKIE)?.value;
   if (!sealed) return mine;
   // Loaded only now: it is `server-only`, and this file is imported by code that runs outside the server bundle (tests).
-  const { hostSessionClient, openViewAsHostGrant } = await import('@/lib/view-as-host.server');
+  const { hostSessionClient, openViewAsHostGrant } = await import('@/lib/view-as-host-session.server');
   const grant = openViewAsHostGrant(sealed);
   if (!grant) return mine;
   const {

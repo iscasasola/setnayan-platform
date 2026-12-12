@@ -84,7 +84,7 @@ test('createClient keeps the admin’s own client unless the verdict is apply', 
 });
 
 test('the host client keeps its cookies in memory, never in the admin’s browser', () => {
-  const src = read('lib/view-as-host.server.ts');
+  const src = read('lib/view-as-host-session.server.ts');
   const body = src.slice(src.indexOf('export async function hostSessionClient'));
   assert.ok(body.includes('getAll: () => jar'), 'reads only the in-memory jar');
   assert.ok(!body.includes('cookies()') && !body.includes('cookieStore'), 'never touches the request’s cookies');

@@ -34,103 +34,31 @@
  * "Dec 1, 2026 cleanup" cutover. What the flag still does is point 2: force demo shops' prices public.
  */
 
-import type { NextRequest } from 'next/server';
 import type { NextResponse } from 'next/server';
 import {
+  DEMO_MODE_COOKIE_MAX_AGE_S,
   DEMO_MODE_COOKIE_NAME,
   DEMO_MODE_HINT_COOKIE_NAME,
+  DEMO_MODE_QUERY_PARAM,
+  isAdminProfile,
+  readDemoQueryParam,
+  type AdminProfileClaim,
+  type DemoModeRequest,
 } from './demo-mode-constants';
 
 // Cookie names live in the client-safe ./demo-mode-constants module (so the
 // client <DemoModeBanner> can import DEMO_MODE_HINT_COOKIE_NAME without dragging
 // this server-only module's next/headers chain into the client bundle). Re-export
 // here so existing server-side importers of these names are unchanged.
-export { DEMO_MODE_COOKIE_NAME, DEMO_MODE_HINT_COOKIE_NAME };
-
-/**
- * Canonical query-param name. When present with value '1' (or 'on'),
- * the URL bootstrap in `apps/web/middleware.ts` writes the cookie and
- * strips the param. `?demo=0` clears the cookie. Anything else is a
- * no-op.
- */
-export const DEMO_MODE_QUERY_PARAM = 'demo';
-
-/**
- * 24-hour TTL on the cookie. Long enough to dogfood a flow end-to-end
- * during a session; short enough that an admin who closes their laptop
- * and walks away doesn't leave demo mode armed indefinitely.
- */
-export const DEMO_MODE_COOKIE_MAX_AGE_S = 60 * 60 * 24;
+export { DEMO_MODE_COOKIE_NAME, DEMO_MODE_HINT_COOKIE_NAME, DEMO_MODE_COOKIE_MAX_AGE_S, DEMO_MODE_QUERY_PARAM, isAdminProfile };
+export type { AdminProfileClaim, DemoModeRequest };
+export { detectDemoModeUrlFlag, stripDemoModeQueryParam } from './demo-mode-constants';
 
 // 🧪 THE DEC-1 CLEANUP DEADLINE IS RETIRED (owner, DECISION_LOG 2026-11-06 "DEMO SHOPS + DEMO EVENTS"): demo shops and
 // demo events are permanent and PUBLIC, marked "(DEMO ONLY)" (app/_components/sample-marker.tsx). What must never
 // exist is a real event paired with a demo shop — lib/demo-scope.ts + the refuse_demo_cross_booking trigger, audited by
 // scripts/check-no-demo-cross-booking.mjs. `DEMO_MODE_CLEANUP_DEADLINE` and scripts/check-no-demo-in-prod.mjs went
 // with it; lib/a-real-event-never-books-a-demo-shop.test.ts fails if either comes back.
-
-/**
- * Minimal shape of the per-request inputs we read. Modeled as a union
- * so callers can hand us either a `NextRequest` (middleware / route
- * handlers) or a hand-rolled `{ cookies, searchParams }` (server
- * components where we read cookies via `next/headers` and search
- * params via `searchParams` props).
- *
- * The accessor shape `{ get(name): { value: string } | undefined }`
- * intentionally matches both `NextRequest['cookies']` and the iterable
- * `ReadonlyRequestCookies` returned by `cookies()` from `next/headers`.
- */
-export type DemoModeRequest =
-  | NextRequest
-  | {
-      cookies: {
-        get(name: string): { value: string } | undefined;
-      };
-      searchParams?: URLSearchParams | { get(name: string): string | null };
-    };
-
-/**
- * Shape of the admin claim we accept. Mirrors the `users` table read
- * in `apps/web/app/admin/layout.tsx` — admin = `account_type='admin'`
- * OR `is_internal` OR `is_team_member`. Callers resolve this from
- * Supabase before calling `isDemoMode`.
- */
-export type AdminProfileClaim = {
-  account_type?: string | null;
-  is_internal?: boolean | null;
-  is_team_member?: boolean | null;
-};
-
-/**
- * Coarse-grained predicate: does this profile have admin grants? The
- * three flags map to the same `isAdmin` derivation used everywhere
- * else (`admin/layout.tsx`, `api/admin/sentry-smoke-test/route.ts`,
- * etc.), kept here so demo-mode callers don't have to redefine it.
- */
-export function isAdminProfile(profile: AdminProfileClaim | null | undefined): boolean {
-  if (!profile) return false;
-  return (
-    profile.account_type === 'admin' ||
-    profile.is_internal === true ||
-    profile.is_team_member === true
-  );
-}
-
-function readQueryParam(
-  request: DemoModeRequest,
-  name: string,
-): string | null {
-  // NextRequest has `.nextUrl.searchParams`. Hand-rolled object may
-  // expose `searchParams` directly (URLSearchParams or duck-typed).
-  if ('nextUrl' in request && request.nextUrl) {
-    return request.nextUrl.searchParams.get(name);
-  }
-  const sp = (request as { searchParams?: unknown }).searchParams;
-  if (!sp) return null;
-  if (typeof (sp as URLSearchParams).get === 'function') {
-    return (sp as URLSearchParams).get(name);
-  }
-  return null;
-}
 
 function readCookie(request: DemoModeRequest, name: string): string | null {
   const cookie = request.cookies.get(name);
@@ -163,7 +91,7 @@ export function isDemoMode(
 ): boolean {
   if (!isAdminProfile(profile)) return false;
 
-  const queryValue = readQueryParam(request, DEMO_MODE_QUERY_PARAM);
+  const queryValue = readDemoQueryParam(request, DEMO_MODE_QUERY_PARAM);
   if (queryValue === '1' || queryValue === 'on') return true;
   // `?demo=0` is explicitly NOT an active signal here — the URL-flag
   // bootstrap in middleware clears the cookie when it sees it, but a
@@ -193,7 +121,7 @@ export async function isDemoModeFromRequest(
   // Cheap pre-check: if neither the cookie nor the query param is
   // set, no need to even hit Supabase. Non-admin sessions branching
   // through this fast path stay zero-cost.
-  const queryValue = readQueryParam(request, DEMO_MODE_QUERY_PARAM);
+  const queryValue = readDemoQueryParam(request, DEMO_MODE_QUERY_PARAM);
   const cookieValue = readCookie(request, DEMO_MODE_COOKIE_NAME);
   const flagPresent =
     queryValue === '1' || queryValue === 'on' || cookieValue === '1';
@@ -274,32 +202,3 @@ export function setDemoModeCookie(response: NextResponse, on: boolean): void {
   }
 }
 
-/**
- * Detect the URL flag in middleware. Returns:
- *   - 'enable'  → caller should set cookie ON and strip the param
- *   - 'disable' → caller should set cookie OFF and strip the param
- *   - null      → no URL flag present
- *
- * Pure parsing; no side effects. The middleware combines this with
- * the admin profile lookup before honoring the result.
- */
-export function detectDemoModeUrlFlag(
-  request: DemoModeRequest,
-): 'enable' | 'disable' | null {
-  const value = readQueryParam(request, DEMO_MODE_QUERY_PARAM);
-  if (value === '1' || value === 'on') return 'enable';
-  if (value === '0' || value === 'off') return 'disable';
-  return null;
-}
-
-/**
- * Strip the demo flag from a URL while preserving the rest of the
- * query string and the path. Used after the middleware honors a
- * `?demo=1` flip — the cookie is now authoritative, so leaving the
- * param in the URL would be noisy.
- */
-export function stripDemoModeQueryParam(url: URL): URL {
-  const next = new URL(url.toString());
-  next.searchParams.delete(DEMO_MODE_QUERY_PARAM);
-  return next;
-}

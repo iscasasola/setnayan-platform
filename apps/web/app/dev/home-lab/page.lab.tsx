@@ -119,6 +119,7 @@ import { PapicChapterRow } from '@/app/dashboard/[eventId]/_components/papic-cha
 import type { PapicChapter } from '@/lib/papic-chapter';
 import type { PapicCardInput } from '@/app/dashboard/[eventId]/_components/home-first-screen';
 import { LabShell } from '@/app/dev/_components/lab-shell';
+import MemoriesLoading from '@/app/dashboard/[eventId]/memories/loading';
 import { labEventBar } from '@/app/dev/bar-lab/lab-event';
 import { DayOfModeGrid } from '@/app/dashboard/[eventId]/_components/day-of-mode/grid';
 import { LabSpotlight } from './lab-spotlight';
@@ -466,6 +467,14 @@ export default async function HomeLab({
     ? { guide: null, hasDate: true, guests: { total: 14, unsent: 3 }, noun: 'wedding' as const, papicReady: false, aiOffer: false }
     : STATES[q.next ?? 'guide'] ?? STATES.guide!;
   const E = '00000000-0000-4000-8000-000000000000';
+  // 👻 `?view=memories-loading` — Memories' loading file in the event's shell (Phase 8 · Host 2, board 5 "Memories · Loading").
+  if (q.view === 'memories-loading') {
+    return (
+      <LabShell eventId={E}>
+        <MemoriesLoading />
+      </LabShell>
+    );
+  }
   // 🗓 Home's "Parts of the page" switches over the real What-guests-see table — "The day's program" row (2026-11-06).
   if (q.view === 'guests-see') return <LabGuestsSee page={q.page} eventId={E} />;
   // 💎 Host 5 — far from the lab's Papic ladder seed, whose figures are not Event Pro's.

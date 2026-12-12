@@ -22,7 +22,7 @@ import { ScrollReel, type ReelMoment } from './_components/scroll-reel';
 import { StoryPeople, type StoryPerson } from './_components/story-people';
 import { Flash, type FlashBeatView } from './_components/flash';
 import { PageMasthead } from '@/app/_components/page-masthead';
-import { CalendarPlus } from 'lucide-react';
+import { CalendarPlus, ChevronDown } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
 
@@ -69,7 +69,7 @@ async function signedUrlsAligned(
 export default async function LifeFlashPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fixtures?: string; scope?: string }>;
+  searchParams: Promise<{ fixtures?: string; scope?: string; more?: string }>;
 }) {
   if (!lifeStoryEnabled()) notFound();
 
@@ -118,10 +118,11 @@ export default async function LifeFlashPage({
   const scoped = scopeMomentGraph(graph, scope);
   const options = scopeOptions(graph);
   const activeScopeKey = flashScopeKey(scope);
-  const scopeHref = (key: string) => {
+  const scopeHref = (key: string, more = 0) => {
     const params = new URLSearchParams();
     if (useFixtures) params.set('fixtures', '1');
     if (key !== 'life') params.set('scope', key);
+    if (more > 0) params.set('more', String(more));
     const qs = params.toString();
     return qs ? `/dashboard/life-flash?${qs}` : '/dashboard/life-flash';
   };
@@ -132,8 +133,13 @@ export default async function LifeFlashPage({
   const fixtureUrl = (key: string | null | undefined) =>
     key && key.startsWith('https://') ? key : null;
 
-  // Surface-only signing: the first reel page (graph is significance-ordered).
-  const surfaced = scoped.moments.slice(0, REEL_PAGE_SIZE);
+  // Surface-only signing: the reel pages asked for (graph is significance-ordered). ➕ SHOW MORE (Phase 8 · Host 2, owner
+  // question 31, 8 Dec: "one “Show more” button under the cards"): `?more=N` surfaces N more pages of REEL_PAGE_SIZE, so
+  // moment 49 can be seen and only what is surfaced is ever signed. A bad or huge `more` is clamped to what exists.
+  const pagesTotal = Math.max(1, Math.ceil(scoped.moments.length / REEL_PAGE_SIZE));
+  const morePages = Math.min(Math.max(0, Math.floor(Number(sp.more) || 0)), pagesTotal - 1);
+  const surfaced = scoped.moments.slice(0, REEL_PAGE_SIZE * (morePages + 1));
+  const hasMore = scoped.moments.length > surfaced.length;
   const urls = useFixtures
     ? surfaced.map((m) => fixtureUrl(m.media.r2Key))
     : await signedUrlsAligned(surfaced.map((m) => m.media.r2Key));
@@ -299,6 +305,11 @@ export default async function LifeFlashPage({
           )}
 
           <ScrollReel moments={reelMoments} />
+          {hasMore ? (
+            <div className="mt-4 flex justify-center" data-life-flash-more="">
+              <ActionButton tone="neutral" icon={<ChevronDown aria-hidden />} label="Show more" href={scopeHref(activeScopeKey, morePages + 1)} />
+            </div>
+          ) : null}
 
           {emptyEvents.length > 0 ? (
             <section className="mt-10">

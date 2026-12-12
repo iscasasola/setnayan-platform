@@ -25,6 +25,11 @@ const P = {
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
   pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  // 👥 Guests: lucide Users, the same icon Guests wears in the app's bottom bar.
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  // 📐 Plan (owner, 12 Dec: "a blueprint style icon"): a floor plan seen from above, its walls dividing it into
+  //    rooms with open doorways, as a blueprint draws them (four tried at 17 px; this one still reads as a plan).
+  blueprint: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h7v9"/><path d="M14 3v5"/><path d="M14 12h7"/>',
   fit: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -361,7 +366,7 @@ function switchF(seg, d, w, desk) {
   const shownN = picked ? d.st.find((x) => x[0] === picked)[1] : d ? d.total : 0;
   let gn = '';
   if (d && d.fail !== 'all') gn = filteredC(d) && seg === 'guests' && !narrow ? ` <b>${fmt(shownN)}</b><i> of ${fmt(BASE.total)}</i>` : ` <b>${fmt(d.total)}</b>`;
-  return `<span class="dsw" role="tablist" aria-label="Guests or the plan"><span class="${seg === 'guests' ? 'on' : ''}" role="tab" aria-selected="${seg === 'guests'}">Guests${gn}</span><span class="${seg === 'plan' ? 'on' : ''}" role="tab" aria-selected="${seg === 'plan'}">Plan</span></span>`;
+  return `<span class="dsw" role="tablist" aria-label="Guests or the plan"><span class="${seg === 'guests' ? 'on' : ''}" role="tab" aria-selected="${seg === 'guests'}">${ic('users')}Guests${gn}</span><span class="${seg === 'plan' ? 'on' : ''}" role="tab" aria-selected="${seg === 'plan'}">${ic('blueprint')}Plan</span></span>`;
 }
 const gearF = (seg) => `<span class="dgear" title="${seg === 'guests' ? 'Guests settings' : 'Seat plan settings'}">${ic('gear')}</span>`;
 const marchChip = `<span class="chip c" aria-pressed="true"><button class="cin">Shown as March</button><a class="cx" href="#" aria-label="Back to the list">${ic('x')}</a></span>`;
@@ -522,7 +527,7 @@ const notes = `
 <h3>F · Guests | Plan: who and where (12 Dec, round 6) · <b>owner to choose between E and F</b></h3>
 <p>The owner, after E: “since 3D is similar to viewing. the march was hidden inside settings. how do you simplify and unify the concepts inside guests.” F is the controller’s answer, drawn so the owner can compare (“draw F so I can compare”). E stays as it was.</p>
 <ol>
-<li><b>Row 1:</b> <b>Guests 34 | Plan</b>, two equal halves (who, and where), with ⚙ alone at the far right. ⚙ holds settings only, never a view. On Guests it is the Guests settings (parts, sides, replies, how guests get in); on the Plan it is the seat plan’s (Who sits together, Seating policies, What guests see, Share &amp; print, as drawn open in E).</li>
+<li><b>Row 1:</b> <b>Guests 34 | Plan</b>, two equal halves (who, and where), each with its icon (owner, 12 Dec): Guests wears the people icon it has in the bottom bar (lucide <code>Users</code>), and Plan a floor plan drawn like a blueprint (walls and open doorways). ⚙ stands alone at the far right. ⚙ holds settings only, never a view. On Guests it is the Guests settings (parts, sides, replies, how guests get in); on the Plan it is the seat plan’s (Who sits together, Seating policies, What guests see, Share &amp; print, as drawn open in E).</li>
 <li><b>Guests (who):</b> the headline as in D and E, and the thumb row ☑ · Search · Show &amp; sort. Seating still happens here, in the list (the table bar, as live).</li>
 <li><b>List, Map and March are one choice</b>: “Show as: List · Map · March” at the top of Show &amp; sort. It extends the live “Look: List · Map” row and moves it to the top of the sheet. March is offered only where the event prints a march, as live. While Map or March shows, the chip line starts with a ringed “Shown as March ✕” (or Map), and ✕ goes back to the List.</li>
 <li><b>Plan (where) opens in view</b>, where nothing can move by accident: no ＋ and no dragging. Row 2 is the live one-line status plus <b>Edit</b>. Row 3 holds search (an icon until tapped) · fit − + · Show. On the plan itself sit a small <b>2D | 3D</b> toggle (3D is a way of looking, not a place) and the ruled door <b>“4 not seated ›”</b> (Guests narrowed by <code>noseat</code>). Each table shows how many sit there.</li>
@@ -877,6 +882,7 @@ input[name=tab]{position:absolute;opacity:0;pointer-events:none}
 .dsw .on b{font-weight:800}
 .dsw .on i{font-style:normal;font-weight:500;color:rgb(var(--ink3))}
 .dk .dsw{flex:0 0 360px}
+.dsw .ic{width:17px;height:17px;stroke-width:1.9}
 .dgear{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;flex:0 0 auto;color:rgb(var(--ink))}
 .dgear .ic{width:22px;height:22px}
 .dsep{width:1px;height:28px;background:var(--line);margin:0 4px}

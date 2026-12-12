@@ -324,40 +324,32 @@ test('the launch-critical journey', async ({ browser }) => {
   });
 
   // ── B · THE EVENT HUB MAKER ─────────────────────────────────────────────
-  await walk.step('B · Event Hub', 'Open the Event Hub Maker — Stages', () => host, async (check) => {
+  /* The Maker (10 Nov 2026 onward, "the Studio half is gone"; Done since 10 Dec): one toolbar — ✕ · the stage pill ·
+     Preview · ✓ Done — over the guest page itself. Its first visit lays a spotlight tour over it; Skip clears it. */
+  const skipTour = async (page: Page) => {
+    const skip = page.getByRole('button', { name: 'Skip', exact: true }).first();
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+  };
+  const MAKER_PAGE = 'iframe[data-maker-page-frame], iframe[data-maker-canvas-frame="shown"]';
+
+  await walk.step('B · Event Hub', 'Open the Event Hub Maker', () => host, async (check) => {
     await host.goto(`${BASE}${eventUrl}/launch`);
     await expect(host.locator('[data-maker-shell]:visible').first()).toBeVisible({ timeout: 45_000 });
-    const sides = host.getByRole('group', { name: 'Stages or Studio' }).first();
-    await expect(sides).toBeVisible();
-    check('the Maker opens with Stages | Studio on top');
-    // A new event's Maker opens on Studio (by design: nothing covers Stages).
-    await sides.locator('[data-seg="stages"]:visible').first().click();
-    await expect(sides.locator('[data-seg="stages"]:visible').first()).toHaveAttribute('aria-pressed', 'true');
-    await expect(host.locator('[data-stage-tools]:visible').first()).toBeVisible({ timeout: 30_000 });
-    const canvas = host.frameLocator('iframe[data-maker-canvas-frame="shown"]');
+    await expect(host.locator('[data-maker-toolbar]:visible').first()).toBeVisible();
+    await skipTour(host);
+    check('the Maker opens with its one toolbar');
+    const canvas = host.frameLocator(MAKER_PAGE).first();
     for (const name of FIXTURE.hostNames) {
       await expect(canvas.getByText(name, { exact: false }).first()).toBeVisible({ timeout: 45_000 });
     }
-    check(`Stages shows the guest page itself, with ${FIXTURE.hostNames.join(' & ')} on it`);
+    check(`it shows the guest page itself, with ${FIXTURE.hostNames.join(' & ')} on it`);
     await expect(host.locator('[data-maker-apply] button:visible').first()).toBeDisabled();
-    check('✓ Apply is off — nothing is waiting');
-  }, ['A · Host']);
-
-  await walk.step('B · Event Hub', 'Studio', () => host, async (check) => {
-    const sides = host.getByRole('group', { name: 'Stages or Studio' }).first();
-    await sides.locator('[data-seg="studio"]:visible').first().click();
-    await expect(sides.locator('[data-seg="studio"]:visible').first()).toHaveAttribute('aria-pressed', 'true');
-    await expect(host.locator('[data-studio-home]:visible').first()).toBeVisible();
-    await expect(host.locator('[data-studio-home]:visible').first().locator('[data-studio-tile]')).toHaveCount(11);
-    check('Studio shows its eleven tiles');
-    await expect(host.locator('[data-studio-tile="info"]:visible').first()).toBeVisible();
-    await expect(host.locator('[data-studio-ready]:visible').first()).toContainText('of 11 ready');
-    check(`it says "${(await host.locator('[data-studio-ready]:visible').first().innerText()).trim()}"`);
+    check('✓ Done is off — nothing is waiting');
   }, ['A · Host']);
 
   await walk.step('B · Event Hub', 'Change the draft — a new note to guests', () => host, async (check) => {
-    await host.locator('[data-studio-tile="info"]:visible').first().click();
-    // The Info form keeps every field mounted; the one on screen is the one a person types in.
+    // The special message is one of the event record's rows (`recordFieldHref(…, 'special-message')`), drafted.
+    await host.goto(`${BASE}${eventUrl}/details/field/special-message`);
     const box = host.locator('textarea[data-same-field="special_message"]:visible').first();
     await expect(box).toBeVisible({ timeout: 30_000 });
     await box.scrollIntoViewIfNeeded();
@@ -365,29 +357,32 @@ test('the launch-critical journey', async ({ browser }) => {
     await box.fill(note);
     await expect(host.locator('[data-special-save-state="saved"]').first()).toBeAttached({ timeout: 20_000 });
     check('typing saves to the draft (no Save button)');
-    await expect(host.locator('[data-maker-apply-count]:visible').first()).toBeVisible();
-    await expect(host.locator('[data-maker-apply] button:visible').first()).toBeEnabled();
-    check('✓ Apply now shows a change waiting');
-    // A draft is the host's alone until Apply.
+    // A draft is the host's alone until Done.
     await stranger.goto(`${BASE}/${FIXTURE.slug}`);
     await expect(stranger.locator('h1[data-motion="arrive-names"]:visible').first()).toBeVisible();
     await expect(stranger.getByText(note)).toHaveCount(0);
     check('the guest page does NOT show the draft yet');
     await rest(stranger);
+    await host.goto(`${BASE}${eventUrl}/launch`);
+    await expect(host.locator('[data-maker-shell]:visible').first()).toBeVisible({ timeout: 45_000 });
+    await skipTour(host);
+    await expect(host.locator('[data-maker-apply-count]:visible').first()).toBeVisible({ timeout: 30_000 });
+    await expect(host.locator('[data-maker-apply] button:visible').first()).toBeEnabled();
+    check('✓ Done now shows a change waiting');
   }, ['A · Host']);
 
-  await walk.step('B · Event Hub', '✓ Apply', () => host, async (check) => {
+  await walk.step('B · Event Hub', '✓ Done', () => host, async (check) => {
     await host.locator('[data-maker-apply] button:visible').first().click();
     const sheet = host.locator('[data-apply-pro-sheet]:visible').first();
     await expect(sheet).toBeVisible();
     const withoutPro = sheet.locator('[data-apply-pro-without]:visible').first();
     if (await withoutPro.count()) {
       await withoutPro.click();
-      check('Apply asked about Pro effects; applied without them');
+      check('Done asked about the full Event Hub\'s parts; put live without them');
     } else {
-      await expect(sheet).toContainText('Ready to apply');
-      await sheet.getByRole('button', { name: 'Apply', exact: true }).first().click();
-      check('the sheet says "Ready to apply"');
+      await expect(sheet).toContainText('Ready for guests');
+      await sheet.locator('[data-apply-done]:visible').first().click();
+      check('the sheet says "Ready for guests"');
     }
     await expect(sheet).toBeHidden({ timeout: 30_000 });
     await expect(host.locator('[data-maker-save-status="error"], [data-maker-save-status="held"]')).toHaveCount(0);
@@ -398,11 +393,17 @@ test('the launch-critical journey', async ({ browser }) => {
   await walk.step('B · Event Hub', 'The guest page shows the change', () => stranger, async (check) => {
     await stranger.goto(`${BASE}/${FIXTURE.slug}`);
     await expect(stranger.locator('h1[data-motion="arrive-names"]:visible').first()).toBeVisible({ timeout: 45_000 });
-    // The note lives under the page's Details tab — where a guest would look for it.
-    await stranger.getByRole('link', { name: 'Details', exact: true }).first().click();
-    await stranger.waitForURL((u) => u.searchParams.get('tab') === 'details', { timeout: 30_000 });
-    await expect(stranger.locator('.pahina-plate:visible', { hasText: note }).first()).toBeVisible({ timeout: 30_000 });
-    check('the new note is on the guest page, under Details');
+    // The note's place depends on the page's layout (the scroll, or a tab reached by `#site-*`): find it wherever it
+    // is, then bring it on screen — a Details tab first, if the note sits behind one.
+    const said = stranger.getByText(note).first();
+    await expect(said).toBeAttached({ timeout: 30_000 });
+    if (!(await said.isVisible().catch(() => false))) {
+      const details = stranger.getByRole('link', { name: 'Details', exact: true }).first();
+      if (await details.isVisible().catch(() => false)) await details.click();
+    }
+    await said.scrollIntoViewIfNeeded();
+    await expect(said).toBeVisible({ timeout: 30_000 });
+    check('the new note is on the guest page');
   }, ['A · Host']);
 
   // ── C · INVITE → REPLY ──────────────────────────────────────────────────

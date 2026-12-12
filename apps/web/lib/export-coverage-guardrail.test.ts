@@ -518,6 +518,8 @@ const KNOWN_GAPS: Record<string, string> = {
     'TODO(RA10173-backlog): target_user_id is the SUBJECT the two-admin motion is ABOUT — a decision record concerning them, which they are entitled to know exists.',
   vendor_admin_motions:
     'TODO(RA10173-backlog): target_user_id is the SUBJECT the vendor motion is ABOUT — same reasoning as admin_approval_requests.',
+  admin_view_as_sessions:
+    'TODO(RA10173-backlog): target_user_id is the SUBJECT an admin viewed as (View as, owner 11 Dec 2026). The person is emailed at each start, so they already know; the file does not yet list the sessions because the table is service-role only (no browser grant) and each row names the admin who looked — the same disclosure shape as admin_data_access_log, pending DPO review.',
   blocked_users: 'TODO(RA10173-backlog): the subject’s own block list — their stated preference.',
   chat_threads:
     'TODO(RA10173-backlog): thread metadata (counterparty, timestamps); message BODIES are already exported.',
@@ -683,7 +685,7 @@ const KNOWN_GAPS: Record<string, string> = {
 // Raised 68 → 69 on 2026-11-21, deliberately: vendor_push_tokens gained `user_id` (Mute this chat — whose phone a shop
 // device is), which makes it a subject table. Same decision as its twin push_subscriptions: device tokens are
 // credentials, export shape pending.
-const KNOWN_GAP_CEILING = 69;
+const KNOWN_GAP_CEILING = 70; // 70: admin_view_as_sessions (11 Dec 2026), raised deliberately — see its entry.
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 

@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:phrases
 //
 // The ⌘K box's phrase bank: every phrase and the ONE place its first row must open.
-// 1792 phrases — 428 page names · 363 job phrasings · 986 keyword-table phrasings · 15 misspellings.
+// 1793 phrases — 428 page names · 364 job phrasings · 986 keyword-table phrasings · 15 misspellings.
 // ask-phrase-bank.test.ts fails if this drifts from buildPhraseBank(), and holds the box's accuracy over it.
 
 import { parsePhraseBank } from './ask-phrase-bank';
@@ -524,6 +524,7 @@ magdagdag trade alias	/admin/categories	job
 dagdag trade alias	/admin/categories	job
 idagdag trade alias	/admin/categories	job
 admin decline inquiry	/admin/help	job
+admin find and help	/admin	job
 admin reply as vendor	/admin/help	job
 admin takedown recap	/admin/studio?tab=recaps	job
 admin team act	/admin/work?view=all	job

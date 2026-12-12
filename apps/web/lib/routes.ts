@@ -61,6 +61,8 @@ export const routes = {
     // Taxonomy Studio's Vocabularies → Event types rail; the standalone page
     // redirects to /admin/taxonomy?view=vocab-event. Helper was unused.
     events: () => `/admin/events`,
+    /** One event's admin record (find-and-help, owner 11 Dec 2026). Takes the public id or the event uuid. */
+    eventRecord: (eventRef: string) => `/admin/events/${encodeURIComponent(eventRef)}`,
     forceMajeure: {
       index: () => `/admin/force-majeure`,
       detail: (flagId: string) => `/admin/force-majeure/${flagId}`,
@@ -115,6 +117,8 @@ export const routes = {
       index: () => `/admin/vendors`,
       edit: (vendorProfileId: string) => `/admin/vendors/${vendorProfileId}/edit`,
       plan: (vendorProfileId: string) => `/admin/vendors/${vendorProfileId}/plan`,
+      /** The shop's admin record (find-and-help, owner 11 Dec 2026). */
+      record: (vendorProfileId: string) => `/admin/vendors/${encodeURIComponent(vendorProfileId)}`,
     },
     venues: {
       index: () => `/admin/venues`,

@@ -14,3 +14,7 @@ The owner found the Guests headline shipped in PR #9001 badly designed and appro
 - Two options (A tiles, recommended; B pills), six states plus a partly failed one, 390 and 1440, light and dark.
 
 SPEC IMPACT: None. A drawing awaiting the owner's OK; no ruling is recorded yet.
+
+Round 2 (12 Dec): the owner found A "still taking up too much space". **C · compact** is added and recommended: one
+header line, a thin bar, the counts on one line, one quiet row ending in "+N more" (a small sheet holds the rest).
+Measured at 390, card top to the first list heading: A 307 px, C 155 px.

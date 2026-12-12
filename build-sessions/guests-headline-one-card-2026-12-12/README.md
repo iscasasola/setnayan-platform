@@ -1,11 +1,14 @@
 # Guests headline, one card · 12 Dec 2026 · DRAWING · awaiting the owner
 
+> **Round 2 (12 Dec):** the owner said A is "still taking up too much space". **C · compact is now the recommendation**
+> (first tab). Measured at 390, card top to the first list heading: A 307 px, C 155 px. A and B stay in the file.
+
 > Drawing only. No app code is touched, nothing is merged, nothing goes live from this folder.
 > Owner's verdict on PR #9001 (live 12 Dec): "I thought you will design this better." He approved a redraw.
 > Direction he agreed with: one tidy card; the counts become coloured buttons that line up with the bar; All parts,
 > the suppliers and the +1s on one quiet row; the filter shows right beside what you tapped.
 
-Open `index.html`. Four tabs: **A · tiles (recommended)**, **B · pills**, **Now**, **Notes**. Script-free.
+Open `index.html`. Five tabs: **C · compact (recommended)**, **A · tiles**, **B · pills**, **Now**, **Notes**. Script-free.
 
 ## RULE 0
 
@@ -18,6 +21,9 @@ Open `index.html`. Four tabs: **A · tiles (recommended)**, **B · pills**, **No
   changes (`--gs-c-none`), and `category` is carried to the per-guest supplier line for its unit word.
 
 ## Frames
+
+C: full · a status picked · a new event · a failed read, each at 320, 390 and 1440, light and dark, plus the "+N more" sheet open at 390.
+
 
 Each at 390 and 1440, light and dark, for A and B: full · a new event with no guests · a status picked · a part
 picked · a supplier door picked · the list could not be read · only the per-guest suppliers could not be read.

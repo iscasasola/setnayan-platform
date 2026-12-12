@@ -439,17 +439,19 @@ test('the launch-critical journey', async ({ browser }) => {
   await walk.step('C · Guests', 'The guest opens the link', () => guest, async (check) => {
     await rest(host);
     await guest.goto(inviteLink);
-    await guest.waitForURL((u) => u.pathname.includes('/invite/'), { timeout: 45_000 });
-    const door = guest.locator('[data-door-header]:visible').first();
-    await expect(door).toBeVisible();
-    for (const name of FIXTURE.hostNames) await expect(door).toContainText(name);
-    check(`the door names the hosts (${FIXTURE.hostNames.join(' & ')})`);
-    await expect(guest.locator('a[data-landing-reply]:visible').first()).toBeVisible();
-    check('"Reply to the invitation" is offered');
+    // Since 2026-10-19 the personal link lands on the invitation itself (`/{slug}`) whenever a reply is asked
+    // (app/[slug]/invite/the-personal-link-opens-the-landing.test.ts), and its cover button is the door to the reply.
+    await guest.waitForURL((u) => u.pathname === `/${FIXTURE.slug}`, { timeout: 45_000 });
+    const cover = guest.locator('header[data-pahina-first-screen]:visible').first();
+    await expect(cover).toBeVisible();
+    for (const name of FIXTURE.hostNames) await expect(cover).toContainText(name);
+    check(`the invitation names the hosts (${FIXTURE.hostNames.join(' & ')})`);
+    await expect(guest.locator('a[data-cover-rsvp]:visible').first()).toBeVisible();
+    check(`"${(await guest.locator('a[data-cover-rsvp]:visible').first().innerText()).trim()}" is offered`);
   }, ['A · Host']);
 
   await walk.step('C · Guests', 'The guest replies yes', () => guest, async (check) => {
-    await guest.locator('a[data-landing-reply]:visible').first().click();
+    await guest.locator('a[data-cover-rsvp]:visible').first().click();
     await guest.waitForURL((u) => u.pathname.endsWith('/invite/reply'), { timeout: 45_000 });
     await expect(guest.locator('[data-reply-for]:visible').first()).toContainText(invited.firstName);
     check(`the reply is addressed to ${invited.fullName}`);

@@ -255,7 +255,7 @@ import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace 
 import { serpentineMend, setTurnBreaksSerpentine } from '@/lib/seat-plan-engine/serpentine-mend';
 import { layoutBackAskWords, type LayoutBackAnswer, type LayoutBackAsk, type LayoutBackSpot, type LayoutBackUndo } from '@/lib/seat-plan-engine/hall-to-event';
 import { newTunnelOverlap, tunnelDragTo, tunnelOnTunnel } from '@/lib/seat-plan-engine/tunnels-stand-apart';
-import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick, type PickBox } from '@/lib/seat-plan-engine/pick-under';
+import { nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick, stackPlace, type PickBox } from '@/lib/seat-plan-engine/pick-under';
 import { unitSeats } from '@/lib/seat-plan-engine/sets';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
@@ -318,7 +318,7 @@ import { SeatFaceTray, type FloorDrop, type TrayItem } from './seat-face-tray';
 import { FloorStartButtons, FloorStartCard, FloorStartTitle, OverThumbRow, type FloorHall } from './seat-floor-start';
 import { AddTableBar, DEFAULT_TABLE_TYPE, type TableDraft } from './seat-floor-add';
 import { SeatZoomPill } from './seat-floor-zoom';
-import { SeatTapMenu, tapActionLook, type TapMenuButton } from './seat-tap-menu';
+import { SeatTapMenu, tapActionLook, type TapMenuButton, type TapMenuHere } from './seat-tap-menu';
 import { SeatMiniMap } from './seat-mini-map';
 import { findMatches, findPlaceholderOf, rankFound, supplierPickRows, tapMenuFor, type FoundKind, type TapAction, type TapKind } from '@/lib/seat-plan-tap-menu';
 import { SeatPlanSteps } from './seat-plan-steps';
@@ -4606,6 +4606,26 @@ export function SeatingEditor({
      floor under the truss, a divider under the tables). A second tap on the same spot, while the top one is picked, picks
      the one under it (`nextPickUnder`); only what this step lets a tap pick is counted, so the round never sticks. */
   const pickTapRef = useRef<{ x: number; y: number } | null>(null);
+  /* 👆 "1 OF 2" (drawing PR #8920 § 3, "Pieces that overlap"): the step's pieces under the tap that made the pick, top
+     first, and which of them it picked. The small menu says where the pick stands among them (`stackPlace`) and lists
+     them (What is here). Kept only while that pick stands: any other pick (Find, the rail, another spot) drops it. */
+  const [pickStack, setPickStack] = useState<{ keys: string[]; chosen: string } | null>(null);
+  /** The picked piece's `data-pick` key (`table:<id>`, `vpart:door:<id>`, `stage:stage`…), or null. */
+  const pickedKeyNow = highlightId ? `table:${highlightId}` : selMarker ? `${selMarker.kind}:${selMarker.id ?? selMarker.kind}` : null;
+  useEffect(() => {
+    if (pickStack && pickStack.chosen !== pickedKeyNow) setPickStack(null);
+  }, [pickedKeyNow, pickStack]);
+  /** Only what this step lets a tap pick (tables in Tables and People, room parts in Room); every piece with no steps. */
+  const stepLetsPick = (k: string): boolean => {
+    if (!stepsOn) return true;
+    const kind = k.startsWith('table:') ? 'table' : 'part';
+    return !wrongStepWords(seatStep, kind);
+  };
+  /** After a tap picked `chosen`: the step's pieces under that spot, kept when there are two or more. */
+  const keepStack = (x: number, y: number, chosen: string) => {
+    const keys = pickedId || pickedGroupId || linkFrom || swapFrom ? [] : pickStackAt(document, x, y).filter(stepLetsPick);
+    setPickStack(keys.length > 1 && keys.includes(chosen) ? { keys, chosen } : null);
+  };
   /** Where a press on the bare floor (no piece under it) went down: a tap there may be a near miss (`nearMissAt`). */
   const floorTapRef = useRef<{ x: number; y: number } | null>(null);
   /* 👆 A NEAR MISS PICKS THE NEAREST (drawing PR #8920 § 3): a tap on the bare floor within 22 px of a piece picks it —
@@ -4628,11 +4648,7 @@ export function SeatingEditor({
     /* 🪑 Seating someone (a guest or a group picked), or a link or a swap waiting for its second table: the tap means
        THIS table, never the part under it — or the guest is silently not seated (review of #8924, 9 Dec 2026). */
     if (pickedId || pickedGroupId || linkFrom || swapFrom) return splitPick(key);
-    const lets = (k: string) => {
-      if (!stepsOn) return true;
-      const kind = k.startsWith('table:') ? 'table' : 'part';
-      return !wrongStepWords(seatStep, kind);
-    };
+    const lets = stepLetsPick;
     /* 👆 THE STEP'S OWN PIECE FIRST (drawing PR #8920 § 3, "The step's own pieces come first: tables in Tables and People,
        room parts in Room"; iOS walk 9 Dec: a supplier spot under a table's chairs picked the table in Room). A first tap
        on another step's piece picks the step's own piece under it when there is one; else the piece itself, which then
@@ -4640,12 +4656,13 @@ export function SeatingEditor({
     if (!last || Math.hypot(x - last.x, y - last.y) > PICK_AGAIN_PX) {
       return splitPick(lets(key) ? key : pickStackAt(document, x, y).find(lets) ?? key);
     }
-    const picked = highlightId ? `table:${highlightId}` : selMarker ? `${selMarker.kind}:${selMarker.id ?? selMarker.kind}` : null;
+    const picked = pickedKeyNow;
     return splitPick(nextPickUnder(pickStackAt(document, x, y).filter(lets), picked) ?? key);
   };
   const runTap = (pressed: NonNullable<typeof tapRef.current>) => {
     // 👆 A second tap on the same spot picks the one under it (`pickAgain`), from where the press landed.
     const under = pickAgain(pressed.sx, pressed.sy, `${pressed.kind}:${pressed.id}`);
+    keepStack(pressed.sx, pressed.sy, `${under.kind}:${under.id}`);
     const tap = { ...pressed, kind: under.kind as typeof pressed.kind, id: under.id };
     // 🏪 A supplier spot's chip says its name on a tap (drawing § 5) — to look at, so no editing lock is needed.
     if (roomOnly && tap.kind === 'booth') nameSpot(tap.id);
@@ -5772,6 +5789,7 @@ export function SeatingEditor({
       // (the ambient ×/toggle scatter is gone). Tap-to-link stays retired.
       // 👆 A second tap on the same spot picks the one under it (`pickAgain`).
       const under = pickAgain(e ? e.clientX : d.sx, e ? e.clientY : d.sy, `${d.kind}:${d.id}`);
+      keepStack(e ? e.clientX : d.sx, e ? e.clientY : d.sy, `${under.kind}:${under.id}`);
       const pk = { kind: under.kind as typeof d.kind, id: under.id };
       if (pk.kind === 'table') selectTable(pk.id);
       else if (pk.kind === 'booth') selectMarker('booth', pk.id);
@@ -6749,6 +6767,10 @@ export function SeatingEditor({
   // Canvas keyboard parity (verdict §1.2): Delete/Backspace deletes the selected
   // object (same confirms); Esc exits edit-chairs, else deselects. Ignored while
   // typing in a field so the name / degree inputs keep their own key handling.
+  /* ⌨ THE COMPUTER'S KEYS ON THE 2D PLAN (drawing PR #8920 § 3, "Phone versus computer": R turn · Tab next piece · `/`
+     Find; Esc and Delete above them already). Read fresh at the key press (`planKeysRef`, set after the handlers exist),
+     so this listener keeps its own deps. */
+  const planKeysRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
   useEffect(() => {
     if (view !== 'plan' || !seatPlanShowing) return;
     const onKey = (e: KeyboardEvent) => {
@@ -6760,6 +6782,10 @@ export function SeatingEditor({
           el.tagName === 'SELECT' ||
           el.isContentEditable);
       if (typing) return;
+      if (planKeysRef.current(e)) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Escape') {
         if (editChairs) {
           setEditChairs(false);
@@ -12217,15 +12243,12 @@ export function SeatingEditor({
   /* 🔎 FIND FOLLOWS THE STEP (drawing PR #8920, decision 6, 9 Dec 2026): room parts first in Room, tables first in
      Tables, guests first in People — then the next nearest kind. Every name is the one the plan already draws (a
      table's shown name, a booth's printed name, a venue part's name); nothing new is read. */
-  const findPieces = (words: string): Array<{ kind: FoundKind; key: string; id: string; name: string }> => {
-    const hits: Array<{ kind: FoundKind; key: string; id: string; name: string }> = [];
-    if (!words) return hits;
-    for (const t of tables) {
-      const n = shownNames.get(t.table_id) ?? nameOf(t);
-      if (findMatches(words, n)) hits.push({ kind: 'table', key: `table:${t.table_id}`, id: t.table_id, name: n });
-    }
+  /** Every piece on the plan with the name the plan draws for it, in one order — Find's list and What is here's names. */
+  const planPieces = (): Array<{ kind: FoundKind; key: string; id: string; name: string; alt?: string }> => {
+    const out: Array<{ kind: FoundKind; key: string; id: string; name: string; alt?: string }> = [];
+    for (const t of tables) out.push({ kind: 'table', key: `table:${t.table_id}`, id: t.table_id, name: shownNames.get(t.table_id) ?? nameOf(t) });
     const part = (key: string, n: string, alt?: string) => {
-      if (findMatches(words, n) || (alt !== undefined && findMatches(words, alt))) hits.push({ kind: 'part', key, id: key, name: n });
+      out.push({ kind: 'part', key, id: key, name: n, alt });
     };
     for (const b of booths) part(`booth:${b.booth_id}`, b.booth_type === 'unassigned' ? 'Booth' : boothPresenceLabel(b), b.label);
     for (const sg of signs) part(`sign:${sg.sign_id}`, sg.label || 'Sign');
@@ -12241,6 +12264,16 @@ export function SeatingEditor({
     if (entrance.enabled) part('entrance:entrance', entrance.kind === 'tunnel' ? 'Walk-through' : 'Entrance');
     if (serviceDoor.enabled) part('service:service', 'Service door');
     if (speakers.enabled) part('speakers:speakers', 'Speakers');
+    return out;
+  };
+  /** The plan's own name for a pick key (What is here). */
+  const pieceNameByKey = (key: string): string => planPieces().find((p) => p.key === key)?.name ?? 'Piece';
+  const findPieces = (words: string): Array<{ kind: FoundKind; key: string; id: string; name: string }> => {
+    const hits: Array<{ kind: FoundKind; key: string; id: string; name: string }> = [];
+    if (!words) return hits;
+    for (const p of planPieces()) {
+      if (findMatches(words, p.name) || (p.alt !== undefined && findMatches(words, p.alt))) hits.push({ kind: p.kind, key: p.key, id: p.id, name: p.name });
+    }
     if (lens) {
       const g = lens.find(words);
       for (const x of guests) if (g.has(x.guest_id)) hits.push({ kind: 'guest', key: `guest:${x.guest_id}`, id: x.guest_id, name: x.name });
@@ -12396,6 +12429,56 @@ export function SeatingEditor({
     bumpOverlay((n) => n + 1);
   };
   const tapDragging = dragId !== null && dragRef.current?.moved === true;
+  /* 👆 "1 OF 2" AND WHAT IS HERE (drawing PR #8920 § 3, "Pieces that overlap"): while the pick came from a tap with more of
+     this step's pieces under it, the menu says where it stands among them and lists them; a row picks that piece, as a
+     tap on it would (the same `selectTable` / `selectMarker`), and the list stays the same spot's. */
+  const pickByKey = (key: string) => {
+    const k = splitPick(key);
+    if (k.kind === 'table') return selectTable(k.id);
+    return selectMarker(k.kind as MarkerKind, k.kind === 'booth' || k.kind === 'sign' || k.kind === 'vpart' ? k.id : null);
+  };
+  const herePlace = pickStack ? stackPlace(pickStack.keys, pickedKeyNow) : null;
+  const tapHere: TapMenuHere | null =
+    pickStack && herePlace
+      ? {
+          ...herePlace,
+          rows: pickStack.keys.map((key) => ({ key, name: pieceNameByKey(key) })),
+          onPick: (key) => {
+            setPickStack({ keys: pickStack.keys, chosen: key });
+            pickByKey(key);
+          },
+        }
+      : null;
+  /** ⌨ One key on the 2D plan: true when it was the plan's (the listener then keeps it from the page). */
+  planKeysRef.current = (e: KeyboardEvent): boolean => {
+    if (!roomOnly || e.metaKey || e.ctrlKey || e.altKey) return false;
+    // `/` — Find: the top row's search, the step's own (decision 6).
+    if (e.key === '/') {
+      const box = document.querySelector<HTMLInputElement>('input[data-seats-search]');
+      if (!box) return false;
+      box.focus();
+      return true;
+    }
+    // R — turn the picked table, where its menu has Turn (Tables), by the same 45° as the Turn button.
+    if ((e.key === 'r' || e.key === 'R') && !e.shiftKey && highlightId && canEdit && tapMenuFor(tapStep, 'table').actions.includes('turn')) {
+      const t = tables.find((x) => x.table_id === highlightId);
+      if (!t) return false;
+      rotateTable(t, 45);
+      return true;
+    }
+    // Tab — the next of this step's pieces (Shift: the one before), picked and brought into view. Only while a piece is
+    // picked and nothing on the page holds the focus, so Tab still walks the page's buttons everywhere else.
+    if (e.key === 'Tab' && pickedKeyNow && (document.activeElement === null || document.activeElement === document.body)) {
+      const keys = planPieces().map((p) => p.key).filter(stepLetsPick);
+      if (keys.length < 2) return false;
+      const at = keys.indexOf(pickedKeyNow);
+      const next = keys[(at + (e.shiftKey ? keys.length - 1 : 1)) % keys.length]!;
+      pickByKey(next);
+      requestAnimationFrame(() => centerOnPick(next));
+      return true;
+    }
+    return false;
+  };
   const tapButtons = (kind: TapKind, act: TapPart['act'], facts: { viewOnly?: boolean; hasSupplier?: boolean }) => {
     const menu = tapMenuFor(tapStep, kind, facts);
     const buttons: TapMenuButton[] = [];
@@ -12486,6 +12569,7 @@ export function SeatingEditor({
             unarmed={!tapArmed}
             onBringBack={() => zoomToTable(st.table_id)}
             marks={{ 'data-seat-table-bar': st.table_id }}
+            here={tapHere}
             note={
               armed && notice ? (
                 <StatusLine tone="info" data="seat-table-armed">
@@ -12580,6 +12664,7 @@ export function SeatingEditor({
               unarmed={!tapArmed}
               onBringBack={() => centerOnPick(pickKey)}
               marks={{ 'data-seat-part-bar': selM.kind }}
+              here={tapHere}
             />
           );
         })()

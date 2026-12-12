@@ -1,6 +1,5 @@
 import { Suspense } from 'react';
 import { getCurrentUser } from '@/lib/auth';
-import { FormPageSkeleton } from '@/components/skeletons';
 import { readSentTo } from '@/lib/open-shop-sent-to';
 import { parseSupplierPlan, planOfferPath } from '@/lib/supplier-plan-offer';
 import { redirect } from 'next/navigation';
@@ -12,6 +11,7 @@ import { hasNamedShop } from '@/lib/viewer-has-shop';
 import { fetchVendorServicePickerVocab } from '@/lib/vendor-service-vocab';
 import { getVendorServableEventTypes } from '@/lib/event-types-db';
 import { OpenShopWizard } from './_components/open-shop-wizard';
+import { OpenShopGhost } from './_components/open-shop-ghost';
 import { refusalStep } from '@/lib/open-shop-error-field';
 import { venueServiceKeys } from '@/lib/venue-size';
 import { getTaxonomy } from '@/lib/taxonomy-db';
@@ -113,7 +113,8 @@ export default async function OpenShopPage({
   // `OpenShopStreamed` behind the boundary below, so the screen paints as soon as the decision is made — and a redirect
   // above still leaves as a 307, never a 200 + skeleton + client hop. 🔒 app/_components/a-route-decides-before-it-streams.test.ts
   return (
-    <Suspense fallback={<FormPageSkeleton title fields={4} />}>
+    // 👻 The fallback is a Ghost of the step the wizard opens on (Phase 8 · Supplier 1), drawn from what was just decided.
+    <Suspense fallback={<OpenShopGhost step={refusalStep(null, Number(step) || undefined)} guest={guest} claim={Boolean(claimToken)} />}>
       <OpenShopStreamed
         ctx={{ supabase, user, guest, storeShell, plan, row, claimToken, claimDoor, landing, error, step, taken, checkInbox, after, arrivedAs, way }}
       />

@@ -79,6 +79,7 @@
 /dev/pay-maya-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/people-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/personal-invite-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/phase8-supplier-1-lab	# 2026-12-12 · internal (dev, prototypes) · a page nobody can reach without typing its address (Phase 8 Supplier 1 lab, #8905: Ghosts and the open-shop failed state, no sign-in)
 /dev/photo-privacy-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/pro-parts-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/pro-tools-lock-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address

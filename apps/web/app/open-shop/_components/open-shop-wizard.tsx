@@ -1247,7 +1247,7 @@ export function OpenShopWizard({
               {feeNotice && !storeShell ? (
                 <p data-testid="open-shop-fee-disclosure" className="max-w-[620px] text-sm" style={{ color: 'var(--m-slate)' }}>
                   <InfoTip
-                    label="Free to open, free to run. You pay only when a couple books you through Setnayan."
+                    label="Free to open, free to run. You pay only when a host books you through Setnayan."
                     labelClassName="text-sm"
                     ariaLabel="About the booking fee"
                     align="start"
@@ -1259,7 +1259,7 @@ export function OpenShopWizard({
               ) : feeNotice ? (
                 /* 🍎 In the app the line stays and its ⓘ goes: no number, no rate (controller call 4, 22 Nov). */
                 <p data-open-shop-fee-plain="" className="max-w-[620px] text-sm" style={{ color: 'var(--m-slate)' }}>
-                  Free to open, free to run. You pay only when a couple books you through Setnayan.
+                  Free to open, free to run. You pay only when a host books you through Setnayan.
                 </p>
               ) : null}
             </div>

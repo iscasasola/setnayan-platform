@@ -34,8 +34,11 @@ test('1 · the tab decides while a panel is up, and lets go when it closes', () 
 test('2 · the provider asks with that address, on a screen change and when a panel lands or leaves', () => {
   const p = src('app/_components/theme-provider.tsx');
   assert.match(p, /const panelOver = document\.documentElement\.hasAttribute\(PANEL_OVER_ATTR\);/);
+  // A panel that lands in the same commit as its address asks before the screen-change effect ran: the screen being
+  // left is still `now` (the supplier console's Shop panels turned light, 6 Dec 2026).
+  assert.match(p, /const left = now\.current !== null && now\.current !== here \? now\.current : before\.current;/);
   assert.match(p, /const overAt = document\.documentElement\.getAttribute\(PANEL_OVER_ATTR\) \|\| null;/);
-  assert.match(p, /const next = themeAddress\(window\.location\.pathname, before\.current, held\.current, panelOver, overAt\);/);
+  assert.match(p, /const next = themeAddress\(here, left, held\.current, panelOver, overAt\);/);
   assert.match(p, /const dark = t \? t\.decide\(next\.at\) : false;/);
   assert.match(p, /window\.addEventListener\(PANEL_OVER_EVENT, apply\);/);
   assert.match(p, /t\.decide\(held\.current \?\? window\.location\.pathname\)/, 'Automatic flipping drops the tab under an open panel');

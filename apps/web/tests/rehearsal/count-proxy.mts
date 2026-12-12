@@ -48,7 +48,7 @@ type StepCount = {
 };
 
 const upstream = assertLocalUrl(process.env.COUNT_UPSTREAM ?? 'http://127.0.0.1:54321', 'the counter upstream');
-const port = Number(process.env.COUNT_PORT ?? 54320);
+const port = Number(process.env.COUNT_PORT ?? 54310);
 const outFile = process.env.COUNT_OUT ?? '';
 
 const emptyKinds = (): Record<Kind, number> => ({ read: 0, write: 0, rpc: 0, auth: 0, other: 0 });

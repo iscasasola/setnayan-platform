@@ -401,10 +401,11 @@ export async function applyClaimAutoLink(args: {
     };
   }
   if (new Date(invite.expires_at as string).getTime() <= Date.now()) {
-    await admin
+    const { error: expireErr } = await admin
       .from('vendor_invites')
       .update({ status: 'expired' })
       .eq('invite_id', invite.invite_id);
+    if (expireErr) console.error('[vendor-invite-actions] marking an expired invite failed:', expireErr);
     return { ok: false, code: 'INVITE_EXPIRED', message: 'This invite link has expired.' };
   }
 
@@ -464,12 +465,13 @@ export async function applyClaimAutoLink(args: {
     if (standingErr || (standing ?? []).length > 0) {
       return { ok: false, code: 'ASK_FAILED', message: askErr.message };
     }
-    await admin
+    const { error: handBackErr } = await admin
       .from('vendor_invites')
       .update({ status: 'pending', claimed_at: null, claimed_by_user_id: null, claimed_vendor_profile_id: null })
       .eq('invite_id', invite.invite_id)
       .eq('status', 'claimed')
       .eq('claimed_by_user_id', args.claimedByUserId);
+    if (handBackErr) console.error('[vendor-invite-actions] handing the invite back failed:', handBackErr);
     return { ok: false, code: 'ASK_FAILED', message: askErr.message };
   }
   const accessRequestId = typeof askId === 'string' && askId ? askId : null;

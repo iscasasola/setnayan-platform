@@ -94,6 +94,9 @@ test('4 · VIEW moves nothing: no lock on open or on a touch, no ＋, a table ta
   // It opens only from view; a "＋ Seat a guest" from it starts Edit and keeps it up (test 6).
   assert.match(sheet, /lookTableUnit && stepsOn && \(planLook \|\| canEdit \|\| pendingSeat\) \? \(\s*<Sheet open onClose=\{\(\) => setLookTableKey\(null\)\}/);
   assert.match(sheet, /\{openTableBody\(lookTableUnit\.key, \{\s*showHub: false,\s*seatChair:/, 'the view’s table is not the shipped open table');
+  // Its title is the name the table SHOWS on the plan and in the list (`nameOf`), never the raw row label — a live walk on
+  // 13 Dec 2026 found the sheet saying "Table 1" for the table the plan and the list both call "Barkada".
+  assert.match(sheet, /<span className="min-w-0 truncate">\{lookTableUnit\.members\.length > 1 \? lookTableUnit\.label : nameOf\(lookTableUnit\.lead\)\}<\/span>/, 'the open table is not titled with the name it shows');
   // Edit asks for the lock and opens on the first step not done; Done saves, releases and returns to view.
   const start = EDITOR.slice(EDITOR.indexOf('const startEdit = () => {'), EDITOR.indexOf('const doneAndLook'));
   assert.match(start, /setPlanLook\(false\);\s*goStep\(editOpensOn\(\{ roomSet: venueScaled, tables: tables\.length \}\)\);/);

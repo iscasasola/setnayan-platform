@@ -60,7 +60,7 @@ import {
 } from '@/lib/roster-arrangement';
 import { resolveRoleSet } from '@/lib/role-sets';
 import { parseGuestsFilter } from '@/lib/guests-filter';
-import { GUESTS_VIEWS, guestsViewHref, parseGuestsView, parseSeatView, type GuestsView } from '@/lib/guests-views';
+import { GUESTS_VIEWS, guestsLandingView, guestsViewHref, parseGuestsView, parseSeatView, type GuestsView } from '@/lib/guests-views';
 import { marchOffered } from '@/lib/details-your-event';
 import { sanitizeRolePalette, type RolePalette } from '@/lib/mood-board';
 import { fetchAssignments, fetchFloorPlanMeasured, fetchTables } from '@/lib/seating';
@@ -240,7 +240,7 @@ type Props = {
     view?: string;
     group?: string;
     gview?: string;
-    /** 🗂 R4 — Seats' own view (`3d` · `list` · `map`), carried to the seat plan (`lib/guests-views.ts` `SEAT_VIEWS`). */
+    /** 🗂 R4 — Seats' own view (`3d` · `list` · `map` · `room` · `tables`), carried to the seat plan (`lib/guests-views.ts` `SEAT_VIEWS`). */
     seat?: string;
     /** ⇅ R4 slice 1 — the shared Show · Group by · Sort (`lib/guests-filter.ts` FILTER_PARAMS), read by the screen only. */
     gshow?: string;
@@ -736,7 +736,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
         ? viewer.isCouple && marchOffered({ offeredRoles: resolveRoleSet(guestRoleSetKey).offeredRoles })
         : true,
   );
-  const askedView = parseGuestsView(search.gview);
+  /* 📐 F (owner 12 Dec 2026): `seat=list` is Guests, as List — the Plan's People look is Guests itself (`guestsLandingView`). */
+  const askedView = guestsLandingView(parseGuestsView(search.gview), typeof search.seat === 'string' ? search.seat : null);
   const gview: GuestsView = views.includes(askedView) ? askedView : 'list';
   /* Seats and March are the shipped makers, drawn whole under the view row. 🗂 R4 (owner 2026-10-29, *"fastest load and
      fewest requests"*): BOTH are streamed with the page — their reads run in parallel on the server, behind the list —

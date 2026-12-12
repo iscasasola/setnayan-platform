@@ -30,10 +30,13 @@ const read = (dir: string, ...p: string[]) => stripComments(readFileSync(join(di
 test('the Wedding March has one home — Guests › March (R4) — and the Guest list hands old links to it', () => {
   // ⤷ R4: the view row draws every view the event has, March among them, at every width.
   const screen = read(GUESTS, '_components', 'guests-screen.tsx');
-  // 👣 1 Dec 2026 (simpler event dashboard, frame G3): the View ▾ retired — March is the first row of Guests ⚙, at every
-  // width, where the event's views have it (guests/the-top-row-is-guests-and-seats.test.ts holds the row).
-  assert.match(screen, /const tops = GUESTS_TOPS\.filter\(\(t\) => t === 'guests' \|\| guestsViews\.includes\(t\)\);/);
-  assert.match(screen, /<OpenMarchContext\.Provider value=\{guestsViews\.includes\('march'\) \? openMarch : null\}>/, '⚙ does not offer the March');
+  // 👣 1 Dec 2026 (simpler event dashboard, frame G3): the View ▾ retired — March was the first row of Guests ⚙.
+  // 📐 12 Dec 2026 (F, owner "Approve F"; drawing PR #9007): March left ⚙ for Show & sort's "Show as", which is the List's
+  // thumb round at every width (from 1024 the same row stands in row 1), and "Shown as March ✕" leads back.
+  // (guests/the-top-row-is-guests-and-plan.test.ts holds the row.)
+  assert.match(screen, /const showAs: GuestsShowAs\[\] = GUESTS_SHOW_AS\.filter\(\(v\) => guestsViews\.includes\(v\)\);/, 'Show as does not offer the March');
+  assert.match(screen, /look=\{showAs\.length > 1 \? \{ value: gview === 'map' \|\| gview === 'march' \? gview : 'list', options: showAs,/, 'Show & sort does not offer the March');
+  assert.match(screen, /name="guests"\s+field=\{field\}[\s\S]{0,600}?right=\{\[\{ node: filterSheet \}\]\}/, 'Show & sort is not at the thumb on a phone');
   const rowAt = screen.indexOf('data-first-row="" data-guests-top-row=""');
   const row = screen.slice(screen.lastIndexOf('<div', rowAt), rowAt);
   assert.doesNotMatch(row, /\bhidden\b/, 'the view row is hidden at some width — a phone could not reach the March');

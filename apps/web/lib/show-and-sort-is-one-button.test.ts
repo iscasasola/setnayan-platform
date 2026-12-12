@@ -120,9 +120,11 @@ test('4 · each row seats exactly ONE control after the search — never two pil
   // (The 20 Nov look round stays on Seats only: List · 2D · 3D.)
   // 🔘 Amended 11 Dec 2026 (seat plan 2a, item 5): the List's Show & sort sits in the top row — the thumb row keeps it only
   // inside the seat plan's People step, where the top row is the plan's own. Either way ONE opener.
-  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{seatingPeople \? \[\{ node: filterSheet \}\] : \[\]\}/, 'Guests › List seats more than its one button');
-  assert.match(SCREEN, /\{gview === 'list' && !seatingPeople \? filterSheet : null\}/, 'the List’s Show & sort is not in the top row');
-  assert.equal((SCREEN.match(/\{ node: filterSheet \}|\? filterSheet : null/g) ?? []).length, 2, 'the List seats a second Show and sort');
+  // 📐 Amended 12 Dec 2026 (F, owner "Approve F"; drawing PR #9007): row 1 is `Guests | Plan` and ⚙ alone, so Show & sort
+  // is back at the thumb, always (from 1024 that same thumb row stands in row 1 — `thumbOnTop` — still one opener).
+  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{\[\{ node: filterSheet \}\]\}/, 'Guests › List seats more than its one button');
+  assert.doesNotMatch(SCREEN, /\? filterSheet : null/, 'the List’s Show & sort is in row 1 again');
+  assert.equal((SCREEN.match(/\{ node: filterSheet \}|\? filterSheet : null/g) ?? []).length, 1, 'the List seats a second Show and sort');
   assert.match(seats(SCREEN, '<ThumbRow\n        name="guests-map"'), /right=\{\[arrangeMenu\]\}/, 'Guests › Map seats more than its one button');
   const at = CLIENTS_PAGE.indexOf('<ThumbRow\n            name="customers"');
   const row = CLIENTS_PAGE.slice(at, CLIENTS_PAGE.indexOf('\n          />', at));

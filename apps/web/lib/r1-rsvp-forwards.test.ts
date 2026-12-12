@@ -120,7 +120,7 @@ test('5 · nothing lost: Guests ⚙ draws what only the tile held, once, beside 
   for (const row of ['asks', 'answer', 'reply-by', 'replies-window', 'requests']) {
     assert.equal(rows.filter((r) => r === row).length, 1, `Guests ⚙ does not draw "${row}" exactly once`);
   }
-  for (const row of settingsRowsOf('guests').filter((r) => SETTINGS_ROWS[r].cluster === 'Replies')) assert.ok(rows.includes(row), `${row} is mapped to Replies but not drawn`);
+  for (const row of settingsRowsOf('guests').filter((r) => SETTINGS_ROWS[r].cluster !== 'Guest list')) assert.ok(rows.includes(row), `${row} is mapped to a reply group but not drawn`);
   // How guests answer: ONE dropdown (owner 2026-09-28, "any set of choices is a dropdown"), the stored choice named —
   // the same PickMenu-in-a-Form-row as How guests get in and Replies open; never a pill row.
   const answer = html.slice(html.indexOf('data-setup-row="answer"') - 400, html.indexOf('data-setup-row="answer"') + 4000);

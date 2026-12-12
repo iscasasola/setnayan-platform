@@ -157,9 +157,9 @@ test('(5) Prints is a row of the Hub’s ⚙ — it opens the shipped Prints pag
   assert.match(hub, /<ActionButton tone="neutral" iconOnly icon=\{Printer\} label=\{`Open \$\{PRINTS_PAGE_LABEL\}`\} href=\{doors\.prints\.href\} \/>/);
   // Under Your Event Hub (the prototype's frame H4), before What guests see.
   /* 20 Nov 2026 ("EVENT HUB SETTINGS REGROUPED" (1)): Prints closes Share and print — right after the shipped rows,
-     before History. */
+     before Event info (History left with the Maker's Undo, 10 Dec 2026). */
   assert.ok(hub.indexOf('data="hub-prints"') > hub.indexOf('{doors.hub ??'));
-  assert.ok(hub.indexOf('data="hub-prints"') < hub.indexOf('data-hub-settings-group="history"'));
+  assert.ok(hub.indexOf('data="hub-prints"') < hub.indexOf('data-hub-settings-group="event-info"'));
   /* 🔁 RE-AIMED 1 Dec 2026 (DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING APPROVED", drawing H1: "Hub ⚙ loses
      … Prints → Tools"): on the Hub the Prints door is a Tools tile; the ⚙ row stays only where the shell draws no Tools. */
   assert.match(SHELL, /prints: hubFace \? null : \{ href: printsPageHref\(eventId\) \},/, 'the ⚙ is not handed the Prints page where there are no Tools');

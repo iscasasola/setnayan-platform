@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8606
+# facts: 8641
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     683
-#   col       6237
-#   policy    1237
+#   tpriv     685
+#   col       6262
+#   policy    1245
 #   view      10
 #   func      435
 #
@@ -146,6 +146,7 @@ tpriv	public.event_colour_changes|authenticated	S
 tpriv	public.event_colour_grants_coordinator|authenticated	S
 tpriv	public.event_colour_grants|authenticated	S
 tpriv	public.event_costs|authenticated	SIUD
+tpriv	public.event_countdown_videos|authenticated	S
 tpriv	public.event_date_change_answers|authenticated	S
 tpriv	public.event_date_change_requests|authenticated	S
 tpriv	public.event_day_requests|authenticated	S
@@ -531,6 +532,7 @@ tpriv	public.vendor_bot_config|anon	SIUD
 tpriv	public.vendor_bot_config|authenticated	SIUD
 tpriv	public.vendor_bot_replies|anon	SIUD
 tpriv	public.vendor_bot_replies|authenticated	SIUD
+tpriv	public.vendor_branch_papers|authenticated	S
 tpriv	public.vendor_branches|authenticated	SIUD
 tpriv	public.vendor_cake_makers|authenticated	S
 tpriv	public.vendor_calendar_blocks|anon	SD
@@ -1705,6 +1707,21 @@ col	public.event_costs.note	anon=- authenticated=SIU
 col	public.event_costs.paid_php	anon=- authenticated=SIU
 col	public.event_costs.plan_group_id	anon=- authenticated=SIU
 col	public.event_costs.updated_at	anon=- authenticated=SIU
+col	public.event_countdown_videos.caption	anon=- authenticated=SIU
+col	public.event_countdown_videos.created_at	anon=- authenticated=S
+col	public.event_countdown_videos.event_id	anon=- authenticated=SIU
+col	public.event_countdown_videos.ordered_by_hand	anon=- authenticated=SIU
+col	public.event_countdown_videos.photos	anon=- authenticated=SIU
+col	public.event_countdown_videos.reminder_sent_at	anon=- authenticated=S
+col	public.event_countdown_videos.rendered_at	anon=- authenticated=S
+col	public.event_countdown_videos.sent_to	anon=- authenticated=S
+col	public.event_countdown_videos.shape	anon=- authenticated=SIU
+col	public.event_countdown_videos.updated_at	anon=- authenticated=SIU
+col	public.event_countdown_videos.updated_by	anon=- authenticated=SIU
+col	public.event_countdown_videos.video_bytes	anon=- authenticated=S
+col	public.event_countdown_videos.video_deleted_at	anon=- authenticated=S
+col	public.event_countdown_videos.video_r2_key	anon=- authenticated=S
+col	public.event_countdown_videos.video_shape	anon=- authenticated=S
 col	public.event_date_change_answers.answer	anon=- authenticated=S
 col	public.event_date_change_answers.answered_at	anon=- authenticated=S
 col	public.event_date_change_answers.answered_by_user_id	anon=- authenticated=S
@@ -5353,6 +5370,11 @@ col	public.vendor_bot_replies.message_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.thread_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.vendor_profile_id	anon=SIU authenticated=SIU
 col	public.vendor_bot_replies.was_llm	anon=SIU authenticated=SIU
+col	public.vendor_branch_papers.branch_id	anon=- authenticated=S
+col	public.vendor_branch_papers.created_at	anon=- authenticated=S
+col	public.vendor_branch_papers.doc_uploads	anon=- authenticated=S
+col	public.vendor_branch_papers.updated_at	anon=- authenticated=S
+col	public.vendor_branch_papers.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_branches.branch_address	anon=- authenticated=SIU
 col	public.vendor_branches.branch_city	anon=- authenticated=SIU
 col	public.vendor_branches.branch_id	anon=- authenticated=SIU
@@ -5365,6 +5387,11 @@ col	public.vendor_branches.cancelled_at	anon=- authenticated=SIU
 col	public.vendor_branches.created_at	anon=- authenticated=SIU
 col	public.vendor_branches.included_in_plan	anon=- authenticated=SIU
 col	public.vendor_branches.parent_vendor_profile_id	anon=- authenticated=SIU
+col	public.vendor_branches.review_reason	anon=- authenticated=SIU
+col	public.vendor_branches.review_state	anon=- authenticated=SIU
+col	public.vendor_branches.review_submitted_at	anon=- authenticated=SIU
+col	public.vendor_branches.reviewed_at	anon=- authenticated=SIU
+col	public.vendor_branches.reviewed_by	anon=- authenticated=SIU
 col	public.vendor_cake_makers.options	anon=- authenticated=S
 col	public.vendor_cake_makers.updated_at	anon=- authenticated=S
 col	public.vendor_cake_makers.updated_by	anon=- authenticated=S
@@ -7180,6 +7207,9 @@ policy	public.event_colour_grants|event_colour_grants_vendor_read	mode=PERMISSIV
 policy	public.event_costs|event_costs_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
 policy	public.event_costs|event_costs_couple_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
 policy	public.event_costs|event_costs_moderator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('budget'::text) l(event_id, level) WHERE (l.level = ANY (ARRAY['view'::text, 'edit'::text])))) check=NULL
+policy	public.event_countdown_videos|event_countdown_videos_couple_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (updated_by = ( SELECT auth.uid() AS uid)))
+policy	public.event_countdown_videos|event_countdown_videos_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.event_countdown_videos|event_countdown_videos_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (updated_by = ( SELECT auth.uid() AS uid)))
 policy	public.event_date_change_answers|event_date_change_answers_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_date_change_requests|event_date_change_requests_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (request_id IN ( SELECT a.request_id FROM event_date_change_answers a)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_day_requests|event_day_requests_coordinator_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((author_user_id = ( SELECT auth.uid() AS uid)) AND (origin = 'coordinator'::day_request_origin) AND (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)))
@@ -7861,6 +7891,8 @@ policy	public.vendor_bot_config|vendor_bot_config_read	mode=PERMISSIVE cmd=SELEC
 policy	public.vendor_bot_config|vendor_bot_config_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_bot_replies|vendor_bot_replies_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.vendor_bot_replies|vendor_bot_replies_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.vendor_branch_papers|vendor_branch_papers_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
+policy	public.vendor_branch_papers|vendor_branch_papers_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) check=NULL
 policy	public.vendor_branches|vendor_branches_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_branches|vendor_branches_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(parent_vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) check=NULL
 policy	public.vendor_branches|vendor_branches_vendor_access	mode=PERMISSIVE cmd=ALL roles=authenticated using=(parent_vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(parent_vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
@@ -8025,8 +8057,11 @@ policy	public.vendor_payment_asks|vendor_payment_asks_vendor_insert	mode=PERMISS
 policy	public.vendor_payment_asks|vendor_payment_asks_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND ((event_id IS NULL) OR (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)))) check=NULL
 policy	public.vendor_payment_cards|vendor_payment_cards_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_payment_cards|vendor_payment_cards_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
+policy	public.vendor_payment_methods|vendor_payment_methods_delete_needs_two_step	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(((( SELECT auth.jwt() AS jwt) ->> 'aal'::text) = 'aal2'::text) OR (COALESCE((( SELECT auth.jwt() AS jwt) -> 'amr'::text), '[]'::jsonb) @> '[{"method": "passkey"}]'::jsonb)) check=NULL
+policy	public.vendor_payment_methods|vendor_payment_methods_insert_needs_two_step	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(((( SELECT auth.jwt() AS jwt) ->> 'aal'::text) = 'aal2'::text) OR (COALESCE((( SELECT auth.jwt() AS jwt) -> 'amr'::text), '[]'::jsonb) @> '[{"method": "passkey"}]'::jsonb))
 policy	public.vendor_payment_methods|vendor_payment_methods_owner	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid)))) check=(vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid))))
 policy	public.vendor_payment_methods|vendor_payment_methods_team_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
+policy	public.vendor_payment_methods|vendor_payment_methods_update_needs_two_step	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(((( SELECT auth.jwt() AS jwt) ->> 'aal'::text) = 'aal2'::text) OR (COALESCE((( SELECT auth.jwt() AS jwt) -> 'amr'::text), '[]'::jsonb) @> '[{"method": "passkey"}]'::jsonb)) check=(((( SELECT auth.jwt() AS jwt) ->> 'aal'::text) = 'aal2'::text) OR (COALESCE((( SELECT auth.jwt() AS jwt) -> 'amr'::text), '[]'::jsonb) @> '[{"method": "passkey"}]'::jsonb))
 policy	public.vendor_payouts|vendor_payouts_self_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_payouts.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid))))) check=NULL
 policy	public.vendor_payouts|vendor_payouts_team_admin	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_plan_content_changes|vendor_plan_content_changes_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL

@@ -1,10 +1,10 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTabReselect } from '@/app/_components/nav/use-chrome-away';
-import { HOME_LAST_SEG_KEY, HOME_SEG_ORDER, type HomeSeg } from '@/lib/home-segments';
-import hp from './home-profile.module.css';
+import { PageEnter } from '@/components/page-enter';
+import type { HomeSeg } from '@/lib/home-segments';
 
 /**
  * home-segment-bar.tsx — HOME'S SECTIONS: Events · People · Shop · Memories (owner 11 Nov 2026, "One profile page
@@ -16,7 +16,8 @@ import hp from './home-profile.module.css';
  * the numbers the tabs carried (`HomeSegCountsProvider` → `homeSegOptions`). Each section is still an address
  * (`/dashboard?seg=…`): a deep link, Back and a new tab all work, and the move is client navigation on the same page,
  * so the layout's bar and rail are never redrawn. The motions, all the house's own:
- *   · the body slides in from the side its section lies on (`HomeSegBody`; a fade under "reduce motion");
+ *   · the section changes as the event dashboard's pages do (owner 10 Dec 2026): the bar's slide, the pill and its ink,
+ *     then the section's own entrance (`HomeSegBody` → `PageEnter`);
  *   · RE-TAP = TOP (T5): the Home tab while on Home (`useTabReselect('home')`) scrolls back to the top instead of
  *     reloading.
  * `HomeSegMemory` is mounted ONCE and owns the Home tab's re-tap (the top of the section). Discover → Home coming back
@@ -82,29 +83,17 @@ export function HomePinPortal({ children }: { children: ReactNode }) {
   return seat ? createPortal(children, seat) : <>{children}</>;
 }
 
-/** The section's body. Home keys it by section, so a switch remounts it — and it slides in from its side. */
+/**
+ * The section's body: the ONE entrance wrapper every page wears (`PageEnter`), keyed by section, so a switch mounts a
+ * new one (owner 10 Dec 2026: *"on user home dashboard, the pages did not make the same transition as the events
+ * dashboard"*). The tab's slide is the entrance (`NavSlideController` waits for this mount: a `?seg=` tab keeps the
+ * path); with no slide it rises, as an event page does. It used to slide its own 28 px from its side
+ * (`home-seg-in`), a second motion that was not the event dashboard's. 🔒 app/_components/nav/home-tabs-move-like-event-tabs.test.ts
+ */
 export function HomeSegBody({ seg, children }: { seg: HomeSeg; children: ReactNode }) {
-  return <SlideIn key={seg} seg={seg}>{children}</SlideIn>;
-}
-
-function SlideIn({ seg, children }: { seg: HomeSeg; children: ReactNode }) {
-  const [dir, setDir] = useState<'left' | 'right' | 'none'>('none');
-  // Before paint, so the body never shows a frame in place before it slides.
-  useLayoutEffect(() => {
-    let prev: string | null = null;
-    try {
-      prev = window.sessionStorage.getItem(`${HOME_LAST_SEG_KEY}-body`);
-      window.sessionStorage.setItem(`${HOME_LAST_SEG_KEY}-body`, seg);
-    } catch {
-      prev = null;
-    }
-    const from = HOME_SEG_ORDER.indexOf(prev as HomeSeg);
-    const to = HOME_SEG_ORDER.indexOf(seg);
-    setDir(from < 0 || from === to ? 'none' : to > from ? 'right' : 'left');
-  }, [seg]);
   return (
-    <div className={hp.body} data-dir={dir} data-home-body={seg}>
+    <PageEnter key={seg} data-home-body={seg}>
       {children}
-    </div>
+    </PageEnter>
   );
 }

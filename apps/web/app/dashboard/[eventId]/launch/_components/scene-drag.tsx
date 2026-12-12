@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Trash2, Undo2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { CANVAS_REFRESH_MESSAGE, MAKER_UNHELD_WRITE_EVENT, makerSavesInFlight, makerSavesStarted, requestMakerRefresh } from '@/lib/maker-refresh';
 import { onMakerSave } from '@/lib/maker-save-status';
@@ -13,13 +13,12 @@ import {
   SCENE_COLLAPSE_MS,
   SCENE_DRAG_WORDS,
   SCENE_STATUS_MS,
-  SCENE_UNDO_BUTTON,
   sceneHeldSaveDone,
   sceneLiftAllowed,
   scenePadDone,
   type SceneBox,
 } from '@/lib/maker-scene-drag';
-import { setSceneUndrawer, type DrawnUndo, type SceneUndoData } from '@/lib/maker-drawn-undo';
+import type { DrawnUndo, SceneUndoData } from '@/lib/maker-drawn-undo';
 import { attachSceneDrag, type SceneDragHost, type SceneDragSubject, type SceneDragWired, type SceneDrop } from './scene-canvas-drag';
 
 /**
@@ -34,11 +33,10 @@ import { attachSceneDrag, type SceneDragHost, type SceneDragSubject, type SceneD
  *                 short fade under Reduce Motion). The page keeps its place: it is given room at its end for as
  *                 long as it is taller, and the room goes only once the panel is back (`scenePadDone`).
  *   THE LINE      under the tools (the toolbar's row 4, where Earlier · Later · Remove stood): "Saving…" from the
- *                 drop until the page shows it; "<Scene> removed" beside Undo; "That did not save. Nothing changed —
- *                 please try again." after the scene has slid back; why a part keeps its place.
- *   ↺             the Maker's own Undo, one press: the line's Undo button PRESSES it (never a second door to the
- *                 draft), and whichever way it was pressed the line says "Move undone" / "<Scene> is back" — only
- *                 when the step it took back is the one made here (no other save since).
+ *                 drop until the page shows it; "<Scene> moved / removed. Guests see it after Done."; "That did not
+ *                 save. Nothing changed — please try again." after the scene has slid back; why a part keeps its place.
+ *   ✓ NO UNDO     (owner 10 Dec 2026, the seat plan's concept — drawing PR #8962 frame 10): the line's Undo went with
+ *                 the Maker's. A wrong move is moved again; Discard changes (the Done sheet) takes the draft back.
  *
  * 🔒 NOTHING HERE WRITES. Every move and every remove is the work area's own, handed in (`drop`, `remove` —
  * `add-part-sheet.tsx`); this file waits for how each ended and says it.
@@ -78,7 +76,8 @@ export type SceneDragInput = {
   drop: (subject: SceneDragSubject, target: string, where: 'above' | 'below') => Promise<CanvasSettle> | null;
   /** Off the page. 'asking': a scene of their own — its Delete sheet is open and nothing has gone. Null: it stays. */
   remove: (subject: SceneDragSubject) => 'asking' | Promise<CanvasSettle> | null;
-  /** ↺ took one of these steps back, and the page shows it. */
+  /** ↺ took one of these steps back, and the page shows it. UNUSED since the Maker's Undo went (owner, 10 Dec 2026):
+   *  nothing calls it; it goes with the undo journal (`lib/maker-drawn-undo.ts`), a named follow-up. */
   undone: (step: SceneStep) => void;
   /** ↺ is about to take this step back (the journal's — `data` by value): draw its inverse on the page NOW and say how
    *  the Undo's held save ended (`lib/maker-drawn-undo.ts`). Null: it cannot be drawn here — the Undo reloads, as ever. */
@@ -103,11 +102,9 @@ export type SceneDragNow = {
   slideTo: (target: Element, slotOf: (keys: string[], at: number) => number | null) => (() => void) | null;
 };
 
-type LineBody = { kind: 'saving' } | { kind: 'words'; words: string; err: boolean } | { kind: 'removed'; label: string };
+type LineBody = { kind: 'saving' } | { kind: 'words'; words: string; err: boolean };
 type Line = LineBody & { n: number };
 
-/** The Maker's own Undo, in its top bar — and never the line's own button (`SCENE_UNDO_BUTTON`). */
-const UNDO_BUTTON = SCENE_UNDO_BUTTON;
 
 /**
  * A HELD save (the bridge already drew it — no reload follows, so there is no new page to wait for): done when the
@@ -225,7 +222,7 @@ export function useSceneDrag(input: SceneDragInput): SceneDragNow {
     setLine(next ? { ...next, n: lineN.current } : null);
   }, []);
   const say = useCallback((words: string, err = false) => put(words ? { kind: 'words', words, err } : null), [put]);
-  /* A line that is not kept leaves by itself (the prototype's `say`: Saving… and "<Scene> removed" · Undo stay). */
+  /* A line that is not kept leaves by itself (the prototype's `say`: Saving… stays until the page shows it). */
   useEffect(() => {
     if (line?.kind !== 'words') return;
     const n = line.n;
@@ -246,49 +243,12 @@ export function useSceneDrag(input: SceneDragInput): SceneDragNow {
         }
         /* A page that never came says nothing it cannot show. */
         if (how === 'timeout') return put(null);
-        put(step.type === 'remove' ? { kind: 'removed', label: step.label } : null);
+        /* ✓ What happened, and that it waits for Done (drawing PR #8962 frame 10) — no Undo beside it. */
+        say(step.type === 'remove' ? SCENE_DRAG_WORDS.removed(step.label) : step.type === 'add' ? '' : SCENE_DRAG_WORDS.moved(step.label));
       });
     },
     [put, say],
   );
-
-  /* ── ↺ the Maker's own Undo: ANY scene step of the journal (`lib/maker-drawn-undo.ts`) — the 2nd, 3rd… of a run too —
-     is drawn back on the page by this drag, at the press; the line says so once the page shows it. Lent while mounted
-     (`setSceneUndrawer`); with no drag mounted the step takes the slow path. ── */
-  useEffect(
-    () =>
-      setSceneUndrawer((data) => {
-        const step: SceneStep = { type: data.kind, label: data.label, key: data.key, id: data.id };
-        const drawn = now.current.undraw?.(step, data) ?? null;
-        if (!drawn) return null;
-        put(null);
-        void drawn.settle.then((how) => {
-          if (how !== 'shown') return;
-          say(step.type === 'remove' ? SCENE_DRAG_WORDS.back(step.label) : step.type === 'add' ? SCENE_DRAG_WORDS.addUndone(step.label) : SCENE_DRAG_WORDS.moveUndone);
-          now.current.undone(step);
-        });
-        return drawn;
-      }),
-    [put, say],
-  );
-  /** The line's Undo PRESSES the Maker's own (one door to the draft; its busy rule and its reload are that button's) —
-   *  so it does exactly what ↺ does for this removal: the listener above hears that one press, the scene comes back
-   *  where it was, and the line says "<Scene> is back". */
-  const pressUndo = () => {
-    let tries = 0;
-    const press = () => {
-      const button = document.querySelector<HTMLButtonElement>(UNDO_BUTTON);
-      if (!button) return;
-      /* The count that enables it comes back with the save — a moment after the line could be pressed. The line
-         stays until the press is taken: a press ↺ cannot take is never heard above, so nothing is said of it. */
-      if (button.disabled) {
-        if (tries++ < 10) window.setTimeout(press, 120);
-        return;
-      }
-      button.click();
-    };
-    press();
-  };
 
   /* ── the canvas: the hold, the lift, the drop ── */
   const pad = useRef<{ doc: Document; base: string; extra: number; off: () => void } | null>(null);
@@ -506,13 +466,6 @@ export function useSceneDrag(input: SceneDragInput): SceneDragNow {
         <>
           <span aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[var(--sp-line2)] border-t-[var(--sp-cta)] motion-reduce:animate-none" />
           <span>{SCENE_DRAG_WORDS.saving}</span>
-        </>
-      ) : line.kind === 'removed' ? (
-        <>
-          <span className="min-w-0 truncate">{SCENE_DRAG_WORDS.removed(line.label)}</span>
-          <span className="contents" data-scene-undo="">
-            <ActionButton tone="neutral" icon={Undo2} label={SCENE_DRAG_WORDS.undo} onClick={pressUndo} className="!h-11 shrink-0" />
-          </span>
         </>
       ) : (
         <span>{line.words}</span>

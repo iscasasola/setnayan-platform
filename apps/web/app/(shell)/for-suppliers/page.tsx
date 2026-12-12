@@ -38,6 +38,7 @@ import { readCardTemplateCount } from '@/lib/supplier-toolkit-count';
 import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { readViewerHasShop } from '@/lib/viewer-has-shop';
+import { jsonLdText } from '@/lib/json-ld';
 
 /** The service-role client, or null where it cannot be made (a build with no key): every read then says "couldn't read". */
 function createAdminClientOrNull() {
@@ -233,7 +234,7 @@ export default async function ForSuppliersPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(forVendorsJsonLd(p, fee)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(forVendorsJsonLd(p, fee)) }}
       />
       <main className="min-h-dvh">
         <SupplierFrontPage

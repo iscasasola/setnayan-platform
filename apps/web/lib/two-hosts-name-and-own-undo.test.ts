@@ -99,11 +99,11 @@ test('A · the words: a name · your own other screen · nobody the draft knows'
   assert.equal(pickHostFirstName({ userDisplay: 'claire@mail.test' }), null, 'an email address was shown as a name');
 });
 
-test('wiring: the one action records the author on every step, undoes only the host’s own, and names the other', () => {
+test('wiring: the one action records the author on every step and names the other (its ↺ left 10 Dec 2026)', () => {
   const a = src('app/dashboard/[eventId]/website/hub-draft-actions.ts');
   assert.match(a, /const me = await requireHostMembershipOrThrow\(eventId, FORBIDDEN\)/);
-  assert.match(a, /undoOwnHubDraftStep\(cur, me\)/, '↺ is not the own-step undo');
-  assert.doesNotMatch(a, /undoHubDraft\(/, 'the action still steps back whoever made the step');
+  /* The Maker's Undo left on 10 Dec 2026 (drawing PR #8962): the action steps nothing back, anyone's or its own. */
+  assert.doesNotMatch(a, /undoOwnHubDraftStep\(|undoHubDraft\(|intent === 'undo'/, 'the server’s undo is back');
   assert.match(a, /mergeHubDraft\(c, rebased\.patch, by\)/, 'a save does not record who made it');
   assert.match(a, /mergeHubDraft\(cur, hubResetPatch\(scope\), by\)/, 'a reset does not record who made it');
   assert.match(a, /hubDraftStepAuthorOf\(c, rebased\.merged\)/);

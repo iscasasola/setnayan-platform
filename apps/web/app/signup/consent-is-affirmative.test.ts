@@ -67,14 +67,16 @@ function collectors(): { file: string; code: string }[] {
 test('the showcase-consent field is only ever collected, never pre-set', () => {
   const found = collectors();
 
-  // A guard that sweeps nothing passes. If the field is renamed, this fails
-  // loudly here rather than going quietly green across the whole app.
-  assert.ok(
-    found.length > 0,
-    `No file renders name="${FIELD}". Either the field was renamed — in which ` +
-      'case rename it here too — or the last place that asks the couple for ' +
-      'showcase consent was deleted. Both need a person, not a green tick.',
-  );
+  // 🧭 Since the guided first login (DECISION_LOG 2026-12-07) no sign-up card collects the field: the You card's
+  // tick left it, and the one switch is the Event Hub's privacy page ("Feature your …", `setShowcaseConsent`, which
+  // posts `opt_in` only on the person's own press). A sweep that finds nothing must still prove the switch is there,
+  // or a deleted switch would pass quietly.
+  if (found.length === 0) {
+    const privacy = stripped(join(APP_ROOT, 'dashboard/[eventId]/website/privacy/page.tsx'));
+    assert.match(privacy, /setShowcaseConsent/, 'no door asks for showcase consent any more — that needs a person, not a green tick');
+    const actions = stripped(join(APP_ROOT, 'dashboard/[eventId]/website/privacy/actions.ts'));
+    assert.match(actions, /const optIn = formData\.get\('opt_in'\) === '1';/, 'the switch must consent only on an explicit 1');
+  }
 
   const offenders: string[] = [];
   for (const { file, code } of found) {

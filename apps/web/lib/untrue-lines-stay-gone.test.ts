@@ -12,6 +12,8 @@
  *   Q24 · "Walk through a real wedding"                     It leads to a sample.
  *   Q36 · The "Web V1" pill and the "Build state … streaming infrastructure comes online" line on
  *         the page that sells Live Watch: they tell a buyer the product is unfinished.
+ *         Second owner call, 10 Dec 2026 ("ONE ORANGE PER SCREEN" day): the same "Web V1" pill
+ *         leaves the Event services poster card (`plan-budget-accordion.tsx`, `InAppServiceCard`).
  *   Q37 · Live Watch fine print "no refunds … becomes Papic credits for this event": a money
  *         promise with no ruling behind it on that page.
  *   Q40 · The retired Music Maker chip on the Alaala page (held in lib/alaala-chip-keys.test.ts).
@@ -38,6 +40,7 @@ const LIVE_WATCH = ['app', 'dashboard', '[eventId]', 'studio', 'live-studio-cont
 const BOOTH_TEMPLATE = ['app', 'dashboard', '[eventId]', 'studio', 'patiktok', '[templateId]', 'page.tsx'];
 const REFER = ['app', 'dashboard', '[eventId]', 'refer', 'page.tsx'];
 const TOUR_SAMPLE = ['app', 'tour', '_lib', 'sample-event.ts'];
+const SERVICE_POSTER = ['app', 'dashboard', '[eventId]', 'vendors', '_components', 'plan-budget-accordion.tsx'];
 
 test('Q6: a report is reviewed, with no promised speed', () => {
   const src = read(...CHAT_MENU);
@@ -62,6 +65,15 @@ test('Q36: the page that sells Live Watch shows no build-state pill or line', ()
   assert.doesNotMatch(src, /Web V1/, 'no "Web V1" pill beside the buy button');
   assert.doesNotMatch(src, /Build state/i);
   assert.doesNotMatch(src, /streaming infrastructure comes online/i);
+});
+
+test('Q36 (10 Dec): the Event services poster card shows no "Web V1" pill', () => {
+  const src = read(...SERVICE_POSTER);
+  // Anti-vacuity: the poster card and its one honest pill are still drawn here.
+  assert.match(src, /function InAppServiceCard\(/, 'the poster card moved: point this guard at it');
+  assert.match(src, /className="svc-pill" data-coming-soon>Coming soon</, 'the not-out-yet pill is gone too');
+  assert.doesNotMatch(src, /Web V1/i, 'no "Web V1" pill on the Event services poster card');
+  assert.doesNotMatch(src, /status === 'web_v1' \?/, 'no pill drawn for a web_v1 service');
 });
 
 test('Q37: the Live Watch fine print makes no refund or credit promise', () => {

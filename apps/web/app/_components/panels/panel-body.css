@@ -15,7 +15,7 @@
 [data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-chevron-left:first-child) {
   display: none;
 }
-[data-panel-body] :is([data-masthead-shown], [data-page-name]) {
+[data-panel-body] [data-page-name] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -40,6 +40,6 @@
 [data-panel-body] a:not([data-step-back]):has(> .lucide-chevron-left:first-child) + *,
 [data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-arrow-left:first-child) + *,
 [data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-chevron-left:first-child) + *,
-[data-panel-body] :is([data-masthead-shown], [data-page-name]):not([hidden]) + :not([hidden]) {
+[data-panel-body] [data-page-name]:not([hidden]) + :not([hidden]) {
   margin-top: 0;
 }

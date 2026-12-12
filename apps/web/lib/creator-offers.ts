@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveVendorDisplayName } from '@/lib/vendors';
 import { isPubliclyVisible, parseVisibility } from '@/lib/vendor-visibility';
 import { isTrueNameTier } from '@/lib/vendor-tier-caps';
@@ -277,17 +278,24 @@ export async function fetchVendorSentOffers(
 // Creator inbox — read via the RLS-scoped client (creator_user_id = auth.uid()),
 // then resolve vendor names/logos via the admin client.
 // ---------------------------------------------------------------------------
+//
+// ⚠ A REFUSED READ IS NOT AN EMPTY INBOX (walk 8 Dec 2026, F3): `measured: false` — the page says it could not read
+// the offers, instead of an offer waiting on the creator simply not being there.
 export async function fetchCreatorInbox(
   supabase: SupabaseClient,
   userId: string,
-): Promise<CreatorInboxOffer[]> {
-  const { data } = await supabase
+): Promise<{ measured: boolean; offers: CreatorInboxOffer[] }> {
+  const { data, error } = await supabase
     .from('vendor_creator_offers')
     .select(
       'offer_id, vendor_id, creator_rate_terms, audience_rate_terms, status, created_at, responded_at, expires_at, deliverable_chapter_id',
     )
     .eq('creator_user_id', userId)
     .order('created_at', { ascending: false });
+  if (error) {
+    logQueryError('fetchCreatorInbox', error, { user_id: userId }, 'graceful_degrade');
+    return { measured: false, offers: [] };
+  }
 
   const rows = (data ?? []) as Array<{
     offer_id: string;
@@ -300,7 +308,7 @@ export async function fetchCreatorInbox(
     expires_at: string;
     deliverable_chapter_id: string | null;
   }>;
-  if (rows.length === 0) return [];
+  if (rows.length === 0) return { measured: true, offers: [] };
 
   const vendorIds = [...new Set(rows.map((r) => r.vendor_id))];
   const admin = createAdminClient();
@@ -312,7 +320,7 @@ export async function fetchCreatorInbox(
     ((vendors ?? []) as VendorNameRow[]).map((v) => [v.vendor_profile_id, v]),
   );
 
-  return rows.map((r) => {
+  const offers = rows.map((r) => {
     const v = byId.get(r.vendor_id);
     return {
       offerId: r.offer_id,
@@ -329,6 +337,7 @@ export async function fetchCreatorInbox(
       deliverableChapterId: r.deliverable_chapter_id,
     };
   });
+  return { measured: true, offers };
 }
 
 // ---------------------------------------------------------------------------

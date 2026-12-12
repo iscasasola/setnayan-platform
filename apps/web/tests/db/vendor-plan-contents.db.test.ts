@@ -17,7 +17,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { TIER_CAPS, VENDOR_TIERS } from '../../lib/vendor-tier-caps';
 import { EDITABLE_PLAN_KEYS, codeValue } from '../../lib/vendor-plan-contents';
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
-import { giveShopARegistrationNumber } from './shop-registration-fixture';
+import { acceptBranchForTest, giveShopARegistrationNumber } from './shop-registration-fixture';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -120,11 +120,13 @@ test('the branch gate in the database obeys the edited number', async () => {
   const add = async () =>
     db.query(
       `INSERT INTO public.vendor_branches (parent_vendor_profile_id, branch_label, branch_city, branch_radius_km, included_in_plan)
-       VALUES ($1, 'B-' || gen_random_uuid()::text, 'Cebu', 100, TRUE)`,
+       VALUES ($1, 'B-' || gen_random_uuid()::text, 'Cebu', 100, TRUE) RETURNING branch_id`,
       [shop],
     );
-  await add(); // the first one fits the edited allowance of 1
-  await assert.rejects(add(), 'a second included branch got past an allowance edited down to 1');
+  const first = await add(); // the first one fits the edited allowance of 1
+  // One request at a time (owner 8 Dec 2026): accepted, so the second is refused by the ALLOWANCE, not by the queue.
+  await acceptBranchForTest(db, (first.rows[0] as { branch_id: string }).branch_id);
+  await assert.rejects(add(), /included_branch_allowance/, 'a second included branch got past an allowance edited down to 1');
 
   await db.query(`UPDATE public.vendor_plan_contents SET value = $1 WHERE plan = 'pro' AND key = 'branches_included'`, [
     codeValue('pro', 'branchesIncluded'),

@@ -3,8 +3,8 @@
  * mirrors CardInvitedTo, with a guard that the guest card and the Show & sort filter cannot disagree on either model").
  *
  *   1. the chapter model: options are the event's chapters; a guest is invited unless taken off (the card's `notInvited`);
- *      going = their chapter reply says yes; a guest who has not replied counts as invited and "not replied";
- *   2. the five-word model: the card's `invited_to_blocks`; going = said yes overall;
+ *      a guest who has not replied counts as invited;
+ *   2. the five-word model: the card's `invited_to_blocks`;
  *   3. the reader picks the model the way the card does (any chapter on the invitation → chapters, else five words);
  *   4. the card and the filter read the same sources (the same two chapter readers), and a stale pick is ignored.
  */
@@ -12,12 +12,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, invitedTally, invitedTallyLine, resolveInvitedKey, type InvitedModel } from './guest-invited-model';
+import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, resolveInvitedKey, type InvitedModel } from './guest-invited-model';
 import { guestInvitedTo } from './invitation-chapters';
 import { stripComments } from './strip-comments';
 
 const read = (rel: string) => stripComments(readFileSync(join(__dirname, '..', rel), 'utf8'));
 const g = (id: string, status: string, blocks: string[] = ['ceremony', 'reception']) => ({ guest_id: id, role: 'guest', rsvp_status: status, invited_to_blocks: blocks });
+
+/** Who a part holds — the headline's "Reception · N" counts these (`invitedKeyMatches`, the card's own rule). */
+const holds = (guests: ReturnType<typeof g>[], key: string | null, model: InvitedModel) => guests.filter((x) => invitedKeyMatches(x, key, model)).map((x) => x.guest_id);
 
 const CHAPTERS: InvitedModel = {
   kind: 'chapters',
@@ -29,7 +32,7 @@ const CHAPTERS: InvitedModel = {
   replies: { a: { cer: true, rec: true }, b: { cer: true }, d: { cer: false, rec: false } },
 };
 
-test('1 · chapter model: invited unless taken off (the card’s own rule), going from the chapter reply', () => {
+test('1 · chapter model: invited unless taken off (the card’s own rule)', () => {
   const guests = [g('a', 'attending'), g('b', 'attending'), g('c', 'pending'), g('d', 'declined')];
   assert.deepEqual(invitedOptions(CHAPTERS).map((o) => o.label), ['Ceremony', 'Reception']);
   // The card's rule, the same function: b is off Reception.
@@ -37,24 +40,22 @@ test('1 · chapter model: invited unless taken off (the card’s own rule), goin
     const card = guestInvitedTo({ block_id: 'rec', on_invitation: true, parent_block_id: null }, new Set(CHAPTERS.kind === 'chapters' ? (CHAPTERS.notInvited[guest.guest_id] ?? []) : []));
     assert.equal(invitedKeyMatches(guest, 'rec', CHAPTERS), card, `the filter and the card disagree for ${guest.guest_id}`);
   }
-  assert.deepEqual(invitedTally(guests, 'rec', CHAPTERS), { invited: 3, going: 1, notReplied: 1 }, 'a (going) · c (not replied) · d (declined: neither)');
-  assert.deepEqual(invitedTally(guests, 'cer', CHAPTERS), { invited: 4, going: 2, notReplied: 1 });
-  assert.equal(invitedTally(guests, null, CHAPTERS).invited, 4, 'All parts holds everyone');
+  assert.deepEqual(holds(guests, 'rec', CHAPTERS), ['a', 'c', 'd'], 'b is off Reception');
+  assert.deepEqual(holds(guests, 'cer', CHAPTERS), ['a', 'b', 'c', 'd']);
+  assert.equal(holds(guests, null, CHAPTERS).length, 4, 'All parts holds everyone');
 });
 
-test('2 · five-word model: the card’s invited_to_blocks; going is the overall yes', () => {
+test('2 · five-word model: the card’s invited_to_blocks', () => {
   const guests = [g('a', 'attending', ['reception']), g('b', 'pending', ['reception']), g('c', 'declined', ['reception']), g('d', 'attending', ['ceremony'])];
   assert.equal(invitedOptions(FIVE_WORD_MODEL).length, 5);
-  assert.deepEqual(invitedTally(guests, 'reception', FIVE_WORD_MODEL), { invited: 3, going: 1, notReplied: 1 });
+  assert.deepEqual(holds(guests, 'reception', FIVE_WORD_MODEL), ['a', 'b', 'c']);
   assert.equal(invitedKeyMatches(guests[3]!, 'reception', FIVE_WORD_MODEL), false);
 });
 
-test('3 · a stale pick is ignored; the line reads “N going · M not replied”', () => {
+test('3 · a stale pick is ignored', () => {
   assert.equal(resolveInvitedKey(CHAPTERS, 'reception'), null, 'a five-word pick on a chapter event');
   assert.equal(resolveInvitedKey(CHAPTERS, 'rec'), 'rec');
   assert.equal(resolveInvitedKey(FIVE_WORD_MODEL, 'rec'), null);
-  assert.equal(invitedTallyLine({ invited: 1234, going: 1000, notReplied: 5 }, 'rec'), '1,000 going · 5 not replied');
-  assert.equal(invitedTallyLine({ invited: 1234, going: 0, notReplied: 0 }, null), '1,234 invited');
 });
 
 test('4 · the reader chooses the model as the card does, from the card’s own two reads', () => {

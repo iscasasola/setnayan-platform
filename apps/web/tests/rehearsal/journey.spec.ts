@@ -340,7 +340,8 @@ test('the launch-critical journey', async ({ browser }) => {
     check('the Maker opens with its one toolbar');
     const canvas = host.frameLocator(MAKER_PAGE).first();
     for (const name of FIXTURE.hostNames) {
-      await expect(canvas.getByText(name, { exact: false }).first()).toBeVisible({ timeout: 45_000 });
+      // The page carries hidden copies of the names too (titles, the warm frame's layers): the one on screen counts.
+      await expect(canvas.getByText(name, { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
     }
     check(`it shows the guest page itself, with ${FIXTURE.hostNames.join(' & ')} on it`);
     await expect(host.locator('[data-maker-apply] button:visible').first()).toBeDisabled();
@@ -395,13 +396,12 @@ test('the launch-critical journey', async ({ browser }) => {
     await expect(stranger.locator('h1[data-motion="arrive-names"]:visible').first()).toBeVisible({ timeout: 45_000 });
     // The note's place depends on the page's layout (the scroll, or a tab reached by `#site-*`): find it wherever it
     // is, then bring it on screen — a Details tab first, if the note sits behind one.
-    const said = stranger.getByText(note).first();
-    await expect(said).toBeAttached({ timeout: 30_000 });
-    if (!(await said.isVisible().catch(() => false))) {
+    await expect(stranger.getByText(note).first()).toBeAttached({ timeout: 30_000 });
+    const said = stranger.getByText(note).filter({ visible: true }).first();
+    if (!(await said.count())) {
       const details = stranger.getByRole('link', { name: 'Details', exact: true }).first();
       if (await details.isVisible().catch(() => false)) await details.click();
     }
-    await said.scrollIntoViewIfNeeded();
     await expect(said).toBeVisible({ timeout: 30_000 });
     check('the new note is on the guest page');
   }, ['A · Host']);

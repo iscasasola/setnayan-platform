@@ -9,7 +9,7 @@
  * Form body: `intent=start` with `event_id` and a tapped `reason`, or `intent=end`. Same-origin only.
  * Start needs Help & messages · basic. End needs only the cookie: whoever holds it can always let go.
  */
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, after, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminCanRefusal } from '@/lib/admin/can.server';
 import { requireAdminAction } from '@/lib/admin/require-admin';
@@ -25,7 +25,13 @@ import {
   viewAsHostSameOrigin,
   type ViewAsHostErrorKey,
 } from '@/lib/view-as-host';
-import { clearBoth, endViewAsHost, openViewAsHostGrant, startViewAsHost } from '@/lib/view-as-host.server';
+import {
+  clearBoth,
+  endViewAsHost,
+  openViewAsHostGrant,
+  startViewAsHost,
+  tellHostsViewAsHostStarted,
+} from '@/lib/view-as-host.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,6 +72,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const started = await startViewAsHost({ adminUserId, eventId, reason });
   if (!started.ok) return clearBoth(fail(started.error));
+  // ✉ Both hosts are told by email, now (ruling 26) — after the redirect is sent, so the admin never waits on email.
+  const startedAt = started.grant.startedAt;
+  after(() => tellHostsViewAsHostStarted({ eventId, reason, atMs: startedAt }));
 
   const res = NextResponse.redirect(new URL(`/dashboard/${eventId}`, req.url), 303);
   const base = {

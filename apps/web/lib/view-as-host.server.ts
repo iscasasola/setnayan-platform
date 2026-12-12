@@ -5,14 +5,17 @@ import { createServerClient } from '@supabase/ssr';
 import type { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { decryptToken, encryptToken } from '@/lib/encryption';
+import { emitNotification } from '@/lib/notification-emit';
 import {
   VIEW_AS_HOST_AREA,
   VIEW_AS_HOST_COOKIE,
   VIEW_AS_HOST_MARK_COOKIE,
   VIEW_AS_HOST_ENDED,
+  VIEW_AS_HOST_MINUTES,
   VIEW_AS_HOST_MS,
   VIEW_AS_HOST_STARTED,
   parseViewAsHostGrant,
+  viewAsHostHostNotice,
   type ViewAsHostErrorKey,
   type ViewAsHostGrant,
   type ViewAsHostReason,
@@ -211,6 +214,46 @@ export async function startViewAsHost(input: {
     },
   });
   return { ok: true, sealed: sealViewAsHostGrant(minted.grant), grant: minted.grant };
+}
+
+/**
+ * ✉ Tell EVERY host of the event (not only the one whose session is opened) that an admin is viewing, and why.
+ * Run inside after(), so the admin's redirect never waits on email. Never throws: emitNotification fails soft, and a
+ * host read that fails is logged. Returns how many hosts were sent the notice.
+ */
+export async function tellHostsViewAsHostStarted(input: {
+  eventId: string;
+  reason: ViewAsHostReason;
+  atMs: number;
+}): Promise<number> {
+  try {
+    const { data, error } = await createAdminClient()
+      .from('event_members')
+      .select('user_id')
+      .eq('event_id', input.eventId)
+      .eq('member_type', 'couple');
+    if (error) {
+      console.error(`[view-as-host] hosts not told for ${input.eventId}: ${error.message}`);
+      return 0;
+    }
+    const hostIds = [...new Set((data ?? []).map((r) => r.user_id as string).filter(Boolean))];
+    const { title, body } = viewAsHostHostNotice({ reason: input.reason, minutes: VIEW_AS_HOST_MINUTES, atMs: input.atMs });
+    await Promise.all(
+      hostIds.map((userId) =>
+        emitNotification({
+          userId,
+          type: 'security_alert',
+          title,
+          body,
+          relatedUrl: `/dashboard/${input.eventId}`,
+        }),
+      ),
+    );
+    return hostIds.length;
+  } catch (e) {
+    console.error(`[view-as-host] hosts not told for ${input.eventId}: ${e instanceof Error ? e.message : String(e)}`);
+    return 0;
+  }
 }
 
 /** End: close the host's session so its tokens stop working, and log it. */

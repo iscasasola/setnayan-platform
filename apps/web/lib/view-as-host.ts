@@ -263,3 +263,31 @@ export function viewAsHostTimedOut(input: { markValue: string | null | undefined
   const mark = parseViewAsHostMark(input.markValue);
   return mark !== null && input.nowMs >= mark.expiresAt;
 }
+
+/**
+ * ✉ BOTH HOSTS ARE TOLD BY EMAIL, NOW (owner ruling 26, 2026-12-11 — the approved sheet reads "Both hosts are told by
+ * email, now."). Sent as `security_alert`, which already reaches the tray, email and phone (lib/notification-emit.ts),
+ * so no notification type and no email is added to the frozen list (lib/the-email-allowlist-is-frozen.test.ts).
+ * The copy says what happened, why, what the admin cannot do, and when it ends.
+ */
+export function viewAsHostHostNotice(input: { reason: ViewAsHostReason; minutes: number; atMs: number }): {
+  title: string;
+  body: string;
+} {
+  const when = new Date(input.atMs).toLocaleString('en-PH', {
+    timeZone: 'Asia/Manila',
+    dateStyle: 'long',
+    timeStyle: 'short',
+  });
+  return {
+    title: 'A Setnayan admin is viewing your event',
+    body: [
+      'A Setnayan admin opened your event to see it the way you do.',
+      `Reason: ${input.reason}.`,
+      'They can only look. Nothing can be changed, sent or paid.',
+      `It ends by itself within ${input.minutes} minutes.`,
+      `When: ${when} (Philippine time).`,
+      'If you did not expect this, tell us from Help.',
+    ].join(' '),
+  };
+}

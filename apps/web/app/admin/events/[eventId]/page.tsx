@@ -380,6 +380,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
                   <li>You see the hosts&rsquo; pages for this event only.</li>
                   <li>It ends by itself after {VIEW_AS_HOST_MINUTES} minutes.</li>
                   <li>You cannot change, send or pay anything.</li>
+                  <li>Both hosts are told by email, now.</li>
                 </ul>
                 <p className="mt-3 text-xs text-ink/60">Recorded in the admin audit log.</p>
               </>

@@ -2059,6 +2059,11 @@ button.countsDoor[aria-pressed='true'] {
   font-size: 13.5px;
   color: var(--gs-mute);
 }
+/* 🗺 The Map's "Shown as Map ✕", under row 1 in the pinned block (the Map folds the summary away). Its door keeps the
+   44 px press; the room above and below gives back the door's -10 px. */
+.shownAsPinned {
+  padding: 12px 0 4px;
+}
 /* Each word is a door — a 44 px press around a line of words (no frame: frames only on what looks pressable). */
 .sumDoor {
   display: inline-flex;

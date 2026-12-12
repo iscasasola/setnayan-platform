@@ -102,7 +102,7 @@ test('4 · "Show as: List · Map · March" is the first row of Show & sort, Marc
   assert.match(SCREEN, /extras: \[\.\.\.guestModes\.map\(\(o\) => \(\{ key: `look:\$\{o\.key\}`, label: o\.label, group: 'Show as' \}\)\), \.\.\.addWays\]/);
 });
 
-test('5 · while March is shown, "Shown as March ✕" sits over the same headline and takes you back to the List', () => {
+test('5 · while March (or the Map) is shown, "Shown as … ✕" takes you back to the List', () => {
   assert.match(SCREEN, /\{measured && gview !== 'seats' \? \(/, 'the headline is not over the March');
   const at = SCREEN.indexOf('data-guests-shown-as="march"');
   assert.ok(at > 0, 'there is no "Shown as March" chip');
@@ -110,4 +110,13 @@ test('5 · while March is shown, "Shown as March ✕" sits over the same headlin
   assert.match(chip, /onClick=\{\(\) => pickView\('list'\)\}/, 'the chip’s ✕ does not go back to the List');
   assert.match(chip, /Shown as \{GUESTS_VIEW_LABEL\.march\}\s*<X /, 'the chip does not read "Shown as March ✕"');
   assert.match(chip, /<span className="sr-only">, back to the list<\/span>/, 'the chip does not say where ✕ goes');
+  // 🗺 …and its twin on the Map (controller, 12 Dec): every look that is not the List says its way back. The Map folds the
+  // summary away, so its chip stands in the pinned block, right under row 1 — never inside the folding summary.
+  const mapAt = SCREEN.indexOf('data-guests-shown-as="map"');
+  assert.ok(mapAt > 0, 'there is no "Shown as Map" chip');
+  const mapChip = SCREEN.slice(SCREEN.lastIndexOf("{gview === 'map' ? (", mapAt), SCREEN.indexOf('</p>', mapAt));
+  assert.match(mapChip, /onClick=\{\(\) => pickView\('list'\)\}/, 'the Map chip’s ✕ does not go back to the List');
+  assert.match(mapChip, /Shown as \{GUESTS_VIEW_LABEL\.map\}\s*<X /, 'the Map chip does not read "Shown as Map ✕"');
+  assert.match(mapChip, /<span className="sr-only">, back to the list<\/span>/);
+  assert.ok(mapAt > SCREEN.indexOf('data-first-row=""') && mapAt < SCREEN.indexOf('<GuestListStatus'), 'the Map chip is not under row 1 in the pinned block');
 });

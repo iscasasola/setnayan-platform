@@ -2514,6 +2514,18 @@ export function GuestsScreen(props: GuestsScreenProps) {
               </MenuSettingsButton>
             ) : null}
           </div>
+          {/* 🗺 "SHOWN AS MAP ✕" (controller, 12 Dec 2026, on F): the March chip's twin, so every look that is not the List
+              says how to get back. The Map is full screen and folds the summary away, so its chip stands here, under
+              row 1 in the pinned block, where it stays over the map. Words only, no number — no read to wait for. */}
+          {gview === 'map' ? (
+            <p className={`${styles.sumWords} ${styles.shownAsPinned}`} data-guests-shown-as="map">
+              <button type="button" className={styles.sumDoor} aria-pressed onClick={() => pickView('list')} data-guests-shown-as-clear="">
+                Shown as {GUESTS_VIEW_LABEL.map}
+                <X aria-hidden strokeWidth={2.2} className={styles.reqChev} />
+                <span className="sr-only">, back to the list</span>
+              </button>
+            </p>
+          ) : null}
           {/* 📋 The copy line — in the flow, under the selector, never over anything (guest-copy-mark.tsx). */}
           <GuestListStatus copy={copy} fresh={props.measured} />
           {/* 📱 Floats itself (the one floating card, `notices.tsx` › FloatingAsk) — placed here only because this row is on every view. */}

@@ -1574,6 +1574,8 @@ export function SeatingEditor({
   });
   const [seatStep, setSeatStep] = useState<SeatStep>(() => (stepsOn && landing.mode === 'edit' ? landing.step : 'tables'));
   const [planLook, setPlanLook] = useState<boolean>(() => stepsOn && landing.mode === 'view');
+  /** 🔈 What a part's spoken name adds after it: in view (`planLook`) nothing moves, so it never says "drag to move". */
+  const planEditWords = (words: string) => (planLook ? '' : ` — ${words}`);
   const [stepNote, setStepNote] = useState<{ text: string; go: SeatStep | '2d'; button: string } | null>(null);
   const viewKey = stepsOn ? seatStep : 'plan';
   viewKeyRef.current = viewKey;
@@ -7818,6 +7820,47 @@ export function SeatingEditor({
   };
   /** 📐 F frame 7: the table a view-tap opened — the shipped 2b open table, over the plan. */
   const [lookTableKey, setLookTableKey] = useState<string | null>(null);
+  /* 📐 F frame 7 · "＋ SEAT A GUEST" ON AN EMPTY CHAIR (drawing PR #9007: "opens the same picker as the list's table bar.
+     The seat becomes a waiting change, just like seating in the list, so the changes chip and Done appear on row 2").
+     A seat is a write, so from view it starts Edit — the same lock Edit takes — and lands once the plan is this person's;
+     the open table stays up, so the next chair is one more tap. Refused (someone else holds the plan) → the shipped
+     "edit first" words, and nothing waits. */
+  const [pendingSeat, setPendingSeat] = useState<{ tableId: string; guestId: string; seat: number } | null>(null);
+  const chairAt = (u: TableDisplayUnit, n: number): { table: EventTableRow; seat: number } | null => {
+    let k = 0;
+    for (const m of u.members) {
+      const removed = removedSeatSet(m.removed_seats, m.capacity);
+      const occ = occupantsFor(m);
+      for (let i = 0; i < occ.length; i++) {
+        if (removed.has(i)) continue;
+        k += 1;
+        if (k === n) return { table: m, seat: i };
+      }
+    }
+    return null;
+  };
+  const seatFromOpenTable = (unitKey: string, n: number, guestId: string) => {
+    const u = displayUnits.find((x) => x.key === unitKey);
+    const at = u ? chairAt(u, n) : null;
+    if (!at) return;
+    if (canEdit) return void seatGuestHere(at.table, guestId, at.seat);
+    if (!lockTakeable()) return sayEditFirst();
+    setPendingSeat({ tableId: at.table.table_id, guestId, seat: at.seat });
+    setPlanLook(false);
+    goStep(editOpensOn({ roomSet: venueScaled, tables: tables.length }));
+    lock.acquire();
+    setNotice(SEAT_EDITING_STARTED);
+  };
+  const seatGuestHereRef = useRef(seatGuestHere);
+  seatGuestHereRef.current = seatGuestHere;
+  useEffect(() => {
+    if (!pendingSeat) return;
+    if (canEdit) {
+      const t = tables.find((x) => x.table_id === pendingSeat.tableId);
+      setPendingSeat(null);
+      if (t) seatGuestHereRef.current(t, pendingSeat.guestId, pendingSeat.seat);
+    } else if (lock.status === 'view_only' || lock.status === 'stale_takeover_available') setPendingSeat(null);
+  }, [pendingSeat, canEdit, lock.status, tables]);
   const openLookTable = (tableId: string) => {
     const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === tableId));
     if (unit) setLookTableKey(unit.key);
@@ -11673,7 +11716,7 @@ export function SeatingEditor({
   }, [barUnit?.key, barUnit?.label]);
   const openTableBody = (
     key: string,
-    o: { onMap?: () => void; mapOn?: boolean; showHub?: boolean; side?: boolean; head?: React.ReactNode; onUnseat?: ((id: string) => void) | null } = {},
+    o: { onMap?: () => void; mapOn?: boolean; showHub?: boolean; side?: boolean; head?: React.ReactNode; onUnseat?: ((id: string) => void) | null; seatChair?: ((n: number) => React.ReactNode) | null } = {},
   ) => {
     const u = displayUnits.find((x) => x.key === key);
     if (!u) return null;
@@ -11716,6 +11759,7 @@ export function SeatingEditor({
         side={o.side}
         head={o.head}
         onUnseat={o.onUnseat}
+        seatChair={o.seatChair}
       />
     );
   };
@@ -12195,7 +12239,8 @@ export function SeatingEditor({
         ) : null}
         {notSeated && lens?.showUnseated ? (
           <span className="pointer-events-auto absolute right-2 top-2 z-[46] rounded-full bg-paper shadow-sn-frame" data-plan-not-seated="">
-            <ActionButton tone="neutral" icon={ChevronRight} label={notSeated} onClick={lens.showUnseated} data-plan-not-seated-door="" />
+            {/* As drawn (F frame 4): the words, then ›. The shipped button, its icon put after the words. */}
+            <ActionButton tone="neutral" icon={ChevronRight} label={notSeated} onClick={lens.showUnseated} className="flex-row-reverse" data-plan-not-seated-door="" />
           </span>
         ) : null}
       </>
@@ -12203,7 +12248,7 @@ export function SeatingEditor({
   /* 📐 F frame 7 · A TABLE TAPPED IN VIEW: 2b's open table, as live, over the plan (a sheet; the shipped body). */
   const lookTableUnit = lookTableKey ? displayUnits.find((u) => u.key === lookTableKey) ?? null : null;
   const lookTableSheet =
-    lookTableUnit && planLook ? (
+    lookTableUnit && stepsOn && (planLook || canEdit || pendingSeat) ? (
       <Sheet open onClose={() => setLookTableKey(null)} labelledById="seat-look-table-title" rise>
         <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" data-seat-look-table={lookTableUnit.key}>
           <h2 id="seat-look-table-title" className="flex min-h-11 items-center gap-1.5 pr-10 text-sn-xl font-semibold leading-snug text-ink">
@@ -12212,7 +12257,30 @@ export function SeatingEditor({
               · {formatCount(chairsOf(lookTableUnit).filter((g) => g !== null).length)} of {formatCount(chairsOf(lookTableUnit).length)} seated
             </span>
           </h2>
-          {openTableBody(lookTableUnit.key, { showHub: false })}
+          {openTableBody(lookTableUnit.key, {
+            showHub: false,
+            seatChair:
+              comingUnseated.length > 0
+                ? (n) => (
+                    <SeatPickMenu
+                      label={`Seat a guest in chair ${n}`}
+                      value={null}
+                      buttonText="Seat a guest"
+                      options={comingUnseated.map((g) => ({ key: g.guest_id, label: g.name }))}
+                      onPick={(k) => seatFromOpenTable(lookTableUnit.key, n, k)}
+                      dataAttr="data-seat-open-seat"
+                      className="min-h-11 text-ink"
+                      trigger={
+                        <span className="inline-flex min-h-11 items-center gap-1 font-medium text-ink">
+                          <Plus aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
+                          <span className="max-[320px]:hidden">Seat a guest</span>
+                          <span className="hidden max-[320px]:inline">Seat</span>
+                        </span>
+                      }
+                    />
+                  )
+                : null,
+          })}
         </div>
       </Sheet>
     ) : null;
@@ -13827,7 +13895,7 @@ export function SeatingEditor({
                 type="button"
                 onPointerDown={partPress('dance') === 'drag' ? onMarkerPointerDown('dance') : onTapDown('dance', 'dance')}
                 data-pick="dance:dance"
-                aria-label={`Dance floor${vparts.danceRaiseM !== null ? `, raised ${vparts.danceRaiseM} metres` : ''} — tap to edit, drag to move`}
+                aria-label={`Dance floor${vparts.danceRaiseM !== null ? `, raised ${vparts.danceRaiseM} metres` : ''}${planEditWords('tap to edit, drag to move')}`}
                 data-dance-shape={vparts.danceShape}
                 data-dance-raised={vparts.danceRaiseM !== null ? '' : undefined}
                 className={`flex h-full w-full select-none flex-col items-center justify-center ${vparts.danceShape === 'round' ? 'rounded-full' : 'rounded-lg'} ${vparts.danceRaiseM !== null ? 'border-2 bg-mulberry/[0.09] shadow-sn-frame' : 'border bg-mulberry/[0.04]'} font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-mulberry/70 ${
@@ -13927,7 +13995,7 @@ export function SeatingEditor({
                 type="button"
                 onPointerDown={!roomsLocked && partPress('cocktail') === 'drag' ? onMarkerPointerDown('cocktail') : onTapDown('cocktail', 'cocktail')}
                 data-pick="cocktail:cocktail"
-                aria-label={roomsLocked ? `${cocktail.label} — tap to select` : `${cocktail.label} — tap to edit, drag to move`}
+                aria-label={roomsLocked ? `${cocktail.label} — tap to select` : `${cocktail.label}${planEditWords('tap to edit, drag to move')}`}
                 className={`pointer-events-auto absolute left-1.5 top-1.5 inline-flex select-none items-center gap-1 rounded-md border bg-cream px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-terracotta shadow-sm ${
                   dragId === '__cocktail__'
                     ? 'border-terracotta cursor-grabbing'
@@ -14006,7 +14074,7 @@ export function SeatingEditor({
               type="button"
               onPointerDown={partPress('stage') === 'drag' ? onMarkerPointerDown('stage') : onTapDown('stage', 'stage')}
               data-pick="stage:stage"
-              aria-label="Stage — tap to select, drag to move"
+              aria-label={`Stage${planEditWords('tap to select, drag to move')}`}
               className={`absolute inset-x-0 top-1/2 min-h-11 -translate-y-1/2 select-none rounded-md ${dragId === '__stage__' ? 'cursor-grabbing' : 'cursor-grab'}`}
               style={{ height: '100%', minHeight: PLAN_PRESS }}
             />
@@ -14096,7 +14164,7 @@ export function SeatingEditor({
                 type="button"
                 onPointerDown={partPress('entrance') === 'drag' ? onMarkerPointerDown('entrance') : onTapDown('entrance', 'entrance')}
                 data-pick="entrance:entrance"
-                aria-label="Entrance — tap to edit, drag to move"
+                aria-label={`Entrance${planEditWords('tap to edit, drag to move')}`}
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'entrance'
                     ? 'border-terracotta ring-2 ring-terracotta/25'
@@ -14123,7 +14191,7 @@ export function SeatingEditor({
                 type="button"
                 onPointerDown={partPress('service') === 'drag' ? onMarkerPointerDown('service') : onTapDown('service', 'service')}
                 data-pick="service:service"
-                aria-label="Service entrance — tap to edit, drag to move"
+                aria-label={`Service entrance${planEditWords('tap to edit, drag to move')}`}
                 className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'service'
                     ? 'border-terracotta ring-2 ring-terracotta/25'
@@ -14149,7 +14217,7 @@ export function SeatingEditor({
                 type="button"
                 onPointerDown={partPress('speakers') === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
                 data-pick="speakers:speakers"
-                aria-label="Speakers — tap to edit, drag to move"
+                aria-label={`Speakers${planEditWords('tap to edit, drag to move')}`}
                 title="Speakers"
                 className={`flex h-11 w-11 select-none items-center justify-center rounded-md border bg-cream/85 text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'speakers'
@@ -14246,7 +14314,7 @@ export function SeatingEditor({
                         type="button"
                         onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
                         data-pick={`booth:${b.booth_id}`}
-                        aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
+                        aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel}${planEditWords('tap to edit, drag to move')}`}
                         style={{ width: `${fpW}px`, height: `${b.shape === 'round' ? fpW : fpH}px`, transform: `rotate(${deg}deg)` }}
                         data-booth-shape={b.shape ?? 'rect'}
                         className={`relative block select-none ${b.shape === 'round' ? 'rounded-full' : 'rounded-sm'} border shadow-sm backdrop-blur-sm ${
@@ -14280,7 +14348,7 @@ export function SeatingEditor({
                     type="button"
                     onPointerDown={partPress('booth', b.booth_id) === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
                     data-pick={`booth:${b.booth_id}`}
-                    aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
+                    aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel}${planEditWords('tap to edit, drag to move')}`}
                     data-booth-shape={b.shape ?? 'rect'}
                     className={`flex select-none items-center gap-1.5 ${b.shape === 'round' ? 'rounded-full' : 'rounded-md'} border px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] shadow-sm backdrop-blur-sm ${
                       unassigned
@@ -14316,7 +14384,7 @@ export function SeatingEditor({
                 type="button"
                 onPointerDown={partPress('sign', s.sign_id) === 'drag' ? onSignPointerDown(s.sign_id) : onTapDown('sign', s.sign_id)}
                 data-pick={`sign:${s.sign_id}`}
-                aria-label={`${s.label} sign — tap to edit, drag to move`}
+                aria-label={`${s.label} sign${planEditWords('tap to edit, drag to move')}`}
                 className={`flex select-none items-center gap-1 rounded-full border bg-cream px-2 py-1 text-[10px] font-semibold text-mulberry shadow-sm ${
                   selMarker?.kind === 'sign' && selMarker.id === s.sign_id
                     ? 'border-mulberry ring-2 ring-mulberry/30'
@@ -14812,7 +14880,7 @@ export function SeatingEditor({
                     type="button"
                     onPointerDown={tablePress(t) === 'drag' ? onHubPointerDown(t) : onTapDown('table', t.table_id)}
                     data-pick={`table:${t.table_id}`}
-                    aria-label={`${nameOf(t)} — drag to move`}
+                    aria-label={planLook ? `Open ${nameOf(t)}, ${formatCount(shownFilled)} of ${formatCount(shownCap)} seated` : `${nameOf(t)} — drag to move`}
                     // Blueprint: hairline footprint (directive) — border-2 → border.
                     className={`absolute left-1/2 top-1/2 flex select-none flex-col items-center justify-center border bg-cream text-center shadow-sm transition ${
                       rot ? '' : '-translate-x-1/2 -translate-y-1/2'

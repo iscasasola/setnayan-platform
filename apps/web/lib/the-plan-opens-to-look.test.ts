@@ -91,8 +91,9 @@ test('4 · VIEW moves nothing: no lock on open or on a touch, no ＋, a table ta
   assert.match(EDITOR, /const overThumb = in3d \? null : peopleOn \? seatBar : planLook \? null :/, 'the add tray floats over the plan in view');
   // The view's table: the shipped open table, in the house Sheet.
   const sheet = EDITOR.slice(EDITOR.indexOf('const lookTableSheet ='), EDITOR.indexOf('const onSelectViewRef'));
-  assert.match(sheet, /lookTableUnit && planLook \? \(\s*<Sheet open onClose=\{\(\) => setLookTableKey\(null\)\}/);
-  assert.match(sheet, /\{openTableBody\(lookTableUnit\.key, \{ showHub: false \}\)\}/, 'the view’s table is not the shipped open table');
+  // It opens only from view; a "＋ Seat a guest" from it starts Edit and keeps it up (test 6).
+  assert.match(sheet, /lookTableUnit && stepsOn && \(planLook \|\| canEdit \|\| pendingSeat\) \? \(\s*<Sheet open onClose=\{\(\) => setLookTableKey\(null\)\}/);
+  assert.match(sheet, /\{openTableBody\(lookTableUnit\.key, \{\s*showHub: false,\s*seatChair:/, 'the view’s table is not the shipped open table');
   // Edit asks for the lock and opens on the first step not done; Done saves, releases and returns to view.
   const start = EDITOR.slice(EDITOR.indexOf('const startEdit = () => {'), EDITOR.indexOf('const doneAndLook'));
   assert.match(start, /setPlanLook\(false\);\s*goStep\(editOpensOn\(\{ roomSet: venueScaled, tables: tables\.length \}\)\);/);
@@ -115,10 +116,28 @@ test('5 · on the plan in view: the 2D | 3D toggle and "N not seated ›", which
   const corners = EDITOR.slice(EDITOR.indexOf('const planCorners ='), EDITOR.indexOf('const lookTableUnit'));
   assert.match(corners, /inGuests && stepsOn && !peopleOn && lookRow \?/, 'the corners show in Edit');
   assert.match(corners, /label="Look at the plan"[\s\S]*\{ key: '2d', label: '2D' \},\s*\{ key: '3d', label: '3D' \},/, 'there is no 2D | 3D toggle');
-  assert.match(corners, /<ActionButton tone="neutral" icon=\{ChevronRight\} label=\{notSeated\} onClick=\{lens\.showUnseated\} data-plan-not-seated-door="" \/>/);
+  assert.match(corners, /<ActionButton tone="neutral" icon=\{ChevronRight\} label=\{notSeated\} onClick=\{lens\.showUnseated\}[^>]*data-plan-not-seated-door="" \/>/);
   // The door counts Guests' own "No seat yet" (coming, no table) — the list it opens — never the plan's wider count.
   assert.match(EDITOR, /const noSeatYet = guests\.filter\(\(g\) => replyFilterMatches\(\{ guest_id: g\.guest_id, role: g\.role as GuestRow\['role'\], rsvp_status: g\.rsvp_status as GuestRow\['rsvp_status'\] \}, 'noseat', \{ tableOf: \(\) => g\.seated_table_id \?\? null \}\)\)\.length;\s*const notSeated = notSeatedWords\(noSeatYet\);/);
   const SCREEN = stripComments(readFileSync(join(APP, 'guests', '_components', 'guests-screen.tsx'), 'utf8'));
   assert.match(SCREEN, /const showUnseated = \(\) => \{\s*pickView\('list'\);\s*setReplyFilter\('noseat'\);/, 'the door does not open Guests narrowed to no seat');
   assert.match(SCREEN, /showUnseated: \(\) => showUnseatedRef\.current\(\),/);
+});
+
+test('6 · the gaps closed before hand-over: "N not seated ›" reads words then ›, nothing in view says "drag to move", an empty chair seats', () => {
+  // › after the words, as drawn (F frame 4) — the shipped button, its icon put after the label.
+  assert.match(EDITOR, /<ActionButton tone="neutral" icon=\{ChevronRight\} label=\{notSeated\} onClick=\{lens\.showUnseated\} className="flex-row-reverse" data-plan-not-seated-door="" \/>/);
+  // 🔈 In view nothing moves: a table says what a tap does, and every part's spoken name drops "drag to move".
+  assert.match(EDITOR, /const planEditWords = \(words: string\) => \(planLook \? '' : ` — \$\{words\}`\);/);
+  assert.match(EDITOR, /aria-label=\{planLook \? `Open \$\{nameOf\(t\)\}, \$\{formatCount\(shownFilled\)\} of \$\{formatCount\(shownCap\)\} seated` : `\$\{nameOf\(t\)\} — drag to move`\}/);
+  assert.doesNotMatch(EDITOR, /aria-label="[^"]*drag to move"|— tap to (?:edit|select), drag to move`/, 'a part tells a viewer to drag it');
+  // ＋ Seat a guest (frame 7): the open table draws the picker on an empty chair; the pick is the plan's own seat, a waiting
+  // change; from view it starts Edit with the same lock, and lands once the plan is this person's.
+  const OPEN = stripComments(readFileSync(join(APP, 'seating', '_components', 'seat-open-table.tsx'), 'utf8'));
+  assert.match(OPEN, /\{seatChair \? seatChair\(c\.n\) : <span className="text-ink\/60">Empty<\/span>\}/);
+  assert.match(EDITOR, /seatChair:\s*comingUnseated\.length > 0\s*\? \(n\) => \(\s*<SeatPickMenu[\s\S]{0,400}?onPick=\{\(k\) => seatFromOpenTable\(lookTableUnit\.key, n, k\)\}/);
+  const seat = EDITOR.slice(EDITOR.indexOf('const seatFromOpenTable = '), EDITOR.indexOf('const seatGuestHereRef = '));
+  assert.match(seat, /if \(canEdit\) return void seatGuestHere\(at\.table, guestId, at\.seat\);\s*if \(!lockTakeable\(\)\) return sayEditFirst\(\);/);
+  assert.match(seat, /setPendingSeat\([^)]*\);\s*setPlanLook\(false\);[\s\S]*?lock\.acquire\(\);/);
+  assert.match(EDITOR, /if \(canEdit\) \{\s*const t = tables\.find\(\(x\) => x\.table_id === pendingSeat\.tableId\);\s*setPendingSeat\(null\);\s*if \(t\) seatGuestHereRef\.current\(t, pendingSeat\.guestId, pendingSeat\.seat\);/);
 });

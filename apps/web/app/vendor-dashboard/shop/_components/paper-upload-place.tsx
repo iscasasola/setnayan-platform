@@ -29,6 +29,8 @@ import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import type { ModelPaperRead, ReadableSlotKey } from '@/lib/verification-paper-read';
+import { branchRequest } from '../../branches/actions';
+import { BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, branchPaperFolder } from '@/lib/vendor-branch-papers';
 
 /**
  * THE ONE UPLOAD PLACE — the supplier's half of "Getting verified: three papers,
@@ -49,13 +51,28 @@ import type { ModelPaperRead, ReadableSlotKey } from '@/lib/verification-paper-r
  * run on the server, on sealed reads, when Submit is pressed.
  */
 
-const ROWS: ReadonlyArray<{ slot: ReadableSlotKey; title: string; hint: string }> = [
+const SHOP_ROWS: ReadonlyArray<{ slot: ReadableSlotKey; title: string; hint: string }> = [
   { slot: 'dti_certificate', title: 'DTI or SEC registration', hint: 'Your DTI certificate or SEC registration — either one' },
   { slot: 'bir_2303', title: 'BIR 2303', hint: 'BIR Certificate of Registration, Form 2303' },
   { slot: 'mayors_permit', title: 'Business Permit', hint: 'This year’s Mayor’s / Business Permit' },
   // 🪪 Owner 2 Dec 2026: the owner's ID — only these three, no selfie. A manager may upload it.
   { slot: 'government_id', title: 'Owner’s ID', hint: 'The owner’s National ID, Driver’s License or Passport' },
 ];
+
+/**
+ * 🏬 A BRANCH'S OWN TWO PAPERS (owner 8 Dec 2026, Q2): its BIR 2303 and its Business Permit, in the same upload place.
+ * The DTI/SEC is the main shop's — shown as shared, nothing to send (specs
+ * prototypes/supplier_branch_verification_2026-11-14_fable.html §2).
+ */
+const BRANCH_ROWS: ReadonlyArray<{ slot: ReadableSlotKey; title: string; hint: string }> = BRANCH_PAPER_SLOTS.map((slot) => ({
+  slot,
+  title: BRANCH_PAPER_TITLE[slot],
+  hint: slot === 'bir_2303' ? 'This branch’s own — its TIN ends in its branch code' : 'This branch’s own, from its city hall',
+}));
+
+/** What the upload place's action answers — the shop's (`updateDocUploadInline`) and a branch's (`branchRequest`) alike. */
+type PlaceResult = { ok: true; reports?: IntakeReport[] } | { ok: false; error: string };
+type PlaceAction = (fd: FormData) => Promise<PlaceResult>;
 
 /** The typed form after three tries — one date for a BIR 2303, which has no end date. */
 const TYPED_FIELDS: Record<ReadableSlotKey, ReadonlyArray<{ key: string; label: string }>> = {
@@ -154,14 +171,27 @@ export function PaperUploadPlace({
   vendorProfileId,
   isVerified,
   onSaved,
+  branch,
 }: {
   payload: InlineDocsPayload;
   vendorProfileId: string;
   /** From the page's one authoritative read, threaded down — never a probe here. */
   isVerified: boolean;
   onSaved: () => void;
+  /**
+   * 🏬 The same place, for ONE branch's own papers (owner 8 Dec 2026): its two slots, its own folder, and the branch
+   * request action. `payload.identityValues.registered_address` carries the branch's confirmed address, so the pin
+   * card closes once the permit's address is the branch's.
+   */
+  branch?: { branchId: string };
 }) {
   const toast = useToast();
+  const ROWS = branch ? BRANCH_ROWS : SHOP_ROWS;
+  const act: PlaceAction = (fd) => {
+    if (!branch) return updateDocUploadInline(null, fd);
+    fd.set('branch_id', branch.branchId);
+    return branchRequest(null, fd);
+  };
   const locked = !payload.editable;
   const [pending, start] = useTransition();
   const [checking, setChecking] = useState(0);
@@ -170,7 +200,7 @@ export function PaperUploadPlace({
 
   const slots = useMemo(
     () => Object.fromEntries(ROWS.map((r) => [r.slot, asSlot(payload.docMap[r.slot])])) as Record<ReadableSlotKey, IntakeSlot | null>,
-    [payload.docMap],
+    [payload.docMap, ROWS],
   );
   // 🧾 ONE PAPER, ONE STATE (W1-B12): each row, its reason and the "N of 3" are ONE derivation (`paperState`) of the
   // stored slot plus the last upload's word on THAT paper — the list below draws only the files that named no paper.
@@ -238,7 +268,7 @@ export function PaperUploadPlace({
       const fd = new FormData();
       fd.set('intent', 'intake');
       fd.set('r2_refs', JSON.stringify(refs));
-      const res = await updateDocUploadInline(null, fd);
+      const res = await act(fd);
       setChecking(0);
       setPickerKey((k) => k + 1);
       if (!res.ok) {
@@ -271,7 +301,7 @@ export function PaperUploadPlace({
       const fd = new FormData();
       fd.set('intent', 'remove_paper');
       fd.set('slot_key', slot);
-      const res = await updateDocUploadInline(null, fd);
+      const res = await act(fd);
       close();
       if (!res.ok) {
         toast.error(res.error);
@@ -287,7 +317,7 @@ export function PaperUploadPlace({
     <div className="space-y-4">
       {dialog}
       <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
-        Please upload your 4 documents here.
+        {branch ? 'Please upload this branch’s documents here.' : 'Please upload your 4 documents here.'}
       </p>
 
       {locked ? null : (
@@ -295,7 +325,7 @@ export function PaperUploadPlace({
           <FileUpload
             key={pickerKey}
             bucket="vendor-verification"
-            pathPrefix={`vendors/${vendorProfileId}/verification/papers`}
+            pathPrefix={branch ? branchPaperFolder(vendorProfileId, branch.branchId) : `vendors/${vendorProfileId}/verification/papers`}
             name="r2_refs"
             multiple
             maxFiles={MAX_FILES_PER_INTAKE}
@@ -305,11 +335,13 @@ export function PaperUploadPlace({
             maxSizeMB={15}
             acceptedTypes={['image/png', 'image/jpeg', 'application/pdf']}
             variant="wide"
-            label={renewLabel ?? 'Upload your papers'}
+            label={renewLabel ?? (branch ? 'Upload documents' : 'Upload your papers')}
             help={
               renewLabel
                 ? 'The other papers are still good. PDF / JPG / PNG up to 15 MB each.'
-                : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
+                : branch
+                  ? 'Pick 1 or both at once — any order. PDF / JPG / PNG up to 15 MB each.'
+                  : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
             }
             disabled={pending || sending}
             onChange={(val) => save(Array.isArray(val) ? val : val ? [val] : [])}
@@ -373,14 +405,34 @@ export function PaperUploadPlace({
 
       <div className="flex items-baseline justify-between">
         <h4 className="text-sm font-semibold" style={{ color: 'var(--m-ink)' }}>
-          Your four documents
+          {branch ? 'This branch’s papers' : 'Your four documents'}
         </h4>
         <span className="text-xs tabular-nums" style={{ color: MUTE }} data-renewal-count={renewing ? '' : undefined}>
-          {renewing ? renewalCountLine(standings) : `${formatCount(inCount)} of ${formatCount(ROWS.length)}`}
+          {/* A branch counts the main shop's DTI/SEC as in: it is shared, nothing to send (drawing §2, "N of 3"). */}
+          {renewing
+            ? renewalCountLine(standings)
+            : branch
+              ? `${formatCount(inCount + 1)} of ${formatCount(ROWS.length + 1)}`
+              : `${formatCount(inCount)} of ${formatCount(ROWS.length)}`}
         </span>
       </div>
 
       <ol className="divide-y" style={{ borderColor: 'var(--m-line)' }}>
+        {branch ? (
+          <li className="bg-[color:var(--m-paper)] p-3" style={{ borderColor: 'var(--m-line)' }} data-paper-shared="">
+            <div className="flex min-h-[44px] items-start gap-3">
+              <StatusIcon kind="ok" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold" style={{ color: 'var(--m-ink)' }}>
+                  DTI or SEC
+                </span>
+                <span className="block text-xs" style={{ color: MUTE }}>
+                  Shared with the main shop · nothing to send
+                </span>
+              </span>
+            </div>
+          </li>
+        ) : null}
         {ROWS.map((row, rowIndex) => {
           const s = slots[row.slot];
           const standing = standings[rowIndex];
@@ -478,7 +530,7 @@ export function PaperUploadPlace({
               ) : null}
 
               {st.kind === 'person' && s?.r2_key && s.manual ? (
-                <TypedForm slot={row.slot} typed={s.typed ?? null} locked={locked} fileRef={s.r2_key} onSaved={onSaved} />
+                <TypedForm slot={row.slot} typed={s.typed ?? null} locked={locked} fileRef={s.r2_key} onSaved={onSaved} act={act} />
               ) : null}
               {st.kind === 'person' && removable ? (
                 <p className="mt-1 pl-9 text-xs" style={{ color: MUTE }}>
@@ -521,6 +573,8 @@ export function PaperUploadPlace({
           address={permit?.evidence?.model?.address ?? proposal.address}
           city={proposal.city ?? permit?.evidence?.model?.city ?? ''}
           onSaved={onSaved}
+          branch={Boolean(branch)}
+          act={act}
         />
       ) : null}
 
@@ -555,12 +609,14 @@ function TypedForm({
   locked,
   fileRef,
   onSaved,
+  act,
 }: {
   slot: ReadableSlotKey;
   typed: Record<string, string> | null;
   locked: boolean;
   fileRef: string;
   onSaved: () => void;
+  act: PlaceAction;
 }) {
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -585,7 +641,7 @@ function TypedForm({
             fd.set('intent', 'typed');
             fd.set('slot_key', slot);
             fd.set('typed_json', JSON.stringify(values));
-            const res = await updateDocUploadInline(null, fd);
+            const res = await act(fd);
             if (res.ok) {
               // W1-B35/B36: nothing is SENT here — it goes with the papers when the supplier sends them.
               toast.success('Saved — it goes with your papers when you send them.');
@@ -631,7 +687,20 @@ function TypedForm({
  * opened at the address read from the permit. "Yes, that's right" is the only
  * thing that writes the pin; the address saved is the permit's own words.
  */
-function PermitPin({ address, city, onSaved }: { address: string; city: string; onSaved: () => void }) {
+function PermitPin({
+  address,
+  city,
+  onSaved,
+  branch,
+  act,
+}: {
+  address: string;
+  city: string;
+  onSaved: () => void;
+  /** A branch's permit sets the BRANCH's place (`branchRequest` · confirm_pin), never the shop's. */
+  branch: boolean;
+  act: PlaceAction;
+}) {
   const toast = useToast();
   const [pending, start] = useTransition();
   const [confirmedCity, setConfirmedCity] = useState<string | null>(null);
@@ -649,11 +718,11 @@ function PermitPin({ address, city, onSaved }: { address: string; city: string; 
         // Enter in the address box is not a "Yes" — only the pin card's answer saves.
         if (!confirmedCity) return;
         const fd = new FormData(e.currentTarget);
-        fd.set('intent', 'confirm_permit_pin');
+        fd.set('intent', branch ? 'confirm_pin' : 'confirm_permit_pin');
         start(async () => {
-          const res = await saveVerificationIdentityField(null, fd);
+          const res = branch ? await act(fd) : await saveVerificationIdentityField(null, fd);
           if (res.ok) {
-            toast.success('Your place is set from your permit.');
+            toast.success(branch ? 'This branch’s place is set from its permit.' : 'Your place is set from your permit.');
             onSaved();
           } else {
             toast.error(res.error);
@@ -665,7 +734,7 @@ function PermitPin({ address, city, onSaved }: { address: string; city: string; 
         Is this your address?
       </p>
       <p className="text-xs" style={{ color: MUTE }}>
-        Read from your Business Permit. Couples see this pin on your shop.
+        {branch ? 'Read from this branch’s Business Permit.' : 'Read from your Business Permit. Couples see this pin on your shop.'}
       </p>
       <CityPin defaultAddress={address} defaultCity={city} onConfirmedChange={setConfirmedCity} />
       <p className="text-xs" style={{ color: MUTE }}>

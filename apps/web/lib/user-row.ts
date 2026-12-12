@@ -22,7 +22,7 @@ import { createClient } from '@/lib/supabase/server';
  * columns of `users` is not "dropping" any of it, so `lint:dup-rule`'s omitted-column guard does not apply.
  */
 export const USER_ROW_CARRIES =
-  'account_type, deleted_at, tour_seen_keys, display_name, terms_version, email, profile_photo_url, profile_focal_x, profile_focal_y, profile_zoom, is_internal, is_team_member, theme_preference';
+  'account_type, deleted_at, tour_seen_keys, display_name, terms_version, terms_accepted_at, email, profile_photo_url, profile_focal_x, profile_focal_y, profile_zoom, is_internal, is_team_member, theme_preference';
 
 /** The row's named columns. Under a `SELECT *` fallback a missing one is simply absent, so each is optional-safe. */
 export type UserRow = {
@@ -31,6 +31,7 @@ export type UserRow = {
   tour_seen_keys: string[] | null;
   display_name: string | null;
   terms_version: string | null;
+  terms_accepted_at: string | null;
   email: string;
   profile_photo_url: string | null;
   profile_focal_x: number | null;

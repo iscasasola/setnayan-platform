@@ -1,9 +1,12 @@
 'use client';
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { afterPageArrives } from '@/lib/page-arrival';
 import { usePathname } from 'next/navigation';
 import type { SpotlightScript, TourKey } from '@/lib/tours';
 import { spotlightSteps } from '@/lib/spotlight-steps';
+import { FIRST_RUN_TOUR_KEY } from '@/lib/first-run-steps';
+import { FIRST_RUN_LEAD_STEPS } from '@/lib/first-run-path';
 import { spotlightLaterThisVisit } from '@/lib/spotlight-later';
 
 /* 📦 THE ENGINE LOADS ONLY WHEN A TOUR RUNS. A bare `React.lazy` (as `couple-logo.tsx` does): the
@@ -81,14 +84,16 @@ export function SpotlightMount({
   }, [pathname]);
 
   useEffect(() => {
+    // ⏱ A first run starts once the page has ARRIVED (lib/page-arrival.ts), never over the page's own entrance.
+    let stopWait = () => {};
     const justFinished = after != null && finishedHere?.key === after && finishedHere.path === here();
     if (justFinished) {
       // The tour this one waits for closed on this page a moment ago — this one waits for the next visit.
     } else if (!seen && !(script.finale.tick && spotlightLaterThisVisit(tourKey))) {
       // ☑ A shows-until-ticked tour closed unticked in this visit waits for the next one (`lib/spotlight-later.ts`).
-      setRun({ record: true, restart: false, n: 0 });
+      stopWait = afterPageArrives(() => setRun({ record: true, restart: false, n: 0 }));
     }
-    if (!replay) return;
+    if (!replay) return stopWait;
     const html = document.documentElement;
     const page = replay === 'page';
     // Lets the account menu draw "Show me around" only where there is a tour to show.
@@ -102,6 +107,7 @@ export function SpotlightMount({
     };
     window.addEventListener(SPOTLIGHT_REPLAY_EVENT, onReplay);
     return () => {
+      stopWait();
       window.removeEventListener(SPOTLIGHT_REPLAY_EVENT, onReplay);
       if (setShow) html.removeAttribute('data-spotlight');
       if (page && html.getAttribute(PAGE_ATTR) === tourKey) html.removeAttribute(PAGE_ATTR);
@@ -115,6 +121,8 @@ export function SpotlightMount({
         key={run.n}
         tourKey={tourKey}
         steps={spotlightSteps(script.steps, run.record)}
+        // 🧭 The guided first login: Home's stops count on from You · type · three questions ("Step 6 of 9").
+        lead={run.record && tourKey === FIRST_RUN_TOUR_KEY ? FIRST_RUN_LEAD_STEPS : 0}
         name={name}
         finale={script.finale}
         record={run.record}

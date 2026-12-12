@@ -66,28 +66,29 @@ test('1 · every button on the march is the ActionButton — the reset, and the 
   assert.doesNotMatch(await march({ printed: m.printed }), /data-march-sections-default/ , 'a march in the usual order offers a reset');
 });
 
-test('2 · the toast is the template’s (PeekToast, one Undo action) — no hand-made strip, and the drag ignores a press on it', () => {
+test('2 · the toast is the template’s (PeekToast, no Undo since 10 Dec 2026) — no hand-made strip, and the drag ignores a press on it', () => {
   const src = read(`${L}/details-march.tsx`);
-  assert.match(src, /<PeekToast\s+key=\{toast\.id\}\s+tone=\{toast\.refused \? 'bad' : 'ok'\}[\s\S]{0,300}action=\{toast\.undo \? \{ label: 'Undo', onPress: undo \} : undefined\}/);
+  assert.match(src, /<PeekToast\s+key=\{toast\.id\}\s+tone=\{toast\.refused \? 'bad' : 'ok'\}/);
+  /* The Maker has no Undo (owner 10 Dec 2026, drawing PR #8962): the toast says what happened and carries no action. */
+  assert.doesNotMatch(src, /label: 'Undo'|marchUndo|toast\.undo|toast\.before/, 'the march’s Undo is back');
   assert.doesNotMatch(src, /data-march-toast|data-march-undo|bg-ink px-3\.5 py-2\.5 text-cream|toastTimer/, 'the hand-made toast is back');
   assert.equal((src.match(/closest\('\[data-peek-toast\]'\)/g) ?? []).length, 2, 'the drag no longer ignores a press on the toast');
   const tray = read(`${L}/details-march-tray.tsx`);
   assert.match(tray, /<ActionButton tone="neutral" quiet iconOnly icon=\{X\} label="Close" onClick=\{\(\) => setAll\(false\)\} \/>/, 'the sheet’s ✕ is not the ActionButton');
 });
 
-test('3 · the march’s saves are the ones it always sent (the recorded golden): the reset, the Undo — and nothing in the lab', async () => {
+test('3 · the march’s saves are the ones it always sent (the recorded golden): the reset — and nothing in the lab (its Undo left 10 Dec 2026)', async () => {
   const { labMarchSections } = await import('../app/dev/details-lab/march-fixture');
   const m = labMarchSections();
   const plan = planSectionsDefault(m.sections, [...m.printed].reverse());
   assert.ok(plan && plan.ok);
   const reset = golden.reset!.calls[0]!;
   assert.deepEqual(reset.fields, { intent: 'save', patch: JSON.stringify({ march: [plan!.steps] }) }, 'the reset sends another patch than it did');
-  assert.equal(golden.undo!.calls[0]!.fields.patch, JSON.stringify({ marchUndo: true }));
   assert.deepEqual(golden.lab!.calls, [], 'the lab called an action');
+  /* The recording drew the toast's Undo after its words; the words are unchanged and the Undo is gone. */
   assert.equal(golden.reset!.toast, 'The sections are back in their usual orderUndo');
   const src = read(`${L}/details-march.tsx`);
   assert.match(src, /commit\(\{ sections: plan\.sections, printed: plan\.printed, out: plan\.out \?\? shownOut \}, \{ march: \[plan\.steps\] \}/);
-  assert.match(src, /commit\(toast\.before, \{ marchUndo: true \}/);
   assert.match(src, /fd\.set\('intent', 'save'\);\s*fd\.set\('patch', JSON\.stringify\(patch\)\);/);
 });
 

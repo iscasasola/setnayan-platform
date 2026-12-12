@@ -70,7 +70,7 @@ function apply(words: string, show: Show, sort: Sort): number | null {
   return shown;
 }
 
-export function ServiceCardsThumb({ add }: { add: ReactNode }) {
+export function ServiceCardsThumb({ add, gear }: { add: ReactNode; /** The tab's ⚙ (`ServiceCardsGear`) — this row is its spot. */ gear: ReactNode }) {
   const [show, setShow] = useState<Show>('all');
   const [sort, setSort] = useState<Sort>('listed');
   const [words, setWords] = useState('');
@@ -163,6 +163,9 @@ export function ServiceCardsThumb({ add }: { add: ReactNode }) {
             </>
           ),
         },
+        /* ⚙ THE TAB'S SETTINGS ride this row (owner 11 Dec 2026: no title row — *"they take up a row with no function"*):
+           the Service cards tab has no other control row, so its ⚙ sits here, never on a row of its own. */
+        { node: gear },
       ]}
       action={{ node: add, worded: true }}
     />

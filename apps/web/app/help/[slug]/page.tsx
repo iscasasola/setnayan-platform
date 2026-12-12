@@ -11,6 +11,7 @@ import {
   helpMetaDescription,
   HELP_NOT_IN_THE_APP,
 } from '@/lib/help';
+import { jsonLdText } from '@/lib/json-ld';
 
 // Per-article help pages (SEO/GEO, 2026-06-13). Each of the 61 help articles
 // gets its own indexable URL at /help/[slug] with Article + single-question
@@ -171,15 +172,15 @@ export default async function HelpArticlePage({ params }: Props) {
     <main className="min-h-dvh bg-page">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(faqJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(articleJsonLd) }}
       />
 
       <header className="border-b border-ink/5">

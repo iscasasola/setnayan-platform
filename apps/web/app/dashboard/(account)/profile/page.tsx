@@ -52,6 +52,7 @@ import { slugForwardingLabel } from '@/lib/slug-forwarding-window';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { FORM_READ_FIELD } from '@/lib/form-read';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
+import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
 import {
   atTag,
@@ -348,6 +349,9 @@ export default async function ProfilePage({ searchParams }: Props) {
   // and we skip the query entirely. RLS scopes this to the caller's own row.
   const faceProfileFlagOn = accountFaceProfileEnabled();
   let faceProfileOptedIn = false;
+  // F4 (walk 8 Dec 2026): did the read answer? Unread, the switch is NOT drawn Off-and-pressable — pressing it posted
+  // `enabled=true` over a profile the person may already have. It is disabled and says why.
+  let faceProfileMeasured = true;
   if (faceProfileFlagOn) {
     let faceProfileProbeError: { message?: string; code?: string } | null = null;
     const { data: faceProfile } = await supabase
@@ -368,6 +372,7 @@ export default async function ProfilePage({ searchParams }: Props) {
     if (faceProfileProbeError) {
       logQueryError('AccountProfilePage.faceProfile', faceProfileProbeError, {}, 'graceful_degrade');
     }
+    faceProfileMeasured = !faceProfileProbeError;
     faceProfileOptedIn = Boolean(faceProfile);
   }
 
@@ -1083,12 +1088,18 @@ export default async function ProfilePage({ searchParams }: Props) {
               action={setAccountFaceProfileConsent}
               door="accProfile.setAccountFaceProfileConsent"
               on={faceProfileOptedIn}
+              disabled={!faceProfileMeasured}
               id="face-profile"
               label="Reuse my account face profile across my events"
-              help="Off means no face profile is saved to your account."
+              help={
+                faceProfileMeasured
+                  ? 'Off means no face profile is saved to your account.'
+                  : 'You can change this once we can read whether it is on.'
+              }
             >
-              <input type="hidden" name="enabled" value={faceProfileOptedIn ? 'false' : 'true'} />
+              {faceProfileMeasured ? <input type="hidden" name="enabled" value={faceProfileOptedIn ? 'false' : 'true'} /> : null}
             </SwitchRow>
+            {!faceProfileMeasured ? <ReadFailedLine what="whether your face profile is on" mark="face-profile" /> : null}
 
             {faceReuseEvents.length > 0 ? (
               <div data-face-reuse-events className="space-y-1">
@@ -1577,6 +1588,7 @@ function SwitchRow({
   action,
   door,
   on,
+  disabled = false,
   id,
   label,
   help,
@@ -1586,6 +1598,8 @@ function SwitchRow({
   /** The switch saves in place through this door (`lib/stay-doors/accProfile.ts`) when its action redirects back here. */
   door?: AccProfileStayDoor;
   on: boolean;
+  /** The value under the switch was not read (F4): it cannot be pressed, so it never posts over what it did not see. */
+  disabled?: boolean;
   id: string;
   label: string;
   help?: string;
@@ -1606,6 +1620,7 @@ function SwitchRow({
         role="switch"
         aria-checked={on}
         aria-labelledby={`${id}-label`}
+        disabled={disabled}
         className={SWITCH_BUTTON}
       >
         <SwitchTrack on={on} />

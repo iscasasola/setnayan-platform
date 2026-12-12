@@ -89,8 +89,14 @@ test('2 · the dot only when something is not the default — and the name says 
 
 test('3 · the three lists wear it, each on its one button, from its own measure', () => {
   // Guests › List — the sheet's opener.
-  assert.match(SHEET, /const on = guestsFilterIsOn\(props\.filter, 'list'\) \|\| Boolean\(props\.plus\?\.value\) \|\| Boolean\(props\.asking\?\.on\) \|\| Boolean\(props\.pax\?\.value\);/);
-  assert.match(SHEET, /aria-label=\{sortLabel\(on\)\}[\s\S]{0,400}<SortFace on=\{on\} \/>/, 'Guests › List does not wear the face');
+  assert.match(SHEET, /const on = guestsFilterIsOn\(props\.filter, 'list'\) \|\| Boolean\(props\.plus\?\.value\) \|\| Boolean\(props\.asking\?\.on\);/);
+  // (🍽 The per-guest suppliers left the sheet for their own door on the headline — item 6 — which shows its own pressed state.)
+  /* 🔘 Amended 11 Dec 2026 (seat plan 2a, item 5 — drawing `toprow`): Guests › List's opener left the thumb for the ONE
+     tool row, where every round is the grey 44 px `ActionButton` (neutral, icon only) — still SlidersHorizontal alone,
+     still "Show and sort" by name — and its dot became the SAME count the sheet's title says (`guestsFilterApplied`). */
+  assert.match(SHEET, /<ActionButton\s+tone="neutral"\s+iconOnly\s+icon=\{SlidersHorizontal\}\s+label=\{sortLabel\(on\)\}/, 'Guests › List does not wear the face');
+  assert.match(SHEET, /const applied = guestsFilterApplied\(props\.filter, \{ plus: Boolean\(props\.plus\?\.value\), asking: Boolean\(props\.asking\?\.on\) \}\);/, 'the count is not the sheet’s own “N applied”');
+  assert.match(SHEET, /\{applied > 0 \? \(\s*<span[\s\S]{0,260}data-sort-count=""/, 'the count shows with nothing applied');
   // Guests › Map — the shared menu, asked for the word.
   assert.match(MENU, /label: word \? sortLabel\(alsoOn \|\| guestsFilterIsOn\(filter, view\)\) : label,/);
   assert.match(MENU, /face: word \? <SortFace on=\{alsoOn \|\| guestsFilterIsOn\(filter, view\)\} \/> : <FilterFace/);
@@ -112,7 +118,11 @@ test('4 · each row seats exactly ONE control after the search — never two pil
   // 🎚 Amended 1 Dec 2026 (simpler event dashboard, frame G1 — owner "Approve it"): Guests' List · Map round left the thumb
   // row for Show & sort's "Look: List · Map". *"The thumb row's List/Map button leaves, so the thumb row is 🔍 · sliders."*
   // (The 20 Nov look round stays on Seats only: List · 2D · 3D.)
-  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{\[\{ node: filterSheet \}\]\}/, 'Guests › List seats more than its one button');
+  // 🔘 Amended 11 Dec 2026 (seat plan 2a, item 5): the List's Show & sort sits in the top row — the thumb row keeps it only
+  // inside the seat plan's People step, where the top row is the plan's own. Either way ONE opener.
+  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{seatingPeople \? \[\{ node: filterSheet \}\] : \[\]\}/, 'Guests › List seats more than its one button');
+  assert.match(SCREEN, /\{gview === 'list' && !seatingPeople \? filterSheet : null\}/, 'the List’s Show & sort is not in the top row');
+  assert.equal((SCREEN.match(/\{ node: filterSheet \}|\? filterSheet : null/g) ?? []).length, 2, 'the List seats a second Show and sort');
   assert.match(seats(SCREEN, '<ThumbRow\n        name="guests-map"'), /right=\{\[arrangeMenu\]\}/, 'Guests › Map seats more than its one button');
   const at = CLIENTS_PAGE.indexOf('<ThumbRow\n            name="customers"');
   const row = CLIENTS_PAGE.slice(at, CLIENTS_PAGE.indexOf('\n          />', at));
@@ -130,5 +140,7 @@ test('5 · it is the thumb row’s 44 round — the search’s own circle — ne
   assert.deepEqual(face.split(' ').sort(), ['grid', 'h-11', 'place-items-center', 'relative', 'text-ink', 'w-11'], 'the face is not the bare 44 round (a pill, a border or a fill of its own)');
   assert.doesNotMatch(ROW_CSS, /data-sort-face/, 'the thumb row widens the seat for this button');
   assert.match(ROW_CSS, /\.menu :global\(button\[aria-haspopup='listbox'\]\) \{ width: 44px; height: 44px; min-height: 44px;/, 'a menu seat is not the 44 round');
-  for (const src of [SHEET, CLIENTS]) assert.match(src, /className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink"/, 'a sheet opener is not the 44 round');
+  assert.match(CLIENTS, /className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink"/, 'a sheet opener is not the 44 round');
+  // Guests › List: the top row's round — the house 44 px icon-only ActionButton, like the ☑ and the ⚙ beside it (item 5).
+  assert.match(SHEET, /<ActionButton\s+tone="neutral"\s+iconOnly\b/, 'the Guests opener is not the top row’s 44 round');
 });

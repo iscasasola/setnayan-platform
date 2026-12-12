@@ -49,14 +49,17 @@ test('2 · the supplier rows are drawn only in the picker Sheet, after the press
 test('3 · a pick updates the booth with the same handlers and closes; Done closes', () => {
   assert.match(picker, /onSetVendor=\{\(v\) => \{\s*setBoothVendor\(boothPickRow\.booth_id, v\);\s*closeBoothPick\(\);/);
   assert.match(picker, /onSetType=\{\(t\) => \{\s*setBoothType\(boothPickRow\.booth_id, t\);\s*closeBoothPick\(\);/);
-  assert.match(picker, /onSetOfferings=\{\(v\) => setBoothOfferings\(boothPickRow\.booth_id, v\)\}/, 'typing Offerings must not close it');
+  // 9 Dec 2026 (drawing #8920): "What it offers" moved to the booth's More — typing it never closes anything.
+  assert.match(boothBranch, /<BoothOfferingsField booth=\{b\} onSetOfferings=\{\(v\) => setBoothOfferings\(b\.booth_id, v\)\} \/>/, 'What it offers lost its home');
   assert.match(picker, /label="Done" onClick=\{closeBoothPick\}/);
 });
 
-test('4 · the picker keeps its empty state and its already-placed filter', () => {
-  assert.match(panelFn, /No finalized suppliers yet/);
-  assert.match(panelFn, /All your finalized suppliers are already placed\./);
-  assert.match(panelFn, /!placedVendorIds\.has\(v\.vendor_id\) \|\| v\.vendor_id === booth\.event_vendor_id/);
-  assert.ok(panelFn.indexOf('Your booked suppliers') < panelFn.indexOf('Stations'), 'booked suppliers must come first');
-  assert.ok(panelFn.indexOf('Stations') < panelFn.indexOf('booth-offerings-'), 'Stations before Offerings');
+test('4 · the picker: booked only, each saying where it stands, then the two stations (decision 4, 9 Dec 2026)', () => {
+  assert.match(panelFn, /No booked suppliers yet/, 'the empty state is gone');
+  assert.match(panelFn, /const rows = supplierPickRows\(bookedVendors, booths, booth\.booth_id\);/, 'the picker does not list every booked supplier');
+  assert.match(panelFn, /`At \$\{r\.atBooth\.label\} · moves here`/, 'a supplier at another booth does not say it moves here');
+  assert.ok(panelFn.indexOf('>Booked<') < panelFn.indexOf('Stations'), 'booked suppliers must come first');
+  assert.doesNotMatch(panelFn, /booth-offerings-/, 'Offerings is back under the supplier list');
+  // A supplier shows at ONE booth: the booth that showed them lets go when they are picked here.
+  assert.match(ed, /b\.event_vendor_id === vendor\.vendor_id\s*\? \{ \.\.\.b, booth_type: 'unassigned', label: 'New booth', event_vendor_id: null \}/, 'a moved supplier stays at two booths');
 });

@@ -232,7 +232,8 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
     assert.doesNotMatch(html, /data-guest-rows=""/, `${view}: the list is drawn under the maker`);
     // ⇅ R4 slice 1: the screen's thumb seat is drawn under every view — for a maker it is the EMPTY slot the maker portals
     // THE ThumbRow into (guests-lens.tsx), never the List's own row.
-    assert.match(html, new RegExp(`data-guests-thumb=""[^>]*><div data-guests-thumb-slot="${view}"[^>]*></div></div>`), `${view}: no empty thumb seat for the maker`);
+    // Seat plan 2a: the slot sits in a column so the List's own search and Show & sort can stand above it while seating.
+    assert.match(html, new RegExp(`data-guests-thumb=""[^>]*><div[^>]*><div data-guests-thumb-slot="${view}"[^>]*></div></div></div>`), `${view}: no empty thumb seat for the maker`);
     assert.doesNotMatch(html, /data-thumb-row="guests"/, `${view}: the List's thumb row is drawn under the maker`);
     assert.doesNotMatch(html, /data-guests-carousel=""/, `${view}: the summary carousel is drawn over the maker`);
   }
@@ -284,21 +285,27 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   // the "Seat plan · 2D ▾" head is gone in Guests, its Edit · ⋯ ride the top row (portal into `lens.toolsSlot`), and the
   // mode's ONE state stays the plan's (`lens.registerSeats`). No desk segment in Guests.
   const scr = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
-  assert.match(scr, /const seatModes: PickOption\[\] = SEAT_MODES\.filter\(\(m\) => m !== '3d' \|\| seatShow3D\)/, 'Seats ▾ does not list List · 2D · 3D');
-  // 🎚 20 Nov (§ 8): Seats' modes are the look round at the thumb (the lens's `lookRound`), not lines of the ▾.
-  assert.match(scr, /const lookKeys = gview === 'seats' \? seatModes\.map\(/, 'the look round does not list Seats’ modes');
+  // 🎚 10 Dec 2026 (owner, the one switch): Seats' looks are no longer a Seats ▾ list nor the look round at the thumb —
+  // they are the ONE switch Room · Tables · People · 3D under the row (seating/_components/people-is-the-list.test.ts).
+  assert.doesNotMatch(scr, /seatModes|lookRound|lookKeys/, 'a second Seats switch is back (the ▾ or the look round)');
   assert.match(ed, /const studioHead = studioSeat && !inGuests \?/, 'Guests draws the old "Seat plan · 2D ▾" head');
   // 🪜 2 Dec (seat plan in three steps, drawing `seat_plan_simple_2026-12-02`): in Guests the rounds are ⚙ + Share (the ⋯ is
   // gone; Edit / Done moved into the steps strip). Other surfaces keep Edit · ⋯.
   assert.match(ed, /<SeatPlanToolRounds\s+settings=\{seatSettings\}\s+share=\{stepEditing \? undefined : seatShare\}/, 'Seats’ ⚙ · Share have no home in the top row, or Share stays while editing');
   assert.match(ed, /<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>/, 'Edit · ⋯ lost their home off the steps');
   assert.match(ed, /lens\.toolsSlot,\s*\)/, 'the rounds are not portalled into the top row');
-  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing \}\)/, 'the plan does not tell the top row its mode');
+  assert.match(ed, /registerSeats\(\{ mode: studioView, setMode: \(m\) => pickPlanViewRef\.current\(m\), show3D, editing: stepEditing, confirmLeave: \(go\) => askLeaveRef\.current\(go, \{ view: true \}\) \}\)/, 'the plan does not tell the top row its mode');
   assert.match(ed, /\{isPhone \|\| inGuests \? null : \(\s*<CommandBar>/, 'the desk command bar (its pill segment) is drawn in Guests');
   // ⇅ R4 slice 1: the thumb row is THE shared ThumbRow (guests-seats), drawn into the Guests screen's seat — ⇕ on the
   // list · Search guests · ⇅ (Show + the people) · ＋ Add ▾ with the plan's own placeables. Rules live in the head's ⋯.
   assert.match(ed, /<lens\.ThumbRow\s+name="guests-seats"/, 'Seats does not draw the shared thumb row');
-  assert.match(ed, /createPortal\(\s*<>[\s\S]{0,200}?<lens\.ThumbRow\s+name="guests-seats"[\s\S]*?lens\.slot,/, 'the Seats row is not drawn into the Guests seat');
+  // 🔝 Drawing #8920 (owner's ruling 1): the ONE row is built once (`seatThumbRow`) and stands in the Guests seat — or,
+  // on 2D with the steps, in the top block under the steps (`topTools`). Never a second row.
+  assert.match(ed, /const seatThumbRow = lens \? \(\s*<lens\.ThumbRow\s+name="guests-seats"/, 'the Seats row is not built once');
+  assert.match(ed, /createPortal\(\s*<>[\s\S]{0,300}?\{toolsOnTop \|\| peopleOn \? null : seatThumbRow\}\s*<\/>,\s*lens\.slot,/, 'the Seats row is not drawn into the Guests seat');
+  // Seat plan 2a: on the People step the Guests screen draws its OWN thumb row (search + Show & sort) over the list it
+  // lends the plan, so the plan's row steps aside there — still one row.
+  assert.match(ed, /const seatThumbTop = toolsOnTop && topTools \? createPortal\(seatThumbRow, topTools\) : null;/, 'the Seats row is not drawn into the top block on 2D');
   for (const k of ['table', 'entrance', 'service', 'dance', 'cocktail', 'sign', 'booth']) assert.match(ed, new RegExp(`if \\(k === '${k}'\\) return add`), `＋ Add lost ${k}`);
   assert.match(ed, /\{inGuests \? \(\s*<>\s*\{phoneRules\}/, 'Who sits together left the head’s ⋯ without a home');
   assert.match(ed, /key: 'people', label: unseatedComing > 0 \? `People · \$\{formatCount\(unseatedComing\)\} to seat`/, 'the phone lost its people door');
@@ -324,6 +331,7 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
       tableTools: noop,
       onDrop: () => {},
       dim: (id: string) => id === 'b',
+      seatedTotal: 2,
     }),
   );
   // ⇅ A guest the shared Show / the search leaves out is drawn faint — never hidden (their seat is still taken).
@@ -339,7 +347,8 @@ test('7 · Seats and March follow the Guests screen: the summary row, ONE mode d
   assert.ok(list.indexOf('data-seat-card="unseated"') < list.indexOf('data-seat-card="t1"'), 'To seat does not lead');
   // A face — on the plan AND in the list — opens the ONE guest card (the shipped sheet), with Remove · Swap.
   assert.match(ed, /else if \(inGuests\) tapFace\(occupant\.guest_id\);/, 'a face on the 2D plan does not open the card');
-  assert.match(ed, /<SeatList\s+units=\{faceUnits\}[^>]*onOpenGuest=\{tapFace\}/, 'a guest in the list does not open the card');
+  // Seat plan 2a: the People step lends its body to the Guests list (whose rows open the ONE guest card).
+  assert.match(ed, /<div ref=\{setPeopleSlot\} data-seat-people-list="" \/>/, 'the People step does not draw the Guests list');
   assert.match(ed, /<GuestCardSheet\s+eventId=\{eventId\}\s+person=\{\{ id: faceCard\.id, name: faceCard\.name \}\}\s+open=\{SHIPPED_GUEST_CARD\.seats\}/);
   assert.match(ed, /label="Remove"/);
   assert.match(ed, /label=\{faceCard\.seated \? 'Swap' : 'Seat'\}/);

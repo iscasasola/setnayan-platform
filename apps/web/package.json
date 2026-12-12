@@ -53,6 +53,7 @@
     "admin:phrases": "tsx scripts/gen-ask-phrase-bank.ts",
     "design-rules:baseline": "tsx scripts/gen-design-rules-baseline.ts",
     "template-score": "tsx scripts/gen-template-score-baseline.ts",
+    "theme-media:check": "tsx scripts/check-theme-media-live.ts",
     "test:unit": "tsx --test $TEST_SHARD_FLAG \"lib/**/*.test.ts\" \"app/**/*.test.ts\"",
     "test:db": "tsx --test \"tests/db/*.db.test.ts\"",
     "test:event-type-coverage": "tsx --test tests/db/event-type-coverage.db.test.ts",

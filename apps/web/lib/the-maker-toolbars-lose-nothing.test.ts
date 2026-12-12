@@ -97,12 +97,12 @@ const STRIP: ReadonlyArray<readonly [string, keyof typeof HOME, readonly string[
   ['Reset this stage… (Page ▾, end of the stage)', 'topBar', ["act === 'reset'", 'MAKER_OPEN_RESET_EVENT']],
   ['…its row', 'pageMenu', ["label: 'Reset this stage…'"]],
   ['Reset this stage… (the confirm)', 'draftBar', ['MAKER_OPEN_RESET_EVENT', "intent: 'reset'"]],
-  ['Undo · Apply (the slot)', 'topBar', ['{applySlot}']],
+  ['Done (the slot; Undo left the Maker 10 Dec 2026)', 'topBar', ['{applySlot}']],
   /* ↺ moved to ⚙'s first group (20 Nov): the bar hands it the list and "Undo last change" (`history: {`). */
-  ['Undo · Apply (the buttons)', 'draftBar', ['history: {', "intent: 'undo'", "intent: 'apply'", '{maker?.previewMenu ?? null}']],
-  ['↺ Restore (Page ▾ › Restore, the draft bar\'s own act)', 'topBar', ['draft.restore()', "act === 'restore'"]],
-  ['…its row', 'pageMenu', ["label: 'Restore what guests see'"]],
-  ['↺ Restore (the act, registered)', 'draftBar', ["intent: 'restore'", 'setDraftDoor({\n      canRestore,']],
+  ['Done (the button)', 'draftBar', ['label="Done"', "intent: 'apply'", '{maker?.previewMenu ?? null}']],
+  ['🗑 Discard changes (Page ▾ › Discard changes, the draft bar\'s own act)', 'topBar', ['draft.restore()', "act === 'restore'"]],
+  ['…its row', 'pageMenu', ["label: 'Discard changes'"]],
+  ['🗑 Discard changes (the act, registered)', 'draftBar', ["intent: 'restore'", 'setDraftDoor({\n      canRestore,']],
   ['Details (now "Event Details") — the door into the one Details page', 'topBar', ['MAKER_DETAILS_LABEL']],
   // 🖨 MOVED, NOT LOST (R8, 2026-10-27): Page ▾ › Prints and Settings › Prints left the Maker. Prints is its own page —
   // the same Maker page drawing Prints alone — opened from Home's Prints line; a print opened in the Maker forwards there.

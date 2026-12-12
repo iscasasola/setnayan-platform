@@ -333,7 +333,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const handledByRead = startAhead(readHandledByForShop(rosterAdmin, vendorProfileId));
   const rolesWhereRead = startAhead(
     Promise.all([
-      rosterAdmin.from('vendor_branches').select('branch_id, branch_label').eq('parent_vendor_profile_id', vendorProfileId).is('cancelled_at', null),
+      // Accepted branches only (owner 8 Dec 2026): a branch request is not a place work is split to yet.
+      rosterAdmin.from('vendor_branches').select('branch_id, branch_label').eq('parent_vendor_profile_id', vendorProfileId).eq('review_state', 'accepted').is('cancelled_at', null),
       fetchVendorRoleNames(rosterAdmin, vendorProfileId).catch(() => ({}) as VendorRoleNames),
     ]),
   );

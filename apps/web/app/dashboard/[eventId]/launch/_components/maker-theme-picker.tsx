@@ -290,7 +290,7 @@ export function MakerThemeGallery({
         </span>
         <InfoTip label="About the samples" align="start">
           Each theme on our sample Event Hub — its page and its prints. Tap one and your own Event Hub and every print wear
-          it. Guests see a new theme when you press Apply.
+          it. Guests see a new theme when you tap Done.
         </InfoTip>
       </p>
       <ul ref={listRef} aria-label="Themes" data-theme-gallery="" className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-3">
@@ -435,11 +435,11 @@ export function MakerThemeMenu({
           {/* 🍎 The iPhone app lists only the free themes (`tilesShown`) and names no paid extra. */}
           {storeShell && !ownsPro ? null : (
             <>
-              {themeNames(FREE_THEMES)} are free; the others come with Event Pro. Pick one anyway — Apply names it and
+              {themeNames(FREE_THEMES)} are free; the others come with Event Pro. Pick one anyway — Done names it and
               asks.{' '}
             </>
           )}
-          It goes into your draft: Undo steps it back, Apply puts it live.
+          It goes into your draft: Done puts it live, and Discard changes takes it back.
         </InfoTip>
         <PickMenu
           label="Theme"

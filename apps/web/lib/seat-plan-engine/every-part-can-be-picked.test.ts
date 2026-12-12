@@ -19,7 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick } from './pick-under';
+import { NEAR_MISS_PX, nearestPick, nextPickUnder, PICK_AGAIN_PX, pickStackAt, splitPick } from './pick-under';
 
 test('1 · a second tap on the same spot picks the next one under, round to the top again', () => {
   const stack = ['vpart:door:q2', 'vpart:standing:s1', 'cocktail:cocktail'];
@@ -78,11 +78,43 @@ test('3 · every press carries its pick key; a table is a 44 px press; both taps
   assert.ok(guard < body.indexOf('PICK_AGAIN_PX'), 'the seating guard comes before the same-spot cycle');
 });
 
-test('4 · the part bar never blocks the plan', () => {
-  assert.match(ed, /const partBarBeside = roomOnly && !isNarrow;/);
-  assert.match(ed, /<SeatPlanPortal name="place" on=\{partBarBeside && partBar !== null\}>\s*<div data-seat-part-bar-beside="" className="sticky top-0 z-10 order-first[^"]*">\{partBar\}<\/div>/, 'on a wide screen it stands at the head of the place list, beside the plan');
-  assert.match(ed, /tableBar \?\? \(partBarBeside \? null : partBar\) \?\?/, 'and never over the plan as well');
-  assert.match(ed, /const peek = !partBarBeside && !partBarOpen;/, 'elsewhere it opens as a peek');
-  assert.match(ed, /\$\{partBarArmed \? 'pointer-events-auto' : 'pointer-events-none'\}/, 'the picking tap never presses what rose under it');
-  assert.match(ed, /const t = setTimeout\(\(\) => setPartBarArmed\(true\), PART_BAR_ARM_MS\);/);
+test('4 · the picked part\'s controls never block the plan', () => {
+  // Drawing #8920 (approved 9 Dec 2026): no bar over the thumb row, no card at the head of the place list — the part
+  // wears ONE small menu anchored beside it on the floor, and nothing else.
+  assert.doesNotMatch(ed, /partBarBeside|partBarOpen|SeatPlanPortal name="place" on=\{partBarBeside/, 'the old part bar is back');
+  assert.match(ed, /const partMenu =\s*roomOnly && tapPart && selM/, 'a picked part has no small menu');
+  assert.match(ed, /\{tableMenu\}\s*\{partMenu\}/, 'the small menu is not drawn on the floor');
+  assert.match(ed, /const overThumb = (?:in3d \? null : )?(?:peopleOn \? seatBar : )?seatPop \?\? \(addBar \? <>\{seatTray\}\{addBar\}<\/> : startCard \?\? seatTray\);/, 'a pick is drawn over the thumb row again');
+  // The picking tap never presses what rose under it.
+  assert.match(ed, /const t = setTimeout\(\(\) => setTapArmed\(true\), PART_BAR_ARM_MS\);/);
+  assert.match(ed, /unarmed=\{!tapArmed\}/);
+});
+
+test('a near miss within 22 px picks the nearest piece, the step\'s own kind first (drawing PR #8920 § 3)', () => {
+  assert.equal(NEAR_MISS_PX, 22);
+  const table = { key: 'table:t1', left: 100, top: 100, right: 112, bottom: 112 }; // a phone's 12 px table press
+  const door = { key: 'vpart:door:q2', left: 130, top: 100, right: 134, bottom: 140 }; // a thin door strip
+  const isTable = (k: string) => k.startsWith('table:');
+  assert.equal(nearestPick([table, door], 106, 120, isTable), 'table:t1', '8 px under the table picks it');
+  assert.equal(nearestPick([table, door], 124, 106, isTable), 'table:t1', 'the step\'s own kind wins even when a part is nearer');
+  assert.equal(nearestPick([table, door], 124, 106, (k) => !isTable(k)), 'vpart:door:q2', 'in Room the part wins');
+  assert.equal(nearestPick([table, door], 106, 140, isTable), null, 'beyond 22 px the floor stays a floor');
+  assert.equal(nearestPick([{ key: 'x', left: 5, top: 5, right: 5, bottom: 9 }], 5, 7), null, 'a press with no size is skipped');
+});
+
+test('the editor runs a bare-floor tap through the near miss, never a press on a piece', () => {
+  const ed = readFileSync(join(__dirname, '../../app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
+  assert.match(ed, /floorTapRef\.current = pointersRef\.current\.size === 1 && !\(e\.target as Element \| null\)\?\.closest\?\.\('\[data-pick\]'\)/, 'a press on a piece is not a near miss');
+  assert.match(ed, /if \(!tap && ft && e && e\.type === 'pointerup' && roomOnly && Math\.hypot\(e\.clientX - ft\.x, e\.clientY - ft\.y\) <= 8\)/);
+  assert.match(ed, /return nearestPick\(boxes, x, y, /);
+});
+
+test("a first tap picks the step's own piece under the finger before another step's (drawing PR #8920 § 3)", () => {
+  const ed = readFileSync(join(__dirname, '../../app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
+  assert.match(ed, /return splitPick\(lets\(key\) \? key : pickStackAt\(document, x, y\)\.find\(lets\) \?\? key\);/, 'a table over a supplier spot steals the Room tap');
+});
+
+test('tapping empty floor lets go of the pick, never while a guest, a link or a swap waits (drawing PR #8920 § 3)', () => {
+  const ed = readFileSync(join(__dirname, '../../app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8');
+  assert.match(ed, /\} else if \(\(highlightId \|\| selMarker\) && !pickedId && !pickedGroupId && !linkFrom && !swapFrom\) \{\s*clearSelection\(\);/, 'a tap on the empty floor keeps the menu up');
 });

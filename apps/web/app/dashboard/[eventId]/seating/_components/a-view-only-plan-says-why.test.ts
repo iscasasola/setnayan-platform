@@ -24,8 +24,8 @@ const HOOK = stripComments(readFileSync(join(__dirname, 'use-seating-lock.ts'), 
 const ED = stripComments(readFileSync(join(__dirname, 'seating-editor.tsx'), 'utf8'));
 
 test('1 · the status line says why the plan is not editable', () => {
-  assert.equal(seatLockWords('held', 'Ana'), ' · Ana is editing');
-  assert.equal(seatLockWords('held', null), ' · Someone else is editing');
+  assert.equal(seatLockWords('held', 'Ana'), ' · Ana is editing · their changes show here after Done');
+  assert.equal(seatLockWords('held', null), ' · Someone else is editing · their changes show here after Done');
   assert.match(seatLockWords('failed', null), /couldn’t open for editing — tap the plan to try again/);
   assert.equal(seatLockWords('denied', null), ' · view only');
   assert.equal(seatLockWords(null, 'Ana'), '', 'editing / idle / opening say nothing more');
@@ -52,6 +52,7 @@ test('3 · a touch after a failed open asks for the lock again', () => {
   assert.match(touch, /lock\.acquire\(\);/);
 });
 
-test('4 · opening a table sheet in People is a touch', () => {
-  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*return openTablePeople\(tap\.id\);\s*\}/);
+test('4 · People left the 2D plan (owner 10 Dec 2026): no table tap opens a People sheet there', () => {
+  // People is the List now (the one switch); the plan's table tap only picks. 🔒 people-is-the-list.test.ts
+  assert.doesNotMatch(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\)/);
 });

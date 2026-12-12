@@ -36,3 +36,26 @@ export function splitPick(key: string): { kind: string; id: string } {
   const at = key.indexOf(':');
   return at < 0 ? { kind: key, id: key } : { kind: key.slice(0, at), id: key.slice(at + 1) };
 }
+
+/**
+ * 👆 A NEAR MISS PICKS THE NEAREST (drawing PR #8920 § 3, "Nothing under the finger: a near miss within 22 px picks the
+ * nearest piece. This is what makes a 0.5 m booth or a door pickable."). At a phone's opening zoom a table's press is
+ * about 12 px and a door's strip is thinner, so a tap that lands on the bare floor beside a piece picks it. The step's own
+ * pieces win over the others (`prefer`); then the nearest edge. Nothing within reach: null (the floor stays a floor).
+ */
+export const NEAR_MISS_PX = 22;
+
+/** A piece's press on screen, by its pick key. */
+export type PickBox = { key: string; left: number; top: number; right: number; bottom: number };
+
+export function nearestPick(boxes: readonly PickBox[], x: number, y: number, prefer: (key: string) => boolean = () => true): string | null {
+  let best: { key: string; d: number; own: boolean } | null = null;
+  for (const b of boxes) {
+    if (b.right <= b.left || b.bottom <= b.top) continue;
+    const d = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+    if (d > NEAR_MISS_PX) continue;
+    const own = prefer(b.key);
+    if (!best || (own && !best.own) || (own === best.own && d < best.d)) best = { key: b.key, d, own };
+  }
+  return best?.key ?? null;
+}

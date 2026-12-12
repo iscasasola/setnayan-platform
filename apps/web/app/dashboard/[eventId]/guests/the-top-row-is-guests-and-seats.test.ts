@@ -27,6 +27,7 @@ const SCREEN = read('_components/guests-screen.tsx');
 const PANEL = read('_components/guests-filter-panel.tsx');
 const SEATS = read('../seating/_components/seating-editor.tsx');
 const MARCH = read('../launch/_components/details-march.tsx');
+const LENS = read('_components/guests-lens.tsx');
 const SETUP = read('../_components/guest-setup/guest-setup-rows.tsx');
 const ROW = stripComments(readFileSync(join(HERE, '..', '..', '..', '..', 'components', 'thumb-row.tsx'), 'utf8'));
 
@@ -44,21 +45,18 @@ test('1 · the row is Guests · Seats — Seats where the event has it, March on
   assert.match(SCREEN, /data-guests-place-word=""/, 'an event that seats nobody does not read just "Guests" (G4)');
 });
 
-test('2 · Map is Show & sort’s "Look"; the Map’s round lists the way back; Seats keeps its look round', () => {
+test('2 · Map is Show & sort’s "Look"; the Map’s round lists the way back; Seats has ONE switch, not a look round', () => {
   assert.match(SCREEN, /look=\{guestModes\.length > 1 \? \{ value: gview === 'map' \? 'map' : 'list', onPick: \(v\) => pickView\(v\) \} : null\}/, 'the sheet has no Look');
   assert.match(PANEL, /<FormRow data="filter-look" name="Look"/, 'the sheet does not draw the Look row');
   assert.match(PANEL, /\{ key: 'list', label:[^]*?\{ key: 'map', label:/, 'Look is not List · Map');
   assert.match(SCREEN, /extras: \[\.\.\.guestModes\.map\(\(o\) => \(\{ key: `look:\$\{o\.key\}`, label: o\.label, group: 'Look' \}\)\), \.\.\.addWays\]/, 'the Map has no way back to the List');
   assert.match(SCREEN, /k\.startsWith\('look:'\) \? pickView\(k\.slice\(5\) as GuestsView\)/);
-  assert.match(SCREEN, /const lookKeys = gview === 'seats' \? seatModes\.map\(\(o\) => o\.key\)\.join\(\) : '';/, 'Guests grew a look round again');
-  assert.match(SCREEN, /mark: 'data-guests-look',\s*opensUp: true,/, 'the Seats look round does not open upward');
-  assert.match(SCREEN, /lookRound: lookMenu,/, 'the lens does not carry the look round');
-  // 🎚 owner 6 Dec 2026: "don't make this a drop down. make this a 3-way selector" — the look is the house pill at the end
-  // of the counts' line, never a dropdown round in the thumb row.
-  assert.doesNotMatch(SEATS, /\.\.\.\(lens\.lookRound \? \[lens\.lookRound\] : \[\]\)/, 'the look is a dropdown round in the thumb row again');
-  const looks = SEATS.slice(SEATS.indexOf('const seatCountsSlot ='), SEATS.indexOf('lens.countsSlot,', SEATS.indexOf('const seatCountsSlot =')));
-  assert.match(looks, /<PillSelector\s+label=\{lens\.lookRound\.label\}\s+value=\{lens\.lookRound\.value\}/, 'the look is not the 3-way pill on the counts line');
-  assert.match(looks, /label: SEAT_MODE_LABEL\[o\.key as SeatMode\]/, 'the pill does not wear the short words (List · 2D · 3D)');
+  /* 🎚 THE ONE SWITCH (owner 10 Dec 2026): Seats' "List · 2D · 3D" pill on the counts line and the steps "Room · Tables ·
+     People" are ONE switch, Room · Tables · People · 3D, drawn by the seat plan under the row (`seat-plan-steps.tsx`).
+     The look round, its lens field and the counts-line pill are gone. */
+  assert.doesNotMatch(SCREEN, /lookRound|lookMenu|seatModes/, 'Guests grew a look round again');
+  assert.doesNotMatch(LENS, /lookRound/, 'the lens carries a look round again');
+  assert.doesNotMatch(SEATS, /lens\.lookRound|data="seat-looks"|SEAT_MODE_LABEL/, 'the seat plan grew a second switch (List · 2D · 3D) again');
   assert.doesNotMatch(MARCH, /lookRound/, 'March grew a look round');
   assert.match(ROW, /opensUp=\{r\.opensUp\}/, 'the thumb row drops the menu’s opensUp');
 });

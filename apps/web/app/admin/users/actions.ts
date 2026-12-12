@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { revokeAllSessions } from '@/lib/force-logout';
 import { isAdminProfile } from '@/lib/admin/require-admin';
 import { emailTwoStepReset, resetTwoStepFor } from '@/lib/auth/two-step-reset.server';
-import { RESET_ADMIN_TWO_STEP_ACTION, twoStepResetNeedsTwoAdmins } from '@/lib/two-admin-promise';
+import { RESET_ADMIN_TWO_STEP_ACTION, TWO_STEP_RESET_REASON_MIN, twoStepResetNeedsTwoAdmins } from '@/lib/two-admin-promise';
 import { revokeHeldAppleSignIn } from '@/lib/apple-sign-in-store';
 import { executeCleanupDelete } from '@/lib/cleanup-delete';
 import { CleanupDeleteRefused, planCleanupDelete } from '@/lib/cleanup-delete-scope';
@@ -296,7 +296,7 @@ export async function resetTwoStepSignIn(formData: FormData) {
   const reasonRaw = formData.get('reason');
   if (typeof targetUserId !== 'string' || targetUserId.length === 0) throw new Error('Invalid input');
   const reason = typeof reasonRaw === 'string' ? reasonRaw.trim().slice(0, 500) : '';
-  if (reason.length < 8) {
+  if (reason.length < TWO_STEP_RESET_REASON_MIN) {
     redirect(`/admin/users?error=${encodeURIComponent('Write what you checked before resetting two-step sign-in. Nothing was changed.')}`);
   }
   if (targetUserId === adminUserId) {

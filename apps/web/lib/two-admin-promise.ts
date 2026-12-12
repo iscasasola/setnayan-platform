@@ -175,6 +175,9 @@ export function enforcedPromises(): readonly TwoAdminPromise[] {
  */
 export const RESET_ADMIN_TWO_STEP_ACTION = 'reset_admin_two_step' as const;
 
+/** The shortest "what you checked" a reset accepts (plan Q6): the row and the action read this one number. */
+export const TWO_STEP_RESET_REASON_MIN = 8;
+
 /** Does resetting this person's two-step sign-in need a second admin? Only when the person holds an admin role. */
 export function twoStepResetNeedsTwoAdmins(targetIsAdmin: boolean): boolean {
   return targetIsAdmin;

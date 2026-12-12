@@ -45,7 +45,7 @@ function assertActionShape(src: string): void {
   const gate = b.indexOf('await requireAdmin()');
   const can = b.indexOf("await requireAdminCan('fraud', 'escalated')");
   const self = b.indexOf('targetUserId === adminUserId');
-  const reason = b.indexOf('reason.length < 8');
+  const reason = b.indexOf('reason.length < TWO_STEP_RESET_REASON_MIN');
   const branch = b.indexOf('twoStepResetNeedsTwoAdmins(isAdminProfile(target))');
   const insert = b.indexOf("action_type: 'reset_admin_two_step'");
   const run = b.indexOf('resetTwoStepFor(admin, targetUserId)');

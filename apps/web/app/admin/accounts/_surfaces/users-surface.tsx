@@ -48,7 +48,7 @@ import {
 } from '@/app/_components/template-rows';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { PersonMore } from '../_components/person-more';
-import { TypedRow } from '@/app/_components/form-row';
+import { ResetReasonRow } from '../_components/reset-reason-row';
 import { isAdminProfile } from '@/lib/admin/require-admin';
 import { PeopleFilterChips } from '../_components/people-filter-chips';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -610,16 +610,7 @@ function PersonActions({
             message={`Remove ${u.email ?? 'this user'}'s authenticator and backup codes, and sign them out everywhere? They set it up again after signing in. ${isAdminProfile(u) ? 'They are an admin, so a second admin must approve it first.' : 'They get an email saying so.'}`}
           >
             <input type="hidden" name="user_id" value={u.user_id} />
-            <TypedRow
-              name="What you checked"
-              value=""
-              required
-              boxed
-              empty="Write what you checked"
-              placeholder="e.g. the ID on file matches"
-              maxLength={500}
-              fieldName="reason"
-            />
+            <ResetReasonRow />
             <SubmitButton
               title="Remove their authenticator after a lost phone. Audit-logged; an admin's reset takes two admins."
               className={`${MENU_ROW} border-t-0`}

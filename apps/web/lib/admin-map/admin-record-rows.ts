@@ -62,11 +62,17 @@ export interface AdminRecordSearchHit {
   sub: string;
   href: string;
   score: number;
+  /** The WORD for the field that found it ("email") — never the value. */
+  matched?: string;
+  /** The record's own admin page (the People page's search opens this, not `href`). */
+  recordHref?: string;
 }
 
 export interface AdminRecordSearchGroup {
   category: string;
   hits: AdminRecordSearchHit[];
+  /** The read behind this group failed: say so, never "no match". */
+  failed?: boolean;
 }
 
 /** One found record, as the admin's search box offers it. */
@@ -193,4 +199,133 @@ export function toAdminRecordRows(
   rest.sort((a, b) => b.score - a.score);
 
   return [...firsts, ...rest].slice(0, limit).map((e) => e.row);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE PEOPLE PAGE'S SEARCH (board 1 · One search on People, owner 2026-12-11 "FIND AND HELP ANYONE")
+   ═══════════════════════════════════════════════════════════════════════════
+
+   The SAME read as the ⌘K box (`searchAdminRecords` → `ugatSearch`), drawn as groups on `/admin/accounts`:
+   People · Shops · Events · Guests, in that order. Rulings this layer holds:
+    (2) a row says WHICH field matched ("Matched email") and never prints the value — the subtitle still goes
+        through `redactContactDetail`, and a title that looks like a contact detail is replaced;
+    (5) a whole S89 ID that finds one record is `exact`: the page opens it at once;
+    (6) orders, payment references and categories stay in ⌘K — they are not drawn here;
+    (7) venues do not join.
+*/
+
+/** The People page's four groups, in the drawing's order. `showAllTab` is the shipped view search (`?tab=…&q=…`). */
+export const PEOPLE_SEARCH_GROUPS = [
+  { key: 'people', label: 'People', category: 'People', kind: 'user', showAllTab: 'users' },
+  { key: 'shops', label: 'Shops', category: 'Suppliers', kind: 'vendor', showAllTab: 'vendors' },
+  { key: 'events', label: 'Events', category: 'Events', kind: 'event', showAllTab: 'events' },
+  { key: 'guests', label: 'Guests', category: 'Guests', kind: 'guest', showAllTab: null },
+] as const;
+
+/** The match words a People-page row may say. Anything else (a payment reference) belongs to ⌘K. */
+export const PEOPLE_SEARCH_MATCH_WORDS: readonly string[] = [
+  'name',
+  'email',
+  'mobile number',
+  'username',
+  'ID',
+  'host’s email',
+  'contact email',
+];
+
+/** The page asks from this many letters (the read's own floor). */
+export const PEOPLE_SEARCH_MIN_LENGTH = 2;
+
+export interface AdminRecordPageRow {
+  id: string;
+  kind: string;
+  title: string;
+  /** Status and context — redacted; never a contact detail. May be empty. */
+  detail: string;
+  /** "Matched email" — or '' when no field can be named. Never the value. */
+  matched: string;
+  /** The record's own page (a guest: their event's Door, name filled in). */
+  href: string;
+}
+
+export interface AdminRecordPageGroup {
+  key: string;
+  label: string;
+  rows: AdminRecordPageRow[];
+  /** The read for this kind failed — "Couldn't search guests", never "no guests". */
+  failed: boolean;
+  /** "Show all" → the shipped view search with the same word. `null` = no Show all (Guests, Exact ID). */
+  showAllHref: string | null;
+}
+
+export interface AdminRecordPageResult {
+  groups: AdminRecordPageGroup[];
+  /** One whole-ID hit of the four kinds: the page opens it at once (ruling 5). */
+  exact: AdminRecordPageRow | null;
+  /** Every kind's read failed: the error state, never "No match". */
+  failed: boolean;
+}
+
+const PAGE_KINDS: readonly string[] = PEOPLE_SEARCH_GROUPS.map((g) => g.kind);
+
+function toPageRow(h: AdminRecordSearchHit): AdminRecordPageRow | null {
+  if (!h) return null;
+  const href = h.recordHref || h.href;
+  if (!href || !PAGE_KINDS.includes(h.type)) return null;
+  if (h.matched && !PEOPLE_SEARCH_MATCH_WORDS.includes(h.matched)) return null;
+  const title = looksLikeContactDetail(h.title) ? 'Name not set' : h.title;
+  return {
+    id: h.id,
+    kind: h.type,
+    title,
+    detail: redactContactDetail(h.sub),
+    matched: h.matched ? `Matched ${h.matched}` : '',
+    href,
+  };
+}
+
+/** The address of the shipped view search for one kind ("Show all"). */
+export function peopleShowAllHref(tab: string, query: string): string {
+  return `/admin/accounts?tab=${encodeURIComponent(tab)}&q=${encodeURIComponent(query.trim())}`;
+}
+
+/**
+ * The search's grouped answer, as the People page draws it. Pure: the page passes what `searchAdminRecords`
+ * returned and the word that was searched.
+ */
+export function toAdminRecordGroups(
+  groups: readonly AdminRecordSearchGroup[] | null | undefined,
+  query: string,
+): AdminRecordPageResult {
+  const list = groups ?? [];
+
+  // A WHOLE ID: the read answers with one `Exact ID` group (or a failed one).
+  const exactGroup = list.find((g) => g.category === 'Exact ID');
+  if (exactGroup) {
+    if (exactGroup.failed) return { groups: [], exact: null, failed: true };
+    const rows = (exactGroup.hits ?? []).map(toPageRow).filter((r): r is AdminRecordPageRow => r !== null);
+    return {
+      groups: rows.length ? [{ key: 'exact', label: 'Exact ID', rows, failed: false, showAllHref: null }] : [],
+      exact: rows.length === 1 ? rows[0]! : null,
+      failed: false,
+    };
+  }
+
+  const out: AdminRecordPageGroup[] = [];
+  let failedCount = 0;
+  for (const spec of PEOPLE_SEARCH_GROUPS) {
+    const g = list.find((x) => x.category === spec.category);
+    const failed = Boolean(g?.failed);
+    if (failed) failedCount += 1;
+    const rows = (g?.hits ?? []).map(toPageRow).filter((r): r is AdminRecordPageRow => r !== null);
+    if (!failed && rows.length === 0) continue;
+    out.push({
+      key: spec.key,
+      label: spec.label,
+      rows,
+      failed,
+      showAllHref: spec.showAllTab ? peopleShowAllHref(spec.showAllTab, query) : null,
+    });
+  }
+  return { groups: out, exact: null, failed: failedCount === PEOPLE_SEARCH_GROUPS.length };
 }

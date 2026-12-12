@@ -16,6 +16,7 @@ import {
   guestRsvpLabel,
 } from './data-pure';
 import { ugatRecordHref } from './record-href';
+import { decideMatched, guestContactOrClauses, phoneIlikePattern, type MatchField } from './search-match';
 import {
   classifyFocusQuery,
   countOrNull,
@@ -914,6 +915,18 @@ export interface UgatSearchHit {
   publicId?: string | null;
   /** Pages prepared beside a top hit — they only open a page, never act. */
   prepared?: ReadonlyArray<{ label: string; sub: string; href: string }>;
+  /**
+   * WHICH FIELD found it — the WORD, never the value (owner 2026-12-11, "FIND AND HELP ANYONE", ruling 2: a row says
+   * "Matched email", it never prints the email). Decided per row by `decideMatched` against the fields this search
+   * selected server-side. Absent when no field can be named honestly.
+   */
+  matched?: MatchField;
+  /**
+   * The record's OWN admin page, for the People page's search (board 1): a person `/admin/users/<id>`, a shop
+   * `/admin/vendors/<id>`, an event `/admin/events/<public id>`, a guest their event's Door
+   * (`/admin/events/<event>?find=<name>#door`). `href` stays the ⌘K box's destination, unchanged.
+   */
+  recordHref?: string;
 }
 
 export interface UgatSearchGroup {
@@ -964,6 +977,9 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
   */
   const like = `%${sanitizeIlikeTerm(q)}%`;
   const guestFilter = guestNameOrFilter(q);
+  // 📱 A phone column is read only when the words ARE a number: digits and `%` only (`phoneIlikePattern`).
+  const phonePattern = phoneIlikePattern(q);
+  const guestContact = guestContactOrClauses(q);
   const logged = <T,>(label: string, s: SettledRead<T>) => {
     if (s.failed) logQueryError(`ugat search (${label})`, new Error('read failed'));
     return s;
@@ -974,8 +990,8 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
     settleRead<any>(
       admin
         .from('vendor_profiles')
-        .select('vendor_profile_id, public_id, business_name, business_slug')
-        .or(`business_name.ilike.${like},business_slug.ilike.${like}`)
+        .select('vendor_profile_id, public_id, business_name, business_slug, contact_email')
+        .or(`business_name.ilike.${like},business_slug.ilike.${like},contact_email.ilike.${like}`)
         .limit(6),
     ).then((s) => logged('vendors', s)),
     // 🔎 F-W2-37: word by word, with the public id.
@@ -990,8 +1006,8 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
     settleRead<any>(
       admin
         .from('users')
-        .select('user_id, public_id, display_name, email')
-        .or(`display_name.ilike.${like},email.ilike.${like}`)
+        .select('user_id, public_id, display_name, email, phone, slug')
+        .or(`display_name.ilike.${like},email.ilike.${like},slug.ilike.${like}${phonePattern ? `,phone.ilike.${phonePattern}` : ''}`)
         .limit(6),
     ).then((s) => logged('users', s)),
     settleRead<any>(
@@ -1005,9 +1021,9 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
       admin.from('canonical_service_taxonomy').select('canonical_service, tile_id').ilike('canonical_service', like).limit(6),
     ).then((s) => logged('taxonomy', s)),
     /*
-      GUESTS — by NAME, and nothing that is not a name.
-      · `email`, `mobile` and `address` are not in this select, so there is no
-        arm of this feature where a contact detail can reach a screen.
+      GUESTS — by name, and (owner 2026-12-11, ruling 3) by email or mobile: MATCHED, NEVER SHOWN.
+      · `email` and `mobile` are selected ONLY so `decideMatched` can say which field found the guest.
+        `guestHit` never reads them: a hit carries the WORD ("email"), never the value. `address` is not read.
       · `deleted_at is null` — a removed guest is not a record to hand back.
     */
     guestFilter === null
@@ -1015,8 +1031,8 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
       : settleRead<any>(
           admin
             .from('guests')
-            .select('guest_id, public_id, first_name, last_name, display_name, rsvp_status, event_id')
-            .or(guestFilter)
+            .select('guest_id, public_id, first_name, last_name, display_name, rsvp_status, event_id, email, mobile')
+            .or(guestContact ? `${guestFilter},${guestContact}` : guestFilter)
             .is('deleted_at', null)
             .limit(6),
         ).then((s) => logged('guests', s)),
@@ -1084,20 +1100,58 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
   const waiting = await readWaitingApplications(admin, vendorIds);
 
   const vendorHits: UgatSearchHit[] = (vendors.rows as any[])
-    .map((v) => vendorHit(v, waiting, scoreUgatMatch(v.business_name ?? v.business_slug ?? '', q)))
+    .map((v) => ({
+      ...vendorHit(v, waiting, scoreUgatMatch(v.business_name ?? v.business_slug ?? '', q)),
+      // The shop's address is made from its name, so a slug match says "name".
+      matched: decideMatched(q, [
+        { field: 'name', value: v.business_name },
+        { field: 'name', value: v.business_slug },
+        { field: 'contact email', value: v.contact_email },
+      ]),
+    }))
     .sort((a, b) => b.score - a.score);
   pushGroup(groups, 'Suppliers', vendorHits, vendors.failed);
 
-  const eventHits: UgatSearchHit[] = (events.rows as any[])
-    .map((e) => eventHit(e, scoreUgatMatch(e.display_name ?? e.slug ?? '', q)))
-    .sort((a, b) => b.score - a.score);
-  pushGroup(groups, 'Events', eventHits, events.failed);
+  /*
+    👰 A HOST'S EMAIL FINDS THEIR EVENT (owner 2026-12-11, ruling 4): the people the users arm found BY EMAIL →
+    their `event_members` rows as 'couple' → those events. Either read failing makes the Events group a failed
+    group: an event the admin asked for by its host's email is not "no events".
+  */
+  const hostIds = (users.rows as any[])
+    .filter((u) => decideMatched(q, [{ field: 'email', value: u.email }]) === 'email')
+    .map((u) => u.user_id)
+    .filter(Boolean);
+  const hostEvents = await readHostEvents(admin, hostIds, (events.rows as any[]).map((e) => e.event_id));
+  const eventHits: UgatSearchHit[] = [
+    ...(events.rows as any[]).map((e) => ({
+      ...eventHit(e, scoreUgatMatch(e.display_name ?? e.slug ?? '', q)),
+      matched: decideMatched(q, [
+        { field: 'name', value: e.display_name },
+        { field: 'name', value: e.slug },
+        { field: 'ID', value: e.public_id },
+      ]),
+    })),
+    ...hostEvents.rows.map((e) => ({ ...eventHit(e, 80), matched: 'host’s email' as const })),
+  ].sort((a, b) => b.score - a.score);
+  pushGroup(groups, 'Events', eventHits, events.failed || hostEvents.failed);
 
   const userHits: UgatSearchHit[] = [
-    ...(payUsers.rows as any[]).map((u) => ({ ...userHit(u, 100), sub: 'Person · logged this payment' })),
+    ...(payUsers.rows as any[]).map((u) => ({
+      ...userHit(u, 100),
+      sub: 'Person · logged this payment',
+      matched: 'payment reference' as const,
+    })),
     ...(users.rows as any[])
       .filter((u) => !payUserIds.includes(u.user_id))
-      .map((u) => userHit(u, scoreUgatMatch(`${u.display_name ?? ''} ${u.email ?? ''}`, q))),
+      .map((u) => ({
+        ...userHit(u, scoreUgatMatch(`${u.display_name ?? ''} ${u.email ?? ''} ${u.slug ?? ''}`, q)),
+        matched: decideMatched(q, [
+          { field: 'name', value: u.display_name },
+          { field: 'username', value: u.slug },
+          { field: 'email', value: u.email },
+          { field: 'mobile number', value: u.phone, phone: true },
+        ]),
+      })),
   ].sort((a, b) => b.score - a.score);
   pushGroup(groups, 'People', userHits, users.failed || payUsers.failed);
 
@@ -1134,7 +1188,15 @@ async function ugatSearchInner(query: string): Promise<UgatSearchGroup[]> {
   const guestEventIds = Array.from(new Set((guests.rows as any[]).map((g) => g.event_id).filter(Boolean)));
   const guestEventById = await readGuestEvents(admin, guestEventIds);
   const guestHits: UgatSearchHit[] = (guests.rows as any[])
-    .map((g) => guestHit(g, guestEventById, scoreUgatMatch(guestDisplayName(g), q)))
+    .map((g) => ({
+      ...guestHit(g, guestEventById, scoreUgatMatch(guestDisplayName(g), q)),
+      // 🔒 email / mobile decide the WORD here and go no further (ruling 3).
+      matched: decideMatched(q, [
+        { field: 'name', value: `${guestDisplayName(g)} ${g.first_name ?? ''} ${g.last_name ?? ''}` },
+        { field: 'email', value: g.email },
+        { field: 'mobile number', value: g.mobile, phone: true },
+      ]),
+    }))
     .sort((a, b) => b.score - a.score);
   pushGroup(groups, 'Guests', guestHits, guests.failed);
 
@@ -1148,6 +1210,30 @@ function pushGroup(groups: UgatSearchGroup[], category: string, hits: UgatSearch
 }
 
 type GuestEventRef = { public_id: string | null; display_name: string | null; slug: string | null };
+
+/**
+ * The events these people host (`event_members.member_type = 'couple'`), less the ones already found by name.
+ * Two reads, each settled: a failure is `failed`, never an empty list.
+ */
+async function readHostEvents(
+  admin: SupabaseClient,
+  userIds: string[],
+  alreadyFound: string[],
+): Promise<{ rows: any[]; failed: boolean }> {
+  if (!userIds.length) return { rows: [], failed: false };
+  const members = await settleRead<{ event_id: string }>(
+    admin.from('event_members').select('event_id').in('user_id', userIds).eq('member_type', 'couple').limit(20),
+  );
+  if (members.failed) {
+    logQueryError('ugat search (host events)', new Error('read failed'));
+    return { rows: [], failed: true };
+  }
+  const ids = Array.from(new Set(members.rows.map((m) => m.event_id).filter((id) => id && !alreadyFound.includes(id))));
+  if (!ids.length) return { rows: [], failed: false };
+  const evs = await settleRead<any>(admin.from('events').select('event_id, public_id, display_name, slug').in('event_id', ids).limit(6));
+  if (evs.failed) logQueryError('ugat search (host events)', new Error('read failed'));
+  return { rows: evs.rows, failed: evs.failed };
+}
 
 async function readGuestEvents(admin: SupabaseClient, ids: string[]): Promise<Map<string, GuestEventRef>> {
   const out = new Map<string, GuestEventRef>();
@@ -1204,6 +1290,7 @@ function vendorHit(v: any, waiting: Map<string, 'pending_review' | 'in_review'> 
     title: v.business_name || v.public_id || 'Supplier',
     sub,
     href: focusVendorHref(v.vendor_profile_id, status),
+    recordHref: `/admin/vendors/${encodeURIComponent(v.vendor_profile_id)}`,
     publicId: v.public_id ?? null,
     prepared: [
       ...(status ? [{ label: 'Open its shop page', sub: 'Plan, team and edit live there', href: shop }] : []),
@@ -1220,6 +1307,7 @@ function eventHit(e: any, score: number): UgatSearchHit {
     title: e.display_name || e.public_id || 'Event',
     sub: e.slug ? `Event · ${publicEventPath(e.slug)}` : 'Event',
     href: ugatRecordHref({ kind: 'event', publicId: e.public_id ?? null, slug: e.slug ?? null }),
+    recordHref: `/admin/events/${encodeURIComponent(e.public_id ?? e.event_id)}`,
     publicId: e.public_id ?? null,
     score,
   };
@@ -1229,9 +1317,11 @@ function userHit(u: any, score: number): UgatSearchHit {
   return {
     id: u.public_id ?? u.user_id,
     type: 'user',
-    title: u.display_name || u.email || u.public_id || 'Person',
-    sub: u.email ?? '',
+    // 🔒 Never the email (owner 18 Nov; 2026-12-11 ruling 2): the name, else the ID. The email is on the record's page.
+    title: u.display_name || u.public_id || 'Person',
+    sub: 'Person',
     href: ugatRecordHref({ kind: 'user', userId: u.user_id }),
+    recordHref: ugatRecordHref({ kind: 'user', userId: u.user_id }),
     publicId: u.public_id ?? null,
     score,
   };
@@ -1262,8 +1352,18 @@ function guestHit(g: any, byEvent: Map<string, GuestEventRef>, score: number): U
     title: guestDisplayName(g),
     sub: `${guestRsvpLabel(g.rsvp_status)} · ${where}`,
     href: ugatRecordHref({ kind: 'guest', eventPublicId: ev?.public_id ?? null, eventSlug: ev?.slug ?? null }),
+    recordHref: guestDoorHref(ev?.public_id ?? g.event_id ?? null, guestDisplayName(g)),
     score,
   };
+}
+
+/**
+ * 🚪 A guest opens their event's DOOR with their name already in its search (the Door reads `?find=`, #8982).
+ * No event to name → the events list, which is still the right place.
+ */
+function guestDoorHref(eventRef: string | null, name: string): string {
+  if (!eventRef) return '/admin/accounts?tab=events';
+  return `/admin/events/${encodeURIComponent(eventRef)}?find=${encodeURIComponent(name)}#door`;
 }
 
 /**
@@ -1279,7 +1379,11 @@ async function searchByPublicId(
 ): Promise<UgatSearchGroup[]> {
   if (!letter) return [];
   const exact = (hit: UgatSearchHit | null, failed: boolean): UgatSearchGroup[] =>
-    failed ? [{ category: 'Exact ID', hits: [], failed: true }] : hit ? [{ category: 'Exact ID', hits: [hit] }] : [];
+    failed
+      ? [{ category: 'Exact ID', hits: [], failed: true }]
+      : hit
+        ? [{ category: 'Exact ID', hits: [{ ...hit, matched: 'ID' }] }]
+        : [];
   switch (letter) {
     case 'B': {
       const s = await settleRead<any>(

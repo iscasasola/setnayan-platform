@@ -649,6 +649,8 @@ export const routes = {
     team: () => `/vendor-dashboard/team`,
     /** 🪪 Getting Verified: Your details › Your documents, where `/verify` forwards. */
     verify: () => `/vendor-dashboard/profile#docs`,
+    /** 🏬 Your details › Where you work — the branches (owner 8 Dec 2026: a branch request lands here). */
+    branches: () => `/vendor-dashboard/profile#where`,
     website: () => `/vendor-dashboard/website`,
   },
   wall: {

@@ -54,6 +54,7 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { grantVerificationPlanReward } from '@/lib/verification-plan-reward.server';
 import { applyApplicationDecision } from '@/lib/verification-decision.server';
 import { routes } from '@/lib/routes';
+import { decideBranchRequest, type BranchDecision } from '@/lib/vendor-branch-review.server';
 
 /** A8·E-9: back to the surface, tab and shop the press came from, with this press's flash. */
 async function verifyBack(flash: Record<string, string>): Promise<never> {
@@ -450,8 +451,30 @@ export async function settleVerificationFromWorkList(formData: FormData): Promis
   redirect(workBackHref(back, decision === 'approve' ? 'approved' : 'sent-back'));
 }
 
+/**
+ * 🏬 A BRANCH REQUEST'S DECISION (owner 8 Dec 2026, "papers first, one at a time"). Folded into Approve and Send back
+ * (`branch_id` on the form) because the server-action ceiling has no headroom; `decideBranchRequest` is the one writer.
+ */
+async function settleBranchRequest(actor: AdminUser, formData: FormData, decision: BranchDecision): Promise<never> {
+  const result = await decideBranchRequest({
+    actorUserId: actor.user_id,
+    branchId: readFormString(formData, 'branch_id'),
+    decision,
+    reason: readFormString(formData, 'reason') || null,
+  });
+  if (!result.ok) redirect(`/admin/verify?error=${encodeURIComponent(result.error)}`);
+  revalidatePath('/admin/verify');
+  revalidatePath('/admin/vendors');
+  revalidatePath(`/admin/vendors/${result.vendorProfileId}`);
+  revalidatePath('/vendor-dashboard/profile');
+  revalidatePath('/vendor-dashboard/branches');
+  revalidateShopPage(result.vendorProfileId);
+  redirect(`/admin/verify?${decision === 'accept' ? 'branch_accepted' : 'branch_sent_back'}=1`);
+}
+
 export async function approveApplication(formData: FormData) {
   const actor = await requireAdmin();
+  if (readFormString(formData, 'branch_id')) await settleBranchRequest(actor, formData, 'accept');
   const applicationId = readFormString(formData, 'application_id');
   if (!applicationId) throw new Error('Missing application_id.');
 
@@ -490,6 +513,7 @@ export async function approveApplication(formData: FormData) {
 
 export async function rejectApplication(formData: FormData) {
   const actor = await requireAdmin();
+  if (readFormString(formData, 'branch_id')) await settleBranchRequest(actor, formData, 'send_back');
   const applicationId = readFormString(formData, 'application_id');
   const reason = readFormString(formData, 'reason');
   if (!applicationId) throw new Error('Missing application_id.');
@@ -945,6 +969,9 @@ function keysInSlotValue(value: unknown): string[] {
 
 export async function openApplicationDocument(formData: FormData) {
   await requireAdmin();
+  // 🏬 A branch request's own paper (owner 8 Dec 2026): the same checks — the file is on THIS branch's papers and
+  // filed under ITS shop — then the same short private link. Folded here (no server-action headroom).
+  if (readFormString(formData, 'branch_id')) await openBranchPaper(formData);
   const applicationId = readFormString(formData, 'application_id');
   const slotKey = readFormString(formData, 'slot_key');
   const requestedKey = readFormString(formData, 'r2_key');
@@ -1030,6 +1057,38 @@ export async function openApplicationDocument(formData: FormData) {
     responseContentDisposition: contentDispositionAttachment(
       where.key.split('/').pop() || `${slotKey}`,
     ),
+  });
+  redirect(url);
+}
+
+async function openBranchPaper(formData: FormData): Promise<never> {
+  const branchId = readFormString(formData, 'branch_id');
+  const slotKey = readFormString(formData, 'slot_key');
+  const requestedKey = readFormString(formData, 'r2_key');
+  if (!branchId || !slotKey || !requestedKey) redirect('/admin/verify?error=Missing+document+reference');
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from('vendor_branch_papers')
+    .select('vendor_profile_id, doc_uploads')
+    .eq('branch_id', branchId)
+    .maybeSingle();
+  if (error) redirect(`/admin/verify?error=${encodeURIComponent(plainRefusal('AdminVerifyActions (branch paper)', error))}`);
+  if (!data) redirect('/admin/verify?error=That+branch+has+no+papers');
+  const uploads = ((data as { doc_uploads?: unknown }).doc_uploads ?? {}) as Record<string, unknown>;
+  if (!keysInSlotValue(uploads[slotKey]).includes(requestedKey)) {
+    redirect('/admin/verify?error=That+document+is+not+on+this+branch');
+  }
+  const where = resolveDocumentLocation(requestedKey, Object.values(R2_BUCKETS), R2_BUCKETS.vendorVerification);
+  if (where.kind !== 'r2') redirect('/admin/verify?error=That+document+is+not+a+file+we+hold');
+  const keyOwner = /^vendors\/([^/]+)\//.exec(where.key)?.[1] ?? null;
+  if (keyOwner !== null && keyOwner !== (data as { vendor_profile_id: string }).vendor_profile_id) {
+    redirect('/admin/verify?error=That+file+is+filed+under+a+different+shop');
+  }
+  const url = await r2SignedGet({
+    bucket: where.bucket as (typeof R2_BUCKETS)[keyof typeof R2_BUCKETS],
+    key: where.key,
+    expiresIn: 120,
+    responseContentDisposition: contentDispositionAttachment(where.key.split('/').pop() || `${slotKey}`),
   });
   redirect(url);
 }

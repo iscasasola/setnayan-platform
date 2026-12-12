@@ -126,6 +126,7 @@ export default async function VendorDashboardLayout({
     // This literal exists BECAUSE a read failed — it measured nothing, and
     // saying so is what stops the library reporting that you host no events.
     eventsMeasured: false,
+    accountMeasured: false,
     context: { hasVendor: true, vendorName: null, isAdmin: false, canOpenShop: false, shops: [] },
   };
 

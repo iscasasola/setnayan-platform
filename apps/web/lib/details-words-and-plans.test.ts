@@ -118,9 +118,10 @@ test('the old routes redirect ONLY where Details draws the item, and never insid
   const schedule = read('app/dashboard/[eventId]/schedule/page.tsx');
   assert.doesNotMatch(schedule, /detailsIsTheDoor|detailsDoorHref\(eventId, 'schedule'/, 'the Schedule page sends a couple into the Maker again');
   const story = read('app/dashboard/[eventId]/website/our-story/page.tsx');
+  // 🧭 …nor in the guided first login (`?run=1`): its Love Story stops are on the standalone page (DECISION_LOG 2026-12-07).
   assert.match(
     story,
-    /if \(!inMaker && \(await eventWordsForEvent\(eventId\)\)\.twoPeople && \(await detailsIsTheDoor\(supabase, eventId, user\.id\)\)\) \{\s*redirect\(\s*detailsDoorHref\(eventId, 'love-story',/,
+    /if \(!inMaker && !inRun && \(await eventWordsForEvent\(eventId\)\)\.twoPeople && \(await detailsIsTheDoor\(supabase, eventId, user\.id\)\)\) \{\s*redirect\(\s*detailsDoorHref\(eventId, 'love-story',/,
   );
   const door = read('lib/maker-details-door.server.ts');
   assert.match(door, /return makerHasWork\(memberType, surfaceEnabled\(await resolveProfileByEvent\(eventId\), 'website'\)\);/, 'the door is not the launch page’s own rule');

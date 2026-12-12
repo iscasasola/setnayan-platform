@@ -320,12 +320,16 @@ export function SaveStatusChip({
   savedAt,
   onSave,
   disabled,
+  words,
 }: {
   state: SaveState;
   unsavedCount: number;
   savedAt: string | null;
   onSave: () => void;
   disabled?: boolean;
+  /** 🪑 The changes chip (owner 10 Dec 2026): its own words ("3 changes"), shown on a phone too; its press opens the
+   *  changes sheet. Without it the chip is the layout's "N unsaved" as before (a venue's plan). */
+  words?: string;
 }) {
   const dirty = state === 'dirty' || state === 'error';
   const clickable = dirty;
@@ -335,7 +339,7 @@ export function SaveStatusChip({
       : state === 'error'
         ? 'Retry save'
         : state === 'dirty'
-          ? `${formatCount(unsavedCount)} unsaved`
+          ? (words ?? `${formatCount(unsavedCount)} unsaved`)
           : savedAt
             ? `Saved · ${savedAt}`
             : 'Saved';
@@ -365,7 +369,7 @@ export function SaveStatusChip({
       onClick={clickable ? onSave : undefined}
       disabled={disabled || state === 'saving' || (!dirty && state === 'saved')}
       title={
-        dirty ? 'Unsaved layout changes — click to save (⌘S)' : 'All layout changes saved'
+        words ? (dirty ? 'Changes not saved yet — see them (⌘S saves)' : 'All changes saved') : dirty ? 'Unsaved layout changes — click to save (⌘S)' : 'All layout changes saved'
       }
       aria-label={label}
       aria-live="polite"
@@ -373,7 +377,7 @@ export function SaveStatusChip({
     >
       {leading}
       {/* Phone: condense to the leading glyph/dot; the label re-appears at sm+. */}
-      <span className="hidden whitespace-nowrap sm:inline">{label}</span>
+      <span className={words && dirty ? 'whitespace-nowrap' : 'hidden whitespace-nowrap sm:inline'}>{label}</span>
     </button>
   );
 }

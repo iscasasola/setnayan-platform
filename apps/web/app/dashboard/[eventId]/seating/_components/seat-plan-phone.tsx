@@ -46,11 +46,13 @@ import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 export type SeatToastSay = { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; lasting?: boolean; onDismiss: () => void };
 
 export function SeatToast({ toast }: { toast: SeatToastSay }) {
+  /* ✓ INK, NEVER THE ACCENT (owner 10 Dec 2026: one terracotta fill per screen, and on the seat plan that is Done): a good
+     result is the ink pill, so it never echoes the Done button. */
   /* 🔝 On <body>, not in the thumb row's slot: a table's full-screen sheet (`RiseScreen`, on <body> at `--sn-z-pop`) covered
      the slot, so "Move here"'s line and its Undo were drawn behind the sheet (walkthrough PR #8695, 3 Dec). On <body> the
      toast's own layer (z 100) is over the sheet and over the plan alike. */
   const pill = (
-    <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ok'} onGone={toast.onDismiss} lasting={Boolean(toast.lasting && toast.onUndo)} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
+    <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ink'} onGone={toast.onDismiss} lasting={Boolean(toast.lasting && toast.onUndo)} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
       {toast.text}
     </PeekToast>
   );
@@ -556,7 +558,7 @@ export function PeopleSheet({
  * 📱 THE TABLE'S SHEET ON A PHONE (owner 2026-10-01, the approved frame 3) — moved here from `seating-editor.tsx` whole, so it can be driven and held: the table's name, Type ▾, then the
  * shipped verbs. PRESENTATIONAL: the editor keeps every piece of state and every save; it hands this the handlers it already had, UNTOUCHED (`onRename` is `renameTable`, `onPickType`
  * `changeStyle`, `onRotate` `rotateTable(st, 90)`, `onLink` the link toggle, `onDelete` `requestRemoveTable`, …). The seat counter (the shared `Counter`, kind 17) and
- * "Seat people" are the editor's own nodes, handed in; the counter's last step (`seatNote`) is said here in the status line (kind 12) with its Undo.
+ * "Seat people" are the editor's own nodes, handed in; the counter's last step (`seatNote`) is said here in the status line (kind 12).
  */
 export function PhoneTableDock({
   tableId,
@@ -595,7 +597,8 @@ export function PhoneTableDock({
   /** The counter row's small line: "6 seated · of 10 chairs". */
   seatsLine: string;
   /** The counter's last step ("Chair 8 removed.") and its Undo — or null. */
-  seatNote: { words: string; onUndo: () => void } | null;
+  /** The counter's last step, said in the status line. No Undo since 10 Dec 2026 (it waits for Done). */
+  seatNote: { words: string } | null;
   canEdit: boolean;
   onRotate: () => void;
   onEditChairs: () => void;
@@ -639,7 +642,7 @@ export function PhoneTableDock({
         </FormRow>
       </FormRows>
       {seatNote ? (
-        <StatusLine tone="info" data="seat-step" action={{ label: 'Undo', onClick: seatNote.onUndo }}>
+        <StatusLine tone="info" data="seat-step">
           {seatNote.words}
         </StatusLine>
       ) : null}

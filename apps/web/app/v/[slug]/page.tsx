@@ -292,6 +292,7 @@ import { quotePriceOf } from '@/lib/shop-quote';
 import { VerifiedAwardButton } from './_components/verified-award-button';
 import { ShopCanDoPanel } from './_components/shop-can-do-panel';
 import { SaveVendorButton } from '@/app/(shell)/explore/_components/save-vendor-button';
+import { jsonLdText } from '@/lib/json-ld';
 
 export const dynamic = 'force-dynamic';
 
@@ -2909,11 +2910,11 @@ export async function renderVendorBySlug({
       {countViewInBrowser ? <ShopViewBeacon vendorProfileId={vendor.vendor_profile_id} /> : null}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(vendorJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(vendorJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbJsonLd) }}
       />
       {/* 🧭 THE TOP BAR (owner 15 Nov 2026, DECISION_LOG "SHOP WEBSITE TOP BAR, ONCE SCROLLED"): sticky; ‹ back named for
           where the visitor came from (`shopTopBack`) + SETNAYAN, an absolute link to www.setnayan.com; once the shop's

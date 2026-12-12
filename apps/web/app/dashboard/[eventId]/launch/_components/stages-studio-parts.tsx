@@ -3,7 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Minimize2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { BackButton } from '@/app/_components/back-button';
+import { useRouter } from 'next/navigation';
+import { LeaveAskSheet, LeaveClose, useLeaveAsk } from '@/components/leave-ask';
+import { pageBackLink } from '@/lib/page-home';
+import { formatCount } from '@/lib/format-number';
+import { MAKER_SAVES_QUIET_EVENT, makerSavesInFlight } from '@/lib/maker-refresh';
+import { useBackAsks } from '@/lib/use-back-asks';
 import { createPortal } from 'react-dom';
 import { inertBehind, popupClearRect, popupHolePath } from '@/lib/popup-behind';
 import { useModalA11y } from '@/lib/use-modal-a11y';
@@ -12,7 +17,7 @@ import { MAKER_STAGE_KEYS, type MakerStageKey } from '@/lib/maker-parts';
 import { MAKER_SIDE_LABEL, makerStageLabel, type MakerSide } from './maker-bar';
 import { StageItemMenu, type StagePageOption } from './stage-item-menu';
 import { GuestsSeeSheet } from './guests-see-sheet';
-import { MAKER_EDITOR_CLOSE_EVENT, MAKER_OPEN_GUESTS_SEE_EVENT, MAKER_OPEN_PAGES_EVENT, useMaker } from './maker-context';
+import { MAKER_EDITOR_CLOSE_EVENT, MAKER_OPEN_GUESTS_SEE_EVENT, MAKER_OPEN_PAGES_EVENT, useMaker, type MakerDraftDoor } from './maker-context';
 import { MakerPagesSheet, type MakerPagesAsk } from './maker-pages-sheet';
 import { MakerDesk } from './maker-desk';
 import { riseEditorIn, riseEditorOut } from '@/lib/maker-editor-rise';
@@ -58,13 +63,73 @@ export function stagePillLabel(name: string | null): string {
 }
 
 /**
- * ‹ THE FULL-SCREEN MAKER'S WAY OUT (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN" (6)): the
- * app's bars step away while the Maker is open, so the bar leads out itself — the house back (`BackButton`, its chat
- * ‹), to where the page map sends the Hub tab now (`FULL_SCREEN_TABS`, lib/page-home.ts: the event's Today). Lazy with
- * the rest of the bar's chrome — never the Maker's first load.
+ * ✕ THE FULL-SCREEN MAKER'S WAY OUT (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR, FULL SCREEN" (6);
+ * the ‹ became ✕ on 10 Dec 2026, drawing PR #8962: "maybe an X button instead of back button? Done will not leave
+ * the screen?", "i thought X"). It closes to where the page map sends the Hub tab (`FULL_SCREEN_TABS`, lib/page-home.ts:
+ * the event's Today). Lazy with the rest of the bar's chrome — never the Maker's first load.
+ *
+ * Done never leaves; ✕ does. With changes waiting (Done has a count, pick 6) it asks first, through the seat plan's one
+ * piece (`components/leave-ask.tsx`): Save keeps them in the draft (every edit is already saved to it, so Save only
+ * waits for saves still on their way) and closes; Discard takes the draft back and closes once that landed; Keep
+ * editing shuts the sheet. A phone's or a browser's Back asks the same (`lib/use-back-asks.ts`). With nothing waiting
+ * it closes at once. 🔒 the-maker-is-done-and-close.test.ts
  */
-export function MakerLeave({ eventId }: { eventId: string }) {
-  return <BackButton route="/dashboard/[eventId]/launch" params={{ eventId }} variant="chat" />;
+export function makerLeaveQuestion(count: number, proCount: number): { title: string; line: string } {
+  const title = `Save your ${formatCount(count)} ${count === 1 ? 'change' : 'changes'}?`;
+  const line = `Save keeps ${count === 1 ? 'it' : 'them'} in your draft. Guests see ${count === 1 ? 'it' : 'them'} when you tap Done.`;
+  if (proCount <= 0) return { title, line };
+  /* ◆ The one line for changes that need Plus before guests see them (pick 8). */
+  const pro = proCount >= count ? (count === 1 ? 'It needs Plus.' : 'They need Plus.') : `${formatCount(proCount)} of them ${proCount === 1 ? 'needs' : 'need'} Plus.`;
+  return { title, line: `${line} ◆ ${pro}` };
+}
+
+/** Every Maker save still on its way has landed (now, or at the next quiet moment). */
+function makerSavesLanded(): Promise<void> {
+  return new Promise((landed) => {
+    if (makerSavesInFlight() === 0) return landed();
+    const quiet = () => {
+      window.removeEventListener(MAKER_SAVES_QUIET_EVENT, quiet);
+      landed();
+    };
+    window.addEventListener(MAKER_SAVES_QUIET_EVENT, quiet);
+  });
+}
+
+export function MakerLeave({ eventId, draft }: { eventId: string; draft: MakerDraftDoor | null }) {
+  const router = useRouter();
+  const home = pageBackLink('/dashboard/[eventId]/launch', { eventId });
+  const count = draft?.count ?? 0;
+  const discardRef = useRef(draft?.discard);
+  discardRef.current = draft?.discard;
+  const leave = useLeaveAsk({
+    dirty: count > 0,
+    onSave: (go) => void makerSavesLanded().then(go),
+    onDiscard: (go) => {
+      const discard = discardRef.current;
+      if (!discard) return go();
+      void discard().then((landed) => {
+        if (landed) go();
+      });
+    },
+  });
+  const goHome = () => {
+    if (home) router.push(home.href);
+  };
+  useBackAsks(count > 0, () => {
+    leave.ask(goHome);
+  });
+  if (!home) return null;
+  const question = makerLeaveQuestion(count, draft?.proCount ?? 0);
+  return (
+    <>
+      <LeaveClose
+        onClick={() => {
+          if (!leave.ask(goHome)) goHome();
+        }}
+      />
+      <LeaveAskSheet leave={leave} title={question.title} line={question.line} saving={draft?.pending === true} />
+    </>
+  );
 }
 
 export function StageSwitch({
@@ -154,10 +219,10 @@ export function StageSwitch({
           aria-label={stagePillLabel(name)}
           data-stage-pill=""
           onClick={() => setList((l) => !l)}
-          /* The prototype's one picked half (frame M1): the accent pill, its ink, a dot of the same ink before the name. */
-          className="sn-press inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-sn-accent px-3 text-[14px] font-semibold text-sn-on-accent"
+          /* The QUIET WASH (owner 10 Dec 2026, drawing PR #8962 pick 10, house K1): ✓ Done is the bar's one accent button,
+             so the stage pill is the wash with ink words and no dot (it was the accent pill of frame M1). */
+          className="sn-press inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink/[0.06] px-3 text-sn-base font-semibold text-ink"
         >
-          <span aria-hidden data-stage-pill-dot="" className="h-[7px] w-[7px] shrink-0 rounded-full bg-sn-on-accent" />
           <span className="min-w-0 truncate">{name ?? MAKER_SIDE_LABEL.stages}</span>
           <ChevronDown aria-hidden className={`h-3 w-3 shrink-0 transition-transform duration-sn-elem motion-reduce:transition-none ${list ? 'rotate-180' : ''}`} strokeWidth={2.4} />
         </button>

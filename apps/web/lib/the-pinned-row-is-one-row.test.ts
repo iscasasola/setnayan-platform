@@ -134,11 +134,11 @@ test('Suppliers — ONE row pins, the same at rest: the switch Find | My list; S
   assert.equal(count(stick, '{factsSlot}'), 0, 'the date · place line is pinned again — two rows');
   const facts = src.indexOf('{factsSlot}');
   assert.ok(facts > -1 && facts < open, 'the date · place line must sit above the pinned row, as plain content');
-  // ⚙ ONE mount, in the title row beside "Suppliers" — never a second row of controls.
+  // ⚙ ONE mount, at the right end of the date · place line (owner 11 Dec 2026: no title row) — never a second row of controls.
   assert.match(src, /const gear = settingsSlot \? \(\s*<MenuSettingsButton menu="suppliers"/, 'the ⚙ is no longer the one shared mount');
   assert.equal(count(src, '{gear}'), 1, 'the ⚙ is drawn twice');
-  const title = src.slice(src.indexOf('data-sup-title=""'), open);
-  assert.ok(title.includes('{gear}'), 'Suppliers ⚙ left the title row');
+  const factsRow = src.slice(src.indexOf('data-suppliers-facts-row=""'), open);
+  assert.ok(factsRow.includes('{gear}'), 'Suppliers ⚙ left the date · place line');
   assert.equal(count(stick, '{gear}'), 0, 'the ⚙ is on the pinned row as well');
 });
 

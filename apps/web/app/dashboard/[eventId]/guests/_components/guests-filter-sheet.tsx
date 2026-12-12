@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PlusOneFilter } from '@/lib/guest-roster-view';
+import type { GuestsShowAs } from '@/lib/guests-views';
 import { SlidersHorizontal } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { guestsFilterApplied, guestsFilterIsOn, type GuestsFilter } from '@/lib/guests-filter';
@@ -16,7 +17,8 @@ import { sortLabel } from '@/components/sort-face';
  * letter-spaced capitals — owner 8 Dec 2026, "this pop up is not simplified?") —
  *   Who you see          Show ▾ · +1s ▾ (only when the list has +1s)
  *   Who each service counts   one ▾ per per-head service (owner 2026-11-12) — greyed, never hidden, until one is (2026-11-13)
- *   How it is laid out   Look: List · Map (1 Dec 2026) · Group by ▾ · Sort ▾
+ *   Show as              List · Map · March (F, 12 Dec 2026: the 1 Dec "Look" row, moved first, March joined)
+ *   How it is laid out   Group by ▾ · Sort ▾
  * — each set of choices ONE dropdown (the shipped `ChosenRow`: a PickMenu in a Form row, its name + ⓘ — inside the
  * pop-up the grey line under the name is dropped, it said the ⓘ twice), and at the foot "Clear all" + "Show N guests". The options and their rules are the shipped ones, unchanged
  * (`lib/guests-filter.ts`; "Asking to join" sits inside Show; a new Group by clears the +1 narrowing — the screen's
@@ -44,9 +46,9 @@ export type GuestsFilterSheetProps = {
   onClearAll: () => void;
   /** ⇕ The sheet's last line: fold every heading, or open them all (Guests redesign, 20 Nov). Null → not drawn. */
   fold?: { allOpen: boolean; onToggle: () => void } | null;
-  /** 🗺 "Look: List · Map" — the list's look, moved here from the thumb row (owner 1 Dec 2026, simpler event dashboard,
-   *  frame G2). Absent where the event has no Map. */
-  look?: { value: 'list' | 'map'; onPick: (next: 'list' | 'map') => void } | null;
+  /** 📐 "Show as: List · Map · March" — the first row (F, owner 12 Dec 2026; it extends the 1 Dec "Look: List · Map",
+   *  frame G2). `options` are the looks this event has (March only where it prints one). Absent with only the List. */
+  look?: { value: GuestsShowAs; options: readonly GuestsShowAs[]; onPick: (next: GuestsShowAs) => void } | null;
   /** 🪑 The event has tables — Show offers "No seat yet" (seat plan part 2a). */
   seats?: boolean;
   /** 🔢 How many guests each Show option leaves ("Coming · 116", seat plan 2a item 7) — the headline's own counts, keyed

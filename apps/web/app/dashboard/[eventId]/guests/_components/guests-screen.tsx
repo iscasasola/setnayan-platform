@@ -73,7 +73,7 @@ import { GuestPopup } from './guest-popup';
 import { useGuestsExcel } from './guests-excel-button';
 import { Handed } from './handed';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
-import { GUESTS_SHEET_NO_MARCH } from '@/lib/menu-settings';
+import { BlueprintIcon } from '@/components/blueprint-icon';
 import { useIsDesktop } from '@/lib/use-responsive';
 import { PillSelector, type PillOption } from '@/app/_components/pill-selector';
 import { GuestsNeedsYou, type NeedsYouRow } from './guests-needs-you';
@@ -125,7 +125,7 @@ import {
 } from '@/lib/guest-roster-view';
 import { withStandIns } from '@/lib/guest-proxy';
 import { GuestRowLine, JumpMark, type HostLink } from './guest-row-line';
-import { GuestsExcelContext, OpenMarchContext, OpenRequestsContext, PickWhoContext, useGuestActions } from './guest-actions-context';
+import { GuestsExcelContext, OpenRequestsContext, PickWhoContext, useGuestActions } from './guest-actions-context';
 import { clearDecided, RequestsJustDecided } from './requests-decided';
 import { useRoleNames } from './role-names-context';
 import { guestOptimistic, useGuestOptimistic } from './guest-optimistic-store';
@@ -168,7 +168,7 @@ import { TitlesWaiting, type TitleWaitingPerson } from './titles-waiting';
 import { displayPersonName } from '@/lib/person-name-case';
 import {
   GUESTS_MAKER_VIEWS,
-  GUESTS_TOPS,
+  GUESTS_SHOW_AS,
   GUESTS_TOP_LABEL,
   topOfView,
   GUESTS_VIEW_LABEL,
@@ -179,6 +179,7 @@ import {
   seatOfMode,
   startsUnderTheRow,
   type GuestsMakerView,
+  type GuestsShowAs,
   type GuestsTop,
   type GuestsView,
   type SeatMode,
@@ -895,14 +896,6 @@ export function GuestsScreen(props: GuestsScreenProps) {
      would render in place. Handed to the ⚙ rows beside Requests (`GuestsExcelContext`); not on the phone's failed copy
      (there is no fresh list to write). 🔒 lib/guest-export-file.test.ts */
   const excel = useGuestsExcel(eventId, toast);
-  /* 👣 ⚙ › MARCH, IN PLACE (owner 1 Dec 2026, simpler event dashboard, frame G3 — the view picker left the top row): the
-     sheet closes and the shipped March opens, full screen, unchanged. Handed to the ⚙ rows (around the sheet, beside
-     Pick who) only where the event has a march (`OpenMarchContext`). */
-  const openMarch = () => {
-    openSettings(false);
-    pickView('march');
-    window.scrollTo({ top: 0 });
-  };
   const setup = setupRows ? (
     <GuestsExcelContext.Provider value={copy?.freshness === 'failed' ? null : excel}>
       <OpenRequestsContext.Provider value={requestsInPlace && !writesOff ? openRequests : null}>{setupRows}</OpenRequestsContext.Provider>
@@ -1612,41 +1605,69 @@ export function GuestsScreen(props: GuestsScreenProps) {
     />
   );
 
-  /* 🎚 THE TOP ROW'S PLACES (owner 1 Dec 2026, DECISION_LOG "SIMPLER EVENT DASHBOARD DRAWING APPROVED", drawing
-     `prototypes/event_dashboard_simpler_2026-12-01/` frames G1 · G4). The `View ▾` picker (2026-10-29 / 10-30) is
-     RETIRED; the one top row and its ⚙ stand. What it held split three ways:
-       · Guests · Seats — two words on the top row, where the event seats anyone (owner's answer 3; an event that seats
-         nobody already has no Seats, so it reads just "Guests");
-       · Map            — Show & sort › "Look: List · Map" (`look` on the sheet; the Map's own round lists it too);
-       · March          — the top of Guests ⚙ ("Plan the day", `OpenMarchContext`), named on this row only while open
-                          (then `Guests · March`: three words and the March's Preview do not fit 375 px).
-     The addresses stay (`guestsViewHref` / `parseGuestsView`), so every old door still lands. Guests opens on the look
-     used last. 🔒 guests/the-top-row-is-guests-and-seats.test.ts */
-  const tops = GUESTS_TOPS.filter((t) => t === 'guests' || guestsViews.includes(t));
-  const guestModes: PickOption[] = guestsViews.filter((v) => v === 'list' || v === 'map').map((v) => ({ key: v, label: GUESTS_VIEW_LABEL[v] }));
-  const placeValue = topOfView(gview);
+  /* 🎚 THE TOP ROW: GUESTS | PLAN (owner 12 Dec 2026, "Approve F", then "Can you place Guests icon and Plan icon";
+     drawing PR #9007, `build-sessions/guests-headline-one-card-2026-12-12/`, frame F 1). Two equal halves, who and
+     where, each with its icon: Guests wears lucide `Users` (as in the bottom bar) and its count, the Plan a floor plan
+     drawn like a blueprint (`BlueprintIcon`). The word is "Plan"; the address stays `gview=seats`. ⚙ stands alone at
+     the right and holds settings only, never a view: List · Map · March are one "Show as" choice in Show & sort
+     (`showAs`). The Plan's People look (seating in the list, a Table tag's door) is Guests, so Guests is the half picked
+     there. An event that seats nobody has no Plan, and the row reads just "Guests". 🔒 guests/the-top-row-is-guests-and-plan.test.ts */
+  const showAs: GuestsShowAs[] = GUESTS_SHOW_AS.filter((v) => guestsViews.includes(v));
+  const guestModes: PickOption[] = showAs.map((v) => ({ key: v, label: GUESTS_VIEW_LABEL[v] }));
+  const onPlan = gview === 'seats' && seatMode !== 'list';
+  const placeValue: GuestsTop = onPlan ? topOfView(gview) : 'guests';
+  const guestsWord = (
+    <span className="inline-flex min-w-0 items-center gap-1.5" data-guests-top-word="guests">
+      <Users aria-hidden className="h-[17px] w-[17px] shrink-0" strokeWidth={2} />
+      {GUESTS_TOP_LABEL.guests}
+      {measured ? (
+        <b className="tabular-nums" data-guests-top-count="">
+          {formatCount(stats.total)}
+        </b>
+      ) : null}
+    </span>
+  );
   const placeOptions: PillOption<GuestsTop>[] = [
-    { key: 'guests', label: GUESTS_TOP_LABEL.guests },
-    // On the March, the row reads `Guests · March` — three words and the March's own Preview do not fit a 375 px row.
-    ...(tops.includes('seats') && placeValue !== 'march' ? [{ key: 'seats' as const, label: GUESTS_TOP_LABEL.seats }] : []),
-    ...(placeValue === 'march' ? [{ key: 'march' as const, label: GUESTS_TOP_LABEL.march }] : []),
+    { key: 'guests', label: guestsWord, ariaLabel: measured ? `${GUESTS_TOP_LABEL.guests}, ${formatCount(stats.total)}` : GUESTS_TOP_LABEL.guests },
+    ...(guestsViews.includes('seats')
+      ? [
+          {
+            key: 'plan' as const,
+            ariaLabel: GUESTS_TOP_LABEL.plan,
+            label: (
+              <span className="inline-flex min-w-0 items-center gap-1.5" data-guests-top-word="plan">
+                <BlueprintIcon className="h-[17px] w-[17px] shrink-0" />
+                {GUESTS_TOP_LABEL.plan}
+              </span>
+            ),
+          },
+        ]
+      : []),
   ];
   /** Back to Guests — on the look used last (List or Map). */
   const openGuests = () => pickView(guestModes.some((o) => o.key === lastGuestLook.current) ? lastGuestLook.current : 'list');
   const openGuestsRef = useRef(openGuests);
   openGuestsRef.current = openGuests;
+  /** 📐 "N not seated ›" on the plan (F frame 4): Guests, narrowed to who has no seat yet (the `noseat` Show key). */
+  const showUnseated = () => {
+    pickView('list');
+    setReplyFilter('noseat');
+    window.scrollTo({ top: 0 });
+  };
+  const showUnseatedRef = useRef(showUnseated);
+  showUnseatedRef.current = showUnseated;
   const pinMenu =
     placeOptions.length > 1 ? (
       <PillSelector
-        label="Guests — what you see"
+        label="Guests or the plan"
         value={placeValue}
         options={placeOptions}
-        grow={false}
         data="guests-places"
         onPick={(k) => {
-          if (k === 'march') pickView('march');
-          else if (k === 'seats') chooseSeat(seatMode);
-          else openGuests();
+          // The Plan opens on the look it was left on (2D or 3D); from People (seating in the list) it opens on 2D.
+          if (k === 'plan') chooseSeat(seatMode === 'list' ? '2d' : seatMode);
+          else if (gview === 'seats' || gview === 'list' || gview === 'map') openGuests();
+          else pickView('list');
         }}
       />
     ) : (
@@ -1720,8 +1741,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
       /* ⇕ FOLD ALL IS THE SHEET'S LAST LINE (Guests redesign §1–2, 20 Nov: "⇕ Fold all (thumb row) → last line of the
          Show and sort menu. Each heading still folds on its own"). */
       fold={sections.length > 0 ? { allOpen, onToggle: () => foldSections(sections.map((s) => s.key), !allOpen) } : null}
-      /* 🗺 "Look: List · Map" (1 Dec 2026, frame G2) — the thumb row's List / Map round, moved here. */
-      look={guestModes.length > 1 ? { value: gview === 'map' ? 'map' : 'list', onPick: (v) => pickView(v) } : null}
+      /* 🗺 "Show as: List · Map · March" (F, 12 Dec 2026, frame F 2): one choice for three ways of looking at the same
+         people, at the top of the sheet. March is offered only where the event prints a march (`guestsViews`). */
+      look={showAs.length > 1 ? { value: gview === 'map' || gview === 'march' ? gview : 'list', options: showAs, onPick: (v) => pickView(v) } : null}
       tour="guests-sort"
     />
   );
@@ -1742,8 +1764,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
     mark: 'data-thumb-arrange',
     word: true,
     label: 'Show, group or add',
-    /* 🗺 The Map's way back to the List (1 Dec 2026): the same "Look" the List's Show & sort holds. */
-    extras: [...guestModes.map((o) => ({ key: `look:${o.key}`, label: o.label, group: 'Look' })), ...addWays],
+    /* 🗺 The Map's way back to the List (1 Dec 2026): the same "Show as" the List's Show & sort holds, March included (F). */
+    extras: [...guestModes.map((o) => ({ key: `look:${o.key}`, label: o.label, group: 'Show as' })), ...addWays],
     onExtra: (k) => (k.startsWith('look:') ? pickView(k.slice(5) as GuestsView) : void pickedAddWay(k)),
   });
   /* ⚡ SEARCH OR ADD, ONE ENTER (owner 2026-10-19: "i type a name and it is not found there. when i press enter that should
@@ -2013,6 +2035,22 @@ export function GuestsScreen(props: GuestsScreenProps) {
   });
   const releaseAll = releasable.length > 0 && releasable.length === selectedIds.length;
 
+  /* ☑ SELECT, at the thumb with the search (F): hidden while selecting (the bar's Done leaves it), for a viewer who may
+     not write, and while seating in the list (the plan's table bar is there). */
+  const selectRound =
+    gview === 'list' && !writesOff && !asking && !seatingPeople ? (
+      <ActionButton
+        tone="neutral"
+        iconOnly
+        filled={selectMode}
+        icon={SquareCheck}
+        label="Select"
+        name={selectMode ? 'Stop selecting' : undefined}
+        aria-pressed={selectMode}
+        onClick={() => (selectMode ? leaveSelect() : setSelectMode(true))}
+        data-testid="guests-select"
+      />
+    ) : null;
   let thumb: ReactNode = null;
   if (gview === 'list' && selectMode) {
     thumb = (
@@ -2088,9 +2126,11 @@ export function GuestsScreen(props: GuestsScreenProps) {
       <ThumbRow
         name="guests"
         field={field}
-        /* ⇅ Show & sort sits in the top row now (item 5); inside the seat plan's People step that row is the plan's own,
-           so there it stays here, beside the search. */
-        right={seatingPeople ? [{ node: filterSheet }] : []}
+        /* 📐 F (owner 12 Dec 2026; drawing PR #9007 frame 1): ☑ · Search guests · Show & sort at the thumb — row 1 is the
+           page only (Guests | Plan · ⚙). From 1024 this same row stands in row 1 (`thumbOnTop`), as the desktop frame
+           draws it. ☑ Select: the same select mode and bulk bar; the round fills while selecting (the bar's Done leaves). */
+        left={selectRound ? [{ node: selectRound }] : []}
+        right={[{ node: filterSheet }]}
       />
     );
   } else if (gview === 'map') {
@@ -2380,6 +2420,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       },
       registerSeats,
       leaveSeats: () => openGuestsRef.current(),
+      showUnseated: () => showUnseatedRef.current(),
       seatAt,
       clearSeatAt,
       reportPeople: setSeatPeople,
@@ -2454,44 +2495,22 @@ export function GuestsScreen(props: GuestsScreenProps) {
                 {listOverlays}
               </div>
             ) : null}
-            {/* 🎚 The view's own rounds (Seats: Edit · ⋯ — the plan draws them here, `lens.toolsSlot`), left of the ⚙. */}
-            {/* 🎚 The view's own rounds, left of the ⚙ — Seats portals its Edit · ⋯ here (`lens.toolsSlot`); the List's is ☑ SELECT
-                (owner 3 Nov: Select left the ≡ — the filter only filters). The same select mode and the same bulk bar as before;
-                hidden while selecting (the bar's Done leaves it) and for a viewer who may not write. */}
-            <span ref={setToolsSlot} className="flex shrink-0 items-center gap-1.5 empty:hidden" data-guests-view-rounds="">
-              {/* 🔘 ONE TOOL ROW (seat plan 2a, item 5; drawing `toprow`): Guests | Seats · ☑ Select · Show & sort · ⚙ —
-                  every round the same grey 44 px (`ActionButton` neutral, icon only); a round that is ON fills in (Select
-                  while selecting — a second press leaves, as the bar's Done does). Show & sort left the thumb for this row
-                  (its small count says a filter is on); the search stays at the thumb. */}
-              {gview === 'list' && !writesOff && !asking ? (
-                <ActionButton
-                  tone="neutral"
-                  iconOnly
-                  filled={selectMode}
-                  icon={SquareCheck}
-                  label="Select"
-                  name={selectMode ? 'Stop selecting' : undefined}
-                  aria-pressed={selectMode}
-                  onClick={() => (selectMode ? leaveSelect() : setSelectMode(true))}
-                  data-testid="guests-select"
-                />
-              ) : null}
-              {gview === 'list' && !seatingPeople ? filterSheet : null}
-            </span>
+            {/* 📐 F: the Plan draws its own ⚙ here (`lens.toolsSlot`); ☑ Select and Show & sort moved to the thumb row. */}
+            <span ref={setToolsSlot} className="flex shrink-0 items-center gap-1.5 empty:hidden" data-guests-view-rounds="" />
             {/* ⓘ The page's help moved into ⚙ (item 5: "ⓘ is dropped; its text goes into ⚙") — kept in the row only for a
                 viewer who has no ⚙, so the guide is never out of reach. */}
             {props.info && !setup && !selectMode && !editingSeats ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
-            {setup && !editingSeats ? (
-              <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup" line={guestsViews.includes('march') ? undefined : GUESTS_SHEET_NO_MARCH}>
-                <OpenMarchContext.Provider value={guestsViews.includes('march') ? openMarch : null}>
-                  {props.info ? (
-                    <div className="flex min-h-11 items-center justify-between gap-3" data-guests-info="">
-                      <span className="text-sn-base text-ink">Help with this page</span>
-                      {props.info}
-                    </div>
-                  ) : null}
-                  <PickWhoContext.Provider value={writesOff ? null : pickWho}>{setup}</PickWhoContext.Provider>
-                </OpenMarchContext.Provider>
+            {/* ⚙ SETTINGS ONLY (F): on Guests it is the Guests settings; on the Plan the plan draws its own ⚙ into the
+                view's rounds (`lens.toolsSlot`), so this one steps aside there. March left it for Show & sort's "Show as". */}
+            {setup && !editingSeats && !onPlan ? (
+              <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup">
+                {props.info ? (
+                  <div className="flex min-h-11 items-center justify-between gap-3" data-guests-info="">
+                    <span className="text-sn-base text-ink">Help with this page</span>
+                    {props.info}
+                  </div>
+                ) : null}
+                <PickWhoContext.Provider value={writesOff ? null : pickWho}>{setup}</PickWhoContext.Provider>
               </MenuSettingsButton>
             ) : null}
           </div>
@@ -2512,9 +2531,20 @@ export function GuestsScreen(props: GuestsScreenProps) {
             it above this screen, where the fixed row covered it and the holder left the gap (owner's phone, 6 Dec 2026).
             Free, so Take over stays pressable while the list is read-only. */}
         <div data-part-edit-bar-slot="" data-part-edit-free="" />
-        {measured && !makerView ? (
+        {measured && gview !== 'seats' ? (
           <>
             <div className={`${styles.summary} ${styles.rise}`} ref={stripRef} data-roster-counts="" data-tour="guests-counts">
+              {/* 👣 "SHOWN AS MARCH ✕" (F frame 3): the same headline over the shipped March, and a ringed chip whose ✕
+                  goes back to the List — March's way back without opening ⚙ or the sheet. */}
+              {gview === 'march' ? (
+                <p className={styles.sumWords} data-guests-shown-as="march">
+                  <button type="button" className={styles.sumDoor} aria-pressed onClick={() => pickView('list')} data-guests-shown-as-clear="">
+                    Shown as {GUESTS_VIEW_LABEL.march}
+                    <X aria-hidden strokeWidth={2.2} className={styles.reqChev} />
+                    <span className="sr-only">, back to the list</span>
+                  </button>
+                </p>
+              ) : null}
               {summary}
               {/* What a search or a door is showing — "N of M shown · × Clear" — only while one is on. */}
               {q || filtered ? (
